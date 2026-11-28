@@ -4,8 +4,9 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { coreJson } from "../src/core-fetch";
+import { CoreError, coreJson } from "../src/core-fetch";
 import { NeedsAttentionSection } from "../src/settings-attention";
+import { problemLines } from "./problem-lines";
 
 // Settings' Needs attention: every device that needs someone, the most
 // pressing first, each with its fix in its row, and a row fixed from here kept
@@ -214,6 +215,27 @@ describe("Needs attention", () => {
     ]);
   });
 
+  it("says under the row when its connection couldn't be checked", async () => {
+    answer = (path) => {
+      if (path === "/api/devices/probe") throw new CoreError(504, "timeout");
+      return {} as never;
+    };
+    await show([lamp]);
+
+    await act(async () =>
+      buttonIn(rowOf("Office lamp"), "Check connection").click(),
+    );
+    const row = rowOf("Office lamp");
+    expect(problemLines(row.querySelector("[data-slot=alert]"))).toEqual([
+      "Office lamp's connection wasn't checked",
+      "Zigbee didn't answer in time. Try again in a moment.",
+    ]);
+    expect(row.querySelector('[role="alert"]')).toBeNull();
+    expect(status()).toBe(
+      "Office lamp's connection wasn't checked. Zigbee didn't answer in time. Try again in a moment.",
+    );
+  });
+
   it("checks the connection, says when it didn't answer, and keeps the row checked once it does", async () => {
     let answeredInMs: number | null = null;
     answer = (path) =>
@@ -275,6 +297,33 @@ describe("Needs attention", () => {
       "Hall buttonMoved to Hall · Aqara wireless mini switch",
     ]);
     expect(status()).toBe("Hall button is in Hall now.");
+  });
+
+  it("keeps the room choice available and says when the device couldn't be moved", async () => {
+    answer = (path) => {
+      if (path === "/api/devices/update")
+        throw new TypeError("Failed to fetch");
+      return {};
+    };
+    await show([button]);
+
+    const trigger = buttonIn(rowOf("Button"), "Choose a room");
+    await act(async () =>
+      trigger.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      ),
+    );
+    const hall = [
+      ...document.querySelectorAll<HTMLElement>("[role=menuitemradio]"),
+    ].find((each) => each.textContent === "Hall")!;
+    await act(async () => hall.click());
+
+    const row = rowOf("Button");
+    expect(buttonIn(row, "Choose a room").disabled).toBe(false);
+    expect(problemLines(row.querySelector("[data-slot=alert]"))).toEqual([
+      "Button wasn't moved",
+      "Sanctum didn't answer. Check that it's on, then try again.",
+    ]);
   });
 
   it("keeps a room fix in place through the live rename and a delayed response", async () => {

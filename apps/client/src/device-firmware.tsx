@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from "./components/ui/dialog";
 import { CoreError } from "./core-fetch";
-import { deviceProblem, problemReason } from "./device-parts";
+import { problemReason } from "./device-parts";
 
 // A device's firmware and Check connection in Settings → Devices: what the
 // line says of an update and of the checks run from this page, which comes
@@ -26,7 +26,8 @@ export type CheckResult =
   // Whether an update is available, as the device's firmware now says.
   | { kind: "checked" }
   | { kind: "probed"; answeredInMs: number | null }
-  | { kind: "problem"; text: string };
+  // What a press on the row couldn't do, said under the row.
+  | { kind: "problem"; title: string; reason: string };
 
 /** What a device's line starts with: what it says, and how. */
 export type Status = {
@@ -174,9 +175,7 @@ export function firmwareStatus(
             text: `Connected, answered in ${answeredIn(result.answeredInMs)}`,
             tone: "plain",
           }
-      : result?.kind === "problem"
-        ? { text: result.text, tone: "problem" }
-        : null;
+      : null;
   if (found) {
     return isRunning && update
       ? { ...found, then: update.text, progress: update.progress }
@@ -234,22 +233,6 @@ export function whyNot(device: DeviceInfo, check: "update" | "probe") {
   return device.firmware?.updatable ? null : "No updates are offered for it";
 }
 
-/** Words for a connection check that failed. */
-export function probeProblem(error: unknown, appName: string | null) {
-  if (error instanceof CoreError) {
-    if (error.code === "unavailable") {
-      return `${appName ?? "Its app"} isn't running.`;
-    }
-    if (error.code === "conflict") {
-      return "That can't be done right now.";
-    }
-    if (error.code === "app_failed" || error.code === "timeout") {
-      return "Couldn't check the connection. Try again.";
-    }
-  }
-  return deviceProblem(error);
-}
-
 /**
  * Why a firmware action didn't go through, for a problem notice whose title
  * says which: only what the core reports, so an app that failed is never
@@ -276,6 +259,21 @@ export function firmwareReason(
     }
   }
   return problemReason(error);
+}
+
+export function firmwareProblem(
+  device: Pick<DeviceInfo, "name">,
+  what: "check" | "stop",
+  error: unknown,
+  appName: string | null,
+) {
+  return {
+    title:
+      what === "check"
+        ? `${device.name} wasn't checked for an update`
+        : `${device.name}'s update didn't stop`,
+    reason: firmwareReason(error, what, appName),
+  };
 }
 
 /**

@@ -9,9 +9,9 @@ import {
 } from "@meetsanctum/auth-protocol";
 import { Button, Problem } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
-import { CircleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { productName } from "../brand";
 import { Skeleton } from "../components/ui/skeleton";
 import { CoreError } from "../core-fetch";
 import { QrCode } from "../qr-code";
@@ -65,7 +65,8 @@ export function PairDevice(props: {
 }) {
   const { host, onPaired } = props;
   const [shown, setShown] = useState<{ code: string; homeId: string }>();
-  const [problem, setProblem] = useState<string>();
+  // Why pairing isn't moving on, while it keeps trying by itself.
+  const [problem, setProblem] = useState<PairingTrouble>();
   // Another home answers at the address (SignIn.tsx).
   const [isAnotherHome, setIsAnotherHome] = useState(false);
   // Enough codes didn't match: nothing more is answered until someone here
@@ -240,10 +241,15 @@ export function PairDevice(props: {
           }
           setProblem(
             paired
-              ? "Can't save this device's sign-in. Retrying…"
+              ? {
+                  title: "This device's sign-in isn't saved yet",
+                  reason: "This device couldn't store it. It keeps trying.",
+                }
               : !client
-                ? "Can't read this device's name. Retrying…"
-                : problemText(error),
+                ? {
+                    reason: "It couldn't read its own name. It keeps trying.",
+                  }
+                : pairingTrouble(error),
           );
           setIsAnotherHome(
             error instanceof SignInError && error.code === "another_host",
@@ -344,16 +350,16 @@ export function PairDevice(props: {
       </ol>
       {!stopped &&
         (problem ? (
-          <p
-            role="status"
-            className="m-0 flex items-start justify-center gap-2 text-center text-sm leading-5 text-destructive"
+          <Problem
+            title={
+              problem.title ??
+              (shown
+                ? "No answer about approval yet"
+                : "This device has no code yet")
+            }
           >
-            <CircleAlert
-              aria-hidden="true"
-              className="mt-0.5 size-4 shrink-0"
-            />
-            {problem}
-          </p>
+            {problem.reason}
+          </Problem>
         ) : (
           <SheetStatus>
             {shown ? "Waiting for approval…" : "Getting a code…"}
@@ -370,4 +376,50 @@ export function PairDevice(props: {
       )}
     </Sheet>
   );
+}
+
+// Without a title, it says what it's waiting for: a code or approval.
+type PairingTrouble = { title?: string; reason: string };
+
+// Why pairing isn't moving on, said as what isn't happening yet and that it
+// keeps trying, except where it can't go on by itself.
+function pairingTrouble(error: unknown): PairingTrouble {
+  if (error instanceof SignInError) {
+    switch (error.code) {
+      case "another_host":
+        return {
+          title: "A different home answered",
+          reason: "Choose your home again.",
+        };
+      case "unchecked":
+        return { reason: problemText(error) };
+      case "unconfirmed":
+        return {
+          title: "This home couldn't prove it's yours",
+          reason: "This device shows a new code.",
+        };
+    }
+  }
+  if (error instanceof CoreError) {
+    switch (error.code) {
+      case "pairing_outdated":
+        return {
+          title: `This app can't pair with ${productName}`,
+          reason: "Update this app to pair it with this home.",
+        };
+      case "busy":
+      case "host_starting":
+        return {
+          reason: `${productName} is busy. It keeps trying.`,
+        };
+      case "channel_mismatch":
+        return { reason: problemText(error) };
+    }
+    return {
+      reason: `${productName} ran into a problem. It keeps trying.`,
+    };
+  }
+  return {
+    reason: `${productName} didn't answer. Check that this device is on your home Wi-Fi. It keeps trying.`,
+  };
 }

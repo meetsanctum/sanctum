@@ -14,11 +14,16 @@ export function Problem(props: {
   title: string;
   /** Why, where it is known, and what to do. */
   children?: string;
+  /** Set to false when another live region announces the problem. */
+  announce?: boolean;
   /** Places it, such as across a row of buttons; never restyles it. */
   className?: string;
 }) {
   return (
-    <Alert className={props.className}>
+    <Alert
+      className={props.className}
+      role={props.announce === false ? undefined : "alert"}
+    >
       <CircleAlert aria-hidden="true" />
       <AlertTitle>{props.title}</AlertTitle>
       {props.children && <AlertDescription>{props.children}</AlertDescription>}

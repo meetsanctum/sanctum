@@ -32,7 +32,7 @@ import {
 import { coreJson } from "./core-fetch";
 import {
   ago,
-  firmwareReason,
+  firmwareProblem,
   firmwareStatus,
   updateButton,
   UpdateDialog,
@@ -400,8 +400,7 @@ export function MaintenancePage(props: {
         failed.push({
           id: device.id,
           action: "check",
-          title: `${device.name} wasn't checked for an update`,
-          reason: firmwareReason(error, "check", appName(device)),
+          ...firmwareProblem(device, "check", error, appName(device)),
         });
       }
     }
@@ -430,8 +429,7 @@ export function MaintenancePage(props: {
       const failed: UpdateProblem = {
         id: device.id,
         action: "stop",
-        title: `${device.name}'s update didn't stop`,
-        reason: firmwareReason(error, "stop", appName(device)),
+        ...firmwareProblem(device, "stop", error, appName(device)),
       };
       setProblems((before) => [
         ...before.filter((each) => each.id !== device.id),
