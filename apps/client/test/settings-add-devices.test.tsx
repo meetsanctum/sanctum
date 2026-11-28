@@ -57,7 +57,7 @@ describe("Settings → Add devices", () => {
     expect(button("Open Apps")).toBeUndefined();
 
     await show(admin, null, undefined, [], { appsStatus: "failed" });
-    expect(heading()?.textContent).toBe("Couldn't load installed apps");
+    expect(heading()?.textContent).toBe("This home's apps didn't load");
     expect(button("Open Apps")).toBeDefined();
 
     await show(admin, null, undefined, [], { appsStatus: "loaded" });

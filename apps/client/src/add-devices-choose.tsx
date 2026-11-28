@@ -56,7 +56,11 @@ export function ChoosePage(props: {
     if (props.appsStatus === "loading") return null;
     const words =
       props.appsStatus === "failed"
-        ? { title: "Couldn't load installed apps", needsSomeone: true }
+        ? {
+            title: "This home's apps didn't load",
+            line: "Open Apps to see which are running.",
+            needsSomeone: true,
+          }
         : noWayWords(props.apps);
     return (
       <div className="flex flex-col items-center gap-8 pt-[max(2rem,8vh)] text-center">
