@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from "./components/ui/dialog";
 import { CoreError } from "./core-fetch";
-import { deviceProblem, problemReason } from "./device-parts";
+import { problemReason } from "./device-parts";
 
 // A device's firmware and Check connection in Settings → Devices: what the
 // line says of an update and of the checks run from this page, which comes
@@ -26,7 +26,8 @@ export type CheckResult =
   // Whether an update is available, as the device's firmware now says.
   | { kind: "checked" }
   | { kind: "probed"; answeredInMs: number | null }
-  | { kind: "problem"; text: string };
+  // What a press on the row couldn't do, said under the row.
+  | { kind: "problem"; title: string; reason: string };
 
 /** What a device's line starts with: what it says, and how. */
 export type Status = {
@@ -174,9 +175,7 @@ export function firmwareStatus(
             text: `Connected, answered in ${answeredIn(result.answeredInMs)}`,
             tone: "plain",
           }
-      : result?.kind === "problem"
-        ? { text: result.text, tone: "problem" }
-        : null;
+      : null;
   if (found) {
     return isRunning && update
       ? { ...found, then: update.text, progress: update.progress }
@@ -232,22 +231,6 @@ export function whyNot(device: DeviceInfo, check: "update" | "probe") {
       : "It can't be asked how it is";
   }
   return device.firmware?.updatable ? null : "No updates are offered for it";
-}
-
-/** Words for a connection check that failed. */
-export function probeProblem(error: unknown, appName: string | null) {
-  if (error instanceof CoreError) {
-    if (error.code === "unavailable") {
-      return `${appName ?? "Its app"} isn't running.`;
-    }
-    if (error.code === "conflict") {
-      return "That can't be done right now.";
-    }
-    if (error.code === "app_failed" || error.code === "timeout") {
-      return "Couldn't check the connection. Try again.";
-    }
-  }
-  return deviceProblem(error);
 }
 
 /**

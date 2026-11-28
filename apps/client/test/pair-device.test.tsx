@@ -297,9 +297,10 @@ describe("a shared device's pairing screen", () => {
     );
 
     await render();
-    expect(container.querySelector('[role="status"]')?.textContent).toBe(
+    expect(problemLines(container.querySelector('[role="alert"]'))).toEqual([
+      "This app can't pair with Sanctum",
       "Update this app to pair it with this home.",
-    );
+    ]);
     expect(shownCode()).toBeNull();
 
     await settle(15_000);
@@ -358,7 +359,9 @@ describe("a shared device's pairing screen", () => {
       });
       const onPaired = await render();
       await typeCode();
-      expect(container.textContent).toContain("Can't reach Sanctum");
+      expect(container.textContent).toContain(
+        "Sanctum didn't answer. Check that this device is on your home Wi-Fi. It keeps trying.",
+      );
 
       if (step === "bind") await approve();
       await settle(4_000);
@@ -394,7 +397,7 @@ describe("a shared device's pairing screen", () => {
 
     expect(onPaired).not.toHaveBeenCalled();
     expect(container.textContent).toContain(
-      "This home could not prove it is yours",
+      "This home couldn't prove it's yours",
     );
     await settle(4_000);
     expect(requests).toHaveLength(2);
@@ -411,7 +414,7 @@ describe("a shared device's pairing screen", () => {
     expect(onPaired).not.toHaveBeenCalled();
     expect(localStorage.getItem("sanctum.host")).toBeNull();
     expect(container.textContent).toContain(
-      "This home could not prove it is yours",
+      "This home couldn't prove it's yours",
     );
   });
 
@@ -468,7 +471,7 @@ describe("a shared device's pairing screen", () => {
 
     expect(onPaired).not.toHaveBeenCalled();
     expect(container.textContent).toContain(
-      "This home could not prove it is yours",
+      "This home couldn't prove it's yours",
     );
   });
 
@@ -589,7 +592,7 @@ describe("a shared device's pairing screen", () => {
       new Error("IPC failed"),
     );
     await render();
-    expect(container.textContent).toContain("Can't read this device's name");
+    expect(container.textContent).toContain("It couldn't read its own name.");
     expect(requests).toHaveLength(0);
 
     await settle(4_000);
@@ -621,7 +624,9 @@ describe("a shared device's pairing screen", () => {
     expect(
       container.querySelector("svg[aria-label='Pairing QR code']"),
     ).toBeNull();
-    expect(container.textContent).toContain("Can't reach Sanctum");
+    expect(container.textContent).toContain(
+      "Sanctum didn't answer. Check that this device is on your home Wi-Fi. It keeps trying.",
+    );
   });
 
   it("stops storage retries after leaving the pairing screen", async () => {
@@ -645,7 +650,9 @@ describe("a shared device's pairing screen", () => {
     });
 
     await settle(2_000);
-    expect(container.textContent).toContain("Can't reach Sanctum");
+    expect(container.textContent).toContain(
+      "Sanctum didn't answer. Check that this device is on your home Wi-Fi. It keeps trying.",
+    );
 
     await settle(4_000);
     expect(container.textContent).toContain("Waiting for approval");

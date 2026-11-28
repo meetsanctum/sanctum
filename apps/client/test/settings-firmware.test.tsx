@@ -689,9 +689,16 @@ describe("Settings → Devices' firmware", () => {
       "No connection: it didn't answer. Check it's switched on and in range.",
     );
     await choose("Office light: more", "Check for update");
-    expect(lineOf("Office light")).toContain(
-      "Couldn't check for an update. Zigbee ran into a problem. Try again in a moment.",
+    // What the press couldn't do is a notice under the row; the row's own
+    // line goes back to what it says of the device.
+    expect(lineOf("Office light")).toContain("Update available");
+    const row = [...container.querySelectorAll("li")].find((li) =>
+      li.textContent?.startsWith("Office light"),
     );
+    expect(problemLines(row?.querySelector('[role="alert"]'))).toEqual([
+      "Office light wasn't checked for an update",
+      "Zigbee ran into a problem. Try again in a moment.",
+    ]);
   });
 
   it("dims the checks a device cannot have, with why", async () => {

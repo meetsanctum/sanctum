@@ -5,7 +5,7 @@ import type {
   ProbeResult,
   Room,
 } from "@meetsanctum/app-sdk";
-import { Button, useHomeClock } from "@meetsanctum/ui-sdk";
+import { Button, Problem, useHomeClock } from "@meetsanctum/ui-sdk";
 import { CircleAlert } from "lucide-react";
 import { useState } from "react";
 
@@ -27,14 +27,14 @@ import { Section } from "./components";
 import { coreJson } from "./core-fetch";
 import {
   answeredIn,
+  firmwareReason,
   noAnswer,
-  probeProblem,
   type CheckResult,
   type Status,
 } from "./device-firmware";
 import {
   DeviceIcon,
-  deviceProblem,
+  problemReason,
   roomName,
   RoomPicker,
   updateDevice,
@@ -259,9 +259,10 @@ export function NeedsAttentionSection(props: {
       }));
       setAnnouncement(`${device.name} is connected.`);
     } catch (error) {
-      const text = probeProblem(error, appName(device));
-      found(device.id, { kind: "problem", text });
-      setAnnouncement(text);
+      const title = `${device.name}'s connection wasn't checked`;
+      const reason = firmwareReason(error, "check", appName(device));
+      found(device.id, { kind: "problem", title, reason });
+      setAnnouncement(`${title}. ${reason}`);
     }
   };
 
@@ -281,9 +282,10 @@ export function NeedsAttentionSection(props: {
       }));
       setAnnouncement(`${moved.name} is in ${room} now.`);
     } catch (error) {
-      const text = deviceProblem(error);
-      found(device.id, { kind: "problem", text });
-      setAnnouncement(text);
+      const title = `${device.name} wasn't moved`;
+      const reason = problemReason(error);
+      found(device.id, { kind: "problem", title, reason });
+      setAnnouncement(`${title}. ${reason}`);
     } finally {
       setMoving(({ [device.id]: _, ...rest }) => rest);
     }
@@ -307,9 +309,6 @@ export function NeedsAttentionSection(props: {
     }
     if (moving[row.device.id]) {
       return { text: "Saving room…", tone: "busy" };
-    }
-    if (result?.kind === "problem") {
-      return { text: result.text, tone: "problem" };
     }
     if (answers(row)) return { text: row.done!.text, tone: "done" };
     if (row.reasons.length === 0 && repairing?.id === row.device.id) {
@@ -448,6 +447,11 @@ export function NeedsAttentionSection(props: {
                     />
                   )}
                 </span>
+              )}
+              {result?.kind === "problem" && (
+                <Problem title={result.title} className="col-span-full mt-2">
+                  {result.reason}
+                </Problem>
               )}
             </li>
           );

@@ -12,7 +12,12 @@ import {
   type ProbeResult,
   type Room,
 } from "@meetsanctum/app-sdk";
-import { Button, type LiveFeed, useHomeClock } from "@meetsanctum/ui-sdk";
+import {
+  Button,
+  Problem,
+  type LiveFeed,
+  useHomeClock,
+} from "@meetsanctum/ui-sdk";
 import { Radio } from "lucide-react";
 import {
   useCallback,
@@ -34,7 +39,6 @@ import type { OnHome } from "./dashboards";
 import {
   firmwareReason,
   firmwareStatus,
-  probeProblem,
   updateButton,
   UpdateDialog,
   useMinuteClock,
@@ -57,7 +61,12 @@ import {
 import { DeviceMenu } from "./device-menu";
 import { EditDevice, keepHistory, type Editing } from "./edit-device";
 import { useAdding } from "./found-devices";
-import { deviceProblem, DeviceIcon, updateDevice } from "./device-parts";
+import {
+  DeviceIcon,
+  problemReason,
+  showAsOf,
+  updateDevice,
+} from "./device-parts";
 import { MotionSettings } from "./motion-settings";
 import { DeviceGroupList } from "./settings-device-groups";
 import {
@@ -84,6 +93,16 @@ import type { ServiceNotSetUp } from "./system-status";
 
 const compareNames = compare("en");
 const byName = (a: DeviceInfo, b: DeviceInfo) => compareNames(a.name, b.name);
+
+// The type a device was to be shown as, by its title: its own for none.
+function shownAsTitle(device: DeviceInfo, shownAs: DeviceType | null) {
+  const options = showAsOf(device)?.options ?? [];
+  return (
+    options.find((option) => option.id === shownAs)?.title ??
+    options[0]?.title ??
+    device.type
+  );
+}
 
 export function DevicesSection(props: {
   apps: AppInfo[];
@@ -302,12 +321,11 @@ export function DevicesSection(props: {
       result ? { ...rest, [id]: result } : rest,
     );
 
-  // What a device's menu could not do says so on the device's line and is
+  // What a device's menu could not do says so under the device's row and is
   // announced, as a failed check is, until the next try.
-  const failed = (device: DeviceInfo, error: unknown) => {
-    const text = deviceProblem(error);
-    found(device.id, { kind: "problem", text });
-    setAnnouncement(text);
+  const failed = (device: DeviceInfo, title: string, reason: string) => {
+    found(device.id, { kind: "problem", title, reason });
+    setAnnouncement(`${title}. ${reason}`);
   };
   const trying = (device: DeviceInfo) => {
     setAnnouncement("");
@@ -343,7 +361,14 @@ export function DevicesSection(props: {
     try {
       await saveDevice(device, changes);
     } catch (error) {
-      if (saveLatest.current.get(kind) === attempt) failed(device, error);
+      if (saveLatest.current.get(kind) === attempt)
+        failed(
+          device,
+          "roomId" in changes
+            ? `${device.name} wasn't moved`
+            : `${device.name} wasn't shown as ${shownAsTitle(device, changes.shownAs)}`,
+          problemReason(error),
+        );
     } finally {
       if (saveLatest.current.get(kind) === attempt) {
         saveLatest.current.delete(kind);
@@ -356,6 +381,7 @@ export function DevicesSection(props: {
   const attempted = (
     device: DeviceInfo,
     choice: "home" | "history",
+    title: string,
     work: Promise<unknown>,
   ) => {
     const attempt = Symbol();
@@ -364,7 +390,8 @@ export function DevicesSection(props: {
     trying(device);
     void work
       .catch((error: unknown) => {
-        if (saveLatest.current.get(kind) === attempt) failed(device, error);
+        if (saveLatest.current.get(kind) === attempt)
+          failed(device, title, problemReason(error));
       })
       .finally(() => {
         if (saveLatest.current.get(kind) === attempt) {
@@ -471,9 +498,11 @@ export function DevicesSection(props: {
           : `${device.name} is up to date.`,
       );
     } catch (error) {
-      const text = `Couldn't check for an update. ${firmwareReason(error, "check", appName(device))}`;
-      found(device.id, { kind: "problem", text });
-      setAnnouncement(text);
+      failed(
+        device,
+        `${device.name} wasn't checked for an update`,
+        firmwareReason(error, "check", appName(device)),
+      );
     }
   };
 
@@ -491,9 +520,11 @@ export function DevicesSection(props: {
           : `${device.name} is connected.`,
       );
     } catch (error) {
-      const text = probeProblem(error, appName(device));
-      found(device.id, { kind: "problem", text });
-      setAnnouncement(text);
+      failed(
+        device,
+        `${device.name}'s connection wasn't checked`,
+        firmwareReason(error, "check", appName(device)),
+      );
     }
   };
 
@@ -503,9 +534,11 @@ export function DevicesSection(props: {
       await requestFirmware(device, "stop");
       setAnnouncement(`${device.name}'s update is stopped.`);
     } catch (error) {
-      const text = `Couldn't stop the update. ${firmwareReason(error, "stop", appName(device))}`;
-      found(device.id, { kind: "problem", text });
-      setAnnouncement(text);
+      failed(
+        device,
+        `${device.name}'s update didn't stop`,
+        firmwareReason(error, "stop", appName(device)),
+      );
     }
   };
 
@@ -590,8 +623,12 @@ export function DevicesSection(props: {
                 const hasHistory = device.capabilities.some(
                   (capability) => historyFields[capability.kind].length > 0,
                 );
+                const result = results[device.id];
                 return (
-                  <li key={device.id} className="flex items-center gap-3">
+                  <li
+                    key={device.id}
+                    className="flex flex-wrap items-center gap-3"
+                  >
                     <DeviceIcon device={device} />
                     <DeviceLine
                       device={device}
@@ -635,6 +672,9 @@ export function DevicesSection(props: {
                           device,
                           "home",
                           on
+                            ? `${device.name} wasn't added to ${props.home.name}`
+                            : `${device.name} wasn't taken off ${props.home.name}`,
+                          on
                             ? props.home.add(device.id)
                             : props.home.remove(device.id),
                         )
@@ -643,6 +683,7 @@ export function DevicesSection(props: {
                         attempted(
                           device,
                           "history",
+                          `${device.name}'s history still isn't kept`,
                           keepHistory(device.id, true).then(() =>
                             keepChanged(device.id, true),
                           ),
@@ -659,6 +700,11 @@ export function DevicesSection(props: {
                       onStop={() => void stop(device)}
                       onRepair={() => setRepairing(device)}
                     />
+                    {result?.kind === "problem" && (
+                      <Problem title={result.title} className="basis-full">
+                        {result.reason}
+                      </Problem>
+                    )}
                   </li>
                 );
               })}

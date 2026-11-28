@@ -4,8 +4,9 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { coreJson } from "../src/core-fetch";
+import { CoreError, coreJson } from "../src/core-fetch";
 import { NeedsAttentionSection } from "../src/settings-attention";
+import { problemLines } from "./problem-lines";
 
 // Settings' Needs attention: every device that needs someone, the most
 // pressing first, each with its fix in its row, and a row fixed from here kept
@@ -211,6 +212,24 @@ describe("Needs attention", () => {
     await show([{ ...heater, roomId: null }]);
     expect(rows()).toEqual([
       "Hall heaterOffline: check it's switched on and in range · No room yetChoose a room",
+    ]);
+  });
+
+  it("says under the row when its connection couldn't be checked", async () => {
+    answer = (path) => {
+      if (path === "/api/devices/probe") throw new CoreError(504, "timeout");
+      return {} as never;
+    };
+    await show([lamp]);
+
+    await act(async () =>
+      buttonIn(rowOf("Office lamp"), "Check connection").click(),
+    );
+    expect(
+      problemLines(rowOf("Office lamp").querySelector('[role="alert"]')),
+    ).toEqual([
+      "Office lamp's connection wasn't checked",
+      "Zigbee didn't answer in time. Try again in a moment.",
     ]);
   });
 

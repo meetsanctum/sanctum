@@ -214,16 +214,15 @@ describe.each(["Settings", "Add devices"])("saving Show as in %s", (where) => {
         ? container.querySelector("li")!
         : document.querySelector("[role=dialog]")!
       ).textContent;
-    // Settings still says it in one line; Add devices in a notice.
+    // A notice in both: under the device's row in Settings, in the dialog
+    // while adding.
     const problem =
-      where === "Settings"
-        ? "Can't reach Sanctum. Try again."
-        : "Sanctum didn't answer. Check that it's on, then try again.";
+      "Sanctum didn't answer. Check that it's on, then try again.";
     expect(said()).toContain(problem);
     expect(container.textContent).not.toContain("Hall door");
     if (where === "Settings") {
       expect(container.querySelector("[role=status]")?.textContent).toBe(
-        "Can't reach Sanctum. Try again.",
+        `Hall contact sensor wasn't shown as Door. ${problem}`,
       );
     }
 
