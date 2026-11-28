@@ -5,8 +5,8 @@ import { stacked } from "../stack.js";
 // it turns what a smart speaker heard into words, knowing only the sentences
 // the core teaches it, and answers from its saved grammar as it starts. It
 // speaks Wyoming over TCP and keeps its models, grammar and last lesson in a
-// data volume of its own, downloading a language's model the first time it
-// is taught one.
+// data volume of its own, downloading a model the first time a lesson names
+// it.
 //
 // The core reaches it on the `sanctum` network, as it reaches Piper, over
 // which it downloads models too. Teaching it needs a token the manager makes
@@ -14,7 +14,7 @@ import { stacked } from "../stack.js";
 // can change what it hears.
 
 export const speechToPhraseImage =
-  "ghcr.io/meetsanctum/sanctum-speech-to-phrase:2.2.0";
+  "ghcr.io/meetsanctum/sanctum-speech-to-phrase:2.3.0";
 const port = 10300;
 export const speechToPhraseUrl = `tcp://${stacked("sanctum-speech-to-phrase")}:${port}`;
 export const speechToPhraseData = stacked("sanctum-speech-to-phrase-data");
