@@ -17,6 +17,16 @@ import {
 } from "./add-devices-support";
 import { office, zigbee } from "./settings-devices-fixtures";
 
+// The first page's words with no way to add devices: its heading and line.
+const emptyWords = () =>
+  [...page().querySelectorAll("[role=status] h3, [role=status] p")].map(
+    (each) => each.textContent,
+  );
+const openAppsButton = () =>
+  [...page().querySelectorAll("button")].find(
+    (button) => button.textContent === "Open Apps",
+  );
+
 describe("Add devices, choosing what to add", () => {
   it("asks what you are adding, with what was found and each radio", async () => {
     await show();
@@ -91,18 +101,33 @@ describe("Add devices, choosing what to add", () => {
       "ZigbeePlug in a Zigbee adapter to add Zigbee devices.Not set upStart",
     );
     expect(card.disabled).toBe(true);
-    expect(page().querySelector("[role=alert]")).toBeNull();
+    expect(emptyWords()).toEqual([]);
 
     await render();
-    expect(page().querySelector("[role=alert]")?.textContent).toBe(
-      "No app that adds devices is running.",
-    );
+    expect(emptyWords()).toEqual([
+      "No app that adds devices is running",
+      "Zigbee is starting. It shows here once it's running.",
+    ]);
     expect(page().textContent).not.toContain("Plug in a Zigbee adapter");
   });
 
-  it.each(["off", "paused", "failed", "stopped", "waiting"] as const)(
-    "does not suggest an adapter when the app is %s for a reason of the core's",
-    async (state) => {
+  it.each([
+    ["off", "Zigbee is off. Turn it on in Apps.", true],
+    ["paused", "Zigbee is paused. Start it again in Apps.", true],
+    [
+      "failed",
+      "Zigbee stopped after 5 failures in 10 minutes. Start it again in Apps.",
+      true,
+    ],
+    [
+      "stopped",
+      "Zigbee isn't running. It starts again when Sanctum restarts.",
+      false,
+    ],
+    ["waiting", "Zigbee is starting. It shows here once it's running.", false],
+  ] as const)(
+    "says Zigbee is %s, without suggesting an adapter, when the core's reason stops it",
+    async (state, line, opensApps) => {
       core.adding = { ...core.adding, drivers: [], found: [] };
       await act(async () =>
         root.render(
@@ -131,16 +156,97 @@ describe("Add devices, choosing what to add", () => {
             ]}
             live={live}
             onChanged={() => {}}
+            onOpenApps={() => undefined}
           />,
         ),
       );
 
-      expect(page().querySelector("[role=alert]")?.textContent).toBe(
-        "No app that adds devices is running.",
-      );
+      expect(emptyWords()).toEqual([
+        "No app that adds devices is running",
+        line,
+      ]);
+      expect(Boolean(openAppsButton())).toBe(opensApps);
       expect(page().textContent).not.toContain("Plug in a Zigbee adapter");
     },
   );
+
+  it("names each app that adds devices and isn't running, then opens Apps once closed", async () => {
+    core.adding = { ...core.adding, drivers: [], found: [] };
+    const onOpenChange = vi.fn();
+    const onOpenApps = vi.fn(() =>
+      expect(onOpenChange).toHaveBeenCalledWith(false),
+    );
+    await act(async () =>
+      root.render(
+        <AddDevices
+          open
+          onOpenChange={onOpenChange}
+          devices={[]}
+          rooms={[office]}
+          apps={[
+            { ...zigbee, state: "off" },
+            {
+              ...zigbee,
+              id: "sanctum.esphome",
+              name: "ESPHome",
+              state: "failed",
+            },
+            {
+              ...zigbee,
+              id: "sanctum.ollama",
+              name: "Ollama",
+              permissions: [],
+              state: "off",
+            },
+            {
+              ...zigbee,
+              id: "sanctum.apple-home-devices",
+              name: "Apple Home Devices",
+              state: "starting",
+            },
+          ]}
+          adding={core.adding}
+          live={live}
+          onChanged={() => {}}
+          onOpenApps={onOpenApps}
+        />,
+      ),
+    );
+
+    expect(emptyWords()).toEqual([
+      "No app that adds devices is running",
+      "Zigbee is off. ESPHome stopped after 5 failures in 10 minutes. Apple Home Devices is starting. Start Zigbee and ESPHome again in Apps.",
+    ]);
+    await act(async () => openAppsButton()!.click());
+    expect(onOpenApps).toHaveBeenCalledOnce();
+  });
+
+  it("says the home has no app that adds devices, and opens Apps to add one", async () => {
+    core.adding = { ...core.adding, drivers: [], found: [] };
+    const onOpenApps = vi.fn();
+    await act(async () =>
+      root.render(
+        <AddDevices
+          open
+          onOpenChange={() => undefined}
+          devices={[]}
+          rooms={[office]}
+          apps={[]}
+          adding={core.adding}
+          live={live}
+          onChanged={() => {}}
+          onOpenApps={onOpenApps}
+        />,
+      ),
+    );
+
+    expect(emptyWords()).toEqual([
+      "No app in this home adds devices yet",
+      "Add one in Apps, such as Zigbee or ESPHome.",
+    ]);
+    await act(async () => openAppsButton()!.click());
+    expect(onOpenApps).toHaveBeenCalledOnce();
+  });
 
   it("offers a radio once its app starts letting devices join", async () => {
     core.adding = { ...core.adding, drivers: [] };

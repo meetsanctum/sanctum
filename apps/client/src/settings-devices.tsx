@@ -111,6 +111,8 @@ export function DevicesSection(props: {
   group?: string;
   // Opens a group's page from the list.
   onOpenGroup?: (group: string) => void;
+  // Opens Apps, which Add devices sends to when no app adds devices.
+  onOpenApps?: () => void;
   // The devices the shell already has, which the page shows until its own
   // read answers, so it never opens blank.
   known?: readonly DeviceInfo[];
@@ -754,6 +756,7 @@ export function DevicesSection(props: {
           onRemoved={(id) =>
             update((current) => current.filter((each) => each.id !== id))
           }
+          onOpenApps={props.onOpenApps}
         />
       </Section>
       <AddFoundDialog

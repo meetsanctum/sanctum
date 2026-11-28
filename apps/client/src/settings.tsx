@@ -217,6 +217,7 @@ export function SettingsPage(props: {
           // The setup guide's step, or a page that opened Add devices.
           adding={start === "add-devices" || props.params.add === "true"}
           notSetUp={props.status?.notSetUp}
+          onOpenApps={() => props.open(appsSettingsPage)}
           page={back}
           known={props.devices.devices}
           knownRooms={props.devices.places?.rooms}
@@ -232,6 +233,7 @@ export function SettingsPage(props: {
           live={props.live}
           home={props.home}
           notSetUp={props.status?.notSetUp}
+          onOpenApps={() => props.open(appsSettingsPage)}
           group={group}
           known={props.devices.devices}
           knownRooms={props.devices.places?.rooms}

@@ -100,6 +100,8 @@ export function AddDevices(props: {
   onChanged: (device: DeviceInfo) => void;
   // A device removed here, from a card Sanctum can't use.
   onRemoved?: (id: string) => void;
+  // Opens Apps, once Add devices has closed.
+  onOpenApps?: () => void;
 }) {
   const host = useOverlayHost();
   const [page, setPage] = useState<Page>({ kind: "choose" });
@@ -290,18 +292,21 @@ export function AddDevices(props: {
     }
   };
 
+  // Whether it closed: not while stopping devices joining failed.
   const dismiss = async () => {
-    if (isDismissing.current) return;
+    if (isDismissing.current) return false;
     if (stopFailed || !needsClose.current) {
       props.onOpenChange(false);
-      return;
+      return true;
     }
     isDismissing.current = true;
     const current = session.current;
     setProblem(undefined);
     try {
       await close();
-      if (current === session.current) props.onOpenChange(false);
+      if (current !== session.current) return false;
+      props.onOpenChange(false);
+      return true;
     } catch (error) {
       if (current === session.current) {
         setStopFailed(true);
@@ -313,9 +318,15 @@ export function AddDevices(props: {
               : problemReason(error),
         });
       }
+      return false;
     } finally {
       if (current === session.current) isDismissing.current = false;
     }
+  };
+
+  // Apps is where an app that adds devices is added or started.
+  const openApps = async () => {
+    if (await dismiss()) props.onOpenApps?.();
   };
 
   // Each opening starts on the choice; closing stops devices joining.
@@ -604,7 +615,12 @@ export function AddDevices(props: {
           className="mx-auto flex w-full max-w-245 min-w-0 flex-1 flex-col gap-6 ps-[calc(24px+env(safe-area-inset-left))] pe-[calc(24px+env(safe-area-inset-right))] pt-4 pb-[calc(32px+env(safe-area-inset-bottom))]"
         >
           {page.kind === "choose" && (
-            <ChoosePage ways={ways} onChoose={choose} />
+            <ChoosePage
+              ways={ways}
+              apps={props.apps}
+              onChoose={choose}
+              onOpenApps={props.onOpenApps && (() => void openApps())}
+            />
           )}
           {(page.kind === "found" || pendingAdds.size > 0) && (
             // Keep pending adds alive across Back, so returning cannot add

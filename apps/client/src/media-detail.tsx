@@ -646,7 +646,11 @@ export function MicrophonesToggle(props: {
   onMute: (muted: boolean) => void;
 }) {
   const { muted } = props;
-  const [announcement, setAnnouncement] = useState(0);
+  // Each failure is a new element, so the same words are announced again.
+  const [announcement, setAnnouncement] = useState<{
+    count: number;
+    words: string;
+  }>();
   return (
     <>
       <Toggle
@@ -654,14 +658,21 @@ export function MicrophonesToggle(props: {
         pressed={muted}
         disabled={props.disabled}
         failures={props.failures}
-        onFailed={() => setAnnouncement((count) => count + 1)}
+        onFailed={() =>
+          // It still shows what the speaker reported, so the change that
+          // didn't go through is the other way.
+          setAnnouncement((before) => ({
+            count: (before?.count ?? 0) + 1,
+            words: `${props.name}'s microphones weren't ${muted ? "unmuted" : "muted"}.`,
+          }))
+        }
         onClick={() => props.onMute(!muted)}
       >
         {muted ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
       </Toggle>
       <span role="alert" className="sr-only">
-        {announcement > 0 && (
-          <span key={announcement}>Couldn't change the microphone mute.</span>
+        {announcement && (
+          <span key={announcement.count}>{announcement.words}</span>
         )}
       </span>
     </>

@@ -443,11 +443,21 @@ describe("microphone mute in device detail", () => {
       });
       const firstAnnouncement = alert().firstElementChild;
       expect(firstAnnouncement?.textContent).toBe(
-        "Couldn't change the microphone mute.",
+        "Speaker's microphones weren't unmuted.",
       );
       await act(async () => button.click());
       expect(alert().firstElementChild).not.toBe(firstAnnouncement);
       expect(animate).toHaveBeenCalledTimes(4);
+    });
+
+    it("announces a refused mute as not muted", async () => {
+      await act(async () => publish(audio));
+      vi.mocked(coreJson).mockRejectedValue(new Error("conflict"));
+      const button = microphonesButton()!;
+      expect(button.getAttribute("aria-pressed")).toBe("false");
+      await act(async () => button.click());
+
+      expect(alert().textContent).toBe("Speaker's microphones weren't muted.");
     });
 
     it("shows a live conflict once for an accepted command from this client", async () => {
@@ -469,7 +479,9 @@ describe("microphone mute in device detail", () => {
 
       await act(async () => publish(conflict));
       expect(button.disabled).toBe(false);
-      expect(alert().textContent).toBe("Couldn't change the microphone mute.");
+      expect(alert().textContent).toBe(
+        "Speaker's microphones weren't unmuted.",
+      );
       await act(async () => publish(conflict));
       expect(animate).toHaveBeenCalledTimes(2);
     });
