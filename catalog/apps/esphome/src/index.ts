@@ -58,7 +58,7 @@ export function createEsphomeApp(options: DriverOptions = {}) {
     // streams its microphone listens: its requests go to the core, which
     // takes or declines each, and the driver shows the core's steps on it.
     // 0.11.1: a run closes once the speaker's player has played its reply.
-    version: "0.11.1",
+    version: "0.11.2",
     core: "^2.0.0",
     summary:
       "Brings your ESPHome lights, plugs, sensors, buttons and speakers into your home.",
@@ -169,6 +169,8 @@ export function createEsphomeApp(options: DriverOptions = {}) {
           },
         },
       },
+      // Only a device with encryption asks anything as it's added.
+      addHelp: "It's encrypted, so adding it takes its key.",
       refusals: {
         notWaiting:
           "It stopped waiting for a key. Turn it off and on again, then add it.",

@@ -165,6 +165,7 @@ export default defineApp({
       },
     },
     addLater: ["firstCode", "secondCode"],
+    addHelp: "Pairing takes two codes from the TV, one after the other.",
     problems: {
       pairingLost: {
         words: "Its pairing was removed",

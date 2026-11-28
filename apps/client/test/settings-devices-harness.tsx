@@ -1,4 +1,4 @@
-import type { DeviceInfo, PairingInfo } from "@meetsanctum/app-sdk";
+import type { AppInfo, DeviceInfo, PairingInfo } from "@meetsanctum/app-sdk";
 import type { Me } from "@meetsanctum/auth-protocol";
 import { createLiveFeed } from "@meetsanctum/ui-sdk";
 import { act } from "react";
@@ -108,15 +108,21 @@ afterEach(async () => {
 });
 
 // A category's page of Settings → Devices, or the list without one.
-export async function show(me: Me, group: string | null = "lights") {
+export async function show(
+  me: Me,
+  group: string | null = "lights",
+  open: (page: string, params?: Record<string, string>) => void = () =>
+    undefined,
+  apps: AppInfo[] = [zigbee],
+) {
   await act(async () =>
     root.render(
       <SettingsPage
         page={group ? "device-group" : "devices"}
         params={group ? { id: group } : {}}
-        open={() => undefined}
+        open={open}
         back={() => undefined}
-        apps={[zigbee]}
+        apps={apps}
         me={me}
         core={{ state: "online", version: "1.2.3" } as never}
         live={live}

@@ -102,6 +102,8 @@ describe("a driver's problems", () => {
         repair,
       },
     ],
+    ["why adding asks, left empty", { addHelp: "  " }],
+    ["why adding asks, over 300 characters", { addHelp: "x".repeat(301) }],
   ])("refuses %s", (_what, driver) => {
     expect(() => assertDriverProblems(driver as never)).toThrow();
     expect(() => example(driver as never)).toThrow();

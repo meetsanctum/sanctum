@@ -49,6 +49,7 @@ describe("Add devices navigation while requests finish", () => {
           type: null,
           asks: [],
           later: [],
+          help: null,
           refusals: {},
         },
       ],

@@ -29,6 +29,7 @@ const found: PairingInfo = {
       type: null,
       asks: [],
       later: [],
+      help: null,
       refusals: {},
     },
   ],
