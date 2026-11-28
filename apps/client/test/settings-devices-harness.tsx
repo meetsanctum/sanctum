@@ -114,7 +114,7 @@ export async function show(
   open: (page: string, params?: Record<string, string>) => void = () =>
     undefined,
   apps: AppInfo[] = [zigbee],
-  options?: Partial<Pick<Parameters<typeof SettingsPage>[0], "appsLoading">>,
+  options?: Pick<Parameters<typeof SettingsPage>[0], "appsStatus">,
 ) {
   await act(async () =>
     root.render(

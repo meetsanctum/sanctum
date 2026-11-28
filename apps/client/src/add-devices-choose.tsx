@@ -17,6 +17,7 @@ import {
   waitingTitle,
 } from "./app-state";
 import { productName } from "./brand";
+import type { InstalledAppsStatus } from "./installed-apps";
 
 // Add devices' first page: what are you adding? A card for each way the home
 // can add devices, side by side: the devices drivers found, with how many,
@@ -44,7 +45,7 @@ const heading =
 export function ChoosePage(props: {
   ways: readonly Way[];
   apps: readonly AppInfo[];
-  appsLoading?: boolean;
+  appsStatus?: InstalledAppsStatus;
   onChoose: (way: Way, button: HTMLButtonElement) => void;
   // Opens Apps, where an app that adds devices is added or started.
   onOpenApps?: () => void;
@@ -52,8 +53,11 @@ export function ChoosePage(props: {
   if (props.ways.length === 0) {
     // Until the home's apps are known it can't say which, so it says
     // nothing rather than that there are none.
-    if (props.appsLoading) return null;
-    const words = noWayWords(props.apps);
+    if (props.appsStatus === "loading") return null;
+    const words =
+      props.appsStatus === "failed"
+        ? { title: "Couldn't load installed apps", needsSomeone: true }
+        : noWayWords(props.apps);
     return (
       <div className="flex flex-col items-center gap-8 pt-[max(2rem,8vh)] text-center">
         <div role="status" className="flex flex-col items-center gap-3">
@@ -265,7 +269,7 @@ function stateWords(app: AppInfo) {
     case "stopped":
       return `${app.name} isn't running. It starts again when ${productName} restarts.`;
     case "waiting":
-      return `${waitingTitle(app)}.`;
+      return `${waitingTitle(app, `${app.name} is starting`)}.`;
     default:
       return `${startingTitle(app)}.`;
   }

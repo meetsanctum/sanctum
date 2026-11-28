@@ -47,16 +47,20 @@ describe("Settings → Add devices", () => {
     },
   );
 
-  it("waits for the installed apps before suggesting an app to add", async () => {
+  it("waits for installed apps and offers Open Apps if the list fails to load", async () => {
     setPairing({ ...pairing, drivers: [] });
-    await show(admin, null, undefined, [], { appsLoading: true });
+    await show(admin, null, undefined, [], { appsStatus: "loading" });
     await act(async () => button("Add devices").click());
     const heading = () => document.querySelector("[role=dialog] h3");
 
     expect(heading()).toBeNull();
     expect(button("Open Apps")).toBeUndefined();
 
-    await show(admin, null, undefined, []);
+    await show(admin, null, undefined, [], { appsStatus: "failed" });
+    expect(heading()?.textContent).toBe("Couldn't load installed apps");
+    expect(button("Open Apps")).toBeDefined();
+
+    await show(admin, null, undefined, [], { appsStatus: "loaded" });
     expect(heading()?.textContent).toBe("No app in this home adds devices yet");
     expect(button("Open Apps")).toBeDefined();
   });

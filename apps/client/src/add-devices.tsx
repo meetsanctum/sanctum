@@ -31,6 +31,7 @@ import { productName } from "./brand";
 import { CoreError, coreJson } from "./core-fetch";
 import { problemReason, updateDevice } from "./device-parts";
 import { EditDevice, type Editing } from "./edit-device";
+import type { InstalledAppsStatus } from "./installed-apps";
 import { Overlay } from "./overlay";
 import { useOverlayHost } from "./overlay-host";
 import {
@@ -91,7 +92,7 @@ export function AddDevices(props: {
   devices: readonly DeviceInfo[];
   rooms: readonly Room[];
   apps: readonly AppInfo[];
-  appsLoading?: boolean;
+  appsStatus?: InstalledAppsStatus;
   // Adding devices as the core last said it: what drivers found, and which
   // let devices join or find them.
   adding?: PairingInfo;
@@ -619,7 +620,7 @@ export function AddDevices(props: {
             <ChoosePage
               ways={ways}
               apps={props.apps}
-              appsLoading={props.appsLoading}
+              appsStatus={props.appsStatus}
               onChoose={choose}
               onOpenApps={props.onOpenApps && (() => void openApps())}
             />

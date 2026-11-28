@@ -62,7 +62,10 @@ describe("Add devices, choosing what to add", () => {
   it("says what to plug in where the home never had a Zigbee adapter, and otherwise that nothing adds devices", async () => {
     // No app lets devices join: Zigbee waits for its adapter.
     core.adding = { ...core.adding, drivers: [], found: [] };
-    const render = (notSetUp?: Parameters<typeof AddDevices>[0]["notSetUp"]) =>
+    const render = (
+      notSetUp?: Parameters<typeof AddDevices>[0]["notSetUp"],
+      waitingFor = "Waiting for Zigbee2MQTT",
+    ) =>
       act(async () =>
         root.render(
           <AddDevices
@@ -76,7 +79,7 @@ describe("Add devices, choosing what to add", () => {
                 state: "waiting",
                 run: {
                   since: "2026-10-29T12:00:00.000Z",
-                  waitingFor: "Waiting for Zigbee2MQTT",
+                  waitingFor,
                   ownWait: true,
                 },
               },
@@ -110,6 +113,12 @@ describe("Add devices, choosing what to add", () => {
       "Zigbee is waiting for Zigbee2MQTT. It shows here once it's running.",
     ]);
     expect(page().textContent).not.toContain("Plug in a Zigbee adapter");
+
+    await render(undefined, "Its adapter is busy");
+    expect(emptyWords()).toEqual([
+      "No app that adds devices is running",
+      "Zigbee is starting. It shows here once it's running.",
+    ]);
   });
 
   it.each([

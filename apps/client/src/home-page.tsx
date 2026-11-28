@@ -21,6 +21,7 @@ import { AppFrame } from "./frames/app-frame";
 import { HomeRooms } from "./home-dashboard";
 import { useHomeDevices } from "./home-devices";
 import { HomeWidgets, type ShownCard } from "./home-widgets";
+import type { InstalledAppsStatus } from "./installed-apps";
 import { lazyPage } from "./lazy-page";
 import {
   CategoryPage,
@@ -79,7 +80,7 @@ type HomePageProps = {
   settingsOf: (app: string) => () => void;
   settings: ReturnType<typeof useSettingsNavigation>;
   listed: ListedApp[];
-  appsLoaded: boolean;
+  appsStatus: InstalledAppsStatus;
   appsWaiting: boolean;
   installed: AppInfo[];
   pins: string[] | undefined;
@@ -150,7 +151,7 @@ function HomePageWithDevices({
   settingsOf,
   settings,
   installed,
-  appsLoaded,
+  appsStatus,
   appChanged,
   appAdded,
   live,
@@ -214,7 +215,7 @@ function HomePageWithDevices({
             back={back}
             backTo={settings.backTo}
             apps={installed}
-            appsLoading={!appsLoaded}
+            appsStatus={appsStatus}
             onAppChanged={appChanged}
             onAppAdded={appAdded}
             onOpenApp={(appId) =>

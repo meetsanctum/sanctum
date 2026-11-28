@@ -73,11 +73,11 @@ export const waitingWords = (app: AppInfo) =>
 export const lowerFirst = (text: string) =>
   `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 
-export function waitingTitle(app: AppInfo) {
+export function waitingTitle(app: AppInfo, fallback?: string) {
   const words = waitingWords(app);
   return /^waiting /i.test(words)
     ? `${app.name} is ${lowerFirst(words)}`
-    : `${app.name}: ${words}`;
+    : (fallback ?? `${app.name}: ${words}`);
 }
 
 export const startingTitle = (app: AppInfo) =>
