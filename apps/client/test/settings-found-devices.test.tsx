@@ -723,23 +723,6 @@ describe("Devices found on a category's page", () => {
     ).toEqual(["Cancel"]);
   });
 
-  it("tries again when the app is busy", async () => {
-    withFound(found("kitchen-bulb"));
-    answerAdding(
-      vi
-        .fn()
-        .mockRejectedValueOnce(new CoreError(503, "busy"))
-        .mockResolvedValueOnce({ added: light("bulb", "kitchen-bulb") }),
-    );
-    await show(admin);
-
-    await pressAdd("kitchen-bulb");
-    expect(dialog()!.textContent).toContain("Zigbee is busy.");
-    expect(button("Open Zigbee")).toBeUndefined();
-    await act(async () => button("Try again").click());
-    expect(dialog()!.querySelector("h2")?.textContent).toBe("Added to Lights");
-  });
-
   it("says why it couldn't add one, and tries again", async () => {
     withFound(found("kitchen-bulb"));
     let tries = 0;

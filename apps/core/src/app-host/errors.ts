@@ -18,8 +18,6 @@ const statuses = {
   // The app, or a device's driver app, is not running: paused or stopped. Or
   // the core can't say yet, as which apps the home has before they install.
   unavailable: 503,
-  // The app is connected but has as many calls under way as it can take.
-  busy: 503,
   timeout: 504,
 } as const;
 

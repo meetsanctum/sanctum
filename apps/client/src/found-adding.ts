@@ -49,8 +49,6 @@ function addProblem(error: unknown, appName: string | null) {
     switch (error.code) {
       case "unavailable":
         return `${appName ?? "Its app"} isn't running, so it can't add it now.`;
-      case "busy":
-        return `${appName ?? "Its app"} is busy. Try again in a moment.`;
       case "timeout":
         return `${appName ?? "Its app"} didn't answer in time. Try again in a moment.`;
       case "not_found":
