@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -77,7 +77,11 @@ export function screenSources(): string[] {
     ...sourcesUnder("packages/ui-sdk/src"),
     ...readdirSync(join(root, catalog), { withFileTypes: true })
       .filter((app) => app.isDirectory())
-      .flatMap((app) => [...appSources(`${catalog}/${app.name}/src`)]),
+      .map((app) => `${catalog}/${app.name}/src`)
+      .filter((dir) =>
+        statSync(join(root, dir), { throwIfNoEntry: false })?.isDirectory(),
+      )
+      .flatMap((dir) => [...appSources(dir)]),
   ]
     .filter((path) => !isWordsModule(path))
     .sort();

@@ -1,6 +1,11 @@
 import type { Language } from "@meetsanctum/app-sdk/languages";
 import type { Words } from "@meetsanctum/app-sdk/words";
-import { createContext, useContext, type ReactNode } from "react";
+import {
+  createContext,
+  isValidElement,
+  useContext,
+  type ReactNode,
+} from "react";
 
 // The selected language for the shell and app pages. The shell provides
 // it around itself and sends it to the frame runtime. Outside either,
@@ -133,6 +138,7 @@ function pseudoWords<T>(words: T): Words<T> {
     } as Words<T>;
   }
   if (typeof words !== "object" || words === null) return words as Words<T>;
+  if (isValidElement(words)) return words as Words<T>;
   const made = pseudoOf.get(words);
   if (made) return made as Words<T>;
 

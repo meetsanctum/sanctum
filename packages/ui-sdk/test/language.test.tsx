@@ -132,6 +132,29 @@ it("preserves non-copy objects in the pseudo-language", () => {
   ).toBe("<time>0</time>");
 });
 
+it("preserves React elements returned by formatters in the pseudo-language", () => {
+  const table = {
+    en: {
+      caption: (room: string) => (
+        <>
+          Lights in <b>{room}</b>
+        </>
+      ),
+    },
+  };
+  function Caption() {
+    const { words } = useWords(table);
+    return <p>{words.caption("Office")}</p>;
+  }
+  expect(
+    renderToStaticMarkup(
+      <LanguageProvider language="en" pseudo>
+        <Caption />
+      </LanguageProvider>,
+    ),
+  ).toBe("<p>Lights in <b>Office</b></p>");
+});
+
 function EnglishOnly() {
   const { language, words } = useWords({ en: lights });
   return <p lang={language}>{words.title}</p>;
