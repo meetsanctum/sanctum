@@ -246,6 +246,7 @@ export function createPlaces(
       timeZone: clockOf(row).timeZone,
       temperatureUnit: row?.temperatureUnit ?? "celsius",
       hourCycle: row?.hourCycle ?? "24h",
+      language: row?.language ?? "en",
     };
   }
 
@@ -403,6 +404,7 @@ export function createPlaces(
 
   function setLanguage(by: ActivityAuthor, language: Language) {
     if (homeInfo().language === language) return;
+    const before = list();
     db.transaction(() => {
       const set = { language, updatedAt: now() };
       db.insert(home)
@@ -412,6 +414,8 @@ export function createPlaces(
       recordLanguage(by, language);
     });
     options.onLanguageChange?.(language);
+    // Clients follow the home's language as they follow the rest of it.
+    options.onChange?.({ before, after: list() });
   }
 
   return {

@@ -91,6 +91,7 @@ export function placesSnapshot(): Places {
       timeZone: "UTC",
       temperatureUnit: "celsius",
       hourCycle: "24h",
+      language: "en",
     },
     rooms: homeData.rooms,
     floors: [],

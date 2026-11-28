@@ -6,6 +6,7 @@ import type {
   TemperatureUnit,
 } from "@meetsanctum/app-sdk";
 import type { HourCycle } from "@meetsanctum/app-sdk/clock";
+import type { Language } from "@meetsanctum/app-sdk/languages";
 
 import type { PageParams } from "../app-ui";
 
@@ -33,6 +34,8 @@ export type FrameContext = {
   timeZone: string | null;
   /** How the home writes a time of day; a shell that doesn't say counts 24 hours. */
   hourCycle?: HourCycle | null;
+  /** The language the shell's screens are in; a shell that doesn't say, English. */
+  language?: Language;
 };
 
 /** The operations a page may ask for: each of AppClient's, by name. */

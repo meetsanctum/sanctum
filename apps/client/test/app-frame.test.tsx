@@ -205,6 +205,7 @@ describe("an app's page in its frame", () => {
             temperatureUnit: null,
             timeZone: null,
             hourCycle: null,
+            language: "en",
           },
         }),
       );
@@ -221,6 +222,7 @@ describe("an app's page in its frame", () => {
             temperatureUnit: null,
             timeZone: null,
             hourCycle: null,
+            language: "en",
           },
         }),
       );

@@ -39,6 +39,7 @@ describe("places", () => {
         timeZone: "UTC",
         temperatureUnit: "celsius",
         hourCycle: "24h",
+        language: "en",
       },
       floors: [],
       rooms: [],
@@ -75,6 +76,7 @@ describe("places", () => {
         timeZone: "UTC",
         temperatureUnit: "celsius",
         hourCycle: "24h",
+        language: "en",
       },
       floors: [
         { id: ground.id, name: "Ground floor", level: 0 },
@@ -242,6 +244,32 @@ describe("places", () => {
           type: "places",
           places: expect.objectContaining({
             rooms: [expect.objectContaining({ name: "Kitchen" })],
+          }),
+        },
+      ]),
+    );
+    live.socket.terminate();
+  });
+
+  it("tell live clients the home's language when it changes", async () => {
+    const { core } = await home();
+    const kitchen = sharedClient(core);
+    const live = await openLive(core, kitchen.token);
+
+    const set = await post(
+      core,
+      "/api/places/home/update",
+      { language: "de" },
+      { token: kitchen.token },
+    );
+    expect(set.statusCode).toBe(200);
+
+    await vi.waitFor(() =>
+      expect(live.messages).toEqual([
+        {
+          type: "places",
+          places: expect.objectContaining({
+            home: expect.objectContaining({ language: "de" }),
           }),
         },
       ]),

@@ -36,6 +36,7 @@ const home = {
   timeZone: "UTC",
   temperatureUnit: "celsius",
   hourCycle: "24h",
+  language: "en",
 } as const;
 
 describe("a floor's line and order", () => {

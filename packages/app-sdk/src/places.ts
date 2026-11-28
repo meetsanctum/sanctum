@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { isTimeZone, type HourCycle } from "./clock.js";
+import type { Language } from "./languages.js";
 
 // Places: the home and its floors, rooms and zones, which the core keeps for
 // every app. Apps refer to them by id and read them with ctx.places.list()
@@ -51,14 +52,16 @@ export type Places = {
    * The home's name; the time zone its days run in: the one someone set,
    * or the host's while there is none, as the core's own times use; the
    * unit it shows temperatures in, Celsius until someone changes it; and
-   * whether it writes times in 24 hours or 12, 24 until someone changes it.
-   * It stands apart from where the home is, which needs `places.location`.
+   * whether it writes times in 24 hours or 12, 24 until someone changes it;
+   * and its language, English until someone changes it. It stands apart
+   * from where the home is, which needs `places.location`.
    */
   home: {
     name: string;
     timeZone: string;
     temperatureUnit: TemperatureUnit;
     hourCycle: HourCycle;
+    language: Language;
   };
   floors: Floor[];
   rooms: Room[];

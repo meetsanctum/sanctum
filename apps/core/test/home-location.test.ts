@@ -230,6 +230,7 @@ describe("the home's location", () => {
       timeZone: "Europe/Zurich",
       temperatureUnit: "celsius",
       hourCycle: "24h",
+      language: "en",
     });
   });
 

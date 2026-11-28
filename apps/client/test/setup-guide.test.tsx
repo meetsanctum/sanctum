@@ -29,6 +29,7 @@ const placesWith = (rooms: Places["rooms"]): Places => ({
     timeZone: "Europe/Zurich",
     temperatureUnit: "celsius",
     hourCycle: "24h",
+    language: "en",
   },
   floors: [],
   zones: [],
