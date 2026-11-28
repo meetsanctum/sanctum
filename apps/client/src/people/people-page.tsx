@@ -1,10 +1,8 @@
-import type { Language } from "@meetsanctum/app-sdk";
 import type { Me, PersonInfo } from "@meetsanctum/auth-protocol";
 import {
   Button,
   Problem,
   useHomeClock,
-  useWords,
   type LiveFeed,
 } from "@meetsanctum/ui-sdk";
 import { ChevronRight } from "lucide-react";
@@ -15,8 +13,6 @@ import { Avatar, Section } from "../components";
 import { AddPerson } from "./add-person";
 import { signInOf, usePeople } from "./data";
 import { signInLine } from "./words";
-
-const words = { en: { signInLine } };
 
 // Settings → People: everyone in the household, each with a line on how
 // they sign in, opening their own page. Adding a person is the bar's one
@@ -32,7 +28,6 @@ export function PeoplePage(props: {
   onOpen: (personId: string, added?: boolean) => void;
 }) {
   const clock = useHomeClock();
-  const { language, words: copy } = useWords(words);
   const { data, failed, problem, refresh } = usePeople(props.live);
   const [adding, setAdding] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
@@ -59,8 +54,7 @@ export function PeoplePage(props: {
                 key={person.id}
                 person={person}
                 you={person.id === you}
-                line={copy.signInLine(clock, signInOf(data, person.id))}
-                language={language}
+                line={signInLine(clock, signInOf(data, person.id))}
                 onOpen={() => props.onOpen(person.id)}
               />
             ))}
@@ -96,7 +90,6 @@ function PersonRow(props: {
   person: PersonInfo;
   you: boolean;
   line: string;
-  language: Language;
   onOpen: () => void;
 }) {
   const { person } = props;
@@ -119,10 +112,7 @@ function PersonRow(props: {
               </span>
             )}
           </span>
-          <span
-            className="truncate text-[13px] font-medium text-muted-foreground"
-            lang={props.language}
-          >
+          <span className="truncate text-[13px] font-medium text-muted-foreground">
             {props.line}
           </span>
         </span>
