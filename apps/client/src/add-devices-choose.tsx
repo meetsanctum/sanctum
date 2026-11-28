@@ -9,7 +9,13 @@ import { Radio, Wifi } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { offerFoundWords } from "./add-devices-offer";
-import { looksRunning } from "./app-state";
+import {
+  givenUpWords,
+  looksRunning,
+  lowerFirst,
+  startingTitle,
+  waitingTitle,
+} from "./app-state";
 import { productName } from "./brand";
 
 // Add devices' first page: what are you adding? A card for each way the home
@@ -38,12 +44,15 @@ const heading =
 export function ChoosePage(props: {
   ways: readonly Way[];
   apps: readonly AppInfo[];
+  appsLoading?: boolean;
   onChoose: (way: Way, button: HTMLButtonElement) => void;
   // Opens Apps, where an app that adds devices is added or started.
   onOpenApps?: () => void;
 }) {
   if (props.ways.length === 0) {
-    const words = noWayWords(props.apps);
+    const words = props.appsLoading
+      ? { title: "Loading apps…", needsSomeone: false }
+      : noWayWords(props.apps);
     return (
       <div className="flex flex-col items-center gap-8 pt-[max(2rem,8vh)] text-center">
         <div role="status" className="flex flex-col items-center gap-3">
@@ -191,7 +200,7 @@ export function noWayWords(apps: readonly AppInfo[]): {
   needsSomeone: boolean;
 } {
   const adders = apps.filter((app) =>
-    app.permissions.includes(registerPermission),
+    app.requests.some((request) => request.id === registerPermission),
   );
   if (adders.length === 0) {
     return {
@@ -251,10 +260,12 @@ function stateWords(app: AppInfo) {
     case "paused":
       return `${app.name} is paused.`;
     case "failed":
-      return `${app.name} stopped after 5 failures in 10 minutes.`;
+      return `${app.name} ${lowerFirst(givenUpWords)}.`;
     case "stopped":
       return `${app.name} isn't running. It starts again when ${productName} restarts.`;
+    case "waiting":
+      return `${waitingTitle(app)}.`;
     default:
-      return `${app.name} is starting.`;
+      return `${startingTitle(app)}.`;
   }
 }

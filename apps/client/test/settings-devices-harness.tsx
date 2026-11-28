@@ -108,7 +108,13 @@ afterEach(async () => {
 });
 
 // A category's page of Settings → Devices, or the list without one.
-export async function show(me: Me, group: string | null = "lights") {
+export async function show(
+  me: Me,
+  group: string | null = "lights",
+  options?: Partial<
+    Pick<Parameters<typeof SettingsPage>[0], "apps" | "appsLoading" | "open">
+  >,
+) {
   await act(async () =>
     root.render(
       <SettingsPage
@@ -123,6 +129,7 @@ export async function show(me: Me, group: string | null = "lights") {
         devices={{ devices: [], places: undefined }}
         home={home}
         onUpdating={() => undefined}
+        {...options}
       />,
     ),
   );

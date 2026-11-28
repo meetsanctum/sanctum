@@ -7,6 +7,7 @@ import { AddDevices } from "../src/add-devices";
 import { coreJson } from "../src/core-fetch";
 import {
   core,
+  example,
   live,
   named,
   page,
@@ -106,7 +107,7 @@ describe("Add devices, choosing what to add", () => {
     await render();
     expect(emptyWords()).toEqual([
       "No app that adds devices is running",
-      "Zigbee is starting. It shows here once it's running.",
+      "Zigbee is waiting for Zigbee2MQTT. It shows here once it's running.",
     ]);
     expect(page().textContent).not.toContain("Plug in a Zigbee adapter");
   });
@@ -124,7 +125,16 @@ describe("Add devices, choosing what to add", () => {
       "Zigbee isn't running. It starts again when Sanctum restarts.",
       false,
     ],
-    ["waiting", "Zigbee is starting. It shows here once it's running.", false],
+    [
+      "waiting",
+      "Zigbee is waiting for its data to come back. It shows here once it's running.",
+      false,
+    ],
+    [
+      "restarting",
+      "Zigbee is restarting. It shows here once it's running.",
+      false,
+    ],
   ] as const)(
     "says Zigbee is %s, without suggesting an adapter, when the core's reason stops it",
     async (state, line, opensApps) => {
@@ -140,6 +150,7 @@ describe("Add devices, choosing what to add", () => {
               {
                 ...zigbee,
                 state,
+                permissions: state === "paused" ? [] : zigbee.permissions,
                 run: {
                   since: "2026-10-29T12:00:00.000Z",
                   waitingFor: "Waiting for its data to come back",
@@ -191,13 +202,7 @@ describe("Add devices, choosing what to add", () => {
               name: "ESPHome",
               state: "failed",
             },
-            {
-              ...zigbee,
-              id: "sanctum.ollama",
-              name: "Ollama",
-              permissions: [],
-              state: "off",
-            },
+            { ...example, permissions: [], requests: [], state: "off" },
             {
               ...zigbee,
               id: "sanctum.apple-home-devices",

@@ -33,6 +33,34 @@ describe("Settings → Add devices", () => {
     await act(async () => card!.click());
   }
 
+  it.each([null, "lights"])(
+    "opens Apps from Add devices on %s",
+    async (group) => {
+      setPairing({ ...pairing, drivers: [] });
+      const open = vi.fn();
+      await show(admin, group, { apps: [], open });
+      await act(async () => button("Add devices").click());
+      await act(async () => button("Open Apps").click());
+
+      expect(document.querySelector("[role=dialog]")).toBeNull();
+      expect(open).toHaveBeenCalledExactlyOnceWith("apps");
+    },
+  );
+
+  it("waits for the installed apps before suggesting an app to add", async () => {
+    setPairing({ ...pairing, drivers: [] });
+    await show(admin, null, { apps: [], appsLoading: true });
+    await act(async () => button("Add devices").click());
+    const heading = () => document.querySelector("[role=dialog] h3");
+
+    expect(heading()?.textContent).toBe("Loading apps…");
+    expect(button("Open Apps")).toBeUndefined();
+
+    await show(admin, null, { apps: [] });
+    expect(heading()?.textContent).toBe("No app in this home adds devices yet");
+    expect(button("Open Apps")).toBeDefined();
+  });
+
   it("opens on what you are adding, and lets devices join no radio until one is chosen", async () => {
     await show(admin);
     await act(async () => button("Add devices").click());

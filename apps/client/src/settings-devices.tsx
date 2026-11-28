@@ -97,6 +97,7 @@ const byName = (a: DeviceInfo, b: DeviceInfo) => compareNames(a.name, b.name);
 
 export function DevicesSection(props: {
   apps: AppInfo[];
+  appsLoading?: boolean;
   live: LiveFeed;
   // What is on Home, which a device's menu changes.
   home: OnHome;
@@ -749,6 +750,7 @@ export function DevicesSection(props: {
           devices={devices ?? []}
           rooms={rooms}
           apps={props.apps}
+          appsLoading={props.appsLoading}
           adding={addable}
           notSetUp={props.notSetUp}
           live={props.live}

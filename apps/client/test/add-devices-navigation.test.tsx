@@ -296,6 +296,9 @@ describe("Add devices navigation while requests finish", () => {
 
   it("offers no radio until its driver is known", async () => {
     await show(true, false);
+    expect(dialog().querySelector("h3")?.textContent).toBe(
+      "Nothing can add devices right now",
+    );
     expect(
       dialog().querySelector("[data-slot=overlay-content] button"),
     ).toBeNull();

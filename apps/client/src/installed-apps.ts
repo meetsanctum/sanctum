@@ -17,6 +17,7 @@ const waitingEveryMs = 2_000;
 
 export function useInstalledApps(live: LiveFeed) {
   const [installed, setInstalled] = useState<AppInfo[]>([]);
+  const [isLoaded, setLoaded] = useState(false);
   // The core couldn't say at the last read.
   const [isWaiting, setWaiting] = useState(false);
   const readId = useRef(0);
@@ -64,6 +65,7 @@ export function useInstalledApps(live: LiveFeed) {
     setInstalled((current) =>
       JSON.stringify(current) === JSON.stringify(list) ? current : list,
     );
+    setLoaded(true);
   }, []);
 
   /** Drops a read under way and asks no more until the next `read`. */
@@ -121,5 +123,5 @@ export function useInstalledApps(live: LiveFeed) {
     [live, appChanged, appRemoved],
   );
 
-  return { installed, isWaiting, read, stop, appChanged, appAdded };
+  return { installed, isLoaded, isWaiting, read, stop, appChanged, appAdded };
 }

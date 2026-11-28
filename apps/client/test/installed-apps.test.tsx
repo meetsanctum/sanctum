@@ -73,6 +73,7 @@ describe("the home's apps", () => {
   });
 
   it("keeps an app announced during the first list read without showing a partial list", async () => {
+    expect(apps.isLoaded).toBe(false);
     let resolve!: (list: AppInfo[]) => void;
     const reading = new Promise<AppInfo[]>((done) => (resolve = done));
     vi.mocked(coreJson).mockReturnValueOnce(reading);
@@ -82,12 +83,14 @@ describe("the home's apps", () => {
     });
     await act(async () => apps.appChanged(example));
     expect(container.textContent).toBe("");
+    expect(apps.isLoaded).toBe(false);
 
     await act(async () => {
       resolve([weather]);
       await finished;
     });
     expect(container.textContent).toBe("Example, Weather");
+    expect(apps.isLoaded).toBe(true);
   });
 
   it("keeps what a live message said of an app over a later answer to adding it", async () => {

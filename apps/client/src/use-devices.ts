@@ -381,6 +381,7 @@ export function useDevices(live: LiveFeed) {
     async (
       { key, deviceId, capabilityId, kind }: CommandTarget,
       asked: LightCommand | MediaCommand | AudioCommand,
+      onFailure?: () => void,
     ) => {
       // A later command or a live device update takes precedence over this
       // response, which may arrive after the device has already answered.
@@ -394,7 +395,7 @@ export function useDevices(live: LiveFeed) {
       }
       const pending = { deviceId, capabilityId };
       pendingCommands.current.add(pending);
-      const commands = send([key]);
+      const commands = send([key], onFailure);
       const light = asked as LightCommand;
       const isDirect = kind === "media" || kind === "audio";
       const sending =

@@ -493,10 +493,9 @@ function Toggle(props: {
   onClick: () => void;
   /** Taps that didn't work, each shown once: a red wash and a shake. */
   failures?: number;
-  onFailed?: () => void;
   children: ReactNode;
 }) {
-  const { surface, wash } = useShowFailed(props.failures, props.onFailed);
+  const { surface, wash } = useShowFailed(props.failures);
   return (
     <Button
       ref={surface}
@@ -642,8 +641,7 @@ export function MicrophonesToggle(props: {
   name: string;
   muted: boolean;
   disabled: boolean;
-  failures?: number;
-  onMute: (muted: boolean) => void;
+  onMute: (muted: boolean, onFailure: () => void) => void;
 }) {
   const { muted } = props;
   // Each failure is a new element, so the same words are announced again.
@@ -657,16 +655,16 @@ export function MicrophonesToggle(props: {
         label={`Mute ${props.name}'s microphones`}
         pressed={muted}
         disabled={props.disabled}
-        failures={props.failures}
-        onFailed={() =>
-          // It still shows what the speaker reported, so the change that
-          // didn't go through is the other way.
-          setAnnouncement((before) => ({
-            count: (before?.count ?? 0) + 1,
-            words: `${props.name}'s microphones weren't ${muted ? "unmuted" : "muted"}.`,
-          }))
-        }
-        onClick={() => props.onMute(!muted)}
+        failures={announcement?.count}
+        onClick={() => {
+          const requested = !muted;
+          props.onMute(requested, () =>
+            setAnnouncement((before) => ({
+              count: (before?.count ?? 0) + 1,
+              words: `Couldn't confirm that ${props.name}'s microphones were ${requested ? "muted" : "unmuted"}.`,
+            })),
+          );
+        }}
       >
         {muted ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
       </Toggle>

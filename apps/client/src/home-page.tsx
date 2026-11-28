@@ -79,6 +79,7 @@ type HomePageProps = {
   settingsOf: (app: string) => () => void;
   settings: ReturnType<typeof useSettingsNavigation>;
   listed: ListedApp[];
+  appsLoaded: boolean;
   appsWaiting: boolean;
   installed: AppInfo[];
   pins: string[] | undefined;
@@ -149,6 +150,7 @@ function HomePageWithDevices({
   settingsOf,
   settings,
   installed,
+  appsLoaded,
   appChanged,
   appAdded,
   live,
@@ -212,6 +214,7 @@ function HomePageWithDevices({
             back={back}
             backTo={settings.backTo}
             apps={installed}
+            appsLoading={!appsLoaded}
             onAppChanged={appChanged}
             onAppAdded={appAdded}
             onOpenApp={(appId) =>

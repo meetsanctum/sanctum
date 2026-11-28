@@ -73,6 +73,16 @@ export const waitingWords = (app: AppInfo) =>
 export const lowerFirst = (text: string) =>
   `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 
+export function waitingTitle(app: AppInfo) {
+  const words = waitingWords(app);
+  return /^waiting /i.test(words)
+    ? `${app.name} is ${lowerFirst(words)}`
+    : `${app.name}: ${words}`;
+}
+
+export const startingTitle = (app: AppInfo) =>
+  `${app.name} is ${app.state === "restarting" || app.run?.lastFailure ? "restarting" : "starting"}`;
+
 const ordinals = ["", "", "second", "third", "fourth"];
 
 /** "Restarting · third time in 10 minutes", once it's more than the first. */
@@ -301,7 +311,7 @@ function noticeOf(
       return {
         Icon: TriangleAlert,
         title: `${name} isn't running`,
-        line: `It stopped after 5 failures in 10 minutes. The last time, ${lowerFirst(whyItStopped(app))}.`,
+        line: `It ${lowerFirst(givenUpWords)}. The last time, ${lowerFirst(whyItStopped(app))}.`,
       };
     case "paused": {
       const needs = needsWords(app);
@@ -313,16 +323,12 @@ function noticeOf(
         } to start it again.`,
       };
     }
-    case "waiting": {
-      const words = waitingWords(app);
+    case "waiting":
       return {
         Icon: Hourglass,
-        title: /^waiting /i.test(words)
-          ? `${name} is ${lowerFirst(words)}`
-          : `${name}: ${words}`,
+        title: waitingTitle(app),
         line: "It starts by itself once it can.",
       };
-    }
     case "restarting":
     case "starting":
       // A first start someone added shows on its pages, which open onto it,
@@ -342,7 +348,7 @@ function noticeOf(
       }
       return {
         Icon: RotateCw,
-        title: `${name} is ${app.state === "restarting" || app.run?.lastFailure ? "restarting" : "starting"}`,
+        title: startingTitle(app),
         line: app.run?.lastFailure
           ? `${whyItStopped(app)}, and it starts again by itself.`
           : "It starts again by itself.",
