@@ -418,6 +418,27 @@ describe("a shared device's pairing screen", () => {
     );
   });
 
+  it("says when the home's certificate cannot be checked", async () => {
+    vi.spyOn(getShell(), "trust", "get").mockReturnValue({
+      check: async () => undefined,
+      candidate: async () => null,
+      failure: async () => null,
+      resumed: async () => null,
+    });
+    const onPaired = await render(vi.fn(), {
+      ...host,
+      url: "https://192.168.7.222:4100",
+    });
+
+    expect(problemLines(container.querySelector('[role="alert"]'))).toEqual([
+      "This device has no code yet",
+      "This app can't check this home's security certificate.",
+    ]);
+    expect(shownCode()).toBeNull();
+    expect(requests).toHaveLength(0);
+    expect(onPaired).not.toHaveBeenCalled();
+  });
+
   it("binds the pin of the certificate it sees, and keeps the pin out of its QR code", async () => {
     const checked: (string | null)[] = [];
     vi.spyOn(getShell(), "trust", "get").mockReturnValue({
@@ -576,7 +597,12 @@ describe("a shared device's pairing screen", () => {
     });
 
     await settle(2_000);
+    expect(save).toHaveBeenCalledTimes(1);
     expect(onPaired).not.toHaveBeenCalled();
+    expect(problemLines(container.querySelector('[role="alert"]'))).toEqual([
+      "This device's sign-in isn't saved yet",
+      "This device couldn't store it. It keeps trying.",
+    ]);
     await settle(4_000);
 
     expect(save).toHaveBeenCalledTimes(2);
@@ -624,9 +650,10 @@ describe("a shared device's pairing screen", () => {
     expect(
       container.querySelector("svg[aria-label='Pairing QR code']"),
     ).toBeNull();
-    expect(container.textContent).toContain(
+    expect(problemLines(container.querySelector('[role="alert"]'))).toEqual([
+      "This device has no code yet",
       "Sanctum didn't answer. Check that this device is on your home Wi-Fi. It keeps trying.",
-    );
+    ]);
   });
 
   it("stops storage retries after leaving the pairing screen", async () => {
@@ -650,9 +677,10 @@ describe("a shared device's pairing screen", () => {
     });
 
     await settle(2_000);
-    expect(container.textContent).toContain(
+    expect(problemLines(container.querySelector('[role="alert"]'))).toEqual([
+      "No answer about approval yet",
       "Sanctum didn't answer. Check that this device is on your home Wi-Fi. It keeps trying.",
-    );
+    ]);
 
     await settle(4_000);
     expect(container.textContent).toContain("Waiting for approval");

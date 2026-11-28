@@ -1,5 +1,5 @@
 {
-  "version": "0.1.49",
+  "version": "0.1.50",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -3073,6 +3073,7 @@
       "export declare function Problem(props: {",
       "    title: string;",
       "    children?: string;",
+      "    announce?: boolean;",
       "    className?: string;",
       "}): import(\"react\").JSX.Element;",
       "export declare function FieldProblem(props: {",

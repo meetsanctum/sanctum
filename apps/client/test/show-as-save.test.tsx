@@ -243,9 +243,8 @@ describe.each(["Settings", "Add devices"])("saving Show as in %s", (where) => {
     if (where === "Add devices") {
       expect(document.querySelector("[role=dialog] [role=alert]")).toBeNull();
     } else {
-      expect(document.body.textContent).not.toContain(
-        "Can't reach Sanctum. Try again.",
-      );
+      expect(container.querySelector("li [data-slot=alert]")).toBeNull();
+      expect(container.querySelector("[role=status]")!.textContent).toBe("");
     }
   });
 

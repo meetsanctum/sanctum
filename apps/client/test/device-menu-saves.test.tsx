@@ -14,6 +14,7 @@ import { coreJson } from "../src/core-fetch";
 import type { OnHome } from "../src/dashboards";
 import { DevicesSection } from "../src/settings-devices";
 import { unknownHome } from "./home-fixtures";
+import { problemLines } from "./problem-lines";
 import { light, places, zigbee } from "./settings-devices-fixtures";
 
 vi.mock("../src/core-fetch", async (original) => ({
@@ -261,6 +262,18 @@ describe("what a device's menu saves", () => {
     await act(async () => {});
     expect(line()).toContain(unreachable);
     expect(announced()).toContain(unreachable);
+  });
+
+  it("says so when it could not be taken off Home", async () => {
+    home.devices = [sensor.id];
+    home.remove = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    await show();
+    await tick("Show on Home");
+
+    expect(home.remove).toHaveBeenCalledWith(sensor.id);
+    expect(
+      problemLines(container.querySelector("li [data-slot=alert]")),
+    ).toEqual(["Hall contact sensor wasn't taken off Home", unreachable]);
   });
 
   it.each([false, true])(

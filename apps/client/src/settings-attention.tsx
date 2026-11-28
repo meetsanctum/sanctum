@@ -237,6 +237,7 @@ export function NeedsAttentionSection(props: {
   };
 
   const probe = async (device: DeviceInfo) => {
+    setAnnouncement("");
     keepPosition(device);
     found(device.id, { kind: "probing" });
     try {
@@ -268,6 +269,7 @@ export function NeedsAttentionSection(props: {
 
   const move = async (device: DeviceInfo, roomId: string | null) => {
     if (!roomId) return;
+    setAnnouncement("");
     keepPosition(device);
     setMoving((current) => ({ ...current, [device.id]: true }));
     found(device.id);
@@ -449,7 +451,11 @@ export function NeedsAttentionSection(props: {
                 </span>
               )}
               {result?.kind === "problem" && (
-                <Problem title={result.title} className="col-span-full mt-2">
+                <Problem
+                  title={result.title}
+                  announce={false}
+                  className="col-span-full mt-2"
+                >
                   {result.reason}
                 </Problem>
               )}

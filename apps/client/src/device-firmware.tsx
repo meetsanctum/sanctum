@@ -261,6 +261,21 @@ export function firmwareReason(
   return problemReason(error);
 }
 
+export function firmwareProblem(
+  device: Pick<DeviceInfo, "name">,
+  what: "check" | "stop",
+  error: unknown,
+  appName: string | null,
+) {
+  return {
+    title:
+      what === "check"
+        ? `${device.name} wasn't checked for an update`
+        : `${device.name}'s update didn't stop`,
+    reason: firmwareReason(error, what, appName),
+  };
+}
+
 /**
  * Asks before an update starts: how long it takes, what the device does
  * meanwhile and at the end, and that losing power is safe. A device that

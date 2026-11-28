@@ -157,6 +157,19 @@ export function showAsOf(device: Pick<DeviceInfo, "type" | "shownAs">) {
   };
 }
 
+// The type a device was to be shown as, by its title: its own for none.
+export function shownAsTitle(
+  device: Pick<DeviceInfo, "type" | "shownAs">,
+  shownAs: DeviceType | null,
+) {
+  const options = showAsOf(device)?.options ?? [];
+  return (
+    options.find((option) => option.id === shownAs)?.title ??
+    options[0]?.title ??
+    device.type
+  );
+}
+
 const noRoom = "none";
 
 /** Which room a device is in, as a menu of the home's rooms. */

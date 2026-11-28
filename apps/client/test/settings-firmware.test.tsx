@@ -695,10 +695,41 @@ describe("Settings → Devices' firmware", () => {
     const row = [...container.querySelectorAll("li")].find((li) =>
       li.textContent?.startsWith("Office light"),
     );
-    expect(problemLines(row?.querySelector('[role="alert"]'))).toEqual([
+    expect(problemLines(row?.querySelector("[data-slot=alert]"))).toEqual([
       "Office light wasn't checked for an update",
       "Zigbee ran into a problem. Try again in a moment.",
     ]);
+  });
+
+  it("says when a connection check times out and announces a repeated timeout", async () => {
+    answers["/api/devices/probe"] = () => {
+      throw new CoreError(504, "timeout");
+    };
+    await show();
+    await choose("Office light: more", "Check connection");
+
+    const row = [...container.querySelectorAll("li")].find((li) =>
+      li.textContent?.startsWith("Office light"),
+    )!;
+    expect(problemLines(row.querySelector("[data-slot=alert]"))).toEqual([
+      "Office light's connection wasn't checked",
+      "Zigbee didn't answer in time. Try again in a moment.",
+    ]);
+    expect(row.querySelector('[role="alert"]')).toBeNull();
+    const status = container.querySelector("[role=status]")!;
+    const announcement =
+      "Office light's connection wasn't checked. Zigbee didn't answer in time. Try again in a moment.";
+    expect(status.textContent).toBe(announcement);
+
+    let refuse!: (error: Error) => void;
+    answers["/api/devices/probe"] = () =>
+      new Promise((_, reject) => {
+        refuse = reject;
+      });
+    await choose("Office light: more", "Check connection");
+    expect(status.textContent).toBe("");
+    await act(async () => refuse(new CoreError(504, "timeout")));
+    expect(status.textContent).toBe(announcement);
   });
 
   it("dims the checks a device cannot have, with why", async () => {

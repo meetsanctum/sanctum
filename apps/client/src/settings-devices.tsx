@@ -37,6 +37,7 @@ import { coreDevice, coreDevices } from "./core-devices";
 import { coreJson } from "./core-fetch";
 import type { OnHome } from "./dashboards";
 import {
+  firmwareProblem,
   firmwareReason,
   firmwareStatus,
   updateButton,
@@ -64,7 +65,7 @@ import { useAdding } from "./found-devices";
 import {
   DeviceIcon,
   problemReason,
-  showAsOf,
+  shownAsTitle,
   updateDevice,
 } from "./device-parts";
 import { MotionSettings } from "./motion-settings";
@@ -93,16 +94,6 @@ import type { ServiceNotSetUp } from "./system-status";
 
 const compareNames = compare("en");
 const byName = (a: DeviceInfo, b: DeviceInfo) => compareNames(a.name, b.name);
-
-// The type a device was to be shown as, by its title: its own for none.
-function shownAsTitle(device: DeviceInfo, shownAs: DeviceType | null) {
-  const options = showAsOf(device)?.options ?? [];
-  return (
-    options.find((option) => option.id === shownAs)?.title ??
-    options[0]?.title ??
-    device.type
-  );
-}
 
 export function DevicesSection(props: {
   apps: AppInfo[];
@@ -483,6 +474,7 @@ export function DevicesSection(props: {
   };
 
   const check = async (device: DeviceInfo) => {
+    setAnnouncement("");
     found(device.id, { kind: "checking" });
     try {
       const checked = await requestFirmware(device, "check");
@@ -498,15 +490,13 @@ export function DevicesSection(props: {
           : `${device.name} is up to date.`,
       );
     } catch (error) {
-      failed(
-        device,
-        `${device.name} wasn't checked for an update`,
-        firmwareReason(error, "check", appName(device)),
-      );
+      const notice = firmwareProblem(device, "check", error, appName(device));
+      failed(device, notice.title, notice.reason);
     }
   };
 
   const probe = async (device: DeviceInfo) => {
+    setAnnouncement("");
     found(device.id, { kind: "probing" });
     try {
       const { answeredInMs } = await coreJson<ProbeResult>(
@@ -529,16 +519,14 @@ export function DevicesSection(props: {
   };
 
   const stop = async (device: DeviceInfo) => {
+    setAnnouncement("");
     found(device.id);
     try {
       await requestFirmware(device, "stop");
       setAnnouncement(`${device.name}'s update is stopped.`);
     } catch (error) {
-      failed(
-        device,
-        `${device.name}'s update didn't stop`,
-        firmwareReason(error, "stop", appName(device)),
-      );
+      const notice = firmwareProblem(device, "stop", error, appName(device));
+      failed(device, notice.title, notice.reason);
     }
   };
 
@@ -701,7 +689,11 @@ export function DevicesSection(props: {
                       onRepair={() => setRepairing(device)}
                     />
                     {result?.kind === "problem" && (
-                      <Problem title={result.title} className="basis-full">
+                      <Problem
+                        title={result.title}
+                        announce={false}
+                        className="basis-full"
+                      >
                         {result.reason}
                       </Problem>
                     )}

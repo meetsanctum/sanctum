@@ -391,6 +391,8 @@ function pairingTrouble(error: unknown): PairingTrouble {
           title: "A different home answered",
           reason: "Choose your home again.",
         };
+      case "unchecked":
+        return { reason: problemText(error) };
       case "unconfirmed":
         return {
           title: "This home couldn't prove it's yours",
@@ -409,10 +411,6 @@ function pairingTrouble(error: unknown): PairingTrouble {
       case "host_starting":
         return {
           reason: `${productName} is busy. It keeps trying.`,
-        };
-      case "too_many_attempts":
-        return {
-          reason: `Too many attempts came from this device. It keeps trying, and ${productName} answers again within 15 minutes.`,
         };
       case "channel_mismatch":
         return { reason: problemText(error) };
