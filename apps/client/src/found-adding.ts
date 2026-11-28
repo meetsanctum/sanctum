@@ -40,6 +40,8 @@ export type AddFailure = {
   retry: Retry;
   // Its app isn't running, so that app's page is where to go next.
   notRunning?: true;
+  // The run that opened the attempt ended. Its app may be running again.
+  driverStopped?: true;
 };
 
 function addProblem(error: unknown, appName: string | null) {
@@ -47,6 +49,8 @@ function addProblem(error: unknown, appName: string | null) {
     switch (error.code) {
       case "unavailable":
         return `${appName ?? "Its app"} isn't running, so it can't add it now.`;
+      case "busy":
+        return `${appName ?? "Its app"} is busy. Try again in a moment.`;
       case "timeout":
         return `${appName ?? "Its app"} didn't answer in time. Try again in a moment.`;
       case "not_found":
@@ -154,6 +158,7 @@ export function useFoundAdding(
                 result.ended === "replaced" || result.ended === "removed"
                   ? null
                   : "add",
+              ...(result.ended === "stopped" ? { driverStopped: true } : {}),
             }
           : undefined,
       );

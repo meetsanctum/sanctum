@@ -54,6 +54,7 @@ const refusals: Record<ActionCallErrorCode, [string, string]> = {
     "unavailable",
     "The app isn't running just now. Try again in a while.",
   ],
+  busy: ["busy", "The app is busy. Try again in a moment."],
   timeout: ["timeout", "The app didn't answer in time."],
   app_failed: ["failed", "The app failed to do it."],
 };

@@ -528,11 +528,11 @@ export function createAppLink(options: {
       signal?: AbortSignal,
     ) {
       const connection = current;
-      if (
-        connection?.phase !== "ready" ||
-        connection.awaited >= maxCallsUnderWay
-      ) {
+      if (connection?.phase !== "ready") {
         return Promise.reject(new ActionCallError("unavailable"));
+      }
+      if (connection.awaited >= maxCallsUnderWay) {
+        return Promise.reject(new ActionCallError("busy"));
       }
       connection.lastCall += 1;
       const id = `${connection.generation}.${connection.lastCall}`;

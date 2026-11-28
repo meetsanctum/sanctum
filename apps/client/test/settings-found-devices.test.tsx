@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { CoreError, coreFetch, coreJson } from "../src/core-fetch";
 import { appSettingsPage } from "../src/system-apps";
-import { light, office } from "./settings-devices-fixtures";
+import { light, office, zigbee } from "./settings-devices-fixtures";
 import {
   admin,
   button,
@@ -356,6 +356,45 @@ describe("Devices found on a category's page", () => {
     expect(reached()).toBe(2);
   });
 
+  it.each([false, true])(
+    "handles a driver stopping during pairing (restarted: %s)",
+    async (restarted) => {
+      const driver = { ...zigbee, id: apple, name: "Apple Home Devices" };
+      const open = vi.fn();
+      withFound(tv);
+      answerAdding((json) =>
+        json.step === undefined
+          ? prompt(json.attempt, 1, code("airplayCode"))
+          : { ended: "stopped" },
+      );
+      await show(admin, "media", open, [driver]);
+      await pressAdd(tv.name);
+      await show(admin, "media", open, [{ ...driver, state: "off" }]);
+      await type(field(), "1234");
+      await act(async () => button("Continue").click());
+
+      expect(button("Add again")).toBeUndefined();
+      expect(dialog()!.textContent).toContain(
+        "Apple Home Devices stopped, so adding stopped.",
+      );
+      const openApp = button("Open Apple Home Devices");
+      expect(openApp).toBeDefined();
+      if (restarted) {
+        await show(admin, "media", open, [driver]);
+        expect(button("Open Apple Home Devices")).toBeUndefined();
+        await act(async () => button("Add again").click());
+        expect(dialog()!.textContent).toContain("Code on the TV");
+        expect(addRequests()).toHaveLength(3);
+        expect(open).not.toHaveBeenCalled();
+      } else {
+        await act(async () => openApp.click());
+        expect(dialog()).toBeNull();
+        expect(open).toHaveBeenCalledWith(appSettingsPage, { id: apple });
+        expect(addRequests()).toHaveLength(2);
+      }
+    },
+  );
+
   it.each(["Cancel", "Escape"])(
     "%s waits for the core to cancel pairing",
     async (action) => {
@@ -632,6 +671,20 @@ describe("Devices found on a category's page", () => {
     expect(dialog()!.textContent).toContain("Encryption key");
   });
 
+  it("shows pairing help alongside the question asked before adding", async () => {
+    const help = "An encrypted device needs its key before it can connect.";
+    withFound(found("hallway", { asks: [question("key")], help }));
+    await show(admin);
+
+    await pressAdd("hallway");
+    expect(
+      dialog()!.querySelector("[data-slot=dialog-description]")?.textContent,
+    ).toBe(help);
+    expect(dialog()!.textContent).toContain("Encryption key");
+    expect(dialog()!.textContent).toContain("From its configuration.");
+    expect(addRequests()).toHaveLength(0);
+  });
+
   it("opens its app's page when its app isn't running", async () => {
     withFound(found("kitchen-bulb"));
     answerAdding(() => {
@@ -668,6 +721,23 @@ describe("Devices found on a category's page", () => {
     expect(
       [...dialog()!.querySelectorAll("button")].map((each) => each.textContent),
     ).toEqual(["Cancel"]);
+  });
+
+  it("tries again when the app is busy", async () => {
+    withFound(found("kitchen-bulb"));
+    answerAdding(
+      vi
+        .fn()
+        .mockRejectedValueOnce(new CoreError(503, "busy"))
+        .mockResolvedValueOnce({ added: light("bulb", "kitchen-bulb") }),
+    );
+    await show(admin);
+
+    await pressAdd("kitchen-bulb");
+    expect(dialog()!.textContent).toContain("Zigbee is busy.");
+    expect(button("Open Zigbee")).toBeUndefined();
+    await act(async () => button("Try again").click());
+    expect(dialog()!.querySelector("h2")?.textContent).toBe("Added to Lights");
   });
 
   it("says why it couldn't add one, and tries again", async () => {

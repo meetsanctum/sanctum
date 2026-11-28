@@ -188,7 +188,7 @@ describe("calls over an app's socket", () => {
 
       await expect(
         link.call(calls({}), person, action, 5_000),
-      ).rejects.toMatchObject({ code: "unavailable" });
+      ).rejects.toMatchObject({ code: "busy", status: 503 });
 
       app.socket.destroy();
       await Promise.all(under);

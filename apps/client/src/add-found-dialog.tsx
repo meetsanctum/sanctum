@@ -1,4 +1,5 @@
 import type {
+  AppInfo,
   DeviceInfo,
   DeviceType,
   FoundDevice,
@@ -47,7 +48,7 @@ export type AddFoundWork = {
   rooms: readonly Room[];
   // The home's devices, live, so the one added shows its latest.
   devices: readonly DeviceInfo[];
-  appName: (driver: string) => string | null;
+  app: (driver: string) => AppInfo | undefined;
   onAdded: (device: DeviceInfo) => void;
   // Answers whether it was saved.
   onSave: (
@@ -93,7 +94,8 @@ function AddFlow(props: {
 }) {
   const ids = useId();
   const { found, work } = props;
-  const appName = work.appName(found.driver);
+  const app = work.app(found.driver);
+  const appName = app?.name ?? null;
   const [addedId, setAddedId] = useState<string>();
   const [justAdded, setJustAdded] = useState<DeviceInfo>();
   const [namingRoom, setNamingRoom] = useState(false);
@@ -166,11 +168,11 @@ function AddFlow(props: {
       : asking || asksFirst
         ? help
         : "This takes a few seconds.";
+  const stillStopped = failure?.driverStopped && app && app.state !== "running";
+  const notRunning = failure?.notRunning || stillStopped;
+  const retry = notRunning ? null : failure?.retry;
   const opensApp =
-    !device &&
-    failure?.notRunning === true &&
-    appName !== null &&
-    work.onOpenApp !== undefined;
+    !device && notRunning && appName !== null && work.onOpenApp !== undefined;
 
   const close = async () => {
     if (device) {
@@ -196,8 +198,10 @@ function AddFlow(props: {
       // Nothing was added, so nothing waits for the dialog.
       props.onClose();
       work.onOpenApp!(found.driver);
-    } else if (failure && failure.retry && !asksFirst) adding.add();
-    else adding.submit();
+    } else if (!failure || retry) {
+      if (retry && !asksFirst) adding.add();
+      else adding.submit();
+    }
   };
 
   const lastsUp = adding.lastsUp;
@@ -218,9 +222,9 @@ function AddFlow(props: {
             (!lastsUp && !isComplete(asking.asks, adding.answers)),
         }
       : failure
-        ? failure.retry
+        ? retry
           ? {
-              label: failure.retry === "add" ? "Add again" : "Try again",
+              label: retry === "add" ? "Add again" : "Try again",
               disabled: asksFirst && !adding.complete,
             }
           : opensApp
@@ -310,7 +314,9 @@ function AddFlow(props: {
                 : `Couldn't add ${found.name}`
             }
           >
-            {failure.reason}
+            {stillStopped
+              ? `${appName} stopped, so adding stopped.`
+              : failure.reason}
           </Problem>
         )}
         <DialogFooter>

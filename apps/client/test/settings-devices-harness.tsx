@@ -1,4 +1,4 @@
-import type { DeviceInfo, PairingInfo } from "@meetsanctum/app-sdk";
+import type { AppInfo, DeviceInfo, PairingInfo } from "@meetsanctum/app-sdk";
 import type { Me } from "@meetsanctum/auth-protocol";
 import { createLiveFeed } from "@meetsanctum/ui-sdk";
 import { act } from "react";
@@ -113,6 +113,7 @@ export async function show(
   group: string | null = "lights",
   open: (page: string, params?: Record<string, string>) => void = () =>
     undefined,
+  apps: AppInfo[] = [zigbee],
 ) {
   await act(async () =>
     root.render(
@@ -121,7 +122,7 @@ export async function show(
         params={group ? { id: group } : {}}
         open={open}
         back={() => undefined}
-        apps={[zigbee]}
+        apps={apps}
         me={me}
         core={{ state: "online", version: "1.2.3" } as never}
         live={live}

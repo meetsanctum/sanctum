@@ -15,14 +15,12 @@ import {
   deviceProblemReport,
   deviceReport,
   answersTo,
-  foundDevices,
   isAsked,
   isDeclaredAddRefusal,
   isDeclaredRefusal,
   permissionIds,
   shownProblem,
   shownQuestions,
-  shownRefusals,
   type Actor,
   type AppContext,
   type AppDefinition,
@@ -36,7 +34,6 @@ import {
   type DeviceProblem,
   type DriverDiscovery,
   type DriverDevice,
-  type FoundDevice,
   type DriverRemoval,
   type LightMove,
   type JoiningStage,
@@ -45,6 +42,7 @@ import {
 import { z } from "zod";
 
 import { addingFlow, createAttempt, repairingFlow } from "./driver-asking.js";
+import { createDriverFound } from "./driver-found.js";
 import { createListeningCore } from "./listening-core.js";
 import { createSecretCalls } from "./secret-calls.js";
 import { createTestStorage } from "./storage.js";
@@ -128,9 +126,7 @@ export function createDriverCore(
   // What the driver says is wrong with each of its devices, as the core
   // shows it.
   const problems = new Map<string, DeviceProblem>();
-  // The devices it last said it could add, as Add devices shows them, those
-  // it has left out.
-  let found: FoundDevice[] = [];
+  const found = createDriverFound(app, refuse);
   const storage = options.migrationsFolder
     ? createTestStorage({ migrationsFolder: options.migrationsFolder })
     : null;
@@ -415,34 +411,7 @@ export function createDriverCore(
       }
       problems.set(key, shown);
     },
-    async found(input) {
-      const parsed = foundDevices.safeParse(input);
-      if (!parsed.success) {
-        refuse(new Error(`Found refused: ${z.prettifyError(parsed.error)}`));
-      }
-      if (!app.driver?.add) {
-        refuse(new Error(`${app.id} lists devices it found but cannot add`));
-      }
-      found = parsed.data.map((each) => {
-        const asks = shownQuestions(app.driver, each.asks);
-        if (asks.length !== each.asks.length) {
-          refuse(
-            new Error(`${app.id} asks something adding it doesn't declare`),
-          );
-        }
-        return {
-          driver: app.id,
-          key: each.key,
-          name: each.name,
-          description: each.description,
-          type: each.type,
-          asks,
-          later: [...(app.driver?.addLater ?? [])],
-          help: app.driver?.addHelp?.trim() || null,
-          refusals: shownRefusals(app.driver),
-        };
-      });
-    },
+    found: found.report,
     ...secretCalls,
     // Checks the bytes and assigns the same hash as the core.
     async putBlob(blob) {
@@ -505,7 +474,7 @@ export function createDriverCore(
     problems,
     /** The devices the driver last said it could add, but those it has registered. */
     get found() {
-      return found.filter((each) => !registered.has(each.key));
+      return found.list().filter((each) => !registered.has(each.key));
     },
 
     async start() {
@@ -699,7 +668,7 @@ export function createDriverCore(
     async add(key: string, answers: Record<string, string> = {}) {
       if (registered.has(key)) return;
       const { add, addLater } = driver();
-      const listed = found.find((each) => each.key === key);
+      const listed = found.get(key);
       if (!add || !listed) {
         throw new Error(`${app.id} found no device ${key} to add`);
       }
@@ -738,7 +707,7 @@ export function createDriverCore(
      */
     async startAdd(key: string, answers: Record<string, string> = {}) {
       const { add, cancelAdd, addLater = [] } = driver();
-      const listed = found.find((each) => each.key === key);
+      const listed = found.get(key);
       if (!add || !listed) {
         throw new Error(`${app.id} found no device ${key} to add`);
       }
