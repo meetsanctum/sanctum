@@ -50,9 +50,10 @@ export function ChoosePage(props: {
   onOpenApps?: () => void;
 }) {
   if (props.ways.length === 0) {
-    const words = props.appsLoading
-      ? { title: "Loading apps…", needsSomeone: false }
-      : noWayWords(props.apps);
+    // Until the home's apps are known it can't say which, so it says
+    // nothing rather than that there are none.
+    if (props.appsLoading) return null;
+    const words = noWayWords(props.apps);
     return (
       <div className="flex flex-col items-center gap-8 pt-[max(2rem,8vh)] text-center">
         <div role="status" className="flex flex-col items-center gap-3">

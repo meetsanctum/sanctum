@@ -442,8 +442,7 @@ describe("microphone mute in device detail", () => {
         transform: "translateX(-6px)",
       });
       const firstAnnouncement = alert().firstElementChild;
-      const message =
-        "Couldn't confirm that Speaker's microphones were unmuted.";
+      const message = "Speaker's microphones weren't unmuted.";
       expect(firstAnnouncement?.textContent).toBe(message);
       await act(async () => button.click());
       expect(alert().firstElementChild).not.toBe(firstAnnouncement);
@@ -451,7 +450,17 @@ describe("microphone mute in device detail", () => {
       expect(animate).toHaveBeenCalledTimes(4);
     });
 
-    it("announces the requested mute if the speaker reports a change before the request fails", async () => {
+    it("announces a refused mute as not muted", async () => {
+      await act(async () => publish(audio));
+      vi.mocked(coreJson).mockRejectedValue(new Error("conflict"));
+      const button = microphonesButton()!;
+      expect(button.getAttribute("aria-pressed")).toBe("false");
+      await act(async () => button.click());
+
+      expect(alert().textContent).toBe("Speaker's microphones weren't muted.");
+    });
+
+    it("says nothing when the speaker reports the mute before the request fails", async () => {
       await act(async () => publish(audio));
       let reject!: (error: Error) => void;
       vi.mocked(coreJson).mockReturnValueOnce(
@@ -465,9 +474,8 @@ describe("microphone mute in device detail", () => {
       expect(button.getAttribute("aria-pressed")).toBe("true");
       await act(async () => reject(new Error("conflict")));
 
-      expect(alert().textContent).toBe(
-        "Couldn't confirm that Speaker's microphones were muted.",
-      );
+      expect(alert().textContent).toBe("");
+      expect(animate).not.toHaveBeenCalled();
     });
 
     it("shows a live conflict once for an accepted command from this client", async () => {
@@ -490,7 +498,7 @@ describe("microphone mute in device detail", () => {
       await act(async () => publish(conflict));
       expect(button.disabled).toBe(false);
       expect(alert().textContent).toBe(
-        "Couldn't confirm that Speaker's microphones were unmuted.",
+        "Speaker's microphones weren't unmuted.",
       );
       await act(async () => publish(conflict));
       expect(animate).toHaveBeenCalledTimes(2);

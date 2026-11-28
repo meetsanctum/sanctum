@@ -636,7 +636,8 @@ export function MediaRemote(props: Props & { microphones?: ReactNode }) {
 }
 
 // Microphone mute shows what the speaker last reported while a change is
-// on its way. A failed change shakes the button and announces the failure.
+// on its way. A failed change shakes the button and announces it, unless the
+// speaker has meanwhile reported what was asked.
 export function MicrophonesToggle(props: {
   name: string;
   muted: boolean;
@@ -644,6 +645,11 @@ export function MicrophonesToggle(props: {
   onMute: (muted: boolean, onFailure: () => void) => void;
 }) {
   const { muted } = props;
+  // What the speaker last reported, for a failure that answers later.
+  const reported = useRef(muted);
+  useEffect(() => {
+    reported.current = muted;
+  }, [muted]);
   // Each failure is a new element, so the same words are announced again.
   const [announcement, setAnnouncement] = useState<{
     count: number;
@@ -658,12 +664,13 @@ export function MicrophonesToggle(props: {
         failures={announcement?.count}
         onClick={() => {
           const requested = !muted;
-          props.onMute(requested, () =>
+          props.onMute(requested, () => {
+            if (reported.current === requested) return;
             setAnnouncement((before) => ({
               count: (before?.count ?? 0) + 1,
-              words: `Couldn't confirm that ${props.name}'s microphones were ${requested ? "muted" : "unmuted"}.`,
-            })),
-          );
+              words: `${props.name}'s microphones weren't ${requested ? "muted" : "unmuted"}.`,
+            }));
+          });
         }}
       >
         {muted ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}

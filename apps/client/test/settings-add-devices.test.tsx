@@ -53,7 +53,7 @@ describe("Settings → Add devices", () => {
     await act(async () => button("Add devices").click());
     const heading = () => document.querySelector("[role=dialog] h3");
 
-    expect(heading()?.textContent).toBe("Loading apps…");
+    expect(heading()).toBeNull();
     expect(button("Open Apps")).toBeUndefined();
 
     await show(admin, null, undefined, []);
