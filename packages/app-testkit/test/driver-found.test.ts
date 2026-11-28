@@ -28,6 +28,7 @@ function setup(options: { refusal?: string; registers?: boolean } = {}) {
       },
       driver: {
         async command() {},
+        addHelp: "  Use the key from the device configuration.  ",
         questions: {
           key: {
             label: "Key",
@@ -68,6 +69,9 @@ describe("the suite's found devices", () => {
       ["sensor", 0],
       ["plug", 1],
     ]);
+    expect(core.found.find((each) => each.key === "plug")?.help).toBe(
+      "Use the key from the device configuration.",
+    );
 
     expect(await core.add("sensor")).toBeUndefined();
     expect(await core.add("plug", { key: "wrong" })).toEqual({

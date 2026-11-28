@@ -114,6 +114,9 @@ export function DevicesSection(props: {
   onOpenGroup?: (group: string) => void;
   // Opens Apps, which Add devices sends to when no app adds devices.
   onOpenApps?: () => void;
+  // Opens an app's page in Settings, as adding a device of an app that
+  // isn't running offers.
+  onOpenApp?: (appId: string) => void;
   // The devices the shell already has, which the page shows until its own
   // read answers, so it never opens blank.
   known?: readonly DeviceInfo[];
@@ -549,12 +552,12 @@ export function DevicesSection(props: {
       );
   // A page with only devices found shows their card alone.
   const onlyFound = !isList && listed?.length === 0 && groupFound.length > 0;
-  const appNameOf = (driver: string) =>
-    props.apps.find((app) => app.id === driver)?.name ?? null;
+  const appOf = (driver: string) => props.apps.find((app) => app.id === driver);
+  const appNameOf = (driver: string) => appOf(driver)?.name ?? null;
   const foundWork: AddFoundWork = {
     rooms,
     devices: devices ?? [],
-    appName: appNameOf,
+    app: appOf,
     onAdded: changed,
     onSave: async (device, changes) => {
       try {
@@ -564,6 +567,7 @@ export function DevicesSection(props: {
         return false;
       }
     },
+    onOpenApp: props.onOpenApp,
     onAddRoom: (name) =>
       coreJson<Room>("/api/places/rooms/add", {
         method: "POST",

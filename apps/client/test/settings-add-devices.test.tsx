@@ -38,7 +38,7 @@ describe("Settings → Add devices", () => {
     async (group) => {
       setPairing({ ...pairing, drivers: [] });
       const open = vi.fn();
-      await show(admin, group, { apps: [], open });
+      await show(admin, group, open, []);
       await act(async () => button("Add devices").click());
       await act(async () => button("Open Apps").click());
 
@@ -49,14 +49,14 @@ describe("Settings → Add devices", () => {
 
   it("waits for the installed apps before suggesting an app to add", async () => {
     setPairing({ ...pairing, drivers: [] });
-    await show(admin, null, { apps: [], appsLoading: true });
+    await show(admin, null, undefined, [], { appsLoading: true });
     await act(async () => button("Add devices").click());
     const heading = () => document.querySelector("[role=dialog] h3");
 
     expect(heading()?.textContent).toBe("Loading apps…");
     expect(button("Open Apps")).toBeUndefined();
 
-    await show(admin, null, { apps: [] });
+    await show(admin, null, undefined, []);
     expect(heading()?.textContent).toBe("No app in this home adds devices yet");
     expect(button("Open Apps")).toBeDefined();
   });

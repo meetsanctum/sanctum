@@ -99,6 +99,8 @@ export type Lister = {
   questionsOf: (ids: readonly string[]) => DeviceQuestion[];
   // What adding may ask once started, by id (driver.addLater).
   later: readonly string[];
+  // Why adding asks what it does, in its words (driver.addHelp).
+  help: string | null;
   // Why it may refuse adding a device whatever it asks, by id, in its words.
   refusals: Record<string, string>;
 };
@@ -183,6 +185,7 @@ export function createFound(options: {
           type: each.type,
           asks,
           later: [...lister.later],
+          help: lister.help,
           refusals: lister.refusals,
         };
       });

@@ -53,13 +53,14 @@ function entries(core: TestCore, action: string) {
 }
 
 describe("adding that asks", () => {
-  it("lists what it asks once started, so a client knows the steps ahead", async () => {
+  it("lists what it asks once started and why, so a client knows the steps ahead", async () => {
     const { core, maya } = await tvsCore();
     const [tv] = (await get(core, "/api/devices/pairing", maya)).json().found;
     expect(tv).toMatchObject({
       key: "tv-1",
       asks: [],
       later: ["firstCode", "secondCode"],
+      help: "Pairing takes two codes from the TV, one after the other.",
     });
   });
 

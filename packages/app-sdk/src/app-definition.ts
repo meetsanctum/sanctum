@@ -175,6 +175,13 @@ export interface AppDefinition extends AppManifestFields {
      */
     readonly addLater?: readonly string[];
     /**
+     * Why adding one of the devices it found asks what it does, in one
+     * sentence the shell shows while it asks: "Pairing takes two codes from
+     * the TV, one after the other." What to enter stays with each question's
+     * help.
+     */
+    readonly addHelp?: string;
+    /**
      * Why it may refuse adding a device it found, whatever adding it asks,
      * by id, in the words the shell then shows with the device: "It stopped
      * waiting for a key…".

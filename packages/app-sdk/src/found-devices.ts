@@ -72,6 +72,8 @@ export type FoundDevice = {
    * adding is before each step arrives.
    */
   later: string[];
+  /** Why adding it asks what it does, in its driver's words (driver.addHelp), if it says. */
+  help: string | null;
   /** Why its driver may refuse adding it whatever it's asked, by id, in its words. */
   refusals: Record<string, string>;
 };

@@ -41,6 +41,7 @@ const sensor: FoundDevice = {
   type: "sensor",
   asks: [],
   later: [],
+  help: null,
   refusals: {
     notWaiting:
       "It stopped waiting for a key. Turn it off and on again, then add it.",
@@ -54,6 +55,7 @@ export const plug: FoundDevice = {
   type: null,
   asks: [key],
   later: [],
+  help: null,
   refusals: {},
 };
 export const joiningDevice: Omit<JoinedDevice, "stage"> = {
