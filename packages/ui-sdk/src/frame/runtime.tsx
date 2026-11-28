@@ -219,7 +219,6 @@ function connect(loaded: Promise<Loaded>, port: MessagePort) {
     if (!client || client.app !== shown.app) client = clientOf(shown.app);
     const { dataset } = document.documentElement;
     dataset.mode = shown.context.mode;
-    document.documentElement.lang = shown.context.language ?? "en";
     if (shown.context.effects === "reduced") dataset.effects = "reduced";
     else delete dataset.effects;
     setMotion(shown.context.motion);
@@ -357,6 +356,8 @@ function Framed(props: {
   }, [Page, send, fail, shown.page, shown.generation]);
   if (!Page) return null;
   const Provider = ui.Provider ?? Passing;
+  // The frame document defaults to English. Pages label translated content
+  // with the language they use to render it.
   return (
     <AppScope client={client}>
       <TemperatureUnitProvider

@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import type { AppInfo } from "@meetsanctum/app-sdk";
+import type { AppInfo, Language } from "@meetsanctum/app-sdk";
 import {
   createAppClient,
   createLiveFeed,
   frameBridge,
+  LanguageProvider,
   type CoreBridge,
   type ToFrame,
 } from "@meetsanctum/ui-sdk";
@@ -102,25 +103,28 @@ async function show(
     isAway?: boolean;
     shown?: string;
     household?: ComponentProps<typeof AppFrame>["household"];
+    language?: Language;
   } = {},
 ) {
   await act(async () => {
     root.render(
-      <AppFrame
-        app={hosted(options.app ?? info())}
-        page="main"
-        params={{}}
-        shown={options.shown ?? "1"}
-        open={() => {}}
-        back={() => {}}
-        openSettings={() => {}}
-        openDevice={() => {}}
-        openHousehold={() => {}}
-        addDevices={() => {}}
-        mode="day"
-        household={options.household}
-        isAway={options.isAway ?? false}
-      />,
+      <LanguageProvider language={options.language ?? "en"}>
+        <AppFrame
+          app={hosted(options.app ?? info())}
+          page="main"
+          params={{}}
+          shown={options.shown ?? "1"}
+          open={() => {}}
+          back={() => {}}
+          openSettings={() => {}}
+          openDevice={() => {}}
+          openHousehold={() => {}}
+          addDevices={() => {}}
+          mode="day"
+          household={options.household}
+          isAway={options.isAway ?? false}
+        />
+      </LanguageProvider>,
     );
   });
 }
@@ -155,6 +159,35 @@ function hello() {
 }
 
 describe("an app's page in its frame", () => {
+  it("sends the selected language on setup and when only the language changes", async () => {
+    const app = info();
+    await show({ app, language: "de" });
+    const opened = frame();
+    const port = hello();
+    const said: ToFrame[] = [];
+    port.onmessage = (event: MessageEvent<ToFrame>) => said.push(event.data);
+    try {
+      await vi.waitFor(() =>
+        expect(said[0]).toMatchObject({
+          type: "setup",
+          context: { language: "de" },
+        }),
+      );
+      await show({ app, language: "en" });
+      expect(frame()).toBe(opened);
+      await vi.waitFor(() =>
+        expect(said).toContainEqual(
+          expect.objectContaining({
+            type: "context",
+            context: expect.objectContaining({ language: "en" }),
+          }),
+        ),
+      );
+    } finally {
+      port.close();
+    }
+  });
+
   it("sends the home's zone and hours, so the page writes times as the home does", async () => {
     await show({
       household: {

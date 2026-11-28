@@ -2,14 +2,13 @@ import type { Language } from "@meetsanctum/app-sdk/languages";
 import type { Words } from "@meetsanctum/app-sdk/words";
 import { createContext, useContext, type ReactNode } from "react";
 
-// Which language a screen is written in, for the shell and for each app's
-// page in its frame: the shell provides it around itself, and the frame
-// runtime from what the shell tells the page. Outside either, as in a
-// test, English.
+// The selected language for the shell and app pages. The shell provides
+// it around itself and sends it to the frame runtime. Outside either,
+// the selection defaults to English.
 
 const LanguageContext = createContext<Language>("en");
 
-/** Where the shell and a page's frame say which language screens use. */
+/** Provides the selected language to the shell or an app page. */
 export function LanguageProvider(props: {
   language: Language;
   children: ReactNode;
@@ -21,7 +20,7 @@ export function LanguageProvider(props: {
   );
 }
 
-/** The language this screen is written in. */
+/** The language selected for this screen. */
 export function useLanguage(): Language {
   return useContext(LanguageContext);
 }
@@ -34,8 +33,17 @@ export type WordsByLanguage<T> = { en: T } & Partial<
   Record<Exclude<Language, "en">, Words<T>>
 >;
 
-/** A words module's entries in this screen's language, else English's. */
-export function useWords<T>(words: WordsByLanguage<T>): T | Words<T> {
+/**
+ * A words module's entries and their language, falling back to English.
+ * Use the returned language for the rendered text's `lang` attribute.
+ */
+export function useWords<T>(words: WordsByLanguage<T>): {
+  language: Language;
+  words: T | Words<T>;
+} {
   const language = useLanguage();
-  return (language === "en" ? undefined : words[language]) ?? words.en;
+  const translation = language === "en" ? undefined : words[language];
+  return translation == null
+    ? { language: "en", words: words.en }
+    : { language, words: translation };
 }

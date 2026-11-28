@@ -2,26 +2,23 @@ import { languageIds, type Language } from "@meetsanctum/app-sdk";
 import { LanguageProvider } from "@meetsanctum/ui-sdk";
 import { useSyncExternalStore, type ReactNode } from "react";
 
-// Which language this device's screens are written in, said on <html> and
-// to every screen and app's page through ui-sdk's LanguageProvider. It is
-// the home's language once the core has said it. Before then, as on the
-// screens before signing in, it is the language this device last saw for
-// its home, else the first of the device's own languages Sanctum knows,
-// else English.
+// The language supplied to the shell and app pages through LanguageProvider.
+// The home supplies it once known. Before then, use the last language seen
+// for the home, then the device's first supported language, then English.
 //
-// Production builds write every screen in English. Development and display
-// builds write in the language above, or the one `?language=` names in the
-// page's address, to see the screens in another language.
+// Production builds always supply English. Development and display builds
+// follow that selection and let `?language=` override it. The shell's HTML
+// stays marked as English because its screen text is English.
 
 const remembered = "sanctum.language";
 
 const isLanguage = (value: unknown): value is Language =>
   typeof value === "string" && (languageIds as string[]).includes(value);
 
-let writesLanguages = false;
+let allowsSelection = false;
 let asked: Language | undefined;
 let home: Language | undefined;
-let shown: Language = "en";
+let selected: Language = "en";
 let win: Window | undefined;
 const listeners = new Set<() => void>();
 
@@ -44,25 +41,23 @@ function devices(): Language | undefined {
 }
 
 function apply() {
-  const next: Language = writesLanguages
+  const next: Language = allowsSelection
     ? (asked ?? home ?? stored() ?? devices() ?? "en")
     : "en";
-  if (win) win.document.documentElement.lang = next;
-  if (next === shown) return;
-  shown = next;
+  if (next === selected) return;
+  selected = next;
   for (const listener of listeners) listener();
 }
 
 /**
- * Says on <html> which language the screens are in. Called before the first
- * render, so no screen is drawn in another before it.
+ * Selects the screen language before the first render.
  */
 export function followLanguage(
   target: Window = window,
   allowLanguages = false,
 ) {
   win = target;
-  writesLanguages = allowLanguages;
+  allowsSelection = allowLanguages;
   const query = allowLanguages
     ? new URLSearchParams(target.location.search).get("language")
     : null;
@@ -70,10 +65,10 @@ export function followLanguage(
   apply();
   return () => {
     win = undefined;
-    writesLanguages = false;
+    allowsSelection = false;
     asked = undefined;
     home = undefined;
-    shown = "en";
+    selected = "en";
   };
 }
 
@@ -88,14 +83,14 @@ export function chooseHomeLanguage(language: Language) {
   apply();
 }
 
-/** The language this device's screens are in now. */
+/** The selected language for this device's screens. */
 export function useScreenLanguage(): Language {
   return useSyncExternalStore(
     (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    () => shown,
+    () => selected,
   );
 }
 

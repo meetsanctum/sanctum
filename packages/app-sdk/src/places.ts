@@ -61,7 +61,8 @@ export type Places = {
     timeZone: string;
     temperatureUnit: TemperatureUnit;
     hourCycle: HourCycle;
-    language: Language;
+    /** Older cores may omit this. Use English when absent. */
+    language?: Language;
   };
   floors: Floor[];
   rooms: Room[];

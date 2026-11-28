@@ -4,7 +4,6 @@ import { expect, it } from "vitest";
 
 import {
   LanguageProvider,
-  useLanguage,
   useWords,
   type WordsByLanguage,
 } from "../src/language";
@@ -22,9 +21,12 @@ const words: WordsByLanguage<typeof lights> = {
 };
 
 function Shown() {
-  const { title, count } = useWords(words);
+  const {
+    language,
+    words: { title, count },
+  } = useWords(words);
   return (
-    <p lang={useLanguage()}>
+    <p lang={language}>
       {title}: {count(2)}
     </p>
   );
@@ -52,12 +54,15 @@ it("writes in the screen's language", () => {
 it("writes English where a module has no words in the screen's language", () => {
   const html = renderToStaticMarkup(
     <LanguageProvider language="de">
-      <EnglishOnly />
+      <section lang="de">
+        <EnglishOnly />
+      </section>
     </LanguageProvider>,
   );
-  expect(html).toBe("<p>Lights</p>");
+  expect(html).toBe('<section lang="de"><p lang="en">Lights</p></section>');
 });
 
 function EnglishOnly() {
-  return <p>{useWords({ en: lights }).title}</p>;
+  const { language, words } = useWords({ en: lights });
+  return <p lang={language}>{words.title}</p>;
 }

@@ -1,5 +1,5 @@
 {
-  "version": "0.1.50",
+  "version": "0.1.51",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -2969,7 +2969,10 @@
       "export type WordsByLanguage<T> = {",
       "    en: T;",
       "} & Partial<Record<Exclude<Language, \"en\">, Words<T>>>;",
-      "export declare function useWords<T>(words: WordsByLanguage<T>): T | Words<T>;"
+      "export declare function useWords<T>(words: WordsByLanguage<T>): {",
+      "    language: Language;",
+      "    words: T | Words<T>;",
+      "};"
     ],
     "languages.d.ts": [
       "export { languageIds, languages, speechLanguages, type Language, type LanguageEntry, type SpeechLanguage, } from \"@meetsanctum/app-sdk/languages\";"

@@ -5,13 +5,14 @@ import type {
   LiveMessage,
   Places,
 } from "@meetsanctum/app-sdk";
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
 import type { CoreStatus } from "../src/core-status";
 import { Home } from "../src/Home";
+import { ScreenLanguage } from "../src/language";
 import type { LiveState } from "../src/live";
 import type { StoredHost } from "../src/shell";
 import { homeDashboard, host, moods } from "./home-shell-fixtures";
@@ -99,14 +100,17 @@ export function placesSnapshot(): Places {
   };
 }
 
-function renderHome() {
+function renderHome(children?: ReactNode) {
   root.render(
-    <Home
-      host={host}
-      onHostMoved={() => {}}
-      onSignedOut={() => {}}
-      onCertificateChanged={() => {}}
-    />,
+    <ScreenLanguage>
+      <Home
+        host={host}
+        onHostMoved={() => {}}
+        onSignedOut={() => {}}
+        onCertificateChanged={() => {}}
+      />
+      {children}
+    </ScreenLanguage>,
   );
 }
 
@@ -181,10 +185,10 @@ export async function refresh() {
   await act(async () => window.dispatchEvent(new Event("focus")));
 }
 
-export async function remountHome() {
+export async function remountHome(children?: ReactNode) {
   await act(async () => root.unmount());
   root = createRoot(container);
-  await act(async () => renderHome());
+  await act(async () => renderHome(children));
 }
 
 // An app's page carries its title in the top bar; a room's page and a

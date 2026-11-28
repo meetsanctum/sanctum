@@ -34,7 +34,7 @@ export type FrameContext = {
   timeZone: string | null;
   /** How the home writes a time of day; a shell that doesn't say counts 24 hours. */
   hourCycle?: HourCycle | null;
-  /** The language the shell's screens are in; a shell that doesn't say, English. */
+  /** The language selected by the shell, defaulting to English when omitted. */
   language?: Language;
 };
 

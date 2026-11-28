@@ -39,7 +39,9 @@ export function HomeDevicesProvider(props: {
   const temperatureUnit = devices.places?.home.temperatureUnit;
   const timeZone = devices.places?.home.timeZone;
   const hourCycle = devices.places?.home.hourCycle;
-  const language = devices.places?.home.language;
+  const language = devices.places
+    ? (devices.places.home.language ?? "en")
+    : undefined;
   const summary = useMemo(
     () => ({
       loaded,

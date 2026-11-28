@@ -105,8 +105,6 @@ export type Words<T> = T extends string
   ? string
   : T extends (...args: infer A) => infer R
     ? (...args: A) => Words<R>
-    : T extends readonly (infer E)[]
-      ? readonly Words<E>[]
-      : T extends object
-        ? { readonly [K in keyof T]: Words<T[K]> }
-        : T;
+    : T extends object
+      ? { readonly [K in keyof T]: Words<T[K]> }
+      : T;
