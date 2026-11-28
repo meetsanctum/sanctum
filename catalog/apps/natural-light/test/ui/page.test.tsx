@@ -393,6 +393,7 @@ describe("natural light's page", () => {
         timeZone: "Europe/Zurich",
         temperatureUnit: "celsius",
         hourCycle: "24h",
+        language: "en",
       },
       floors: [],
       zones: [],

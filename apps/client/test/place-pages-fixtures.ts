@@ -22,6 +22,7 @@ export const places: Places = {
     timeZone: "UTC",
     temperatureUnit: "celsius",
     hourCycle: "24h",
+    language: "en",
   },
   floors: [],
   zones: [],

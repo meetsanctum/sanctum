@@ -95,3 +95,16 @@ export function compare(language: Language): (a: string, b: string) => number {
     () => new Intl.Collator(localeOf(language), { numeric: true }).compare,
   );
 }
+
+/**
+ * A words module's entries in another language: the same names, nesting and
+ * function parameters as English's, each string any string, so a language
+ * has to word every entry but may word it freely.
+ */
+export type Words<T> = T extends string
+  ? string
+  : T extends (...args: infer A) => infer R
+    ? (...args: A) => Words<R>
+    : T extends object
+      ? { readonly [K in keyof T]: Words<T[K]> }
+      : T;

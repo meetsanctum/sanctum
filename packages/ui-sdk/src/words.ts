@@ -7,4 +7,5 @@ export {
   number,
   plural,
   type PluralForms,
+  type Words,
 } from "@meetsanctum/app-sdk/words";

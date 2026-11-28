@@ -84,6 +84,7 @@ const places = {
     timeZone: "UTC",
     temperatureUnit: "celsius" as const,
     hourCycle: "24h" as const,
+    language: "en" as const,
   },
   floors: [],
   rooms: [],
