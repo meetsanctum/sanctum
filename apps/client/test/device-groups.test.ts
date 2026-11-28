@@ -63,6 +63,7 @@ describe("Settings → Devices' groups", () => {
       type,
       asks: [],
       later: [],
+      help: null,
       refusals: {},
     });
     expect(foundGroupOf(found("tv", "media-player"))).toBe("media");

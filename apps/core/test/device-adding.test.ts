@@ -61,6 +61,7 @@ describe("found devices", () => {
         type: "light",
         asks: [],
         later: [],
+        help: null,
         refusals: { tooLate },
       },
       {
@@ -82,6 +83,7 @@ describe("found devices", () => {
           },
         ],
         later: [],
+        help: null,
         refusals: { tooLate },
       },
     ]);

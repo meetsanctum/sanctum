@@ -45,7 +45,7 @@ export function createAppleHomeDevicesApp(options: DriverOptions = {}) {
   return defineApp({
     id: "sanctum.apple-home-devices",
     name: "Apple Home Devices",
-    version: "0.2.1",
+    version: "0.2.2",
     core: "^2.0.0",
     summary: "Brings your Apple TVs into your home, with what they play.",
     icon: { glyph: "tv", color: "graphite" },
@@ -135,6 +135,7 @@ export function createAppleHomeDevicesApp(options: DriverOptions = {}) {
         },
       },
       addLater: [airplayCode, companionCode],
+      addHelp: "Pairing takes two codes from the TV, one after the other.",
       refusals: {
         notAllowed:
           "The TV didn't let Sanctum pair. On the TV, open Settings, then AirPlay and HomeKit, and allow access to everyone on the same network.",

@@ -438,6 +438,7 @@ export function createDriverCore(
           type: each.type,
           asks,
           later: [...(app.driver?.addLater ?? [])],
+          help: app.driver?.addHelp?.trim() || null,
           refusals: shownRefusals(app.driver),
         };
       });

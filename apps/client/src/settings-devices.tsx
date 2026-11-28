@@ -101,6 +101,9 @@ export function DevicesSection(props: {
   group?: string;
   // Opens a group's page from the list.
   onOpenGroup?: (group: string) => void;
+  // Opens an app's page in Settings, as adding a device of an app that
+  // isn't running offers.
+  onOpenApp?: (appId: string) => void;
   // The devices the shell already has, which the page shows until its own
   // read answers, so it never opens blank.
   known?: readonly DeviceInfo[];
@@ -540,6 +543,7 @@ export function DevicesSection(props: {
         return false;
       }
     },
+    onOpenApp: props.onOpenApp,
     onAddRoom: (name) =>
       coreJson<Room>("/api/places/rooms/add", {
         method: "POST",

@@ -108,13 +108,18 @@ afterEach(async () => {
 });
 
 // A category's page of Settings → Devices, or the list without one.
-export async function show(me: Me, group: string | null = "lights") {
+export async function show(
+  me: Me,
+  group: string | null = "lights",
+  open: (page: string, params?: Record<string, string>) => void = () =>
+    undefined,
+) {
   await act(async () =>
     root.render(
       <SettingsPage
         page={group ? "device-group" : "devices"}
         params={group ? { id: group } : {}}
-        open={() => undefined}
+        open={open}
         back={() => undefined}
         apps={[zigbee]}
         me={me}

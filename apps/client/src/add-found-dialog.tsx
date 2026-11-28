@@ -60,6 +60,8 @@ export type AddFoundWork = {
   ) => Promise<boolean>;
   // Makes a room of this name, answering it.
   onAddRoom: (name: string) => Promise<Room>;
+  // Opens an app's page in Settings, where it says why it isn't running.
+  onOpenApp?: (appId: string) => void;
 };
 
 export function AddFoundDialog(props: {
@@ -107,6 +109,9 @@ function AddFlow(props: {
     ? (work.devices.find((each) => each.id === addedId) ?? justAdded)
     : undefined;
   const asksFirst = found.asks.length > 0;
+  // A core from before these says neither.
+  const later: readonly string[] = found.later ?? [];
+  const help = found.help ?? null;
 
   // A device that asks nothing first is added from the press that opened
   // it, once the dialog is really there: a mount React tries out and drops
@@ -125,13 +130,10 @@ function AddFlow(props: {
   // this device's app asks the first of them, as a TV shows its first code.
   // A wrong answer or a new code stays on the same segment.
   const asksLater = useRef(false);
-  if (asking?.asks.some((question) => found.later.includes(question.id)))
+  if (asking?.asks.some((question) => later.includes(question.id)))
     asksLater.current = true;
   const first = asksFirst ? 1 : 0;
-  const asksAhead = Math.max(
-    1,
-    first + (asksLater.current ? found.later.length : 0),
-  );
+  const asksAhead = Math.max(1, first + (asksLater.current ? later.length : 0));
   const reachedNow = device
     ? asksAhead + 1
     : asking
@@ -139,7 +141,7 @@ function AddFlow(props: {
         1 +
         Math.max(
           0,
-          ...asking.asks.map((question) => found.later.indexOf(question.id)),
+          ...asking.asks.map((question) => later.indexOf(question.id)),
         )
       : 1;
   // A step its app didn't plan for adds a segment; none ever empties.
@@ -156,13 +158,19 @@ function AddFlow(props: {
 
   const groupTitle = device ? deviceGroupTitle(deviceGroupOf(device)) : null;
   const title = device ? `Added to ${groupTitle}` : `Add ${found.name}`;
+  // While its app asks, the line says why, in that app's words.
   const description = device
     ? "Name it and choose its room."
     : failure
       ? null
       : asking || asksFirst
-        ? found.description
+        ? help
         : "This takes a few seconds.";
+  const opensApp =
+    !device &&
+    failure?.notRunning === true &&
+    appName !== null &&
+    work.onOpenApp !== undefined;
 
   const close = async () => {
     if (device) {
@@ -184,7 +192,11 @@ function AddFlow(props: {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (device) void close();
-    else if (failure && failure.retry && !asksFirst) adding.add();
+    else if (opensApp) {
+      // Nothing was added, so nothing waits for the dialog.
+      props.onClose();
+      work.onOpenApp!(found.driver);
+    } else if (failure && failure.retry && !asksFirst) adding.add();
     else adding.submit();
   };
 
@@ -211,7 +223,9 @@ function AddFlow(props: {
               label: failure.retry === "add" ? "Add again" : "Try again",
               disabled: asksFirst && !adding.complete,
             }
-          : null
+          : opensApp
+            ? { label: `Open ${appName}`, disabled: false }
+            : null
         : {
             label: doing === "adding" ? "Adding…" : "Add",
             disabled: asksFirst && !adding.complete,
@@ -242,10 +256,10 @@ function AddFlow(props: {
           <DialogTitle>
             {title}
             {/* What it is, so a device named after a room isn't heard as
-                one, where the line under the title doesn't say it already. */}
+                one, unless its app's line under the title says why it asks. */}
             {!device &&
               found.description &&
-              description !== found.description && (
+              (description === null || description !== help) && (
                 <span className="sr-only">{`, ${found.description}`}</span>
               )}
           </DialogTitle>

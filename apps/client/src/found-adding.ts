@@ -38,6 +38,8 @@ export type AddFailure = {
   // Stopping it is what failed, not adding it.
   stopping?: true;
   retry: Retry;
+  // Its app isn't running, so that app's page is where to go next.
+  notRunning?: true;
 };
 
 function addProblem(error: unknown, appName: string | null) {
@@ -206,6 +208,9 @@ export function useFoundAdding(
       setFailure({
         reason: addProblem(error, appName),
         retry: retryAfter(error),
+        ...(error instanceof CoreError && error.code === "unavailable"
+          ? { notRunning: true as const }
+          : {}),
       });
     } finally {
       if (stillCurrent()) {

@@ -190,6 +190,7 @@ type DriverWithProblems = {
   readonly questions?: Readonly<Record<string, DriverQuestion>>;
   readonly refusals?: Readonly<Record<string, string>>;
   readonly addLater?: readonly string[];
+  readonly addHelp?: string;
 } & { readonly [hook in DeclaredHook]?: unknown };
 
 /**
@@ -253,6 +254,14 @@ export function assertDriverProblems(
     );
   }
   declared("Adding, once started,", addLater.data);
+  if (
+    driver.addHelp !== undefined &&
+    !words(300).safeParse(driver.addHelp).success
+  ) {
+    throw new Error(
+      "Why adding asks (addHelp) says something, in at most 300 characters",
+    );
+  }
   const addsAsk = addLater.data.length > 0;
   for (const hook of declaredHooks) {
     if (driver[hook] !== undefined && typeof driver[hook] !== "function") {
@@ -285,6 +294,7 @@ export function staticProblems(driver: DriverWithProblems) {
   const questions = driver.questions ?? {};
   const refusals = driver.refusals ?? {};
   const addLater = driver.addLater ?? [];
+  const addHelp = driver.addHelp?.trim();
   return {
     ...(Object.keys(problems).length > 0
       ? { problems: JSON.parse(JSON.stringify(problems)) as typeof problems }
@@ -296,6 +306,7 @@ export function staticProblems(driver: DriverWithProblems) {
       : {}),
     ...(Object.keys(refusals).length > 0 ? { refusals: { ...refusals } } : {}),
     ...(addLater.length > 0 ? { addLater: [...addLater] } : {}),
+    ...(addHelp ? { addHelp } : {}),
   };
 }
 

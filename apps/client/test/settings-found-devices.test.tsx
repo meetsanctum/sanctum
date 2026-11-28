@@ -9,6 +9,7 @@ import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { CoreError, coreFetch, coreJson } from "../src/core-fetch";
+import { appSettingsPage } from "../src/system-apps";
 import { light, office } from "./settings-devices-fixtures";
 import {
   admin,
@@ -43,6 +44,7 @@ const found = (key: string, extra: Partial<FoundDevice> = {}): FoundDevice => ({
   type: "light",
   asks: [],
   later: [],
+  help: null,
   refusals: {},
   ...extra,
 });
@@ -241,6 +243,7 @@ describe("Devices found on a category's page", () => {
     type: "media-player",
     description: "Apple TV 4K",
     later: ["airplayCode", "companionCode"],
+    help: "Pairing takes two codes from the TV, one after the other.",
   });
   const addedTv = light("tv", tv.name, {
     driver: apple,
@@ -279,10 +282,12 @@ describe("Devices found on a category's page", () => {
     // Two codes, then naming it.
     expect(segments()).toHaveLength(3);
     expect(reached()).toBe(1);
-    // What it is is said once, under the title, so a screen reader hears
-    // it with the dialog.
+    // Its app says why it asks under the title, which a screen reader
+    // hears with the dialog in place of what the TV is.
     expect(dialog()!.querySelector("h2")?.textContent).toBe("Add Living Room");
-    expect(dialog()!.querySelector("p")?.textContent).toBe("Apple TV 4K");
+    expect(dialog()!.querySelector("p")?.textContent).toBe(
+      "Pairing takes two codes from the TV, one after the other.",
+    );
     expect(dialog()!.textContent).toContain("Code on the TV");
     expect(button("Continue").disabled).toBe(true);
 
@@ -311,6 +316,19 @@ describe("Devices found on a category's page", () => {
     expect(reached()).toBe(3);
     expect(dialog()!.querySelector("h2")?.textContent).toBe("Added to Media");
     expect(field().value).toBe(tv.name);
+  });
+
+  it("asks a core's later steps where that core doesn't list them", async () => {
+    const { later: _later, help: _help, ...fromBefore } = tv;
+    withFound(fromBefore as FoundDevice);
+    answerAdding((json) => prompt(json.attempt, 1, code("airplayCode")));
+    await show(admin, "media");
+
+    await pressAdd("Living Room");
+    expect(dialog()!.textContent).toContain("Code on the TV");
+    expect(dialog()!.querySelector("h2")?.textContent).toBe(
+      "Add Living Room, Apple TV 4K",
+    );
   });
 
   it("keeps reached segments filled when adding again", async () => {
@@ -593,6 +611,63 @@ describe("Devices found on a category's page", () => {
       [{ id: bulb.id, roomId: hall.id }],
       [{ id: bulb.id, roomId: hall.id }],
     ]);
+  });
+
+  it("says what it is to a screen reader where its app gives no line", async () => {
+    withFound(
+      found("hallway", {
+        description: "ESP32 sensor",
+        asks: [question("key")],
+      }),
+    );
+    await show(admin);
+
+    await pressAdd("hallway");
+    expect(dialog()!.querySelector("h2")?.textContent).toBe(
+      "Add hallway, ESP32 sensor",
+    );
+    expect(
+      dialog()!.querySelector("[data-slot=dialog-description]"),
+    ).toBeNull();
+    expect(dialog()!.textContent).toContain("Encryption key");
+  });
+
+  it("opens its app's page when its app isn't running", async () => {
+    withFound(found("kitchen-bulb"));
+    answerAdding(() => {
+      throw new CoreError(503, "unavailable");
+    });
+    const open = vi.fn();
+    await show(admin, "lights", open);
+
+    await pressAdd("kitchen-bulb");
+    expect(dialog()!.textContent).toContain(
+      "Zigbee isn't running, so it can't add it now.",
+    );
+    // Trying again can't help, so the way on is its app.
+    expect(button("Try again")).toBeUndefined();
+    await act(async () => button("Open Zigbee").click());
+    expect(dialog()).toBeNull();
+    expect(open).toHaveBeenCalledWith(appSettingsPage, {
+      id: "sanctum.zigbee",
+    });
+    expect(addRequests()).toHaveLength(1);
+  });
+
+  it("offers no app to open when it doesn't know which", async () => {
+    withFound(found("kitchen-bulb", { driver: "sanctum.example" }));
+    answerAdding(() => {
+      throw new CoreError(503, "unavailable");
+    });
+    await show(admin);
+
+    await pressAdd("kitchen-bulb");
+    expect(dialog()!.textContent).toContain(
+      "Its app isn't running, so it can't add it now.",
+    );
+    expect(
+      [...dialog()!.querySelectorAll("button")].map((each) => each.textContent),
+    ).toEqual(["Cancel"]);
   });
 
   it("says why it couldn't add one, and tries again", async () => {

@@ -233,6 +233,7 @@ export function SettingsPage(props: {
           home={props.home}
           notSetUp={props.status?.notSetUp}
           group={group}
+          onOpenApp={openApp}
           known={props.devices.devices}
           knownRooms={props.devices.places?.rooms}
           // Back puts focus on the category's row it came from.

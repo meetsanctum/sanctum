@@ -239,6 +239,7 @@ export function createAppContexts(options: {
             canAdd: entry.manifest.driver?.hooks.includes("add") === true,
             questionsOf: (ids) => shownQuestions(entry.manifest.driver, ids),
             later: entry.manifest.driver?.addLater ?? [],
+            help: entry.manifest.driver?.addHelp ?? null,
             refusals: shownRefusals(entry.manifest.driver),
           }),
       },
