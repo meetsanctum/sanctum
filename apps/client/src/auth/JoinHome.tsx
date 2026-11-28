@@ -6,6 +6,7 @@ import {
 } from "@meetsanctum/auth-protocol";
 import {
   Button,
+  FieldProblem,
   InputOTP,
   InputOTPGroup,
   InputOTPSeparator,
@@ -30,14 +31,7 @@ import {
   type CredentialProblem,
 } from "./messages";
 import { rememberSignIn } from "./session";
-import {
-  Busy,
-  Sheet,
-  SheetActions,
-  SheetField,
-  SheetProblem,
-  SheetStatus,
-} from "./sheet";
+import { Busy, Sheet, SheetActions, SheetField, SheetStatus } from "./sheet";
 import { StorageNotice, useSecureStorage } from "./SignIn";
 import { useAuthAttempt } from "./use-auth-attempt";
 
@@ -237,7 +231,7 @@ function EnterCode(props: {
           </p>
         </div>
         {working && <SheetStatus>Checking the code…</SheetStatus>}
-        {problem && <SheetProblem id={problemId}>{problem}</SheetProblem>}
+        {problem && <FieldProblem id={problemId}>{problem}</FieldProblem>}
         {props.forgot && (
           <div className="flex flex-col items-center gap-1 pt-2 text-center">
             <p className="m-0 text-[13px] leading-[18px] text-balance text-muted-foreground">
@@ -332,7 +326,7 @@ function Welcome(props: {
 
   const problemLine = (field: CredentialProblem["field"]) =>
     problem && problem.field === field ? (
-      <SheetProblem id={problemId}>{problem.text}</SheetProblem>
+      <FieldProblem id={problemId}>{problem.text}</FieldProblem>
     ) : null;
 
   // Someone who already signs in chooses a new password.
