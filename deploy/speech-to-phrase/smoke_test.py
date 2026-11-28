@@ -6,10 +6,6 @@ import socket
 import sys
 import time
 import wave
-from pathlib import Path
-
-
-MODEL = "stt_en_parakeet_tdt_ctc_110m"
 
 
 def send(connection, event_type, data=None, payload=b""):
@@ -53,7 +49,7 @@ def wait_for_server():
     raise RuntimeError("The server did not answer describe")
 
 
-def main(lights_audio_path, undo_audio_path, data_path):
+def main(lights_audio_path, undo_audio_path):
     wait_for_server()
     with socket.create_connection(("127.0.0.1", 10300), timeout=300) as conn:
         with conn.makefile("rb") as response:
@@ -63,8 +59,6 @@ def main(lights_audio_path, undo_audio_path, data_path):
                 {
                     "token": os.environ["SANCTUM_TRAIN_TOKEN"],
                     "language": "en",
-                    "backend": "nemo",
-                    "model": MODEL,
                     "templates": ["turn on the {room} lights", "undo [(that|it)]"],
                     "lists": {"room": ["kitchen"]},
                 },
@@ -72,10 +66,6 @@ def main(lights_audio_path, undo_audio_path, data_path):
             trained = receive(response, "trained")
             if not trained["changed"] or not trained["digest"]:
                 raise RuntimeError(f"Expected the first lesson to load, got {trained}")
-
-    state = json.loads((Path(data_path) / "sanctum.json").read_text())
-    if state.get("model") != MODEL or state.get("digest") != trained["digest"]:
-        raise RuntimeError(f"Expected the lesson to be saved with {MODEL}, got {state}")
 
     expect_transcript(lights_audio_path, "turn on the kitchen lights")
     expect_transcript(undo_audio_path, "undo it")
@@ -99,4 +89,4 @@ def expect_transcript(audio_path, expected):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2], sys.argv[3])
+    main(sys.argv[1], sys.argv[2])

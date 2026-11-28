@@ -14,7 +14,7 @@ import { stacked } from "../stack.js";
 // can change what it hears.
 
 export const speechToPhraseImage =
-  "ghcr.io/meetsanctum/sanctum-speech-to-phrase:2.3.1";
+  "ghcr.io/meetsanctum/sanctum-speech-to-phrase:2.3.0";
 const port = 10300;
 export const speechToPhraseUrl = `tcp://${stacked("sanctum-speech-to-phrase")}:${port}`;
 export const speechToPhraseData = stacked("sanctum-speech-to-phrase-data");
