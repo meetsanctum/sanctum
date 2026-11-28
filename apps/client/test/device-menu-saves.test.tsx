@@ -14,6 +14,7 @@ import { coreJson } from "../src/core-fetch";
 import type { OnHome } from "../src/dashboards";
 import { DevicesSection } from "../src/settings-devices";
 import { unknownHome } from "./home-fixtures";
+import { problemLines } from "./problem-lines";
 import { light, places, zigbee } from "./settings-devices-fixtures";
 
 vi.mock("../src/core-fetch", async (original) => ({
@@ -32,7 +33,9 @@ const sensor: DeviceInfo = {
   ...light("contact", "Hall contact sensor"),
   type: "contact",
 };
-const unreachable = "Can't reach Sanctum. Try again.";
+// Why a save didn't reach Sanctum, under the device's row and announced.
+const unreachable =
+  "Sanctum didn't answer. Check that it's on, then try again.";
 
 describe("what a device's menu saves", () => {
   let root: Root;
@@ -198,7 +201,7 @@ describe("what a device's menu saves", () => {
     expect(saves[0]!.json).toEqual({ id: sensor.id, roomId: office.id });
     await act(async () => saves[0]!.fail(new TypeError("Failed to fetch")));
     expect(line()).toContain(unreachable);
-    expect(announced()).toBe(unreachable);
+    expect(announced()).toContain(unreachable);
 
     await choose("Room", office.name);
     expect(line()).not.toContain(unreachable);
@@ -224,12 +227,12 @@ describe("what a device's menu saves", () => {
     await show();
     await choose("Room", office.name);
     await act(async () => saves[0]!.fail(new TypeError("Failed to fetch")));
-    expect(announced()).toBe(unreachable);
+    expect(announced()).toContain(unreachable);
 
     await choose("Room", office.name);
     expect(announced()).toBe("");
     await act(async () => saves[1]!.fail(new TypeError("Failed to fetch")));
-    expect(announced()).toBe(unreachable);
+    expect(announced()).toContain(unreachable);
   });
 
   it("says nothing of an earlier room that fails after a later one was saved", async () => {
@@ -258,7 +261,19 @@ describe("what a device's menu saves", () => {
     await tick("Show on Home");
     await act(async () => {});
     expect(line()).toContain(unreachable);
-    expect(announced()).toBe(unreachable);
+    expect(announced()).toContain(unreachable);
+  });
+
+  it("says so when it could not be taken off Home", async () => {
+    home.devices = [sensor.id];
+    home.remove = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    await show();
+    await tick("Show on Home");
+
+    expect(home.remove).toHaveBeenCalledWith(sensor.id);
+    expect(
+      problemLines(container.querySelector("li [data-slot=alert]")),
+    ).toEqual(["Hall contact sensor wasn't taken off Home", unreachable]);
   });
 
   it.each([false, true])(
@@ -285,7 +300,7 @@ describe("what a device's menu saves", () => {
       await act(async () => refuse(new TypeError("Failed to fetch")));
       if (!isFailureLast) await act(async () => finish());
       expect(line()).not.toContain(unreachable);
-      expect(announced()).not.toBe(unreachable);
+      expect(announced()).not.toContain(unreachable);
     },
   );
 
@@ -295,6 +310,6 @@ describe("what a device's menu saves", () => {
     await tick("Keep history");
     await act(async () => {});
     expect(line()).toContain(unreachable);
-    expect(announced()).toBe(unreachable);
+    expect(announced()).toContain(unreachable);
   });
 });

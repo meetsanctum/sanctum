@@ -690,9 +690,47 @@ describe("Settings → Devices' firmware", () => {
       "No connection: it didn't answer. Check it's switched on and in range.",
     );
     await choose("Office light: more", "Check for update");
-    expect(lineOf("Office light")).toContain(
-      "Couldn't check for an update. Zigbee ran into a problem. Try again in a moment.",
+    // What the press couldn't do is a notice under the row; the row's own
+    // line goes back to what it says of the device.
+    expect(lineOf("Office light")).toContain("Update available");
+    const row = [...container.querySelectorAll("li")].find((li) =>
+      li.textContent?.startsWith("Office light"),
     );
+    expect(problemLines(row?.querySelector("[data-slot=alert]"))).toEqual([
+      "Office light wasn't checked for an update",
+      "Zigbee ran into a problem. Try again in a moment.",
+    ]);
+  });
+
+  it("says when a connection check times out and announces a repeated timeout", async () => {
+    answers["/api/devices/probe"] = () => {
+      throw new CoreError(504, "timeout");
+    };
+    await show();
+    await choose("Office light: more", "Check connection");
+
+    const row = [...container.querySelectorAll("li")].find((li) =>
+      li.textContent?.startsWith("Office light"),
+    )!;
+    expect(problemLines(row.querySelector("[data-slot=alert]"))).toEqual([
+      "Office light's connection wasn't checked",
+      "Zigbee didn't answer in time. Try again in a moment.",
+    ]);
+    expect(row.querySelector('[role="alert"]')).toBeNull();
+    const status = container.querySelector("[role=status]")!;
+    const announcement =
+      "Office light's connection wasn't checked. Zigbee didn't answer in time. Try again in a moment.";
+    expect(status.textContent).toBe(announcement);
+
+    let refuse!: (error: Error) => void;
+    answers["/api/devices/probe"] = () =>
+      new Promise((_, reject) => {
+        refuse = reject;
+      });
+    await choose("Office light: more", "Check connection");
+    expect(status.textContent).toBe("");
+    await act(async () => refuse(new CoreError(504, "timeout")));
+    expect(status.textContent).toBe(announcement);
   });
 
   it("dims the checks a device cannot have, with why", async () => {
