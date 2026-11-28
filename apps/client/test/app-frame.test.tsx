@@ -239,6 +239,7 @@ describe("an app's page in its frame", () => {
             timeZone: null,
             hourCycle: null,
             language: "en",
+            pseudo: false,
           },
         }),
       );
@@ -256,6 +257,7 @@ describe("an app's page in its frame", () => {
             timeZone: null,
             hourCycle: null,
             language: "en",
+            pseudo: false,
           },
         }),
       );
