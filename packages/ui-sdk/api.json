@@ -1,5 +1,5 @@
 {
-  "version": "0.1.51",
+  "version": "0.1.52",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -2771,6 +2771,7 @@
       "    timeZone: string | null;",
       "    hourCycle?: HourCycle | null;",
       "    language?: Language;",
+      "    pseudo?: boolean;",
       "};",
       "export type FrameOperation = {",
       "    op: \"call\";",
@@ -2963,6 +2964,7 @@
       "import { type ReactNode } from \"react\";",
       "export declare function LanguageProvider(props: {",
       "    language: Language;",
+      "    pseudo?: boolean;",
       "    children: ReactNode;",
       "}): import(\"react\").JSX.Element;",
       "export declare function useLanguage(): Language;",

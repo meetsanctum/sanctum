@@ -36,6 +36,8 @@ export type FrameContext = {
   hourCycle?: HourCycle | null;
   /** The language selected by the shell, defaulting to English when omitted. */
   language?: Language;
+  /** Whether words modules write the pseudo-language (ui-sdk's language.tsx). */
+  pseudo?: boolean;
 };
 
 /** The operations a page may ask for: each of AppClient's, by name. */

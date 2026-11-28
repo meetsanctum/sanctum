@@ -62,6 +62,16 @@ it("writes English where a module has no words in the screen's language", () => 
   expect(html).toBe('<section lang="de"><p lang="en">Lights</p></section>');
 });
 
+it("writes words modules in the pseudo-language, and nothing else", () => {
+  const html = renderToStaticMarkup(
+    <LanguageProvider language="de" pseudo>
+      <Shown />
+      <span>Office</span>
+    </LanguageProvider>,
+  );
+  expect(html).toBe('<p lang="en">[Łîğĥţš··]: [2 ôñ·]</p><span>Office</span>');
+});
+
 function EnglishOnly() {
   const { language, words } = useWords({ en: lights });
   return <p lang={language}>{words.title}</p>;

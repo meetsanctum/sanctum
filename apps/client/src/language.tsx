@@ -7,8 +7,10 @@ import { useSyncExternalStore, type ReactNode } from "react";
 // for the home, then the device's first supported language, then English.
 //
 // Production builds always supply English. Development and display builds
-// follow that selection and let `?language=` override it. The shell's HTML
-// stays marked as English because its screen text is English.
+// follow that selection and let `?language=` override it, and
+// `?language=pseudo` writes words modules in the pseudo-language (ui-sdk's
+// language.tsx) to show what stays outside them. The shell's HTML stays
+// marked as English because its screen text is English.
 
 const remembered = "sanctum.language";
 
@@ -17,6 +19,7 @@ const isLanguage = (value: unknown): value is Language =>
 
 let allowsSelection = false;
 let asked: Language | undefined;
+let pseudo = false;
 let home: Language | undefined;
 let selected: Language = "en";
 let win: Window | undefined;
@@ -61,12 +64,14 @@ export function followLanguage(
   const query = allowLanguages
     ? new URLSearchParams(target.location.search).get("language")
     : null;
-  asked = isLanguage(query) ? query : undefined;
+  pseudo = query === "pseudo";
+  asked = pseudo ? "en" : isLanguage(query) ? query : undefined;
   apply();
   return () => {
     win = undefined;
     allowsSelection = false;
     asked = undefined;
+    pseudo = false;
     home = undefined;
     selected = "en";
   };
@@ -83,6 +88,9 @@ export function chooseHomeLanguage(language: Language) {
   apply();
 }
 
+/** Whether this device's screens write in the pseudo-language. */
+export const showsPseudoLanguage = () => pseudo;
+
 /** The selected language for this device's screens. */
 export function useScreenLanguage(): Language {
   return useSyncExternalStore(
@@ -97,7 +105,7 @@ export function useScreenLanguage(): Language {
 /** Gives every screen below it the screen language. */
 export function ScreenLanguage(props: { children: ReactNode }) {
   return (
-    <LanguageProvider language={useScreenLanguage()}>
+    <LanguageProvider language={useScreenLanguage()} pseudo={pseudo}>
       {props.children}
     </LanguageProvider>
   );

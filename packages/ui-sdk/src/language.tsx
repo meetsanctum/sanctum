@@ -5,24 +5,50 @@ import { createContext, useContext, type ReactNode } from "react";
 // The selected language for the shell and app pages. The shell provides
 // it around itself and sends it to the frame runtime. Outside either,
 // the selection defaults to English.
+//
+// The pseudo-language, which development and display builds choose with
+// `?language=pseudo`, writes every words module's English accented,
+// stretched by about a third and in brackets, "[Lîğĥţš···]": words that
+// don't come from a words module stay plain, and words that would overflow
+// in a longer language do.
 
-const LanguageContext = createContext<Language>("en");
+type Selection = { language: Language; pseudo: boolean };
+
+const LanguageContext = createContext<Selection>({
+  language: "en",
+  pseudo: false,
+});
 
 /** Provides the selected language to the shell or an app page. */
 export function LanguageProvider(props: {
   language: Language;
+  /** Writes words modules' English in the pseudo-language. */
+  pseudo?: boolean;
   children: ReactNode;
 }) {
+  const { language, pseudo = false } = props;
   return (
-    <LanguageContext.Provider value={props.language}>
+    <LanguageContext.Provider value={selectionOf(language, pseudo)}>
       {props.children}
     </LanguageContext.Provider>
   );
 }
 
+// One selection object for each, so consumers don't draw again for nothing.
+const selections = new Map<string, Selection>();
+function selectionOf(language: Language, pseudo: boolean): Selection {
+  const key = `${language}|${pseudo}`;
+  let selection = selections.get(key);
+  if (!selection) {
+    selection = { language, pseudo };
+    selections.set(key, selection);
+  }
+  return selection;
+}
+
 /** The language selected for this screen. */
 export function useLanguage(): Language {
-  return useContext(LanguageContext);
+  return useContext(LanguageContext).language;
 }
 
 /**
@@ -41,9 +67,76 @@ export function useWords<T>(words: WordsByLanguage<T>): {
   language: Language;
   words: T | Words<T>;
 } {
-  const language = useLanguage();
+  const { language, pseudo } = useContext(LanguageContext);
+  if (pseudo) return { language: "en", words: pseudoWords(words.en) };
   const translation = language === "en" ? undefined : words[language];
   return translation == null
     ? { language: "en", words: words.en }
     : { language, words: translation };
+}
+
+const accented: Record<string, string> = {
+  a: "á",
+  e: "é",
+  i: "î",
+  o: "ô",
+  u: "û",
+  y: "ý",
+  c: "ç",
+  n: "ñ",
+  s: "š",
+  g: "ğ",
+  h: "ĥ",
+  t: "ţ",
+  z: "ž",
+  l: "ł",
+  d: "ď",
+  A: "Á",
+  E: "É",
+  I: "Î",
+  O: "Ô",
+  U: "Û",
+  Y: "Ý",
+  C: "Ç",
+  N: "Ñ",
+  S: "Š",
+  G: "Ğ",
+  H: "Ĥ",
+  T: "Ţ",
+  Z: "Ž",
+  L: "Ł",
+  D: "Ď",
+};
+
+/** A text in the pseudo-language: accented, a third longer, in brackets. */
+function pseudoText(text: string): string {
+  const letters = [...text.matchAll(/\p{L}/gu)].length;
+  const accents = text.replace(
+    /[A-Za-z]/g,
+    (letter) => accented[letter] ?? letter,
+  );
+  return `[${accents}${"·".repeat(Math.ceil(letters / 3))}]`;
+}
+
+const pseudoOf = new WeakMap<object, unknown>();
+
+// A words module's entries in the pseudo-language, each module once.
+function pseudoWords<T>(words: T): Words<T> {
+  if (typeof words === "string") return pseudoText(words) as Words<T>;
+  if (typeof words === "function") {
+    return ((...args: unknown[]) =>
+      pseudoWords(
+        (words as (...args: unknown[]) => unknown)(...args),
+      )) as Words<T>;
+  }
+  if (typeof words !== "object" || words === null) return words as Words<T>;
+  const made = pseudoOf.get(words);
+  if (made) return made as Words<T>;
+  const pseudo = Array.isArray(words)
+    ? words.map((entry) => pseudoWords(entry))
+    : Object.fromEntries(
+        Object.entries(words).map(([key, entry]) => [key, pseudoWords(entry)]),
+      );
+  pseudoOf.set(words, pseudo);
+  return pseudo as Words<T>;
 }

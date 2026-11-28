@@ -8,6 +8,7 @@ import {
   chooseHomeLanguage,
   followLanguage,
   ScreenLanguage,
+  showsPseudoLanguage,
 } from "../src/language";
 
 const html = document.documentElement;
@@ -85,6 +86,16 @@ describe("the selected screen language", () => {
     act(() => chooseHomeLanguage("en"));
     expect(container.textContent).toBe("de");
     expect(html.lang).toBe("en");
+  });
+
+  it("writes in the pseudo-language when asked, outside production only", () => {
+    start(windowAt({ search: "?language=pseudo" }), false);
+    expect(showsPseudoLanguage()).toBe(false);
+    stop();
+    start(windowAt({ search: "?language=pseudo", languages: ["de-CH"] }));
+    act(() => chooseHomeLanguage("de"));
+    expect(container.textContent).toBe("en");
+    expect(showsPseudoLanguage()).toBe(true);
   });
 
   it("ignores a language Sanctum doesn't know", () => {

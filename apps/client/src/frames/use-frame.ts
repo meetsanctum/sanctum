@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { looksRunning } from "../app-state";
 import type { HostedApp } from "../apps";
+import { showsPseudoLanguage } from "../language";
 import type { PageMismatch } from "../page-mismatch";
 import { getShell } from "../shell";
 import { openBridge, type FrameBridge, type FrameEvent } from "./bridge";
@@ -67,6 +68,7 @@ export function useFrame(options: {
       timeZone: timeZone ?? null,
       hourCycle: hourCycle ?? null,
       language,
+      pseudo: showsPseudoLanguage(),
       effects: reducedEffects ? "reduced" : "regular",
       motion: reducedMotion ? "reduced" : "regular",
     }),

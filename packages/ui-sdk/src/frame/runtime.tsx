@@ -367,7 +367,10 @@ function Framed(props: {
           timeZone={shown.context.timeZone}
           hourCycle={shown.context.hourCycle}
         >
-          <LanguageProvider language={shown.context.language ?? "en"}>
+          <LanguageProvider
+            language={shown.context.language ?? "en"}
+            pseudo={shown.context.pseudo}
+          >
             <PageBarSink.Provider value={sayBar}>
               <Provider>
                 {DevicePage && device ? (
