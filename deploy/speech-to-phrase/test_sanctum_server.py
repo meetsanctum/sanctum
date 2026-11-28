@@ -139,18 +139,39 @@ class TrainingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(restored.digest, reply.data["digest"])
         self.assertEqual(restored.language, "de")
 
-    async def test_restores_an_older_image_state_with_its_language_model(self):
-        reply = await server._train(self.taught, LESSON)
-        digest = reply.data["digest"]
-        english = server.models.model_name_for("en", server.BACKEND)
-        self.taught.state_path.write_text(
-            server.json.dumps({"version": 1, "language": "en", "digest": digest})
+    async def test_an_unchanged_older_lesson_keeps_its_restored_recognizer(self):
+        legacy = {
+            "language": "de",
+            "templates": ["mach das licht in {room} an"],
+            "lists": {"room": ["küche"]},
+        }
+        digest = server._digest(legacy)
+        grammar = self.taught.grammar("de", digest)
+        german = server.models.model_name_for("de", server.BACKEND)
+        self.compile(
+            server.BACKEND, self.data, "de", legacy["templates"], legacy["lists"], grammar
         )
-        restored = server.Taught(self.data)
-        self.ensure.reset_mock()
+        self.taught.state_path.write_text(
+            server.json.dumps({"version": 1, "language": "de", "digest": digest})
+        )
+        restored = server.Taught(self.data, train_token=TOKEN)
         await restored.restore()
-        self.ensure.assert_called_once_with(english, self.data / "models")
-        self.assertEqual(restored.digest, digest)
+        self.ensure.assert_called_once_with(german, self.data / "models")
+        holder = restored.holder
+
+        lesson = {**legacy, "token": TOKEN, "backend": server.BACKEND, "model": german}
+        self.assertEqual(
+            await server._train(restored, lesson),
+            Event("trained", {"changed": False, "digest": digest}),
+        )
+        self.compiler.assert_not_called()
+        self.loader.assert_called_once()
+        self.assertIs(restored.holder, holder)
+
+        changed = await server._train(restored, {**lesson, "lists": {"room": ["bad"]}})
+        self.assertTrue(changed.data["changed"])
+        self.assertNotEqual(changed.data["digest"], digest)
+        self.assertEqual(restored.read_state()["model"], german)
 
     async def test_restore_refuses_a_model_for_another_language(self):
         reply = await server._train(self.taught, LESSON)

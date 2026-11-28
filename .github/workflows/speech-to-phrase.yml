@@ -6,12 +6,15 @@ name: Speech-to-Phrase
 # - tag speech-to-phrase-vX.Y.Z    -> published as :X.Y.Z
 on:
   pull_request:
-    paths: &image-paths
+    paths:
+      - "apps/manager/src/services/speech-to-phrase.ts"
       - "deploy/speech-to-phrase/**"
       - ".github/workflows/speech-to-phrase.yml"
   push:
     branches: [main]
-    paths: *image-paths
+    paths:
+      - "deploy/speech-to-phrase/**"
+      - ".github/workflows/speech-to-phrase.yml"
     tags: ["speech-to-phrase-v*.*.*"]
 
 permissions:
@@ -49,18 +52,21 @@ jobs:
             -e PYTHONPATH=/usr/src/src:/usr/src \
             -v "$PWD/deploy/speech-to-phrase:/checks:ro" \
             sanctum-speech-to-phrase:check -m unittest discover -s /checks
-      - name: Read the pinned model cache key
+      - &model-key
+        name: Read the pinned model cache key
         id: model
         run: |
           model=$(docker run --rm --entrypoint python3 sanctum-speech-to-phrase:check \
             -c 'from sanctum_server import BACKEND, models; print(models.HF_REVISION, models.model_name_for("en", BACKEND), sep="-")')
           echo "key=speech-to-phrase-models-$model" >> "$GITHUB_OUTPUT"
       # Runs on main populate a cache that later pull requests can restore.
-      - uses: actions/cache@v6
+      - &model-cache
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/speech-to-phrase-data/models
           key: ${{ steps.model.outputs.key }}
-      - name: Teach and recognize a command
+      - &teach
+        name: Teach and recognize a command
         timeout-minutes: 10
         run: |
           sudo apt-get update
@@ -76,7 +82,23 @@ jobs:
             -v "$data:/data" \
             -p 127.0.0.1:10300:10300 sanctum-speech-to-phrase:check
           trap 'status=$?; if [ "$status" -ne 0 ]; then docker logs stp; fi; docker rm -fv stp >/dev/null' EXIT
-          python3 deploy/speech-to-phrase/smoke_test.py "$lights_audio" "$undo_audio"
+          python3 deploy/speech-to-phrase/smoke_test.py "$lights_audio" "$undo_audio" "$data"
+
+  check-published:
+    if: github.event_name == 'pull_request'
+    strategy: *platforms
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Pull the image pinned by the manager
+        run: |
+          ref=$(sed -n '/^export const speechToPhraseImage =$/ { n; s/^  "\(.*\)";$/\1/p; }' \
+            apps/manager/src/services/speech-to-phrase.ts)
+          docker pull "$ref"
+          docker tag "$ref" sanctum-speech-to-phrase:check
+      - *model-key
+      - *model-cache
+      - *teach
 
   release-build:
     if: github.event_name == 'push' && github.ref_type == 'tag'

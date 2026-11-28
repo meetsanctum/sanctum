@@ -75,6 +75,7 @@ class Taught:
         self.state_path = data / "sanctum.json"
         self.language: Optional[str] = None
         self.digest: Optional[str] = None
+        self.legacy_model: Optional[str] = None
         self.holder: Optional[wyoming_server.GrammarHolder] = None
         self.info = wyoming_server.build_info(
             "en", "none", requires_external_vad=False
@@ -85,12 +86,20 @@ class Taught:
     def grammar(self, language: str, digest: str) -> Path:
         return self.data / language / "grammars" / digest / "grammar.fst"
 
-    def has_lesson(self, language: str, digest: str) -> bool:
-        return (
-            self.digest == digest
-            and self.language == language
-            and self.grammar(language, digest).is_file()
-        )
+    def matching_digest(self, lesson: Dict[str, Any], digest: str) -> Optional[str]:
+        language = lesson["language"]
+        if language != self.language or self.digest is None:
+            return None
+        if digest != self.digest:
+            if lesson["model"] != self.legacy_model:
+                return None
+            # Older images hashed the same lesson without its implicit model.
+            digest = _digest(
+                {key: value for key, value in lesson.items() if key != "model"}
+            )
+        if digest == self.digest and self.grammar(language, digest).is_file():
+            return digest
+        return None
 
     def read_state(self) -> Dict[str, Any]:
         try:
@@ -141,6 +150,8 @@ class Taught:
             _LOGGER.exception("Couldn't load the saved %s grammar", language)
             return
         self.activate(holder, info, digest)
+        if "model" not in state:
+            self.legacy_model = name
 
     def activate(
         self, holder: wyoming_server.GrammarHolder, info: Info, digest: str
@@ -149,6 +160,7 @@ class Taught:
         self.holder = holder
         self.language = holder.language
         self.digest = digest
+        self.legacy_model = None
 
 
 async def _load_grammar(
@@ -257,12 +269,14 @@ async def _train(taught: Taught, data: Any) -> Event:
     except ValueError as error:
         return Error(text=str(error), code="invalid-lesson").event()
     language = lesson["language"]
-    if taught.has_lesson(language, digest):
-        return Event("trained", {"digest": digest, "changed": False})
+    matching = taught.matching_digest(lesson, digest)
+    if matching is not None:
+        return Event("trained", {"digest": matching, "changed": False})
     async with taught.lock:
         # Another request may have taught this lesson while we waited.
-        if taught.has_lesson(language, digest):
-            return Event("trained", {"digest": digest, "changed": False})
+        matching = taught.matching_digest(lesson, digest)
+        if matching is not None:
+            return Event("trained", {"digest": matching, "changed": False})
         grammar = taught.grammar(language, digest)
         previous = (
             taught.grammar(taught.language, taught.digest)
