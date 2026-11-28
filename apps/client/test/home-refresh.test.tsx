@@ -1,13 +1,18 @@
 // @vitest-environment jsdom
+import { useLanguage } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { setCredential } from "../src/core-fetch";
 import { setCoreBaseUrl } from "../src/core-url";
 import { followEffects } from "../src/effects";
+import { followLanguage } from "../src/language";
 import { host } from "./home-shell-fixtures";
 import {
+  container,
   mockCoreJson,
+  placesSnapshot,
+  pushLive,
   pushLiveState,
   refresh,
   remountHome,
@@ -20,6 +25,53 @@ afterEach(() => {
 
 const requests = (path: string) =>
   mockCoreJson.mock.calls.filter(([called]) => called === path).length;
+
+it.each(["en", undefined] as const)(
+  "selects the home's language from the initial snapshot and a live update with language %s",
+  async (language) => {
+    function Selection() {
+      return <output data-language={useLanguage()} />;
+    }
+
+    vi.spyOn(window.navigator, "languages", "get").mockReturnValue(["en-US"]);
+    const html = document.documentElement;
+    const originalLang = html.lang;
+    html.lang = "en";
+    const stop = followLanguage(window, true);
+    const places = placesSnapshot();
+    const original = mockCoreJson.getMockImplementation()!;
+    mockCoreJson.mockImplementation((path, init) =>
+      path === "/api/places"
+        ? Promise.resolve({
+            ...places,
+            home: { ...places.home, language: "de" },
+          })
+        : original(path, init),
+    );
+    const selected = () =>
+      container
+        .querySelector("output[data-language]")
+        ?.getAttribute("data-language");
+    try {
+      await remountHome(<Selection />);
+      expect(selected()).toBe("de");
+      expect(html.lang).toBe("en");
+
+      const { language: _language, ...home } = places.home;
+      await act(async () =>
+        pushLive({
+          type: "places",
+          places: { ...places, home: language ? { ...home, language } : home },
+        }),
+      );
+      expect(selected()).toBe("en");
+      expect(html.lang).toBe("en");
+    } finally {
+      stop();
+      html.lang = originalLang;
+    }
+  },
+);
 
 function visibility() {
   const state = vi.spyOn(document, "visibilityState", "get");

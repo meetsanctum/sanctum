@@ -7,6 +7,7 @@ import {
   startFrame,
   useAppClient,
   useHomeClock,
+  useLanguage,
   useReducedEffects,
   useReducedMotion,
   type AppUi,
@@ -112,6 +113,35 @@ describe("a page in its frame", () => {
       context: { ...setupContext, hourCycle: "24h" },
     });
     await vi.waitFor(() => expect(shown()).toBe("18:30"));
+  });
+
+  it("gives the page the selected language and keeps the English document marked English", async () => {
+    function Forecast() {
+      return <p data-language={useLanguage()}>Forecast</p>;
+    }
+
+    const html = document.documentElement;
+    const originalLang = html.lang;
+    html.lang = "en";
+    try {
+      const { bridge } = framed(
+        async () => ({ default: { ...ui, pages: { main: Forecast } } }),
+        info,
+        { ...context, language: "de" },
+      );
+      const selected = () =>
+        document
+          .querySelector("p[data-language]")
+          ?.getAttribute("data-language");
+      await vi.waitFor(() => expect(selected()).toBe("de"));
+      expect(html.lang).toBe("en");
+
+      bridge.send({ type: "context", context });
+      await vi.waitFor(() => expect(selected()).toBe("en"));
+      expect(html.lang).toBe("en");
+    } finally {
+      html.lang = originalLang;
+    }
   });
 
   it("applies Reduce effects to a framed input on setup and context updates", async () => {

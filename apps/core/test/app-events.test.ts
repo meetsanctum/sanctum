@@ -594,6 +594,7 @@ describe("delivering the core's events", () => {
       timeZone: "UTC",
       temperatureUnit: "celsius",
       hourCycle: "24h",
+      language: "en",
     },
     floors: [],
     rooms: [],

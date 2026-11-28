@@ -52,6 +52,7 @@ const home: Places = {
     timeZone: "Europe/Zurich",
     temperatureUnit: "celsius",
     hourCycle: "24h",
+    language: "en",
   },
   floors: [{ id: "ground", name: "Ground floor", level: 0 }],
   rooms: [

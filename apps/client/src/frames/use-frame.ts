@@ -1,6 +1,7 @@
 import type { Places } from "@meetsanctum/app-sdk";
 import {
   frameBridge,
+  useLanguage,
   useReducedEffects,
   useReducedMotion,
   type FrameContext,
@@ -58,16 +59,26 @@ export function useFrame(options: {
   const { temperatureUnit, timeZone, hourCycle } = household ?? {};
   const reducedEffects = useReducedEffects();
   const reducedMotion = useReducedMotion();
+  const language = useLanguage();
   const context = useMemo<FrameContext>(
     () => ({
       mode,
       temperatureUnit: temperatureUnit ?? null,
       timeZone: timeZone ?? null,
       hourCycle: hourCycle ?? null,
+      language,
       effects: reducedEffects ? "reduced" : "regular",
       motion: reducedMotion ? "reduced" : "regular",
     }),
-    [mode, temperatureUnit, timeZone, hourCycle, reducedEffects, reducedMotion],
+    [
+      mode,
+      temperatureUnit,
+      timeZone,
+      hourCycle,
+      language,
+      reducedEffects,
+      reducedMotion,
+    ],
   );
   const [attempt, setAttempt] = useState(0);
   const [phase, setPhase] = useState<FramePhase>("opening");

@@ -1,12 +1,25 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { dateFormatter } from "../src/date-format.js";
-import { compare, date, list, number, plural } from "../src/words.js";
+import {
+  compare,
+  date,
+  list,
+  number,
+  plural,
+  type Words,
+} from "../src/words.js";
 
 // Numbers, counts, lists, dates and the order of names, each as the
 // language writes it.
 
 describe("a language's words", () => {
+  it("preserves the required positions of translated tuples", () => {
+    expectTypeOf<Words<readonly ["Save", "Cancel"]>>().toEqualTypeOf<
+      readonly [string, string]
+    >();
+  });
+
   it("writes numbers in the language's locale", () => {
     expect(number("en", 1250.5)).toBe("1,250.5");
     expect(number("de", 1250.5)).toBe("1.250,5");

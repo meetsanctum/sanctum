@@ -1,4 +1,4 @@
-import type { TemperatureUnit } from "@meetsanctum/app-sdk";
+import type { Language, TemperatureUnit } from "@meetsanctum/app-sdk";
 import type { HourCycle } from "@meetsanctum/app-sdk/clock";
 import type { Me } from "@meetsanctum/auth-protocol";
 import {
@@ -31,6 +31,7 @@ import { usePrefersDark } from "./color-scheme";
 import { ConnectionVeil, type ConnectionState } from "./connection-veil";
 import { useGoing } from "./power-notice";
 import { coreJson } from "./core-fetch";
+import { chooseHomeLanguage } from "./language";
 import { startCoreStatusPolling, type CoreStatus } from "./core-status";
 import {
   dashboardBackground,
@@ -494,6 +495,7 @@ function HomeScreen(
       temperatureUnit={devicesSummary.temperatureUnit}
       timeZone={devicesSummary.timeZone}
       hourCycle={devicesSummary.hourCycle}
+      language={devicesSummary.language}
     >
       <OverlayHostProvider value={overlayHost}>
         <SettingsOpenerProvider value={openSettingsPage}>
@@ -677,13 +679,19 @@ function HomeScreen(
 }
 
 // The unit the household shows temperatures in, and the home clock, in
-// which the shell and widgets' cards work out and write days and times.
+// which the shell and widgets' cards work out and write days and times. The
+// home's language goes to the screen language (language.tsx).
 function Household(props: {
   temperatureUnit: TemperatureUnit | undefined;
   timeZone: string | undefined;
   hourCycle: HourCycle | undefined;
+  language: Language | undefined;
   children: ReactNode;
 }) {
+  const { language } = props;
+  useEffect(() => {
+    if (language) chooseHomeLanguage(language);
+  }, [language]);
   return (
     <TemperatureUnitProvider unit={props.temperatureUnit}>
       <HomeTimeZoneProvider
