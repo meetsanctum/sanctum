@@ -6,7 +6,7 @@ import type {
   Me,
   PersonInfo,
 } from "@meetsanctum/auth-protocol";
-import { createLiveFeed } from "@meetsanctum/ui-sdk";
+import { createLiveFeed, LanguageProvider } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -233,6 +233,18 @@ describe("the People page", () => {
       ),
     );
     expect(container.textContent).not.toContain("You");
+  });
+
+  it("writes the sign-in line in the pseudo-language", async () => {
+    await act(async () =>
+      root.render(
+        <LanguageProvider language="en" pseudo>
+          <PeoplePage page={null} live={live} onOpen={() => {}} />
+        </LanguageProvider>,
+      ),
+    );
+    expect(container.textContent).toContain("Maya Keller[Šîğñš îñ···]");
+    expect(button("Maya Keller: [Šîğñš îñ···]")).toBeDefined();
   });
 
   it("reads again with the shell's refresh, without the device list", async () => {

@@ -11,6 +11,7 @@ import type { HourCycle } from "@meetsanctum/app-sdk/clock";
 import {
   AppScope,
   HomeTimeZoneProvider,
+  LanguageProvider,
   TemperatureUnitProvider,
   type AppClient,
   type LiveListener,
@@ -154,6 +155,7 @@ async function show(
   unit: TemperatureUnit | "unknown" = "celsius",
   hourCycle: HourCycle = "24h",
   timeZone = "Europe/Zurich",
+  pseudo = false,
 ) {
   const Main = ui.pages.main!;
   await act(async () => {
@@ -161,15 +163,17 @@ async function show(
       <TemperatureUnitProvider unit={unit === "unknown" ? undefined : unit}>
         <HomeTimeZoneProvider timeZone={timeZone} hourCycle={hourCycle}>
           <AppScope client={client}>
-            <Main
-              params={{}}
-              open={() => {}}
-              back={() => {}}
-              openSettings={() => {}}
-              openDevice={() => {}}
-              openHousehold={() => {}}
-              addDevices={() => {}}
-            />
+            <LanguageProvider language="en" pseudo={pseudo}>
+              <Main
+                params={{}}
+                open={() => {}}
+                back={() => {}}
+                openSettings={() => {}}
+                openDevice={() => {}}
+                openHousehold={() => {}}
+                addDevices={() => {}}
+              />
+            </LanguageProvider>
           </AppScope>
         </HomeTimeZoneProvider>
       </TemperatureUnitProvider>,
@@ -500,6 +504,17 @@ describe("Weather's page", () => {
     expect(text).toMatch(
       new RegExp(`Updated ${time(9, "58")} · Forecast by Open-Meteo$`),
     );
+  });
+
+  it("writes the forecast's updated time in the pseudo-language", async () => {
+    const text = await show(
+      fakeClient(shown).client,
+      "celsius",
+      "24h",
+      "Europe/Zurich",
+      true,
+    );
+    expect(text).toContain("[Ûpďáţéď 09:58···] · Forecast by Open-Meteo");
   });
 
   it("shows a forecast kept while Open-Meteo is away from the hour it is, and says its age", async () => {

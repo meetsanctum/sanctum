@@ -16,6 +16,7 @@ import type { HostedApp } from "../src/apps";
 import { CoreError } from "../src/core-fetch";
 import { AppFrame } from "../src/frames/app-frame";
 import { forgetPageTicket } from "../src/frames/page-ticket";
+import { followLanguage } from "../src/language";
 
 // An app's page in its frame, as the shell shows it before and instead of
 // the page: its name in the top bar, the loader after 0.4 s, and a notice
@@ -185,6 +186,31 @@ describe("an app's page in its frame", () => {
       );
     } finally {
       port.close();
+    }
+  });
+
+  it("sends the pseudo-language on setup when requested", async () => {
+    const url = window.location.href;
+    window.history.replaceState(null, "", "?language=pseudo");
+    const stop = followLanguage(window, true);
+    try {
+      await show();
+      const port = hello();
+      const said: ToFrame[] = [];
+      port.onmessage = (event: MessageEvent<ToFrame>) => said.push(event.data);
+      try {
+        await vi.waitFor(() =>
+          expect(said[0]).toMatchObject({
+            type: "setup",
+            context: { language: "en", pseudo: true },
+          }),
+        );
+      } finally {
+        port.close();
+      }
+    } finally {
+      stop();
+      window.history.replaceState(null, "", url);
     }
   });
 

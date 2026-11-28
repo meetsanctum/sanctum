@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { useLanguage } from "@meetsanctum/ui-sdk";
+import { useLanguage, useWords } from "@meetsanctum/ui-sdk";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -31,6 +31,8 @@ function windowAt(
 }
 
 const Selection = () => useLanguage();
+const words = { en: { title: "Lights" } };
+const Copy = () => useWords(words).words.title;
 
 describe("the selected screen language", () => {
   let container: HTMLDivElement;
@@ -51,11 +53,15 @@ describe("the selected screen language", () => {
     vi.unstubAllGlobals();
   });
 
-  function start(target: Window, allowLanguages = true) {
+  function start(
+    target: Window,
+    allowLanguages = true,
+    Probe: () => string = Selection,
+  ) {
     stop = followLanguage(target, allowLanguages);
     act(() =>
       root.render(
-        createElement(ScreenLanguage, { children: createElement(Selection) }),
+        createElement(ScreenLanguage, { children: createElement(Probe) }),
       ),
     );
   }
@@ -89,13 +95,18 @@ describe("the selected screen language", () => {
   });
 
   it("writes in the pseudo-language when asked, outside production only", () => {
-    start(windowAt({ search: "?language=pseudo" }), false);
+    start(windowAt({ search: "?language=pseudo" }), false, Copy);
     expect(showsPseudoLanguage()).toBe(false);
+    expect(container.textContent).toBe("Lights");
     stop();
-    start(windowAt({ search: "?language=pseudo", languages: ["de-CH"] }));
+    start(
+      windowAt({ search: "?language=pseudo", languages: ["de-CH"] }),
+      true,
+      Copy,
+    );
     act(() => chooseHomeLanguage("de"));
-    expect(container.textContent).toBe("en");
     expect(showsPseudoLanguage()).toBe(true);
+    expect(container.textContent).toBe("[Łîğĥţš··]");
   });
 
   it("ignores a language Sanctum doesn't know", () => {

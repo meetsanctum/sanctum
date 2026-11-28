@@ -7,9 +7,9 @@ import { createContext, useContext, type ReactNode } from "react";
 // the selection defaults to English.
 //
 // The pseudo-language, which development and display builds choose with
-// `?language=pseudo`, writes every words module's English accented,
+// `?language=pseudo`, writes English copy read through useWords accented,
 // stretched by about a third and in brackets, "[Lîğĥţš···]": words that
-// don't come from a words module stay plain, and words that would overflow
+// aren't read through the hook stay plain, and words that would overflow
 // in a longer language do.
 
 type Selection = { language: Language; pseudo: boolean };
@@ -22,7 +22,7 @@ const LanguageContext = createContext<Selection>({
 /** Provides the selected language to the shell or an app page. */
 export function LanguageProvider(props: {
   language: Language;
-  /** Writes words modules' English in the pseudo-language. */
+  /** Writes English copy read through useWords in the pseudo-language. */
   pseudo?: boolean;
   children: ReactNode;
 }) {
@@ -110,6 +110,7 @@ const accented: Record<string, string> = {
 
 /** A text in the pseudo-language: accented, a third longer, in brackets. */
 function pseudoText(text: string): string {
+  if (text === "") return text;
   const letters = [...text.matchAll(/\p{L}/gu)].length;
   const accents = text.replace(
     /[A-Za-z]/g,
@@ -119,24 +120,33 @@ function pseudoText(text: string): string {
 }
 
 const pseudoOf = new WeakMap<object, unknown>();
+const originalOf = new WeakMap<object, object>();
 
 // A words module's entries in the pseudo-language, each module once.
 function pseudoWords<T>(words: T): Words<T> {
   if (typeof words === "string") return pseudoText(words) as Words<T>;
   if (typeof words === "function") {
-    return ((...args: unknown[]) =>
-      pseudoWords(
-        (words as (...args: unknown[]) => unknown)(...args),
-      )) as Words<T>;
+    const format = words as (...args: unknown[]) => unknown;
+    return function (this: object, ...args: unknown[]) {
+      // Methods read the original entries before their result is rewritten.
+      return pseudoWords(format.apply(originalOf.get(this) ?? this, args));
+    } as Words<T>;
   }
   if (typeof words !== "object" || words === null) return words as Words<T>;
   const made = pseudoOf.get(words);
   if (made) return made as Words<T>;
-  const pseudo = Array.isArray(words)
+
+  const array = Array.isArray(words);
+  const prototype: unknown = Object.getPrototypeOf(words);
+  if (!array && prototype !== Object.prototype && prototype !== null) {
+    return words as Words<T>;
+  }
+  const pseudo = array
     ? words.map((entry) => pseudoWords(entry))
     : Object.fromEntries(
         Object.entries(words).map(([key, entry]) => [key, pseudoWords(entry)]),
       );
   pseudoOf.set(words, pseudo);
+  originalOf.set(pseudo, words);
   return pseudo as Words<T>;
 }

@@ -71,3 +71,22 @@ it("knows a words module by its name", () => {
   expect(isWordsModule("apps/client/src/auth/messages.ts")).toBe(true);
   expect(isWordsModule("apps/client/src/lights-card.tsx")).toBe(false);
 });
+
+it("takes single-word labels from the values of JSX expressions", () => {
+  const text = [
+    '<Button aria-label={"Save"} className={"flex"}>',
+    '  {mode === "edit" ? (saved ? "Saved" : "Save") : `Done`}',
+    '  {retry && "Retry"}',
+    '  {label ?? "Close"}',
+    '  {labels["open"]}',
+    "</Button>",
+  ].join("\n");
+  expect(wordsInText("card.tsx", text)).toEqual([
+    "Save",
+    "Saved",
+    "Save",
+    "Done",
+    "Retry",
+    "Close",
+  ]);
+});

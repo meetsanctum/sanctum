@@ -2,6 +2,7 @@ import {
   PageBar,
   defineAppUi,
   useHomeClock,
+  useWords,
   type PageProps,
 } from "@meetsanctum/ui-sdk";
 
@@ -24,6 +25,7 @@ import { version } from "../../sanctum-app.json";
 // client shows the same.
 
 const words = "m-0 max-w-md text-[15px] leading-[22px] text-muted-foreground";
+const forecastWords = { en: { updatedWords } };
 
 // The page's width decides the columns, since the sidebar beside it may be
 // docked or not: two from 60rem, and the ten days beside today's measures
@@ -40,6 +42,7 @@ function MainPage(_props: PageProps) {
   const weather = useWeather();
   const { forecast, sun, unit, now } = weather;
   const clock = useHomeClock();
+  const { language, words: copy } = useWords(forecastWords);
   return (
     <>
       <PageBar title="Weather" />
@@ -70,7 +73,14 @@ function MainPage(_props: PageProps) {
               </div>
             </div>
             <p className="m-0 text-[13px] leading-[18px] font-medium text-muted-foreground @[60rem]:col-start-1 @[60rem]:row-start-2">
-              {updatedWords(clock, forecast.updatedAt, forecast.timeZone, now)}{" "}
+              <span lang={language}>
+                {copy.updatedWords(
+                  clock,
+                  forecast.updatedAt,
+                  forecast.timeZone,
+                  now,
+                )}
+              </span>{" "}
               · Forecast by Open-Meteo
             </p>
           </div>

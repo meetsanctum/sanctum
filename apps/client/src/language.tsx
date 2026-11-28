@@ -8,9 +8,8 @@ import { useSyncExternalStore, type ReactNode } from "react";
 //
 // Production builds always supply English. Development and display builds
 // follow that selection and let `?language=` override it, and
-// `?language=pseudo` writes words modules in the pseudo-language (ui-sdk's
-// language.tsx) to show what stays outside them. The shell's HTML stays
-// marked as English because its screen text is English.
+// `?language=pseudo` writes copy read through useWords in the pseudo-language
+// to show which copy uses it. The shell's HTML stays marked as English.
 
 const remembered = "sanctum.language";
 
