@@ -73,9 +73,9 @@ describe("startCoreStatusPolling", () => {
     expect(statuses).toHaveLength(2);
   });
 
-  it("lets a core that was answering miss one check unseen", async () => {
+  it("keeps isolated misses out of the reported status", async () => {
     vi.useFakeTimers();
-    const answers = [true, false, true];
+    const answers = [true, false, true, false];
     const fetch = vi
       .spyOn(globalThis, "fetch")
       .mockImplementation(() =>
@@ -84,14 +84,23 @@ describe("startCoreStatusPolling", () => {
           : Promise.reject(new TypeError("Failed to fetch")),
       );
     const statuses: CoreStatus[] = [];
-    const { stop } = startCoreStatusPolling((status) => statuses.push(status));
+    const onFirstMiss = vi.fn();
+    const { stop } = startCoreStatusPolling(
+      (status) => statuses.push(status),
+      onFirstMiss,
+    );
     await vi.advanceTimersByTimeAsync(0);
 
     await vi.advanceTimersByTimeAsync(10_000);
     expect(fetch).toHaveBeenCalledTimes(2);
+    expect(onFirstMiss).toHaveBeenCalledTimes(1);
     // The next check comes soon, so the miss is not held long.
     await vi.advanceTimersByTimeAsync(2_000);
     expect(fetch).toHaveBeenCalledTimes(3);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(onFirstMiss).toHaveBeenCalledTimes(2);
     expect(statuses).toEqual([
       { state: "online", version: "test" },
       { state: "online", version: "test" },
@@ -216,6 +225,34 @@ describe("startCoreStatusPolling", () => {
     visibility.mockReturnValue("visible");
     document.dispatchEvent(new Event("visibilitychange"));
     expect(fetch).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it("waits for the rest of the retry delay when shown after a miss", async () => {
+    vi.useFakeTimers();
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new TypeError("Failed to fetch"))
+      .mockImplementationOnce(async () => Response.json(healthy));
+    const visibility = vi.spyOn(document, "visibilityState", "get");
+    const statuses: CoreStatus[] = [];
+    const { stop } = startCoreStatusPolling((status) => statuses.push(status));
+    await vi.advanceTimersByTimeAsync(10_100);
+    expect(fetch).toHaveBeenCalledTimes(2);
+
+    visibility.mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(100);
+    visibility.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+
+    await vi.advanceTimersByTimeAsync(1_799);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(statuses).toEqual([{ state: "online", version: "test" }]);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(statuses.at(-1)).toEqual({ state: "offline" });
     stop();
   });
 

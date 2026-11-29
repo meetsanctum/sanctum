@@ -10,7 +10,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
-import type { CoreStatus } from "../src/core-status";
+import type { CoreStatus, startCoreStatusPolling } from "../src/core-status";
 import { Home } from "../src/Home";
 import { ScreenLanguage } from "../src/language";
 import type { LiveState } from "../src/live";
@@ -30,13 +30,15 @@ vi.mock("../src/auth/session", () => ({
 }));
 const coreStatus = vi.hoisted(() => ({
   publish: (_status: CoreStatus) => {},
+  firstMiss: () => {},
 }));
 vi.mock("../src/core-status", () => ({
-  startCoreStatusPolling: (onStatus: (status: CoreStatus) => void) => {
+  startCoreStatusPolling: ((onStatus, onFirstMiss) => {
     coreStatus.publish = onStatus;
+    coreStatus.firstMiss = onFirstMiss ?? (() => {});
     onStatus({ state: "online", version: "dev" });
     return { stop() {}, checkNow() {} };
-  },
+  }) satisfies typeof startCoreStatusPolling,
 }));
 // What the core pushes over the live socket.
 const socket = vi.hoisted(() => ({
@@ -58,6 +60,10 @@ vi.mock("../src/live", () => ({
 
 export function publishCoreStatus(status: CoreStatus) {
   coreStatus.publish(status);
+}
+
+export function missCoreStatusCheck() {
+  coreStatus.firstMiss();
 }
 
 export function pushLive(message: LiveMessage) {
