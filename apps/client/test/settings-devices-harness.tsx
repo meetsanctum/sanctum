@@ -114,6 +114,7 @@ export async function show(
   open: (page: string, params?: Record<string, string>) => void = () =>
     undefined,
   apps: AppInfo[] = [zigbee],
+  options?: Pick<Parameters<typeof SettingsPage>[0], "appsStatus">,
 ) {
   await act(async () =>
     root.render(
@@ -129,6 +130,7 @@ export async function show(
         devices={{ devices: [], places: undefined }}
         home={home}
         onUpdating={() => undefined}
+        {...options}
       />,
     ),
   );

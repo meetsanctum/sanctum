@@ -68,6 +68,7 @@ import {
   shownAsTitle,
   updateDevice,
 } from "./device-parts";
+import type { InstalledAppsStatus } from "./installed-apps";
 import { MotionSettings } from "./motion-settings";
 import { DeviceGroupList } from "./settings-device-groups";
 import {
@@ -97,6 +98,7 @@ const byName = (a: DeviceInfo, b: DeviceInfo) => compareNames(a.name, b.name);
 
 export function DevicesSection(props: {
   apps: AppInfo[];
+  appsStatus?: InstalledAppsStatus;
   live: LiveFeed;
   // What is on Home, which a device's menu changes.
   home: OnHome;
@@ -111,6 +113,8 @@ export function DevicesSection(props: {
   group?: string;
   // Opens a group's page from the list.
   onOpenGroup?: (group: string) => void;
+  // Opens Apps, which Add devices sends to when no app adds devices.
+  onOpenApps?: () => void;
   // Opens an app's page in Settings, as adding a device of an app that
   // isn't running offers.
   onOpenApp?: (appId: string) => void;
@@ -751,6 +755,7 @@ export function DevicesSection(props: {
           devices={devices ?? []}
           rooms={rooms}
           apps={props.apps}
+          appsStatus={props.appsStatus}
           adding={addable}
           notSetUp={props.notSetUp}
           live={props.live}
@@ -758,6 +763,7 @@ export function DevicesSection(props: {
           onRemoved={(id) =>
             update((current) => current.filter((each) => each.id !== id))
           }
+          onOpenApps={props.onOpenApps}
         />
       </Section>
       <AddFoundDialog

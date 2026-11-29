@@ -312,8 +312,7 @@ export function DeviceDetail(props: {
       name={mediaProps ? mediaProps.name : device.name}
       muted={audio.observed?.muted === true}
       disabled={device.availability === "offline" || audio.sync === "pending"}
-      failures={devices.failures.get(tileKey(device.id, audio.id))}
-      onMute={(muted) =>
+      onMute={(muted, onFailure) =>
         void devices
           .command(
             {
@@ -323,6 +322,7 @@ export function DeviceDetail(props: {
               kind: "audio",
             },
             { muted },
+            onFailure,
           )
           .catch(() => undefined)
       }

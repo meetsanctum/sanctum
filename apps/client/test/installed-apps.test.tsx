@@ -5,7 +5,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { coreJson } from "../src/core-fetch";
+import { CoreError, coreJson } from "../src/core-fetch";
 import { useInstalledApps } from "../src/installed-apps";
 
 vi.mock("../src/core-fetch", async (importOriginal) => ({
@@ -73,6 +73,7 @@ describe("the home's apps", () => {
   });
 
   it("keeps an app announced during the first list read without showing a partial list", async () => {
+    expect(apps.status).toBe("loading");
     let resolve!: (list: AppInfo[]) => void;
     const reading = new Promise<AppInfo[]>((done) => (resolve = done));
     vi.mocked(coreJson).mockReturnValueOnce(reading);
@@ -82,12 +83,37 @@ describe("the home's apps", () => {
     });
     await act(async () => apps.appChanged(example));
     expect(container.textContent).toBe("");
+    expect(apps.status).toBe("loading");
 
     await act(async () => {
       resolve([weather]);
       await finished;
     });
     expect(container.textContent).toBe("Example, Weather");
+    expect(apps.status).toBe("loaded");
+  });
+
+  it("reports a failed read before the list is known and keeps the list once known", async () => {
+    vi.mocked(coreJson).mockRejectedValueOnce(
+      new CoreError(503, "unavailable"),
+    );
+    await act(async () => apps.read());
+    expect(apps.status).toBe("loading");
+    expect(apps.isWaiting).toBe(true);
+
+    vi.mocked(coreJson).mockRejectedValueOnce(new CoreError(500, "internal"));
+    await act(async () => apps.read());
+    expect(apps.status).toBe("failed");
+    expect(apps.isWaiting).toBe(false);
+
+    vi.mocked(coreJson).mockResolvedValueOnce([weather]);
+    await act(async () => apps.read());
+    expect(apps.status).toBe("loaded");
+
+    vi.mocked(coreJson).mockRejectedValueOnce(new CoreError(500, "internal"));
+    await act(async () => apps.read());
+    expect(apps.status).toBe("loaded");
+    expect(container.textContent).toBe("Weather");
   });
 
   it("keeps what a live message said of an app over a later answer to adding it", async () => {

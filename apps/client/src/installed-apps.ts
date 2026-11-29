@@ -15,8 +15,11 @@ const compareNames = compare("en");
 // How soon the core is asked again while it can't say.
 const waitingEveryMs = 2_000;
 
+export type InstalledAppsStatus = "loading" | "loaded" | "failed";
+
 export function useInstalledApps(live: LiveFeed) {
   const [installed, setInstalled] = useState<AppInfo[]>([]);
+  const [status, setStatus] = useState<InstalledAppsStatus>("loading");
   // The core couldn't say at the last read.
   const [isWaiting, setWaiting] = useState(false);
   const readId = useRef(0);
@@ -42,7 +45,11 @@ export function useInstalledApps(live: LiveFeed) {
       if (id !== readId.current) return;
       if (error instanceof CoreError && error.status === 503) {
         setWaiting(true);
+        if (!hasRead.current) setStatus("loading");
         again.current = window.setTimeout(() => void read(), waitingEveryMs);
+      } else {
+        setWaiting(false);
+        if (!hasRead.current) setStatus("failed");
       }
       return;
     }
@@ -64,6 +71,7 @@ export function useInstalledApps(live: LiveFeed) {
     setInstalled((current) =>
       JSON.stringify(current) === JSON.stringify(list) ? current : list,
     );
+    setStatus("loaded");
   }, []);
 
   /** Drops a read under way and asks no more until the next `read`. */
@@ -121,5 +129,5 @@ export function useInstalledApps(live: LiveFeed) {
     [live, appChanged, appRemoved],
   );
 
-  return { installed, isWaiting, read, stop, appChanged, appAdded };
+  return { installed, status, isWaiting, read, stop, appChanged, appAdded };
 }

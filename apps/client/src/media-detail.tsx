@@ -493,10 +493,9 @@ function Toggle(props: {
   onClick: () => void;
   /** Taps that didn't work, each shown once: a red wash and a shake. */
   failures?: number;
-  onFailed?: () => void;
   children: ReactNode;
 }) {
-  const { surface, wash } = useShowFailed(props.failures, props.onFailed);
+  const { surface, wash } = useShowFailed(props.failures);
   return (
     <Button
       ref={surface}
@@ -637,31 +636,48 @@ export function MediaRemote(props: Props & { microphones?: ReactNode }) {
 }
 
 // Microphone mute shows what the speaker last reported while a change is
-// on its way. A failed change shakes the button and announces the failure.
+// on its way. A failed change shakes the button and announces it, unless the
+// speaker has meanwhile reported what was asked.
 export function MicrophonesToggle(props: {
   name: string;
   muted: boolean;
   disabled: boolean;
-  failures?: number;
-  onMute: (muted: boolean) => void;
+  onMute: (muted: boolean, onFailure: () => void) => void;
 }) {
   const { muted } = props;
-  const [announcement, setAnnouncement] = useState(0);
+  // What the speaker last reported, for a failure that answers later.
+  const reported = useRef(muted);
+  useEffect(() => {
+    reported.current = muted;
+  }, [muted]);
+  // Each failure is a new element, so the same words are announced again.
+  const [announcement, setAnnouncement] = useState<{
+    count: number;
+    words: string;
+  }>();
   return (
     <>
       <Toggle
         label={`Mute ${props.name}'s microphones`}
         pressed={muted}
         disabled={props.disabled}
-        failures={props.failures}
-        onFailed={() => setAnnouncement((count) => count + 1)}
-        onClick={() => props.onMute(!muted)}
+        failures={announcement?.count}
+        onClick={() => {
+          const requested = !muted;
+          props.onMute(requested, () => {
+            if (reported.current === requested) return;
+            setAnnouncement((before) => ({
+              count: (before?.count ?? 0) + 1,
+              words: `${props.name}'s microphones weren't ${requested ? "muted" : "unmuted"}.`,
+            }));
+          });
+        }}
       >
         {muted ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
       </Toggle>
       <span role="alert" className="sr-only">
-        {announcement > 0 && (
-          <span key={announcement}>Couldn't change the microphone mute.</span>
+        {announcement && (
+          <span key={announcement.count}>{announcement.words}</span>
         )}
       </span>
     </>

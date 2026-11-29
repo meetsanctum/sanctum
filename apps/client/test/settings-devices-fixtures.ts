@@ -86,7 +86,15 @@ export const zigbee: AppInfo = {
   icon: { glyph: "radio-tower", color: "graphite" },
   pages: ["main"],
   permissions: ["devices.register"],
-  requests: [],
+  requests: [
+    {
+      id: "devices.register",
+      reason: "To add your Zigbee devices and show what they're doing.",
+      needed: true,
+      asked: null,
+      startsOn: false,
+    },
+  ],
   state: "running",
   settings: null,
   provides: { entities: [], widgets: [], roomSections: [], devicePages: [] },

@@ -11,6 +11,7 @@ import { ModelsPage } from "./models/models-page";
 import { BackButton } from "./components";
 import type { CoreStatus } from "./core-status";
 import { dashboardBackground, type OnHome } from "./dashboards";
+import type { InstalledAppsStatus } from "./installed-apps";
 import { AddAppsSection, AppsSection } from "./settings-apps";
 import { ClientsSection } from "./settings-clients";
 import { DevicesSection } from "./settings-devices";
@@ -77,6 +78,7 @@ export function SettingsPage(props: {
   // without one, a page opened from elsewhere closes with Done.
   backTo?: string;
   apps: AppInfo[];
+  appsStatus?: InstalledAppsStatus;
   // An app as the core answered after a change on its page, which the
   // shell takes at once for everything that shows it.
   onAppChanged?: (app: AppInfo) => void;
@@ -212,11 +214,13 @@ export function SettingsPage(props: {
         <DevicesSection
           key="groups"
           apps={props.apps}
+          appsStatus={props.appsStatus}
           live={props.live}
           home={props.home}
           // The setup guide's step, or a page that opened Add devices.
           adding={start === "add-devices" || props.params.add === "true"}
           notSetUp={props.status?.notSetUp}
+          onOpenApps={() => props.open(appsSettingsPage)}
           page={back}
           known={props.devices.devices}
           knownRooms={props.devices.places?.rooms}
@@ -229,9 +233,11 @@ export function SettingsPage(props: {
         <DevicesSection
           key={group}
           apps={props.apps}
+          appsStatus={props.appsStatus}
           live={props.live}
           home={props.home}
           notSetUp={props.status?.notSetUp}
+          onOpenApps={() => props.open(appsSettingsPage)}
           group={group}
           onOpenApp={openApp}
           known={props.devices.devices}

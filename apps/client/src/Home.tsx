@@ -147,6 +147,7 @@ function HomeScreen(
   const sidebarTrigger = useRef<HTMLButtonElement>(null);
   const {
     installed,
+    status: appsStatus,
     isWaiting: appsWaiting,
     read: readApps,
     stop: stopApps,
@@ -587,6 +588,7 @@ function HomeScreen(
                         settingsOf={settingsOf}
                         settings={settings}
                         listed={listed}
+                        appsStatus={appsStatus}
                         appsWaiting={appsWaiting}
                         installed={installed}
                         pins={pins}
