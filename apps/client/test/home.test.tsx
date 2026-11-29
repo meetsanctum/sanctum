@@ -21,7 +21,6 @@ import {
   backTo,
   container,
   homeData,
-  missCoreStatusCheck,
   mockCoreJson,
   openArea,
   openFromOverview,
@@ -476,18 +475,6 @@ describe("apps' widgets", () => {
 
     expect(cardOnHome()).toBeNull();
   });
-});
-
-it("lifts Restarting after the home answers following a single missed check", async () => {
-  const veil = () => container.querySelector(".veil");
-  await act(async () => pushLive({ type: "system", going: "restart" }));
-  expect(veil()?.textContent).toContain("Restarting");
-
-  await act(async () => missCoreStatusCheck());
-  expect(veil()?.textContent).toContain("Restarting");
-
-  await act(async () => publishCoreStatus({ state: "online", version: "dev" }));
-  expect(veil()).toBeNull();
 });
 
 describe("the home's dashboards", () => {

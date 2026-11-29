@@ -35,12 +35,10 @@ function statusOf(ok: boolean, body: unknown): CoreStatus {
 }
 
 // A core that was answering counts as away only once it has missed two
-// checks in a row, with at least awayEveryMs between them. An announced
-// restart or shutdown can use the first miss to tell that the core went away.
-export function startCoreStatusPolling(
-  onStatus: (status: CoreStatus) => void,
-  onFirstMiss?: () => void,
-) {
+// checks in a row, at least awayEveryMs apart: a dropout of a few seconds,
+// such as the host's Wi-Fi rejoining its access point, passes without
+// covering the screen. A restart or shutdown is gone far longer than that.
+export function startCoreStatusPolling(onStatus: (status: CoreStatus) => void) {
   let isStopped = false;
   let isChecking = false;
   let reported: CoreStatus["state"] = "checking";
@@ -76,7 +74,6 @@ export function startCoreStatusPolling(
         retryAt === undefined
       ) {
         retryAt = performance.now() + awayEveryMs;
-        onFirstMiss?.();
       } else {
         retryAt = undefined;
         reported = status.state;

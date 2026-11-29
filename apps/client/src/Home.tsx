@@ -71,24 +71,19 @@ import {
 
 function useCoreStatus() {
   const [status, setStatus] = useState<CoreStatus>({ state: "checking" });
-  const [missedCheck, setMissedCheck] = useState(false);
   const polling = useRef<ReturnType<typeof startCoreStatusPolling>>(undefined);
   useEffect(() => {
     // The same answer again changes nothing on screen.
-    const started = startCoreStatusPolling(
-      (next) => {
-        setMissedCheck(false);
-        setStatus((current) =>
-          JSON.stringify(current) === JSON.stringify(next) ? current : next,
-        );
-      },
-      () => setMissedCheck(true),
+    const started = startCoreStatusPolling((next) =>
+      setStatus((current) =>
+        JSON.stringify(current) === JSON.stringify(next) ? current : next,
+      ),
     );
     polling.current = started;
     return started.stop;
   }, []);
   const checkNow = useCallback(() => polling.current?.checkNow(), []);
-  return { status, missedCheck, checkNow };
+  return { status, checkNow };
 }
 
 // The signed-in screen: the sidebar, docked beside the page or floating over
@@ -137,7 +132,7 @@ function HomeScreen(
   props: HomeProps & { live: ReturnType<typeof createLiveFeed> },
 ) {
   const { host, onHostMoved, onCertificateChanged, live } = props;
-  const { status: core, missedCheck, checkNow } = useCoreStatus();
+  const { status: core, checkNow } = useCoreStatus();
   const [updateRunning, setUpdateRunning] = useState(false);
   const liveConnection = useRef<ReturnType<typeof connectLive>>(undefined);
   const [found, setFound] = useState(false);
@@ -169,7 +164,7 @@ function HomeScreen(
   const devicesSummary = useDevicesSummary();
   usePreloadSystemPages(devicesSummary.loaded);
   // A restart or shutdown someone asked for, which the veil says.
-  const going = useGoing(live, missedCheck ? "offline" : core.state);
+  const going = useGoing(live, core.state);
   // How the machine Sanctum runs on is doing, for the dashboard's Attention
   // tile, Needs attention and System's row; its page asks often itself.
   const { status: systemStatus, failed: statusFailed } = useSystemStatus({

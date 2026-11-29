@@ -84,23 +84,17 @@ describe("startCoreStatusPolling", () => {
           : Promise.reject(new TypeError("Failed to fetch")),
       );
     const statuses: CoreStatus[] = [];
-    const onFirstMiss = vi.fn();
-    const { stop } = startCoreStatusPolling(
-      (status) => statuses.push(status),
-      onFirstMiss,
-    );
+    const { stop } = startCoreStatusPolling((status) => statuses.push(status));
     await vi.advanceTimersByTimeAsync(0);
 
     await vi.advanceTimersByTimeAsync(10_000);
     expect(fetch).toHaveBeenCalledTimes(2);
-    expect(onFirstMiss).toHaveBeenCalledTimes(1);
     // The next check comes soon, so the miss is not held long.
     await vi.advanceTimersByTimeAsync(2_000);
     expect(fetch).toHaveBeenCalledTimes(3);
 
     await vi.advanceTimersByTimeAsync(10_000);
     expect(fetch).toHaveBeenCalledTimes(4);
-    expect(onFirstMiss).toHaveBeenCalledTimes(2);
     expect(statuses).toEqual([
       { state: "online", version: "test" },
       { state: "online", version: "test" },
