@@ -34,9 +34,17 @@ function statusOf(ok: boolean, body: unknown): CoreStatus {
   return { state: "offline" };
 }
 
+// A core that was answering counts as away only once it has missed two
+// checks in a row, the second one awayEveryMs after the first: a dropout of
+// a few seconds, such as the host's Wi-Fi rejoining its access point, passes
+// without covering the screen.
 export function startCoreStatusPolling(onStatus: (status: CoreStatus) => void) {
   let isStopped = false;
   let isChecking = false;
+  let reported: CoreStatus["state"] = "checking";
+  // The first check a core that was answering missed, kept from the screen
+  // until the next one says whether it is away.
+  let isDoubting = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let controller: AbortController | undefined;
 
@@ -62,7 +70,12 @@ export function startCoreStatusPolling(onStatus: (status: CoreStatus) => void) {
       isChecking = false;
     }
     if (!isStopped) {
-      onStatus(status);
+      isDoubting =
+        status.state === "offline" && reported === "online" && !isDoubting;
+      if (!isDoubting) {
+        reported = status.state;
+        onStatus(status);
+      }
       // A hidden window asks again once it is shown.
       if (isShown()) {
         timer = setTimeout(
@@ -87,9 +100,10 @@ export function startCoreStatusPolling(onStatus: (status: CoreStatus) => void) {
       controller?.abort();
     },
     // Asks at once, when something else suggests the core went away or came
-    // back, such as the live connection closing.
+    // back, such as the live connection closing. A missed check waits its
+    // full time for the next one, which it would otherwise cut short.
     checkNow() {
-      if (!isStopped && !isChecking) {
+      if (!isStopped && !isChecking && !isDoubting) {
         void check();
       }
     },
