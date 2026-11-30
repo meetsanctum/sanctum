@@ -73,6 +73,77 @@ describe("startCoreStatusPolling", () => {
     expect(statuses).toHaveLength(2);
   });
 
+  it("keeps isolated misses out of the reported status", async () => {
+    vi.useFakeTimers();
+    const answers = [true, false, true, false];
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() =>
+        answers.shift()
+          ? Promise.resolve(Response.json(healthy))
+          : Promise.reject(new TypeError("Failed to fetch")),
+      );
+    const statuses: CoreStatus[] = [];
+    const { stop } = startCoreStatusPolling((status) => statuses.push(status));
+    await vi.advanceTimersByTimeAsync(0);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    // The next check comes soon, so the miss is not held long.
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(fetch).toHaveBeenCalledTimes(3);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(statuses).toEqual([
+      { state: "online", version: "test" },
+      { state: "online", version: "test" },
+    ]);
+    stop();
+  });
+
+  it("says a core that was answering is away once it misses two checks in a row", async () => {
+    vi.useFakeTimers();
+    const answers = [true, false, false, false, true, false];
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() =>
+        answers.shift()
+          ? Promise.resolve(Response.json(healthy))
+          : Promise.reject(new TypeError("Failed to fetch")),
+      );
+    const statuses: CoreStatus[] = [];
+    const { stop, checkNow } = startCoreStatusPolling((status) =>
+      statuses.push(status),
+    );
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+
+    // Being told to ask again does not cut the wait for the second check short.
+    checkNow();
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(statuses).toEqual([{ state: "online", version: "test" }]);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(statuses.at(-1)).toEqual({ state: "offline" });
+
+    // Once away, every miss says so, and the next answer brings it back.
+    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(statuses.slice(1)).toEqual([
+      { state: "offline" },
+      { state: "offline" },
+      { state: "online", version: "test" },
+    ]);
+
+    // Back and answering, it may miss one again unseen.
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(fetch).toHaveBeenCalledTimes(6);
+    expect(statuses).toHaveLength(4);
+    stop();
+  });
+
   it("never overlaps a slow response with the next poll", async () => {
     vi.useFakeTimers();
     let resolveResponse!: (response: Response) => void;
@@ -148,6 +219,34 @@ describe("startCoreStatusPolling", () => {
     visibility.mockReturnValue("visible");
     document.dispatchEvent(new Event("visibilitychange"));
     expect(fetch).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it("waits for the rest of the retry delay when shown after a miss", async () => {
+    vi.useFakeTimers();
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new TypeError("Failed to fetch"))
+      .mockImplementationOnce(async () => Response.json(healthy));
+    const visibility = vi.spyOn(document, "visibilityState", "get");
+    const statuses: CoreStatus[] = [];
+    const { stop } = startCoreStatusPolling((status) => statuses.push(status));
+    await vi.advanceTimersByTimeAsync(10_100);
+    expect(fetch).toHaveBeenCalledTimes(2);
+
+    visibility.mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(100);
+    visibility.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+
+    await vi.advanceTimersByTimeAsync(1_799);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(statuses).toEqual([{ state: "online", version: "test" }]);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(statuses.at(-1)).toEqual({ state: "offline" });
     stop();
   });
 

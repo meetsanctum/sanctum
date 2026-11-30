@@ -34,9 +34,15 @@ function statusOf(ok: boolean, body: unknown): CoreStatus {
   return { state: "offline" };
 }
 
+// A core that was answering counts as away only once it has missed two
+// checks in a row, at least awayEveryMs apart: a dropout of a few seconds,
+// such as the host's Wi-Fi rejoining its access point, passes without
+// covering the screen. A restart or shutdown is gone far longer than that.
 export function startCoreStatusPolling(onStatus: (status: CoreStatus) => void) {
   let isStopped = false;
   let isChecking = false;
+  let reported: CoreStatus["state"] = "checking";
+  let retryAt: number | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let controller: AbortController | undefined;
 
@@ -62,22 +68,36 @@ export function startCoreStatusPolling(onStatus: (status: CoreStatus) => void) {
       isChecking = false;
     }
     if (!isStopped) {
-      onStatus(status);
+      if (
+        status.state === "offline" &&
+        reported === "online" &&
+        retryAt === undefined
+      ) {
+        retryAt = performance.now() + awayEveryMs;
+      } else {
+        retryAt = undefined;
+        reported = status.state;
+        onStatus(status);
+      }
       // A hidden window asks again once it is shown.
       if (isShown()) {
-        timer = setTimeout(
-          () => {
-            if (isShown()) void check();
-          },
-          status.state === "online" ? onlineEveryMs : awayEveryMs,
-        );
+        schedulePoll(status.state === "online" ? onlineEveryMs : awayEveryMs);
       }
     }
+  };
+  const schedulePoll = (delay: number) => {
+    cancelPoll();
+    timer = setTimeout(() => {
+      if (isShown()) void check();
+    }, delay);
   };
 
   void check();
   const stopShown = onShown(() => {
-    if (!isStopped && !isChecking) void check();
+    if (isStopped || isChecking) return;
+    const remaining = retryAt === undefined ? 0 : retryAt - performance.now();
+    if (remaining > 0) schedulePoll(remaining);
+    else void check();
   }, cancelPoll);
   return {
     stop() {
@@ -87,9 +107,10 @@ export function startCoreStatusPolling(onStatus: (status: CoreStatus) => void) {
       controller?.abort();
     },
     // Asks at once, when something else suggests the core went away or came
-    // back, such as the live connection closing.
+    // back, such as the live connection closing. A missed check waits its
+    // full time for the next one, which it would otherwise cut short.
     checkNow() {
-      if (!isStopped && !isChecking) {
+      if (!isStopped && !isChecking && retryAt === undefined) {
         void check();
       }
     },
