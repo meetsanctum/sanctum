@@ -7,7 +7,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { app } from "../src/index.js";
-import { match, type HomeNames } from "../src/matching.js";
+import { compile, match, type HomeNames } from "../src/matching.js";
 import { languageSentences, spokenTemplate } from "../src/sentences.js";
 
 // What the Assistant makes of words: speech recognition's, which are one of
@@ -48,6 +48,17 @@ function sayFirst(template: string, home: HomeNames) {
 }
 
 describe("the Assistant's sentences", () => {
+  it("compiles word boundaries without Unicode property classes", () => {
+    const { choices } = languageSentences.en;
+    const expression = compile(
+      "set [the] {light} to <percent> percent",
+      choices,
+      names,
+    );
+    expect(expression).toBeInstanceOf(RegExp);
+    expect(expression?.source).not.toMatch(/\\[pP]\{/u);
+  });
+
   it("fit what speech recognition can learn in a large home", () => {
     expect(sentenceIssues(app.sentences)).toEqual([]);
     for (const templates of Object.values(app.sentences!)) {
@@ -181,6 +192,52 @@ describe("matching English", () => {
     expect(en("turn on the lights in the garden")).toBeNull();
     expect(en("turn on the lights in the dentist")).toBeNull();
     expect(en("please turn on the lights and play music")).toBeNull();
+    expect(en("turn on the office's lights")).toBeNull();
+    expect(en("turn on the lights in the office-kitchen")).toBeNull();
+  });
+
+  it("keeps expressions for the four most recently used sets of names", () => {
+    // Counts the expressions made, without changing what they do.
+    const Made = RegExp;
+    let made = 0;
+    globalThis.RegExp = new Proxy(Made, {
+      construct(target, args: ConstructorParameters<RegExpConstructor>) {
+        made += 1;
+        return new target(...args);
+      },
+    });
+    try {
+      const language = { ...languageSentences.en };
+      const home = (light: string): HomeNames => ({ ...names, light: [light] });
+      const turnOn = (light: string) =>
+        match(`turn on the ${light}`, language, home(light));
+      expect(turnOn("Reading Lamp")).toMatchObject({
+        names: { light: "Reading Lamp" },
+      });
+      expect(made).toBeGreaterThan(0);
+
+      expect(
+        match("turn on the reading lamp", language, home("Floor Lamp")),
+      ).toBeNull();
+      turnOn("Desk Lamp");
+      turnOn("Bedside Lamp");
+      const afterFour = made;
+
+      // The same names read afresh, as every request reads them.
+      turnOn("Reading Lamp");
+      expect(made).toBe(afterFour);
+
+      turnOn("Hall Lamp");
+      const afterFive = made;
+      turnOn("Reading Lamp");
+      expect(made).toBe(afterFive);
+      expect(turnOn("Floor Lamp")).toMatchObject({
+        names: { light: "Floor Lamp" },
+      });
+      expect(made).toBeGreaterThan(afterFive);
+    } finally {
+      globalThis.RegExp = Made;
+    }
   });
 });
 
