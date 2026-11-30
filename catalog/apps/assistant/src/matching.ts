@@ -30,8 +30,13 @@ export type Matched = {
   };
 };
 
-const notLetter = "(?<![\\p{L}\\p{N}])";
-const notLetterAfter = "(?![\\p{L}\\p{N}])";
+// A word starts and ends where the words are: at a space or the end of the
+// text, which normalized() leaves between all words. A Unicode letter class
+// would say the same there, but V8 takes about 30 times as long to build an
+// expression with one at every word, and every request builds them anew
+// whenever the home's names change.
+const wordStart = "(?<!\\S)";
+const wordEnd = "(?!\\S)";
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -81,17 +86,17 @@ export function compile(
       const blank = token.slice(1, -1) as SentenceBlank;
       const alternatives = wordsPattern(names[blank] ?? []);
       if (!alternatives) return null;
-      pattern += `${notLetter}(?<${blank}>${alternatives})${notLetterAfter}`;
+      pattern += `${wordStart}(?<${blank}>${alternatives})${wordEnd}`;
     } else if (token.startsWith("<percent>") && token !== "<percent>") {
       // Digits and the % sign belong to the brightness value, never a name.
       const unit = escape(normalized(token.slice("<percent>".length)));
       const spelled = wordsPattern(Object.keys(choices.percent));
-      pattern += `${notLetter}(?:(?<percent>${spelled})\\s+${unit}|(?<digits>[0-9]{1,3})\\s*(?:%|${unit}))${notLetterAfter}`;
+      pattern += `${wordStart}(?:(?<percent>${spelled})\\s+${unit}|(?<digits>[0-9]{1,3})\\s*(?:%|${unit}))${wordEnd}`;
     } else if (token.startsWith("<")) {
       const choice = token.slice(1, -1) as ChoiceName;
-      pattern += `${notLetter}(?<${choice}>${wordsPattern(Object.keys(choices[choice]))})${notLetterAfter}`;
+      pattern += `${wordStart}(?<${choice}>${wordsPattern(Object.keys(choices[choice]))})${wordEnd}`;
     } else {
-      pattern += `${notLetter}${escape(normalized(token))}${notLetterAfter}`;
+      pattern += `${wordStart}${escape(normalized(token))}${wordEnd}`;
     }
   }
   return new RegExp(`^\\s*${pattern}\\s*$`, "u");
@@ -103,30 +108,48 @@ function nameOf(names: readonly string[], matched: string) {
 }
 
 // Each template's expression for one language and one set of names, made
-// when first needed and kept while the names are: a request matches the
-// same names more than once, and a light's name makes a long expression.
+// when first needed and kept for the same names, whichever object holds
+// them: every request reads the home's names afresh, and a light's name
+// makes a long expression. A request asks with up to three sets (none, the
+// home's, the home's with its moods), so a few are kept, the oldest going
+// first once the names change.
+const keptNameSets = 4;
 const expressions = new WeakMap<
   LanguageSentences,
-  WeakMap<HomeNames, (RegExp | null)[]>
+  Map<string, (RegExp | null)[]>
 >();
 
-function expressionOf(
-  language: LanguageSentences,
-  names: HomeNames,
-  index: number,
-) {
+function expressionsOf(language: LanguageSentences, names: HomeNames) {
   let byNames = expressions.get(language);
-  if (!byNames) expressions.set(language, (byNames = new WeakMap()));
-  let made = byNames.get(names);
-  if (!made) byNames.set(names, (made = []));
-  if (made[index] === undefined) {
-    made[index] = compile(
-      language.sentences[index]!.template,
-      language.choices,
-      names,
-    );
+  if (!byNames) expressions.set(language, (byNames = new Map()));
+  const key = JSON.stringify([
+    names.room,
+    names.floor,
+    names.light,
+    names.mood,
+  ]);
+  let made = byNames.get(key);
+  if (made) {
+    // Most recently used last, so the oldest is first in line to go.
+    byNames.delete(key);
+  } else {
+    made = [];
+    if (byNames.size >= keptNameSets) {
+      byNames.delete(byNames.keys().next().value!);
+    }
   }
-  return made[index];
+  byNames.set(key, made);
+  return (index: number) => {
+    // A template whose blank has no names is kept as null, not made again.
+    if (made[index] === undefined) {
+      made[index] = compile(
+        language.sentences[index]!.template,
+        language.choices,
+        names,
+      );
+    }
+    return made[index];
+  };
 }
 
 /** The first sentence that matches the words, or null for none. */
@@ -136,8 +159,9 @@ export function match(
   names: HomeNames,
 ): Matched | null {
   const words = normalized(text);
+  const expressionOf = expressionsOf(language, names);
   for (const [index, { intent }] of language.sentences.entries()) {
-    const found = expressionOf(language, names, index)?.exec(words);
+    const found = expressionOf(index)?.exec(words);
     if (!found) continue;
     const groups = found.groups ?? {};
     const matched: Matched = { intent, names: {}, choices: {} };

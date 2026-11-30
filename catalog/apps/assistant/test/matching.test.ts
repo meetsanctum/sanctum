@@ -181,6 +181,44 @@ describe("matching English", () => {
     expect(en("turn on the lights in the garden")).toBeNull();
     expect(en("turn on the lights in the dentist")).toBeNull();
     expect(en("please turn on the lights and play music")).toBeNull();
+    expect(en("turn on the office's lights")).toBeNull();
+    expect(en("turn on the lights in the office-kitchen")).toBeNull();
+  });
+
+  it("keeps a home's expressions for its names, and follows names that change", () => {
+    // Counts the expressions made, without changing what they do.
+    const Made = RegExp;
+    let made = 0;
+    globalThis.RegExp = new Proxy(Made, {
+      construct(target, args: ConstructorParameters<RegExpConstructor>) {
+        made += 1;
+        return new target(...args);
+      },
+    });
+    try {
+      const home = (light: string): HomeNames => ({ ...names, light: [light] });
+      const said = "turn on the reading lamp";
+      expect(
+        match(said, languageSentences.en, home("Reading Lamp")),
+      ).toMatchObject({ names: { light: "Reading Lamp" } });
+      const first = made;
+      expect(first).toBeGreaterThan(0);
+
+      // The same names read afresh, as every request reads them.
+      match(said, languageSentences.en, home("Reading Lamp"));
+      expect(made).toBe(first);
+
+      // Renamed, then several other homes' names in between.
+      expect(match(said, languageSentences.en, home("Floor Lamp"))).toBeNull();
+      for (const light of ["A Lamp", "B Lamp", "C Lamp", "D Lamp"]) {
+        match(`turn on the ${light}`, languageSentences.en, home(light));
+      }
+      expect(
+        match(said, languageSentences.en, home("Reading Lamp")),
+      ).toMatchObject({ names: { light: "Reading Lamp" } });
+    } finally {
+      globalThis.RegExp = Made;
+    }
   });
 });
 

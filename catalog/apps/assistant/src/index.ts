@@ -28,7 +28,7 @@ export const app = defineApp({
   // 0.4.0: no language of its own: Household sets the home's, and its page
   // shows it and links there.
   // 0.5.0: whites and colours, as a room's Lights tile sets them.
-  version: "0.5.0",
+  version: "0.5.1",
   core: "^2.0.0",
   summary: "Controls lights by voice or typed request.",
   icon: { glyph: "message-circle-more", color: "iris" },
