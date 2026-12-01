@@ -93,14 +93,14 @@ describe("the success chime as the Assistant acts", () => {
   it("says the Assistant failed, after the error chime, when its turn fails", async () => {
     const { run, answer, spokenLate, until, listening, recorded } =
       await actingRequest();
-    answer(new ActionCallError("failed"));
+    answer(new ActionCallError("app_failed"));
     await until(() => spokenLate.length === 1);
     expect(spokenLate[0]).toMatchObject({ problem: true });
     listening.close(driver, { run, end: "played" });
     await until(() => requestLines(recorded).length === 1);
     expect(requestLines(recorded)[0]).toMatchObject({
       outcome: "failed",
-      reason: "failed",
+      reason: "app_failed",
     });
   });
 
