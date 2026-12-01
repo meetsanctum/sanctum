@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { CapabilityKind } from "./devices.js";
 import type { EventDefinition } from "./index.js";
-import type { Localized } from "./localized.js";
+import { isLocalized, translationsOf, type Localized } from "./localized.js";
 
 // Workflows: the pieces an app adds to the household's rules, the jobs it
 // schedules for itself, and the shapes the core's Workflows module and the
@@ -15,8 +15,9 @@ export const workflowsManagePermission = "workflows.manage";
 // knowing the piece: names() for a room, zone or device, partOf() for a
 // part of the device beside it, entityOf() for one of a type's entities,
 // timeOfDay, daysOfWeek and sunOffset for times, minutesField and luxField
-// for how long and how bright, and choice() for labelled options. A field's title, set with .meta({ title }), names it in the
-// editor's form.
+// for how long and how bright, and choice() for labelled options. A field's
+// title, set with .meta({ title }), or .meta(fieldTitle({ en, de })) in more
+// than one language, names it in the editor's form.
 
 /** A local time of day, such as 07:30. */
 export const timeOfDay = z
@@ -76,9 +77,10 @@ export const percentField = z
 
 /**
  * Options with the words a sentence reads for each, such as
- * choice({ anyOn: "any light is on", allOff: "every light is off" }).
+ * choice({ anyOn: "any light is on", allOff: "every light is off" }), each
+ * in one language or several.
  */
-export function choice<const Labels extends Record<string, string>>(
+export function choice<const Labels extends Record<string, Localized>>(
   labels: Labels,
 ) {
   const keys = Object.keys(labels) as [
@@ -156,7 +158,7 @@ export interface TriggerDefinition<
   readonly title: Localized;
   readonly event: EventDefinition<Payload>;
   readonly config: Config;
-  readonly words?: PieceWords;
+  readonly words?: PieceWords<Localized>;
   /**
    * The optional permissions it needs, which the workflow editor asks for
    * when someone adds it.
@@ -170,11 +172,11 @@ export interface TriggerDefinition<
  * sentence. A saved node keeps its piece and config; the editor finds its
  * preset by the config it fixes.
  */
-export type PiecePreset = {
-  readonly title: string;
-  readonly sentence?: string;
+export type PiecePreset<Text extends Localized = string> = {
+  readonly title: Text;
+  readonly sentence?: Text;
   /** A trigger's card for it, when it reads differently from the piece's. */
-  readonly card?: { readonly name: string; readonly specifics?: string };
+  readonly card?: { readonly name: Text; readonly specifics?: Text };
   /** Its own glyph, when the piece has one (PieceWords.icon). */
   readonly icon?: string;
   /** The kind of part this preset can choose when several take its command. */
@@ -187,65 +189,90 @@ export type PiecePreset = {
  * {field} token, such as "At {time} on {days}", and a trigger's card leads
  * its row in the list with a name and specifics, such as "{time}" and
  * "{days}". Without them, a card shows the piece's title and the values
- * that are set.
+ * that are set. An app gives them in each language it has them in, with
+ * the same tokens in each; a client gets its own.
  */
-export type PieceWords = {
+export type PieceWords<Text extends Localized = string> = {
   /**
    * The core's pieces only: a Lucide glyph for its card, such as clock.
    * An app's pieces show the app's icon; a piece about a device, without
    * one, shows the device's.
    */
   readonly icon?: string;
-  readonly sentence?: string;
-  readonly card?: { readonly name: string; readonly specifics?: string };
-  readonly presets?: readonly PiecePreset[];
+  readonly sentence?: Text;
+  readonly card?: { readonly name: Text; readonly specifics?: Text };
+  readonly presets?: readonly PiecePreset<Text>[];
   /**
    * Sample values for its {field} tokens, as Automations would show them,
    * for the app's settings page, such as { id: "Aurora" } for "Run {id}".
    * When it has one, it gives every token its words and presets use.
    */
-  readonly preview?: Readonly<Record<string, string>>;
+  readonly preview?: Readonly<Record<string, Text>>;
 };
 
 /** A preview's value stays as short as a piece's chip. */
 export const previewValueMaxLength = 40;
 
 // The {field} tokens of some words.
-function tokensOf(...texts: (string | undefined)[]) {
-  return new Set(
-    texts.flatMap((text) =>
-      [...(text ?? "").matchAll(/\{(\w+)\}/g)].map((match) => match[1]!),
-    ),
-  );
+function tokensOf(text: string) {
+  return new Set([...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]!));
 }
 
+// Each text of a piece's words, in every language it comes in.
+function textsOf(words: PieceWords<Localized>) {
+  return [
+    words.sentence,
+    words.card?.name,
+    words.card?.specifics,
+    ...(words.presets ?? []).flatMap((preset) => [
+      preset.sentence,
+      preset.card?.name,
+      preset.card?.specifics,
+    ]),
+  ].filter((text) => text !== undefined);
+}
+
+const sameTokens = (one: Set<string>, other: Set<string>) =>
+  one.size === other.size && [...one].every((token) => other.has(token));
+
 /**
- * What is wrong with a piece's words' preview: a token it gives no value,
- * a value for no token, or a value that is not a short text.
+ * What is wrong with a piece's words: a text without English, a language
+ * whose text has other tokens than its English, or a preview with a token
+ * it gives no value, a value for no token, or a value that is not a short
+ * text.
  */
-export function previewProblems(words: PieceWords | undefined): string[] {
-  const preview = words?.preview;
-  if (preview === undefined) return [];
+export function pieceWordsProblems(
+  words: PieceWords<Localized> | undefined,
+): string[] {
+  if (words === undefined) return [];
+  const problems: string[] = [];
+  const tokens = new Set<string>();
+  for (const text of textsOf(words)) {
+    if (!isLocalized(text)) {
+      problems.push("its words need English, in languages Sanctum knows");
+      continue;
+    }
+    const english = tokensOf(translationsOf(text)[0]?.[1] ?? "");
+    for (const [language, each] of translationsOf(text)) {
+      if (!sameTokens(tokensOf(each), english)) {
+        problems.push(
+          `its words in ${language} must use the same {field} tokens as in English`,
+        );
+      }
+    }
+    english.forEach((token) => tokens.add(token));
+  }
+  const preview = words.preview;
+  if (preview === undefined) return problems;
   if (
     typeof preview !== "object" ||
     preview === null ||
     Array.isArray(preview)
   ) {
-    return ["its preview must be an object of sample values"];
+    return [...problems, "its preview must be an object of sample values"];
   }
-  const tokens = tokensOf(
-    words?.sentence,
-    words?.card?.name,
-    words?.card?.specifics,
-    ...(words?.presets ?? []).flatMap((preset) => [
-      preset.sentence,
-      preset.card?.name,
-      preset.card?.specifics,
-    ]),
-  );
   // Only own, enumerable values survive in the manifest's JSON.
   const values = new Map(Object.entries(preview));
-  const problems: string[] = [];
   for (const token of tokens) {
     if (!values.has(token)) {
       problems.push(`its preview gives {${token}} no value`);
@@ -255,9 +282,10 @@ export function previewProblems(words: PieceWords | undefined): string[] {
     if (!tokens.has(name)) {
       problems.push(`its preview gives ${name} a value, but no words use it`);
     } else if (
-      typeof value !== "string" ||
-      !value.trim() ||
-      value.length > previewValueMaxLength
+      !isLocalized(
+        value,
+        (text) => text.trim() !== "" && text.length <= previewValueMaxLength,
+      )
     ) {
       problems.push(
         `its preview's ${name} must be a text of at most ${previewValueMaxLength} characters`,

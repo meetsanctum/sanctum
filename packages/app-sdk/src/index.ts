@@ -58,7 +58,8 @@ import {
   widgetInfo,
   type WidgetInfo,
 } from "./widgets.js";
-import { previewProblems, type PieceWords } from "./workflows.js";
+import { schemaWordsProblems } from "./schema-words.js";
+import { pieceWordsProblems, type PieceWords } from "./workflows.js";
 
 export * from "./activity.js";
 export * from "./ai-agents.js";
@@ -107,6 +108,7 @@ export * from "./permissions.js";
 export * from "./pins.js";
 export * from "./places.js";
 export * from "./room-sections.js";
+export * from "./schema-words.js";
 export * from "./settings.js";
 export * from "./sun.js";
 export * from "./weather.js";
@@ -193,7 +195,7 @@ export interface ActionDefinition<
    */
   readonly runs?: string;
   /** How Automations words it as a workflow's step or condition. */
-  readonly words?: PieceWords;
+  readonly words?: PieceWords<Localized>;
   /**
    * The optional permissions it needs as a workflow's piece, which the
    * workflow editor asks for when someone adds it.
@@ -713,15 +715,29 @@ function assertWorkflowPieces(app: AppDefinition) {
     "trigger",
     triggers.map((trigger) => trigger.id),
   );
-  // A preview gives the words' every token a sample value, and nothing
-  // else one; a piece needs only optional permissions its app asks for.
+  // Its words read alike in each language, and a preview gives their every
+  // token a sample value, and nothing else one; its config's titles and
+  // labels have English; a piece needs only optional permissions its app
+  // asks for.
   for (const piece of [
     ...triggers,
     ...(provides.conditions ?? []),
     ...(provides.steps ?? []),
   ]) {
+    const config = "config" in piece ? piece.config : piece.input;
+    let schema: unknown;
+    try {
+      schema = z.toJSONSchema(config, { io: "input" });
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      throw new Error(
+        `"${piece.id}": its config can't be written as JSON Schema (${message})`,
+        { cause },
+      );
+    }
     const problems = [
-      ...previewProblems(piece.words),
+      ...pieceWordsProblems(piece.words),
+      ...schemaWordsProblems(schema),
       ...needsProblems(piece.needs, app.permissions),
     ];
     if (problems.length > 0) {

@@ -2,6 +2,7 @@ import {
   appManifestSchema,
   moodType,
   picked,
+  pickSchemaWords,
   standardEntityTypes,
   type AiCanUse,
   type AiOfferInfo,
@@ -174,8 +175,10 @@ export function createAgentTools(options: AgentToolsOptions) {
   function actionInputSchemaOf(
     offer: AiOfferInfo,
   ): Tool["inputSchema"] | undefined {
-    const schema = apps.action(offer.app, offer.id)?.schema;
-    if (!schema) return undefined;
+    const declared = apps.action(offer.app, offer.id)?.schema;
+    if (!declared) return undefined;
+    // Agents read a schema's titles and labels in English.
+    const schema = pickSchemaWords(declared, "en");
     if (schema.type === "object") return { ...schema, type: "object" };
     // The manifest can describe several object shapes with a union. MCP
     // also requires an explicit object type on the schema's root.

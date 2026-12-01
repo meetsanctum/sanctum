@@ -7,12 +7,16 @@ import {
   lanRanges,
   appManifestSchema,
   assistantAppId,
+  capabilityKinds,
   notUnderstoodIssues,
   sentenceIssues,
   assistantOfferOf,
   deviceActionActivitySchema,
   isLocalized,
+  pieceWordsProblems,
+  pickSchemaWords,
   roomSectionKinds,
+  schemaWordsProblems,
   sameSchema,
   standardEntityTypes,
   tierSchema,
@@ -53,6 +57,19 @@ const ajv = new Ajv2020({
 });
 const schemaKeys = new WeakMap<object, string>();
 let nextSchemaKey = 0;
+
+// A schema's titles and labels may come in several languages, but a JSON
+// Schema's title is one string to Ajv, so it checks with the English ones.
+const englishSchemas = new WeakMap<object, object>();
+function englishOf(schema: object) {
+  let english = englishSchemas.get(schema);
+  if (!english) {
+    english = pickSchemaWords(schema, "en");
+    englishSchemas.set(schema, english);
+    englishSchemas.set(english, english);
+  }
+  return english;
+}
 
 export type Issue = { path: (string | number)[]; message: string };
 export type Checked =
@@ -208,9 +225,10 @@ function fillDefaults(
 }
 
 /** A check against a JSON Schema from a manifest, compiled when first used. */
-export function schemaCheck(schema: object, pointer = ""): SchemaCheck {
+export function schemaCheck(manifestSchema: object, pointer = ""): SchemaCheck {
   let validate: ValidateFunction | undefined;
   return (value) => {
+    const schema = englishOf(manifestSchema);
     try {
       if (!validate && pointer) {
         // A union option may refer to definitions elsewhere in its schema.
@@ -571,14 +589,52 @@ export function contractOf(manifest: StaticManifest): AppContract {
 }
 
 const named = z.looseObject({ id: z.string() });
-const schema = z.looseObject({});
+// A JSON Schema, whose titles and choices' labels are words.
+const schema = z.looseObject({}).superRefine((each, ctx) => {
+  for (const message of schemaWordsProblems(each)) {
+    ctx.addIssue({ code: "custom", message });
+  }
+});
 // Words in each language an app has them in, English at least.
 const words = z.custom<Localized>((value) => isLocalized(value, () => true));
+const pieceText = z.custom<Localized>((value) => isLocalized(value));
+const pieceCard = z.looseObject({
+  name: pieceText,
+  specifics: pieceText.optional(),
+});
+const pieceWords = z
+  .looseObject({
+    icon: z.string().optional(),
+    sentence: pieceText.optional(),
+    card: pieceCard.optional(),
+    presets: z
+      .array(
+        z.looseObject({
+          title: pieceText,
+          sentence: pieceText.optional(),
+          card: pieceCard.optional(),
+          icon: z.string().optional(),
+          deviceKind: z.enum(capabilityKinds).optional(),
+          config: z.record(z.string(), z.unknown()),
+        }),
+      )
+      .optional(),
+    preview: z.record(z.string(), pieceText).optional(),
+  })
+  .superRefine((each, ctx) => {
+    for (const message of pieceWordsProblems(each)) {
+      ctx.addIssue({ code: "custom", message });
+    }
+  });
+const workflowPiece = named.extend({
+  needs: z.array(z.string()),
+  words: pieceWords.nullish(),
+});
 export const manifestPermissions = z.array(
   named.extend({ reason: words, asked: words.nullish() }),
 );
-const settingWords = schema
-  .extend({
+const settingWords = z
+  .looseObject({
     title: words,
     description: words.optional(),
     enum: z.array(z.string()).optional(),
@@ -638,15 +694,14 @@ const manifestShape = z.looseObject({
     ),
     devicePages: z.array(named.extend({ title: words })),
     triggers: z.array(
-      named.extend({
+      workflowPiece.extend({
         title: words,
         event: z.string(),
         config: schema,
-        needs: z.array(z.string()),
       }),
     ),
-    conditions: z.array(named.extend({ needs: z.array(z.string()) })),
-    steps: z.array(named.extend({ needs: z.array(z.string()) })),
+    conditions: z.array(workflowPiece),
+    steps: z.array(workflowPiece),
   }),
 });
 
