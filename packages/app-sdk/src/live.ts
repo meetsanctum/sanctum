@@ -100,10 +100,8 @@ export type LiveSystem = { type: "system"; going: "restart" | "shutdown" };
 export type LiveOffer = { type: "offer"; offer: HardwareOffer | null };
 
 /**
- * An attempt to add or repair a device that asks once started ended outside
- * the client's own requests, as its driver stopped or restarted, its time
- * ran out or it was started again elsewhere: to the client whose attempt it
- * is, so the screen says so at once. Only the shell gets it.
+ * An attempt to add or repair a device ended with a reason. The shell that
+ * opened it hears at once, and the same reason may also come in a request reply.
  */
 export type LiveAttemptEnded = {
   type: "attempt.ended";

@@ -517,6 +517,10 @@ export async function createModules(
     record: activity.for("models"),
     log,
   });
+  const driverRunsChanged = () => {
+    pairing.refresh();
+    asking.runsChanged();
+  };
   const apps = createAppHost({
     gate,
     activity,
@@ -561,11 +565,9 @@ export async function createModules(
       // interrupted adding it back.
       if (app.state === "running") workflows.forApps.added(app.id);
       if (app.id === assistantAppId) assistantChanged();
-      // A driver that starts or stops lets devices join, or lists what it
-      // found, or no longer does, and what its last run was asking ends.
-      pairing.refresh();
-      asking.runsChanged();
+      driverRunsChanged();
     },
+    onRemoved: driverRunsChanged,
     net: createNet(options.fetch ?? publicInternet()),
     log,
     timeoutMs: options.appTimeoutMs,

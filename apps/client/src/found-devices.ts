@@ -48,3 +48,12 @@ export function useAdding(live: LiveFeed) {
  */
 export const canAdd = (found: Pick<FoundDevice, "refusal">) =>
   (found.refusal ?? null) === null;
+
+/** Which device an app can't add and why, in the app's words. */
+export function cantAddLabel(found: FoundDevice) {
+  const which = found.description
+    ? `${found.name}, ${found.description}`
+    : found.name;
+  const why = found.refusal ? found.refusals[found.refusal] : undefined;
+  return `${which}: ${why ?? "not supported"}`;
+}

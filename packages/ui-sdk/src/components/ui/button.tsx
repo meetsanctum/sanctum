@@ -95,7 +95,7 @@ const buttonVariants = cva(
         // added. It's marked aria-disabled, so it can still be reached and
         // read, and nothing changes under the pointer.
         unavailable:
-          "cursor-default border-border text-muted-foreground dark:border-input",
+          "cursor-default border-border text-muted-foreground focus-visible:border-muted-foreground focus-visible:ring-muted-foreground/50 dark:border-input",
         // Text in the action colour, Light blue on Carbon.
         link: "text-(--action) underline-offset-4 hover:underline",
         // A card pressed whole, on glass: White at 12% fading to 6% with a

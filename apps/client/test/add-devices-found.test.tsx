@@ -20,6 +20,16 @@ import {
 import { light } from "./settings-devices-fixtures";
 import { problemLines } from "./problem-lines";
 
+const oldPlug = {
+  ...plug,
+  key: "old",
+  name: "Old plug",
+  description: "an old model",
+  asks: [],
+  refusals: { tooOld: "It's too old to add." },
+  refusal: "tooOld",
+};
+
 describe("Add devices, adding what drivers found", () => {
   it("shows each found device as a card, saying what it has or what adding it needs", async () => {
     await show();
@@ -50,18 +60,7 @@ describe("Add devices, adding what drivers found", () => {
   it("shows one its app can't add with Not supported, and doesn't count it", async () => {
     core.adding = {
       ...core.adding,
-      found: [
-        ...core.adding.found,
-        {
-          ...plug,
-          key: "old",
-          name: "Old plug",
-          description: "an old model",
-          asks: [],
-          refusals: { tooOld: "It's too old to add." },
-          refusal: "tooOld",
-        },
-      ],
+      found: [...core.adding.found, oldPlug],
     };
     await show();
     expect(document.body.textContent).toContain("2 found");
@@ -70,12 +69,22 @@ describe("Add devices, adding what drivers found", () => {
     expect(cards().at(-1)!.textContent).toBe(
       "Old plugan old modelNot supported",
     );
-    const unsupported = named("Old plug: It's too old to add.")!;
+    const unsupported = named("Old plug, an old model: It's too old to add.")!;
     expect(unsupported.getAttribute("aria-disabled")).toBe("true");
     expect(named("Add Old plug")).toBeNull();
     expect(document.querySelector("[role=dialog]")!.textContent).toContain(
       "2 found",
     );
+  });
+
+  it("opens Devices found when the only discovery is unsupported", async () => {
+    core.adding = { ...core.adding, found: [oldPlug] };
+    const dialog = await show();
+    await way("Devices found");
+
+    expect(cards()).toHaveLength(1);
+    expect(cards()[0]!.textContent).toContain("Not supported");
+    expect(dialog.textContent).not.toContain("None found");
   });
 
   it("adds one that asks nothing at once, and has it named and placed", async () => {

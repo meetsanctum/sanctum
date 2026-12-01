@@ -139,7 +139,7 @@ describe("Adding that ends between presses", () => {
     ).toEqual(["Cancel"]);
   });
 
-  it("leaves another attempt's end, and one whose request is under way, to their answers", async () => {
+  it("ignores another attempt's end and applies its own before showing another question", async () => {
     const { attempt } = await atFirstCode();
     await ended("another-attempt", "stopped");
     expect(dialog()!.textContent).toContain("Code on the TV");
@@ -155,7 +155,41 @@ describe("Adding that ends between presses", () => {
     await act(async () =>
       reply.resolve(prompt(attempt, 2, code("companionCode"))),
     );
-    expect(dialog()!.textContent).toContain("Code on the TV");
+    expect(dialog()!.textContent).not.toContain("Code on the TV");
+    expect(dialog()!.textContent).toContain("Apple Home Devices restarted.");
     expect(requests.at(-1)?.path).toBe("/api/devices/add");
+  });
+
+  it("hears the end of an attempt before its first question arrives", async () => {
+    withFound(tv);
+    const reply = pendingReply<unknown>();
+    answerAdding(() => reply.promise);
+    await show(admin, "media", vi.fn(), [driver]);
+    await pressAdd(tv.name);
+    const { attempt } = addRequests()[0]!.json as { attempt: string };
+
+    await ended(attempt, "replaced");
+    await act(async () =>
+      reply.resolve(prompt(attempt, 1, code("airplayCode"))),
+    );
+
+    expect(dialog()!.querySelector("input")).toBeNull();
+    expect(dialog()!.textContent).toContain(
+      "Adding was started again on another screen.",
+    );
+  });
+
+  it("uses a terminal reply when an end notice arrives first", async () => {
+    const { attempt } = await atFirstCode();
+    const reply = pendingReply<unknown>();
+    answerAdding(() => reply.promise);
+    await type(field(), "1234");
+    await act(async () => button("Continue").click());
+
+    await ended(attempt, "stopped");
+    await act(async () => reply.resolve({ ended: "time" }));
+
+    expect(dialog()!.textContent).toContain("Adding stopped after 3 minutes.");
+    expect(dialog()!.textContent).not.toContain("restarted");
   });
 });

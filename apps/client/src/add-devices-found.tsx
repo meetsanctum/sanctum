@@ -15,7 +15,7 @@ import {
 import { AskingFields, isComplete } from "./device-asking";
 import { QuestionField } from "./device-questions";
 import { useFoundAdding } from "./found-adding";
-import { canAdd } from "./found-devices";
+import { canAdd, cantAddLabel } from "./found-devices";
 
 // Add devices' page of what drivers found, as on the home's network: a card
 // for each, with Add, which asks in place what its driver needs, such as its
@@ -27,6 +27,8 @@ import { canAdd } from "./found-devices";
 export const foundKey = (found: { driver: string; key: string }) =>
   `${found.driver}\u0000${found.key}`;
 
+type AddState = "working" | "stopped" | undefined;
+
 export function FoundPage(props: {
   shown: readonly FoundDevice[];
   // Where an attempt that ends outside a card's requests is told.
@@ -34,7 +36,8 @@ export function FoundPage(props: {
   added: Record<string, DeviceInfo>;
   devices: readonly DeviceInfo[];
   appName: (id: string) => string | null;
-  onWorkingChange: (key: string, isWorking: boolean) => void;
+  isMissingAfterStop: (key: string) => boolean;
+  onAddStateChange: (key: string, state: AddState) => void;
   onAdded: (key: string, device: DeviceInfo) => void;
   work: CardWork;
 }) {
@@ -81,9 +84,8 @@ export function FoundPage(props: {
                 live={props.live}
                 index={index}
                 appName={props.appName(each.driver)}
-                onWorkingChange={(isWorking) =>
-                  props.onWorkingChange(key, isWorking)
-                }
+                isMissingAfterStop={props.isMissingAfterStop(key)}
+                onAddStateChange={(state) => props.onAddStateChange(key, state)}
                 onAdded={(device) => props.onAdded(key, device)}
               />
             );
@@ -106,7 +108,8 @@ function FoundCard(props: {
   live?: LiveFeed;
   index: number;
   appName: string | null;
-  onWorkingChange: (isWorking: boolean) => void;
+  isMissingAfterStop: boolean;
+  onAddStateChange: (state: AddState) => void;
   onAdded: (device: DeviceInfo) => void;
 }) {
   const ids = useId();
@@ -128,15 +131,20 @@ function FoundCard(props: {
     submit: send,
     cancel,
   } = useFoundAdding(found, props.appName, props.onAdded, props.live);
-  const onWorkingChange = useRef(props.onWorkingChange);
-  onWorkingChange.current = props.onWorkingChange;
+  const onAddStateChange = useRef(props.onAddStateChange);
+  onAddStateChange.current = props.onAddStateChange;
+  const state = isWorking
+    ? "working"
+    : failure?.driverStopped
+      ? "stopped"
+      : undefined;
   useEffect(() => {
-    onWorkingChange.current(isWorking);
+    onAddStateChange.current(state);
     // A card that goes while working, as once added, isn't any more.
     return () => {
-      if (isWorking) onWorkingChange.current(false);
+      if (state === "working") onAddStateChange.current(undefined);
     };
-  }, [isWorking]);
+  }, [state]);
 
   const asks = found.asks.length > 0;
   const submit = (event: FormEvent) => {
@@ -163,7 +171,7 @@ function FoundCard(props: {
       </CardRound>
       <span className="mt-3.5 text-[15.5px] font-semibold">{found.name}</span>
       {found.description && !asking && <CardLine>{found.description}</CardLine>}
-      {asking ? (
+      {props.isMissingAfterStop ? null : asking ? (
         <form
           onSubmit={submit}
           className="mt-auto flex w-full flex-col gap-2 pt-3 text-start"
@@ -248,7 +256,6 @@ function FoundCard(props: {
 // be, dimmed but readable, and a screen reader hears its app's reason.
 function CantAddCard(props: { found: FoundDevice; index: number }) {
   const { found } = props;
-  const why = found.refusal ? found.refusals[found.refusal] : undefined;
   return (
     <DeviceCard index={props.index}>
       <CardRound>
@@ -262,7 +269,7 @@ function CantAddCard(props: { found: FoundDevice; index: number }) {
           variant="unavailable"
           className="w-full"
           aria-disabled="true"
-          aria-label={`${found.name}: ${why ?? "not supported"}`}
+          aria-label={cantAddLabel(found)}
         >
           Not supported
         </Button>

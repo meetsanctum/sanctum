@@ -58,7 +58,7 @@ export type AttemptFlow = {
 /** An attempt a test answers step by step. */
 export type Attempt = ReturnType<typeof createAttempt>;
 
-export function createAttempt(flow: AttemptFlow) {
+export function createAttempt(flow: AttemptFlow, refusalAtStart?: string) {
   const id = randomUUID();
   let clock = 0;
   const deadline = attemptMs;
@@ -162,6 +162,9 @@ export function createAttempt(flow: AttemptFlow) {
 
     /** Starts it with the answers to what is asked at the start. */
     async start(answers: Record<string, string> = {}) {
+      if (refusalAtStart) {
+        return (state = { kind: "refused", refusal: refusalAtStart });
+      }
       const checked = answersTo(flow.first, answers);
       if (!checked) throw new Error(`The answers to ${flow.what} are invalid`);
       return takeStep(checked, flow.first);

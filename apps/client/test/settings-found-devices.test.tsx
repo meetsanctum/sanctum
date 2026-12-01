@@ -112,6 +112,25 @@ describe("Devices found on a category's page", () => {
     expect(container.textContent).not.toContain("any more");
   });
 
+  it("keeps a category that contains only an unsupported discovery", async () => {
+    withFound(
+      found("mystery", {
+        type: null,
+        refusals: { tooOld: "It's too old to add." },
+        refusal: "tooOld",
+      }),
+    );
+
+    await show(admin, null);
+    expect(container.textContent).toContain("Unknown Devices");
+    expect(container.textContent).not.toContain("0 found");
+
+    await show(admin, "unknown");
+    expect(button("Not supported").getAttribute("aria-disabled")).toBe("true");
+    expect(container.textContent).toContain("mystery");
+    expect(container.textContent).not.toContain("None found");
+  });
+
   it("adds one that asks nothing from the press, then names it", async () => {
     withFound(found("kitchen-bulb"));
     answerAdding(() => register(light("bulb", "kitchen-bulb")));

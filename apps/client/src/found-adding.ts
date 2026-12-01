@@ -3,9 +3,10 @@ import type {
   DeviceInfo,
   DeviceQuestion,
   FoundDevice,
+  AttemptEnd,
 } from "@meetsanctum/app-sdk";
 import type { LiveFeed } from "@meetsanctum/ui-sdk";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { CoreError, coreJson } from "./core-fetch";
 import {
@@ -89,7 +90,16 @@ export function useFoundAdding(
   const request = useRef<{ what: Doing } | null>(null);
   const [asking, setAsking] = useState<Asking | null>(null);
   // The attempt open from the first press until it ends.
-  const attempt = useRef<string | null>(null);
+  const attempt = useRef<{ id: string; ended?: AttemptEnd } | null>(null);
+  const subscription = useRef<(() => void) | undefined>(undefined);
+  const stopListening = useCallback(() => {
+    subscription.current?.();
+    subscription.current = undefined;
+  }, []);
+  const clearAttempt = useCallback(() => {
+    attempt.current = null;
+    stopListening();
+  }, [stopListening]);
   // An answer that arrives once the one adding is gone goes nowhere, and an
   // attempt still open ends with it.
   const isShown = useRef(true);
@@ -105,24 +115,24 @@ export function useFoundAdding(
       if (attempt.current) {
         cancelQuietly("/api/devices/add/cancel", {
           ...deviceRef.current,
-          attempt: attempt.current,
+          attempt: attempt.current.id,
         });
-        attempt.current = null;
       }
+      clearAttempt();
     };
-  }, []);
+  }, [clearAttempt]);
 
   const now = useNow(asking !== null);
   // The attempt's time ran out: the core ended it.
   useEffect(() => {
     if (asking && doing === null && !failure?.stopping && now >= asking.until) {
-      attempt.current = null;
+      clearAttempt();
       setAsking(null);
       setAnswers({});
       const reason = endedWords("adding", "time", appName);
       setFailure(reason ? { reason, retry: "add" } : undefined);
     }
-  }, [asking, doing, failure?.stopping, now, appName]);
+  }, [asking, doing, failure?.stopping, now, appName, clearAttempt]);
 
   const answerTo = (id: string) =>
     Object.hasOwn(answers, id) ? answers[id]! : "";
@@ -139,7 +149,7 @@ export function useFoundAdding(
       setAnswers({});
       return;
     }
-    attempt.current = null;
+    clearAttempt();
     setAsking(null);
     // Only the first fields stay for someone to correct.
     if (asking || !("refused" in result)) setAnswers({});
@@ -175,25 +185,36 @@ export function useFoundAdding(
     }
   };
 
-  // The core says the attempt ended between requests: it's taken as an
-  // answer would be. While a request is under way, its answer says how.
+  // Subscribe before sending the first request. Its reply may arrive after
+  // the end notice, in which case only a terminal reply takes precedence.
   const takeOutside = useRef(took);
   takeOutside.current = took;
+  const listen = useCallback(
+    (feed: LiveFeed | undefined) => {
+      stopListening();
+      subscription.current = feed?.subscribe({
+        message(message) {
+          const current = attempt.current;
+          if (
+            message.type !== "attempt.ended" ||
+            current?.id !== message.attempt ||
+            !isShown.current
+          )
+            return;
+          if (request.current) {
+            current.ended = message.ended;
+          } else {
+            takeOutside.current({ ended: message.ended }, [], true);
+          }
+        },
+      });
+    },
+    [stopListening],
+  );
   useEffect(() => {
-    if (!live) return;
-    return live.subscribe({
-      message(message) {
-        if (
-          message.type !== "attempt.ended" ||
-          message.attempt !== attempt.current ||
-          request.current !== null ||
-          !isShown.current
-        )
-          return;
-        takeOutside.current({ ended: message.ended }, [], true);
-      },
-    });
-  }, [live]);
+    if (attempt.current) listen(live);
+    return stopListening;
+  }, [live, listen, stopListening]);
 
   const send = async (
     what: Doing,
@@ -219,10 +240,22 @@ export function useFoundAdding(
         json: { ...device, ...json },
       });
       if (!stillCurrent()) return;
+      const ended = attempt.current?.ended;
+      if (ended && isAsking(result)) {
+        const ending = { ended };
+        took(ending, [], true);
+        return ending;
+      }
       took(result, answered);
       return result;
     } catch (error) {
       if (!stillCurrent()) return;
+      const ended = attempt.current?.ended;
+      if (ended) {
+        const ending = { ended };
+        took(ending, [], true);
+        return ending;
+      }
       if (what === "stopping") {
         // Keep the attempt so Cancel can check its outcome again.
         setFailure({
@@ -235,10 +268,10 @@ export function useFoundAdding(
       if (attempt.current) {
         cancelQuietly("/api/devices/add/cancel", {
           ...device,
-          attempt: attempt.current,
+          attempt: attempt.current.id,
         });
       }
-      attempt.current = null;
+      clearAttempt();
       setAsking(null);
       setFailure({
         reason: addProblem(error, appName),
@@ -259,7 +292,8 @@ export function useFoundAdding(
   const add = () => {
     if (request.current || failure?.stopping) return;
     const id = newAttemptId();
-    attempt.current = id;
+    attempt.current = { id };
+    listen(live);
     void send(
       "adding",
       "/api/devices/add",

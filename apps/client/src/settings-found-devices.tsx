@@ -3,7 +3,7 @@ import { Button } from "@meetsanctum/ui-sdk";
 
 import { Section } from "./components";
 import { DeviceIcon } from "./device-parts";
-import { canAdd } from "./found-devices";
+import { canAdd, cantAddLabel } from "./found-devices";
 
 // A category's page in Settings → Devices, under its devices: those found
 // on the home's network that its app says are of this kind, each with Add,
@@ -101,14 +101,4 @@ export function FoundDevicesSection(props: {
       </ul>
     </Section>
   );
-}
-
-// What a screen reader hears of a device its app can't add: which device,
-// and why, in its app's words.
-function cantAddLabel(found: FoundDevice) {
-  const which = found.description
-    ? `${found.name}, ${found.description}`
-    : found.name;
-  const why = found.refusal ? found.refusals[found.refusal] : undefined;
-  return why ? `${which}: ${why}` : `${which}: not supported`;
 }
