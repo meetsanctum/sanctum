@@ -32,6 +32,7 @@ export function setup(
     speech?: Pick<Speech, "reply" | "replyChime" | "speak" | "playError">;
     // Whether the speaker can play the success chime as the Assistant acts.
     chime?: boolean;
+    prepareChime?: (signal?: AbortSignal) => Promise<void>;
     beforeDispatch?: () => Promise<void>;
     speakers?: Record<string, Speaker>;
     notUnderstood?: string;
@@ -127,6 +128,7 @@ export function setup(
         },
         replyChime: async ({ device, signal, onPlayback }) => {
           if (options.chime === false) throw new Error("No success chime");
+          await options.prepareChime?.(signal);
           signal?.throwIfAborted();
           chimes.push(device);
           if (onPlayback) playback.push(onPlayback);

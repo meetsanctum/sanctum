@@ -31,7 +31,7 @@ it.each([21, 25])(
   checkTakeover,
 );
 
-async function checkTakeover(protocol: number) {
+async function connectAssistant(protocol: number) {
   const app = defineApp({
     ...base,
     id: assistantAppId,
@@ -72,7 +72,7 @@ async function checkTakeover(protocol: number) {
     "data",
     createMessageReader({
       message(value) {
-        // This fixture checks the legacy request and reply shapes below.
+        // The tests check the request and reply shapes for this protocol.
         const message = value as CoreMessage;
         heard.push(message);
         if (message.type === "ping") say({ type: "pong", beat: message.beat });
@@ -97,12 +97,18 @@ async function checkTakeover(protocol: number) {
   say({ type: "ready" });
   await running(core, assistantAppId);
 
-  const ask = (text: string) =>
-    post(core, "/api/assistant/ask", { text }, { token: maya.token });
   const requests = () =>
     heard
       .filter((message) => message.type === "call")
       .filter((message) => message.body.kind === "request");
+  return { core, maya, socket, heard, say, requests };
+}
+
+async function checkTakeover(protocol: number) {
+  const { core, maya, socket, heard, say, requests } =
+    await connectAssistant(protocol);
+  const ask = (text: string) =>
+    post(core, "/api/assistant/ask", { text }, { token: maya.token });
   // Both runners take the client's name. Protocol 25 also takes history.
   const legacy = z.strictObject({
     text: z.string(),
@@ -200,3 +206,51 @@ async function checkTakeover(protocol: number) {
   say({ type: "answer", call: older.id, outcome: { ok: true } });
   say({ type: "answer", call: newer.id, outcome: { ok: true } });
 }
+
+it.each([31, 32])(
+  "checks problem replies from a protocol %i Assistant",
+  async (protocol) => {
+    const { core, maya, heard, say, requests } =
+      await connectAssistant(protocol);
+    const reply = core.apps.ask({
+      actor: { kind: "user", id: maya.person.id },
+      key: maya.client.id,
+      who: { personId: maya.person.id, clientId: maya.client.id },
+      asked: {
+        text: "Turn off the lights",
+        language: "en",
+        from: { kind: "client", name: maya.client.name },
+        room: null,
+      },
+    });
+    await vi.waitFor(() => expect(requests()).toHaveLength(1));
+    const call = requests()[0]!.id;
+    const text = "The lights didn't answer.";
+    const answer = { text, problem: true };
+    say({
+      type: "request",
+      id: 1,
+      call,
+      method: "replyRequest",
+      params: [answer],
+    });
+    await vi.waitFor(() =>
+      expect(heard).toContainEqual({
+        type: "reply",
+        id: 1,
+        outcome: expect.objectContaining({ ok: protocol === 32 }),
+      }),
+    );
+    if (protocol === 31) {
+      say({
+        type: "request",
+        id: 2,
+        call,
+        method: "replyRequest",
+        params: [{ text }],
+      });
+    }
+    await expect(reply).resolves.toEqual(protocol === 32 ? answer : { text });
+    say({ type: "answer", call, outcome: { ok: true } });
+  },
+);

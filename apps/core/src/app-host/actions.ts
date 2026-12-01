@@ -145,6 +145,7 @@ export function createActionRunner<
     who: ActivityAuthor,
     rawInput: unknown,
     withinMs = timeoutMs,
+    beforeRunning?: () => void,
   ): Promise<unknown> {
     const appId = entry.app.id;
     const action = entry.actions.get(declared.id);
@@ -234,7 +235,10 @@ export function createActionRunner<
     }
     const running = () =>
       withTimeout(
-        Promise.resolve().then(() => action.run(ctx, input.data)),
+        Promise.resolve().then(() => {
+          beforeRunning?.();
+          return action.run(ctx, input.data);
+        }),
         withinMs,
       );
     let result: unknown;

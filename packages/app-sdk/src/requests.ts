@@ -90,7 +90,9 @@ export type AssistantRequest = AssistantRequestInput & {
  * `confirmation`: a client shows them, and where spoken replies are available
  * a speaker can play a success chime in their place. Words that say something
  * it tried didn't work, such as lights that didn't answer, are a `problem`:
- * a speaker plays the error chime before them.
+ * a speaker plays the error chime before them. With both flags set, the
+ * error chime replaces the words when it can play. Omit `confirmation`
+ * when the speaker should say the problem details.
  */
 export type RequestReply = {
   text: string;

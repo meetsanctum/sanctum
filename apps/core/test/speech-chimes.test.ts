@@ -1,6 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { maxAnnouncements } from "../src/speech/announcements.js";
+import { withChime } from "../src/speech/chimes.js";
 import { SpeechUnavailable } from "../src/speech/speech.js";
 import * as wyoming from "../src/speech/wyoming.js";
 import { setupSpeech } from "./speech-service-support.js";
@@ -189,7 +190,10 @@ describe("speech chimes", () => {
       return sounds;
     }
 
-    function speechWith(voiceRate = 22_050) {
+    function speechWith(
+      voiceRate = 22_050,
+      serviceUrl: string | null = "tcp://127.0.0.1:1",
+    ) {
       const synthesize = vi
         .spyOn(wyoming, "synthesize")
         .mockImplementation(async function* () {
@@ -198,7 +202,7 @@ describe("speech chimes", () => {
       onTestFinished(() => synthesize.mockRestore());
       const fixture = setupSpeech({
         devices: [],
-        serviceUrl: "tcp://127.0.0.1:1",
+        serviceUrl,
         chime: [{ rate: 22_050, samples: new Int16Array(1024) }],
         errorChime: [{ rate: 22_050, samples: new Int16Array(2048) }],
       });
@@ -256,6 +260,41 @@ describe("speech chimes", () => {
         problem: true,
       });
       expect(await sounds[0]).toEqual([2048, 4096]);
+    });
+
+    it.each([null, "tcp://127.0.0.1:1"])(
+      "plays the recorded error chime if the words are unavailable with Piper at %s",
+      async (serviceUrl) => {
+        const { speech, sounds, synthesize } = speechWith(22_050, serviceUrl);
+        synthesize.mockImplementation(async function* () {
+          throw new Error("Speech synthesis failed");
+        });
+        await speech.speak({
+          device: "a",
+          text: "The Desk Lamp didn't answer.",
+          language: "en",
+          actor: { kind: "app", id: "sanctum.example" },
+          finishing: true,
+          problem: true,
+        });
+        expect(await sounds.at(-1)).toEqual([2048]);
+      },
+    );
+
+    it("closes synthesis if playback stops while yielding the chime", async () => {
+      const closed = vi.fn();
+      const chime = { rate: 22_050, samples: new Int16Array(1024) };
+      async function* words() {
+        try {
+          yield { rate: 22_050, samples: new Int16Array(4096) };
+        } finally {
+          closed();
+        }
+      }
+      const audio = withChime([chime], words());
+      expect(await audio.next()).toEqual({ value: chime, done: false });
+      await audio.return(undefined);
+      expect(closed).toHaveBeenCalledOnce();
     });
   });
 

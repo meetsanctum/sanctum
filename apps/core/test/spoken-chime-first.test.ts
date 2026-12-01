@@ -1,13 +1,15 @@
 import type { RequestReply } from "@meetsanctum/app-sdk";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { ActionCallError } from "../src/app-host/errors.js";
+import { oneMomentAfterMs } from "../src/speech/spoken.js";
 import {
   driver,
   kinds,
   requestLines,
   setup,
 } from "./spoken-requests-support.js";
+import { deferredResult } from "./support.js";
 
 // A smart speaker's request plays the success chime as soon as the Assistant
 // starts doing what was asked, and the chime ends the run: words that only
@@ -114,6 +116,93 @@ describe("the success chime as the Assistant acts", () => {
     expect(replied).toEqual([
       { text: "Turned off the Office lights", confirmation: true },
     ]);
+  });
+
+  it("prepares the success chime before a fast confirmation can join the queue", async () => {
+    const ready = deferredResult<void>();
+    const prepareChime = vi.fn(() => ready.promise);
+    const { run, answer, steps, until, replied, listening, handled } =
+      await actingRequest({ prepareChime });
+    onTestFinished(() => ready.resolve());
+    answer({ text: "Done", confirmation: true });
+    await until(() => prepareChime.mock.calls.length === 1);
+    await new Promise<void>((done) => setImmediate(done));
+    expect(replied).toEqual([]);
+    ready.resolve();
+    await until(() => steps(run).some((step) => step.step === "reply"));
+    expect(steps(run).at(-1)).toMatchObject({ step: "reply", text: "" });
+    listening.close(driver, { run, end: "played" });
+    await handled.get(run);
+  });
+
+  it("withdraws a pending success chime at the five-second deadline", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const ready = deferredResult<void>();
+    const prepareChime = vi.fn((_signal?: AbortSignal) => ready.promise);
+    const { wake, asked, steps, replied, chimes, listening, handled } = setup({
+      prepareChime,
+    });
+    const opened = await wake();
+    if (!opened.accepted) throw new Error(opened.refusal);
+    const { run } = opened;
+    await vi.advanceTimersByTimeAsync(oneMomentAfterMs - 1);
+    asked[0]!.request.onActing?.();
+    asked[0]!.answer.resolve({ text: "Done", confirmation: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(prepareChime).toHaveBeenCalledOnce();
+    expect(replied).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(prepareChime.mock.calls[0]?.[0]?.aborted).toBe(true);
+    expect(steps(run).at(-1)).toMatchObject({
+      step: "reply",
+      text: "One moment",
+    });
+    ready.resolve();
+    listening.close(driver, { run, end: "played" });
+    await handled.get(run);
+    expect(chimes).toEqual([]);
+  });
+
+  it("says the confirmation when the success chime fails during playback", async () => {
+    const {
+      run,
+      answer,
+      playback,
+      steps,
+      until,
+      recorded,
+      spokenLate,
+      listening,
+    } = await actingRequest();
+    await until(() => steps(run).some((step) => step.step === "reply"));
+    answer({ text: "Done", confirmation: true });
+    playback[0]!(false);
+    await until(() => steps(run).at(-1)?.step === "done");
+    expect(spokenLate).toEqual([]);
+    listening.close(driver, { run, end: "done" });
+    await until(() => requestLines(recorded).length === 1);
+    expect(spokenLate).toEqual([expect.objectContaining({ text: "Done" })]);
+    expect(spokenLate[0]).not.toHaveProperty("confirmation");
+    expect(requestLines(recorded)[0]).toMatchObject({ outcome: "ok" });
+  });
+
+  it("records failure when the speaker disconnects during its only acknowledgement", async () => {
+    const { run, answer, listening, steps, until, recorded, spokenLate } =
+      await actingRequest();
+    await until(() => steps(run).some((step) => step.step === "reply"));
+    answer({ text: "Done", confirmation: true });
+    // Let the reply reach the request while the speaker is still playing.
+    await new Promise<void>((done) => setImmediate(done));
+    listening.close(driver, { run, end: "disconnected" });
+    await until(() => requestLines(recorded).length === 1);
+    expect(spokenLate).toEqual([]);
+    expect(requestLines(recorded)[0]).toMatchObject({
+      outcome: "failed",
+      reason: "turn_ended",
+    });
   });
 });
 

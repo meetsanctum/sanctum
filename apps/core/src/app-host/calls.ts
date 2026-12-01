@@ -226,6 +226,7 @@ export function createCoreCalls(options: {
     name: string,
     input: Record<string, unknown>,
   ) => (answer: AiToolAnswer | null) => void;
+  onActing?: () => void;
   // What the machine Sanctum runs on has now.
   host: () => Promise<HostResources>;
   log: (message: string) => void;
@@ -738,6 +739,7 @@ export function createCoreCalls(options: {
           parsed.data.input,
           options.ended,
           options.requestClientId,
+          options.onActing,
         );
       } catch (error) {
         answered?.(null);

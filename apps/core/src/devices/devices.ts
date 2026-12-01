@@ -77,6 +77,7 @@ export type Deliver = (
   driver: string,
   command: DriverCommand,
   actor: Actor,
+  beforeSending?: () => void,
 ) => Promise<void>;
 
 /** The fields an accepted command set and the state it replaced. */
@@ -313,6 +314,7 @@ export function createDevices(
     command: unknown,
     whileOn?: boolean,
     hooks?: CommandHooks,
+    onActing?: () => void,
   ): Promise<CapabilityInfo> {
     const { device, capability } = target;
     const addressed = { capability: capability.id, kind: capability.kind, app };
@@ -425,6 +427,7 @@ export function createDevices(
           command,
         } as DriverCommand,
         actor,
+        onResend ? undefined : onActing,
       );
     };
     const recordDelivery = prepared
@@ -539,6 +542,7 @@ export function createDevices(
         request.data.command,
         request.data.whileOn,
         hooks,
+        isAgentCaller(caller) ? caller.onActing : undefined,
       );
     },
 

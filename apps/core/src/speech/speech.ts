@@ -10,6 +10,7 @@ import { TimedOut, withTimeout } from "../app-host/errors.js";
 import { announcementCapability } from "../devices/announce.js";
 import type { DeviceChange } from "../devices/devices.js";
 import { speakerNetwork, type Announcements } from "./announcements.js";
+import { withChime } from "./chimes.js";
 import { listeningRunMs } from "./listening.js";
 import { synthesize, type SpeechAudio } from "./wyoming.js";
 
@@ -53,6 +54,7 @@ const startingForMs = 15 * 60_000;
 const addressKeptMs = 5 * 60_000;
 
 export class SpeechUnavailable extends Error {}
+class SpeechAudioUnavailable extends SpeechUnavailable {}
 /** AI agents may no longer speak on smart speakers. */
 export class SpeechSwitchedOff extends Error {}
 
@@ -365,8 +367,8 @@ export function createSpeech(options: {
       new SpeechUnavailable(
         "The speaker didn't take the announcement in time.",
       );
-    const unavailable = () =>
-      new SpeechUnavailable("Speech isn't running on Sanctum right now");
+    const unavailable = (Failure = SpeechUnavailable) =>
+      new Failure("Speech isn't running on Sanctum right now");
     input.signal?.throwIfAborted();
     if (!running || options.announcements.port() === null) throw unavailable();
     const recorded = "sound" in source;
@@ -385,12 +387,13 @@ export function createSpeech(options: {
           const words = said(at, source.text, source.language, signal, () => {
             usedPiper = true;
           });
-          return source.chime ? chimed(source.chime, words) : words;
+          return source.chime ? withChime(source.chime, words) : words;
         });
     input.signal?.throwIfAborted();
-    if (!running || listenerPort === null || !audio || !network) {
+    if (!running || listenerPort === null || !network) {
       throw unavailable();
     }
+    if (!audio) throw unavailable(SpeechAudioUnavailable);
     if (now() >= dispatchBy) throw waitExpired();
     const announcement = options.announcements.create(
       input.device,
@@ -430,7 +433,8 @@ export function createSpeech(options: {
     const tell = async () => {
       // The speaker needs a playable frame, and those ahead of it must have
       // finished, before the driver gets the address.
-      const playable = (await announcement.ready) && (await announcement.turn);
+      const ready = await announcement.ready;
+      const playable = ready && (await announcement.turn);
       input.signal?.throwIfAborted();
       if (!how.finishing && !options.areaOn()) throw new SpeechSwitchedOff();
       if (playable) {
@@ -442,9 +446,9 @@ export function createSpeech(options: {
           return;
         }
       }
-      throw running
-        ? new SpeechUnavailable("The announcement audio couldn't be generated.")
-        : unavailable();
+      if (!running) throw unavailable();
+      const Failure = ready ? SpeechUnavailable : SpeechAudioUnavailable;
+      throw new Failure("The announcement audio couldn't be generated.");
     };
     try {
       await withTimeout(tell(), Math.max(0, dispatchBy - now()));
@@ -482,27 +486,6 @@ export function createSpeech(options: {
     yield* sound;
   }
 
-  // A chime, then words. An announcement has one sample rate, so the chime
-  // plays only where the words' voice has its rate, once their first sound
-  // is there; a phrase kept ready has it at once.
-  async function* chimed(
-    chime: readonly SpeechAudio[],
-    words: AsyncIterator<SpeechAudio>,
-  ) {
-    const first = await words.next();
-    if (first.done) {
-      yield* chime;
-      return;
-    }
-    if (chime.every(({ rate }) => rate === first.value.rate)) yield* chime;
-    yield first.value;
-    for (;;) {
-      const next = await words.next();
-      if (next.done) return;
-      yield next.value;
-    }
-  }
-
   // What a request's reply plays: the success chime for words that only
   // confirm, the error chime alone for a confirmation of a problem, the
   // error chime before the words of a problem, or else the words. Where a
@@ -525,7 +508,19 @@ export function createSpeech(options: {
     source: ReplySource,
     how: Parameters<typeof prepare>[2],
   ) {
-    if (!("sound" in source)) return prepare(input, source.words, how);
+    if (!("sound" in source)) {
+      try {
+        return await prepare(input, source.words, how);
+      } catch (error) {
+        if (
+          !source.words.chime ||
+          !(error instanceof SpeechAudioUnavailable) ||
+          input.signal?.aborted
+        )
+          throw error;
+        return prepare(input, { sound: source.words.chime }, how);
+      }
+    }
     return prepare(input, { sound: source.sound }, how).catch(
       (error: unknown) => {
         if (input.signal?.aborted) throw error;

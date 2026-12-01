@@ -285,7 +285,7 @@ export async function createModules(
     places,
     activity,
     hiddenDrivers: () => removedApps.ids(),
-    deliver: (driver, command, actor) => apps.deliver(driver, command, actor),
+    deliver: (...args) => apps.deliver(...args),
     driverRun: (driver) => apps.driverRun(driver),
     removeFromDriver: (driver, removal, actor, hold) =>
       apps.removeDevice(driver, removal, actor, hold),

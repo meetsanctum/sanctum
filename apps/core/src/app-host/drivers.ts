@@ -162,7 +162,12 @@ export function createDriverCalls<Entry extends Driving>(options: {
     // Hands a command to the driver app that brings the device, as the
     // actor behind it. It resolves once the driver has sent it on; the
     // device's report confirms it.
-    deliver(driverId: string, command: DriverCommand, actor: Actor) {
+    deliver(
+      driverId: string,
+      command: DriverCommand,
+      actor: Actor,
+      beforeSending?: () => void,
+    ) {
       return toDriver(driverId, actor, "take a command", (driver, ctx) => {
         // The household may have changed access while the driver was starting.
         if (actor.kind === "assistant-run") {
@@ -175,6 +180,7 @@ export function createDriverCalls<Entry extends Driving>(options: {
               : deviceCommandRule(command.kind),
           );
         }
+        beforeSending?.();
         return driver.command(ctx, command);
       });
     },
