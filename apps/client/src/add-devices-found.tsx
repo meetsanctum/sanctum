@@ -1,7 +1,13 @@
 import type { DeviceInfo, FoundDevice } from "@meetsanctum/app-sdk";
 import { Button, Problem, type LiveFeed } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
-import { useEffect, useId, useRef, type FormEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type FormEvent,
+} from "react";
 
 import {
   CardFoot,
@@ -131,6 +137,13 @@ function FoundCard(props: {
     submit: send,
     cancel,
   } = useFoundAdding(found, props.appName, props.onAdded, props.live);
+  const card = useRef<HTMLLIElement>(null);
+  const outside = failure?.outside === true;
+  useLayoutEffect(() => {
+    // The code field can disappear while it has focus.
+    if (outside && document.activeElement === document.body)
+      card.current?.focus();
+  }, [outside]);
   const onAddStateChange = useRef(props.onAddStateChange);
   onAddStateChange.current = props.onAddStateChange;
   const state = isWorking
@@ -165,7 +178,11 @@ function FoundCard(props: {
     </Button>
   );
   return (
-    <DeviceCard index={props.index}>
+    <DeviceCard
+      ref={card}
+      tabIndex={outside ? -1 : undefined}
+      index={props.index}
+    >
       <CardRound>
         <TypeIcon type={found.type} />
       </CardRound>

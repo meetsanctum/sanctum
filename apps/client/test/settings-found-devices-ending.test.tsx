@@ -9,6 +9,7 @@ import {
   admin,
   button,
   live,
+  pairing,
   requests,
   show,
   type,
@@ -113,13 +114,22 @@ describe("Adding that ends between presses", () => {
     expect(addRequests()).toHaveLength(1);
   });
 
-  it("says its app restarted, and adds again", async () => {
+  it("waits for its restarted app to list the device before adding again", async () => {
     const { attempt } = await atFirstCode();
 
+    await act(async () =>
+      live.publish({ type: "pairing", pairing: { ...pairing, found: [] } }),
+    );
     await ended(attempt, "stopped");
 
     expect(dialog()!.textContent).toContain("Apple Home Devices restarted.");
     expect(button("Open Apple Home Devices")).toBeUndefined();
+    expect(button("Add again").disabled).toBe(true);
+    await act(async () => button("Add again").click());
+    expect(addRequests()).toHaveLength(1);
+
+    await act(async () => live.publish({ type: "pairing", pairing }));
+    expect(button("Add again").disabled).toBe(false);
     await act(async () => button("Add again").click());
     expect(dialog()!.textContent).toContain("Code on the TV");
     const again = addRequests()[1]!.json as { attempt: string };

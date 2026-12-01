@@ -37,6 +37,7 @@ import { deviceGroupOf, deviceGroupTitle } from "./device-groups";
 import { problemReason, RoomPicker, showAsOf } from "./device-parts";
 import { QuestionField } from "./device-questions";
 import { useFoundAdding } from "./found-adding";
+import { canAdd } from "./found-devices";
 
 // Adding a device found on the home's network from Settings → Devices: one
 // dialog from Add to Done, opened by the press itself, so nothing opens on
@@ -57,6 +58,7 @@ export type AddFoundWork = {
   rooms: readonly Room[];
   // The home's devices, live, so the one added shows its latest.
   devices: readonly DeviceInfo[];
+  found: readonly FoundDevice[];
   app: (driver: string) => AppInfo | undefined;
   onAdded: (device: DeviceInfo) => void;
   // Answers whether it was saved.
@@ -200,6 +202,13 @@ function AddFlow(props: {
   }, [outside]);
   const notRunning = failure?.notRunning || stillStopped;
   const retry = notRunning ? null : failure?.retry;
+  const waitingForDiscovery =
+    failure?.driverStopped &&
+    !work.found.some(
+      (each) =>
+        each.driver === found.driver && each.key === found.key && canAdd(each),
+    );
+  const retryDisabled = waitingForDiscovery || (asksFirst && !adding.complete);
   const opensApp =
     !device && notRunning && appName !== null && work.onOpenApp !== undefined;
 
@@ -227,7 +236,7 @@ function AddFlow(props: {
       // Nothing was added, so nothing waits for the dialog.
       props.onClose();
       work.onOpenApp!(found.driver);
-    } else if (!failure || retry) {
+    } else if (!failure || (retry && !retryDisabled)) {
       if (retry && !asksFirst) adding.add();
       else adding.submit();
     }
@@ -254,7 +263,7 @@ function AddFlow(props: {
         ? retry
           ? {
               label: retry === "add" ? "Add again" : "Try again",
-              disabled: asksFirst && !adding.complete,
+              disabled: retryDisabled,
             }
           : opensApp
             ? { label: `Open ${appName}`, disabled: false }

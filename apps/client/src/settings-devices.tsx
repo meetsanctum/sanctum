@@ -558,6 +558,7 @@ export function DevicesSection(props: {
   const foundWork: AddFoundWork = {
     rooms,
     devices: devices ?? [],
+    found: addable?.found ?? [],
     app: appOf,
     onAdded: changed,
     onSave: async (device, changes) => {

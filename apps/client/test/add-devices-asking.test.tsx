@@ -155,7 +155,7 @@ describe("Add devices, adding a device that asks once started", () => {
     expect(page().querySelector('[aria-label="Added"]')).not.toBeNull();
   });
 
-  it("keeps a stopped driver's pairing failure on the current page", async () => {
+  it("keeps a stopped driver's pairing failure and moves focus to its card", async () => {
     core.answers.tv = () => asking(1, [first]);
     await addTv();
     const { attempt } = core.requests.at(-1)!.json as { attempt: string };
@@ -164,11 +164,16 @@ describe("Add devices, adding a device that asks once started", () => {
     await act(async () =>
       live.publish({ type: "pairing", pairing: core.adding }),
     );
+    const codeField = field();
+    const card = codeField.closest("li");
+    codeField.focus();
+    expect(document.activeElement).toBe(codeField);
     await act(async () =>
       live.publish({ type: "attempt.ended", attempt, ended: "stopped" }),
     );
 
     expect(field()).toBeNull();
+    expect(document.activeElement).toBe(card);
     expect(named("Add Living Room")).toBeNull();
     expect(problemLines(page().querySelector("[role=alert]"))).toEqual([
       "Couldn't add Living Room",
