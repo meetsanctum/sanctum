@@ -1,5 +1,5 @@
-// Pairing a shared device: its display code, the QR code it shows whoever
-// approves it, and the settings of the OPAQUE exchange that checks the host.
+// Pairing a shared device: the code it shows for someone to type, and the
+// settings of the OPAQUE exchange that checks the host.
 // The core makes the first two characters and the device makes the last
 // six. The approving device reads the whole code back.
 //
@@ -109,7 +109,7 @@ export function formatPairingCode(code: string) {
   return `${code.slice(0, half)}-${code.slice(half)}`;
 }
 
-/** What a shared device's QR code holds. */
+/** The fields of a pairing QR payload. */
 export type PairingQr = { hostId: string; homeId: string; code: string };
 
 const qrScheme = "sanctum-pair:";
@@ -117,7 +117,7 @@ const qrScheme = "sanctum-pair:";
 // added the home id. Neither earlier version is read.
 const qrVersion = "3";
 
-/** The text a shared device's QR code encodes. */
+/** Encodes the payload as text for a pairing QR code. */
 export function pairingQrText(qr: PairingQr) {
   const params = new URLSearchParams({
     v: qrVersion,

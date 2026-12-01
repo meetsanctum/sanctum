@@ -108,6 +108,7 @@ beforeEach(async () => {
       setControls,
       setSidebar: async () => {},
       onToggleSidebar: () => () => {},
+      drawn: async () => {},
     },
   });
   vi.mocked(coreJson).mockReset();

@@ -48,6 +48,7 @@ export const channels = {
   windowControls: "window:controls",
   sidebar: "window:sidebar",
   toggleSidebar: "window:toggle-sidebar",
+  drawn: "window:drawn",
   frameAllow: "frames:allow",
   frameEnd: "frames:end",
 } as const;

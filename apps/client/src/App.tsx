@@ -70,6 +70,23 @@ export function App() {
     });
   }, []);
 
+  // The shell shows its window once the first screen is drawn, not on the
+  // bare page in the mode's background while the view is still unknown,
+  // which would flash White between two screens over Graphite when trust
+  // moves the page to a fresh session. Two frames: the first paints it.
+  const isStarting = view.name === "starting";
+  useEffect(() => {
+    if (isStarting) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        void getShell()
+          .window?.drawn()
+          .catch(() => undefined);
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isStarting]);
+
   // The core reported this device's token invalid: it was removed, and
   // nothing else unpairs it.
   useEffect(

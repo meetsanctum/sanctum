@@ -1,7 +1,6 @@
 import {
   formatPairingCode,
   pairingExchangesPerRequest,
-  pairingQrText,
   type NewClient,
   type PairingExchangeIds,
   type PairPolled,
@@ -12,9 +11,7 @@ import { cn } from "cn";
 import { useEffect, useState } from "react";
 
 import { productName } from "../brand";
-import { Skeleton } from "../components/ui/skeleton";
 import { CoreError } from "../core-fetch";
-import { QrCode } from "../qr-code";
 import { getShell, type FoundHost, type StoredHost } from "../shell";
 import { ChooseAnotherHome } from "../connection-veil";
 import { checkHost, SignInError, type CheckedHost } from "./device";
@@ -47,9 +44,10 @@ const answerGapMs = 5_000;
 const usedUpPauseMs = 30_000;
 
 // A shared device, "Everyone at home": nobody signs in here. The device
-// shows its code, with a QR code that holds it, until someone types the code
-// on another of the home's devices. The host then runs an exchange with this device that only
-// finishes for the code it shows, bound to the certificate it sees, so a
+// shows its code, with the steps to type it below, until someone types the
+// code on another of the home's devices. The host then runs an exchange with
+// this device that only finishes for the code it shows, bound to the
+// certificate it sees, so a
 // finished exchange means this device reached the home whose device typed
 // the code. Someone approves it there, and the device collects its token
 // and checks the host's confirmation before it saves it. A request expires
@@ -270,9 +268,7 @@ export function PairDevice(props: {
 
   return (
     <Sheet
-      wide
       title={`Add this device to ${host.name}`}
-      subtitle="Nobody signs in here. Someone approves it from another device."
       back={{ onBack: props.onBack }}
     >
       <span className="sr-only" aria-live="polite" aria-atomic="true">
@@ -299,40 +295,30 @@ export function PairDevice(props: {
           </Button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-5">
-          <PairingCode code={shown && !stopped ? shown.code : undefined} />
-          {shown ? (
-            <QrCode
-              text={pairingQrText({
-                hostId: host.id,
-                homeId: shown.homeId,
-                code: shown.code,
-              })}
-              label="Pairing QR code"
-              className="size-33 rounded-md"
-            />
-          ) : (
-            <Skeleton className="size-33 rounded-md" />
-          )}
-        </div>
+        <PairingCode code={shown?.code} />
       )}
       <ol
+        role="list"
         className={cn(
-          "m-0 grid list-none gap-x-5 gap-y-3.5 p-0 sm:grid-cols-3",
+          "m-0 flex list-none flex-col gap-3.5 p-0",
           stopped && "opacity-55",
         )}
       >
         {[
           <>
-            On a device that’s already connected to {host.name}, open{" "}
-            <strong className="font-semibold">Settings → Linked Devices</strong>
-            .
+            On another device in your home, open{" "}
+            <span className="inline-block max-w-full">
+              <strong className="font-semibold">
+                Settings → Linked Devices
+              </strong>
+              .
+            </span>
           </>,
           <>
             Choose{" "}
             <strong className="font-semibold">Add a shared device</strong>.
           </>,
-          <>Enter the code shown here, then approve this device.</>,
+          <>Type this code, then approve this device.</>,
         ].map((step, index) => (
           <li
             key={index}
@@ -344,7 +330,7 @@ export function PairDevice(props: {
             >
               {index + 1}
             </span>
-            <span>{step}</span>
+            <span className="pt-px">{step}</span>
           </li>
         ))}
       </ol>

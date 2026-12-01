@@ -38,8 +38,6 @@ export function Sheet(props: {
   warning?: boolean;
   // Where Back goes, named for it where its title is short enough.
   back?: { to?: string; onBack: () => void; disabled?: boolean };
-  // The pairing code and its steps need the width of a wall display.
-  wide?: boolean;
   // Where a task takes more than one sheet, the one this is.
   step?: { at: number; of: number };
   children: ReactNode;
@@ -100,10 +98,7 @@ export function Sheet(props: {
         <Logo className="sheet-logo" />
         <section
           aria-labelledby="sheet-title"
-          className={cn(
-            "flex w-full min-w-0 flex-col gap-8 self-center rounded-xl bg-(--glass) p-10 text-foreground shadow-[inset_0_0_0_1px_var(--glass-line)] max-sm:px-6 max-sm:py-8",
-            props.wide ? "max-w-190" : "max-w-120",
-          )}
+          className="flex w-full max-w-120 min-w-0 flex-col gap-8 self-center rounded-xl bg-(--glass) p-10 text-foreground shadow-[inset_0_0_0_1px_var(--glass-line)] max-sm:px-6 max-sm:py-8"
         >
           <header className="flex flex-col items-center gap-2 text-center">
             {Glyph && (

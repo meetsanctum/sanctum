@@ -1,6 +1,6 @@
 import { BrowserWindow, session, type Session } from "electron";
 import { X509Certificate } from "node:crypto";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { createPageStore } from "../src/page-store.js";
 import { createPages } from "../src/pages.js";
@@ -13,7 +13,8 @@ vi.mock("electron", async () => {
   const { EventEmitter } = await import("node:events");
   return {
     BrowserWindow: vi.fn(function () {
-      return Object.assign(new EventEmitter(), {
+      const window = new EventEmitter();
+      return Object.assign(window, {
         webContents: Object.assign(new EventEmitter(), {
           send: vi.fn(),
           setWebRTCIPHandlingPolicy: vi.fn(),
@@ -25,7 +26,9 @@ vi.mock("electron", async () => {
         focus: vi.fn(),
         isFocused: () => false,
         getBounds: () => ({ x: 0, y: 0, width: 1100, height: 760 }),
-        destroy: vi.fn(),
+        destroy: vi.fn(() => {
+          window.emit("closed");
+        }),
       });
     }),
     session: {
@@ -214,6 +217,121 @@ describe("the page's certificate session", () => {
       expect(BrowserWindow).toHaveBeenCalledTimes(2);
     },
   );
+});
+
+describe("showing a page's window", () => {
+  const windowAt = (index: number) =>
+    vi.mocked(BrowserWindow).mock.results[index]!.value as BrowserWindow;
+
+  it("waits for the client to draw its first screen, not its first paint", () => {
+    const { pages } = setUp(Promise.resolve(accept));
+    const window = windowAt(0);
+    window.emit("ready-to-show");
+    expect(window.show).not.toHaveBeenCalled();
+    pages.drawn();
+    expect(window.show).toHaveBeenCalledTimes(1);
+    pages.drawn();
+    expect(window.show).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a window drawn before its first paint once it paints", () => {
+    const { pages } = setUp(Promise.resolve(accept));
+    pages.drawn();
+    expect(windowAt(0).show).not.toHaveBeenCalled();
+    windowAt(0).emit("ready-to-show");
+    expect(windowAt(0).show).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows it a moment after its first paint where the client never says it drew", () => {
+    vi.useFakeTimers();
+    try {
+      setUp(Promise.resolve(accept));
+      windowAt(0).emit("ready-to-show");
+      vi.advanceTimersByTime(999);
+      expect(windowAt(0).show).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(windowAt(0).show).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the old window until the fresh session's page has drawn", async () => {
+    const { pages } = setUp(Promise.resolve(accept));
+    await Promise.resolve();
+    windowAt(0).emit("ready-to-show");
+    pages.drawn();
+    await pages.refresh({ name: "who" });
+    const fresh = windowAt(1);
+    fresh.emit("ready-to-show");
+    expect(windowAt(0).destroy).not.toHaveBeenCalled();
+    pages.drawn();
+    expect(fresh.show).toHaveBeenCalledTimes(1);
+    expect(windowAt(0).destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels the pending replacement when the visible window closes", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { pages } = setUp(Promise.resolve(accept));
+    await Promise.resolve();
+    const visible = windowAt(0);
+    visible.emit("ready-to-show");
+    pages.drawn();
+    await pages.refresh({ name: "who" });
+    const pending = windowAt(1);
+    pending.emit("ready-to-show");
+
+    visible.emit("closed");
+
+    expect(pending.destroy).toHaveBeenCalledTimes(1);
+    expect(pages.hasWindow()).toBe(false);
+    expect(pages.resumed()).toBeNull();
+    pages.drawn();
+    vi.advanceTimersByTime(1000);
+    expect(pending.show).not.toHaveBeenCalled();
+  });
+
+  it("replaces the window shown, never with a page a change of trust retired before it showed", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const verdict = Promise.resolve(accept);
+    const { pages } = setUp(verdict);
+    await Promise.resolve();
+    windowAt(0).emit("ready-to-show");
+    pages.drawn();
+    await pages.refresh(null);
+    // The second page's own session decides something, then trust changes
+    // again before it has drawn.
+    const second = vi.mocked(session.fromPartition).mock.results[1]!
+      .value as Session;
+    const verify = vi.mocked(second.setCertificateVerifyProc).mock
+      .calls[0]![0]!;
+    verify(
+      {
+        hostname: "192.168.1.20",
+        certificate: { data: "certificate" },
+      } as Parameters<typeof verify>[0],
+      () => {},
+    );
+    await verdict;
+    await Promise.resolve();
+    await pages.refresh(null);
+    windowAt(1).emit("ready-to-show");
+    vi.advanceTimersByTime(1000);
+    expect(windowAt(1).show).not.toHaveBeenCalled();
+    expect(windowAt(0).destroy).not.toHaveBeenCalled();
+
+    windowAt(2).emit("ready-to-show");
+    pages.drawn();
+    expect(windowAt(2).show).toHaveBeenCalledTimes(1);
+    expect(windowAt(0).destroy).toHaveBeenCalledTimes(1);
+    expect(windowAt(1).destroy).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("the window's sidebar", () => {
