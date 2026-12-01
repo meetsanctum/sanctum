@@ -1,4 +1,4 @@
-import type { DeviceInfo } from "@meetsanctum/app-sdk";
+import type { DeviceInfo, SpeechLanguage } from "@meetsanctum/app-sdk";
 import { onTestFinished } from "vitest";
 
 import { createAnnouncements } from "../src/speech/announcements.js";
@@ -31,6 +31,7 @@ export function setupSpeech(options: {
   chime?: readonly SpeechAudio[];
   errorChime?: readonly SpeechAudio[];
   hears?: () => boolean;
+  keptPhrases?: () => readonly { language: SpeechLanguage; text: string }[];
   log?: (message: string) => void;
 }) {
   const calls: string[] = [];
@@ -72,6 +73,7 @@ export function setupSpeech(options: {
     },
     areaOn: () => areaOn,
     ...(options.hears ? { hears: options.hears } : {}),
+    ...(options.keptPhrases ? { keptPhrases: options.keptPhrases } : {}),
     publishedPort: 4180,
     ...(options.chime ? { chime: options.chime } : {}),
     ...(options.errorChime ? { errorChime: options.errorChime } : {}),

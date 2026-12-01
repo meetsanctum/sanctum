@@ -13,8 +13,9 @@ They are the success and error cues of [Cuelume](https://cuelume.dev/)'s
 `press` theme, as its `play()` sounds them at normal
 emphasis and full volume. Cuelume synthesizes its cues with Web Audio in a
 browser, so [`render.mjs`](render.mjs) renders them once offline with
-[node-web-audio-api](https://github.com/ircam-ismm/node-web-audio-api), at
-Cuelume's own level, ending where their ring falls 60 dB below its peak. To
+[node-web-audio-api](https://github.com/ircam-ismm/node-web-audio-api), 30%
+louder than Cuelume's own level, since a smart speaker is heard from across
+a room, ending where their ring falls 60 dB below its peak. To
 render them again, in an empty folder:
 
 ```sh

@@ -1,8 +1,8 @@
 // Renders Cuelume's press theme success and error cues, as play() sounds them
-// at its normal emphasis and full volume, into the 22,050 Hz, 16-bit mono WAV
-// files beside this script. Cuelume synthesizes its cues with Web Audio, so
-// they are rendered once offline and kept as files: the core has no Web
-// Audio, and a smart speaker only plays a file.
+// at its normal emphasis and full volume, 30% louder, into the 22,050 Hz,
+// 16-bit mono WAV files beside this script. Cuelume synthesizes its cues with
+// Web Audio, so they are rendered once offline and kept as files: the core
+// has no Web Audio, and a smart speaker only plays a file.
 //
 // Run it from a folder with its two packages installed, as README.md says:
 //   npm install cuelume@0.2.10 node-web-audio-api@2.3.0
@@ -36,6 +36,9 @@ Math.random = () => {
 };
 
 const rate = 22_050;
+// Cuelume's level is made for a computer's speakers, close by; a smart
+// speaker across the room needs it louder. Its peaks stay far from clipping.
+const gain = 1.3;
 
 for (const cue of ["success", "error"]) {
   const context = new OfflineAudioContext({
@@ -72,7 +75,7 @@ for (const cue of ["success", "error"]) {
 
   const samples = Buffer.alloc(end * 2);
   for (let i = 0; i < end; i++) {
-    const value = Math.max(-1, Math.min(1, sound[i]));
+    const value = Math.max(-1, Math.min(1, sound[i] * gain));
     samples.writeInt16LE(Math.round(value * 32_767), i * 2);
   }
   writeFileSync(join(here, `${cue}.wav`), wav(samples));
