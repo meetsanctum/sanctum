@@ -14,7 +14,7 @@ import type {
 } from "../activity/activity.js";
 import { activityTimes } from "../activity/kinds.js";
 import type { Outcome } from "../activity/schema.js";
-import type { deviceCapabilities } from "./schema.js";
+import { lastSendOf, type deviceCapabilities } from "./schema.js";
 
 // What Devices writes to the activity log: each command with what it asked
 // for and the app that sent it, joined while it leaves a light on or off as
@@ -31,6 +31,7 @@ export type Sent = {
   // A command that asks for no state, as a media player's next track: what
   // it was, since what it asked says nothing.
   command?: Record<string, unknown>;
+  nextOnLook?: "saved" | "cleared";
   app: string | null;
 };
 
@@ -50,6 +51,7 @@ const adjustments = (capability: string): Joining => ({
   withinMs: activityTimes.adjustmentsJoinMs,
   matches: (previous: ActivityEntry) =>
     previous.detail?.capability === capability &&
+    !previous.detail.nextOnLook &&
     !("on" in ((previous.detail.asked as Record<string, unknown>) ?? {})),
   detail: (previous, next) => ({
     ...next,
@@ -77,6 +79,7 @@ export function createDeviceLog(options: {
   ) {
     const adjusts =
       sent?.kind === "light" &&
+      !sent.nextOnLook &&
       sent.asked !== undefined &&
       !("on" in sent.asked);
     return record(
@@ -93,6 +96,7 @@ export function createDeviceLog(options: {
           capabilityKind: sent.kind,
           asked: sent.asked,
           ...(sent.command && { command: sent.command }),
+          ...(sent.nextOnLook && { nextOnLook: sent.nextOnLook }),
           ...(failed.hasResent && { resent: true }),
         },
       },
@@ -156,7 +160,7 @@ export function createDeviceLog(options: {
         return;
       }
       if (was === observed.on || capability.sync === "pending") return;
-      const setAt = capability.setBy ? Date.parse(capability.setBy.at) : NaN;
+      const setAt = Date.parse(lastSendOf(capability.setBy) ?? "");
       const lastSent = Math.max(
         Number.isNaN(setAt) ? -Infinity : setAt,
         sentAt ?? -Infinity,

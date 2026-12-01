@@ -70,6 +70,18 @@ function verbOf(asked: Asked) {
   return "change";
 }
 
+function nextOnLookWords(entry: ActivityInfo) {
+  switch (entry.detail?.nextOnLook) {
+    case "saved":
+      return { done: "Saved the next-on look", verb: "save the next-on look" };
+    case "cleared":
+      return {
+        done: "Cleared the next-on look",
+        verb: "clear the next-on look",
+      };
+  }
+}
+
 // A motion sensor's settings a command asked for, if that is what it
 // asked.
 function motionSettings(asked: Record<string, unknown>) {
@@ -207,12 +219,13 @@ function commandEntry(
 ): Words {
   const asked = (entry.detail?.asked ?? {}) as Asked;
   const muted = (asked as { muted?: unknown }).muted;
-  const move =
-    typeof entry.detail?.move === "string"
+  const change =
+    nextOnLookWords(entry) ??
+    (typeof entry.detail?.move === "string"
       ? moveWords[entry.detail.move]
       : entry.detail?.capabilityKind === "audio" && typeof muted === "boolean"
         ? microphoneWords(muted)
-        : undefined;
+        : undefined);
   // One its device did not confirm in time went again: it says so, however
   // it ended.
   const by = [
@@ -237,7 +250,7 @@ function commandEntry(
     };
   }
   if (entry.outcome !== "ok") {
-    const title = failedWords(entry, move?.verb ?? verbOf(asked));
+    const title = failedWords(entry, change?.verb ?? verbOf(asked));
     return { title: about(entry, where, title), detail: by, problem: true };
   }
   if (entry.count > 1) {
@@ -253,7 +266,7 @@ function commandEntry(
     };
   }
   return {
-    title: about(entry, where, move?.done ?? commandWords(asked)),
+    title: about(entry, where, change?.done ?? commandWords(asked)),
     detail: by,
     problem: false,
   };
@@ -750,8 +763,9 @@ export function lastChangeWords(clock: HomeClock, entry: ActivityInfo) {
     entry.who.kind === "press"
       ? (entry.who.name ?? "A remote")
       : whoWords(entry.who) || "Someone";
-  if (entry.done) {
-    return `${who} ${entry.done.charAt(0).toLowerCase()}${entry.done.slice(1)} at ${at}`;
+  const done = entry.done ?? nextOnLookWords(entry)?.done;
+  if (done) {
+    return `${who} ${done.charAt(0).toLowerCase()}${done.slice(1)} at ${at}`;
   }
   const asked = (
     entry.action === "device.changed"

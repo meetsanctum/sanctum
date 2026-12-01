@@ -47,7 +47,7 @@ describe("a command conditional on whether a light is on", () => {
         {
           device: lamp,
           capability: "light",
-          command: { on: false, brightness: 40 },
+          command: { on: true, brightness: 40 },
           whileOn: false,
         },
         {},
@@ -60,6 +60,33 @@ describe("a command conditional on whether a light is on", () => {
       state: { on: true, brightness: 80 },
       desired: null,
     });
+  });
+
+  it("keeps a local next-on look without interrupting a hold", async () => {
+    const interrupt = vi.fn();
+    const { devices, id, sent } = await setupCommands({
+      beforeCommand: interrupt,
+    });
+    devices.report("test.driver", {
+      key: "lamp",
+      states: { light: { on: false, brightness: 80 } },
+    });
+
+    const result = await devices.command(
+      { kind: "app", id: "sanctum.example" },
+      {
+        device: id,
+        capability: "light",
+        command: { on: false, brightness: 40 },
+        whileOn: false,
+      },
+      {},
+      "sanctum.example",
+    );
+
+    expect(result).toMatchObject({ sync: "held", desired: { brightness: 40 } });
+    expect(interrupt).not.toHaveBeenCalled();
+    expect(sent()).toEqual([]);
   });
 
   it("is refused once the light shows on, and changes nothing", async () => {
@@ -107,15 +134,58 @@ describe("a command conditional on whether a light is on", () => {
 });
 
 describe("an off that holds only while a light is off", () => {
-  it("goes to the driver only while an off is still asked of it", async () => {
+  it.each([true, false])(
+    "records next-on looks and keeps the last driver send for echo detection (recent send: %s)",
+    async (recentSend) => {
+      const { core, devices, id, sent, deliveries } = await setupCommands();
+      const app = { kind: "app", id: "sanctum.example" } as const;
+      const send = (command: object, whileOn?: boolean) =>
+        devices.command(
+          app,
+          { device: id, capability: "light", command, whileOn },
+          {},
+          app.id,
+        );
+      const off = send({ on: false });
+      deliveries[0]!.resolve();
+      await off;
+      devices.report("test.driver", {
+        key: "lamp",
+        states: { light: { on: false, brightness: 80 } },
+      });
+      if (!recentSend) await vi.advanceTimersByTimeAsync(250);
+      await send({ on: false, brightness: 40 }, false);
+      await send({ brightness: 0 }, false);
+      await vi.advanceTimersByTimeAsync(50);
+      devices.report("test.driver", {
+        key: "lamp",
+        states: { light: { on: true, brightness: 80 } },
+      });
+      const activity = core.activity
+        .recent()
+        .filter((entry) => entry.subjectId === id);
+
+      expect(sent()).toEqual([{ on: false }]);
+      expect(
+        activity
+          .filter((entry) => entry.action === "device.command")
+          .map((entry) => entry.detail?.nextOnLook),
+      ).toEqual(expect.arrayContaining(["saved", "cleared", undefined]));
+      expect(
+        activity.filter((entry) => entry.action === "device.changed"),
+      ).toHaveLength(recentSend ? 0 : 1);
+    },
+  );
+
+  it("reuses a pending off without sending another command", async () => {
     const { devices, id, deliveries, state, sent } = await setupCommands();
-    const panel = { kind: "app", id: "test.panel" } as const;
+    const panel = { kind: "app", id: "sanctum.example" } as const;
     const send = (command: object, whileOn?: boolean) =>
       devices.command(
         panel,
         { device: id, capability: "light", command, whileOn },
         {},
-        "test.panel",
+        panel.id,
       );
     const off = send({ on: false });
     deliveries[0]!.resolve();
@@ -141,7 +211,7 @@ describe("an off that holds only while a light is off", () => {
     expect(state()).toMatchObject({
       sync: "held",
       desired: { brightness: 60 },
-      setBy: { app: "test.panel", asked: { on: false, brightness: 60 } },
+      setBy: { app: panel.id, asked: { on: false, brightness: 60 } },
     });
 
     // With nothing more, it drops what was held.

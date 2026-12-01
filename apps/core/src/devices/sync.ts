@@ -34,7 +34,10 @@ export type CapabilitySync = {
 export type Settled = Pick<CapabilitySync, "desired" | "sync" | "awaiting">;
 
 /** A command, ready to go: what it asks for, and what the driver gets, if anything yet. */
-export type Prepared = Settled & { send: State | null };
+export type Prepared = Settled & {
+  send: State | null;
+  nextOnLook?: "saved" | "cleared";
+};
 
 // How long a device has to confirm a command.
 export const confirmMs = 6_000;
@@ -276,15 +279,19 @@ function prepareLight(
   // nothing more drops what was held. An off still on its way confirms it.
   if (command.on === false && whileOn === false && isOff) {
     if (isTurningOff) {
-      return { desired: asked, sync: "pending", send: null };
+      return {
+        desired: asked,
+        sync: "pending",
+        send: null,
+        nextOnLook: Object.keys(asked).length > 1 ? "saved" : "cleared",
+      };
     }
-    const { on: _on, ...comesBackAt } = asked;
-    const isShown =
-      capability.observed !== null &&
-      confirms(capability.observed, comesBackAt, { reported: true });
-    return isShown
-      ? { desired: null, sync: "synced", send: null }
-      : { desired: comesBackAt, sync: "held", send: null };
+    const settled = settleOffLook(asked, capability.observed);
+    return {
+      ...settled,
+      send: null,
+      nextOnLook: settled.sync === "held" ? "saved" : "cleared",
+    };
   }
   // Turning a light off drops what was held and leaves the rest as the
   // light last reported it, unless the command says what it comes back at:
@@ -335,6 +342,15 @@ function stillAwaiting(capability: CapabilitySync, observed: State) {
   return left.length > 0 ? left : undefined;
 }
 
+// Once a light is off, keep only a look it has yet to report in full.
+function settleOffLook(desired: State, observed: State | null): Settled {
+  const { on: _on, ...look } = desired;
+  return Object.keys(look).length > 0 &&
+    (!observed || !confirms(observed, look, { reported: true }))
+    ? { desired: look, sync: "held" }
+    : { desired: null, sync: "synced" };
+}
+
 /** A report from the device. */
 export function reconcile(
   capability: CapabilitySync,
@@ -350,11 +366,7 @@ export function reconcile(
   // A light that reports off confirms an "off", and holds what it said the
   // light comes back at, as for a colour asked of it while off.
   if (desired?.on === false && sync === "pending" && observed.on === false) {
-    const { on: _on, ...comesBackAt } = desired;
-    return reconcile(
-      { ...capability, desired: comesBackAt, sync: "held" },
-      observed,
-    );
+    return settleOffLook(desired, observed);
   }
   // Playback and wake-word updates can omit fields a command asked for.
   // Confirm the command only when the device reports those fields.

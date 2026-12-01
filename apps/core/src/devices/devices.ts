@@ -40,7 +40,12 @@ import {
 } from "./removal.js";
 import { commandRequest, deviceChanges } from "./requests.js";
 import { createTurns } from "./turns.js";
-import { deviceCapabilities, devices, type StoredSetBy } from "./schema.js";
+import {
+  deviceCapabilities,
+  devices,
+  lastSendOf,
+  type StoredSetBy,
+} from "./schema.js";
 import {
   confirmMs as defaultConfirmMs,
   confirms,
@@ -347,56 +352,68 @@ export function createDevices(
     ) {
       throw new ActionCallError("conflict");
     }
-    // Finish a hold before preparing or tracking its replacement. Otherwise
-    // the move can overwrite who set the light, and its final report can
-    // confirm a command that has not gone out yet.
-    const ending = options.beforeCommand?.(
-      device.id,
-      capability.id,
-      actor,
-      hooks?.shouldLeaveMoving,
-    );
-    if (ending) {
-      await ending;
-      if (actor.kind === "assistant-run") {
-        admitted(who, device.id, () =>
-          gate.permit(actor, deviceCommandRule(capability.kind)),
-        );
-      }
-    }
-    refuseWhileStopping();
-    const row = capabilityRow(device.id, capability.id);
-    if (!row || row.kind !== capability.kind) {
-      throw new ActionCallError("not_found");
-    }
-    // A command that holds only while the capability is on, or off: checked
-    // here, after any wait, against what it shows now, an on or off still on
-    // its way included. Whoever sent it went by an earlier state, so it
-    // changes nothing and is no refusal worth an entry.
-    if (whileOn !== undefined && shownState(row)?.on !== whileOn) {
-      throw new ActionCallError("conflict");
-    }
-    // A restore only applies while the state it intends to replace is current.
-    if (hooks?.check) {
-      hooks.check(ending ? visible(device.id, capability.id, view) : target);
-    }
     const parsedCommand = parsed.data as Record<string, unknown>;
     const asked = definition.desired(parsed.data) as Record<string, unknown>;
     // A command that asks for no state, such as a media player's next track
     // or a step of its volume, is done once its driver takes it: no report
     // can confirm it, so nothing waits for one or sends it again.
     const asksNothing = Object.keys(asked).length === 0;
-    const prepared = asksNothing ? null : prepare(row, parsedCommand, whileOn);
+    function currentRow() {
+      const row = capabilityRow(device.id, capability.id);
+      if (!row || row.kind !== capability.kind) {
+        throw new ActionCallError("not_found");
+      }
+      // Check what it shows now, including an on or off still on its way.
+      if (whileOn !== undefined && shownState(row)?.on !== whileOn) {
+        throw new ActionCallError("conflict");
+      }
+      return row;
+    }
+    let row = whileOn === false ? currentRow() : undefined;
+    const prepareCommand = (row: ReturnType<typeof currentRow>) =>
+      asksNothing ? null : prepare(row, parsedCommand, whileOn);
+    let prepared = row ? prepareCommand(row) : null;
+    let ending: ReturnType<NonNullable<typeof options.beforeCommand>>;
+    if (!row || !prepared?.nextOnLook) {
+      // A new command first finishes a hold, whose final report could
+      // otherwise confirm a command that has not gone out yet.
+      ending = options.beforeCommand?.(
+        device.id,
+        capability.id,
+        actor,
+        hooks?.shouldLeaveMoving,
+      );
+      if (ending) {
+        await ending;
+        if (actor.kind === "assistant-run") {
+          admitted(who, device.id, () =>
+            gate.permit(actor, deviceCommandRule(capability.kind)),
+          );
+        }
+      }
+      refuseWhileStopping();
+      row = currentRow();
+      prepared = prepareCommand(row);
+    }
+    // A restore only applies while the state it intends to replace is current.
+    hooks?.check?.(ending ? visible(device.id, capability.id, view) : target);
     const toSend = prepared ? prepared.send : parsedCommand;
     if (toSend && actor.kind === "assistant-run") {
       options.agentCommand?.(actor.id);
     }
     const at = now();
-    const setBy: StoredSetBy = { app, actor, asked, at: at.toISOString() };
+    const setBy: StoredSetBy = {
+      app,
+      actor,
+      asked,
+      at: at.toISOString(),
+      ...(!toSend && { lastSentAt: lastSendOf(row.setBy) }),
+    };
     const sent = {
       ...addressed,
       asked,
       ...(asksNothing && { command: parsedCommand }),
+      ...(prepared?.nextOnLook && { nextOnLook: prepared.nextOnLook }),
     };
     const { driver, key } = reads.address(device.id)!;
     // Sending it again, if the device does not confirm it in time, goes the

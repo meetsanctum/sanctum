@@ -670,8 +670,8 @@ export async function followDevice(
     .from(followedLights)
     .where(eq(followedLights.deviceId, deviceId));
   const sun = sunOnce(ctx, options);
-  for (const row of rows) {
-    await runForLight(row.deviceId, row.capabilityId, async () => {
+  function followChangedLight(row: Followed) {
+    return runForLight(row.deviceId, row.capabilityId, async () => {
       let current = await followedRow(ctx, row.deviceId, row.capabilityId);
       if (!current) return;
       let light: Light;
@@ -717,6 +717,9 @@ export async function followDevice(
       });
     });
   }
+  const taken = await Promise.allSettled(rows.map(followChangedLight));
+  const failed = taken.find((each) => each.status === "rejected");
+  if (failed) throw failed.reason;
 }
 
 /** Lets go of every light that follows the curve, as natural light is switched off. */

@@ -40,6 +40,52 @@ async function looksAfter(
 }
 
 describe("a room switched off while its lights are in a mood", () => {
+  it("follows multiple capabilities together within the command limit", async () => {
+    const run = running();
+    const { app, core, check, advance } = run;
+    const devices = ["desk", "shelf"];
+    for (const id of devices) {
+      core.addLight(id, id, { ...on, colorTemperature: 153 });
+      core.state.devices.at(-1)!.capabilities = Array.from(
+        { length: 6 },
+        (_, index) => ({
+          ...structuredClone(core.light(id)),
+          id: `light-${index}`,
+        }),
+      );
+    }
+    await app.start!(core.ctx, { reason: "started" });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    try {
+      await check();
+      advance(minute);
+      for (const device of core.state.devices) {
+        for (const { id } of device.capabilities) {
+          core.set(device.id, { hue: 120, saturation: 80 }, moods, id);
+          core.set(device.id, { on: false }, byHand, id);
+        }
+      }
+      const started = new Set<string>();
+      const from = core.state.sent.length;
+      core.state.beforeCommand = async (device, capability) => {
+        started.add(`${device}/${capability}`);
+        await held;
+      };
+      await Promise.all(devices.map((id) => core.changed(id)));
+
+      await expect.poll(() => started.size).toBe(8);
+      expect(new Set([...started].map((id) => id.split("/")[0]))).toEqual(
+        new Set(devices),
+      );
+      release();
+      await looksAfter(run, from, 12);
+    } finally {
+      release();
+      await app.stop!(core.ctx, { reason: "shutdown" });
+    }
+  });
+
   it("has each light hold the curve's look, side by side", async () => {
     const run = await inAMood();
     const { app, core, advance, now } = run;
@@ -75,20 +121,39 @@ describe("a room switched off while its lights are in a mood", () => {
     }
   });
 
-  it("leaves the others' looks to go on when one light can't be set", async () => {
+  it("reports a failed device read after the other lights finish", async () => {
     const run = await inAMood();
     const { app, core, advance, now } = run;
+    let releaseShelf!: () => void;
+    const shelf = new Promise<void>((resolve) => (releaseShelf = resolve));
     try {
+      let shelfStarted = false;
+      let deskRead = false;
+      core.state.beforeDeviceRead = (device) => {
+        if (device === "desk") {
+          deskRead = true;
+          throw new Error("The desk did not answer");
+        }
+      };
       core.state.beforeCommand = async (device) => {
-        if (device === "desk") throw new Error("The desk did not answer");
+        if (device === "shelf") {
+          shelfStarted = true;
+          await shelf;
+        }
       };
       advance(minute);
       const from = core.state.sent.length;
       for (const id of room) core.set(id, { on: false }, byHand);
       await Promise.all(room.map((id) => core.changed(id)));
 
-      const sent = await looksAfter(run, from, room.length - 1);
+      await expect.poll(() => deskRead && shelfStarted).toBe(true);
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(core.state.logs).not.toContainEqual(
+        expect.stringContaining("The desk did not answer"),
+      );
 
+      releaseShelf();
+      const sent = await looksAfter(run, from, room.length - 1);
       expect(sent.map(({ device }) => device).sort()).toEqual([
         "ceiling",
         "shelf",
@@ -96,8 +161,9 @@ describe("a room switched off while its lights are in a mood", () => {
       expect(core.light("shelf").state).toMatchObject(curveAt(now()));
       await expect
         .poll(() => core.state.logs)
-        .toContainEqual(expect.stringContaining("could not set desk"));
+        .toContainEqual(expect.stringContaining("The desk did not answer"));
     } finally {
+      releaseShelf();
       await app.stop!(core.ctx, { reason: "shutdown" });
     }
   });
@@ -113,12 +179,16 @@ describe("a room switched off while its lights are in a mood", () => {
     try {
       // On the curve, switched off by hand: off, it still shows the look.
       const from = core.state.sent.length;
+      for (const id of room) core.state.entities.delete(`${id}/light`);
       for (const id of room) core.set(id, { on: false }, byHand);
       await Promise.all(room.map((id) => core.changed(id)));
       await expect
-        .poll(() => core.state.entities.get("ceiling/light")?.state)
-        .toMatchObject({ status: "following" });
-      await new Promise((resolve) => setTimeout(resolve, 20));
+        .poll(() =>
+          room.map((id) => core.state.entities.get(`${id}/light`)?.state),
+        )
+        .toEqual(
+          room.map(() => expect.objectContaining({ status: "following" })),
+        );
 
       expect(run.sentFrom(from)).toEqual([]);
     } finally {

@@ -9,7 +9,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-export async function setupCommands() {
+export async function setupCommands(
+  options: Pick<Parameters<typeof createDevices>[1], "beforeCommand"> = {},
+) {
   const core = await testCore();
   const deliveries: ReturnType<typeof deferredDelivery>[] = [];
   const deliver: Deliver = vi.fn(() => {
@@ -23,6 +25,7 @@ export async function setupCommands() {
     activity: core.activity,
     deliver,
     confirmMs: 100,
+    ...options,
   });
   opened.push(devices);
   const registration = {
