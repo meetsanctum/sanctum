@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
 
+import { channels } from "../src/shell.js";
+
 // The preload as it runs in the client's main frame and in a frame an app's
 // page shows in, compiled from its source and run with Electron's bridge
 // stood in for; the code it gives the page's world runs against a world of
@@ -33,12 +35,12 @@ function preloadIn(frame: "main" | "sub") {
     {},
     { isMainFrame: frame === "main", platform: "darwin" },
   );
-  return bridge;
+  return electron;
 }
 
 describe("the preload", () => {
   it("gives the client's main frame its bridge, and leaves WebRTC to it", () => {
-    const bridge = preloadIn("main");
+    const { contextBridge: bridge } = preloadIn("main");
     expect(bridge.exposeInMainWorld).toHaveBeenCalledWith(
       "sanctumShell",
       expect.objectContaining({ frames: expect.any(Object) }),
@@ -46,8 +48,20 @@ describe("the preload", () => {
     expect(bridge.executeInMainWorld).not.toHaveBeenCalled();
   });
 
+  it("reports a drawn screen on the desktop's draw channel", () => {
+    const { contextBridge, ipcRenderer } = preloadIn("main");
+    const [, shell] = contextBridge.exposeInMainWorld.mock.lastCall! as [
+      string,
+      { window: { drawn(): Promise<void> } },
+    ];
+
+    void shell.window.drawn();
+
+    expect(ipcRenderer.invoke).toHaveBeenCalledExactlyOnceWith(channels.drawn);
+  });
+
   it("gives a frame no bridge, and takes every RTC global out of its page's world", () => {
-    const bridge = preloadIn("sub");
+    const { contextBridge: bridge } = preloadIn("sub");
     expect(bridge.exposeInMainWorld).not.toHaveBeenCalled();
     const [{ func }] = bridge.executeInMainWorld.mock.calls[0]! as [
       { func: () => void },

@@ -1,6 +1,6 @@
 import { BrowserWindow, session, type Session } from "electron";
 import { X509Certificate } from "node:crypto";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { createPageStore } from "../src/page-store.js";
 import { createPages } from "../src/pages.js";
@@ -13,7 +13,8 @@ vi.mock("electron", async () => {
   const { EventEmitter } = await import("node:events");
   return {
     BrowserWindow: vi.fn(function () {
-      return Object.assign(new EventEmitter(), {
+      const window = new EventEmitter();
+      return Object.assign(window, {
         webContents: Object.assign(new EventEmitter(), {
           send: vi.fn(),
           setWebRTCIPHandlingPolicy: vi.fn(),
@@ -25,7 +26,9 @@ vi.mock("electron", async () => {
         focus: vi.fn(),
         isFocused: () => false,
         getBounds: () => ({ x: 0, y: 0, width: 1100, height: 760 }),
-        destroy: vi.fn(),
+        destroy: vi.fn(() => {
+          window.emit("closed");
+        }),
       });
     }),
     session: {
@@ -267,7 +270,35 @@ describe("showing a page's window", () => {
     expect(windowAt(0).destroy).toHaveBeenCalledTimes(1);
   });
 
+  it("cancels the pending replacement when the visible window closes", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { pages } = setUp(Promise.resolve(accept));
+    await Promise.resolve();
+    const visible = windowAt(0);
+    visible.emit("ready-to-show");
+    pages.drawn();
+    await pages.refresh({ name: "who" });
+    const pending = windowAt(1);
+    pending.emit("ready-to-show");
+
+    visible.emit("closed");
+
+    expect(pending.destroy).toHaveBeenCalledTimes(1);
+    expect(pages.hasWindow()).toBe(false);
+    expect(pages.resumed()).toBeNull();
+    pages.drawn();
+    vi.advanceTimersByTime(1000);
+    expect(pending.show).not.toHaveBeenCalled();
+  });
+
   it("replaces the window shown, never with a page a change of trust retired before it showed", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const verdict = Promise.resolve(accept);
     const { pages } = setUp(verdict);
     await Promise.resolve();
@@ -291,9 +322,12 @@ describe("showing a page's window", () => {
     await Promise.resolve();
     await pages.refresh(null);
     windowAt(1).emit("ready-to-show");
+    vi.advanceTimersByTime(1000);
+    expect(windowAt(1).show).not.toHaveBeenCalled();
+    expect(windowAt(0).destroy).not.toHaveBeenCalled();
+
     windowAt(2).emit("ready-to-show");
     pages.drawn();
-    expect(windowAt(1).show).not.toHaveBeenCalled();
     expect(windowAt(2).show).toHaveBeenCalledTimes(1);
     expect(windowAt(0).destroy).toHaveBeenCalledTimes(1);
     expect(windowAt(1).destroy).toHaveBeenCalledTimes(1);

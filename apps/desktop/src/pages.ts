@@ -138,6 +138,7 @@ export function createPages(options: {
 }) {
   const { trust } = options;
   let current: Page | undefined;
+  let visible: Page | undefined;
   let sessions = 0;
   let resume: unknown = null;
 
@@ -298,14 +299,13 @@ export function createPages(options: {
     });
     let isPainted = false;
     let isDrawn = false;
-    let isShown = false;
     let wait: ReturnType<typeof setTimeout> | undefined;
     // It takes the place of the window shown, and of any between that a
     // change of trust retired before they were shown, which never show.
     const show = () => {
       clearTimeout(wait);
-      if (isShown || page.isRetired) return;
-      isShown = true;
+      if (visible === page || page.isRetired) return;
+      visible = page;
       const others = [...opened].filter((other) => other !== page);
       page.window.show();
       if (others.some((other) => other.window.isFocused())) {
@@ -328,7 +328,14 @@ export function createPages(options: {
       clearTimeout(wait);
       opened.delete(page);
       page.lights?.stop();
-      if (current === page) current = undefined;
+      if (visible === page) {
+        visible = undefined;
+        current = undefined;
+        resume = null;
+        for (const pending of opened) pending.window.destroy();
+      } else if (current === page) {
+        current = undefined;
+      }
     });
     return page;
   }

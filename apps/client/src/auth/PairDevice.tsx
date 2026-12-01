@@ -306,10 +306,12 @@ export function PairDevice(props: {
         {[
           <>
             On another device in your home, open{" "}
-            <strong className="font-semibold whitespace-nowrap">
-              Settings → Linked Devices
-            </strong>
-            .
+            <span className="inline-block max-w-full">
+              <strong className="font-semibold">
+                Settings → Linked Devices
+              </strong>
+              .
+            </span>
           </>,
           <>
             Choose{" "}
