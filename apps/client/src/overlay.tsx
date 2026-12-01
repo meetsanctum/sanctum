@@ -2,7 +2,7 @@ import { Button } from "@meetsanctum/ui-sdk";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
-import { VeilGlass } from "./veil";
+import { VeilGlass, type VeilTint } from "./veil";
 
 // An overlay: the veil's frosted Carbon glass over the whole screen, the top bar too,
 // with a header along its top and its pages (SwipePages) filling the rest,
@@ -110,8 +110,8 @@ export function Overlay(props: {
   leading?: ReactNode;
   /** Under the pages, along the bottom, however far they scroll. */
   footer?: ReactNode;
-  /** A colour the veil's glass turns towards, such as what a player plays. */
-  tint?: string | null;
+  /** What the veil's glass turns towards, such as what a player plays. */
+  tint?: VeilTint | null;
   children: ReactNode;
 }) {
   const { onClose } = props;

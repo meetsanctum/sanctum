@@ -105,14 +105,38 @@ describe("Playing", () => {
       naturalHeight: { value: 200 },
     });
     await act(async () => portrait.dispatchEvent(new Event("load")));
-    expect(portrait.style.getPropertyValue("--artwork-width")).toBe(
-      "min(300px, 132px)",
-    );
+    const shape = (element: HTMLElement) =>
+      Number(element.style.getPropertyValue("--artwork-shape"));
+    expect(shape(portrait)).toBe(0.5);
 
     await render(MediaPlaying, device, false, "blob:replacement");
-    expect(image()!.style.getPropertyValue("--artwork-width")).toBe(
-      "min(300px, 469px)",
+    expect(shape(image()!)).toBeCloseTo(16 / 9);
+  });
+
+  it("takes its larger buttons on a wide page", async () => {
+    const device = mediaPlayer("box", "Living Room TV", "office", {
+      on: true,
+      activity: "paused",
+      media: show,
+    });
+    const size = (label: string) => button(label)!.getAttribute("data-size");
+    await render(MediaPlaying, device);
+    expect([size("Next"), size("Play Living Room TV")]).toEqual([
+      "round",
+      "round-lg",
+    ]);
+
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 1101, 400),
     );
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await render(MediaPlaying, device);
+    expect([size("Next"), size("Play Living Room TV")]).toEqual([
+      "round-md",
+      "round-xl",
+    ]);
+    vi.restoreAllMocks();
   });
 
   it("shows what plays, where it is, and pauses it", async () => {
@@ -246,9 +270,11 @@ describe("Playing", () => {
 
   it("draws the empty picture, with no words, in the frame a picture of that shape gets", async () => {
     const frame = () =>
-      container
-        .querySelector<HTMLElement>('[style*="--artwork-width"]')
-        ?.style.getPropertyValue("--artwork-width");
+      Number(
+        container
+          .querySelector<HTMLElement>('[style*="--artwork-shape"]')
+          ?.style.getPropertyValue("--artwork-shape"),
+      );
     await render(
       MediaPlaying,
       mediaPlayer("box", "Living Room TV", "office", {
@@ -256,7 +282,7 @@ describe("Playing", () => {
         activity: "idle",
       }),
     );
-    expect(frame()).toBe("min(300px, 469px)");
+    expect(frame()).toBeCloseTo(16 / 9);
     await render(
       MediaPlaying,
       mediaPlayer(
@@ -268,7 +294,7 @@ describe("Playing", () => {
         "smart-speaker",
       ),
     );
-    expect(frame()).toBe("min(300px, 264px)");
+    expect(frame()).toBe(1);
     expect(container.textContent).not.toContain("Nothing playing");
   });
 

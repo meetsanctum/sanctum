@@ -158,6 +158,14 @@ const buttonVariants = cva(
         // play or pause: 72 px.
         "round-lg":
           "size-18 rounded-full [&_svg:not([class*='size-'])]:size-7.5",
+        // A round control on a wide page, such as a player's previous and
+        // next where its page spans a landscape screen: 64 px.
+        "round-md":
+          "size-16 rounded-full [&_svg:not([class*='size-'])]:size-7.5",
+        // The one big round control on a wide page, such as a player's play
+        // or pause where its page spans a landscape screen: 96 px.
+        "round-xl":
+          "size-24 rounded-full [&_svg:not([class*='size-'])]:size-10",
         // Half of two steps stacked as one shape the size of a level's
         // slider, such as a volume's + over its −: 96 px wide, each half
         // 144 px tall, rounded at its own end only.

@@ -211,8 +211,8 @@ it.each(["Playing", "History"])(
       activity: "paused",
     });
     devices = [tv];
-    const first = "oklch(0.4 0.1 40)";
-    const next = "oklch(0.4 0.1 80)";
+    const first = "data:image/png;base64,Zmlyc3Q=";
+    const next = "data:image/png;base64,bmV4dA==";
     const tint = () =>
       dialog()
         .querySelector("[data-tint]:last-of-type")
@@ -222,12 +222,12 @@ it.each(["Playing", "History"])(
         .querySelector<HTMLButtonElement>(`[role=tab][aria-label=${page}]`)!
         .click();
 
-    vi.mocked(useArtwork).mockReturnValue({ url: "blob:first", colour: first });
+    vi.mocked(useArtwork).mockReturnValue({ url: "blob:first", field: first });
     await open("tv/player");
     expect(tint()).toBe(first);
     await act(async () => select("Remote"));
 
-    vi.mocked(useArtwork).mockReturnValue({ url: "blob:next", colour: next });
+    vi.mocked(useArtwork).mockReturnValue({ url: "blob:next", field: next });
     await act(async () =>
       live.publish({ type: "device", id: tv.id, device: { ...tv } }),
     );
@@ -569,19 +569,22 @@ it("uses the placeholder tint on image failure and the new tint on replacement",
       .querySelector("[data-tint]:last-of-type")
       ?.getAttribute("data-tint");
 
-  vi.mocked(useArtwork).mockReturnValue({ url: "blob:broken", colour: null });
+  vi.mocked(useArtwork).mockReturnValue({ url: "blob:broken", field: null });
   await open("tv/player");
   await act(async () => image()!.dispatchEvent(new Event("error")));
   expect(image()).toBeNull();
   expect(tint()).toBe(missingArtworkTint);
 
-  const replacement = { url: "blob:next", colour: "oklch(0.4 0.1 80)" };
+  const replacement = {
+    url: "blob:next",
+    field: "data:image/png;base64,bmV4dA==",
+  };
   vi.mocked(useArtwork).mockReturnValue(replacement);
   await act(async () =>
     live.publish({ type: "device", id: tv.id, device: { ...tv } }),
   );
   expect(image()?.getAttribute("src")).toBe(replacement.url);
-  expect(tint()).toBe(replacement.colour);
+  expect(tint()).toBe(replacement.field);
 });
 
 describe("a light with a button and a temperature sensor", () => {
