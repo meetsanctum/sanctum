@@ -93,9 +93,17 @@ describe("Add devices, adding a device that asks once started", () => {
     expect(field().inputMode).toBe("numeric");
     expect(field().autocomplete).toBe("off");
     expect(button("Continue").disabled).toBe(true);
-    await type(field(), "123");
+    // A box per digit, which keep only digits and only as many as the code has.
+    const boxes = () => [
+      ...page().querySelectorAll('[data-slot="input-otp-slot"]'),
+    ];
+    expect(boxes()).toHaveLength(4);
+    await type(field(), "1 2-3");
+    expect(field().value).toBe("123");
+    expect(boxes().map((box) => box.textContent)).toEqual(["1", "2", "3", ""]);
     expect(button("Continue").disabled).toBe(true);
-    await type(field(), "1234");
+    await type(field(), "123456");
+    expect(field().value).toBe("1234");
     await act(async () => button("Continue").click());
 
     expect(page().textContent).toContain("Code on the TV (2 of 2)");

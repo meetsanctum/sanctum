@@ -1,14 +1,21 @@
 import type { DeviceQuestion } from "@meetsanctum/app-sdk";
-import { FieldProblem, Input } from "@meetsanctum/ui-sdk";
+import {
+  FieldProblem,
+  Input,
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSlot,
+} from "@meetsanctum/ui-sdk";
 import type { ReactNode } from "react";
 
 // A question a device's driver asks, as adding or repairing it does: its
 // label, its field, and under it where to find the answer or, once the
 // driver refused what was typed, why, in the words the question declares.
 // A secret's field hides what's typed, and nothing in it is corrected or
-// filled in for someone. A code a device shows gets a number pad, and where
-// it lasts only a while, the time remaining follows its help, until the time
-// is up and the field empties.
+// filled in for someone. A code a device shows is typed into a box per digit,
+// on a number pad, like the codes Sanctum shows itself, and where it lasts
+// only a while, the time remaining follows its help, until the time is up
+// and the boxes empty.
 
 /** The words a refusal says, under the question it's about. */
 export type Refused = { question: string; refusal: string };
@@ -69,25 +76,49 @@ export function QuestionField(props: {
           <label htmlFor={id} className="text-sm font-medium">
             {question.label}
           </label>
-          <Input
-            id={id}
-            type={question.kind === "secret" ? "password" : "text"}
-            value={isUp ? "" : props.value}
-            placeholder={question.placeholder ?? undefined}
-            // Not one-time-code: a phone would offer codes from its messages.
-            autoComplete="off"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            inputMode={isCode ? "numeric" : undefined}
-            maxLength={isCode ? (question.length ?? undefined) : undefined}
-            className={isCode ? "tabular-nums" : undefined}
-            disabled={props.disabled || isUp}
-            autoFocus={props.autoFocus}
-            aria-invalid={why ? true : undefined}
-            aria-describedby={describedBy || undefined}
-            onChange={(event) => props.onChange(event.target.value)}
-          />
+          {isCode && question.length ? (
+            <InputOTP
+              id={id}
+              maxLength={question.length}
+              value={isUp ? "" : props.value}
+              inputMode="numeric"
+              // Not one-time-code: a phone would offer codes from its messages.
+              autoComplete="off"
+              filter={(typed) => typed.replace(/[^0-9]/g, "")}
+              disabled={props.disabled || isUp}
+              autoFocus={props.autoFocus}
+              aria-invalid={why ? true : undefined}
+              aria-describedby={describedBy || undefined}
+              containerClassName="justify-start"
+              onChange={props.onChange}
+            >
+              <InputOTPGroup className="justify-start">
+                {Array.from({ length: question.length }, (_, index) => (
+                  <InputOTPSlot key={index} index={index} />
+                ))}
+              </InputOTPGroup>
+            </InputOTP>
+          ) : (
+            <Input
+              id={id}
+              type={question.kind === "secret" ? "password" : "text"}
+              value={isUp ? "" : props.value}
+              placeholder={question.placeholder ?? undefined}
+              // Not one-time-code: a phone would offer codes from its messages.
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              inputMode={isCode ? "numeric" : undefined}
+              maxLength={isCode ? (question.length ?? undefined) : undefined}
+              className={isCode ? "tabular-nums" : undefined}
+              disabled={props.disabled || isUp}
+              autoFocus={props.autoFocus}
+              aria-invalid={why ? true : undefined}
+              aria-describedby={describedBy || undefined}
+              onChange={(event) => props.onChange(event.target.value)}
+            />
+          )}
         </div>
         {props.beside}
       </div>
