@@ -89,6 +89,13 @@ const buttonVariants = cva(
         // fill stays, so the words keep their contrast.
         destructive:
           "border-border bg-background text-destructive shadow-xs transition-transform reduce-effects:shadow-none hover:border-destructive hover:text-destructive aria-expanded:border-destructive dark:border-input dark:bg-transparent dark:hover:border-destructive motion-reduce:transition-none",
+        // The outline's hairline with no fill and its words in the lesser
+        // ink, at full strength since they say why: in place of an action
+        // that can't be taken, such as Not supported where a device can't be
+        // added. It's marked aria-disabled, so it can still be reached and
+        // read, and nothing changes under the pointer.
+        unavailable:
+          "cursor-default border-border text-muted-foreground focus-visible:border-muted-foreground focus-visible:ring-muted-foreground/50 dark:border-input",
         // Text in the action colour, Light blue on Carbon.
         link: "text-(--action) underline-offset-4 hover:underline",
         // A card pressed whole, on glass: White at 12% fading to 6% with a

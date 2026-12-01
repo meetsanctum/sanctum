@@ -45,7 +45,7 @@ export function createAppleHomeDevicesApp(options: DriverOptions = {}) {
   return defineApp({
     id: "sanctum.apple-home-devices",
     name: "Apple Home Devices",
-    version: "0.2.2",
+    version: "0.2.3",
     core: "^2.0.0",
     summary: "Brings your Apple TVs into your home, with what they play.",
     icon: { glyph: "tv", color: "graphite" },
@@ -141,7 +141,8 @@ export function createAppleHomeDevicesApp(options: DriverOptions = {}) {
           "The TV didn't let Sanctum pair. On the TV, open Settings, then AirPlay and HomeKit, and allow access to everyone on the same network.",
         unreachable:
           "Sanctum can't reach the TV. Check that it's plugged in and on the same network, then add it again.",
-        homePod: "HomePods are not yet supported by Sanctum.",
+        homePod:
+          "HomePods can't be added because they don't have a screen to show a pairing code.",
       },
       problems: {
         pairingLost: {

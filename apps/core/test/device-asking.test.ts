@@ -2,7 +2,12 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { lampsCore, settled } from "./devices-support.js";
+import {
+  lampsCore,
+  openLive,
+  personWithClient,
+  settled,
+} from "./devices-support.js";
 import { screens } from "./fixtures/apps/tvs/index.js";
 import { loadAppPackage } from "./runner-apps.js";
 import {
@@ -51,6 +56,47 @@ const cancelAdd = (core: TestCore, who: Who, attempt: string) =>
 function entries(core: TestCore, action: string) {
   return core.activity.recent().filter((entry) => entry.action === action);
 }
+
+describe("a device its driver can't add", () => {
+  it("is listed with its refusal, and adding it is refused without asking the driver", async () => {
+    const { core, maya } = await tvsCore();
+    await screens.sayFound([
+      { key: "tv-1", name: "Living Room" },
+      { key: "tv-2", name: "Bedroom", refusal: "tooOld" },
+    ]);
+    await settled();
+
+    const found = (await get(core, "/api/devices/pairing", maya)).json().found;
+    expect(found).toMatchObject([
+      { key: "tv-1", refusal: null },
+      {
+        key: "tv-2",
+        refusal: "tooOld",
+        refusals: { tooOld: "This TV is too old to pair." },
+      },
+    ]);
+    const added = await post(
+      core,
+      "/api/devices/add",
+      { driver: "sanctum.example", key: "tv-2", attempt: randomUUID() },
+      maya,
+    );
+
+    expect(added.json()).toEqual({ refused: { refusal: "tooOld" } });
+    expect(screens.calls).toEqual([]);
+    expect(entries(core, "device.add")).toMatchObject([
+      { outcome: "refused", reason: "tooOld" },
+    ]);
+  });
+
+  it("refuses a list that names a refusal its driver doesn't declare", async () => {
+    await tvsCore();
+
+    await expect(
+      screens.sayFound([{ key: "tv-2", name: "Bedroom", refusal: "unknown" }]),
+    ).rejects.toThrow();
+  });
+});
 
 describe("adding that asks", () => {
   it("lists what it asks once started and why, so a client knows the steps ahead", async () => {
@@ -476,6 +522,90 @@ describe("adding that asks", () => {
     });
     expect(answer.json()).toEqual({ ended: "stopped" });
     expect(screens.calls).toEqual(["add tv-1"]);
+  });
+
+  it("ends an open attempt as its driver stops, and tells only its client", async () => {
+    const { core, maya } = await tvsCore();
+    const ben = personWithClient(core);
+    const mayaLive = await openLive(core, maya.token);
+    const benLive = await openLive(core, ben.token);
+    const attempt = randomUUID();
+    await add(core, maya, { attempt });
+
+    const id = "sanctum.example";
+    await post(core, `/api/apps/${id}/off`, { off: true }, maya);
+
+    await vi.waitFor(() =>
+      expect(mayaLive.messages).toContainEqual({
+        type: "attempt.ended",
+        attempt,
+        ended: "stopped",
+      }),
+    );
+    expect(
+      benLive.messages.filter((each) => each.type === "attempt.ended"),
+    ).toEqual([]);
+    // The run that opened it is gone, and took what it opened with it.
+    expect(screens.calls).toEqual(["add tv-1"]);
+    await post(core, `/api/apps/${id}/off`, { off: false }, maya);
+    await vi.waitFor(() => expect(core.apps.isRunning(id)).toBe(true));
+    const answer = await add(core, maya, {
+      attempt,
+      step: 1,
+      answers: { firstCode: "1234" },
+    });
+    expect(answer.json()).toEqual({ ended: "stopped" });
+    mayaLive.socket.close();
+    benLive.socket.close();
+  });
+
+  it("ends an open attempt as its driver is removed", async () => {
+    const { core, maya } = await tvsCore();
+    const live = await openLive(core, maya.token);
+    const attempt = randomUUID();
+    await add(core, maya, { attempt });
+
+    const removed = await post(
+      core,
+      "/api/apps/sanctum.example/remove",
+      {},
+      maya,
+    );
+
+    expect(removed.statusCode).toBe(200);
+    await vi.waitFor(() =>
+      expect(live.messages).toContainEqual({
+        type: "attempt.ended",
+        attempt,
+        ended: "stopped",
+      }),
+    );
+    live.socket.close();
+  });
+
+  it("tells each attempt's client when it is replaced or runs out of time", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const { core, maya } = await tvsCore();
+    const ben = personWithClient(core);
+    const mayaLive = await openLive(core, maya.token);
+    const benLive = await openLive(core, ben.token);
+    const first = randomUUID();
+    await add(core, maya, { attempt: first });
+    const second = randomUUID();
+    await add(core, ben, { attempt: second });
+
+    await vi.advanceTimersByTimeAsync(180_000);
+
+    await vi.waitFor(() => {
+      expect(
+        mayaLive.messages.filter((each) => each.type === "attempt.ended"),
+      ).toEqual([{ type: "attempt.ended", attempt: first, ended: "replaced" }]);
+      expect(
+        benLive.messages.filter((each) => each.type === "attempt.ended"),
+      ).toEqual([{ type: "attempt.ended", attempt: second, ended: "time" }]);
+    });
+    mayaLive.socket.close();
+    benLive.socket.close();
   });
 
   it("is the driver's failure where it asks what it doesn't declare, and ends", async () => {

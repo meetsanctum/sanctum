@@ -1,7 +1,13 @@
 import type { DeviceInfo, FoundDevice } from "@meetsanctum/app-sdk";
-import { Button, Problem } from "@meetsanctum/ui-sdk";
+import { Button, Problem, type LiveFeed } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
-import { useEffect, useId, useRef, type FormEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type FormEvent,
+} from "react";
 
 import {
   CardFoot,
@@ -15,22 +21,29 @@ import {
 import { AskingFields, isComplete } from "./device-asking";
 import { QuestionField } from "./device-questions";
 import { useFoundAdding } from "./found-adding";
+import { canAdd, cantAddLabel } from "./found-devices";
 
 // Add devices' page of what drivers found, as on the home's network: a card
 // for each, with Add, which asks in place what its driver needs, such as its
 // key, a refused answer saying why under its field. A device added here
-// stays, green, to be named and placed. While nothing is found, it says what
-// to check; once something is, the overlay's footer asks after the rest.
+// stays, green, to be named and placed. One its app can't add says Not
+// supported in Add's place. While nothing is found, it says what to check;
+// once something is, the overlay's footer asks after the rest.
 
 export const foundKey = (found: { driver: string; key: string }) =>
   `${found.driver}\u0000${found.key}`;
 
+type AddState = "working" | "stopped" | undefined;
+
 export function FoundPage(props: {
   shown: readonly FoundDevice[];
+  // Where an attempt that ends outside a card's requests is told.
+  live?: LiveFeed;
   added: Record<string, DeviceInfo>;
   devices: readonly DeviceInfo[];
   appName: (id: string) => string | null;
-  onWorkingChange: (key: string, isWorking: boolean) => void;
+  isMissingAfterStop: (key: string) => boolean;
+  onAddStateChange: (key: string, state: AddState) => void;
   onAdded: (key: string, device: DeviceInfo) => void;
   work: CardWork;
 }) {
@@ -68,15 +81,17 @@ export function FoundPage(props: {
                   work={props.work}
                 />
               </DeviceCard>
+            ) : !canAdd(each) ? (
+              <CantAddCard key={key} found={each} index={index} />
             ) : (
               <FoundCard
                 key={key}
                 found={each}
+                live={props.live}
                 index={index}
                 appName={props.appName(each.driver)}
-                onWorkingChange={(isWorking) =>
-                  props.onWorkingChange(key, isWorking)
-                }
+                isMissingAfterStop={props.isMissingAfterStop(key)}
+                onAddStateChange={(state) => props.onAddStateChange(key, state)}
                 onAdded={(device) => props.onAdded(key, device)}
               />
             );
@@ -96,9 +111,11 @@ export function FoundPage(props: {
 // closes.
 function FoundCard(props: {
   found: FoundDevice;
+  live?: LiveFeed;
   index: number;
   appName: string | null;
-  onWorkingChange: (isWorking: boolean) => void;
+  isMissingAfterStop: boolean;
+  onAddStateChange: (state: AddState) => void;
   onAdded: (device: DeviceInfo) => void;
 }) {
   const ids = useId();
@@ -119,16 +136,28 @@ function FoundCard(props: {
     add,
     submit: send,
     cancel,
-  } = useFoundAdding(found, props.appName, props.onAdded);
-  const onWorkingChange = useRef(props.onWorkingChange);
-  onWorkingChange.current = props.onWorkingChange;
+  } = useFoundAdding(found, props.appName, props.onAdded, props.live);
+  const card = useRef<HTMLLIElement>(null);
+  const outside = failure?.outside === true;
+  useLayoutEffect(() => {
+    // The code field can disappear while it has focus.
+    if (outside && document.activeElement === document.body)
+      card.current?.focus();
+  }, [outside]);
+  const onAddStateChange = useRef(props.onAddStateChange);
+  onAddStateChange.current = props.onAddStateChange;
+  const state = isWorking
+    ? "working"
+    : failure?.driverStopped
+      ? "stopped"
+      : undefined;
   useEffect(() => {
-    onWorkingChange.current(isWorking);
+    onAddStateChange.current(state);
     // A card that goes while working, as once added, isn't any more.
     return () => {
-      if (isWorking) onWorkingChange.current(false);
+      if (state === "working") onAddStateChange.current(undefined);
     };
-  }, [isWorking]);
+  }, [state]);
 
   const asks = found.asks.length > 0;
   const submit = (event: FormEvent) => {
@@ -149,13 +178,17 @@ function FoundCard(props: {
     </Button>
   );
   return (
-    <DeviceCard index={props.index}>
+    <DeviceCard
+      ref={card}
+      tabIndex={outside ? -1 : undefined}
+      index={props.index}
+    >
       <CardRound>
         <TypeIcon type={found.type} />
       </CardRound>
       <span className="mt-3.5 text-[15.5px] font-semibold">{found.name}</span>
       {found.description && !asking && <CardLine>{found.description}</CardLine>}
-      {asking ? (
+      {props.isMissingAfterStop ? null : asking ? (
         <form
           onSubmit={submit}
           className="mt-auto flex w-full flex-col gap-2 pt-3 text-start"
@@ -232,6 +265,32 @@ function FoundCard(props: {
           {failure.reason}
         </Problem>
       )}
+    </DeviceCard>
+  );
+}
+
+// A device its app found but can't add: its card says so where Add would
+// be, dimmed but readable, and a screen reader hears its app's reason.
+function CantAddCard(props: { found: FoundDevice; index: number }) {
+  const { found } = props;
+  return (
+    <DeviceCard index={props.index}>
+      <CardRound>
+        <TypeIcon type={found.type} />
+      </CardRound>
+      <span className="mt-3.5 text-[15.5px] font-semibold">{found.name}</span>
+      {found.description && <CardLine>{found.description}</CardLine>}
+      <CardFoot>
+        <Button
+          type="button"
+          variant="unavailable"
+          className="w-full"
+          aria-disabled="true"
+          aria-label={cantAddLabel(found)}
+        >
+          Not supported
+        </Button>
+      </CardFoot>
     </DeviceCard>
   );
 }

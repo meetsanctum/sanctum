@@ -3,7 +3,7 @@
   "name": "Assistant",
   "version": "0.5.1",
   "core": "^2.0.0",
-  "protocol": 30,
+  "protocol": 31,
   "summary": "Controls lights by voice or typed request.",
   "runtime": {
     "memory": 128,

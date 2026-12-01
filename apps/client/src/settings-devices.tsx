@@ -558,6 +558,7 @@ export function DevicesSection(props: {
   const foundWork: AddFoundWork = {
     rooms,
     devices: devices ?? [],
+    found: addable?.found ?? [],
     app: appOf,
     onAdded: changed,
     onSave: async (device, changes) => {
@@ -569,6 +570,7 @@ export function DevicesSection(props: {
       }
     },
     onOpenApp: props.onOpenApp,
+    live: props.live,
     onAddRoom: (name) =>
       coreJson<Room>("/api/places/rooms/add", {
         method: "POST",

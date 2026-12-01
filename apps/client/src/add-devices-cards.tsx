@@ -16,6 +16,7 @@ import {
   type CSSProperties,
   type FormEvent,
   type ReactNode,
+  type Ref,
 } from "react";
 
 import { productName } from "./brand";
@@ -104,6 +105,8 @@ const rounds: Record<Tone, string> = {
 
 /** A card in Add devices' grid, in the look of how its device got on. */
 export function DeviceCard(props: {
+  ref?: Ref<HTMLLIElement>;
+  tabIndex?: number;
   tone?: Tone;
   index?: number;
   waitMs?: number;
@@ -112,6 +115,8 @@ export function DeviceCard(props: {
 }) {
   return (
     <li
+      ref={props.ref}
+      tabIndex={props.tabIndex}
       aria-label={props.label}
       style={
         {

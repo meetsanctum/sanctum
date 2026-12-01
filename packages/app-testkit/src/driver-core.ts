@@ -672,6 +672,8 @@ export function createDriverCore(
       if (!add || !listed) {
         throw new Error(`${app.id} found no device ${key} to add`);
       }
+      if (listed.refusal !== null)
+        return { refused: { refusal: listed.refusal } };
       const checked = answersTo(listed.asks, answers);
       if (!checked) {
         refuse(new Error("Adding's answers are invalid"));
@@ -724,6 +726,7 @@ export function createDriverCore(
           isRegistered: () => registered.has(key),
           refuse,
         }),
+        listed.refusal ?? undefined,
       );
       await attempt.start(answers);
       return attempt;

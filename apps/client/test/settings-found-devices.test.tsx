@@ -1,30 +1,45 @@
 // @vitest-environment jsdom
-import type {
-  DeviceInfo,
-  DeviceQuestion,
-  FoundDevice,
-  PairingInfo,
-} from "@meetsanctum/app-sdk";
+import type { DeviceInfo, FoundDevice } from "@meetsanctum/app-sdk";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { CoreError, coreFetch, coreJson } from "../src/core-fetch";
+import { CoreError, coreFetch } from "../src/core-fetch";
 import { appSettingsPage } from "../src/system-apps";
-import { light, office, zigbee } from "./settings-devices-fixtures";
+import { light, office } from "./settings-devices-fixtures";
 import {
   admin,
   button,
   choose,
   container,
-  devices,
   live,
-  pairing,
   requests,
   setDevices,
-  setPairing,
   show,
   type,
 } from "./settings-devices-harness";
+import {
+  addButton,
+  addedTv,
+  addRequests,
+  answerAdding,
+  answerRoute,
+  apple,
+  code,
+  dialog,
+  escape,
+  field,
+  found,
+  pendingReply,
+  pressAdd,
+  prompt,
+  question,
+  reached,
+  register,
+  segments,
+  stepLabel,
+  tv,
+  withFound,
+} from "./settings-found-devices-support";
 
 vi.mock("../src/core-fetch", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/core-fetch")>()),
@@ -35,102 +50,6 @@ vi.mock("../src/core-fetch", async (importOriginal) => ({
 
 // Settings → Devices' category pages list what was found on the home's
 // network of their kind, and add it in one dialog from Add to Done.
-
-const found = (key: string, extra: Partial<FoundDevice> = {}): FoundDevice => ({
-  driver: "sanctum.zigbee",
-  key,
-  name: key,
-  description: null,
-  type: "light",
-  asks: [],
-  later: [],
-  help: null,
-  refusals: {},
-  ...extra,
-});
-
-const question = (
-  id: string,
-  extra: Partial<DeviceQuestion> = {},
-): DeviceQuestion => ({
-  id,
-  label: "Encryption key",
-  kind: "secret",
-  help: "From its configuration.",
-  placeholder: null,
-  refusals: { wrongKey: "That key doesn't match." },
-  length: null,
-  lasts: null,
-  ...extra,
-});
-
-function withFound(...list: FoundDevice[]) {
-  setPairing({ ...pairing, found: list } satisfies PairingInfo);
-}
-
-function answerRoute(
-  route: string,
-  answer: (json: Record<string, unknown>) => unknown,
-) {
-  const base = vi.mocked(coreJson).getMockImplementation()!;
-  vi.mocked(coreJson).mockImplementation(async (path, init = {}) => {
-    if (path !== route) return base(path, init);
-    requests.push({ path, json: init.json });
-    return answer(init.json as Record<string, unknown>);
-  });
-}
-
-const answerAdding = (answer: (json: Record<string, unknown>) => unknown) =>
-  answerRoute("/api/devices/add", answer);
-
-const addRequests = () =>
-  requests.filter((each) => each.path === "/api/devices/add");
-
-function register(device: DeviceInfo) {
-  setDevices([...devices, device]);
-  return { added: device };
-}
-
-function pendingReply<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((done, fail) => {
-    resolve = done;
-    reject = fail;
-  });
-  return { promise, resolve, reject };
-}
-
-const dialog = () => document.querySelector<HTMLElement>("[role=dialog]");
-const field = () => dialog()!.querySelector<HTMLInputElement>("input")!;
-const stepLabel = () => dialog()!.querySelector(".sr-only[id]")?.textContent;
-const escape = (target: Element) =>
-  act(async () =>
-    target.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "Escape",
-        bubbles: true,
-        cancelable: true,
-      }),
-    ),
-  );
-const segments = () => [
-  ...document.querySelectorAll("[data-slot=step-segments] > span"),
-];
-const reached = () =>
-  document.querySelectorAll("[data-slot=step-segments] > [data-reached]")
-    .length;
-// Presses a found device's Add, and waits for the dialog to start adding
-// one that asks nothing first, which it does once it's there.
-async function pressAdd(name: string) {
-  await act(async () => addButton(name).click());
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
-}
-
-const addButton = (name: string) =>
-  container.querySelector<HTMLButtonElement>(
-    `button[aria-label^="Add ${name}"]`,
-  )!;
 
 describe("Devices found on a category's page", () => {
   it("lists those of its kind, quieter, and counts them on Devices", async () => {
@@ -159,12 +78,57 @@ describe("Devices found on a category's page", () => {
     expect(container.textContent).toContain("Unknown Devices1 found");
   });
 
+  it("says Not supported in place of Add for one its app can't add, and doesn't count it", async () => {
+    withFound(
+      found("kitchen-bulb"),
+      found("porch", {
+        description: "Old bulb",
+        refusals: { tooOld: "It's too old to add." },
+        refusal: "tooOld",
+      }),
+    );
+    await show(admin);
+
+    const unsupported = button("Not supported");
+    expect(unsupported.getAttribute("aria-disabled")).toBe("true");
+    // Which device, and why, in its app's words.
+    expect(unsupported.getAttribute("aria-label")).toBe(
+      "porch, Old bulb: It's too old to add.",
+    );
+    expect(addButton("porch")).toBeNull();
+    await act(async () => unsupported.click());
+    expect(dialog()).toBeNull();
+    expect(addRequests()).toEqual([]);
+
+    await show(admin, null);
+    expect(container.textContent).toContain("1 found · 1 device");
+  });
+
   it("shows only what was found on a page with nothing added", async () => {
     withFound(found("mystery", { type: null }));
     await show(admin, "unknown");
     expect(container.querySelector("h1")?.textContent).toBe("Unknown Devices");
     expect(container.textContent).toContain("mystery");
     expect(container.textContent).not.toContain("any more");
+  });
+
+  it("keeps a category that contains only an unsupported discovery", async () => {
+    withFound(
+      found("mystery", {
+        type: null,
+        refusals: { tooOld: "It's too old to add." },
+        refusal: "tooOld",
+      }),
+    );
+
+    await show(admin, null);
+    expect(container.textContent).toContain("Unknown Devices");
+    expect(container.textContent).not.toContain("0 found");
+
+    await show(admin, "unknown");
+    expect(button("Not supported").getAttribute("aria-disabled")).toBe("true");
+    expect(container.textContent).toContain("mystery");
+    expect(container.textContent).not.toContain("None found");
   });
 
   it("adds one that asks nothing from the press, then names it", async () => {
@@ -235,33 +199,6 @@ describe("Devices found on a category's page", () => {
     expect(dialog()!.querySelector("h2")?.textContent).toBe("Added to Lights");
     expect(stepLabel()).toBe("Step 2 of 2");
     expect(addRequests()).toHaveLength(1);
-  });
-
-  const apple = "sanctum.apple-home-devices";
-  const tv = found("Living Room", {
-    driver: apple,
-    type: "media-player",
-    description: "Apple TV 4K",
-    later: ["airplayCode", "companionCode"],
-    help: "Pairing takes two codes from the TV, one after the other.",
-  });
-  const addedTv = light("tv", tv.name, {
-    driver: apple,
-    type: "media-player",
-    capabilities: [],
-  });
-  const code = (id: string) =>
-    question(id, { label: "Code on the TV", kind: "code", length: 4 });
-  const prompt = (
-    attempt: unknown,
-    step: number,
-    ...asks: DeviceQuestion[]
-  ) => ({
-    attempt,
-    step,
-    asks,
-    withinMs: 180_000,
-    lastsMs: null,
   });
 
   it("sends both TV codes and advances through their planned steps", async () => {
@@ -355,45 +292,6 @@ describe("Devices found on a category's page", () => {
     expect(segments()).toHaveLength(3);
     expect(reached()).toBe(2);
   });
-
-  it.each([false, true])(
-    "handles a driver stopping during pairing (restarted: %s)",
-    async (restarted) => {
-      const driver = { ...zigbee, id: apple, name: "Apple Home Devices" };
-      const open = vi.fn();
-      withFound(tv);
-      answerAdding((json) =>
-        json.step === undefined
-          ? prompt(json.attempt, 1, code("airplayCode"))
-          : { ended: "stopped" },
-      );
-      await show(admin, "media", open, [driver]);
-      await pressAdd(tv.name);
-      await show(admin, "media", open, [{ ...driver, state: "off" }]);
-      await type(field(), "1234");
-      await act(async () => button("Continue").click());
-
-      expect(button("Add again")).toBeUndefined();
-      expect(dialog()!.textContent).toContain(
-        "Apple Home Devices stopped, so adding stopped.",
-      );
-      const openApp = button("Open Apple Home Devices");
-      expect(openApp).toBeDefined();
-      if (restarted) {
-        await show(admin, "media", open, [driver]);
-        expect(button("Open Apple Home Devices")).toBeUndefined();
-        await act(async () => button("Add again").click());
-        expect(dialog()!.textContent).toContain("Code on the TV");
-        expect(addRequests()).toHaveLength(3);
-        expect(open).not.toHaveBeenCalled();
-      } else {
-        await act(async () => openApp.click());
-        expect(dialog()).toBeNull();
-        expect(open).toHaveBeenCalledWith(appSettingsPage, { id: apple });
-        expect(addRequests()).toHaveLength(2);
-      }
-    },
-  );
 
   it.each(["Cancel", "Escape"])(
     "%s waits for the core to cancel pairing",

@@ -110,7 +110,9 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
     await tv?.stop();
   }
 
-  // Every box Add devices lists: those seen that the home hasn't added.
+  // Every box Add devices lists: those seen that the home hasn't added. A
+  // HomePod is listed as one it can't add, as it has no screen to show a
+  // code on.
   async function listFound() {
     if (stopped) return;
     const found: FoundReport[] = [];
@@ -121,6 +123,7 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
         name: box.name,
         description: modelName(box.model),
         type: "media-player",
+        refusal: box.kind === "homepod" ? "homePod" : null,
       });
     }
     await ctx.devices.found(found.slice(0, 64)).catch((error: unknown) => {

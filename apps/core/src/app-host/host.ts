@@ -126,6 +126,7 @@ export function createAppHost(options: {
   onSettings?: (appId: string, settings: AppSettings) => void;
   // An app's grants changed, or it stopped: as clients list it now.
   onApp?: (app: AppInfo) => void;
+  onRemoved?: () => void;
   // The language clients get apps' words in.
   language: () => Language;
   net: NetFetch;
@@ -515,6 +516,7 @@ export function createAppHost(options: {
         throw new ActionCallError("forbidden");
       }
       installed.delete(appId);
+      if (entry) options.onRemoved?.();
       kept.delete(appId);
       options.blobs.removeApp(appId);
       const ended = entry && supervisor.end(entry);

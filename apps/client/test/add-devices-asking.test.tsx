@@ -49,6 +49,7 @@ const tv: FoundDevice = {
   type: null,
   asks: [],
   later: [],
+  refusal: null,
   help: null,
   refusals: {},
 };
@@ -152,6 +153,38 @@ describe("Add devices, adding a device that asks once started", () => {
     await act(async () => answer({ added: light("tv", "Living Room") }));
 
     expect(page().querySelector('[aria-label="Added"]')).not.toBeNull();
+  });
+
+  it("keeps a stopped driver's pairing failure and moves focus to its card", async () => {
+    core.answers.tv = () => asking(1, [first]);
+    await addTv();
+    const { attempt } = core.requests.at(-1)!.json as { attempt: string };
+
+    core.adding = { ...core.adding, found: [] };
+    await act(async () =>
+      live.publish({ type: "pairing", pairing: core.adding }),
+    );
+    const codeField = field();
+    const card = codeField.closest("li");
+    codeField.focus();
+    expect(document.activeElement).toBe(codeField);
+    await act(async () =>
+      live.publish({ type: "attempt.ended", attempt, ended: "stopped" }),
+    );
+
+    expect(field()).toBeNull();
+    expect(document.activeElement).toBe(card);
+    expect(named("Add Living Room")).toBeNull();
+    expect(problemLines(page().querySelector("[role=alert]"))).toEqual([
+      "Couldn't add Living Room",
+      expect.stringContaining("Example stopped"),
+    ]);
+    expect(document.querySelector("[role=dialog]")!.textContent).not.toContain(
+      "None found",
+    );
+
+    await act(async () => named("Back to Add devices").click());
+    expect(page().textContent).not.toContain("Devices found");
   });
 
   it("counts a code's time down and asks for a new one once it's up", async () => {

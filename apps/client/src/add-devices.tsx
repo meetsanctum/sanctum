@@ -31,6 +31,7 @@ import { productName } from "./brand";
 import { CoreError, coreJson } from "./core-fetch";
 import { problemReason, updateDevice } from "./device-parts";
 import { EditDevice, type Editing } from "./edit-device";
+import { canAdd } from "./found-devices";
 import type { InstalledAppsStatus } from "./installed-apps";
 import { Overlay } from "./overlay";
 import { useOverlayHost } from "./overlay-host";
@@ -139,9 +140,10 @@ export function AddDevices(props: {
   // and those added here, which stay to be named and placed.
   const [shown, setShown] = useState<FoundDevice[]>([]);
   const [added, setAdded] = useState<Record<string, DeviceInfo>>({});
-  const [pendingAdds, setPendingAdds] = useState<ReadonlySet<string>>(
-    new Set(),
-  );
+  const [addStates, setAddStates] = useState<
+    ReadonlyMap<string, "working" | "stopped">
+  >(new Map());
+  const hasPendingAdds = [...addStates.values()].includes("working");
   const saveAttempts = useRef(new Map<string, symbol>());
   // Rooms made here, until the home's rooms say so too.
   const [madeRooms, setMadeRooms] = useState<Room[]>([]);
@@ -273,6 +275,12 @@ export function AddDevices(props: {
     if (isDismissing.current) return;
     setProblem(undefined);
     if (page.kind !== "join" || !needsClose.current) {
+      if (page.kind === "found") {
+        setAddStates(
+          (before) =>
+            new Map([...before].filter(([, state]) => state === "working")),
+        );
+      }
       setPage({ kind: "choose" });
       return;
     }
@@ -347,7 +355,7 @@ export function AddDevices(props: {
     setPairing(undefined);
     setShown([]);
     setAdded({});
-    setPendingAdds(new Set());
+    setAddStates(new Map());
     return () => {
       session.current += 1;
       if (needsClose.current) void close().catch(() => undefined);
@@ -395,28 +403,45 @@ export function AddDevices(props: {
     });
   }, [props.open, props.live, receivePairing]);
 
-  // Found devices keep their place: one that goes is dropped, unless it was
-  // added here or its Add is still waiting, and one that comes goes last.
+  // Found devices keep their place, including a device whose driver stopped
+  // while adding it. Its failure stays on this page even if discovery drops it.
   const found = pairing?.found ?? props.adding?.found;
+  const previouslyFound = useRef<ReadonlySet<string>>(new Set());
   useEffect(() => {
     if (!props.open) return;
+    const now = new Map((found ?? []).map((each) => [foundKey(each), each]));
+    const restored = [...now.keys()].filter(
+      (key) => !previouslyFound.current.has(key),
+    );
+    previouslyFound.current = new Set(now.keys());
+    if (restored.length > 0) {
+      setAddStates((before) => {
+        const stopped = restored.filter((key) => before.get(key) === "stopped");
+        if (stopped.length === 0) return before;
+        const next = new Map(before);
+        for (const key of stopped) next.delete(key);
+        return next;
+      });
+    }
     setShown((before) => {
-      const now = new Map((found ?? []).map((each) => [foundKey(each), each]));
       const known = new Set(before.map(foundKey));
       return [
         ...before.flatMap((each) => {
           const key = foundKey(each);
           const current = now.get(key);
+          const state = addStates.get(key);
           return current
             ? [current]
-            : Object.hasOwn(added, key) || pendingAdds.has(key)
+            : Object.hasOwn(added, key) ||
+                state === "working" ||
+                (page.kind === "found" && state === "stopped")
               ? [each]
               : [];
         }),
         ...(found ?? []).filter((each) => !known.has(foundKey(each))),
       ];
     });
-  }, [props.open, found, added, pendingAdds]);
+  }, [props.open, found, added, addStates, page.kind]);
 
   const until = pairing?.until ?? null;
   useEffect(() => {
@@ -441,8 +466,15 @@ export function AddDevices(props: {
   const drivers = pairing?.drivers ?? props.adding?.drivers ?? [];
   const finders = pairing?.finders ?? props.adding?.finders ?? [];
   const ways: Way[] = [];
+  // What can be added is counted; one its app can't add is only shown.
+  const isMissingAfterStop = (key: string) =>
+    addStates.get(key) === "stopped" &&
+    !found?.some((each) => foundKey(each) === key);
+  const addable = shown.filter(
+    (each) => canAdd(each) && !isMissingAfterStop(foundKey(each)),
+  ).length;
   if (finders.length > 0 || shown.length > 0) {
-    ways.push({ kind: "found", count: shown.length });
+    ways.push({ kind: "found", count: addable, listed: shown.length });
   }
   for (const driver of drivers) {
     ways.push({
@@ -538,7 +570,7 @@ export function AddDevices(props: {
   // device finishes joining. Failed joins call for another try.
   const isDonePrimary =
     page.kind === "found"
-      ? Object.keys(added).length > 0 && pendingAdds.size === 0
+      ? Object.keys(added).length > 0 && !hasPendingAdds
       : joinedHere.some((device) =>
           joining.kind === "closed"
             ? device.stage !== "failed"
@@ -582,9 +614,11 @@ export function AddDevices(props: {
       title={title}
       subtitle={
         page.kind === "found"
-          ? shown.length > 0
-            ? `${shown.length} found`
-            : "None found"
+          ? addable > 0
+            ? `${addable} found`
+            : shown.length > 0
+              ? undefined
+              : "None found"
           : undefined
       }
       footer={
@@ -625,7 +659,7 @@ export function AddDevices(props: {
               onOpenApps={props.onOpenApps && (() => void openApps())}
             />
           )}
-          {(page.kind === "found" || pendingAdds.size > 0) && (
+          {(page.kind === "found" || hasPendingAdds) && (
             // Keep pending adds alive across Back, so returning cannot add
             // twice and their results still become cards to name and place.
             <div
@@ -634,13 +668,16 @@ export function AddDevices(props: {
             >
               <FoundPage
                 shown={shown}
+                live={props.live}
                 added={added}
                 devices={props.devices}
                 appName={appName}
-                onWorkingChange={(key, isWorking) =>
-                  setPendingAdds((before) => {
-                    const next = new Set(before);
-                    if (isWorking) next.add(key);
+                isMissingAfterStop={isMissingAfterStop}
+                onAddStateChange={(key, state) =>
+                  setAddStates((before) => {
+                    if (before.get(key) === state) return before;
+                    const next = new Map(before);
+                    if (state) next.set(key, state);
                     else next.delete(key);
                     return next;
                   })
