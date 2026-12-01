@@ -1,4 +1,4 @@
-import { Button, type LucideIcon } from "@meetsanctum/ui-sdk";
+import type { LucideIcon } from "@meetsanctum/ui-sdk";
 import { memo } from "react";
 
 import { sameData } from "./same-data";
@@ -87,12 +87,11 @@ export type StatusTile = {
 
 export function StatusTileButton({ tile }: { tile: StatusTile }) {
   return (
-    <Button
+    <button
       type="button"
-      variant="status"
-      size="status"
       aria-label={tile.label}
       onClick={tile.open}
+      className={`${statusTile} outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50`}
     >
       <StatusTileWords
         icon={tile.icon}
@@ -100,6 +99,6 @@ export function StatusTileButton({ tile }: { tile: StatusTile }) {
         title={tile.title}
         value={tile.value}
       />
-    </Button>
+    </button>
   );
 }

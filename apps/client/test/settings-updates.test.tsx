@@ -297,7 +297,6 @@ it.each([true, false])(
       'button[aria-label="Apps, updating 1 of 2"]',
     )!;
     expect(tile).not.toBeNull();
-    expect(tile.dataset.slot).toBe("button");
     await act(async () => {
       tile.click();
       await new Promise((resolve) => setTimeout(resolve, 10));

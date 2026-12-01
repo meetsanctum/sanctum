@@ -108,9 +108,6 @@ const buttonVariants = cva(
         // A choice whose way isn't there now, as one never set up: no
         // lighter under the pointer, and nothing moves when it's pressed.
         "choice-unavailable": `${choiceGlass} bg-white/5 from-white/5 to-white/5`,
-        // A status tile on the dashboard keeps its glass when pressed.
-        status:
-          "frosted border-0 bg-(--tile) bg-clip-border text-(--tile-ink) transition-none motion-safe:active:not-aria-[haspopup]:translate-y-0",
       },
       size: {
         // Words, with or without an icon, such as Done.
@@ -176,8 +173,6 @@ const buttonVariants = cva(
         // A card of its own, its words centred over what it leads to.
         choice:
           "h-auto min-h-77 w-full flex-col justify-start gap-0 rounded-lg px-5.5 pt-8 pb-5.5 text-center font-normal whitespace-normal",
-        status:
-          "flex h-(--cell) w-max min-w-[calc(var(--cell)*2+var(--cell-gap))] justify-start gap-2.5 rounded-lg px-3.5 py-3 text-left max-sm:min-w-[calc(50%-var(--cell-gap)/2)]",
       },
     },
     defaultVariants: {

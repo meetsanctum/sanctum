@@ -18,7 +18,9 @@ const waitingEveryMs = 2_000;
 
 export type InstalledAppsStatus = "loading" | "loaded" | "failed";
 
-// What a cached app shows until the core reports its state.
+// What a listed app shows until the core reports its state: one off or
+// paused stays so, and any other starts again, as it does when the core
+// starts, quietly, or after an update, as restarting after it.
 function starting(app: AppInfo, afterUpdate: boolean): AppInfo {
   if (app.state === "off" || app.state === "paused") return app;
   return {
@@ -26,8 +28,8 @@ function starting(app: AppInfo, afterUpdate: boolean): AppInfo {
     state: "starting",
     run: {
       since: app.run?.since ?? new Date(0).toISOString(),
+      isFirstStart: true,
       ...(afterUpdate && {
-        isFirstStart: true,
         update: { stage: "updating", from: app.version, to: app.version },
       }),
     },
