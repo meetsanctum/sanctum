@@ -1,8 +1,6 @@
 // The shapes of Auth's routes and its live-update handshake, as the core
 // serves them and the apps call them. Dates travel as ISO strings.
 
-import type { Language } from "@meetsanctum/app-sdk/languages";
-
 export const platforms = [
   "macos",
   "windows",
@@ -99,7 +97,7 @@ export type AddPerson = {
   avatar?: string | null;
 };
 export type ChangePerson = { id: string } & Partial<
-  AddPerson & { language: Language | null }
+  AddPerson & { language: string | null }
 >;
 export type RemovePerson = { id: string };
 
@@ -169,12 +167,7 @@ export type SignedIn = {
   person: PersonInfo;
 };
 
-export type Me = {
-  client: ClientInfo;
-  person: PersonInfo | null;
-  /** The language the core serves this client in. Older cores omit it. */
-  language?: Language;
-};
+export type Me = { client: ClientInfo; person: PersonInfo | null };
 
 // Pairing a shared device: it asks for a request and polls with its device
 // secret, while someone types its display code on another of the home's

@@ -1,4 +1,4 @@
-import type { Language, TemperatureUnit } from "@meetsanctum/app-sdk";
+import type { TemperatureUnit } from "@meetsanctum/app-sdk";
 import type { HourCycle } from "@meetsanctum/app-sdk/clock";
 import type { LiveFeed } from "@meetsanctum/ui-sdk";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
@@ -24,7 +24,6 @@ export type DevicesSummary = {
   temperatureUnit: TemperatureUnit | undefined;
   timeZone: string | undefined;
   hourCycle: HourCycle | undefined;
-  homeLanguage: Language | undefined;
   fail: Devices["fail"];
   /** Hands up what each app that isn't running is doing, for its devices. */
   showAppWords: Devices["showAppWords"];
@@ -40,7 +39,6 @@ export function HomeDevicesProvider(props: {
   const temperatureUnit = devices.places?.home.temperatureUnit;
   const timeZone = devices.places?.home.timeZone;
   const hourCycle = devices.places?.home.hourCycle;
-  const homeLanguage = devices.places?.home.language;
   const summary = useMemo(
     () => ({
       loaded,
@@ -48,20 +46,10 @@ export function HomeDevicesProvider(props: {
       temperatureUnit,
       timeZone,
       hourCycle,
-      homeLanguage,
       fail,
       showAppWords,
     }),
-    [
-      loaded,
-      none,
-      temperatureUnit,
-      timeZone,
-      hourCycle,
-      homeLanguage,
-      fail,
-      showAppWords,
-    ],
+    [loaded, none, temperatureUnit, timeZone, hourCycle, fail, showAppWords],
   );
   return (
     <SummaryContext.Provider value={summary}>

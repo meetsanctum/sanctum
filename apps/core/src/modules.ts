@@ -200,6 +200,7 @@ export async function createModules(
   const {
     home: screenLanguage,
     of: languageOf,
+    typed: typedLanguage,
     forget,
   } = createScreenLanguages({
     enabled: options.screenLanguage,
@@ -807,6 +808,7 @@ export async function createModules(
     // core (core.ts); none under a manager that can't look.
     discovery: sightings,
     languageOf,
+    typedLanguage,
     startSpeech,
     ...shutdown,
   };

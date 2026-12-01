@@ -707,9 +707,6 @@ importers:
 
   packages/auth-protocol:
     dependencies:
-      '@meetsanctum/app-sdk':
-        specifier: workspace:*
-        version: link:../app-sdk
       '@noble/hashes':
         specifier: 1.8.0
         version: 1.8.0

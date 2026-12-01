@@ -102,9 +102,7 @@ const appParams = z.object({ appId: z.string().min(1).max(128) });
 
 // The core picks its language from who asked, so a client never asks for
 // one the Assistant has no words for.
-const askBody = assistantPromptSchema
-  .pick({ text: true, language: true })
-  .partial({ language: true });
+const askBody = assistantPromptSchema.pick({ text: true });
 const params = appParams.extend({ actionId: z.string().min(1).max(128) });
 const turnOff = z.strictObject({ off: z.boolean() });
 const confirmedId = z.string().min(1).max(64);
@@ -139,8 +137,9 @@ export function registerAppRoutes(
     offers: HardwareOffers;
     gate: Gate;
     authenticate: Auth["authenticate"];
-    // The home's speech language, used when a typed request names none.
-    language: () => Language;
+    // The language a typed request is in: the speech language of the
+    // person who typed it, or of the home on a shared device.
+    language: (principal: Principal) => Language;
     // The language a client gets apps' words in.
     screenLanguage: (principal: Principal | null) => Language;
     startedAfterUpdate: boolean;
@@ -281,7 +280,7 @@ export function registerAppRoutes(
       who: { personId: principal.person?.id, clientId: principal.client.id },
       asked: {
         text: parsed.data.text,
-        language: parsed.data.language ?? options.language(),
+        language: options.language(principal),
         room: null,
         from: { kind: "client", name: principal.client.name },
       },

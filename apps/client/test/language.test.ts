@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   chooseLanguage,
-  followClientLanguage,
   followLanguage,
   ScreenLanguage,
   showsPseudoLanguage,
@@ -18,15 +17,7 @@ function windowAt(
   options: { search?: string; languages?: string[]; kept?: string } = {},
 ) {
   const store = new Map<string, string>();
-  if (options.kept) {
-    store.set(
-      "sanctum.language",
-      JSON.stringify({
-        client: JSON.stringify(["home", "personal"]),
-        language: options.kept,
-      }),
-    );
-  }
+  if (options.kept) store.set("sanctum.language", options.kept);
   return {
     location: { search: options.search ?? "" },
     navigator: { languages: options.languages ?? ["en-GB"] },
@@ -42,13 +33,6 @@ function windowAt(
 const Selection = () => useLanguage();
 const words = { en: { title: "Lights" } };
 const Copy = () => useWords(words).words.title;
-function signIn(client = "personal") {
-  let stop!: () => void;
-  act(() => {
-    stop = followClientLanguage("home", client);
-  });
-  return () => act(stop);
-}
 
 describe("the selected screen language", () => {
   let container: HTMLDivElement;
@@ -84,7 +68,6 @@ describe("the selected screen language", () => {
 
   it("selects English in production despite the query, home and device", () => {
     start(windowAt({ search: "?language=de", languages: ["de-CH"] }), false);
-    signIn();
     act(() => chooseLanguage("de"));
     expect(container.textContent).toBe("en");
   });
@@ -92,30 +75,20 @@ describe("the selected screen language", () => {
   it("follows the device until the core says its language, then that", () => {
     const at = windowAt({ languages: ["fr-FR", "de-CH"] });
     start(at);
-    signIn();
     // French isn't one of Sanctum's languages; German is.
     expect(container.textContent).toBe("de");
     act(() => chooseLanguage("en"));
     expect(container.textContent).toBe("en");
-    expect(JSON.parse(at.store.get("sanctum.language")!)).toMatchObject({
-      language: "en",
-    });
+    expect(at.store.get("sanctum.language")).toBe("en");
   });
 
-  it("remembers the core's language only for the same signed-in client", () => {
+  it("starts in the language the core last said to this device", () => {
     start(windowAt({ kept: "de", languages: ["en-US"] }));
-    expect(container.textContent).toBe("en");
-    const signOut = signIn();
     expect(container.textContent).toBe("de");
-    signOut();
-    expect(container.textContent).toBe("en");
-    signIn("shared");
-    expect(container.textContent).toBe("en");
   });
 
   it("uses the query for language selection and keeps the English document marked English", () => {
     start(windowAt({ search: "?language=de" }));
-    signIn();
     act(() => chooseLanguage("en"));
     expect(container.textContent).toBe("de");
     expect(html.lang).toBe("en");
@@ -131,7 +104,6 @@ describe("the selected screen language", () => {
       true,
       Copy,
     );
-    signIn();
     act(() => chooseLanguage("de"));
     expect(showsPseudoLanguage()).toBe(true);
     expect(container.textContent).toBe("[Łîğĥţš··]");
@@ -139,7 +111,6 @@ describe("the selected screen language", () => {
 
   it("ignores a language Sanctum doesn't know", () => {
     start(windowAt({ search: "?language=xx", kept: "xx", languages: ["xx"] }));
-    signIn();
     expect(container.textContent).toBe("en");
   });
 });

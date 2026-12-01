@@ -92,38 +92,6 @@ function visibility() {
   };
 }
 
-it("reads the screen language over HTTP while live updates are unavailable", async () => {
-  const original = mockCoreJson.getMockImplementation()!;
-  let language = "de";
-  mockCoreJson.mockImplementation((path, init) =>
-    path === "/api/auth/me"
-      ? Promise.resolve({
-          client: { id: host.clientId },
-          person: null,
-          language,
-        })
-      : original(path, init),
-  );
-  const stop = followLanguage(window, true);
-  function Selection() {
-    return <output data-language={useLanguage()} />;
-  }
-  const selected = () =>
-    container
-      .querySelector("output[data-language]")
-      ?.getAttribute("data-language");
-  try {
-    await remountHome(<Selection />);
-    expect(selected()).toBe("de");
-
-    language = "en";
-    await refresh();
-    expect(selected()).toBe("en");
-  } finally {
-    stop();
-  }
-});
-
 it.each(["focus", "visibility"] as const)(
   "refreshes once when %s is the first event on return",
   async (first) => {

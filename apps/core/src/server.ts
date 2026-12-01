@@ -1,5 +1,4 @@
 import cors from "@fastify/cors";
-import { speechLanguage } from "@meetsanctum/app-sdk";
 import Fastify, {
   type FastifyError,
   type FastifyInstance,
@@ -51,6 +50,7 @@ export function createServer(
     | "system"
     | "places"
     | "languageOf"
+    | "typedLanguage"
     | "dashboards"
     | "pins"
     | "devices"
@@ -243,7 +243,7 @@ export function createServer(
         offers: options.hardwareOffers,
         gate,
         authenticate: auth.authenticate,
-        language: () => speechLanguage(places.language()),
+        language: options.typedLanguage,
         screenLanguage: options.languageOf,
         startedAfterUpdate: options.startedAfterUpdate,
       });
