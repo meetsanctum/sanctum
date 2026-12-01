@@ -20,6 +20,14 @@ import { synthesize, type SpeechAudio } from "./wyoming.js";
 // Piper runs when the home can use announcements or spoken replies.
 
 type KeptPhrase = { language: SpeechLanguage; text: string };
+type PiperEndpoint = NonNullable<ReturnType<typeof endpointOf>>;
+
+type Warmup = {
+  controller: AbortController;
+  readyVoices: Map<SpeechLanguage, PiperEndpoint>;
+  keeping: boolean;
+  keepRequested: boolean;
+};
 
 /** The service the manager runs for it. */
 export const speechService = "piper";
@@ -113,10 +121,7 @@ export function createSpeech(options: {
   let replying = 0;
   let desired: boolean | null = null;
   let changing: AbortController | null = null;
-  let warming: AbortController | null = null;
-  // Set once the warmup has loaded every voice, until the service changes.
-  let warmed = false;
-  let keeping: AbortController | null = null;
+  let warming: Warmup | null = null;
   let address: {
     value: NonNullable<ReturnType<typeof speakerNetwork>>;
     at: number;
@@ -157,7 +162,8 @@ export function createSpeech(options: {
   // the manager has only just started has an address before it listens,
   // and fetches its own default voice first, so a voice that fails is tried
   // again until the service has had its time to start.
-  async function warm(signal: AbortSignal) {
+  async function warm(warmup: Warmup) {
+    const { signal } = warmup.controller;
     const until = now() + startingForMs;
     const failed = new Map<SpeechLanguage, unknown>(
       speechLanguages.map((language) => [language, undefined]),
@@ -178,24 +184,17 @@ export function createSpeech(options: {
             });
             // Only the voice's loading counts, not what it says.
             while (!(await spoken.next()).done);
-            for (const phrase of keptPhrases()) {
-              if (phrase.language !== language || signal.aborted) continue;
-              // Saying it keeps it.
-              const saying = said(at, phrase.text, language, signal);
-              while (!(await saying.next()).done);
-            }
-            failed.delete(language);
           } catch (error) {
             if (signal.aborted) return;
             failed.set(language, error);
+            continue;
           }
+          if (signal.aborted) return;
+          failed.delete(language);
+          warmup.readyVoices.set(language, at);
+          await keepMissing(warmup);
         }
-        if (failed.size === 0) {
-          warmed = true;
-          // Phrases that arrived while the warmup ran, after their voice.
-          await keepMissing(signal);
-          return;
-        }
+        if (failed.size === 0 || signal.aborted) return;
       }
       await pause(startingEveryMs, signal);
     }
@@ -209,24 +208,43 @@ export function createSpeech(options: {
     }
   }
 
-  // Says the kept phrases Piper hasn't said yet, such as those of an
-  // Assistant that started after the warmup, so their first saying is no
-  // wait either.
-  async function keepMissing(signal: AbortSignal) {
-    const at = await endpoint();
-    if (!at || signal.aborted) return;
-    for (const { language, text } of keptPhrases()) {
-      if (signal.aborted) return;
-      if (keptSpeech.has(keyOf(language, text))) continue;
-      const saying = said(at, text, language, signal);
-      while (!(await saying.next()).done);
+  // Both a newly loaded voice and an app change can bring phrases to keep.
+  // Let the current pass finish before looking again so a phrase in flight
+  // is only asked for once.
+  async function keepMissing(warmup: Warmup) {
+    const { signal } = warmup.controller;
+    if (signal.aborted || warmup.readyVoices.size === 0) return;
+    warmup.keepRequested = true;
+    if (warmup.keeping) return;
+    warmup.keeping = true;
+    try {
+      do {
+        warmup.keepRequested = false;
+        for (const { language, text } of keptPhrases()) {
+          if (signal.aborted) return;
+          const at = warmup.readyVoices.get(language);
+          if (!at) continue;
+          const key = keyOf(language, text);
+          if (keptSpeech.has(key) || !isKept(key)) continue;
+          try {
+            const saying = said(at, text, language, signal);
+            while (!(await saying.next()).done);
+          } catch (error) {
+            if (signal.aborted) return;
+            options.log(
+              `Speech couldn't keep a phrase ready: ${String(error)}`,
+            );
+          }
+        }
+      } while (!signal.aborted && warmup.keepRequested);
+    } finally {
+      warmup.keeping = false;
     }
   }
 
-  function stopKeeping() {
-    warmed = false;
-    keeping?.abort();
-    keeping = null;
+  function stopWarmup() {
+    warming?.controller.abort();
+    warming = null;
   }
 
   // Only one manager write at a time. A setting change cancels retries
@@ -247,9 +265,15 @@ export function createSpeech(options: {
           });
         }
         if (running && !change.signal.aborted && want) {
-          warming = new AbortController();
-          const signal = warming.signal;
-          void warm(signal).catch((error: unknown) => {
+          const controller = new AbortController();
+          warming = {
+            controller,
+            readyVoices: new Map(),
+            keeping: false,
+            keepRequested: false,
+          };
+          const { signal } = controller;
+          void warm(warming).catch((error: unknown) => {
             if (!signal.aborted)
               options.log(`Speech warmup failed: ${String(error)}`);
           });
@@ -277,9 +301,7 @@ export function createSpeech(options: {
         replying > 0);
     if (want === desired) return;
     desired = want;
-    warming?.abort();
-    warming = null;
-    stopKeeping();
+    stopWarmup();
     if (changing) changing.abort();
     else void applyServiceState();
   }
@@ -418,7 +440,7 @@ export function createSpeech(options: {
   // ready, such as "One moment", so a reply that's always the same needs no
   // wait for Piper.
   function said(
-    at: NonNullable<Awaited<ReturnType<typeof endpoint>>>,
+    at: PiperEndpoint,
     text: string,
     language: SpeechLanguage,
     signal: AbortSignal,
@@ -466,8 +488,8 @@ export function createSpeech(options: {
   }
 
   return {
-    // Forgets the phrases no longer kept and, once the voices are loaded,
-    // says the new ones.
+    // Forgets the phrases no longer kept and says the new ones in the
+    // voices that have loaded.
     keptPhrasesChanged() {
       const keys = new Set(
         keptPhrases().map(({ language, text }) => keyOf(language, text)),
@@ -475,12 +497,10 @@ export function createSpeech(options: {
       for (const key of keptSpeech.keys()) {
         if (!keys.has(key)) keptSpeech.delete(key);
       }
-      if (!running || !warmed) return;
-      keeping?.abort();
-      const controller = new AbortController();
-      keeping = controller;
-      void keepMissing(controller.signal).catch((error: unknown) => {
-        if (!controller.signal.aborted)
+      if (!warming) return;
+      const { signal } = warming.controller;
+      void keepMissing(warming).catch((error: unknown) => {
+        if (!signal.aborted)
           options.log(`Speech couldn't keep a phrase ready: ${String(error)}`);
       });
     },
@@ -657,9 +677,7 @@ export function createSpeech(options: {
       running = false;
       desired = null;
       changing?.abort();
-      warming?.abort();
-      warming = null;
-      stopKeeping();
+      stopWarmup();
     },
   };
 }

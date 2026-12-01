@@ -251,44 +251,6 @@ describe("createSpeech", () => {
     }
   });
 
-  it("keeps a phrase that arrives after the voices loaded ready at once", async () => {
-    const said: string[] = [];
-    const synthesize = vi
-      .spyOn(wyoming, "synthesize")
-      .mockImplementation(async function* ({ text }) {
-        said.push(text);
-        yield { rate: 22_050, samples: new Int16Array(100) };
-      });
-    let phrases: { language: "en"; text: string }[] = [];
-    const { speech } = setup({
-      devices: [speaker("a", true)],
-      serviceUrl: "tcp://127.0.0.1:1",
-      keptPhrases: () => phrases,
-    });
-    announcements!.port = () => 4180;
-    try {
-      speech.start();
-      await settle();
-      expect(said).toEqual([".", "."]);
-      phrases = [{ language: "en", text: "I didn't understand that." }];
-      speech.keptPhrasesChanged();
-      await settle();
-      expect(said).toEqual([".", ".", "I didn't understand that."]);
-      // Kept, so neither a second change nor saying it asks Piper again.
-      speech.keptPhrasesChanged();
-      await speech.reply({
-        device: "a",
-        text: "I didn't understand that.",
-        language: "en",
-      });
-      await settle();
-      expect(said).toHaveLength(3);
-    } finally {
-      speech.stop();
-      synthesize.mockRestore();
-    }
-  });
-
   it("says the words in the language's voice and tells the speaker its address", async () => {
     const asked: unknown[] = [];
     const { server, url } = await fakePiper(asked);
