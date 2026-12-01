@@ -235,7 +235,10 @@ export function createAppUpdates(options: {
   function begin(app: string, request: UpdateRequest): Promise<AppUpdateEntry> {
     // An undo can be queued before its journal entry says undoing.
     const restoring = undoing.get(app);
-    if (restoring) return restoring.then(() => begin(app, request));
+    if (restoring) {
+      const next = () => begin(app, request);
+      return restoring.then(next, next);
+    }
     const current = state.updates[app];
     const pending = beginning.get(app);
     if (

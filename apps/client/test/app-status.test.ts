@@ -43,7 +43,7 @@ describe("an app's status", () => {
       tone: "quiet",
       word: "Waiting",
       brief: "restarting",
-      reason: "Waiting to restart",
+      reason: "Restart queued",
     });
     expect(appStatus(app("starting", { since, update }))).toEqual({
       tone: "underWay",
@@ -63,7 +63,7 @@ describe("an app's status", () => {
     expect(appStatus(waiting)).toMatchObject({
       word: "Waiting",
       brief: "updating",
-      reason: "Waiting to update to 0.5.1",
+      reason: "Update to 0.5.1 queued",
     });
     expect(
       appStatus(app("starting", { since, update }, "0.5.1")),

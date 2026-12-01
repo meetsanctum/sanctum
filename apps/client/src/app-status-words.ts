@@ -8,7 +8,6 @@ import {
   lowerFirst,
   needsWords,
   stateShort,
-  updateTurnWords,
   waitingWords,
   whyItStopped,
   wentBackWords,
@@ -65,7 +64,9 @@ export function appStatus(app: AppInfo): AppStatus {
         word: "Waiting",
         brief,
         reason: isWaitingForUpdateTurn(app)
-          ? updateTurnWords(update)
+          ? restarts
+            ? "Restart queued"
+            : `Update to ${update.to} queued`
           : waitingWords(app),
       };
     }

@@ -380,6 +380,40 @@ describe("Add devices, choosing what to add", () => {
     expect(radio.hasAttribute("aria-disabled")).toBe(false);
   });
 
+  it("drops a dimmed radio when pairing never lists it after the app starts", async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const draw = (state: AppInfo["state"]) =>
+      act(async () =>
+        root.render(
+          <AddDevices
+            open
+            onOpenChange={() => undefined}
+            devices={core.devices}
+            rooms={[office]}
+            apps={[{ ...zigbee, adds: { joins: true }, state }, example]}
+            adding={{ ...core.adding, drivers: [] }}
+            live={live}
+            onChanged={() => {}}
+          />,
+        ),
+      );
+
+    await draw("restarting");
+    await act(async () => vi.advanceTimersByTime(1_000));
+    expect(page().textContent).toContain("Zigbee");
+
+    await draw("running");
+    expect(page().textContent).toContain("Waiting for radios to be ready.");
+    expect(page().textContent).toContain("Zigbee");
+
+    await act(async () => vi.advanceTimersByTime(500));
+    await draw("running");
+    await act(async () => vi.advanceTimersByTime(500));
+    expect(page().textContent).not.toContain("Zigbee");
+    expect(page().textContent).not.toContain("Waiting for radios to be ready.");
+  });
+
   it("offers a radio once its app starts letting devices join", async () => {
     core.adding = { ...core.adding, drivers: [] };
     await show();

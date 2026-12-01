@@ -6,7 +6,7 @@ import {
 import { Button, buttonVariants } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import { Radio, Wifi } from "lucide-react";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useReducer, useRef, type ReactNode } from "react";
 
 import { offerFoundWords } from "./add-devices-offer";
 import {
@@ -317,7 +317,7 @@ export function awayWays(
   drivers: readonly string[],
   finders: readonly string[],
   notSetUp: readonly ServiceNotSetUp[],
-  previousRadios?: ReadonlyMap<string, string>,
+  previousRadios?: ReadonlySet<string>,
 ) {
   const away = apps.filter((app) => isAway(app, notSetUp));
   const finding = away.filter(
@@ -326,19 +326,15 @@ export function awayWays(
   type Radio = Extract<Way, { kind: "away"; finds: false }>;
   const joining = apps.flatMap((app) => {
     if (!app.adds?.joins || drivers.includes(app.id)) return [];
-    const word =
-      app.state === "running"
-        ? previousRadios?.get(app.id)
-        : away.includes(app)
-          ? appBriefWord(appStatus(app).brief)
-          : undefined;
-    if (!word) return [];
+    const waitingForPairing =
+      app.state === "running" && previousRadios?.has(app.id);
+    if (!waitingForPairing && !away.includes(app)) return [];
     const way: Radio = {
       kind: "away",
       finds: false,
       driver: app.id,
       name: app.name,
-      word,
+      word: waitingForPairing ? "Waiting" : appBriefWord(appStatus(app).brief),
     };
     return [{ app, way }];
   });
@@ -360,6 +356,8 @@ export function awayWays(
   };
 }
 
+const radioGraceMs = 1_000;
+
 export function useAwayWays(
   open: boolean,
   apps: readonly AppInfo[],
@@ -367,21 +365,49 @@ export function useAwayWays(
   finders: readonly string[],
   notSetUp: readonly ServiceNotSetUp[],
 ) {
-  // Keep dimmed radios in place between the app's running report and the
-  // pairing report that says the radio can accept devices.
-  const previousRadios = useRef(new Map<string, string>());
+  const previousRadios = useRef(new Set<string>());
+  const radioTimeouts = useRef(
+    new Map<string, ReturnType<typeof setTimeout>>(),
+  );
+  const [, refresh] = useReducer((revision: number) => revision + 1, 0);
   const away = awayWays(
     apps,
     drivers,
     finders,
     notSetUp,
-    previousRadios.current,
+    open ? previousRadios.current : undefined,
   );
   useLayoutEffect(() => {
-    previousRadios.current = new Map(
-      open ? away.joins.map(({ driver, word }) => [driver, word]) : [],
+    const shown = open ? away.joining : [];
+    previousRadios.current = new Set(shown.map((app) => app.id));
+    const waiting = new Set(
+      shown.filter((app) => app.state === "running").map((app) => app.id),
     );
+    const timeouts = radioTimeouts.current;
+    for (const [id, timeout] of timeouts) {
+      if (waiting.has(id)) continue;
+      clearTimeout(timeout);
+      timeouts.delete(id);
+    }
+    // Keep the card in place for the next pairing report, but drop it if
+    // the running app still has no radio to offer.
+    for (const id of waiting) {
+      if (timeouts.has(id)) continue;
+      const timeout = setTimeout(() => {
+        timeouts.delete(id);
+        previousRadios.current.delete(id);
+        refresh();
+      }, radioGraceMs);
+      timeouts.set(id, timeout);
+    }
   });
+  useLayoutEffect(() => {
+    const timeouts = radioTimeouts.current;
+    return () => {
+      for (const timeout of timeouts.values()) clearTimeout(timeout);
+      timeouts.clear();
+    };
+  }, []);
   return away;
 }
 
@@ -393,6 +419,9 @@ export function awayWords(
   ways: readonly Way[],
   away: ReturnType<typeof awayWays>,
 ) {
+  if (away.joining.some((app) => app.state === "running")) {
+    return "Waiting for radios to be ready.";
+  }
   const running = (apps: readonly AppInfo[]) =>
     `${listed(apps.map((app) => app.name))} ${apps.length === 1 ? "is" : "are"} running`;
   const showsFinding = away.found !== undefined && ways.includes(away.found);
