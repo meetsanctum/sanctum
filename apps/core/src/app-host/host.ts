@@ -1,10 +1,13 @@
 import {
   aiAssistantPermission,
+  picked,
   registerPermission,
   type AppGoBack,
   type AppRunning,
   type AppSettings,
   type AppInfo,
+  type Language,
+  type Localized,
   type Sighting,
 } from "@meetsanctum/app-sdk";
 import { randomUUID } from "node:crypto";
@@ -124,6 +127,8 @@ export function createAppHost(options: {
   // An app's grants changed, or it stopped: as clients list it now.
   onApp?: (app: AppInfo) => void;
   onRemoved?: () => void;
+  // The language clients get apps' words in.
+  language: () => Language;
   net: NetFetch;
   pairing: () => Pick<Pairing, "joining">;
   // The turns in which apps ask the home's AI model.
@@ -155,8 +160,11 @@ export function createAppHost(options: {
 
   // Only while it is still installed: a removal or a new install may have
   // overtaken the change.
-  const announceNow = announcerOf(options.onApp, log, ({ manifest }) =>
-    options.updates.shownFor(manifest.id),
+  const announceNow = announcerOf(
+    options.onApp,
+    log,
+    ({ manifest }) => options.updates.shownFor(manifest.id),
+    options.language,
   );
   // What drivers hear of the home's network, and what those that reach
   // devices may reach, follow whether each runs.
@@ -288,7 +296,8 @@ export function createAppHost(options: {
     turnFor: (entry, who) =>
       options.turns.open({
         appId: entry.app.id,
-        appName: entry.manifest.name,
+        // The activity log keeps it as it was, in English.
+        appName: picked(entry.manifest.name, "en"),
         who,
       }),
     deviceById: options.devices.row,
@@ -365,7 +374,8 @@ export function createAppHost(options: {
     turnFor: (entry, who) =>
       options.turns.open({
         appId: entry.app.id,
-        appName: entry.manifest.name,
+        // The activity log keeps it as it was, in English.
+        appName: picked(entry.manifest.name, "en"),
         who,
       }),
     track,
@@ -546,7 +556,7 @@ export function createAppHost(options: {
     },
 
     // An installed app's action by its title, for the activity log.
-    actionTitle(appId: string, actionId: string): string | null {
+    actionTitle(appId: string, actionId: string): Localized | null {
       return (
         installed.get(appId)?.contract.actions.get(actionId)?.title ?? null
       );
@@ -562,15 +572,29 @@ export function createAppHost(options: {
     info(appId: string): AppInfo | undefined {
       const entry = installed.get(appId);
       return entry
-        ? installedInfoOf(entry, options.updates.shownFor(appId))
+        ? installedInfoOf(
+            entry,
+            options.updates.shownFor(appId),
+            options.language(),
+          )
         : undefined;
     },
 
     list() {
+      const language = options.language();
       return [...installed.values()].map((entry) => ({
-        ...installedInfoOf(entry, options.updates.shownFor(entry.manifest.id)),
+        ...installedInfoOf(
+          entry,
+          options.updates.shownFor(entry.manifest.id),
+          language,
+        ),
         origin: entry.origin,
       }));
+    },
+
+    /** Tells clients of every installed app again, as when their language changed. */
+    announceAll() {
+      for (const entry of installed.values()) announceNow(entry);
     },
 
     /** What going back from its last update would return to, if anything. */
@@ -611,7 +635,10 @@ export function createAppHost(options: {
     runningPackage(appId: string) {
       const entry = installed.get(appId);
       return entry
-        ? { folder: entry.apartIn, name: entry.manifest.name }
+        ? {
+            folder: entry.apartIn,
+            name: picked(entry.manifest.name, options.language()),
+          }
         : null;
     },
 

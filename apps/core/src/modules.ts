@@ -5,6 +5,7 @@ import {
   shownQuestions,
   sunTimesSchema,
   sunType,
+  type Language,
 } from "@meetsanctum/app-sdk";
 
 import { createActivity } from "./activity/activity.js";
@@ -12,7 +13,7 @@ import {
   createManagerAuditCopy,
   type ManagerAudit,
 } from "./activity/manager-audit.js";
-import { createActivityViews } from "./activity/views.js";
+import { assembleActivityViews } from "./activity/assembly.js";
 import { assembleAgentTools, createAgentAccess } from "./agents/assembly.js";
 import type { AgentCommandLimits } from "./agents/limits.js";
 import type { AgentTools } from "./agents/tools.js";
@@ -153,6 +154,8 @@ export async function createModules(
     packagesDir?: string;
     // The kit the core's image carries, which apps' pages import.
     kitDir?: string;
+    // Apps' words for clients in the home's language, else in English.
+    screenLanguage?: boolean;
     // For tests: how soon an update asks for its turn again, and its versions.
     appUpdates?: {
       turnPauseMs?: number;
@@ -221,7 +224,12 @@ export async function createModules(
     log,
     now,
   });
+  // The language clients and AI agents get apps' words and names
+  // in.
+  const screenLanguage = (): Language =>
+    options.screenLanguage ? places.language() : "en";
   const agentAccess = createAgentAccess(db, {
+    language: screenLanguage,
     activity,
     auth,
     apps: () => apps,
@@ -522,6 +530,7 @@ export async function createModules(
     asking.runsChanged();
   };
   const apps = createAppHost({
+    language: screenLanguage,
     gate,
     activity,
     turns,
@@ -643,6 +652,7 @@ export async function createModules(
     activity,
     entities,
     now,
+    language: screenLanguage,
     log,
   });
   const workflows = createWorkflows(db, {
@@ -661,23 +671,20 @@ export async function createModules(
     timeZone: () => places.clock().timeZone,
     sun: options.sun ?? (() => sunDays(entities)),
   });
-  const activityViews = createActivityViews(activity, {
-    person: (id) => people.get(id) ?? null,
-    client: auth.clients.name,
-    // An app that's gone by the name its entries kept.
-    app: (id) =>
-      apps.list().find((app) => app.id === id)?.name ?? activity.nameThen(id),
-    action: (app, id) => apps.actionTitle(app, id),
-    workflow: (id) => workflows.brief(id),
-    device: (id) => devices.get(id)?.name ?? null,
-    room: (id) =>
-      places.list().rooms.find((room) => room.id === id)?.name ?? null,
-    floor: (id) =>
-      places.list().floors.find((floor) => floor.id === id)?.name ?? null,
-    dashboard: (id) =>
-      dashboards.list().find((dashboard) => dashboard.id === id)?.name ?? null,
+  const activityViews = assembleActivityViews(activity, {
+    people,
+    auth,
+    apps,
+    workflows,
+    devices,
+    places,
+    dashboards,
+    live,
+    language: screenLanguage,
+    log,
   });
   const agentTools: AgentTools = assembleAgentTools(agentAccess, {
+    language: screenLanguage,
     apps,
     places,
     devices,
@@ -688,19 +695,6 @@ export async function createModules(
     history,
     speech,
     now,
-  });
-  // Live clients hear of a committed entry and the entries it adds to.
-  activity.follow((entry) => {
-    if (entry.action === "sanctum.stop") return;
-    try {
-      for (const each of [entry, ...activityViews.causesOf(entry)]) {
-        live.activity(activityViews.info(each));
-      }
-    } catch (error) {
-      log(
-        `activity: an entry did not reach live clients (${error instanceof Error ? error.message : String(error)})`,
-      );
-    }
   });
   // Register the followers once every module they call has been built.
   setCoreFollowers(eventBus, {
@@ -792,6 +786,7 @@ export async function createModules(
     // What the manager finds on the home's network, which starts with the
     // core (core.ts); none under a manager that can't look.
     discovery: sightings,
+    screenLanguage,
     startSpeech,
     ...shutdown,
   };

@@ -1,4 +1,9 @@
-import { aiAssistantPermission, speechLanguage } from "@meetsanctum/app-sdk";
+import {
+  aiAssistantPermission,
+  picked,
+  speechLanguage,
+  type Language,
+} from "@meetsanctum/app-sdk";
 import { randomUUID } from "node:crypto";
 
 import type { Activity } from "../activity/activity.js";
@@ -36,6 +41,8 @@ export function createAgentAccess(
     auth: Auth;
     apps: () => AppHost;
     tools: () => AgentTools;
+    // The language agents get apps' names in, the home's.
+    language: () => Language;
     commandLimits?: AgentCommandLimits;
     // One of the core's areas was switched on or off.
     onAreaChanged?: () => void;
@@ -102,8 +109,12 @@ export function createAgentAccess(
   activity.nameClients({
     name: (id) => {
       const assistant = assistantOf(id);
+      const name = assistant && apps().manifest(assistant.appId)?.name;
+      // Kept as it was, in English.
       return assistant
-        ? (apps().manifest(assistant.appId)?.name ?? null)
+        ? name
+          ? picked(name, "en")
+          : null
         : auth.clients.name(id);
     },
     agentAdder: (id) => {
@@ -149,7 +160,10 @@ export function createAgentAccess(
     },
     assistant: createAssistantCalls({
       tools: options.tools,
-      appName: (appId) => apps().manifest(appId)?.name,
+      appName: (appId) => {
+        const name = apps().manifest(appId)?.name;
+        return name && picked(name, options.language());
+      },
       canActFor,
       limiter: createAgentLimiter(undefined, ticks),
       logLimited,
@@ -172,6 +186,8 @@ export function assembleAgentTools(
     activityViews: ActivityViews;
     history: History;
     speech?: Speech;
+    // The language agents get apps' names in, the home's.
+    language: () => Language;
     now?: () => Date;
   },
 ) {
@@ -187,7 +203,10 @@ export function assembleAgentTools(
     now,
   } = options;
   const readableDeviceKinds = () => canUse.readableDeviceKinds();
-  const appName = (appId: string) => apps.manifest(appId)?.name;
+  const appName = (appId: string) => {
+    const name = apps.manifest(appId)?.name;
+    return name && picked(name, options.language());
+  };
   const changes = createAgentChanges({ isActiveAgent: isRetained, now });
   return createAgentTools({
     canUse: () => canUse.list(),

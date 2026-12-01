@@ -49,6 +49,10 @@ const envSchema = z.object({
   CORE_NEW_HOME_APPS: z
     .string()
     .default("sanctum.moods,sanctum.natural-light,sanctum.weather"),
+  // Words for screens in the home's language: apps' names and titles reach
+  // clients and AI agents in it. Off, they're English, as every shell's
+  // screens are outside development stacks.
+  CORE_SCREEN_LANGUAGE: booleanFlag,
   SANCTUM_VERSION: z.string().default("dev"),
 });
 
@@ -67,6 +71,7 @@ export type CoreConfig = {
   kitDir: string;
   managerSocket: string;
   newHomeApps: string[];
+  screenLanguage?: boolean;
   version: string;
 };
 
@@ -94,6 +99,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CoreConfig {
     newHomeApps: parsed.CORE_NEW_HOME_APPS.split(",")
       .map((app) => app.trim())
       .filter((app) => app.length > 0),
+    screenLanguage: parsed.CORE_SCREEN_LANGUAGE,
     version: parsed.SANCTUM_VERSION,
   };
 }

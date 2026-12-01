@@ -264,8 +264,9 @@ describe("places", () => {
     );
     expect(set.statusCode).toBe(200);
 
+    // Apps and what Add devices offers follow, in the new language.
     await vi.waitFor(() =>
-      expect(live.messages).toEqual([
+      expect(live.messages.filter(({ type }) => type === "places")).toEqual([
         {
           type: "places",
           places: expect.objectContaining({

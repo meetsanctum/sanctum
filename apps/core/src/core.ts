@@ -277,6 +277,7 @@ export function createCore(
             dataDir: config.dataDir,
             packagesDir: config.packagesDir,
             kitDir: config.kitDir,
+            screenLanguage: config.screenLanguage,
             version: config.version,
             manager: manager!,
             shippedApps: () => shipped,

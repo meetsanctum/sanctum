@@ -2,6 +2,7 @@ import {
   appApiVersion,
   defineApp,
   toStaticManifest,
+  type Language,
   type StaticManifest,
 } from "@meetsanctum/app-sdk";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -197,7 +198,7 @@ describe("what keeps an app from being added", () => {
   });
 
   it("an app API this Sanctum doesn't serve, or a range that says none", () => {
-    expect(appApiVersion).toBe("2.0.0");
+    expect(appApiVersion).toBe("2.1.0");
     expect(servesAppApi({ core: "^2.0.0" })).toBe(true);
     expect(servesAppApi({ core: "^1.0.0" })).toBe(false);
     expect(servesAppApi({ core: "^3.0.0" })).toBe(false);
@@ -347,7 +348,11 @@ describe("the apps a home could add", () => {
       manifestOf("sanctum.moods", { name: "Moods" }),
       ...[2, 10].map((number) =>
         manifestOf(`sanctum.example-${number}`, {
-          name: `Example ${number}`,
+          core: "^2.1.0",
+          name: {
+            en: `Example ${number}`,
+            de: number === 2 ? "Zubehör" : "Adapter",
+          },
           permissions: [
             { id: "services:zigbee2mqtt", reason: "To run it.", needed: true },
           ],
@@ -364,9 +369,11 @@ describe("the apps a home could add", () => {
     // Zigbee's pages fit this home's kit, so nothing keeps it back.
     fits?: boolean;
     capacity?: Parameters<typeof createAvailableApps>[0]["capacity"];
+    language?: Language;
   }) {
     const logs: string[] = [];
     const apps = createAvailableApps({
+      language: () => options.language ?? "en",
       shipped: () => options.shipped,
       added: { ids: () => new Set(options.added) },
       staged: async () =>
@@ -530,16 +537,17 @@ describe("the apps a home could add", () => {
     expect(await apps.findWithPermission("services:zigbee2mqtt")).toBeNull();
   });
 
-  it("offers the first matching app by numeric name order", async () => {
+  it("offers the first matching app by English numeric name order even in German", async () => {
     const matches = ["sanctum.example-10", "sanctum.example-2"];
     const { apps } = available({
       shipped: matches,
       added: [],
       staged: matches,
+      language: "de",
     });
 
     expect(await apps.findWithPermission("services:zigbee2mqtt")).toMatchObject(
-      { id: "sanctum.example-2" },
+      { id: "sanctum.example-2", name: "Zubehör" },
     );
   });
 
@@ -594,7 +602,7 @@ describe("an app built for another app API", () => {
 
     expect(core.apps.list().map((app) => app.id)).not.toContain("test.newer");
     expect(core.logs).toContain(
-      "apps: test.newer was not installed (it targets app API ^3.0.0, and this core serves 2.0.0)",
+      "apps: test.newer was not installed (it targets app API ^3.0.0, and this core serves 2.1.0)",
     );
   });
 });

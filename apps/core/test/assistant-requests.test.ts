@@ -277,7 +277,7 @@ describe("who answers requests", () => {
       } catch (error) {
         invalid.resolve(error);
       }
-      await request.reply({ text: this.name });
+      await request.reply({ text: this.name as string });
     });
     const { core } = await apart(app);
     const maya = await claimed(core);

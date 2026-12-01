@@ -40,7 +40,8 @@ it("offers an app the home could add once its devices announce themselves", asyn
         defineApp({
           ...base,
           id: appId,
-          name: "Example",
+          core: "^2.1.0",
+          name: { en: "Example", de: "Beispiel" },
           permissions: [
             { id: "devices.register", reason: "For the test.", needed: true },
             {
@@ -84,6 +85,7 @@ it("offers an app the home could add once its devices announce themselves", asyn
       allowedOrigins: [],
       dataDir: folder,
       plainHttp: true,
+      screenLanguage: true,
       officialAppsDir: join(folder, "no-catalog"),
       appsApart: [],
       packagesDir,
@@ -130,6 +132,16 @@ it("offers an app the home could add once its devices announce themselves", asyn
   );
   // Nothing found reaches an app the home doesn't have.
   expect(pairing().found).toEqual([]);
+
+  const { places, pairing: pairingModule } = core.modules!;
+  const refresh = vi.spyOn(pairingModule, "refresh");
+  places.setLanguage({ actor: "sanctum" }, "de");
+  await vi.waitFor(() => {
+    expect(refresh).toHaveBeenCalled();
+    expect(pairing().offers).toEqual([
+      { app: appId, name: "Beispiel", found: 1 },
+    ]);
+  });
 
   fake.network.take(kitchen);
   await vi.waitFor(() => expect(pairing().offers).toEqual([]));

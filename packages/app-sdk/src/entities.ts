@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { AssistantOffer } from "./ai-agents.js";
+import type { Localized } from "./localized.js";
 
 import type { WidgetDefinition } from "./widgets.js";
 
@@ -17,7 +18,7 @@ export interface EntityTypeDefinition<State extends z.ZodType = z.ZodType> {
    * namespaced like its actions, such as naturalLight.target.
    */
   readonly id: string;
-  readonly title: string;
+  readonly title: Localized;
   /** What an entity of this type holds. The core checks every state an app publishes against it. */
   readonly state: State;
   /** Set on the core's standard types only (weather.ts), which apps read with entities.read:<type>. */

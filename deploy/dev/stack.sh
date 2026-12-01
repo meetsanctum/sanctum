@@ -98,6 +98,9 @@ settings() {
   fi
   SANCTUM_STACK_CORE_ENV="${SANCTUM_STACK_CORE_ENV:+${SANCTUM_STACK_CORE_ENV};}CORE_KIT_DIR=/app/packages/ui-sdk/dist/kit"
   SANCTUM_STACK_CORE_ENV="${SANCTUM_STACK_CORE_ENV};CORE_NEW_HOME_APPS=${new_home_apps}"
+  # Apps' words for clients in the home's language, as a development
+  # shell's screens are.
+  SANCTUM_STACK_CORE_ENV="${SANCTUM_STACK_CORE_ENV};CORE_SCREEN_LANGUAGE=true"
   if [[ -n "${CORE_ALLOWED_ORIGINS:-}" ]]; then
     SANCTUM_STACK_CORE_ENV="${SANCTUM_STACK_CORE_ENV};CORE_ALLOWED_ORIGINS=${CORE_ALLOWED_ORIGINS}"
   fi
@@ -173,6 +176,7 @@ remove_core_with_other_settings() {
   origins="$(sed -n 's/^CORE_ALLOWED_ORIGINS=//p' <<<"$env" | tail -1)"
   [[ "$origins" == "${CORE_ALLOWED_ORIGINS:-app://sanctum}" ]] || stale=true
   grep -Fqx "CORE_NEW_HOME_APPS=${new_home_apps}" <<<"$env" || stale=true
+  grep -Fqx "CORE_SCREEN_LANGUAGE=true" <<<"$env" || stale=true
   port="$(docker inspect -f '{{range (index .HostConfig.PortBindings "4100/tcp")}}{{.HostPort}}{{end}}' "$name")"
   [[ "$port" == "$SANCTUM_STACK_PORT" ]] || stale=true
   port="$(docker inspect -f '{{range (index .HostConfig.PortBindings "4180/tcp")}}{{.HostPort}}{{end}}' "$name")"

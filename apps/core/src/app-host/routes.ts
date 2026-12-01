@@ -1,6 +1,7 @@
 import {
   compare,
   assistantPromptSchema,
+  pickManifest,
   type AppGoBack,
   type AppRunning,
   type AppInfo,
@@ -9,7 +10,7 @@ import {
   type AvailableApp,
   type HardwareOffer,
   type Language,
-  type StaticManifest,
+  type ManifestInfo,
 } from "@meetsanctum/app-sdk";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -25,8 +26,6 @@ import type { AvailableApps } from "./available.js";
 import { ActionCallError } from "./errors.js";
 import type { Gate } from "./gate.js";
 import type { AppHost } from "./host.js";
-
-const compareNames = compare("en");
 
 // The client routes to apps:
 //
@@ -138,6 +137,8 @@ export function registerAppRoutes(
     // The home's language for speech, which typed requests are in unless
     // they say otherwise.
     language: () => Language;
+    // The language clients get apps' words in.
+    screenLanguage: () => Language;
   },
 ) {
   const { host, available, adding, removing, deleting, offers, gate } = options;
@@ -153,7 +154,8 @@ export function registerAppRoutes(
   app.get("/api/apps", async (request): Promise<AppInfo[]> => {
     gate.admit(request.principal!, { tier: "read" });
     if (!host.hasInstalled()) throw new ActionCallError("unavailable");
-    return infos().sort((a, b) => compareNames(a.name, b.name));
+    const byName = compare(options.screenLanguage());
+    return infos().sort((a, b) => byName(a.name, b.name));
   });
 
   // Which apps the home could add is household information too.
@@ -208,17 +210,17 @@ export function registerAppRoutes(
     return {};
   });
 
-  // What it is, asks for and brings, with its samples: as public as the
-  // package it comes in.
+  // What it is, asks for and brings, with its samples, in the client's
+  // language: as public as the package it comes in.
   app.get(
     "/api/apps/:appId/manifest",
-    async (request): Promise<StaticManifest> => {
+    async (request): Promise<ManifestInfo> => {
       gate.admit(request.principal!, { tier: "read" });
       const manifest = host.manifest(appIdOf(request.params));
       if (!manifest) {
         throw new ActionCallError("not_found");
       }
-      return manifest;
+      return pickManifest(manifest, options.screenLanguage());
     },
   );
 

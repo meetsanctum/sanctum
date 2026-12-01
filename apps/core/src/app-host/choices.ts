@@ -1,6 +1,7 @@
 import {
   permissionIds,
   type AppWaitingUpdate,
+  type Localized,
   type StaticManifest,
   type AppSettings,
 } from "@meetsanctum/app-sdk";
@@ -27,7 +28,7 @@ type Chosen = {
   manifest: StaticManifest;
   granted: string[];
   grantsRevision: number;
-  waiting?: AppWaitingUpdate;
+  waiting?: AppWaitingUpdate<Localized>;
 };
 
 export type AllowUpdateEffects = {

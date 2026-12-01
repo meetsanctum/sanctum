@@ -1,12 +1,17 @@
 import { z } from "zod";
 
+import { isLocalized, type Localized } from "./localized.js";
+
 // An app's settings: its preferences, declared once as a zod object and kept
 // by the core. Settings → Apps → the app shows them as a form generated from
 // their JSON Schema, which the static manifest carries too, and the app
 // reads them with ctx.settings.get(). Each is a plain value the form can
 // show: a choice among a few options, a switch, a number or a line of text,
 // with a title. An app works before anyone changes its settings, so each has
-// a default or may be left out.
+// a default or may be left out. Titles, descriptions and options' titles
+// in more than one language go through settingWords():
+//
+//   .meta(settingWords({ title: { en: "Temperature unit", de: "Temperatureinheit" } }))
 //
 //   settings: z.object({
 //     temperatureUnit: z
@@ -20,18 +25,33 @@ import { z } from "zod";
 
 export type SettingValue = string | number | boolean;
 
+/**
+ * A setting's words for .meta(), in each language the app has them in: zod
+ * types a schema's title as one string.
+ */
+export function settingWords(words: {
+  title: Localized;
+  description?: Localized;
+  options?: Record<string, Localized>;
+}): z.GlobalMeta {
+  return words as z.GlobalMeta;
+}
+
 /** An app's settings by name, with its schema's defaults (ctx.settings.get()). */
 export type AppSettings = Record<string, SettingValue>;
 
-/** One setting, as its JSON Schema describes it to the form. */
-export type SettingSchema = {
+/**
+ * One setting, as its JSON Schema describes it to the form: in the manifest
+ * with its words in each language it has them in, and for clients in theirs.
+ */
+export type SettingSchema<Text extends Localized = string> = {
   type: "string" | "number" | "integer" | "boolean";
-  title: string;
-  description?: string;
+  title: Text;
+  description?: Text;
   default?: SettingValue;
   /** A choice's options, each titled in `options`. */
   enum?: string[];
-  options?: Record<string, string>;
+  options?: Record<string, Text>;
   minimum?: number;
   maximum?: number;
   exclusiveMinimum?: number;
@@ -42,10 +62,10 @@ export type SettingSchema = {
 };
 
 /** An app's settings schema as JSON Schema, in its manifest and AppInfo. */
-export type SettingsSchema = {
+export type SettingsSchema<Text extends Localized = string> = {
   $schema?: string;
   type: "object";
-  properties: Record<string, SettingSchema>;
+  properties: Record<string, SettingSchema<Text>>;
 };
 
 const settingName = /^[a-z][a-zA-Z0-9]*$/;
@@ -60,7 +80,7 @@ const settingTypes: readonly string[] = [
  * The JSON Schema of an app's settings, once they are a zod object the
  * form can show. Throws on the first setting it cannot.
  */
-export function settingsSchemaOf(settings: unknown): SettingsSchema {
+export function settingsSchemaOf(settings: unknown): SettingsSchema<Localized> {
   const schema = settings as z.ZodObject | undefined;
   if (
     typeof schema?.safeParse !== "function" ||
@@ -83,7 +103,7 @@ export function settingsSchemaOf(settings: unknown): SettingsSchema {
     if (!settingName.test(name)) {
       throw new Error(`Setting "${name}" needs a name such as temperatureUnit`);
     }
-    if (typeof setting.title !== "string" || !setting.title.trim()) {
+    if (!isLocalized(setting.title)) {
       throw new Error(`Setting "${name}" needs a title, from .meta({ title })`);
     }
     if (!settingTypes.includes(setting.type as string)) {
@@ -96,6 +116,12 @@ export function settingsSchemaOf(settings: unknown): SettingsSchema {
         `Setting "${name}" must parse to the kind of value it takes`,
       );
     }
+    if (
+      setting.description !== undefined &&
+      !isLocalized(setting.description, () => true)
+    ) {
+      throw new Error(`Setting "${name}"'s description must be words`);
+    }
     const options = setting.options as Record<string, unknown> | undefined;
     if (Array.isArray(setting.enum)) {
       if (
@@ -105,7 +131,7 @@ export function settingsSchemaOf(settings: unknown): SettingsSchema {
         throw new Error(`Setting "${name}" needs string choices`);
       }
       const untitled = setting.enum.filter(
-        (option) => typeof options?.[option as string] !== "string",
+        (option) => !isLocalized(options?.[option as string]),
       );
       if (untitled.length > 0) {
         throw new Error(
@@ -130,7 +156,10 @@ export function settingsSchemaOf(settings: unknown): SettingsSchema {
   return {
     ...json,
     type: "object",
-    properties: (json.properties ?? {}) as Record<string, SettingSchema>,
+    properties: (json.properties ?? {}) as Record<
+      string,
+      SettingSchema<Localized>
+    >,
   };
 }
 

@@ -50,6 +50,7 @@ export function createServer(
     | "people"
     | "system"
     | "places"
+    | "screenLanguage"
     | "dashboards"
     | "pins"
     | "devices"
@@ -212,7 +213,11 @@ export function createServer(
         views: options.activityViews,
         gate,
       });
-      registerAgentRoutes(core, { canUse: options.agentsCanUse, gate });
+      registerAgentRoutes(core, {
+        canUse: options.agentsCanUse,
+        gate,
+        language: options.screenLanguage,
+      });
       registerModelRoutes(core, { models: options.models, gate });
       registerMcpRoute(core, {
         tools: options.agentTools,
@@ -232,8 +237,13 @@ export function createServer(
         gate,
         authenticate: auth.authenticate,
         language: () => speechLanguage(places.language()),
+        screenLanguage: options.screenLanguage,
       });
-      registerWorkflowRoutes(core, { workflows: options.workflows, gate });
+      registerWorkflowRoutes(core, {
+        workflows: options.workflows,
+        gate,
+        language: options.screenLanguage,
+      });
       registerBlobRoutes(core, { blobs: options.blobs, gate });
       registerSpeechRoutes(core, { hearing: options.hearing, gate });
       // Only the desktop app's shell, and those a development stack allows,
