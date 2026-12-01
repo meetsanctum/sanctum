@@ -36,7 +36,6 @@ it("logs a listener that fails, and goes on", () => {
     },
     (line) => logs.push(line),
     () => undefined,
-    () => "en",
   );
 
   expect(() =>
@@ -55,7 +54,6 @@ it("logs a listener's promise that rejects", async () => {
     },
     (line) => logs.push(line),
     () => undefined,
-    () => "en",
   )({ manifest, granted: [], settings: null, supervision });
 
   await expect
@@ -67,11 +65,10 @@ it("hands a listener the app as clients see it", () => {
   const heard: unknown[] = [];
   announcerOf(
     (info) => {
-      heard.push(info);
+      heard.push(info("en"));
     },
     () => {},
     () => undefined,
-    () => "en",
   )({
     manifest,
     granted: [],

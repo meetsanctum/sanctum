@@ -83,6 +83,11 @@ export type PersonInfo = {
   name: string;
   avatar: string | null;
   colour: string;
+  /**
+   * The language their own devices show, by its id in the app SDK's
+   * language catalog, or null for the home's.
+   */
+  language: string | null;
 };
 
 // People's routes: every client lists, adds, changes and removes them.
@@ -91,7 +96,9 @@ export type AddPerson = {
   colour: string;
   avatar?: string | null;
 };
-export type ChangePerson = { id: string } & Partial<AddPerson>;
+export type ChangePerson = { id: string } & Partial<
+  AddPerson & { language: string | null }
+>;
 export type RemovePerson = { id: string };
 
 export type ClientInfo = {

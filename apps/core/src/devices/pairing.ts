@@ -4,6 +4,7 @@ import {
   type DeviceOffer,
   type FoundDevice,
   type JoinedDevice,
+  type Language,
   type PairingInfo,
 } from "@meetsanctum/app-sdk";
 import { z } from "zod";
@@ -66,13 +67,15 @@ export function createPairing(options: {
   drivers: PairingDrivers;
   // The core's id for a driver's device, if it has it.
   deviceId: (driver: string, key: string) => string | null;
-  // The devices drivers found and could add.
-  found?: () => FoundDevice[];
-  // The apps the home could add for devices found on its network.
-  offers?: () => DeviceOffer[];
+  // The devices drivers found and could add, in a language.
+  found?: (language: Language) => FoundDevice[];
+  // The apps the home could add for devices found on its network, named in
+  // a language.
+  offers?: (language: Language) => DeviceOffer[];
   record: RecordActivity;
-  // Called after every change, so live clients can follow.
-  onChange?: (pairing: PairingInfo) => void;
+  // Called after every change, so live clients can follow, each in its
+  // language.
+  onChange?: (pairing: (language: Language) => PairingInfo) => void;
   log: (message: string) => void;
   now?: () => Date;
 }) {
@@ -83,7 +86,8 @@ export function createPairing(options: {
   let pending: Promise<unknown> = Promise.resolve();
   let timer: NodeJS.Timeout | undefined;
   let joined: JoinedDevice[] = [];
-  // Which drivers and found devices clients last heard of.
+  // Which drivers and found devices clients last heard of, in English,
+  // which every language's words change with.
   let told = "";
 
   const isOpen = (driver: string) =>
@@ -102,7 +106,8 @@ export function createPairing(options: {
       .slice(-keptDevices);
   }
 
-  function info(): PairingInfo {
+  // Adding devices as a client reading `language` sees it.
+  function info(language: Language = "en"): PairingInfo {
     prune();
     const until = Math.max(0, ...deadlines.values());
     return {
@@ -110,8 +115,8 @@ export function createPairing(options: {
       joined: joined.map((each) => ({ ...each })),
       drivers: drivers.list(),
       finders: drivers.finders?.() ?? [],
-      found: options.found?.() ?? [],
-      offers: options.offers?.() ?? [],
+      found: options.found?.(language) ?? [],
+      offers: options.offers?.(language) ?? [],
     };
   }
 
@@ -120,7 +125,9 @@ export function createPairing(options: {
 
   function changed(pairing = info()) {
     told = toldOf(pairing);
-    options.onChange?.(pairing);
+    options.onChange?.((language) =>
+      language === "en" ? pairing : info(language),
+    );
   }
 
   function end() {
@@ -163,6 +170,7 @@ export function createPairing(options: {
       actor: Actor,
       who: Who,
       input: unknown,
+      language: Language = "en",
     ): Promise<PairingInfo & { since: string }> {
       return sequence(async () => {
         const parsed = pairingRequest.safeParse(input ?? {});
@@ -228,12 +236,16 @@ export function createPairing(options: {
         schedule();
         note("pairing.open", who, "ok");
         changed();
-        return { ...info(), since: since.toISOString() };
+        return { ...info(language), since: since.toISOString() };
       });
     },
 
     // Stops letting new devices join. What joined stays on the list.
-    close(actor: Actor, who: Who): Promise<PairingInfo> {
+    close(
+      actor: Actor,
+      who: Who,
+      language: Language = "en",
+    ): Promise<PairingInfo> {
       return sequence(async () => {
         const ids = [...new Set([...drivers.list(), ...deadlines.keys()])];
         const answers = await Promise.allSettled(
@@ -266,7 +278,7 @@ export function createPairing(options: {
           throw failure;
         }
         note("pairing.close", who, "ok");
-        return info();
+        return info(language);
       });
     },
 

@@ -278,6 +278,7 @@ describe("dashboards", () => {
     for (const live of [mine, shared]) {
       await vi.waitFor(() =>
         expect(live.messages).toEqual([
+          { type: "language", language: "en" },
           { type: "dashboards", dashboards: [first, kitchen] },
         ]),
       );

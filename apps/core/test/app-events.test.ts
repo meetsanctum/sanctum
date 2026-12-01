@@ -299,6 +299,37 @@ describe("the core's events", () => {
       ]);
   });
 
+  it("never tell apps the language a person's own devices show", async () => {
+    const people = listener(
+      "test.people",
+      ["people.read"],
+      ["person.added", "person.changed", "person.removed"],
+    );
+    const core = await testCore({ apps: [people.pkg] });
+    const ben = personWithClient(core, "Ben").person;
+    core.people.update(ben.id, { language: "de" });
+    core.people.update(ben.id, { name: "Benjamin" });
+
+    await expect
+      .poll(() => people.heard)
+      .toEqual([
+        {
+          name: "person.added",
+          person: { id: ben.id, name: "Ben", avatar: null, colour: "#8fb5c9" },
+        },
+        {
+          name: "person.changed",
+          before: { id: ben.id, name: "Ben", avatar: null, colour: "#8fb5c9" },
+          person: {
+            id: ben.id,
+            name: "Benjamin",
+            avatar: null,
+            colour: "#8fb5c9",
+          },
+        },
+      ]);
+  });
+
   it("never announce intermediate people from a rolled-back transaction", async () => {
     const people = listener(
       "test.people",

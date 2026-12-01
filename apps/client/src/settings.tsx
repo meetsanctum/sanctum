@@ -198,6 +198,7 @@ export function SettingsPage(props: {
           personId={props.params.id}
           me={props.me}
           ask={props.params.added === "yes"}
+          homeLanguage={props.devices.places?.home.language}
           back={props.back}
           backTo={backTo}
         />

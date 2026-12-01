@@ -16,6 +16,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 
 import type { Auth } from "../auth/auth.js";
+import type { Principal } from "../auth/clients.js";
 import { AuthError } from "../auth/errors.js";
 import { bearerToken } from "../auth/tokens.js";
 import type { AppAdding } from "./adding.js";
@@ -99,7 +100,9 @@ import type { AppHost } from "./host.js";
 
 const appParams = z.object({ appId: z.string().min(1).max(128) });
 
-const askBody = assistantPromptSchema.partial({ language: true });
+// The core picks its language from who asked, so a client never asks for
+// one the Assistant has no words for.
+const askBody = assistantPromptSchema.pick({ text: true });
 const params = appParams.extend({ actionId: z.string().min(1).max(128) });
 const turnOff = z.strictObject({ off: z.boolean() });
 const confirmedId = z.string().min(1).max(64);
@@ -134,19 +137,19 @@ export function registerAppRoutes(
     offers: HardwareOffers;
     gate: Gate;
     authenticate: Auth["authenticate"];
-    // The home's language for speech, which typed requests are in unless
-    // they say otherwise.
-    language: () => Language;
-    // The language clients get apps' words in.
-    screenLanguage: () => Language;
+    // The language a typed request is in: the speech language of the
+    // person who typed it, or of the home on a shared device.
+    language: (principal: Principal) => Language;
+    // The language a client gets apps' words in.
+    screenLanguage: (principal: Principal | null) => Language;
     startedAfterUpdate: boolean;
   },
 ) {
   const { host, available, adding, removing, deleting, offers, gate } = options;
 
-  // The installed apps as clients see them. The origin stays the core's.
-  const infos = (): AppInfo[] =>
-    host.list().map(({ origin: _origin, ...info }) => info);
+  // The installed apps as a client sees them. The origin stays the core's.
+  const infos = (language: Language): AppInfo[] =>
+    host.list(language).map(({ origin: _origin, ...info }) => info);
 
   app.get("/api/apps/updating", async (request) => {
     gate.admit(request.principal!, { tier: "read" });
@@ -165,14 +168,15 @@ export function registerAppRoutes(
         ...(options.startedAfterUpdate && { afterUpdate: true }),
       });
     }
-    const byName = compare(options.screenLanguage());
-    return infos().sort((a, b) => byName(a.name, b.name));
+    const language = options.screenLanguage(request.principal);
+    const byName = compare(language);
+    return infos(language).sort((a, b) => byName(a.name, b.name));
   });
 
   // Which apps the home could add is household information too.
   app.get("/api/apps/available", async (request): Promise<AvailableApp[]> => {
     gate.admit(request.principal!, { tier: "read" });
-    return available.list();
+    return available.list(options.screenLanguage(request.principal));
   });
 
   // Adding one is the household's to choose, like its grants, on every
@@ -181,7 +185,8 @@ export function registerAppRoutes(
     const parsed = toAdd.safeParse(request.body);
     if (!parsed.success) throw new ActionCallError("invalid_request");
     const { id, version, offerId } = parsed.data;
-    return adding.add(request.principal!, id, version, offerId);
+    const added = await adding.add(request.principal!, id, version, offerId);
+    return host.info(id, options.screenLanguage(request.principal)) ?? added;
   });
 
   // What removing it takes, which its dialog names first.
@@ -231,7 +236,7 @@ export function registerAppRoutes(
       if (!manifest) {
         throw new ActionCallError("not_found");
       }
-      return pickManifest(manifest, options.screenLanguage());
+      return pickManifest(manifest, options.screenLanguage(request.principal));
     },
   );
 
@@ -275,7 +280,7 @@ export function registerAppRoutes(
       who: { personId: principal.person?.id, clientId: principal.client.id },
       asked: {
         text: parsed.data.text,
-        language: parsed.data.language ?? options.language(),
+        language: options.language(principal),
         room: null,
         from: { kind: "client", name: principal.client.name },
       },
@@ -319,14 +324,18 @@ export function registerAppRoutes(
       throw new ActionCallError("invalid_request");
     }
     host.setOff({ principal: request.principal!, appId, ...parsed.data });
-    return infos().find((info) => info.id === appId)!;
+    return infos(options.screenLanguage(request.principal)).find(
+      (info) => info.id === appId,
+    )!;
   });
 
   // An app its supervisor gave up on, started again by someone.
   app.post("/api/apps/:appId/restart", async (request): Promise<AppInfo> => {
     const appId = appIdOf(request.params);
     host.restart({ principal: request.principal!, appId });
-    return infos().find((info) => info.id === appId)!;
+    return infos(options.screenLanguage(request.principal)).find(
+      (info) => info.id === appId,
+    )!;
   });
 
   // How it's running, which its settings ask for while they're open.
@@ -388,7 +397,9 @@ export function registerAppRoutes(
         appId,
         ...parsed.data,
       });
-      return infos().find((info) => info.id === appId)!;
+      return infos(options.screenLanguage(request.principal)).find(
+        (info) => info.id === appId,
+      )!;
     },
   );
 }

@@ -187,10 +187,12 @@ What is under which licence, and what neither covers, is in
   `@meetsanctum/app-sdk`; the shell holds no app's logic.
 - People are identified by avatar and identity colour, consistently.
 - A shared tablet and a signed-in person, adult or child, see and do the
-  same: every screen and widget has one state, gated by nothing, and there is
-  no per-person data. A device may draw that one state more plainly: its
-  mode, Reduce effects and Reduce motion change how a screen is drawn, never
-  what it shows or does. Reduce effects and Reduce motion are two switches
+  same: every screen and widget has one state, gated by nothing, and the
+  only data kept per person is their language. A device may draw that one
+  state more plainly: its mode, Reduce effects and Reduce motion change how
+  a screen is drawn, and a person's language how it is worded on the
+  devices they sign in on, never what it shows or does; shared screens and
+  smart speakers keep the home's language. Reduce effects and Reduce motion are two switches
   of each client's, set on any client and independent of each other: off
   until someone turns one on, and nothing else, such as the device or its
   system, turns either on.

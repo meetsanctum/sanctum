@@ -125,7 +125,9 @@ export function createDevices(
     // agents' limit (agents/limits.ts), which logs it itself.
     agentCommand?: (agentId: string) => void;
     confirmMs?: number;
-    // The language devices' problems are shown in, English unless given.
+    // The language of the home's screens, which devices' problems are kept
+    // in here, English unless given; each client gets them in its own
+    // (shownIn).
     language?: () => Language;
     now?: () => Date;
   },
@@ -138,7 +140,7 @@ export function createDevices(
   const deviceLog = createDeviceLog({ activity: options.activity, confirmMs });
   const { rename, roomNames } = createNaming(db, places);
   const reads = createDeviceReads(db);
-  const { load, loadAll, loadEvery } = createDeviceViews(
+  const { load, loadAll, loadEvery, shownIn } = createDeviceViews(
     reads,
     language,
     () => options.hiddenDrivers?.() ?? new Set<string>(),
@@ -497,6 +499,8 @@ export function createDevices(
     list(view: View = {}): DeviceInfo[] {
       return loadAll().flatMap((device) => viewOf(device, view) ?? []);
     },
+
+    shownIn,
 
     get(id: string, view: View = {}): DeviceInfo | null {
       const device = load(id);

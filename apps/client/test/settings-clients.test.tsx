@@ -26,6 +26,7 @@ const maya = {
   name: "Maya Chen",
   avatar: null,
   colour: "#c5cdac",
+  language: null,
 } as const;
 const macbook: ClientInfo = {
   id: "macbook",

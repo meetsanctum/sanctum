@@ -83,7 +83,11 @@ describe("an agent's token", () => {
     });
     const server = Fastify();
     onTestFinished(() => server.close());
-    await registerAuth(server, { auth: core.auth, people: core.people });
+    await registerAuth(server, {
+      auth: core.auth,
+      people: core.people,
+      languageOf: () => "en",
+    });
     server.post(
       "/api/mcp",
       { config: { agent: true } },

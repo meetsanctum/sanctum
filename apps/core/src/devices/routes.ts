@@ -77,8 +77,9 @@ export function registerDeviceRoutes(
     found: Found;
     gate: Gate;
     activity: Activity;
-    // The language a client gets what adding and repairing ask in.
-    language: () => Language;
+    // The language a client gets devices' problems, and what adding and
+    // repairing ask, in.
+    language: (principal: Principal | null) => Language;
   },
 ) {
   const { devices, pairing, gate, language } = options;
@@ -103,7 +104,10 @@ export function registerDeviceRoutes(
 
   app.get("/api/devices", async (request): Promise<DeviceInfo[]> => {
     gate.admit(request.principal!, { tier: "read" });
-    return devicesForPage(request, devices.list());
+    const language = options.language(request.principal);
+    return devicesForPage(request, devices.list()).map((device) =>
+      devices.shownIn(device, language),
+    );
   });
 
   app.post("/api/devices/command", async (request): Promise<CapabilityInfo> => {
@@ -222,14 +226,18 @@ export function registerDeviceRoutes(
       "device.repair",
     );
     const result = await options.problems.repair(actor, who, request.body);
-    return "asks" in result ? pickAsking(result, language()) : result;
+    return "asks" in result
+      ? pickAsking(result, language(request.principal))
+      : result;
   });
 
   // Answers go in the body, never the address, and reach only the driver.
   app.post("/api/devices/add", async (request): Promise<AddResult> => {
     const { actor, who } = admitted(request.principal!, addRule, "device.add");
     const result = await options.found.add(actor, who, request.body);
-    return "asks" in result ? pickAsking(result, language()) : result;
+    return "asks" in result
+      ? pickAsking(result, language(request.principal))
+      : result;
   });
 
   // Ends the client's attempt, as its card's Cancel or closing does.
@@ -259,7 +267,7 @@ export function registerDeviceRoutes(
 
   app.get("/api/devices/pairing", async (request): Promise<PairingInfo> => {
     gate.admit(request.principal!, pairingRules.read);
-    return pairing.info();
+    return pairing.info(language(request.principal));
   });
 
   app.post("/api/devices/pairing/open", async (request) => {
@@ -268,7 +276,7 @@ export function registerDeviceRoutes(
       pairingRules.change,
       "pairing.open",
     );
-    return pairing.open(actor, who, request.body);
+    return pairing.open(actor, who, request.body, language(request.principal));
   });
 
   app.post(
@@ -279,7 +287,7 @@ export function registerDeviceRoutes(
         pairingRules.change,
         "pairing.close",
       );
-      return pairing.close(actor, who);
+      return pairing.close(actor, who, language(request.principal));
     },
   );
 }

@@ -33,7 +33,13 @@ const maya: Me = {
     reduceEffects: false,
     reduceMotion: false,
   },
-  person: { id: "maya", name: "Maya", avatar: null, colour: "#c5cdac" },
+  person: {
+    id: "maya",
+    name: "Maya",
+    avatar: null,
+    colour: "#c5cdac",
+    language: null,
+  },
 };
 const tablet: ClientInfo = {
   ...maya.client,
@@ -177,6 +183,7 @@ it("adds a person and opens their Settings page using the returned ID", async ()
     name: "Ida West",
     avatar: null,
     colour: "#fcd2b3",
+    language: null,
   };
   const household = [maya.person!];
   vi.mocked(coreJson).mockImplementation(async (path, init) => {

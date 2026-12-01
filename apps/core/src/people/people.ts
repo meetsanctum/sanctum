@@ -1,3 +1,4 @@
+import { languageIds, type PersonInfo } from "@meetsanctum/app-sdk";
 import { asc, count, eq, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -12,6 +13,13 @@ import { people } from "./schema.js";
 // everyone may do the same.
 
 export type Person = typeof people.$inferSelect;
+
+// A person as apps see them: who they are and how they look, never the
+// language their own devices show, which is no app's to know.
+export function personForApps(person: Person): PersonInfo {
+  const { id, name, avatar, colour } = person;
+  return { id, name, avatar, colour };
+}
 
 // One person changed: added, changed or removed.
 export type PersonChange = {
@@ -35,7 +43,11 @@ export const newPerson = z.object({
   avatar: avatar.default(null),
   colour,
 });
-export const personChanges = z.object({ name, avatar, colour }).partial();
+// The language their own devices show, or null for the home's.
+const language = z.enum(languageIds).nullable();
+export const personChanges = z
+  .object({ name, avatar, colour, language })
+  .partial();
 
 export type NewPerson = z.input<typeof newPerson>;
 export type PersonChanges = z.input<typeof personChanges>;

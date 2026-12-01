@@ -299,12 +299,21 @@ describe("an app's words", () => {
     });
   });
 
-  it("reach live clients again when the home's language changes", async () => {
-    const { core, maya } = await lampHome(true, "en");
+  it("reach live clients in the home's new language, which they read apps in again", async () => {
+    const { core, maya, app } = await lampHome(true, "en");
     const live = await openLive(core, maya.token);
 
     await post(core, "/api/places/home/update", { language: "de" }, maya);
 
+    await expect
+      .poll(() => live.messages.filter((each) => each.type === "language"))
+      .toEqual([
+        { type: "language", language: "en" },
+        { type: "language", language: "de" },
+      ]);
+    expect(await app()).toMatchObject({ name: "Lampe", language: "de" });
+    // What changes next reaches it in German too.
+    await post(core, `/api/apps/${lamp.id}/off`, { off: true }, maya);
     await expect
       .poll(() =>
         live.messages
@@ -312,7 +321,7 @@ describe("an app's words", () => {
           .map((each) => each.app as AppInfo),
       )
       .toContainEqual(
-        expect.objectContaining({ id: lamp.id, name: "Lampe", language: "de" }),
+        expect.objectContaining({ id: lamp.id, name: "Lampe", state: "off" }),
       );
   });
 

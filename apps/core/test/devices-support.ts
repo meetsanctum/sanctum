@@ -119,7 +119,8 @@ export async function devicesSeenBy(core: TestCore, token: string) {
 // Waits until the radio's reports have reached the core.
 export const settled = () => new Promise((resolve) => setImmediate(resolve));
 
-// A live connection, authenticated and ready, collecting what it is sent.
+// A live connection, authenticated and ready, collecting what it is sent
+// after its ready: the language it reads first.
 export async function openLive(core: TestCore, token: string) {
   await core.server.ready();
   const socket: WebSocket = await core.server.injectWS("/api/live");
@@ -127,9 +128,14 @@ export async function openLive(core: TestCore, token: string) {
   const closed = new Promise<{ code: number }>((resolve) =>
     socket.on("close", (code) => resolve({ code })),
   );
-  const ready = new Promise((resolve) => socket.once("message", resolve));
+  const ready = new Promise<void>((resolve) =>
+    socket.on("message", (data) => {
+      const message = JSON.parse(String(data));
+      if (message.type === "ready") resolve();
+      else messages.push(message);
+    }),
+  );
   socket.send(JSON.stringify({ type: "auth", token }));
   await ready;
-  socket.on("message", (data) => messages.push(JSON.parse(String(data))));
   return { socket, messages, closed };
 }

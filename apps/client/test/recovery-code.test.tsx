@@ -40,12 +40,14 @@ const alex: PersonInfo = {
   name: "Alex Keller",
   avatar: null,
   colour: "#c5cdac",
+  language: null,
 };
 const maya: PersonInfo = {
   id: "maya",
   name: "Maya Keller",
   avatar: null,
   colour: "#b9defc",
+  language: null,
 };
 const laptop: ClientInfo = {
   id: "laptop",

@@ -1,4 +1,4 @@
-import type { LiveMessage } from "@meetsanctum/app-sdk";
+import type { Language, LiveLanguage, LiveMessage } from "@meetsanctum/app-sdk";
 import {
   liveInvalidTokenCode,
   livePath,
@@ -15,7 +15,8 @@ import { coreUrl } from "./core-url";
 // the core is back. Once it is live, the core's updates reach onMessage,
 // which hands them to the apps' pages in their frames (frames/bridge.ts),
 // apart from a change to this client's own record, such as how it draws,
-// which goes to onClientChanged.
+// which goes to onClientChanged, and the language the core picks its words
+// in, which goes to onLanguage.
 
 export type LiveState = "connecting" | "live" | "offline";
 
@@ -23,6 +24,7 @@ export function connectLive(
   onState: (state: LiveState) => void,
   onMessage: (message: LiveMessage) => void = () => undefined,
   onClientChanged: () => void = () => undefined,
+  onLanguage: (language: Language) => void = () => undefined,
 ) {
   let stopped = false;
   let socket: WebSocket | undefined;
@@ -42,12 +44,14 @@ export function connectLive(
       socket?.send(JSON.stringify({ type: "auth", token } satisfies LiveAuth));
     socket.onmessage = (event) => {
       const message = JSON.parse(String(event.data)) as
-        { type: "ready" } | LiveClientChanged | LiveMessage;
+        { type: "ready" } | LiveClientChanged | LiveLanguage | LiveMessage;
       if (message.type === "ready") {
         delay = 1_000;
         onState("live");
       } else if (message.type === "client") {
         onClientChanged();
+      } else if (message.type === "language") {
+        onLanguage(message.language);
       } else {
         onMessage(message);
       }

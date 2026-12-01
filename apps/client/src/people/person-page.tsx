@@ -15,23 +15,27 @@ import {
   useHomeClock,
   type LiveFeed,
 } from "@meetsanctum/ui-sdk";
+import type { Language } from "@meetsanctum/app-sdk";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { ColourPicker } from "../colour-picker";
 import { Avatar, BackButton, Row, Section } from "../components";
 import { CoreError, coreJson } from "../core-fetch";
 import { problemReason } from "../device-parts";
+import { followsLanguages } from "../language";
 import { platformNames } from "../platforms";
 import { ChangePassword } from "./change-password";
 import { Confirm, type Asking } from "./confirm";
 import { InviteDialog, type Inviting } from "./invite-dialog";
+import { PersonLanguage } from "./person-language";
 import { cancelInvite } from "./invites";
 import { SignInCard } from "./sign-in-card";
 import { devicesOf, holdsLastSignIn, signInOf, usePeople } from "./data";
 import { agentsGoText, firstName, signsOutText, usedText } from "./words";
 
-// A person's page in Settings → People: their name and colour, how they
-// sign in, the devices signed in as them, and at its foot removing their
+// A person's page in Settings → People: their name and colour, the language
+// their own devices show where screens follow languages, how they sign in,
+// the devices signed in as them, and at its foot removing their
 // sign-in or them, each with a line on what it does. Removing either signs
 // their devices out at once, so each asks first, naming what ends. The core
 // keeps the home's last sign-in, and the page says so before anyone
@@ -47,6 +51,8 @@ export function PersonPage(props: {
   me?: Me;
   // Just added: asks whether they will sign in, once.
   ask?: boolean;
+  // The home's language, which theirs is the same as until they pick one.
+  homeLanguage?: Language;
   back: () => void;
   backTo?: string;
 }) {
@@ -202,6 +208,13 @@ export function PersonPage(props: {
         onWorkingChange={setSaving}
         onSaved={done}
       />
+      {followsLanguages() && (
+        <PersonLanguage
+          person={person}
+          homeLanguage={props.homeLanguage}
+          onSaved={done}
+        />
+      )}
       <SignInCard
         person={person}
         signIn={signIn}

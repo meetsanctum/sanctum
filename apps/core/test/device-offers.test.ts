@@ -53,7 +53,6 @@ function home() {
     available: { listing },
     added: { ids: () => state.added },
     hasInstalled: () => state.hasInstalled,
-    language: () => state.language,
     sightings: () => state.sightings,
     onChange: () => void (state.changes += 1),
     log: () => undefined,
@@ -66,7 +65,7 @@ describe("Add devices' offers", () => {
     const { offers, state } = home();
     await offers.check();
     expect(offers.services()).toEqual(["_example._tcp"]);
-    expect(offers.list()).toEqual([]);
+    expect(offers.list(state.language)).toEqual([]);
 
     state.sightings = [
       sighting("kitchen"),
@@ -74,7 +73,7 @@ describe("Add devices' offers", () => {
       sighting("printer", "_ipp._tcp"),
     ];
 
-    expect(offers.list()).toEqual([
+    expect(offers.list(state.language)).toEqual([
       { app: "sanctum.example", name: "Example", found: 2 },
     ]);
   });
@@ -98,7 +97,7 @@ describe("Add devices' offers", () => {
       sighting("hall"),
     ];
 
-    expect(offers.list()).toEqual([
+    expect(offers.list(state.language)).toEqual([
       { app: "sanctum.example", name: "Example", found: 2 },
     ]);
   });
@@ -109,13 +108,13 @@ describe("Add devices' offers", () => {
     await offers.check();
 
     state.added.add("sanctum.example");
-    expect(offers.list()).toEqual([]);
+    expect(offers.list(state.language)).toEqual([]);
     expect(offers.services()).toEqual([]);
     await offers.check();
 
     state.added.delete("sanctum.example");
     await offers.check();
-    expect(offers.list()).toEqual([
+    expect(offers.list(state.language)).toEqual([
       { app: "sanctum.example", name: "Example", found: 1 },
     ]);
     expect(state.reads).toBe(3);
@@ -130,16 +129,16 @@ describe("Add devices' offers", () => {
     expect(state.changes).toBe(1);
   });
 
-  it("picks names in the current language without rereading the catalog", async () => {
+  it("picks names in each language without rereading the catalog", async () => {
     const { offers, state } = home();
     state.available = [{ ...finder, name: { en: "Example", de: "Beispiel" } }];
     state.sightings = [sighting("kitchen")];
     await offers.check();
-    expect(offers.list()[0]?.name).toBe("Example");
+    expect(offers.list(state.language)[0]?.name).toBe("Example");
 
     state.language = "de";
     await offers.check();
-    expect(offers.list()[0]?.name).toBe("Beispiel");
+    expect(offers.list(state.language)[0]?.name).toBe("Beispiel");
     expect(state.reads).toBe(1);
   });
 

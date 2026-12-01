@@ -34,7 +34,6 @@ export function createDeviceOffers(options: {
   available: Pick<AvailableApps, "listing">;
   added: Pick<AddedApps, "ids">;
   hasInstalled: () => boolean;
-  language: () => Language;
   // What the manager found on the home's network, of the services asked for.
   sightings: () => readonly Sighting[];
   // The apps offered, or what they'd look for, changed.
@@ -112,10 +111,9 @@ export function createDeviceOffers(options: {
       return [...new Set(current().flatMap(({ services }) => services))];
     },
 
-    /** The apps offered for devices found now, with how many each found. */
-    list(): DeviceOffer[] {
+    /** The apps offered for devices found now, named in a language, with how many each found. */
+    list(language: Language): DeviceOffer[] {
       const sightings = options.sightings();
-      const language = options.language();
       return current().flatMap(({ app, name, services }) => {
         // A device that announces two of its services is one device: each
         // counts once, by the host it announces.

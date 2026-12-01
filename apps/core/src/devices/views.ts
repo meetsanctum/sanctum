@@ -15,7 +15,8 @@ import type { deviceCapabilities, devices } from "./schema.js";
 import { shownState } from "./sync.js";
 
 // How a device is shown: what the core keeps of it, as DeviceInfo, and what
-// each view of it holds.
+// each view of it holds. A device's problem is in the language of the home's
+// screens, and each client gets it in its own (shownIn).
 
 type DeviceRow = typeof devices.$inferSelect;
 type CapabilityRow = typeof deviceCapabilities.$inferSelect;
@@ -56,6 +57,16 @@ export function createDeviceViews(
         : null;
     },
     loadEvery,
+    // A device as a client reading another language sees it: only its
+    // driver's problem differs, which the core keeps in every language the
+    // driver has it in.
+    shownIn(device: DeviceInfo, language: Language): DeviceInfo {
+      if (!device.problem) return device;
+      const problem = reads.device(device.id)?.problem;
+      return problem
+        ? { ...device, problem: pickProblem(problem, language) }
+        : device;
+    },
     loadAll(): DeviceInfo[] {
       const gone = hidden();
       return loadEvery().filter((device) => !gone.has(device.driver));

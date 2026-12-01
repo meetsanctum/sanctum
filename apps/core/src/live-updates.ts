@@ -22,7 +22,9 @@ import type {
   AttemptEnd,
   HardwareOffer,
   Hearing,
+  Language,
   LiveHearing,
+  LiveLanguage,
   PairingInfo,
   Places,
 } from "@meetsanctum/app-sdk";
@@ -31,7 +33,7 @@ import type { Gate, Rule } from "./app-host/gate.js";
 import type { Principal } from "./auth/clients.js";
 import type { LiveConnections } from "./auth/live.js";
 import { dashboardRules } from "./dashboards/dashboards.js";
-import type { DeviceChange } from "./devices/devices.js";
+import type { DeviceChange, Devices } from "./devices/devices.js";
 import { viewOf } from "./devices/views.js";
 import { pairingRules } from "./devices/pairing.js";
 import type { Press } from "./devices/presses.js";
@@ -47,12 +49,32 @@ import { pinRules } from "./pins/pins.js";
 // /api/dashboards and /api/pins, so nothing falls between the two. Remotes'
 // presses, the activity log's entries and a restart or shutdown about to
 // happen go out as they happen. Every client hears all of it, shared ones
-// too.
+// too, with apps' and drivers' words in the language the core picks for it,
+// each language's built once however many connections read it.
 
 export function createLiveUpdates(
   connections: Pick<LiveConnections, "publish">,
   gate: Pick<Gate, "admitConnected">,
+  options: {
+    // The language a connection reads apps' and drivers' words in.
+    languageOf: (principal: Principal) => Language;
+    // A device as a client reading another language sees it.
+    shownIn: Devices["shownIn"];
+  },
 ) {
+  const { languageOf } = options;
+
+  // What `build` makes for a connection's language, built once for each
+  // language this message reaches.
+  function inLanguages<T>(build: (language: Language) => T) {
+    const built = new Map<Language, T>();
+    return (principal: Principal): T => {
+      const language = languageOf(principal);
+      if (!built.has(language)) built.set(language, build(language));
+      return built.get(language)!;
+    };
+  }
+
   function admitted(principal: Principal, rule: Rule) {
     try {
       return gate.admitConnected(principal, rule);
@@ -66,14 +88,14 @@ export function createLiveUpdates(
 
   return {
     device({ id, before, after }: DeviceChange) {
-      connections.publish((principal): LiveDevice | undefined => {
-        if (!reads(principal)) {
-          return undefined;
-        }
-        const was = before && viewOf(before);
-        const is = after && viewOf(after);
+      const was = before && viewOf(before);
+      const message = inLanguages((language): LiveDevice | undefined => {
+        const is = after && viewOf(options.shownIn(after, language));
         return was || is ? { type: "device", id, device: is } : undefined;
       });
+      connections.publish((principal) =>
+        reads(principal) ? message(principal) : undefined,
+      );
     },
 
     // Captured too: the page that captures it waits for it here.
@@ -115,9 +137,13 @@ export function createLiveUpdates(
 
     // An app's grants changed, and with them whether it runs, as every
     // client lists it (GET /api/apps), so each shell follows it at once.
-    app(app: AppInfo) {
-      connections.publish((principal): LiveApp | undefined =>
-        reads(principal) ? { type: "app", app } : undefined,
+    app(app: (language: Language) => AppInfo) {
+      const message = inLanguages((language): LiveApp => ({
+        type: "app",
+        app: app(language),
+      }));
+      connections.publish((principal) =>
+        reads(principal) ? message(principal) : undefined,
       );
     },
 
@@ -154,17 +180,23 @@ export function createLiveUpdates(
       );
     },
 
-    activity(entry: ActivityInfo) {
-      connections.publish((principal): LiveActivity | undefined =>
-        reads(principal) ? { type: "activity", entry } : undefined,
+    activity(entry: (language: Language) => ActivityInfo) {
+      const message = inLanguages((language): LiveActivity => ({
+        type: "activity",
+        entry: entry(language),
+      }));
+      connections.publish((principal) =>
+        reads(principal) ? message(principal) : undefined,
       );
     },
 
-    pairing(pairing: PairingInfo) {
-      connections.publish((principal): LivePairing | undefined =>
-        admitted(principal, pairingRules.read)
-          ? { type: "pairing", pairing }
-          : undefined,
+    pairing(pairing: (language: Language) => PairingInfo) {
+      const message = inLanguages((language): LivePairing => ({
+        type: "pairing",
+        pairing: pairing(language),
+      }));
+      connections.publish((principal) =>
+        admitted(principal, pairingRules.read) ? message(principal) : undefined,
       );
     },
 
@@ -190,6 +222,17 @@ export function createLiveUpdates(
     hearing(hearing: Hearing) {
       connections.publish((principal): LiveHearing | undefined =>
         reads(principal) ? { type: "hearing", hearing } : undefined,
+      );
+    },
+
+    // Each connection's language after the home's changed, or only a
+    // person's after theirs did, which a client that reads another than
+    // before follows by reading what it shows again.
+    language(personId?: string) {
+      connections.publish((principal): LiveLanguage | undefined =>
+        personId === undefined || principal.person?.id === personId
+          ? { type: "language", language: languageOf(principal) }
+          : undefined,
       );
     },
 
