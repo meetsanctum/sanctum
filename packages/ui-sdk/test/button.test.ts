@@ -98,6 +98,18 @@ describe("Button", () => {
     );
   });
 
+  it("keeps a status tile still when pressed", () => {
+    const classes = cn(
+      buttonVariants({ variant: "status", size: "status" }),
+    ).split(" ");
+    expect(classes).toContain(
+      "motion-safe:active:not-aria-[haspopup]:translate-y-0",
+    );
+    expect(classes).not.toContain(
+      "motion-safe:active:not-aria-[haspopup]:translate-y-px",
+    );
+  });
+
   it("turns the ink where a button is the place on show, on or chosen", () => {
     expect(buttonVariants({ variant: "ghost" })).toContain(
       "aria-[current=page]:bg-foreground",
