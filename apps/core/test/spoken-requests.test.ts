@@ -1,209 +1,22 @@
-import type { ListenStep, RequestReply } from "@meetsanctum/app-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { NewActivityEntry } from "../src/activity/activity.js";
 import { ActionCallError } from "../src/app-host/errors.js";
 import { createAnnouncements } from "../src/speech/announcements.js";
-import {
-  createListening,
-  listeningRunMs,
-  type HeardRun,
-} from "../src/speech/listening.js";
-import { createSpeech, type Speech } from "../src/speech/speech.js";
-import {
-  createSpokenRequests,
-  oneMomentAfterMs,
-  type Speaker,
-  type Transcriber,
-} from "../src/speech/spoken.js";
+import { listeningRunMs } from "../src/speech/listening.js";
+import { createSpeech } from "../src/speech/speech.js";
+import { oneMomentAfterMs } from "../src/speech/spoken.js";
 import * as wyoming from "../src/speech/wyoming.js";
+import {
+  driver,
+  kinds,
+  requestLines,
+  setup,
+} from "./spoken-requests-support.js";
 import { deferredResult } from "./support.js";
 
 // A smart speaker someone asks: the core hears its words, asks the
 // Assistant for the speaker, with the speaker's room and name, and says the
 // reply in the speaker's run, or "One moment" and the reply after it.
-
-const driver = "sanctum.example";
-const chunk = Buffer.alloc(3_200).toString("base64");
-
-type Asked = Parameters<
-  Parameters<typeof createSpokenRequests>[0]["requests"]["ask"]
->[0];
-
-function setup(
-  options: {
-    answers?: boolean;
-    heard?: Awaited<ReturnType<Transcriber>>;
-    transcript?: Promise<string | null>;
-    turnFinished?: Promise<void>;
-    prepare?: (text: string, signal?: AbortSignal) => Promise<void>;
-    speech?: Pick<Speech, "reply" | "speak" | "playError">;
-    beforeDispatch?: () => Promise<void>;
-    speakers?: Record<string, Speaker>;
-    notUnderstood?: string;
-    // Before the error chime is told to the speaker.
-    beforeErrorChime?: () => Promise<void>;
-  } = {},
-) {
-  const recorded: NewActivityEntry[] = [];
-  const asked: {
-    request: Asked;
-    answer: ReturnType<typeof deferredResult<RequestReply | null>>;
-    fail: (error: unknown) => void;
-  }[] = [];
-  const spokenLate: unknown[] = [];
-  const replied: { text: string; confirmation?: boolean }[] = [];
-  const errorChimes: string[] = [];
-  const playError = vi.fn(
-    async ({
-      device,
-      beforeTelling,
-      signal,
-    }: {
-      device: string;
-      beforeTelling: () => void;
-      signal: AbortSignal;
-    }) => {
-      await options.beforeErrorChime?.();
-      signal.throwIfAborted();
-      beforeTelling();
-      errorChimes.push(device);
-    },
-  );
-  const playback: ((finished: boolean) => void)[] = [];
-  const forgotten: string[] = [];
-  let answers = options.answers ?? true;
-  let room = true;
-  let drives = true;
-  const speakers: Record<string, Speaker> = options.speakers ?? {
-    "device:speaker": {
-      name: "Office Speaker",
-      capability: "audio",
-      room: { id: "office", name: "Office" },
-    },
-    "device:kitchen": {
-      name: "Kitchen Speaker",
-      room: null,
-      capability: "audio",
-    },
-  };
-  const spoken = createSpokenRequests({
-    // Listens to a chunk of sound, then has heard what the test says.
-    transcriber: () => async (run) => {
-      for await (const _chunk of run.sound) {
-        run.stopListening();
-      }
-      if (options.transcript) return options.transcript;
-      return options.heard === undefined
-        ? "turn off the lights"
-        : options.heard;
-    },
-    language: () => "en",
-    notUnderstood: () => options.notUnderstood ?? null,
-    speaker: (device) => speakers[device] ?? null,
-    drives: (by, device) => drives && by === driver && device in speakers,
-    requests: {
-      answers: () => answers,
-      hasRoom: () => room,
-      ask(request) {
-        if (options.turnFinished) request.onTurnStarted?.(options.turnFinished);
-        const answer = deferredResult<RequestReply | null>();
-        let fail!: (error: unknown) => void;
-        const failed = new Promise<never>((_, reject) => (fail = reject));
-        asked.push({ request, answer, fail });
-        return Promise.race([answer.promise, failed]);
-      },
-      forget: (key) => void forgotten.push(key),
-    },
-    speech: () =>
-      options.speech ?? {
-        reply: async ({ text, confirmation, signal, onPlayback }) => {
-          replied.push({ text, ...(confirmation ? { confirmation } : {}) });
-          await options.prepare?.(text, signal);
-          signal?.throwIfAborted();
-          if (onPlayback) playback.push(onPlayback);
-          return `http://192.168.1.2:4180/a/${encodeURIComponent(text)}.flac`;
-        },
-        speak: async (input) => {
-          await options.beforeDispatch?.();
-          input.beforeTelling();
-          spokenLate.push(input);
-        },
-        playError,
-      },
-    record: (entry) => void recorded.push(entry),
-    log: () => {},
-  });
-  const runs = new Map<string, HeardRun>();
-  const handled = new Map<string, Promise<void>>();
-  const listening = createListening({
-    idFor: (by, key) => (by === driver ? `device:${key}` : null),
-    listens: () => true,
-    hearer(device) {
-      const hear = spoken.hearer(device);
-      if (typeof hear !== "function") return hear;
-      return (run) => {
-        runs.set(run.id, run);
-        const finished = Promise.resolve(hear(run));
-        handled.set(run.id, finished);
-        return finished;
-      };
-    },
-    refused: spoken.refused,
-    log: () => {},
-  });
-
-  // Reads a run's steps as its driver does, until it's done.
-  const read = new Map<string, ListenStep[]>();
-  function follow(run: string) {
-    const steps: ListenStep[] = [];
-    read.set(run, steps);
-    void (async () => {
-      while (steps.at(-1)?.step !== "done") {
-        steps.push(
-          ...(await listening.read(driver, { run, after: steps.length })),
-        );
-      }
-    })();
-  }
-
-  async function wake(key = "speaker") {
-    const opened = listening.open(driver, { key, wakeWord: "Okay Nabu" });
-    if (!opened.accepted) return opened;
-    follow(opened.run);
-    listening.send(driver, { run: opened.run, audio: chunk });
-    return opened;
-  }
-
-  const steps = (run: string) => read.get(run) ?? [];
-
-  return {
-    spoken,
-    listening,
-    recorded,
-    asked,
-    spokenLate,
-    replied,
-    errorChimes,
-    playError,
-    playback,
-    forgotten,
-    runs,
-    handled,
-    wake,
-    steps,
-    until: (check: () => boolean) =>
-      vi.waitFor(() => expect(check()).toBe(true)),
-    acknowledge: (run: string) => listening.close(driver, { run, end: "done" }),
-    turnOff: () => (answers = false),
-    full: () => (room = false),
-    driverGone: () => (drives = false),
-  };
-}
-
-const kinds = (steps: ListenStep[]) => steps.map((step) => step.step);
-const requestLines = (recorded: NewActivityEntry[]) =>
-  recorded.filter((entry) => entry.action === "device.request");
 
 afterEach(() => {
   vi.useRealTimers();
@@ -385,15 +198,16 @@ describe("a smart speaker's request", () => {
     expect(silent.errorChimes).toEqual([]);
   });
 
-  it("says the Assistant's words for speech it doesn't know, never for silence", async () => {
-    const notUnderstood = "I can only help with lights and moods";
+  it("plays the error chime and says the Assistant's words for speech it doesn't know, never for silence", async () => {
+    const notUnderstood = "I didn't understand that.";
     const unknown = setup({ heard: "", notUnderstood });
     const opened = await unknown.wake();
     if (!opened.accepted) throw new Error(opened.refusal);
     await unknown.until(() =>
       unknown.steps(opened.run).some((step) => step.step === "reply"),
     );
-    expect(unknown.replied).toEqual([{ text: notUnderstood }]);
+    // The error chime plays before the words, in the same reply.
+    expect(unknown.replied).toEqual([{ text: notUnderstood, problem: true }]);
     expect(unknown.asked).toEqual([]);
     unknown.listening.close(driver, { run: opened.run, end: "played" });
     await unknown.until(() => requestLines(unknown.recorded).length === 1);
@@ -872,6 +686,7 @@ describe("a smart speaker's request", () => {
     const { wake, asked, listening, steps } = setup({
       speech: {
         reply: speech.reply,
+        replyChime: speech.replyChime,
         speak: speech.speak,
         playError: speech.playError,
       },

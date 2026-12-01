@@ -157,6 +157,21 @@ async function checkTakeover(protocol: number) {
       outcome: expect.objectContaining({ ok: false }),
     }),
   );
+  // So is a problem from protocol 32 on.
+  say({
+    type: "request",
+    id: 4,
+    call: newer.id,
+    method: "replyRequest",
+    params: [{ text: "Here.", problem: true }],
+  });
+  await vi.waitFor(() =>
+    expect(heard).toContainEqual({
+      type: "reply",
+      id: 4,
+      outcome: expect.objectContaining({ ok: false }),
+    }),
+  );
   say({
     type: "request",
     id: 2,

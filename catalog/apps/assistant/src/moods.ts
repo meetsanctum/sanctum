@@ -93,6 +93,7 @@ export async function runMood(
         ran.error === "not_allowed"
           ? words.cannotRunMood(ran.words, mood.appName ?? mood.app)
           : words.failed(ran.words, ran.error),
+      problem: true,
     };
   }
   const { result } = ran.value as { result: MoodRun };
@@ -113,5 +114,5 @@ export async function runMood(
       ),
     ),
   ];
-  return { text: words.missedLights(done, missed, true) };
+  return { text: words.missedLights(done, missed, true), problem: true };
 }

@@ -55,6 +55,8 @@ import { secretName, secretValue, type AppSecrets } from "./secrets.js";
 
 // The protocol whose apps may say a reply is a confirmation.
 const confirmationFrom = 26;
+// The protocol whose apps may say a reply reports a problem.
+const problemFrom = 32;
 
 const isTurnOpener = (
   actor: Actor,
@@ -690,11 +692,13 @@ export function createCoreCalls(options: {
       if (!options.reply) {
         throw new Error(`This call to ${appId} answers no request`);
       }
-      // A confirmation is an app's from protocol 26, as it knows the field.
-      const schema =
-        (options.protocol ?? confirmationFrom) >= confirmationFrom
-          ? requestReplySchema
-          : requestReplySchema.omit({ confirmation: true });
+      // A confirmation is an app's from protocol 26 and a problem from 32,
+      // as it knows the field.
+      const protocol = options.protocol ?? problemFrom;
+      const schema = requestReplySchema.omit({
+        ...(protocol < confirmationFrom ? { confirmation: true } : {}),
+        ...(protocol < problemFrom ? { problem: true } : {}),
+      } as const);
       const parsed = schema.safeParse(reply);
       if (!parsed.success) {
         throw new Error("A reply is its words, up to 4,000 characters");

@@ -36,6 +36,10 @@ import { createRequestWindows, type Exchange } from "./request-window.js";
 /** How long a newer request waits for the tool calls of the one it ends. */
 export const settleWithinMs = 2_000;
 
+// The tools that change something in the home: a request's turn acts once
+// it calls one.
+const actingTools = new Set(["lights", "device_command", "restore", "run"]);
+
 type Run = {
   // Its client's id, or its smart speaker's device id.
   device: string;
@@ -158,6 +162,7 @@ export function createRequests(options: {
       actor: TurnOpener;
       who: ActivityAuthor;
       asked: AssistantRequest;
+      onActing?: () => void;
     },
   ) {
     const app = entry.app;
@@ -175,6 +180,7 @@ export function createRequests(options: {
       });
     });
     let answered = false;
+    let acting = false;
     // A speaker is no actor, so the Assistant's other calls are its own;
     // its tools act for the speaker.
     const opener = request.actor;
@@ -198,6 +204,10 @@ export function createRequests(options: {
           resolveReply(answer);
         },
         recordTool(name, input) {
+          if (!acting && actingTools.has(name) && !run.ended) {
+            acting = true;
+            request.onActing?.();
+          }
           const answer = windows.tool(exchange, name, input);
           let settle!: () => void;
           const underWay = new Promise<void>((done) => (settle = done));
@@ -331,6 +341,8 @@ export function createRequests(options: {
       signal?: AbortSignal;
       // The handler's turn may outlast its reply.
       onTurnStarted?: (finished: Promise<void>) => void;
+      // Its turn calls its first tool that changes something in the home.
+      onActing?: () => void;
     }): Promise<RequestReply | null> {
       if (closed) throw new ActionCallError("unavailable");
       const entry = installed.get(assistantAppId);

@@ -62,6 +62,8 @@
 // (speechLanguage).
 // 31 lets a driver list a found device it can't add, with the refusal adding
 // it meets (a found device's refusal), which a core before would refuse.
-export const protocolVersion = 31;
+// 32 lets a reply say it reports a problem, something the Assistant tried
+// that didn't work, so a smart speaker plays the error chime before it.
+export const protocolVersion = 32;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;
