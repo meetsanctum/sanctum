@@ -12,3 +12,7 @@ export const finishingLine =
 
 /** What the progress bar is a bar of, for a screen reader. */
 export const progressLabel = "Apps";
+
+export const homeStatusLabel = "Home status";
+export const appsStatusLabel = (at: number, total: number) =>
+  `Apps, updating ${at} of ${total}`;

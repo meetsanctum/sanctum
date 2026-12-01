@@ -146,6 +146,29 @@ describe("beginning an app's update", () => {
     ).rejects.toThrow("test.app is moving to another version");
   });
 
+  it("takes a fresh copy after a queued cancellation", async () => {
+    const { said, start } = setup();
+    const { updates } = await start();
+
+    const first = updates.begin(app, request);
+    const cancel = updates.undo(app, request.id);
+    const again = updates.begin(app, request);
+    await Promise.all([first, cancel, again]);
+
+    expect(updates.list()[app]).toMatchObject({
+      status: "ready",
+      copied: true,
+    });
+    expect(said).toEqual([
+      "stop test.app",
+      "copy app.db update-1.db",
+      "stop test.app",
+      "restore app.db update-1.db",
+      "stop test.app",
+      "copy app.db update-1.db",
+    ]);
+  });
+
   it("frees the slot if the copy fails, as nothing has changed", async () => {
     const { start } = setup({
       run: async () => {

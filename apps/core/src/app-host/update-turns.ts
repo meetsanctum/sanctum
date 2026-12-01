@@ -20,6 +20,7 @@ export function createUpdateTurns<T>(options: {
   settleMs: number;
   pauseMs: number;
   rank: (item: T) => number;
+  same: (a: T, b: T) => boolean;
   ask: (key: string, item: T) => Promise<TurnAnswer>;
   onError: (key: string, error: unknown) => void;
   onOrderChanged?: () => void;
@@ -116,7 +117,7 @@ export function createUpdateTurns<T>(options: {
     /** Joins the line, or takes its place again with a newer item. */
     join(key: string, item: T) {
       if (isClosed) return;
-      if (asking === key && inFlight && inFlight.item === item) {
+      if (asking === key && inFlight && options.same(inFlight.item, item)) {
         wake = true;
         return;
       }

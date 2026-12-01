@@ -43,12 +43,16 @@ function app(
   };
 }
 
-const restarting = { stage: "updating", to: "0.10.0" } as const;
+const restarting = {
+  stage: "updating",
+  from: "0.10.0",
+  to: "0.10.0",
+} as const;
 const zigbeeWaits = app(
   "sanctum.zigbee",
   "Zigbee",
   "waiting",
-  { since, waitingFor: turn, update: restarting },
+  { since, waitingFor: turn, update: { ...restarting, queued: true } },
   { adds: { joins: true } },
 );
 const zigbeeRuns = app(
@@ -140,10 +144,15 @@ describe("devices while their app restarts", () => {
     expect(appsNotRunning([waiting])).toEqual([waiting]);
   });
 
+  it("lists a paused app even when its update is queued", () => {
+    const paused = { ...zigbeeWaits, state: "paused" } as const;
+    expect(appsNotRunning([paused])).toEqual([paused]);
+  });
+
   it("stay Offline when their app runs, or someone turned it off", () => {
     const words = appWordsOf([
       zigbeeRuns,
-      { ...zigbeeRuns, id: "test.off", state: "off" },
+      { ...zigbeeRuns, id: "sanctum.example", state: "off" },
     ]);
     expect(words.size).toBe(0);
     const tiles = tilesOf(
@@ -276,5 +285,18 @@ describe("Add devices while its apps come back", () => {
     const away = awayWays([failed], [], [], []);
     expect(away.joins).toEqual([]);
     expect(away.found).toBeUndefined();
+  });
+
+  it("names only the dimmed radio when discovery is available", () => {
+    const away = awayWays(
+      [zigbeeWaits, esphomeWaits],
+      [],
+      ["sanctum.example"],
+      [],
+    );
+    const found = { kind: "found", count: 0, listed: 0 } as const;
+    expect(awayWords([found, ...away.joins], away)).toBe(
+      "The dimmed choices are back once Zigbee is running.",
+    );
   });
 });

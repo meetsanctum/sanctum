@@ -107,6 +107,7 @@ export function createCore(
   let database: ReturnType<typeof openCoreDatabase> | undefined;
   let homeId = "";
   let updatePending: ReturnType<typeof watchUpdatePending> | undefined;
+  let startedAfterUpdate = false;
   let manager: CoreManager | undefined;
   let certificates: CoreCertificates | undefined;
   let certificate: Awaited<ReturnType<CoreCertificates["first"]>> | undefined;
@@ -251,7 +252,8 @@ export function createCore(
         "watch for a pending update",
         () => {
           updatePending = watchUpdatePending(config.dataDir);
-          if (updatePending.isPending()) lifecycle.beginTrial();
+          startedAfterUpdate = updatePending.isPending();
+          if (startedAfterUpdate) lifecycle.beginTrial();
         },
       ],
       // Auth binds sign-ins to the host's id, which the manager keeps; until
@@ -451,6 +453,7 @@ export function createCore(
           server = createServer(config, {
             ...modules!,
             lifecycle,
+            startedAfterUpdate,
             now: replaced.now,
             https: certificate && {
               key: certificate.key,

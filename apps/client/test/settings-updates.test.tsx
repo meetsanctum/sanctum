@@ -101,6 +101,8 @@ const update = (changes: Partial<UpdateInfo> = {}): UpdateInfo => ({
 
 let root: Root;
 let container: HTMLDivElement;
+let readAppsProgress: () => Promise<{ progress: AppUpdateProgress | null }>;
+let hasDevices: boolean;
 let me: object;
 let journal: UpdateInfo | null;
 let asked: string[];
@@ -139,6 +141,8 @@ beforeEach(() => {
   statusFails = false;
   installed = [];
   appsProgress = null;
+  hasDevices = false;
+  readAppsProgress = async () => ({ progress: appsProgress });
   fake.retries = 0;
   vi.mocked(coreJson).mockReset();
   vi.mocked(coreJson).mockImplementation(async (path, init) => {
@@ -149,7 +153,7 @@ beforeEach(() => {
       case "/api/apps":
         return installed;
       case "/api/apps/updating":
-        return { progress: appsProgress };
+        return readAppsProgress();
       case "/api/dashboards":
         return [
           {
@@ -161,7 +165,7 @@ beforeEach(() => {
           },
         ];
       case "/api/devices":
-        return appsProgress
+        return hasDevices
           ? [device("lamp", "Lamp", "kitchen", [light({ on: true })])]
           : [];
       case "/api/places":
@@ -267,58 +271,85 @@ async function report(status: CoreStatus) {
 
 const veil = () => container.querySelector(".veil");
 
-it("opens System from Home's Apps tile and follows the home's update progress", async () => {
-  const waiting: AppInfo = {
-    ...zigbee,
-    state: "waiting",
-    run: {
-      since: "2026-10-28T10:00:00.000Z",
-      update: {
-        stage: "updating",
-        from: "0.1.0",
-        to: zigbee.version,
-        queued: true,
+it.each([true, false])(
+  "opens System from Home's Apps tile with devices present: %s",
+  async (devicesPresent) => {
+    const waiting: AppInfo = {
+      ...zigbee,
+      state: "waiting",
+      run: {
+        since: "2026-10-28T10:00:00.000Z",
+        update: {
+          stage: "updating",
+          from: "0.1.0",
+          to: zigbee.version,
+          queued: true,
+        },
       },
-    },
-  };
-  const other = { ...waiting, id: "sanctum.example", name: "Example" };
-  installed = [other, waiting];
-  appsProgress = { apps: [waiting.id, other.id], done: 0 };
+    };
+    const other = { ...waiting, id: "sanctum.example", name: "Example" };
+    installed = [other, waiting];
+    appsProgress = { apps: [waiting.id, other.id], done: 0 };
+    hasDevices = devicesPresent;
 
-  await render();
-  const tile = container.querySelector<HTMLButtonElement>(
-    'button[aria-label="Apps, updating 1 of 2"]',
-  )!;
-  expect(tile).not.toBeNull();
-  await act(async () => {
-    tile.click();
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  });
-  expect(
-    system()
-      .querySelector('[role="progressbar"]')
-      ?.getAttribute("aria-valuetext"),
-  ).toBe("Updating 1 of 2");
-  expect(
-    [...system().querySelectorAll("li")].map((item) => item.textContent),
-  ).toEqual([
-    expect.stringContaining("Zigbee"),
-    expect.stringContaining("Example"),
-  ]);
-
-  await act(async () => {
-    fake.publish({ type: "app", app: zigbee });
-    fake.publish({
-      type: "apps.updating",
-      progress: { apps: appsProgress!.apps, done: 1 },
+    await render();
+    const tile = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Apps, updating 1 of 2"]',
+    )!;
+    expect(tile).not.toBeNull();
+    expect(tile.dataset.slot).toBe("button");
+    await act(async () => {
+      tile.click();
+      await new Promise((resolve) => setTimeout(resolve, 10));
     });
-  });
-  expect(
-    system()
-      .querySelector('[role="progressbar"]')
-      ?.getAttribute("aria-valuetext"),
-  ).toBe("Updating 2 of 2");
-  expect(system().querySelector("li")?.textContent).toContain("Running");
+    expect(
+      system()
+        .querySelector('[role="progressbar"]')
+        ?.getAttribute("aria-valuetext"),
+    ).toBe("Updating 1 of 2");
+    expect(
+      [...system().querySelectorAll("li")].map((item) => item.textContent),
+    ).toEqual([
+      expect.stringContaining("Zigbee"),
+      expect.stringContaining("Example"),
+    ]);
+
+    await act(async () => {
+      fake.publish({ type: "app", app: zigbee });
+      fake.publish({
+        type: "apps.updating",
+        progress: { apps: appsProgress!.apps, done: 1 },
+      });
+    });
+    expect(
+      system()
+        .querySelector('[role="progressbar"]')
+        ?.getAttribute("aria-valuetext"),
+    ).toBe("Updating 2 of 2");
+    expect(system().querySelector("li")?.textContent).toContain("Running");
+  },
+);
+
+it("keeps the Apps tile cleared when an older progress response arrives", async () => {
+  let finish!: (result: { progress: AppUpdateProgress | null }) => void;
+  const progress = { apps: [zigbee.id, "sanctum.example"], done: 0 };
+  appsProgress = progress;
+  await render();
+  const tile = () =>
+    container.querySelector('button[aria-label^="Apps, updating"]');
+  expect(tile()).not.toBeNull();
+  readAppsProgress = () =>
+    new Promise((resolve) => {
+      finish = resolve;
+    });
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  expect(finish).toBeTypeOf("function");
+  await act(async () =>
+    fake.publish({ type: "apps.updating", progress: null }),
+  );
+  expect(tile()).toBeNull();
+  await act(async () => finish({ progress }));
+  expect(tile()).toBeNull();
 });
 
 describe("the connection veil", () => {

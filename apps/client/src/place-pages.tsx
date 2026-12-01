@@ -42,9 +42,9 @@ import {
   tilesIn,
   type Reading,
 } from "./device-tiles";
-import { lowerFirst } from "./app-state";
 import { useAppsUpdating } from "./apps-updating";
-import { updatingCount } from "./apps-updating-words";
+import { homeStatusLabel } from "./apps-updating-words";
+import { appsStatusTile } from "./home-apps-status";
 import { useEdgeFade } from "./edge-fade";
 import { byFloor, FloorSection } from "./floor-groups";
 import { floorLightsButton } from "./lights-button";
@@ -62,7 +62,7 @@ import {
 } from "./room-sections";
 import { SidebarHeading, SidebarItem } from "./sidebar-item";
 import { SidebarRooms } from "./sidebar-rooms";
-import { statusRow, statusTile, StatusTileWords } from "./status-tile";
+import { statusRow, StatusTileButton, type StatusTile } from "./status-tile";
 import { SummaryCards, type Summary } from "./summary-cards";
 import type { HostProblem, ServiceNotSetUp } from "./system-status";
 import { useTileHandlers, type Devices } from "./use-devices";
@@ -231,17 +231,6 @@ const statusCategories = sidebarCategories.filter(
   (category) => category.id !== "buttons",
 );
 
-// A tile of the home's status: what it is about, what it says, and what it opens.
-type StatusTile = {
-  key: string;
-  title: string;
-  value: string;
-  label: string;
-  icon: LucideIcon;
-  colour: string;
-  open: () => void;
-};
-
 type StatusItem =
   StatusTile | { key: "lights"; tiles: Tile[]; open: () => void };
 
@@ -330,16 +319,9 @@ export function HomeStatus(props: {
   // Apps updating together, as after the system's own update, first: until
   // they're done, what the home's devices do waits on them.
   if (updating) {
-    const value = updatingCount(updating.at, updating.total);
-    shown.unshift({
-      key: "apps-updating",
-      title: "Apps",
-      value,
-      label: `Apps, ${lowerFirst(value)}`,
-      icon: icons.LayoutGrid,
-      colour: "var(--graphite-text)",
-      open: props.openStatus ?? props.openAttention,
-    });
+    shown.unshift(
+      appsStatusTile(updating, props.openStatus ?? props.openAttention),
+    );
   }
   const batteries = batteriesTile(clock, devices.devices, Date.now());
   if (batteries) {
@@ -353,7 +335,7 @@ export function HomeStatus(props: {
   }
   if (shown.length === 0) return null;
   return (
-    <section ref={row} aria-label="Home status" className={statusRow}>
+    <section ref={row} aria-label={homeStatusLabel} className={statusRow}>
       {shown.map((each) => {
         if ("tiles" in each) {
           return (
@@ -365,22 +347,7 @@ export function HomeStatus(props: {
             />
           );
         }
-        return (
-          <button
-            key={each.key}
-            type="button"
-            aria-label={each.label}
-            onClick={each.open}
-            className={`${statusTile} outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50`}
-          >
-            <StatusTileWords
-              icon={each.icon}
-              colour={each.colour}
-              title={each.title}
-              value={each.value}
-            />
-          </button>
-        );
+        return <StatusTileButton key={each.key} tile={each} />;
       })}
     </section>
   );

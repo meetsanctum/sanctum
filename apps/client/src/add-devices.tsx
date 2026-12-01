@@ -24,7 +24,7 @@ import {
 
 import type { CardWork, DeviceChanges } from "./add-devices-cards";
 import {
-  awayWays,
+  useAwayWays,
   awayWords,
   ChoosePage,
   type Way,
@@ -499,9 +499,13 @@ export function AddDevices(props: {
   if (fix && waiting) {
     ways.push({ kind: "notSetUp", name: waiting.name, fix });
   }
-  // A driver on its way back by itself, as after an update, keeps its card,
-  // dimmed, and the page says what it waits for.
-  const away = awayWays(props.apps, drivers, finders, props.notSetUp ?? []);
+  const away = useAwayWays(
+    props.open,
+    props.apps,
+    drivers,
+    finders,
+    props.notSetUp ?? [],
+  );
   if (away.found && !ways.some((way) => way.kind === "found")) {
     ways.unshift(away.found);
   }

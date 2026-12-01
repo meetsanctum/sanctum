@@ -23,6 +23,7 @@ import type { CoreStatus } from "./core-status";
 import { dashboardBackground, type OnHome } from "./dashboards";
 import { EditHome } from "./edit-home";
 import { AppFrame } from "./frames/app-frame";
+import { HomeAppsStatus } from "./home-apps-status";
 import { HomeRooms } from "./home-dashboard";
 import { useHomeDevices } from "./home-devices";
 import { HomeWidgets, type ShownCard } from "./home-widgets";
@@ -383,12 +384,17 @@ function HomePageWithDevices({
         // Until the devices have loaded, the dashboard shows what
         // it has; the guide only once the home is known to have none.
         (devices.loaded && devices.devices.length === 0 ? (
-          <SetupGuide
-            devices={devices}
-            live={live}
-            person={me?.person?.name ?? null}
-            open={settings.openSetup}
-          />
+          <>
+            <HomeAppsStatus
+              open={() => opener(settingsApp.id)(systemSettingsPage)}
+            />
+            <SetupGuide
+              devices={devices}
+              live={live}
+              person={me?.person?.name ?? null}
+              open={settings.openSetup}
+            />
+          </>
         ) : (
           <>
             {devices.loaded && (

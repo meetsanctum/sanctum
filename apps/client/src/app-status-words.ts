@@ -8,6 +8,7 @@ import {
   lowerFirst,
   needsWords,
   stateShort,
+  updateTurnWords,
   waitingWords,
   whyItStopped,
   wentBackWords,
@@ -29,7 +30,7 @@ export type AppStatus = {
   /** "Running", "Restarting", "Waiting", "Not running". */
   word: string;
   /** What a category of its devices says: "Restarting", "Updating". */
-  brief: string;
+  brief: AppBrief;
   /** Why, where there's more than the word: "Waiting for Zigbee2MQTT". */
   reason?: string;
 };
@@ -56,23 +57,21 @@ export function appStatus(app: AppInfo): AppStatus {
     app.state === "waiting" ||
     app.state === "restarting";
   if (update?.stage === "updating" && isInUpdate(app)) {
-    const restarts = isRebuild(update, app.version);
-    const brief = restarts ? "Restarting" : "Updating";
+    const restarts = isRebuild(update);
+    const brief = restarts ? "restarting" : "updating";
     if (app.state === "waiting") {
       return {
         tone: "quiet",
         word: "Waiting",
         brief,
         reason: isWaitingForUpdateTurn(app)
-          ? restarts
-            ? "Restarts after the apps before it"
-            : `Updates to ${update.to} after the apps before it`
+          ? updateTurnWords(update)
           : waitingWords(app),
       };
     }
     return {
       tone: "underWay",
-      word: brief,
+      word: appBriefWord(brief),
       brief,
       reason: restarts ? "After the update" : `To ${update.to}`,
     };
@@ -85,7 +84,7 @@ export function appStatus(app: AppInfo): AppStatus {
     return {
       tone: "underWay",
       word: "Going back",
-      brief: "Going back",
+      brief: "goingBack",
       reason: `To ${update.to}`,
     };
   }
@@ -94,39 +93,39 @@ export function appStatus(app: AppInfo): AppStatus {
       return {
         tone: "running",
         word: "Running",
-        brief: "Running",
+        brief: "running",
         ...(update?.stage === "wentBack"
           ? { reason: wentBackWords(app, update) }
           : {}),
       };
     case "off":
-      return { tone: "quiet", word: "Off", brief: "Off" };
+      return { tone: "quiet", word: "Off", brief: "off" };
     case "paused":
       return {
         tone: "quiet",
         word: "Paused",
-        brief: "Paused",
+        brief: "paused",
         reason: sentence(needsWords(app).replace(/^it /, "")),
       };
     case "stopped":
       return {
         tone: "wrong",
         word: "Not running",
-        brief: "Not running",
+        brief: "notRunning",
         reason: `It didn't stop cleanly, so it starts again when ${productName} restarts`,
       };
     case "failed":
       return {
         tone: "wrong",
         word: "Not running",
-        brief: "Not running",
+        brief: "notRunning",
         reason: `${givenUpWords}. The last time, ${lowerFirst(whyItStopped(app))}.`,
       };
     case "waiting":
       return {
         tone: "quiet",
         word: "Waiting",
-        brief: "Waiting",
+        brief: "waiting",
         reason: waitingWords(app),
       };
     case "restarting": {
@@ -134,13 +133,13 @@ export function appStatus(app: AppInfo): AppStatus {
       return {
         tone: "underWay",
         word: "Restarting",
-        brief: "Restarting",
+        brief: "restarting",
         ...(time ? { reason: sentence(`${time} time in 10 minutes`) } : {}),
       };
     }
     case "starting": {
-      const word = app.run?.isAdding ? "Adding" : "Starting";
-      return { tone: "underWay", word, brief: word };
+      const brief = app.run?.isAdding ? "adding" : "starting";
+      return { tone: "underWay", word: appBriefWord(brief), brief };
     }
   }
 }
@@ -158,7 +157,7 @@ export function appTileWord(app: AppInfo) {
   if (isQuietlyDown(app)) return null;
   const status = appStatus(app);
   return status.tone === "underWay" || isInUpdate(app)
-    ? status.brief
+    ? appBriefWord(status.brief)
     : stateShort(app);
 }
 
@@ -167,7 +166,7 @@ export function appTileWord(app: AppInfo) {
  * it brings say while they don't answer.
  */
 export function appWordsOf(apps: readonly AppInfo[]) {
-  const words = new Map<string, string>();
+  const words = new Map<string, AppBrief>();
   for (const app of apps) {
     // One someone turned off leaves its devices offline, as they asked.
     if (app.state === "off" || isQuietlyDown(app)) continue;
@@ -177,22 +176,42 @@ export function appWordsOf(apps: readonly AppInfo[]) {
   return words;
 }
 
-const appWordOrder = [
-  "Updating",
-  "Going back",
-  "Restarting",
-  "Starting",
-  "Adding",
-  "Waiting",
-  "Paused",
-  "Not running",
+const appBriefWords = {
+  updating: "Updating",
+  goingBack: "Going back",
+  restarting: "Restarting",
+  starting: "Starting",
+  adding: "Adding",
+  waiting: "Waiting",
+  paused: "Paused",
+  notRunning: "Not running",
+  running: "Running",
+  off: "Off",
+} as const;
+
+export type AppBrief = keyof typeof appBriefWords;
+export const appBriefWord = (brief: AppBrief) => appBriefWords[brief];
+
+const appBriefOrder: readonly AppBrief[] = [
+  "updating",
+  "goingBack",
+  "restarting",
+  "starting",
+  "adding",
+  "waiting",
+  "paused",
+  "notRunning",
 ];
 
-/** The leading app status when all the words describe apps that aren't running. */
-export function leadingAppWord(words: readonly string[]) {
-  const distinct = new Set(words);
-  if (![...distinct].every((word) => appWordOrder.includes(word))) return;
-  return appWordOrder.find((word) => distinct.has(word));
+/** The leading status when every tile or choice is waiting for its app. */
+export function leadingAppWord(statuses: readonly (AppBrief | undefined)[]) {
+  const distinct = new Set(statuses);
+  if (
+    ![...distinct].every((status) => status && appBriefOrder.includes(status))
+  )
+    return;
+  const first = appBriefOrder.find((status) => distinct.has(status));
+  return first && appBriefWord(first);
 }
 
 /** The word under an app's name on Apps' list: why, else its version. */

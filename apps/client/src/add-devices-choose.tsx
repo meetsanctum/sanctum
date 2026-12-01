@@ -6,7 +6,7 @@ import {
 import { Button, buttonVariants } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import { Radio, Wifi } from "lucide-react";
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { offerFoundWords } from "./add-devices-offer";
 import {
@@ -16,7 +16,12 @@ import {
   startingTitle,
   waitingTitle,
 } from "./app-state";
-import { appStatus, isInUpdate, leadingAppWord } from "./app-status-words";
+import {
+  appBriefWord,
+  appStatus,
+  isInUpdate,
+  leadingAppWord,
+} from "./app-status-words";
 import { productName } from "./brand";
 import type { InstalledAppsStatus } from "./installed-apps";
 import { isWaitingForSetUp, type ServiceNotSetUp } from "./system-status";
@@ -312,14 +317,31 @@ export function awayWays(
   drivers: readonly string[],
   finders: readonly string[],
   notSetUp: readonly ServiceNotSetUp[],
+  previousRadios?: ReadonlyMap<string, string>,
 ) {
   const away = apps.filter((app) => isAway(app, notSetUp));
   const finding = away.filter(
     (app) => app.adds?.finds && !finders.includes(app.id),
   );
-  const joining = away.filter(
-    (app) => app.adds?.joins && !drivers.includes(app.id),
-  );
+  type Radio = Extract<Way, { kind: "away"; finds: false }>;
+  const joining = apps.flatMap((app) => {
+    if (!app.adds?.joins || drivers.includes(app.id)) return [];
+    const word =
+      app.state === "running"
+        ? previousRadios?.get(app.id)
+        : away.includes(app)
+          ? appBriefWord(appStatus(app).brief)
+          : undefined;
+    if (!word) return [];
+    const way: Radio = {
+      kind: "away",
+      finds: false,
+      driver: app.id,
+      name: app.name,
+      word,
+    };
+    return [{ app, way }];
+  });
   return {
     found:
       finding.length > 0 && finders.length === 0
@@ -333,15 +355,34 @@ export function awayWays(
           } as const)
         : undefined,
     finding,
-    joins: joining.map((app): Way => ({
-      kind: "away",
-      finds: false,
-      driver: app.id,
-      name: app.name,
-      word: appStatus(app).brief,
-    })),
-    apps: [...new Set([...finding, ...joining])],
+    joins: joining.map(({ way }) => way),
+    joining: joining.map(({ app }) => app),
   };
+}
+
+export function useAwayWays(
+  open: boolean,
+  apps: readonly AppInfo[],
+  drivers: readonly string[],
+  finders: readonly string[],
+  notSetUp: readonly ServiceNotSetUp[],
+) {
+  // Keep dimmed radios in place between the app's running report and the
+  // pairing report that says the radio can accept devices.
+  const previousRadios = useRef(new Map<string, string>());
+  const away = awayWays(
+    apps,
+    drivers,
+    finders,
+    notSetUp,
+    previousRadios.current,
+  );
+  useLayoutEffect(() => {
+    previousRadios.current = new Map(
+      open ? away.joins.map(({ driver, word }) => [driver, word]) : [],
+    );
+  });
+  return away;
 }
 
 /**
@@ -354,21 +395,20 @@ export function awayWords(
 ) {
   const running = (apps: readonly AppInfo[]) =>
     `${listed(apps.map((app) => app.name))} ${apps.length === 1 ? "is" : "are"} running`;
-  if (away.apps.length === 0) return undefined;
+  const showsFinding = away.found !== undefined && ways.includes(away.found);
+  const apps = showsFinding
+    ? [...new Set([...away.finding, ...away.joining])]
+    : away.joining;
+  if (apps.length === 0) return undefined;
   if (ways.every((way) => way.kind === "away")) {
-    const updating = away.apps.some(isInUpdate)
+    const updating = apps.some(isInUpdate)
       ? "Apps are restarting after the update. "
       : "";
-    return `${updating}These are back once ${running(away.apps)}.`;
+    return `${updating}These are back once ${running(apps)}.`;
   }
-  if (away.found && ways.includes(away.found)) {
-    if (away.joins.length === 0)
-      return `Found devices show once ${running(away.finding)}.`;
-    return `The dimmed choices are back once ${running(away.apps)}.`;
-  }
-  if (away.joins.length > 0)
-    return `The dimmed choices are back once ${running(away.apps)}.`;
-  return undefined;
+  if (showsFinding && away.joins.length === 0)
+    return `Found devices show once ${running(away.finding)}.`;
+  return `The dimmed choices are back once ${running(apps)}.`;
 }
 
 // Off, paused or given up on after failing: it runs again once someone

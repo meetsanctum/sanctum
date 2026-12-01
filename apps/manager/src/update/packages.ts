@@ -480,11 +480,25 @@ export function createPackages(options: {
           }
           const apps = Object.fromEntries(await keepAll());
           await writeJson(statePath, { ...state, next: { image, apps } });
+        } catch (error) {
+          await prune(await readState());
+          throw error;
         } finally {
           await rm(staging, { recursive: true, force: true });
         }
       }).catch((error: unknown) => {
         log(`Could not prepare the apps' packages: ${errorMessage(error)}`);
+      });
+    },
+
+    discardPrepared(image: string) {
+      return inTurn(async () => {
+        const { next, ...state } = await readState();
+        if (next?.image !== image) return;
+        // Free space before writing the record. If interrupted, the next
+        // staging pass checks that all the prepared folders still exist.
+        await prune(state);
+        await writeJson(statePath, state);
       });
     },
 

@@ -17,6 +17,7 @@ function line(answers: (key: string) => TurnAnswer) {
     settleMs: 100,
     pauseMs: 1_000,
     rank: (item) => item.rank,
+    same: (a, b) => a === b,
     onError: vi.fn(),
     ask: async (key) => {
       asked.push(key);
@@ -111,6 +112,7 @@ describe("apps' update turns", () => {
       settleMs: 0,
       pauseMs: 1_000,
       rank: (item) => item.rank,
+      same: (a, b) => a === b,
       onError: vi.fn(),
       ask,
     });
@@ -153,6 +155,7 @@ describe("apps' update turns", () => {
       settleMs: 0,
       pauseMs: 1_000,
       rank: (item) => item.rank,
+      same: (a, b) => a === b,
       onError: vi.fn(),
       ask,
     });
@@ -187,6 +190,7 @@ describe("apps' update turns", () => {
       settleMs: 0,
       pauseMs: 1_000,
       rank: (item) => item.rank,
+      same: (a, b) => a === b,
       onError: vi.fn(),
       ask,
     });

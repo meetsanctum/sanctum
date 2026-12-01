@@ -139,6 +139,7 @@ export function registerAppRoutes(
     language: () => Language;
     // The language clients get apps' words in.
     screenLanguage: () => Language;
+    startedAfterUpdate: boolean;
   },
 ) {
   const { host, available, adding, removing, deleting, offers, gate } = options;
@@ -156,9 +157,14 @@ export function registerAppRoutes(
   // core serves before its apps' packages are staged, which takes a while
   // after an update: until they are installed it refuses, since an empty
   // list would say the home has none, and a client asks again.
-  app.get("/api/apps", async (request): Promise<AppInfo[]> => {
+  app.get("/api/apps", async (request, reply) => {
     gate.admit(request.principal!, { tier: "read" });
-    if (!host.hasInstalled()) throw new ActionCallError("unavailable");
+    if (!host.hasInstalled()) {
+      return reply.code(503).send({
+        error: "unavailable",
+        ...(options.startedAfterUpdate && { afterUpdate: true }),
+      });
+    }
     const byName = compare(options.screenLanguage());
     return infos().sort((a, b) => byName(a.name, b.name));
   });

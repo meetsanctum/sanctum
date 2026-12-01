@@ -16,7 +16,10 @@ export const image = (service: string, version: string) =>
 
 // A dev host running core and manager dev-1: Compose created the manager, the
 // manager created the core, and the core keeps a database in its volume.
-export async function createHost(prepare?: () => Promise<void>) {
+export async function createHost(
+  prepare?: () => Promise<void>,
+  discard?: () => Promise<void>,
+) {
   const root = await mkdtemp(join(tmpdir(), "sanctum-manager-"));
   const dataDir = join(root, "manager");
   const coreDataDir = join(root, "core");
@@ -69,6 +72,7 @@ export async function createHost(prepare?: () => Promise<void>) {
   const committed: string[] = [];
   // Each image whose apps were prepared, with the core image running then.
   const prepared: Array<{ image: string; running?: string }> = [];
+  const discarded: string[] = [];
   const updates = createUpdateService({
     operations: createOperations(),
     ...context,
@@ -84,6 +88,10 @@ export async function createHost(prepare?: () => Promise<void>) {
         running: docker.container(coreContainerName)?.imageId,
       });
       await prepare?.();
+    },
+    async discardPreparedApps(core) {
+      discarded.push(core);
+      await discard?.();
     },
     async onCoreCommitted(core) {
       committed.push(core);
@@ -123,6 +131,7 @@ export async function createHost(prepare?: () => Promise<void>) {
   return {
     committed,
     prepared,
+    discarded,
     context,
     coreDataDir,
     dataDir,

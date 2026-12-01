@@ -9,6 +9,7 @@ import {
   previousCoreContainerName,
 } from "../src/core-container.js";
 import { createOperations } from "../src/operations.js";
+import * as backup from "../src/update/backup.js";
 import { updatePendingFile } from "../src/update/core-update.js";
 import {
   createUpdateService,
@@ -17,6 +18,44 @@ import {
 import { createHost, image } from "./host.js";
 
 describe("core update", () => {
+  it("discards packages before stopping the core when the backup would not fit", async () => {
+    const space = vi
+      .spyOn(backup, "hasSnapshotSpace")
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    const discard = vi.fn(async () => {
+      expect(host.docker.container(coreContainerName)?.running).toBe(true);
+    });
+    const host = await createHost(undefined, discard);
+    host.release("dev-2");
+    try {
+      const journal = await host.update("dev-2");
+      expect(journal.outcome).toBe("updated");
+      expect(host.discarded).toEqual([journal.core.imageId]);
+      expect(discard).toHaveBeenCalledOnce();
+    } finally {
+      space.mockRestore();
+    }
+  });
+
+  it("retries a backup that runs out of space after discarding packages", async () => {
+    const snapshot = vi
+      .spyOn(backup, "snapshot")
+      .mockRejectedValueOnce(
+        Object.assign(new Error("The disk is full"), { code: "ENOSPC" }),
+      );
+    const host = await createHost();
+    host.release("dev-2");
+    try {
+      const journal = await host.update("dev-2");
+      expect(journal.outcome).toBe("updated");
+      expect(host.discarded).toEqual([journal.core.imageId]);
+      expect(snapshot).toHaveBeenCalledTimes(2);
+    } finally {
+      snapshot.mockRestore();
+    }
+  });
+
   it("backs up, starts the new core held and commits it", async () => {
     const host = await createHost();
     host.release("dev-2");
@@ -145,6 +184,7 @@ describe("core update", () => {
     const journal = await host.update("dev-2");
 
     expect(journal.outcome).toBe("rolled-back");
+    expect(host.discarded).toEqual([journal.core.imageId]);
     expect(journal.error).toBe(`${coreContainerName} stopped`);
     expect(host.docker.imageOf(coreContainerName)?.labels).toMatchObject({
       "org.opencontainers.image.version": "dev-1",

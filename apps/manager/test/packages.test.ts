@@ -15,12 +15,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  createPackages,
-  digestOf,
-  type PackagesState,
-} from "../src/update/packages.js";
-import { archiveOf, FakeDocker, type ArchivedFile } from "./fake-docker.js";
+import { createPackages, digestOf } from "../src/update/packages.js";
+import { app, reader, started, writer } from "./packages-support.js";
 
 const durable = vi.hoisted(() => ({
   onFileSystemSync: async (_path: string) => {},
@@ -30,68 +26,6 @@ vi.mock("../src/durable.js", async (original) => ({
   ...(await original<typeof import("../src/durable.js")>()),
   syncFileSystem: (path: string) => durable.onFileSystemSync(path),
 }));
-
-const shippedAt = "/app/catalog/official/.";
-const reader = "sanctum-packages-reader";
-const writer = "sanctum-packages-writer";
-let builds = 0;
-
-// An app as the core's image ships it, under the folder it's built in.
-function app(
-  folder: string,
-  id: string,
-  version: string,
-  code = "export default {}",
-): Record<string, ArchivedFile> {
-  return {
-    [`${folder}/sanctum-app.json`]: JSON.stringify({ id, version }),
-    [`${folder}/dist/index.js`]: code,
-    [`${folder}/node_modules/zod`]: { link: ".pnpm/zod@4/node_modules/zod" },
-  };
-}
-
-function setup() {
-  const docker = new FakeDocker();
-  const log = vi.fn();
-  // A core image that ships these files, or nothing, as a stack's does.
-  const image = (files?: Record<string, ArchivedFile>) => {
-    builds += 1;
-    const id = docker.load(`sanctum-core:${builds}`, {
-      title: "sanctum-core",
-      version: `${builds}`,
-    });
-    if (files) {
-      docker.imageArchives.set(id, new Map([[shippedAt, archiveOf(files)]]));
-    }
-    return id;
-  };
-  return { docker, log, image };
-}
-
-async function started() {
-  const { docker, log, image } = setup();
-  const dataDir = await mkdtemp(join(tmpdir(), "sanctum-packages-"));
-  docker.volumeFolders.set("sanctum-manager-data", dataDir);
-  const packages = createPackages({ docker, dataDir, log });
-  const root = join(dataDir, "packages");
-  return {
-    dataDir,
-    docker,
-    image,
-    log,
-    packages,
-    root,
-    state: async () =>
-      JSON.parse(
-        await readFile(join(dataDir, "packages.json"), "utf8"),
-      ) as PackagesState,
-    folders: async (id: string) =>
-      (await readdir(join(root, id)).catch(() => [])).sort(),
-    created: () =>
-      docker.events.filter((event) => event.startsWith(`create ${reader}`))
-        .length,
-  };
-}
 
 beforeEach(() => {
   durable.onFileSystemSync = async () => {};
@@ -716,93 +650,5 @@ describe("what's staged for an image", () => {
     };
 
     expect(await packages.stagedFor(core)).toEqual({});
-  });
-});
-
-describe("preparing an update's packages", () => {
-  it("puts them in their folders while what's staged stays as it is", async () => {
-    const { created, docker, folders, image, packages, state } =
-      await started();
-    const first = image(app("weather", "sanctum.weather", "0.3.0", "first"));
-    const second = image(app("weather", "sanctum.weather", "0.3.0", "second"));
-    await packages.stage(first);
-    const before = (await state()).apps;
-
-    await packages.prepare(second);
-
-    const prepared = await state();
-    expect(prepared.image).toBe(first);
-    expect(prepared.apps).toEqual(before);
-    const coming = prepared.next?.apps["sanctum.weather"];
-    expect(prepared.next?.image).toBe(second);
-    expect(coming?.folder).not.toBe(before["sanctum.weather"]!.current.folder);
-    expect(await folders("sanctum.weather")).toEqual(
-      [before["sanctum.weather"]!.current.folder, coming!.folder].sort(),
-    );
-    // The core before it asks for its own, which needs nothing unpacked.
-    expect(await packages.stagedFor(first)).toEqual(before);
-    expect(created()).toBe(2);
-    expect(await folders("sanctum.weather")).toHaveLength(2);
-
-    // A replacement drops the abandoned preparation even if its unpack fails.
-    docker.getArchiveError = new Error("The disk is full");
-    await packages.prepare(
-      image(app("weather", "sanctum.weather", "0.3.0", "third")),
-    );
-    expect((await state()).next).toBeUndefined();
-    expect(await folders("sanctum.weather")).toEqual([
-      before["sanctum.weather"]!.current.folder,
-    ]);
-  });
-
-  it("stages a prepared image without unpacking it again", async () => {
-    const { created, image, packages, state } = await started();
-    const first = image(app("weather", "sanctum.weather", "0.3.0", "first"));
-    const second = image(app("weather", "sanctum.weather", "0.3.0", "second"));
-    await packages.stage(first);
-    const before = (await state()).apps["sanctum.weather"]!.current;
-    await packages.prepare(second);
-    const coming = (await state()).next!.apps["sanctum.weather"]!;
-
-    const apps = await packages.stagedFor(second);
-
-    expect(created()).toBe(2);
-    expect(apps["sanctum.weather"]).toEqual({
-      current: coming,
-      previous: before,
-    });
-    const after = await state();
-    expect(after.image).toBe(second);
-    expect(after.next).toBeUndefined();
-  });
-
-  it("unpacks again when a prepared folder has gone", async () => {
-    const { created, image, packages, root, state } = await started();
-    const core = image(app("weather", "sanctum.weather", "0.3.0"));
-    await packages.prepare(core);
-    const { folder } = (await state()).next!.apps["sanctum.weather"]!;
-    await rm(join(root, "sanctum.weather", folder), { recursive: true });
-
-    await packages.stage(core);
-
-    expect(created()).toBe(2);
-    expect((await state()).apps["sanctum.weather"]!.current.folder).toBe(
-      folder,
-    );
-  });
-
-  it("says so and changes nothing when it can't", async () => {
-    const { docker, image, log, packages, state } = await started();
-    const first = image(app("weather", "sanctum.weather", "0.3.0"));
-    await packages.stage(first);
-    const before = await state();
-    docker.getArchiveError = new Error("Docker went away");
-
-    await packages.prepare(image(app("weather", "sanctum.weather", "0.4.0")));
-
-    expect(log).toHaveBeenCalledWith(
-      "Could not prepare the apps' packages: Docker went away",
-    );
-    expect(await state()).toEqual(before);
   });
 });

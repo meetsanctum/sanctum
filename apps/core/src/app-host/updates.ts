@@ -23,6 +23,7 @@ import type { AppSettingsStore } from "./settings.js";
 import type { AppVersions } from "./versions.js";
 import { canRunPackage, createUpdatePackages } from "./update-packages.js";
 import { createAppUpdateProgress } from "./update-progress.js";
+import { createUpdateRecovery } from "./update-recovery.js";
 import { createUpdateTurns } from "./update-turns.js";
 import { createUpdateStart } from "./update-start.js";
 
@@ -32,6 +33,8 @@ import { createUpdateStart } from "./update-start.js";
 //
 //   waiting   the version it's going to is installed, and waits for its turn. The
 //             manager stops the app and copies its database.
+//   canceling it was turned off before launch. The manager puts its data back
+//             before the waiting update can try again.
 //   starting  that copy is whole. The new version migrates and starts. Its commit
 //             removes this row, in the transaction that writes the only commit.
 //   undoing   it failed, or the power went before that commit. The old version is
@@ -123,9 +126,6 @@ export function createAppUpdates(options: {
     announce: (entry: InstalledApp) => void;
   };
   let isClosed = false;
-  let catchingUp: NodeJS.Timeout | undefined;
-  let inFlight: Promise<void> | undefined;
-  let recovered: Promise<void> | undefined;
   const retrying = new Map<string, NodeJS.Timeout>();
   // Updates whose old version this core can't run, by the update's id: a new
   // version that fails is tried again, as on a first move, since going back
@@ -186,48 +186,16 @@ export function createAppUpdates(options: {
     });
   }
 
-  // A missing record may need its data put back. Finish that before any app can
-  // reconnect or write, sharing one pass between apps that arrive together.
-  function catchUp() {
-    if (isClosed) return Promise.resolve();
-    if (inFlight) return inFlight;
-    const work = (async () => {
-      const held = await manager.appUpdates();
-      for (const [appId, { id }] of Object.entries(held)) {
-        if (isClosed) return;
-        const row = rowOf(appId);
-        if (versions.last(appId)?.updateId === id) {
-          await manager.commitAppUpdate(appId, id);
-        } else if (row?.id !== id) {
-          log(`apps: ${appId} has no record of update ${id}, so it's undone`);
-          await manager.undoAppUpdate(appId, id);
-        } else if (row.status === "undone") {
-          // A first move that didn't work has only this left to do.
-          await manager.undoAppUpdate(appId, id);
-        }
-      }
-    })();
-    inFlight = work;
-    const settled = () => {
-      inFlight = undefined;
-    };
-    void work.then(settled, settled);
-    return work;
-  }
-
-  // A missed commit must free the manager's slot without a core restart. This
-  // also retries startup recovery while the manager is unavailable.
-  function retryCatchUp() {
-    if (isClosed) return;
-    clearTimeout(catchingUp);
-    catchingUp = undefined;
-    void catchUp().catch(() => {
-      if (isClosed) return;
-      clearTimeout(catchingUp);
-      catchingUp = setTimeout(retryCatchUp, catchUpPauseMs);
-      catchingUp.unref();
-    });
-  }
+  const recovery = createUpdateRecovery({
+    db,
+    manager,
+    rowOf,
+    mark,
+    lastCommit: (appId) => versions.last(appId)?.updateId,
+    pauseMs: catchUpPauseMs,
+    log,
+  });
+  const recoveredTurns = recovery.turns;
 
   // Installs that version in its place, asking again until it can, since nothing
   // else will: the supervisor left it to this.
@@ -321,10 +289,12 @@ export function createAppUpdates(options: {
     now,
     isMove,
     isCurrent: (entry) => host.isCurrent(entry),
-    isQueued(row) {
+    statusOf(row) {
       const current = rowOf(row.appId);
-      return current?.id === row.id && current.status === "waiting";
+      return current?.id === row.id ? current.status : undefined;
     },
+    recovered: recoveredTurns,
+    cancel: recovery.cancel,
     async checkFallback(appId, row) {
       if (
         !isMove(row) &&
@@ -368,7 +338,14 @@ export function createAppUpdates(options: {
     settleMs,
     pauseMs: turnPauseMs,
     rank: ({ entry, row }) =>
-      row.restores ? 0 : entry.manifest.driver ? 1 : 2,
+      recoveredTurns.get(row.appId) === row.id
+        ? -1
+        : row.restores
+          ? 0
+          : entry.manifest.driver
+            ? 1
+            : 2,
+    same: (a, b) => a.entry === b.entry && a.row.id === b.row.id,
     ask: (appId, { entry, row }) => start(appId, entry, row),
     onError: (appId, error) =>
       log(`apps: ${appId} couldn't begin its update (${String(error)})`),
@@ -376,7 +353,7 @@ export function createAppUpdates(options: {
   });
 
   function begin(entry: InstalledApp, row: AppUpdateRow) {
-    if (!host.isCurrent(entry) || entry.off) return;
+    if (!host.isCurrent(entry)) return;
     host.waits(
       entry,
       row.restores
@@ -446,14 +423,7 @@ export function createAppUpdates(options: {
       host = given;
     },
 
-    /** Startup recovery, before opening an app's socket. */
-    recover() {
-      recovered ??= catchUp().catch((error: unknown) => {
-        recovered = undefined;
-        throw error;
-      });
-      return recovered;
-    },
+    recover: recovery.recover,
 
     ...createUpdatePackages({
       rowOf,
@@ -471,6 +441,7 @@ export function createAppUpdates(options: {
       const row = rowOf(appId);
       switch (row?.status) {
         case "waiting":
+        case "canceling":
         case "starting":
           return row.restores
             ? { stage: "goingBack", to: row.toVersion }
@@ -478,7 +449,7 @@ export function createAppUpdates(options: {
                 stage: "updating",
                 from: row.fromVersion,
                 to: row.toVersion,
-                ...(row.status === "waiting" ? { queued: true as const } : {}),
+                ...(row.status !== "starting" ? { queued: true as const } : {}),
               };
         case "undoing":
         case "restored":
@@ -572,7 +543,8 @@ export function createAppUpdates(options: {
      */
     holdsBack(appId: string, folder: string) {
       const row = rowOf(appId);
-      if (row?.status === "undoing") return "its data hasn't been restored";
+      if (row?.status === "undoing" || row?.status === "canceling")
+        return "its data hasn't been restored";
       const last = versions.last(appId);
       // A loaded retry gets its new waiting row only once arrive runs.
       const isRetryPending =
@@ -592,8 +564,12 @@ export function createAppUpdates(options: {
     arrive(entry: InstalledApp) {
       const { id: appId, version } = entry.manifest;
       // Nothing happens to one that's off until someone turns it on.
-      if (entry.off) return;
       let row = rowOf(appId);
+      if (entry.off) {
+        if (row?.status === "waiting" && recoveredTurns.get(appId) === row.id)
+          begin(entry, row);
+        return;
+      }
       if (
         row?.status === "undone" &&
         row.retryAt &&
@@ -603,7 +579,8 @@ export function createAppUpdates(options: {
         row = undefined;
       }
       if (row?.status === "undoing") return void restore(entry, row);
-      if (row?.status === "waiting") return void begin(entry, row);
+      if (row?.status === "waiting" || row?.status === "canceling")
+        return void begin(entry, row);
       if (row) {
         if (row.status === "undone" && row.retryAt) tryAgainLater(entry, row);
         return host.launch(entry);
@@ -712,7 +689,7 @@ export function createAppUpdates(options: {
           log(
             `apps: the manager hasn't heard ${row.appId}'s commit (${String(error)})`,
           );
-          retryCatchUp();
+          recovery.retryCatchUp();
         });
     },
 
@@ -763,11 +740,11 @@ export function createAppUpdates(options: {
       return true;
     },
 
-    retryCatchUp,
+    retryCatchUp: recovery.retryCatchUp,
 
     close() {
       isClosed = true;
-      clearTimeout(catchingUp);
+      recovery.close();
       turns.close();
       for (const timer of retrying.values()) clearTimeout(timer);
       retrying.clear();

@@ -68,19 +68,27 @@ export const whyItStopped = (app: AppInfo) =>
 
 export function isRebuild(
   update: Extract<AppRunUpdate, { stage: "updating" }>,
-  version: string,
 ) {
-  return (update.from ?? version) === update.to;
+  return update.from !== undefined && update.from === update.to;
 }
 
 export function isWaitingForUpdateTurn(app: AppInfo) {
   const update = app.run?.update;
   return (
+    app.state === "waiting" &&
     update?.stage === "updating" &&
     (update.queued === true ||
       (update.from === undefined &&
         app.run?.waitingFor?.startsWith("Waiting for its turn") === true))
   );
+}
+
+export function updateTurnWords(
+  update: Extract<AppRunUpdate, { stage: "updating" }>,
+) {
+  return isRebuild(update)
+    ? "Waiting to restart"
+    : `Waiting to update to ${update.to}`;
 }
 
 /** "Waiting for Zigbee2MQTT", as it says, or for Sanctum itself. */
@@ -276,18 +284,16 @@ function noticeOf(
     app.state === "restarting";
   if (update?.stage === "updating" && canShowProgress) {
     // A new build of the version it runs restarts rather than updates.
-    const restarts = isRebuild(update, app.version);
+    const restarts = isRebuild(update);
     const back =
       deviceCount > 0
         ? `Your ${name} devices are back once it has.`
         : "It starts by itself once it has.";
-    if (app.state === "waiting" && isWaitingForUpdateTurn(app)) {
+    if (isWaitingForUpdateTurn(app)) {
       return {
         Icon: Hourglass,
-        title: restarts
-          ? `${name} is waiting to restart after the update`
-          : `${name} is waiting to update to ${update.to}`,
-        line: `It ${restarts ? "restarts" : "updates"} after the apps before it. ${back}`,
+        title: `${name} is ${lowerFirst(updateTurnWords(update))}`,
+        line: back,
       };
     }
     return {

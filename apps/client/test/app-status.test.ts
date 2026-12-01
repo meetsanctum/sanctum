@@ -42,13 +42,13 @@ describe("an app's status", () => {
     ).toEqual({
       tone: "quiet",
       word: "Waiting",
-      brief: "Restarting",
-      reason: "Restarts after the apps before it",
+      brief: "restarting",
+      reason: "Waiting to restart",
     });
     expect(appStatus(app("starting", { since, update }))).toEqual({
       tone: "underWay",
       word: "Restarting",
-      brief: "Restarting",
+      brief: "restarting",
       reason: "After the update",
     });
   });
@@ -62,13 +62,23 @@ describe("an app's status", () => {
     );
     expect(appStatus(waiting)).toMatchObject({
       word: "Waiting",
-      brief: "Updating",
-      reason: "Updates to 0.5.1 after the apps before it",
+      brief: "updating",
+      reason: "Waiting to update to 0.5.1",
     });
     expect(
       appStatus(app("starting", { since, update }, "0.5.1")),
     ).toMatchObject({
       tone: "underWay",
+      word: "Updating",
+      reason: "To 0.5.1",
+    });
+  });
+
+  it("shows the target version when the current version is unknown", () => {
+    const update = { stage: "updating", to: "0.5.1" } as const;
+    expect(
+      appStatus(app("starting", { since, update }, "0.5.1")),
+    ).toMatchObject({
       word: "Updating",
       reason: "To 0.5.1",
     });
@@ -82,7 +92,7 @@ describe("an app's status", () => {
     ).toEqual({
       tone: "wrong",
       word: "Not running",
-      brief: "Not running",
+      brief: "notRunning",
       reason:
         "Stopped after 5 failures in 10 minutes. The last time, it ran out of memory.",
     });
@@ -103,7 +113,7 @@ describe("an app's status", () => {
     expect(appStatus(app("off"))).toEqual({
       tone: "quiet",
       word: "Off",
-      brief: "Off",
+      brief: "off",
     });
   });
 
@@ -111,7 +121,7 @@ describe("an app's status", () => {
     expect(appStatus(app("restarting", { since, failures: 1 }))).toEqual({
       tone: "underWay",
       word: "Restarting",
-      brief: "Restarting",
+      brief: "restarting",
     });
     expect(appStatus(app("restarting", { since, failures: 3 })).reason).toBe(
       "Third time in 10 minutes",
@@ -122,7 +132,7 @@ describe("an app's status", () => {
     expect(appStatus(app("running", { since }))).toEqual({
       tone: "running",
       word: "Running",
-      brief: "Running",
+      brief: "running",
     });
     expect(appDetail(app("running", { since }))).toBe("Version 0.10.0");
     expect(appDetail(app("off"))).toBe("Version 0.10.0");

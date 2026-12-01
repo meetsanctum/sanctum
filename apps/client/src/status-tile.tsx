@@ -1,4 +1,4 @@
-import type { LucideIcon } from "@meetsanctum/ui-sdk";
+import { Button, type LucideIcon } from "@meetsanctum/ui-sdk";
 import { memo } from "react";
 
 import { sameData } from "./same-data";
@@ -73,3 +73,33 @@ export const StatusTileWords = memo(function StatusTileWords(props: {
     </>
   );
 }, sameData);
+
+// A tile of the home's status: what it is about, what it says, and what it opens.
+export type StatusTile = {
+  key: string;
+  title: string;
+  value: string;
+  label: string;
+  icon: LucideIcon;
+  colour: string;
+  open: () => void;
+};
+
+export function StatusTileButton({ tile }: { tile: StatusTile }) {
+  return (
+    <Button
+      type="button"
+      variant="status"
+      size="status"
+      aria-label={tile.label}
+      onClick={tile.open}
+    >
+      <StatusTileWords
+        icon={tile.icon}
+        colour={tile.colour}
+        title={tile.title}
+        value={tile.value}
+      />
+    </Button>
+  );
+}

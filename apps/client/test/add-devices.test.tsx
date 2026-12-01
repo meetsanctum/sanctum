@@ -366,7 +366,16 @@ describe("Add devices, choosing what to add", () => {
     await act(async () => radio.click());
     expect(core.requests).toEqual([]);
 
-    await draw({ ...waiting, state: "running", run: { since } }, [zigbee.id]);
+    await draw({ ...waiting, state: "running", run: { since } }, []);
+    expect(document.activeElement).toBe(radio);
+    expect(radio.getAttribute("aria-disabled")).toBe("true");
+
+    await act(async () =>
+      live.publish({
+        type: "pairing",
+        pairing: { ...core.adding, drivers: [zigbee.id] },
+      }),
+    );
     expect(document.activeElement).toBe(radio);
     expect(radio.hasAttribute("aria-disabled")).toBe(false);
   });

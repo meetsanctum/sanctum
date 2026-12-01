@@ -121,6 +121,7 @@ describe("the home's apps", () => {
     const zigbee = {
       id: "sanctum.zigbee",
       name: "Zigbee",
+      version: "0.5.0",
       state: "running",
       run: { since: "2026-12-01T16:00:00.000Z" },
     } as AppInfo;
@@ -139,12 +140,27 @@ describe("the home's apps", () => {
     );
     await act(async () => apps.read());
     expect(container.textContent).toBe("Moods off, Zigbee starting");
-    expect(apps.installed[1]?.run?.isFirstStart).toBe(true);
-    // It restarts after the update the core is installing its apps from.
+    expect(apps.installed[1]?.run?.update).toBeUndefined();
+
+    vi.mocked(coreJson).mockResolvedValueOnce([zigbee, moods]);
+    await act(async () => apps.read());
+    vi.mocked(coreJson).mockRejectedValueOnce(
+      new CoreError(503, "unavailable", { afterUpdate: true }),
+    );
+    await act(async () => apps.read());
     expect(apps.installed[1]?.run?.update).toEqual({
       stage: "updating",
-      to: apps.installed[1]?.version,
+      from: zigbee.version,
+      to: zigbee.version,
     });
+
+    await act(async () => live.publish({ type: "app", app: zigbee }));
+    expect(container.textContent).toBe("Moods off, Zigbee running");
+    vi.mocked(coreJson).mockRejectedValueOnce(
+      new CoreError(503, "unavailable", { afterUpdate: true }),
+    );
+    await act(async () => apps.read());
+    expect(container.textContent).toBe("Moods off, Zigbee running");
 
     vi.mocked(coreJson).mockResolvedValueOnce([zigbee, moods]);
     await act(async () => apps.read());

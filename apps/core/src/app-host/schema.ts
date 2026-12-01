@@ -60,7 +60,7 @@ export const appUpdates = sqliteTable("app_updates", {
   toVersion: text("to_version").notNull(),
   toFolder: text("to_folder").notNull(),
   status: text("status", {
-    enum: ["waiting", "starting", "undoing", "restored", "undone"],
+    enum: ["waiting", "canceling", "starting", "undoing", "restored", "undone"],
   }).notNull(),
   // Its settings as they stood, for what the old version won't accept.
   settings: text("settings", { mode: "json" })

@@ -83,6 +83,7 @@ export function createServer(
     // The core's phase and readiness (lifecycle.ts): only the health check
     // answers while an update is on trial, until the manager commits it.
     lifecycle: Pick<CoreLifecycle, "phase" | "readiness">;
+    startedAfterUpdate: boolean;
     now?: () => Date;
     // HTTPS and WSS on the host; none only for `pnpm dev` and tests.
     https?: CoreHttps;
@@ -238,6 +239,7 @@ export function createServer(
         authenticate: auth.authenticate,
         language: () => speechLanguage(places.language()),
         screenLanguage: options.screenLanguage,
+        startedAfterUpdate: options.startedAfterUpdate,
       });
       registerWorkflowRoutes(core, {
         workflows: options.workflows,
