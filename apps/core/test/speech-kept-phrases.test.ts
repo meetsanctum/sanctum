@@ -10,12 +10,15 @@ const german = {
   language: "de",
   text: "Das habe ich nicht verstanden.",
 } as const;
-const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 function setup(
   beforeSaying?: (
     request: Parameters<typeof wyoming.synthesize>[0],
   ) => void | Promise<void>,
+  options: Pick<
+    Parameters<typeof setupSpeech>[0],
+    "getServiceUrl" | "log"
+  > = {},
 ) {
   const synthesize = vi
     .spyOn(wyoming, "synthesize")
@@ -28,6 +31,7 @@ function setup(
     devices: [speaker("a", true)],
     serviceUrl: "tcp://127.0.0.1:1",
     keptPhrases: () => phrases,
+    ...options,
   });
   fixture.announcements.port = () => 4180;
   onTestFinished(() => {
@@ -52,19 +56,20 @@ it("keeps a late English phrase ready while the German voice loads", async () =>
   });
   try {
     speech.start();
-    await tick();
-    expect(synthesize).toHaveBeenLastCalledWith(
-      expect.objectContaining({ text: ".", voice: languages.de.voice }),
+    await vi.waitFor(() =>
+      expect(synthesize).toHaveBeenLastCalledWith(
+        expect.objectContaining({ text: ".", voice: languages.de.voice }),
+      ),
     );
     setPhrases([english, german]);
-    await tick();
-    expect(texts()).toEqual([".", ".", english.text]);
+    await vi.waitFor(() => expect(texts()).toEqual([".", ".", english.text]));
     await speech.reply({ device: "a", ...english });
     expect(texts()).toEqual([".", ".", english.text]);
 
     loaded.resolve();
-    await tick();
-    expect(texts()).toEqual([".", ".", english.text, german.text]);
+    await vi.waitFor(() =>
+      expect(texts()).toEqual([".", ".", english.text, german.text]),
+    );
   } finally {
     loaded.resolve();
   }
@@ -80,19 +85,16 @@ it("finishes an in-flight startup phrase once and picks up newly kept phrases", 
   const added = { language: "en", text: "Try asking again." } as const;
   try {
     speech.start();
-    await tick();
+    await vi.waitFor(() => expect(texts()).toEqual([".", "."]));
     setPhrases([english]);
     loaded.resolve();
-    await tick();
-    expect(texts()).toContain(english.text);
+    await vi.waitFor(() => expect(texts()).toContain(english.text));
     setPhrases([english, added]);
-    await tick();
-    expect(texts().filter((text) => text === english.text)).toHaveLength(1);
 
     spoken.resolve();
-    await tick();
-    expect(texts()).toContain(added.text);
-    expect(texts().filter((text) => text === english.text)).toHaveLength(1);
+    await vi.waitFor(() =>
+      expect(texts()).toEqual([".", ".", english.text, added.text]),
+    );
   } finally {
     loaded.resolve();
     spoken.resolve();
@@ -104,12 +106,58 @@ it("keeps the next phrase ready when a late phrase fails", async () => {
     if (text === english.text) throw new Error("The voice failed");
   });
   speech.start();
-  await tick();
+  await vi.waitFor(() => expect(texts()).toEqual([".", "."]));
   setPhrases([english, german]);
-  await tick();
-  expect(texts()).toEqual([".", ".", english.text, german.text]);
+  await vi.waitFor(() =>
+    expect(texts()).toEqual([".", ".", english.text, german.text]),
+  );
   await speech.reply({ device: "a", ...german });
   expect(texts()).toHaveLength(4);
+});
+
+it("keeps a voice's phrases after a reply succeeds once warmup has ended", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const log = vi.fn();
+  const { speech, setPhrases, synthesize, texts } = setup(
+    ({ text, voice }) => {
+      if (text === "." && voice === languages.de.voice) {
+        throw new Error("The voice is still loading");
+      }
+    },
+    { log },
+  );
+  setPhrases([german]);
+  speech.start();
+  await vi.advanceTimersByTimeAsync(15 * 60_000);
+  expect(log).toHaveBeenCalledWith(
+    expect.stringContaining("couldn't load its de voice"),
+  );
+  expect(texts()).not.toContain(german.text);
+  synthesize.mockClear();
+
+  const text = "Das Licht ist an.";
+  await speech.reply({ device: "a", language: "de", text });
+  await vi.waitFor(() => expect(texts()).toEqual([text, german.text]));
+});
+
+it("uses Piper's current address for a phrase added after warmup", async () => {
+  let port = 1;
+  const { speech, setPhrases, synthesize, texts } = setup(undefined, {
+    getServiceUrl: async () => `tcp://127.0.0.1:${port}`,
+  });
+  speech.start();
+  await vi.waitFor(() => expect(texts()).toEqual([".", "."]));
+
+  port = 2;
+  setPhrases([english]);
+  await vi.waitFor(() =>
+    expect(synthesize).toHaveBeenLastCalledWith(
+      expect.objectContaining({ text: english.text, port: 2 }),
+    ),
+  );
 });
 
 it.each(["stops", "releases Piper"])(
@@ -117,7 +165,7 @@ it.each(["stops", "releases Piper"])(
   async (action) => {
     const started = deferredResult<AbortSignal>();
     const spoken = deferredDelivery();
-    const { speech, setArea, setPhrases } = setup(({ text, signal }) => {
+    const { speech, setArea, setPhrases, texts } = setup(({ text, signal }) => {
       if (text !== english.text) return;
       expect(signal).toBeDefined();
       started.resolve(signal!);
@@ -125,7 +173,7 @@ it.each(["stops", "releases Piper"])(
     });
     try {
       speech.start();
-      await tick();
+      await vi.waitFor(() => expect(texts()).toEqual([".", "."]));
       setPhrases([english]);
       const signal = await started.promise;
       expect(signal.aborted).toBe(false);

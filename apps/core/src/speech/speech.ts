@@ -24,7 +24,7 @@ type PiperEndpoint = NonNullable<ReturnType<typeof endpointOf>>;
 
 type Warmup = {
   controller: AbortController;
-  readyVoices: Map<SpeechLanguage, PiperEndpoint>;
+  readyVoices: Set<SpeechLanguage>;
   keeping: boolean;
   keepRequested: boolean;
 };
@@ -174,6 +174,10 @@ export function createSpeech(options: {
       if (at) {
         for (const language of failed.keys()) {
           if (signal.aborted) return;
+          if (warmup.readyVoices.has(language)) {
+            failed.delete(language);
+            continue;
+          }
           try {
             const spoken = synthesize({
               ...at,
@@ -191,7 +195,7 @@ export function createSpeech(options: {
           }
           if (signal.aborted) return;
           failed.delete(language);
-          warmup.readyVoices.set(language, at);
+          warmup.readyVoices.add(language);
           await keepMissing(warmup);
         }
         if (failed.size === 0 || signal.aborted) return;
@@ -200,6 +204,7 @@ export function createSpeech(options: {
     }
     if (signal.aborted) return;
     for (const [language, error] of failed) {
+      if (warmup.readyVoices.has(language)) continue;
       options.log(
         error === undefined
           ? `Speech couldn't load its ${language} voice: the service didn't start`
@@ -220,12 +225,16 @@ export function createSpeech(options: {
     try {
       do {
         warmup.keepRequested = false;
+        let at: PiperEndpoint | null = null;
         for (const { language, text } of keptPhrases()) {
           if (signal.aborted) return;
-          const at = warmup.readyVoices.get(language);
-          if (!at) continue;
+          if (!warmup.readyVoices.has(language)) continue;
           const key = keyOf(language, text);
-          if (keptSpeech.has(key) || !isKept(key)) continue;
+          if (keptSpeech.has(key)) continue;
+          at ??= await endpoint();
+          if (signal.aborted) return;
+          if (!at) break;
+          if (!isKept(key)) continue;
           try {
             const saying = said(at, text, language, signal);
             while (!(await saying.next()).done);
@@ -240,6 +249,14 @@ export function createSpeech(options: {
     } finally {
       warmup.keeping = false;
     }
+  }
+
+  function requestKeptPhrases(warmup: Warmup) {
+    const { signal } = warmup.controller;
+    void keepMissing(warmup).catch((error: unknown) => {
+      if (!signal.aborted)
+        options.log(`Speech couldn't keep a phrase ready: ${String(error)}`);
+    });
   }
 
   function stopWarmup() {
@@ -268,7 +285,7 @@ export function createSpeech(options: {
           const controller = new AbortController();
           warming = {
             controller,
-            readyVoices: new Map(),
+            readyVoices: new Set(),
             keeping: false,
             keepRequested: false,
           };
@@ -344,12 +361,16 @@ export function createSpeech(options: {
       hostNetwork(),
     ]);
     const listenerPort = options.announcements.port();
+    const warmup = warming;
+    let usedPiper = false;
     const audio = recorded
       ? () => played(source.sound)
       : at &&
         ((signal: AbortSignal) => {
           input.onSynthesisStarted?.();
-          return said(at, source.text, source.language, signal);
+          return said(at, source.text, source.language, signal, () => {
+            usedPiper = true;
+          });
         });
     input.signal?.throwIfAborted();
     if (!running || listenerPort === null || !audio || !network) {
@@ -376,6 +397,16 @@ export function createSpeech(options: {
             : Math.max(0, how.readyBy - now()),
       },
     );
+    if (!recorded && warmup && !warmup.readyVoices.has(source.language)) {
+      const { language } = source;
+      // A reply can be the first to use a voice that was slow to load.
+      void announcement.encoded.then((encoded) => {
+        if (!encoded || !usedPiper || warming !== warmup) return;
+        if (warmup.readyVoices.has(language)) return;
+        warmup.readyVoices.add(language);
+        requestKeptPhrases(warmup);
+      });
+    }
     const withdraw = () => announcement.withdraw();
     input.signal?.addEventListener("abort", withdraw, { once: true });
     void announcement.playback.then(() =>
@@ -444,15 +475,18 @@ export function createSpeech(options: {
     text: string,
     language: SpeechLanguage,
     signal: AbortSignal,
+    onSynthesis?: () => void,
   ): AsyncIterable<SpeechAudio> & AsyncIterator<SpeechAudio> {
-    const spoken = () =>
-      synthesize({
+    const spoken = () => {
+      onSynthesis?.();
+      return synthesize({
         ...at,
         text,
         voice: languages[language].voice,
         idleMs: speechIdleMs,
         signal,
       });
+    };
     const key = keyOf(language, text);
     if (!isKept(key)) return spoken();
     return (async function* () {
@@ -497,12 +531,7 @@ export function createSpeech(options: {
       for (const key of keptSpeech.keys()) {
         if (!keys.has(key)) keptSpeech.delete(key);
       }
-      if (!warming) return;
-      const { signal } = warming.controller;
-      void keepMissing(warming).catch((error: unknown) => {
-        if (!signal.aborted)
-          options.log(`Speech couldn't keep a phrase ready: ${String(error)}`);
-      });
+      if (warming) requestKeptPhrases(warming);
     },
 
     start() {
