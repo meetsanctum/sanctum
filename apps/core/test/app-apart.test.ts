@@ -695,18 +695,22 @@ describe("an app that runs apart", () => {
   });
 
   describe("its package", () => {
+    const packageManifest = (id: string) =>
+      toStaticManifest({ ...base, id, actions: [], permissions: [] });
+
     it("is read from the folder of the version it runs, importing nothing", async () => {
       const folder = await mkdtemp(join(tmpdir(), "sanctum-packages-"));
       cleanUps.push(() => rm(folder, { recursive: true, force: true }));
       const staged = join(folder, "test.apart", "1.0.0+abc");
       await mkdir(staged, { recursive: true });
-      const text = JSON.stringify({ id: "test.apart", version: "1.0.0" });
+      const manifest = packageManifest("test.apart");
+      const text = JSON.stringify(manifest);
       await writeFile(join(staged, "sanctum-app.json"), text);
 
       expect(await loadApartPackage(folder, "test.apart", "1.0.0+abc")).toEqual(
         {
           apart: {
-            manifest: { id: "test.apart", version: "1.0.0" },
+            manifest,
             digest: manifestDigest(text),
             folder: "1.0.0+abc",
           },
@@ -725,7 +729,7 @@ describe("an app that runs apart", () => {
         await mkdir(join(folder, id, "1.0.0"), { recursive: true });
         await writeFile(
           join(folder, id, "1.0.0", "sanctum-app.json"),
-          JSON.stringify({ id, version: "1.0.0" }),
+          JSON.stringify(packageManifest(id)),
         );
       }
 

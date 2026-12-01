@@ -1,4 +1,4 @@
-import type { AppInfo, AvailableApp } from "@meetsanctum/app-sdk";
+import { picked, type AppInfo, type AvailableApp } from "@meetsanctum/app-sdk";
 
 import type { Activity } from "../activity/activity.js";
 import type { Principal } from "../auth/clients.js";
@@ -103,7 +103,11 @@ export function createAppAdding(options: {
     const offered = await options.available.find(appId);
     if (!offered) throw new ActionCallError("not_found");
     const { app, pkg } = offered;
-    const detail = { name: app.name, version: app.version };
+    // The activity log keeps its name as it was, in English.
+    const detail = {
+      name: picked(pkg.apart.manifest.name, "en"),
+      version: app.version,
+    };
     // The sheet showed another version, as when Sanctum updated meanwhile.
     if (app.version !== version) throw refuse("conflict", detail);
     if (app.shortfalls.length > 0) throw refuse("unavailable", detail);

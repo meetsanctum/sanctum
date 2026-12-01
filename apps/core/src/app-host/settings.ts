@@ -1,4 +1,8 @@
-import type { AppSettings, SettingsSchema } from "@meetsanctum/app-sdk";
+import type {
+  AppSettings,
+  Localized,
+  SettingsSchema,
+} from "@meetsanctum/app-sdk";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -29,21 +33,28 @@ export const settingsChanges = z
   .refine((changes) => Object.keys(changes).length > 0, "change a setting");
 export type SettingsChanges = z.output<typeof settingsChanges>;
 
+// The schema in an app's manifest, with its words in every language it has.
+type Schema = SettingsSchema<Localized>;
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 // One check per setting, from the schema in the app's manifest. Choices that
 // depend on each other are the app's to weigh as it reads them
 // (settingsAsRead in the SDK).
-const checks = new WeakMap<SettingsSchema, Map<string, SchemaCheck>>();
-function checksOf(schema: SettingsSchema) {
+const checks = new WeakMap<Schema, Map<string, SchemaCheck>>();
+function checksOf(schema: Schema) {
   let found = checks.get(schema);
   if (!found) {
     found = new Map(
-      Object.entries(schema.properties).map(([name, property]) => [
-        name,
-        schemaCheck(property),
-      ]),
+      // Without the words, which a JSON Schema's title can't hold in more
+      // than one language.
+      Object.entries(schema.properties).map(
+        ([name, { title: _, description: __, ...property }]) => [
+          name,
+          schemaCheck(property),
+        ],
+      ),
     );
     checks.set(schema, found);
   }
@@ -51,7 +62,7 @@ function checksOf(schema: SettingsSchema) {
 }
 
 // The choices the schema still declares and allows.
-function fitting(schema: SettingsSchema, chosen: Record<string, unknown>) {
+function fitting(schema: Schema, chosen: Record<string, unknown>) {
   const all = checksOf(schema);
   return Object.fromEntries(
     Object.entries(chosen).filter(
@@ -61,7 +72,7 @@ function fitting(schema: SettingsSchema, chosen: Record<string, unknown>) {
 }
 
 // An app's settings with its schema's defaults for what nobody chose.
-function resolve(schema: SettingsSchema, chosen: Record<string, unknown>) {
+function resolve(schema: Schema, chosen: Record<string, unknown>) {
   const defaults = Object.entries(schema.properties).flatMap(
     ([name, property]) =>
       property.default === undefined ? [] : [[name, property.default]],
@@ -110,7 +121,7 @@ export function createAppSettings(
     // Part of a transaction, so it never writes an activity entry of its own.
     settleAfterUndo(
       appId: string,
-      schema: SettingsSchema | null,
+      schema: Schema | null,
       recorded: Record<string, unknown>,
     ) {
       if (!schema) return;
@@ -132,7 +143,7 @@ export function createAppSettings(
         .run();
     },
 
-    of(appId: string, schema: SettingsSchema | null): AppSettings {
+    of(appId: string, schema: Schema | null): AppSettings {
       return schema ? resolve(schema, chosen(appId)) : {};
     },
 
@@ -141,7 +152,7 @@ export function createAppSettings(
     // no such setting or its schema refuses a value.
     change(
       appId: string,
-      schema: SettingsSchema | null,
+      schema: Schema | null,
       changes: SettingsChanges,
       record: () => void,
     ): AppSettings | undefined {

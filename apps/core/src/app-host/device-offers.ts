@@ -1,12 +1,14 @@
 import {
   discoveredServices,
-  type AvailableApp,
+  picked,
   type DeviceOffer,
+  type Language,
+  type Localized,
   type Sighting,
 } from "@meetsanctum/app-sdk";
 
 import type { AddedApps } from "./added.js";
-import type { AvailableApps } from "./available.js";
+import type { AvailableApps, DiscoveryApp } from "./available.js";
 
 // An app the home could add that finds its devices on the home's network, as
 // ESPHome does, is offered in Add devices once one of them announces itself:
@@ -18,9 +20,9 @@ import type { AvailableApps } from "./available.js";
 // How often to check a list that couldn't be read whole or can change.
 const againMs = 60_000;
 
-type Offered = { app: string; name: string; services: readonly string[] };
+type Offered = { app: string; name: Localized; services: readonly string[] };
 
-const offeredOf = (apps: readonly AvailableApp[]): Offered[] =>
+const offeredOf = (apps: readonly DiscoveryApp[]): Offered[] =>
   apps.flatMap((app) => {
     const services = discoveredServices(app.requests.map(({ id }) => id));
     return services.length > 0
@@ -32,6 +34,7 @@ export function createDeviceOffers(options: {
   available: Pick<AvailableApps, "listing">;
   added: Pick<AddedApps, "ids">;
   hasInstalled: () => boolean;
+  language: () => Language;
   // What the manager found on the home's network, of the services asked for.
   sightings: () => readonly Sighting[];
   // The apps offered, or what they'd look for, changed.
@@ -112,6 +115,7 @@ export function createDeviceOffers(options: {
     /** The apps offered for devices found now, with how many each found. */
     list(): DeviceOffer[] {
       const sightings = options.sightings();
+      const language = options.language();
       return current().flatMap(({ app, name, services }) => {
         // A device that announces two of its services is one device: each
         // counts once, by the host it announces.
@@ -120,7 +124,7 @@ export function createDeviceOffers(options: {
             .filter((each) => services.includes(each.service))
             .map((each) => each.host.toLowerCase()),
         ).size;
-        return found > 0 ? [{ app, name, found }] : [];
+        return found > 0 ? [{ app, name: picked(name, language), found }] : [];
       });
     },
 

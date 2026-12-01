@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { localizedSchema } from "./localized.js";
 import { permissionRequestSchema } from "./permissions.js";
 
 const reverseDnsId = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/;
@@ -96,7 +97,7 @@ export type AppBackdrop = z.infer<typeof appBackdropSchema>;
  * apart from Sanctum's version: a major only when an app built for the one
  * before can no longer run.
  */
-export const appApiVersion = "2.0.0";
+export const appApiVersion = "2.1.0";
 
 /** The page the app overview opens. */
 export const mainPage = "main";
@@ -107,7 +108,9 @@ export const appManifestSchema = z.object({
   id: z
     .string()
     .regex(reverseDnsId, "use a reverse-DNS id such as sanctum.example"),
-  name: z.string().min(1),
+  // Its name, in English and the other languages it has it in, unless it's
+  // a brand: "Weather" and "Wetter", but "Zigbee" in every language.
+  name: localizedSchema(z.string().min(1)),
   version: z.string().regex(semver, "use a semver version such as 0.1.0"),
   // The range of the core's app API the app targets.
   core: z.string().min(1),
@@ -117,13 +120,14 @@ export const appManifestSchema = z.object({
   permissions: z.array(permissionRequestSchema),
   // What it does, in one line its settings page shows, such as "The forecast
   // and sun times for where your home is."
-  summary: z
-    .string()
-    .trim()
-    .min(1)
-    .max(summaryMaxLength)
-    .regex(/^[^\r\n\u2028\u2029]*$/, "use a single line")
-    .optional(),
+  summary: localizedSchema(
+    z
+      .string()
+      .trim()
+      .min(1)
+      .max(summaryMaxLength)
+      .regex(/^[^\r\n\u2028\u2029]*$/, "use a single line"),
+  ).optional(),
   // What it needs to run beside the core: memory in MB, 128 unless it asks
   // for more, and the image its data lives on, 256 MB unless it asks.
   runtime: z

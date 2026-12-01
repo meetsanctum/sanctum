@@ -1,6 +1,7 @@
 import {
   defineApp,
   permissionInfo,
+  pickPermission,
   toStaticManifest,
   type AppInfo,
   type AvailableApp,
@@ -64,11 +65,14 @@ const someone = {
 const zigbee = {
   ...esphome,
   requests: [
-    permissionInfo({
-      id: "services:zigbee2mqtt",
-      reason: "Connects devices",
-      needed: true,
-    }),
+    pickPermission(
+      permissionInfo({
+        id: "services:zigbee2mqtt",
+        reason: "Connects devices",
+        needed: true,
+      }),
+      "en",
+    ),
   ],
 };
 const stick = { path: "/dev/serial/by-id/zigbee-stick", label: "Zigbee stick" };
@@ -145,6 +149,7 @@ async function addingWith(
                 defineApp({
                   ...base,
                   id: app.id,
+                  name: app.name,
                   version: app.version,
                   permissions: [],
                   actions: [],
@@ -547,6 +552,8 @@ describe("an app someone just added", () => {
         entry(isAdding, phase) as unknown as Parameters<
           typeof installedInfoOf
         >[0],
+        undefined,
+        "en",
       ).run;
 
     expect(info(true, "starting")).toMatchObject({

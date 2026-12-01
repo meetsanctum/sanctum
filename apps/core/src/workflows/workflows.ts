@@ -1,9 +1,8 @@
 import {
   compare,
   keptWorkflow,
-  runModes,
-  workflowGraph,
   type JobRequest,
+  type Language,
   type NamedKind,
   type WorkflowInfo,
   type WorkflowProblem,
@@ -31,6 +30,7 @@ import { sameValue } from "./graph.js";
 import { createJobs, type JobRow, type SunDays } from "./jobs.js";
 import { createKeptGrants } from "./kept-grants.js";
 import { createPieces } from "./pieces.js";
+import type { newWorkflow, workflowChanges, workflowRef } from "./requests.js";
 import { createRuns } from "./runs.js";
 import { workflows, workflowsOffForApps } from "./schema.js";
 import { createTimers, lateness } from "./timers.js";
@@ -65,24 +65,6 @@ export class WorkflowsError extends Error {
   }
 }
 
-const name = z.string().trim().min(1).max(120);
-const id = z.string().min(1).max(64);
-
-export const newWorkflow = z.strictObject({
-  name,
-  enabled: z.boolean().default(true),
-  runMode: z.enum(runModes).default("single"),
-  graph: workflowGraph,
-});
-export const workflowChanges = z.strictObject({
-  id,
-  name: name.optional(),
-  enabled: z.boolean().optional(),
-  runMode: z.enum(runModes).optional(),
-  graph: workflowGraph.optional(),
-});
-export const workflowRef = z.strictObject({ id });
-
 function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
@@ -92,7 +74,14 @@ export function createWorkflows(
   options: {
     host: Pick<
       AppHost,
-      "has" | "holds" | "isRunning" | "pieces" | "list" | "action" | "invoke"
+      | "has"
+      | "holds"
+      | "isRunning"
+      | "pieces"
+      | "list"
+      | "manifest"
+      | "action"
+      | "invoke"
     >;
     devices: Pick<Devices, "get" | "command">;
     // The rooms, floors and zones workflows name, which may be removed.
@@ -366,7 +355,7 @@ export function createWorkflows(
     },
 
     /** The pieces a workflow may use now (GET /api/workflows/pieces). */
-    pieces: () => pieces.list(),
+    pieces: (language: Language) => pieces.list(language),
 
     /** A workflow's latest runs, newest first. */
     runs(workflowId: string): WorkflowRunInfo[] {

@@ -1,5 +1,6 @@
 import type {
   AiCanUse,
+  Language,
   SwitchAiArea,
   SwitchAiOffer,
 } from "@meetsanctum/app-sdk";
@@ -33,7 +34,12 @@ const schemas = {
 
 export function registerAgentRoutes(
   app: FastifyInstance,
-  options: { canUse: AgentsCanUse; gate: Gate },
+  options: {
+    canUse: AgentsCanUse;
+    gate: Gate;
+    // The language clients get apps' words in.
+    language: () => Language;
+  },
 ) {
   const { canUse, gate } = options;
   // Refused here as well as by the auth hook: an AI agent's token never
@@ -47,20 +53,20 @@ export function registerAgentRoutes(
 
   app.get("/api/agents/can-use", async (request): Promise<AiCanUse> => {
     admit(request, { tier: "read" });
-    return canUse.list();
+    return canUse.list(options.language());
   });
 
   app.post("/api/agents/can-use/area", async (request): Promise<AiCanUse> => {
     admit(request, permissionsRule);
     const { id: area, on } = parseRequest(schemas.area, request.body);
     canUse.setArea(area, on, changedBy(request.principal!));
-    return canUse.list();
+    return canUse.list(options.language());
   });
 
   app.post("/api/agents/can-use/offer", async (request): Promise<AiCanUse> => {
     admit(request, permissionsRule);
     const body = parseRequest(schemas.offer, request.body);
     canUse.setOffer(body.app, body.id, body.on, changedBy(request.principal!));
-    return canUse.list();
+    return canUse.list(options.language());
   });
 }

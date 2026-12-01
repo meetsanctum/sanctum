@@ -1,4 +1,4 @@
-import type { PermissionInfo } from "@meetsanctum/app-sdk";
+import type { Localized, PermissionInfo } from "@meetsanctum/app-sdk";
 import {
   integer,
   primaryKey,
@@ -139,7 +139,9 @@ export const appUpdatesWaiting = sqliteTable("app_updates_waiting", {
   folder: text("folder").notNull(),
   // The permissions it needs that the household hasn't granted, each with
   // its reason as that version gives it.
-  needs: text("needs", { mode: "json" }).$type<PermissionInfo[]>().notNull(),
+  needs: text("needs", { mode: "json" })
+    .$type<PermissionInfo<Localized>[]>()
+    .notNull(),
   // How much more memory it needs than is left, in MB, when it waits for
   // room rather than for an answer.
   moreMemoryMb: integer("more_memory_mb"),

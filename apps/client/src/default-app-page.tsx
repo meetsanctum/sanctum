@@ -1,14 +1,9 @@
-import {
-  appColors,
-  type AppInfo,
-  type StaticManifest,
-} from "@meetsanctum/app-sdk";
+import { appColors, type AppInfo } from "@meetsanctum/app-sdk";
 import { Button, type LiveFeed } from "@meetsanctum/ui-sdk";
-import { useEffect, useState } from "react";
 
 import { AppIcon, plainIcon } from "./app-icon";
+import { useAppManifest } from "./app-manifest";
 import { AppNotice } from "./app-state";
-import { coreJson } from "./core-fetch";
 
 // The page the shell draws for an app that brings no page of its own, such
 // as a driver: full bleed in the app's colours, its name at the bottom left
@@ -62,7 +57,7 @@ export function DefaultAppPage(props: {
   openStatus: () => void;
 }) {
   const { app } = props;
-  const manifest = useManifest(app.id, props.live);
+  const manifest = useAppManifest(app, props.live);
   const summary =
     typeof manifest?.summary === "string" ? manifest.summary.trim() : "";
   const isDriver = !!manifest?.driver;
@@ -110,33 +105,4 @@ export function DefaultAppPage(props: {
       </div>
     </div>
   );
-}
-
-// The page remounts for a new build. A live refresh retries a failed read.
-function useManifest(id: string, live: LiveFeed) {
-  const [manifest, setManifest] = useState<StaticManifest>();
-  useEffect(() => {
-    let isCurrent = true;
-    let needsManifest = true;
-    const load = () => {
-      if (!needsManifest) return;
-      needsManifest = false;
-      void coreJson<StaticManifest>(
-        `/api/apps/${encodeURIComponent(id)}/manifest`,
-      )
-        .then((next) => {
-          if (isCurrent) setManifest(next);
-        })
-        .catch(() => {
-          needsManifest = true;
-        });
-    };
-    load();
-    const unsubscribe = live.subscribe({ refresh: load });
-    return () => {
-      isCurrent = false;
-      unsubscribe();
-    };
-  }, [id, live]);
-  return manifest;
 }

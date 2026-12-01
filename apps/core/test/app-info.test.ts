@@ -31,16 +31,20 @@ const now = { granted: [], state: "running" as const, settings: null };
 describe("an app's colours", () => {
   it("reach clients as the manifest names them", () => {
     const backdrop = { from: "#0A5C7A", to: "#18BCF2" };
-    expect(appInfoOf(manifest(backdrop), now).backdrop).toEqual(backdrop);
+    expect(appInfoOf(manifest(backdrop), now, "en").backdrop).toEqual(backdrop);
   });
 
   it("are left out where the manifest names none", () => {
-    expect(appInfoOf(manifest(null), now)).not.toHaveProperty("backdrop");
-    expect(appInfoOf(manifest(undefined), now)).not.toHaveProperty("backdrop");
+    expect(appInfoOf(manifest(null), now, "en")).not.toHaveProperty("backdrop");
+    expect(appInfoOf(manifest(undefined), now, "en")).not.toHaveProperty(
+      "backdrop",
+    );
   });
 
   it("are left out where they aren't plain colours", () => {
     const backdrop = { from: "url(https://example.com/x)", to: "#18BCF2" };
-    expect(appInfoOf(manifest(backdrop), now)).not.toHaveProperty("backdrop");
+    expect(appInfoOf(manifest(backdrop), now, "en")).not.toHaveProperty(
+      "backdrop",
+    );
   });
 });

@@ -3,6 +3,8 @@ import {
   maxAppBlobBytes,
   maxAppBlobs,
   maxBlobBytes,
+  picked,
+  pickPermission,
   type DeviceInfo,
 } from "@meetsanctum/app-sdk";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -182,11 +184,13 @@ describe("a driver's picture", () => {
     vi.spyOn(restarted.availableApps, "find").mockResolvedValue({
       app: {
         id: driver,
-        name: manifest.name,
+        name: picked(manifest.name, "en"),
         version: manifest.version,
-        summary: manifest.summary,
+        summary: manifest.summary && picked(manifest.summary, "en"),
         icon: manifest.icon,
-        requests: manifest.permissions,
+        requests: manifest.permissions.map((request) =>
+          pickPermission(request, "en"),
+        ),
         memory: manifest.runtime.memory,
         data: manifest.runtime.data,
         adds: { devices: true },

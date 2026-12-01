@@ -35,6 +35,8 @@ it("logs a listener that fails, and goes on", () => {
       throw new Error("socket gone");
     },
     (line) => logs.push(line),
+    () => undefined,
+    () => "en",
   );
 
   expect(() =>
@@ -52,6 +54,8 @@ it("logs a listener's promise that rejects", async () => {
       throw new Error("later");
     },
     (line) => logs.push(line),
+    () => undefined,
+    () => "en",
   )({ manifest, granted: [], settings: null, supervision });
 
   await expect
@@ -66,6 +70,8 @@ it("hands a listener the app as clients see it", () => {
       heard.push(info);
     },
     () => {},
+    () => undefined,
+    () => "en",
   )({
     manifest,
     granted: [],

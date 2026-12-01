@@ -1,6 +1,11 @@
 import {
   appBackdropSchema,
   pausedBy,
+  picked,
+  pickPermission,
+  pickSettings,
+  type Language,
+  type Localized,
   type AppInfo,
   type AppRun,
   type AppRunUpdate,
@@ -17,8 +22,9 @@ function backdropOf(manifest: StaticManifest): Pick<AppInfo, "backdrop"> {
   return backdrop.success ? { backdrop: backdrop.data } : {};
 }
 
-// An installed app as clients see it (GET /api/apps): what it is, what it
-// asks for and holds now, whether it runs, and what it brings to the home.
+// An installed app as clients see it (GET /api/apps), with its words in
+// their language: what it is, what it asks for and holds now, whether it
+// runs, and what it brings to the home.
 // The rest of its manifest, such as its previews and its pieces' words, is
 // for its settings page, which reads it on its own
 // (GET /api/apps/:appId/manifest).
@@ -27,13 +33,16 @@ export function appInfoOf(
   now: {
     granted: readonly string[];
     state: AppState;
-    settings: SettingsSchema | null;
+    settings: SettingsSchema<Localized> | null;
   },
+  language: Language,
 ): AppInfo {
+  const pick = (words: Localized) => picked(words, language);
   return {
     id: manifest.id,
-    name: manifest.name,
+    name: pick(manifest.name),
     version: manifest.version,
+    ...(language === "en" ? {} : { language }),
     ...(manifest.oldestPage ? { oldestPage: manifest.oldestPage } : {}),
     icon: manifest.icon,
     // Only colours: a sanctum-app.json is the package's word, unchecked
@@ -42,21 +51,32 @@ export function appInfoOf(
     ...backdropOf(manifest),
     pages: [...manifest.pages],
     permissions: [...now.granted],
-    requests: manifest.permissions,
+    requests: manifest.permissions.map((request) =>
+      pickPermission(request, language),
+    ),
     state: now.state,
-    settings: now.settings,
+    settings: now.settings && pickSettings(now.settings, language),
     provides: {
       entities: manifest.provides.entities.map(({ id, title }) => ({
         id,
-        title,
+        title: pick(title),
       })),
       widgets: manifest.provides.widgets.map(
-        ({ preview: _, ...widget }) => widget,
+        ({ preview: _, title, ...widget }) => ({
+          ...widget,
+          title: pick(title),
+        }),
       ),
       roomSections: manifest.provides.roomSections.map(
-        ({ preview: _, ...section }) => section,
+        ({ preview: _, title, ...section }) => ({
+          ...section,
+          title: pick(title),
+        }),
       ),
-      devicePages: manifest.provides.devicePages,
+      devicePages: manifest.provides.devicePages.map((page) => ({
+        ...page,
+        title: pick(page.title),
+      })),
     },
   };
 }
@@ -68,9 +88,9 @@ type Installed = {
   apartIn?: string;
   origin?: string;
   granted: readonly string[];
-  settings: SettingsSchema | null;
+  settings: SettingsSchema<Localized> | null;
   off?: boolean;
-  waiting?: AppWaitingUpdate;
+  waiting?: AppWaitingUpdate<Localized>;
   supervision: Pick<
     Supervision,
     | "phase"
@@ -125,20 +145,35 @@ function runOf({ supervision }: Installed, update?: AppRunUpdate): AppRun {
   };
 }
 
-/** An installed app as clients see it now. */
+/** An installed app as clients see it now, in their language. */
 export function installedInfoOf(
   entry: Installed,
-  update?: AppRunUpdate,
+  update: AppRunUpdate | undefined,
+  language: Language,
 ): AppInfo {
+  const { waiting } = entry;
   return {
-    ...appInfoOf(entry.manifest, {
-      granted: entry.granted,
-      state: appStateOf(entry),
-      settings: entry.settings,
-    }),
+    ...appInfoOf(
+      entry.manifest,
+      {
+        granted: entry.granted,
+        state: appStateOf(entry),
+        settings: entry.settings,
+      },
+      language,
+    ),
     ...(entry.apartIn ? { build: entry.apartIn } : {}),
     run: runOf(entry, update),
-    ...(entry.waiting ? { waiting: entry.waiting } : {}),
+    ...(waiting
+      ? {
+          waiting: {
+            ...waiting,
+            needs: waiting.needs.map((request) =>
+              pickPermission(request, language),
+            ),
+          },
+        }
+      : {}),
     ...(entry.origin === "system" ? { alwaysOn: true as const } : {}),
   };
 }
@@ -151,7 +186,9 @@ export function announcerOf(
   onApp: ((app: AppInfo) => void | Promise<void>) | undefined,
   log: (message: string) => void,
   // How its update stands, which isn't the entry's to know.
-  updateOf: (entry: Installed) => AppRunUpdate | undefined = () => undefined,
+  updateOf: (entry: Installed) => AppRunUpdate | undefined,
+  // The language clients get its words in.
+  language: () => Language,
 ) {
   return (entry: Installed) => {
     const failed = (error: unknown) =>
@@ -159,7 +196,9 @@ export function announcerOf(
         `apps: ${entry.manifest.id}'s change was not announced (${error instanceof Error ? error.message : String(error)})`,
       );
     try {
-      const pending = onApp?.(installedInfoOf(entry, updateOf(entry)));
+      const pending = onApp?.(
+        installedInfoOf(entry, updateOf(entry), language()),
+      );
       if (pending instanceof Promise) pending.catch(failed);
     } catch (error) {
       failed(error);

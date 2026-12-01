@@ -1,4 +1,4 @@
-import type { AppRemoval, DeviceInfo } from "@meetsanctum/app-sdk";
+import { picked, type AppRemoval, type DeviceInfo } from "@meetsanctum/app-sdk";
 
 import type { Activity } from "../activity/activity.js";
 import type { Principal } from "../auth/clients.js";
@@ -143,24 +143,21 @@ export function createAppRemoving(options: {
       ? options.devices.ofDriver(appId)
       : [];
     let endRuns = () => undefined as void;
-    options.removed.record(
-      appId,
-      who,
-      { name: app.name, version: app.version },
-      () => {
-        endRuns = options.workflows().removing(
-          appId,
-          devices.map((device) => device.id),
-        );
-        options.activity.for(appId)({
-          action: "app.remove",
-          outcome: "ok",
-          subjectId: appId,
-          ...who,
-          detail: { name: app.name, version: app.version },
-        });
-      },
-    );
+    // Kept as it was, in English, for once the app is gone.
+    const name = picked(manifest.name, "en");
+    options.removed.record(appId, who, { name, version: app.version }, () => {
+      endRuns = options.workflows().removing(
+        appId,
+        devices.map((device) => device.id),
+      );
+      options.activity.for(appId)({
+        action: "app.remove",
+        outcome: "ok",
+        subjectId: appId,
+        ...who,
+        detail: { name, version: app.version },
+      });
+    });
     endRuns();
     for (const device of devices) {
       options.onDevice?.({ id: device.id, before: device, after: null });

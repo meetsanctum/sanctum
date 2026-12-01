@@ -2,6 +2,7 @@ import type { z } from "zod";
 
 import type { AppDefinition } from "./app-definition.js";
 import type { EntityTypeDefinition } from "./entities.js";
+import { isLocalized } from "./localized.js";
 import { assertWidgets } from "./widgets.js";
 
 export const memberId = /^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)+$/;
@@ -35,7 +36,11 @@ export function assertProvides(
   }
   for (const type of types) {
     const id = String(type?.id);
-    if (!type || typeof type.title !== "string" || !isSchema(type.state)) {
+    if (
+      !type ||
+      !isLocalized(type.title, () => true) ||
+      !isSchema(type.state)
+    ) {
       throw new Error(`Entity type "${id}" needs a title and a state schema`);
     }
     const standard = standardEntityTypes.some((each) => each.id === type.id);

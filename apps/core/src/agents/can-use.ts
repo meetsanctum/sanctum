@@ -4,9 +4,11 @@ import {
   aiAreasOnAtFirst,
   capabilityKinds,
   controlPermission,
+  picked,
   readPermission,
   type AiCanUse,
   type AiOfferInfo,
+  type Language,
 } from "@meetsanctum/app-sdk";
 import { and, eq } from "drizzle-orm";
 
@@ -119,14 +121,18 @@ export function createAgentsCanUse(
     return { needOn, offerOn };
   }
 
-  function offerInfo(app: AppOffers, rows: ReturnType<typeof itemRows>) {
+  function offerInfo(
+    app: AppOffers,
+    rows: ReturnType<typeof itemRows>,
+    language: Language,
+  ) {
     const { needOn } = accessOf(app, rows);
     return [...app.offers.values()].map((offer): AiOfferInfo => ({
       app: app.app,
       id: offer.id,
       kind: offer.kind,
       tier: offer.tier,
-      title: offer.title,
+      title: picked(offer.title, language),
       description: offer.description,
       on: rows.get(itemKey(offer))?.on === true,
       needs: [...offer.needs],
@@ -203,8 +209,11 @@ export function createAgentsCanUse(
       );
     },
 
-    /** Everything AI agents can use, as Settings and apps' pages show it. */
-    list(): AiCanUse {
+    /**
+     * Everything AI agents can use, as Settings and apps' pages show it in
+     * their language, and as agents read it, in English.
+     */
+    list(language: Language = "en"): AiCanUse {
       return {
         areas: aiAreas.map((id) => ({
           id,
@@ -213,7 +222,7 @@ export function createAgentsCanUse(
         })),
         offers: options
           .apps()
-          .flatMap((app) => offerInfo(app, itemRows(app.app))),
+          .flatMap((app) => offerInfo(app, itemRows(app.app), language)),
       };
     },
 
@@ -274,7 +283,13 @@ export function createAgentsCanUse(
           outcome: "ok",
           ...by,
           subjectId: id,
-          detail: { app: appId, item: id, title: offer.title, on },
+          // Kept as it was, in English.
+          detail: {
+            app: appId,
+            item: id,
+            title: picked(offer.title, "en"),
+            on,
+          },
         });
       });
       if (!on) options.onRevoked?.();

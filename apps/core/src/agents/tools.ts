@@ -1,6 +1,7 @@
 import {
   appManifestSchema,
   moodType,
+  picked,
   standardEntityTypes,
   type AiCanUse,
   type AiOfferInfo,
@@ -96,7 +97,9 @@ const runName = "run";
 // What `run` says, from the types it runs now: each standard type says what
 // running one does, so it stays right whichever apps provide them.
 function runToolOf(types: readonly EntityTypeDefinition[]): Tool {
-  const kinds = types.map((type) => type.title.toLowerCase()).join(" or ");
+  const kinds = types
+    .map((type) => picked(type.title, "en").toLowerCase())
+    .join(" or ");
   return {
     name: runName,
     title: "Run",

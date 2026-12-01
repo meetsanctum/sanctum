@@ -1,7 +1,10 @@
 import {
   capabilityOf,
   householdTiers,
+  picked,
   standardEntityTypes,
+  type Language,
+  type Localized,
   type PieceInfo,
   type PieceKind,
   type PieceWords,
@@ -46,7 +49,7 @@ export type Piece =
       app: string;
       kind: "trigger";
       id: string;
-      title: string;
+      title: Localized;
       schema: JsonSchema;
       trigger: DeclaredTrigger;
     }
@@ -54,7 +57,7 @@ export type Piece =
       app: string;
       kind: "condition" | "step";
       id: string;
-      title: string;
+      title: Localized;
       schema: JsonSchema;
       action: DeclaredPiece;
     };
@@ -139,7 +142,7 @@ export function problemsReason(problems: readonly WorkflowProblem[]) {
 }
 
 export function createPieces(options: {
-  host: Pick<AppHost, "has" | "pieces" | "list">;
+  host: Pick<AppHost, "has" | "pieces" | "list" | "manifest">;
   devices: Pick<Devices, "get">;
   places: Pick<PlacesModule, "hasRoom" | "hasFloor" | "hasZone">;
   entities: Pick<Entities, "get" | "list">;
@@ -214,13 +217,16 @@ export function createPieces(options: {
     }
   }
 
-  // An entity type's name, as a sentence says it, while an app brings it.
+  // An entity type's name, as the core's English sentence says it, while an
+  // app brings it.
   function entityWord(type: string | undefined) {
     const title = [
       ...standardEntityTypes,
-      ...host.list().flatMap((app) => app.provides.entities),
+      ...host
+        .list()
+        .flatMap((app) => host.manifest(app.id)?.provides.entities ?? []),
     ].find(({ id }) => id === type)?.title;
-    return title?.toLowerCase() ?? "item";
+    return title === undefined ? "item" : picked(title, "en").toLowerCase();
   }
 
   // What a node's config names that is not there, at the field that names
@@ -376,9 +382,9 @@ export function createPieces(options: {
 
     /**
      * Every piece a workflow may use now, with its config as JSON Schema
-     * and the words Automations reads it with.
+     * and the words Automations reads it with, in the client's language.
      */
-    list(): PieceInfo[] {
+    list(language: Language): PieceInfo[] {
       const own = (Object.keys(corePieces) as PieceKind[]).flatMap((kind) =>
         Object.entries(corePieces[kind] as Record<string, CorePiece>).map(
           ([piece, { title, config, words, group }]) => ({
@@ -399,7 +405,7 @@ export function createPieces(options: {
           kind: "trigger" as const,
           app: pieces.app,
           id: trigger.id,
-          title: trigger.title,
+          title: picked(trigger.title, language),
           config: trigger.schema,
           ...wordsOf(trigger.words ?? undefined),
           // The client shows the app's icon for its pieces.
@@ -417,7 +423,7 @@ export function createPieces(options: {
             kind,
             app: pieces.app,
             id: action.id,
-            title: action.title,
+            title: picked(action.title, language),
             config: action.schema,
             ...wordsOf(action.words ?? undefined),
             icon: null,

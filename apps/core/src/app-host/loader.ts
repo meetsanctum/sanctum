@@ -7,6 +7,8 @@ import {
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { checkManifest } from "./contract.js";
+
 // Reads apps' packages as the core knows them: by their manifests, never
 // importing their code. The core gives each the origin of where it came from,
 // never one from the package.
@@ -57,7 +59,11 @@ export async function loadApartPackage(
     throw new Error(`This package holds ${manifest.id}, not ${appId}`);
   }
   return {
-    apart: { manifest, digest: manifestDigest(text), folder },
+    apart: {
+      manifest: checkManifest(manifest),
+      digest: manifestDigest(text),
+      folder,
+    },
     origin: systemApps.includes(appId) ? "system" : "official",
   };
 }

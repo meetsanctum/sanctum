@@ -79,18 +79,37 @@ describe("an update that needs a new permission", () => {
     expect(answerOf(core, "people.read")).toBeUndefined();
   });
 
-  it("keeps waiting across a restart, under the same id", async () => {
+  it("keeps the same waiting id and translated permission reason across a restart", async () => {
     const home = await versions();
-    await running(await home.coreWith(version("1.0.0"), asAHome), id);
-    const two = version("2.0.0", { permissions: [people] });
-    const first = await home.coreWith(two, asAHome);
+    const options = { ...asAHome, screenLanguage: true };
+    const before = await home.coreWith(version("1.0.0"), options);
+    await running(before, id);
+    const maya = await claimed(before);
+    const changed = await post(
+      before,
+      "/api/places/home/update",
+      { language: "de" },
+      maya,
+    );
+    expect(changed.statusCode).toBe(200);
+    const reason = "Um zu wissen, wer zu Hause ist.";
+    const two = {
+      ...version("2.0.0"),
+      core: "^2.1.0",
+      permissions: [{ ...people, reason: { en: people.reason, de: reason } }],
+    };
+    const first = await home.coreWith(two, options);
     await running(first, id);
     const waiting = stateOf(first, id).waiting!;
+    expect(waiting.needs).toMatchObject([{ id: people.id, reason }]);
 
-    const again = await home.coreWith(two, asAHome);
+    const again = await home.coreWith(two, options);
     await running(again, id);
 
-    expect(stateOf(again, id).waiting?.id).toBe(waiting.id);
+    expect(stateOf(again, id).waiting).toMatchObject({
+      id: waiting.id,
+      needs: [{ id: people.id, reason }],
+    });
     expect(stateOf(again, id).version).toBe("1.0.0");
   });
 

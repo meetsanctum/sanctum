@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { CapabilityKind } from "./devices.js";
 import type { EventDefinition } from "./index.js";
+import type { Localized } from "./localized.js";
 
 // Workflows: the pieces an app adds to the household's rules, the jobs it
 // schedules for itself, and the shapes the core's Workflows module and the
@@ -152,7 +153,7 @@ export interface TriggerDefinition<
   Config extends z.ZodType = z.ZodType,
 > {
   readonly id: string;
-  readonly title: string;
+  readonly title: Localized;
   readonly event: EventDefinition<Payload>;
   readonly config: Config;
   readonly words?: PieceWords;
