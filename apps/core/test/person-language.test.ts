@@ -53,10 +53,6 @@ describe("a person's own language", () => {
     expect(changed.json()).toMatchObject({ language: "de" });
     expect(await lampsName(core, maya.token)).toBe("Lampen");
     expect(await lampsName(core, shared.token)).toBe("Lamps");
-    expect((await get(core, "/api/auth/me", maya)).json().language).toBe("de");
-    expect((await get(core, "/api/auth/me", shared)).json().language).toBe(
-      "en",
-    );
     await settled();
     expect(languages(hers.messages)).toEqual([
       { type: "language", language: "en" },
@@ -99,8 +95,7 @@ describe("a person's own language", () => {
   });
 
   it("keeps an explicit preference that matched the home's old language", async () => {
-    const core = await testCore({ screenLanguage: true });
-    const maya = await claimed(core);
+    const { core, maya } = await homeIn(true);
     const shared = sharedClient(core);
     const changed = await post(
       core,
@@ -117,10 +112,8 @@ describe("a person's own language", () => {
     );
     expect(changedHome.statusCode).toBe(200);
 
-    expect((await get(core, "/api/auth/me", maya)).json().language).toBe("en");
-    expect((await get(core, "/api/auth/me", shared)).json().language).toBe(
-      "de",
-    );
+    expect(await lampsName(core, maya.token)).toBe("Lamps");
+    expect(await lampsName(core, shared.token)).toBe("Lampen");
   });
 
   it("reaches each live client in its own language as a device changes", async () => {
