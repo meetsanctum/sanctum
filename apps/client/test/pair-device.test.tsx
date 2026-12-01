@@ -268,7 +268,7 @@ describe("a shared device's pairing screen", () => {
     ]);
     expect(container.textContent).toContain("Waiting for approval");
     expect(
-      [...container.querySelectorAll("ol > li")].map((step) =>
+      [...container.querySelectorAll('ol[role="list"] > li')].map((step) =>
         step.textContent?.replace(/^\d/, ""),
       ),
     ).toEqual([

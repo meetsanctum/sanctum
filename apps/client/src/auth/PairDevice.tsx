@@ -298,6 +298,7 @@ export function PairDevice(props: {
         <PairingCode code={shown?.code} />
       )}
       <ol
+        role="list"
         className={cn(
           "m-0 flex list-none flex-col gap-3.5 p-0",
           stopped && "opacity-55",
