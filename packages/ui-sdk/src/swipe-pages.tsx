@@ -374,6 +374,10 @@ export function SwipePages(props: {
                 }
               }}
               id={`${id}-${each.id}`}
+              data-slot="swipe-page"
+              // The page on show, even while the one it replaced slides
+              // away; an overlay keeps a column round its content.
+              data-current={index === page ? "" : undefined}
               role={pages.length > 1 ? "tabpanel" : undefined}
               aria-label={pages.length > 1 ? undefined : each.label}
               aria-labelledby={
@@ -414,6 +418,7 @@ export function SwipePages(props: {
       {pages.length > 1 && (
         <div
           ref={tabRow}
+          data-slot="swipe-pages-tab-row"
           className="relative shrink-0 overflow-x-auto pt-2 pb-[calc(24px+env(safe-area-inset-bottom))] [mask-image:linear-gradient(to_right,transparent,black_24px,black_calc(100%-24px),transparent)] reduce-effects:[mask-image:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           <div
