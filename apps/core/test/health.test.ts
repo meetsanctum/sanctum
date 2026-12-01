@@ -43,9 +43,14 @@ describe("loadConfig", () => {
         "sanctum.natural-light",
         "sanctum.weather",
       ],
+      // Apps' words for clients in English, as screens are.
+      screenLanguage: false,
       version: "dev",
     });
     expect(loadConfig({ CORE_PLAIN_HTTP: "true" }).plainHttp).toBe(true);
+    expect(loadConfig({ CORE_SCREEN_LANGUAGE: "true" }).screenLanguage).toBe(
+      true,
+    );
   });
 
   it("reads where the image keeps its apps and which more to run", () => {
