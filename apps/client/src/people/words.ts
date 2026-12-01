@@ -136,5 +136,5 @@ export const languageWords = {
   /** Where it applies: never a shared screen or a speaker. */
   where: (person: PersonInfo) =>
     `Used on ${firstName(person.name)}’s own devices. Shared screens and smart speakers keep the home’s language.`,
-  failed: (person: PersonInfo) => `${person.name}'s language wasn't changed`,
+  failed: (person: PersonInfo) => `${person.name}’s language wasn’t changed`,
 };

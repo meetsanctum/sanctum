@@ -192,10 +192,10 @@ What is under which licence, and what neither covers, is in
   state more plainly: its mode, Reduce effects and Reduce motion change how
   a screen is drawn, and a person's language how it is worded on the
   devices they sign in on, never what it shows or does; shared screens and
-  smart speakers keep the home's language. Reduce effects and Reduce motion are two switches
-  of each client's, set on any client and independent of each other: off
-  until someone turns one on, and nothing else, such as the device or its
-  system, turns either on.
+  smart speakers keep the home's language. Reduce effects and Reduce motion
+  are two switches of each client's, set on any client and independent of
+  each other: off until someone turns one on, and nothing else, such as the
+  device or its system, turns either on.
 - Keep layout stable and lightweight: live `backdrop-filter` only for the
   dashboard's frosted glass, through the `frosted` utility, which draws no
   blur under Reduce effects (`data-effects="reduced"` on `<html>`, set by
