@@ -180,11 +180,19 @@ export function confirms(
 export const requiresReportedFields = (kind: CapabilityKind) =>
   kind === "media" || kind === "audio";
 
-/** Prepares a command, already checked against its kind's schema, for a capability. */
-export function prepare(capability: CapabilitySync, command: State): Prepared {
+/**
+ * Prepares a command, already checked against its kind's schema, for a
+ * capability. `whileOn` is the condition its caller sent it with, which
+ * Devices has checked against what the capability shows.
+ */
+export function prepare(
+  capability: CapabilitySync,
+  command: State,
+  whileOn?: boolean,
+): Prepared {
   const prepared: Prepared =
     capability.kind === "light"
-      ? prepareLight(capability, command as LightCommand)
+      ? prepareLight(capability, command as LightCommand, whileOn)
       : {
           desired: capabilityOf(capability.kind).desired(command) as State,
           sync: "pending",
@@ -233,6 +241,7 @@ function withAppearance(held: State, asked: State): State {
 function prepareLight(
   capability: CapabilitySync,
   input: LightCommand,
+  whileOn?: boolean,
 ): Prepared {
   const command = { ...input };
   // Dimming to nothing turns a light off; dimming it up turns it on.
@@ -260,6 +269,22 @@ function prepareLight(
       sync: isTurningOff ? "pending" : "held",
       send: null,
     };
+  }
+  // An off that holds only while the light is off switches nothing: it
+  // says what the light comes back at, which waits as a colour asked of a
+  // light that is off does, and nothing goes to the device. One that says
+  // nothing more drops what was held. An off still on its way confirms it.
+  if (command.on === false && whileOn === false && isOff) {
+    if (isTurningOff) {
+      return { desired: asked, sync: "pending", send: null };
+    }
+    const { on: _on, ...comesBackAt } = asked;
+    const isShown =
+      capability.observed !== null &&
+      confirms(capability.observed, comesBackAt, { reported: true });
+    return isShown
+      ? { desired: null, sync: "synced", send: null }
+      : { desired: comesBackAt, sync: "held", send: null };
   }
   // Turning a light off drops what was held and leaves the rest as the
   // light last reported it, unless the command says what it comes back at:

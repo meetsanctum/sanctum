@@ -254,6 +254,66 @@ describe("a command", () => {
     expect(prepare(held, { on: false }).desired).toEqual({ on: false });
   });
 
+  it("holds the look of an off that holds only while the light is off, and sends nothing", () => {
+    expect(
+      prepare(
+        offLight,
+        { on: false, brightness: 30, colorTemperature: 250 },
+        false,
+      ),
+    ).toEqual({
+      desired: {
+        brightness: 30,
+        colorMode: "temperature",
+        colorTemperature: 250,
+      },
+      sync: "held",
+      send: null,
+    });
+    // One the light already shows needs no holding.
+    expect(
+      prepare(
+        offLight,
+        { on: false, brightness: 80, colorTemperature: 370 },
+        false,
+      ),
+    ).toEqual({ desired: null, sync: "synced", send: null });
+    // One that says nothing more drops what was held.
+    const held: CapabilitySync = {
+      ...offLight,
+      desired: { colorMode: "color", hue: 120, saturation: 80 },
+      sync: "held",
+    };
+    expect(prepare(held, { on: false }, false)).toEqual({
+      desired: null,
+      sync: "synced",
+      send: null,
+    });
+  });
+
+  it("has such an off wait for an off still on its way", () => {
+    const turningOff: CapabilitySync = {
+      ...onLight,
+      ...prepare(onLight, { on: false }),
+    };
+    const prepared = prepare(
+      turningOff,
+      { on: false, colorTemperature: 250 },
+      false,
+    );
+    expect(prepared).toEqual({
+      desired: { on: false, colorMode: "temperature", colorTemperature: 250 },
+      sync: "pending",
+      send: null,
+    });
+    expect(
+      reconcile({ ...turningOff, ...prepared }, offLight.observed!),
+    ).toEqual({
+      desired: { colorMode: "temperature", colorTemperature: 250 },
+      sync: "held",
+    });
+  });
+
   it("goes out to a light whose state is not known yet", () => {
     const unknown: CapabilitySync = { ...offLight, observed: null };
     expect(prepare(unknown, { colorTemperature: 250 }).sync).toBe("pending");

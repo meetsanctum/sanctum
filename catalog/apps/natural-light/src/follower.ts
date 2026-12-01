@@ -149,7 +149,10 @@ export function createFollower(
     backRoomsFollowed: string[],
   ) {
     const options = await followOptionsFor(ctx, timing);
-    for (const [deviceId, changes] of devices) {
+    async function takeChange(
+      deviceId: string,
+      changes: ReadonlyMap<string, LightChange>,
+    ) {
       let device: DeviceInfo | null;
       try {
         device = await ctx.devices.state(deviceId);
@@ -162,7 +165,7 @@ export function createFollower(
           !back.has(deviceId) &&
           isDeepStrictEqual(seen.get(deviceId), device)
         ) {
-          continue;
+          return;
         }
         seen.set(deviceId, device);
       } else {
@@ -185,6 +188,14 @@ export function createFollower(
         );
       }
     }
+    // Side by side, as the core switches a room's lights, so a room
+    // switched at once takes its looks together rather than one light after
+    // another; each light's own calls still finish in order (runForLight).
+    const taken = await Promise.allSettled(
+      [...devices].map(([deviceId, changes]) => takeChange(deviceId, changes)),
+    );
+    const failed = taken.find((each) => each.status === "rejected");
+    if (failed) throw failed.reason;
     // Those back from offline are followed now. A room where another came
     // back since waits for that one, whose own turn publishes it.
     followedBackIn(backRoomsFollowed);

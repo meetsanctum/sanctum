@@ -27,7 +27,8 @@ import { targetKey, targetType, type TargetState } from "./target.js";
 //
 // - A light that is off holds the curve's look in the core, as an "off"
 //   that says what it comes back at, so switching it on brings it back at
-//   the curve, whoever switches it.
+//   the curve, whoever switches it. Sent only while the light is off, that
+//   off goes to no device: the core keeps the look until the light is on.
 // - Whether it is paused is read from who last set it: a light that is on,
 //   which a mood, a person or another app last set to a look of their own,
 //   is paused until it is switched off or on. Switching it off or on alone,
