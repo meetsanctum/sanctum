@@ -45,6 +45,10 @@ describe("core update", () => {
     expect(host.committed).toEqual([
       host.docker.container(coreContainerName)!.imageId,
     ]);
+    // Its apps were put in place while the core before it still ran.
+    expect(host.prepared).toEqual([
+      { image: host.committed[0], running: before.imageId },
+    ]);
     expect(await readFile(join(journal.core.backup!, "core.db"), "utf8")).toBe(
       "dev-1 data",
     );

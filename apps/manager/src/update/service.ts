@@ -11,14 +11,18 @@ import { handOverManager, resumeManager } from "./manager-update.js";
 
 export class UpdateConflictError extends Error {}
 
-// Updates the host to a release: pull both images, update the core, then hand
-// over to the updater for the manager. The core goes first so a failed core
+// Updates the host to a release: pull both images, put the new core's apps in
+// their folders, update the core, then hand over to the updater for the
+// manager. The core goes first so a failed core
 // leaves the whole host on the previous release.
 export function createUpdateService(
   context: UpdateContext & {
     config: Parameters<typeof resolveRelease>[0];
     operations: Operations;
     onCoreCommitted: (image: string) => Promise<void>;
+    // Puts the new core's apps in their folders while the core before it
+    // still runs, so the new one finds them at once. It never fails.
+    prepareApps?: (image: string) => Promise<void>;
     waitForReconcile?: () => Promise<void>;
   },
 ) {
@@ -54,6 +58,8 @@ export function createUpdateService(
       );
       return;
     }
+
+    await context.prepareApps?.(journal.core.imageId!);
 
     journal.phase = "core";
     let committed: boolean;

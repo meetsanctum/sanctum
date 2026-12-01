@@ -159,6 +159,7 @@ export async function createModules(
     // For tests: how soon an update asks for its turn again, and its versions.
     appUpdates?: {
       turnPauseMs?: number;
+      settleMs?: number;
       catchUpPauseMs?: number;
       retryAfterMs?: number;
       loadPackage?: Parameters<typeof createAppUpdates>[0]["loadPackage"];
