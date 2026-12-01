@@ -19,6 +19,7 @@ import {
   wentBackWords,
 } from "./app-state";
 import { isStoppedFor, waitingAttentionText } from "./app-update-waiting";
+import { isInUpdate } from "./app-status-words";
 import { productName } from "./brand";
 import { roomName } from "./device-parts";
 import {
@@ -55,7 +56,8 @@ export const rankOf = (reason: AttentionReason) => rank[reason];
 
 /**
  * The devices that need attention, the most pressing first, then by name. Being
- * offline isn't news while someone has turned off the app that drives a device.
+ * offline isn't news while someone has turned off the app that drives a device,
+ * or while that app updates, which Home's Apps tile says.
  */
 export function needingAttention(
   devices: readonly DeviceInfo[],
@@ -63,7 +65,9 @@ export function needingAttention(
   apps: readonly AppInfo[],
 ): Attention[] {
   const off = new Set(
-    apps.filter((app) => app.state === "off").map((app) => app.id),
+    apps
+      .filter((app) => app.state === "off" || isInUpdate(app))
+      .map((app) => app.id),
   );
   return devices
     .map((device) => ({
@@ -99,7 +103,8 @@ function worthTelling(app: AppInfo, notSetUp: readonly ServiceNotSetUp[]) {
   if (app.waiting) return true;
   // It runs, but someone may want to know it isn't on the version it should be.
   if (wentBackFor(app)?.triesAgain === false) return true;
-  if (looksRunning(app)) return false;
+  // Home's Apps tile says how far an update has got.
+  if (looksRunning(app) || isInUpdate(app)) return false;
   return (
     isGivenUp(app) ||
     app.state === "paused" ||

@@ -23,7 +23,12 @@ import {
 } from "react";
 
 import type { CardWork, DeviceChanges } from "./add-devices-cards";
-import { ChoosePage, type Way } from "./add-devices-choose";
+import {
+  awayWays,
+  awayWords,
+  ChoosePage,
+  type Way,
+} from "./add-devices-choose";
 import { FoundPage, foundKey } from "./add-devices-found";
 import { JoiningPage, type JoiningState } from "./add-devices-joining";
 import { OfferedAppSheet } from "./add-devices-offer";
@@ -494,6 +499,14 @@ export function AddDevices(props: {
   if (fix && waiting) {
     ways.push({ kind: "notSetUp", name: waiting.name, fix });
   }
+  // A driver on its way back by itself, as after an update, keeps its card,
+  // dimmed, and the page says what it waits for.
+  const away = awayWays(props.apps, drivers, finders, props.notSetUp ?? []);
+  if (away.found && !ways.some((way) => way.kind === "found")) {
+    ways.unshift(away.found);
+  }
+  ways.push(...away.joins);
+  const awayLine = awayWords(ways, away);
 
   const save = async (
     device: DeviceInfo,
@@ -653,6 +666,7 @@ export function AddDevices(props: {
           {page.kind === "choose" && (
             <ChoosePage
               ways={ways}
+              line={awayLine}
               apps={props.apps}
               appsStatus={props.appsStatus}
               onChoose={choose}

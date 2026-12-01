@@ -1,6 +1,6 @@
 import type { AppInfo } from "@meetsanctum/app-sdk";
 import type { LiveFeed } from "@meetsanctum/ui-sdk";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { compare } from "@meetsanctum/app-sdk/words";
 
 import { CoreError, coreJson } from "./core-fetch";
@@ -10,12 +10,27 @@ const compareNames = compare("en");
 // The apps the home has installed, as the core lists them (GET /api/apps).
 // After an update the core serves before it has installed its apps, and
 // refuses the list until it has: what was listed stays meanwhile, since the
-// home still has those apps, and the core is asked again soon.
+// home still has those apps, each starting, as the core starts them, rather
+// than running as it was, and the core is asked again soon.
 
 // How soon the core is asked again while it can't say.
 const waitingEveryMs = 2_000;
 
 export type InstalledAppsStatus = "loading" | "loaded" | "failed";
+
+// An app as a core that is starting starts it: one off or paused stays so,
+// and any other starts again, as it does when the core starts.
+function starting(app: AppInfo): AppInfo {
+  if (app.state === "off" || app.state === "paused") return app;
+  return {
+    ...app,
+    state: "starting",
+    run: {
+      since: app.run?.since ?? new Date(0).toISOString(),
+      isFirstStart: true,
+    },
+  };
+}
 
 export function useInstalledApps(live: LiveFeed) {
   const [installed, setInstalled] = useState<AppInfo[]>([]);
@@ -129,5 +144,17 @@ export function useInstalledApps(live: LiveFeed) {
     [live, appChanged, appRemoved],
   );
 
-  return { installed, status, isWaiting, read, stop, appChanged, appAdded };
+  const shown = useMemo(
+    () => (isWaiting ? installed.map(starting) : installed),
+    [installed, isWaiting],
+  );
+  return {
+    installed: shown,
+    status,
+    isWaiting,
+    read,
+    stop,
+    appChanged,
+    appAdded,
+  };
 }

@@ -36,11 +36,15 @@ import {
   readingsOf,
   sectionsByRoom,
   sectionsOfRoom,
+  appWordOf,
   sensorReadings,
   switchesSummary,
   tilesIn,
   type Reading,
 } from "./device-tiles";
+import { lowerFirst } from "./app-state";
+import { useAppsUpdating } from "./apps-updating";
+import { updatingCount } from "./apps-updating-words";
 import { useEdgeFade } from "./edge-fade";
 import { byFloor, FloorSection } from "./floor-groups";
 import { floorLightsButton } from "./lights-button";
@@ -250,7 +254,9 @@ type StatusItem =
  * when only Sanctum does: first, in red, while something is wrong, so a
  * problem is the first thing seen, and otherwise last, in Graphite, where it
  * moves nothing as it comes and goes. Last of all, while a battery is to
- * replace, comes Batteries, in Graphite, which opens Maintenance.
+ * replace, comes Batteries, in Graphite, which opens Maintenance. While apps
+ * update together, as after the system's own update, Apps leads the row,
+ * saying how far they've got, and opens System, where Updates lists them.
  */
 export function HomeStatus(props: {
   devices: Devices;
@@ -267,6 +273,7 @@ export function HomeStatus(props: {
 }) {
   const clock = useHomeClock();
   const { devices } = props;
+  const updating = useAppsUpdating();
   const row = useRef<HTMLElement>(null);
   useEdgeFade(row);
   const unit = unitOf(devices);
@@ -319,6 +326,20 @@ export function HomeStatus(props: {
     };
     if (attention.problem) shown.unshift(tile);
     else shown.push(tile);
+  }
+  // Apps updating together, as after the system's own update, first: until
+  // they're done, what the home's devices do waits on them.
+  if (updating) {
+    const value = updatingCount(updating.at, updating.total);
+    shown.unshift({
+      key: "apps-updating",
+      title: "Apps",
+      value,
+      label: `Apps, ${lowerFirst(value)}`,
+      icon: icons.LayoutGrid,
+      colour: "var(--graphite-text)",
+      open: props.openStatus ?? props.openAttention,
+    });
   }
   const batteries = batteriesTile(clock, devices.devices, Date.now());
   if (batteries) {
@@ -380,6 +401,10 @@ function categoryStatus(
   where: "home" | "sidebar" = "home",
 ): { value: string; spoken: string } | undefined {
   const said = (value: string) => ({ value, spoken: value });
+  // None answers while the apps that bring them aren't running: what
+  // they're doing, as "Restarting", rather than "No readings".
+  const appWord = id === "buttons" ? undefined : appWordOf(own);
+  if (appWord) return said(appWord);
   switch (id) {
     case "lights":
       return said(lightsStatus(own).value);

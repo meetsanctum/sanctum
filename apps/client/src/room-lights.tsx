@@ -2,7 +2,7 @@ import type { LightCommand, LightsSwitch } from "@meetsanctum/app-sdk";
 import { DeviceTile, icons, lightColour, type Tile } from "@meetsanctum/ui-sdk";
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 
-import { supportsBrightness } from "./device-tiles";
+import { appWordOf, supportsBrightness } from "./device-tiles";
 import { useLightsPress } from "./lights-button";
 import { sameData } from "./same-data";
 import type { Devices } from "./use-devices";
@@ -79,7 +79,7 @@ export function roomLightsTile(
     kind: "light",
     roomId,
     name: "Lights",
-    status: statusOf(reachable, lit, level),
+    status: appWordOf(lights) ?? statusOf(reachable, lit, level),
     on: isOn,
     look: isOn ? "lit" : "off",
     ...(isOn

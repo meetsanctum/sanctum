@@ -25,6 +25,8 @@ import { hasDefaultPage, hostedApps, showsPage, type Route } from "./apps";
 import { appsPage, listedApps } from "./apps-page";
 import { appBackdrop } from "./default-app-page";
 import { useDrawing } from "./drawing";
+import { appWordsOf } from "./app-status-words";
+import { seeApps } from "./apps-updating";
 import { useInstalledApps } from "./installed-apps";
 import { followHost, forgetHost, moveHost } from "./auth/session";
 import { usePrefersDark } from "./color-scheme";
@@ -163,6 +165,13 @@ function HomeScreen(
   const [editingHome, setEditingHome] = useState(false);
   const devicesSummary = useDevicesSummary();
   usePreloadSystemPages(devicesSummary.loaded);
+  // Devices that don't answer while their app isn't running say what it's
+  // doing, as "Restarting", rather than "Offline".
+  const { showAppWords } = devicesSummary;
+  useEffect(() => {
+    showAppWords(appWordsOf(installed));
+    seeApps(installed);
+  }, [installed, showAppWords]);
   // A restart or shutdown someone asked for, which the veil says.
   const going = useGoing(live, core.state);
   // How the machine Sanctum runs on is doing, for the dashboard's Attention

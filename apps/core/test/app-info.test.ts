@@ -48,3 +48,30 @@ describe("an app's colours", () => {
     );
   });
 });
+
+describe("how a driver adds devices", () => {
+  const withHooks = (hooks: string[] | null) =>
+    ({
+      ...manifest(undefined),
+      driver: hooks && { hooks },
+    }) as StaticManifest;
+
+  it("says whether it lets them join, adds those it finds, or both", () => {
+    expect(
+      appInfoOf(withHooks(["command", "pairing"]), now, "en").adds,
+    ).toEqual({ joins: true });
+    expect(appInfoOf(withHooks(["command", "add"]), now, "en").adds).toEqual({
+      finds: true,
+    });
+    expect(
+      appInfoOf(withHooks(["pairing", "discovered", "add"]), now, "en").adds,
+    ).toEqual({ joins: true, finds: true });
+  });
+
+  it("says nothing for an app that adds none", () => {
+    expect(appInfoOf(withHooks(["command"]), now, "en")).not.toHaveProperty(
+      "adds",
+    );
+    expect(appInfoOf(withHooks(null), now, "en")).not.toHaveProperty("adds");
+  });
+});

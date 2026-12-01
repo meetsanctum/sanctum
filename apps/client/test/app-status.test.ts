@@ -1,0 +1,125 @@
+import type { AppInfo, AppRun, AppState } from "@meetsanctum/app-sdk";
+import { describe, expect, it } from "vitest";
+
+import { appDetail, appStatus } from "../src/app-status-words";
+import { productName } from "../src/brand";
+
+// An app's state as Apps' list and its own page say it, and the word a
+// category of its devices takes.
+
+const app = (state: AppState, run?: AppRun, version = "0.10.0"): AppInfo =>
+  ({
+    id: "sanctum.zigbee",
+    name: "Zigbee",
+    version,
+    icon: null,
+    pages: [],
+    permissions: [],
+    requests: [
+      { id: "devices.register", needed: true },
+      { id: "usb.zigbee", needed: true },
+    ],
+    state,
+    ...(run ? { run } : {}),
+    settings: null,
+    provides: { entities: [], widgets: [], roomSections: [], devicePages: [] },
+  }) as unknown as AppInfo;
+
+const since = "2026-12-01T16:53:25.000Z";
+const turn = "Waiting for its turn to update";
+
+describe("an app's status", () => {
+  it("restarts after an update that brings the version it runs", () => {
+    const update = { stage: "updating", to: "0.10.0" } as const;
+    expect(
+      appStatus(app("waiting", { since, waitingFor: turn, update })),
+    ).toEqual({
+      tone: "quiet",
+      word: "Waiting",
+      brief: "Restarting",
+      reason: "Restarts after the apps before it",
+    });
+    expect(appStatus(app("starting", { since, update }))).toEqual({
+      tone: "underWay",
+      word: "Restarting",
+      brief: "Restarting",
+      reason: "After the update",
+    });
+  });
+
+  it("updates to a new version, saying which", () => {
+    const update = { stage: "updating", to: "0.5.1" } as const;
+    const waiting = app(
+      "waiting",
+      { since, waitingFor: turn, update },
+      "0.5.0",
+    );
+    expect(appStatus(waiting)).toMatchObject({
+      word: "Waiting",
+      brief: "Updating",
+      reason: "Updates to 0.5.1 after the apps before it",
+    });
+    expect(
+      appStatus(app("starting", { since, update }, "0.5.0")),
+    ).toMatchObject({
+      tone: "underWay",
+      word: "Updating",
+      reason: "To 0.5.1",
+    });
+  });
+
+  it("says why it isn't running, with a dot for each", () => {
+    expect(
+      appStatus(
+        app("failed", { since, failures: 5, lastFailure: "out_of_memory" }),
+      ),
+    ).toEqual({
+      tone: "wrong",
+      word: "Not running",
+      brief: "Not running",
+      reason:
+        "Stopped after 5 failures in 10 minutes. The last time, it ran out of memory.",
+    });
+    expect(appStatus(app("stopped", { since }))).toMatchObject({
+      tone: "wrong",
+      reason: `It didn't stop cleanly, so it starts again when ${productName} restarts`,
+    });
+    expect(
+      appStatus(
+        app("waiting", { since, waitingFor: "Waiting for Zigbee2MQTT" }),
+      ),
+    ).toMatchObject({
+      tone: "quiet",
+      word: "Waiting",
+      reason: "Waiting for Zigbee2MQTT",
+    });
+    expect(appStatus(app("paused")).reason).toMatch(/^Needs “/);
+    expect(appStatus(app("off"))).toEqual({
+      tone: "quiet",
+      word: "Off",
+      brief: "Off",
+    });
+  });
+
+  it("counts its restarts from the second", () => {
+    expect(appStatus(app("restarting", { since, failures: 1 }))).toEqual({
+      tone: "underWay",
+      word: "Restarting",
+      brief: "Restarting",
+    });
+    expect(appStatus(app("restarting", { since, failures: 3 })).reason).toBe(
+      "Third time in 10 minutes",
+    );
+  });
+
+  it("shows its version under its name while it simply runs", () => {
+    expect(appStatus(app("running", { since }))).toEqual({
+      tone: "running",
+      word: "Running",
+      brief: "Running",
+    });
+    expect(appDetail(app("running", { since }))).toBe("Version 0.10.0");
+    expect(appDetail(app("off"))).toBe("Version 0.10.0");
+    expect(appDetail(app("stopped", { since }))).toMatch(/^It didn't stop/);
+  });
+});

@@ -8,9 +8,16 @@ sidebar:
 ## How apps update
 
 App updates come with Sanctum. After you [update Sanctum](/install/updating/),
-apps that have a new version and are ready to update do so one at a time.
-Apps you turned off wait until you turn them on. While an app updates,
-its settings say "Updating to" and the new version.
+apps that have a new version and are ready to update do so one at a time,
+the apps that run your devices first. An app whose version stays the same
+but whose code changed restarts in the same way. Apps you turned off wait
+until you turn them on.
+
+While apps update, Home shows an Apps tile that says how far they've got,
+such as "Updating 2 of 7". It opens System, where Updates lists each app.
+Settings → Apps says what each app is doing, such as "Restarting" or
+"Waiting", and why where it isn't running. Devices whose app is restarting
+or updating say so instead of Offline.
 
 If a new version doesn't start and the previous version can still run on
 this Sanctum, the app goes back and restores its saved data. Its settings

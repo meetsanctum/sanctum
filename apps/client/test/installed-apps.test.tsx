@@ -116,6 +116,36 @@ describe("the home's apps", () => {
     expect(container.textContent).toBe("Weather");
   });
 
+  it("shows what it listed as starting while a starting core can't list them", async () => {
+    await act(async () => root.render(<InstalledStates />));
+    const zigbee = {
+      id: "sanctum.zigbee",
+      name: "Zigbee",
+      state: "running",
+      run: { since: "2026-12-01T16:00:00.000Z" },
+    } as AppInfo;
+    const moods = {
+      ...zigbee,
+      id: "sanctum.moods",
+      name: "Moods",
+      state: "off",
+    } as AppInfo;
+    vi.mocked(coreJson).mockResolvedValueOnce([zigbee, moods]);
+    await act(async () => apps.read());
+    expect(container.textContent).toBe("Moods off, Zigbee running");
+
+    vi.mocked(coreJson).mockRejectedValueOnce(
+      new CoreError(503, "unavailable"),
+    );
+    await act(async () => apps.read());
+    expect(container.textContent).toBe("Moods off, Zigbee starting");
+    expect(apps.installed[1]?.run?.isFirstStart).toBe(true);
+
+    vi.mocked(coreJson).mockResolvedValueOnce([zigbee, moods]);
+    await act(async () => apps.read());
+    expect(container.textContent).toBe("Moods off, Zigbee running");
+  });
+
   it("keeps what a live message said of an app over a later answer to adding it", async () => {
     await act(async () => root.render(<InstalledStates />));
     vi.mocked(coreJson).mockResolvedValueOnce([weather]);

@@ -652,6 +652,21 @@ export function useDevices(live: LiveFeed) {
   );
   // The clock only moves the tiles on; they read the time afresh each time.
   const minute = useMinuteClock(ticks);
+  // What each app that isn't running is doing, for its devices' tiles. The
+  // home's apps are read below this, which hands them up as they change.
+  const [appWords, setAppWords] = useState<ReadonlyMap<string, string>>(
+    () => new Map(),
+  );
+  const showAppWords = useCallback(
+    (next: ReadonlyMap<string, string>) =>
+      setAppWords((current) =>
+        current.size === next.size &&
+        [...next].every(([app, word]) => current.get(app) === word)
+          ? current
+          : next,
+      ),
+    [],
+  );
   const kept = useRef(new Map<string, Tile>());
   const tiles = useMemo(() => {
     const shown =
@@ -664,12 +679,14 @@ export function useDevices(live: LiveFeed) {
               return each ? pendingAs(capability, each.asked) : capability;
             }),
           }));
-    const next = tilesOf(shown, places, pressed, Date.now()).map((tile) => {
-      const failed = failures.get(tile.key);
-      return failed ? { ...tile, failures: failed } : tile;
-    });
+    const next = tilesOf(shown, places, pressed, Date.now(), appWords).map(
+      (tile) => {
+        const failed = failures.get(tile.key);
+        return failed ? { ...tile, failures: failed } : tile;
+      },
+    );
     return keepUnchanged(next, kept.current);
-  }, [devices, places, failures, pressed, asks, minute]);
+  }, [devices, places, failures, pressed, asks, minute, appWords]);
   useLayoutEffect(() => {
     kept.current = new Map(tiles.map((tile) => [tile.key, tile]));
   }, [tiles]);
@@ -690,8 +707,12 @@ export function useDevices(live: LiveFeed) {
       switchLights,
       setLights,
       fail,
+      appWords,
+      showAppWords,
     }),
     [
+      appWords,
+      showAppWords,
       places,
       devices,
       loaded,

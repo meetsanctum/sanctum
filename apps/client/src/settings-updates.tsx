@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { productName } from "./brand";
 import { Section } from "./components";
+import { AppsUpdatingProgress } from "./apps-updating-progress";
 import {
   Collapsible,
   CollapsibleContent,
@@ -39,7 +40,8 @@ import { isShown } from "./while-shown";
 // running version, the last update, and the versions the host can update to; on
 // the dev channel its builds, folded under a row that names the one chosen,
 // then a confirmed Update, the update's progress as the manager reports it
-// and how it ended. The core restarts during an update; meanwhile the
+// and how it ended; while apps update together after it, how far they've
+// got (apps-updating-progress.tsx). The core restarts during an update; meanwhile the
 // connection veil covers the page, and the progress carries on when the
 // core is back. The last restore from a backup is said in Sanctum's card.
 
@@ -60,6 +62,7 @@ export function UpdatesSection(props: {
       : undefined;
   return (
     <Section id="status-updates" title="Updates">
+      <AppsUpdatingProgress />
       <Updates
         online={core.state === "online"}
         version={version}

@@ -93,6 +93,28 @@ function statusOf(capability: Switchable, onText: string) {
 const offline = (device: DeviceInfo) =>
   device.leftAt === null ? "Offline" : "Not paired";
 
+// What a set of tiles says when none answers because the apps that bring
+// them aren't running: those apps' word, the furthest along first where they
+// differ, as "Updating" over "Restarting". Nothing while any answers, or any
+// is simply offline.
+const appWordOrder = [
+  "Updating",
+  "Going back",
+  "Restarting",
+  "Starting",
+  "Adding",
+  "Waiting",
+  "Paused",
+  "Not running",
+];
+
+export function appWordOf(tiles: readonly Tile[]) {
+  if (tiles.length === 0 || !tiles.every((tile) => tile.disabled)) return;
+  const words = new Set(tiles.map((tile) => tile.status));
+  if (![...words].every((word) => appWordOrder.includes(word))) return;
+  return appWordOrder.find((word) => words.has(word));
+}
+
 // A capability a tile switches: a light or a switch.
 type Switchable = Extract<CapabilityInfo, { kind: "light" | "switch" }>;
 
@@ -484,13 +506,16 @@ export const sensorReadings = (tiles: readonly Tile[]) =>
  * with each button's press of the last few seconds by its tile's key, and
  * how long motion sensors have been quiet and contact sensors open by
  * `now` on the home clock, which also says which devices on a battery have
- * gone quiet.
+ * gone quiet. A device that doesn't answer while its app isn't running says
+ * that app's word from `appWords`.
  */
 export function tilesOf(
   devices: DeviceInfo[],
   places: Places | undefined,
   pressed: ReadonlyMap<string, string> = new Map(),
   now = Date.now(),
+  // What each app that isn't running is doing, by its id (app-status.tsx).
+  appWords: ReadonlyMap<string, string> = new Map(),
 ) {
   const rooms = new Set((places?.rooms ?? []).map((room) => room.id));
   const unit = places?.home.temperatureUnit ?? "celsius";
@@ -555,7 +580,18 @@ export function tilesOf(
         : []),
     ];
     // A device none of whose parts has a tile still has one of its own.
-    return tiles.length > 0 ? tiles : [unknownTile(device, roomId, isQuiet)];
+    const all =
+      tiles.length > 0 ? tiles : [unknownTile(device, roomId, isQuiet)];
+    // One that doesn't answer while the app that brings it isn't running
+    // says what that app is doing, as "Restarting", rather than "Offline".
+    const word = appWords.get(device.driver);
+    return word
+      ? all.map((tile) =>
+          tile.disabled && tile.status === offline(device)
+            ? { ...tile, status: word }
+            : tile,
+        )
+      : all;
   });
 }
 

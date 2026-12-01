@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AppNotice,
   looksRunning,
-  restartingWords,
   stateShort,
   waitingWords,
   WhileNotRunning,
@@ -193,21 +192,6 @@ describe("what an app's states look like", () => {
 });
 
 describe("its words", () => {
-  it("counts its restarts from the second", () => {
-    expect(restartingWords(app("restarting", { since, failures: 1 }))).toBe(
-      "Restarting",
-    );
-    expect(restartingWords(app("restarting", { since, failures: 2 }))).toBe(
-      "Restarting · second time in 10 minutes",
-    );
-    expect(restartingWords(restarting)).toBe(
-      "Restarting · third time in 10 minutes",
-    );
-    expect(restartingWords(app("restarting", { since, failures: 4 }))).toBe(
-      "Restarting · fourth time in 10 minutes",
-    );
-  });
-
   it("says what it waits for, in its words, or for Sanctum itself", () => {
     expect(waitingWords(waiting)).toBe("Waiting for the internet");
     expect(waitingWords(app("waiting", { since }))).toBe(

@@ -83,14 +83,6 @@ export function waitingTitle(app: AppInfo, fallback?: string) {
 export const startingTitle = (app: AppInfo) =>
   `${app.name} is ${app.state === "restarting" || app.run?.lastFailure ? "restarting" : "starting"}`;
 
-const ordinals = ["", "", "second", "third", "fourth"];
-
-/** "Restarting · third time in 10 minutes", once it's more than the first. */
-export function restartingWords(app: AppInfo) {
-  const time = ordinals[app.run?.failures ?? 0];
-  return time ? `Restarting · ${time} time in 10 minutes` : "Restarting";
-}
-
 /** Why it stopped for good: how often, and what stopped it the last time. */
 export const givenUpWords = "Stopped after 5 failures in 10 minutes";
 
@@ -266,10 +258,30 @@ function noticeOf(
     app.state === "waiting" ||
     app.state === "restarting";
   if (update?.stage === "updating" && canShowProgress) {
+    // A new build of the version it runs restarts rather than updates.
+    const restarts = update.to === app.version;
+    const back =
+      deviceCount > 0
+        ? `Your ${name} devices are back once it has.`
+        : "It starts by itself once it has.";
+    if (
+      app.state === "waiting" &&
+      app.run?.waitingFor?.startsWith("Waiting for its turn")
+    ) {
+      return {
+        Icon: Hourglass,
+        title: restarts
+          ? `${name} is waiting to restart after the update`
+          : `${name} is waiting to update to ${update.to}`,
+        line: `It ${restarts ? "restarts" : "updates"} after the apps before it. ${back}`,
+      };
+    }
     return {
       Icon: RotateCw,
-      title: `${name} is updating to ${update.to}`,
-      line: "It starts by itself once it has.",
+      title: restarts
+        ? `${name} is restarting after the update`
+        : `${name} is updating to ${update.to}`,
+      line: back,
     };
   }
   // Someone just asked, and it hasn't stopped yet.

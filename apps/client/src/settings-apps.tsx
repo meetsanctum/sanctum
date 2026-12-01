@@ -7,11 +7,14 @@ import { AddAppSheet } from "./add-app-sheet";
 import { DeleteAppData } from "./app-delete-data";
 import { dayWords } from "./app-go-back";
 import { AppIcon, plainIcon } from "./app-icon";
+import { AppStatusMark } from "./app-status";
+import { appDetail, appStatus } from "./app-status-words";
 import { useAvailableApps } from "./available-apps";
 import { Row, Section } from "./components";
 
-// Settings → Apps: the apps the home has installed, each opening its own
-// page, Settings → Apps → the app (app-settings.tsx), which the app's own
+// Settings → Apps: the apps the home has installed, each with its state as
+// its own page says it (app-status.tsx) and why where it isn't simply
+// running, each opening its own page, Settings → Apps → the app (app-settings.tsx), which the app's own
 // pages open too. Then Add apps, the apps the home could add, each with its
 // Add, which opens its sheet (add-app-sheet.tsx); with nothing to add, it
 // isn't there. One the household removed says until when its data is kept,
@@ -27,28 +30,39 @@ export function AppsSection(props: {
   return (
     <Section id="settings-apps" title="Apps" page={props.page ?? null}>
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
-        {props.apps.map((app) => (
-          <li key={app.id}>
-            <Button
-              variant="row"
-              size="row"
-              type="button"
-              onClick={() => props.onOpen(app.id)}
-              className="-mx-2.5 w-[calc(100%+20px)]"
-            >
-              <AppIcon
-                appId={app.id}
-                icon={app.icon ?? plainIcon}
-                className="size-9 [&_svg]:size-5"
-              />
-              <Row title={app.name} detail={`Version ${app.version}`} />
-              <ChevronRight
-                aria-hidden="true"
-                className="ms-auto size-4 shrink-0 text-muted-foreground"
-              />
-            </Button>
-          </li>
-        ))}
+        {props.apps.map((app) => {
+          const status = appStatus(app);
+          return (
+            <li key={app.id}>
+              <Button
+                variant="row"
+                size="row"
+                type="button"
+                onClick={() => props.onOpen(app.id)}
+                className="-mx-2.5 w-[calc(100%+20px)]"
+              >
+                <AppIcon
+                  appId={app.id}
+                  icon={app.icon ?? plainIcon}
+                  className="size-9 [&_svg]:size-5"
+                />
+                <Row
+                  title={app.name}
+                  detail={appDetail(app, status)}
+                  wrapDetail
+                />
+                <span className="ms-auto flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
+                  <AppStatusMark tone={status.tone} />
+                  {status.word}
+                </span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-muted-foreground"
+                />
+              </Button>
+            </li>
+          );
+        })}
       </ul>
     </Section>
   );

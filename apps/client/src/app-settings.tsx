@@ -6,7 +6,6 @@ import {
   type WorkflowInfo,
 } from "@meetsanctum/app-sdk";
 import { Button, Problem, type LiveFeed } from "@meetsanctum/ui-sdk";
-import { LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { AppCanUseSection } from "./agents/app-section";
@@ -18,15 +17,7 @@ import { RemoveApp } from "./app-remove";
 import { PermissionsSection } from "./app-permissions";
 import { AppRunningSection } from "./app-running";
 import { isStoppedFor, UpdateWaiting } from "./app-update-waiting";
-import {
-  AppNotice,
-  givenUpWords,
-  needsWords,
-  restartingWords,
-  turningOffWords,
-  waitingWords,
-} from "./app-state";
-import { productName } from "./brand";
+import { AppNotice, turningOffWords } from "./app-state";
 import { SettingsPageBar } from "./components";
 import {
   Dialog,
@@ -37,6 +28,8 @@ import {
   DialogTitle,
 } from "./components/ui/dialog";
 import { coreJson } from "./core-fetch";
+import { AppStatusMark } from "./app-status";
+import { appStatus } from "./app-status-words";
 import { problemReason } from "./device-parts";
 import { PreferencesSection } from "./settings-preferences";
 import { appSettingsTitle } from "./system-apps";
@@ -48,49 +41,6 @@ import { appSettingsTitle } from "./system-apps";
 // of it once the home has one, its preferences, and what it adds to the
 // home. Settings or the app's own pages open it; with no Back, Done beside
 // its title returns there, since everything on it is saved as it changes.
-
-// An app without an icon of its own, such as a driver, gets a plain one.
-function stateWords(app: AppInfo) {
-  const update = app.run?.update;
-  const canShowProgress =
-    app.state === "starting" ||
-    app.state === "waiting" ||
-    app.state === "restarting";
-  if (update?.stage === "updating" && canShowProgress) {
-    return { spinner: true, text: `Updating to ${update.to}` };
-  }
-  // Someone just asked, and it hasn't stopped yet.
-  if (
-    update?.stage === "goingBack" &&
-    (canShowProgress || app.state === "running")
-  ) {
-    return { spinner: true, text: `Going back to ${update.to}` };
-  }
-  switch (app.state) {
-    case "stopped":
-      return {
-        dot: "bg-destructive",
-        text: `Not running · it starts again when ${productName} restarts`,
-      };
-    case "failed":
-      return { dot: "bg-destructive", text: givenUpWords, danger: true };
-    case "off":
-      return { dot: "bg-muted-foreground", text: "Off" };
-    case "paused":
-      return {
-        dot: "bg-muted-foreground",
-        text: `Paused · ${needsWords(app)}`,
-      };
-    case "starting":
-      return { spinner: true, text: app.run?.isAdding ? "Adding" : "Starting" };
-    case "waiting":
-      return { dot: "bg-muted-foreground", text: waitingWords(app) };
-    case "restarting":
-      return { spinner: true, text: restartingWords(app) };
-    default:
-      return { dot: "bg-(--leaf)", text: "Running" };
-  }
-}
 
 // Turning an app off, at the end of its settings. It changes every screen in the
 // home and not only this one, so it asks first, naming what goes; Cancel is
@@ -187,7 +137,7 @@ export function AppPage(props: {
   const manifest = useAppManifest(app, props.live);
   const { entities, workflows } = useHomeNow(app);
   const goBackTo = useGoBackTo(app);
-  const state = stateWords(app);
+  const state = appStatus(app);
   const deviceCount = props.devices.filter(
     (device) => device.driver === app.id,
   ).length;
@@ -219,23 +169,9 @@ export function AppPage(props: {
           />
           <span className="flex min-w-0 flex-col gap-px leading-tight">
             <span className="text-sm font-medium">Version {app.version}</span>
-            <span
-              className={`flex items-center gap-1.5 text-[13px] leading-[18px] font-medium ${
-                state.danger ? "text-destructive" : "text-muted-foreground"
-              }`}
-            >
-              {state.spinner ? (
-                <LoaderCircle
-                  aria-hidden="true"
-                  className="size-3 shrink-0 animate-spin"
-                />
-              ) : (
-                <span
-                  aria-hidden="true"
-                  className={`size-2 shrink-0 rounded-full ${state.dot}`}
-                />
-              )}
-              {state.text}
+            <span className="flex items-center gap-1.5 text-[13px] leading-[18px] font-medium text-muted-foreground">
+              <AppStatusMark tone={state.tone} />
+              {state.reason ? `${state.word} · ${state.reason}` : state.word}
             </span>
           </span>
         </div>
