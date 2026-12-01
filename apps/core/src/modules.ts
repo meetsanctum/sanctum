@@ -710,6 +710,7 @@ export async function createModules(
     live,
     motion,
     pairing,
+    screensFollowHomeLanguage: options.screenLanguage ?? false,
     speech,
     workflows,
   });

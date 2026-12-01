@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import {
   aiAssistantPermission,
   assertDriverProblems,
+  assertDriverWordsApi,
   assertLanPermissions,
   lanRanges,
   appManifestSchema,
@@ -717,6 +718,7 @@ export function checkManifest(manifest: StaticManifest): StaticManifest {
   }
   if (manifest.driver) {
     assertDriverProblems(manifest.driver, manifest.driver.hooks);
+    assertDriverWordsApi(manifest.driver, manifest.core);
   }
   // What its network may reach rests on these, so the core checks them
   // itself rather than trust the app's own build. Ranges, and the cap on how

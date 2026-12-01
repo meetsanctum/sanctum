@@ -8,6 +8,8 @@ import {
   problemId,
   type Actor,
   type AddResult,
+  type AttemptEnded,
+  type DeviceInfo,
   type DeviceQuestion,
   type DriverAdd,
   type DriverAddResult,
@@ -109,6 +111,8 @@ export type Lister = {
   // Why it may refuse adding a device whatever it asks, by id, in its words.
   refusals: Record<string, Localized>;
 };
+
+export type CancelAddResult = { added: DeviceInfo } | AttemptEnded;
 
 export function createFound(options: {
   devices: Pick<Devices, "idFor" | "get" | "turns">;
@@ -283,7 +287,7 @@ export function createFound(options: {
       actor: Actor,
       who: Asker,
       input: unknown,
-    ): Promise<AddResult<Localized>> {
+    ): Promise<CancelAddResult> {
       const parsed = cancelAddRequest.safeParse(input);
       if (!parsed.success) {
         throw new ActionCallError("invalid_request");
@@ -304,8 +308,8 @@ export function createFound(options: {
   function addedOr(
     driver: string,
     key: string,
-    otherwise: "not_found" | AddResult<Localized>,
-  ): AddResult<Localized> {
+    otherwise: "not_found" | AttemptEnded,
+  ): CancelAddResult {
     const id = devices.idFor(driver, key);
     const device = id ? devices.get(id) : null;
     if (device) return { added: device };

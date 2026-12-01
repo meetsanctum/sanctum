@@ -1,5 +1,7 @@
+import { toStaticManifest } from "@meetsanctum/app-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { checkManifest } from "../src/app-host/contract.js";
 import {
   devicesSeenBy,
   lampsCore,
@@ -7,6 +9,7 @@ import {
   radio,
   settled,
 } from "./devices-support.js";
+import lamps from "./fixtures/apps/lamps/index.js";
 import { get, post, type TestCore } from "./support.js";
 
 // A driver's words, in English and German: what's wrong with a device, what
@@ -18,8 +21,8 @@ const secret = "c2VjcmV0IGtleSBvZiB0aGUga2l0Y2hlbiBsYW1w";
 
 afterEach(() => vi.restoreAllMocks());
 
-async function germanHome(screenLanguage = true) {
-  const home = await lampsCore({ screenLanguage });
+async function germanHome() {
+  const home = await lampsCore({ screenLanguage: true });
   const changed = await post(
     home.core,
     "/api/places/home/update",
@@ -49,6 +52,14 @@ const germanKey = {
 };
 
 describe("a driver's words", () => {
+  it("require a compatible core range in a package's manifest", () => {
+    const manifest = toStaticManifest(lamps);
+    expect(checkManifest(manifest)).toBe(manifest);
+    expect(() => checkManifest({ ...manifest, core: "^2.1.0" })).toThrow(
+      /requires app API 2\.2\.0/,
+    );
+  });
+
   it("name a device's problem in the home's language, and English where the driver has none in it", async () => {
     const { core, maya, lamp, plug } = await germanHome();
 
@@ -87,9 +98,20 @@ describe("a driver's words", () => {
   });
 
   it("stay in English while screens don't follow the home's language", async () => {
-    const { core, maya, lamp } = await germanHome(false);
-
+    const { core, maya, lamp } = await lampsCore({ screenLanguage: false });
     await radio.rekey("lamp-1", secret);
+    await settled();
+    const list = vi.spyOn(core.devices, "list");
+
+    const changed = await post(
+      core,
+      "/api/places/home/update",
+      { language: "de" },
+      maya,
+    );
+    expect(changed.statusCode).toBe(200);
+    await settled();
+    expect(list).not.toHaveBeenCalled();
 
     expect(await problemOf(core, maya.token, lamp)).toMatchObject({
       words: "Its key doesn't match",

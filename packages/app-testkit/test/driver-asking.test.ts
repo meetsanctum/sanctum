@@ -25,7 +25,7 @@ function setup(options: DriverOptions = {}) {
       id: "sanctum.example",
       name: "Example",
       version: "0.1.0",
-      core: "^2.0.0",
+      core: "^2.2.0",
       permissions: [{ id: "devices.register", reason: "For the test." }],
       actions: [],
       events: [],
@@ -42,7 +42,10 @@ function setup(options: DriverOptions = {}) {
             refusals: { wrongCode: "That code didn't match." },
           },
           second: {
-            label: "Code on the TV (2 of 2)",
+            label: {
+              en: "Code on the TV (2 of 2)",
+              de: "Code auf dem Fernseher (2 von 2)",
+            },
             kind: "code",
             length: 4,
             refusals: { wrongCode: "That code didn't match." },
@@ -131,6 +134,7 @@ describe("the suite's adding that asks", () => {
     await attempt.answer({ first: "1234" });
     expect(attempt.asks[0]).toMatchObject({
       id: "second",
+      label: "Code on the TV (2 of 2)",
       lasts: { seconds: 35 },
     });
     await attempt.answer({ second: "0042" });

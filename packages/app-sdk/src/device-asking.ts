@@ -138,12 +138,10 @@ export function askedOf<Question extends DeviceQuestion<Localized>>(
  * Where adding or repairing got to, with what it asks in a language, English
  * where the driver has none in it.
  */
-export function pickAsking<Result extends object>(
-  result: Result | DeviceAsking<Localized>,
+export function pickAsking(
+  asking: DeviceAsking<Localized>,
   language: Language,
-): Result | DeviceAsking {
-  if (!("asks" in result && "attempt" in result)) return result as Result;
-  const asking = result as DeviceAsking<Localized>;
+): DeviceAsking {
   return {
     ...asking,
     asks: asking.asks.map((each) => pickQuestion(each, language)),

@@ -1,7 +1,11 @@
+import lt from "semver/functions/lt.js";
+import minVersion from "semver/ranges/min-version.js";
+import validRange from "semver/ranges/valid.js";
 import { z } from "zod";
 
 import type { DriverAsked } from "./device-asking.js";
 import { deviceKey } from "./devices.js";
+import type { StaticManifest } from "./index.js";
 import type { Language } from "./languages.js";
 import {
   eachTranslation,
@@ -156,10 +160,22 @@ const text = (max: number) => z.string().max(max).trim().min(1);
 const words = (max: number) => localizedSchema(text(max));
 const ids = <T extends z.ZodType>(value: T, max: number) =>
   z
-    .record(z.string().regex(problemId), value)
-    .refine((record) => Object.keys(record).length <= max, {
-      message: `at most ${max}`,
-    });
+    .unknown()
+    // Check the original keys before the record parser can discard any.
+    .refine(
+      (record) =>
+        typeof record === "object" &&
+        record !== null &&
+        Object.getOwnPropertyNames(record).every((id) => problemId.test(id)),
+      "use a valid id for every entry",
+    )
+    .pipe(
+      z
+        .record(z.string().regex(problemId), value)
+        .refine((record) => Object.keys(record).length <= max, {
+          message: `at most ${max}`,
+        }),
+    );
 
 /** The most digits a code has. */
 export const maxCodeLength = 12;
@@ -301,6 +317,36 @@ export function assertDriverProblems(
   if (repairsAsk !== has("cancelRepair")) {
     throw new Error(
       "A driver has a cancelRepair function exactly when a repair may ask once started",
+    );
+  }
+}
+
+const localizedDriverApi = "2.2.0";
+
+/** Translation objects in a driver's manifest require a core that can read them. */
+export function assertDriverWordsApi(driver: DriverWithProblems, core: string) {
+  const words: (Localized | undefined)[] = [
+    driver.addHelp,
+    ...Object.values(driver.refusals ?? {}),
+    ...Object.values(driver.problems ?? {}).flatMap((problem) => [
+      problem.words,
+      problem.repair?.help,
+    ]),
+    ...Object.values(driver.questions ?? {}).flatMap((question) => [
+      question.label,
+      question.help,
+      question.placeholder,
+      question.lasts?.again,
+      ...Object.values(question.refusals),
+    ]),
+  ];
+  if (!words.some((word) => typeof word === "object")) return;
+
+  const range = validRange(core);
+  const minimum = range === null ? null : minVersion(range);
+  if (minimum === null || lt(minimum, localizedDriverApi)) {
+    throw new Error(
+      `A driver with localized words requires app API ${localizedDriverApi} or newer in its core range`,
     );
   }
 }
@@ -457,49 +503,57 @@ const mapValues = <Value, Next>(
     Object.entries(record).map(([id, value]) => [id, change(value)]),
   );
 
+/** The driver section a client sees, with its words in one language. */
+export type DriverManifestInfo = Omit<
+  NonNullable<StaticManifest["driver"]>,
+  "problems" | "questions" | "refusals" | "addHelp"
+> & {
+  problems?: Readonly<Record<string, Picked<DriverProblem>>>;
+  questions?: Readonly<Record<string, Picked<DriverQuestion>>>;
+  refusals?: Readonly<Record<string, string>>;
+  addHelp?: string;
+};
+
 /**
  * A driver's declared words in a language, as a manifest's driver section
  * carries them, English where it has none in it.
  */
-export function pickDriverWords<Driver extends DriverWithProblems>(
-  driver: Driver,
+export function pickDriverWords(
+  driver: NonNullable<StaticManifest["driver"]>,
   language: Language,
-): Picked<Driver> {
+): DriverManifestInfo {
   const pick = (words: Localized) => picked(words, language);
-  const { problems, questions, refusals, addHelp } = driver;
+  const { problems, questions, refusals, addHelp, ...rest } = driver;
   return {
-    ...driver,
+    ...rest,
     ...(problems && {
-      problems: mapValues(problems, (problem) => ({
-        ...problem,
-        words: pick(problem.words),
-        ...(problem.repair && {
-          repair: {
-            ...problem.repair,
-            ...(problem.repair.help !== undefined && {
-              help: pick(problem.repair.help),
-            }),
-          },
-        }),
-      })),
+      problems: mapValues(problems, ({ words, repair }) => {
+        if (!repair) return { words: pick(words) };
+        const { help, ...steps } = repair;
+        return {
+          words: pick(words),
+          repair: { ...steps, ...(help !== undefined && { help: pick(help) }) },
+        };
+      }),
     }),
     ...(questions && {
-      questions: mapValues(questions, (question) => ({
-        ...question,
-        label: pick(question.label),
-        ...(question.help !== undefined && { help: pick(question.help) }),
-        ...(question.placeholder !== undefined && {
-          placeholder: pick(question.placeholder),
+      questions: mapValues(
+        questions,
+        ({ label, help, placeholder, lasts, refusals, ...kind }) => ({
+          ...kind,
+          label: pick(label),
+          ...(help !== undefined && { help: pick(help) }),
+          ...(placeholder !== undefined && { placeholder: pick(placeholder) }),
+          refusals: pickRefusals(refusals, language),
+          ...(lasts && {
+            lasts: { ...lasts, again: pick(lasts.again) },
+          }),
         }),
-        refusals: pickRefusals(question.refusals, language),
-        ...(question.lasts && {
-          lasts: { ...question.lasts, again: pick(question.lasts.again) },
-        }),
-      })),
+      ),
     }),
     ...(refusals && { refusals: pickRefusals(refusals, language) }),
     ...(addHelp !== undefined && { addHelp: pick(addHelp) }),
-  } as Picked<Driver>;
+  };
 }
 
 /**

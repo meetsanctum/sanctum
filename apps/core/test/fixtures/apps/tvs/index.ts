@@ -131,8 +131,11 @@ class Screens {
 
 export const screens = new Screens();
 
-const code = (label: string) => ({
-  label,
+const code = (part: number) => ({
+  label: {
+    en: `Code on the TV (${part} of 2)`,
+    de: `Code auf dem Fernseher (${part} von 2)`,
+  },
   kind: "code" as const,
   length: 4,
   refusals: { wrongCode: "That code didn't match." },
@@ -142,7 +145,7 @@ export default defineApp({
   id: "sanctum.example",
   name: "TVs",
   version: "0.1.0",
-  core: "^2.0.0",
+  core: "^2.2.0",
   permissions: [
     { id: "devices.register", reason: "For the test.", needed: true },
   ],
@@ -157,9 +160,9 @@ export default defineApp({
   driver: {
     async command() {},
     questions: {
-      firstCode: code("Code on the TV (1 of 2)"),
+      firstCode: code(1),
       secondCode: {
-        ...code("Code on the TV (2 of 2)"),
+        ...code(2),
         help: "A new code is on the TV.",
         lasts: { seconds: 35, again: "Show a new code" },
       },

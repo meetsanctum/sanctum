@@ -1,5 +1,4 @@
 import {
-  compare,
   capabilityOf,
   isCapabilityKind,
   shownAsOf,
@@ -51,9 +50,7 @@ import {
   shownState,
   type Settled,
 } from "./sync.js";
-import { deviceInfo, viewOf, type View } from "./views.js";
-
-const compareNames = compare("en");
+import { createDeviceViews, viewOf, type View } from "./views.js";
 
 // The Devices module: the registry of what driver apps bring in, their typed
 // capabilities, state and commands, and the Drivers contract. A driver
@@ -81,8 +78,6 @@ export type Deliver = (
   command: DriverCommand,
   actor: Actor,
 ) => Promise<void>;
-
-type CapabilityRow = typeof deviceCapabilities.$inferSelect;
 
 /** The fields an accepted command set and the state it replaced. */
 export type CommandChange = {
@@ -143,6 +138,11 @@ export function createDevices(
   const deviceLog = createDeviceLog({ activity: options.activity, confirmMs });
   const { rename, roomNames } = createNaming(db, places);
   const reads = createDeviceReads(db);
+  const { load, loadAll, loadEvery } = createDeviceViews(
+    reads,
+    language,
+    () => options.hiddenDrivers?.() ?? new Set<string>(),
+  );
   // Set as the core stops, from which no command goes to a device.
   let isStopping = false;
   const commands = createCommandTracking({
@@ -161,38 +161,6 @@ export function createDevices(
       throw new ActionCallError("not_found");
     }
     return shownAsOf(ownDeviceType(device)).some((each) => each === type);
-  }
-
-  const hidden = () => options.hiddenDrivers?.() ?? new Set<string>();
-
-  function load(id: string): DeviceInfo | null {
-    const device = reads.device(id);
-    return device && !hidden().has(device.driver)
-      ? deviceInfo(device, reads.capabilities(id), language())
-      : null;
-  }
-
-  // Every device, those of removed drivers too.
-  function loadEvery(): DeviceInfo[] {
-    const shownIn = language();
-    const byDevice = new Map<string, CapabilityRow[]>();
-    for (const capability of reads.everyCapability()) {
-      byDevice.set(capability.deviceId, [
-        ...(byDevice.get(capability.deviceId) ?? []),
-        capability,
-      ]);
-    }
-    return reads
-      .everyDevice()
-      .map((device) =>
-        deviceInfo(device, byDevice.get(device.id) ?? [], shownIn),
-      )
-      .sort((a, b) => compareNames(a.name, b.name));
-  }
-
-  function loadAll(): DeviceInfo[] {
-    const gone = hidden();
-    return loadEvery().filter((device) => !gone.has(device.driver));
   }
 
   // One of a kind this build doesn't have counts as none, as in deviceInfo.

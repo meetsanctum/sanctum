@@ -34,6 +34,7 @@ export function setCoreFollowers(
     live,
     motion,
     pairing,
+    screensFollowHomeLanguage,
     speech,
     workflows,
   }: {
@@ -51,6 +52,7 @@ export function setCoreFollowers(
     >;
     motion: Pick<Motion, "follower">;
     pairing: Pick<Pairing, "removed" | "refresh">;
+    screensFollowHomeLanguage: boolean;
     speech?: Pick<Speech, "deviceChanged">;
     workflows: Pick<
       Workflows,
@@ -108,6 +110,7 @@ export function setCoreFollowers(
           if (before.home.language !== after.home.language) {
             apps.announceAll();
             pairing.refresh();
+            if (!screensFollowHomeLanguage) return;
             for (const device of devices.list()) {
               if (device.problem === null) continue;
               live.device({ id: device.id, before: device, after: device });

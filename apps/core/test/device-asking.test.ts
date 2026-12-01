@@ -26,16 +26,26 @@ import {
 
 afterEach(() => vi.useRealTimers());
 
-async function tvsCore() {
+async function tvsCore(screenLanguage = false) {
   screens.reset();
   const tvs = await loadAppPackage(join(fixtureApps, "tvs"), "official");
-  const home = await lampsCore({ apps: [tvs] });
+  const home = await lampsCore({ apps: [tvs], screenLanguage });
   await screens.sayFound([{ key: "tv-1", name: "Living Room" }]);
   await settled();
   return home;
 }
 
 type Who = { token: string };
+
+async function switchToGerman(core: TestCore, who: Who) {
+  const changed = await post(
+    core,
+    "/api/places/home/update",
+    { language: "de" },
+    who,
+  );
+  expect(changed.statusCode).toBe(200);
+}
 
 const add = (core: TestCore, who: Who, body: Record<string, unknown>) =>
   post(
@@ -111,17 +121,26 @@ describe("adding that asks", () => {
   });
 
   it("asks each code in a step of its own, then adds the TV", async () => {
-    const { core, maya } = await tvsCore();
+    const { core, maya } = await tvsCore(true);
     const attempt = randomUUID();
 
     const first = (await add(core, maya, { attempt })).json();
     expect(first).toMatchObject({
       attempt,
       step: 1,
-      asks: [{ id: "firstCode", kind: "code", length: 4, lasts: null }],
+      asks: [
+        {
+          id: "firstCode",
+          label: "Code on the TV (1 of 2)",
+          kind: "code",
+          length: 4,
+          lasts: null,
+        },
+      ],
       withinMs: 180_000,
       lastsMs: null,
     });
+    await switchToGerman(core, maya);
     const second = (
       await add(core, maya, {
         attempt,
@@ -134,6 +153,7 @@ describe("adding that asks", () => {
       asks: [
         {
           id: "secondCode",
+          label: "Code auf dem Fernseher (2 von 2)",
           lasts: { seconds: 35, again: "Show a new code" },
         },
       ],
@@ -637,8 +657,8 @@ describe("adding that asks", () => {
 });
 
 describe("repairing that asks", () => {
-  async function lostTv() {
-    const home = await tvsCore();
+  async function lostTv(screenLanguage = false) {
+    const home = await tvsCore(screenLanguage);
     await screens.register("tv-9", "Gym");
     await screens.sayProblem("tv-9", "pairingLost");
     await settled();
@@ -649,13 +669,17 @@ describe("repairing that asks", () => {
   }
 
   it("pairs again with both codes, then the problem is gone", async () => {
-    const { core, maya, tv } = await lostTv();
+    const { core, maya, tv } = await lostTv(true);
+    await switchToGerman(core, maya);
     const attempt = randomUUID();
 
     const first = (
       await post(core, "/api/devices/repair", { id: tv, attempt }, maya)
     ).json();
-    expect(first).toMatchObject({ step: 1, asks: [{ id: "firstCode" }] });
+    expect(first).toMatchObject({
+      step: 1,
+      asks: [{ id: "firstCode", label: "Code auf dem Fernseher (1 von 2)" }],
+    });
     await post(
       core,
       "/api/devices/repair",

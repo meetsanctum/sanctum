@@ -487,6 +487,7 @@ export function NeedsAttentionSection(props: {
       />
       <RepairDevice
         device={repairing}
+        devices={props.devices}
         appName={repairing ? appName(repairing) : null}
         onClose={() => setRepairing(undefined)}
         onRepaired={(device) => {

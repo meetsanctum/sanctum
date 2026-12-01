@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import {
   assertDriverProblems,
@@ -7,6 +7,7 @@ import {
   isDeclaredAddRefusal,
   isDeclaredRefusal,
   pickAsking,
+  pickDriverWords,
   pickFound,
   pickManifest,
   pickProblem,
@@ -15,6 +16,8 @@ import {
   shownQuestions,
   toStaticManifest,
   type AppDefinition,
+  type DeviceAsking,
+  type Localized,
 } from "../src/index.js";
 
 // A driver's declared problems and questions: checked as the app is
@@ -37,12 +40,15 @@ const problems = {
 };
 const repair = async () => undefined;
 
-function example(driver: Partial<NonNullable<AppDefinition["driver"]>>) {
+function example(
+  driver: Partial<NonNullable<AppDefinition["driver"]>>,
+  core = "^2.0.0",
+) {
   return defineApp({
     id: "sanctum.example",
     name: "Example",
     version: "0.1.0",
-    core: "^2.0.0",
+    core,
     permissions: [{ id: "devices.register", reason: "For the test." }],
     actions: [],
     events: [],
@@ -76,6 +82,14 @@ describe("a driver's problems", () => {
     [
       "an id that isn't camelCase",
       { problems: { "key-mismatch": { words: "No" } } },
+    ],
+    [
+      "a question's refusal with an invalid id",
+      {
+        questions: {
+          key: { ...questions.key, refusals: { "wrong-key": "Try again." } },
+        },
+      },
     ],
     [
       "a repair asking what it doesn't declare",
@@ -254,6 +268,7 @@ describe("a driver's words in several languages", () => {
       },
     },
     refusals: {
+      en: "Pairing is closed.",
       tooLate: { en: "It stopped waiting.", de: "Sie wartet nicht mehr." },
     },
     addHelp: {
@@ -265,7 +280,7 @@ describe("a driver's words in several languages", () => {
   } as const;
 
   it("stay in the manifest in each language, and reach a client in one", () => {
-    const manifest = toStaticManifest(example(german));
+    const manifest = toStaticManifest(example(german, "^2.2.0"));
     expect(manifest.driver?.addHelp).toEqual({
       en: "Pairing takes a code.",
       de: "Koppeln braucht einen Code.",
@@ -285,9 +300,37 @@ describe("a driver's words in several languages", () => {
           refusals: { en: "Der Code ist alt." },
         },
       },
-      refusals: { tooLate: "Sie wartet nicht mehr." },
+      refusals: { en: "Pairing is closed.", tooLate: "Sie wartet nicht mehr." },
       addHelp: "Koppeln braucht einen Code.",
     });
+  });
+
+  it.each(["^2.1.0", "^2.2.0 || ~2.1.0", "any"])(
+    "refuses localized driver words with core range %s",
+    (core) => {
+      expect(() => example(german, core)).toThrow(/requires app API 2\.2\.0/);
+    },
+  );
+
+  it("requires the same app API for English in a translation object", () => {
+    const driver = {
+      problems: { loose: { words: { en: "Its plug is loose" } } },
+    };
+    expect(() => example(driver)).toThrow(/requires app API 2\.2\.0/);
+    expect(toStaticManifest(example(driver, ">=2.2.0 <3")).core).toBe(
+      ">=2.2.0 <3",
+    );
+  });
+
+  it("picks a refusal named en as an entry in the refusal record", () => {
+    const driver = pickDriverWords(
+      { hooks: ["command"], refusals: { en: "Pairing is closed." } },
+      "de",
+    );
+    expectTypeOf(driver.refusals).toEqualTypeOf<
+      Readonly<Record<string, string>> | undefined
+    >();
+    expect(driver.refusals).toEqual({ en: "Pairing is closed." });
   });
 
   it("are shown with a device and a found device in one language", () => {
@@ -335,20 +378,16 @@ describe("a driver's words in several languages", () => {
       help: "Pairing takes a code.",
       refusals: { tooLate: "Sie wartet nicht mehr." },
     });
-    const asking = pickAsking(
-      {
-        attempt: "a",
-        step: 1,
-        asks: shownQuestions(german, ["key"]),
-        withinMs: 1_000,
-        lastsMs: null,
-      },
-      "de",
-    );
+    const stored: DeviceAsking<Localized> = {
+      attempt: "a",
+      step: 1,
+      asks: shownQuestions(german, ["key"]),
+      withinMs: 1_000,
+      lastsMs: null,
+    };
+    const asking = pickAsking(stored, "de");
+    expectTypeOf(asking).toEqualTypeOf<DeviceAsking>();
     expect(asking).toMatchObject({ asks: [{ label: "Schlüssel" }] });
-    expect(pickAsking({ ended: "cancelled" as const }, "de")).toEqual({
-      ended: "cancelled",
-    });
   });
 
   it("need English, in languages Sanctum knows", () => {

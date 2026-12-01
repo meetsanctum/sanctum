@@ -68,6 +68,8 @@ function repairProblem(error: unknown, appName: string | null) {
 export function RepairDevice(props: {
   // The device being repaired, while the dialog is open.
   device?: DeviceInfo;
+  // Live words for the same problem. The opening device identifies the request.
+  devices?: readonly DeviceInfo[];
   appName: string | null;
   onClose: () => void;
   onRepaired: (device: DeviceInfo) => void;
@@ -75,7 +77,16 @@ export function RepairDevice(props: {
   const ids = useId();
   // What the dialog showed stays while it closes.
   const last = useRef<DeviceInfo>(undefined);
-  if (props.device) last.current = props.device;
+  const opening = props.device;
+  if (opening) {
+    const problem = props.devices?.find(
+      (each) => each.id === opening.id,
+    )?.problem;
+    last.current =
+      problem && problem.id === opening.problem?.id
+        ? { ...opening, problem }
+        : opening;
+  }
   const device = last.current;
   const repair = device?.problem?.repair ?? null;
   const asks = repair?.asks ?? [];

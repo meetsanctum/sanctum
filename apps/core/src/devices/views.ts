@@ -1,5 +1,6 @@
 import {
   capabilityOf,
+  compare,
   isCapabilityKind,
   pickProblem,
   type CapabilityInfo,
@@ -9,6 +10,7 @@ import {
 } from "@meetsanctum/app-sdk";
 
 import { deviceType } from "./classification.js";
+import type { DeviceReads } from "./reads.js";
 import type { deviceCapabilities, devices } from "./schema.js";
 import { shownState } from "./sync.js";
 
@@ -17,6 +19,49 @@ import { shownState } from "./sync.js";
 
 type DeviceRow = typeof devices.$inferSelect;
 type CapabilityRow = typeof deviceCapabilities.$inferSelect;
+const compareNames = compare("en");
+
+export function createDeviceViews(
+  reads: DeviceReads,
+  language: () => Language,
+  hidden: () => ReadonlySet<string>,
+) {
+  // Every device, those of removed drivers too.
+  function loadEvery(): DeviceInfo[] {
+    const shownIn = language();
+    const byDevice = new Map<string, CapabilityRow[]>();
+    for (const capability of reads.everyCapability()) {
+      byDevice.set(capability.deviceId, [
+        ...(byDevice.get(capability.deviceId) ?? []),
+        capability,
+      ]);
+    }
+    return reads
+      .everyDevice()
+      .map((device) =>
+        deviceInfo(device, byDevice.get(device.id) ?? [], shownIn),
+      )
+      .sort((a, b) => compareNames(a.name, b.name));
+  }
+
+  return {
+    load(id: string): DeviceInfo | null {
+      const device = reads.device(id);
+      return device && !hidden().has(device.driver)
+        ? deviceInfo(
+            device,
+            reads.capabilities(id),
+            device.problem ? language() : "en",
+          )
+        : null;
+    },
+    loadEvery,
+    loadAll(): DeviceInfo[] {
+      const gone = hidden();
+      return loadEvery().filter((device) => !gone.has(device.driver));
+    },
+  };
+}
 
 /**
  * What a device is shown with: every client sees every device, shared
@@ -63,7 +108,7 @@ function featuresOf(capability: CapabilityRow) {
  * build doesn't have, as one stored by a build that had it, is left out until
  * its driver registers it again.
  */
-export function deviceInfo(
+function deviceInfo(
   device: DeviceRow,
   stored: CapabilityRow[],
   language: Language,

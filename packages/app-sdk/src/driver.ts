@@ -1,4 +1,7 @@
-import { assertDriverProblems } from "./device-problems.js";
+import {
+  assertDriverProblems,
+  assertDriverWordsApi,
+} from "./device-problems.js";
 import { registerPermission } from "./devices.js";
 import { discoveredServices, isMalformedDiscover } from "./discovery.js";
 import { assertLanPermissions } from "./lan.js";
@@ -52,7 +55,10 @@ export function assertDriver(app: AppDefinition, asked: readonly string[]) {
   ) {
     throw new Error("A driver's probe must be a function");
   }
-  if (app.driver) assertDriverProblems(app.driver);
+  if (app.driver) {
+    assertDriverProblems(app.driver);
+    assertDriverWordsApi(app.driver, app.core);
+  }
   // A driver hears of what it looks for on the network; only it looks.
   const malformed = asked.find(isMalformedDiscover);
   if (malformed) {

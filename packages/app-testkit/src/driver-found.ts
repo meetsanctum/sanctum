@@ -1,8 +1,6 @@
 import {
   foundDevices,
-  picked,
-  pickQuestion,
-  pickRefusals,
+  pickFound,
   shownQuestions,
   shownRefusals,
   type AppDefinition,
@@ -27,13 +25,11 @@ export function createDriverFound(
       refuse(new Error(`${app.id} lists devices it found but cannot add`));
     }
     found = parsed.data.map((each) => {
-      const asks = shownQuestions(driver, each.asks).map((question) =>
-        pickQuestion(question, "en"),
-      );
+      const asks = shownQuestions(driver, each.asks);
       if (asks.length !== each.asks.length) {
         refuse(new Error(`${app.id} asks something adding it doesn't declare`));
       }
-      const refusals = pickRefusals(shownRefusals(driver), "en");
+      const refusals = shownRefusals(driver);
       if (each.refusal !== null && !Object.hasOwn(refusals, each.refusal)) {
         refuse(
           new Error(
@@ -41,21 +37,18 @@ export function createDriverFound(
           ),
         );
       }
-      return {
-        driver: app.id,
-        key: each.key,
-        name: each.name,
-        description: each.description,
-        type: each.type,
-        asks,
-        later: [...(driver.addLater ?? [])],
-        help:
-          driver.addHelp === undefined
-            ? null
-            : picked(driver.addHelp, "en").trim() || null,
-        refusals,
-        refusal: each.refusal,
-      };
+      const shown = pickFound(
+        {
+          ...each,
+          driver: app.id,
+          asks,
+          later: [...(driver.addLater ?? [])],
+          help: driver.addHelp ?? null,
+          refusals,
+        },
+        "en",
+      );
+      return { ...shown, help: shown.help?.trim() || null };
     });
   };
   return {
