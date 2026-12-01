@@ -28,6 +28,9 @@ const checked =
 const cardSize =
   "h-auto w-full justify-start rounded-md p-3.5 text-start font-normal whitespace-normal";
 
+const choiceGlass =
+  "bg-linear-to-b text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.1),inset_0_0_0_1px_rgb(255_255_255/0.12),0_16px_40px_rgb(0_0_0/0.24)] reduce-effects:shadow-[inset_0_1px_0_rgb(255_255_255/0.1),inset_0_0_0_1px_rgb(255_255_255/0.12)] motion-safe:active:not-aria-[haspopup]:translate-y-0 disabled:opacity-100";
+
 const buttonVariants = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-transform outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 motion-safe:active:not-aria-[haspopup]:translate-y-px motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
@@ -101,8 +104,10 @@ const buttonVariants = cva(
         // A card pressed whole, on glass: White at 12% fading to 6% with a
         // hairline, a little lighter under the pointer, such as a way to add
         // devices. What it leads to is said on it in the primary look.
-        choice:
-          "bg-linear-to-b from-white/12 to-white/6 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.1),inset_0_0_0_1px_rgb(255_255_255/0.12),0_16px_40px_rgb(0_0_0/0.24)] reduce-effects:shadow-[inset_0_1px_0_rgb(255_255_255/0.1),inset_0_0_0_1px_rgb(255_255_255/0.12)] hover:from-white/15 hover:to-white/8 motion-safe:active:not-aria-[haspopup]:translate-y-0 motion-safe:active:scale-[0.98] disabled:opacity-100",
+        choice: `${choiceGlass} from-white/12 to-white/6 hover:from-white/15 hover:to-white/8 motion-safe:active:scale-[0.98]`,
+        "choice-unavailable": `${choiceGlass} bg-white/5 from-white/5 to-white/5`,
+        "status-tile":
+          "frosted border-0 bg-(--tile) bg-clip-border text-(--tile-ink) transition-none motion-safe:active:not-aria-[haspopup]:translate-y-0",
       },
       size: {
         // Words, with or without an icon, such as Done.
@@ -130,6 +135,8 @@ const buttonVariants = cva(
         item: "h-10 justify-start gap-2.5 rounded-md ps-2 pe-3 text-left text-sm",
         // A tile in a grid, as tall as its grid says (--tile-height).
         tile: "h-(--tile-height,3rem) w-full rounded-sm p-0",
+        "status-tile":
+          "flex h-(--cell) w-max min-w-[calc(var(--cell)*2+var(--cell-gap))] justify-start gap-2.5 rounded-lg px-3.5 py-3 text-left whitespace-normal max-sm:min-w-[calc(50%-var(--cell-gap)/2)]",
         // An app in Apps: its icon with its name under it.
         app: "h-auto w-26 flex-col gap-2 rounded-lg p-2 text-[13px] leading-[18px] font-normal",
         // A row in a card, in the card's type, which keeps its own words'

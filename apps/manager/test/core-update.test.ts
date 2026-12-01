@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   coreContainerName,
@@ -62,6 +62,50 @@ describe("core update", () => {
       `remove ${previousCoreContainerName}`,
     ]);
     expect(before.id).not.toBe(host.docker.container(coreContainerName)?.id);
+  });
+
+  it("keeps the old core running until package preparation finishes", async () => {
+    let started!: () => void;
+    let finish!: () => void;
+    const preparing = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const ready = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const host = await createHost(() => {
+      started();
+      return ready;
+    });
+    host.release("dev-2");
+    const before = host.docker.container(coreContainerName)!.id;
+    const save = host.context.journal.save;
+    const phases: string[] = [];
+    vi.spyOn(host.context.journal, "save").mockImplementation((journal) => {
+      phases.push(journal.phase);
+      return save(journal);
+    });
+
+    const updating = host.update("dev-2");
+    try {
+      await preparing;
+      // Give the update a turn to issue any Docker calls before it waits.
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(host.docker.container(coreContainerName)).toMatchObject({
+        id: before,
+        running: true,
+      });
+      expect(phases).not.toContain("core");
+      expect(host.docker.events).not.toContain(`stop ${coreContainerName}`);
+    } finally {
+      finish();
+      await updating;
+    }
+    expect(host.docker.events).toContain(`stop ${coreContainerName}`);
+    expect(host.docker.container(coreContainerName)).toMatchObject({
+      running: true,
+    });
+    expect(host.docker.container(coreContainerName)!.id).not.toBe(before);
   });
 
   it("rolls back a core that never answers healthy, data and all", async () => {

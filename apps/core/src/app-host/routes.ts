@@ -147,6 +147,11 @@ export function registerAppRoutes(
   const infos = (): AppInfo[] =>
     host.list().map(({ origin: _origin, ...info }) => info);
 
+  app.get("/api/apps/updating", async (request) => {
+    gate.admit(request.principal!, { tier: "read" });
+    return { progress: host.updateProgress() };
+  });
+
   // Which apps the home has is household information, for every client. The
   // core serves before its apps' packages are staged, which takes a while
   // after an update: until they are installed it refuses, since an empty

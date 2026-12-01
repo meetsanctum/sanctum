@@ -16,7 +16,10 @@ export function AppStatusMark(props: { tone: AppTone; className?: string }) {
   return props.tone === "underWay" ? (
     <LoaderCircle
       aria-hidden="true"
-      className={cn("size-3 shrink-0 animate-spin", props.className)}
+      className={cn(
+        "size-3 shrink-0 motion-safe:animate-spin",
+        props.className,
+      )}
     />
   ) : (
     <span

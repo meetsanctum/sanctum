@@ -1,13 +1,8 @@
 import type { AppInfo, AppRun, AppState } from "@meetsanctum/app-sdk";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { awayWays, awayWords } from "../src/add-devices-choose";
 import { appWordsOf } from "../src/app-status-words";
-import {
-  appsUpdatingNow,
-  forgetAppsUpdating,
-  seeApps,
-} from "../src/apps-updating";
 import { appsNotRunning, needingAttention } from "../src/attention";
 import { appWordOf, tilesOf } from "../src/device-tiles";
 import { lightsStatus } from "../src/lights-card";
@@ -66,14 +61,6 @@ const esphomeWaits = app(
   { since, waitingFor: turn, update: { stage: "updating", to: "0.12.0" } },
   { version: "0.11.2", adds: { finds: true } },
 );
-const assistantWaits = app(
-  "sanctum.assistant",
-  "Assistant",
-  "waiting",
-  { since, waitingFor: turn, update: { stage: "updating", to: "0.5.1" } },
-  { version: "0.5.0" },
-);
-
 const offlineLight = (id: string, name: string) =>
   device(id, name, "living", [light({ on: true, brightness: 80 })], "offline");
 
@@ -89,6 +76,30 @@ describe("devices while their app restarts", () => {
     expect(tiles.map((tile) => tile.status)).toEqual(["Restarting"]);
     expect(appWordOf(tiles)).toBe("Restarting");
     expect(lightsStatus(tiles).value).toBe("Restarting");
+  });
+
+  it("keeps the pairing status while its driver restarts", () => {
+    const [tile] = tilesOf(
+      [{ ...offlineLight("ceiling", "Ceiling"), leftAt: since }],
+      places,
+      new Map(),
+      Date.now(),
+      appWordsOf([zigbeeWaits]),
+    );
+    expect(tile?.status).toBe("Not paired");
+  });
+
+  it("lists a starting app that needs attention for a dependency", () => {
+    const waiting = {
+      ...zigbeeWaits,
+      run: {
+        since,
+        update: restarting,
+        waitingFor: "Waiting for Zigbee2MQTT",
+        attention: true as const,
+      },
+    };
+    expect(appsNotRunning([waiting])).toEqual([waiting]);
   });
 
   it("stay Offline when their app runs, or someone turned it off", () => {
@@ -135,41 +146,19 @@ describe("devices while their app restarts", () => {
   });
 });
 
-describe("how far apps updating together have got", () => {
-  afterEach(() => forgetAppsUpdating());
-
-  it("counts the app under way, from the first", () => {
-    seeApps([zigbeeWaits, esphomeWaits, assistantWaits]);
-    const first = appsUpdatingNow();
-    expect(first).toMatchObject({ at: 1, total: 3 });
-    // Apps that bring devices first, then the rest.
-    expect(first?.apps.map((each) => each.name)).toEqual([
-      "ESPHome",
-      "Zigbee",
-      "Assistant",
-    ]);
-
-    seeApps([zigbeeRuns, esphomeWaits, assistantWaits]);
-    expect(appsUpdatingNow()).toMatchObject({ at: 2, total: 3 });
-    expect(appsUpdatingNow()?.apps[0]?.name).toBe("Zigbee");
-
-    seeApps([zigbeeRuns]);
-    expect(appsUpdatingNow()).toBeUndefined();
-  });
-
-  it("says nothing of one app updating alone", () => {
-    seeApps([assistantWaits]);
-    expect(appsUpdatingNow()).toBeUndefined();
-  });
-});
-
 describe("Add devices while its apps come back", () => {
   it("keeps their ways, dimmed, and says what they wait for", () => {
     const away = awayWays([zigbeeWaits, esphomeWaits], [], [], []);
     const ways = [away.found!, ...away.joins];
     expect(ways).toEqual([
       { kind: "away", finds: true, name: "Devices found" },
-      { kind: "away", finds: false, name: "Zigbee", word: "Restarting" },
+      {
+        kind: "away",
+        finds: false,
+        driver: zigbeeWaits.id,
+        name: "Zigbee",
+        word: "Restarting",
+      },
     ]);
     expect(awayWords(ways, away)).toBe(
       "Apps are restarting after the update. These are back once ESPHome and Zigbee are running.",

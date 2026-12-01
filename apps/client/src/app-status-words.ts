@@ -2,6 +2,8 @@ import type { AppInfo } from "@meetsanctum/app-sdk";
 
 import {
   givenUpWords,
+  isRebuild,
+  isWaitingForUpdateTurn,
   lowerFirst,
   needsWords,
   waitingWords,
@@ -35,10 +37,6 @@ const ordinals = ["", "", "second", "third", "fourth"];
 const sentence = (text: string) =>
   `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
-// Waiting for the manager's slot, behind other apps' updates.
-const waitsForItsTurn = (app: AppInfo) =>
-  app.run?.waitingFor?.startsWith("Waiting for its turn") === true;
-
 /** Whether it's on its way to a new build or version, waiting for it or starting it. */
 export function isInUpdate(app: AppInfo) {
   return (
@@ -56,14 +54,14 @@ export function appStatus(app: AppInfo): AppStatus {
     app.state === "waiting" ||
     app.state === "restarting";
   if (update?.stage === "updating" && isInUpdate(app)) {
-    const restarts = update.to === app.version;
+    const restarts = isRebuild(update, app.version);
     const brief = restarts ? "Restarting" : "Updating";
     if (app.state === "waiting") {
       return {
         tone: "quiet",
         word: "Waiting",
         brief,
-        reason: waitsForItsTurn(app)
+        reason: isWaitingForUpdateTurn(app)
           ? restarts
             ? "Restarts after the apps before it"
             : `Updates to ${update.to} after the apps before it`

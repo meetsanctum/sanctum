@@ -11,6 +11,8 @@ export type TurnAnswer =
   | "began"
   // The slot is taken: it asks again after a pause, still first.
   | "waits"
+  // This app needs to wait before it can ask again.
+  | "defer"
   // It can't go on, or nobody needs it now: the next asks.
   | "left";
 
@@ -19,13 +21,18 @@ export function createUpdateTurns<T>(options: {
   pauseMs: number;
   rank: (item: T) => number;
   ask: (key: string, item: T) => Promise<TurnAnswer>;
+  onError: (key: string, error: unknown) => void;
+  onOrderChanged?: () => void;
 }) {
-  const line = new Map<string, { item: T; arrived: number }>();
+  const line = new Map<string, { item: T; arrived: number; retryAt: number }>();
   let arrivals = 0;
   // Whose turn it is, from its first ask until it began or left.
   let asking: string | undefined;
+  let inFlight = false;
+  let wake = false;
   let timer: NodeJS.Timeout | undefined;
   let isClosed = false;
+  let settling = false;
 
   function later(work: () => void, ms: number) {
     clearTimeout(timer);
@@ -36,37 +43,72 @@ export function createUpdateTurns<T>(options: {
     timer.unref();
   }
 
-  function next() {
-    if (isClosed || asking !== undefined) return;
-    const [first] = [...line.entries()].sort(
-      ([, a], [, b]) =>
-        options.rank(a.item) - options.rank(b.item) || a.arrived - b.arrived,
+  function ordered() {
+    const now = Date.now();
+    return [...line.entries()].sort(
+      ([aKey, a], [bKey, b]) =>
+        Number(bKey === asking) - Number(aKey === asking) ||
+        Number(a.retryAt > now) - Number(b.retryAt > now) ||
+        options.rank(a.item) - options.rank(b.item) ||
+        a.arrived - b.arrived,
     );
+  }
+
+  function next() {
+    if (isClosed || inFlight || asking !== undefined) return;
+    const [first] = ordered();
     if (!first) return;
+    const now = Date.now();
+    if (first[1].retryAt > now) {
+      later(
+        next,
+        Math.min(...[...line.values()].map(({ retryAt }) => retryAt)) - now,
+      );
+      return;
+    }
     asking = first[0];
+    options.onOrderChanged?.();
     void ask(asking);
   }
 
   async function ask(key: string) {
     const waiting = line.get(key);
-    if (isClosed || !waiting) return;
+    if (isClosed || !waiting || inFlight) return;
+    inFlight = true;
+    wake = false;
     let answer: TurnAnswer;
     try {
       answer = await options.ask(key, waiting.item);
-    } catch {
+    } catch (error) {
+      options.onError(key, error);
       answer = "waits";
+    } finally {
+      inFlight = false;
     }
-    // A newer arrival of the same app asks in its place.
-    if (isClosed || line.get(key) !== waiting) return;
-    if (answer === "waits") {
-      later(() => void ask(key), options.pauseMs);
+    if (isClosed) return;
+    const current = line.get(key);
+    if (!current || asking !== key) return next();
+    // A newer arrival takes its place once the old request has settled.
+    if (current !== waiting || answer === "waits") {
+      later(
+        () => void ask(key),
+        wake || current !== waiting ? 0 : options.pauseMs,
+      );
       return;
     }
-    leave(key);
+    if (answer === "defer") {
+      waiting.retryAt = Date.now() + options.pauseMs;
+      asking = undefined;
+      options.onOrderChanged?.();
+      next();
+    } else {
+      leave(key);
+    }
   }
 
   function leave(key: string) {
     line.delete(key);
+    options.onOrderChanged?.();
     if (asking !== key) return;
     asking = undefined;
     clearTimeout(timer);
@@ -79,12 +121,27 @@ export function createUpdateTurns<T>(options: {
     join(key: string, item: T) {
       if (isClosed) return;
       const earlier = line.get(key);
-      line.set(key, { item, arrived: earlier?.arrived ?? arrivals++ });
+      line.set(key, {
+        item,
+        arrived: earlier?.arrived ?? arrivals++,
+        retryAt: 0,
+      });
+      options.onOrderChanged?.();
       if (asking === key) {
-        later(() => void ask(key), 0);
-      } else if (asking === undefined && !timer) {
-        if (options.settleMs > 0) later(next, options.settleMs);
-        else next();
+        if (inFlight) wake = true;
+        else later(() => void ask(key), 0);
+      } else if (asking === undefined && !inFlight && !settling) {
+        if (!timer && options.settleMs > 0) {
+          settling = true;
+          later(() => {
+            settling = false;
+            next();
+          }, options.settleMs);
+        } else {
+          clearTimeout(timer);
+          timer = undefined;
+          next();
+        }
       }
     },
 
@@ -99,8 +156,11 @@ export function createUpdateTurns<T>(options: {
         return;
       }
       const key = asking;
-      later(() => void ask(key), 0);
+      if (inFlight) wake = true;
+      else later(() => void ask(key), 0);
     },
+
+    order: () => ordered().map(([key]) => key),
 
     /** Whose turn it is, for tests and logs. */
     asking: () => asking,

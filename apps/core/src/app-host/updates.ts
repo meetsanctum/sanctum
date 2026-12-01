@@ -2,10 +2,10 @@ import {
   picked,
   type AppGoBack,
   type AppRunUpdate,
+  type AppUpdateProgress,
   type StartInfo,
   type StaticManifest,
 } from "@meetsanctum/app-sdk";
-import { appDatabaseName } from "@meetsanctum/app-sdk/protocol";
 import { eq, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
@@ -14,7 +14,7 @@ import { join } from "node:path";
 import type { Activity } from "../activity/activity.js";
 import type { Outcome } from "../activity/schema.js";
 import { durably, type CoreDatabase } from "../database.js";
-import { ManagerRefusal, type ManagerClient } from "../manager.js";
+import type { ManagerClient } from "../manager.js";
 import { appStateOf } from "./app-info.js";
 import type { ApartPackage } from "./loader.js";
 import type { InstalledApp } from "./installed.js";
@@ -22,7 +22,9 @@ import { appUpdates } from "./schema.js";
 import type { AppSettingsStore } from "./settings.js";
 import type { AppVersions } from "./versions.js";
 import { canRunPackage, createUpdatePackages } from "./update-packages.js";
-import { createUpdateTurns, type TurnAnswer } from "./update-turns.js";
+import { createAppUpdateProgress } from "./update-progress.js";
+import { createUpdateTurns } from "./update-turns.js";
+import { createUpdateStart } from "./update-start.js";
 
 // An app's update. The core starts them, one at a time as the manager's slot
 // allows, and this row says how far each got, forced to disk at each step,
@@ -76,8 +78,6 @@ export type AppUpdateManager = Pick<
 const defaultTurnPauseMs = 5_000;
 const defaultSettleMs = 1_000;
 const defaultRetryAfterMs = 30 * 60_000;
-// How long someone going back waits for its turn before returning to where it was.
-const goingBackGivesUpAfterMs = 10 * 60_000;
 // The row's from folder on an app's first move.
 const inTheCore = "";
 const isMove = (row: AppUpdateRow) => row.fromFolder === inTheCore;
@@ -94,6 +94,7 @@ export function createAppUpdates(options: {
   // Where a change of version that ends goes, by Sanctum; tests may leave it out.
   activity?: Pick<Activity, "for">;
   log: (message: string) => void;
+  onProgress?: (progress: AppUpdateProgress | null) => void;
   now: () => Date;
   turnPauseMs?: number;
   // How long the first update waits for others arriving with it, so that
@@ -115,7 +116,7 @@ export function createAppUpdates(options: {
   const retryAfterMs = options.retryAfterMs ?? defaultRetryAfterMs;
   // Set by the host, which is built from what this needs.
   let host: {
-    launch: (entry: InstalledApp) => void;
+    launch: (entry: InstalledApp, beginsUpdate?: boolean) => void;
     waits: (entry: InstalledApp, why: string, again?: () => void) => void;
     replace: (entry: InstalledApp, pkg: ApartPackage) => Promise<void>;
     isCurrent: (entry: InstalledApp) => boolean;
@@ -314,47 +315,17 @@ export function createAppUpdates(options: {
     }, pauseMs);
   }
 
-  // Waiting for a turn is fine for a while, but someone is waiting for this.
-  const givesUp = (row: AppUpdateRow, error: unknown) =>
-    (error instanceof ManagerRefusal && error.status !== 409) ||
-    now().getTime() - row.startedAt.getTime() >= goingBackGivesUpAfterMs;
-
-  // Updates take the manager's one slot in turn (update-turns.ts). Someone
-  // going back goes first, then the apps that bring devices, since the home's
-  // lights and sensors wait on them, then the rest.
-  type Turn = { entry: InstalledApp; row: AppUpdateRow };
-  // Those told they wait, so a turn that takes a while is logged once.
-  const toldWaits = new Set<string>();
-  const turns = createUpdateTurns<Turn>({
-    settleMs,
-    pauseMs: turnPauseMs,
-    rank: ({ entry, row }) =>
-      row.restores ? 0 : entry.manifest.driver ? 1 : 2,
-    ask: async (appId, turn) => {
-      const answer = await ask(turn);
-      if (answer !== "waits") toldWaits.delete(appId);
-      return answer;
+  const start = createUpdateStart({
+    manager,
+    log,
+    now,
+    isMove,
+    isCurrent: (entry) => host.isCurrent(entry),
+    isQueued(row) {
+      const current = rowOf(row.appId);
+      return current?.id === row.id && current.status === "waiting";
     },
-  });
-
-  function whyOf(row: AppUpdateRow) {
-    return row.restores
-      ? "Waiting for its turn to go back"
-      : "Waiting for its turn to update";
-  }
-
-  // Waits in line for its turn.
-  function begin(entry: InstalledApp, row: AppUpdateRow) {
-    if (!host.isCurrent(entry)) return;
-    host.waits(entry, whyOf(row));
-    turns.join(entry.manifest.id, { entry, row });
-  }
-
-  // The manager's copy is what's needed; the core has what it asked for.
-  async function ask({ entry, row }: Turn): Promise<TurnAnswer> {
-    const appId = entry.manifest.id;
-    if (!host.isCurrent(entry)) return "left";
-    try {
+    async checkFallback(appId, row) {
       if (
         !isMove(row) &&
         !row.restores &&
@@ -362,52 +333,57 @@ export function createAppUpdates(options: {
       ) {
         noWayBack.add(row.id);
       }
-      if (!host.isCurrent(entry)) return "left";
-      await manager.beginAppUpdate(appId, {
-        id: row.id,
-        from: {
-          version: row.fromVersion,
-          ...(isMove(row) ? {} : { folder: row.fromFolder }),
-        },
-        to: { version: row.toVersion, folder: row.toFolder },
-        file: appDatabaseName,
-        ...(row.restores ? { restores: row.restores } : {}),
-        ...(isMove(row)
-          ? { moves: `${appId}.db`, dataMb: entry.manifest.runtime.data }
-          : {}),
+    },
+    undoFailed: (entry, row) => undoFailed(entry, row, "failed_start"),
+    launch(entry, row) {
+      const appId = entry.manifest.id;
+      durably(db, () => {
+        // Those it chose stay where this version accepts them, and otherwise
+        // they return to what they were before that update.
+        if (row.restores) {
+          settings.settleAfterUndo(
+            appId,
+            entry.manifest.settings,
+            versions.last(appId)?.settingsBefore ?? {},
+          );
+        }
+        db.update(appUpdates)
+          .set({ status: "starting" })
+          .where(eq(appUpdates.appId, appId))
+          .run();
       });
-    } catch (error) {
-      if (!host.isCurrent(entry)) return "left";
-      if (row.restores && givesUp(row, error)) {
-        log(`apps: ${appId} can't go on (${String(error)})`);
-        undoFailed(entry, row, "failed_start");
-        return "left";
-      }
-      if (!toldWaits.has(appId)) {
-        toldWaits.add(appId);
-        log(`apps: ${appId} waits for its update (${String(error)})`);
-      }
-      return "waits";
-    }
-    if (!host.isCurrent(entry)) return "began";
-    durably(db, () => {
-      // Those it chose stay where this version accepts them, and otherwise they
-      // return to what they were before that update.
-      if (row.restores) {
-        settings.settleAfterUndo(
-          appId,
-          entry.manifest.settings,
-          versions.last(appId)?.settingsBefore ?? {},
-        );
-      }
-      db.update(appUpdates)
-        .set({ status: "starting" })
-        .where(eq(appUpdates.appId, appId))
-        .run();
-    });
-    log(`apps: ${appId} starts on ${row.toVersion}, from ${row.fromVersion}`);
-    host.launch(entry);
-    return "began";
+      log(`apps: ${appId} starts on ${row.toVersion}, from ${row.fromVersion}`);
+      host.launch(entry, true);
+    },
+  });
+
+  const progress = createAppUpdateProgress(
+    () => turns.order(),
+    options.onProgress,
+  );
+
+  // Someone going back goes first, then the apps that bring devices.
+  type Turn = { entry: InstalledApp; row: AppUpdateRow };
+  const turns = createUpdateTurns<Turn>({
+    settleMs,
+    pauseMs: turnPauseMs,
+    rank: ({ entry, row }) =>
+      row.restores ? 0 : entry.manifest.driver ? 1 : 2,
+    ask: (appId, { entry, row }) => start(appId, entry, row),
+    onError: (appId, error) =>
+      log(`apps: ${appId} couldn't begin its update (${String(error)})`),
+    onOrderChanged: progress.changed,
+  });
+
+  function begin(entry: InstalledApp, row: AppUpdateRow) {
+    if (!host.isCurrent(entry) || entry.off) return;
+    host.waits(
+      entry,
+      row.restores
+        ? "Waiting for its turn to go back"
+        : "Waiting for its turn to update",
+    );
+    turns.join(entry.manifest.id, { entry, row });
   }
 
   // The manager's slot is free again: whoever is first in line asks now
@@ -488,16 +464,22 @@ export function createAppUpdates(options: {
       log,
     }),
 
+    progress,
+
     /** How its update stands now, for what clients say. */
     shownFor(appId: string): AppRunUpdate | undefined {
       const row = rowOf(appId);
       switch (row?.status) {
         case "waiting":
         case "starting":
-          return {
-            stage: row.restores ? "goingBack" : "updating",
-            to: row.toVersion,
-          };
+          return row.restores
+            ? { stage: "goingBack", to: row.toVersion }
+            : {
+                stage: "updating",
+                from: row.fromVersion,
+                to: row.toVersion,
+                ...(row.status === "waiting" ? { queued: true as const } : {}),
+              };
         case "undoing":
         case "restored":
           return { stage: "goingBack", to: row.fromVersion };

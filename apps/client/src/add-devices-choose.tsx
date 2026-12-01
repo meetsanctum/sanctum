@@ -43,7 +43,8 @@ export type Way =
   | { kind: "notSetUp"; name: string; fix: string }
   // A way whose app is on its way back by itself, as after an update: what
   // drivers find, or a radio by its app's name with what it's doing.
-  | { kind: "away"; finds: boolean; name: string; word?: string };
+  | { kind: "away"; finds: true; name: string }
+  | { kind: "away"; finds: false; driver: string; name: string; word: string };
 
 const heading =
   "m-0 text-center text-[28px] leading-9 font-semibold tracking-[-0.015em] max-sm:text-2xl";
@@ -102,12 +103,12 @@ export function ChoosePage(props: {
         {props.ways.map((way, index) => (
           <li
             key={
-              way.kind === "join"
+              way.kind === "join" || (way.kind === "away" && !way.finds)
                 ? `join-${way.driver}`
                 : way.kind === "offer"
                   ? `offer-${way.offer.app}`
                   : way.kind === "away"
-                    ? `away-${way.finds ? "found" : way.name}`
+                    ? "found"
                     : way.kind
             }
             style={{ animationDelay: `${80 + index * 80}ms` }}
@@ -139,12 +140,10 @@ function WayCard(props: {
           : "None found"
       : way.kind === "notSetUp"
         ? "Not set up"
-        : isAway
-          ? (way.word ?? null)
-          : null;
+        : null;
   return (
     <Button
-      variant="choice"
+      variant={isOff ? "choice-unavailable" : "choice"}
       size="choice"
       disabled={way.kind === "notSetUp"}
       aria-disabled={isAway || undefined}
@@ -152,7 +151,7 @@ function WayCard(props: {
       onClick={(event) => {
         if (!isAway) props.onChoose(way, event.currentTarget);
       }}
-      className={cn("group/way", isOff && "bg-white/5 from-white/5 to-white/5")}
+      className="group/way"
     >
       <Round dim={isOff}>
         {way.kind === "found" ||
@@ -199,17 +198,23 @@ function WayCard(props: {
             </span>
           )}
         </span>
-        {/* The card is the button; this says what pressing it does. */}
-        <span
-          aria-hidden="true"
-          className={cn(
-            buttonVariants({ variant: "default", size: "lg" }),
-            "w-full font-semibold group-hover/way:bg-primary/80",
-            isOff && "opacity-40",
-          )}
-        >
-          {way.kind === "offer" ? `Add ${way.offer.name}` : "Start"}
-        </span>
+        {isAway ? (
+          <span className="flex h-11 items-center text-sm font-semibold text-(--silver)">
+            {way.finds ? "Waiting" : way.word}
+          </span>
+        ) : (
+          // The card is the button; this says what pressing it does.
+          <span
+            aria-hidden="true"
+            className={cn(
+              buttonVariants({ variant: "default", size: "lg" }),
+              "w-full font-semibold group-hover/way:bg-primary/80",
+              isOff && "opacity-40",
+            )}
+          >
+            {way.kind === "offer" ? `Add ${way.offer.name}` : "Start"}
+          </span>
+        )}
       </span>
     </Button>
   );
@@ -324,6 +329,7 @@ export function awayWays(
     joins: joining.map((app): Way => ({
       kind: "away",
       finds: false,
+      driver: app.id,
       name: app.name,
       word: appStatus(app).brief,
     })),
@@ -349,8 +355,12 @@ export function awayWords(
     return `${updating}These are back once ${running(away.apps)}.`;
   }
   if (away.found && ways.includes(away.found)) {
-    return `Found devices show once ${running(away.finding)}.`;
+    if (away.joins.length === 0)
+      return `Found devices show once ${running(away.finding)}.`;
+    return `The dimmed choices are back once ${running(away.apps)}.`;
   }
+  if (away.joins.length > 0)
+    return `The dimmed choices are back once ${running(away.apps)}.`;
   return undefined;
 }
 

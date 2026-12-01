@@ -12,6 +12,7 @@ import { compare } from "@meetsanctum/app-sdk/words";
 import {
   givenUpWords,
   isGivenUp,
+  isWaitingForUpdateTurn,
   looksRunning,
   needsWords,
   stateShort,
@@ -103,8 +104,8 @@ function worthTelling(app: AppInfo, notSetUp: readonly ServiceNotSetUp[]) {
   if (app.waiting) return true;
   // It runs, but someone may want to know it isn't on the version it should be.
   if (wentBackFor(app)?.triesAgain === false) return true;
-  // Home's Apps tile says how far an update has got.
-  if (looksRunning(app) || isInUpdate(app)) return false;
+  // A routine wait for the update slot needs no help.
+  if (looksRunning(app) || isWaitingForUpdateTurn(app)) return false;
   return (
     isGivenUp(app) ||
     app.state === "paused" ||

@@ -261,11 +261,11 @@ export function createPackages(options: {
       if (id === ".staging") continue;
       const app = state.apps[id];
       const coming = state.next?.apps[id];
-      if (!app && !coming) {
+      const inUse = (await options.inUse?.()) ?? [];
+      if (!app && !coming && !inUse.some((each) => each.app === id)) {
         await remove(join(root, id));
         continue;
       }
-      const inUse = (await options.inUse?.()) ?? [];
       for (const folder of await readdir(join(root, id))) {
         if (
           folder !== app?.current.folder &&
@@ -462,16 +462,17 @@ export function createPackages(options: {
     prepare(image: string) {
       return inTurn(async () => {
         if (options.worktree || shipNone.has(image)) return;
-        const state = await readState();
+        const { next, ...state } = await readState();
         if (
           (await isStaged(state, image)) ||
-          (await isPrepared(state, image))
+          (await isPrepared({ ...state, next }, image))
         ) {
           return;
         }
         await rm(staging, { recursive: true, force: true });
         await mkdir(staging, { recursive: true });
         try {
+          if (next) await writeJson(statePath, state);
           await prune(state);
           if (!(await unpack(image))) {
             shipNone.add(image);

@@ -1,4 +1,9 @@
 // @vitest-environment jsdom
+import type {
+  AppInfo,
+  AppUpdateProgress,
+  LiveMessage,
+} from "@meetsanctum/app-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
@@ -17,6 +22,8 @@ import { Home } from "../src/Home";
 import type { StoredHost } from "../src/shell";
 import type { SystemStatus } from "../src/system-status";
 import type { UpdateInfo } from "../src/system-update";
+import { device, light } from "./device-tiles-fixtures";
+import { zigbee } from "./settings-devices-fixtures";
 import { piStatus } from "./system-status-fixtures";
 import { problemLines } from "./problem-lines";
 
@@ -27,6 +34,7 @@ import { problemLines } from "./problem-lines";
 const fake = vi.hoisted(() => ({
   report: (_status: CoreStatus) => {},
   retries: 0,
+  publish: (_message: LiveMessage) => {},
 }));
 
 vi.mock("../src/core-fetch", async (original) => ({
@@ -47,12 +55,15 @@ vi.mock("../src/core-status", () => ({
   },
 }));
 vi.mock("../src/live", () => ({
-  connectLive: () => ({
-    stop() {},
-    retryNow() {
-      fake.retries += 1;
-    },
-  }),
+  connectLive: (_status: unknown, publish: typeof fake.publish) => {
+    fake.publish = publish;
+    return {
+      stop() {},
+      retryNow() {
+        fake.retries += 1;
+      },
+    };
+  },
 }));
 
 const host: StoredHost = {
@@ -96,6 +107,8 @@ let asked: string[];
 let started: unknown[];
 let hostStatus: SystemStatus;
 let statusFails: boolean;
+let installed: AppInfo[];
+let appsProgress: AppUpdateProgress | null;
 
 async function render() {
   await act(async () => {
@@ -124,6 +137,8 @@ beforeEach(() => {
   started = [];
   hostStatus = piStatus();
   statusFails = false;
+  installed = [];
+  appsProgress = null;
   fake.retries = 0;
   vi.mocked(coreJson).mockReset();
   vi.mocked(coreJson).mockImplementation(async (path, init) => {
@@ -132,8 +147,23 @@ beforeEach(() => {
       case "/api/auth/me":
         return me;
       case "/api/apps":
+        return installed;
+      case "/api/apps/updating":
+        return { progress: appsProgress };
+      case "/api/dashboards":
+        return [
+          {
+            id: "home",
+            name: "Home",
+            background: "mocha",
+            kind: "home",
+            devices: [],
+          },
+        ];
       case "/api/devices":
-        return [];
+        return appsProgress
+          ? [device("lamp", "Lamp", "kitchen", [light({ on: true })])]
+          : [];
       case "/api/places":
         return {
           home: { name: "Home", timeZone: "Europe/Zurich", hourCycle: "12h" },
@@ -236,6 +266,60 @@ async function report(status: CoreStatus) {
 }
 
 const veil = () => container.querySelector(".veil");
+
+it("opens System from Home's Apps tile and follows the home's update progress", async () => {
+  const waiting: AppInfo = {
+    ...zigbee,
+    state: "waiting",
+    run: {
+      since: "2026-10-28T10:00:00.000Z",
+      update: {
+        stage: "updating",
+        from: "0.1.0",
+        to: zigbee.version,
+        queued: true,
+      },
+    },
+  };
+  const other = { ...waiting, id: "sanctum.example", name: "Example" };
+  installed = [other, waiting];
+  appsProgress = { apps: [waiting.id, other.id], done: 0 };
+
+  await render();
+  const tile = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="Apps, updating 1 of 2"]',
+  )!;
+  expect(tile).not.toBeNull();
+  await act(async () => {
+    tile.click();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  });
+  expect(
+    system()
+      .querySelector('[role="progressbar"]')
+      ?.getAttribute("aria-valuetext"),
+  ).toBe("Updating 1 of 2");
+  expect(
+    [...system().querySelectorAll("li")].map((item) => item.textContent),
+  ).toEqual([
+    expect.stringContaining("Zigbee"),
+    expect.stringContaining("Example"),
+  ]);
+
+  await act(async () => {
+    fake.publish({ type: "app", app: zigbee });
+    fake.publish({
+      type: "apps.updating",
+      progress: { apps: appsProgress!.apps, done: 1 },
+    });
+  });
+  expect(
+    system()
+      .querySelector('[role="progressbar"]')
+      ?.getAttribute("aria-valuetext"),
+  ).toBe("Updating 2 of 2");
+  expect(system().querySelector("li")?.textContent).toContain("Running");
+});
 
 describe("the connection veil", () => {
   it("covers the page while the core is away and goes when it is back", async () => {

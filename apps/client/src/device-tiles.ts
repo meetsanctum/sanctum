@@ -585,7 +585,7 @@ export function tilesOf(
     // One that doesn't answer while the app that brings it isn't running
     // says what that app is doing, as "Restarting", rather than "Offline".
     const word = appWords.get(device.driver);
-    return word
+    return word && device.leftAt === null
       ? all.map((tile) =>
           tile.disabled && tile.status === offline(device)
             ? { ...tile, status: word }

@@ -30,9 +30,15 @@ const turn = "Waiting for its turn to update";
 
 describe("an app's status", () => {
   it("restarts after an update that brings the version it runs", () => {
-    const update = { stage: "updating", to: "0.10.0" } as const;
+    const update = { stage: "updating", from: "0.10.0", to: "0.10.0" } as const;
     expect(
-      appStatus(app("waiting", { since, waitingFor: turn, update })),
+      appStatus(
+        app("waiting", {
+          since,
+          waitingFor: turn,
+          update: { ...update, queued: true },
+        }),
+      ),
     ).toEqual({
       tone: "quiet",
       word: "Waiting",
@@ -48,11 +54,11 @@ describe("an app's status", () => {
   });
 
   it("updates to a new version, saying which", () => {
-    const update = { stage: "updating", to: "0.5.1" } as const;
+    const update = { stage: "updating", from: "0.5.0", to: "0.5.1" } as const;
     const waiting = app(
       "waiting",
-      { since, waitingFor: turn, update },
-      "0.5.0",
+      { since, waitingFor: turn, update: { ...update, queued: true } },
+      "0.5.1",
     );
     expect(appStatus(waiting)).toMatchObject({
       word: "Waiting",
@@ -60,7 +66,7 @@ describe("an app's status", () => {
       reason: "Updates to 0.5.1 after the apps before it",
     });
     expect(
-      appStatus(app("starting", { since, update }, "0.5.0")),
+      appStatus(app("starting", { since, update }, "0.5.1")),
     ).toMatchObject({
       tone: "underWay",
       word: "Updating",

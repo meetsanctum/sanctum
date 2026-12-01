@@ -467,6 +467,7 @@ export async function createModules(
     ...options.appUpdates,
     loadPackage,
     holds: (pkg) => waitingUpdates.holds(pkg),
+    onProgress: live.appUpdateProgress,
   });
   const grantsStore = createAppGrants(db, { now });
   const appsOff = createAppsOff(db, { now });

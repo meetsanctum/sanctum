@@ -16,7 +16,7 @@ export const image = (service: string, version: string) =>
 
 // A dev host running core and manager dev-1: Compose created the manager, the
 // manager created the core, and the core keeps a database in its volume.
-export async function createHost() {
+export async function createHost(prepare?: () => Promise<void>) {
   const root = await mkdtemp(join(tmpdir(), "sanctum-manager-"));
   const dataDir = join(root, "manager");
   const coreDataDir = join(root, "core");
@@ -83,6 +83,7 @@ export async function createHost() {
         image: core,
         running: docker.container(coreContainerName)?.imageId,
       });
+      await prepare?.();
     },
     async onCoreCommitted(core) {
       committed.push(core);

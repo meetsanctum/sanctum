@@ -161,7 +161,10 @@ export function createAppHost(options: {
   // Only while it is still installed: a removal or a new install may have
   // overtaken the change.
   const announceNow = announcerOf(
-    options.onApp,
+    (app) => {
+      options.updates.progress.see(app);
+      options.onApp?.(app);
+    },
     log,
     ({ manifest }) => options.updates.shownFor(manifest.id),
     options.language,
@@ -516,7 +519,10 @@ export function createAppHost(options: {
         throw new ActionCallError("forbidden");
       }
       installed.delete(appId);
-      if (entry) options.onRemoved?.();
+      if (entry) {
+        options.updates.progress.remove(appId);
+        options.onRemoved?.();
+      }
       kept.delete(appId);
       options.blobs.removeApp(appId);
       const ended = entry && supervisor.end(entry);
@@ -561,6 +567,8 @@ export function createAppHost(options: {
         installed.get(appId)?.contract.actions.get(actionId)?.title ?? null
       );
     },
+
+    updateProgress: options.updates.progress.current,
 
     /** Whether the apps it started with are installed, so `list` is the home's apps. */
     hasInstalled: () => hasInstalled,

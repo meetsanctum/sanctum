@@ -422,7 +422,9 @@ describe("what clients are told of an update", () => {
     );
     expect(stateOf(core, id).run?.update).toEqual({
       stage: "updating",
+      from: "1.0.0",
       to: "2.0.0",
+      queued: true,
     });
     finish();
     await running(core, id);
@@ -439,8 +441,11 @@ describe("what clients are told of an update", () => {
     const core = await home.coreWith(version("2.0.0", { start: () => held }));
 
     await vi.waitFor(() => expect(rowOf(core)?.status).toBe("starting"));
+    expect(stateOf(core, id)).toMatchObject({ state: "starting" });
+    expect(stateOf(core, id).run?.waitingFor).toBeUndefined();
     expect(stateOf(core, id).run?.update).toEqual({
       stage: "updating",
+      from: "1.0.0",
       to: "2.0.0",
     });
     finish();

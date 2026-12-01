@@ -721,7 +721,8 @@ describe("what's staged for an image", () => {
 
 describe("preparing an update's packages", () => {
   it("puts them in their folders while what's staged stays as it is", async () => {
-    const { created, folders, image, packages, state } = await started();
+    const { created, docker, folders, image, packages, state } =
+      await started();
     const first = image(app("weather", "sanctum.weather", "0.3.0", "first"));
     const second = image(app("weather", "sanctum.weather", "0.3.0", "second"));
     await packages.stage(first);
@@ -742,6 +743,16 @@ describe("preparing an update's packages", () => {
     expect(await packages.stagedFor(first)).toEqual(before);
     expect(created()).toBe(2);
     expect(await folders("sanctum.weather")).toHaveLength(2);
+
+    // A replacement drops the abandoned preparation even if its unpack fails.
+    docker.getArchiveError = new Error("The disk is full");
+    await packages.prepare(
+      image(app("weather", "sanctum.weather", "0.3.0", "third")),
+    );
+    expect((await state()).next).toBeUndefined();
+    expect(await folders("sanctum.weather")).toEqual([
+      before["sanctum.weather"]!.current.folder,
+    ]);
   });
 
   it("stages a prepared image without unpacking it again", async () => {

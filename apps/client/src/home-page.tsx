@@ -1,4 +1,8 @@
-import type { AppInfo, DashboardInfo } from "@meetsanctum/app-sdk";
+import type {
+  AppInfo,
+  AppUpdateProgress,
+  DashboardInfo,
+} from "@meetsanctum/app-sdk";
 import type { Me } from "@meetsanctum/auth-protocol";
 import {
   Button,
@@ -8,11 +12,12 @@ import {
   type PageParams,
   type Tile,
 } from "@meetsanctum/ui-sdk";
-import { Component, Suspense, useEffect, type ReactNode } from "react";
+import { Component, Suspense, useEffect, useMemo, type ReactNode } from "react";
 
 import { AppNotice, WhileNotRunning } from "./app-state";
 import type { HostedApp, Route } from "./apps";
 import { AppsPage, appsPage, type ListedApp } from "./apps-page";
+import { AppsUpdatingContext, appsUpdatingOf } from "./apps-updating";
 import { DefaultAppPage } from "./default-app-page";
 import type { CoreStatus } from "./core-status";
 import { dashboardBackground, type OnHome } from "./dashboards";
@@ -82,6 +87,7 @@ type HomePageProps = {
   listed: ListedApp[];
   appsStatus: InstalledAppsStatus;
   appsWaiting: boolean;
+  appsProgress: AppUpdateProgress | null;
   installed: AppInfo[];
   pins: string[] | undefined;
   changePins: (next: string[]) => Promise<unknown>;
@@ -112,6 +118,10 @@ type HomePageProps = {
 
 export function HomePage(props: HomePageProps) {
   const { route, routeDepth, dashboard, isEditingHome } = props;
+  const progress = useMemo(
+    () => appsUpdatingOf(props.appsProgress, props.installed),
+    [props.appsProgress, props.installed],
+  );
   return (
     <Suspense fallback={null}>
       {routeDepth === 0 && dashboard && (
@@ -127,7 +137,9 @@ export function HomePage(props: HomePageProps) {
           onPins={(next) => void props.changePins(next).catch(() => undefined)}
         />
       ) : (
-        <HomePageWithDevices {...props} />
+        <AppsUpdatingContext.Provider value={progress}>
+          <HomePageWithDevices {...props} />
+        </AppsUpdatingContext.Provider>
       )}
     </Suspense>
   );

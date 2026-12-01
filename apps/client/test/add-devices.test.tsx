@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { PairingInfo } from "@meetsanctum/app-sdk";
+import type { AppInfo, PairingInfo } from "@meetsanctum/app-sdk";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -260,6 +260,57 @@ describe("Add devices, choosing what to add", () => {
     ]);
     await act(async () => openAppsButton()!.click());
     expect(onOpenApps).toHaveBeenCalledOnce();
+  });
+
+  it("describes a restarting radio beside active discovery and keeps its focus", async () => {
+    const since = "2026-10-29T12:00:00.000Z";
+    const waiting: AppInfo = {
+      ...zigbee,
+      adds: { joins: true },
+      state: "waiting",
+      run: {
+        since,
+        update: {
+          stage: "updating",
+          from: zigbee.version,
+          to: zigbee.version,
+          queued: true,
+        },
+      },
+    };
+    const draw = async (radio: AppInfo, drivers: string[]) => {
+      await act(async () =>
+        root.render(
+          <AddDevices
+            open
+            onOpenChange={() => undefined}
+            devices={core.devices}
+            rooms={[office]}
+            apps={[radio, example]}
+            adding={{ ...core.adding, drivers }}
+            live={live}
+            onChanged={() => {}}
+          />,
+        ),
+      );
+    };
+    await draw(waiting, []);
+    const radio = page().querySelector<HTMLButtonElement>(
+      'button[aria-disabled="true"]',
+    )!;
+    expect(
+      document.getElementById(radio.getAttribute("aria-describedby")!)
+        ?.textContent,
+    ).toBe("The dimmed choices are back once Zigbee is running.");
+    expect(radio.textContent).toContain("Restarting");
+    expect(radio.textContent).not.toContain("Start");
+    radio.focus();
+    await act(async () => radio.click());
+    expect(core.requests).toEqual([]);
+
+    await draw({ ...waiting, state: "running", run: { since } }, [zigbee.id]);
+    expect(document.activeElement).toBe(radio);
+    expect(radio.hasAttribute("aria-disabled")).toBe(false);
   });
 
   it("offers a radio once its app starts letting devices join", async () => {

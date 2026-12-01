@@ -4,6 +4,7 @@ import {
   createUpdateTurns,
   type TurnAnswer,
 } from "../src/app-host/update-turns.js";
+import { deferredResult } from "./support.js";
 
 // The line apps' updates wait in for the manager's one slot: who asks first,
 // and that only the first in line asks at all.
@@ -16,6 +17,7 @@ function line(answers: (key: string) => TurnAnswer) {
     settleMs: 100,
     pauseMs: 1_000,
     rank: (item) => item.rank,
+    onError: vi.fn(),
     ask: async (key) => {
       asked.push(key);
       return answers(key);
@@ -97,6 +99,48 @@ describe("apps' update turns", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(asked).toEqual(["sanctum.zigbee", "sanctum.moods", "sanctum.moods"]);
     expect(turns.asking()).toBeUndefined();
+  });
+
+  it("uses a slot release during a request only after that request settles", async () => {
+    const first = deferredResult<TurnAnswer>();
+    const ask = vi
+      .fn()
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValue("began");
+    const turns = createUpdateTurns<Item>({
+      settleMs: 0,
+      pauseMs: 1_000,
+      rank: (item) => item.rank,
+      onError: vi.fn(),
+      ask,
+    });
+    const item = { rank: 1 };
+    turns.join("sanctum.example", item);
+    turns.freed();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(ask).toHaveBeenCalledExactlyOnceWith("sanctum.example", item);
+
+    first.resolve("waits");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(turns.asking()).toBeUndefined();
+  });
+
+  it("lets other apps ask while a failed update waits before retrying", async () => {
+    let attempts = 0;
+    const { turns, asked } = line((id) =>
+      id === "sanctum.zigbee" && ++attempts === 1 ? "defer" : "began",
+    );
+    turns.join("sanctum.zigbee", { rank: 1 });
+    turns.join("sanctum.moods", { rank: 2 });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(asked).toEqual(["sanctum.zigbee", "sanctum.moods"]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(asked).toEqual([
+      "sanctum.zigbee",
+      "sanctum.moods",
+      "sanctum.zigbee",
+    ]);
   });
 
   it("asks nothing once closed", async () => {
