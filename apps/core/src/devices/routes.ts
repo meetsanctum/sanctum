@@ -1,12 +1,15 @@
-import type {
-  AddResult,
-  AttemptEnded,
-  CapabilityInfo,
-  DeviceInfo,
-  LightsResult,
-  PairingInfo,
-  PressCapture,
-  ProbeResult,
+import {
+  pickAsking,
+  type AddResult,
+  type AttemptEnded,
+  type CapabilityInfo,
+  type DeviceAsking,
+  type DeviceInfo,
+  type Language,
+  type LightsResult,
+  type PairingInfo,
+  type PressCapture,
+  type ProbeResult,
 } from "@meetsanctum/app-sdk";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
@@ -19,9 +22,10 @@ import type { Principal } from "../auth/clients.js";
 import type { Devices } from "./devices.js";
 import { removalRule } from "./removal.js";
 import { firmwareRules, type Firmware } from "./firmware.js";
-import { addRule, type Found } from "./found.js";
-import { repairRule, type Problems, type RepairResult } from "./problems.js";
+import { addRule, type CancelAddResult, type Found } from "./found.js";
+import { repairRule, type Problems } from "./problems.js";
 import type { Lights } from "./lights.js";
+import type { RepairDone } from "./asking.js";
 import { pairingRules, type Pairing } from "./pairing.js";
 import type { Presses } from "./presses.js";
 
@@ -58,6 +62,9 @@ import type { Presses } from "./presses.js";
 //                                    { driver, key, attempt, step, answers | again } → AddResult
 //   POST /api/devices/add/cancel     { driver, key, attempt } → AddResult
 
+// Where a repair got to, with what it asks in the client's language.
+type ShownRepair = RepairDone | DeviceAsking | AttemptEnded;
+
 export function registerDeviceRoutes(
   app: FastifyInstance,
   options: {
@@ -70,9 +77,11 @@ export function registerDeviceRoutes(
     found: Found;
     gate: Gate;
     activity: Activity;
+    // The language a client gets what adding and repairing ask in.
+    language: () => Language;
   },
 ) {
-  const { devices, pairing, gate } = options;
+  const { devices, pairing, gate, language } = options;
   const record = options.activity.for("devices");
 
   // The actor for one of these calls. A refusal goes to the activity log
@@ -206,26 +215,35 @@ export function registerDeviceRoutes(
   });
 
   // Answers go in the body, never the address, and reach only the driver.
-  app.post("/api/devices/repair", async (request): Promise<RepairResult> => {
+  app.post("/api/devices/repair", async (request): Promise<ShownRepair> => {
     const { actor, who } = admitted(
       request.principal!,
       repairRule,
       "device.repair",
     );
-    return options.problems.repair(actor, who, request.body);
+    const result = await options.problems.repair(actor, who, request.body);
+    return "asks" in result ? pickAsking(result, language()) : result;
   });
 
   // Answers go in the body, never the address, and reach only the driver.
   app.post("/api/devices/add", async (request): Promise<AddResult> => {
     const { actor, who } = admitted(request.principal!, addRule, "device.add");
-    return options.found.add(actor, who, request.body);
+    const result = await options.found.add(actor, who, request.body);
+    return "asks" in result ? pickAsking(result, language()) : result;
   });
 
   // Ends the client's attempt, as its card's Cancel or closing does.
-  app.post("/api/devices/add/cancel", async (request): Promise<AddResult> => {
-    const { actor, who } = admitted(request.principal!, addRule, "device.add");
-    return options.found.cancel(actor, who, request.body);
-  });
+  app.post(
+    "/api/devices/add/cancel",
+    async (request): Promise<CancelAddResult> => {
+      const { actor, who } = admitted(
+        request.principal!,
+        addRule,
+        "device.add",
+      );
+      return options.found.cancel(actor, who, request.body);
+    },
+  );
 
   app.post(
     "/api/devices/repair/cancel",

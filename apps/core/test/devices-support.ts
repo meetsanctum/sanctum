@@ -32,6 +32,7 @@ export async function lampsCore(
     holdSettleMs?: number;
     agentCommandLimits?: AgentCommandLimits;
     apps?: readonly AppPackage[];
+    screenLanguage?: boolean;
   } = {},
 ) {
   radio.reset();
@@ -51,6 +52,7 @@ export async function lampsCore(
     holdLimitMs: options.holdLimitMs,
     holdSettleMs: options.holdSettleMs,
     agentCommandLimits: options.agentCommandLimits,
+    screenLanguage: options.screenLanguage,
   });
   radio.clock = core.now;
   const maya = await claimed(core);

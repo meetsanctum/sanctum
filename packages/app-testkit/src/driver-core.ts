@@ -19,6 +19,8 @@ import {
   isDeclaredAddRefusal,
   isDeclaredRefusal,
   permissionIds,
+  pickProblem,
+  pickQuestion,
   shownProblem,
   shownQuestions,
   type Actor,
@@ -28,6 +30,8 @@ import {
   type CapabilityKind,
   type CoreCalls,
   type CoreEvent,
+  type DeviceQuestion,
+  type Localized,
   type CoreEventHandlers,
   type DeviceInfo,
   type DriverCommand,
@@ -46,6 +50,11 @@ import { createDriverFound } from "./driver-found.js";
 import { createListeningCore } from "./listening-core.js";
 import { createSecretCalls } from "./secret-calls.js";
 import { createTestStorage } from "./storage.js";
+
+// What it shows of a driver's questions is in English, as a driver's own
+// tests read them.
+const english = (questions: DeviceQuestion<Localized>[]) =>
+  questions.map((question) => pickQuestion(question, "en"));
 
 // A fake core for one driver app: it takes the driver's registrations,
 // reports, presses and releases, what it says of joining devices and of
@@ -409,7 +418,7 @@ export function createDriverCore(
       if (!shown) {
         refuse(new Error(`${app.id} declares no problem ${problem}`));
       }
-      problems.set(key, shown);
+      problems.set(key, pickProblem(shown, "en"));
     },
     found: found.report,
     ...secretCalls,
@@ -718,7 +727,7 @@ export function createDriverCore(
           app: app.id,
           key,
           first: listed.asks,
-          later: shownQuestions(app.driver, addLater),
+          later: english(shownQuestions(app.driver, addLater)),
           refusals: listed.refusals,
           context: person,
           add,
@@ -749,7 +758,7 @@ export function createDriverCore(
           key,
           problem: problem.id,
           first: problem.repair.asks,
-          later: shownQuestions(app.driver, declared),
+          later: english(shownQuestions(app.driver, declared)),
           context: person,
           repair,
           cancelRepair,

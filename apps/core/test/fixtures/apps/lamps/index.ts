@@ -648,7 +648,7 @@ export default defineApp({
   id: "test.lamps",
   name: "Lamps",
   version: "0.1.0",
-  core: "^2.0.0",
+  core: "^2.1.0",
   permissions: [
     { id: "devices.register", reason: "For the test.", needed: true },
   ],
@@ -710,23 +710,42 @@ export default defineApp({
     async move(ctx, move) {
       await radio.moveLight(move, ctx.actor);
     },
+    // In English and German, but for the loose plug, which is in English
+    // only.
     problems: {
       keyMismatch: {
-        words: "Its key doesn't match",
-        repair: { help: "Enter the key on its label.", asks: ["key"] },
+        words: {
+          en: "Its key doesn't match",
+          de: "Sein Schlüssel passt nicht",
+        },
+        repair: {
+          help: {
+            en: "Enter the key on its label.",
+            de: "Gib den Schlüssel von seinem Etikett ein.",
+          },
+          asks: ["key"],
+        },
       },
       loose: { words: "Its plug is loose" },
     },
     questions: {
       key: {
-        label: "Key",
+        label: { en: "Key", de: "Schlüssel" },
         kind: "secret",
-        placeholder: "On its label",
-        refusals: { wrongKey: "That key doesn't match. Check its label." },
+        placeholder: { en: "On its label", de: "Auf seinem Etikett" },
+        refusals: {
+          wrongKey: {
+            en: "That key doesn't match. Check its label.",
+            de: "Der Schlüssel passt nicht. Sieh auf seinem Etikett nach.",
+          },
+        },
       },
     },
     refusals: {
-      tooLate: "It stopped listening. Turn it off and on again, then add it.",
+      tooLate: {
+        en: "It stopped listening. Turn it off and on again, then add it.",
+        de: "Sie hört nicht mehr zu. Schalte sie aus und wieder ein, dann füge sie hinzu.",
+      },
     },
     async repair(ctx, repair) {
       return radio.repair(repair, ctx.actor);

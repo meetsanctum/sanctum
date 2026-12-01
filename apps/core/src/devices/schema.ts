@@ -4,6 +4,7 @@ import type {
   CapabilityKind,
   DeviceProblem,
   FirmwareInfo,
+  Localized,
   SyncStatus,
 } from "@meetsanctum/app-sdk";
 import {
@@ -73,8 +74,11 @@ export const devices = sqliteTable(
     // until a list of the network has it again.
     leftAt: integer("left_at", { mode: "timestamp_ms" }),
     // What its driver says is wrong with it, in the words and with the
-    // questions its manifest declares, until it says nothing is.
-    problem: text("problem", { mode: "json" }).$type<DeviceProblem>(),
+    // questions its manifest declares, in each language it has them in,
+    // until it says nothing is.
+    problem: text("problem", { mode: "json" }).$type<
+      DeviceProblem<Localized>
+    >(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   },

@@ -56,11 +56,12 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function show(device?: DeviceInfo) {
+async function show(device?: DeviceInfo, devices?: readonly DeviceInfo[]) {
   await act(async () =>
     root.render(
       <RepairDevice
         device={device}
+        devices={devices}
         appName="Example"
         onClose={onClose}
         onRepaired={onRepaired}
@@ -171,6 +172,51 @@ describe("Repair's dialog", () => {
     expect(onRepaired).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
     expect(document.querySelector("input")!.value).toBe("new answer");
+    expect(submit().disabled).toBe(false);
+  });
+
+  it("refreshes the driver's words while keeping an answer and its pending repair", async () => {
+    let finish!: (value: {
+      refused: { question: string; refusal: string };
+    }) => void;
+    vi.mocked(coreJson).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await show(device);
+    await typeAnswer("new key");
+    await act(async () => submit().click());
+
+    const problem = device.problem!;
+    const question = problem.repair!.asks[0]!;
+    await show(device, [
+      {
+        ...device,
+        problem: {
+          ...problem,
+          repair: {
+            help: "Gib den Schlüssel ein.",
+            asks: [
+              {
+                ...question,
+                label: "Schlüssel",
+                refusals: { wrongKey: "Der Schlüssel passt nicht." },
+              },
+            ],
+          },
+        },
+      },
+    ]);
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(dialog.textContent).toContain("Gib den Schlüssel ein.");
+    expect(dialog.querySelector("label")?.textContent).toBe("Schlüssel");
+    expect(dialog.querySelector("input")?.value).toBe("new key");
+
+    await act(async () =>
+      finish({ refused: { question: "key", refusal: "wrongKey" } }),
+    );
+    expect(dialog.textContent).toContain("Der Schlüssel passt nicht.");
     expect(submit().disabled).toBe(false);
   });
 

@@ -34,13 +34,14 @@ export function setCoreFollowers(
     live,
     motion,
     pairing,
+    screensFollowHomeLanguage,
     speech,
     workflows,
   }: {
     apps: Pick<AppHost, "eventsForApps" | "announceAll">;
     blobs: Pick<Blobs, "deviceChanged">;
     dashboards: Pick<Dashboards, "deviceChanged">;
-    devices: Pick<Devices, "renameAll">;
+    devices: Pick<Devices, "renameAll" | "list">;
     history: Pick<History, "deviceChanged">;
     holds: Pick<Holds, "pressed">;
     learning?: Pick<Learning, "changed" | "speakersChanged">;
@@ -51,6 +52,7 @@ export function setCoreFollowers(
     >;
     motion: Pick<Motion, "follower">;
     pairing: Pick<Pairing, "removed" | "refresh">;
+    screensFollowHomeLanguage: boolean;
     speech?: Pick<Speech, "deviceChanged">;
     workflows: Pick<
       Workflows,
@@ -99,7 +101,8 @@ export function setCoreFollowers(
         "entity.changed": (change) => live.entity(change),
       },
     ],
-    // Apps' words reach clients again in the home's new language.
+    // Apps' and drivers' words reach clients again in the home's new
+    // language.
     [
       "apps' words",
       {
@@ -107,6 +110,11 @@ export function setCoreFollowers(
           if (before.home.language !== after.home.language) {
             apps.announceAll();
             pairing.refresh();
+            if (!screensFollowHomeLanguage) return;
+            for (const device of devices.list()) {
+              if (device.problem === null) continue;
+              live.device({ id: device.id, before: device, after: device });
+            }
           }
         },
       },

@@ -1,3 +1,4 @@
+import { pickDriverWords, type DriverManifestInfo } from "./device-problems.js";
 import type { StaticManifest } from "./index.js";
 import type { Language } from "./languages.js";
 import { picked, type Localized, type Picked } from "./localized.js";
@@ -11,7 +12,9 @@ import type { PiecePreset, PieceWords } from "./workflows.js";
 // it. The core picks; only the manifest it keeps holds every language.
 
 /** A manifest with its words in one language (GET /api/apps/:appId/manifest). */
-export type ManifestInfo = Picked<StaticManifest>;
+export type ManifestInfo = Omit<Picked<StaticManifest>, "driver"> & {
+  driver: DriverManifestInfo | null;
+};
 
 /** A manifest's words in a language. */
 export function pickManifest(
@@ -39,6 +42,7 @@ export function pickManifest(
     name: pick(manifest.name),
     // Missing from a manifest written before apps had summaries.
     summary: manifest.summary == null ? null : pick(manifest.summary),
+    driver: manifest.driver && pickDriverWords(manifest.driver, language),
     permissions: manifest.permissions.map((request) =>
       mapPermission(request, pick),
     ),

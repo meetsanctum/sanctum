@@ -733,6 +733,7 @@ export function DevicesSection(props: {
         />
         <RepairDevice
           device={repairing}
+          devices={devices}
           appName={repairing ? appName(repairing) : null}
           onClose={() => setRepairing(undefined)}
           // The device's live updates bring its state, which a reply that

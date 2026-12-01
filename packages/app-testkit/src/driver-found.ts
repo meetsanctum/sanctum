@@ -1,5 +1,6 @@
 import {
   foundDevices,
+  pickFound,
   shownQuestions,
   shownRefusals,
   type AppDefinition,
@@ -36,18 +37,18 @@ export function createDriverFound(
           ),
         );
       }
-      return {
-        driver: app.id,
-        key: each.key,
-        name: each.name,
-        description: each.description,
-        type: each.type,
-        asks,
-        later: [...(driver.addLater ?? [])],
-        help: driver.addHelp?.trim() || null,
-        refusals,
-        refusal: each.refusal,
-      };
+      const shown = pickFound(
+        {
+          ...each,
+          driver: app.id,
+          asks,
+          later: [...(driver.addLater ?? [])],
+          help: driver.addHelp ?? null,
+          refusals,
+        },
+        "en",
+      );
+      return { ...shown, help: shown.help?.trim() || null };
     });
   };
   return {

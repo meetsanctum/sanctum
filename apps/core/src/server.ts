@@ -205,6 +205,7 @@ export function createServer(
         found: options.found,
         gate,
         activity,
+        language: options.screenLanguage,
       });
       registerEntityRoutes(core, { entities: options.entities, gate });
       registerHistoryRoutes(core, { history: options.history, gate });
