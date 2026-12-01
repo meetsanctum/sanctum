@@ -42,7 +42,7 @@ const repair = async () => undefined;
 
 function example(
   driver: Partial<NonNullable<AppDefinition["driver"]>>,
-  core = "^2.0.0",
+  core = "^2.1.0",
 ) {
   return defineApp({
     id: "sanctum.example",
@@ -280,7 +280,7 @@ describe("a driver's words in several languages", () => {
   } as const;
 
   it("stay in the manifest in each language, and reach a client in one", () => {
-    const manifest = toStaticManifest(example(german, "^2.2.0"));
+    const manifest = toStaticManifest(example(german));
     expect(manifest.driver?.addHelp).toEqual({
       en: "Pairing takes a code.",
       de: "Koppeln braucht einen Code.",
@@ -303,23 +303,6 @@ describe("a driver's words in several languages", () => {
       refusals: { en: "Pairing is closed.", tooLate: "Sie wartet nicht mehr." },
       addHelp: "Koppeln braucht einen Code.",
     });
-  });
-
-  it.each(["^2.1.0", "^2.2.0 || ~2.1.0", "any"])(
-    "refuses localized driver words with core range %s",
-    (core) => {
-      expect(() => example(german, core)).toThrow(/requires app API 2\.2\.0/);
-    },
-  );
-
-  it("requires the same app API for English in a translation object", () => {
-    const driver = {
-      problems: { loose: { words: { en: "Its plug is loose" } } },
-    };
-    expect(() => example(driver)).toThrow(/requires app API 2\.2\.0/);
-    expect(toStaticManifest(example(driver, ">=2.2.0 <3")).core).toBe(
-      ">=2.2.0 <3",
-    );
   });
 
   it("picks a refusal named en as an entry in the refusal record", () => {

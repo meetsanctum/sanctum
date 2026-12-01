@@ -1,6 +1,3 @@
-import lt from "semver/functions/lt.js";
-import minVersion from "semver/ranges/min-version.js";
-import validRange from "semver/ranges/valid.js";
 import { z } from "zod";
 
 import type { DriverAsked } from "./device-asking.js";
@@ -317,36 +314,6 @@ export function assertDriverProblems(
   if (repairsAsk !== has("cancelRepair")) {
     throw new Error(
       "A driver has a cancelRepair function exactly when a repair may ask once started",
-    );
-  }
-}
-
-const localizedDriverApi = "2.2.0";
-
-/** Translation objects in a driver's manifest require a core that can read them. */
-export function assertDriverWordsApi(driver: DriverWithProblems, core: string) {
-  const words: (Localized | undefined)[] = [
-    driver.addHelp,
-    ...Object.values(driver.refusals ?? {}),
-    ...Object.values(driver.problems ?? {}).flatMap((problem) => [
-      problem.words,
-      problem.repair?.help,
-    ]),
-    ...Object.values(driver.questions ?? {}).flatMap((question) => [
-      question.label,
-      question.help,
-      question.placeholder,
-      question.lasts?.again,
-      ...Object.values(question.refusals),
-    ]),
-  ];
-  if (!words.some((word) => typeof word === "object")) return;
-
-  const range = validRange(core);
-  const minimum = range === null ? null : minVersion(range);
-  if (minimum === null || lt(minimum, localizedDriverApi)) {
-    throw new Error(
-      `A driver with localized words requires app API ${localizedDriverApi} or newer in its core range`,
     );
   }
 }

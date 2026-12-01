@@ -145,7 +145,7 @@ export default defineApp({
   id: "sanctum.example",
   name: "TVs",
   version: "0.1.0",
-  core: "^2.2.0",
+  core: "^2.1.0",
   permissions: [
     { id: "devices.register", reason: "For the test.", needed: true },
   ],

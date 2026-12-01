@@ -1,7 +1,5 @@
-import { toStaticManifest } from "@meetsanctum/app-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { checkManifest } from "../src/app-host/contract.js";
 import {
   devicesSeenBy,
   lampsCore,
@@ -9,7 +7,6 @@ import {
   radio,
   settled,
 } from "./devices-support.js";
-import lamps from "./fixtures/apps/lamps/index.js";
 import { get, post, type TestCore } from "./support.js";
 
 // A driver's words, in English and German: what's wrong with a device, what
@@ -52,14 +49,6 @@ const germanKey = {
 };
 
 describe("a driver's words", () => {
-  it("require a compatible core range in a package's manifest", () => {
-    const manifest = toStaticManifest(lamps);
-    expect(checkManifest(manifest)).toBe(manifest);
-    expect(() => checkManifest({ ...manifest, core: "^2.1.0" })).toThrow(
-      /requires app API 2\.2\.0/,
-    );
-  });
-
   it("name a device's problem in the home's language, and English where the driver has none in it", async () => {
     const { core, maya, lamp, plug } = await germanHome();
 
@@ -101,7 +90,7 @@ describe("a driver's words", () => {
     const { core, maya, lamp } = await lampsCore({ screenLanguage: false });
     await radio.rekey("lamp-1", secret);
     await settled();
-    const list = vi.spyOn(core.devices, "list");
+    const live = await openLive(core, maya.token);
 
     const changed = await post(
       core,
@@ -111,7 +100,9 @@ describe("a driver's words", () => {
     );
     expect(changed.statusCode).toBe(200);
     await settled();
-    expect(list).not.toHaveBeenCalled();
+    // Nothing changed for clients, so no device goes out again.
+    expect(live.messages.filter((each) => each.type === "device")).toEqual([]);
+    live.socket.close();
 
     expect(await problemOf(core, maya.token, lamp)).toMatchObject({
       words: "Its key doesn't match",
