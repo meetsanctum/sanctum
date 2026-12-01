@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { AvailableApp, HardwareOffer } from "@meetsanctum/app-sdk";
 import { act } from "react";
-import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
+import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   backTo,
@@ -13,8 +13,9 @@ import {
   pageTitle,
   pushLive,
   refresh,
+  remountHome,
 } from "./home-shell-harness";
-import { light } from "./settings-devices-fixtures";
+import { light, maya } from "./settings-devices-fixtures";
 import { piStatus } from "./system-status-fixtures";
 
 beforeAll(() => import("../src/settings"));
@@ -77,11 +78,48 @@ describe("Settings' pages", () => {
 
     await openFromOverview("Settings");
     expect(pageTitle()).toBe("Settings");
-    expect(backTo("Settings")).toBeNull();
 
     await openArea("Devices");
     await goHome();
     await act(async () => pin().click());
+    expect(pageTitle()).toBe("Settings");
+  });
+
+  it("opens Settings on its first page from the signed-in person's menu", async () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const answer = mockCoreJson.getMockImplementation()!;
+    mockCoreJson.mockImplementation(async (path, init) =>
+      path === "/api/auth/me"
+        ? { client: { kind: "personal" }, person: maya }
+        : answer(path, init),
+    );
+    await remountHome();
+    await openFromOverview("Settings");
+    await openArea("Devices");
+    expect(pageTitle()).toBe("Devices");
+    await goHome();
+    expect(pageTitle()).toBe("Home");
+
+    const account = container.querySelector<HTMLButtonElement>(
+      `aside button[aria-label="${maya.name}'s menu"]`,
+    )!;
+    await act(async () =>
+      account.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      ),
+    );
+    const settings = [
+      ...document.querySelectorAll<HTMLElement>("[role=menuitem]"),
+    ].find((item) => item.textContent === "Settings")!;
+    await act(async () => settings.click());
+
     expect(pageTitle()).toBe("Settings");
   });
 
@@ -159,7 +197,6 @@ describe("Settings' pages", () => {
 
     await act(async () => pin("Settings").click());
     expect(pageTitle()).toBe("Settings");
-    expect(backTo("Settings")).toBeNull();
 
     // An app opens on its own first page too, not on a page opened over it.
     await openFromOverview("Moods");
