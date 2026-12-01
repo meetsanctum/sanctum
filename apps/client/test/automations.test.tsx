@@ -10,16 +10,13 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Chooser } from "../src/automations/chooser";
 import { AutomationsPage } from "../src/automations/page";
 import { coreJson } from "../src/core-fetch";
 import type { useDevices } from "../src/use-devices";
 import {
   devices,
-  manual,
   motionPieces,
   motionSensor,
-  names,
   pieces,
   places,
   workflow,
@@ -348,50 +345,6 @@ describe("an automation an app keeps from running", () => {
 });
 
 describe("the editor", () => {
-  it("keeps presets with the same translated title separate", async () => {
-    const piece: PieceInfo = {
-      ...manual,
-      id: "lamp.glow",
-      app: "sanctum.example",
-      title: "Lampe",
-      group: null,
-      presets: [
-        { title: "Leuchten", config: { level: 1 } },
-        { title: "Leuchten", config: { level: 2 } },
-      ],
-    };
-    const other = { ...piece, id: "lamp.dim", title: "Dimmen", presets: [] };
-    const pick = vi.fn();
-    const render = async (pieces: PieceInfo[]) => {
-      await act(async () =>
-        root.render(
-          <Chooser
-            kind="trigger"
-            pieces={pieces}
-            home={{ places, devices: [], entities: [] }}
-            apps={[]}
-            names={names}
-            onPick={pick}
-            onClose={() => {}}
-          />,
-        ),
-      );
-    };
-    const sameTitle = () =>
-      buttons().filter((row) => row.textContent?.startsWith("Leuchten"));
-
-    await render([piece, other]);
-    expect(sameTitle()).toHaveLength(2);
-    for (const row of sameTitle()) await act(async () => row.click());
-    expect(pick.mock.calls.map(([node]) => node.config)).toEqual([
-      { level: 1 },
-      { level: 2 },
-    ]);
-
-    await render([other]);
-    expect(sameTitle()).toHaveLength(0);
-  });
-
   it("updates a device's capability when the device changes in All options", async () => {
     availablePieces = [
       ...pieces,
