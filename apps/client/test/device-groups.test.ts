@@ -63,6 +63,7 @@ describe("Settings → Devices' groups", () => {
       type,
       asks: [],
       later: [],
+      refusal: null,
       help: null,
       refusals: {},
     });

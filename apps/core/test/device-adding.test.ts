@@ -63,6 +63,7 @@ describe("found devices", () => {
         later: [],
         help: null,
         refusals: { tooLate },
+        refusal: null,
       },
       {
         driver: "test.lamps",
@@ -85,6 +86,7 @@ describe("found devices", () => {
         later: [],
         help: null,
         refusals: { tooLate },
+        refusal: null,
       },
     ]);
     const told = live.messages.filter((each) => each.type === "pairing");

@@ -20,7 +20,10 @@ import { deviceKey, type DeviceInfo } from "./devices.js";
 // them until someone adds one. Adding hands the answers to driver.add once,
 // for one device at a time, and the driver registers the device as one that
 // joins its network does. A device the home has is never listed, and adding
-// it again gives that device back.
+// it again gives that device back. One the driver knows it can't add, such
+// as a kind it doesn't support, is listed with the refusal adding it would
+// meet, so clients say so in place of Add and the core refuses it without
+// asking the driver.
 
 /** The most devices a driver lists as found. */
 export const maxFound = 64;
@@ -44,6 +47,11 @@ export const foundDevice = z.strictObject({
     .max(maxQuestions)
     .refine((asks) => new Set(asks).size === asks.length, "each question once")
     .default([]),
+  /**
+   * Where the driver can't add it whatever it's asked, the refusal adding it
+   * would meet, by its id among driver.refusals.
+   */
+  refusal: z.string().regex(problemId).nullable().default(null),
 });
 export type FoundReport = z.input<typeof foundDevice>;
 
@@ -76,6 +84,11 @@ export type FoundDevice = {
   help: string | null;
   /** Why its driver may refuse adding it whatever it's asked, by id, in its words. */
   refusals: Record<string, string>;
+  /**
+   * Where its driver can't add it, the refusal adding it meets, by its id
+   * among refusals: it's listed so people see it was found.
+   */
+  refusal: string | null;
 };
 
 /** What the core asks of a driver to add one of the devices it found (driver.add). */

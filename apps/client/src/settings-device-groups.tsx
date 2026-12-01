@@ -8,6 +8,7 @@ import { AreaGroup, AreaRow } from "./components";
 import { firmwareStatus } from "./device-firmware";
 import { deviceGroups, groupCounts, unknownGroup } from "./device-groups";
 import { deviceStatus } from "./device-line";
+import { canAdd } from "./found-devices";
 
 // Settings → Devices' first page: a row for each category the home has
 // devices in, with the sidebar's icon and colour, saying how many devices
@@ -62,7 +63,7 @@ export function DeviceGroupList(props: {
         const counts = groupCounts(
           group.devices,
           needsAttention,
-          group.found.length,
+          group.found.filter(canAdd).length,
         );
         const plain = [counts.updates, counts.found, counts.count]
           .filter(Boolean)

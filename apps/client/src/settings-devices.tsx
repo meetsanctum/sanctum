@@ -569,6 +569,7 @@ export function DevicesSection(props: {
       }
     },
     onOpenApp: props.onOpenApp,
+    live: props.live,
     onAddRoom: (name) =>
       coreJson<Room>("/api/places/rooms/add", {
         method: "POST",

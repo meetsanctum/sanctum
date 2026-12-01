@@ -1,4 +1,4 @@
-import type { PairingInfo } from "@meetsanctum/app-sdk";
+import type { FoundDevice, PairingInfo } from "@meetsanctum/app-sdk";
 import type { LiveFeed } from "@meetsanctum/ui-sdk";
 import { useEffect, useState } from "react";
 
@@ -40,3 +40,11 @@ export function useAdding(live: LiveFeed) {
   }, [live]);
   return adding;
 }
+
+/**
+ * Whether a found device can be added: one its app lists with a refusal,
+ * such as a kind it doesn't support, is shown but not counted. A core from
+ * before says no refusal.
+ */
+export const canAdd = (found: Pick<FoundDevice, "refusal">) =>
+  (found.refusal ?? null) === null;

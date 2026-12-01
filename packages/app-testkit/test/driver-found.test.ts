@@ -29,6 +29,7 @@ function setup(options: { refusal?: string; registers?: boolean } = {}) {
       driver: {
         async command() {},
         addHelp: "  Use the key from the device configuration.  ",
+        refusals: { tooOld: "It's too old to add." },
         questions: {
           key: {
             label: "Key",
@@ -103,6 +104,25 @@ describe("the suite's found devices", () => {
     await expect(careless.core.add("sensor")).rejects.toThrow(
       /without registering it/,
     );
+  });
+
+  it("lists a device it can't add with its refusal, and refuses an undeclared one", async () => {
+    const { core, context } = setup();
+    await core.start();
+
+    await context().devices.found([
+      { key: "sensor", name: "Sensor" },
+      { key: "plug", name: "Plug", refusal: "tooOld" },
+    ]);
+    expect(core.found.map((each) => [each.key, each.refusal])).toEqual([
+      ["sensor", null],
+      ["plug", "tooOld"],
+    ]);
+    await expect(
+      context().devices.found([
+        { key: "plug", name: "Plug", refusal: "unknown" },
+      ]),
+    ).rejects.toThrow(/refusal it doesn't declare/);
   });
 
   it("doesn't ask the driver to add a device the home already has", async () => {

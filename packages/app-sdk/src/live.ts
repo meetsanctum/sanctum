@@ -1,6 +1,7 @@
 import type { ActivityInfo } from "./activity.js";
 import type { AppInfo, HardwareOffer } from "./index.js";
 import type { DashboardInfo } from "./dashboards.js";
+import type { AttemptEnd } from "./device-asking.js";
 import type { DeviceInfo } from "./devices.js";
 import type { EntityInfo } from "./entities.js";
 import type { Hearing } from "./hearing.js";
@@ -98,6 +99,18 @@ export type LiveSystem = { type: "system"; going: "restart" | "shutdown" };
  */
 export type LiveOffer = { type: "offer"; offer: HardwareOffer | null };
 
+/**
+ * An attempt to add or repair a device that asks once started ended outside
+ * the client's own requests, as its driver stopped or restarted, its time
+ * ran out or it was started again elsewhere: to the client whose attempt it
+ * is, so the screen says so at once. Only the shell gets it.
+ */
+export type LiveAttemptEnded = {
+  type: "attempt.ended";
+  attempt: string;
+  ended: AttemptEnd;
+};
+
 /** How speech recognition is doing changed: for the Assistant's page. */
 export type LiveHearing = { type: "hearing"; hearing: Hearing };
 
@@ -115,4 +128,5 @@ export type LiveMessage =
   | LiveActivity
   | LiveOffer
   | LiveSystem
-  | LiveHearing;
+  | LiveHearing
+  | LiveAttemptEnded;

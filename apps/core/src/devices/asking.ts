@@ -31,8 +31,11 @@ import type { Hold, Turns } from "./turns.js";
 // screen wait for. The attempt ends on Cancel, after its 3 minutes, on a
 // newer start of the same device, on too many wrong answers, as the device
 // is removed or, for a repair, as its problem clears outside it; the core
-// then has the driver close what it opened, unless its run is gone. Answers
-// reach no log and no activity entry, and the attempt's id reaches neither.
+// then has the driver close what it opened, unless its run is gone. A
+// driver's run that ends ends its attempts as it does, not at their next
+// step, and each end is told to the client whose attempt it is, so its
+// screen says so before anyone types into a step that's gone. Answers reach
+// no log and no activity entry, and the attempt's id reaches neither.
 
 /** The longest one step's call to the driver may take, as adding's. */
 export const stepWithinMs = 60_000;
@@ -143,6 +146,12 @@ export function createAsking(options: {
     asks: readonly DeviceQuestion[],
     answers: unknown,
   ) => Record<string, string> | null;
+  // An attempt ended: for the client whose attempt it is.
+  onEnded?: (ended: {
+    client: string;
+    attempt: string;
+    end: AttemptEnd;
+  }) => void;
   now?: () => Date;
 }) {
   const { turns } = options;
@@ -222,6 +231,11 @@ export function createAsking(options: {
   ): Promise<AttemptEnded> {
     forget(attempt);
     const outcome = remember(attempt, why);
+    options.onEnded?.({
+      client: attempt.client,
+      attempt: attempt.id,
+      end: why,
+    });
     if (attempt.refusal !== null) attempt.flow.refused(attempt.refusal);
     if (why !== "stopped") await cancelDriver(attempt, actor, hold);
     return outcome;
@@ -592,6 +606,26 @@ export function createAsking(options: {
     ): Promise<void> {
       const attempt = open.get(turnOf(device));
       if (attempt) await end(attempt, why, actor, hold);
+    },
+
+    /**
+     * A driver's run started or ended: the attempts its last run opened end
+     * now, each in its device's turn, after any step still with the driver.
+     */
+    runsChanged() {
+      if (closed) return;
+      for (const attempt of [...open.values()]) {
+        const { flow } = attempt;
+        if (flow.run === undefined || flow.runNow() === flow.run) continue;
+        void turns
+          .take({ driver: flow.driver, key: flow.key }, async (hold) => {
+            if (open.get(attempt.turn) !== attempt) return;
+            if (flow.runNow() === flow.run) return;
+            const app: Actor = { kind: "app", id: flow.driver };
+            await end(attempt, "stopped", app, hold);
+          })
+          .catch(() => {});
+      }
     },
 
     /** Stops the attempts' clocks as the core stops; the drivers' runs end with it. */

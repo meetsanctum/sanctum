@@ -11,7 +11,8 @@ what plays, and turns it on and off. Show it as a TV to see it under TVs in
 the Media category.
 
 Any Apple TV from the Apple TV HD on works, on the same network as Sanctum.
-HomePods are listed in **Add devices** too, but can't be added.
+HomePods are listed in **Add devices** too, with **Not supported** in place
+of **Add**, as they can't be added.
 
 ## What Sanctum shows
 

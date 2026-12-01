@@ -31,7 +31,7 @@ describe("finding", () => {
     expect(core.found.map((each) => each.key)).toEqual([box.key]);
   });
 
-  it("lists Apple TVs and HomePods by their name and model, not Macs", async () => {
+  it("lists Apple TVs and HomePods by their name and model, not Macs, and a HomePod as one it can't add", async () => {
     const mac = new FakeBox({
       deviceId: "11:22:33:44:55:66",
       name: "Studio",
@@ -44,11 +44,12 @@ describe("finding", () => {
     });
     const { core } = await home(livingRoom(), gym(), mac, kitchen);
     expect(
-      core.found.map(({ name, description, type, asks }) => ({
+      core.found.map(({ name, description, type, asks, refusal }) => ({
         name,
         description,
         type,
         asks: asks.map((each) => each.id),
+        refusal,
       })),
     ).toEqual([
       {
@@ -56,18 +57,22 @@ describe("finding", () => {
         description: "Apple TV 4K (3rd generation)",
         type: "media-player",
         asks: [],
+        refusal: null,
       },
       {
         name: "Gym",
         description: "Apple TV 4K",
         type: "media-player",
         asks: [],
+        refusal: null,
       },
       {
         name: "Kitchen",
         description: "HomePod mini",
         type: "media-player",
         asks: [],
+        // It's listed, but has no screen to show a code on.
+        refusal: "homePod",
       },
     ]);
   });

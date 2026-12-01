@@ -49,6 +49,7 @@ const tv: FoundDevice = {
   type: null,
   asks: [],
   later: [],
+  refusal: null,
   help: null,
   refusals: {},
 };

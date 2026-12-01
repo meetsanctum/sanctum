@@ -47,6 +47,37 @@ describe("Add devices, adding what drivers found", () => {
     expect(page().textContent).not.toContain("Don't see yours?");
   });
 
+  it("shows one its app can't add with Not supported, and doesn't count it", async () => {
+    core.adding = {
+      ...core.adding,
+      found: [
+        ...core.adding.found,
+        {
+          ...plug,
+          key: "old",
+          name: "Old plug",
+          description: "an old model",
+          asks: [],
+          refusals: { tooOld: "It's too old to add." },
+          refusal: "tooOld",
+        },
+      ],
+    };
+    await show();
+    expect(document.body.textContent).toContain("2 found");
+    await way("Devices found");
+
+    expect(cards().at(-1)!.textContent).toBe(
+      "Old plugan old modelNot supported",
+    );
+    const unsupported = named("Old plug: It's too old to add.")!;
+    expect(unsupported.getAttribute("aria-disabled")).toBe("true");
+    expect(named("Add Old plug")).toBeNull();
+    expect(document.querySelector("[role=dialog]")!.textContent).toContain(
+      "2 found",
+    );
+  });
+
   it("adds one that asks nothing at once, and has it named and placed", async () => {
     const added = kitchenSensor();
     core.answers.kitchen = () => ({ added });

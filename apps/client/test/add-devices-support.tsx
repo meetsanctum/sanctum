@@ -41,6 +41,7 @@ const sensor: FoundDevice = {
   type: "sensor",
   asks: [],
   later: [],
+  refusal: null,
   help: null,
   refusals: {
     notWaiting:
@@ -55,6 +56,7 @@ export const plug: FoundDevice = {
   type: null,
   asks: [key],
   later: [],
+  refusal: null,
   help: null,
   refusals: {},
 };

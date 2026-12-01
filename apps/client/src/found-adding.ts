@@ -4,6 +4,7 @@ import type {
   DeviceQuestion,
   FoundDevice,
 } from "@meetsanctum/app-sdk";
+import type { LiveFeed } from "@meetsanctum/ui-sdk";
 import { useEffect, useRef, useState } from "react";
 
 import { CoreError, coreJson } from "./core-fetch";
@@ -42,6 +43,9 @@ export type AddFailure = {
   notRunning?: true;
   // The run that opened the attempt ended. Its app may be running again.
   driverStopped?: true;
+  // The core said it ended between requests, so what asked has gone from
+  // under the person: focus goes to where the problem shows.
+  outside?: true;
 };
 
 function addProblem(error: unknown, appName: string | null) {
@@ -73,6 +77,9 @@ export function useFoundAdding(
   found: FoundDevice,
   appName: string | null,
   onAdded: (device: DeviceInfo) => void,
+  // Where the core says an attempt ended outside a request, as its app
+  // stopped or restarted, so it shows at once rather than at the next press.
+  live?: LiveFeed,
 ) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [refused, setRefused] = useState<Refused>();
@@ -122,7 +129,11 @@ export function useFoundAdding(
   const lastsUp = asking !== null && isLastsUp(asking, now);
 
   // Takes where adding got to.
-  const took = (result: AddResult, answered: readonly DeviceQuestion[]) => {
+  const took = (
+    result: AddResult,
+    answered: readonly DeviceQuestion[],
+    outside = false,
+  ) => {
     if (isAsking(result)) {
       setAsking(askingOf(result, answered));
       setAnswers({});
@@ -157,11 +168,32 @@ export function useFoundAdding(
                   ? null
                   : "add",
               ...(result.ended === "stopped" ? { driverStopped: true } : {}),
+              ...(outside ? { outside: true } : {}),
             }
           : undefined,
       );
     }
   };
+
+  // The core says the attempt ended between requests: it's taken as an
+  // answer would be. While a request is under way, its answer says how.
+  const takeOutside = useRef(took);
+  takeOutside.current = took;
+  useEffect(() => {
+    if (!live) return;
+    return live.subscribe({
+      message(message) {
+        if (
+          message.type !== "attempt.ended" ||
+          message.attempt !== attempt.current ||
+          request.current !== null ||
+          !isShown.current
+        )
+          return;
+        takeOutside.current({ ended: message.ended }, [], true);
+      },
+    });
+  }, [live]);
 
   const send = async (
     what: Doing,

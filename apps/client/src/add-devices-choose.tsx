@@ -31,7 +31,8 @@ import type { InstalledAppsStatus } from "./installed-apps";
 
 /** A way to add devices, as the first page offers it. */
 export type Way =
-  | { kind: "found"; count: number }
+  // How many can be added, of all those listed.
+  | { kind: "found"; count: number; listed: number }
   // A radio, by its app's id.
   | { kind: "join"; driver: string; name: string }
   // An app the home could add for devices found on its network.
@@ -112,7 +113,9 @@ function WayCard(props: {
     way.kind === "found"
       ? way.count > 0
         ? `${way.count} found`
-        : "None found"
+        : way.listed > 0
+          ? null
+          : "None found"
       : isOff
         ? "Not set up"
         : null;

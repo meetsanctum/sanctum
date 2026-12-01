@@ -5,7 +5,13 @@ import type {
   FoundDevice,
   Room,
 } from "@meetsanctum/app-sdk";
-import { Button, Input, Problem, SegmentedControl } from "@meetsanctum/ui-sdk";
+import {
+  Button,
+  Input,
+  Problem,
+  SegmentedControl,
+  type LiveFeed,
+} from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import {
   useEffect,
@@ -42,7 +48,10 @@ import { useFoundAdding } from "./found-adding";
 // Escape close it, and where its app is asking, only once the core says
 // adding stopped, so a pairing never ends half done. Once it's in, what is
 // shown is saved as it changes, and Done, × and Escape wait for the name
-// to save before closing.
+// to save before closing. Where adding ends between presses, as its app
+// stopped or restarted, the core says so at once: the step on show goes,
+// the problem is announced, and focus moves to the dialog, so a key pressed
+// for the step doesn't land on what replaces it.
 
 export type AddFoundWork = {
   rooms: readonly Room[];
@@ -63,6 +72,8 @@ export type AddFoundWork = {
   onAddRoom: (name: string) => Promise<Room>;
   // Opens an app's page in Settings, where it says why it isn't running.
   onOpenApp?: (appId: string) => void;
+  // Where the core says adding ended between presses, as its app stopped.
+  live?: LiveFeed;
 };
 
 export function AddFoundDialog(props: {
@@ -101,11 +112,16 @@ function AddFlow(props: {
   const [namingRoom, setNamingRoom] = useState(false);
   const nameInput = useRef<HTMLInputElement>(null);
   const nameSave = useRef<Promise<boolean> | null>(null);
-  const adding = useFoundAdding(found, appName, (device) => {
-    setAddedId(device.id);
-    setJustAdded(device);
-    work.onAdded(device);
-  });
+  const adding = useFoundAdding(
+    found,
+    appName,
+    (device) => {
+      setAddedId(device.id);
+      setJustAdded(device);
+      work.onAdded(device);
+    },
+    work.live,
+  );
   const { asking, doing, failure } = adding;
   const device = addedId
     ? (work.devices.find((each) => each.id === addedId) ?? justAdded)
@@ -169,6 +185,19 @@ function AddFlow(props: {
         ? help
         : "This takes a few seconds.";
   const stillStopped = failure?.driverStopped && app && app.state !== "running";
+  // Its app's run ended: whether it's back says what to do, and the title
+  // already says adding didn't happen.
+  const stoppedWords =
+    failure?.driverStopped && app
+      ? stillStopped
+        ? `${appName} stopped.`
+        : `${appName} restarted.`
+      : null;
+  const content = useRef<HTMLDivElement>(null);
+  const outside = failure?.outside === true;
+  useEffect(() => {
+    if (outside) content.current?.focus();
+  }, [outside]);
   const notRunning = failure?.notRunning || stillStopped;
   const retry = notRunning ? null : failure?.retry;
   const opensApp =
@@ -236,8 +265,9 @@ function AddFlow(props: {
             busy: doing !== null,
           };
 
-  const content = (
+  const dialog = (
     <DialogContent
+      ref={content}
       showCloseButton={!!device}
       aria-describedby={`${ids}-step ${ids}-description`}
       onEscapeKeyDown={(event) => {
@@ -314,9 +344,7 @@ function AddFlow(props: {
                 : `Couldn't add ${found.name}`
             }
           >
-            {stillStopped
-              ? `${appName} stopped, so adding stopped.`
-              : failure.reason}
+            {stoppedWords ?? failure.reason}
           </Problem>
         )}
         <DialogFooter>
@@ -354,7 +382,7 @@ function AddFlow(props: {
         if (!open) void close();
       }}
     >
-      {content}
+      {dialog}
     </Dialog>
   );
 }

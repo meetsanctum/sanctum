@@ -44,7 +44,7 @@ devices you haven't added to Home.
 **Settings → Devices** lists categories with added devices or devices found
 on your network, in the same order, with **Unknown Devices** last. Each row
 counts its devices, after how many need attention, how many have an update
-and how many were found. Choosing one opens a page with only its devices,
+and how many were found that can be added. Choosing one opens a page with only its devices,
 where you rename them, move them to another room, update and remove them.
 **Add devices** is on both pages.
 
@@ -52,9 +52,12 @@ Under a category's devices, **Found on Your Network** lists the devices of
 that kind your apps found and you haven't added. Press **Add** beside one:
 a dialog asks what its app needs, such as a key or the codes a TV shows,
 adds it, then lets you name it and choose its room. If its app isn't
-running, the dialog says so and **Open** with the app's name takes you to
-that app's page in Settings, which says why. A device whose app doesn't
-say what it is waits under **Unknown Devices** until you add it.
+running, or stops or restarts while the dialog is open, the dialog says so
+at once. **Open** with the app's name takes you to that app's page in
+Settings, which says why, and **Add again** starts over once the app is
+back. A device its app can't add, such as a HomePod, shows **Not
+supported** in place of **Add**. A device whose app doesn't say what it is
+waits under **Unknown Devices** until you add it.
 
 There a device is in one category, the one for its
 [type](/devices/types/). A motion sensor that measures the light level

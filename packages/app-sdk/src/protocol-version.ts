@@ -60,6 +60,8 @@
 // 30 takes away ctx.speech.setLanguage: the home's language is set in
 // Settings, Household, and Hearing says the language smart speakers use
 // (speechLanguage).
-export const protocolVersion = 30;
+// 31 lets a driver list a found device it can't add, with the refusal adding
+// it meets (a found device's refusal), which a core before would refuse.
+export const protocolVersion = 31;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;

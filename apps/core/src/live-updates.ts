@@ -5,6 +5,7 @@ import type {
   DashboardInfo,
   LiveActivity,
   LiveApp,
+  LiveAttemptEnded,
   LiveAppRemoved,
   LiveDashboards,
   LiveDevice,
@@ -16,6 +17,7 @@ import type {
   LivePress,
   LiveSettings,
   LiveSystem,
+  AttemptEnd,
   HardwareOffer,
   Hearing,
   LiveHearing,
@@ -154,6 +156,17 @@ export function createLiveUpdates(
       connections.publish((principal): LivePairing | undefined =>
         admitted(principal, pairingRules.read)
           ? { type: "pairing", pairing }
+          : undefined,
+      );
+    },
+
+    // An attempt to add or repair a device ended: only to the client whose
+    // attempt it is, as no other knows its id.
+    attemptEnded(ended: { client: string; attempt: string; end: AttemptEnd }) {
+      connections.publish((principal): LiveAttemptEnded | undefined =>
+        principal.client.id === ended.client &&
+        admitted(principal, pairingRules.read)
+          ? { type: "attempt.ended", attempt: ended.attempt, ended: ended.end }
           : undefined,
       );
     },

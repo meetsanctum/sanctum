@@ -297,8 +297,14 @@ export async function createModules(
     now,
   });
   // Adding and repairing that ask once started: the attempts open while the
-  // person reads a code off the device.
-  const asking = createAsking({ turns: devices.turns, answersTo, now });
+  // person reads a code off the device. Each that ends is told to its
+  // client's screen.
+  const asking = createAsking({
+    turns: devices.turns,
+    answersTo,
+    onEnded: (ended) => live.attemptEnded(ended),
+    now,
+  });
   // Repair can be requested while the installed driver is coming back.
   const laterOf = (driver: string, problem?: string) => {
     const declared =
@@ -556,8 +562,9 @@ export async function createModules(
       if (app.state === "running") workflows.forApps.added(app.id);
       if (app.id === assistantAppId) assistantChanged();
       // A driver that starts or stops lets devices join, or lists what it
-      // found, or no longer does.
+      // found, or no longer does, and what its last run was asking ends.
       pairing.refresh();
+      asking.runsChanged();
     },
     net: createNet(options.fetch ?? publicInternet()),
     log,

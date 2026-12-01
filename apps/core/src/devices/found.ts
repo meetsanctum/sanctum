@@ -35,6 +35,8 @@ import type { Hold } from "./turns.js";
 // comes back only as one the question declares. Adding may ask once it has
 // started, of the questions the driver declares for it (asking.ts): each
 // answer then comes in a request of its own, naming the client's attempt.
+// A device the driver lists with the refusal adding it meets is shown as
+// found, and adding it is refused here without a call to the driver.
 
 // Every client adds devices, shared ones too, as it lets them join; removing
 // one undoes it.
@@ -177,6 +179,14 @@ export function createFound(options: {
             `${driver} asks something of ${each.key} it doesn't declare`,
           );
         }
+        if (
+          each.refusal !== null &&
+          !Object.hasOwn(lister.refusals, each.refusal)
+        ) {
+          throw new Error(
+            `${driver} lists ${each.key} with a refusal it doesn't declare`,
+          );
+        }
         return {
           driver,
           key: each.key,
@@ -187,6 +197,7 @@ export function createFound(options: {
           later: [...lister.later],
           help: lister.help,
           refusals: lister.refusals,
+          refusal: each.refusal,
         };
       });
       lists.set(driver, { run: lister.run, found });
@@ -223,6 +234,10 @@ export function createFound(options: {
         const device = had ? devices.get(had) : null;
         if (device) return { added: device };
         const found = listed(driver, key);
+        if (found.refusal !== null) {
+          log(found, "refused", who, found.refusal);
+          return { refused: { refusal: found.refusal } };
+        }
         const answers = answersTo(found.asks, request.answers ?? {});
         if (!answers) {
           log(found, "refused", who, "invalid_request");

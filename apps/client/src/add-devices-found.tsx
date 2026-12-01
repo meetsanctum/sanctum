@@ -1,5 +1,5 @@
 import type { DeviceInfo, FoundDevice } from "@meetsanctum/app-sdk";
-import { Button, Problem } from "@meetsanctum/ui-sdk";
+import { Button, Problem, type LiveFeed } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import { useEffect, useId, useRef, type FormEvent } from "react";
 
@@ -15,18 +15,22 @@ import {
 import { AskingFields, isComplete } from "./device-asking";
 import { QuestionField } from "./device-questions";
 import { useFoundAdding } from "./found-adding";
+import { canAdd } from "./found-devices";
 
 // Add devices' page of what drivers found, as on the home's network: a card
 // for each, with Add, which asks in place what its driver needs, such as its
 // key, a refused answer saying why under its field. A device added here
-// stays, green, to be named and placed. While nothing is found, it says what
-// to check; once something is, the overlay's footer asks after the rest.
+// stays, green, to be named and placed. One its app can't add says Not
+// supported in Add's place. While nothing is found, it says what to check;
+// once something is, the overlay's footer asks after the rest.
 
 export const foundKey = (found: { driver: string; key: string }) =>
   `${found.driver}\u0000${found.key}`;
 
 export function FoundPage(props: {
   shown: readonly FoundDevice[];
+  // Where an attempt that ends outside a card's requests is told.
+  live?: LiveFeed;
   added: Record<string, DeviceInfo>;
   devices: readonly DeviceInfo[];
   appName: (id: string) => string | null;
@@ -68,10 +72,13 @@ export function FoundPage(props: {
                   work={props.work}
                 />
               </DeviceCard>
+            ) : !canAdd(each) ? (
+              <CantAddCard key={key} found={each} index={index} />
             ) : (
               <FoundCard
                 key={key}
                 found={each}
+                live={props.live}
                 index={index}
                 appName={props.appName(each.driver)}
                 onWorkingChange={(isWorking) =>
@@ -96,6 +103,7 @@ export function FoundPage(props: {
 // closes.
 function FoundCard(props: {
   found: FoundDevice;
+  live?: LiveFeed;
   index: number;
   appName: string | null;
   onWorkingChange: (isWorking: boolean) => void;
@@ -119,7 +127,7 @@ function FoundCard(props: {
     add,
     submit: send,
     cancel,
-  } = useFoundAdding(found, props.appName, props.onAdded);
+  } = useFoundAdding(found, props.appName, props.onAdded, props.live);
   const onWorkingChange = useRef(props.onWorkingChange);
   onWorkingChange.current = props.onWorkingChange;
   useEffect(() => {
@@ -232,6 +240,33 @@ function FoundCard(props: {
           {failure.reason}
         </Problem>
       )}
+    </DeviceCard>
+  );
+}
+
+// A device its app found but can't add: its card says so where Add would
+// be, dimmed but readable, and a screen reader hears its app's reason.
+function CantAddCard(props: { found: FoundDevice; index: number }) {
+  const { found } = props;
+  const why = found.refusal ? found.refusals[found.refusal] : undefined;
+  return (
+    <DeviceCard index={props.index}>
+      <CardRound>
+        <TypeIcon type={found.type} />
+      </CardRound>
+      <span className="mt-3.5 text-[15.5px] font-semibold">{found.name}</span>
+      {found.description && <CardLine>{found.description}</CardLine>}
+      <CardFoot>
+        <Button
+          type="button"
+          variant="unavailable"
+          className="w-full"
+          aria-disabled="true"
+          aria-label={`${found.name}: ${why ?? "not supported"}`}
+        >
+          Not supported
+        </Button>
+      </CardFoot>
     </DeviceCard>
   );
 }

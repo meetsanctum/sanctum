@@ -31,6 +31,7 @@ import { productName } from "./brand";
 import { CoreError, coreJson } from "./core-fetch";
 import { problemReason, updateDevice } from "./device-parts";
 import { EditDevice, type Editing } from "./edit-device";
+import { canAdd } from "./found-devices";
 import type { InstalledAppsStatus } from "./installed-apps";
 import { Overlay } from "./overlay";
 import { useOverlayHost } from "./overlay-host";
@@ -441,8 +442,10 @@ export function AddDevices(props: {
   const drivers = pairing?.drivers ?? props.adding?.drivers ?? [];
   const finders = pairing?.finders ?? props.adding?.finders ?? [];
   const ways: Way[] = [];
+  // What can be added is counted; one its app can't add is only shown.
+  const addable = shown.filter(canAdd).length;
   if (finders.length > 0 || shown.length > 0) {
-    ways.push({ kind: "found", count: shown.length });
+    ways.push({ kind: "found", count: addable, listed: shown.length });
   }
   for (const driver of drivers) {
     ways.push({
@@ -582,9 +585,11 @@ export function AddDevices(props: {
       title={title}
       subtitle={
         page.kind === "found"
-          ? shown.length > 0
-            ? `${shown.length} found`
-            : "None found"
+          ? addable > 0
+            ? `${addable} found`
+            : shown.length > 0
+              ? undefined
+              : "None found"
           : undefined
       }
       footer={
@@ -634,6 +639,7 @@ export function AddDevices(props: {
             >
               <FoundPage
                 shown={shown}
+                live={props.live}
                 added={added}
                 devices={props.devices}
                 appName={appName}

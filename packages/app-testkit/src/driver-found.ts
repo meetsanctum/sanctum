@@ -28,6 +28,14 @@ export function createDriverFound(
       if (asks.length !== each.asks.length) {
         refuse(new Error(`${app.id} asks something adding it doesn't declare`));
       }
+      const refusals = shownRefusals(driver);
+      if (each.refusal !== null && !Object.hasOwn(refusals, each.refusal)) {
+        refuse(
+          new Error(
+            `${app.id} lists ${each.key} with a refusal it doesn't declare`,
+          ),
+        );
+      }
       return {
         driver: app.id,
         key: each.key,
@@ -37,7 +45,8 @@ export function createDriverFound(
         asks,
         later: [...(driver.addLater ?? [])],
         help: driver.addHelp?.trim() || null,
-        refusals: shownRefusals(driver),
+        refusals,
+        refusal: each.refusal,
       };
     });
   };

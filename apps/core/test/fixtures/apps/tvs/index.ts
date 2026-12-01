@@ -166,6 +166,7 @@ export default defineApp({
     },
     addLater: ["firstCode", "secondCode"],
     addHelp: "Pairing takes two codes from the TV, one after the other.",
+    refusals: { tooOld: "This TV is too old to pair." },
     problems: {
       pairingLost: {
         words: "Its pairing was removed",
