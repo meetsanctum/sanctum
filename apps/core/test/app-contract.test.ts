@@ -143,6 +143,7 @@ describe("a check against a manifest's schema", () => {
       $defs: {
         node: {
           type: "object",
+          title: { en: "Node", de: "Knoten" },
           properties: {
             label: { type: "string", default: "unnamed" },
             child: { $ref: "#/$defs/node" },

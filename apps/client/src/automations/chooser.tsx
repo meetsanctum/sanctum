@@ -223,7 +223,7 @@ function sectionsFor(
     const entries: Entry[] = [];
     for (const piece of ofKind) {
       const { device: deviceField, place } = deviceFields(piece);
-      for (const preset of variants(piece)) {
+      for (const [index, preset] of variants(piece).entries()) {
         const base = { ...(preset?.config ?? {}) };
         if (deviceField) {
           const kinds = deviceKindsFor(piece, base);
@@ -252,7 +252,7 @@ function sectionsFor(
                       action: press.action,
                     };
               entries.push({
-                key: `${piece.app}:${piece.id}:${preset?.title}:${device.id}:${press ? `${press.capability}:${press.action}` : ""}`,
+                key: `${piece.app}:${piece.id}:${index}:${device.id}:${press ? `${press.capability}:${press.action}` : ""}`,
                 title: read(piece, preset, each),
                 icon: icon(piece, each),
                 node: node(piece, each),
@@ -262,7 +262,7 @@ function sectionsFor(
         } else if (place) {
           const config = { ...base, [place]: { kind: "room", id: room.id } };
           entries.push({
-            key: `${piece.app}:${piece.id}:${preset?.title}:${room.id}`,
+            key: `${piece.app}:${piece.id}:${index}:${room.id}`,
             title: read(piece, preset, config),
             icon: icon(piece, config),
             node: node(piece, config),
@@ -285,12 +285,12 @@ function sectionsFor(
         : "More");
     const { device } = deviceFields(piece);
     const list = device && !piece.app ? [undefined] : variants(piece);
-    for (const preset of list) {
+    for (const [index, preset] of list.entries()) {
       const config = { ...(preset?.config ?? {}) };
       grouped.set(group, [
         ...(grouped.get(group) ?? []),
         {
-          key: `${piece.app}:${piece.id}:${preset?.title}`,
+          key: `${piece.app}:${piece.id}:${index}`,
           title: preset?.title ?? piece.title,
           ...(preset && piece.presets.length > 1 && { sub: piece.title }),
           icon: icon(piece, config),

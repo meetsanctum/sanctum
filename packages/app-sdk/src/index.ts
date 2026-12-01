@@ -728,8 +728,12 @@ function assertWorkflowPieces(app: AppDefinition) {
     let schema: unknown;
     try {
       schema = z.toJSONSchema(config, { io: "input" });
-    } catch {
-      schema = undefined;
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      throw new Error(
+        `"${piece.id}": its config can't be written as JSON Schema (${message})`,
+        { cause },
+      );
     }
     const problems = [
       ...pieceWordsProblems(piece.words),

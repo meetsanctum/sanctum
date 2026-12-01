@@ -13,6 +13,7 @@ import {
   type ManifestInfo,
   type PieceInfo,
 } from "@meetsanctum/app-sdk";
+import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -252,6 +253,16 @@ describe("an app's words", () => {
     );
   });
 
+  it("keeps English titles valid JSON Schema before localization", () => {
+    const manifest = toStaticManifest(lamp);
+    const ajv = new Ajv2020({ strict: false });
+
+    expect(ajv.compile(manifest.actions[0]!.input)({ level: 2 })).toBe(true);
+    expect(
+      ajv.compile(manifest.provides.triggers[0]!.config)({ colour: "cool" }),
+    ).toBe(true);
+  });
+
   it("stay English for AI agents and in the activity log", async () => {
     const { core, maya } = await lampHome(true);
     const agent = core.auth.clients.createAgent({
@@ -344,6 +355,45 @@ describe("an app's words", () => {
       }),
     ).toThrow(/title needs words in English/);
   });
+
+  it.each([
+    ["triggers", { sentence: null }, "sentence"],
+    ["triggers", { presets: [{ config: {} }] }, "presets"],
+    ["conditions", { card: { name: { de: "Lampe" } } }, "name"],
+    [
+      "steps",
+      { sentence: "Glow at {level}", preview: { level: null } },
+      "preview",
+    ],
+    ["steps", { sentence: { en: "Glow at {level}", de: "Leuchten" } }, "same"],
+  ] as const)(
+    "rejects invalid workflow words in %s",
+    (kind, words, problem) => {
+      const manifest = toStaticManifest(lamp);
+      const piece = manifest.provides[kind][0] ?? manifest.provides.steps[0]!;
+      const providesWith = (entry: unknown) => ({
+        ...manifest.provides,
+        [kind]: [entry],
+      });
+      const { words: _, ...withoutWords } = piece;
+
+      expect(() =>
+        checkManifest({ ...manifest, provides: providesWith(withoutWords) }),
+      ).not.toThrow();
+      expect(() =>
+        checkManifest({
+          ...manifest,
+          provides: providesWith({ ...piece, words: null }),
+        }),
+      ).not.toThrow();
+      expect(() =>
+        checkManifest({
+          ...manifest,
+          provides: providesWith({ ...piece, words }),
+        }),
+      ).toThrow(new RegExp(problem));
+    },
+  );
 
   it("checks display words before a package can be used", () => {
     const manifest = toStaticManifest(lamp);

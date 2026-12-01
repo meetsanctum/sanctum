@@ -9,11 +9,13 @@ import { isLocalized, picked, type Localized } from "./localized.js";
 // reads a schema gets one: Ajv and AI agents English, a client its own.
 
 /**
- * A config field's title for .meta(), in each language the app has it in:
- * zod types a schema's title as one string.
+ * A config field's title for .meta(), with translations beside its JSON
+ * Schema title.
  */
 export function fieldTitle(title: Localized): z.GlobalMeta {
-  return { title } as z.GlobalMeta;
+  return typeof title === "string"
+    ? { title }
+    : { title: title.en, titleTranslations: title };
 }
 
 // The keywords whose value is a schema, a list of schemas or a map of them,
@@ -30,96 +32,113 @@ const oneSchema = [
   "unevaluatedProperties",
   "unevaluatedItems",
   "additionalItems",
-];
-const listOfSchemas = ["prefixItems", "allOf", "anyOf", "oneOf"];
+  "contentSchema",
+] as const;
+const listOfSchemas = ["prefixItems", "allOf", "anyOf", "oneOf"] as const;
 const mapOfSchemas = [
   "properties",
   "patternProperties",
   "$defs",
   "definitions",
   "dependentSchemas",
-];
+] as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 type Visit = (schema: Record<string, unknown>, path: string) => void;
 
-// Each schema inside a schema, itself first, with where it is.
-function eachSchema(schema: unknown, visit: Visit, path = "") {
-  if (!isRecord(schema)) return;
-  visit(schema, path);
-  for (const key of oneSchema) {
-    eachSchema(schema[key], visit, `${path}/${key}`);
-  }
-  for (const key of listOfSchemas) {
-    const list = schema[key];
-    if (Array.isArray(list)) {
-      list.forEach((each, index) =>
-        eachSchema(each, visit, `${path}/${key}/${index}`),
-      );
-    }
-  }
-  for (const key of mapOfSchemas) {
-    const map = schema[key];
-    if (isRecord(map)) {
-      for (const [name, each] of Object.entries(map)) {
-        eachSchema(each, visit, `${path}/${key}/${name}`);
-      }
-    }
-  }
-}
-
-// A copy of a schema with its words changed, everything else as it was.
-function mapSchema(
+// Visit just the schema keywords, leaving values such as defaults alone.
+function walkSchemas(
   schema: unknown,
-  change: (words: unknown) => unknown,
+  visit: Visit,
+  copy: boolean,
+  path = "",
 ): unknown {
   if (!isRecord(schema)) return schema;
-  const copy: Record<string, unknown> = { ...schema };
-  if ("title" in copy) copy.title = change(copy.title);
-  if (isRecord(copy.labels)) {
-    copy.labels = Object.fromEntries(
-      Object.entries(copy.labels).map(([value, label]) => [
-        value,
-        change(label),
-      ]),
-    );
-  }
+  const node = copy ? { ...schema } : schema;
+  visit(node, path);
+  const walk = (child: unknown, at: string) =>
+    walkSchemas(child, visit, copy, `${path}/${at}`);
+  const walkList = (children: unknown[], key: string) =>
+    children.map((child, index) => walk(child, `${key}/${index}`));
   for (const key of oneSchema) {
-    if (key in copy) copy[key] = mapSchema(copy[key], change);
+    const child = node[key];
+    if (child === undefined) continue;
+    const next = walk(child, key);
+    if (copy) node[key] = next;
   }
   for (const key of listOfSchemas) {
-    const list = copy[key];
+    const list = node[key];
     if (Array.isArray(list)) {
-      copy[key] = list.map((each) => mapSchema(each, change));
+      const children = walkList(list, key);
+      if (copy) node[key] = children;
     }
   }
   for (const key of mapOfSchemas) {
-    const map = copy[key];
+    const map = node[key];
     if (isRecord(map)) {
-      copy[key] = Object.fromEntries(
-        Object.entries(map).map(([name, each]) => [
-          name,
-          mapSchema(each, change),
-        ]),
+      const children = Object.entries(map).map(
+        ([name, each]) => [name, walk(each, `${key}/${name}`)] as const,
       );
+      if (copy) node[key] = Object.fromEntries(children);
     }
   }
-  return copy;
+  return node;
 }
 
 // Words of any length: a schema's own checks judge its text, not this.
 const isWords = (value: unknown) => isLocalized(value, () => true);
+type PickedText<Text> = Text extends Localized ? string : Text;
+type PickedLabels<Labels> = {
+  [Value in keyof Labels]: PickedText<Labels[Value]>;
+};
+type PickedChildren<Children> = {
+  [Key in keyof Children]: PickedSchema<Children[Key]>;
+};
+type PickedSchema<Schema> = Schema extends object
+  ? {
+      [
+        Key in keyof Schema as Key extends "titleTranslations" ? never : Key
+      ]: Key extends "title"
+        ? PickedText<Schema[Key]>
+        : Key extends "labels"
+          ? PickedLabels<Schema[Key]>
+          : Key extends (typeof oneSchema)[number]
+            ? PickedSchema<Schema[Key]>
+            : Key extends (typeof listOfSchemas | typeof mapOfSchemas)[number]
+              ? PickedChildren<Schema[Key]>
+              : Schema[Key];
+    }
+  : Schema;
 
 /** A JSON Schema with its titles and choices' labels in one language. */
 export function pickSchemaWords<Schema>(
   schema: Schema,
   language: Language,
-): Schema {
-  return mapSchema(schema, (words) =>
-    isWords(words) ? picked(words as Localized, language) : words,
-  ) as Schema;
+): PickedSchema<Schema> {
+  const pick = (words: unknown) =>
+    isWords(words) ? picked(words, language) : words;
+  return walkSchemas(
+    schema,
+    (node) => {
+      if ("title" in node) {
+        node.title = pick(
+          isWords(node.titleTranslations) ? node.titleTranslations : node.title,
+        );
+      }
+      delete node.titleTranslations;
+      if (isRecord(node.labels)) {
+        node.labels = Object.fromEntries(
+          Object.entries(node.labels).map(([value, label]) => [
+            value,
+            pick(label),
+          ]),
+        );
+      }
+    },
+    true,
+  ) as PickedSchema<Schema>;
 }
 
 /**
@@ -128,16 +147,28 @@ export function pickSchemaWords<Schema>(
  */
 export function schemaWordsProblems(schema: unknown): string[] {
   const problems: string[] = [];
-  eachSchema(schema, (each, path) => {
-    if ("title" in each && !isWords(each.title)) {
-      problems.push(`${path || "/"}: its title needs words in English`);
-    }
-    if ("labels" in each) {
-      const labels = each.labels;
-      if (!isRecord(labels) || !Object.values(labels).every(isWords)) {
-        problems.push(`${path || "/"}: each choice's label needs English`);
+  walkSchemas(
+    schema,
+    (each, path) => {
+      if ("title" in each && !isWords(each.title)) {
+        problems.push(`${path || "/"}: its title needs words in English`);
       }
-    }
-  });
+      if (
+        "titleTranslations" in each &&
+        (typeof each.title !== "string" || !isWords(each.titleTranslations))
+      ) {
+        problems.push(
+          `${path || "/"}: its title translations need words in English`,
+        );
+      }
+      if ("labels" in each) {
+        const labels = each.labels;
+        if (!isRecord(labels) || !Object.values(labels).every(isWords)) {
+          problems.push(`${path || "/"}: each choice's label needs English`);
+        }
+      }
+    },
+    false,
+  );
   return problems;
 }

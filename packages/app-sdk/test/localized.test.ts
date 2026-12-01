@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 
 import {
@@ -60,6 +60,11 @@ const litUp = defineTrigger({
       {
         title: { en: "A lamp lights up warm", de: "Eine Lampe geht warm an" },
         config: { colour: "warm" },
+        sentence: { en: "Warm light comes on", de: "Warmes Licht geht an" },
+        card: {
+          name: { en: "Warm light", de: "Warmes Licht" },
+          specifics: { en: "Lights up {colour}", de: "Leuchtet {colour}" },
+        },
       },
     ],
     preview: { colour: { en: "cool", de: "kühl" } },
@@ -221,7 +226,8 @@ describe("words in several languages", () => {
     expect(manifest.provides.triggers[0]?.config).toMatchObject({
       properties: {
         colour: {
-          title: { en: "Colour", de: "Farbe" },
+          title: "Colour",
+          titleTranslations: { en: "Colour", de: "Farbe" },
           labels: { cool: { en: "cool", de: "kühl" } },
         },
       },
@@ -236,7 +242,12 @@ describe("words in several languages", () => {
       sentence: "Eine Lampe geht {colour} an",
       card: { name: "Lampe", specifics: "{colour}" },
       presets: [
-        { title: "Eine Lampe geht warm an", config: { colour: "warm" } },
+        {
+          title: "Eine Lampe geht warm an",
+          config: { colour: "warm" },
+          sentence: "Warmes Licht geht an",
+          card: { name: "Warmes Licht", specifics: "Leuchtet {colour}" },
+        },
       ],
       preview: { colour: "kühl" },
     });
@@ -255,23 +266,40 @@ describe("words in several languages", () => {
           anyOf: [{ type: "string", title: { en: "Tone", de: "Ton" } }],
         },
       },
-      $defs: { en: { type: "string" } },
+      $defs: {
+        en: { type: "string", ...fieldTitle({ en: "Text", de: "Zeichen" }) },
+      },
+      contentSchema: { title: { en: "Content", de: "Inhalt" } },
+      labels: { a: { en: "First", de: "Erste" } },
       default: { title: { en: "kept" } },
     };
-    expect(pickSchemaWords(schema, "de")).toEqual({
+    const german = pickSchemaWords(schema, "de");
+    expectTypeOf(german.title).toEqualTypeOf<string>();
+    expectTypeOf(german.properties.title.title).toEqualTypeOf<string>();
+    expectTypeOf(german.labels.a).toEqualTypeOf<string>();
+    expectTypeOf(german.default).toEqualTypeOf<typeof schema.default>();
+    expect(german).toEqual({
       ...schema,
       title: "Notiz",
       properties: {
         title: { type: "string", title: "Titel" },
         tone: { anyOf: [{ type: "string", title: "Ton" }] },
       },
+      $defs: { en: { type: "string", title: "Zeichen" } },
+      contentSchema: { title: "Inhalt" },
+      labels: { a: "Erste" },
     });
     expect(schemaWordsProblems(schema)).toEqual([]);
     expect(
       schemaWordsProblems({
         properties: { tone: { title: { de: "Ton" }, labels: { a: 1 } } },
+        contentSchema: {
+          title: "Content",
+          titleTranslations: { de: "Inhalt" },
+        },
       }),
     ).toEqual([
+      "/contentSchema: its title translations need words in English",
       "/properties/tone: its title needs words in English",
       "/properties/tone: each choice's label needs English",
     ]);
@@ -307,6 +335,18 @@ describe("words in several languages", () => {
         }),
       ),
     ).toThrow(/title needs words in English/);
+  });
+
+  it("names the workflow step when its input cannot be written as JSON Schema", () => {
+    const step = defineAction({
+      ...glow,
+      input: z.object({ at: z.date() }),
+      run: async () => ({}),
+    });
+
+    expect(() =>
+      defineApp(lamp({ actions: [step], provides: { steps: [step] } })),
+    ).toThrow(/"lamp\.glow".*JSON Schema.*Date/);
   });
 
   it("name a room section's sample tiles", () => {

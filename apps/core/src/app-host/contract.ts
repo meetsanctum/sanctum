@@ -7,11 +7,13 @@ import {
   lanRanges,
   appManifestSchema,
   assistantAppId,
+  capabilityKinds,
   notUnderstoodIssues,
   sentenceIssues,
   assistantOfferOf,
   deviceActionActivitySchema,
   isLocalized,
+  pieceWordsProblems,
   pickSchemaWords,
   roomSectionKinds,
   schemaWordsProblems,
@@ -595,6 +597,39 @@ const schema = z.looseObject({}).superRefine((each, ctx) => {
 });
 // Words in each language an app has them in, English at least.
 const words = z.custom<Localized>((value) => isLocalized(value, () => true));
+const pieceText = z.custom<Localized>((value) => isLocalized(value));
+const pieceCard = z.looseObject({
+  name: pieceText,
+  specifics: pieceText.optional(),
+});
+const pieceWords = z
+  .looseObject({
+    icon: z.string().optional(),
+    sentence: pieceText.optional(),
+    card: pieceCard.optional(),
+    presets: z
+      .array(
+        z.looseObject({
+          title: pieceText,
+          sentence: pieceText.optional(),
+          card: pieceCard.optional(),
+          icon: z.string().optional(),
+          deviceKind: z.enum(capabilityKinds).optional(),
+          config: z.record(z.string(), z.unknown()),
+        }),
+      )
+      .optional(),
+    preview: z.record(z.string(), pieceText).optional(),
+  })
+  .superRefine((each, ctx) => {
+    for (const message of pieceWordsProblems(each)) {
+      ctx.addIssue({ code: "custom", message });
+    }
+  });
+const workflowPiece = named.extend({
+  needs: z.array(z.string()),
+  words: pieceWords.nullish(),
+});
 export const manifestPermissions = z.array(
   named.extend({ reason: words, asked: words.nullish() }),
 );
@@ -659,15 +694,14 @@ const manifestShape = z.looseObject({
     ),
     devicePages: z.array(named.extend({ title: words })),
     triggers: z.array(
-      named.extend({
+      workflowPiece.extend({
         title: words,
         event: z.string(),
         config: schema,
-        needs: z.array(z.string()),
       }),
     ),
-    conditions: z.array(named.extend({ needs: z.array(z.string()) })),
-    steps: z.array(named.extend({ needs: z.array(z.string()) })),
+    conditions: z.array(workflowPiece),
+    steps: z.array(workflowPiece),
   }),
 });
 
