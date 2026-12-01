@@ -287,6 +287,7 @@ void app.whenReady().then(async () => {
         : 0,
     ),
   );
+  handle(channels.drawn, () => shown.drawn());
   handle(channels.sidebar, (state: SidebarState) => {
     const next = state === "shown" || state === "hidden" ? state : null;
     if (next !== sidebar) {

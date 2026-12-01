@@ -4,7 +4,6 @@ import {
   pairingConfirmation,
   pairingOpaque,
   pairingProtocol,
-  pairingQrText,
   type HostView,
 } from "@meetsanctum/auth-protocol";
 import * as opaque from "@serenity-kit/opaque";
@@ -228,7 +227,7 @@ async function approve(
 }
 
 describe("a shared device's pairing screen", () => {
-  it("shows its code and QR code, asking the chosen host without a token", async () => {
+  it("shows its code and the steps to type it, asking the chosen host without a token", async () => {
     let finishRequest!: () => void;
     const ready = new Promise<void>((resolve) => {
       finishRequest = resolve;
@@ -267,13 +266,16 @@ describe("a shared device's pairing screen", () => {
       ["input-otp-separator", []],
       ["input-otp-group", [...second!]],
     ]);
-    expect(
-      container.querySelector("svg[aria-label='Pairing QR code']"),
-    ).not.toBeNull();
     expect(container.textContent).toContain("Waiting for approval");
-    expect(container.textContent).toContain(
-      "On a device that’s already connected to Maya's home, open Settings → Linked Devices.",
-    );
+    expect(
+      [...container.querySelectorAll("ol > li")].map((step) =>
+        step.textContent?.replace(/^\d/, ""),
+      ),
+    ).toEqual([
+      "On another device in your home, open Settings → Linked Devices.",
+      "Choose Add a shared device.",
+      "Type this code, then approve this device.",
+    ]);
     expect(requests).toEqual([
       expect.objectContaining({
         at: host.url,
@@ -439,7 +441,7 @@ describe("a shared device's pairing screen", () => {
     expect(onPaired).not.toHaveBeenCalled();
   });
 
-  it("binds the pin of the certificate it sees, and keeps the pin out of its QR code", async () => {
+  it("binds the pin of the certificate it sees", async () => {
     const checked: (string | null)[] = [];
     vi.spyOn(getShell(), "trust", "get").mockReturnValue({
       check: async (hostId) => void checked.push(hostId),
@@ -447,22 +449,13 @@ describe("a shared device's pairing screen", () => {
       failure: async () => null,
       resumed: async () => null,
     });
-    const qr = await import("../src/qr-code");
-    const text = vi.spyOn(qr, "QrCode");
     const onPaired = await render(vi.fn(), {
       ...host,
       url: "https://192.168.7.222:4100",
     });
 
     expect(checked).toEqual([host.id]);
-    const [, first, second] = shownCode()!;
-    expect(text.mock.calls.at(-1)?.[0].text).toBe(
-      pairingQrText({
-        hostId: host.id,
-        homeId: host.homeId!,
-        code: `${first}${second}`,
-      }),
-    );
+    expect(shownCode()).not.toBeNull();
     expect(container.textContent).not.toContain("certificate");
 
     await typeCode();
@@ -647,9 +640,6 @@ describe("a shared device's pairing screen", () => {
         ),
       ].map((slot) => slot.textContent),
     ).toEqual(Array.from({ length: 8 }, () => ""));
-    expect(
-      container.querySelector("svg[aria-label='Pairing QR code']"),
-    ).toBeNull();
     expect(problemLines(container.querySelector('[role="alert"]'))).toEqual([
       "This device has no code yet",
       "Sanctum didn't answer. Check that this device is on your home Wi-Fi. It keeps trying.",

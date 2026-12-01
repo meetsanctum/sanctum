@@ -102,6 +102,8 @@ export type Shell = {
     // Null on the screens before the home, which have no sidebar.
     setSidebar(state: "shown" | "hidden" | null): Promise<void>;
     onToggleSidebar(listener: () => void): () => void;
+    // The page has drawn its first screen: the window shows then.
+    drawn(): Promise<void>;
   } | null;
 };
 

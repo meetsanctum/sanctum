@@ -64,6 +64,7 @@ function nativeSidebar() {
   const nativeWindow = {
     setControls: vi.fn(async () => {}),
     setSidebar: vi.fn(async () => {}),
+    drawn: vi.fn(async () => {}),
     onToggleSidebar(listener: () => void) {
       toggle = listener;
       return () => {};

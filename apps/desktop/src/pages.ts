@@ -62,7 +62,16 @@ type Page = {
   decisions: Map<string, CertificateDecision>;
   // The frames the client named for apps' pages (frames.ts).
   frames: FrameList;
+  // The client has drawn its first screen.
+  drawn: () => void;
 };
+
+// A page's window shows once the client says it has drawn its first screen.
+// Its first paint is the bare page in the mode's background, before the
+// client knows which screen it shows, which flashed White between two
+// screens over Graphite when trust moved the page to a fresh session. A
+// client that never says so is shown this long after its first paint.
+const drawnWait = 1000;
 
 type CertificateDecision = {
   notBefore: number;
@@ -222,6 +231,10 @@ export function createPages(options: {
     return own;
   }
 
+  // Every page whose window is open, the one shown and those that replace
+  // it, which show once drawn.
+  const opened = new Set<Page>();
+
   function open(bounds?: Electron.Rectangle) {
     const page = {
       decided: false,
@@ -283,8 +296,37 @@ export function createPages(options: {
     page.window.webContents.on("will-redirect", (event) => {
       if (!event.isMainFrame) event.preventDefault();
     });
+    let isPainted = false;
+    let isDrawn = false;
+    let isShown = false;
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    // It takes the place of the window shown, and of any between that a
+    // change of trust retired before they were shown, which never show.
+    const show = () => {
+      clearTimeout(wait);
+      if (isShown || page.isRetired) return;
+      isShown = true;
+      const others = [...opened].filter((other) => other !== page);
+      page.window.show();
+      if (others.some((other) => other.window.isFocused())) {
+        page.window.focus();
+      }
+      for (const other of others) other.window.destroy();
+    };
+    page.drawn = () => {
+      isDrawn = true;
+      if (isPainted) show();
+    };
+    page.window.once("ready-to-show", () => {
+      isPainted = true;
+      if (isDrawn) show();
+      else wait = setTimeout(show, drawnWait);
+    });
+    opened.add(page);
     void page.window.loadURL(`${clientOrigin}/`);
     page.window.on("closed", () => {
+      clearTimeout(wait);
+      opened.delete(page);
       page.lights?.stop();
       if (current === page) current = undefined;
     });
@@ -304,19 +346,12 @@ export function createPages(options: {
     await old.session.closeAllConnections();
     if (current !== old) return;
     resume = next;
-    const page = open(old.window.getBounds());
-    current = page;
-    page.window.once("ready-to-show", () => {
-      page.window.show();
-      if (old.window.isFocused()) page.window.focus();
-      old.window.destroy();
-    });
+    current = open(old.window.getBounds());
   }
 
   return {
     open() {
       current = open();
-      current.window.once("ready-to-show", () => current?.window.show());
     },
 
     hasWindow: () => current !== undefined,
@@ -336,6 +371,11 @@ export function createPages(options: {
       const view = resume;
       resume = null;
       return view;
+    },
+
+    // The current page has drawn its first screen.
+    drawn() {
+      current?.drawn();
     },
 
     // The traffic lights go with the client's sidebar, sliding `by` px with

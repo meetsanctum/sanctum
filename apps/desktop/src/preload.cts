@@ -81,6 +81,7 @@ function exposeShell() {
           ipcRenderer.off("window:toggle-sidebar", toggle);
         };
       },
+      drawn: () => ipcRenderer.invoke("window:drawn"),
     },
   });
 }

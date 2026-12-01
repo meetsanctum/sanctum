@@ -109,7 +109,6 @@ export function SignIn(props: {
   return (
     <Sheet
       title={`Sign in to ${props.host.name}`}
-      subtitle="Your password never leaves this device."
       back={{
         onBack: () => {
           attempt.cancel();
