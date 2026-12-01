@@ -29,8 +29,7 @@ const content =
   "[data-slot=swipe-page-content], [data-slot=swipe-pages-tab-row], [data-slot=scroll-area-scrollbar], [data-slot=overlay-content], [data-slot=overlay-footer]";
 
 // The page on show, whose content's column keeps the overlay open.
-const shownPage =
-  "[data-slot=swipe-page][data-current] [data-slot=swipe-page-content]";
+const shownPage = "[data-slot=swipe-page][data-current]";
 
 // The room either side of a page's content that keeps the overlay open, so
 // a click that just misses a narrow control, such as a volume rocker, does
@@ -133,11 +132,17 @@ export function Overlay(props: {
     )
       return false;
     const page = around.querySelector(shownPage);
-    if (!page) return true;
+    const shown = page?.querySelector("[data-slot=swipe-page-content]");
+    const grid = page?.closest("[data-slot=swipe-pages-grid]");
+    if (!page || !shown || !grid) return true;
     const room = around.getBoundingClientRect();
-    const shown = page.getBoundingClientRect();
-    const start = shown.left - besideContent;
-    const end = shown.right + besideContent;
+    const bounds = shown.getBoundingClientRect();
+    // The page and its content slide together. Keep the column where the
+    // page rests in the grid.
+    const slide =
+      page.getBoundingClientRect().left - grid.getBoundingClientRect().left;
+    const start = bounds.left - slide - besideContent;
+    const end = bounds.right - slide + besideContent;
     if (start - room.left < leastToClose || room.right - end < leastToClose)
       return false;
     return x < start || x > end;

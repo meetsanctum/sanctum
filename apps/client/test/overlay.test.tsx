@@ -306,12 +306,18 @@ describe("where a click on the glass closes it", () => {
   };
   const glass = () =>
     container.querySelector<HTMLElement>("[data-slot=overlay-glass]")!;
-  const clickAt = (on: Element, x: number) =>
+  const clickAt = (on: Element, x: number, from = x) =>
     act(async () => {
       const at = { bubbles: true, clientX: x };
-      on.dispatchEvent(new MouseEvent("pointerdown", at));
+      on.dispatchEvent(new MouseEvent("pointerdown", { ...at, clientX: from }));
       on.dispatchEvent(new MouseEvent("pointerup", at));
       on.dispatchEvent(new MouseEvent("click", at));
+    });
+  const openHistory = () =>
+    act(async () => {
+      container
+        .querySelector<HTMLElement>('[role=tab][aria-label="History"]')!
+        .click();
     });
 
   it("keeps it open within 96 px either side of the page's content", async () => {
@@ -330,28 +336,64 @@ describe("where a click on the glass closes it", () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps it open when a press starts inside the column and ends beside it", async () => {
+    layOutOverlay();
+    await showPages();
+    await clickAt(glass(), 515, 517);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("keeps it open anywhere along the row of tabs", async () => {
     layOutOverlay();
     await showPages();
-    const row = container.querySelector("[data-slot=swipe-pages-tab-row]")!;
+    const row = container.querySelector("[role=tablist]")!.parentElement!;
     await clickAt(row, 8);
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("follows the page on show", async () => {
-    layOutOverlay();
+  it("uses the new page's width after switching tabs", async () => {
+    layOutOverlay({
+      content: (element) => (element.textContent === "History" ? 384 : 128),
+    });
     await showPages();
-    const shown = () =>
-      container.querySelector(
-        "[data-slot=swipe-page][data-current] [data-slot=swipe-page-content]",
-      );
-    expect(shown()?.textContent).toBe("Remote");
-    const history = container.querySelector<HTMLElement>(
-      '[role=tab][aria-label="History"]',
-    )!;
-    await act(async () => history.click());
-    expect(shown()?.textContent).toBe("History");
+    await clickAt(glass(), 450);
+    expect(onClose).toHaveBeenCalledOnce();
+
+    onClose.mockClear();
+    await openHistory();
+    await clickAt(glass(), 450);
+    expect(onClose).not.toHaveBeenCalled();
   });
+
+  it("keeps the center protected while the new page slides in", async () => {
+    layOutOverlay({ slide: 200 });
+    await showPages();
+    await openHistory();
+    await clickAt(glass(), 676);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("still closes from the side while the new page slides in", async () => {
+    layOutOverlay({ slide: 600 });
+    await showPages();
+    await openHistory();
+    await clickAt(glass(), 100);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { width: 415, closes: 0 },
+    { width: 416, closes: 2 },
+  ])(
+    "closes $closes times on a $width px overlay at the 48 px cutoff",
+    async ({ width, closes }) => {
+      layOutOverlay({ glass: width });
+      await showPages();
+      await clickAt(glass(), 8);
+      await clickAt(glass(), width - 8);
+      expect(onClose).toHaveBeenCalledTimes(closes);
+    },
+  );
 
   it("leaves closing to Done and Escape where the sides would be too narrow", async () => {
     // A phone's window, with a switch's 144 px button.

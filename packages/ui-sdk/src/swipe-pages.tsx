@@ -362,6 +362,7 @@ export function SwipePages(props: {
             them all by its own. */}
         <div
           ref={cell}
+          data-slot="swipe-pages-grid"
           className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)]"
         >
           {pages.map((each, index) => (
