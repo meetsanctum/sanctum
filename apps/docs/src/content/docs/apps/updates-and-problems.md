@@ -17,7 +17,8 @@ While apps update, Home shows an Apps tile that says how far they've got,
 such as "Updating 2 of 7". It opens System, where Updates lists each app.
 Settings → Apps says what each app is doing, such as "Restarting" or
 "Waiting", and why where it isn't running. Devices whose app is restarting
-or updating say so instead of Offline.
+or updating say so instead of Offline, and so do the app's own tiles, such as
+moods.
 
 If a new version doesn't start and the previous version can still run on
 this Sanctum, the app goes back and restores its saved data. Its settings

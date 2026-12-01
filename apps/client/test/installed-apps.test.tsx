@@ -140,6 +140,11 @@ describe("the home's apps", () => {
     await act(async () => apps.read());
     expect(container.textContent).toBe("Moods off, Zigbee starting");
     expect(apps.installed[1]?.run?.isFirstStart).toBe(true);
+    // It restarts after the update the core is installing its apps from.
+    expect(apps.installed[1]?.run?.update).toEqual({
+      stage: "updating",
+      to: apps.installed[1]?.version,
+    });
 
     vi.mocked(coreJson).mockResolvedValueOnce([zigbee, moods]);
     await act(async () => apps.read());

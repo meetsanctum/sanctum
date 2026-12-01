@@ -4,8 +4,10 @@ import {
   givenUpWords,
   isRebuild,
   isWaitingForUpdateTurn,
+  looksRunning,
   lowerFirst,
   needsWords,
+  stateShort,
   waitingWords,
   whyItStopped,
   wentBackWords,
@@ -143,6 +145,23 @@ export function appStatus(app: AppInfo): AppStatus {
   }
 }
 
+// Down moments ago, or on its way up the first time, which Home doesn't
+// show (app-state.tsx); an update shows at once, as Home's Apps tile does.
+const isQuietlyDown = (app: AppInfo) => looksRunning(app) && !isInUpdate(app);
+
+/**
+ * What its tiles and cards say while it isn't running, as its devices do:
+ * "Restarting" while it's on its way back, waiting in an update included,
+ * else "Not running", "Paused" or "Off"; nothing while it runs.
+ */
+export function appTileWord(app: AppInfo) {
+  if (isQuietlyDown(app)) return null;
+  const status = appStatus(app);
+  return status.tone === "underWay" || isInUpdate(app)
+    ? status.brief
+    : stateShort(app);
+}
+
 /**
  * What each app that isn't running is doing, by its id, which the devices
  * it brings say while they don't answer.
@@ -151,7 +170,7 @@ export function appWordsOf(apps: readonly AppInfo[]) {
   const words = new Map<string, string>();
   for (const app of apps) {
     // One someone turned off leaves its devices offline, as they asked.
-    if (app.state === "off") continue;
+    if (app.state === "off" || isQuietlyDown(app)) continue;
     const status = appStatus(app);
     if (status.tone !== "running") words.set(app.id, status.brief);
   }

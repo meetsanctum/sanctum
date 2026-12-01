@@ -55,19 +55,31 @@ export const isProblem = (reason: AttentionReason) => reason !== "room";
 /** How a reason sorts, the most pressing first. */
 export const rankOf = (reason: AttentionReason) => rank[reason];
 
+// How long a driver that has just started gives its devices to answer before
+// one that doesn't is news: a network's devices come back over some seconds.
+export const answerWithinMs = 60_000;
+
 /**
  * The devices that need attention, the most pressing first, then by name. Being
  * offline isn't news while someone has turned off the app that drives a device,
- * or while that app updates, which Home's Apps tile says.
+ * while that app updates, which Home's Apps tile says, or in the minute after
+ * it starts, while its devices come back.
  */
 export function needingAttention(
   devices: readonly DeviceInfo[],
   rooms: readonly Room[],
   apps: readonly AppInfo[],
+  now = Date.now(),
 ): Attention[] {
+  const justStarted = (app: AppInfo) =>
+    app.state === "running" &&
+    app.run !== undefined &&
+    now - Date.parse(app.run.since) < answerWithinMs;
   const off = new Set(
     apps
-      .filter((app) => app.state === "off" || isInUpdate(app))
+      .filter(
+        (app) => app.state === "off" || isInUpdate(app) || justStarted(app),
+      )
       .map((app) => app.id),
   );
   return devices

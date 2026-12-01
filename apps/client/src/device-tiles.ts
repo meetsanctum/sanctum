@@ -494,7 +494,7 @@ export const sensorReadings = (tiles: readonly Tile[]) =>
  * with each button's press of the last few seconds by its tile's key, and
  * how long motion sensors have been quiet and contact sensors open by
  * `now` on the home clock, which also says which devices on a battery have
- * gone quiet. A device that doesn't answer while its app isn't running says
+ * gone quiet. A device whose app isn't running doesn't answer, and says
  * that app's word from `appWords`.
  */
 export function tilesOf(
@@ -511,7 +511,16 @@ export function tilesOf(
     timeZone: places?.home.timeZone,
     hourCycle: places?.home.hourCycle,
   });
-  return devices.flatMap((device) => {
+  return devices.flatMap((reported) => {
+    // A device whose app isn't running can't answer, whatever it said last,
+    // and the core waits a little before calling it offline, so that a
+    // restart that fixes itself never shows: it's drawn as one that doesn't
+    // answer, with that app's word, as "Restarting", rather than "Offline".
+    const word =
+      reported.leftAt === null ? appWords.get(reported.driver) : undefined;
+    const device: DeviceInfo = word
+      ? { ...reported, availability: "offline" }
+      : reported;
     const roomId =
       device.roomId && rooms.has(device.roomId) ? device.roomId : null;
     const isQuiet = maintenanceOf(device, now) === "quiet";
@@ -570,10 +579,7 @@ export function tilesOf(
     // A device none of whose parts has a tile still has one of its own.
     const all =
       tiles.length > 0 ? tiles : [unknownTile(device, roomId, isQuiet)];
-    // One that doesn't answer while the app that brings it isn't running
-    // says what that app is doing, as "Restarting", rather than "Offline".
-    const word = appWords.get(device.driver);
-    return word && device.leftAt === null
+    return word
       ? all.map((tile) =>
           tile.disabled && tile.status === offline(device)
             ? { ...tile, status: word }

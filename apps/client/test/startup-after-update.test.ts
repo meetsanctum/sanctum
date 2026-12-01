@@ -2,8 +2,12 @@ import type { AppInfo, AppRun, AppState } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
 import { awayWays, awayWords } from "../src/add-devices-choose";
-import { appWordsOf } from "../src/app-status-words";
-import { appsNotRunning, needingAttention } from "../src/attention";
+import { appTileWord, appWordsOf } from "../src/app-status-words";
+import {
+  answerWithinMs,
+  appsNotRunning,
+  needingAttention,
+} from "../src/attention";
 import { appWordOf, tilesOf } from "../src/device-tiles";
 import { lightsStatus } from "../src/lights-card";
 import { device, light, places } from "./device-tiles-fixtures";
@@ -78,6 +82,40 @@ describe("devices while their app restarts", () => {
     expect(lightsStatus(tiles).value).toBe("Restarting");
   });
 
+  it("don't answer before the core calls them offline, and say so", () => {
+    const tiles = tilesOf(
+      [
+        device(
+          "ceiling",
+          "Ceiling",
+          "living",
+          [light({ on: true, brightness: 80 })],
+          "online",
+        ),
+      ],
+      places,
+      new Map(),
+      Date.now(),
+      appWordsOf([zigbeeWaits]),
+    );
+    expect(tiles.map((tile) => [tile.status, tile.disabled, tile.on])).toEqual([
+      ["Restarting", true, false],
+    ]);
+    expect(lightsStatus(tiles).value).toBe("Restarting");
+  });
+
+  it("go on as they were while their app is down only moments", () => {
+    const quiet = app(
+      "sanctum.zigbee",
+      "Zigbee",
+      "restarting",
+      { since, quiet: true },
+      { adds: { joins: true } },
+    );
+    expect(appWordsOf([quiet]).size).toBe(0);
+    expect(appTileWord(quiet)).toBeNull();
+  });
+
   it("keeps the pairing status while its driver restarts", () => {
     const [tile] = tilesOf(
       [{ ...offlineLight("ceiling", "Ceiling"), leftAt: since }],
@@ -133,6 +171,23 @@ describe("devices while their app restarts", () => {
     expect(appWordOf(tiles)).toBe("Updating");
   });
 
+  it("give a driver that just started a minute for its devices to answer", () => {
+    const rooms = [{ id: "living", name: "Living room", floorId: null }];
+    const started = Date.parse(since);
+    const offline = [offlineLight("ceiling", "Ceiling")];
+    expect(
+      needingAttention(offline, rooms, [zigbeeRuns], started + 15_000),
+    ).toEqual([]);
+    expect(
+      needingAttention(
+        offline,
+        rooms,
+        [zigbeeRuns],
+        started + answerWithinMs,
+      ).map((each) => each.device.name),
+    ).toEqual(["Ceiling"]);
+  });
+
   it("aren't something that needs attention, and nor are their apps", () => {
     const rooms = [{ id: "living", name: "Living room", floorId: null }];
     const waited = {
@@ -143,6 +198,34 @@ describe("devices while their app restarts", () => {
       needingAttention([offlineLight("ceiling", "Ceiling")], rooms, [waited]),
     ).toEqual([]);
     expect(appsNotRunning([waited])).toEqual([]);
+  });
+});
+
+describe("apps' tiles and cards while their apps come back", () => {
+  it("say what the app is doing, as its devices do", () => {
+    const moods = app("sanctum.moods", "Moods", "waiting", {
+      since,
+      waitingFor: turn,
+      update: restarting,
+    });
+    expect(appTileWord(moods)).toBe("Restarting");
+    expect(
+      appTileWord({
+        ...moods,
+        state: "starting",
+        run: { since, update: restarting },
+      }),
+    ).toBe("Restarting");
+  });
+
+  it("say Not running for one that needs someone, and nothing while it runs", () => {
+    expect(
+      appTileWord(app("sanctum.moods", "Moods", "failed", { since })),
+    ).toBe("Not running");
+    expect(
+      appTileWord(app("sanctum.moods", "Moods", "running", { since })),
+    ).toBeNull();
+    expect(appTileWord(app("sanctum.moods", "Moods", "off"))).toBe("Off");
   });
 });
 

@@ -18,8 +18,9 @@ const waitingEveryMs = 2_000;
 
 export type InstalledAppsStatus = "loading" | "loaded" | "failed";
 
-// An app as a core that is starting starts it: one off or paused stays so,
-// and any other starts again, as it does when the core starts.
+// An app as a core that is installing its apps after an update starts it:
+// one off or paused stays so, and any other restarts after the update, as
+// its devices and Settings say until the core lists it.
 function starting(app: AppInfo): AppInfo {
   if (app.state === "off" || app.state === "paused") return app;
   return {
@@ -28,6 +29,7 @@ function starting(app: AppInfo): AppInfo {
     run: {
       since: app.run?.since ?? new Date(0).toISOString(),
       isFirstStart: true,
+      update: { stage: "updating", to: app.version },
     },
   };
 }
