@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+import {
+  eachTranslation,
+  localizedSchema,
+  type Localized,
+} from "./localized.js";
+
 // What an app asks for: each permission with its reason, one short sentence
 // in the app's own words, and whether the app cannot work without it. The
 // core keeps what the household granted, the app's grants, and the app reads
@@ -22,21 +28,29 @@ export const askedMaxLength = 60;
 export const permissionRequestSchema = z
   .strictObject({
     id: z.string().min(1),
-    reason: z.string().trim().min(1).max(reasonMaxLength),
+    reason: localizedSchema(z.string().trim().min(1).max(reasonMaxLength)),
     // Granted when the app is added; switching it off pauses the app.
     needed: z.boolean().optional(),
     // When the app asks for it while it is off, as its settings page shows
     // it after "Asked": "when you choose what a remote's press does", or
-    // "with presses and motion" for one asked together with others.
-    asked: z
-      .string()
-      .trim()
-      .max(askedMaxLength)
-      .regex(
-        /^(when|with) [^\r\n\u2028\u2029]+$/,
-        'say when, such as "when you turn on lights for motion"',
-      )
-      .optional(),
+    // "with presses and motion" for one asked together with others. Other
+    // languages say it their own way, on one line.
+    asked: localizedSchema(
+      z
+        .string()
+        .trim()
+        .max(askedMaxLength)
+        .regex(
+          /^(when|with) [^\r\n\u2028\u2029]+$/,
+          'say when, such as "when you turn on lights for motion"',
+        ),
+      z
+        .string()
+        .trim()
+        .min(1)
+        .max(askedMaxLength)
+        .regex(/^[^\r\n\u2028\u2029]+$/, "use a single line"),
+    ).optional(),
     // Granted when first seen, for an optional permission the app's
     // out-of-the-box behaviour needs.
     startsOn: z.boolean().optional(),
@@ -53,13 +67,17 @@ export const permissionRequestSchema = z
 /** One permission an app asks for, as its definition declares it. */
 export type PermissionRequest = z.input<typeof permissionRequestSchema>;
 
-/** One permission an app asks for, as its static manifest and clients carry it. */
-export type PermissionInfo = {
+/**
+ * One permission an app asks for, as its static manifest carries it, with
+ * its words in each language it has them in, and as clients get it, in
+ * theirs.
+ */
+export type PermissionInfo<Text extends Localized = string> = {
   id: string;
-  reason: string;
+  reason: Text;
   needed: boolean;
   /** When the app asks for it while it is off, such as "when you …". */
-  asked: string | null;
+  asked: Text | null;
   /** Granted when first seen, though the app does without it. */
   startsOn: boolean;
 };
@@ -69,12 +87,16 @@ export function permissionIds(requests: readonly { id: string }[]) {
   return requests.map((request) => request.id);
 }
 
-export function permissionInfo(request: PermissionRequest): PermissionInfo {
+export function permissionInfo(
+  request: PermissionRequest,
+): PermissionInfo<Localized> {
+  const trim = (text: string) => text.trim();
   return {
     id: request.id,
-    reason: request.reason.trim(),
+    reason: eachTranslation(request.reason, trim),
     needed: request.needed ?? false,
-    asked: request.asked?.trim() ?? null,
+    asked:
+      request.asked === undefined ? null : eachTranslation(request.asked, trim),
     startsOn: request.startsOn ?? false,
   };
 }

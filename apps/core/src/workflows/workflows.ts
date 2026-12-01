@@ -4,6 +4,7 @@ import {
   runModes,
   workflowGraph,
   type JobRequest,
+  type Language,
   type NamedKind,
   type WorkflowInfo,
   type WorkflowProblem,
@@ -92,7 +93,14 @@ export function createWorkflows(
   options: {
     host: Pick<
       AppHost,
-      "has" | "holds" | "isRunning" | "pieces" | "list" | "action" | "invoke"
+      | "has"
+      | "holds"
+      | "isRunning"
+      | "pieces"
+      | "list"
+      | "manifest"
+      | "action"
+      | "invoke"
     >;
     devices: Pick<Devices, "get" | "command">;
     // The rooms, floors and zones workflows name, which may be removed.
@@ -366,7 +374,7 @@ export function createWorkflows(
     },
 
     /** The pieces a workflow may use now (GET /api/workflows/pieces). */
-    pieces: () => pieces.list(),
+    pieces: (language: Language) => pieces.list(language),
 
     /** A workflow's latest runs, newest first. */
     runs(workflowId: string): WorkflowRunInfo[] {

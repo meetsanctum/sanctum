@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { ActionDefinition, AppDefinition } from "./index.js";
+import { isLocalized, localizedSchema, type Localized } from "./localized.js";
 
 // Room sections: what an app adds to a room's row, the buttons and tiles
 // under the room's name on its page and on Home that set its lights' look.
@@ -80,7 +81,7 @@ export type RoomSectionTile = z.infer<typeof roomSectionTile>;
  */
 export const sampleTile = z.strictObject({
   icon: z.enum(tileIcons),
-  name: z.string().trim().min(1).max(40),
+  name: localizedSchema(z.string().trim().min(1).max(40)),
   active: z.boolean(),
 });
 export type SampleTile = z.infer<typeof sampleTile>;
@@ -103,7 +104,7 @@ export interface RoomSectionDefinition {
   /** Namespaced, such as moods.room: part of the app's contract, like a widget's id. */
   readonly id: string;
   /** What it is, such as Moods: the app's settings and a screen reader say it. */
-  readonly title: string;
+  readonly title: Localized;
   /** One of the types the app provides, whose state has the tile shape. */
   readonly entityType: string;
   /** How the section shows in the room's row. */
@@ -133,9 +134,9 @@ export function defineRoomSection(
 }
 
 /** A room section as clients see it (GET /api/apps). */
-export type RoomSectionInfo = {
+export type RoomSectionInfo<Text extends Localized = string> = {
   id: string;
-  title: string;
+  title: Text;
   entityType: string;
   kind: RoomSectionKind;
   /** Its weight among the room's sections of its kind. */
@@ -146,7 +147,7 @@ export type RoomSectionInfo = {
 
 export function roomSectionInfo(
   section: RoomSectionDefinition,
-): RoomSectionInfo {
+): RoomSectionInfo<Localized> {
   return {
     id: section.id,
     title: section.title,
@@ -237,7 +238,7 @@ export function assertRoomSections(app: AppDefinition) {
         `Room section "${id}" needs a namespaced id, such as moods.room`,
       );
     }
-    if (typeof section.title !== "string" || !section.title.trim()) {
+    if (!isLocalized(section.title)) {
       throw new Error(`Room section "${id}" needs a title`);
     }
     if (!roomSectionKinds.includes(section.kind)) {

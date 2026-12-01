@@ -6,8 +6,9 @@ import {
   type EntityInfo,
   type PieceWords,
   type Room,
+  type Picked,
   type SampleTile,
-  type StaticManifest,
+  type ManifestInfo,
   type WorkflowInfo,
 } from "@meetsanctum/app-sdk";
 import {
@@ -128,7 +129,7 @@ function HomeSlice(props: {
 }
 
 // A section's samples as its tiles or chips, which press nothing.
-function samplesOf(tiles: readonly SampleTile[], isChip: boolean) {
+function samplesOf(tiles: readonly Picked<SampleTile>[], isChip: boolean) {
   // A manifest gives each preview a fixed order, and names can repeat.
   return tiles.map((tile, index) => {
     const shared = {
@@ -147,7 +148,7 @@ function samplesOf(tiles: readonly SampleTile[], isChip: boolean) {
 
 export function AppAdds(props: {
   app: AppInfo;
-  manifest: StaticManifest;
+  manifest: ManifestInfo;
   now: HomeNow;
   /** Home's background, which the previews stand on. */
   background: string;
@@ -374,7 +375,7 @@ const pieceKindWords = {
 
 function PiecesSection(props: {
   app: AppInfo;
-  manifest: StaticManifest;
+  manifest: ManifestInfo;
   now: HomeNow;
 }) {
   const { app, manifest, now } = props;
@@ -436,7 +437,7 @@ function PiecesSection(props: {
 
 function SharesSection(props: {
   app: AppInfo;
-  manifest: StaticManifest;
+  manifest: ManifestInfo;
   now: HomeNow;
 }) {
   const { app, manifest, now } = props;

@@ -37,7 +37,7 @@ export function setCoreFollowers(
     speech,
     workflows,
   }: {
-    apps: Pick<AppHost, "eventsForApps">;
+    apps: Pick<AppHost, "eventsForApps" | "announceAll">;
     blobs: Pick<Blobs, "deviceChanged">;
     dashboards: Pick<Dashboards, "deviceChanged">;
     devices: Pick<Devices, "renameAll">;
@@ -97,6 +97,15 @@ export function setCoreFollowers(
         "device.pressed": (press) => live.press(press),
         "places.changed": ({ after }) => live.places(after),
         "entity.changed": (change) => live.entity(change),
+      },
+    ],
+    // Apps' words reach clients again in the home's new language.
+    [
+      "apps' words",
+      {
+        "places.changed": ({ before, after }) => {
+          if (before.home.language !== after.home.language) apps.announceAll();
+        },
       },
     ],
     ["events for apps", apps.eventsForApps],

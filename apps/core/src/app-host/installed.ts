@@ -3,6 +3,7 @@ import type {
   AppContext,
   AppDefinition,
   AppWaitingUpdate,
+  Localized,
   SettingsSchema,
   StaticManifest,
 } from "@meetsanctum/app-sdk";
@@ -32,7 +33,7 @@ export type InstalledApp = {
   storage: AppStorage;
   actions: Map<string, ActionDefinition>;
   // Its settings' JSON Schema, for clients' forms.
-  settings: SettingsSchema | null;
+  settings: SettingsSchema<Localized> | null;
   // The app's connection details for each service it declares, once the
   // manager answers.
   services: HeldServices;
@@ -57,7 +58,7 @@ export type InstalledApp = {
   digest: string;
   // A newer version waiting for someone to allow what it newly needs
   // (waiting.ts), or this one, paused until they do.
-  waiting?: AppWaitingUpdate;
+  waiting?: AppWaitingUpdate<Localized>;
   supervision: Supervision;
   // The start on a new version under way, and what it has claimed (commits.ts).
   updating?: AppUpdate;

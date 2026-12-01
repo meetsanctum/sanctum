@@ -1,7 +1,7 @@
 import {
   appColors,
   type AppInfo,
-  type StaticManifest,
+  type ManifestInfo,
 } from "@meetsanctum/app-sdk";
 import { Button, type LiveFeed } from "@meetsanctum/ui-sdk";
 import { useEffect, useState } from "react";
@@ -114,14 +114,14 @@ export function DefaultAppPage(props: {
 
 // The page remounts for a new build. A live refresh retries a failed read.
 function useManifest(id: string, live: LiveFeed) {
-  const [manifest, setManifest] = useState<StaticManifest>();
+  const [manifest, setManifest] = useState<ManifestInfo>();
   useEffect(() => {
     let isCurrent = true;
     let needsManifest = true;
     const load = () => {
       if (!needsManifest) return;
       needsManifest = false;
-      void coreJson<StaticManifest>(
+      void coreJson<ManifestInfo>(
         `/api/apps/${encodeURIComponent(id)}/manifest`,
       )
         .then((next) => {

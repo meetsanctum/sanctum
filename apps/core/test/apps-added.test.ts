@@ -197,7 +197,7 @@ describe("what keeps an app from being added", () => {
   });
 
   it("an app API this Sanctum doesn't serve, or a range that says none", () => {
-    expect(appApiVersion).toBe("2.0.0");
+    expect(appApiVersion).toBe("2.1.0");
     expect(servesAppApi({ core: "^2.0.0" })).toBe(true);
     expect(servesAppApi({ core: "^1.0.0" })).toBe(false);
     expect(servesAppApi({ core: "^3.0.0" })).toBe(false);
@@ -367,6 +367,7 @@ describe("the apps a home could add", () => {
   }) {
     const logs: string[] = [];
     const apps = createAvailableApps({
+      language: () => "en",
       shipped: () => options.shipped,
       added: { ids: () => new Set(options.added) },
       staged: async () =>
@@ -594,7 +595,7 @@ describe("an app built for another app API", () => {
 
     expect(core.apps.list().map((app) => app.id)).not.toContain("test.newer");
     expect(core.logs).toContain(
-      "apps: test.newer was not installed (it targets app API ^3.0.0, and this core serves 2.0.0)",
+      "apps: test.newer was not installed (it targets app API ^3.0.0, and this core serves 2.1.0)",
     );
   });
 });

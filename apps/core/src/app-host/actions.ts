@@ -1,5 +1,6 @@
 import {
   isActionError,
+  picked,
   type ActionDefinition,
   type Actor,
   type AppContext,
@@ -123,8 +124,9 @@ export function createActionRunner<
     return {
       id,
       name: device.name ?? device.driverName,
-      title: declared.title,
-      done: declared.aboutDevice.done,
+      // The activity log keeps them as they were, in English.
+      title: picked(declared.title, "en"),
+      done: picked(declared.aboutDevice.done, "en"),
     };
   }
 

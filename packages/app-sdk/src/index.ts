@@ -45,6 +45,7 @@ import {
   type RoomSectionInfo,
 } from "./room-sections.js";
 import { turnOnType } from "./lights.js";
+import { eachTranslation, isLocalized, type Localized } from "./localized.js";
 import { moodType } from "./moods.js";
 import { protocolVersion } from "./protocol-version.js";
 import { assertAssistantSpeech } from "./assistant-speech.js";
@@ -73,6 +74,8 @@ export * from "./discovery.js";
 export * from "./found-devices.js";
 export * from "./lan.js";
 export * from "./languages.js";
+export * from "./localized.js";
+export * from "./manifest-words.js";
 export * from "./device-categories.js";
 export * from "./device-maintenance.js";
 export * from "./device-pages.js";
@@ -162,7 +165,7 @@ export interface ActionDefinition<
   Output extends z.ZodType = z.ZodType,
 > {
   readonly id: string;
-  readonly title: string;
+  readonly title: Localized;
   readonly tier: Tier;
   readonly input: Input;
   readonly output: Output;
@@ -279,14 +282,14 @@ export { isOlderVersion } from "./contract.js";
  * it has meanwhile. When that version can't run on this Sanctum, the app is
  * on this one instead, paused until someone allows it.
  */
-export type AppWaitingUpdate = {
+export type AppWaitingUpdate<Text extends Localized = string> = {
   /** What allowing it names, so an answer for a version since replaced is refused. */
   id: string;
   version: string;
   /** The staged build, which can share a version number with the running build. */
   build: string;
   /** Only what it newly needs, each with its reason. */
-  needs: PermissionInfo[];
+  needs: PermissionInfo<Text>[];
   /**
    * How much more memory it needs than is left beside the other apps, in
    * MB, when that's what it waits for: it then starts by itself once there's
@@ -504,7 +507,10 @@ export function toStaticManifest(app: AppDefinition) {
     // The protocol its runner speaks, so a core can tell before it starts a
     // version it keeps whether it still speaks it.
     protocol: protocolVersion,
-    summary: app.summary?.trim() ?? null,
+    summary:
+      app.summary === undefined
+        ? null
+        : eachTranslation(app.summary, (text) => text.trim()),
     runtime: {
       memory: app.runtime?.memory ?? defaultMemory,
       data: app.runtime?.data ?? defaultData,
@@ -678,7 +684,7 @@ function assertWorkflowPieces(app: AppDefinition) {
     if (!memberId.test(id)) {
       throw new Error(`"${id}" must be namespaced, such as example.itemAdded`);
     }
-    if (typeof trigger.title !== "string" || !trigger.title.trim()) {
+    if (!isLocalized(trigger.title)) {
       throw new Error(`"${id}" needs a title`);
     }
     if (!ownEvents.has(trigger.event)) {

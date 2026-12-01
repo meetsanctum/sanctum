@@ -11,6 +11,7 @@ import {
   sentenceIssues,
   assistantOfferOf,
   deviceActionActivitySchema,
+  isLocalized,
   roomSectionKinds,
   sameSchema,
   standardEntityTypes,
@@ -21,6 +22,7 @@ import {
   type AiOfferInfo,
   type AssistantOffer,
   type DeviceActionActivity,
+  type Localized,
   type StaticManifest,
   type Tier,
   type WidgetDefinition,
@@ -285,7 +287,7 @@ function zodCheck(schema: z.ZodType): SchemaCheck {
 /** An action as its manifest declares it. */
 export type DeclaredAction = {
   id: string;
-  title: string;
+  title: Localized;
   tier: Tier;
   input: SchemaCheck;
   output: SchemaCheck;
@@ -303,7 +305,7 @@ export type DeclaredAction = {
 /** A workflow trigger as its manifest declares it. */
 export type DeclaredTrigger = {
   id: string;
-  title: string;
+  title: Localized;
   // The app's event that fires it.
   event: string;
   config: SchemaCheck;
@@ -336,7 +338,7 @@ export type DeclaredEntityType = { id: string; state: SchemaCheck };
 export type DeclaredOffer = AssistantOffer & {
   id: string;
   kind: "action" | "entity";
-  title: string;
+  title: Localized;
   tier: AiOfferInfo["tier"];
   needs: readonly string[];
 };
@@ -570,10 +572,13 @@ export function contractOf(manifest: StaticManifest): AppContract {
 
 const named = z.looseObject({ id: z.string() });
 const schema = z.looseObject({});
+// Words in each language an app has them in, English at least.
+const words = z.custom<Localized>((value) => isLocalized(value, () => true));
+
 // What the core reads of a manifest. The rest passes through as it is.
 const manifestShape = z.looseObject({
   id: z.string(),
-  name: z.string(),
+  name: words,
   version: z.string(),
   oldestPage: appManifestSchema.shape.version.optional(),
   pages: z.array(z.string()),
@@ -585,7 +590,7 @@ const manifestShape = z.looseObject({
   permissions: z.array(named),
   actions: z.array(
     named.extend({
-      title: z.string(),
+      title: words,
       tier: tierSchema,
       input: schema,
       output: schema,
@@ -596,7 +601,7 @@ const manifestShape = z.looseObject({
   ),
   events: z.array(named.extend({ payload: schema })),
   provides: z.looseObject({
-    entities: z.array(named.extend({ title: z.string(), state: schema })),
+    entities: z.array(named.extend({ title: words, state: schema })),
     widgets: z.array(named),
     roomSections: z.array(
       named.extend({
@@ -609,7 +614,7 @@ const manifestShape = z.looseObject({
     devicePages: z.array(named),
     triggers: z.array(
       named.extend({
-        title: z.string(),
+        title: words,
         event: z.string(),
         config: schema,
         needs: z.array(z.string()),

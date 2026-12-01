@@ -1,8 +1,9 @@
-import type {
-  AppGoBack,
-  AppRunUpdate,
-  StartInfo,
-  StaticManifest,
+import {
+  picked,
+  type AppGoBack,
+  type AppRunUpdate,
+  type StartInfo,
+  type StaticManifest,
 } from "@meetsanctum/app-sdk";
 import { appDatabaseName } from "@meetsanctum/app-sdk/protocol";
 import { eq, sql } from "drizzle-orm";
@@ -159,7 +160,7 @@ export function createAppUpdates(options: {
       reason: reason ?? null,
       actor: "sanctum",
       subjectId: appId,
-      detail: { name, from, to },
+      detail: { name: picked(name, "en"), from, to },
     });
   }
 

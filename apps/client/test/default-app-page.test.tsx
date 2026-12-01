@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { AppInfo, StaticManifest } from "@meetsanctum/app-sdk";
+import type { AppInfo, ManifestInfo } from "@meetsanctum/app-sdk";
 import { createLiveFeed } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -36,7 +36,7 @@ const manifest = (driver: boolean) =>
     id: example.id,
     summary: "Brings your example devices into your home.",
     driver: driver ? { hooks: [] } : null,
-  }) as unknown as StaticManifest;
+  }) as unknown as ManifestInfo;
 
 let container: HTMLDivElement;
 let root: Root;

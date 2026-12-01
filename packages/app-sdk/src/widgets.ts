@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { EntityTypeDefinition } from "./entities.js";
 import type { AppDefinition } from "./index.js";
+import { isLocalized, type Localized } from "./localized.js";
 import { tileIcons } from "./room-sections.js";
 
 // Widgets: cards for dashboards that the shell draws with its own
@@ -238,7 +239,7 @@ export interface WidgetDefinition {
   /** Namespaced, such as weather.card: part of the app's contract. */
   readonly id: string;
   /** Its title, in the app's colour. */
-  readonly title: string;
+  readonly title: Localized;
   /** Its one size, such as four cells square. */
   readonly size: WidgetSize;
   /** Sample content, which its settings page shows before the app has published any. */
@@ -250,9 +251,13 @@ export function defineWidget(widget: WidgetDefinition): WidgetDefinition {
 }
 
 /** A widget as clients see it (GET /api/apps). */
-export type WidgetInfo = { id: string; title: string; size: WidgetSize };
+export type WidgetInfo<Text extends Localized = string> = {
+  id: string;
+  title: Text;
+  size: WidgetSize;
+};
 
-export function widgetInfo(widget: WidgetDefinition): WidgetInfo {
+export function widgetInfo(widget: WidgetDefinition): WidgetInfo<Localized> {
   return { id: widget.id, title: widget.title, size: { ...widget.size } };
 }
 
@@ -330,11 +335,7 @@ const memberId = /^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)+$/;
 export function assertWidgets(app: AppDefinition, typeIds: readonly string[]) {
   for (const widget of app.provides?.widgets ?? []) {
     const id = String(widget?.id);
-    if (
-      !memberId.test(id) ||
-      typeof widget.title !== "string" ||
-      !widget.title.trim()
-    ) {
+    if (!memberId.test(id) || !isLocalized(widget.title)) {
       throw new Error(
         `Widget "${id}" needs a namespaced id, such as weather.card, and a title`,
       );

@@ -5,6 +5,7 @@ import {
   registerPermission,
   type CapabilityKind,
 } from "./devices.js";
+import { isLocalized, type Localized } from "./localized.js";
 
 // Device pages: a page an app adds to the detail of every device with a
 // capability kind it names, after the shell's own, such as Moods' Presses
@@ -18,7 +19,7 @@ type PageBase = {
   /** Namespaced, such as moods.presses; its component's key in the app's UI. */
   readonly id: string;
   /** Its tab's name in the detail, such as Presses. */
-  readonly title: string;
+  readonly title: Localized;
 };
 
 export type DevicePageDefinition =
@@ -35,9 +36,9 @@ export type DevicePageDefinition =
  * A device page as clients see it (GET /api/apps). A driver's page on its
  * own devices has no kinds, so a client from before shows it nowhere.
  */
-export type DevicePageInfo = {
+export type DevicePageInfo<Text extends Localized = string> = {
   id: string;
-  title: string;
+  title: Text;
   kinds: CapabilityKind[];
   devices?: "own";
 };
@@ -48,7 +49,9 @@ export function defineDevicePage(
   return page;
 }
 
-export function devicePageInfo(page: DevicePageDefinition): DevicePageInfo {
+export function devicePageInfo(
+  page: DevicePageDefinition,
+): DevicePageInfo<Localized> {
   return "devices" in page
     ? { id: page.id, title: page.title, kinds: [], devices: "own" }
     : { id: page.id, title: page.title, kinds: [...page.kinds] };
@@ -73,7 +76,7 @@ export function assertDevicePages(app: {
   const seen = new Set<string>();
   for (const page of pages) {
     const id = String(page?.id);
-    if (!pageId.test(id) || typeof page.title !== "string" || !page.title) {
+    if (!pageId.test(id) || !isLocalized(page.title, (text) => text !== "")) {
       throw new Error(
         `Device page "${id}" needs a namespaced id, such as moods.presses, and a title`,
       );

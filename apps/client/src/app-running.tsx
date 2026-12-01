@@ -4,7 +4,7 @@ import type {
   AppGoBack,
   AppInfo,
   AppRunning,
-  StaticManifest,
+  ManifestInfo,
 } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
 import { cn } from "cn";
@@ -142,7 +142,7 @@ function RunningRow(props: {
 
 export function AppRunningSection(props: {
   app: AppInfo;
-  manifest: StaticManifest;
+  manifest: ManifestInfo;
   lastUpdate: AppGoBack | null;
 }) {
   const clock = useHomeClock();

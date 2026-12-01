@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { localizedSchema } from "./localized.js";
+
 // The activity log: what happened in the home, who did it and how it ended,
 // as the core's activity routes answer it and its live socket pushes it.
 // History says what a device was; the log says what was done and by whom,
@@ -16,7 +18,7 @@ export type ActivityKind = (typeof activityKinds)[number];
 
 /** The past-tense words Activity keeps for an action about a device. */
 export const deviceActionActivitySchema = z.object({
-  done: z.string().min(1).max(80).regex(/\S/),
+  done: localizedSchema(z.string().min(1).max(80).regex(/\S/)),
 });
 export type DeviceActionActivity = z.infer<typeof deviceActionActivitySchema>;
 

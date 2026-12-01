@@ -1,4 +1,4 @@
-import type { AppWaitingUpdate } from "@meetsanctum/app-sdk";
+import type { AppWaitingUpdate, Localized } from "@meetsanctum/app-sdk";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 
@@ -131,7 +131,7 @@ export function createWaitingUpdates(options: {
     });
   }
 
-  function of(appId: string): AppWaitingUpdate | undefined {
+  function of(appId: string): AppWaitingUpdate<Localized> | undefined {
     const row = rowOf(appId);
     return (
       row && {
@@ -214,7 +214,7 @@ export function createWaitingUpdates(options: {
      * then waits, as clients see it, instead of taking the place of the one
      * that runs.
      */
-    holds(pkg: ApartPackage): AppWaitingUpdate | undefined {
+    holds(pkg: ApartPackage): AppWaitingUpdate<Localized> | undefined {
       const needs = newlyNeeded(pkg);
       if (needs.length === 0) return undefined;
       record(pkg, needs);

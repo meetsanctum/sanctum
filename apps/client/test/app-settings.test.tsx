@@ -2,7 +2,7 @@
 import type {
   AppInfo,
   EntityInfo,
-  StaticManifest,
+  ManifestInfo,
   WorkflowInfo,
 } from "@meetsanctum/app-sdk";
 import {
@@ -95,7 +95,7 @@ const weather: AppInfo = {
 
 // The parts of a manifest the page reads.
 const pieces = { triggers: [], conditions: [], steps: [] };
-const manifests: Record<string, StaticManifest> = {
+const manifests: Record<string, ManifestInfo> = {
   [moods.id]: {
     runtime: { memory: 128, data: 256 },
     summary:
@@ -124,7 +124,7 @@ const manifests: Record<string, StaticManifest> = {
         },
       ],
     },
-  } as unknown as StaticManifest,
+  } as unknown as ManifestInfo,
   [weather.id]: {
     summary: "The forecast and sun times for where your home is.",
     driver: null,
@@ -151,7 +151,7 @@ const manifests: Record<string, StaticManifest> = {
         },
       ],
     },
-  } as unknown as StaticManifest,
+  } as unknown as ManifestInfo,
   [zigbee.id]: {
     summary:
       "Brings your Zigbee lights, plugs, remotes and sensors into your home.",
@@ -163,7 +163,7 @@ const manifests: Record<string, StaticManifest> = {
       widgets: [],
       roomSections: [],
     },
-  } as unknown as StaticManifest,
+  } as unknown as ManifestInfo,
 };
 
 const mood = (key: string, placeId: string): EntityInfo => ({

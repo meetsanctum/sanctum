@@ -3,7 +3,7 @@ import {
   type DeviceInfo,
   type EntityInfo,
   type Room,
-  type StaticManifest,
+  type ManifestInfo,
   type WorkflowInfo,
 } from "@meetsanctum/app-sdk";
 import { Button, Problem, type LiveFeed } from "@meetsanctum/ui-sdk";
@@ -142,7 +142,7 @@ function TurnOff(props: { app: AppInfo; deviceCount: number }) {
 // What the counts are made of, read when the page opens and again when the
 // app changes.
 function useHomeNow(app: AppInfo) {
-  const [manifest, setManifest] = useState<StaticManifest>();
+  const [manifest, setManifest] = useState<ManifestInfo>();
   const [entities, setEntities] = useState<EntityInfo[]>([]);
   const [workflows, setWorkflows] = useState<WorkflowInfo[]>([]);
   const id = app.id;
@@ -150,7 +150,7 @@ function useHomeNow(app: AppInfo) {
   useEffect(() => {
     let isCurrent = true;
     const path = `/api/apps/${encodeURIComponent(id)}/manifest`;
-    coreJson<StaticManifest>(path)
+    coreJson<ManifestInfo>(path)
       .then((next) => {
         if (isCurrent) setManifest(next);
       })

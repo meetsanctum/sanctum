@@ -1,3 +1,4 @@
+import type { Language } from "@meetsanctum/app-sdk";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 
@@ -35,7 +36,12 @@ const runsQuery = z.object({ workflow: z.string().min(1).max(64) });
 
 export function registerWorkflowRoutes(
   app: FastifyInstance,
-  options: { workflows: Workflows; gate: Gate },
+  options: {
+    workflows: Workflows;
+    gate: Gate;
+    // The language clients get apps' words in.
+    language: () => Language;
+  },
 ) {
   const { workflows, gate } = options;
 
@@ -55,7 +61,7 @@ export function registerWorkflowRoutes(
 
   app.get("/api/workflows/pieces", async (request) => {
     read(request);
-    return workflows.pieces();
+    return workflows.pieces(options.language());
   });
 
   app.get("/api/workflows/runs", async (request) => {

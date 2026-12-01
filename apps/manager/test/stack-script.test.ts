@@ -70,6 +70,9 @@ if (args[0] === "inspect") {
     if (!process.env.STACK_TEST_NO_NEW_HOME_APPS) {
       console.log("CORE_NEW_HOME_APPS=sanctum.moods,sanctum.natural-light,sanctum.weather,sanctum.fake-lights");
     }
+    if (!process.env.STACK_TEST_NO_SCREEN_LANGUAGE) {
+      console.log("CORE_SCREEN_LANGUAGE=true");
+    }
   }
   if (format.includes('PortBindings "4100/tcp"')) console.log("45000");
   if (format.includes('PortBindings "4180/tcp"')) console.log(process.env.STACK_TEST_SPEAKER_PORT ?? "45002");
@@ -167,6 +170,16 @@ describe("development stack CLI", { timeout: 20_000 }, () => {
     const tree = await worktree();
 
     await tree.run("up", { STACK_TEST_NO_NEW_HOME_APPS: "1" });
+
+    const commands = await tree.commands();
+    expect(commands).toContainEqual(["rm", "-f", "sanctum-one-core"]);
+    expect(commands).toContainEqual(["restart", "sanctum-one-manager"]);
+  });
+
+  it("recreates a core that gives apps' words in English only", async () => {
+    const tree = await worktree();
+
+    await tree.run("up", { STACK_TEST_NO_SCREEN_LANGUAGE: "1" });
 
     const commands = await tree.commands();
     expect(commands).toContainEqual(["rm", "-f", "sanctum-one-core"]);

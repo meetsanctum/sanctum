@@ -1,4 +1,10 @@
-import { compare, type AvailableApp } from "@meetsanctum/app-sdk";
+import {
+  compare,
+  picked,
+  pickPermission,
+  type AvailableApp,
+  type Language,
+} from "@meetsanctum/app-sdk";
 
 import type { AppCapacity } from "../manager-answers.js";
 import type { AppNeed } from "../manager.js";
@@ -6,8 +12,6 @@ import type { AddedApps } from "./added.js";
 import { needOf, shortfallsOf, type HostRoom } from "./fit.js";
 import type { ApartPackage } from "./loader.js";
 import { keptForMs, type RemovedApps } from "./removed.js";
-
-const compareNames = compare("en");
 
 // The apps a home can add: those its image ships that the household hasn't
 // added, each at the version the manager staged for it, with what it asks
@@ -35,6 +39,8 @@ export function createAvailableApps(options: {
     apps: (AppNeed & { app: string })[],
   ) => Promise<Record<string, AppCapacity> | null>;
   need?: (app: AvailableApp) => AppNeed;
+  // The language clients get apps' words in.
+  language: () => Language;
   log: (message: string) => void;
 }) {
   const { log } = options;
@@ -72,6 +78,7 @@ export function createAvailableApps(options: {
       pagesNeed: Awaited<ReturnType<typeof options.pagesNeedIn>>;
     }[] = [];
     let isComplete = true;
+    const language = options.language();
     for (const appId of ids) {
       const folder = staged[appId]?.folder;
       if (!folder) {
@@ -87,11 +94,16 @@ export function createAvailableApps(options: {
           pagesNeed,
           app: {
             id: appId,
-            name: manifest.name,
+            name: picked(manifest.name, language),
             version: manifest.version,
-            summary: manifest.summary,
+            summary:
+              manifest.summary === null
+                ? null
+                : picked(manifest.summary, language),
             icon: manifest.icon,
-            requests: manifest.permissions,
+            requests: manifest.permissions.map((request) =>
+              pickPermission(request, language),
+            ),
             memory: manifest.runtime.memory,
             data: manifest.runtime.data,
             adds: { devices: manifest.driver !== null },
@@ -140,9 +152,10 @@ export function createAvailableApps(options: {
 
   return {
     async list(): Promise<AvailableApp[]> {
+      const byName = compare(options.language());
       return (await read()).apps
         .map(({ app }) => app)
-        .sort((a, b) => compareNames(a.name, b.name));
+        .sort((a, b) => byName(a.name, b.name));
     },
     /**
      * Every app it could add, and whether that's all of them: an unstaged
@@ -175,9 +188,13 @@ export function createAvailableApps(options: {
       const { apps, isComplete, isEmpty } = await read(undefined, {
         requireAnswer: true,
       });
+      // The first by its English name, whatever language clients have.
+      const english = ({ pkg }: (typeof apps)[number]) =>
+        picked(pkg.apart.manifest.name, "en");
+      const byName = compare("en");
       const matches = apps
         .filter(({ app }) => app.requests.some(({ id }) => id === permissionId))
-        .sort((left, right) => compareNames(left.app.name, right.app.name));
+        .sort((left, right) => byName(english(left), english(right)));
       const found = matches[0]?.app;
       if (found) return found.shortfalls.length > 0 ? undefined : found;
       return isComplete && !isEmpty ? null : undefined;

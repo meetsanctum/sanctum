@@ -5,7 +5,7 @@ import type {
   AppInfo,
   AppRunning,
   AppState,
-  StaticManifest,
+  ManifestInfo,
 } from "@meetsanctum/app-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -41,7 +41,7 @@ const app = (state: AppState = "running") =>
     run: { since: "2026-11-06T10:00:00.000Z" },
   }) as AppInfo;
 
-const manifest = { runtime: { memory: 128, data: 256 } } as StaticManifest;
+const manifest = { runtime: { memory: 128, data: 256 } } as ManifestInfo;
 
 const figures: AppRunning = {
   memoryBytes: 64 * mebibyte,
