@@ -1,5 +1,4 @@
 import {
-  picked,
   type AppGoBack,
   type AppRunUpdate,
   type AppUpdateProgress,
@@ -150,12 +149,12 @@ export function createAppUpdates(options: {
   const rowOf = (appId: string) => updateOf.get({ appId });
 
   // A change of version that ended, in its commit's transaction, so it's
-  // written once whatever stops the core. It keeps the app's name, for once
-  // the app is gone, and goes by Sanctum: who asked to go back has an entry
-  // of their own. An app's first move changes no version, and a version that
-  // wasn't ready yet is tried again, so neither says anything.
+  // written once whatever stops the core. It keeps the app's id, whose name
+  // the log resolves when shown. It goes by Sanctum: who asked to go back
+  // has an entry of their own. An app's first move changes no version, and
+  // a version that wasn't ready yet is tried again, so neither says anything.
   function recordEnd(
-    { id: appId, name }: StaticManifest,
+    { id: appId }: StaticManifest,
     action: "version.update" | "version.back",
     outcome: Outcome,
     { from, to }: { from: string; to: string },
@@ -167,7 +166,7 @@ export function createAppUpdates(options: {
       reason: reason ?? null,
       actor: "sanctum",
       subjectId: appId,
-      detail: { name: picked(name, "en"), from, to },
+      detail: { from, to },
     });
   }
 

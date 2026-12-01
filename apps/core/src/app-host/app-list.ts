@@ -1,6 +1,7 @@
 import type { AvailableApp, Language } from "@meetsanctum/app-sdk";
 
 import type { Activity } from "../activity/activity.js";
+import type { KeptAppWords } from "../activity/app-words.js";
 import type { CoreDatabase } from "../database.js";
 import type { DeviceChange, Devices } from "../devices/devices.js";
 import type { Pairing } from "../devices/pairing.js";
@@ -53,6 +54,7 @@ export function createAppList(deps: {
   // Built after the list, which reaches it only once both are.
   workflows: () => Workflows["forApps"];
   activity: Activity;
+  appWords: Pick<KeptAppWords, "keep">;
   entities: Entities;
   now: (() => Date) | undefined;
   // The language clients get apps' words in.
@@ -136,6 +138,7 @@ export function createAppList(deps: {
     added,
     offers: hardwareOffers,
     activity,
+    appWords: deps.appWords,
     hasInstalled: () => apps.hasInstalled(),
     need: appNeed,
     reserve: async (appId, need) => {

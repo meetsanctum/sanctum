@@ -120,21 +120,13 @@ describe("the data of the services it used", () => {
         })
         .run();
     grant("sanctum.example");
-    removed.record(
-      "sanctum.example",
-      {},
-      { name: "Example", version: "1.0.0" },
-    );
+    removed.record("sanctum.example", {}, { version: "1.0.0" });
     removed.done("sanctum.example");
     if (other !== "none") {
       grant("sanctum.other");
       if (other === "added") added.add("sanctum.other", {});
       else {
-        removed.record(
-          "sanctum.other",
-          {},
-          { name: "Other", version: "1.0.0" },
-        );
+        removed.record("sanctum.other", {}, { version: "1.0.0" });
       }
     }
     const asked: string[] = [];

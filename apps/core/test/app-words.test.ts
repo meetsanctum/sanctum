@@ -252,7 +252,7 @@ describe("an app's words", () => {
     );
   });
 
-  it("stay English for AI agents and in the activity log", async () => {
+  it("stay English for AI agents, and the activity log keeps their ids", async () => {
     const { core, maya } = await lampHome(true);
     const agent = core.auth.clients.createAgent({
       name: "Codex on the office Mac",
@@ -276,10 +276,18 @@ describe("an app's words", () => {
       { app: lamp.id, id: glow.id, on: false },
       maya,
     );
-    expect(
-      core.activity.recent().find(({ action }) => action === "agents.can-use")
-        ?.detail,
-    ).toMatchObject({ title: "Glow" });
+    const entry = core.activity
+      .recent()
+      .find(({ action }) => action === "agents.can-use")!;
+    expect(entry.detail).toEqual({
+      app: lamp.id,
+      item: glow.id,
+      offerKind: "action",
+      on: false,
+    });
+    expect(core.activityViews.info(entry).detail).toMatchObject({
+      title: "Leuchten",
+    });
   });
 
   it("are English while screens are", async () => {

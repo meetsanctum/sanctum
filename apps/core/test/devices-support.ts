@@ -1,3 +1,4 @@
+import { defineApp } from "@meetsanctum/app-sdk";
 import { join } from "node:path";
 import type { WebSocket } from "ws";
 
@@ -24,6 +25,7 @@ export { radio };
 export async function lampsCore(
   options: {
     origin?: Origin;
+    lampAppId?: string;
     confirmMs?: number;
     appTimeoutMs?: number;
     firmwareStaleMs?: number;
@@ -38,10 +40,16 @@ export async function lampsCore(
   radio.reset();
   await radio.add("lamp-1", "light", "Kitchen lamp");
   await radio.add("plug-1", "switch", "Kettle plug");
-  const lamps = await loadAppPackage(
+  const fixture = await loadAppPackage(
     join(fixtureApps, "lamps"),
     options.origin ?? "system",
   );
+  const lamps = options.lampAppId
+    ? {
+        app: defineApp({ ...fixture.app, id: options.lampAppId }),
+        origin: fixture.origin,
+      }
+    : fixture;
   const panel = await loadAppPackage(join(fixtureApps, "panel"), "system");
   const core = await testCore({
     apps: [lamps, panel, ...(options.apps ?? [])],

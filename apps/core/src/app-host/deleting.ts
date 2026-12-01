@@ -170,7 +170,7 @@ export function createAppDeleting(options: {
         outcome: "ok",
         subjectId: appId,
         ...who,
-        detail: { name: row.name, version: row.version },
+        detail: { version: row.version },
       });
     });
     log(`apps: deleted ${appId}'s data`);

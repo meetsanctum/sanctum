@@ -1,5 +1,7 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ActivityPage } from "@meetsanctum/app-sdk";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { connect } from "./agents-support.js";
 import {
   devicesSeenBy,
   lampsCore,
@@ -12,7 +14,8 @@ import { get, post, type TestCore } from "./support.js";
 // A driver's words, in English and German: what's wrong with a device, what
 // adding and repairing ask and why its driver refuses. The core keeps every
 // language with a device and a found device, and a client gets the home's
-// language where screens follow it, while the activity log keeps English.
+// language where screens follow it. The activity log keeps a problem's id,
+// and words it in that language too when it is shown.
 
 const secret = "c2VjcmV0IGtleSBvZiB0aGUga2l0Y2hlbiBsYW1w";
 
@@ -66,13 +69,50 @@ describe("a driver's words", () => {
     expect(await problemOf(core, maya.token, plug)).toMatchObject({
       words: "Its plug is loose",
     });
-    // The activity log keeps English.
+    const problems = core.activity
+      .recent()
+      .filter((entry) => entry.action === "device.problem");
+    expect(problems.map((entry) => entry.detail)).toEqual([
+      { name: "Plug", problemId: "loose" },
+      { name: "Light", problemId: "keyMismatch" },
+    ]);
+    const activity = await get(core, "/api/activity", maya);
+    expect(activity.statusCode).toBe(200);
     expect(
-      core.activity
-        .recent()
-        .filter((entry) => entry.action === "device.problem")
-        .map((entry) => entry.detail?.problem),
-    ).toEqual(["Its plug is loose", "Its key doesn't match"]);
+      activity
+        .json<ActivityPage>()
+        .entries.filter((entry) => entry.action === "device.problem")
+        .map((entry) => entry.detail),
+    ).toEqual([
+      { name: "Plug", problem: "Its plug is loose" },
+      { name: "Light", problem: "Sein Schlüssel passt nicht" },
+    ]);
+    const allowed = await post(
+      core,
+      "/api/agents/can-use/area",
+      { id: "activity.read", on: true },
+      maya,
+    );
+    expect(allowed.statusCode).toBe(200);
+    const agent = core.auth.clients.createAgent({
+      name: "Office computer",
+      platform: "macos",
+      addedBy: { kind: "person", id: maya.person.id },
+    });
+    const client = await connect(core, agent.token);
+    onTestFinished(() => client.close());
+    const answer = await client.callTool({
+      name: "activity",
+      arguments: { device: lamp },
+    });
+    expect(answer.structuredContent).toMatchObject({
+      entries: expect.arrayContaining([
+        expect.objectContaining({
+          action: "device.problem",
+          detail: { name: "Light", problem: "Its key doesn't match" },
+        }),
+      ]),
+    });
 
     // A refusal comes back by its id, which the question's words name.
     const refused = await post(

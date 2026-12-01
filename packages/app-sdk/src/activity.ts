@@ -140,7 +140,8 @@ export type ActivityCaused = {
  * - sanctum.space.free: `freed`, the bytes the disk gained, or null;
  * - device.update: `name`, `roomId` and `shownAs` (with the `type` it then
  *   is), whichever changed;
- * - a removal: `name`, what it was called;
+ * - a removal: `name`, what it was called, but an app's, which `app` names;
+ * - device.problem: `problem`, in its driver's words;
  * - the manager's (source `manager`): update.end with `version`, `from`
  *   and `outcome`; service.start, .stop, .restart, .fail and .wait with
  *   `service` and `problem`; zigbee.adapter with `path`.
