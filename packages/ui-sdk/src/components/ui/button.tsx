@@ -108,6 +108,12 @@ const buttonVariants = cva(
         // A choice whose way isn't there now, as one never set up: no
         // lighter under the pointer, and nothing moves when it's pressed.
         "choice-unavailable": `${choiceGlass} bg-white/5 from-white/5 to-white/5`,
+        // A status tile that opens what it sums up, such as a category on
+        // Home: the tiles' frosted glass, with no hairline, the same under
+        // the pointer, and nothing moves when it's pressed, as the tiles it
+        // sits among that only tell.
+        status:
+          "border-0 bg-(--tile) text-(--tile-ink) frosted motion-safe:active:not-aria-[haspopup]:translate-y-0",
       },
       size: {
         // Words, with or without an icon, such as Done.
@@ -173,6 +179,11 @@ const buttonVariants = cva(
         // A card of its own, its words centred over what it leads to.
         choice:
           "h-auto min-h-77 w-full flex-col justify-start gap-0 rounded-lg px-5.5 pt-8 pb-5.5 text-center font-normal whitespace-normal",
+        // A status tile: a cell high, as wide as its words need and at least
+        // two cells or half a phone's line, its icon beside its words at the
+        // start.
+        status:
+          "h-(--cell) w-max min-w-[calc(var(--cell)*2+var(--cell-gap))] justify-start gap-2.5 rounded-lg px-3.5 py-3 text-left max-sm:min-w-[calc(50%-var(--cell-gap)/2)]",
       },
     },
     defaultVariants: {
