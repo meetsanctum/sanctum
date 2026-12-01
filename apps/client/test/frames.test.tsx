@@ -10,6 +10,7 @@ import {
   useLanguage,
   useReducedEffects,
   useReducedMotion,
+  useWords,
   type AppUi,
   type DevicePageProps,
   type PageProps,
@@ -142,6 +143,25 @@ describe("a page in its frame", () => {
     } finally {
       html.lang = originalLang;
     }
+  });
+
+  it("writes the page's copy in the pseudo-language when the shell enables it", async () => {
+    const copy = { en: { title: "Lights" } };
+    function Lights() {
+      const { language, words } = useWords(copy);
+      return <p lang={language}>{words.title}</p>;
+    }
+
+    const { bridge } = framed(
+      async () => ({ default: { ...ui, pages: { main: Lights } } }),
+      info,
+      { ...context, language: "en", pseudo: true },
+    );
+    const shown = () => document.querySelector("p[lang]")?.textContent;
+    await vi.waitFor(() => expect(shown()).toBe("[Łîğĥţš··]"));
+
+    bridge.send({ type: "context", context });
+    await vi.waitFor(() => expect(shown()).toBe("Lights"));
   });
 
   it("applies Reduce effects to a framed input on setup and context updates", async () => {
