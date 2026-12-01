@@ -273,15 +273,18 @@ it("keeps the player's artwork and tint visible through the exit fade", async ()
   );
   const opened = dialog()!;
   const image = () => opened.querySelector("img");
-  const tint = () => opened.querySelector("[data-tint]:not(.opacity-0)");
+  const tint = () =>
+    opened.querySelector<HTMLElement>("[data-tint]:not(.opacity-0)");
+  const background = `url("${artwork.field}")`;
   expect(image()?.getAttribute("src")).toBe(artwork.url);
-  expect(tint()?.getAttribute("data-tint")).toBe(artwork.field);
+  expect(tint()?.style.backgroundImage).toBe(background);
+  expect(tint()?.style.backgroundSize).toBe("100% 100%");
 
   await pressDone(opened);
   expect(dialog()).toBe(opened);
   expect(opened.getAttribute("data-state")).toBe("closed");
   expect(image()?.getAttribute("src")).toBe(artwork.url);
-  expect(tint()?.getAttribute("data-tint")).toBe(artwork.field);
+  expect(tint()?.style.backgroundImage).toBe(background);
 
   await finishFade(opened);
   expect(dialog()).toBeNull();

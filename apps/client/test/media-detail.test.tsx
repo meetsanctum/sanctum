@@ -113,30 +113,34 @@ describe("Playing", () => {
     expect(shape(image()!)).toBeCloseTo(16 / 9);
   });
 
-  it("takes its larger buttons on a wide page", async () => {
+  it("uses responsive sizes for Playing's transport buttons", async () => {
     const device = mediaPlayer("box", "Living Room TV", "office", {
       on: true,
       activity: "paused",
       media: show,
     });
-    const size = (label: string) => button(label)!.getAttribute("data-size");
     await render(MediaPlaying, device);
-    expect([size("Next"), size("Play Living Room TV")]).toEqual([
-      "round",
-      "round-lg",
-    ]);
+    const next = button("Next")!;
+    const play = button("Play Living Room TV")!;
+    expect(next.closest(".\\@container")).not.toBeNull();
+    expect(next.classList).toContain("size-12");
+    expect(next.getAttribute("data-size")).toBe("playback-skip");
+    expect(next.classList).toContain("@min-[480px]:size-16");
+    expect(play.classList).toContain("size-18");
+    expect(play.getAttribute("data-size")).toBe("playback-toggle");
+    expect(play.classList).toContain("@min-[480px]:size-24");
+  });
 
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
-      new DOMRect(0, 0, 1101, 400),
+  it("uses the stacked and wide landscape grids for Playing", async () => {
+    await render(
+      MediaPlaying,
+      mediaPlayer("box", "Living Room TV", "office", { activity: "paused" }),
     );
-    await act(async () => root.unmount());
-    root = createRoot(container);
-    await render(MediaPlaying, device);
-    expect([size("Next"), size("Play Living Room TV")]).toEqual([
-      "round-md",
-      "round-xl",
-    ]);
-    vi.restoreAllMocks();
+    const grid = button("Next")!.closest(".\\@container")!.firstElementChild!;
+    expect(grid.classList).toContain("grid-cols-1");
+    expect(grid.classList).toContain(
+      "@min-[880px]:landscape:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
+    );
   });
 
   it("shows what plays, where it is, and pauses it", async () => {

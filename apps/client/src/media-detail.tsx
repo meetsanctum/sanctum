@@ -16,14 +16,12 @@ import {
 } from "lucide-react";
 import {
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
-  type RefObject,
 } from "react";
 
 import { canPlayPause, isPlaying, type Media } from "./media";
@@ -323,7 +321,6 @@ function seekAt(event: PointerEvent<HTMLDivElement>, duration: number) {
 // skips: spread across a narrow page, and grouped under the bar's middle,
 // larger, on a wide one.
 function Transport(props: {
-  isWide: boolean;
   name: string;
   playback: Readonly<Media["features"]["playback"]>;
   isPlaying: boolean;
@@ -336,7 +333,7 @@ function Transport(props: {
     props.playback.includes(step) && (
       <Button
         variant="ghost"
-        size={props.isWide ? "round-md" : "round"}
+        size="playback-skip"
         aria-label={step === "previous" ? "Previous" : "Next"}
         disabled={!props.canControl}
         onClick={() => props.onCommand({ playback: step })}
@@ -352,12 +349,12 @@ function Transport(props: {
     props.playback.includes("previous") || props.playback.includes("next");
   return (
     <div
-      className={`flex items-center ${props.isWide ? "justify-center gap-14" : `px-4 ${hasSkipButtons ? "justify-between" : "justify-center"}`}`}
+      className={`flex items-center px-4 @min-[480px]:justify-center @min-[480px]:gap-14 @min-[480px]:px-0 ${hasSkipButtons ? "justify-between" : "justify-center"}`}
     >
       {skip("previous")}
       <Button
         variant="glass"
-        size={props.isWide ? "round-xl" : "round-lg"}
+        size="playback-toggle"
         aria-label={`${props.isPlaying ? "Pause" : "Play"} ${props.name}`}
         disabled={!props.canToggle}
         onClick={props.onToggle}
@@ -371,29 +368,6 @@ function Transport(props: {
       {skip("next")}
     </div>
   );
-}
-
-// From how wide a page the controls take their larger size, in px.
-const wideControls = 480;
-
-// Whether Playing is wide enough for its larger controls: measured before
-// it's drawn, and again only when its width changes. The text's sizes
-// follow the same width by container queries; the buttons take theirs as a
-// Button size.
-function useIsWide(page: RefObject<HTMLDivElement | null>) {
-  const [isWide, setIsWide] = useState(false);
-  useLayoutEffect(() => {
-    const element = page.current;
-    if (!element) return;
-    const measure = () =>
-      setIsWide(element.getBoundingClientRect().width >= wideControls);
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [page]);
-  return isWide;
 }
 
 /**
@@ -415,7 +389,6 @@ export function MediaPlaying(
   const canControl = !props.disabled && !nothing;
   const canToggle = !props.disabled && canPlayPause(capability);
   const page = useRef<HTMLDivElement>(null);
-  const isWide = useIsWide(page);
   const title = nothing ? null : (state?.media?.title ?? null);
   const about = nothing ? null : aboutWhatPlays(capability);
   const square =
@@ -470,9 +443,9 @@ export function MediaPlaying(
           picture on 40%. Both columns are sized by the screen alone, so the
           bar keeps one length and one place whatever plays. Otherwise the
           picture is on top, the column no wider than 640 px. The picture is
-          held to the room the page leaves it, so a short window shrinks it
-          rather than scrolling. */}
-      <div className="grid w-full max-w-160 items-center gap-5 px-1 pt-2 [--artwork-room:max(180px,calc(100dvh-560px))] @min-[880px]:landscape:max-w-none @min-[880px]:landscape:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @min-[880px]:landscape:gap-14 @min-[880px]:landscape:pt-0 @min-[880px]:landscape:[--artwork-room:calc(100dvh-280px)]">
+          held to the scroll area's height (cqh) less the page's padding,
+          gap and controls, including a line each for title and subtitle. */}
+      <div className="grid w-full max-w-160 grid-cols-1 items-center gap-5 px-1 pt-2 [--playing-stack-space:18.5rem] [--artwork-room:clamp(0px,calc(100cqh-var(--playing-stack-space)),max(180px,calc(100dvh-560px)))] @min-[480px]:[--playing-stack-space:22.25rem] @min-[880px]:landscape:max-w-none @min-[880px]:landscape:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @min-[880px]:landscape:gap-14 @min-[880px]:landscape:pt-0 @min-[880px]:landscape:[--artwork-room:calc(100dvh-280px)]">
         {/* The bar is on the picture's middle line whatever is above or
             below it: the rows above and below the bar are as tall as each
             other, and the column is as tall as the picture. What plays
@@ -496,7 +469,6 @@ export function MediaPlaying(
               wide page 8 px, its 20 px line and 24 px. */}
           <div className="mt-10 @min-[480px]:mt-13 @min-[880px]:landscape:row-start-3 @min-[880px]:landscape:self-start">
             <Transport
-              isWide={isWide}
               name={props.name}
               playback={capability.features.playback}
               isPlaying={playing}

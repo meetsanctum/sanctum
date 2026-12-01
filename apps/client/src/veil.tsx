@@ -53,10 +53,7 @@ export function VeilGlass({
  * the colours of what a media player plays where they sit in its picture.
  * Either is held dark enough for White text on the glass.
  */
-export type VeilTint = { colour: string } | { field: string };
-
-const tintKey = (tint: VeilTint | null) =>
-  tint === null ? null : "field" in tint ? tint.field : tint.colour;
+export type VeilTint = { kind: "colour" | "field"; value: string };
 
 // How long a new tint takes to come in, as the old one goes, in ms.
 const tintFadeMs = 600;
@@ -70,49 +67,49 @@ const tintFadeMs = 600;
 function VeilTint(props: { tint: VeilTint | null }) {
   const [layers, setLayers] = useState<{ id: number; tint: VeilTint }[]>([]);
   const counter = useRef(0);
-  const key = tintKey(props.tint);
-  const isField = props.tint !== null && "field" in props.tint;
+  const kind = props.tint?.kind;
+  const value = props.tint?.value;
   useEffect(() => {
     const id = ++counter.current;
-    const next: VeilTint | null =
-      key === null ? null : isField ? { field: key } : { colour: key };
     setLayers((current) => {
-      if (tintKey(current.at(-1)?.tint ?? null) === key) return current;
+      const last = current.at(-1)?.tint;
+      if (last?.kind === kind && last?.value === value) return current;
       const kept = current.slice(-1);
-      if (next === null) return kept.length > 0 ? kept : current;
-      return [...kept, { id, tint: next }];
+      if (kind === undefined || value === undefined) return kept;
+      return [...kept, { id, tint: { kind, value } }];
     });
     const timer = setTimeout(
-      () => setLayers((current) => (key === null ? [] : current.slice(-1))),
+      () => setLayers((current) => (kind ? current.slice(-1) : [])),
       tintFadeMs + 100,
     );
     return () => clearTimeout(timer);
-  }, [key, isField]);
+  }, [kind, value]);
   return layers.map((layer, index) => {
-    const isCurrent = index === layers.length - 1 && key !== null;
+    const isCurrent = index === layers.length - 1 && kind !== undefined;
+    const isField = layer.tint.kind === "field";
     return (
       <span
         key={layer.id}
         aria-hidden="true"
-        data-tint={tintKey(layer.tint) ?? undefined}
+        data-tint={layer.tint.value}
         className={cn(
-          "pointer-events-none absolute inset-0 -z-10 transition-opacity duration-600",
+          "pointer-events-none absolute inset-0 -z-10 transition-opacity duration-600 reduce-effects:transition-none",
           isCurrent
             ? cn(
-                "animate-in fade-in-0 duration-600",
-                "field" in layer.tint && "opacity-70",
+                "animate-in fade-in-0 duration-600 reduce-effects:animate-none",
+                isField && "opacity-70",
               )
             : "opacity-0",
         )}
         style={
-          "field" in layer.tint
+          isField
             ? {
-                backgroundImage: `url("${layer.tint.field}")`,
+                backgroundImage: `url("${layer.tint.value}")`,
                 backgroundPosition: "center",
-                backgroundSize: "cover",
+                backgroundSize: "100% 100%",
               }
             : {
-                background: `color-mix(in oklab, ${layer.tint.colour} 45%, transparent)`,
+                background: `color-mix(in oklab, ${layer.tint.value} 45%, transparent)`,
               }
         }
       />

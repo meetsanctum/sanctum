@@ -42,11 +42,7 @@ async function fieldOf(picture: Blob): Promise<string | null> {
     const context = canvas.getContext("2d");
     if (!context) return null;
     context.drawImage(bitmap, 0, 0);
-    const field = artworkField(
-      context.getImageData(0, 0, width, height).data,
-      width,
-      height,
-    );
+    const field = artworkField(context.getImageData(0, 0, width, height).data);
     if (!field) return null;
     context.putImageData(new ImageData(field, width, height), 0, 0);
     return canvas.toDataURL("image/png");

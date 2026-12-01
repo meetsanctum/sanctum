@@ -60,7 +60,7 @@ export function useSwipePageSelected(): boolean {
 // page's own room hides at either end: 24 px around it and its content's
 // 16.
 const pageScroll = cn(
-  "h-full",
+  "@container-size h-full",
   "[&>[data-slot=scroll-area-viewport]>div]:flex! [&>[data-slot=scroll-area-viewport]>div]:min-h-full",
   "[&>[data-slot=scroll-area-viewport]]:[mask-image:linear-gradient(to_bottom,transparent,black_40px,black_calc(100%-40px),transparent)] reduce-effects:[&>[data-slot=scroll-area-viewport]]:[mask-image:none]",
 );

@@ -65,16 +65,36 @@ function linearOf(L: number, a: number, b: number) {
     4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
     -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
     -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
-  ].map((channel) => Math.min(1, Math.max(0, channel)));
+  ];
 }
+
+const inGamut = (channels: number[]) =>
+  channels.every((channel) => channel >= 0 && channel <= 1);
 
 // A colour in linear light held dark and muted, in linear light again.
 function held(r: number, g: number, b: number) {
   const lab = oklab(r, g, b);
   const chroma = Math.hypot(lab.a, lab.b);
-  const keep = chroma > maxChroma ? maxChroma / chroma : 1;
+  let high = chroma > maxChroma ? maxChroma / chroma : 1;
   const L = Math.min(lightness.max, Math.max(lightness.min, lab.L));
-  return linearOf(L, lab.a * keep, lab.b * keep);
+  const colour = linearOf(L, lab.a * high, lab.b * high);
+  if (inGamut(colour)) return colour;
+
+  // Reduce chroma at a fixed lightness and hue. Clipping RGB would change
+  // both and can make a colour brighter than the veil allows.
+  let low = 0;
+  let best = linearOf(L, 0, 0);
+  for (let step = 0; step < 8; step += 1) {
+    const keep = (low + high) / 2;
+    const candidate = linearOf(L, lab.a * keep, lab.b * keep);
+    if (inGamut(candidate)) {
+      low = keep;
+      best = candidate;
+    } else {
+      high = keep;
+    }
+  }
+  return best;
 }
 
 // One pass of a box blur along a line of the field, the edges held.
@@ -103,44 +123,40 @@ function blurAlong(
 
 /**
  * The veil's field for a picture, from its pixels as a canvas gives them
- * (RGBA, 8 bits each, `width` by `height`): RGBA pixels of `fieldSize`, or
- * null for a picture with nothing opaque in it.
+ * (RGBA, 8 bits each, resized to `fieldSize`). Returns RGBA pixels of the
+ * same size, or null for a fully transparent picture.
  */
 export function artworkField(
   pixels: Uint8ClampedArray,
-  width: number,
-  height: number,
 ): Uint8ClampedArray<ArrayBuffer> | null {
+  const { width, height } = fieldSize;
   const cells = fieldCells.width * fieldCells.height;
-  const sums = new Float64Array(cells * 4);
+  const sums = new Float64Array(cells * 3);
   let opaque = false;
   for (let y = 0; y < height; y += 1) {
-    const row = Math.floor((y * fieldCells.height) / height);
+    const row = Math.floor(y / scale);
     for (let x = 0; x < width; x += 1) {
       const index = (y * width + x) * 4;
       const alpha = (pixels[index + 3] ?? 0) / 255;
       if (alpha > 0) opaque = true;
-      const cell =
-        (row * fieldCells.width + Math.floor((x * fieldCells.width) / width)) *
-        4;
+      const cell = (row * fieldCells.width + Math.floor(x / scale)) * 3;
       for (let channel = 0; channel < 3; channel += 1) {
         sums[cell + channel]! +=
           toLinear(pixels[index + channel] ?? 0) * alpha +
           carbon[channel]! * (1 - alpha);
       }
-      sums[cell + 3]! += 1;
     }
   }
   if (!opaque) return null;
 
-  const colours = Array.from({ length: cells }, (_, cell) => {
-    const count = sums[cell * 4 + 3]! || 1;
-    return held(
-      sums[cell * 4]! / count,
-      sums[cell * 4 + 1]! / count,
-      sums[cell * 4 + 2]! / count,
-    );
-  });
+  const count = scale * scale;
+  const colours = Array.from({ length: cells }, (_, cell) =>
+    held(
+      sums[cell * 3]! / count,
+      sums[cell * 3 + 1]! / count,
+      sums[cell * 3 + 2]! / count,
+    ),
+  );
 
   // The cells drawn larger, each pixel between the four cells nearest its
   // centre, as a canvas draws a small picture large.

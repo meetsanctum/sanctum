@@ -6,8 +6,7 @@ import { artworkField, fieldSize } from "../src/artwork-colour";
 // held dark and muted, so White text reads over every part of the glass
 // whatever the picture.
 
-const width = 32;
-const height = 24;
+const { width, height } = fieldSize;
 
 // A picture `width` by `height`, each pixel the colour `at` gives it.
 const picture = (
@@ -57,22 +56,14 @@ const everyPixel = (field: Uint8ClampedArray) =>
 
 describe("a picture's field on the veil", () => {
   it("is a small opaque picture the veil stretches", () => {
-    const field = artworkField(
-      picture(() => [40, 90, 160, 255]),
-      width,
-      height,
-    );
+    const field = artworkField(picture(() => [40, 90, 160, 255]));
     expect(fieldSize).toEqual({ width: 32, height: 24 });
     expect(field).toHaveLength(32 * 24 * 4);
     expect(everyPixel(field!).every((each) => each.alpha === 255)).toBe(true);
   });
 
   it("is a quiet grey for a white cover, at most as light as the veil allows", () => {
-    const field = artworkField(
-      picture(() => [255, 255, 255, 255]),
-      width,
-      height,
-    );
+    const field = artworkField(picture(() => [255, 255, 255, 255]));
     for (const each of everyPixel(field!)) {
       expect(each.lightness).toBeCloseTo(0.45, 2);
       expect(each.chroma).toBeLessThan(0.002);
@@ -80,11 +71,7 @@ describe("a picture's field on the veil", () => {
   });
 
   it("is a deep colour for a neon one, its strength held", () => {
-    const field = artworkField(
-      picture(() => [255, 0, 64, 255]),
-      width,
-      height,
-    );
+    const field = artworkField(picture(() => [255, 0, 64, 255]));
     const middle = pixel(field!, 16, 12);
     expect(middle.lightness).toBeCloseTo(0.45, 2);
     expect(middle.chroma).toBeCloseTo(0.12, 2);
@@ -94,11 +81,7 @@ describe("a picture's field on the veil", () => {
   });
 
   it("is never darker than the veil allows, for a black one", () => {
-    const field = artworkField(
-      picture(() => [0, 0, 0, 255]),
-      width,
-      height,
-    );
+    const field = artworkField(picture(() => [0, 0, 0, 255]));
     expect(pixel(field!, 0, 0).lightness).toBeCloseTo(0.25, 2);
   });
 
@@ -106,8 +89,6 @@ describe("a picture's field on the veil", () => {
     // Blue on the left, green on the right: their average would be grey.
     const field = artworkField(
       picture((x) => (x < width / 2 ? [30, 60, 200, 255] : [40, 170, 50, 255])),
-      width,
-      height,
     );
     const left = pixel(field!, 1, 12);
     const right = pixel(field!, 30, 12);
@@ -127,8 +108,6 @@ describe("a picture's field on the veil", () => {
     };
     const field = artworkField(
       picture(() => [random(), random(), random(), 255]),
-      width,
-      height,
     );
     for (const each of everyPixel(field!)) {
       expect(each.lightness).toBeLessThan(0.452);
@@ -137,20 +116,19 @@ describe("a picture's field on the veil", () => {
     }
   });
 
+  it("keeps saturated cyan dark enough for White text at 7:1", () => {
+    const field = artworkField(picture(() => [0, 255, 255, 255]));
+    for (const each of everyPixel(field!)) {
+      expect(each.lightness).toBeLessThan(0.452);
+      expect(1.05 / (each.luminance + 0.05)).toBeGreaterThan(7);
+    }
+  });
+
   it("shows the veil's Carbon where the picture is see-through, and nothing for an empty one", () => {
     const field = artworkField(
       picture((x) => (x < width / 2 ? [255, 255, 255, 0] : [0, 0, 0, 255])),
-      width,
-      height,
     );
-    // Carbon held to the lightest dark the veil allows.
-    expect(pixel(field!, 0, 0).lightness).toBeCloseTo(0.27, 1);
-    expect(
-      artworkField(
-        picture(() => [10, 200, 30, 0]),
-        width,
-        height,
-      ),
-    ).toBeNull();
+    expect([...field!.slice(0, 4)]).toEqual([34, 35, 38, 255]);
+    expect(artworkField(picture(() => [10, 200, 30, 0]))).toBeNull();
   });
 });

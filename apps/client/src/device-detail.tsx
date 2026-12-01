@@ -461,9 +461,9 @@ export function DeviceDetail(props: {
   const openingPage = initial ?? (controlTile ? undefined : after[0]?.id);
   const page = selected?.page ?? openingPage;
   const playingTint: VeilTint | null = artwork?.field
-    ? { field: artwork.field }
+    ? { kind: "field", value: artwork.field }
     : isArtworkMissing
-      ? { colour: missingArtworkTint }
+      ? { kind: "colour", value: missingArtworkTint }
       : null;
   const tint = page === "playing" ? playingTint : (selected?.tint ?? null);
   // The other pages keep the colour of the page they came from, even when
