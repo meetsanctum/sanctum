@@ -29,6 +29,9 @@ tunnel_port="${SANCTUM_HOST_TUNNEL_PORT:-15000}"
 # Desktop's host.docker.internal.
 push_registry="host.docker.internal:${tunnel_port}"
 builder="sanctum-host-${tunnel_port}"
+# Every build adds to the builder's cache. buildkitd prunes it back to this
+# size; by default it lets the cache grow to tens of gigabytes.
+builder_cache="10GB"
 
 on_host() {
   ssh -o BatchMode=yes "$host" "$@"
@@ -46,12 +49,20 @@ version() {
 }
 
 ensure_builder() {
-  if docker buildx inspect "$builder" >/dev/null 2>&1; then
-    return
+  local current
+  if current="$(docker buildx inspect "$builder" 2>/dev/null)"; then
+    if grep -Eq "maxUsedSpace = [\"']${builder_cache}[\"']" <<<"$current"; then
+      return
+    fi
+    # buildkitd reads its configuration only when the builder is created, so
+    # a builder without this cap is replaced, and its cache goes with it.
+    echo "Replacing the builder ${builder} to keep its cache to ${builder_cache}"
+    docker buildx rm "$builder" >/dev/null
   fi
   local config
   config="$(mktemp)"
-  printf '[registry."%s"]\n  http = true\n' "$push_registry" >"$config"
+  printf '[registry."%s"]\n  http = true\n\n[worker.oci]\n  maxUsedSpace = "%s"\n' \
+    "$push_registry" "$builder_cache" >"$config"
   docker buildx create --name "$builder" --driver docker-container \
     --buildkitd-config "$config" >/dev/null
   rm -f "$config"
