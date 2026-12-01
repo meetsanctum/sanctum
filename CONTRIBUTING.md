@@ -196,6 +196,11 @@ For the first release, store a short-lived, stage-only npm token scoped to
 `@meetsanctum` in the environment's `NPM_TOKEN` secret. Leave Bypass 2FA off.
 Revoke the token and delete the secret once the trusted publisher is set.
 
+Before creating a release tag, confirm that GitHub has the workflow's
+`mcp-connector-release` environment. For the first release, check that it has
+the stage-only `NPM_TOKEN` secret. For subsequent releases, check that npm's
+trusted publisher for `connector.yml` names the same environment.
+
 ## Running a host
 
 The Images workflow publishes multi-architecture images (`linux/amd64`,
