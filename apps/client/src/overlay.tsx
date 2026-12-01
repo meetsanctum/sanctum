@@ -12,9 +12,12 @@ import { VeilGlass } from "./veil";
 // and Done, centred on the top bar's row, and in the desktop app on macOS
 // moves the window between them (styles.css). The traffic lights hide until
 // the overlay has gone (src/sidebar-state.ts), so nothing pushes what it
-// leads with aside. A click or tap on the glass around a page's content, its
-// tabs and its scrollbar closes it, as Done and Escape do; one that starts
-// or ends on them does not, so a slider let go outside it leaves it open.
+// leads with aside. A click or tap on the glass closes it, as Done and
+// Escape do, but only well to the side of the page on show: a column from
+// the header down to the tabs, the page's content and 96 px either side of
+// it, keeps it open, and so do the row of tabs, a scrollbar and the footer.
+// One that starts or ends on them does not close it either, so a slider let
+// go outside it leaves it open.
 // Escape leaves a chart's pin first (data-pinned, which the chart clears),
 // then closes it. Focus goes back to what opened it. It fades in and out, and under Reduce
 // effects appears and goes at once: on a slow device the fade drew the
@@ -23,7 +26,20 @@ import { VeilGlass } from "./veil";
 // A press on these keeps the overlay open; the pages around them span the
 // glass.
 const content =
-  "[data-slot=swipe-page-content], [data-slot=swipe-pages-tabs], [data-slot=scroll-area-scrollbar], [data-slot=overlay-content], [data-slot=overlay-footer]";
+  "[data-slot=swipe-page-content], [data-slot=swipe-pages-tab-row], [data-slot=scroll-area-scrollbar], [data-slot=overlay-content], [data-slot=overlay-footer]";
+
+// The page on show, whose content's column keeps the overlay open.
+const shownPage = "[data-slot=swipe-page][data-current]";
+
+// The room either side of a page's content that keeps the overlay open, so
+// a click that just misses a narrow control, such as a volume rocker, does
+// not close it. It follows the content's width: a switch's button keeps a
+// narrow column, a list of activity a wide one.
+const besideContent = 96;
+
+// Where what is left of the glass either side of the column is narrower
+// than this, as on a phone, only Done and Escape close the overlay.
+const leastToClose = 48;
 
 // Inside the overlay's content, which stays until its fade out has ended, so
 // this says when it is really gone rather than when it starts to go.
@@ -105,10 +121,32 @@ export function Overlay(props: {
   // Whether the press now under way started, and so far ended, on the
   // glass.
   const fromGlass = useRef(false);
-  const onGlass = (target: EventTarget | null) =>
-    target instanceof Element &&
-    glass.current?.contains(target) === true &&
-    target.closest(content) === null;
+  // Whether a press at x on this target closes the overlay: on the glass,
+  // on nothing that keeps it open, and to the side of the page's column.
+  const onGlass = (target: EventTarget | null, x: number) => {
+    const around = glass.current;
+    if (
+      !(target instanceof Element) ||
+      !around?.contains(target) ||
+      target.closest(content) !== null
+    )
+      return false;
+    const page = around.querySelector(shownPage);
+    const shown = page?.querySelector("[data-slot=swipe-page-content]");
+    const grid = page?.closest("[data-slot=swipe-pages-grid]");
+    if (!page || !shown || !grid) return true;
+    const room = around.getBoundingClientRect();
+    const bounds = shown.getBoundingClientRect();
+    // The page and its content slide together. Keep the column where the
+    // page rests in the grid.
+    const slide =
+      page.getBoundingClientRect().left - grid.getBoundingClientRect().left;
+    const start = bounds.left - slide - besideContent;
+    const end = bounds.right - slide + besideContent;
+    if (start - room.left < leastToClose || room.right - end < leastToClose)
+      return false;
+    return x < start || x > end;
+  };
 
   return (
     <DialogPrimitive.Root
@@ -180,7 +218,7 @@ export function Overlay(props: {
               // In the capture phase, since a slider keeps its presses to
               // itself.
               onPointerDownCapture={(event) => {
-                fromGlass.current = onGlass(event.target);
+                fromGlass.current = onGlass(event.target, event.clientX);
               }}
               onPointerUpCapture={(event) => {
                 // A touch stays with where it began, so what is under the
@@ -188,10 +226,11 @@ export function Overlay(props: {
                 const under =
                   document.elementFromPoint?.(event.clientX, event.clientY) ??
                   event.target;
-                fromGlass.current &&= onGlass(under);
+                fromGlass.current &&= onGlass(under, event.clientX);
               }}
               onClick={(event) => {
-                const close = fromGlass.current && onGlass(event.target);
+                const close =
+                  fromGlass.current && onGlass(event.target, event.clientX);
                 fromGlass.current = false;
                 if (close) onClose();
               }}
