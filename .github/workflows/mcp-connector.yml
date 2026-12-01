@@ -1,4 +1,4 @@
-name: Connector
+name: MCP Connector
 
 # Stages @meetsanctum/mcp, the connector AI agents run, on npm from a tag
 # mcp-vX.Y.Z. A staged version is installable only once a maintainer approves
@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: connector-${{ github.ref }}
+  group: mcp-connector-${{ github.ref }}
 
 jobs:
   build:

@@ -169,7 +169,7 @@ deploy/                    a host's installer and compose file; deploy/dev for d
 
 ## Releasing the connector
 
-The Connector workflow stages `@meetsanctum/mcp` on npm from a tag
+The MCP Connector workflow stages `@meetsanctum/mcp` on npm from a tag
 `mcp-vX.Y.Z`. It checks that the tag names the package's version, runs the
 connector's checks, and packs it to hold only `dist/cli.js`, `package.json`,
 the README and the licence. CI also checks the archive and runs the installed
@@ -188,18 +188,18 @@ allows only release maintainers to bypass those restrictions. The workflow
 requires a protected tag. Configure the `mcp-connector-release` environment
 to allow only `mcp-v*` tags and require approval from release maintainers.
 
-npm trusts the staging job and attaches provenance. Configure `connector.yml`
-as the trusted publisher with environment `mcp-connector-release`, and allow
-only staged publishing. npm requires the package to exist before setting up
-trust.
-For the first release, store a short-lived, stage-only npm token scoped to
-`@meetsanctum` in the environment's `NPM_TOKEN` secret. Leave Bypass 2FA off.
-Revoke the token and delete the secret once the trusted publisher is set.
+npm trusts the staging job and attaches provenance. Configure
+`mcp-connector.yml` as the trusted publisher with environment
+`mcp-connector-release`, and allow only staged publishing. npm requires the
+package to exist before setting up trust. For the first release, store a
+short-lived, stage-only npm token scoped to `@meetsanctum` in the environment's
+`NPM_TOKEN` secret. Leave Bypass 2FA off. Revoke the token and delete the
+secret once the trusted publisher is set.
 
 Before creating a release tag, confirm that GitHub has the workflow's
 `mcp-connector-release` environment. For the first release, check that it has
 the stage-only `NPM_TOKEN` secret. For subsequent releases, check that npm's
-trusted publisher for `connector.yml` names the same environment.
+trusted publisher for `mcp-connector.yml` names the same environment.
 
 ## Running a host
 
