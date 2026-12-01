@@ -337,6 +337,11 @@ export type AppInfo = {
   waiting?: AppWaitingUpdate;
   /** A system app, which can't be turned off, so nothing offers to. */
   alwaysOn?: true;
+  /**
+   * How it adds devices, for a driver: letting them join its network, or
+   * adding those it finds. Add devices keeps its place while it isn't running.
+   */
+  adds?: { joins?: true; finds?: true };
   /** Its preferences' schema, for the form in Settings → Apps → the app; null when it has none. */
   settings: SettingsSchema | null;
   /** What it brings to the home: its entities' types, its widgets and its room sections. */

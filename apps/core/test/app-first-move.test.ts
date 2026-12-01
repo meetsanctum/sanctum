@@ -71,6 +71,7 @@ describe("a first move that works", () => {
 
     expect(stateOf(core, id).run?.update).toEqual({
       stage: "updating",
+      from: "1.0.0",
       to: "1.0.0",
     });
     finish();

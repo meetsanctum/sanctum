@@ -36,11 +36,15 @@ import {
   readingsOf,
   sectionsByRoom,
   sectionsOfRoom,
+  appWordOf,
   sensorReadings,
   switchesSummary,
   tilesIn,
   type Reading,
 } from "./device-tiles";
+import { useAppsUpdating } from "./apps-updating";
+import { homeStatusLabel } from "./apps-updating-words";
+import { appsStatusTile } from "./home-apps-status";
 import { useEdgeFade } from "./edge-fade";
 import { byFloor, FloorSection } from "./floor-groups";
 import { floorLightsButton } from "./lights-button";
@@ -58,7 +62,7 @@ import {
 } from "./room-sections";
 import { SidebarHeading, SidebarItem } from "./sidebar-item";
 import { SidebarRooms } from "./sidebar-rooms";
-import { statusRow, statusTile, StatusTileWords } from "./status-tile";
+import { statusRow, StatusTileButton, type StatusTile } from "./status-tile";
 import { SummaryCards, type Summary } from "./summary-cards";
 import type { HostProblem, ServiceNotSetUp } from "./system-status";
 import { useTileHandlers, type Devices } from "./use-devices";
@@ -227,17 +231,6 @@ const statusCategories = sidebarCategories.filter(
   (category) => category.id !== "buttons",
 );
 
-// A tile of the home's status: what it is about, what it says, and what it opens.
-type StatusTile = {
-  key: string;
-  title: string;
-  value: string;
-  label: string;
-  icon: LucideIcon;
-  colour: string;
-  open: () => void;
-};
-
 type StatusItem =
   StatusTile | { key: "lights"; tiles: Tile[]; open: () => void };
 
@@ -250,7 +243,9 @@ type StatusItem =
  * when only Sanctum does: first, in red, while something is wrong, so a
  * problem is the first thing seen, and otherwise last, in Graphite, where it
  * moves nothing as it comes and goes. Last of all, while a battery is to
- * replace, comes Batteries, in Graphite, which opens Maintenance.
+ * replace, comes Batteries, in Graphite, which opens Maintenance. While apps
+ * update together, as after the system's own update, Apps leads the row,
+ * saying how far they've got, and opens System, where Updates lists them.
  */
 export function HomeStatus(props: {
   devices: Devices;
@@ -267,6 +262,7 @@ export function HomeStatus(props: {
 }) {
   const clock = useHomeClock();
   const { devices } = props;
+  const updating = useAppsUpdating();
   const row = useRef<HTMLElement>(null);
   useEdgeFade(row);
   const unit = unitOf(devices);
@@ -320,6 +316,13 @@ export function HomeStatus(props: {
     if (attention.problem) shown.unshift(tile);
     else shown.push(tile);
   }
+  // Apps updating together, as after the system's own update, first: until
+  // they're done, what the home's devices do waits on them.
+  if (updating) {
+    shown.unshift(
+      appsStatusTile(updating, props.openStatus ?? props.openAttention),
+    );
+  }
   const batteries = batteriesTile(clock, devices.devices, Date.now());
   if (batteries) {
     shown.push({
@@ -332,7 +335,7 @@ export function HomeStatus(props: {
   }
   if (shown.length === 0) return null;
   return (
-    <section ref={row} aria-label="Home status" className={statusRow}>
+    <section ref={row} aria-label={homeStatusLabel} className={statusRow}>
       {shown.map((each) => {
         if ("tiles" in each) {
           return (
@@ -344,22 +347,7 @@ export function HomeStatus(props: {
             />
           );
         }
-        return (
-          <button
-            key={each.key}
-            type="button"
-            aria-label={each.label}
-            onClick={each.open}
-            className={`${statusTile} outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50`}
-          >
-            <StatusTileWords
-              icon={each.icon}
-              colour={each.colour}
-              title={each.title}
-              value={each.value}
-            />
-          </button>
-        );
+        return <StatusTileButton key={each.key} tile={each} />;
       })}
     </section>
   );
@@ -380,6 +368,10 @@ function categoryStatus(
   where: "home" | "sidebar" = "home",
 ): { value: string; spoken: string } | undefined {
   const said = (value: string) => ({ value, spoken: value });
+  // None answers while the apps that bring them aren't running: what
+  // they're doing, as "Restarting", rather than "No readings".
+  const appWord = id === "buttons" ? undefined : appWordOf(own);
+  if (appWord) return said(appWord);
   switch (id) {
     case "lights":
       return said(lightsStatus(own).value);

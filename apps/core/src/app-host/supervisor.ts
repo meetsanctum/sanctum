@@ -310,13 +310,17 @@ export function createSupervisor(options: {
   }
 
   // Asks for its container, which says hello in its own time.
-  async function launch(entry: InstalledApp) {
+  async function launch(entry: InstalledApp, beginsUpdate = false) {
     if (of(entry).isEnded || entry.off) return;
     const generation = ++of(entry).generation;
     await of(entry).containerWork;
     if (!isCurrent(entry, generation)) return;
     const { app, apartIn, manifest } = entry;
-    become(entry, of(entry).phase === "waiting" ? "waiting" : "starting");
+    if (beginsUpdate) {
+      become(entry, "starting", { waitingFor: undefined, retries: 0 });
+    } else {
+      become(entry, of(entry).phase === "waiting" ? "waiting" : "starting");
+    }
     if (!manager.capabilities().appContainers) {
       waiting(entry, undefined, () => void launch(entry));
       return;

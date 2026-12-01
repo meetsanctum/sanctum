@@ -98,6 +98,7 @@ export class ManagerRefusal extends Error {
   constructor(
     message: string,
     readonly status = 0,
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -110,21 +111,24 @@ export class ManagerUnavailable extends Error {}
 // Like expectOk, but a refusal (4xx) is final; anything else is retried.
 function expectGranted(response: { status: number; body: string }) {
   if (response.status >= 400 && response.status < 500) {
-    const detail = reason(response.body);
+    const detail = refusalOf(response.body);
     throw new ManagerRefusal(
-      `HTTP ${response.status}${detail ? `: ${detail}` : ""}`,
+      `HTTP ${response.status}${detail ? `: ${detail.error}` : ""}`,
       response.status,
+      detail?.code,
     );
   }
   expectOk(response.status);
 }
 
 // The reason the manager gave with a refusal, if any.
-function reason(body: string) {
+function refusalOf(body: string) {
   try {
-    return z.object({ error: z.string() }).parse(JSON.parse(body)).error;
+    return z
+      .object({ error: z.string(), code: z.string().optional() })
+      .parse(JSON.parse(body));
   } catch {
-    return "";
+    return undefined;
   }
 }
 
@@ -219,7 +223,7 @@ export function createManagerClient(options: {
     }
     if (response.status >= 500) {
       throw new ManagerUnavailable(
-        reason(response.body) || `HTTP ${response.status}`,
+        refusalOf(response.body)?.error || `HTTP ${response.status}`,
       );
     }
     expectGranted(response);

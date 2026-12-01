@@ -1,10 +1,10 @@
 import {
   type AppGoBack,
   type AppRunUpdate,
+  type AppUpdateProgress,
   type StartInfo,
   type StaticManifest,
 } from "@meetsanctum/app-sdk";
-import { appDatabaseName } from "@meetsanctum/app-sdk/protocol";
 import { eq, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
@@ -13,7 +13,7 @@ import { join } from "node:path";
 import type { Activity } from "../activity/activity.js";
 import type { Outcome } from "../activity/schema.js";
 import { durably, type CoreDatabase } from "../database.js";
-import { ManagerRefusal, type ManagerClient } from "../manager.js";
+import type { ManagerClient } from "../manager.js";
 import { appStateOf } from "./app-info.js";
 import type { ApartPackage } from "./loader.js";
 import type { InstalledApp } from "./installed.js";
@@ -21,6 +21,10 @@ import { appUpdates } from "./schema.js";
 import type { AppSettingsStore } from "./settings.js";
 import type { AppVersions } from "./versions.js";
 import { canRunPackage, createUpdatePackages } from "./update-packages.js";
+import { createAppUpdateProgress } from "./update-progress.js";
+import { createUpdateRecovery } from "./update-recovery.js";
+import { createUpdateTurns } from "./update-turns.js";
+import { createUpdateStart } from "./update-start.js";
 
 // An app's update. The core starts them, one at a time as the manager's slot
 // allows, and this row says how far each got, forced to disk at each step,
@@ -28,6 +32,8 @@ import { canRunPackage, createUpdatePackages } from "./update-packages.js";
 //
 //   waiting   the version it's going to is installed, and waits for its turn. The
 //             manager stops the app and copies its database.
+//   canceling it was turned off before launch. The manager puts its data back
+//             before the waiting update can try again.
 //   starting  that copy is whole. The new version migrates and starts. Its commit
 //             removes this row, in the transaction that writes the only commit.
 //   undoing   it failed, or the power went before that commit. The old version is
@@ -72,9 +78,8 @@ export type AppUpdateManager = Pick<
 >;
 
 const defaultTurnPauseMs = 5_000;
+const defaultSettleMs = 1_000;
 const defaultRetryAfterMs = 30 * 60_000;
-// How long someone going back waits for its turn before returning to where it was.
-const goingBackGivesUpAfterMs = 10 * 60_000;
 // The row's from folder on an app's first move.
 const inTheCore = "";
 const isMove = (row: AppUpdateRow) => row.fromFolder === inTheCore;
@@ -91,8 +96,12 @@ export function createAppUpdates(options: {
   // Where a change of version that ends goes, by Sanctum; tests may leave it out.
   activity?: Pick<Activity, "for">;
   log: (message: string) => void;
+  onProgress?: (progress: AppUpdateProgress | null) => void;
   now: () => Date;
   turnPauseMs?: number;
+  // How long the first update waits for others arriving with it, so that
+  // they take their turns in order.
+  settleMs?: number;
   catchUpPauseMs?: number;
   // How long a version that wasn't ready waits to be tried again.
   retryAfterMs?: number;
@@ -104,20 +113,18 @@ export function createAppUpdates(options: {
 }) {
   const { db, versions, settings, manager, log, now } = options;
   const turnPauseMs = options.turnPauseMs ?? defaultTurnPauseMs;
+  const settleMs = options.settleMs ?? defaultSettleMs;
   const catchUpPauseMs = options.catchUpPauseMs ?? 30_000;
   const retryAfterMs = options.retryAfterMs ?? defaultRetryAfterMs;
   // Set by the host, which is built from what this needs.
   let host: {
-    launch: (entry: InstalledApp) => void;
+    launch: (entry: InstalledApp, beginsUpdate?: boolean) => void;
     waits: (entry: InstalledApp, why: string, again?: () => void) => void;
     replace: (entry: InstalledApp, pkg: ApartPackage) => Promise<void>;
     isCurrent: (entry: InstalledApp) => boolean;
     announce: (entry: InstalledApp) => void;
   };
   let isClosed = false;
-  let catchingUp: NodeJS.Timeout | undefined;
-  let inFlight: Promise<void> | undefined;
-  let recovered: Promise<void> | undefined;
   const retrying = new Map<string, NodeJS.Timeout>();
   // Updates whose old version this core can't run, by the update's id: a new
   // version that fails is tried again, as on a first move, since going back
@@ -178,48 +185,16 @@ export function createAppUpdates(options: {
     });
   }
 
-  // A missing record may need its data put back. Finish that before any app can
-  // reconnect or write, sharing one pass between apps that arrive together.
-  function catchUp() {
-    if (isClosed) return Promise.resolve();
-    if (inFlight) return inFlight;
-    const work = (async () => {
-      const held = await manager.appUpdates();
-      for (const [appId, { id }] of Object.entries(held)) {
-        if (isClosed) return;
-        const row = rowOf(appId);
-        if (versions.last(appId)?.updateId === id) {
-          await manager.commitAppUpdate(appId, id);
-        } else if (row?.id !== id) {
-          log(`apps: ${appId} has no record of update ${id}, so it's undone`);
-          await manager.undoAppUpdate(appId, id);
-        } else if (row.status === "undone") {
-          // A first move that didn't work has only this left to do.
-          await manager.undoAppUpdate(appId, id);
-        }
-      }
-    })();
-    inFlight = work;
-    const settled = () => {
-      inFlight = undefined;
-    };
-    void work.then(settled, settled);
-    return work;
-  }
-
-  // A missed commit must free the manager's slot without a core restart. This
-  // also retries startup recovery while the manager is unavailable.
-  function retryCatchUp() {
-    if (isClosed) return;
-    clearTimeout(catchingUp);
-    catchingUp = undefined;
-    void catchUp().catch(() => {
-      if (isClosed) return;
-      clearTimeout(catchingUp);
-      catchingUp = setTimeout(retryCatchUp, catchUpPauseMs);
-      catchingUp.unref();
-    });
-  }
+  const recovery = createUpdateRecovery({
+    db,
+    manager,
+    rowOf,
+    mark,
+    lastCommit: (appId) => versions.last(appId)?.updateId,
+    pauseMs: catchUpPauseMs,
+    log,
+  });
+  const recoveredTurns = recovery.turns;
 
   // Installs that version in its place, asking again until it can, since nothing
   // else will: the supervisor left it to this.
@@ -307,20 +282,19 @@ export function createAppUpdates(options: {
     }, pauseMs);
   }
 
-  // Waiting for a turn is fine for a while, but someone is waiting for this.
-  const givesUp = (row: AppUpdateRow, error: unknown) =>
-    (error instanceof ManagerRefusal && error.status !== 409) ||
-    now().getTime() - row.startedAt.getTime() >= goingBackGivesUpAfterMs;
-
-  // The manager's copy is what's needed; the core has what it asked for.
-  async function begin(entry: InstalledApp, row: AppUpdateRow) {
-    const appId = entry.manifest.id;
-    if (!host.isCurrent(entry)) return;
-    const why = row.restores
-      ? "Waiting for its turn to go back"
-      : "Waiting for its turn to update";
-    host.waits(entry, why);
-    try {
+  const start = createUpdateStart({
+    manager,
+    log,
+    now,
+    isMove,
+    isCurrent: (entry) => host.isCurrent(entry),
+    statusOf(row) {
+      const current = rowOf(row.appId);
+      return current?.id === row.id ? current.status : undefined;
+    },
+    recovered: recoveredTurns,
+    cancel: recovery.cancel,
+    async checkFallback(appId, row) {
       if (
         !isMove(row) &&
         !row.restores &&
@@ -328,52 +302,69 @@ export function createAppUpdates(options: {
       ) {
         noWayBack.add(row.id);
       }
-      if (!host.isCurrent(entry)) return;
-      await manager.beginAppUpdate(appId, {
-        id: row.id,
-        from: {
-          version: row.fromVersion,
-          ...(isMove(row) ? {} : { folder: row.fromFolder }),
-        },
-        to: { version: row.toVersion, folder: row.toFolder },
-        file: appDatabaseName,
-        ...(row.restores ? { restores: row.restores } : {}),
-        ...(isMove(row)
-          ? { moves: `${appId}.db`, dataMb: entry.manifest.runtime.data }
-          : {}),
+    },
+    undoFailed: (entry, row) => undoFailed(entry, row, "failed_start"),
+    launch(entry, row) {
+      const appId = entry.manifest.id;
+      durably(db, () => {
+        // Those it chose stay where this version accepts them, and otherwise
+        // they return to what they were before that update.
+        if (row.restores) {
+          settings.settleAfterUndo(
+            appId,
+            entry.manifest.settings,
+            versions.last(appId)?.settingsBefore ?? {},
+          );
+        }
+        db.update(appUpdates)
+          .set({ status: "starting" })
+          .where(eq(appUpdates.appId, appId))
+          .run();
       });
-    } catch (error) {
-      if (!host.isCurrent(entry)) return;
-      if (row.restores && givesUp(row, error)) {
-        log(`apps: ${appId} can't go on (${String(error)})`);
-        undoFailed(entry, row, "failed_start");
-        return;
-      }
-      log(`apps: ${appId} waits for its update (${String(error)})`);
-      host.waits(entry, why, () => {
-        void begin(entry, row);
-      });
-      return;
-    }
+      log(`apps: ${appId} starts on ${row.toVersion}, from ${row.fromVersion}`);
+      host.launch(entry, true);
+    },
+  });
+
+  const progress = createAppUpdateProgress(
+    () => turns.order(),
+    options.onProgress,
+  );
+
+  // Someone going back goes first, then the apps that bring devices.
+  type Turn = { entry: InstalledApp; row: AppUpdateRow };
+  const turns = createUpdateTurns<Turn>({
+    settleMs,
+    pauseMs: turnPauseMs,
+    rank: ({ entry, row }) =>
+      recoveredTurns.get(row.appId) === row.id
+        ? -1
+        : row.restores
+          ? 0
+          : entry.manifest.driver
+            ? 1
+            : 2,
+    same: (a, b) => a.entry === b.entry && a.row.id === b.row.id,
+    ask: (appId, { entry, row }) => start(appId, entry, row),
+    onError: (appId, error) =>
+      log(`apps: ${appId} couldn't begin its update (${String(error)})`),
+    onOrderChanged: progress.changed,
+  });
+
+  function begin(entry: InstalledApp, row: AppUpdateRow) {
     if (!host.isCurrent(entry)) return;
-    durably(db, () => {
-      // Those it chose stay where this version accepts them, and otherwise they
-      // return to what they were before that update.
-      if (row.restores) {
-        settings.settleAfterUndo(
-          appId,
-          entry.manifest.settings,
-          versions.last(appId)?.settingsBefore ?? {},
-        );
-      }
-      db.update(appUpdates)
-        .set({ status: "starting" })
-        .where(eq(appUpdates.appId, appId))
-        .run();
-    });
-    log(`apps: ${appId} starts on ${row.toVersion}, from ${row.fromVersion}`);
-    host.launch(entry);
+    host.waits(
+      entry,
+      row.restores
+        ? "Waiting for its turn to go back"
+        : "Waiting for its turn to update",
+    );
+    turns.join(entry.manifest.id, { entry, row });
   }
+
+  // The manager's slot is free again: whoever is first in line asks now
+  // rather than at its next try.
+  const slotFreed = () => turns.freed();
 
   // The manager puts the copy back, then the old version starts. Asked again, it
   // does nothing, so the copy never goes back over what the old version wrote.
@@ -431,14 +422,7 @@ export function createAppUpdates(options: {
       host = given;
     },
 
-    /** Startup recovery, before opening an app's socket. */
-    recover() {
-      recovered ??= catchUp().catch((error: unknown) => {
-        recovered = undefined;
-        throw error;
-      });
-      return recovered;
-    },
+    recover: recovery.recover,
 
     ...createUpdatePackages({
       rowOf,
@@ -449,16 +433,23 @@ export function createAppUpdates(options: {
       log,
     }),
 
+    progress,
+
     /** How its update stands now, for what clients say. */
     shownFor(appId: string): AppRunUpdate | undefined {
       const row = rowOf(appId);
       switch (row?.status) {
         case "waiting":
+        case "canceling":
         case "starting":
-          return {
-            stage: row.restores ? "goingBack" : "updating",
-            to: row.toVersion,
-          };
+          return row.restores
+            ? { stage: "goingBack", to: row.toVersion }
+            : {
+                stage: "updating",
+                from: row.fromVersion,
+                to: row.toVersion,
+                ...(row.status !== "starting" ? { queued: true as const } : {}),
+              };
         case "undoing":
         case "restored":
           return { stage: "goingBack", to: row.fromVersion };
@@ -551,7 +542,8 @@ export function createAppUpdates(options: {
      */
     holdsBack(appId: string, folder: string) {
       const row = rowOf(appId);
-      if (row?.status === "undoing") return "its data hasn't been restored";
+      if (row?.status === "undoing" || row?.status === "canceling")
+        return "its data hasn't been restored";
       const last = versions.last(appId);
       // A loaded retry gets its new waiting row only once arrive runs.
       const isRetryPending =
@@ -571,8 +563,12 @@ export function createAppUpdates(options: {
     arrive(entry: InstalledApp) {
       const { id: appId, version } = entry.manifest;
       // Nothing happens to one that's off until someone turns it on.
-      if (entry.off) return;
       let row = rowOf(appId);
+      if (entry.off) {
+        if (row?.status === "waiting" && recoveredTurns.get(appId) === row.id)
+          begin(entry, row);
+        return;
+      }
       if (
         row?.status === "undone" &&
         row.retryAt &&
@@ -582,7 +578,8 @@ export function createAppUpdates(options: {
         row = undefined;
       }
       if (row?.status === "undoing") return void restore(entry, row);
-      if (row?.status === "waiting") return void begin(entry, row);
+      if (row?.status === "waiting" || row?.status === "canceling")
+        return void begin(entry, row);
       if (row) {
         if (row.status === "undone" && row.retryAt) tryAgainLater(entry, row);
         return host.launch(entry);
@@ -681,16 +678,18 @@ export function createAppUpdates(options: {
       if (row?.status === "restored" && row.retryAt) {
         tryAgainLater(entry, row);
       }
-      if (row?.status !== "starting") return;
+      if (row?.status !== "starting") return slotFreed();
       noWayBack.delete(row.id);
       log(`apps: ${row.appId} is on ${row.toVersion}`);
       if (!isMove(row)) removeOriginal(row.appId);
-      manager.commitAppUpdate(row.appId, row.id).catch((error: unknown) => {
-        log(
-          `apps: the manager hasn't heard ${row.appId}'s commit (${String(error)})`,
-        );
-        retryCatchUp();
-      });
+      manager
+        .commitAppUpdate(row.appId, row.id)
+        .then(slotFreed, (error: unknown) => {
+          log(
+            `apps: the manager hasn't heard ${row.appId}'s commit (${String(error)})`,
+          );
+          recovery.retryCatchUp();
+        });
     },
 
     /**
@@ -740,11 +739,12 @@ export function createAppUpdates(options: {
       return true;
     },
 
-    retryCatchUp,
+    retryCatchUp: recovery.retryCatchUp,
 
     close() {
       isClosed = true;
-      clearTimeout(catchingUp);
+      recovery.close();
+      turns.close();
       for (const timer of retrying.values()) clearTimeout(timer);
       retrying.clear();
     },

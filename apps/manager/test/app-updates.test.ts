@@ -1,87 +1,13 @@
-import {
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  rm,
-  writeFile,
-} from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AppRefusal } from "../src/apps/refusal.js";
-import { createAppUpdates } from "../src/apps/updates.js";
-import { createOperations, OperationConflictError } from "../src/operations.js";
+import { OperationConflictError } from "../src/operations.js";
+import { app, dataDir, request, setup } from "./app-updates-support.js";
 
 // The manager's journal of an app's update: stopping it, copying its database,
 // putting that back, and holding the slot throughout.
-
-vi.mock("../src/durable.js", async (original) => ({
-  ...(await original<typeof import("../src/durable.js")>()),
-  syncFileSystem: async () => {},
-}));
-
-const app = "test.app";
-const request = {
-  id: "update-1",
-  from: { version: "1.0.0", folder: "1.0.0+aaa" },
-  to: { version: "2.0.0", folder: "2.0.0+bbb" },
-  file: "app.db",
-};
-
-let dataDir: string;
-beforeEach(async () => {
-  dataDir = await mkdtemp(join(tmpdir(), "sanctum-updates-"));
-});
-
-function setup(
-  options: {
-    hasImage?: boolean;
-    hasPackage?: () => Promise<boolean>;
-    run?: (request: { operation: string; name: string }) => Promise<void>;
-  } = {},
-) {
-  const said: string[] = [];
-  const start = async () => {
-    const operations = createOperations();
-    const updates = createAppUpdates({
-      dataDir,
-      operations,
-      apps: {
-        stop: async (id: string) => {
-          said.push(`stop ${id}`);
-          return { app: id, state: "stopped" };
-        },
-        onItsImage: (
-          _id: string,
-          work: (release: () => Promise<void>) => unknown,
-        ) => work(async () => undefined),
-      } as never,
-      images: {
-        has: async () => options.hasImage ?? true,
-        ensure: async () => "the-volume",
-        remove: async (id: string) => void said.push(`remove image ${id}`),
-      } as never,
-      maintenance: {
-        run: async (
-          _id: string,
-          _volume: string,
-          each: { operation: string; name: string; file: string },
-        ) => {
-          said.push(`${each.operation} ${each.file} ${each.name}`);
-          await options.run?.(each);
-          return { bytes: 1 };
-        },
-      } as never,
-      hasPackage: async () => (await options.hasPackage?.()) ?? true,
-      log: () => undefined,
-    });
-    await updates.load();
-    return { operations, updates };
-  };
-  return { said, start };
-}
 
 describe("beginning an app's update", () => {
   it("takes the slot, stops the app, then copies its database", async () => {
@@ -144,6 +70,29 @@ describe("beginning an app's update", () => {
     await expect(
       updates.begin("test.other", { ...request, id: "update-2" }),
     ).rejects.toThrow("test.app is moving to another version");
+  });
+
+  it("takes a fresh copy after a queued cancellation", async () => {
+    const { said, start } = setup();
+    const { updates } = await start();
+
+    const first = updates.begin(app, request);
+    const cancel = updates.undo(app, request.id);
+    const again = updates.begin(app, request);
+    await Promise.all([first, cancel, again]);
+
+    expect(updates.list()[app]).toMatchObject({
+      status: "ready",
+      copied: true,
+    });
+    expect(said).toEqual([
+      "stop test.app",
+      "copy app.db update-1.db",
+      "stop test.app",
+      "restore app.db update-1.db",
+      "stop test.app",
+      "copy app.db update-1.db",
+    ]);
   });
 
   it("frees the slot if the copy fails, as nothing has changed", async () => {
@@ -269,6 +218,26 @@ describe("committing an app's update", () => {
 });
 
 describe("undoing an app's update", () => {
+  it("refuses a begin that waited for a failed undo", async () => {
+    const { updates } = await setup({
+      run: async ({ operation }) => {
+        if (operation === "restore") throw new Error("Could not restore");
+      },
+    }).start();
+    await updates.begin(app, request);
+
+    const undo = updates.undo(app, request.id);
+    const begin = updates.begin(app, request);
+
+    await Promise.all([
+      expect(undo).rejects.toThrow("Could not restore"),
+      expect(begin).rejects.toMatchObject({
+        status: 409,
+        message: `${app}'s update is being undone`,
+      }),
+    ]);
+  });
+
   it("keeps its journal if the data image cannot be found for a restore", async () => {
     const options = { hasImage: true };
     const { operations, updates } = await setup(options).start();
@@ -352,174 +321,6 @@ describe("undoing an app's update", () => {
     await updates.undo(app, request.id);
 
     expect(await readdir(copies)).toEqual(["update-0.db"]);
-  });
-});
-
-describe("going back from an update", () => {
-  const back = {
-    id: "update-2",
-    from: request.to,
-    to: request.from,
-    file: "app.db",
-    restores: "update-1",
-  };
-  const copies = () => join(dataDir, "app-copies", app);
-  // An update that committed, its copy kept.
-  const committed = async (options: Parameters<typeof setup>[0] = {}) => {
-    const parts = setup(options);
-    const started = await parts.start();
-    await mkdir(copies(), { recursive: true });
-    await writeFile(join(copies(), "update-1.db"), "as it was on 1.0.0");
-    await started.updates.begin(app, request);
-    await started.updates.commit(app, request.id);
-    parts.said.length = 0;
-    return { ...parts, ...started };
-  };
-
-  it("keeps the version before an update with its copy, safe from staging", async () => {
-    const { updates } = await committed();
-
-    expect(await updates.kept(app)).toMatchObject({
-      id: "update-1",
-      from: request.from,
-      at: expect.any(String),
-    });
-    expect(updates.foldersInUse()).toContainEqual({
-      app,
-      folder: request.from.folder,
-    });
-  });
-
-  it("isn't there without its copy or its package", async () => {
-    const options = { hasPackage: async () => true };
-    const { updates } = await committed(options);
-    options.hasPackage = async () => false;
-    expect(await updates.kept(app)).toBeNull();
-
-    options.hasPackage = async () => true;
-    await rm(join(copies(), "update-1.db"));
-    expect(await updates.kept(app)).toBeNull();
-  });
-
-  it("isn't there after an update that had no database to copy", async () => {
-    const { start } = setup({
-      run: async () => {
-        throw new AppRefusal("Not found", 404);
-      },
-    });
-    const { updates } = await start();
-    await updates.begin(app, request);
-
-    await updates.commit(app, request.id);
-
-    expect(await updates.kept(app)).toBeNull();
-  });
-
-  it("survives a manager starting again", async () => {
-    const { start } = await committed();
-
-    const { updates } = await start();
-
-    expect(await updates.kept(app)).toMatchObject({ id: "update-1" });
-  });
-
-  it("copies what it's leaving, then puts the kept copy in place", async () => {
-    const { operations, said, updates } = await committed();
-
-    const entry = await updates.begin(app, back);
-
-    expect(entry).toMatchObject({ status: "ready", copied: true });
-    expect(said).toEqual([
-      "stop test.app",
-      "copy app.db update-2.db",
-      "stop test.app",
-      "restore app.db update-1.db",
-    ]);
-    expect(await operations.current()).toMatchObject({ app, to: "1.0.0" });
-  });
-
-  it("refuses a copy it doesn't keep, before stopping anything", async () => {
-    const { said, updates } = await committed();
-
-    expect(() => updates.begin(app, { ...back, restores: "update-0" })).toThrow(
-      "no such copy",
-    );
-
-    expect(said).toEqual([]);
-  });
-
-  it("doesn't copy again after a crash once the kept copy may be in place", async () => {
-    const { start, said } = await committed();
-    const saved = JSON.parse(
-      await readFile(join(dataDir, "app-updates.json"), "utf8"),
-    ) as object;
-    await writeFile(
-      join(dataDir, "app-updates.json"),
-      JSON.stringify({
-        ...saved,
-        updates: {
-          [app]: {
-            ...back,
-            status: "placing",
-            copied: true,
-            startedAt: new Date().toISOString(),
-          },
-        },
-      }),
-    );
-    const { updates } = await start();
-
-    await updates.begin(app, back);
-
-    expect(said).toEqual(["stop test.app", "restore app.db update-1.db"]);
-  });
-
-  it("leaves it in the journal to undo if the kept copy won't go in place", async () => {
-    let failing = true;
-    const { operations, said, updates } = await committed({
-      run: async ({ operation, name }) => {
-        if (operation === "restore" && name === "update-1.db" && failing) {
-          throw new AppRefusal("Could not restore", 500);
-        }
-      },
-    });
-
-    await expect(updates.begin(app, back)).rejects.toThrow("Could not restore");
-
-    expect(updates.list()[app]?.status).toBe("placing");
-    expect(await operations.current()).toMatchObject({ app });
-    failing = false;
-    said.length = 0;
-    await updates.undo(app, back.id);
-    expect(said).toEqual(["stop test.app", "restore app.db update-2.db"]);
-    expect(await updates.kept(app)).toMatchObject({ id: "update-1" });
-    expect(await operations.current()).toBeNull();
-  });
-
-  it("undone, keeps the copy it came for and removes the one it made", async () => {
-    const { updates } = await committed();
-    await updates.begin(app, back);
-    await writeFile(join(copies(), "update-2.db"), "as it was on 2.0.0");
-
-    await updates.undo(app, back.id);
-
-    expect(await readdir(copies())).toEqual(["update-1.db"]);
-    expect(await updates.kept(app)).toMatchObject({ id: "update-1" });
-  });
-
-  it("once committed, leaves nothing to go back to, and no copies", async () => {
-    const { operations, updates } = await committed();
-    await updates.begin(app, back);
-    await writeFile(join(copies(), "update-2.db"), "as it was on 2.0.0");
-
-    await updates.commit(app, back.id);
-
-    expect(await readdir(copies())).toEqual([]);
-    expect(await updates.kept(app)).toBeNull();
-    expect(updates.foldersInUse()).toEqual([
-      { app, folder: request.from.folder },
-    ]);
-    expect(await operations.current()).toBeNull();
   });
 });
 

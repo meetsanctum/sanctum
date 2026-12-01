@@ -12,6 +12,7 @@ import { compare } from "@meetsanctum/app-sdk/words";
 import {
   givenUpWords,
   isGivenUp,
+  isWaitingForUpdateTurn,
   looksRunning,
   needsWords,
   stateShort,
@@ -19,6 +20,7 @@ import {
   wentBackWords,
 } from "./app-state";
 import { isStoppedFor, waitingAttentionText } from "./app-update-waiting";
+import { isInUpdate } from "./app-status-words";
 import { productName } from "./brand";
 import { roomName } from "./device-parts";
 import {
@@ -53,17 +55,32 @@ export const isProblem = (reason: AttentionReason) => reason !== "room";
 /** How a reason sorts, the most pressing first. */
 export const rankOf = (reason: AttentionReason) => rank[reason];
 
+// How long a driver that has just started gives its devices to answer before
+// one that doesn't is news: a network's devices come back over some seconds.
+export const answerWithinMs = 60_000;
+
 /**
  * The devices that need attention, the most pressing first, then by name. Being
- * offline isn't news while someone has turned off the app that drives a device.
+ * offline isn't news while someone has turned off the app that drives a device,
+ * while that app updates, which Home's Apps tile says, or in the minute after
+ * it starts, while its devices come back.
  */
 export function needingAttention(
   devices: readonly DeviceInfo[],
   rooms: readonly Room[],
   apps: readonly AppInfo[],
+  now = Date.now(),
 ): Attention[] {
+  const justStarted = (app: AppInfo) =>
+    app.state === "running" &&
+    app.run !== undefined &&
+    now - Date.parse(app.run.since) < answerWithinMs;
   const off = new Set(
-    apps.filter((app) => app.state === "off").map((app) => app.id),
+    apps
+      .filter(
+        (app) => app.state === "off" || isInUpdate(app) || justStarted(app),
+      )
+      .map((app) => app.id),
   );
   return devices
     .map((device) => ({
@@ -99,7 +116,8 @@ function worthTelling(app: AppInfo, notSetUp: readonly ServiceNotSetUp[]) {
   if (app.waiting) return true;
   // It runs, but someone may want to know it isn't on the version it should be.
   if (wentBackFor(app)?.triesAgain === false) return true;
-  if (looksRunning(app)) return false;
+  // A routine wait for the update slot needs no help.
+  if (looksRunning(app) || isWaitingForUpdateTurn(app)) return false;
   return (
     isGivenUp(app) ||
     app.state === "paused" ||

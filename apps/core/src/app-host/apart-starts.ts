@@ -131,7 +131,8 @@ export function createApartStarts(options: {
   }
 
   updates.use({
-    launch: (entry) => void supervisor.launch(entry),
+    launch: (entry, beginsUpdate) =>
+      void supervisor.launch(entry, beginsUpdate),
     waits: (entry, why, again) =>
       supervisor.waits(entry, why, again, updates.turnPauseMs),
     replace,

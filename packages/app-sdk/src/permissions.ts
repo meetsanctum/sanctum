@@ -153,7 +153,7 @@ export type AppFailure = "crashed" | "out_of_memory" | "hung" | "failed_start";
 
 /** How an app's update stands, for what clients say of it. */
 export type AppRunUpdate =
-  | { stage: "updating"; to: string }
+  | { stage: "updating"; from?: string; to: string; queued?: true }
   | { stage: "goingBack"; to: string }
   // On the old version, because `from` didn't start, or wasn't ready to, in which
   // case it tries again later, or because someone chose to go back from it.

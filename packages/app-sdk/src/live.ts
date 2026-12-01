@@ -63,6 +63,14 @@ export type LiveSettings = {
  */
 export type LiveApp = { type: "app"; app: AppInfo };
 
+/** The home's current batch, in order, and how many apps have finished. */
+export type AppUpdateProgress = { apps: string[]; done: number };
+
+export type LiveAppUpdateProgress = {
+  type: "apps.updating";
+  progress: AppUpdateProgress | null;
+};
+
 /**
  * Someone removed an app: every client drops it, and what it brings, at
  * once. Only the shell gets it.
@@ -121,6 +129,7 @@ export type LiveMessage =
   | LiveSettings
   | LiveApp
   | LiveAppRemoved
+  | LiveAppUpdateProgress
   | LiveDashboards
   | LivePins
   | LiveActivity

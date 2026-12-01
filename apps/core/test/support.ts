@@ -243,7 +243,8 @@ export async function testCore(
         recordsStarts: false,
         listens: options.speakerPort !== undefined,
         moduleOptions: {
-          ...(options.appUpdates ? { appUpdates: options.appUpdates } : {}),
+          // Apps here arrive one at a time, so the first asks at once.
+          appUpdates: { settleMs: 0, ...options.appUpdates },
           limits: { ...defaultLimits, ...options.limits },
           appTimeoutMs: options.appTimeoutMs,
           appSockets: sockets,

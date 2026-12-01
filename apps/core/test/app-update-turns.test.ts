@@ -1,7 +1,9 @@
 import { NotReady } from "@meetsanctum/app-sdk";
 import { describe, expect, it, vi } from "vitest";
 
+import { ManagerRefusal } from "../src/manager.js";
 import * as appLinks from "../src/app-host/link.js";
+import { claimed, deferredDelivery, post } from "./support.js";
 import { useCleanUps } from "./app-apart-support.js";
 import { falls, id, version, type Seen } from "./app-update-fixtures.js";
 import {
@@ -148,7 +150,7 @@ describe("an update that waits for its turn", () => {
     let busy = true;
     const begin = home.manager.beginAppUpdate;
     home.manager.beginAppUpdate = async (app, request) => {
-      if (busy) throw new Error("HTTP 409: An update is already running");
+      if (busy) throw new ManagerRefusal("An update is already running", 409);
       await begin(app, request);
     };
 
@@ -165,13 +167,50 @@ describe("an update that waits for its turn", () => {
     expect(committedOf(core)?.version).toBe("2.0.0");
   });
 
+  it("skips a queued app that is turned off and resumes when it is turned on", async () => {
+    const home = await versions();
+    const previous = await home.coreWith(version("1.0.0"));
+    await running(previous, id);
+    const owner = await claimed(previous);
+    const checking = deferredDelivery();
+    const resume = deferredDelivery();
+    const begin = vi.spyOn(home.manager, "beginAppUpdate");
+    const core = await home.coreWith(version("2.0.0"), {
+      beforeLoad: async () => {
+        checking.resolve();
+        await resume.promise;
+      },
+    });
+
+    await checking.promise;
+    try {
+      expect(
+        (await post(core, `/api/apps/${id}/off`, { off: true }, owner))
+          .statusCode,
+      ).toBe(200);
+    } finally {
+      resume.resolve();
+    }
+    // A queued retry would otherwise ask as soon as the package check finishes.
+    await new Promise<void>((done) => setImmediate(done));
+    expect(begin).not.toHaveBeenCalled();
+    expect(rowOf(core)?.status).toBe("waiting");
+
+    expect(
+      (await post(core, `/api/apps/${id}/off`, { off: false }, owner))
+        .statusCode,
+    ).toBe(200);
+    await running(core, id);
+    expect(begin).toHaveBeenCalledOnce();
+  });
+
   it("asks again for a new build of the same version, though the one before goes on in its container meanwhile", async () => {
     const home = await versions();
     await running(await home.coreWith(version("1.0.0")), id);
     let busy = true;
     const begin = home.manager.beginAppUpdate;
     home.manager.beginAppUpdate = async (app, request) => {
-      if (busy) throw new Error("HTTP 409: An update is already running");
+      if (busy) throw new ManagerRefusal("An update is already running", 409);
       await begin(app, request);
     };
 

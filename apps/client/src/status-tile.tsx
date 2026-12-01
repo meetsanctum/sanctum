@@ -73,3 +73,32 @@ export const StatusTileWords = memo(function StatusTileWords(props: {
     </>
   );
 }, sameData);
+
+// A tile of the home's status: what it is about, what it says, and what it opens.
+export type StatusTile = {
+  key: string;
+  title: string;
+  value: string;
+  label: string;
+  icon: LucideIcon;
+  colour: string;
+  open: () => void;
+};
+
+export function StatusTileButton({ tile }: { tile: StatusTile }) {
+  return (
+    <button
+      type="button"
+      aria-label={tile.label}
+      onClick={tile.open}
+      className={`${statusTile} outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50`}
+    >
+      <StatusTileWords
+        icon={tile.icon}
+        colour={tile.colour}
+        title={tile.title}
+        value={tile.value}
+      />
+    </button>
+  );
+}

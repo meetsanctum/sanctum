@@ -65,6 +65,9 @@ export type PackagesState = {
   // The core image these were last staged from.
   image?: string;
   apps: Record<string, { current: StagedPackage; previous?: StagedPackage }>;
+  // An update's core image, its packages already in their folders while the
+  // core before it still runs, so staging it once committed copies nothing.
+  next?: { image: string; apps: Record<string, StagedPackage> };
 };
 
 // Names what a package holds: its paths, permissions, links and contents, not
@@ -257,21 +260,64 @@ export function createPackages(options: {
     for (const id of await readdir(root)) {
       if (id === ".staging") continue;
       const app = state.apps[id];
-      if (!app) {
+      const coming = state.next?.apps[id];
+      const inUse = (await options.inUse?.()) ?? [];
+      if (!app && !coming && !inUse.some((each) => each.app === id)) {
         await remove(join(root, id));
         continue;
       }
-      const inUse = (await options.inUse?.()) ?? [];
       for (const folder of await readdir(join(root, id))) {
         if (
-          folder !== app.current.folder &&
-          folder !== app.previous?.folder &&
+          folder !== app?.current.folder &&
+          folder !== app?.previous?.folder &&
+          folder !== coming?.folder &&
           !inUse.some((each) => each.app === id && each.folder === folder)
         ) {
           await remove(join(root, id, folder));
         }
       }
     }
+  }
+
+  // Whether an update's image was prepared, every package of it still there.
+  async function isPrepared(state: PackagesState, image: string) {
+    if (state.next?.image !== image) return false;
+    for (const [id, { folder }] of Object.entries(state.next.apps)) {
+      if (!(await exists(packagePath(id, folder)))) return false;
+    }
+    return true;
+  }
+
+  // Notes an image's packages as staged, each app's current version going
+  // before it where the image brings another.
+  function staged(
+    state: PackagesState,
+    image: string,
+    shipped: Iterable<[string, StagedPackage]>,
+  ): PackagesState {
+    const next: PackagesState = { image, apps: { ...state.apps } };
+    for (const [id, pkg] of shipped) {
+      const app = next.apps[id];
+      if (app?.current.folder !== pkg.folder) {
+        next.apps[id] = {
+          current: pkg,
+          ...(app ? { previous: app.current } : {}),
+        };
+      }
+    }
+    return next;
+  }
+
+  // The packages in staging, each put in its folder.
+  async function keepAll() {
+    // Whole on the disk before any appears under its own name.
+    await syncFileSystem(staging);
+    const kept: Array<[string, StagedPackage]> = [];
+    for (const name of (await readdir(staging)).sort()) {
+      const { id, staged: pkg } = await keep(join(staging, name));
+      kept.push([id, pkg]);
+    }
+    return kept;
   }
 
   // What the image ships into staging, or for one that ships none, as a
@@ -305,6 +351,13 @@ export function createPackages(options: {
       await prune(state);
       return;
     }
+    if (!again && (await isPrepared(state, image))) {
+      const next = staged(state, image, Object.entries(state.next!.apps));
+      await writeJson(statePath, next);
+      await prune(next);
+      hasStaged = true;
+      return;
+    }
 
     await rm(staging, { recursive: true, force: true });
     await mkdir(staging, { recursive: true });
@@ -316,21 +369,7 @@ export function createPackages(options: {
         image,
         again?.only,
       );
-      const next: PackagesState = { image, apps: { ...state.apps } };
-      if (shipsPackages) {
-        // Whole on the disk before any appears under its own name.
-        await syncFileSystem(staging);
-        for (const name of (await readdir(staging)).sort()) {
-          const { id, staged } = await keep(join(staging, name));
-          const app = next.apps[id];
-          if (app?.current.folder !== staged.folder) {
-            next.apps[id] = {
-              current: staged,
-              ...(app ? { previous: app.current } : {}),
-            };
-          }
-        }
-      }
+      const next = staged(state, image, shipsPackages ? await keepAll() : []);
       await writeJson(statePath, next);
       await prune(next);
       if (assembled) {
@@ -413,6 +452,53 @@ export function createPackages(options: {
         });
         const state = await readState();
         return (await isStaged(state, image)) ? state.apps : {};
+      });
+    },
+
+    // An update's image, its packages put in their folders before its core
+    // starts, while the one before still runs, so the new core finds them
+    // staged at once. What's staged now stays as it is until that image is
+    // staged. A development stack's apps come from the worktree instead.
+    prepare(image: string) {
+      return inTurn(async () => {
+        if (options.worktree || shipNone.has(image)) return;
+        const { next, ...state } = await readState();
+        if (
+          (await isStaged(state, image)) ||
+          (await isPrepared({ ...state, next }, image))
+        ) {
+          return;
+        }
+        await rm(staging, { recursive: true, force: true });
+        await mkdir(staging, { recursive: true });
+        try {
+          if (next) await writeJson(statePath, state);
+          await prune(state);
+          if (!(await unpack(image))) {
+            shipNone.add(image);
+            return;
+          }
+          const apps = Object.fromEntries(await keepAll());
+          await writeJson(statePath, { ...state, next: { image, apps } });
+        } catch (error) {
+          await prune(await readState());
+          throw error;
+        } finally {
+          await rm(staging, { recursive: true, force: true });
+        }
+      }).catch((error: unknown) => {
+        log(`Could not prepare the apps' packages: ${errorMessage(error)}`);
+      });
+    },
+
+    discardPrepared(image: string) {
+      return inTurn(async () => {
+        const { next, ...state } = await readState();
+        if (next?.image !== image) return;
+        // Free space before writing the record. If interrupted, the next
+        // staging pass checks that all the prepared folders still exist.
+        await prune(state);
+        await writeJson(statePath, state);
       });
     },
 

@@ -340,7 +340,7 @@ describe("an app's settings page", () => {
   it("says first that it is paused, and why", async () => {
     await show({ ...moods, permissions: ["places.read"], state: "paused" });
 
-    expect(text()).toContain("Paused · it needs “Control your lights”");
+    expect(text()).toContain("Paused · Needs “Control your lights”");
     expect(text()).toContain(
       "It needs “Control your lights” to work. Turn it back on below to start it again.",
     );

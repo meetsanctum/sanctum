@@ -23,6 +23,7 @@ import {
   useState,
 } from "react";
 
+import type { AppBrief } from "./app-status-words";
 import { coreDevices } from "./core-devices";
 import { coreJson } from "./core-fetch";
 import { sameData } from "./same-data";
@@ -33,6 +34,7 @@ import {
   supportsWhite,
   tileKey,
   tilesOf,
+  type DeviceTile,
 } from "./device-tiles";
 import { playPauseCommand } from "./media";
 
@@ -652,7 +654,22 @@ export function useDevices(live: LiveFeed) {
   );
   // The clock only moves the tiles on; they read the time afresh each time.
   const minute = useMinuteClock(ticks);
-  const kept = useRef(new Map<string, Tile>());
+  // What each app that isn't running is doing, for its devices' tiles. The
+  // home's apps are read below this, which hands them up as they change.
+  const [appWords, setAppWords] = useState<ReadonlyMap<string, AppBrief>>(
+    () => new Map(),
+  );
+  const showAppWords = useCallback(
+    (next: ReadonlyMap<string, AppBrief>) =>
+      setAppWords((current) =>
+        current.size === next.size &&
+        [...next].every(([app, word]) => current.get(app) === word)
+          ? current
+          : next,
+      ),
+    [],
+  );
+  const kept = useRef(new Map<string, DeviceTile>());
   const tiles = useMemo(() => {
     const shown =
       asks.size === 0
@@ -664,12 +681,14 @@ export function useDevices(live: LiveFeed) {
               return each ? pendingAs(capability, each.asked) : capability;
             }),
           }));
-    const next = tilesOf(shown, places, pressed, Date.now()).map((tile) => {
-      const failed = failures.get(tile.key);
-      return failed ? { ...tile, failures: failed } : tile;
-    });
+    const next = tilesOf(shown, places, pressed, Date.now(), appWords).map(
+      (tile) => {
+        const failed = failures.get(tile.key);
+        return failed ? { ...tile, failures: failed } : tile;
+      },
+    );
     return keepUnchanged(next, kept.current);
-  }, [devices, places, failures, pressed, asks, minute]);
+  }, [devices, places, failures, pressed, asks, minute, appWords]);
   useLayoutEffect(() => {
     kept.current = new Map(tiles.map((tile) => [tile.key, tile]));
   }, [tiles]);
@@ -690,8 +709,12 @@ export function useDevices(live: LiveFeed) {
       switchLights,
       setLights,
       fail,
+      appWords,
+      showAppWords,
     }),
     [
+      appWords,
+      showAppWords,
       places,
       devices,
       loaded,
@@ -733,7 +756,7 @@ export function useTileHandlers(devices: Pick<Devices, "toggle" | "dim">) {
 // A tile that says the same as before keeps its object, so a tile drawn from
 // it draws again only when it changed: one sensor's change otherwise drew
 // every tile in the home again.
-function keepUnchanged(next: Tile[], kept: Map<string, Tile>) {
+function keepUnchanged(next: DeviceTile[], kept: Map<string, DeviceTile>) {
   return next.map((tile) => {
     const before = kept.get(tile.key);
     return before && sameData(before, tile) ? before : tile;

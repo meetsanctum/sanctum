@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { reconcileCore } from "../src/core-container.js";
+import { coreContainerName, reconcileCore } from "../src/core-container.js";
 import { createOperations } from "../src/operations.js";
 import type { UpdateContext } from "../src/update/context.js";
 import { createJournalStore } from "../src/update/journal.js";
@@ -16,7 +16,10 @@ export const image = (service: string, version: string) =>
 
 // A dev host running core and manager dev-1: Compose created the manager, the
 // manager created the core, and the core keeps a database in its volume.
-export async function createHost() {
+export async function createHost(
+  prepare?: () => Promise<void>,
+  discard?: () => Promise<void>,
+) {
   const root = await mkdtemp(join(tmpdir(), "sanctum-manager-"));
   const dataDir = join(root, "manager");
   const coreDataDir = join(root, "core");
@@ -67,6 +70,9 @@ export async function createHost() {
     log: () => {},
   };
   const committed: string[] = [];
+  // Each image whose apps were prepared, with the core image running then.
+  const prepared: Array<{ image: string; running?: string }> = [];
+  const discarded: string[] = [];
   const updates = createUpdateService({
     operations: createOperations(),
     ...context,
@@ -75,6 +81,17 @@ export async function createHost() {
       devRegistry: registry,
       imageOwner: "meetsanctum",
       version: "dev-1",
+    },
+    async prepareApps(core) {
+      prepared.push({
+        image: core,
+        running: docker.container(coreContainerName)?.imageId,
+      });
+      await prepare?.();
+    },
+    async discardPreparedApps(core) {
+      discarded.push(core);
+      await discard?.();
     },
     async onCoreCommitted(core) {
       committed.push(core);
@@ -113,6 +130,8 @@ export async function createHost() {
 
   return {
     committed,
+    prepared,
+    discarded,
     context,
     coreDataDir,
     dataDir,

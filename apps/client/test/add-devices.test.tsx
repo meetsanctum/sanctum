@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { PairingInfo } from "@meetsanctum/app-sdk";
+import type { AppInfo, PairingInfo } from "@meetsanctum/app-sdk";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -58,6 +58,64 @@ describe("Add devices, choosing what to add", () => {
     );
     expect(document.querySelector("[data-slot=overlay-footer]")).toBeNull();
   });
+
+  it.each([
+    { version: "1.0.0", word: "Restarting" },
+    { version: "2.0.0", word: "Updating" },
+  ])(
+    "shows Devices found as $word while its drivers come back",
+    async ({ version, word }) => {
+      const finder: AppInfo = {
+        ...example,
+        name: "ESPHome",
+        id: "sanctum.esphome",
+        adds: { finds: true },
+        state: "waiting",
+        version: "1.0.0",
+        run: {
+          since: "2026-10-29T12:00:00.000Z",
+          update: {
+            stage: "updating",
+            from: "1.0.0",
+            to: "1.0.0",
+            queued: true,
+          },
+        },
+      };
+      const other: AppInfo = {
+        ...finder,
+        id: "sanctum.apple-home-devices",
+        name: "Apple Home Devices",
+        version,
+        run: {
+          since: "2026-10-29T12:00:00.000Z",
+          update: {
+            stage: "updating",
+            from: "1.0.0",
+            to: version,
+            queued: true,
+          },
+        },
+      };
+      await act(async () =>
+        root.render(
+          <AddDevices
+            open
+            onOpenChange={() => undefined}
+            devices={[]}
+            rooms={[office]}
+            apps={[finder, other]}
+            adding={{ ...core.adding, drivers: [], found: [], finders: [] }}
+            live={live}
+            onChanged={() => {}}
+          />,
+        ),
+      );
+      expect(
+        page().querySelector('button[aria-disabled="true"]')?.textContent,
+      ).toBe(`Devices foundAlready on your Wi‑Fi${word}`);
+    },
+  );
 
   it("says what to plug in where the home never had a Zigbee adapter, and otherwise that nothing adds devices", async () => {
     // No app lets devices join: Zigbee waits for its adapter.
@@ -260,6 +318,100 @@ describe("Add devices, choosing what to add", () => {
     ]);
     await act(async () => openAppsButton()!.click());
     expect(onOpenApps).toHaveBeenCalledOnce();
+  });
+
+  it("describes a restarting radio beside active discovery and keeps its focus", async () => {
+    const since = "2026-10-29T12:00:00.000Z";
+    const waiting: AppInfo = {
+      ...zigbee,
+      adds: { joins: true },
+      state: "waiting",
+      run: {
+        since,
+        update: {
+          stage: "updating",
+          from: zigbee.version,
+          to: zigbee.version,
+          queued: true,
+        },
+      },
+    };
+    const draw = async (radio: AppInfo, drivers: string[]) => {
+      await act(async () =>
+        root.render(
+          <AddDevices
+            open
+            onOpenChange={() => undefined}
+            devices={core.devices}
+            rooms={[office]}
+            apps={[radio, example]}
+            adding={{ ...core.adding, drivers }}
+            live={live}
+            onChanged={() => {}}
+          />,
+        ),
+      );
+    };
+    await draw(waiting, []);
+    const radio = page().querySelector<HTMLButtonElement>(
+      'button[aria-disabled="true"]',
+    )!;
+    expect(
+      document.getElementById(radio.getAttribute("aria-describedby")!)
+        ?.textContent,
+    ).toBe("The dimmed choices are back once Zigbee is running.");
+    expect(radio.textContent).toContain("Restarting");
+    expect(radio.textContent).not.toContain("Start");
+    radio.focus();
+    await act(async () => radio.click());
+    expect(core.requests).toEqual([]);
+
+    await draw({ ...waiting, state: "running", run: { since } }, []);
+    expect(document.activeElement).toBe(radio);
+    expect(radio.getAttribute("aria-disabled")).toBe("true");
+
+    await act(async () =>
+      live.publish({
+        type: "pairing",
+        pairing: { ...core.adding, drivers: [zigbee.id] },
+      }),
+    );
+    expect(document.activeElement).toBe(radio);
+    expect(radio.hasAttribute("aria-disabled")).toBe(false);
+  });
+
+  it("drops a dimmed radio when pairing never lists it after the app starts", async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const draw = (state: AppInfo["state"]) =>
+      act(async () =>
+        root.render(
+          <AddDevices
+            open
+            onOpenChange={() => undefined}
+            devices={core.devices}
+            rooms={[office]}
+            apps={[{ ...zigbee, adds: { joins: true }, state }, example]}
+            adding={{ ...core.adding, drivers: [] }}
+            live={live}
+            onChanged={() => {}}
+          />,
+        ),
+      );
+
+    await draw("restarting");
+    await act(async () => vi.advanceTimersByTime(1_000));
+    expect(page().textContent).toContain("Zigbee");
+
+    await draw("running");
+    expect(page().textContent).toContain("Waiting for radios to be ready.");
+    expect(page().textContent).toContain("Zigbee");
+
+    await act(async () => vi.advanceTimersByTime(500));
+    await draw("running");
+    await act(async () => vi.advanceTimersByTime(500));
+    expect(page().textContent).not.toContain("Zigbee");
+    expect(page().textContent).not.toContain("Waiting for radios to be ready.");
   });
 
   it("offers a radio once its app starts letting devices join", async () => {

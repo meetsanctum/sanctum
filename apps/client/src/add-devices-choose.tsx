@@ -6,7 +6,7 @@ import {
 import { Button, buttonVariants } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import { Radio, Wifi } from "lucide-react";
-import type { ReactNode } from "react";
+import { useLayoutEffect, useReducer, useRef, type ReactNode } from "react";
 
 import { offerFoundWords } from "./add-devices-offer";
 import {
@@ -16,8 +16,15 @@ import {
   startingTitle,
   waitingTitle,
 } from "./app-state";
+import {
+  appBriefWord,
+  appStatus,
+  isInUpdate,
+  leadingAppWord,
+} from "./app-status-words";
 import { productName } from "./brand";
 import type { InstalledAppsStatus } from "./installed-apps";
+import { isWaitingForSetUp, type ServiceNotSetUp } from "./system-status";
 
 // Add devices' first page: what are you adding? A card for each way the home
 // can add devices, side by side: the devices drivers found, with how many,
@@ -38,13 +45,19 @@ export type Way =
   // An app the home could add for devices found on its network.
   | { kind: "offer"; offer: DeviceOffer }
   // A radio whose app waits for what the home never set up.
-  | { kind: "notSetUp"; name: string; fix: string };
+  | { kind: "notSetUp"; name: string; fix: string }
+  // A way whose app is on its way back by itself, as after an update: what
+  // drivers find, or a radio by its app's name with what it's doing.
+  | { kind: "away"; finds: true; name: string; word: string }
+  | { kind: "away"; finds: false; driver: string; name: string; word: string };
 
 const heading =
   "m-0 text-center text-[28px] leading-9 font-semibold tracking-[-0.015em] max-sm:text-2xl";
 
 export function ChoosePage(props: {
   ways: readonly Way[];
+  // What the dimmed ways wait for (awayWords).
+  line?: string;
   apps: readonly AppInfo[];
   appsStatus?: InstalledAppsStatus;
   onChoose: (way: Way, button: HTMLButtonElement) => void;
@@ -81,16 +94,27 @@ export function ChoosePage(props: {
   }
   return (
     <div className="flex flex-col items-center gap-9 pt-[max(2rem,8vh)]">
-      <h3 className={heading}>What are you adding?</h3>
+      <div className="flex flex-col items-center gap-3 text-center">
+        <h3 className={heading}>What are you adding?</h3>
+        <p
+          role="status"
+          id="add-devices-away"
+          className="m-0 max-w-120 text-base text-(--silver) empty:hidden"
+        >
+          {props.line}
+        </p>
+      </div>
       <ul className="m-0 flex w-full list-none flex-col gap-3.5 p-0 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-5">
         {props.ways.map((way, index) => (
           <li
             key={
-              way.kind === "join"
+              way.kind === "join" || (way.kind === "away" && !way.finds)
                 ? `join-${way.driver}`
                 : way.kind === "offer"
                   ? `offer-${way.offer.app}`
-                  : way.kind
+                  : way.kind === "away"
+                    ? "found"
+                    : way.kind
             }
             style={{ animationDelay: `${80 + index * 80}ms` }}
             className="flex motion-safe:animate-in motion-safe:fill-mode-both motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:duration-500 motion-reduce:animate-in motion-reduce:fill-mode-both motion-reduce:fade-in-0 sm:w-66"
@@ -108,7 +132,10 @@ function WayCard(props: {
   onChoose: (way: Way, button: HTMLButtonElement) => void;
 }) {
   const { way } = props;
-  const isOff = way.kind === "notSetUp";
+  // One on its way back stays where a keyboard and a screen reader find it,
+  // with what it waits for; one never set up can't be pressed at all.
+  const isAway = way.kind === "away";
+  const isOff = way.kind === "notSetUp" || isAway;
   const badge =
     way.kind === "found"
       ? way.count > 0
@@ -116,19 +143,25 @@ function WayCard(props: {
         : way.listed > 0
           ? null
           : "None found"
-      : isOff
+      : way.kind === "notSetUp"
         ? "Not set up"
         : null;
   return (
     <Button
-      variant="choice"
+      variant={isOff ? "choice-unavailable" : "choice"}
       size="choice"
-      disabled={isOff}
-      onClick={(event) => props.onChoose(way, event.currentTarget)}
-      className={cn("group/way", isOff && "bg-white/5 from-white/5 to-white/5")}
+      disabled={way.kind === "notSetUp"}
+      aria-disabled={isAway || undefined}
+      aria-describedby={isAway ? "add-devices-away" : undefined}
+      onClick={(event) => {
+        if (!isAway) props.onChoose(way, event.currentTarget);
+      }}
+      className="group/way"
     >
       <Round dim={isOff}>
-        {way.kind === "found" || way.kind === "offer" ? (
+        {way.kind === "found" ||
+        way.kind === "offer" ||
+        (way.kind === "away" && way.finds) ? (
           <Wifi className="size-8.5" strokeWidth={1.75} />
         ) : (
           <Radio className="size-8.5" strokeWidth={1.75} />
@@ -147,9 +180,9 @@ function WayCard(props: {
             : way.name}
       </span>
       <span className="mt-1.5 max-w-48 text-sm leading-5 text-(--silver)">
-        {way.kind === "found"
+        {way.kind === "found" || (way.kind === "away" && way.finds)
           ? "Already on your Wi‑Fi"
-          : way.kind === "join"
+          : way.kind === "join" || way.kind === "away"
             ? "Lights, sensors and remotes"
             : way.kind === "offer"
               ? offerFoundWords(way.offer)
@@ -170,17 +203,23 @@ function WayCard(props: {
             </span>
           )}
         </span>
-        {/* The card is the button; this says what pressing it does. */}
-        <span
-          aria-hidden="true"
-          className={cn(
-            buttonVariants({ variant: "default", size: "lg" }),
-            "w-full font-semibold group-hover/way:bg-primary/80",
-            isOff && "opacity-40",
-          )}
-        >
-          {way.kind === "offer" ? `Add ${way.offer.name}` : "Start"}
-        </span>
+        {isAway ? (
+          <span className="flex h-11 items-center text-sm font-semibold text-(--silver)">
+            {way.word}
+          </span>
+        ) : (
+          // The card is the button; this says what pressing it does.
+          <span
+            aria-hidden="true"
+            className={cn(
+              buttonVariants({ variant: "default", size: "lg" }),
+              "w-full font-semibold group-hover/way:bg-primary/80",
+              isOff && "opacity-40",
+            )}
+          >
+            {way.kind === "offer" ? `Add ${way.offer.name}` : "Start"}
+          </span>
+        )}
       </span>
     </Button>
   );
@@ -253,6 +292,152 @@ export function noWayWords(apps: readonly AppInfo[]): {
     line: words.join(" "),
     needsSomeone: stuck.length > 0,
   };
+}
+
+// A driver that isn't running but comes back by itself: starting,
+// restarting, updating or waiting for something other than what the home
+// never set up. One that needs someone to start it isn't.
+function isAway(app: AppInfo, notSetUp: readonly ServiceNotSetUp[]) {
+  return (
+    app.adds !== undefined &&
+    (app.state === "starting" ||
+      app.state === "restarting" ||
+      app.state === "waiting") &&
+    !isWaitingForSetUp(app, notSetUp)
+  );
+}
+
+/**
+ * The ways of drivers on their way back by themselves, which Add devices
+ * keeps in place, dimmed: what drivers find, while one that finds is away
+ * and none that finds runs, and each radio by its app's name.
+ */
+export function awayWays(
+  apps: readonly AppInfo[],
+  drivers: readonly string[],
+  finders: readonly string[],
+  notSetUp: readonly ServiceNotSetUp[],
+  previousRadios?: ReadonlySet<string>,
+) {
+  const away = apps.filter((app) => isAway(app, notSetUp));
+  const finding = away.filter(
+    (app) => app.adds?.finds && !finders.includes(app.id),
+  );
+  type Radio = Extract<Way, { kind: "away"; finds: false }>;
+  const joining = apps.flatMap((app) => {
+    if (!app.adds?.joins || drivers.includes(app.id)) return [];
+    const waitingForPairing =
+      app.state === "running" && previousRadios?.has(app.id);
+    if (!waitingForPairing && !away.includes(app)) return [];
+    const way: Radio = {
+      kind: "away",
+      finds: false,
+      driver: app.id,
+      name: app.name,
+      word: waitingForPairing ? "Waiting" : appBriefWord(appStatus(app).brief),
+    };
+    return [{ app, way }];
+  });
+  return {
+    found:
+      finding.length > 0 && finders.length === 0
+        ? ({
+            kind: "away",
+            finds: true,
+            name: "Devices found",
+            word:
+              leadingAppWord(finding.map((app) => appStatus(app).brief)) ??
+              "Waiting",
+          } as const)
+        : undefined,
+    finding,
+    joins: joining.map(({ way }) => way),
+    joining: joining.map(({ app }) => app),
+  };
+}
+
+const radioGraceMs = 1_000;
+
+export function useAwayWays(
+  open: boolean,
+  apps: readonly AppInfo[],
+  drivers: readonly string[],
+  finders: readonly string[],
+  notSetUp: readonly ServiceNotSetUp[],
+) {
+  const previousRadios = useRef(new Set<string>());
+  const radioTimeouts = useRef(
+    new Map<string, ReturnType<typeof setTimeout>>(),
+  );
+  const [, refresh] = useReducer((revision: number) => revision + 1, 0);
+  const away = awayWays(
+    apps,
+    drivers,
+    finders,
+    notSetUp,
+    open ? previousRadios.current : undefined,
+  );
+  useLayoutEffect(() => {
+    const shown = open ? away.joining : [];
+    previousRadios.current = new Set(shown.map((app) => app.id));
+    const waiting = new Set(
+      shown.filter((app) => app.state === "running").map((app) => app.id),
+    );
+    const timeouts = radioTimeouts.current;
+    for (const [id, timeout] of timeouts) {
+      if (waiting.has(id)) continue;
+      clearTimeout(timeout);
+      timeouts.delete(id);
+    }
+    // Keep the card in place for the next pairing report, but drop it if
+    // the running app still has no radio to offer.
+    for (const id of waiting) {
+      if (timeouts.has(id)) continue;
+      const timeout = setTimeout(() => {
+        timeouts.delete(id);
+        previousRadios.current.delete(id);
+        refresh();
+      }, radioGraceMs);
+      timeouts.set(id, timeout);
+    }
+  });
+  useLayoutEffect(() => {
+    const timeouts = radioTimeouts.current;
+    return () => {
+      for (const timeout of timeouts.values()) clearTimeout(timeout);
+      timeouts.clear();
+    };
+  }, []);
+  return away;
+}
+
+/**
+ * What the dimmed ways wait for: every way, the apps they wait for, and
+ * that the update brought it about where it did; or only what's found.
+ */
+export function awayWords(
+  ways: readonly Way[],
+  away: ReturnType<typeof awayWays>,
+) {
+  if (away.joining.some((app) => app.state === "running")) {
+    return "Waiting for radios to be ready.";
+  }
+  const running = (apps: readonly AppInfo[]) =>
+    `${listed(apps.map((app) => app.name))} ${apps.length === 1 ? "is" : "are"} running`;
+  const showsFinding = away.found !== undefined && ways.includes(away.found);
+  const apps = showsFinding
+    ? [...new Set([...away.finding, ...away.joining])]
+    : away.joining;
+  if (apps.length === 0) return undefined;
+  if (ways.every((way) => way.kind === "away")) {
+    const updating = apps.some(isInUpdate)
+      ? "Apps are restarting after the update. "
+      : "";
+    return `${updating}These are back once ${running(apps)}.`;
+  }
+  if (showsFinding && away.joins.length === 0)
+    return `Found devices show once ${running(away.finding)}.`;
+  return `The dimmed choices are back once ${running(apps)}.`;
 }
 
 // Off, paused or given up on after failing: it runs again once someone

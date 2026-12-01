@@ -144,6 +144,12 @@ if (config.supervise) {
     waitForReconcile: async () => {
       await reconciler?.wait();
     },
+    prepareApps: async (image) => {
+      await packages?.prepare(image);
+    },
+    discardPreparedApps: async (image) => {
+      await packages?.discardPrepared(image);
+    },
     onCoreCommitted: async (image) => {
       await saveState({ coreImage: image });
       // The update doesn't wait for them: a core that asks for what's staged

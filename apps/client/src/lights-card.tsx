@@ -2,6 +2,7 @@ import { icons, type Tile } from "@meetsanctum/ui-sdk";
 import { useEffect, useRef, useState } from "react";
 
 import { plural } from "@meetsanctum/app-sdk/words";
+import { appWordOf } from "./device-tiles";
 import { statusTileFrame, StatusTileWords } from "./status-tile";
 import type { Devices } from "./use-devices";
 
@@ -27,7 +28,8 @@ const saidForMs = 10_000;
 
 /**
  * What the home's lights are doing, as the card says it and Lights' item in
- * the sidebar: "2 on", "All off", "Offline" or "1 offline". A light that
+ * the sidebar: "2 on", "All off", "Offline" or "1 offline", or, while the
+ * apps that bring them aren't running, what those apps are doing. A light that
  * does not answer may still be on, so while none that answers is on it says
  * how many do not, not "All off".
  */
@@ -42,7 +44,7 @@ export function lightsStatus(tiles: readonly Tile[]) {
     on > 0
       ? `${on} on`
       : offline === tiles.length
-        ? "Offline"
+        ? (appWordOf(tiles) ?? "Offline")
         : offline > 0
           ? `${offline} offline`
           : "All off";

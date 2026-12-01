@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HostedApp } from "../src/apps";
 import { alex, entry } from "./activity-fixtures";
 import { devicePageAnswer, pressesApp } from "./device-detail-app-fixtures";
+import { layOutOverlay } from "./overlay-layout";
 import { coreJson } from "../src/core-fetch";
 import { useDashboards } from "../src/dashboards";
 import { DeviceDetail } from "../src/device-detail";
@@ -111,6 +112,7 @@ let devices: DeviceInfo[];
 // Home's devices, as the core keeps them.
 let onHome: string[];
 let showActivity: (device: string) => void;
+let layout: ReturnType<typeof layOutOverlay>;
 
 function Harness() {
   const shown = useDevices(live);
@@ -174,19 +176,16 @@ const glass = () =>
   dialog()!.querySelector<HTMLElement>("[data-slot=overlay-glass]")!;
 
 // A press with a mouse: down on `from`, up on `to`, then the click, which
-// goes to `on`.
+// goes to `on`; at the window's left, well to the side of the page.
 async function press(
   on: Element,
   where: { from?: Element; to?: Element } = {},
 ) {
+  const at = { bubbles: true, clientX: 8 };
   await act(async () => {
-    (where.from ?? on).dispatchEvent(
-      new MouseEvent("pointerdown", { bubbles: true }),
-    );
-    (where.to ?? on).dispatchEvent(
-      new MouseEvent("pointerup", { bubbles: true }),
-    );
-    on.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    (where.from ?? on).dispatchEvent(new MouseEvent("pointerdown", at));
+    (where.to ?? on).dispatchEvent(new MouseEvent("pointerup", at));
+    on.dispatchEvent(new MouseEvent("click", at));
   });
 }
 
@@ -274,12 +273,14 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
+  layout = layOutOverlay();
 });
 afterEach(async () => {
   await act(async () => {
     root.unmount();
   });
   container.remove();
+  layout.mockRestore();
   vi.unstubAllGlobals();
 });
 

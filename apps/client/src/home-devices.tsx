@@ -27,6 +27,8 @@ export type DevicesSummary = {
   /** The home's language, which the screens follow (language.tsx). */
   language: Language | undefined;
   fail: Devices["fail"];
+  /** Hands up what each app that isn't running is doing, for its devices. */
+  showAppWords: Devices["showAppWords"];
 };
 
 export function HomeDevicesProvider(props: {
@@ -34,7 +36,7 @@ export function HomeDevicesProvider(props: {
   children: ReactNode;
 }) {
   const devices = useDevices(props.live);
-  const { loaded, fail } = devices;
+  const { loaded, fail, showAppWords } = devices;
   const none = devices.devices.length === 0;
   const temperatureUnit = devices.places?.home.temperatureUnit;
   const timeZone = devices.places?.home.timeZone;
@@ -51,8 +53,18 @@ export function HomeDevicesProvider(props: {
       hourCycle,
       language,
       fail,
+      showAppWords,
     }),
-    [loaded, none, temperatureUnit, timeZone, hourCycle, language, fail],
+    [
+      loaded,
+      none,
+      temperatureUnit,
+      timeZone,
+      hourCycle,
+      language,
+      fail,
+      showAppWords,
+    ],
   );
   return (
     <SummaryContext.Provider value={summary}>
