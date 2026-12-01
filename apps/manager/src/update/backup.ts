@@ -1,4 +1,12 @@
-import { cp, mkdir, readdir, rename, rm } from "node:fs/promises";
+import {
+  cp,
+  lstat,
+  mkdir,
+  readdir,
+  rename,
+  rm,
+  statfs,
+} from "node:fs/promises";
 import { join } from "node:path";
 
 import { syncFileSystem, syncPath } from "../durable.js";
@@ -16,6 +24,26 @@ const copyOptions = {
   verbatimSymlinks: true,
 } as const;
 
+// Estimate the space for a plain copy, including block rounding and room for
+// its directories. The running core's files can still change before it stops.
+export async function hasSnapshotSpace(source: string, destination: string) {
+  const { bavail, bsize, files, ffree } = await statfs(destination);
+  const entries = await readdir(source, {
+    recursive: true,
+    withFileTypes: true,
+  });
+  if (files > 0 && entries.length + 1 >= ffree) return false;
+  let left = (bavail - 1) * bsize;
+  for (const entry of entries) {
+    const size = entry.isFile()
+      ? (await lstat(join(entry.parentPath, entry.name))).size
+      : bsize;
+    left -= Math.max(1, Math.ceil(size / bsize)) * bsize;
+    if (left < 0) return false;
+  }
+  return left > 0;
+}
+
 export async function snapshot(
   source: string,
   backupsDir: string,
@@ -26,9 +54,14 @@ export async function snapshot(
   await mkdir(backupsDir, { recursive: true });
   await rm(partial, { recursive: true, force: true });
   await mkdir(partial);
-  await cp(source, partial, copyOptions);
-  await syncFileSystem(partial);
-  await rename(partial, target);
+  try {
+    await cp(source, partial, copyOptions);
+    await syncFileSystem(partial);
+    await rename(partial, target);
+  } catch (error) {
+    await rm(partial, { recursive: true, force: true });
+    throw error;
+  }
   await syncPath(backupsDir);
   return target;
 }

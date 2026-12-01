@@ -159,6 +159,7 @@ export async function createModules(
     // For tests: how soon an update asks for its turn again, and its versions.
     appUpdates?: {
       turnPauseMs?: number;
+      settleMs?: number;
       catchUpPauseMs?: number;
       retryAfterMs?: number;
       loadPackage?: Parameters<typeof createAppUpdates>[0]["loadPackage"];
@@ -467,6 +468,7 @@ export async function createModules(
     ...options.appUpdates,
     loadPackage,
     holds: (pkg) => waitingUpdates.holds(pkg),
+    onProgress: live.appUpdateProgress,
   });
   const grantsStore = createAppGrants(db, { now });
   const appsOff = createAppsOff(db, { now });

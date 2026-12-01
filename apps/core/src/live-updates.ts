@@ -1,12 +1,14 @@
 import type {
   ActivityInfo,
   AppInfo,
+  AppUpdateProgress,
   AppSettings,
   DashboardInfo,
   LiveActivity,
   LiveApp,
   LiveAttemptEnded,
   LiveAppRemoved,
+  LiveAppUpdateProgress,
   LiveDashboards,
   LiveDevice,
   LiveEntity,
@@ -116,6 +118,12 @@ export function createLiveUpdates(
     app(app: AppInfo) {
       connections.publish((principal): LiveApp | undefined =>
         reads(principal) ? { type: "app", app } : undefined,
+      );
+    },
+
+    appUpdateProgress(progress: AppUpdateProgress | null) {
+      connections.publish((principal): LiveAppUpdateProgress | undefined =>
+        reads(principal) ? { type: "apps.updating", progress } : undefined,
       );
     },
 

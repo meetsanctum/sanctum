@@ -353,7 +353,10 @@ export const discoveryAnswer = z.object({
 export type DiscoveryAnswer = z.infer<typeof discoveryAnswer>;
 
 export const appUpdatesHeld = z.object({
-  updates: z.record(z.string(), z.object({ id: z.string() })),
+  updates: z.record(
+    z.string(),
+    z.object({ id: z.string(), status: z.string().optional() }),
+  ),
 });
 
 export const keptCopy = z.object({

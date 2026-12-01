@@ -58,6 +58,7 @@ function healthOf(
 export async function updateCore(
   context: UpdateContext,
   journal: UpdateJournal,
+  discardPreparedApps?: () => Promise<void>,
 ): Promise<boolean> {
   const { docker } = context;
   const target = journal.core;
@@ -90,11 +91,19 @@ export async function updateCore(
   }
 
   await step(context, journal, "backing-up", "Backing up the core's data");
-  target.backup = await snapshot(
-    context.coreDataDir,
-    backupsDir(context),
-    snapshotName(backupPrefix, target.fromVersion),
-  );
+  const name = snapshotName(backupPrefix, target.fromVersion);
+  const copy = () => snapshot(context.coreDataDir, backupsDir(context), name);
+  try {
+    target.backup = await copy();
+  } catch (error) {
+    if (
+      !discardPreparedApps ||
+      (error as NodeJS.ErrnoException).code !== "ENOSPC"
+    )
+      throw error;
+    await discardPreparedApps();
+    target.backup = await copy();
+  }
 
   await step(context, journal, "swapping", `Starting core ${target.version}`);
   await writeFile(join(context.coreDataDir, updatePendingFile), journal.id);

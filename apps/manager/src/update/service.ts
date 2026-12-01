@@ -4,6 +4,7 @@ import { errorMessage } from "../docker.js";
 import { OperationConflictError, type Operations } from "../operations.js";
 import { resolveRelease, type Release } from "../release.js";
 import type { UpdateContext } from "./context.js";
+import { hasSnapshotSpace } from "./backup.js";
 import { resumeCore, rollbackCore, updateCore } from "./core-update.js";
 import { pullServiceImage } from "./images.js";
 import { finish, isFinished, note, type UpdateJournal } from "./journal.js";
@@ -11,14 +12,19 @@ import { handOverManager, resumeManager } from "./manager-update.js";
 
 export class UpdateConflictError extends Error {}
 
-// Updates the host to a release: pull both images, update the core, then hand
-// over to the updater for the manager. The core goes first so a failed core
+// Updates the host to a release: pull both images, put the new core's apps in
+// their folders, update the core, then hand over to the updater for the
+// manager. The core goes first so a failed core
 // leaves the whole host on the previous release.
 export function createUpdateService(
   context: UpdateContext & {
     config: Parameters<typeof resolveRelease>[0];
     operations: Operations;
     onCoreCommitted: (image: string) => Promise<void>;
+    // Puts the new core's apps in their folders while the core before it
+    // still runs, so the new one finds them at once. It never fails.
+    prepareApps?: (image: string) => Promise<void>;
+    discardPreparedApps?: (image: string) => Promise<void>;
     waitForReconcile?: () => Promise<void>;
   },
 ) {
@@ -30,6 +36,11 @@ export function createUpdateService(
       ? { kind: "core-update", version: journal.version }
       : null;
   });
+
+  async function discardPrepared(journal: UpdateJournal) {
+    if (journal.core.imageId)
+      await context.discardPreparedApps?.(journal.core.imageId);
+  }
 
   async function run(journal: UpdateJournal) {
     try {
@@ -58,7 +69,20 @@ export function createUpdateService(
     journal.phase = "core";
     let committed: boolean;
     try {
-      committed = await updateCore(context, journal);
+      if (context.prepareApps) {
+        const fits = () =>
+          hasSnapshotSpace(context.coreDataDir, context.dataDir).catch(
+            () => false,
+          );
+        const fitsBefore = await fits();
+        if (fitsBefore) await context.prepareApps(journal.core.imageId!);
+        if (!fitsBefore || !(await fits())) await discardPrepared(journal);
+      }
+      committed = await updateCore(
+        context,
+        journal,
+        context.discardPreparedApps && (() => discardPrepared(journal)),
+      );
     } catch (error) {
       // Once the commit starts, clients may have written new data. Leave
       // cleanup journalled for recovery; never restore the old snapshot.
@@ -78,6 +102,7 @@ export function createUpdateService(
         journal.core.status === "skipped"
       ) {
         journal.error = errorMessage(error);
+        await discardPrepared(journal);
         await finish(
           context.journal,
           journal,
@@ -95,6 +120,7 @@ export function createUpdateService(
 
   async function afterCore(journal: UpdateJournal, committed: boolean) {
     if (!committed) {
+      await discardPrepared(journal);
       await finish(
         context.journal,
         journal,
@@ -106,6 +132,8 @@ export function createUpdateService(
     }
     if (journal.core.status === "updated") {
       await context.onCoreCommitted(journal.core.imageId!);
+    } else {
+      await discardPrepared(journal);
     }
 
     journal.phase = "manager";
@@ -212,6 +240,7 @@ export function createUpdateService(
       }
       await note(context.journal, journal, "Resuming the update", context.log);
       if (journal.phase === "pulling") {
+        await discardPrepared(journal);
         await finish(
           context.journal,
           journal,

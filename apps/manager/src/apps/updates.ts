@@ -88,6 +88,11 @@ export function createAppUpdates(options: {
   let state: UpdatesState = { updates: {}, running: {}, kept: {} };
   // One change at a time, so a save can't lose another's.
   let queue: Promise<unknown> = Promise.resolve();
+  const beginning = new Map<
+    string,
+    { id: string; work: Promise<AppUpdateEntry> }
+  >();
+  const undoing = new Map<string, Promise<void>>();
   const inTurn = <T>(work: () => Promise<T>) => {
     const result = queue.then(work, work);
     queue = result.catch(() => undefined);
@@ -221,6 +226,68 @@ export function createAppUpdates(options: {
     }
   }
 
+  /**
+   * Takes the slot, stops the app and copies its database, which can take a
+   * while, and if it's going back, puts the kept copy in place. Asked again for the
+   * same update it carries on from where it was, as after a crash, and refuses an
+   * update while another is under way.
+   */
+  function begin(app: string, request: UpdateRequest): Promise<AppUpdateEntry> {
+    // An undo can be queued before its journal entry says undoing.
+    const restoring = undoing.get(app);
+    if (restoring) {
+      const next = () => begin(app, request);
+      return restoring.then(next, next);
+    }
+    const current = state.updates[app];
+    const pending = beginning.get(app);
+    if (
+      (current && current.id !== request.id) ||
+      (pending && pending.id !== request.id)
+    ) {
+      throw new AppRefusal(`${app} is still settling an earlier update`, 409);
+    }
+    if (pending) return pending.work;
+    if (current?.status === "ready") return Promise.resolve(current);
+    if (current?.status === "undoing") {
+      throw new AppRefusal(`${app}'s update is being undone`, 409);
+    }
+    if (!current && request.restores) {
+      if (state.kept[app]?.id !== request.restores) {
+        throw new AppRefusal(`${app} has no such copy to go back to`, 404);
+      }
+    }
+    const work = operations.claim(
+      { kind: "app-update", app, to: request.to.version },
+      () =>
+        inTurn(async () => {
+          const copied =
+            current?.status === "placing"
+              ? current
+              : await copyIt(app, request, current?.startedAt);
+          if (copied.status === "ready") return copied;
+          // Its data may have changed from here, so a failure stays in the journal
+          // for the core to undo.
+          await apps.stop(app);
+          await putBack(app, copied.file, copied.restores!);
+          const ready = {
+            ...copied,
+            status: "ready" as const,
+            stepAt: new Date().toISOString(),
+          };
+          await save((draft) => {
+            draft.updates[app] = ready;
+          });
+          return ready;
+        }),
+      { isContinuing: current !== undefined },
+    );
+    beginning.set(app, { id: request.id, work });
+    const done = () => beginning.delete(app);
+    void work.then(done, done);
+    return work;
+  }
+
   options.operations.heldBy((continuing) => {
     for (const [app, entry] of Object.entries(state.updates)) {
       if (
@@ -316,52 +383,7 @@ export function createAppUpdates(options: {
         : null;
     },
 
-    /**
-     * Takes the slot, stops the app and copies its database, which can take a
-     * while, and if it's going back, puts the kept copy in place. Asked again for the
-     * same update it carries on from where it was, as after a crash, and refuses an
-     * update while another is under way.
-     */
-    begin(app: string, request: UpdateRequest) {
-      const current = state.updates[app];
-      if (current && current.id !== request.id) {
-        throw new AppRefusal(`${app} is still settling an earlier update`, 409);
-      }
-      if (current?.status === "ready") return Promise.resolve(current);
-      if (current?.status === "undoing") {
-        throw new AppRefusal(`${app}'s update is being undone`, 409);
-      }
-      if (!current && request.restores) {
-        if (state.kept[app]?.id !== request.restores) {
-          throw new AppRefusal(`${app} has no such copy to go back to`, 404);
-        }
-      }
-      return operations.claim(
-        { kind: "app-update", app, to: request.to.version },
-        () =>
-          inTurn(async () => {
-            const copied =
-              current?.status === "placing"
-                ? current
-                : await copyIt(app, request, current?.startedAt);
-            if (copied.status === "ready") return copied;
-            // Its data may have changed from here, so a failure stays in the journal
-            // for the core to undo.
-            await apps.stop(app);
-            await putBack(app, copied.file, copied.restores!);
-            const ready = {
-              ...copied,
-              status: "ready" as const,
-              stepAt: new Date().toISOString(),
-            };
-            await save((draft) => {
-              draft.updates[app] = ready;
-            });
-            return ready;
-          }),
-        { isContinuing: current !== undefined },
-      );
-    },
+    begin,
 
     /** The core wrote its row, so the update is over. */
     commit(app: string, id: string) {
@@ -396,35 +418,44 @@ export function createAppUpdates(options: {
      * may have started by then.
      */
     undo(app: string, id: string) {
-      return inTurn(async () => {
-        const current = state.updates[app];
-        if (current?.id !== id) return;
-        return operations.claim(
-          { kind: "app-update", app, to: current.to.version },
-          async () => {
-            await save((draft) => {
-              draft.updates[app]!.status = "undoing";
-              if (current.status !== "undoing") {
-                draft.updates[app]!.stepAt = new Date().toISOString();
-              }
-            });
-            log(`Undoing ${app}'s update to ${current.to.version}`);
-            await apps.stop(app);
-            if (current.copied) await putBack(app, current.file, id);
-            await save((draft) => {
-              delete draft.updates[app];
-              if (current.from.folder) {
-                draft.running[app] = current.from.folder;
-              } else {
-                delete draft.running[app];
-              }
-            });
-            await removeCopy(app, id);
-            log(`${app}'s data is back as it was on ${current.from.version}`);
-          },
-          { isContinuing: true },
-        );
-      });
+      const restore = () =>
+        inTurn(async () => {
+          const current = state.updates[app];
+          if (current?.id !== id) return;
+          return operations.claim(
+            { kind: "app-update", app, to: current.to.version },
+            async () => {
+              await save((draft) => {
+                draft.updates[app]!.status = "undoing";
+                if (current.status !== "undoing") {
+                  draft.updates[app]!.stepAt = new Date().toISOString();
+                }
+              });
+              log(`Undoing ${app}'s update to ${current.to.version}`);
+              await apps.stop(app);
+              if (current.copied) await putBack(app, current.file, id);
+              await save((draft) => {
+                delete draft.updates[app];
+                if (current.from.folder) {
+                  draft.running[app] = current.from.folder;
+                } else {
+                  delete draft.running[app];
+                }
+              });
+              await removeCopy(app, id);
+              log(`${app}'s data is back as it was on ${current.from.version}`);
+            },
+            { isContinuing: true },
+          );
+        });
+      const pending = beginning.get(app)?.work;
+      const work = pending ? pending.then(restore, restore) : restore();
+      undoing.set(app, work);
+      const done = () => {
+        if (undoing.get(app) === work) undoing.delete(app);
+      };
+      void work.then(done, done);
+      return work;
     },
   };
 }

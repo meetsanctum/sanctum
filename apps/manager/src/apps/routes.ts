@@ -396,7 +396,18 @@ export function registerAppRoutes(
       if (!parsed.success) {
         return reply.code(400).send({ error: "Invalid update request" });
       }
-      return updates.begin(id, parsed.data);
+      try {
+        return await updates.begin(id, parsed.data);
+      } catch (error) {
+        // Only a held operation slot should keep the app at the front.
+        if (error instanceof OperationConflictError) {
+          return reply.code(409).send({
+            error: error.message,
+            code: "update_slot_busy",
+          });
+        }
+        throw error;
+      }
     }),
   );
 

@@ -22,6 +22,20 @@ function backdropOf(manifest: StaticManifest): Pick<AppInfo, "backdrop"> {
   return backdrop.success ? { backdrop: backdrop.data } : {};
 }
 
+// How a driver adds devices, from the hooks it declares.
+function addsOf(manifest: StaticManifest): Pick<AppInfo, "adds"> {
+  const hooks: readonly string[] = manifest.driver?.hooks ?? [];
+  const joins = hooks.includes("pairing");
+  const finds = hooks.includes("add");
+  if (!joins && !finds) return {};
+  return {
+    adds: {
+      ...(joins ? { joins: true as const } : {}),
+      ...(finds ? { finds: true as const } : {}),
+    },
+  };
+}
+
 // An installed app as clients see it (GET /api/apps), with its words in
 // their language: what it is, what it asks for and holds now, whether it
 // runs, and what it brings to the home.
@@ -55,6 +69,7 @@ export function appInfoOf(
       pickPermission(request, language),
     ),
     state: now.state,
+    ...addsOf(manifest),
     settings: now.settings && pickSettings(now.settings, language),
     provides: {
       entities: manifest.provides.entities.map(({ id, title }) => ({

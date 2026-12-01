@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   coreContainerName,
@@ -9,6 +9,7 @@ import {
   previousCoreContainerName,
 } from "../src/core-container.js";
 import { createOperations } from "../src/operations.js";
+import * as backup from "../src/update/backup.js";
 import { updatePendingFile } from "../src/update/core-update.js";
 import {
   createUpdateService,
@@ -17,6 +18,44 @@ import {
 import { createHost, image } from "./host.js";
 
 describe("core update", () => {
+  it("discards packages before stopping the core when the backup would not fit", async () => {
+    const space = vi
+      .spyOn(backup, "hasSnapshotSpace")
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    const discard = vi.fn(async () => {
+      expect(host.docker.container(coreContainerName)?.running).toBe(true);
+    });
+    const host = await createHost(undefined, discard);
+    host.release("dev-2");
+    try {
+      const journal = await host.update("dev-2");
+      expect(journal.outcome).toBe("updated");
+      expect(host.discarded).toEqual([journal.core.imageId]);
+      expect(discard).toHaveBeenCalledOnce();
+    } finally {
+      space.mockRestore();
+    }
+  });
+
+  it("retries a backup that runs out of space after discarding packages", async () => {
+    const snapshot = vi
+      .spyOn(backup, "snapshot")
+      .mockRejectedValueOnce(
+        Object.assign(new Error("The disk is full"), { code: "ENOSPC" }),
+      );
+    const host = await createHost();
+    host.release("dev-2");
+    try {
+      const journal = await host.update("dev-2");
+      expect(journal.outcome).toBe("updated");
+      expect(host.discarded).toEqual([journal.core.imageId]);
+      expect(snapshot).toHaveBeenCalledTimes(2);
+    } finally {
+      snapshot.mockRestore();
+    }
+  });
+
   it("backs up, starts the new core held and commits it", async () => {
     const host = await createHost();
     host.release("dev-2");
@@ -45,6 +84,10 @@ describe("core update", () => {
     expect(host.committed).toEqual([
       host.docker.container(coreContainerName)!.imageId,
     ]);
+    // Its apps were put in place while the core before it still ran.
+    expect(host.prepared).toEqual([
+      { image: host.committed[0], running: before.imageId },
+    ]);
     expect(await readFile(join(journal.core.backup!, "core.db"), "utf8")).toBe(
       "dev-1 data",
     );
@@ -58,6 +101,50 @@ describe("core update", () => {
       `remove ${previousCoreContainerName}`,
     ]);
     expect(before.id).not.toBe(host.docker.container(coreContainerName)?.id);
+  });
+
+  it("keeps the old core running until package preparation finishes", async () => {
+    let started!: () => void;
+    let finish!: () => void;
+    const preparing = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const ready = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const host = await createHost(() => {
+      started();
+      return ready;
+    });
+    host.release("dev-2");
+    const before = host.docker.container(coreContainerName)!.id;
+    const save = host.context.journal.save;
+    const phases: string[] = [];
+    vi.spyOn(host.context.journal, "save").mockImplementation((journal) => {
+      phases.push(journal.phase);
+      return save(journal);
+    });
+
+    const updating = host.update("dev-2");
+    try {
+      await preparing;
+      // Give the update a turn to issue any Docker calls before it waits.
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(host.docker.container(coreContainerName)).toMatchObject({
+        id: before,
+        running: true,
+      });
+      expect(phases).not.toContain("core");
+      expect(host.docker.events).not.toContain(`stop ${coreContainerName}`);
+    } finally {
+      finish();
+      await updating;
+    }
+    expect(host.docker.events).toContain(`stop ${coreContainerName}`);
+    expect(host.docker.container(coreContainerName)).toMatchObject({
+      running: true,
+    });
+    expect(host.docker.container(coreContainerName)!.id).not.toBe(before);
   });
 
   it("rolls back a core that never answers healthy, data and all", async () => {
@@ -97,6 +184,7 @@ describe("core update", () => {
     const journal = await host.update("dev-2");
 
     expect(journal.outcome).toBe("rolled-back");
+    expect(host.discarded).toEqual([journal.core.imageId]);
     expect(journal.error).toBe(`${coreContainerName} stopped`);
     expect(host.docker.imageOf(coreContainerName)?.labels).toMatchObject({
       "org.opencontainers.image.version": "dev-1",

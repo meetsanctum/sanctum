@@ -161,6 +161,7 @@ export async function versions(options: { migrationsFolder?: string } = {}) {
       },
       appUpdates: {
         turnPauseMs: 5,
+        settleMs: 0,
         catchUpPauseMs: 5,
         retryAfterMs: options.retryAfterMs ?? 60_000,
         loadPackage: async (_appId, version) => {

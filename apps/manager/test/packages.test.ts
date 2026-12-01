@@ -15,12 +15,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  createPackages,
-  digestOf,
-  type PackagesState,
-} from "../src/update/packages.js";
-import { archiveOf, FakeDocker, type ArchivedFile } from "./fake-docker.js";
+import { createPackages, digestOf } from "../src/update/packages.js";
+import { app, reader, started, writer } from "./packages-support.js";
 
 const durable = vi.hoisted(() => ({
   onFileSystemSync: async (_path: string) => {},
@@ -30,68 +26,6 @@ vi.mock("../src/durable.js", async (original) => ({
   ...(await original<typeof import("../src/durable.js")>()),
   syncFileSystem: (path: string) => durable.onFileSystemSync(path),
 }));
-
-const shippedAt = "/app/catalog/official/.";
-const reader = "sanctum-packages-reader";
-const writer = "sanctum-packages-writer";
-let builds = 0;
-
-// An app as the core's image ships it, under the folder it's built in.
-function app(
-  folder: string,
-  id: string,
-  version: string,
-  code = "export default {}",
-): Record<string, ArchivedFile> {
-  return {
-    [`${folder}/sanctum-app.json`]: JSON.stringify({ id, version }),
-    [`${folder}/dist/index.js`]: code,
-    [`${folder}/node_modules/zod`]: { link: ".pnpm/zod@4/node_modules/zod" },
-  };
-}
-
-function setup() {
-  const docker = new FakeDocker();
-  const log = vi.fn();
-  // A core image that ships these files, or nothing, as a stack's does.
-  const image = (files?: Record<string, ArchivedFile>) => {
-    builds += 1;
-    const id = docker.load(`sanctum-core:${builds}`, {
-      title: "sanctum-core",
-      version: `${builds}`,
-    });
-    if (files) {
-      docker.imageArchives.set(id, new Map([[shippedAt, archiveOf(files)]]));
-    }
-    return id;
-  };
-  return { docker, log, image };
-}
-
-async function started() {
-  const { docker, log, image } = setup();
-  const dataDir = await mkdtemp(join(tmpdir(), "sanctum-packages-"));
-  docker.volumeFolders.set("sanctum-manager-data", dataDir);
-  const packages = createPackages({ docker, dataDir, log });
-  const root = join(dataDir, "packages");
-  return {
-    dataDir,
-    docker,
-    image,
-    log,
-    packages,
-    root,
-    state: async () =>
-      JSON.parse(
-        await readFile(join(dataDir, "packages.json"), "utf8"),
-      ) as PackagesState,
-    folders: async (id: string) =>
-      (await readdir(join(root, id)).catch(() => [])).sort(),
-    created: () =>
-      docker.events.filter((event) => event.startsWith(`create ${reader}`))
-        .length,
-  };
-}
 
 beforeEach(() => {
   durable.onFileSystemSync = async () => {};

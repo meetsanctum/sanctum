@@ -66,6 +66,31 @@ export const failureWords: Record<AppFailure, string> = {
 export const whyItStopped = (app: AppInfo) =>
   failureWords[app.run?.lastFailure ?? "crashed"];
 
+export function isRebuild(
+  update: Extract<AppRunUpdate, { stage: "updating" }>,
+) {
+  return update.from !== undefined && update.from === update.to;
+}
+
+export function isWaitingForUpdateTurn(app: AppInfo) {
+  const update = app.run?.update;
+  return (
+    app.state === "waiting" &&
+    update?.stage === "updating" &&
+    (update.queued === true ||
+      (update.from === undefined &&
+        app.run?.waitingFor?.startsWith("Waiting for its turn") === true))
+  );
+}
+
+export function updateTurnWords(
+  update: Extract<AppRunUpdate, { stage: "updating" }>,
+) {
+  return isRebuild(update)
+    ? "Waiting to restart"
+    : `Waiting to update to ${update.to}`;
+}
+
 /** "Waiting for Zigbee2MQTT", as it says, or for Sanctum itself. */
 export const waitingWords = (app: AppInfo) =>
   app.run?.waitingFor ?? `Waiting for ${productName}`;
@@ -82,14 +107,6 @@ export function waitingTitle(app: AppInfo, fallback?: string) {
 
 export const startingTitle = (app: AppInfo) =>
   `${app.name} is ${app.state === "restarting" || app.run?.lastFailure ? "restarting" : "starting"}`;
-
-const ordinals = ["", "", "second", "third", "fourth"];
-
-/** "Restarting · third time in 10 minutes", once it's more than the first. */
-export function restartingWords(app: AppInfo) {
-  const time = ordinals[app.run?.failures ?? 0];
-  return time ? `Restarting · ${time} time in 10 minutes` : "Restarting";
-}
 
 /** Why it stopped for good: how often, and what stopped it the last time. */
 export const givenUpWords = "Stopped after 5 failures in 10 minutes";
@@ -266,10 +283,25 @@ function noticeOf(
     app.state === "waiting" ||
     app.state === "restarting";
   if (update?.stage === "updating" && canShowProgress) {
+    // A new build of the version it runs restarts rather than updates.
+    const restarts = isRebuild(update);
+    const back =
+      deviceCount > 0
+        ? `Your ${name} devices are back once it has.`
+        : "It starts by itself once it has.";
+    if (isWaitingForUpdateTurn(app)) {
+      return {
+        Icon: Hourglass,
+        title: `${name} is ${lowerFirst(updateTurnWords(update))}`,
+        line: back,
+      };
+    }
     return {
       Icon: RotateCw,
-      title: `${name} is updating to ${update.to}`,
-      line: "It starts by itself once it has.",
+      title: restarts
+        ? `${name} is restarting after the update`
+        : `${name} is updating to ${update.to}`,
+      line: back,
     };
   }
   // Someone just asked, and it hasn't stopped yet.

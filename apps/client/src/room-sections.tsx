@@ -16,7 +16,8 @@ import { useCallback, useMemo, useState } from "react";
 import { compare } from "@meetsanctum/app-sdk/words";
 
 import { entityKey, shownType, useAppEntities } from "./app-entities";
-import { isShown, looksRunning, stateShort } from "./app-state";
+import { isShown, looksRunning } from "./app-state";
+import { appTileWord } from "./app-status-words";
 import { coreJson } from "./core-fetch";
 import { tileKey } from "./device-tiles";
 
@@ -258,7 +259,7 @@ export function RoomRow(props: {
   );
   const lit = active.find(({ app }) => looksRunning(app)) ?? active[0];
   const entryOf = ({ app, section, entity, failures }: RowEntry) => {
-    const notRunning = stateShort(app);
+    const notRunning = appTileWord(app);
     const label = `${entity.tile.name} in ${roomName}`;
     const shared = {
       icon: tileIconOf[entity.tile.icon],

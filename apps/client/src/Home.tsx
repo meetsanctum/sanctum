@@ -25,6 +25,8 @@ import { hasDefaultPage, hostedApps, showsPage, type Route } from "./apps";
 import { appsPage, listedApps } from "./apps-page";
 import { appBackdrop } from "./default-app-page";
 import { useDrawing } from "./drawing";
+import { appWordsOf } from "./app-status-words";
+import { useAppUpdateProgress } from "./apps-updating";
 import { useInstalledApps } from "./installed-apps";
 import { followHost, forgetHost, moveHost } from "./auth/session";
 import { usePrefersDark } from "./color-scheme";
@@ -154,6 +156,11 @@ function HomeScreen(
     appChanged,
     appAdded,
   } = useInstalledApps(live);
+  const {
+    progress: appsProgress,
+    read: readProgress,
+    stop: stopProgress,
+  } = useAppUpdateProgress(live);
   const refreshId = useRef(0);
   const { dashboards, rename, home } = useDashboards(live);
   const { pins, change: changePins } = usePins(live);
@@ -163,6 +170,12 @@ function HomeScreen(
   const [editingHome, setEditingHome] = useState(false);
   const devicesSummary = useDevicesSummary();
   usePreloadSystemPages(devicesSummary.loaded);
+  // Devices that don't answer while their app isn't running say what it's
+  // doing, as "Restarting", rather than "Offline".
+  const { showAppWords } = devicesSummary;
+  useEffect(() => {
+    showAppWords(appWordsOf(installed));
+  }, [installed, showAppWords]);
   // A restart or shutdown someone asked for, which the veil says.
   const going = useGoing(live, core.state);
   // How the machine Sanctum runs on is doing, for the dashboard's Attention
@@ -234,10 +247,11 @@ function HomeScreen(
     const [nextMe] = await Promise.allSettled([
       coreJson<Me>("/api/auth/me"),
       readApps(),
+      readProgress(),
     ]);
     if (requestId !== refreshId.current) return;
     if (nextMe.status === "fulfilled") setMe(nextMe.value);
-  }, [readApps]);
+  }, [readApps, readProgress]);
 
   // Only Me, when the core says this client's own record changed, such as
   // how it draws: nothing else needs reading again for that.
@@ -306,13 +320,24 @@ function HomeScreen(
     return () => {
       refreshId.current += 1;
       stopApps();
+      stopProgress();
       clearInterval(timer);
       stopShown();
       window.removeEventListener("focus", focus);
       connection.stop();
       liveConnection.current = undefined;
     };
-  }, [found, refresh, readMe, stopApps, live, host.url, host.token, checkNow]);
+  }, [
+    found,
+    refresh,
+    readMe,
+    stopApps,
+    stopProgress,
+    live,
+    host.url,
+    host.token,
+    checkNow,
+  ]);
 
   // Back after a restart or an outage: reconnect at once and read
   // everything again, rather than wait for the next try.
@@ -590,6 +615,7 @@ function HomeScreen(
                         listed={listed}
                         appsStatus={appsStatus}
                         appsWaiting={appsWaiting}
+                        appsProgress={appsProgress}
                         installed={installed}
                         pins={pins}
                         changePins={changePins}

@@ -8,7 +8,8 @@ import {
 import { WidgetCard, type LiveFeed } from "@meetsanctum/ui-sdk";
 
 import { entityKey, shownType, useAppEntities } from "./app-entities";
-import { isShown, stateShort } from "./app-state";
+import { isShown } from "./app-state";
+import { appTileWord } from "./app-status-words";
 import { coreJson } from "./core-fetch";
 
 // Apps' widgets on Home: the shell draws each card from what its app shows,
@@ -72,7 +73,7 @@ export function HomeWidgets(props: {
           color={app.icon?.color ?? null}
           size={widget.size}
           content={card.content}
-          unavailable={stateShort(app) ?? undefined}
+          unavailable={appTileWord(app) ?? undefined}
           run={(action, input) =>
             coreJson<unknown>(
               `/api/apps/${encodeURIComponent(app.id)}/actions/${encodeURIComponent(action)}`,

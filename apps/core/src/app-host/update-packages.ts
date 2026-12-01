@@ -51,7 +51,11 @@ export function createUpdatePackages(options: {
       if (row.fromFolder === "") {
         const isTheSame = row.toFolder === folder;
         // It hadn't started, so it carries on.
-        if (row.status === "waiting" && isTheSame) return pkg;
+        if (
+          (row.status === "waiting" || row.status === "canceling") &&
+          isTheSame
+        )
+          return pkg;
         // Another version, its time to try again, or one a core that ran it in its
         // own process went back from: a move from the start.
         const isTimeToRetry = row.retryAt !== null && row.retryAt <= now();
@@ -76,7 +80,7 @@ export function createUpdatePackages(options: {
         forget(appId);
         return pkg;
       };
-      if (row.status === "waiting") {
+      if (row.status === "waiting" || row.status === "canceling") {
         // Someone asked to go back, and the core still brings what they left.
         if (row.restores && row.fromFolder === folder) {
           return useIfRunnable(row.toFolder);
