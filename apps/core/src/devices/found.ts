@@ -307,23 +307,8 @@ export function createFound(options: {
       run,
       later: drivers.laterOf(driver),
       runNow: () => drivers.run(driver),
-      call: (step, actor, hold, withinMs) => {
-        // Discovery can change while someone is reading the pairing code.
-        const list = lists.get(driver);
-        const refusal =
-          list?.run === run
-            ? list.found.find((each) => each.key === key)?.refusal
-            : undefined;
-        if (refusal) return Promise.resolve({ refused: { refusal } });
-        return drivers.add(
-          driver,
-          { key, ...step },
-          actor,
-          hold,
-          withinMs,
-          run,
-        );
-      },
+      call: (step, actor, hold, withinMs) =>
+        drivers.add(driver, { key, ...step }, actor, hold, withinMs, run),
       finish(result, answered) {
         if (result !== undefined) {
           const said = z.object({ refused: z.unknown() }).safeParse(result);

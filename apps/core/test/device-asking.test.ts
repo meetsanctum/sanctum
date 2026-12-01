@@ -96,26 +96,6 @@ describe("a device its driver can't add", () => {
       screens.sayFound([{ key: "tv-2", name: "Bedroom", refusal: "unknown" }]),
     ).rejects.toThrow();
   });
-
-  it("closes pairing if discovery reports a refusal while a code is on show", async () => {
-    const { core, maya } = await tvsCore();
-    const attempt = randomUUID();
-    const first = await add(core, maya, { attempt });
-    expect(first.json()).toMatchObject({ attempt, step: 1 });
-    await screens.sayFound([
-      { key: "tv-1", name: "Living Room", refusal: "tooOld" },
-    ]);
-
-    const step = { attempt, step: 1, answers: { firstCode: "1234" } };
-    expect((await add(core, maya, step)).json()).toEqual({
-      refused: { refusal: "tooOld" },
-    });
-    expect(screens.calls).toEqual(["add tv-1", "cancelAdd tv-1"]);
-    expect(screens.open.size).toBe(0);
-    expect(entries(core, "device.add")).toMatchObject([
-      { outcome: "refused", reason: "tooOld" },
-    ]);
-  });
 });
 
 describe("adding that asks", () => {
