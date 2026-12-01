@@ -86,11 +86,7 @@ async function addTv() {
 
 describe("Add devices, adding a device that asks once started", () => {
   it("asks each code in turn on its card, then adds it", async () => {
-    const placeholder = "On the receiver display";
-    const steps = [
-      asking(1, [{ ...first, help: null, placeholder }]),
-      asking(2, [second]),
-    ];
+    const steps = [asking(1, [first]), asking(2, [second])];
     core.answers.tv = () =>
       steps.shift() ?? { added: light("tv", "Living Room") };
 
@@ -98,10 +94,6 @@ describe("Add devices, adding a device that asks once started", () => {
     expect(field().inputMode).toBe("numeric");
     expect(field().autocomplete).toBe("off");
     expect(button("Continue").disabled).toBe(true);
-    const hint = document.getElementById(
-      field().getAttribute("aria-describedby") ?? "",
-    );
-    expect(hint?.textContent).toBe(placeholder);
     // A box per digit, which keep only digits and only as many as the code has.
     const boxes = () => [
       ...page().querySelectorAll('[data-slot="input-otp-slot"]'),
@@ -109,7 +101,6 @@ describe("Add devices, adding a device that asks once started", () => {
     expect(boxes()).toHaveLength(4);
     await type(field(), "1 2-3");
     expect(field().value).toBe("123");
-    expect(page().textContent).not.toContain(placeholder);
     expect(boxes().map((box) => box.textContent)).toEqual(["1", "2", "3", ""]);
     expect(button("Continue").disabled).toBe(true);
     await type(field(), "123456");

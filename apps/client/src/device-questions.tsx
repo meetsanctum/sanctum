@@ -55,7 +55,6 @@ export function QuestionField(props: {
   const codeLength = isCode ? question.length : null;
   const isUp = remaining === "up";
   const value = isUp ? "" : props.value;
-  const placeholder = codeLength && !value ? question.placeholder : null;
   const help = isUp
     ? "Time to enter this code is up."
     : why
@@ -63,13 +62,8 @@ export function QuestionField(props: {
       : question.help;
   const showHelp = help || typeof remaining === "number";
   const refusalId = `${id}-refused`;
-  const placeholderId = `${id}-placeholder`;
   const helpId = `${id}-help`;
-  const describedBy = [
-    why ? refusalId : null,
-    placeholder ? placeholderId : null,
-    showHelp ? helpId : null,
-  ]
+  const describedBy = [why ? refusalId : null, showHelp ? helpId : null]
     .filter(Boolean)
     .join(" ");
   return (
@@ -147,14 +141,6 @@ export function QuestionField(props: {
         {props.beside}
       </div>
       {why && <FieldProblem id={refusalId}>{why}</FieldProblem>}
-      {placeholder && (
-        <p
-          id={placeholderId}
-          className="m-0 text-sm wrap-anywhere text-muted-foreground"
-        >
-          {placeholder}
-        </p>
-      )}
       {showHelp && (
         <p id={helpId} className="m-0 text-sm text-muted-foreground">
           {help}
