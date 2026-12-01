@@ -646,7 +646,7 @@ export const radio = new Radio();
 
 export default defineApp({
   id: "test.lamps",
-  name: "Lamps",
+  name: { en: "Lamps", de: "Lampen" },
   version: "0.1.0",
   core: "^2.1.0",
   permissions: [
@@ -656,9 +656,9 @@ export default defineApp({
     // A setting of one of its devices, as a device's page changes it.
     defineAction({
       id: "lamps.nudge",
-      title: "Nudge it",
+      title: { en: "Nudge it", de: "Anstupsen" },
       tier: "write",
-      aboutDevice: { done: "Nudged it" },
+      aboutDevice: { done: { en: "Nudged it", de: "Hat es angestupst" } },
       input: z.object({
         device: z.string(),
         effect: z.enum(["refused", "failed", "offline"]).optional(),

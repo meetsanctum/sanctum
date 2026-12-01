@@ -57,7 +57,7 @@ describe("an update that works", () => {
       version: "2.0.0",
       folder: "2.0.0+test",
     });
-    // Once, by Sanctum, keeping its name.
+    // Once, by Sanctum, by the app's id.
     expect(versionEntries(core)).toEqual([
       {
         action: "version.update",
@@ -66,7 +66,7 @@ describe("an update that works", () => {
         kind: "system",
         actor: "sanctum",
         subjectId: id,
-        detail: { name: expect.any(String), from: "1.0.0", to: "2.0.0" },
+        detail: { from: "1.0.0", to: "2.0.0" },
       },
     ]);
   });

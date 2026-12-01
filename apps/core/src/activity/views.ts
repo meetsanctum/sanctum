@@ -15,7 +15,10 @@ import type { Activity, ActivityEntry } from "./activity.js";
 // start of its causes, so a light a press turned on through a workflow and
 // Moods names the press; the app and the workflow run behind it; what it is
 // about, by its name now, or then once it is gone; and for a press or a run,
-// what it led to.
+// what it led to. An app's words, its name, its action's and what it offers
+// AI agents, and a driver's problems, are looked up by the ids an entry
+// keeps, in the reader's language. Entries from before kept their words in
+// English, which they show as they are.
 
 /** Where names come from: the core's modules, by id; null for what they no longer have. */
 export type ActivityLookups = {
@@ -27,8 +30,15 @@ export type ActivityLookups = {
   // Revoked clients too.
   client(id: string): string | null;
   app(id: string): string | null;
-  // An app's action's title.
-  action(app: string, id: string): string | null;
+  // An app's action's title, and what one about a device says it did.
+  action(
+    app: string,
+    id: string,
+  ): { title: string; done: string | null } | null;
+  // What an app offers AI agents, by its title.
+  offer(app: string, id: string): string | null;
+  // A driver's problem, in its words.
+  problem(app: string, id: string): string | null;
   workflow(id: string): { name: string; app: string | null } | null;
   device(id: string): string | null;
   room(id: string): string | null;
@@ -173,11 +183,12 @@ export function createActivityViews(
                 ? lookups.device(by.id)
                 : lookups.client(by.id)) ?? by.name,
         };
-        return assistantOf(actor.id)
+        const assistant = assistantOf(actor.id);
+        return assistant
           ? {
               kind: "agent",
               id: actor.id,
-              name: origin.clientName,
+              name: lookups.app(assistant.appId) ?? origin.clientName,
               addedBy: null,
               ...(named ? { askedBy: named } : {}),
             }
@@ -266,17 +277,53 @@ export function createActivityViews(
     };
   }
 
+  // What an action about a device said, as entries from before kept it.
+  function keptAction(entry: ActivityEntry) {
+    const { actionTitle, actionDone } = entry.detail ?? {};
+    return typeof actionTitle === "string" && typeof actionDone === "string"
+      ? { title: actionTitle, done: actionDone }
+      : null;
+  }
+
+  // An entry's detail with an app's words in place of their ids.
+  function worded(
+    entry: ActivityEntry,
+    detail: NonNullable<ActivityEntry["detail"]>,
+  ): ActivityEntry["detail"] {
+    const app = typeof detail.app === "string" ? detail.app : entry.app;
+    if (!app) return detail;
+    switch (entry.action) {
+      case "models.turn":
+        return typeof detail.appName === "string"
+          ? detail
+          : { ...detail, appName: lookups.app(app) };
+      case "agents.can-use": {
+        if (typeof detail.title === "string") return detail;
+        const item = String(detail.item ?? "");
+        return { ...detail, title: lookups.offer(app, item) ?? item };
+      }
+      case "device.problem": {
+        const { problemId, ...shown } = detail;
+        return typeof problemId === "string"
+          ? { ...shown, problem: lookups.problem(app, problemId) }
+          : detail;
+      }
+    }
+    return detail;
+  }
+
   return {
     info(entry: ActivityEntry): ActivityInfo {
       const chain = chainOf(entry);
       let detail = entry.detail;
-      const { actionTitle, actionDone } = detail ?? {};
-      // Keep what the action said when it ran, even when its app changes.
+      const action = isApp(entry.source)
+        ? (keptAction(entry) ?? lookups.action(entry.source, entry.action))
+        : null;
+      // An app's action about one of its devices, which says what it did.
       const isDeviceAction =
-        isApp(entry.source) &&
-        typeof actionTitle === "string" &&
-        typeof actionDone === "string";
+        action?.done != null && (entry.subjectId ?? null) !== null;
       if (isDeviceAction) detail = null;
+      else if (detail) detail = worded(entry, detail);
       // Keep the recorded kind for filtering when a device changes kinds.
       if (entry.kind === "devices" && detail && "capabilityKind" in detail) {
         const { capabilityKind: _capabilityKind, ...shown } = detail;
@@ -290,12 +337,8 @@ export function createActivityViews(
         kind: entry.kind ?? "setup",
         source: entry.source,
         action: entry.action,
-        title: isDeviceAction
-          ? actionTitle
-          : isApp(entry.source)
-            ? lookups.action(entry.source, entry.action)
-            : null,
-        done: isDeviceAction ? actionDone : null,
+        title: action?.title ?? null,
+        done: isDeviceAction ? action!.done : null,
         outcome: entry.outcome,
         reason: entry.reason,
         detail,

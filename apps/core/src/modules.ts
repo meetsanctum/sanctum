@@ -9,6 +9,7 @@ import {
 } from "@meetsanctum/app-sdk";
 
 import { createActivity } from "./activity/activity.js";
+import { createAppWords } from "./activity/app-words.js";
 import {
   createManagerAuditCopy,
   type ManagerAudit,
@@ -194,6 +195,7 @@ export async function createModules(
   // hands apps' jobs to Workflows: those calls run only once both are built.
   const eventBus = createEventBus({ log });
   const activity = createActivity(db, { now });
+  const appWords = createAppWords(db);
   const people = createPeople(db, {
     ...loginRule(db),
     record: activity.for("people"),
@@ -534,6 +536,7 @@ export async function createModules(
     language: screenLanguage,
     gate,
     activity,
+    appWords,
     turns,
     assistant: agentAccess.assistant,
     agents: agentsCanUse,
@@ -640,6 +643,7 @@ export async function createModules(
     grants: grantsStore,
     updates: appUpdates,
     loadPackage: loadStagedPackage,
+    appWords,
     pages,
     live,
     sightings,
@@ -675,7 +679,7 @@ export async function createModules(
   const activityViews = assembleActivityViews(activity, {
     people,
     auth,
-    apps,
+    appWords,
     workflows,
     devices,
     places,
@@ -692,7 +696,7 @@ export async function createModules(
     lights,
     entities,
     activity,
-    activityViews,
+    activityViews: activityViews.forAgents,
     history,
     speech,
     now,

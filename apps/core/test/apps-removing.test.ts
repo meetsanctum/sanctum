@@ -78,7 +78,6 @@ describe("removing an app", () => {
     expect(core.db.select().from(appsRemoved).all()).toEqual([
       expect.objectContaining({
         appId: "test.lamps",
-        name: "Lamps",
         isDone: true,
         isDeleting: false,
       }),
@@ -89,6 +88,15 @@ describe("removing an app", () => {
         .filter((entry) => entry.action === "app.remove")
         .map(({ outcome, subjectId, kind }) => ({ outcome, subjectId, kind })),
     ).toEqual([{ outcome: "ok", subjectId: "test.lamps", kind: "setup" }]);
+    // Named by the words the core kept of it, once it's gone too.
+    const removal = core.activity
+      .recent()
+      .find((entry) => entry.action === "app.remove")!;
+    expect(removal.detail).toEqual({ version: "0.1.0" });
+    expect(core.activityViews.info(removal).app).toEqual({
+      id: "test.lamps",
+      name: "Lamps",
+    });
   });
 
   it("leaves on an unrelated workflow whose text contains a device's id", async () => {
@@ -112,11 +120,7 @@ describe("removing an app", () => {
   it("finishes at start what a core that stopped part way left", async () => {
     const { core } = await home();
     // As a core that stopped after its first transaction leaves it.
-    core.removedApps.record(
-      "test.gone",
-      {},
-      { name: "Gone", version: "1.0.0" },
-    );
+    core.removedApps.record("test.gone", {}, { version: "1.0.0" });
 
     await core.appRemoving.resume();
 

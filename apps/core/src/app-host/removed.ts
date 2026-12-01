@@ -28,7 +28,7 @@ export function createRemovedApps(
     record(
       appId: string,
       who: { personId?: string; clientId?: string },
-      app: { name: string; version: string },
+      app: { version: string },
       alongside: () => void = () => undefined,
     ) {
       durably(db, () => {

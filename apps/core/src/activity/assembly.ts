@@ -1,6 +1,5 @@
-import { picked, type Language } from "@meetsanctum/app-sdk";
+import type { Language } from "@meetsanctum/app-sdk";
 
-import type { AppHost } from "../app-host/host.js";
 import type { Auth } from "../auth/auth.js";
 import type { Dashboards } from "../dashboards/dashboards.js";
 import type { Devices } from "../devices/devices.js";
@@ -9,17 +8,20 @@ import type { People } from "../people/people.js";
 import type { PlacesModule } from "../places/places.js";
 import type { Workflows } from "../workflows/workflows.js";
 import type { Activity } from "./activity.js";
-import { createActivityViews } from "./views.js";
+import type { KeptAppWords } from "./app-words.js";
+import { createActivityViews, type ActivityLookups } from "./views.js";
 
 // The activity log as clients read it, each entry named by what the home has
 // now, and live clients hearing of each committed entry and the entries it
-// adds to.
+// adds to. AI agents read it with apps' names in the same language and what
+// apps' actions did and drivers' problems in English, as they read apps'
+// titles.
 export function assembleActivityViews(
   activity: Activity,
   options: {
     people: Pick<People, "get">;
     auth: Pick<Auth, "clients">;
-    apps: Pick<AppHost, "list" | "actionTitle">;
+    appWords: Omit<KeptAppWords, "keep">;
     workflows: Pick<Workflows, "brief">;
     devices: Pick<Devices, "get">;
     places: Pick<PlacesModule, "list">;
@@ -30,17 +32,16 @@ export function assembleActivityViews(
     log: (message: string) => void;
   },
 ) {
-  const { apps, places, live, log } = options;
-  const views = createActivityViews(activity, {
+  const { appWords, places, live, log, language } = options;
+  const lookups: ActivityLookups = {
     person: (id) => options.people.get(id) ?? null,
     client: options.auth.clients.name,
-    // An app that's gone by the name its entries kept.
-    app: (id) =>
-      apps.list().find((app) => app.id === id)?.name ?? activity.nameThen(id),
-    action: (app, id) => {
-      const title = apps.actionTitle(app, id);
-      return title === null ? null : picked(title, options.language());
-    },
+    // An app whose words the core never kept, removed before it kept them,
+    // by the name its entries kept.
+    app: (id) => appWords.name(id, language()) ?? activity.nameThen(id),
+    action: (app, id) => appWords.action(app, id, language()),
+    offer: (app, id) => appWords.offer(app, id, language()),
+    problem: (app, id) => appWords.problem(app, id, language()),
     workflow: (id) => options.workflows.brief(id),
     device: (id) => options.devices.get(id)?.name ?? null,
     room: (id) =>
@@ -50,6 +51,13 @@ export function assembleActivityViews(
     dashboard: (id) =>
       options.dashboards.list().find((dashboard) => dashboard.id === id)
         ?.name ?? null,
+  };
+  const views = createActivityViews(activity, lookups);
+  const forAgents = createActivityViews(activity, {
+    ...lookups,
+    action: (app, id) => appWords.action(app, id, "en"),
+    offer: (app, id) => appWords.offer(app, id, "en"),
+    problem: (app, id) => appWords.problem(app, id, "en"),
   });
   activity.follow((entry) => {
     if (entry.action === "sanctum.stop") return;
@@ -63,5 +71,7 @@ export function assembleActivityViews(
       );
     }
   });
-  return views;
+  return { ...views, forAgents };
 }
+
+export type AssembledActivityViews = ReturnType<typeof assembleActivityViews>;

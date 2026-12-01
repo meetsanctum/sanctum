@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import type { Principal } from "../src/auth/clients.js";
+import { createAppWords } from "../src/activity/app-words.js";
 import { createAppAdding } from "../src/app-host/adding.js";
 import { createAddedApps } from "../src/app-host/added.js";
 import { createListTurns } from "../src/app-host/list-turns.js";
@@ -108,6 +109,7 @@ async function addingWith(
   const logs: string[] = [];
   const installedNow = new Set<string>();
   const removedApps = createRemovedApps(db, { now: () => at });
+  const appWords = createAppWords(db);
   const gate = {
     admit: () => {
       if (options.refuses) throw new ActionCallError("forbidden");
@@ -170,6 +172,7 @@ async function addingWith(
         return "entry";
       },
     },
+    appWords,
     hasInstalled: () => options.hasInstalled ?? true,
     reserve: options.reserve,
     install:
@@ -185,12 +188,13 @@ async function addingWith(
         : undefined,
     log: (line) => logs.push(line),
   });
-  return { db, added, adding, entries, installing, logs, offers };
+  return { db, added, adding, appWords, entries, installing, logs, offers };
 }
 
 describe("adding an app", () => {
   it("records it with who added it, says so in the log, and installs it", async () => {
-    const { db, added, adding, entries, installing } = await addingWith();
+    const { db, added, adding, appWords, entries, installing } =
+      await addingWith();
 
     const info = await adding.add(someone, "sanctum.example", "1.0.0");
 
@@ -211,19 +215,17 @@ describe("adding an app", () => {
         subjectId: "sanctum.example",
         personId: "person-1",
         clientId: "client-1",
-        detail: { name: "Example", version: "1.0.0" },
+        detail: { version: "1.0.0" },
       },
     ]);
+    // The log names it by its words, kept as it was added.
+    expect(appWords.name("sanctum.example", "en")).toBe("Example");
   });
 
   it("forgets its removal when it's added back, and not while that's under way", async () => {
     const { db, adding } = await addingWith();
     const removed = createRemovedApps(db, { now: () => at });
-    removed.record(
-      "sanctum.example",
-      {},
-      { name: "Example", version: "1.0.0" },
-    );
+    removed.record("sanctum.example", {}, { version: "1.0.0" });
 
     await expect(
       adding.add(someone, "sanctum.example", "1.0.0"),
@@ -239,11 +241,7 @@ describe("adding an app", () => {
       finishRemoval: (removed) => async (appId) => removed.done(appId),
     });
     const removed = createRemovedApps(db, { now: () => at });
-    removed.record(
-      "sanctum.example",
-      {},
-      { name: "Example", version: "1.0.0" },
-    );
+    removed.record("sanctum.example", {}, { version: "1.0.0" });
 
     await adding.add(someone, "sanctum.example", "1.0.0");
 
@@ -253,11 +251,7 @@ describe("adding an app", () => {
   it("refuses to add back an app whose data deletion has not finished", async () => {
     const { db, adding, installing } = await addingWith();
     const removed = createRemovedApps(db, { now: () => at });
-    removed.record(
-      "sanctum.example",
-      {},
-      { name: "Example", version: "1.0.0" },
-    );
+    removed.record("sanctum.example", {}, { version: "1.0.0" });
     removed.done("sanctum.example");
     removed.beginDeleting("sanctum.example");
 

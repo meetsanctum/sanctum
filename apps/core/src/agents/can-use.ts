@@ -283,13 +283,8 @@ export function createAgentsCanUse(
           outcome: "ok",
           ...by,
           subjectId: id,
-          // Kept as it was, in English.
-          detail: {
-            app: appId,
-            item: id,
-            title: picked(offer.title, "en"),
-            on,
-          },
+          // Worded by the app's words when shown.
+          detail: { app: appId, item: id, on },
         });
       });
       if (!on) options.onRevoked?.();

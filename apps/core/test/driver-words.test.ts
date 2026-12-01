@@ -12,7 +12,8 @@ import { get, post, type TestCore } from "./support.js";
 // A driver's words, in English and German: what's wrong with a device, what
 // adding and repairing ask and why its driver refuses. The core keeps every
 // language with a device and a found device, and a client gets the home's
-// language where screens follow it, while the activity log keeps English.
+// language where screens follow it. The activity log keeps a problem's id,
+// and words it in that language too when it is shown.
 
 const secret = "c2VjcmV0IGtleSBvZiB0aGUga2l0Y2hlbiBsYW1w";
 
@@ -66,13 +67,23 @@ describe("a driver's words", () => {
     expect(await problemOf(core, maya.token, plug)).toMatchObject({
       words: "Its plug is loose",
     });
-    // The activity log keeps English.
+    const problems = core.activity
+      .recent()
+      .filter((entry) => entry.action === "device.problem");
+    expect(problems.map((entry) => entry.detail)).toEqual([
+      { name: "Plug", problemId: "loose" },
+      { name: "Light", problemId: "keyMismatch" },
+    ]);
     expect(
-      core.activity
-        .recent()
-        .filter((entry) => entry.action === "device.problem")
-        .map((entry) => entry.detail?.problem),
-    ).toEqual(["Its plug is loose", "Its key doesn't match"]);
+      problems.map((entry) => core.activityViews.info(entry).detail),
+    ).toEqual([
+      { name: "Plug", problem: "Its plug is loose" },
+      { name: "Light", problem: "Sein Schlüssel passt nicht" },
+    ]);
+    // AI agents read it in English.
+    expect(
+      core.activityViews.forAgents.info(problems[1]!).detail,
+    ).toMatchObject({ problem: "Its key doesn't match" });
 
     // A refusal comes back by its id, which the question's words name.
     const refused = await post(

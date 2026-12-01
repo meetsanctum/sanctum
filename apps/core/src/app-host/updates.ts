@@ -1,5 +1,4 @@
 import {
-  picked,
   type AppGoBack,
   type AppRunUpdate,
   type StartInfo,
@@ -148,7 +147,7 @@ export function createAppUpdates(options: {
   // of their own. An app's first move changes no version, and a version that
   // wasn't ready yet is tried again, so neither says anything.
   function recordEnd(
-    { id: appId, name }: StaticManifest,
+    { id: appId }: StaticManifest,
     action: "version.update" | "version.back",
     outcome: Outcome,
     { from, to }: { from: string; to: string },
@@ -160,7 +159,7 @@ export function createAppUpdates(options: {
       reason: reason ?? null,
       actor: "sanctum",
       subjectId: appId,
-      detail: { name: picked(name, "en"), from, to },
+      detail: { from, to },
     });
   }
 

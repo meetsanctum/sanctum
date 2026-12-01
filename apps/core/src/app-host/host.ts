@@ -7,12 +7,12 @@ import {
   type AppSettings,
   type AppInfo,
   type Language,
-  type Localized,
   type Sighting,
 } from "@meetsanctum/app-sdk";
 import { randomUUID } from "node:crypto";
 
 import type { Activity } from "../activity/activity.js";
+import type { KeptAppWords } from "../activity/app-words.js";
 import type { AssistantCalls } from "../agents/assistants.js";
 import { createRequests } from "./requests.js";
 import type { Turns } from "../models/turns.js";
@@ -83,6 +83,8 @@ function message(error: unknown) {
 export function createAppHost(options: {
   gate: Gate;
   activity: Activity;
+  // Each version's words, which the activity log words its entries with.
+  appWords: Pick<KeptAppWords, "keep">;
   manager: ServiceManager &
     AppContainerManager &
     Pick<ManagerClient, "hostResources">;
@@ -238,6 +240,7 @@ export function createAppHost(options: {
     versions: options.versions,
     waiting: options.waiting,
     off: options.off,
+    appWords: options.appWords,
     appServices,
     supervisor: () => supervisor,
     isWritingOut: () => manager.writingOut?.() === true,
@@ -293,13 +296,7 @@ export function createAppHost(options: {
     log,
     contextFor,
     deliver,
-    turnFor: (entry, who) =>
-      options.turns.open({
-        appId: entry.app.id,
-        // The activity log keeps it as it was, in English.
-        appName: picked(entry.manifest.name, "en"),
-        who,
-      }),
+    turnFor: (entry, who) => options.turns.open({ appId: entry.app.id, who }),
     deviceById: options.devices.row,
   });
   const { offChangeOf, ...runChoices } = createAppRunChoices({
@@ -371,13 +368,7 @@ export function createAppHost(options: {
         : supervisor.arrives(entry, timeoutMs, signal),
     contextFor,
     coreOf: contexts.coreOf,
-    turnFor: (entry, who) =>
-      options.turns.open({
-        appId: entry.app.id,
-        // The activity log keeps it as it was, in English.
-        appName: picked(entry.manifest.name, "en"),
-        who,
-      }),
+    turnFor: (entry, who) => options.turns.open({ appId: entry.app.id, who }),
     track,
     log,
   });
@@ -553,13 +544,6 @@ export function createAppHost(options: {
       } finally {
         if (removals.get(appId) === removing) removals.delete(appId);
       }
-    },
-
-    // An installed app's action by its title, for the activity log.
-    actionTitle(appId: string, actionId: string): Localized | null {
-      return (
-        installed.get(appId)?.contract.actions.get(actionId)?.title ?? null
-      );
     },
 
     /** Whether the apps it started with are installed, so `list` is the home's apps. */

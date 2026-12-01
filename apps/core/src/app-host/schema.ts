@@ -162,7 +162,6 @@ export const appsRemoved = sqliteTable("apps_removed", {
   removedAt: integer("removed_at", { mode: "timestamp_ms" }).notNull(),
   personId: text("person_id"),
   clientId: text("client_id"),
-  name: text("name").notNull(),
   version: text("version").notNull(),
   isDone: integer("is_done", { mode: "boolean" }).notNull(),
   // Deletion has begun, so adding must wait until every part has gone.
