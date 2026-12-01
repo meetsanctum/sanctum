@@ -17,6 +17,7 @@ import { fakeManager } from "./manager-support.js";
 import { fakePiper, fakeSpeechToPhrase } from "./speech-support.js";
 import {
   claimed,
+  deferredDelivery,
   deferredResult,
   get,
   post,
@@ -35,6 +36,7 @@ async function setup(
   { confirm = true } = {},
 ) {
   const asked: AssistantRequest[] = [];
+  const assistantStopped = deferredDelivery();
   const permission = {
     id: aiAssistantPermission,
     reason: "To do what you ask.",
@@ -53,6 +55,9 @@ async function setup(
     notUnderstood: {
       en: "I can only help with lights and moods",
       de: "Ich helfe nur mit Licht und Stimmungen",
+    },
+    async stop() {
+      assistantStopped.resolve();
     },
     async requests(_ctx, request) {
       asked.push({ text: request.text, language: request.language } as never);
@@ -180,6 +185,7 @@ async function setup(
     asked,
     ask,
     hearing,
+    assistantStopped: assistantStopped.promise,
     close() {
       stp.server.close();
       piper.server.close();
@@ -406,9 +412,32 @@ it("keeps the home language and uses English when its speech model is missing", 
   }
 });
 
-it("says the Assistant's words for speech it doesn't know", async () => {
+it("keeps the Assistant's fallback ready when it restarts while Piper runs", async () => {
   const home = await setup({ transcript: "" });
+  const fallback = (text: string, voice: string) => ({
+    type: "synthesize",
+    data: { text, voice: { name: voice } },
+  });
+  const english = fallback(
+    "I can only help with lights and moods",
+    languages.en.voice,
+  );
+  const german = fallback(
+    "Ich helfe nur mit Licht und Stimmungen",
+    languages.de.voice,
+  );
+  const appSwitch = `/api/apps/${assistantAppId}/off`;
   try {
+    await vi.waitFor(() => expect(home.said).toContainEqual(german));
+    const off = await post(home.core, appSwitch, { off: true }, home.home);
+    expect(off.statusCode).toBe(200);
+    await home.assistantStopped;
+    // The speaker still needs Piper for announcements with the Assistant off.
+    home.said.length = 0;
+    const on = await post(home.core, appSwitch, { off: false }, home.home);
+    expect(on.statusCode).toBe(200);
+    await running(home.core, assistantAppId);
+    await vi.waitFor(() => expect(home.said).toEqual([english, german]));
     await vi.waitFor(
       async () => expect((await home.hearing()).state).toBe("ready"),
       { timeout: 5_000 },
@@ -422,6 +451,7 @@ it("says the Assistant's words for speech it doesn't know", async () => {
         text: "I can only help with lights and moods",
       },
     ]);
+    expect(home.said).toEqual([english, german]);
     expect(home.asked).toEqual([]);
   } finally {
     home.close();

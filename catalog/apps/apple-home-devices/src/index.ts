@@ -47,7 +47,7 @@ export function createAppleHomeDevicesApp(options: DriverOptions = {}) {
     name: "Apple Home Devices",
     version: "0.2.3",
     core: "^2.0.0",
-    summary: "Brings your Apple TVs into your home, with what they play.",
+    summary: "Brings your Apple TVs into your home.",
     icon: { glyph: "tv", color: "graphite" },
     // Amber, as Apple's Home app.
     backdrop: { from: "#B45309", to: "#FFB340" },

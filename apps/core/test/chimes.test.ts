@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 import { readChime, wavSound } from "../src/speech/chimes.js";
 
 // A smart speaker's chimes are Cuelume's press theme success and error cues,
-// as sounds/render.mjs renders them from Cuelume 0.2.10: rendering them
-// again changes these files only with Cuelume or the script.
+// 30% louder, as sounds/render.mjs renders them from Cuelume 0.2.10:
+// rendering them again changes these files only with Cuelume or the script.
 
 const file = (chime: string) =>
   readFileSync(new URL(`../sounds/${chime}.wav`, import.meta.url));
@@ -17,10 +17,10 @@ const sha256 = (bytes: Buffer) =>
 describe("smart speakers' chimes", () => {
   it("are Cuelume's press success and error cues as rendered", () => {
     expect(sha256(file("success"))).toBe(
-      "dadc50d913cc236ea9f3222a61c1b7a38eadf930a287b229c4ce4119b68dd94e",
+      "dbfd1d76f386525f414a419544181f7c9fa5537b5eee693ad458ccd16fec0763",
     );
     expect(sha256(file("error"))).toBe(
-      "992350c400c97d63435e45fc345e1d4817086035fd5fa868f2b1ff681c0e3221",
+      "1c169fddcb981d3c0f065eefca5d11fa01743f02505d39b844f888d0f2617e14",
     );
   });
 
@@ -28,7 +28,7 @@ describe("smart speakers' chimes", () => {
     ["success", 1.52],
     ["error", 0.59],
   ] as const)(
-    "reads %s as 22,050 Hz, 16-bit mono at Cuelume's own level",
+    "reads %s as 22,050 Hz, 16-bit mono, 30% above Cuelume's own level",
     (chime, seconds) => {
       const { rate, samples } = readChime(chime);
       expect(rate).toBe(22_050);
@@ -37,10 +37,10 @@ describe("smart speakers' chimes", () => {
         (most, sample) => Math.max(most, Math.abs(sample)),
         0,
       );
-      // About the level the speakers' replies have played at: well clear of
-      // clipping, as the core's other sounds.
-      expect(peak).toBeGreaterThan(2_000);
-      expect(peak).toBeLessThan(4_500);
+      // Cuelume's peaks were 3,651 and 2,589: 30% louder, and still well
+      // clear of clipping.
+      expect(peak).toBeGreaterThan(3_300);
+      expect(peak).toBeLessThan(5_000);
     },
   );
 

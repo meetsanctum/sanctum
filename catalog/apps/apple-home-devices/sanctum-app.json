@@ -4,7 +4,7 @@
   "version": "0.2.3",
   "core": "^2.0.0",
   "protocol": 31,
-  "summary": "Brings your Apple TVs into your home, with what they play.",
+  "summary": "Brings your Apple TVs into your home.",
   "runtime": {
     "memory": 128,
     "data": 256
