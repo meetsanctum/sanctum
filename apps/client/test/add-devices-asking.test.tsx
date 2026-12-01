@@ -38,6 +38,7 @@ const second = {
   ...code,
   id: "second",
   label: "Code on the TV (2 of 2)",
+  length: 6,
   help: "A new code is on the TV.",
   lasts: { seconds: 35, again: "Show a new code" },
 };
@@ -93,16 +94,25 @@ describe("Add devices, adding a device that asks once started", () => {
     expect(field().inputMode).toBe("numeric");
     expect(field().autocomplete).toBe("off");
     expect(button("Continue").disabled).toBe(true);
-    await type(field(), "123");
+    // A box per digit, which keep only digits and only as many as the code has.
+    const boxes = () => [
+      ...page().querySelectorAll('[data-slot="input-otp-slot"]'),
+    ];
+    expect(boxes()).toHaveLength(4);
+    await type(field(), "1 2-3");
+    expect(field().value).toBe("123");
+    expect(boxes().map((box) => box.textContent)).toEqual(["1", "2", "3", ""]);
     expect(button("Continue").disabled).toBe(true);
-    await type(field(), "1234");
+    await type(field(), "123456");
+    expect(field().value).toBe("1234");
     await act(async () => button("Continue").click());
 
     expect(page().textContent).toContain("Code on the TV (2 of 2)");
     expect(page().textContent).toContain(
       "A new code is on the TV. 35 s remaining",
     );
-    await type(field(), "0042");
+    expect(boxes()).toHaveLength(6);
+    await type(field(), "004257");
     await act(async () => button("Continue").click());
 
     const [start, ...answers] = core.requests.filter(
@@ -123,7 +133,7 @@ describe("Add devices, adding a device that asks once started", () => {
         key: "tv",
         attempt: "ignored",
         step: 2,
-        answers: { second: "0042" },
+        answers: { second: "004257" },
       },
     ]);
     expect(page().querySelector('[aria-label="Added"]')).not.toBeNull();
@@ -222,9 +232,9 @@ describe("Add devices, adding a device that asks once started", () => {
     await act(async () => button("Continue").click());
 
     expect(field().value).toBe("");
-    expect(page().querySelector("[role=alert]")!.textContent).toBe(
-      "That code didn't match.",
-    );
+    const refusal = page().querySelector("[role=alert]")!;
+    expect(refusal.textContent).toBe("That code didn't match.");
+    expect(field().getAttribute("aria-describedby")).toBe(refusal.id);
   });
 
   it("shows the timer for a replacement code alongside its refusal", async () => {
@@ -237,7 +247,7 @@ describe("Add devices, adding a device that asks once started", () => {
     ];
     core.answers.tv = () => steps.shift();
     await addTv();
-    await type(field(), "9999");
+    await type(field(), "999999");
     await act(async () => button("Continue").click());
 
     expect(page().textContent).toContain("That code didn't match.");
@@ -257,7 +267,7 @@ describe("Add devices, adding a device that asks once started", () => {
     await addTv();
     await type(field(), "1234");
     await act(async () => button("Continue").click());
-    await type(field(), "9999");
+    await type(field(), "999999");
     await act(async () => button("Continue").click());
 
     expect(page().textContent).toContain("That code didn't match.");

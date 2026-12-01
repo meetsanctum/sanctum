@@ -1,14 +1,22 @@
 import type { DeviceQuestion } from "@meetsanctum/app-sdk";
-import { FieldProblem, Input } from "@meetsanctum/ui-sdk";
+import {
+  FieldProblem,
+  Input,
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSlot,
+} from "@meetsanctum/ui-sdk";
+import { cn } from "cn";
 import type { ReactNode } from "react";
 
 // A question a device's driver asks, as adding or repairing it does: its
 // label, its field, and under it where to find the answer or, once the
 // driver refused what was typed, why, in the words the question declares.
 // A secret's field hides what's typed, and nothing in it is corrected or
-// filled in for someone. A code a device shows gets a number pad, and where
-// it lasts only a while, the time remaining follows its help, until the time
-// is up and the field empties.
+// filled in for someone. A code a device shows is typed into a box per digit,
+// on a number pad, like the codes Sanctum shows itself, and where it lasts
+// only a while, the time remaining follows its help, until the time is up
+// and the boxes empty.
 
 /** The words a refusal says, under the question it's about. */
 export type Refused = { question: string; refusal: string };
@@ -44,7 +52,9 @@ export function QuestionField(props: {
       ? question.refusals[refused.refusal]
       : undefined;
   const isCode = question.kind === "code";
+  const codeLength = isCode ? question.length : null;
   const isUp = remaining === "up";
+  const value = isUp ? "" : props.value;
   const help = isUp
     ? "Time to enter this code is up."
     : why
@@ -60,34 +70,73 @@ export function QuestionField(props: {
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-end gap-2">
         <div
-          className={
+          className={cn(
             props.narrow
               ? "flex min-w-0 flex-1 flex-col gap-2"
-              : "flex min-w-0 flex-[1_1_220px] flex-col gap-2"
+              : "flex min-w-0 flex-[1_1_220px] flex-col gap-2",
+            !!codeLength &&
+              "[--code-gap:--spacing(2)] max-sm:[--code-gap:--spacing(1)]",
+          )}
+          // Keep one readable row if it fits beside Add. Otherwise Add
+          // wraps, and the digits use as many rows as the card needs.
+          style={
+            codeLength && props.narrow && props.beside
+              ? {
+                  minWidth: `min(100%, calc(${codeLength * 5} * var(--spacing) + ${codeLength - 1} * var(--code-gap)))`,
+                }
+              : undefined
           }
         >
           <label htmlFor={id} className="text-sm font-medium">
             {question.label}
           </label>
-          <Input
-            id={id}
-            type={question.kind === "secret" ? "password" : "text"}
-            value={isUp ? "" : props.value}
-            placeholder={question.placeholder ?? undefined}
-            // Not one-time-code: a phone would offer codes from its messages.
-            autoComplete="off"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            inputMode={isCode ? "numeric" : undefined}
-            maxLength={isCode ? (question.length ?? undefined) : undefined}
-            className={isCode ? "tabular-nums" : undefined}
-            disabled={props.disabled || isUp}
-            autoFocus={props.autoFocus}
-            aria-invalid={why ? true : undefined}
-            aria-describedby={describedBy || undefined}
-            onChange={(event) => props.onChange(event.target.value)}
-          />
+          {codeLength ? (
+            <InputOTP
+              id={id}
+              maxLength={codeLength}
+              value={value}
+              inputMode="numeric"
+              // Not one-time-code: a phone would offer codes from its messages.
+              autoComplete="off"
+              filter={(typed) => typed.replace(/[^0-9]/g, "")}
+              disabled={props.disabled || isUp}
+              autoFocus={props.autoFocus}
+              aria-invalid={why ? true : undefined}
+              aria-describedby={describedBy || undefined}
+              containerClassName="justify-start"
+              onChange={props.onChange}
+            >
+              <InputOTPGroup className="flex-wrap justify-start gap-(--code-gap) max-sm:gap-(--code-gap)">
+                {Array.from({ length: codeLength }, (_, index) => (
+                  <InputOTPSlot
+                    key={index}
+                    index={index}
+                    className="min-w-5 basis-5"
+                  />
+                ))}
+              </InputOTPGroup>
+            </InputOTP>
+          ) : (
+            <Input
+              id={id}
+              type={question.kind === "secret" ? "password" : "text"}
+              value={value}
+              placeholder={question.placeholder ?? undefined}
+              // Not one-time-code: a phone would offer codes from its messages.
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              inputMode={isCode ? "numeric" : undefined}
+              maxLength={isCode ? (question.length ?? undefined) : undefined}
+              className={isCode ? "tabular-nums" : undefined}
+              disabled={props.disabled || isUp}
+              autoFocus={props.autoFocus}
+              aria-invalid={why ? true : undefined}
+              aria-describedby={describedBy || undefined}
+              onChange={(event) => props.onChange(event.target.value)}
+            />
+          )}
         </div>
         {props.beside}
       </div>
