@@ -138,7 +138,7 @@ export function assembleSpeakerAudio(
     assistantChanged() {
       if (!apps().answersRequests()) hearing.listening.cancelRuns();
       learning?.changed();
-      speech.speech?.pruneKeptPhrases();
+      speech.speech?.keptPhrasesChanged();
     },
     async startSpeech() {
       await speech.startSpeech();
