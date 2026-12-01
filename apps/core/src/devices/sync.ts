@@ -34,10 +34,7 @@ export type CapabilitySync = {
 export type Settled = Pick<CapabilitySync, "desired" | "sync" | "awaiting">;
 
 /** A command, ready to go: what it asks for, and what the driver gets, if anything yet. */
-export type Prepared = Settled & {
-  send: State | null;
-  nextOnLook?: "saved" | "cleared";
-};
+export type Prepared = Settled & { send: State | null };
 
 // How long a device has to confirm a command.
 export const confirmMs = 6_000;
@@ -279,19 +276,9 @@ function prepareLight(
   // nothing more drops what was held. An off still on its way confirms it.
   if (command.on === false && whileOn === false && isOff) {
     if (isTurningOff) {
-      return {
-        desired: asked,
-        sync: "pending",
-        send: null,
-        nextOnLook: Object.keys(asked).length > 1 ? "saved" : "cleared",
-      };
+      return { desired: asked, sync: "pending", send: null };
     }
-    const settled = settleOffLook(asked, capability.observed);
-    return {
-      ...settled,
-      send: null,
-      nextOnLook: settled.sync === "held" ? "saved" : "cleared",
-    };
+    return { ...settleOffLook(asked, capability.observed), send: null };
   }
   // Turning a light off drops what was held and leaves the rest as the
   // light last reported it, unless the command says what it comes back at:

@@ -244,7 +244,6 @@ describe("a command", () => {
       },
       sync: "held",
       send: null,
-      nextOnLook: "saved",
     });
     // One the light already shows needs no holding.
     expect(
@@ -257,7 +256,6 @@ describe("a command", () => {
       desired: null,
       sync: "synced",
       send: null,
-      nextOnLook: "cleared",
     });
     // One that says nothing more drops what was held.
     const held: CapabilitySync = {
@@ -269,7 +267,6 @@ describe("a command", () => {
       desired: null,
       sync: "synced",
       send: null,
-      nextOnLook: "cleared",
     });
   });
 
@@ -285,7 +282,6 @@ describe("a command", () => {
       },
       sync: "held",
       send: null,
-      nextOnLook: "saved",
     });
   });
 
@@ -303,7 +299,6 @@ describe("a command", () => {
       desired: { on: false, colorMode: "temperature", colorTemperature: 250 },
       sync: "pending",
       send: null,
-      nextOnLook: "saved",
     });
     expect(
       reconcile({ ...turningOff, ...prepared }, offLight.observed!),

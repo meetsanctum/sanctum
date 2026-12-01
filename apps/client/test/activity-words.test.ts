@@ -764,19 +764,4 @@ describe("an entry's words", () => {
       "Alex turned it on at 21:52",
     );
   });
-
-  it.each([
-    ["saved", "Saved the next-on look", "saved the next-on look"],
-    ["cleared", "Cleared the next-on look", "cleared the next-on look"],
-  ])(
-    "describes a %s next-on look in Activity and Last change",
-    (nextOnLook, title, change) => {
-      const log = entry({
-        at: "2026-10-31T20:52:00.000Z",
-        detail: { asked: { on: false }, nextOnLook },
-      });
-      expect(activityWords(clock, log, "device").title).toBe(title);
-      expect(lastChangeWords(clock, log)).toBe(`Alex ${change} at 21:52`);
-    },
-  );
 });

@@ -23,6 +23,7 @@ type Retry = {
   isCancelled?: boolean;
   // Commands sharing this send also share its delivery and confirmation wait.
   deadline?: number;
+  sentAt?: number;
   failure?: string;
   // Called as it goes again, for the entry of the command that sent it.
   resent?: () => void;
@@ -40,6 +41,8 @@ type Command = {
   previous?: Command;
   hasFailed?: boolean;
   deadline?: number;
+  // When it last went to the driver, by the core's clock.
+  sentAt?: number;
   // What it sends again: its own, or the off on its way it waits for.
   retry?: Retry;
   // Called when its time to be confirmed runs out unconfirmed.
@@ -51,8 +54,6 @@ export type Delivered = {
   unanswered?: (reason: string, hasResent: boolean) => void;
   resent?: () => void;
 };
-
-type Tracked = { current: Command; sentAt?: number };
 
 // A delivery can finish after a newer command, a report or a new
 // registration. Only the current command may change the stored target.
@@ -76,7 +77,7 @@ export function createCommandTracking(options: {
   now?: () => Date;
 }) {
   const now = options.now ?? (() => new Date());
-  const tracked = new Map<string, Tracked>();
+  const tracked = new Map<string, { current: Command }>();
   const timers = new Map<string, NodeJS.Timeout>();
   let lastOrder = 0;
   // Set once the core starts stopping: nothing goes again from then on.
@@ -87,7 +88,7 @@ export function createCommandTracking(options: {
   function track(key: string, before: Settled & { setBy: StoredSetBy | null }) {
     const existing = tracked.get(key);
     if (existing) return existing;
-    const entry: Tracked = {
+    const entry: { current: Command } = {
       current: {
         state: {
           desired: before.desired,
@@ -174,7 +175,6 @@ export function createCommandTracking(options: {
     retry: Retry,
   ) {
     const key = keyOf(device, capability);
-    const entry = tracked.get(key);
     retry.deadline = undefined;
     command.state = options.write(device, capability, {
       ...command.state,
@@ -198,9 +198,7 @@ export function createCommandTracking(options: {
       retry.failure =
         error instanceof ActionCallError ? error.code : "app_failed";
     }
-    if (!retry.failure && entry && tracked.get(key) === entry) {
-      entry.sentAt = now().getTime();
-    }
+    retry.sentAt = now().getTime();
     retry.deadline = retry.failure
       ? Date.now()
       : Date.now() + options.confirmMs;
@@ -233,7 +231,6 @@ export function createCommandTracking(options: {
       const attribution = { setBy, order: ++lastOrder };
       return () => {
         if (tracked.get(key) !== entry) return false;
-        entry.sentAt = now().getTime();
         attribute(entry.current, attribution);
         return entry.current.attribution === attribution;
       };
@@ -279,10 +276,11 @@ export function createCommandTracking(options: {
           command.unanswered = delivered.unanswered;
           if (own) own.resent = delivered.resent;
           command.previous = undefined;
+          command.sentAt = now().getTime();
           command.deadline = Date.now() + options.confirmMs;
           if (own) {
+            own.sentAt = command.sentAt;
             own.deadline = command.deadline;
-            if (tracked.get(key) === entry) entry.sentAt = now().getTime();
           }
           const latest = tracked.get(key)?.current;
           if (latest && (latest === command || (own && latest.retry === own))) {
@@ -346,9 +344,10 @@ export function createCommandTracking(options: {
       }
     },
 
-    /** When a command for the capability last went to its driver, by the core's clock. */
+    /** When the capability's current command last went to its driver, by the core's clock. */
     sentAt(device: string, capability: string) {
-      return tracked.get(keyOf(device, capability))?.sentAt;
+      const command = tracked.get(keyOf(device, capability))?.current;
+      return command?.retry?.sentAt ?? command?.sentAt;
     },
 
     forget(device: string, capability: string) {

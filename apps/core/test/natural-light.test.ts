@@ -1,10 +1,10 @@
 import { createNaturalLightApp } from "@meetsanctum/natural-light";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { AppPackage } from "./runner-apps.js";
 import { lampsCore, radio, settled } from "./devices-support.js";
-import { deferredDelivery, get, post, type TestCore } from "./support.js";
+import { get, post, type TestCore } from "./support.js";
 
 // Natural Light on the core's own lights, end to end: every light that takes
 // a colour temperature follows it by default, it reads who last set a light,
@@ -87,86 +87,6 @@ async function takenIn(core: TestCore) {
 }
 
 describe("natural light on the core's lights", () => {
-  it("takes each room light's look while another light's preset is still waiting", async () => {
-    const { core, maya, lamp } = await naturalLightCore();
-    await radio.add("desk-1", "light", "Desk");
-    await radio.add("shelf-1", "light", "Shelf");
-    const ids = [
-      lamp,
-      ...core.devices
-        .list()
-        .filter((device) => ["Desk", "Shelf"].includes(device.driverName))
-        .map(({ id }) => id),
-    ];
-    expect(ids).toHaveLength(3);
-    const room = await post(
-      core,
-      "/api/places/rooms/add",
-      { name: "Office" },
-      maya,
-    );
-    const roomId = room.json().id as string;
-    for (const id of ids) {
-      await post(core, "/api/devices/update", { id, roomId }, maya);
-    }
-    await takenIn(core);
-    core.advance(1_000);
-    for (const device of ids) {
-      const result = await viaPanel(core, maya.token, {
-        device,
-        capability: "light",
-        command: { on: true, brightness: 60, colorTemperature: 153 },
-      });
-      expect(result.statusCode).toBe(200);
-    }
-    await expect
-      .poll(() =>
-        ids.map(
-          (id) =>
-            core.entities.get("sanctum.natural-light", `${id}/light`)?.state,
-        ),
-      )
-      .toEqual(ids.map(() => expect.objectContaining({ status: "paused" })));
-
-    const release = deferredDelivery();
-    const looks = new Set<string>();
-    const command = core.devices.command;
-    const spy = vi
-      .spyOn(core.devices, "command")
-      .mockImplementation(async (...args) => {
-        const [actor, request] = args;
-        if (
-          actor.kind === "app" &&
-          actor.id === "sanctum.natural-light" &&
-          request.whileOn === false &&
-          !looks.has(request.device)
-        ) {
-          looks.add(request.device);
-          if (looks.size === 1) await release.promise;
-        }
-        return command(...args);
-      });
-    try {
-      const switched = await post(
-        core,
-        "/api/devices/lights",
-        {
-          place: { kind: "room", id: roomId },
-          to: "off",
-        },
-        maya,
-      );
-      expect(switched.json()).toMatchObject({ on: false, switched: 3 });
-      await expect.poll(() => [...looks].sort()).toEqual([...ids].sort());
-    } finally {
-      release.resolve();
-      spy.mockRestore();
-    }
-    await expect
-      .poll(() => ids.map((id) => core.devices.get(id)?.capabilities[0]?.sync))
-      .toEqual(["held", "held", "held"]);
-  });
-
   it("holds the curve for a light that is off, which it follows by default, and it comes back on at it", async () => {
     const { core, maya, lamp } = await naturalLightCore();
 

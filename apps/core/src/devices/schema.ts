@@ -27,14 +27,7 @@ export type StoredSetBy = {
   actor: Actor;
   asked: Record<string, unknown>;
   at: string;
-  // A local look changes attribution without sending anything to the driver.
-  lastSentAt?: string | null;
 };
-
-export function lastSendOf(setBy: StoredSetBy | null): string | null {
-  if (!setBy) return null;
-  return setBy.lastSentAt === undefined ? setBy.at : setBy.lastSentAt;
-}
 
 export const devices = sqliteTable(
   "devices",

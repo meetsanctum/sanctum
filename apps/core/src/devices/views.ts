@@ -139,24 +139,19 @@ function deviceInfo(
     problem: device.problem ? pickProblem(device.problem, language) : null,
     capabilities: capabilities
       .sort((a, b) => a.position - b.position)
-      .map((capability) => {
-        const { setBy } = capability;
-        return {
-          id: capability.id,
-          kind: capability.kind,
-          features: featuresOf(capability),
-          state: shownState(capability),
-          observed: capability.observed,
-          desired: capability.desired,
-          sync: capability.sync,
-          setBy: setBy && {
-            app: setBy.app,
-            actor: setBy.actor,
-            asked: setBy.asked,
-            at: setBy.at,
-          },
-          changedAt: capability.changedAt?.toISOString() ?? null,
-        } as CapabilityInfo;
-      }),
+      .map(
+        (capability) =>
+          ({
+            id: capability.id,
+            kind: capability.kind,
+            features: featuresOf(capability),
+            state: shownState(capability),
+            observed: capability.observed,
+            desired: capability.desired,
+            sync: capability.sync,
+            setBy: capability.setBy,
+            changedAt: capability.changedAt?.toISOString() ?? null,
+          }) as CapabilityInfo,
+      ),
   };
 }

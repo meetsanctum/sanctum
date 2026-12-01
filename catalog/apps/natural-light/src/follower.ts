@@ -20,9 +20,13 @@ import {
 } from "./lights.js";
 import { publishButtons, publishRooms } from "./rooms.js";
 
-// Leave room on a busy driver for the household's own commands.
+// How many lights take their looks at once: enough for a room switched
+// together, while a driver's calls under way leave room for the household's
+// own commands.
 const maxFollowing = 8;
 
+// What one device's events left to follow: its lights' changes, the rooms
+// it was and is in, and when it answered again after being offline.
 type DeviceChange = {
   lights: Map<string, LightChange>;
   rooms: Set<string | null>;
@@ -160,7 +164,11 @@ export function createFollower(
   // publication waits its turn.
   const waitsForBack = (room: string) => backRooms.has(room);
 
-  // Lights that changed meanwhile, and their rooms' buttons.
+  // Lights that changed meanwhile, and their rooms' buttons, side by side
+  // as the core switches a room's lights. The core hands the app one event
+  // at a time, so a room's lights arrive one after another: each joins the
+  // pass already under way rather than waiting for the lights before it.
+  // Each light's own calls still finish in order (runForLight).
   async function takeChanges() {
     const rooms = new Set<string | null>();
     const backRoomsFollowed: string[] = [];
