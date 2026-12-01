@@ -55,9 +55,10 @@ ensure_builder() {
       return
     fi
     # buildkitd reads its configuration only when the builder is created, so
-    # a builder without this cap is replaced, and its cache goes with it.
+    # a builder without this cap is replaced. Its cache volume is kept for the
+    # new one, which prunes it to the cap.
     echo "Replacing the builder ${builder} to keep its cache to ${builder_cache}"
-    docker buildx rm "$builder" >/dev/null
+    docker buildx rm --keep-state "$builder" >/dev/null
   fi
   local config
   config="$(mktemp)"
