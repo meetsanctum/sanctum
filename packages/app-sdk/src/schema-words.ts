@@ -9,13 +9,11 @@ import { isLocalized, picked, type Localized } from "./localized.js";
 // reads a schema gets one: Ajv and AI agents English, a client its own.
 
 /**
- * A config field's title for .meta(), with translations beside its JSON
- * Schema title.
+ * A config field's title for .meta(), in each language the app has it in:
+ * zod types a schema's title as one string.
  */
 export function fieldTitle(title: Localized): z.GlobalMeta {
-  return typeof title === "string"
-    ? { title }
-    : { title: title.en, titleTranslations: title };
+  return { title } as z.GlobalMeta;
 }
 
 // The keywords whose value is a schema, a list of schemas or a map of them,
@@ -89,45 +87,18 @@ function walkSchemas(
 
 // Words of any length: a schema's own checks judge its text, not this.
 const isWords = (value: unknown) => isLocalized(value, () => true);
-type PickedText<Text> = Text extends Localized ? string : Text;
-type PickedLabels<Labels> = {
-  [Value in keyof Labels]: PickedText<Labels[Value]>;
-};
-type PickedChildren<Children> = {
-  [Key in keyof Children]: PickedSchema<Children[Key]>;
-};
-type PickedSchema<Schema> = Schema extends object
-  ? {
-      [
-        Key in keyof Schema as Key extends "titleTranslations" ? never : Key
-      ]: Key extends "title"
-        ? PickedText<Schema[Key]>
-        : Key extends "labels"
-          ? PickedLabels<Schema[Key]>
-          : Key extends (typeof oneSchema)[number]
-            ? PickedSchema<Schema[Key]>
-            : Key extends (typeof listOfSchemas | typeof mapOfSchemas)[number]
-              ? PickedChildren<Schema[Key]>
-              : Schema[Key];
-    }
-  : Schema;
 
 /** A JSON Schema with its titles and choices' labels in one language. */
 export function pickSchemaWords<Schema>(
   schema: Schema,
   language: Language,
-): PickedSchema<Schema> {
+): Schema {
   const pick = (words: unknown) =>
     isWords(words) ? picked(words, language) : words;
   return walkSchemas(
     schema,
     (node) => {
-      if ("title" in node) {
-        node.title = pick(
-          isWords(node.titleTranslations) ? node.titleTranslations : node.title,
-        );
-      }
-      delete node.titleTranslations;
+      if ("title" in node) node.title = pick(node.title);
       if (isRecord(node.labels)) {
         node.labels = Object.fromEntries(
           Object.entries(node.labels).map(([value, label]) => [
@@ -138,7 +109,7 @@ export function pickSchemaWords<Schema>(
       }
     },
     true,
-  ) as PickedSchema<Schema>;
+  ) as Schema;
 }
 
 /**
@@ -152,14 +123,6 @@ export function schemaWordsProblems(schema: unknown): string[] {
     (each, path) => {
       if ("title" in each && !isWords(each.title)) {
         problems.push(`${path || "/"}: its title needs words in English`);
-      }
-      if (
-        "titleTranslations" in each &&
-        (typeof each.title !== "string" || !isWords(each.titleTranslations))
-      ) {
-        problems.push(
-          `${path || "/"}: its title translations need words in English`,
-        );
       }
       if ("labels" in each) {
         const labels = each.labels;

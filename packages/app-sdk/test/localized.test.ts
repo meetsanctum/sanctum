@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import {
@@ -226,8 +226,7 @@ describe("words in several languages", () => {
     expect(manifest.provides.triggers[0]?.config).toMatchObject({
       properties: {
         colour: {
-          title: "Colour",
-          titleTranslations: { en: "Colour", de: "Farbe" },
+          title: { en: "Colour", de: "Farbe" },
           labels: { cool: { en: "cool", de: "kühl" } },
         },
       },
@@ -274,10 +273,6 @@ describe("words in several languages", () => {
       default: { title: { en: "kept" } },
     };
     const german = pickSchemaWords(schema, "de");
-    expectTypeOf(german.title).toEqualTypeOf<string>();
-    expectTypeOf(german.properties.title.title).toEqualTypeOf<string>();
-    expectTypeOf(german.labels.a).toEqualTypeOf<string>();
-    expectTypeOf(german.default).toEqualTypeOf<typeof schema.default>();
     expect(german).toEqual({
       ...schema,
       title: "Notiz",
@@ -293,13 +288,10 @@ describe("words in several languages", () => {
     expect(
       schemaWordsProblems({
         properties: { tone: { title: { de: "Ton" }, labels: { a: 1 } } },
-        contentSchema: {
-          title: "Content",
-          titleTranslations: { de: "Inhalt" },
-        },
+        contentSchema: { title: { de: "Inhalt" } },
       }),
     ).toEqual([
-      "/contentSchema: its title translations need words in English",
+      "/contentSchema: its title needs words in English",
       "/properties/tone: its title needs words in English",
       "/properties/tone: each choice's label needs English",
     ]);

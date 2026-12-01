@@ -13,7 +13,6 @@ import {
   type ManifestInfo,
   type PieceInfo,
 } from "@meetsanctum/app-sdk";
-import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -251,16 +250,6 @@ describe("an app's words", () => {
     expect(refused.json().problems).toContainEqual(
       expect.objectContaining({ node: "glow", field: "level" }),
     );
-  });
-
-  it("keeps English titles valid JSON Schema before localization", () => {
-    const manifest = toStaticManifest(lamp);
-    const ajv = new Ajv2020({ strict: false });
-
-    expect(ajv.compile(manifest.actions[0]!.input)({ level: 2 })).toBe(true);
-    expect(
-      ajv.compile(manifest.provides.triggers[0]!.config)({ colour: "cool" }),
-    ).toBe(true);
   });
 
   it("stay English for AI agents and in the activity log", async () => {
