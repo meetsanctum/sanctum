@@ -2,14 +2,19 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import {
+  choice,
   defineAction,
   defineApp,
   defineEvent,
   defineTrigger,
+  fieldTitle,
   isLocalized,
   picked,
   pickManifest,
+  pickSchemaWords,
+  pieceWordsProblems,
   sampleTile,
+  schemaWordsProblems,
   settingWords,
   toStaticManifest,
   type AppDefinition,
@@ -30,14 +35,35 @@ const glow = defineAction({
 
 const lit = defineEvent({
   id: "lamp.lit",
-  payload: z.object({ room: z.string() }),
+  payload: z.object({ room: z.string(), colour: z.enum(["warm", "cool"]) }),
 });
 
 const litUp = defineTrigger({
   id: "lamp.litUp",
   title: { en: "A lamp lights up", de: "Eine Lampe geht an" },
   event: lit,
-  config: z.object({}),
+  config: z.object({
+    colour: choice({
+      warm: { en: "warm", de: "warm" },
+      cool: { en: "cool", de: "kühl" },
+    })
+      .meta(fieldTitle({ en: "Colour", de: "Farbe" }))
+      .optional(),
+  }),
+  words: {
+    sentence: {
+      en: "A lamp lights up {colour}",
+      de: "Eine Lampe geht {colour} an",
+    },
+    card: { name: { en: "Lamp", de: "Lampe" }, specifics: "{colour}" },
+    presets: [
+      {
+        title: { en: "A lamp lights up warm", de: "Eine Lampe geht warm an" },
+        config: { colour: "warm" },
+      },
+    ],
+    preview: { colour: { en: "cool", de: "kühl" } },
+  },
 });
 
 function lamp(changes: Partial<AppDefinition> = {}): AppDefinition {
@@ -188,6 +214,99 @@ describe("words in several languages", () => {
       title: "Voice",
       options: { en: "English", de: "German" },
     });
+  });
+
+  it("reach a client's workflow editor in its language", () => {
+    const manifest = toStaticManifest(defineApp(lamp()));
+    expect(manifest.provides.triggers[0]?.config).toMatchObject({
+      properties: {
+        colour: {
+          title: { en: "Colour", de: "Farbe" },
+          labels: { cool: { en: "cool", de: "kühl" } },
+        },
+      },
+    });
+    const german = pickManifest(manifest, "de").provides.triggers[0];
+    expect(german?.config).toMatchObject({
+      properties: {
+        colour: { title: "Farbe", labels: { warm: "warm", cool: "kühl" } },
+      },
+    });
+    expect(german?.words).toMatchObject({
+      sentence: "Eine Lampe geht {colour} an",
+      card: { name: "Lampe", specifics: "{colour}" },
+      presets: [
+        { title: "Eine Lampe geht warm an", config: { colour: "warm" } },
+      ],
+      preview: { colour: "kühl" },
+    });
+    expect(
+      pickManifest(manifest, "en").provides.triggers[0]?.words?.sentence,
+    ).toBe("A lamp lights up {colour}");
+  });
+
+  it("pick a schema's titles and labels, never a property called title", () => {
+    const schema = {
+      type: "object",
+      title: { en: "Note", de: "Notiz" },
+      properties: {
+        title: { type: "string", title: { en: "Title", de: "Titel" } },
+        tone: {
+          anyOf: [{ type: "string", title: { en: "Tone", de: "Ton" } }],
+        },
+      },
+      $defs: { en: { type: "string" } },
+      default: { title: { en: "kept" } },
+    };
+    expect(pickSchemaWords(schema, "de")).toEqual({
+      ...schema,
+      title: "Notiz",
+      properties: {
+        title: { type: "string", title: "Titel" },
+        tone: { anyOf: [{ type: "string", title: "Ton" }] },
+      },
+    });
+    expect(schemaWordsProblems(schema)).toEqual([]);
+    expect(
+      schemaWordsProblems({
+        properties: { tone: { title: { de: "Ton" }, labels: { a: 1 } } },
+      }),
+    ).toEqual([
+      "/properties/tone: its title needs words in English",
+      "/properties/tone: each choice's label needs English",
+    ]);
+  });
+
+  it("use the same tokens in each language of a piece's words", () => {
+    expect(
+      pieceWordsProblems({
+        sentence: { en: "Glow in {room}", de: "Leuchten in {raum}" },
+      }),
+    ).toEqual([
+      "its words in de must use the same {field} tokens as in English",
+    ]);
+    expect(
+      pieceWordsProblems({ sentence: { de: "Leuchten" } as never }),
+    ).toEqual(["its words need English, in languages Sanctum knows"]);
+    expect(() =>
+      defineApp(
+        lamp({
+          provides: {
+            triggers: [
+              defineTrigger({
+                ...litUp,
+                config: z.object({
+                  colour: z
+                    .string()
+                    .meta({ title: { de: "Farbe" } } as never)
+                    .optional(),
+                }),
+              }),
+            ],
+          },
+        }),
+      ),
+    ).toThrow(/title needs words in English/);
   });
 
   it("name a room section's sample tiles", () => {

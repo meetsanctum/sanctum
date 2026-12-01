@@ -2,6 +2,8 @@ import {
   capabilityOf,
   householdTiers,
   picked,
+  pickPieceWords,
+  pickSchemaWords,
   standardEntityTypes,
   type Language,
   type Localized,
@@ -124,8 +126,12 @@ const sentence = (message: string) =>
 const pathOf = (path: readonly PropertyKey[]) =>
   path.length > 0 ? path.map(String).join(".") : null;
 
-/** What a piece says in the editor's list, from its words. */
-function wordsOf(words: PieceWords | undefined) {
+/** What a piece says in the editor's list, from its words in a language. */
+function wordsOf(
+  localized: PieceWords<Localized> | null | undefined,
+  language: Language,
+) {
+  const words = localized ? pickPieceWords(localized, language) : undefined;
   return {
     sentence: words?.sentence ?? null,
     card: words?.card
@@ -393,7 +399,7 @@ export function createPieces(options: {
             id: piece,
             title,
             config: jsonSchema(config),
-            ...wordsOf(words),
+            ...wordsOf(words, language),
             // The core's own pieces need only the household's access.
             needs: [],
             group: group ?? null,
@@ -406,8 +412,8 @@ export function createPieces(options: {
           app: pieces.app,
           id: trigger.id,
           title: picked(trigger.title, language),
-          config: trigger.schema,
-          ...wordsOf(trigger.words ?? undefined),
+          config: pickSchemaWords(trigger.schema, language),
+          ...wordsOf(trigger.words, language),
           // The client shows the app's icon for its pieces.
           icon: null,
           needs: [...(trigger.needs ?? [])],
@@ -424,8 +430,8 @@ export function createPieces(options: {
             app: pieces.app,
             id: action.id,
             title: picked(action.title, language),
-            config: action.schema,
-            ...wordsOf(action.words ?? undefined),
+            config: pickSchemaWords(action.schema, language),
+            ...wordsOf(action.words, language),
             icon: null,
             needs: [...(action.needs ?? [])],
             group: null,

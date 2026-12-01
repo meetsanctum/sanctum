@@ -12,7 +12,9 @@ import {
   assistantOfferOf,
   deviceActionActivitySchema,
   isLocalized,
+  pickSchemaWords,
   roomSectionKinds,
+  schemaWordsProblems,
   sameSchema,
   standardEntityTypes,
   tierSchema,
@@ -53,6 +55,19 @@ const ajv = new Ajv2020({
 });
 const schemaKeys = new WeakMap<object, string>();
 let nextSchemaKey = 0;
+
+// A schema's titles and labels may come in several languages, but a JSON
+// Schema's title is one string to Ajv, so it checks with the English ones.
+const englishSchemas = new WeakMap<object, object>();
+function englishOf(schema: object) {
+  let english = englishSchemas.get(schema);
+  if (!english) {
+    english = pickSchemaWords(schema, "en");
+    englishSchemas.set(schema, english);
+    englishSchemas.set(english, english);
+  }
+  return english;
+}
 
 export type Issue = { path: (string | number)[]; message: string };
 export type Checked =
@@ -208,9 +223,10 @@ function fillDefaults(
 }
 
 /** A check against a JSON Schema from a manifest, compiled when first used. */
-export function schemaCheck(schema: object, pointer = ""): SchemaCheck {
+export function schemaCheck(manifestSchema: object, pointer = ""): SchemaCheck {
   let validate: ValidateFunction | undefined;
   return (value) => {
+    const schema = englishOf(manifestSchema);
     try {
       if (!validate && pointer) {
         // A union option may refer to definitions elsewhere in its schema.
@@ -571,14 +587,19 @@ export function contractOf(manifest: StaticManifest): AppContract {
 }
 
 const named = z.looseObject({ id: z.string() });
-const schema = z.looseObject({});
+// A JSON Schema, whose titles and choices' labels are words.
+const schema = z.looseObject({}).superRefine((each, ctx) => {
+  for (const message of schemaWordsProblems(each)) {
+    ctx.addIssue({ code: "custom", message });
+  }
+});
 // Words in each language an app has them in, English at least.
 const words = z.custom<Localized>((value) => isLocalized(value, () => true));
 export const manifestPermissions = z.array(
   named.extend({ reason: words, asked: words.nullish() }),
 );
-const settingWords = schema
-  .extend({
+const settingWords = z
+  .looseObject({
     title: words,
     description: words.optional(),
     enum: z.array(z.string()).optional(),

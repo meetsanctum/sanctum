@@ -8,7 +8,7 @@ import {
   defineEvent,
   defineRoomSection,
   defineTrigger,
-  previewProblems,
+  pieceWordsProblems,
   toStaticManifest,
   type AppDefinition,
   type PieceWords,
@@ -294,7 +294,7 @@ describe("a piece's preview", () => {
 
   it("gives every token its words and presets use a value, and nothing else one", () => {
     expect(
-      previewProblems({
+      pieceWordsProblems({
         sentence: "Glow in {room}",
         presets: [
           {
@@ -307,7 +307,7 @@ describe("a piece's preview", () => {
       }),
     ).toEqual([]);
     expect(
-      previewProblems({
+      pieceWordsProblems({
         sentence: "Glow in {room} at {time}",
         preview: { room: "Kitchen", colour: "Amber" },
       }),
@@ -316,13 +316,13 @@ describe("a piece's preview", () => {
       "its preview gives colour a value, but no words use it",
     ]);
     expect(
-      previewProblems({
+      pieceWordsProblems({
         sentence: "Glow in {room}",
         preview: { room: "x".repeat(41) },
       }),
     ).toEqual(["its preview's room must be a text of at most 40 characters"]);
     // Words without a preview are fine: it is the settings page's sample.
-    expect(previewProblems({ sentence: "Glow in {room}" })).toEqual([]);
+    expect(pieceWordsProblems({ sentence: "Glow in {room}" })).toEqual([]);
   });
 
   it("is checked when the app is defined", () => {

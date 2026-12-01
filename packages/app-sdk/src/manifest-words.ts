@@ -2,7 +2,9 @@ import type { StaticManifest } from "./index.js";
 import type { Language } from "./languages.js";
 import { picked, type Localized, type Picked } from "./localized.js";
 import type { PermissionInfo } from "./permissions.js";
+import { pickSchemaWords } from "./schema-words.js";
 import type { SettingsSchema } from "./settings.js";
+import type { PiecePreset, PieceWords } from "./workflows.js";
 
 // An app's manifest as a client, an app's page or an AI agent gets it: each
 // of its words picked in one language, English where the app has none in
@@ -16,18 +18,20 @@ export function pickManifest(
   manifest: StaticManifest,
   language: Language,
 ): ManifestInfo {
-  return mapManifestWords(manifest, (words) => picked(words, language));
-}
-
-type PickWords = (words: Localized) => string;
-
-function mapManifestWords(
-  manifest: StaticManifest,
-  pick: PickWords,
-): ManifestInfo {
+  const pick: PickWords = (words) => picked(words, language);
+  const schema = <Schema>(each: Schema) => pickSchemaWords(each, language);
   const titled = <Each extends { title: Localized }>(each: Each) => ({
     ...each,
     title: pick(each.title),
+  });
+  const piece = <
+    Each extends { words: PieceWords<Localized> | null | undefined },
+  >(
+    each: Each,
+  ) => ({
+    ...each,
+    words:
+      each.words == null ? each.words : pickPieceWords(each.words, language),
   });
   const { provides } = manifest;
   return {
@@ -42,11 +46,20 @@ function mapManifestWords(
     actions: manifest.actions.map(({ aboutDevice, ...action }) => ({
       ...action,
       title: pick(action.title),
+      input: schema(action.input),
+      output: schema(action.output),
       ...(aboutDevice ? { aboutDevice: { done: pick(aboutDevice.done) } } : {}),
+    })),
+    events: manifest.events.map((event) => ({
+      ...event,
+      payload: schema(event.payload),
     })),
     provides: {
       ...provides,
-      entities: provides.entities.map(titled),
+      entities: provides.entities.map((type) => ({
+        ...titled(type),
+        state: schema(type.state),
+      })),
       widgets: provides.widgets.map(titled),
       roomSections: provides.roomSections.map((section) => ({
         ...titled(section),
@@ -57,10 +70,53 @@ function mapManifestWords(
           })) ?? null,
       })),
       devicePages: provides.devicePages.map(titled),
-      triggers: provides.triggers.map(titled),
+      triggers: provides.triggers.map((trigger) => ({
+        ...piece(titled(trigger)),
+        config: schema(trigger.config),
+      })),
+      conditions: provides.conditions.map(piece),
+      steps: provides.steps.map(piece),
     },
   };
 }
+
+/** How Automations words a piece, in a language. */
+export function pickPieceWords(
+  words: PieceWords<Localized>,
+  language: Language,
+): PieceWords {
+  const pick: PickWords = (each) => picked(each, language);
+  const card = (each: PiecePreset<Localized>["card"]): PiecePreset["card"] =>
+    each && {
+      name: pick(each.name),
+      ...(each.specifics === undefined
+        ? {}
+        : { specifics: pick(each.specifics) }),
+    };
+  const optional = (each: Localized | undefined) =>
+    each === undefined ? undefined : pick(each);
+  return {
+    ...words,
+    sentence: optional(words.sentence),
+    card: card(words.card),
+    presets: words.presets?.map((preset) => ({
+      ...preset,
+      title: pick(preset.title),
+      sentence: optional(preset.sentence),
+      card: card(preset.card),
+    })),
+    preview:
+      words.preview &&
+      Object.fromEntries(
+        Object.entries(words.preview).map(([token, value]) => [
+          token,
+          pick(value),
+        ]),
+      ),
+  };
+}
+
+type PickWords = (words: Localized) => string;
 
 /** A permission an app asks for, with its words in a language. */
 export function pickPermission(
