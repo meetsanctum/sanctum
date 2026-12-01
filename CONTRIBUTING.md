@@ -185,12 +185,13 @@ is tagged and approved, and only then ships in a core.
 Release maintainers tag reviewed commits from `main`. In GitHub, activate a
 tag ruleset for `mcp-v*` that restricts creation, updates and deletion, and
 allows only release maintainers to bypass those restrictions. The workflow
-requires a protected tag. Configure the `connector-release` environment to
-allow only `mcp-v*` tags and require approval from release maintainers.
+requires a protected tag. Configure the `mcp-connector-release` environment
+to allow only `mcp-v*` tags and require approval from release maintainers.
 
 npm trusts the staging job and attaches provenance. Configure `connector.yml`
-as the trusted publisher with environment `connector-release`, and allow only
-staged publishing. npm requires the package to exist before setting up trust.
+as the trusted publisher with environment `mcp-connector-release`, and allow
+only staged publishing. npm requires the package to exist before setting up
+trust.
 For the first release, store a short-lived, stage-only npm token scoped to
 `@meetsanctum` in the environment's `NPM_TOKEN` secret. Leave Bypass 2FA off.
 Revoke the token and delete the secret once the trusted publisher is set.
