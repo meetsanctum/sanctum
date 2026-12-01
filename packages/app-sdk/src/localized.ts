@@ -5,8 +5,9 @@ import { languageIds, type Language } from "./languages.js";
 // Words an app gives Sanctum: English, and other languages where the app
 // has them. A plain string is English. The core picks one language before
 // anything reaches a client, an app's page or an AI agent, so what travels
-// is always a plain string. App definitions, manifests and device problems
-// stored by the core hold every language the app provides.
+// is always a plain string. An app's definition and manifest hold every
+// language it has, and so does what the core keeps of its words: devices'
+// problems, found devices and what adding or repairing asks.
 
 /** The same words in English and, where the app has them, other languages. */
 export type Translations = { en: string } & Partial<
