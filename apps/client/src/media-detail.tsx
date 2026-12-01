@@ -446,7 +446,7 @@ export function MediaPlaying(
           held to the scroll area's height (cqh) less the page's padding,
           gap and controls, including a line each for title and subtitle,
           and no smaller than 120 px, below which the page scrolls. */}
-      <div className="grid w-full max-w-160 grid-cols-1 items-center gap-5 px-1 pt-2 [--playing-stack-space:18.5rem] [--artwork-room:clamp(120px,calc(100cqh-var(--playing-stack-space)),max(180px,calc(100dvh-560px)))] @min-[480px]:[--playing-stack-space:22.25rem] @min-[880px]:landscape:max-w-none @min-[880px]:landscape:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @min-[880px]:landscape:gap-14 @min-[880px]:landscape:pt-0 @min-[880px]:landscape:[--artwork-room:calc(100dvh-280px)]">
+      <div className="grid w-full max-w-160 grid-cols-1 items-center gap-5 px-1 pt-2 [--playing-stack-space:18.5rem] [--artwork-room:clamp(120px,calc(100cqh-var(--playing-stack-space)),max(180px,calc(100dvh-560px)))] @min-[480px]:[--playing-stack-space:22.25rem] @min-[880px]:landscape:max-w-none @min-[880px]:landscape:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @min-[880px]:landscape:gap-14 @min-[880px]:landscape:pt-0 @min-[880px]:landscape:[--artwork-room:max(120px,calc(100dvh-280px))]">
         {/* The bar is on the picture's middle line whatever is above or
             below it: the rows above and below the bar are as tall as each
             other, and the column is as tall as the picture. What plays
