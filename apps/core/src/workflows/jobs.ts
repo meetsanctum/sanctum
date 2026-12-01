@@ -2,6 +2,8 @@ import {
   householdTiers,
   jobRequest,
   jobWhen,
+  sunTimesSchema,
+  sunType,
   type Job,
   type JobRequest,
 } from "@meetsanctum/app-sdk";
@@ -11,6 +13,7 @@ import { z } from "zod";
 
 import type { AppHost } from "../app-host/host.js";
 import type { CoreDatabase } from "../database.js";
+import type { Entities } from "../entities/entities.js";
 import { sameValue } from "./graph.js";
 import { jobs } from "./schema.js";
 import { nextDaily, nextEvery } from "./time.js";
@@ -31,6 +34,13 @@ export type SunDays = readonly {
   sunrise: string | null;
   sunset: string | null;
 }[];
+
+// The days of the home's sun, from the first app that provides it.
+export function sunDays(entities: Pick<Entities, "list">): SunDays | null {
+  const [sun] = entities.list({ type: sunType.id });
+  const state = sunTimesSchema.safeParse(sun?.state);
+  return state.success ? state.data.days : null;
+}
 
 /**
  * When a timer is next due, and for a sun time the home's date of the

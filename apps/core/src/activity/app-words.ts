@@ -1,5 +1,6 @@
 import {
   picked,
+  type AiOfferInfo,
   type Language,
   type Localized,
   type StaticManifest,
@@ -19,6 +20,32 @@ import { activityAppWords, type AppWords } from "./schema.js";
 
 const own = <T>(record: Record<string, T>, id: string) =>
   Object.hasOwn(record, id) ? record[id] : undefined;
+
+/** Carries removed apps' English names across the change to app wording. */
+export function preserveRemovedAppNames(db: CoreDatabase) {
+  const oldColumn = db.$client.prepare(
+    "SELECT 1 FROM pragma_table_info('apps_removed') WHERE name = 'name'",
+  );
+  if (!oldColumn.get()) return undefined;
+  const rows = db.$client
+    .prepare<[], { appId: string; name: string }>(
+      "SELECT app_id AS appId, name FROM apps_removed",
+    )
+    .all();
+  if (rows.length === 0) return undefined;
+  return () => {
+    if (oldColumn.get()) return;
+    for (const { appId, name } of rows) {
+      db.insert(activityAppWords)
+        .values({
+          appId,
+          words: { name, actions: {}, entities: {}, problems: {} },
+        })
+        .onConflictDoNothing()
+        .run();
+    }
+  };
+}
 
 /** The words the log's entries need of an app, from its manifest. */
 export function appWordsOf(manifest: StaticManifest): AppWords {
@@ -71,7 +98,15 @@ export function createAppWords(db: CoreDatabase) {
       const words: AppWords = before
         ? {
             name: now.name,
-            actions: { ...before.actions, ...now.actions },
+            actions: {
+              ...before.actions,
+              ...Object.fromEntries(
+                Object.entries(now.actions).map(([id, action]) => [
+                  id,
+                  { ...own(before.actions, id), ...action },
+                ]),
+              ),
+            },
             entities: { ...before.entities, ...now.entities },
             problems: { ...before.problems, ...now.problems },
           }
@@ -103,11 +138,22 @@ export function createAppWords(db: CoreDatabase) {
     },
 
     /** What an app offers AI agents: one of its actions or entity types. */
-    offer(appId: string, id: string, language: Language): string | null {
+    offer(
+      appId: string,
+      id: string,
+      language: Language,
+      kind?: AiOfferInfo["kind"],
+    ): string | null {
       const kept = wordsOf(appId, language);
       if (!kept) return null;
+      const action = own(kept.words.actions, id)?.title;
+      const entity = own(kept.words.entities, id);
       return kept.pick(
-        own(kept.words.actions, id)?.title ?? own(kept.words.entities, id),
+        kind === "action"
+          ? action
+          : kind === "entity"
+            ? entity
+            : (action ?? entity),
       );
     },
 

@@ -1,5 +1,7 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ActivityPage } from "@meetsanctum/app-sdk";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { connect } from "./agents-support.js";
 import {
   devicesSeenBy,
   lampsCore,
@@ -74,16 +76,43 @@ describe("a driver's words", () => {
       { name: "Plug", problemId: "loose" },
       { name: "Light", problemId: "keyMismatch" },
     ]);
+    const activity = await get(core, "/api/activity", maya);
+    expect(activity.statusCode).toBe(200);
     expect(
-      problems.map((entry) => core.activityViews.info(entry).detail),
+      activity
+        .json<ActivityPage>()
+        .entries.filter((entry) => entry.action === "device.problem")
+        .map((entry) => entry.detail),
     ).toEqual([
       { name: "Plug", problem: "Its plug is loose" },
       { name: "Light", problem: "Sein Schlüssel passt nicht" },
     ]);
-    // AI agents read it in English.
-    expect(
-      core.activityViews.forAgents.info(problems[1]!).detail,
-    ).toMatchObject({ problem: "Its key doesn't match" });
+    const allowed = await post(
+      core,
+      "/api/agents/can-use/area",
+      { id: "activity.read", on: true },
+      maya,
+    );
+    expect(allowed.statusCode).toBe(200);
+    const agent = core.auth.clients.createAgent({
+      name: "Office computer",
+      platform: "macos",
+      addedBy: { kind: "person", id: maya.person.id },
+    });
+    const client = await connect(core, agent.token);
+    onTestFinished(() => client.close());
+    const answer = await client.callTool({
+      name: "activity",
+      arguments: { device: lamp },
+    });
+    expect(answer.structuredContent).toMatchObject({
+      entries: expect.arrayContaining([
+        expect.objectContaining({
+          action: "device.problem",
+          detail: { name: "Light", problem: "Its key doesn't match" },
+        }),
+      ]),
+    });
 
     // A refusal comes back by its id, which the question's words name.
     const refused = await post(

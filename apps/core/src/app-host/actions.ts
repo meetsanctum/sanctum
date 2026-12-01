@@ -83,7 +83,9 @@ export function createActionRunner<
     if (device && !isRunning) {
       joining = {
         ...appSteps,
-        matches: (previous) => !runningDeviceEntries.has(previous.id),
+        matches: (previous) =>
+          previous.detail?.deviceAction === true &&
+          !runningDeviceEntries.has(previous.id),
       };
     } else if (!device && who.actor?.startsWith("app:") && !activity.cause()) {
       joining = appSteps;
@@ -95,7 +97,7 @@ export function createActionRunner<
         reason,
         subjectId,
         // The action's words are its app's, looked up when shown.
-        detail: device && { name: device.name },
+        detail: device && { name: device.name, deviceAction: true },
         ...who,
       },
       joining,

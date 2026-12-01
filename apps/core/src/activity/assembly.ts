@@ -1,4 +1,4 @@
-import type { Language } from "@meetsanctum/app-sdk";
+import { picked, type Language } from "@meetsanctum/app-sdk";
 
 import type { Auth } from "../auth/auth.js";
 import type { Dashboards } from "../dashboards/dashboards.js";
@@ -40,7 +40,8 @@ export function assembleActivityViews(
     // by the name its entries kept.
     app: (id) => appWords.name(id, language()) ?? activity.nameThen(id),
     action: (app, id) => appWords.action(app, id, language()),
-    offer: (app, id) => appWords.offer(app, id, language()),
+    offer: (app, id, kind) => appWords.offer(app, id, language(), kind),
+    offeredName: (name) => picked(name, language()),
     problem: (app, id) => appWords.problem(app, id, language()),
     workflow: (id) => options.workflows.brief(id),
     device: (id) => options.devices.get(id)?.name ?? null,
@@ -56,7 +57,7 @@ export function assembleActivityViews(
   const forAgents = createActivityViews(activity, {
     ...lookups,
     action: (app, id) => appWords.action(app, id, "en"),
-    offer: (app, id) => appWords.offer(app, id, "en"),
+    offer: (app, id, kind) => appWords.offer(app, id, "en", kind),
     problem: (app, id) => appWords.problem(app, id, "en"),
   });
   activity.follow((entry) => {

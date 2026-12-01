@@ -284,7 +284,7 @@ export function createAgentsCanUse(
           ...by,
           subjectId: id,
           // Worded by the app's words when shown.
-          detail: { app: appId, item: id, on },
+          detail: { app: appId, item: id, offerKind: offer.kind, on },
         });
       });
       if (!on) options.onRevoked?.();

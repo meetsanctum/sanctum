@@ -27,7 +27,7 @@ import { createEngine, type WorkflowRow } from "./engine.js";
 import { createFiring } from "./firing.js";
 import { createWorkflowsForApps } from "./for-apps.js";
 import { sameValue } from "./graph.js";
-import { createJobs, type JobRow, type SunDays } from "./jobs.js";
+import { createJobs, sunDays, type JobRow, type SunDays } from "./jobs.js";
 import { createKeptGrants } from "./kept-grants.js";
 import { createPieces } from "./pieces.js";
 import type { newWorkflow, workflowChanges, workflowRef } from "./requests.js";
@@ -111,7 +111,7 @@ export function createWorkflows(
   const clock = {
     now,
     timeZone: () => options.timeZone?.() ?? hostTimeZone(),
-    sun: () => options.sun?.() ?? null,
+    sun: options.sun ?? (() => sunDays(options.entities)),
   };
   const runs = createRuns(db, now);
   const pieces = createPieces({
