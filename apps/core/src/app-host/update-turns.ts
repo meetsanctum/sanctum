@@ -83,7 +83,8 @@ export function createUpdateTurns<T>(options: {
       if (asking === key) {
         later(() => void ask(key), 0);
       } else if (asking === undefined && !timer) {
-        later(next, options.settleMs);
+        if (options.settleMs > 0) later(next, options.settleMs);
+        else next();
       }
     },
 
