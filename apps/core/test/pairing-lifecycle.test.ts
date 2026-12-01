@@ -1,4 +1,4 @@
-import type { Actor } from "@meetsanctum/app-sdk";
+import type { Actor, PairingInfo } from "@meetsanctum/app-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createPairing, type PairingDrivers } from "../src/devices/pairing.js";
@@ -36,6 +36,30 @@ function setup() {
 afterEach(() => vi.useRealTimers());
 
 describe("pairing lifecycle", () => {
+  it("publishes an offer whose name changed only in German", () => {
+    let name = { en: "Example", de: "Beispiel" };
+    const updates: PairingInfo[] = [];
+    const { drivers, record, deviceId } = setup();
+    const pairing = createPairing({
+      drivers,
+      record,
+      deviceId,
+      log: vi.fn(),
+      offers: () => [{ app: "sanctum.example", name, found: 1 }],
+      onChange: (show) => updates.push(show("de")),
+    });
+
+    pairing.refresh();
+    name = { ...name, de: "Beispielgerät" };
+    pairing.refresh();
+    pairing.refresh();
+
+    expect(updates.map((update) => update.offers[0]?.name)).toEqual([
+      "Beispiel",
+      "Beispielgerät",
+    ]);
+  });
+
   it("shows a repeated join in the new session with its current identity", async () => {
     const { pairing, deviceId } = setup();
     await pairing.open(actor, who, {});

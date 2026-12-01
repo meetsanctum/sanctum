@@ -50,7 +50,12 @@ import {
   shownState,
   type Settled,
 } from "./sync.js";
-import { createDeviceViews, viewOf, type View } from "./views.js";
+import {
+  createDeviceViews,
+  viewOf,
+  type StoredProblem,
+  type View,
+} from "./views.js";
 
 // The Devices module: the registry of what driver apps bring in, their typed
 // capabilities, state and commands, and the Drivers contract. A driver
@@ -70,6 +75,8 @@ export type DeviceChange = {
   key?: string;
   before: DeviceInfo | null;
   after: DeviceInfo | null;
+  // The driver's words at the time of the change, in every language.
+  problem?: StoredProblem;
 };
 
 /** Hands a command to the driver app that brings the device. */
@@ -140,7 +147,7 @@ export function createDevices(
   const deviceLog = createDeviceLog({ activity: options.activity, confirmMs });
   const { rename, roomNames } = createNaming(db, places);
   const reads = createDeviceReads(db);
-  const { load, loadAll, loadEvery, shownIn } = createDeviceViews(
+  const { load, snapshot, loadAll, loadEvery, shownIn } = createDeviceViews(
     reads,
     language,
     () => options.hiddenDrivers?.() ?? new Set<string>(),
@@ -213,13 +220,19 @@ export function createDevices(
 
   // Runs a change, then tells live clients what it did to the device.
   function changing<T>(id: string, work: () => T): T {
-    const before = load(id);
+    const before = snapshot(id);
     const keyBefore = keyOf(id);
     const result = work();
-    const after = load(id);
+    const after = snapshot(id);
     if (JSON.stringify(before) !== JSON.stringify(after)) {
       const key = keyBefore ?? keyOf(id);
-      options.onChange?.({ id, ...(key ? { key } : {}), before, after });
+      options.onChange?.({
+        id,
+        ...(key ? { key } : {}),
+        before: before?.info ?? null,
+        after: after?.info ?? null,
+        problem: after?.problem ?? null,
+      });
     }
     return result;
   }

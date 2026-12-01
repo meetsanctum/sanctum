@@ -20,6 +20,7 @@ import { shownState } from "./sync.js";
 
 type DeviceRow = typeof devices.$inferSelect;
 type CapabilityRow = typeof deviceCapabilities.$inferSelect;
+export type StoredProblem = DeviceRow["problem"];
 const compareNames = compare("en");
 
 export function createDeviceViews(
@@ -27,6 +28,19 @@ export function createDeviceViews(
   language: () => Language,
   hidden: () => ReadonlySet<string>,
 ) {
+  function snapshot(id: string) {
+    const row = reads.device(id);
+    if (!row || hidden().has(row.driver)) return null;
+    return {
+      info: deviceInfo(
+        row,
+        reads.capabilities(id),
+        row.problem ? language() : "en",
+      ),
+      problem: row.problem,
+    };
+  }
+
   // Every device, those of removed drivers too.
   function loadEvery(): DeviceInfo[] {
     const shownIn = language();
@@ -47,22 +61,21 @@ export function createDeviceViews(
 
   return {
     load(id: string): DeviceInfo | null {
-      const device = reads.device(id);
-      return device && !hidden().has(device.driver)
-        ? deviceInfo(
-            device,
-            reads.capabilities(id),
-            device.problem ? language() : "en",
-          )
-        : null;
+      return snapshot(id)?.info ?? null;
     },
+    snapshot,
     loadEvery,
     // A device as a client reading another language sees it: only its
     // driver's problem differs, which the core keeps in every language the
     // driver has it in.
-    shownIn(device: DeviceInfo, language: Language): DeviceInfo {
+    shownIn(
+      device: DeviceInfo,
+      language: Language,
+      stored?: StoredProblem,
+    ): DeviceInfo {
       if (!device.problem) return device;
-      const problem = reads.device(device.id)?.problem;
+      const problem =
+        stored === undefined ? reads.device(device.id)?.problem : stored;
       return problem
         ? { ...device, problem: pickProblem(problem, language) }
         : device;

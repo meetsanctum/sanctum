@@ -374,6 +374,7 @@ export async function registerAuth(
     return {
       client: clients.info(caller),
       person: person ? personInfo(person) : null,
+      language: options.languageOf(caller),
     };
   });
 

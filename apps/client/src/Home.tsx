@@ -33,7 +33,7 @@ import { usePrefersDark } from "./color-scheme";
 import { ConnectionVeil, type ConnectionState } from "./connection-veil";
 import { useGoing } from "./power-notice";
 import { coreJson } from "./core-fetch";
-import { chooseLanguage } from "./language";
+import { chooseLanguage, followClientLanguage } from "./language";
 import { startCoreStatusPolling, type CoreStatus } from "./core-status";
 import {
   dashboardBackground,
@@ -141,6 +141,11 @@ function HomeScreen(
   const [certificateNotValid, setCertificateNotValid] = useState(false);
   const [reachedCore, setReachedCore] = useState(false);
   const [me, setMe] = useState<Me>();
+  const liveLanguage = useRef<Language>(undefined);
+  useLayoutEffect(
+    () => followClientLanguage(host.homeId, host.clientId),
+    [host.homeId, host.clientId],
+  );
   // This client draws as chosen for it on any client.
   useDrawing(me);
   const [routes, setRoutes] = useState<Route[]>([]);
@@ -169,6 +174,15 @@ function HomeScreen(
   // Edit Home, until Done, or until the page or dashboard on show changes.
   const [editingHome, setEditingHome] = useState(false);
   const devicesSummary = useDevicesSummary();
+  const { homeLanguage } = devicesSummary;
+  useLayoutEffect(() => {
+    if (liveLanguage.current !== undefined) return;
+    // Shared screens can use Places before Me arrives. Older cores gave
+    // every screen the home's language and omit it from Me.
+    if (me || host.kind === "shared") {
+      chooseLanguage(me?.language ?? homeLanguage);
+    }
+  }, [me, homeLanguage, host.kind]);
   usePreloadSystemPages(devicesSummary.loaded);
   // Devices that don't answer while their app isn't running say what it's
   // doing, as "Restarting", rather than "Offline".
@@ -310,22 +324,20 @@ function HomeScreen(
     // language the core picks its words in comes once the connection is
     // ready, which what is read then is in already, and as it changes,
     // when everything is read again in it.
-    let told: Language | undefined;
     const connection = connectLive(
       (state) => {
         isLive = state === "live";
-        if (isLive) {
-          told = undefined;
-          update();
-        }
+        if (isLive) update();
+        else liveLanguage.current = undefined;
         if (state === "offline") checkNow();
       },
       live.publish,
       readMe,
       (language) => {
+        const previous = liveLanguage.current;
+        liveLanguage.current = language;
         chooseLanguage(language);
-        if (told !== undefined && told !== language) update();
-        told = language;
+        if (previous !== undefined && previous !== language) update();
       },
     );
     liveConnection.current = connection;
@@ -338,6 +350,7 @@ function HomeScreen(
       window.removeEventListener("focus", focus);
       connection.stop();
       liveConnection.current = undefined;
+      liveLanguage.current = undefined;
     };
   }, [
     found,

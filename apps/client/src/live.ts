@@ -43,6 +43,7 @@ export function connectLive(
     socket.onopen = () =>
       socket?.send(JSON.stringify({ type: "auth", token } satisfies LiveAuth));
     socket.onmessage = (event) => {
+      if (stopped) return;
       const message = JSON.parse(String(event.data)) as
         { type: "ready" } | LiveClientChanged | LiveLanguage | LiveMessage;
       if (message.type === "ready") {

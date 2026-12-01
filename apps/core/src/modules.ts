@@ -3,10 +3,8 @@ import {
   answersTo,
   modelsUsePermission,
   shownQuestions,
-  speechLanguage,
   sunTimesSchema,
   sunType,
-  type Language,
 } from "@meetsanctum/app-sdk";
 
 import { createActivity } from "./activity/activity.js";
@@ -42,7 +40,7 @@ import { createAppVersions } from "./app-host/versions.js";
 import { createAppSecrets, createSealer } from "./app-host/secrets.js";
 import { createAppSettings } from "./app-host/settings.js";
 import { createAuth, loginRule } from "./auth/auth.js";
-import type { Principal } from "./auth/clients.js";
+import { createScreenLanguages } from "./auth/screen-languages.js";
 import { assembleSpeakerAudio } from "./speech/assembly.js";
 import type { Transcriber } from "./speech/spoken.js";
 import type { Limits } from "./auth/limits.js";
@@ -73,7 +71,7 @@ import type { ModelFetchers } from "./models/endpoints.js";
 import { createLiveUpdates } from "./live-updates.js";
 import type { ManagerClient } from "./manager.js";
 import { createPages } from "./pages/pages.js";
-import { createPeople } from "./people/people.js";
+import { createPeople, type People } from "./people/people.js";
 import { createPins } from "./pins/pins.js";
 import { createPlaces } from "./places/places.js";
 import { assembleSystem, type SystemManager } from "./system/assembly.js";
@@ -199,11 +197,20 @@ export async function createModules(
   const eventBus = createEventBus({ log });
   const activity = createActivity(db, { now });
   const appWords = createAppWords(db);
+  const {
+    home: screenLanguage,
+    of: languageOf,
+    forget,
+  } = createScreenLanguages({
+    enabled: options.screenLanguage,
+    home: () => places.language(),
+    person: (id): ReturnType<People["get"]> => people.get(id),
+  });
   const people = createPeople(db, {
     ...loginRule(db),
     record: activity.for("people"),
     onChange(change) {
-      personLanguages.delete(change.id);
+      forget(change.id);
       // Their clients went with them, so the live connections those had open
       // close first: whatever the removal sets off reaches none of them.
       if (!change.after) auth.connections.closePerson(change.id);
@@ -213,19 +220,6 @@ export async function createModules(
       eventBus.publish({ name: "person.changed", ...change });
     },
   });
-  // Each person's own language, read as each live message reaches their
-  // devices, kept until they change.
-  const personLanguages = new Map<string, Language | null>();
-  const ownLanguage = (principal?: Principal | null): Language | null => {
-    const id = principal?.person?.id;
-    if (!id) return null;
-    let language = personLanguages.get(id);
-    if (language === undefined) {
-      language = people.get(id)?.language ?? null;
-      personLanguages.set(id, language);
-    }
-    return language;
-  };
   const auth = await createAuth(db, {
     people,
     hostId: options.hostId,
@@ -246,21 +240,6 @@ export async function createModules(
     log,
     now,
   });
-  // The language of the home's screens, which AI agents get apps' names in,
-  // and the core's words are in where no client asked. Screens stay English
-  // unless the core was started with them following the home's language.
-  const screenLanguage = (): Language =>
-    options.screenLanguage ? places.language() : "en";
-  // The language a client reads what the core picks in: its person's own on
-  // their devices, else the home's screens'.
-  const languageOf = (principal?: Principal | null): Language =>
-    options.screenLanguage
-      ? (ownLanguage(principal) ?? places.language())
-      : "en";
-  // The language a typed request is in: the speech language of the person
-  // who typed it, or of the home on a shared device.
-  const typedLanguage = (principal: Principal): Language =>
-    speechLanguage(ownLanguage(principal) ?? places.language());
   const agentAccess = createAgentAccess(db, {
     language: screenLanguage,
     activity,
@@ -280,7 +259,8 @@ export async function createModules(
   const gate = createGate(people, agentAccess.isActive, agentsCanUse.areaOn);
   const live = createLiveUpdates(auth.connections, gate, {
     languageOf,
-    shownIn: (device, language) => devices.shownIn(device, language),
+    shownIn: (device, language, problem) =>
+      devices.shownIn(device, language, problem),
   });
   const places = createPlaces(db, {
     record: activity.for("places"),
@@ -466,8 +446,8 @@ export async function createModules(
       close: (driver, actor) => apps.closePairing(driver, actor),
     },
     deviceId: (driver, key) => devices.idFor(driver, key),
-    found: (language) => found.list(language),
-    offers: (language) => deviceOffers.list(language),
+    found: () => found.list(),
+    offers: () => deviceOffers.list(),
     record: activity.for("devices"),
     onChange: live.pairing,
     log,
@@ -827,7 +807,6 @@ export async function createModules(
     // core (core.ts); none under a manager that can't look.
     discovery: sightings,
     languageOf,
-    typedLanguage,
     startSpeech,
     ...shutdown,
   };

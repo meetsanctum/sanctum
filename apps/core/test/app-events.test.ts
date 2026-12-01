@@ -301,7 +301,7 @@ describe("the core's events", () => {
 
   it("never tell apps the language a person's own devices show", async () => {
     const people = listener(
-      "test.people",
+      "sanctum.example",
       ["people.read"],
       ["person.added", "person.changed", "person.removed"],
     );

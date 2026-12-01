@@ -84,6 +84,8 @@ export function registerDeviceRoutes(
 ) {
   const { devices, pairing, gate, language } = options;
   const record = options.activity.for("devices");
+  const shownTo = (request: FastifyRequest, device: DeviceInfo) =>
+    devices.shownIn(device, language(request.principal));
 
   // The actor for one of these calls. A refusal goes to the activity log
   // with the person and client behind it.
@@ -149,10 +151,11 @@ export function registerDeviceRoutes(
     return options.lights.switchFor(request.principal!, request.body);
   });
 
-  app.post(
-    "/api/devices/update",
-    async (request: FastifyRequest): Promise<DeviceInfo> =>
+  app.post("/api/devices/update", async (request): Promise<DeviceInfo> =>
+    shownTo(
+      request,
       devices.update(changedBy(request.principal!), request.body),
+    ),
   );
 
   app.post("/api/devices/remove", async (request) => {
@@ -194,7 +197,10 @@ export function registerDeviceRoutes(
           firmwareRules[hook],
           `device.firmware.${hook}`,
         );
-        return options.firmware[hook](actor, who, request.body);
+        return shownTo(
+          request,
+          await options.firmware[hook](actor, who, request.body),
+        );
       },
     );
   }
@@ -226,6 +232,9 @@ export function registerDeviceRoutes(
       "device.repair",
     );
     const result = await options.problems.repair(actor, who, request.body);
+    if ("repaired" in result) {
+      return { repaired: shownTo(request, result.repaired) };
+    }
     return "asks" in result
       ? pickAsking(result, language(request.principal))
       : result;
@@ -235,6 +244,7 @@ export function registerDeviceRoutes(
   app.post("/api/devices/add", async (request): Promise<AddResult> => {
     const { actor, who } = admitted(request.principal!, addRule, "device.add");
     const result = await options.found.add(actor, who, request.body);
+    if ("added" in result) return { added: shownTo(request, result.added) };
     return "asks" in result
       ? pickAsking(result, language(request.principal))
       : result;

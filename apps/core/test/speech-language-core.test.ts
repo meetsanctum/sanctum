@@ -302,7 +302,7 @@ it("learns the language Household sets at once, and asks and replies in it", asy
   }
 });
 
-it("types a person's request in their own language, and a shared device's in the home's", async () => {
+it("uses the home's language for typed requests unless the request names a language", async () => {
   const home = await setup({ transcript: "" });
   try {
     await post(
@@ -315,13 +315,13 @@ it("types a person's request in their own language, and a shared device's in the
     const theirs = await post(
       home.core,
       "/api/assistant/ask",
-      { text: "schalte das licht ein" },
+      { text: "turn on the office lights" },
       home.home,
     );
     expect(theirs.statusCode).toBe(200);
     expect(home.asked.at(-1)).toEqual({
-      text: "schalte das licht ein",
-      language: "de",
+      text: "turn on the office lights",
+      language: "en",
     });
 
     const kitchen = sharedClient(home.core);
@@ -337,14 +337,17 @@ it("types a person's request in their own language, and a shared device's in the
       language: "en",
     });
 
-    // The core picks the language: a client never asks for one.
     const asking = await post(
       home.core,
       "/api/assistant/ask",
-      { text: "turn on the office lights", language: "en" },
+      { text: "schalte das licht ein", language: "de" },
       home.home,
     );
-    expect(asking.statusCode).toBe(400);
+    expect(asking.statusCode).toBe(200);
+    expect(home.asked.at(-1)).toEqual({
+      text: "schalte das licht ein",
+      language: "de",
+    });
   } finally {
     home.close();
   }

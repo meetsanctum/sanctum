@@ -20,7 +20,7 @@ import { checkManifest } from "../src/app-host/contract.js";
 import { connect } from "./agents-support.js";
 import { apart, base, running, useCleanUps } from "./app-apart-support.js";
 import { openLive } from "./devices-support.js";
-import { claimed, get, post } from "./support.js";
+import { claimed, get, post, sharedClient } from "./support.js";
 import { addWorkflow, steps } from "./workflows-support.js";
 
 // An app's words in English and German: the core keeps both and picks one
@@ -143,8 +143,10 @@ async function lampHome(screenLanguage: boolean, language: Language = "de") {
 }
 
 describe("an app's words", () => {
-  it("reach clients in the home's language where screens follow it", async () => {
-    const { core, maya, app } = await lampHome(true);
+  it("reach personal and shared clients in their own languages", async () => {
+    const { core, maya, app } = await lampHome(true, "en");
+    core.people.update(maya.person.id, { language: "de" });
+    const shared = sharedClient(core);
 
     expect(await app()).toMatchObject({
       language: "de",
@@ -195,6 +197,30 @@ describe("an app's words", () => {
     ).json() as AiCanUse;
     expect(canUse.offers.find(({ id }) => id === glow.id)?.title).toBe(
       "Leuchten",
+    );
+
+    const sharedManifest = (
+      await get(core, `/api/apps/${lamp.id}/manifest`, shared)
+    ).json<ManifestInfo>();
+    expect(sharedManifest).toMatchObject({
+      name: "Lamp",
+      summary: "Lights a lamp.",
+      actions: [{ title: "Glow" }],
+    });
+    const sharedPieces = (
+      await get(core, "/api/workflows/pieces", shared)
+    ).json<PieceInfo[]>();
+    expect(sharedPieces.find(({ id }) => id === "lamp.litUp")?.title).toBe(
+      "A lamp lights up",
+    );
+    expect(sharedPieces.find(({ id }) => id === glow.id)?.sentence).toBe(
+      "Glow at level {level}",
+    );
+    const sharedOffers = (
+      await get(core, "/api/agents/can-use", shared)
+    ).json<AiCanUse>();
+    expect(sharedOffers.offers.find(({ id }) => id === glow.id)?.title).toBe(
+      "Glow",
     );
   });
 

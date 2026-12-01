@@ -213,9 +213,15 @@ export function announcerOf(
       );
     try {
       const update = updateOf(entry);
-      const pending = onApp?.((language) =>
-        installedInfoOf(entry, update, language),
-      );
+      const views = new Map<Language, AppInfo>();
+      const pending = onApp?.((language) => {
+        let view = views.get(language);
+        if (!view) {
+          view = installedInfoOf(entry, update, language);
+          views.set(language, view);
+        }
+        return view;
+      });
       if (pending instanceof Promise) pending.catch(failed);
     } catch (error) {
       failed(error);

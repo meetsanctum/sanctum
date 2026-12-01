@@ -87,10 +87,10 @@ export function createLiveUpdates(
     admitted(principal, { tier: "read" }) !== undefined;
 
   return {
-    device({ id, before, after }: DeviceChange) {
+    device({ id, before, after, problem }: DeviceChange) {
       const was = before && viewOf(before);
       const message = inLanguages((language): LiveDevice | undefined => {
-        const is = after && viewOf(options.shownIn(after, language));
+        const is = after && viewOf(options.shownIn(after, language, problem));
         return was || is ? { type: "device", id, device: is } : undefined;
       });
       connections.publish((principal) =>

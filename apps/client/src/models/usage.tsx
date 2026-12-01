@@ -119,7 +119,7 @@ export function TokensUsed(props: {
     info.sources.map((each) => [each.id, sourceName(each)]),
   );
   const appNames = new Map(
-    [...props.installed, ...info.apps].map((app) => [app.id, app.name]),
+    [...info.apps, ...props.installed].map((app) => [app.id, app.name]),
   );
   const bySource = withOthers(
     (usage?.sources ?? []).map((each) => ({
@@ -259,7 +259,7 @@ export function AppsUsing(props: {
                   )}
                   <span className="flex min-w-0 flex-1 flex-col gap-px leading-tight">
                     <span className="truncate text-sm font-medium">
-                      {app.name}
+                      {installed?.name ?? app.name}
                     </span>
                     <span className="text-[13px] leading-[18px] font-medium text-muted-foreground">
                       {app.tokens.month > 0
