@@ -156,9 +156,12 @@ const buttonVariants = cva(
         // The one big round control on a device's page: 72 px.
         "round-lg":
           "size-18 rounded-full [&_svg:not([class*='size-'])]:size-7.5",
-        // Playback controls grow when the page has room for them.
+        // A player's previous and next: 48 px, and 64 px where its page is
+        // at least 480 px wide.
         "playback-skip":
           "size-12 rounded-full @min-[480px]:size-16 [&_svg:not([class*='size-'])]:size-5.5 @min-[480px]:[&_svg:not([class*='size-'])]:size-7.5",
+        // A player's play or pause, the one big round control on its page:
+        // 72 px, and 96 px where its page is at least 480 px wide.
         "playback-toggle":
           "size-18 rounded-full @min-[480px]:size-24 [&_svg:not([class*='size-'])]:size-7.5 @min-[480px]:[&_svg:not([class*='size-'])]:size-10",
         // Half of two steps stacked as one shape the size of a level's
