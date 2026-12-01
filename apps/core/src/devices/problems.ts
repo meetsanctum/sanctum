@@ -3,6 +3,7 @@ import {
   attemptId,
   deviceProblemReport,
   isDeclaredRefusal,
+  picked,
   problemId,
   type Actor,
   type AttemptEnded,
@@ -12,6 +13,7 @@ import {
   type DriverCancelRepair,
   type DriverRepair,
   type DriverRepairResult,
+  type Localized,
 } from "@meetsanctum/app-sdk";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -89,14 +91,15 @@ export type RepairDrivers = {
     run: number,
   ): Promise<void>;
   /** What repairing a problem may ask once started, of the installed version. */
-  laterOf(driver: string, problem: string): DeviceQuestion[];
+  laterOf(driver: string, problem: string): DeviceQuestion<Localized>[];
 };
 
 /**
  * Where a repair got to: the device as it is now, the answer its driver
- * refused, what it asks next, or why it ended without either.
+ * refused, what it asks next, or why it ended without either. What it asks
+ * is in each language its driver has; its route picks one.
  */
-export type RepairResult = RepairDone | DeviceAsking | AttemptEnded;
+export type RepairResult = RepairDone | DeviceAsking<Localized> | AttemptEnded;
 
 export function createProblems(options: {
   db: CoreDatabase;
@@ -133,7 +136,7 @@ export function createProblems(options: {
     report(
       driver: string,
       input: unknown,
-      problemOf: (id: string) => DeviceProblem | null,
+      problemOf: (id: string) => DeviceProblem<Localized> | null,
     ) {
       const parsed = deviceProblemReport.safeParse(input);
       if (!parsed.success) {
@@ -173,7 +176,8 @@ export function createProblems(options: {
           subjectId: id,
           detail: {
             name: devices.get(id)?.name ?? null,
-            problem: problem.words,
+            // In English, as the activity log keeps it.
+            problem: picked(problem.words, "en"),
           },
         });
       }
@@ -293,8 +297,13 @@ export function createProblems(options: {
     id: string,
     driver: string,
     key: string,
-    problem: DeviceProblem & { repair: NonNullable<DeviceProblem["repair"]> },
-    { later, run }: { later: DeviceQuestion[]; run: number | undefined },
+    problem: DeviceProblem<Localized> & {
+      repair: NonNullable<DeviceProblem<Localized>["repair"]>;
+    },
+    {
+      later,
+      run,
+    }: { later: DeviceQuestion<Localized>[]; run: number | undefined },
     who: ActivityAuthor,
   ): AskingFlow<{ operation: "repair"; done: RepairDone }> {
     return {

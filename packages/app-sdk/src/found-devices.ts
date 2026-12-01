@@ -7,12 +7,16 @@ import type {
 } from "./device-asking.js";
 import {
   maxQuestions,
+  pickQuestion,
+  pickRefusals,
   problemId,
   type AddRefusal,
   type DeviceQuestion,
 } from "./device-problems.js";
 import { declaredTypes } from "./device-types.js";
 import { deviceKey, type DeviceInfo } from "./devices.js";
+import type { Language } from "./languages.js";
+import { picked, type Localized } from "./localized.js";
 
 // Devices a driver could add, such as those it finds on the home's network
 // (discovery.ts). It lists all of them at once (ctx.devices.found), each
@@ -64,8 +68,11 @@ export const foundDevices = z
     "each device once",
   );
 
-/** A device a driver could add, as clients see it in Add devices. */
-export type FoundDevice = {
+/**
+ * A device a driver could add, as clients see it in Add devices: in one
+ * language, or as the core keeps it, in each its driver has.
+ */
+export type FoundDevice<Text extends Localized = string> = {
   /** The app that found it, and that app's own key for it. */
   driver: string;
   key: string;
@@ -73,7 +80,7 @@ export type FoundDevice = {
   description: string | null;
   type: string | null;
   /** What adding it asks, in the words its driver declares. */
-  asks: DeviceQuestion[];
+  asks: DeviceQuestion<Text>[];
   /**
    * What adding may ask once it has started, by id, in the order its driver
    * declares them (driver.addLater), so a client can show how far along
@@ -81,9 +88,9 @@ export type FoundDevice = {
    */
   later: string[];
   /** Why adding it asks what it does, in its driver's words (driver.addHelp), if it says. */
-  help: string | null;
+  help: Text | null;
   /** Why its driver may refuse adding it whatever it's asked, by id, in its words. */
-  refusals: Record<string, string>;
+  refusals: Record<string, Text>;
   /**
    * Where its driver can't add it, the refusal adding it meets, by its id
    * among refusals: it's listed so people see it was found.
@@ -117,5 +124,21 @@ export type DriverAddResult = void | { refused: AddRefusal } | DriverAsked;
  * Where adding a found device got to (POST /api/devices/add): the device,
  * its driver's refusal, what it asks next, or why it ended without either.
  */
-export type AddResult =
-  { added: DeviceInfo } | { refused: AddRefusal } | DeviceAsking | AttemptEnded;
+export type AddResult<Text extends Localized = string> =
+  | { added: DeviceInfo }
+  | { refused: AddRefusal }
+  | DeviceAsking<Text>
+  | AttemptEnded;
+
+/** A found device in a language, English where its driver has none in it. */
+export function pickFound(
+  found: FoundDevice<Localized>,
+  language: Language,
+): FoundDevice {
+  return {
+    ...found,
+    asks: found.asks.map((each) => pickQuestion(each, language)),
+    help: found.help === null ? null : picked(found.help, language),
+    refusals: pickRefusals(found.refusals, language),
+  };
+}

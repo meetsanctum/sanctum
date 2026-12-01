@@ -2,6 +2,14 @@ import { z } from "zod";
 
 import type { DriverAsked } from "./device-asking.js";
 import { deviceKey } from "./devices.js";
+import type { Language } from "./languages.js";
+import {
+  eachTranslation,
+  localizedSchema,
+  picked,
+  type Localized,
+  type Picked,
+} from "./localized.js";
 
 // What can be wrong with a driver's device, in words the driver declares in
 // its manifest, and what setting it right asks. A driver names one of its
@@ -14,26 +22,28 @@ import { deviceKey } from "./devices.js";
 // The words are all declared, never made up as the driver goes, so an answer
 // typed into a field can't end up in a message, a log or the activity log.
 // Adding and repairing may also ask once they've started, of the questions
-// declared for it (device-asking.ts).
+// declared for it (device-asking.ts). The words come in English and, where the
+// driver has them, other languages: the core keeps every language with a
+// device or a found device and picks one as it shows them.
 
 /** What a driver may ask someone adding or repairing one of its devices, such as a device's encryption key. */
 export type DriverQuestion = {
   /** What the field is called: "Encryption key". */
-  readonly label: string;
+  readonly label: Localized;
   /**
    * How long the device keeps what it showed for this question, in seconds
    * from when the driver asks it, 10 to 120, and the words of the button
    * that has it show a new one once that time is up: "Show a new code".
    */
-  readonly lasts?: { readonly seconds: number; readonly again: string };
+  readonly lasts?: { readonly seconds: number; readonly again: Localized };
   /** Where to find the answer, under the field. */
-  readonly help?: string;
-  readonly placeholder?: string;
+  readonly help?: Localized;
+  readonly placeholder?: Localized;
   /**
    * Why the driver may refuse an answer, by its own code, in the words the
    * field then shows: "That key doesn't match…".
    */
-  readonly refusals: Readonly<Record<string, string>>;
+  readonly refusals: Readonly<Record<string, Localized>>;
 } & (
   | {
       /** Digits a device shows, typed on a number pad and shown as typed. */
@@ -51,13 +61,13 @@ export type DriverQuestion = {
 /** Something that can be wrong with one of a driver's devices. */
 export type DriverProblem = {
   /** What's wrong, leading the device's row: "Its encryption key doesn't match". */
-  readonly words: string;
+  readonly words: Localized;
   /**
    * How Repair sets it right: what its dialog says, and the questions it
    * asks, which may be none. Without it, the device has no Repair.
    */
   readonly repair?: {
-    readonly help?: string;
+    readonly help?: Localized;
     readonly asks: readonly string[];
     /**
      * What repairing may ask once it has started, by id, such as a code
@@ -95,26 +105,32 @@ export type DriverRepair = {
 export type DriverRepairResult =
   void | { refused: { question: string; refusal: string } } | DriverAsked;
 
-/** A question as the core shows it with a device's problem or a found device. */
-export type DeviceQuestion = {
+/**
+ * A question as the core shows it with a device's problem or a found device:
+ * in one language, or as the core keeps it, in each the driver has.
+ */
+export type DeviceQuestion<Text extends Localized = string> = {
   id: string;
-  label: string;
+  label: Text;
   kind: "secret" | "text" | "code";
   /** A code's digits. */
   length: number | null;
-  help: string | null;
-  placeholder: string | null;
-  refusals: Record<string, string>;
+  help: Text | null;
+  placeholder: Text | null;
+  refusals: Record<string, Text>;
   /** How long the device keeps it, and the words that ask for it again. */
-  lasts: { seconds: number; again: string } | null;
+  lasts: { seconds: number; again: Text } | null;
 };
 
-/** What's wrong with a device, as its driver declares it. */
-export type DeviceProblem = {
+/**
+ * What's wrong with a device, as its driver declares it: in one language, or
+ * as the core keeps it with the device, in each the driver has.
+ */
+export type DeviceProblem<Text extends Localized = string> = {
   id: string;
-  words: string;
+  words: Text;
   /** What Repair says and asks, or null where the device has no Repair. */
-  repair: { help: string | null; asks: DeviceQuestion[] } | null;
+  repair: { help: Text | null; asks: DeviceQuestion<Text>[] } | null;
 };
 
 /** What a driver says is wrong with one of its devices, by its key: one of its problems, or null once nothing is. */
@@ -136,7 +152,8 @@ export const maxQuestions = 8;
 const maxProblems = 32;
 const maxRefusals = 8;
 
-const words = (max: number) => z.string().max(max).trim().min(1);
+const text = (max: number) => z.string().max(max).trim().min(1);
+const words = (max: number) => localizedSchema(text(max));
 const ids = <T extends z.ZodType>(value: T, max: number) =>
   z
     .record(z.string().regex(problemId), value)
@@ -188,9 +205,9 @@ type DeclaredHook = (typeof declaredHooks)[number];
 type DriverWithProblems = {
   readonly problems?: Readonly<Record<string, DriverProblem>>;
   readonly questions?: Readonly<Record<string, DriverQuestion>>;
-  readonly refusals?: Readonly<Record<string, string>>;
+  readonly refusals?: Readonly<Record<string, Localized>>;
   readonly addLater?: readonly string[];
-  readonly addHelp?: string;
+  readonly addHelp?: Localized;
 } & { readonly [hook in DeclaredHook]?: unknown };
 
 /**
@@ -294,7 +311,10 @@ export function staticProblems(driver: DriverWithProblems) {
   const questions = driver.questions ?? {};
   const refusals = driver.refusals ?? {};
   const addLater = driver.addLater ?? [];
-  const addHelp = driver.addHelp?.trim();
+  const addHelp =
+    driver.addHelp === undefined
+      ? undefined
+      : eachTranslation(driver.addHelp, (each) => each.trim());
   return {
     ...(Object.keys(problems).length > 0
       ? { problems: JSON.parse(JSON.stringify(problems)) as typeof problems }
@@ -316,7 +336,7 @@ export function staticProblems(driver: DriverWithProblems) {
  */
 export function shownRefusals(
   driver: DriverWithProblems | null | undefined,
-): Record<string, string> {
+): Record<string, Localized> {
   return { ...(driver?.refusals ?? {}) };
 }
 
@@ -328,7 +348,7 @@ export function shownRefusals(
 export function shownQuestions(
   driver: DriverWithProblems | null | undefined,
   ids: readonly string[],
-): DeviceQuestion[] {
+): DeviceQuestion<Localized>[] {
   const questions = driver?.questions ?? {};
   return ids.flatMap((question) => {
     const asked = Object.hasOwn(questions, question)
@@ -361,7 +381,7 @@ export function shownQuestions(
 export function shownProblem(
   driver: DriverWithProblems | null | undefined,
   id: string,
-): DeviceProblem | null {
+): DeviceProblem<Localized> | null {
   const problem = Object.hasOwn(driver?.problems ?? {}, id)
     ? driver!.problems![id]
     : undefined;
@@ -378,13 +398,120 @@ export function shownProblem(
   };
 }
 
+/** A question in a language, English where its driver has none in it. */
+export function pickQuestion(
+  question: DeviceQuestion<Localized>,
+  language: Language,
+): DeviceQuestion {
+  const pick = (words: Localized) => picked(words, language);
+  return {
+    ...question,
+    label: pick(question.label),
+    help: question.help === null ? null : pick(question.help),
+    placeholder:
+      question.placeholder === null ? null : pick(question.placeholder),
+    refusals: pickRefusals(question.refusals, language),
+    lasts: question.lasts && {
+      seconds: question.lasts.seconds,
+      again: pick(question.lasts.again),
+    },
+  };
+}
+
+/** Refusals' words in a language, keyed by their ids, which may be "en". */
+export function pickRefusals(
+  refusals: Readonly<Record<string, Localized>>,
+  language: Language,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(refusals).map(([id, words]) => [
+      id,
+      picked(words, language),
+    ]),
+  );
+}
+
+/** A device's problem in a language, English where its driver has none in it. */
+export function pickProblem(
+  problem: DeviceProblem<Localized>,
+  language: Language,
+): DeviceProblem {
+  return {
+    id: problem.id,
+    words: picked(problem.words, language),
+    repair: problem.repair && {
+      help:
+        problem.repair.help === null
+          ? null
+          : picked(problem.repair.help, language),
+      asks: problem.repair.asks.map((each) => pickQuestion(each, language)),
+    },
+  };
+}
+
+const mapValues = <Value, Next>(
+  record: Readonly<Record<string, Value>>,
+  change: (value: Value) => Next,
+): Record<string, Next> =>
+  Object.fromEntries(
+    Object.entries(record).map(([id, value]) => [id, change(value)]),
+  );
+
+/**
+ * A driver's declared words in a language, as a manifest's driver section
+ * carries them, English where it has none in it.
+ */
+export function pickDriverWords<Driver extends DriverWithProblems>(
+  driver: Driver,
+  language: Language,
+): Picked<Driver> {
+  const pick = (words: Localized) => picked(words, language);
+  const { problems, questions, refusals, addHelp } = driver;
+  return {
+    ...driver,
+    ...(problems && {
+      problems: mapValues(problems, (problem) => ({
+        ...problem,
+        words: pick(problem.words),
+        ...(problem.repair && {
+          repair: {
+            ...problem.repair,
+            ...(problem.repair.help !== undefined && {
+              help: pick(problem.repair.help),
+            }),
+          },
+        }),
+      })),
+    }),
+    ...(questions && {
+      questions: mapValues(questions, (question) => ({
+        ...question,
+        label: pick(question.label),
+        ...(question.help !== undefined && { help: pick(question.help) }),
+        ...(question.placeholder !== undefined && {
+          placeholder: pick(question.placeholder),
+        }),
+        refusals: pickRefusals(question.refusals, language),
+        ...(question.lasts && {
+          lasts: { ...question.lasts, again: pick(question.lasts.again) },
+        }),
+      })),
+    }),
+    ...(refusals && { refusals: pickRefusals(refusals, language) }),
+    ...(addHelp !== undefined && { addHelp: pick(addHelp) }),
+  } as Picked<Driver>;
+}
+
 /**
  * The answers to what is asked: one for each question, and nothing else.
  * Answers are taken as typed, never trimmed, as a key's every character
  * counts. A code is its declared number of ASCII digits, kept as a string so
  * a leading zero stays.
  */
-export function answersTo(asks: readonly DeviceQuestion[], answers: unknown) {
+export function answersTo(
+  asks: readonly DeviceQuestion<Localized>[],
+  answers: unknown,
+) {
   const asked = asks.map((question) => question.id);
   const parsed = z
     .record(
@@ -403,7 +530,7 @@ export function answersTo(asks: readonly DeviceQuestion[], answers: unknown) {
   ) {
     return null;
   }
-  const isCode = (question: DeviceQuestion) =>
+  const isCode = (question: DeviceQuestion<Localized>) =>
     question.kind !== "code" ||
     (/^[0-9]+$/.test(parsed.data[question.id]!) &&
       parsed.data[question.id]!.length === question.length);
@@ -419,8 +546,8 @@ export type AddRefusal =
 
 /** Whether a driver refused adding a device in words it declares. */
 export function isDeclaredAddRefusal(
-  asks: readonly DeviceQuestion[],
-  refusals: Readonly<Record<string, string>>,
+  asks: readonly DeviceQuestion<Localized>[],
+  refusals: Readonly<Record<string, Localized>>,
   refused: unknown,
 ): refused is AddRefusal {
   const parsed = z
@@ -435,7 +562,7 @@ export function isDeclaredAddRefusal(
 
 /** Whether a driver's refusal is one the question it names declares, among those asked. */
 export function isDeclaredRefusal(
-  asks: readonly DeviceQuestion[],
+  asks: readonly DeviceQuestion<Localized>[],
   refused: unknown,
 ): refused is { question: string; refusal: string } {
   const parsed = z

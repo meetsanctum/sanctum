@@ -7,6 +7,7 @@ import {
   type CapabilityInfo,
   type DeviceCommand,
   type DeviceInfo,
+  type Language,
   type DriverCommand,
 } from "@meetsanctum/app-sdk";
 import { and, asc, eq } from "drizzle-orm";
@@ -129,6 +130,8 @@ export function createDevices(
     // agents' limit (agents/limits.ts), which logs it itself.
     agentCommand?: (agentId: string) => void;
     confirmMs?: number;
+    // The language devices' problems are shown in, English unless given.
+    language?: () => Language;
     now?: () => Date;
   },
 ) {
@@ -136,6 +139,7 @@ export function createDevices(
   const record = options.activity.for("devices");
   const now = options.now ?? (() => new Date());
   const confirmMs = options.confirmMs ?? defaultConfirmMs;
+  const language = options.language ?? (() => "en" as const);
   const deviceLog = createDeviceLog({ activity: options.activity, confirmMs });
   const { rename, roomNames } = createNaming(db, places);
   const reads = createDeviceReads(db);
@@ -164,12 +168,13 @@ export function createDevices(
   function load(id: string): DeviceInfo | null {
     const device = reads.device(id);
     return device && !hidden().has(device.driver)
-      ? deviceInfo(device, reads.capabilities(id))
+      ? deviceInfo(device, reads.capabilities(id), language())
       : null;
   }
 
   // Every device, those of removed drivers too.
   function loadEvery(): DeviceInfo[] {
+    const shownIn = language();
     const byDevice = new Map<string, CapabilityRow[]>();
     for (const capability of reads.everyCapability()) {
       byDevice.set(capability.deviceId, [
@@ -179,7 +184,9 @@ export function createDevices(
     }
     return reads
       .everyDevice()
-      .map((device) => deviceInfo(device, byDevice.get(device.id) ?? []))
+      .map((device) =>
+        deviceInfo(device, byDevice.get(device.id) ?? [], shownIn),
+      )
       .sort((a, b) => compareNames(a.name, b.name));
   }
 

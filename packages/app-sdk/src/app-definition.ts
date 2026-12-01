@@ -15,6 +15,7 @@ import type {
 import type { DriverDiscovery } from "./discovery.js";
 import type { DriverAdd, DriverAddResult } from "./found-devices.js";
 import type { DriverDevice } from "./firmware.js";
+import type { Localized } from "./localized.js";
 import type { DriverRemoval } from "./pairing.js";
 import type { AssistantRequestCall } from "./requests.js";
 import type { AssistantSentences, NotUnderstood } from "./sentences.js";
@@ -180,13 +181,13 @@ export interface AppDefinition extends AppManifestFields {
      * the TV, one after the other." What to enter stays with each question's
      * help.
      */
-    readonly addHelp?: string;
+    readonly addHelp?: Localized;
     /**
      * Why it may refuse adding a device it found, whatever adding it asks,
      * by id, in the words the shell then shows with the device: "It stopped
      * waiting for a key…".
      */
-    readonly refusals?: Readonly<Record<string, string>>;
+    readonly refusals?: Readonly<Record<string, Localized>>;
     /**
      * Sets one of its devices right, with the answers to what its problem's
      * repair asks, resolving once done or with the answer it refuses.

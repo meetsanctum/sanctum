@@ -10,6 +10,7 @@ import {
   type DeviceAsking,
   type DeviceInfo,
   type DeviceQuestion,
+  type Localized,
 } from "@meetsanctum/app-sdk";
 
 import type { ActivityAuthor } from "../activity/activity.js";
@@ -76,7 +77,7 @@ export type AskingFlow<Done extends Completion> = Device & {
   /** The run of the driver it began with, where the call is tied to a run. */
   run: number | undefined;
   /** The questions it may ask once started. */
-  later: readonly DeviceQuestion[];
+  later: readonly DeviceQuestion<Localized>[];
   /** The driver's run now, or nothing while none takes calls. */
   runNow(): number | undefined;
   /** Hands the driver an answer, or a question to ask again: what it answers. */
@@ -92,7 +93,7 @@ export type AskingFlow<Done extends Completion> = Device & {
    * What an answer that ends it comes to, which it records: the device
    * added or set right, or a refusal. It throws for what it can't take.
    */
-  finish(result: unknown, answered: readonly DeviceQuestion[]): Done;
+  finish(result: unknown, answered: readonly DeviceQuestion<Localized>[]): Done;
   /** What the driver's failure comes to, which it records. */
   failed(error: unknown): ActionCallError;
   /** How what it acts on ended outside it, or null while it stands. */
@@ -109,7 +110,7 @@ type Attempt = {
   turn: string;
   flow: AskingFlow<Completion>;
   step: number;
-  asks: DeviceQuestion[];
+  asks: DeviceQuestion<Localized>[];
   deadline: number;
   lastsUntil: number | null;
   wrong: number;
@@ -143,7 +144,7 @@ export function createAsking(options: {
   turns: Turns;
   // Checks the answers to what was asked: null where they don't fit.
   answersTo: (
-    asks: readonly DeviceQuestion[],
+    asks: readonly DeviceQuestion<Localized>[],
     answers: unknown,
   ) => Record<string, string> | null;
   // An attempt ended: for the client whose attempt it is.
@@ -175,7 +176,7 @@ export function createAsking(options: {
     }
   }
 
-  function asking(attempt: Attempt): DeviceAsking {
+  function asking(attempt: Attempt): DeviceAsking<Localized> {
     const at = now();
     return {
       attempt: attempt.id,
@@ -258,14 +259,14 @@ export function createAsking(options: {
   async function answered<Done extends Completion>(
     flow: AskingFlow<Done>,
     step: {
-      asks: readonly DeviceQuestion[];
+      asks: readonly DeviceQuestion<Localized>[];
       answers: Record<string, string>;
       again?: string;
     },
     attempt: Attempt | undefined,
     actor: Actor,
     hold: Hold,
-  ): Promise<Done | DeviceAsking | AttemptEnded> {
+  ): Promise<Done | DeviceAsking<Localized> | AttemptEnded> {
     // Whatever ends it here, a driver that may have opened something for
     // it closes it.
     const close = async () => {
@@ -368,11 +369,11 @@ export function createAsking(options: {
         attempt: string | undefined;
         client: string;
         answers: Record<string, string>;
-        asks: readonly DeviceQuestion[];
+        asks: readonly DeviceQuestion<Localized>[];
       },
       actor: Actor,
       hold: Hold,
-    ): Promise<Done | DeviceAsking | AttemptEnded> {
+    ): Promise<Done | DeviceAsking<Localized> | AttemptEnded> {
       if (closed) throw new ActionCallError("unavailable");
       const { attempt, client } = step;
       if (flow.later.length > 0 && attempt === undefined) {
@@ -467,7 +468,7 @@ export function createAsking(options: {
       client: string,
       request: AskingStep,
       actor: Actor,
-    ): Promise<DeviceAsking | AttemptEnded | Completion | "gone"> {
+    ): Promise<DeviceAsking<Localized> | AttemptEnded | Completion | "gone"> {
       const key = targetOf(target);
       return turns.take(device, async (hold) => {
         const attempt = open.get(turnOf(device));

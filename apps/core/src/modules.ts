@@ -288,6 +288,7 @@ export async function createModules(
       apps.removeDevice(driver, removal, actor, hold),
     endAsking: (device, actor, hold) =>
       asking.endWithin(device, "removed", actor, hold),
+    language: screenLanguage,
     onReport: (id) => firmware.reported(id),
     beforeCommand(device, capability, actor, shouldLeaveMoving) {
       if (holds.isMoving(device, capability)) {
@@ -429,7 +430,7 @@ export async function createModules(
       close: (driver, actor) => apps.closePairing(driver, actor),
     },
     deviceId: (driver, key) => devices.idFor(driver, key),
-    found: () => found.list(),
+    found: () => found.list(screenLanguage()),
     offers: () => deviceOffers.list(),
     record: activity.for("devices"),
     onChange: live.pairing,

@@ -6,6 +6,10 @@ import {
   answersTo,
   isDeclaredAddRefusal,
   isDeclaredRefusal,
+  pickAsking,
+  pickFound,
+  pickManifest,
+  pickProblem,
   shownProblem,
   shownRefusals,
   shownQuestions,
@@ -218,5 +222,160 @@ describe("answers to what's asked", () => {
     expect(shownQuestions({ questions }, ["gone", "key"])).toEqual(asks);
     expect(shownQuestions({ questions }, ["toString"])).toEqual([]);
     expect(shownQuestions(null, ["key"])).toEqual([]);
+  });
+});
+
+describe("a driver's words in several languages", () => {
+  const german = {
+    problems: {
+      keyMismatch: {
+        words: {
+          en: "Its encryption key doesn't match",
+          de: "Sein Schlüssel passt nicht",
+        },
+        repair: {
+          help: { en: "Enter the key.", de: "Gib den Schlüssel ein." },
+          asks: ["key"],
+        },
+      },
+    },
+    questions: {
+      key: {
+        label: { en: "Encryption key", de: "Schlüssel" },
+        kind: "code",
+        length: 6,
+        placeholder: { en: "Six digits", de: "Sechs Ziffern" },
+        lasts: {
+          seconds: 30,
+          again: { en: "Show a new code", de: "Neuer Code" },
+        },
+        // A refusal's id may be a language's.
+        refusals: { en: { en: "That code is old.", de: "Der Code ist alt." } },
+      },
+    },
+    refusals: {
+      tooLate: { en: "It stopped waiting.", de: "Sie wartet nicht mehr." },
+    },
+    addHelp: {
+      en: " Pairing takes a code. ",
+      de: " Koppeln braucht einen Code. ",
+    },
+    repair,
+    add: async () => undefined,
+  } as const;
+
+  it("stay in the manifest in each language, and reach a client in one", () => {
+    const manifest = toStaticManifest(example(german));
+    expect(manifest.driver?.addHelp).toEqual({
+      en: "Pairing takes a code.",
+      de: "Koppeln braucht einen Code.",
+    });
+    expect(pickManifest(manifest, "de").driver).toMatchObject({
+      problems: {
+        keyMismatch: {
+          words: "Sein Schlüssel passt nicht",
+          repair: { help: "Gib den Schlüssel ein.", asks: ["key"] },
+        },
+      },
+      questions: {
+        key: {
+          label: "Schlüssel",
+          placeholder: "Sechs Ziffern",
+          lasts: { seconds: 30, again: "Neuer Code" },
+          refusals: { en: "Der Code ist alt." },
+        },
+      },
+      refusals: { tooLate: "Sie wartet nicht mehr." },
+      addHelp: "Koppeln braucht einen Code.",
+    });
+  });
+
+  it("are shown with a device and a found device in one language", () => {
+    const shown = shownProblem(german, "keyMismatch")!;
+    expect(pickProblem(shown, "de")).toEqual({
+      id: "keyMismatch",
+      words: "Sein Schlüssel passt nicht",
+      repair: {
+        help: "Gib den Schlüssel ein.",
+        asks: [
+          {
+            id: "key",
+            label: "Schlüssel",
+            kind: "code",
+            length: 6,
+            help: null,
+            placeholder: "Sechs Ziffern",
+            refusals: { en: "Der Code ist alt." },
+            lasts: { seconds: 30, again: "Neuer Code" },
+          },
+        ],
+      },
+    });
+    expect(pickProblem(shown, "en").words).toBe(
+      "Its encryption key doesn't match",
+    );
+    const found = pickFound(
+      {
+        driver: "sanctum.example",
+        key: "tv-1",
+        name: "TV",
+        description: null,
+        type: null,
+        asks: shownQuestions(german, ["key"]),
+        later: [],
+        help: { en: "Pairing takes a code." },
+        refusals: shownRefusals(german),
+        refusal: null,
+      },
+      "de",
+    );
+    expect(found).toMatchObject({
+      asks: [{ label: "Schlüssel" }],
+      // English where the driver has none in German.
+      help: "Pairing takes a code.",
+      refusals: { tooLate: "Sie wartet nicht mehr." },
+    });
+    const asking = pickAsking(
+      {
+        attempt: "a",
+        step: 1,
+        asks: shownQuestions(german, ["key"]),
+        withinMs: 1_000,
+        lastsMs: null,
+      },
+      "de",
+    );
+    expect(asking).toMatchObject({ asks: [{ label: "Schlüssel" }] });
+    expect(pickAsking({ ended: "cancelled" as const }, "de")).toEqual({
+      ended: "cancelled",
+    });
+  });
+
+  it("need English, in languages Sanctum knows", () => {
+    expect(() =>
+      assertDriverProblems({
+        problems: { loose: { words: { de: "Locker" } as never } },
+      }),
+    ).toThrow(/A driver's problems/);
+    expect(() =>
+      assertDriverProblems({
+        questions: {
+          key: {
+            label: { en: "Key", fr: "Clé" } as never,
+            kind: "text",
+            refusals: {},
+          },
+        },
+      }),
+    ).toThrow(/A driver's questions/);
+    expect(() =>
+      assertDriverProblems({ refusals: { tooLate: { en: " " } } }),
+    ).toThrow(/A driver's refusals/);
+    expect(() =>
+      assertDriverProblems({
+        addHelp: { en: "Takes a code.", de: "" },
+        add: async () => undefined,
+      }),
+    ).toThrow(/addHelp/);
   });
 });

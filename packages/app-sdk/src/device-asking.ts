@@ -3,9 +3,12 @@ import { z } from "zod";
 import {
   isDeclaredRefusal,
   maxQuestions,
+  pickQuestion,
   problemId,
   type DeviceQuestion,
 } from "./device-problems.js";
+import type { Language } from "./languages.js";
+import type { Localized } from "./localized.js";
 
 // Adding and repairing that ask once they have started, as a TV that shows a
 // code only once pairing begins, then a second once the first is accepted.
@@ -64,13 +67,16 @@ export type AttemptEnd = (typeof attemptEnds)[number];
 /** An attempt that ended without adding or repairing the device. */
 export type AttemptEnded = { ended: AttemptEnd };
 
-/** What a client sees while adding or repairing asks (POST /api/devices/add, /repair). */
-export type DeviceAsking = {
+/**
+ * What a client sees while adding or repairing asks (POST /api/devices/add,
+ * /repair): in one language, or as the core keeps it, in each the driver has.
+ */
+export type DeviceAsking<Text extends Localized = string> = {
   /** The attempt the client named as it started. */
   attempt: string;
   /** Goes up with each set of questions; an answer names the step it answers. */
   step: number;
-  asks: DeviceQuestion[];
+  asks: DeviceQuestion<Text>[];
   /** The refusal of the answer just given, in the words its question declares. */
   refused?: { question: string; refusal: string };
   /** What's left of the attempt's time. */
@@ -98,12 +104,12 @@ export function isAsked(result: unknown): boolean {
  * (`answered`) declares. Null for anything else, which is the driver's
  * failure.
  */
-export function askedOf(
+export function askedOf<Question extends DeviceQuestion<Localized>>(
   result: unknown,
-  later: readonly DeviceQuestion[],
-  answered: readonly DeviceQuestion[],
+  later: readonly Question[],
+  answered: readonly DeviceQuestion<Localized>[],
 ): {
-  asks: DeviceQuestion[];
+  asks: Question[];
   refused?: { question: string; refusal: string };
 } | null {
   const parsed = z
@@ -117,7 +123,7 @@ export function askedOf(
   if (new Set(ids).size !== ids.length) return null;
   const asks = ids.map((id) => later.find((question) => question.id === id));
   if (asks.some((question) => question === undefined)) return null;
-  const shown = asks as DeviceQuestion[];
+  const shown = asks as Question[];
   if (shown.filter((question) => question.lasts).length > 1) return null;
   const { refused } = parsed.data;
   if (refused === undefined) return { asks: shown };
@@ -125,5 +131,21 @@ export function askedOf(
   return {
     asks: shown,
     refused: { question: refused.question, refusal: refused.refusal },
+  };
+}
+
+/**
+ * Where adding or repairing got to, with what it asks in a language, English
+ * where the driver has none in it.
+ */
+export function pickAsking<Result extends object>(
+  result: Result | DeviceAsking<Localized>,
+  language: Language,
+): Result | DeviceAsking {
+  if (!("asks" in result && "attempt" in result)) return result as Result;
+  const asking = result as DeviceAsking<Localized>;
+  return {
+    ...asking,
+    asks: asking.asks.map((each) => pickQuestion(each, language)),
   };
 }

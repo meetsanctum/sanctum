@@ -1,9 +1,11 @@
 import {
   capabilityOf,
   isCapabilityKind,
+  pickProblem,
   type CapabilityInfo,
   type CapabilityKind,
   type DeviceInfo,
+  type Language,
 } from "@meetsanctum/app-sdk";
 
 import { deviceType } from "./classification.js";
@@ -57,12 +59,14 @@ function featuresOf(capability: CapabilityRow) {
 
 /**
  * A device and its capabilities as the core keeps them, for whoever may see
- * all of it. A capability of a kind this build doesn't have, as one stored by
- * a build that had it, is left out until its driver registers it again.
+ * all of it, its driver's words in a language. A capability of a kind this
+ * build doesn't have, as one stored by a build that had it, is left out until
+ * its driver registers it again.
  */
 export function deviceInfo(
   device: DeviceRow,
   stored: CapabilityRow[],
+  language: Language,
 ): DeviceInfo {
   const capabilities = stored.filter((capability) =>
     isCapabilityKind(capability.kind),
@@ -87,7 +91,7 @@ export function deviceInfo(
     battery: device.battery,
     batteryLow: device.batteryLow,
     leftAt: device.leftAt?.toISOString() ?? null,
-    problem: device.problem ?? null,
+    problem: device.problem ? pickProblem(device.problem, language) : null,
     capabilities: capabilities
       .sort((a, b) => a.position - b.position)
       .map(

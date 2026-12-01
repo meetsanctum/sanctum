@@ -4,6 +4,7 @@ import {
   deviceKey,
   foundDevices,
   isDeclaredAddRefusal,
+  pickFound,
   problemId,
   type Actor,
   type AddResult,
@@ -12,6 +13,8 @@ import {
   type DriverAddResult,
   type DriverCancelAdd,
   type FoundDevice,
+  type Language,
+  type Localized,
 } from "@meetsanctum/app-sdk";
 import { z } from "zod";
 
@@ -91,20 +94,20 @@ export type AddDrivers = {
     run: number,
   ): Promise<void>;
   /** What adding may ask once started, of the version taking calls now. */
-  laterOf(driver: string): DeviceQuestion[];
+  laterOf(driver: string): DeviceQuestion<Localized>[];
 };
 
 /** What the core knows of the driver that lists devices, from the version running. */
 export type Lister = {
   run: number;
   canAdd: boolean;
-  questionsOf: (ids: readonly string[]) => DeviceQuestion[];
+  questionsOf: (ids: readonly string[]) => DeviceQuestion<Localized>[];
   // What adding may ask once started, by id (driver.addLater).
   later: readonly string[];
   // Why adding asks what it does, in its words (driver.addHelp).
-  help: string | null;
+  help: Localized | null;
   // Why it may refuse adding a device whatever it asks, by id, in its words.
-  refusals: Record<string, string>;
+  refusals: Record<string, Localized>;
 };
 
 export function createFound(options: {
@@ -116,7 +119,11 @@ export function createFound(options: {
   onChange: () => void;
 }) {
   const { devices, drivers, record, asking } = options;
-  const lists = new Map<string, { run: number; found: FoundDevice[] }>();
+  // In each language their drivers have their words in.
+  const lists = new Map<
+    string,
+    { run: number; found: FoundDevice<Localized>[] }
+  >();
 
   function log(
     device: { name: string; id?: string },
@@ -149,11 +156,16 @@ export function createFound(options: {
   }
 
   return {
-    /** What Add devices shows: what running drivers found that the home doesn't have. */
-    list(): FoundDevice[] {
+    /**
+     * What Add devices shows: what running drivers found that the home
+     * doesn't have, in a language.
+     */
+    list(language: Language): FoundDevice[] {
       return [...lists].flatMap(([driver, { run, found }]) =>
         drivers.run(driver) === run
-          ? found.filter((each) => devices.idFor(driver, each.key) === null)
+          ? found
+              .filter((each) => devices.idFor(driver, each.key) === null)
+              .map((each) => pickFound(each, language))
           : [],
       );
     },
@@ -172,7 +184,7 @@ export function createFound(options: {
       if (!lister.canAdd) {
         throw new Error(`${driver} lists devices it found but cannot add them`);
       }
-      const found = parsed.data.map((each): FoundDevice => {
+      const found = parsed.data.map((each): FoundDevice<Localized> => {
         const asks = lister.questionsOf(each.asks);
         if (asks.length !== each.asks.length) {
           throw new Error(
@@ -208,7 +220,11 @@ export function createFound(options: {
      * For someone the gate has let through: adds a found device with their
      * answers, or takes the answer to what adding asked once started.
      */
-    async add(actor: Actor, who: Asker, input: unknown): Promise<AddResult> {
+    async add(
+      actor: Actor,
+      who: Asker,
+      input: unknown,
+    ): Promise<AddResult<Localized>> {
       const parsed = addRequest.safeParse(input);
       if (!parsed.success) {
         throw new ActionCallError("invalid_request");
@@ -263,7 +279,11 @@ export function createFound(options: {
      * or its closing asks. One that added the device in the meantime gives
      * the device.
      */
-    async cancel(actor: Actor, who: Asker, input: unknown): Promise<AddResult> {
+    async cancel(
+      actor: Actor,
+      who: Asker,
+      input: unknown,
+    ): Promise<AddResult<Localized>> {
       const parsed = cancelAddRequest.safeParse(input);
       if (!parsed.success) {
         throw new ActionCallError("invalid_request");
@@ -284,8 +304,8 @@ export function createFound(options: {
   function addedOr(
     driver: string,
     key: string,
-    otherwise: "not_found" | AddResult,
-  ): AddResult {
+    otherwise: "not_found" | AddResult<Localized>,
+  ): AddResult<Localized> {
     const id = devices.idFor(driver, key);
     const device = id ? devices.get(id) : null;
     if (device) return { added: device };
@@ -295,7 +315,7 @@ export function createFound(options: {
 
   // What adding a found device does for the attempt that asks once started.
   function flowOf(
-    found: FoundDevice,
+    found: FoundDevice<Localized>,
     run: number,
     who: ActivityAuthor,
   ): AskingFlow<{ operation: "add"; done: AddDone }> {
