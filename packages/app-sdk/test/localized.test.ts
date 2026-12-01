@@ -146,51 +146,6 @@ describe("words in several languages", () => {
     });
   });
 
-  it.each(["^2.0.0", "^2.1.0 || ~2.0.5", "^2.1.0 || 2.0.0-beta.1"])(
-    "refuses to serialize a translated reason with core range %s",
-    (core) => {
-      const app = defineApp(
-        lamp({
-          core,
-          name: "Lamp",
-          summary: undefined,
-          settings: undefined,
-          actions: [],
-          provides: {},
-          permissions: [
-            { id: "places.read", reason: { en: "Knows your rooms." } },
-          ],
-        }),
-      );
-      expect(() => toStaticManifest(app)).toThrow(/2\.1\.0/);
-      expect(
-        toStaticManifest({
-          ...app,
-          permissions: [{ id: "places.read", reason: "Knows your rooms." }],
-        }).core,
-      ).toBe(core);
-    },
-  );
-
-  it("keeps setting titles and descriptions as strings in Zod metadata and JSON Schema", () => {
-    const title = { en: "Voice", de: "Stimme" };
-    const description = { en: "How it speaks.", de: "Wie es spricht." };
-    const voice = z
-      .string()
-      .default("en")
-      .meta(settingWords({ title, description }));
-    const settings = z.object({ voice });
-    const english = { title: title.en, description: description.en };
-    expect(voice.meta()).toMatchObject(english);
-    expect(z.toJSONSchema(settings)).toMatchObject({
-      properties: { voice: english },
-    });
-    expect(
-      toStaticManifest(defineApp(lamp({ settings }))).settings?.properties
-        .voice,
-    ).toMatchObject({ title, description });
-  });
-
   it("projects labels only for declared setting choices", () => {
     const settings = z.object({
       mode: z

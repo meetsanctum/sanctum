@@ -600,7 +600,8 @@ const settingWords = schema
 const manifestShape = z.looseObject({
   id: z.string(),
   name: words,
-  summary: words.nullable(),
+  // Missing from a manifest written before apps had summaries.
+  summary: words.nullish(),
   version: z.string(),
   oldestPage: appManifestSchema.shape.version.optional(),
   pages: z.array(z.string()),

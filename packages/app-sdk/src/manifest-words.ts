@@ -21,16 +21,6 @@ export function pickManifest(
 
 type PickWords = (words: Localized) => string;
 
-/** Whether the manifest uses translation objects in its display fields. */
-export function hasLocalizedManifestWords(manifest: StaticManifest) {
-  let hasObjects = false;
-  mapManifestWords(manifest, (words) => {
-    if (typeof words !== "string") hasObjects = true;
-    return picked(words, "en");
-  });
-  return hasObjects;
-}
-
 function mapManifestWords(
   manifest: StaticManifest,
   pick: PickWords,
@@ -43,7 +33,8 @@ function mapManifestWords(
   return {
     ...manifest,
     name: pick(manifest.name),
-    summary: manifest.summary === null ? null : pick(manifest.summary),
+    // Missing from a manifest written before apps had summaries.
+    summary: manifest.summary == null ? null : pick(manifest.summary),
     permissions: manifest.permissions.map((request) =>
       mapPermission(request, pick),
     ),

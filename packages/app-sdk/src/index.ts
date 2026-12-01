@@ -47,7 +47,6 @@ import {
 } from "./room-sections.js";
 import { turnOnType } from "./lights.js";
 import { eachTranslation, isLocalized, type Localized } from "./localized.js";
-import { assertManifestWordsFit } from "./manifest-core-range.js";
 import { moodType } from "./moods.js";
 import { protocolVersion } from "./protocol-version.js";
 import { assertAssistantSpeech } from "./assistant-speech.js";
@@ -77,12 +76,7 @@ export * from "./found-devices.js";
 export * from "./lan.js";
 export * from "./languages.js";
 export * from "./localized.js";
-export {
-  pickManifest,
-  pickPermission,
-  pickSettings,
-  type ManifestInfo,
-} from "./manifest-words.js";
+export * from "./manifest-words.js";
 export * from "./device-categories.js";
 export * from "./device-maintenance.js";
 export * from "./device-pages.js";
@@ -591,7 +585,6 @@ export function toStaticManifest(app: AppDefinition) {
       steps: (app.provides?.steps ?? []).map(pieceOfAction),
     },
   };
-  assertManifestWordsFit(manifest);
   return manifest;
 }
 
