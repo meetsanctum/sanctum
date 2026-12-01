@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import type {
-  AppInfo,
-  EntityInfo,
-  Forecast,
-  LiveMessage,
-  SunTimes,
-  TemperatureUnit,
+import {
+  picked,
+  type AppInfo,
+  type EntityInfo,
+  type Forecast,
+  type LiveMessage,
+  type SunTimes,
+  type TemperatureUnit,
 } from "@meetsanctum/app-sdk";
 import type { HourCycle } from "@meetsanctum/app-sdk/clock";
 import {
@@ -84,7 +85,7 @@ function fakeClient(entities: EntityInfo[]) {
       widgets: [
         {
           id: weatherCard.id,
-          title: weatherCard.title,
+          title: picked(weatherCard.title, "en"),
           size: weatherCard.size,
         },
       ],
