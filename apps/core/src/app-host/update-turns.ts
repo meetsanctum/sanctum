@@ -28,7 +28,9 @@ export function createUpdateTurns<T>(options: {
   let arrivals = 0;
   // Whose turn it is, from its first ask until it began or left.
   let asking: string | undefined;
-  let inFlight = false;
+  // Requests under way: one, but for a newer arrival of the same app, which
+  // asks without waiting for its earlier request, whose answer is then ignored.
+  let inFlight = 0;
   let wake = false;
   let timer: NodeJS.Timeout | undefined;
   let isClosed = false;
@@ -55,7 +57,7 @@ export function createUpdateTurns<T>(options: {
   }
 
   function next() {
-    if (isClosed || inFlight || asking !== undefined) return;
+    if (isClosed || inFlight > 0 || asking !== undefined) return;
     const [first] = ordered();
     if (!first) return;
     const now = Date.now();
@@ -71,10 +73,10 @@ export function createUpdateTurns<T>(options: {
     void ask(asking);
   }
 
-  async function ask(key: string) {
+  async function ask(key: string, isNewer = false) {
     const waiting = line.get(key);
-    if (isClosed || !waiting || inFlight) return;
-    inFlight = true;
+    if (isClosed || !waiting || (inFlight > 0 && !isNewer)) return;
+    inFlight += 1;
     wake = false;
     let answer: TurnAnswer;
     try {
@@ -83,7 +85,7 @@ export function createUpdateTurns<T>(options: {
       options.onError(key, error);
       answer = "waits";
     } finally {
-      inFlight = false;
+      inFlight -= 1;
     }
     if (isClosed) return;
     const current = line.get(key);
@@ -128,9 +130,13 @@ export function createUpdateTurns<T>(options: {
       });
       options.onOrderChanged?.();
       if (asking === key) {
-        if (inFlight) wake = true;
+        // A newer arrival asks at once, even past a request still under
+        // way for the one before, which may never settle.
+        if (inFlight > 0 && earlier && earlier.item !== item) {
+          void ask(key, true);
+        } else if (inFlight > 0) wake = true;
         else later(() => void ask(key), 0);
-      } else if (asking === undefined && !inFlight && !settling) {
+      } else if (asking === undefined && inFlight === 0 && !settling) {
         if (!timer && options.settleMs > 0) {
           settling = true;
           later(() => {
@@ -156,7 +162,7 @@ export function createUpdateTurns<T>(options: {
         return;
       }
       const key = asking;
-      if (inFlight) wake = true;
+      if (inFlight > 0) wake = true;
       else later(() => void ask(key), 0);
     },
 

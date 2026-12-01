@@ -143,6 +143,32 @@ describe("apps' update turns", () => {
     ]);
   });
 
+  it("lets a newer arrival of the same app ask past a request that never settles", async () => {
+    const stuck = deferredResult<TurnAnswer>();
+    const ask = vi
+      .fn()
+      .mockReturnValueOnce(stuck.promise)
+      .mockResolvedValue("began");
+    const turns = createUpdateTurns<Item>({
+      settleMs: 0,
+      pauseMs: 1_000,
+      rank: (item) => item.rank,
+      onError: vi.fn(),
+      ask,
+    });
+    const before = { rank: 1 };
+    const after = { rank: 1 };
+    turns.join("sanctum.example", before);
+    turns.join("sanctum.example", after);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ask).toHaveBeenLastCalledWith("sanctum.example", after);
+    expect(turns.asking()).toBeUndefined();
+
+    stuck.resolve("began");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+
   it("asks nothing once closed", async () => {
     const { turns, asked } = line(() => "began");
     turns.join("sanctum.zigbee", { rank: 1 });

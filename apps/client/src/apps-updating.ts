@@ -11,6 +11,13 @@ import {
 
 import { coreJson } from "./core-fetch";
 
+// Apps that update together, as every app does after the system's own
+// update: how far they've got, as the core keeps it for the whole home
+// (GET /api/apps/updating, then "apps.updating" on the live feed), so every
+// screen counts the same, one opened partway through too. Home's Apps tile
+// and System's Updates say it; one app updating alone says so on its own
+// pages, and the core sends nothing for it.
+
 export type AppsUpdating = {
   apps: readonly AppInfo[];
   at: number;

@@ -105,9 +105,9 @@ const buttonVariants = cva(
         // hairline, a little lighter under the pointer, such as a way to add
         // devices. What it leads to is said on it in the primary look.
         choice: `${choiceGlass} from-white/12 to-white/6 hover:from-white/15 hover:to-white/8 motion-safe:active:scale-[0.98]`,
+        // A choice whose way isn't there now, as one never set up: no
+        // lighter under the pointer, and nothing moves when it's pressed.
         "choice-unavailable": `${choiceGlass} bg-white/5 from-white/5 to-white/5`,
-        "status-tile":
-          "frosted border-0 bg-(--tile) bg-clip-border text-(--tile-ink) transition-none motion-safe:active:not-aria-[haspopup]:translate-y-0",
       },
       size: {
         // Words, with or without an icon, such as Done.
@@ -135,8 +135,6 @@ const buttonVariants = cva(
         item: "h-10 justify-start gap-2.5 rounded-md ps-2 pe-3 text-left text-sm",
         // A tile in a grid, as tall as its grid says (--tile-height).
         tile: "h-(--tile-height,3rem) w-full rounded-sm p-0",
-        "status-tile":
-          "flex h-(--cell) w-max min-w-[calc(var(--cell)*2+var(--cell-gap))] justify-start gap-2.5 rounded-lg px-3.5 py-3 text-left whitespace-normal max-sm:min-w-[calc(50%-var(--cell-gap)/2)]",
         // An app in Apps: its icon with its name under it.
         app: "h-auto w-26 flex-col gap-2 rounded-lg p-2 text-[13px] leading-[18px] font-normal",
         // A row in a card, in the card's type, which keeps its own words'

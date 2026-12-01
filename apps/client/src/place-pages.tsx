@@ -5,7 +5,6 @@ import {
   type DeviceType,
 } from "@meetsanctum/app-sdk";
 import {
-  Button,
   contactIcon,
   DeviceSections,
   icons,
@@ -63,7 +62,7 @@ import {
 } from "./room-sections";
 import { SidebarHeading, SidebarItem } from "./sidebar-item";
 import { SidebarRooms } from "./sidebar-rooms";
-import { statusRow, StatusTileWords } from "./status-tile";
+import { statusRow, statusTile, StatusTileWords } from "./status-tile";
 import { SummaryCards, type Summary } from "./summary-cards";
 import type { HostProblem, ServiceNotSetUp } from "./system-status";
 import { useTileHandlers, type Devices } from "./use-devices";
@@ -367,13 +366,12 @@ export function HomeStatus(props: {
           );
         }
         return (
-          <Button
+          <button
             key={each.key}
             type="button"
-            variant="status-tile"
-            size="status-tile"
             aria-label={each.label}
             onClick={each.open}
+            className={`${statusTile} outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50`}
           >
             <StatusTileWords
               icon={each.icon}
@@ -381,7 +379,7 @@ export function HomeStatus(props: {
               title={each.title}
               value={each.value}
             />
-          </Button>
+          </button>
         );
       })}
     </section>
