@@ -53,8 +53,7 @@ afterEach(() => {
   vi.mocked(coreJson).mockReset();
 });
 
-async function show(app: AppInfo) {
-  const live = createLiveFeed();
+async function show(app: AppInfo, live = createLiveFeed()) {
   const openDevices = vi.fn();
   await act(async () => {
     root.render(
@@ -137,6 +136,25 @@ describe("an app's default page", () => {
     expect(button("Show devices")).toBeDefined();
 
     await act(async () => live.refresh());
+    expect(coreJson).toHaveBeenCalledTimes(2);
+  });
+
+  it("reloads the summary for the app's new language and ignores the earlier read", async () => {
+    let finishEnglish!: (value: ManifestInfo) => void;
+    vi.mocked(coreJson).mockReturnValueOnce(
+      new Promise<ManifestInfo>((resolve) => {
+        finishEnglish = resolve;
+      }),
+    );
+    const app = { ...example, build: "0.3.1+test" };
+    const { live } = await show(app);
+
+    const summary = "Bringt Geräte in dein Zuhause.";
+    vi.mocked(coreJson).mockResolvedValueOnce({ ...manifest(true), summary });
+    await show({ ...app, language: "de" }, live);
+    await act(async () => finishEnglish(manifest(true)));
+
+    expect(container.textContent).toContain(summary);
     expect(coreJson).toHaveBeenCalledTimes(2);
   });
 });

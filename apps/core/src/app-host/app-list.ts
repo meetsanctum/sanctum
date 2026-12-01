@@ -117,6 +117,7 @@ export function createAppList(deps: {
     available: availableApps,
     added,
     hasInstalled: () => apps.hasInstalled(),
+    language: deps.language,
     sightings: () => sightings?.list() ?? [],
     onChange: () => pairing.refresh(),
     log,

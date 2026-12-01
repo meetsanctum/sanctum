@@ -42,6 +42,7 @@ export function appInfoOf(
     id: manifest.id,
     name: pick(manifest.name),
     version: manifest.version,
+    ...(language === "en" ? {} : { language }),
     ...(manifest.oldestPage ? { oldestPage: manifest.oldestPage } : {}),
     icon: manifest.icon,
     // Only colours: a sanctum-app.json is the package's word, unchecked

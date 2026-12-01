@@ -7,6 +7,7 @@ import {
   toStaticManifest,
   type AiCanUse,
   type AppInfo,
+  type Language,
   type ManifestInfo,
   type PieceInfo,
 } from "@meetsanctum/app-sdk";
@@ -41,7 +42,7 @@ const lit = defineEvent({
 
 const lamp = defineApp({
   ...base,
-  id: "sanctum.lamp",
+  id: "sanctum.example",
   name: { en: "Lamp", de: "Lampe" },
   core: "^2.1.0",
   summary: { en: "Lights a lamp.", de: "Macht eine Lampe an." },
@@ -56,7 +57,15 @@ const lamp = defineApp({
     bright: z
       .boolean()
       .default(true)
-      .meta(settingWords({ title: { en: "Bright", de: "Hell" } })),
+      .meta(
+        settingWords({
+          title: { en: "Bright", de: "Hell" },
+          description: {
+            en: "Use the brighter setting.",
+            de: "Die hellere Einstellung verwenden.",
+          },
+        }),
+      ),
   }),
   actions: [glow],
   events: [lit],
@@ -72,17 +81,17 @@ const lamp = defineApp({
   },
 });
 
-async function lampHome(screenLanguage: boolean) {
+async function lampHome(screenLanguage: boolean, language: Language = "de") {
   const { core } = await apart(lamp, { screenLanguage });
   await running(core, lamp.id);
   const maya = await claimed(core);
-  const german = await post(
+  const changed = await post(
     core,
     "/api/places/home/update",
-    { language: "de" },
+    { language },
     maya,
   );
-  expect(german.statusCode).toBe(200);
+  expect(changed.statusCode).toBe(200);
   const app = async () =>
     ((await get(core, "/api/apps", maya)).json() as AppInfo[]).find(
       ({ id }) => id === lamp.id,
@@ -95,9 +104,17 @@ describe("an app's words", () => {
     const { core, maya, app } = await lampHome(true);
 
     expect(await app()).toMatchObject({
+      language: "de",
       name: "Lampe",
       requests: [{ reason: "Kennt deine Räume." }],
-      settings: { properties: { bright: { title: "Hell" } } },
+      settings: {
+        properties: {
+          bright: {
+            title: "Hell",
+            description: "Die hellere Einstellung verwenden.",
+          },
+        },
+      },
     });
     const manifest = (
       await get(core, `/api/apps/${lamp.id}/manifest`, maya)
@@ -119,6 +136,15 @@ describe("an app's words", () => {
     expect(canUse.offers.find(({ id }) => id === glow.id)?.title).toBe(
       "Leuchten",
     );
+  });
+
+  it("saves a preference whose title and description are translated", async () => {
+    const { core, maya } = await lampHome(true);
+    const path = `/api/apps/${lamp.id}/settings`;
+    expect((await get(core, path, maya)).json()).toEqual({ bright: true });
+    const answer = await post(core, `${path}/update`, { bright: false }, maya);
+    expect(answer.statusCode).toBe(200);
+    expect((await get(core, path, maya)).json()).toEqual({ bright: false });
   });
 
   it("stay English for AI agents and in the activity log", async () => {
@@ -149,18 +175,20 @@ describe("an app's words", () => {
   });
 
   it("reach live clients again when the home's language changes", async () => {
-    const { core, maya } = await lampHome(true);
+    const { core, maya } = await lampHome(true, "en");
     const live = await openLive(core, maya.token);
 
-    await post(core, "/api/places/home/update", { language: "en" }, maya);
+    await post(core, "/api/places/home/update", { language: "de" }, maya);
 
     await expect
       .poll(() =>
         live.messages
           .filter((each) => each.type === "app")
-          .map((each) => (each.app as AppInfo).name),
+          .map((each) => each.app as AppInfo),
       )
-      .toContain("Lamp");
+      .toContainEqual(
+        expect.objectContaining({ id: lamp.id, name: "Lampe", language: "de" }),
+      );
   });
 
   it("are refused from a manifest without English", () => {
@@ -177,5 +205,24 @@ describe("an app's words", () => {
         ],
       }),
     ).toThrow();
+  });
+
+  it("checks display words before a package can be used", () => {
+    const manifest = toStaticManifest(lamp);
+    const widgets = [{ id: "lamp.card", title: { en: "Lamp", de: "Lampe" } }];
+    const withWidget = {
+      ...manifest,
+      provides: { ...manifest.provides, widgets },
+    } as typeof manifest;
+    expect(() => checkManifest(withWidget)).not.toThrow();
+    expect(() =>
+      checkManifest({
+        ...withWidget,
+        provides: {
+          ...withWidget.provides,
+          widgets: [{ ...widgets[0], title: {} }],
+        },
+      } as typeof manifest),
+    ).toThrow(/widgets.*title/);
   });
 });

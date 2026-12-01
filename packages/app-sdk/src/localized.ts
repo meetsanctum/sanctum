@@ -63,14 +63,16 @@ export function isLocalized(
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return false;
   }
-  const entries = Object.entries(value);
+  const english = (value as { en?: unknown }).en;
   return (
-    typeof (value as { en?: unknown }).en === "string" &&
-    entries.every(
+    Object.hasOwn(value, "en") &&
+    typeof english === "string" &&
+    check(english) &&
+    Object.entries(value).every(
       ([language, text]) =>
-        (languageIds as string[]).includes(language) &&
-        typeof text === "string" &&
-        check(text),
+        language === "en" ||
+        ((languageIds as string[]).includes(language) &&
+          (text === undefined || (typeof text === "string" && check(text)))),
     )
   );
 }

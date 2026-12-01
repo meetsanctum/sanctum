@@ -16,7 +16,25 @@ export function pickManifest(
   manifest: StaticManifest,
   language: Language,
 ): ManifestInfo {
-  const pick = (words: Localized) => picked(words, language);
+  return mapManifestWords(manifest, (words) => picked(words, language));
+}
+
+type PickWords = (words: Localized) => string;
+
+/** Whether the manifest uses translation objects in its display fields. */
+export function hasLocalizedManifestWords(manifest: StaticManifest) {
+  let hasObjects = false;
+  mapManifestWords(manifest, (words) => {
+    if (typeof words !== "string") hasObjects = true;
+    return picked(words, "en");
+  });
+  return hasObjects;
+}
+
+function mapManifestWords(
+  manifest: StaticManifest,
+  pick: PickWords,
+): ManifestInfo {
   const titled = <Each extends { title: Localized }>(each: Each) => ({
     ...each,
     title: pick(each.title),
@@ -27,9 +45,9 @@ export function pickManifest(
     name: pick(manifest.name),
     summary: manifest.summary === null ? null : pick(manifest.summary),
     permissions: manifest.permissions.map((request) =>
-      pickPermission(request, language),
+      mapPermission(request, pick),
     ),
-    settings: manifest.settings && pickSettings(manifest.settings, language),
+    settings: manifest.settings && mapSettings(manifest.settings, pick),
     actions: manifest.actions.map(({ aboutDevice, ...action }) => ({
       ...action,
       title: pick(action.title),
@@ -58,10 +76,17 @@ export function pickPermission(
   request: PermissionInfo<Localized>,
   language: Language,
 ): PermissionInfo {
+  return mapPermission(request, (words) => picked(words, language));
+}
+
+function mapPermission(
+  request: PermissionInfo<Localized>,
+  pick: PickWords,
+): PermissionInfo {
   return {
     ...request,
-    reason: picked(request.reason, language),
-    asked: request.asked === null ? null : picked(request.asked, language),
+    reason: pick(request.reason),
+    asked: request.asked == null ? null : pick(request.asked),
   };
 }
 
@@ -70,7 +95,13 @@ export function pickSettings(
   schema: SettingsSchema<Localized>,
   language: Language,
 ): SettingsSchema {
-  const pick = (words: Localized) => picked(words, language);
+  return mapSettings(schema, (words) => picked(words, language));
+}
+
+function mapSettings(
+  schema: SettingsSchema<Localized>,
+  pick: PickWords,
+): SettingsSchema {
   return {
     ...schema,
     properties: Object.fromEntries(
@@ -83,14 +114,11 @@ export function pickSettings(
             ...(description === undefined
               ? {}
               : { description: pick(description) }),
-            ...(options === undefined
+            ...(setting.enum === undefined || options === undefined
               ? {}
               : {
                   options: Object.fromEntries(
-                    Object.entries(options).map(([value, words]) => [
-                      value,
-                      pick(words),
-                    ]),
+                    setting.enum.map((value) => [value, pick(options[value]!)]),
                   ),
                 }),
           },

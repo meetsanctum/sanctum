@@ -3,7 +3,6 @@ import {
   type DeviceInfo,
   type EntityInfo,
   type Room,
-  type ManifestInfo,
   type WorkflowInfo,
 } from "@meetsanctum/app-sdk";
 import { Button, Problem, type LiveFeed } from "@meetsanctum/ui-sdk";
@@ -14,6 +13,7 @@ import { AppCanUseSection } from "./agents/app-section";
 import { AppAdds } from "./app-adds";
 import { GoBack, useGoBackTo } from "./app-go-back";
 import { AppIcon, plainIcon } from "./app-icon";
+import { useAppManifest } from "./app-manifest";
 import { RemoveApp } from "./app-remove";
 import { PermissionsSection } from "./app-permissions";
 import { AppRunningSection } from "./app-running";
@@ -142,19 +142,12 @@ function TurnOff(props: { app: AppInfo; deviceCount: number }) {
 // What the counts are made of, read when the page opens and again when the
 // app changes.
 function useHomeNow(app: AppInfo) {
-  const [manifest, setManifest] = useState<ManifestInfo>();
   const [entities, setEntities] = useState<EntityInfo[]>([]);
   const [workflows, setWorkflows] = useState<WorkflowInfo[]>([]);
   const id = app.id;
   const version = app.version;
   useEffect(() => {
     let isCurrent = true;
-    const path = `/api/apps/${encodeURIComponent(id)}/manifest`;
-    coreJson<ManifestInfo>(path)
-      .then((next) => {
-        if (isCurrent) setManifest(next);
-      })
-      .catch(() => undefined);
     coreJson<EntityInfo[]>(`/api/entities?app=${encodeURIComponent(id)}`)
       .then((next) => {
         if (isCurrent) setEntities(next);
@@ -169,7 +162,7 @@ function useHomeNow(app: AppInfo) {
       isCurrent = false;
     };
   }, [id, version]);
-  return { manifest, entities, workflows };
+  return { entities, workflows };
 }
 
 export function AppPage(props: {
@@ -191,7 +184,8 @@ export function AppPage(props: {
   backTo?: string;
 }) {
   const { app } = props;
-  const { manifest, entities, workflows } = useHomeNow(app);
+  const manifest = useAppManifest(app, props.live);
+  const { entities, workflows } = useHomeNow(app);
   const goBackTo = useGoBackTo(app);
   const state = stateWords(app);
   const deviceCount = props.devices.filter(

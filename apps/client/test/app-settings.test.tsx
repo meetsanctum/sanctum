@@ -228,7 +228,11 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function show(app: AppInfo, openCanUse?: () => void) {
+async function show(
+  app: AppInfo,
+  openCanUse?: () => void,
+  live = createLiveFeed(),
+) {
   await act(async () =>
     root.render(
       <TemperatureUnitProvider unit="celsius">
@@ -245,7 +249,7 @@ async function show(app: AppInfo, openCanUse?: () => void) {
               { id: "office", name: "Office", floorId: null },
               { id: "kitchen", name: "Kitchen", floorId: null },
             ]}
-            live={createLiveFeed()}
+            live={live}
             background="var(--dashboard-mocha)"
             onChanged={(next) => changed.push(next)}
             openStatus={() => (openedStatus += 1)}
@@ -257,6 +261,21 @@ async function show(app: AppInfo, openCanUse?: () => void) {
     ),
   );
 }
+
+it("reloads an open Settings page's manifest when the core changes its language", async () => {
+  const live = createLiveFeed();
+  await show(moods, undefined, live);
+  expect(container.textContent).toContain(manifests[moods.id]!.summary);
+
+  const summary = "Stimmungen für jeden Raum.";
+  vi.mocked(coreJson).mockResolvedValueOnce({
+    ...manifests[moods.id],
+    summary,
+  });
+  await show({ ...moods, language: "de" }, undefined, live);
+
+  expect(container.textContent).toContain(summary);
+});
 
 const text = () => container.textContent ?? "";
 const switchFor = (title: string) =>

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { isLocalized, type Localized } from "./localized.js";
+import { isLocalized, picked, type Localized } from "./localized.js";
 
 // An app's settings: its preferences, declared once as a zod object and kept
 // by the core. Settings → Apps → the app shows them as a form generated from
@@ -26,15 +26,31 @@ import { isLocalized, type Localized } from "./localized.js";
 export type SettingValue = string | number | boolean;
 
 /**
- * A setting's words for .meta(), in each language the app has them in: zod
- * types a schema's title as one string.
+ * A setting's words for .meta(), with standard JSON Schema annotations in
+ * English and the translations in separate metadata.
  */
-export function settingWords(words: {
+export function settingWords({
+  title,
+  description,
+  options,
+}: {
   title: Localized;
   description?: Localized;
   options?: Record<string, Localized>;
 }): z.GlobalMeta {
-  return words as z.GlobalMeta;
+  return {
+    title: picked(title, "en"),
+    ...(description === undefined
+      ? {}
+      : { description: picked(description, "en") }),
+    ...(options === undefined ? {} : { options }),
+    sanctumWords: {
+      ...(typeof title === "string" ? {} : { title }),
+      ...(description === undefined || typeof description === "string"
+        ? {}
+        : { description }),
+    },
+  };
 }
 
 /** An app's settings by name, with its schema's defaults (ctx.settings.get()). */
@@ -100,6 +116,13 @@ export function settingsSchemaOf(settings: unknown): SettingsSchema<Localized> {
     throw new Error("An app's settings must have a JSON Schema");
   }
   for (const [name, setting] of Object.entries(json.properties ?? {})) {
+    const translations = setting.sanctumWords as
+      { title?: unknown; description?: unknown } | undefined;
+    delete setting.sanctumWords;
+    if (translations?.title !== undefined) setting.title = translations.title;
+    if (translations?.description !== undefined) {
+      setting.description = translations.description;
+    }
     if (!settingName.test(name)) {
       throw new Error(`Setting "${name}" needs a name such as temperatureUnit`);
     }

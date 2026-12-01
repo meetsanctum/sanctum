@@ -30,6 +30,7 @@ import type { EntityTypeDefinition } from "./entities.js";
 import { staticProblems } from "./device-problems.js";
 import { assertDriver } from "./driver.js";
 import { assertEntityRuns } from "./entity-runs.js";
+import type { Language } from "./languages.js";
 import {
   needsProblems,
   permissionIds,
@@ -46,6 +47,7 @@ import {
 } from "./room-sections.js";
 import { turnOnType } from "./lights.js";
 import { eachTranslation, isLocalized, type Localized } from "./localized.js";
+import { assertManifestWordsFit } from "./manifest-core-range.js";
 import { moodType } from "./moods.js";
 import { protocolVersion } from "./protocol-version.js";
 import { assertAssistantSpeech } from "./assistant-speech.js";
@@ -75,7 +77,12 @@ export * from "./found-devices.js";
 export * from "./lan.js";
 export * from "./languages.js";
 export * from "./localized.js";
-export * from "./manifest-words.js";
+export {
+  pickManifest,
+  pickPermission,
+  pickSettings,
+  type ManifestInfo,
+} from "./manifest-words.js";
 export * from "./device-categories.js";
 export * from "./device-maintenance.js";
 export * from "./device-pages.js";
@@ -302,6 +309,8 @@ export type AppInfo = {
   id: string;
   name: string;
   version: string;
+  /** The language of this app's displayed words and manifest, English if omitted. */
+  language?: Language;
   /**
    * The build of that version it runs: a new one comes with each update,
    * and in development with each saved change, and a page shown in a frame
@@ -499,7 +508,7 @@ const driverHooks = [
  * values its settings page previews.
  */
 export function toStaticManifest(app: AppDefinition) {
-  return {
+  const manifest = {
     id: app.id,
     name: app.name,
     version: app.version,
@@ -582,6 +591,8 @@ export function toStaticManifest(app: AppDefinition) {
       steps: (app.provides?.steps ?? []).map(pieceOfAction),
     },
   };
+  assertManifestWordsFit(manifest);
+  return manifest;
 }
 
 // A condition or step in the manifest: its action, by its id.

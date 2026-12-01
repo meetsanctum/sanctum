@@ -104,7 +104,10 @@ export function setCoreFollowers(
       "apps' words",
       {
         "places.changed": ({ before, after }) => {
-          if (before.home.language !== after.home.language) apps.announceAll();
+          if (before.home.language !== after.home.language) {
+            apps.announceAll();
+            pairing.refresh();
+          }
         },
       },
     ],

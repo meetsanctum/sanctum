@@ -184,6 +184,8 @@ describe("development stack CLI", { timeout: 20_000 }, () => {
     const commands = await tree.commands();
     expect(commands).toContainEqual(["rm", "-f", "sanctum-one-core"]);
     expect(commands).toContainEqual(["restart", "sanctum-one-manager"]);
+    const settings = commands.find(([command]) => command === "stack-env");
+    expect(settings?.[1]?.split(";")).toContain("CORE_SCREEN_LANGUAGE=true");
   });
 
   it("drops mounts for packages removed from the worktree", async () => {

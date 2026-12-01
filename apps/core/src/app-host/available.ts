@@ -4,6 +4,7 @@ import {
   pickPermission,
   type AvailableApp,
   type Language,
+  type Localized,
 } from "@meetsanctum/app-sdk";
 
 import type { AppCapacity } from "../manager-answers.js";
@@ -12,6 +13,12 @@ import type { AddedApps } from "./added.js";
 import { needOf, shortfallsOf, type HostRoom } from "./fit.js";
 import type { ApartPackage } from "./loader.js";
 import { keptForMs, type RemovedApps } from "./removed.js";
+
+export type DiscoveryApp = {
+  id: string;
+  name: Localized;
+  requests: readonly { id: string }[];
+};
 
 // The apps a home can add: those its image ships that the household hasn't
 // added, each at the version the manager staged for it, with what it asks
@@ -167,7 +174,11 @@ export function createAvailableApps(options: {
         requireAnswer: true,
       });
       return {
-        apps: apps.map(({ app }) => app),
+        apps: apps.map(({ app, pkg }): DiscoveryApp => ({
+          id: app.id,
+          name: pkg.apart.manifest.name,
+          requests: app.requests,
+        })),
         isComplete: isComplete && !isEmpty,
         // A development stack can stage apps as the worktree builds them.
         isCacheable: isComplete && hasShipped,

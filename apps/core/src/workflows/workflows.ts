@@ -1,8 +1,6 @@
 import {
   compare,
   keptWorkflow,
-  runModes,
-  workflowGraph,
   type JobRequest,
   type Language,
   type NamedKind,
@@ -32,6 +30,7 @@ import { sameValue } from "./graph.js";
 import { createJobs, type JobRow, type SunDays } from "./jobs.js";
 import { createKeptGrants } from "./kept-grants.js";
 import { createPieces } from "./pieces.js";
+import type { newWorkflow, workflowChanges, workflowRef } from "./requests.js";
 import { createRuns } from "./runs.js";
 import { workflows, workflowsOffForApps } from "./schema.js";
 import { createTimers, lateness } from "./timers.js";
@@ -65,24 +64,6 @@ export class WorkflowsError extends Error {
     super(code);
   }
 }
-
-const name = z.string().trim().min(1).max(120);
-const id = z.string().min(1).max(64);
-
-export const newWorkflow = z.strictObject({
-  name,
-  enabled: z.boolean().default(true),
-  runMode: z.enum(runModes).default("single"),
-  graph: workflowGraph,
-});
-export const workflowChanges = z.strictObject({
-  id,
-  name: name.optional(),
-  enabled: z.boolean().optional(),
-  runMode: z.enum(runModes).optional(),
-  graph: workflowGraph.optional(),
-});
-export const workflowRef = z.strictObject({ id });
 
 function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);

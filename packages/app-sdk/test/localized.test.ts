@@ -42,7 +42,7 @@ const litUp = defineTrigger({
 
 function lamp(changes: Partial<AppDefinition> = {}): AppDefinition {
   return {
-    id: "sanctum.lamp",
+    id: "sanctum.example",
     name: { en: "Lamp", de: "Lampe" },
     version: "0.1.0",
     core: "^2.1.0",
@@ -91,6 +91,9 @@ describe("words in several languages", () => {
   it("need English, and only languages Sanctum knows, each in words", () => {
     expect(isLocalized("Lamp")).toBe(true);
     expect(isLocalized({ en: "Lamp", de: "Lampe" })).toBe(true);
+    expect(isLocalized({ en: "Lamp", de: undefined })).toBe(true);
+    expect(isLocalized({ en: "Lamp", xx: undefined })).toBe(false);
+    expect(isLocalized({ en: undefined, de: "Lampe" })).toBe(false);
     expect(isLocalized({ de: "Lampe" })).toBe(false);
     expect(isLocalized({ en: "Lamp", xx: "Lamp" })).toBe(false);
     expect(isLocalized({ en: "Lamp", de: 3 })).toBe(false);
@@ -141,6 +144,67 @@ describe("words in several languages", () => {
       en: "Glowed",
       de: "Hat geleuchtet",
     });
+  });
+
+  it.each(["^2.0.0", "^2.1.0 || ~2.0.5", "^2.1.0 || 2.0.0-beta.1"])(
+    "refuses to serialize a translated reason with core range %s",
+    (core) => {
+      const app = defineApp(
+        lamp({
+          core,
+          name: "Lamp",
+          summary: undefined,
+          settings: undefined,
+          actions: [],
+          provides: {},
+          permissions: [
+            { id: "places.read", reason: { en: "Knows your rooms." } },
+          ],
+        }),
+      );
+      expect(() => toStaticManifest(app)).toThrow(/2\.1\.0/);
+      expect(
+        toStaticManifest({
+          ...app,
+          permissions: [{ id: "places.read", reason: "Knows your rooms." }],
+        }).core,
+      ).toBe(core);
+    },
+  );
+
+  it("keeps setting titles and descriptions as strings in Zod metadata and JSON Schema", () => {
+    const title = { en: "Voice", de: "Stimme" };
+    const description = { en: "How it speaks.", de: "Wie es spricht." };
+    const voice = z
+      .string()
+      .default("en")
+      .meta(settingWords({ title, description }));
+    const settings = z.object({ voice });
+    const english = { title: title.en, description: description.en };
+    expect(voice.meta()).toMatchObject(english);
+    expect(z.toJSONSchema(settings)).toMatchObject({
+      properties: { voice: english },
+    });
+    expect(
+      toStaticManifest(defineApp(lamp({ settings }))).settings?.properties
+        .voice,
+    ).toMatchObject({ title, description });
+  });
+
+  it("projects labels only for declared setting choices", () => {
+    const settings = z.object({
+      mode: z
+        .enum(["auto", "manual"])
+        .default("auto")
+        .meta({
+          title: "Mode",
+          options: { auto: "Automatic", manual: "Manual", obsolete: null },
+        }),
+    });
+    const manifest = toStaticManifest(defineApp(lamp({ settings })));
+    expect(
+      pickManifest(manifest, "en").settings?.properties.mode?.options,
+    ).toEqual({ auto: "Automatic", manual: "Manual" });
   });
 
   it("reach a client in its language, the manifest's keys kept", () => {

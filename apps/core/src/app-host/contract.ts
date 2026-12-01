@@ -574,20 +574,42 @@ const named = z.looseObject({ id: z.string() });
 const schema = z.looseObject({});
 // Words in each language an app has them in, English at least.
 const words = z.custom<Localized>((value) => isLocalized(value, () => true));
+export const manifestPermissions = z.array(
+  named.extend({ reason: words, asked: words.nullish() }),
+);
+const settingWords = schema
+  .extend({
+    title: words,
+    description: words.optional(),
+    enum: z.array(z.string()).optional(),
+    options: z.custom<JsonSchema>(isRecord).optional(),
+  })
+  .superRefine((setting, ctx) => {
+    for (const value of setting.enum ?? []) {
+      if (!words.safeParse(setting.options?.[value]).success) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["options", value],
+          message: "Expected a label for this choice",
+        });
+      }
+    }
+  });
 
 // What the core reads of a manifest. The rest passes through as it is.
 const manifestShape = z.looseObject({
   id: z.string(),
   name: words,
+  summary: words.nullable(),
   version: z.string(),
   oldestPage: appManifestSchema.shape.version.optional(),
   pages: z.array(z.string()),
   driver: z.looseObject({ hooks: z.array(z.string()) }).nullable(),
   requests: z.literal(true).optional(),
   settings: z
-    .looseObject({ properties: z.record(z.string(), schema) })
+    .looseObject({ properties: z.record(z.string(), settingWords) })
     .nullable(),
-  permissions: z.array(named),
+  permissions: manifestPermissions,
   actions: z.array(
     named.extend({
       title: words,
@@ -602,16 +624,18 @@ const manifestShape = z.looseObject({
   events: z.array(named.extend({ payload: schema })),
   provides: z.looseObject({
     entities: z.array(named.extend({ title: words, state: schema })),
-    widgets: z.array(named),
+    widgets: z.array(named.extend({ title: words })),
     roomSections: z.array(
       named.extend({
+        title: words,
+        preview: z.array(z.looseObject({ name: words })).nullish(),
         entityType: z.string(),
         kind: z.enum(roomSectionKinds),
         order: z.number(),
         press: z.looseObject({ action: z.string() }),
       }),
     ),
-    devicePages: z.array(named),
+    devicePages: z.array(named.extend({ title: words })),
     triggers: z.array(
       named.extend({
         title: words,

@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 
 import { durably, type CoreDatabase } from "../database.js";
+import { checkManifest, manifestPermissions } from "./contract.js";
 import type { AppGrants } from "./grants.js";
 import type { ApartPackage } from "./loader.js";
 import type { AppsOff } from "./off.js";
@@ -54,12 +55,19 @@ export function createWaitingUpdates(options: {
   const now = options.now ?? (() => new Date());
   const readPauseMs = options.readPauseMs ?? 250;
 
-  const rowOf = (appId: string) =>
-    db
+  function rowOf(appId: string) {
+    const row = db
       .select()
       .from(appUpdatesWaiting)
       .where(eq(appUpdatesWaiting.appId, appId))
       .get();
+    // A saved wait can predate validation of its permission text.
+    if (row && !manifestPermissions.safeParse(row.needs).success) {
+      log(`apps: ${appId}'s waiting update has invalid permission text`);
+      return undefined;
+    }
+    return row;
+  }
 
   // In the caller's transaction.
   function drop(appId: string) {
@@ -109,7 +117,7 @@ export function createWaitingUpdates(options: {
     needs: WaitingRow["needs"],
     moreMemoryMb: number | null = null,
   ) {
-    const { id: appId, version } = pkg.apart.manifest;
+    const { id: appId, version } = checkManifest(pkg.apart.manifest);
     const { folder } = pkg.apart;
     const before = rowOf(appId);
     const isSame =

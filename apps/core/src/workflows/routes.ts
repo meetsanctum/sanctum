@@ -4,10 +4,8 @@ import { z } from "zod";
 
 import type { Gate } from "../app-host/gate.js";
 import { parseRequest } from "../auth/callers.js";
+import { newWorkflow, workflowChanges, workflowRef } from "./requests.js";
 import {
-  newWorkflow,
-  workflowChanges,
-  workflowRef,
   workflowRules,
   type WorkflowChangedBy,
   type Workflows,
