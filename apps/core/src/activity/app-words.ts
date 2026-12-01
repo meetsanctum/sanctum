@@ -21,32 +21,6 @@ import { activityAppWords, type AppWords } from "./schema.js";
 const own = <T>(record: Record<string, T>, id: string) =>
   Object.hasOwn(record, id) ? record[id] : undefined;
 
-/** Carries removed apps' English names across the change to app wording. */
-export function preserveRemovedAppNames(db: CoreDatabase) {
-  const oldColumn = db.$client.prepare(
-    "SELECT 1 FROM pragma_table_info('apps_removed') WHERE name = 'name'",
-  );
-  if (!oldColumn.get()) return undefined;
-  const rows = db.$client
-    .prepare<[], { appId: string; name: string }>(
-      "SELECT app_id AS appId, name FROM apps_removed",
-    )
-    .all();
-  if (rows.length === 0) return undefined;
-  return () => {
-    if (oldColumn.get()) return;
-    for (const { appId, name } of rows) {
-      db.insert(activityAppWords)
-        .values({
-          appId,
-          words: { name, actions: {}, entities: {}, problems: {} },
-        })
-        .onConflictDoNothing()
-        .run();
-    }
-  };
-}
-
 /** The words the log's entries need of an app, from its manifest. */
 export function appWordsOf(manifest: StaticManifest): AppWords {
   return {

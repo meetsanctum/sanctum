@@ -1,14 +1,12 @@
-import {
-  isLocalized,
-  type ActivityCaused,
-  type ActivityInfo,
-  type ActivityRun,
-  type ActivityThing,
-  type ActivityThingType,
-  type ActivityTrigger,
-  type ActivityWho,
-  type AiOfferInfo,
-  type Localized,
+import type {
+  ActivityCaused,
+  ActivityInfo,
+  ActivityRun,
+  ActivityThing,
+  ActivityThingType,
+  ActivityTrigger,
+  ActivityWho,
+  AiOfferInfo,
 } from "@meetsanctum/app-sdk";
 
 import { assistantOf } from "../agents/assistants.js";
@@ -40,7 +38,6 @@ export type ActivityLookups = {
   ): { title: string; done: string | null } | null;
   // What an app offers AI agents, by its title.
   offer(app: string, id: string, kind?: AiOfferInfo["kind"]): string | null;
-  offeredName(name: Localized): string;
   // A driver's problem, in its words.
   problem(app: string, id: string): string | null;
   workflow(id: string): { name: string; app: string | null } | null;
@@ -325,22 +322,6 @@ export function createActivityViews(
     info(entry: ActivityEntry): ActivityInfo {
       const chain = chainOf(entry);
       let detail = entry.detail;
-      let app = appOf(chain);
-      if (
-        app &&
-        entry.action === "app.add" &&
-        detail &&
-        "offeredName" in detail
-      ) {
-        const { offeredName, ...shown } = detail;
-        if (
-          isLocalized(offeredName) &&
-          (entry.outcome === "refused" || !app.name)
-        ) {
-          app = { ...app, name: lookups.offeredName(offeredName) };
-        }
-        detail = shown;
-      }
       const fromApp = isApp(entry.source);
       const legacy = fromApp ? keptAction(entry) : null;
       const action = fromApp
@@ -372,7 +353,7 @@ export function createActivityViews(
         reason: entry.reason,
         detail,
         who: whoOf(chain.at(-1)!),
-        app,
+        app: appOf(chain),
         run: runOf(chain),
         subject: subjectOf(entry, isDeviceAction),
         causeId: entry.causeId,

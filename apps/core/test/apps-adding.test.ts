@@ -172,6 +172,7 @@ async function addingWith(
         return "entry";
       },
     },
+    appWords,
     hasInstalled: () => options.hasInstalled ?? true,
     reserve: options.reserve,
     install:
@@ -192,7 +193,8 @@ async function addingWith(
 
 describe("adding an app", () => {
   it("records it with who added it, says so in the log, and installs it", async () => {
-    const { db, added, adding, entries, installing } = await addingWith();
+    const { db, added, adding, appWords, entries, installing } =
+      await addingWith();
 
     const info = await adding.add(someone, "sanctum.example", "1.0.0");
 
@@ -213,9 +215,11 @@ describe("adding an app", () => {
         subjectId: "sanctum.example",
         personId: "person-1",
         clientId: "client-1",
-        detail: { version: "1.0.0", offeredName: "Example" },
+        detail: { version: "1.0.0" },
       },
     ]);
+    // The log names it by its words, kept as it was added.
+    expect(appWords.name("sanctum.example", "en")).toBe("Example");
   });
 
   it("forgets its removal when it's added back, and not while that's under way", async () => {
@@ -277,36 +281,14 @@ describe("adding an app", () => {
   });
 
   it("refuses a version the sheet didn't show, as after Sanctum updated", async () => {
-    const { db, added, adding, appWords, entries } = await addingWith();
-    const appId = "sanctum.example";
-    const removed = createRemovedApps(db, { now: () => at });
-    removed.record(appId, {}, { version: "0.9.0" });
-    removed.done(appId);
-    appWords.keep(
-      toStaticManifest(
-        defineApp({
-          ...base,
-          id: appId,
-          name: "Earlier Example",
-          version: "0.9.0",
-          permissions: [],
-          actions: [],
-        }),
-      ),
-    );
+    const { added, adding, entries } = await addingWith();
 
-    await expect(adding.add(someone, appId, "0.9.0")).rejects.toMatchObject({
-      code: "conflict",
-    });
-    expect(added.ids().has(appId)).toBe(false);
-    expect(createAppWords(db).name(appId, "en")).toBe("Earlier Example");
+    await expect(
+      adding.add(someone, "sanctum.example", "0.9.0"),
+    ).rejects.toMatchObject({ code: "conflict" });
+    expect(added.ids().has("sanctum.example")).toBe(false);
     expect(entries).toMatchObject([
-      {
-        action: "app.add",
-        outcome: "refused",
-        reason: "conflict",
-        detail: { version: "1.0.0", offeredName: "Example" },
-      },
+      { action: "app.add", outcome: "refused", reason: "conflict" },
     ]);
   });
 

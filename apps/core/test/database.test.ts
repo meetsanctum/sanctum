@@ -11,7 +11,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 
-import { createAppWords } from "../src/activity/app-words.js";
 import { createClients } from "../src/auth/clients.js";
 import { hashToken } from "../src/auth/tokens.js";
 import { migrationsFolder, openCoreDatabase } from "../src/database.js";
@@ -128,34 +127,6 @@ describe("the core's database", () => {
     }).close();
 
     expect(() => openCoreDatabase(dataDir)).toThrow(NewerDatabaseError);
-  });
-
-  it("keeps the name of an app already removed when activity starts keeping app words", async () => {
-    const dataDir = await tempDir();
-    const previousMigrations = join(await tempDir(), "migrations");
-    await cp(migrationsFolder, previousMigrations, { recursive: true });
-    const journalPath = join(previousMigrations, "meta", "_journal.json");
-    const journal = JSON.parse(await readFile(journalPath, "utf8")) as {
-      entries: { idx: number }[];
-    };
-    journal.entries = journal.entries.filter((entry) => entry.idx < 62);
-    await writeFile(journalPath, JSON.stringify(journal));
-
-    const before = openCoreDatabase(dataDir, {
-      migrationsFolder: previousMigrations,
-    });
-    before.db.$client.exec(`
-      INSERT INTO apps_removed (app_id, removed_at, name, version, is_done)
-        VALUES ('sanctum.example', 0, 'Earlier Example', '1.0.0', 1);
-    `);
-    before.close();
-
-    openCoreDatabase(dataDir).close();
-    const after = openCoreDatabase(dataDir);
-    onTestFinished(after.close);
-    expect(createAppWords(after.db).name("sanctum.example", "de")).toBe(
-      "Earlier Example",
-    );
   });
 
   it("applies a newer migration after the known history", async () => {

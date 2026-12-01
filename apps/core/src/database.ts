@@ -8,8 +8,6 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { preserveRemovedAppNames } from "./activity/app-words.js";
-
 // The core's own database: one SQLite file in its data volume for People,
 // Auth and the core's other modules. Apps keep their own files. The manager
 // copies the whole volume before an update, with the core stopped, and puts
@@ -59,13 +57,12 @@ export function openCoreDatabase(
   try {
     sqlite.pragma("journal_mode = WAL");
     sqlite.pragma("foreign_keys = ON");
-    const db = drizzle({ client: sqlite });
     migrateDatabase(
       sqlite,
       options.migrationsFolder ?? migrationsFolder,
       "The core's database",
-      () => preserveRemovedAppNames(db),
     );
+    const db = drizzle({ client: sqlite });
     return { db, close: () => sqlite.close() };
   } catch (error) {
     sqlite.close();

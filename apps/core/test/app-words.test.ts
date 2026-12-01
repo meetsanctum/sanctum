@@ -279,7 +279,12 @@ describe("an app's words", () => {
     const entry = core.activity
       .recent()
       .find(({ action }) => action === "agents.can-use")!;
-    expect(entry.detail).toEqual({ app: lamp.id, item: glow.id, on: false });
+    expect(entry.detail).toEqual({
+      app: lamp.id,
+      item: glow.id,
+      offerKind: "action",
+      on: false,
+    });
     expect(core.activityViews.info(entry).detail).toMatchObject({
       title: "Leuchten",
     });

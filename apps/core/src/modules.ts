@@ -3,6 +3,8 @@ import {
   answersTo,
   modelsUsePermission,
   shownQuestions,
+  sunTimesSchema,
+  sunType,
   type Language,
 } from "@meetsanctum/app-sdk";
 
@@ -59,7 +61,7 @@ import { createLights } from "./devices/lights.js";
 import { createMotion } from "./devices/motion.js";
 import { createPairing } from "./devices/pairing.js";
 import { createPresses } from "./devices/presses.js";
-import { createEntities } from "./entities/entities.js";
+import { createEntities, type Entities } from "./entities/entities.js";
 import { createEventBus } from "./event-bus.js";
 import { createHistory } from "./history/history.js";
 import { assembleShutdown } from "./shutdown.js";
@@ -641,6 +643,7 @@ export async function createModules(
     grants: grantsStore,
     updates: appUpdates,
     loadPackage: loadStagedPackage,
+    appWords,
     pages,
     live,
     sightings,
@@ -668,9 +671,10 @@ export async function createModules(
     activity,
     log,
     now,
-    // The home's time zone, which Places keeps.
+    // The home's time zone, which Places keeps, and its sunrises and
+    // sunsets from whichever app provides the standard sun entity.
     timeZone: () => places.clock().timeZone,
-    sun: options.sun,
+    sun: options.sun ?? (() => sunDays(entities)),
   });
   const activityViews = assembleActivityViews(activity, {
     people,
@@ -796,3 +800,11 @@ export async function createModules(
 
 export type Modules = Awaited<ReturnType<typeof createModules>>;
 export type ModulesOptions = Parameters<typeof createModules>[1];
+
+// The days of the home's sun, from the first app that provides it; none
+// while no app does.
+function sunDays(entities: Pick<Entities, "list">): SunDays | null {
+  const [sun] = entities.list({ type: sunType.id });
+  const state = sunTimesSchema.safeParse(sun?.state);
+  return state.success ? state.data.days : null;
+}
