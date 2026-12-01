@@ -6,6 +6,7 @@ import {
   InputOTPGroup,
   InputOTPSlot,
 } from "@meetsanctum/ui-sdk";
+import { cn } from "cn";
 import type { ReactNode } from "react";
 
 // A question a device's driver asks, as adding or repairing it does: its
@@ -51,7 +52,10 @@ export function QuestionField(props: {
       ? question.refusals[refused.refusal]
       : undefined;
   const isCode = question.kind === "code";
+  const codeLength = isCode ? question.length : null;
   const isUp = remaining === "up";
+  const value = isUp ? "" : props.value;
+  const placeholder = codeLength && !value ? question.placeholder : null;
   const help = isUp
     ? "Time to enter this code is up."
     : why
@@ -59,28 +63,44 @@ export function QuestionField(props: {
       : question.help;
   const showHelp = help || typeof remaining === "number";
   const refusalId = `${id}-refused`;
+  const placeholderId = `${id}-placeholder`;
   const helpId = `${id}-help`;
-  const describedBy = [why ? refusalId : null, showHelp ? helpId : null]
+  const describedBy = [
+    why ? refusalId : null,
+    placeholder ? placeholderId : null,
+    showHelp ? helpId : null,
+  ]
     .filter(Boolean)
     .join(" ");
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-end gap-2">
         <div
-          className={
+          className={cn(
             props.narrow
               ? "flex min-w-0 flex-1 flex-col gap-2"
-              : "flex min-w-0 flex-[1_1_220px] flex-col gap-2"
+              : "flex min-w-0 flex-[1_1_220px] flex-col gap-2",
+            !!codeLength &&
+              "[--code-gap:--spacing(2)] max-sm:[--code-gap:--spacing(1)]",
+          )}
+          // Keep one readable row if it fits beside Add. Otherwise Add
+          // wraps, and the digits use as many rows as the card needs.
+          style={
+            codeLength && props.narrow && props.beside
+              ? {
+                  minWidth: `min(100%, calc(${codeLength * 5} * var(--spacing) + ${codeLength - 1} * var(--code-gap)))`,
+                }
+              : undefined
           }
         >
           <label htmlFor={id} className="text-sm font-medium">
             {question.label}
           </label>
-          {isCode && question.length ? (
+          {codeLength ? (
             <InputOTP
               id={id}
-              maxLength={question.length}
-              value={isUp ? "" : props.value}
+              maxLength={codeLength}
+              value={value}
               inputMode="numeric"
               // Not one-time-code: a phone would offer codes from its messages.
               autoComplete="off"
@@ -92,9 +112,13 @@ export function QuestionField(props: {
               containerClassName="justify-start"
               onChange={props.onChange}
             >
-              <InputOTPGroup className="justify-start">
-                {Array.from({ length: question.length }, (_, index) => (
-                  <InputOTPSlot key={index} index={index} />
+              <InputOTPGroup className="flex-wrap justify-start gap-(--code-gap) max-sm:gap-(--code-gap)">
+                {Array.from({ length: codeLength }, (_, index) => (
+                  <InputOTPSlot
+                    key={index}
+                    index={index}
+                    className="min-w-5 basis-5"
+                  />
                 ))}
               </InputOTPGroup>
             </InputOTP>
@@ -102,7 +126,7 @@ export function QuestionField(props: {
             <Input
               id={id}
               type={question.kind === "secret" ? "password" : "text"}
-              value={isUp ? "" : props.value}
+              value={value}
               placeholder={question.placeholder ?? undefined}
               // Not one-time-code: a phone would offer codes from its messages.
               autoComplete="off"
@@ -123,6 +147,14 @@ export function QuestionField(props: {
         {props.beside}
       </div>
       {why && <FieldProblem id={refusalId}>{why}</FieldProblem>}
+      {placeholder && (
+        <p
+          id={placeholderId}
+          className="m-0 text-sm wrap-anywhere text-muted-foreground"
+        >
+          {placeholder}
+        </p>
+      )}
       {showHelp && (
         <p id={helpId} className="m-0 text-sm text-muted-foreground">
           {help}
