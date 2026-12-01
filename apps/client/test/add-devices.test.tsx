@@ -59,6 +59,64 @@ describe("Add devices, choosing what to add", () => {
     expect(document.querySelector("[data-slot=overlay-footer]")).toBeNull();
   });
 
+  it.each([
+    { version: "1.0.0", word: "Restarting" },
+    { version: "2.0.0", word: "Updating" },
+  ])(
+    "shows Devices found as $word while its drivers come back",
+    async ({ version, word }) => {
+      const finder: AppInfo = {
+        ...example,
+        name: "ESPHome",
+        id: "sanctum.esphome",
+        adds: { finds: true },
+        state: "waiting",
+        version: "1.0.0",
+        run: {
+          since: "2026-10-29T12:00:00.000Z",
+          update: {
+            stage: "updating",
+            from: "1.0.0",
+            to: "1.0.0",
+            queued: true,
+          },
+        },
+      };
+      const other: AppInfo = {
+        ...finder,
+        id: "sanctum.apple-home-devices",
+        name: "Apple Home Devices",
+        version,
+        run: {
+          since: "2026-10-29T12:00:00.000Z",
+          update: {
+            stage: "updating",
+            from: "1.0.0",
+            to: version,
+            queued: true,
+          },
+        },
+      };
+      await act(async () =>
+        root.render(
+          <AddDevices
+            open
+            onOpenChange={() => undefined}
+            devices={[]}
+            rooms={[office]}
+            apps={[finder, other]}
+            adding={{ ...core.adding, drivers: [], found: [], finders: [] }}
+            live={live}
+            onChanged={() => {}}
+          />,
+        ),
+      );
+      expect(
+        page().querySelector('button[aria-disabled="true"]')?.textContent,
+      ).toBe(`Devices foundAlready on your Wi‑Fi${word}`);
+    },
+  );
+
   it("says what to plug in where the home never had a Zigbee adapter, and otherwise that nothing adds devices", async () => {
     // No app lets devices join: Zigbee waits for its adapter.
     core.adding = { ...core.adding, drivers: [], found: [] };

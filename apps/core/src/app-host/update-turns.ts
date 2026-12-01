@@ -24,13 +24,13 @@ export function createUpdateTurns<T>(options: {
   onError: (key: string, error: unknown) => void;
   onOrderChanged?: () => void;
 }) {
-  const line = new Map<string, { item: T; arrived: number; retryAt: number }>();
+  type Waiting = { item: T; arrived: number; retryAt: number };
+  const line = new Map<string, Waiting>();
   let arrivals = 0;
   // Whose turn it is, from its first ask until it began or left.
   let asking: string | undefined;
-  // Requests under way: one, but for a newer arrival of the same app, which
-  // asks without waiting for its earlier request, whose answer is then ignored.
-  let inFlight = 0;
+  // Only the current request can advance the line or schedule a retry.
+  let inFlight: Waiting | undefined;
   let wake = false;
   let timer: NodeJS.Timeout | undefined;
   let isClosed = false;
@@ -57,7 +57,7 @@ export function createUpdateTurns<T>(options: {
   }
 
   function next() {
-    if (isClosed || inFlight > 0 || asking !== undefined) return;
+    if (isClosed || asking !== undefined) return;
     const [first] = ordered();
     if (!first) return;
     const now = Date.now();
@@ -73,10 +73,10 @@ export function createUpdateTurns<T>(options: {
     void ask(asking);
   }
 
-  async function ask(key: string, isNewer = false) {
+  async function ask(key: string) {
     const waiting = line.get(key);
-    if (isClosed || !waiting || (inFlight > 0 && !isNewer)) return;
-    inFlight += 1;
+    if (isClosed || asking !== key || !waiting || inFlight === waiting) return;
+    inFlight = waiting;
     wake = false;
     let answer: TurnAnswer;
     try {
@@ -84,18 +84,11 @@ export function createUpdateTurns<T>(options: {
     } catch (error) {
       options.onError(key, error);
       answer = "waits";
-    } finally {
-      inFlight -= 1;
     }
-    if (isClosed) return;
-    const current = line.get(key);
-    if (!current || asking !== key) return next();
-    // A newer arrival takes its place once the old request has settled.
-    if (current !== waiting || answer === "waits") {
-      later(
-        () => void ask(key),
-        wake || current !== waiting ? 0 : options.pauseMs,
-      );
+    if (isClosed || inFlight !== waiting) return;
+    inFlight = undefined;
+    if (answer === "waits") {
+      later(() => void ask(key), wake ? 0 : options.pauseMs);
       return;
     }
     if (answer === "defer") {
@@ -113,6 +106,7 @@ export function createUpdateTurns<T>(options: {
     options.onOrderChanged?.();
     if (asking !== key) return;
     asking = undefined;
+    inFlight = undefined;
     clearTimeout(timer);
     timer = undefined;
     next();
@@ -122,6 +116,10 @@ export function createUpdateTurns<T>(options: {
     /** Joins the line, or takes its place again with a newer item. */
     join(key: string, item: T) {
       if (isClosed) return;
+      if (asking === key && inFlight && inFlight.item === item) {
+        wake = true;
+        return;
+      }
       const earlier = line.get(key);
       line.set(key, {
         item,
@@ -132,11 +130,9 @@ export function createUpdateTurns<T>(options: {
       if (asking === key) {
         // A newer arrival asks at once, even past a request still under
         // way for the one before, which may never settle.
-        if (inFlight > 0 && earlier && earlier.item !== item) {
-          void ask(key, true);
-        } else if (inFlight > 0) wake = true;
+        if (inFlight) void ask(key);
         else later(() => void ask(key), 0);
-      } else if (asking === undefined && inFlight === 0 && !settling) {
+      } else if (asking === undefined && !settling) {
         if (!timer && options.settleMs > 0) {
           settling = true;
           later(() => {
@@ -162,7 +158,7 @@ export function createUpdateTurns<T>(options: {
         return;
       }
       const key = asking;
-      if (inFlight > 0) wake = true;
+      if (inFlight) wake = true;
       else later(() => void ask(key), 0);
     },
 
@@ -174,6 +170,7 @@ export function createUpdateTurns<T>(options: {
     close() {
       isClosed = true;
       clearTimeout(timer);
+      inFlight = undefined;
       line.clear();
     },
   };

@@ -23,6 +23,7 @@ import {
 } from "@meetsanctum/ui-sdk";
 import { compare } from "@meetsanctum/app-sdk/words";
 
+import { leadingAppWord } from "./app-status-words";
 import { contactText } from "./contact";
 import {
   canPlayPause,
@@ -97,22 +98,9 @@ const offline = (device: DeviceInfo) =>
 // them aren't running: those apps' word, the furthest along first where they
 // differ, as "Updating" over "Restarting". Nothing while any answers, or any
 // is simply offline.
-const appWordOrder = [
-  "Updating",
-  "Going back",
-  "Restarting",
-  "Starting",
-  "Adding",
-  "Waiting",
-  "Paused",
-  "Not running",
-];
-
 export function appWordOf(tiles: readonly Tile[]) {
   if (tiles.length === 0 || !tiles.every((tile) => tile.disabled)) return;
-  const words = new Set(tiles.map((tile) => tile.status));
-  if (![...words].every((word) => appWordOrder.includes(word))) return;
-  return appWordOrder.find((word) => words.has(word));
+  return leadingAppWord(tiles.map((tile) => tile.status));
 }
 
 // A capability a tile switches: a light or a switch.

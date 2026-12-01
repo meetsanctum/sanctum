@@ -151,7 +151,7 @@ describe("Add devices while its apps come back", () => {
     const away = awayWays([zigbeeWaits, esphomeWaits], [], [], []);
     const ways = [away.found!, ...away.joins];
     expect(ways).toEqual([
-      { kind: "away", finds: true, name: "Devices found" },
+      { kind: "away", finds: true, name: "Devices found", word: "Updating" },
       {
         kind: "away",
         finds: false,

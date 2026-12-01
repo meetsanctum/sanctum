@@ -143,7 +143,7 @@ describe("apps' update turns", () => {
     ]);
   });
 
-  it("lets a newer arrival of the same app ask past a request that never settles", async () => {
+  it("lets a replacement and the next app ask past a request that never settles", async () => {
     const stuck = deferredResult<TurnAnswer>();
     const ask = vi
       .fn()
@@ -158,15 +158,49 @@ describe("apps' update turns", () => {
     });
     const before = { rank: 1 };
     const after = { rank: 1 };
+    const next = { rank: 2 };
     turns.join("sanctum.example", before);
+    turns.join("sanctum.moods", next);
     turns.join("sanctum.example", after);
     await vi.advanceTimersByTimeAsync(0);
-    expect(ask).toHaveBeenLastCalledWith("sanctum.example", after);
+    expect(ask.mock.calls).toEqual([
+      ["sanctum.example", before],
+      ["sanctum.example", after],
+      ["sanctum.moods", next],
+    ]);
+    expect(ask.mock.calls[1]?.[1]).toBe(after);
     expect(turns.asking()).toBeUndefined();
 
     stuck.resolve("began");
     await vi.advanceTimersByTimeAsync(0);
+    expect(ask).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps the replacement's retry pause when the old request settles", async () => {
+    const old = deferredResult<TurnAnswer>();
+    const ask = vi
+      .fn()
+      .mockReturnValueOnce(old.promise)
+      .mockResolvedValueOnce("waits")
+      .mockResolvedValue("began");
+    const turns = createUpdateTurns<Item>({
+      settleMs: 0,
+      pauseMs: 1_000,
+      rank: (item) => item.rank,
+      onError: vi.fn(),
+      ask,
+    });
+    const replacement = { rank: 1 };
+    turns.join("sanctum.example", { rank: 1 });
+    turns.join("sanctum.example", replacement);
+    await vi.advanceTimersByTimeAsync(100);
+
+    old.resolve("left");
+    await vi.advanceTimersByTimeAsync(899);
     expect(ask).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ask).toHaveBeenCalledTimes(3);
+    expect(ask).toHaveBeenLastCalledWith("sanctum.example", replacement);
   });
 
   it("asks nothing once closed", async () => {

@@ -16,7 +16,7 @@ import {
   startingTitle,
   waitingTitle,
 } from "./app-state";
-import { appStatus, isInUpdate } from "./app-status-words";
+import { appStatus, isInUpdate, leadingAppWord } from "./app-status-words";
 import { productName } from "./brand";
 import type { InstalledAppsStatus } from "./installed-apps";
 import { isWaitingForSetUp, type ServiceNotSetUp } from "./system-status";
@@ -43,7 +43,7 @@ export type Way =
   | { kind: "notSetUp"; name: string; fix: string }
   // A way whose app is on its way back by itself, as after an update: what
   // drivers find, or a radio by its app's name with what it's doing.
-  | { kind: "away"; finds: true; name: string }
+  | { kind: "away"; finds: true; name: string; word: string }
   | { kind: "away"; finds: false; driver: string; name: string; word: string };
 
 const heading =
@@ -200,7 +200,7 @@ function WayCard(props: {
         </span>
         {isAway ? (
           <span className="flex h-11 items-center text-sm font-semibold text-(--silver)">
-            {way.finds ? "Waiting" : way.word}
+            {way.word}
           </span>
         ) : (
           // The card is the button; this says what pressing it does.
@@ -323,7 +323,14 @@ export function awayWays(
   return {
     found:
       finding.length > 0 && finders.length === 0
-        ? ({ kind: "away", finds: true, name: "Devices found" } as const)
+        ? ({
+            kind: "away",
+            finds: true,
+            name: "Devices found",
+            word:
+              leadingAppWord(finding.map((app) => appStatus(app).brief)) ??
+              "Waiting",
+          } as const)
         : undefined,
     finding,
     joins: joining.map((app): Way => ({

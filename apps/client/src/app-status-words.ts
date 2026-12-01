@@ -158,6 +158,24 @@ export function appWordsOf(apps: readonly AppInfo[]) {
   return words;
 }
 
+const appWordOrder = [
+  "Updating",
+  "Going back",
+  "Restarting",
+  "Starting",
+  "Adding",
+  "Waiting",
+  "Paused",
+  "Not running",
+];
+
+/** The leading app status when all the words describe apps that aren't running. */
+export function leadingAppWord(words: readonly string[]) {
+  const distinct = new Set(words);
+  if (![...distinct].every((word) => appWordOrder.includes(word))) return;
+  return appWordOrder.find((word) => distinct.has(word));
+}
+
 /** The word under an app's name on Apps' list: why, else its version. */
 export const appDetail = (app: AppInfo, status = appStatus(app)) =>
   status.reason ?? `Version ${app.version}`;
