@@ -21,6 +21,7 @@ describe("found devices", () => {
           description: "needs its encryption key",
           asks: ["key"],
         },
+        { key: "old", name: "Old plug", refusal: "tooOld" },
       ]),
     ).toEqual([
       {
@@ -29,6 +30,7 @@ describe("found devices", () => {
         description: null,
         type: "sensor",
         asks: [],
+        refusal: null,
       },
       {
         key: "plug",
@@ -36,6 +38,16 @@ describe("found devices", () => {
         description: "needs its encryption key",
         type: null,
         asks: ["key"],
+        refusal: null,
+      },
+      {
+        key: "old",
+        name: "Old plug",
+        description: null,
+        type: null,
+        asks: [],
+        // One it can't add, by the refusal adding it meets.
+        refusal: "tooOld",
       },
     ]);
   });
@@ -61,6 +73,10 @@ describe("found devices", () => {
     [
       "asking by an id it can't declare",
       [{ key: "a", name: "A", asks: ["Key"] }],
+    ],
+    [
+      "with a refusal by an id it can't declare",
+      [{ key: "a", name: "A", refusal: "Too old" }],
     ],
     [
       "asking a question twice",
