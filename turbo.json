@@ -19,9 +19,6 @@
       "env": ["SANCTUM_CONTRACT_BASE"],
       "outputs": []
     },
-    "//#test:host": {
-      "inputs": ["deploy/dev/host.sh", "deploy/dev/host.test.mjs"]
-    },
     "test:containers": {
       "dependsOn": ["^build"],
       "cache": false
