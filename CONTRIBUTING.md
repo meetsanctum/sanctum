@@ -191,9 +191,10 @@ to allow only `mcp-v*` tags and require approval from release maintainers.
 npm trusts the staging job and attaches provenance. Configure
 `mcp-connector.yml` as the trusted publisher with environment
 `mcp-connector-release`, and allow only staged publishing. npm requires the
-package to exist before setting up trust. For the first release, store a short-lived, stage-only npm token scoped to
-`@meetsanctum` in the environment's `NPM_TOKEN` secret. Leave Bypass 2FA off.
-Revoke the token and delete the secret once the trusted publisher is set.
+package to exist before setting up trust. For the first release, store a
+short-lived, stage-only npm token scoped to `@meetsanctum` in the environment's
+`NPM_TOKEN` secret. Leave Bypass 2FA off. Revoke the token and delete the
+secret once the trusted publisher is set.
 
 Before creating a release tag, confirm that GitHub has the workflow's
 `mcp-connector-release` environment. For the first release, check that it has
