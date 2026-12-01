@@ -6,7 +6,8 @@ name: Connector
 # computer without a person's say.
 #
 # npm trusts the staging job through OIDC and attaches provenance. The
-# connector-release environment holds a stage-only token for the first release.
+# mcp-connector-release environment holds a stage-only token for the first
+# release.
 on:
   push:
     tags: ["mcp-v*.*.*"]
@@ -68,7 +69,7 @@ jobs:
   stage:
     needs: build
     runs-on: ubuntu-latest
-    environment: connector-release
+    environment: mcp-connector-release
     permissions:
       id-token: write
     steps:
