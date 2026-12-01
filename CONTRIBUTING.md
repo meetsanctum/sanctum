@@ -182,13 +182,11 @@ Settings' prompt pins the connector's version (`agentConnector` in
 to `packages/mcp/package.json`. A new connector version bumps both together,
 is tagged and approved, and only then ships in a core.
 
-Release maintainers tag reviewed commits from `main` that contain
-`.github/workflows/mcp-connector.yml`. GitHub runs the workflow from the
-tagged commit. In GitHub, activate a tag ruleset for `mcp-v*` that restricts
-creation, updates and deletion, and allows only release maintainers to bypass
-those restrictions. The workflow requires a protected tag. Configure the
-`mcp-connector-release` environment to allow only `mcp-v*` tags and require
-approval from release maintainers.
+Release maintainers tag reviewed commits from `main`. In GitHub, activate a
+tag ruleset for `mcp-v*` that restricts creation, updates and deletion, and
+allows only release maintainers to bypass those restrictions. The workflow
+requires a protected tag. Configure the `mcp-connector-release` environment
+to allow only `mcp-v*` tags and require approval from release maintainers.
 
 npm trusts the staging job and attaches provenance. Configure
 `mcp-connector.yml` as the trusted publisher with environment
@@ -197,10 +195,6 @@ package to exist before setting up trust. For the first release, store a
 short-lived, stage-only npm token scoped to `@meetsanctum` in the environment's
 `NPM_TOKEN` secret. Leave Bypass 2FA off. Revoke the token and delete the
 secret once the trusted publisher is set.
-
-If an existing release tag still needs to stage through `connector.yml`,
-keep its existing trusted publisher entry until staging succeeds. npm matches
-the exact workflow filename.
 
 Before creating a release tag, confirm that GitHub has the workflow's
 `mcp-connector-release` environment. For the first release, check that it has
