@@ -391,7 +391,7 @@ function HomePageWithDevices({
               problems={shownStatus?.problems ?? []}
               notSetUp={shownStatus?.notSetUp}
               apps={installed}
-              openAttention={settings.openOverview}
+              openAttention={settings.openSettings}
               openStatus={() => opener(settingsApp.id)(systemSettingsPage)}
               openMaintenance={() =>
                 opener(settingsApp.id)(maintenanceSettingsPage)

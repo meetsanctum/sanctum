@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { AvailableApp, HardwareOffer } from "@meetsanctum/app-sdk";
 import { act } from "react";
-import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
 
 import {
   backTo,
@@ -14,7 +14,7 @@ import {
   pushLive,
   refresh,
 } from "./home-shell-harness";
-import { light, maya } from "./settings-devices-fixtures";
+import { light } from "./settings-devices-fixtures";
 import { piStatus } from "./system-status-fixtures";
 
 beforeAll(() => import("../src/settings"));
@@ -55,22 +55,14 @@ describe("Settings' pages", () => {
     expect(pageTitle()).toBe("Settings");
   });
 
-  it("open again where Settings was left, until it is left on its first page", async () => {
-    await openFromOverview("Settings");
-    await openArea("Devices");
-    await goHome();
-    await openFromOverview("Settings");
-    expect(pageTitle()).toBe("Devices");
-
-    await act(async () => backTo("Settings")!.click());
-    await goHome();
-    await openFromOverview("Settings");
-    expect(pageTitle()).toBe("Settings");
-  });
-
-  it("open again on a category's page of Devices, with Back to Devices", async () => {
+  it("open on Settings' first page each time, from Apps or a pin, wherever it was left", async () => {
     homeData.devices = [light("lamp", "Lamp")];
+    homeData.pins = ["sanctum.settings"];
     await refresh();
+    const pin = () =>
+      container.querySelector<HTMLButtonElement>(
+        'aside ul[aria-label="Pinned apps"] button[aria-label="Settings"]',
+      )!;
     await openFromOverview("Settings");
     await openArea("Devices");
     await act(async () =>
@@ -84,9 +76,13 @@ describe("Settings' pages", () => {
     await goHome();
 
     await openFromOverview("Settings");
-    expect(pageTitle()).toBe("Lights");
-    await act(async () => backTo("Devices")!.click());
-    expect(pageTitle()).toBe("Devices");
+    expect(pageTitle()).toBe("Settings");
+    expect(backTo("Settings")).toBeNull();
+
+    await openArea("Devices");
+    await goHome();
+    await act(async () => pin().click());
+    expect(pageTitle()).toBe("Settings");
   });
 
   it("focuses Add devices when the last category disappears and keeps focus there on a live addition", async () => {
@@ -119,60 +115,6 @@ describe("Settings' pages", () => {
     expect(document.activeElement).toBe(add);
   });
 
-  it("reopens a new person's page without asking about sign-in again", async () => {
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        observe() {}
-        unobserve() {}
-      },
-    );
-    let people: (typeof maya)[] = [];
-    const usual = mockCoreJson.getMockImplementation()!;
-    mockCoreJson.mockImplementation(async (path, init) => {
-      switch (path) {
-        case "/api/people":
-          return people;
-        case "/api/people/add":
-          people = [maya];
-          return maya;
-        case "/api/auth/logins":
-        case "/api/auth/invites":
-        case "/api/auth/clients":
-        case "/api/auth/agents":
-          return [];
-        default:
-          return usual(path, init);
-      }
-    });
-    const dialog = () => document.querySelector('[role="dialog"]');
-    const button = (scope: ParentNode, label: string) =>
-      [...scope.querySelectorAll("button")].find(
-        (each) => each.textContent === label,
-      )!;
-
-    await openFromOverview("Settings");
-    await openArea("People");
-    await act(async () => button(container, "Add a person").click());
-    const name = dialog()!.querySelector("input")!;
-    const value = Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      "value",
-    )!;
-    await act(async () => {
-      value.set!.call(name, maya.name);
-      name.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    await act(async () => button(dialog()!, "Add").click());
-    expect(dialog()?.textContent).toContain("Will Maya sign in?");
-    await act(async () => button(dialog()!, "Not now").click());
-    await goHome();
-
-    await openFromOverview("Settings");
-    expect(pageTitle()).toBe(maya.name);
-    expect(dialog()).toBeNull();
-  });
-
   it("opens Needs attention from Home even when Settings was left on another page", async () => {
     const lamp = light("lamp", "Lamp", {
       availability: "offline",
@@ -196,9 +138,13 @@ describe("Settings' pages", () => {
     expect(container.querySelector("#settings-attention")).not.toBeNull();
   });
 
-  it("reopens the remembered area from a Settings page opened outside Settings", async () => {
-    homeData.pins = ["sanctum.settings"];
+  it("open on the first page from a pin while an app's settings are on show", async () => {
+    homeData.pins = ["sanctum.settings", "sanctum.moods"];
     await refresh();
+    const pin = (name: string) =>
+      container.querySelector<HTMLButtonElement>(
+        `aside ul[aria-label="Pinned apps"] button[aria-label="${name}"]`,
+      )!;
     await openFromOverview("Settings");
     await openArea("Devices");
     await openFromOverview("Moods");
@@ -211,16 +157,22 @@ describe("Settings' pages", () => {
     );
     expect(pageTitle()).toBe("Moods Settings");
 
+    await act(async () => pin("Settings").click());
+    expect(pageTitle()).toBe("Settings");
+    expect(backTo("Settings")).toBeNull();
+
+    // An app opens on its own first page too, not on a page opened over it.
+    await openFromOverview("Moods");
     await act(async () =>
       container
         .querySelector<HTMLButtonElement>(
-          'aside ul[aria-label="Pinned apps"] button[aria-label="Settings"]',
+          '.top-bar button[aria-label="Moods settings"]',
         )!
         .click(),
     );
-
-    expect(pageTitle()).toBe("Devices");
-    expect(backTo("Settings")).not.toBeNull();
+    await goHome();
+    await act(async () => pin("Moods").click());
+    expect(pageTitle()).toBe("Moods");
   });
 
   it("starts each Settings page at the top of its scroll area", async () => {
