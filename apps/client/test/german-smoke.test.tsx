@@ -120,6 +120,7 @@ it("finds words left empty and values' leftovers", () => {
     '<button aria-label="Schließen"><svg></svg></button>',
     "<button></button>",
     '<input placeholder="">',
+    '<button aria-label="Helligkeit auf null setzen">Helligkeit auf null</button>',
     "<p>3 undefined</p>",
     '<span title="NaN %">Feuchtigkeit</span>',
   ].join("");

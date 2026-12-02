@@ -44,7 +44,7 @@ const named = [
 ].join(",");
 
 // What text never says, but a value or a missing entry put in it does.
-const leftovers = /\b(undefined|NaN|null)\b|\[object Object\]/;
+const leftovers = /\b(undefined|NaN)\b|\[object Object\]/;
 
 const describe = (element: Element) =>
   element.outerHTML.slice(0, 120).replace(/\s+/g, " ");
