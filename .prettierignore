@@ -13,3 +13,5 @@ pnpm-lock.yaml
 # @meetsanctum/ui-sdk api`.
 packages/ui-sdk/api.json
 .astro
+# The Contributor Covenant, kept as its authors wrote it.
+CODE_OF_CONDUCT.md
