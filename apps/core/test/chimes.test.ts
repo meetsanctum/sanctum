@@ -3,10 +3,11 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import { renderChimeWav } from "../sounds/wav.js";
 import { readChime, wavSound } from "../src/speech/chimes.js";
 
 // A smart speaker's chimes are Cuelume's press theme success and error cues,
-// level-matched by sounds/render.mjs from Cuelume 0.2.10:
+// made as loud as Piper's words by sounds/render.mjs from Cuelume 0.2.10:
 // rendering them again changes these files only with Cuelume or the script.
 
 const file = (chime: string) =>
@@ -14,50 +15,67 @@ const file = (chime: string) =>
 const sha256 = (bytes: Buffer) =>
   createHash("sha256").update(bytes).digest("hex");
 
+function expectChimeLevels({ rate, samples }: ReturnType<typeof wavSound>) {
+  const width = Math.round(rate * 0.3);
+  let loudest = 0;
+  for (let start = 0; start + width <= samples.length; start += 100) {
+    let sum = 0;
+    for (let i = start; i < start + width; i++) sum += samples[i]! ** 2;
+    loudest = Math.max(loudest, Math.sqrt(sum / width));
+  }
+  const peak = samples.reduce(
+    (most, sample) => Math.max(most, Math.abs(sample)),
+    0,
+  );
+  // Piper's replies measure -14 to -16 dBFS over their loudest 0.3 s.
+  expect(20 * Math.log10(loudest / 32_768)).toBeCloseTo(-15, 0);
+  expect(20 * Math.log10(peak / 32_768)).toBeLessThan(-2);
+}
+
 describe("smart speakers' chimes", () => {
   it("are Cuelume's press success and error cues as rendered", () => {
     expect(sha256(file("success"))).toBe(
-      "dbfd1d76f386525f414a419544181f7c9fa5537b5eee693ad458ccd16fec0763",
+      "04ee5eaad54db825a1706ca4ac70bd317429d3ef76e392c1b20e1f1d45ebca39",
     );
     expect(sha256(file("error"))).toBe(
-      "f2191c8553a72d87397f7a7e86ee1777135fe4ba3edaa33317addb06b0a11b11",
+      "8098b1eaafd52edf84e17ce5f8c58dec859732823edcced2af14d0773ea5c850",
     );
   });
 
   it.each([
-    ["success", 1.52, 4_700, 4_800],
-    ["error", 0.59, 5_400, 5_500],
-  ] as const)(
-    "reads %s as 22,050 Hz, 16-bit mono, louder than Cuelume's own level",
-    (chime, seconds, least, most) => {
-      const { rate, samples } = readChime(chime);
-      expect(rate).toBe(22_050);
-      expect(samples.length / rate).toBeCloseTo(seconds, 2);
-      const peak = samples.reduce(
-        (most, sample) => Math.max(most, Math.abs(sample)),
-        0,
-      );
-      // Cuelume's peaks were 3,651 and 2,589: success 30% louder, error
-      // 2.1 times, and both well clear of clipping.
-      expect(peak).toBeGreaterThan(least);
-      expect(peak).toBeLessThan(most);
+    ["success", 48_000, 1.52],
+    ["error", 22_050, 0.59],
+  ] as const)("reads %s as %i Hz, 16-bit mono", (chime, rate, seconds) => {
+    const sound = readChime(chime);
+    // The success chime plays on its own at the speaker's own rate; the
+    // error chime goes before words, at the rate Piper speaks at.
+    expect(sound.rate).toBe(rate);
+    expect(sound.samples.length / rate).toBeCloseTo(seconds, 2);
+  });
+
+  it.each(["success", "error"] as const)(
+    "plays %s as loud as Piper's words, short of clipping",
+    (chime) => {
+      expectChimeLevels(readChime(chime));
     },
   );
 
-  it("are about as loud as each other over their loudest 0.3 s", () => {
-    const loudest = (chime: "success" | "error") => {
-      const { rate, samples } = readChime(chime);
-      const width = Math.round(rate * 0.3);
-      let most = 0;
-      for (let start = 0; start + width <= samples.length; start += 100) {
-        let sum = 0;
-        for (let i = start; i < start + width; i++) sum += samples[i]! ** 2;
-        most = Math.max(most, Math.sqrt(sum / width));
-      }
-      return 20 * Math.log10(most);
-    };
-    expect(Math.abs(loudest("success") - loudest("error"))).toBeLessThan(0.5);
-  });
+  it.each([
+    ["success", 48_000],
+    ["error", 22_050],
+  ] as const)(
+    "renders %s as %i Hz, as loud as Piper's words, short of clipping",
+    (chime, rate) => {
+      // The second half is louder and determines the gain.
+      const sound = Float32Array.from({ length: rate }, (_, i) => {
+        const amplitude = i < rate / 2 ? 0.015 : 0.05;
+        return amplitude * Math.sin((2 * Math.PI * 440 * i) / rate);
+      });
+      const rendered = wavSound(renderChimeWav(chime, sound).wav);
+      expect(rendered.rate).toBe(rate);
+      expectChimeLevels(rendered);
+    },
+  );
 
   it("reads only 16-bit mono PCM", () => {
     const stereo = Buffer.from(file("error"));
