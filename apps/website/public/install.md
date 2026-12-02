@@ -115,8 +115,9 @@ If it stops, it says why in one sentence:
 
 ## 4. The Zigbee stick
 
-Ask the person to plug one stick into the host, now or after setting up the
-home. With several sticks plugged in, Sanctum waits until only the one to use
+Ask the person to plug one stick into the machine, now or after setting up
+the home. Once the home is set up, Sanctum offers to add the Zigbee app for
+it. With several sticks plugged in, Sanctum waits until only the one to use
 is left.
 
 ## 5. Build the Mac app
@@ -133,25 +134,19 @@ pnpm --version    # 10
 If Git, Node.js or pnpm is missing or too old, say which, and ask how the
 person wants it installed before installing anything.
 
-On the host, read the Git commit the running core was built from:
+Then, in a folder the person chooses:
 
 ```sh
-sudo docker inspect sanctum-core --format '{{index .Config.Labels "org.opencontainers.image.revision"}}'
-```
-
-Then, in a folder the person chooses on the Mac, replace `CORE_REVISION`
-with that commit:
-
-```sh
-git clone https://github.com/meetsanctum/sanctum.git &&
-cd sanctum &&
-git checkout --detach CORE_REVISION &&
-pnpm install &&
-pnpm --filter @meetsanctum/desktop package &&
+git clone https://github.com/meetsanctum/sanctum.git
+cd sanctum
+git checkout "$(git describe --tags --abbrev=0 --match 'v*' origin/main)"
+pnpm install
+pnpm --filter @meetsanctum/desktop package
 open apps/desktop/release
 ```
 
-The last line opens the folder with the disk image,
+The third line takes the code of the newest release, which matches a new
+install. The last opens the folder with the disk image,
 `Sanctum-<version>-arm64.dmg`. The person opens it and drags Sanctum into
 Applications.
 
@@ -162,17 +157,15 @@ The person does this in the app. Tell them what to expect:
 1. Open Sanctum. When macOS asks whether Sanctum may find devices on the
    local network, allow it: that is how the app finds the home.
 2. Under **Choose your home**, choose **New home**.
-3. Enter their username and password, and their name and colour. If the app
-   asks for the username and password first, choose **Continue** to enter
-   their name and colour. Then choose **Set up**.
-4. If Sanctum shows a recovery code, save it in a password manager or on
-   paper with **Print**. It lets them choose a new password if they forget
-   theirs. Then choose **Continue**.
+3. Enter their name, a colour, a username and a password, and choose **Set
+   up**.
+4. Save the recovery code Sanctum shows, in a password manager or on paper
+   with **Print**. It lets them choose a new password if they forget theirs.
+   Then choose **Continue**.
 5. The dashboard opens on **Set up your home**: set where the home is and add
-   rooms. If the **Add Zigbee?** dialog appears, choose **Add**, then return
-   to Home. Zigbee comes installed in Sanctum 0.1.0.
-6. Once Zigbee is running, choose **Add devices**. If there is a **Zigbee**
-   card, choose **Start**. Switch a new light on or reset it as its
+   rooms. When Sanctum offers to add the app for the stick, choose **Add**.
+   Once Zigbee runs, go back to Home, choose **Add devices**, then **Start** on the
+   **Zigbee** card, and switch a new light on or reset it as its
    instructions say.
 
 Remind them to set the home up soon after installing. Until someone has,
