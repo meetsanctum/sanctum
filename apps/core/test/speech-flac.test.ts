@@ -96,7 +96,10 @@ describe("createFlacEncoder", () => {
 
   it("names 48,000 Hz, the rate a smart speaker plays at", async () => {
     const samples = speechLike(48_000 + 321, 48_000);
-    const decoded = await decode(framesOf(samples, 48_000).frames);
+    const { header, frames } = framesOf(samples, 48_000);
+    // STREAMINFO stores the sample rate in the high 20 bits at byte 18.
+    expect(Buffer.from(header).readUIntBE(18, 3) >>> 4).toBe(48_000);
+    const decoded = await decode(frames);
     expect(decoded.errors).toEqual([]);
     expect(decoded.sampleRate).toBe(48_000);
     expect(toInt16(decoded.channelData[0]!)).toEqual(samples);

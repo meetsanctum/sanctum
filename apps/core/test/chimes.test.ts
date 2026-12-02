@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import { renderChimeWav } from "../sounds/wav.js";
 import { readChime, wavSound } from "../src/speech/chimes.js";
 
 // A smart speaker's chimes are Cuelume's press theme success and error cues,
@@ -13,6 +14,23 @@ const file = (chime: string) =>
   readFileSync(new URL(`../sounds/${chime}.wav`, import.meta.url));
 const sha256 = (bytes: Buffer) =>
   createHash("sha256").update(bytes).digest("hex");
+
+function expectChimeLevels({ rate, samples }: ReturnType<typeof wavSound>) {
+  const width = Math.round(rate * 0.3);
+  let loudest = 0;
+  for (let start = 0; start + width <= samples.length; start += 100) {
+    let sum = 0;
+    for (let i = start; i < start + width; i++) sum += samples[i]! ** 2;
+    loudest = Math.max(loudest, Math.sqrt(sum / width));
+  }
+  const peak = samples.reduce(
+    (most, sample) => Math.max(most, Math.abs(sample)),
+    0,
+  );
+  // Piper's replies measure -14 to -16 dBFS over their loudest 0.3 s.
+  expect(20 * Math.log10(loudest / 32_768)).toBeCloseTo(-15, 0);
+  expect(20 * Math.log10(peak / 32_768)).toBeLessThan(-2);
+}
 
 describe("smart speakers' chimes", () => {
   it("are Cuelume's press success and error cues as rendered", () => {
@@ -38,21 +56,24 @@ describe("smart speakers' chimes", () => {
   it.each(["success", "error"] as const)(
     "plays %s as loud as Piper's words, short of clipping",
     (chime) => {
-      const { rate, samples } = readChime(chime);
-      const width = Math.round(rate * 0.3);
-      let loudest = 0;
-      for (let start = 0; start + width <= samples.length; start += 100) {
-        let sum = 0;
-        for (let i = start; i < start + width; i++) sum += samples[i]! ** 2;
-        loudest = Math.max(loudest, Math.sqrt(sum / width));
-      }
-      const peak = samples.reduce(
-        (most, sample) => Math.max(most, Math.abs(sample)),
-        0,
-      );
-      // Piper's replies measure -14 to -16 dBFS over their loudest 0.3 s.
-      expect(20 * Math.log10(loudest / 32_768)).toBeCloseTo(-15, 0);
-      expect(20 * Math.log10(peak / 32_768)).toBeLessThan(-2);
+      expectChimeLevels(readChime(chime));
+    },
+  );
+
+  it.each([
+    ["success", 48_000],
+    ["error", 22_050],
+  ] as const)(
+    "renders %s as %i Hz, as loud as Piper's words, short of clipping",
+    (chime, rate) => {
+      // The second half is louder and determines the gain.
+      const sound = Float32Array.from({ length: rate }, (_, i) => {
+        const amplitude = i < rate / 2 ? 0.015 : 0.05;
+        return amplitude * Math.sin((2 * Math.PI * 440 * i) / rate);
+      });
+      const rendered = wavSound(renderChimeWav(chime, sound).wav);
+      expect(rendered.rate).toBe(rate);
+      expectChimeLevels(rendered);
     },
   );
 
