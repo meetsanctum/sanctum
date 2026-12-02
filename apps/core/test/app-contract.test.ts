@@ -66,6 +66,32 @@ describe("a check against a manifest's schema", () => {
     ]);
   });
 
+  it("says what kind of issue each is, with its limit, for clients to word", () => {
+    const strict = schemaCheck(
+      z.toJSONSchema(
+        z.strictObject({
+          minutes: z.number().int().min(1).max(90),
+          mode: z.enum(["on", "off"]),
+          at: z.string().regex(/^\d\d:\d\d$/),
+          name: z.string(),
+        }),
+        { io: "input" },
+      ),
+    );
+    const result = strict({ minutes: 120, mode: "dim", at: "7", odd: 1 });
+
+    expect(
+      !result.success &&
+        result.issues.map(({ path, issue, limit }) => ({ path, issue, limit })),
+    ).toEqual([
+      { path: ["name"], issue: "required", limit: undefined },
+      { path: ["odd"], issue: "unknown_field", limit: undefined },
+      { path: ["minutes"], issue: "too_big", limit: 90 },
+      { path: ["mode"], issue: "choice", limit: undefined },
+      { path: ["at"], issue: "format", limit: undefined },
+    ]);
+  });
+
   it("fills defaults inside the matching union branch without changing other branches", () => {
     const schema = z.toJSONSchema(
       z.object({

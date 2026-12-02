@@ -24,6 +24,7 @@ import { possessive } from "../frames/use-frame";
 import { pieceOf, problemOf, runProblemOf, type Automations } from "./data";
 import { byHand } from "./list";
 import { MiniAvatar, PieceIcon, Sentence, Status } from "./parts";
+import { problemText } from "./problem-words";
 import { momentWords, runWords } from "./when";
 import { nodeParts, plain, type Names, type Part } from "./words";
 
@@ -222,7 +223,7 @@ export function AutomationPage(props: {
           title="It can't run until it's changed"
           detail={`${
             workflow.problems.length === 1
-              ? workflow.problems[0]!.message
+              ? `${problemText(workflow.problems[0]!, props.names)}.`
               : `${workflow.problems.length} cards need changing.`
           } ${keptBy ? `Change it in ${keptBy}.` : "Edit it to fix it."}`}
         />
@@ -295,16 +296,16 @@ export function AutomationPage(props: {
                           />
                           {workflow.problems
                             .filter((each) => each.node === node.id)
-                            .map((each) => (
+                            .map((each, index) => (
                               <span
-                                key={each.message}
+                                key={index}
                                 className="flex items-center gap-1.5 text-[13px] leading-[18px] font-medium"
                               >
                                 <CircleAlert
                                   aria-hidden="true"
                                   className="size-3.5 shrink-0"
                                 />
-                                {each.message}
+                                {problemText(each, props.names)}
                               </span>
                             ))}
                         </span>

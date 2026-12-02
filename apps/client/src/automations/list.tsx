@@ -312,7 +312,7 @@ function AutomationRow(props: {
               <CircleAlert aria-hidden="true" className="size-3.5 shrink-0" />
               <span className="truncate">
                 {problem
-                  ? `Can't run: ${problem.message.charAt(0).toLowerCase()}${problem.message.slice(1)}`
+                  ? "Can't run until it's changed"
                   : blockedLine(blocked!)}
               </span>
             </span>

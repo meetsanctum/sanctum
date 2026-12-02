@@ -24,6 +24,7 @@ import {
   widgetEntityType,
   type AppDefinition,
   type AiOfferInfo,
+  type ConfigIssue,
   type AssistantOffer,
   type DeviceActionActivity,
   type Localized,
@@ -71,7 +72,16 @@ function englishOf(schema: object) {
   return english;
 }
 
-export type Issue = { path: (string | number)[]; message: string };
+// Why a value did not pass: where, in English words for the log, and as a
+// code with its limit, which clients word (WorkflowProblem). `rule` is the
+// code a rule of the core's own carries in its params.
+export type Issue = {
+  path: (string | number)[];
+  message: string;
+  issue: ConfigIssue;
+  limit?: number;
+  rule?: string;
+};
 export type Checked =
   | { success: true; data: unknown }
   // `broken`: the schema failed, so this says nothing about the value.
@@ -98,14 +108,122 @@ export function schemaAt(root: object, pointer: string): unknown {
 
 const failed = (message: string): Checked => ({
   success: false,
-  issues: [{ path: [], message }],
+  issues: [{ path: [], message, issue: "invalid" }],
 });
+
+const finite = (value: unknown) =>
+  typeof value === "number" && Number.isFinite(value) ? value : undefined;
+
+// What Ajv's keyword says, as an issue's code and limit.
+function ajvIssue(
+  keyword: string,
+  params: Record<string, unknown>,
+): Pick<Issue, "issue" | "limit"> {
+  switch (keyword) {
+    case "required":
+      return { issue: "required" };
+    case "type":
+      return { issue: "type" };
+    case "minimum":
+    case "exclusiveMinimum":
+    case "minLength":
+    case "minItems":
+    case "minProperties":
+      return { issue: "too_small", limit: finite(params.limit) };
+    case "maximum":
+    case "exclusiveMaximum":
+    case "maxLength":
+    case "maxItems":
+    case "maxProperties":
+      return { issue: "too_big", limit: finite(params.limit) };
+    case "enum":
+    case "const":
+      return { issue: "choice" };
+    case "pattern":
+    case "format":
+      return { issue: "format" };
+    case "additionalProperties":
+    case "unevaluatedProperties":
+      return { issue: "unknown_field" };
+    default:
+      return { issue: "invalid" };
+  }
+}
+
+const valueAt = (value: unknown, path: readonly PropertyKey[]) =>
+  path.reduce<unknown>(
+    (at, key) =>
+      typeof at === "object" && at !== null && Object.hasOwn(at, key)
+        ? (at as Record<PropertyKey, unknown>)[key]
+        : undefined,
+    value,
+  );
+
+/**
+ * A zod schema's issues for the value it checked, with their codes: a field
+ * left out is required, not of the wrong type, and a rule of the core's own
+ * says its code in its params.
+ */
+export function zodIssues(
+  issues: readonly z.core.$ZodIssue[],
+  value: unknown,
+): Issue[] {
+  return issues.map((each) => {
+    const path = each.path.map((part) =>
+      typeof part === "number" ? part : String(part),
+    );
+    const base = { path, message: each.message };
+    switch (each.code) {
+      case "invalid_type":
+        return {
+          ...base,
+          issue: valueAt(value, path) === undefined ? "required" : "type",
+        };
+      case "too_small":
+        return {
+          ...base,
+          issue: "too_small",
+          limit: finite(Number(each.minimum)),
+        };
+      case "too_big":
+        return {
+          ...base,
+          issue: "too_big",
+          limit: finite(Number(each.maximum)),
+        };
+      case "invalid_value":
+        return { ...base, issue: "choice" };
+      case "invalid_format":
+        return { ...base, issue: "format" };
+      case "unrecognized_keys":
+        return {
+          ...base,
+          path: each.keys[0] === undefined ? path : [...path, each.keys[0]],
+          issue: "unknown_field",
+        };
+      case "custom": {
+        const rule = (each.params as { code?: unknown } | undefined)?.code;
+        return {
+          ...base,
+          issue: "invalid",
+          ...(typeof rule === "string" ? { rule } : {}),
+        };
+      }
+      default:
+        return { ...base, issue: "invalid" };
+    }
+  });
+}
 
 function issuesOf(errors: NonNullable<ValidateFunction["errors"]>): Issue[] {
   const byPath = new Map<string, Issue>();
   for (const { instancePath, keyword, params, message } of errors) {
     const missing =
-      keyword === "required" ? [String(params.missingProperty)] : [];
+      keyword === "required"
+        ? [String(params.missingProperty)]
+        : keyword === "additionalProperties"
+          ? [String(params.additionalProperty)]
+          : [];
     const path = [
       ...instancePath
         .split("/")
@@ -117,7 +235,11 @@ function issuesOf(errors: NonNullable<ValidateFunction["errors"]>): Issue[] {
     // A union's options each say why they refuse: the first says enough.
     const key = JSON.stringify(path);
     if (!byPath.has(key)) {
-      byPath.set(key, { path, message: message ?? "It does not fit" });
+      byPath.set(key, {
+        path,
+        message: message ?? "It does not fit",
+        ...ajvIssue(keyword, params as Record<string, unknown>),
+      });
     }
   }
   return [...byPath.values()];
@@ -290,15 +412,7 @@ function zodCheck(schema: z.ZodType): SchemaCheck {
     const parsed = schema.safeParse(value);
     return parsed.success
       ? { success: true, data: parsed.data }
-      : {
-          success: false,
-          issues: parsed.error.issues.map(({ path, message }) => ({
-            path: path.map((part) =>
-              typeof part === "number" ? part : String(part),
-            ),
-            message,
-          })),
-        };
+      : { success: false, issues: zodIssues(parsed.error.issues, value) };
   };
 }
 

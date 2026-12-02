@@ -144,7 +144,9 @@ describe("a workflow that names a room", () => {
       {
         node: "visit",
         field: "room",
-        message: "There is no room missing-room",
+        code: "named_missing",
+        kind: "room",
+        id: "missing-room",
       },
     ]);
 
@@ -162,7 +164,8 @@ describe("a workflow that names a room", () => {
       {
         node: "visit",
         field: "room",
-        message: "The room it names was removed",
+        code: "named_removed",
+        kind: "room",
       },
     ]);
     expect((await runByHand(core, token, id)).json()).toMatchObject({
@@ -199,14 +202,15 @@ describe("a workflow that names a room", () => {
       {
         node: "off",
         field: "place.id",
-        message: "The room it names was removed",
+        code: "named_removed",
+        kind: "room",
       },
     ]);
     expect(await problemsOf(kitchenOff.id)).toEqual([]);
     expect((await runByHand(core, token, studyOff.id)).json()).toMatchObject({
       status: "skipped",
       reason: "broken",
-      error: "The room it names was removed",
+      error: 'named_removed at off.place.id {"kind":"room"}',
     });
     const [run] = await runsOf(core, token, studyOff.id);
     expect(run!.steps).toEqual([]);
@@ -236,7 +240,9 @@ describe("a workflow that names a room", () => {
         {
           node: "off",
           field: "place.id",
-          message: `There is no room ${study}`,
+          code: "named_missing",
+          kind: "room",
+          id: study,
         },
       ],
     });
@@ -276,7 +282,8 @@ describe("a workflow that names a zone or a device", () => {
     const zoneGone = {
       node: "clean",
       field: "place.id",
-      message: "The zone it names was removed",
+      code: "named_removed",
+      kind: "zone",
     };
     expect(await problemsOf(id)).toEqual([zoneGone]);
     expect((await remove("/api/devices/remove", lamp)).statusCode).toBe(200);
@@ -284,14 +291,16 @@ describe("a workflow that names a zone or a device", () => {
       {
         node: "t",
         field: "device",
-        message: "The device it names was removed",
+        code: "named_removed",
+        kind: "device",
       },
       zoneGone,
     ]);
-    // A run says why it was skipped in words.
+    // A run says why it was skipped, by the problems' codes.
     expect((await runByHand(core, token, id)).json()).toMatchObject({
       reason: "broken",
-      error: "The device it names was removed. The zone it names was removed",
+      error:
+        'named_removed at t.device {"kind":"device"}; named_removed at clean.place.id {"kind":"zone"}',
     });
   });
 
@@ -334,9 +343,27 @@ describe("a workflow that names a zone or a device", () => {
 
     expect(refused.statusCode).toBe(400);
     expect(refused.json().problems).toEqual([
-      { node: "attic", field: "place.id", message: "There is no room attic" },
-      { node: "loft", field: "place.id", message: "There is no zone loft" },
-      { node: "nope", field: "device", message: "There is no device nope" },
+      {
+        node: "attic",
+        field: "place.id",
+        code: "named_missing",
+        kind: "room",
+        id: "attic",
+      },
+      {
+        node: "loft",
+        field: "place.id",
+        code: "named_missing",
+        kind: "zone",
+        id: "loft",
+      },
+      {
+        node: "nope",
+        field: "device",
+        code: "named_missing",
+        kind: "device",
+        id: "nope",
+      },
     ]);
   });
 });

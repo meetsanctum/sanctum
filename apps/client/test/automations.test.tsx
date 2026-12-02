@@ -209,7 +209,8 @@ describe("an automation's page", () => {
           {
             node: "s",
             field: "place.id",
-            message: "The room it names was removed",
+            code: "named_removed",
+            kind: "room",
           },
         ],
       },
@@ -234,7 +235,9 @@ describe("an automation's page", () => {
         />,
       ),
     );
-    expect(container.textContent).toContain("Change it in Moods.");
+    expect(container.textContent).toContain(
+      "The room it names was removed. Change it in Moods.",
+    );
     expect(container.textContent).not.toContain("Edit it to fix it.");
   });
 

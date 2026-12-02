@@ -8,6 +8,7 @@ import { list } from "@meetsanctum/app-sdk/words";
 
 import { looksRunning, pausedFor } from "../app-state";
 import { productName } from "../brand";
+import { problemText } from "./problem-words";
 
 // An app that keeps an automation from running: the app that keeps it, or
 // one whose pieces it uses, while that app isn't running, the app that keeps
@@ -30,7 +31,7 @@ export type Blocked =
       kind: "suspended";
       /** The permissions it lacks, in Sanctum's words. */
       lacks: string[];
-      /** The core's own words, for what no permission would cover. */
+      /** Why, for what no permission would cover. */
       message: string;
     };
 
@@ -89,11 +90,16 @@ export function blockedBy(
     lacks: [
       ...new Set(
         workflow.suspended.flatMap((each) =>
-          each.permission ? [permissionWords(each.permission).title] : [],
+          each.code === "not_held"
+            ? [permissionWords(each.permission).title]
+            : [],
         ),
       ),
     ],
-    message: first.message,
+    message: problemText(first, {
+      app: (id) => apps.find((app) => app.id === id)?.name,
+      device: () => undefined,
+    }),
   };
 }
 
@@ -121,7 +127,7 @@ export function blockedLine(blocked: Blocked) {
     case "suspended":
       return blocked.lacks.length > 0
         ? `Can't run without ${quoted(blocked.lacks)}`
-        : `Can't run: ${blocked.message.charAt(0).toLowerCase()}${blocked.message.slice(1)}`;
+        : `Can't run until ${blocked.app.name} changes it`;
   }
 }
 

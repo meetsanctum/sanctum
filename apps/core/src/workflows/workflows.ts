@@ -29,7 +29,7 @@ import { createWorkflowsForApps } from "./for-apps.js";
 import { sameValue } from "./graph.js";
 import { createJobs, type JobRow, type SunDays } from "./jobs.js";
 import { createKeptGrants } from "./kept-grants.js";
-import { createPieces } from "./pieces.js";
+import { createPieces, problemsReason } from "./pieces.js";
 import type { newWorkflow, workflowChanges, workflowRef } from "./requests.js";
 import { createRuns } from "./runs.js";
 import { workflows, workflowsOffForApps } from "./schema.js";
@@ -144,11 +144,16 @@ export function createWorkflows(
       if (!workflow.app) return null;
       const holding = holdingOf(workflow);
       if (!holding || !host.isRunning(workflow.app)) {
-        const message = `${workflow.app} is not running`;
+        const problem: WorkflowProblem = {
+          node: null,
+          field: null,
+          code: "app_not_running",
+          app: workflow.app,
+        };
         return {
           view: { kinds: new Set<never>() },
-          refusal: () => message,
-          problems: () => [{ node: null, field: null, message }],
+          refusal: () => problem,
+          problems: () => [problem],
         };
       }
       return {
@@ -487,7 +492,8 @@ export function createWorkflows(
           {
             node: null,
             field: null,
-            message: `The app ${workflow.app} is ${host.has(workflow.app) ? "paused" : "not installed"}`,
+            code: host.has(workflow.app) ? "app_paused" : "app_missing",
+            app: workflow.app,
           },
         ]);
       }
@@ -541,14 +547,14 @@ export function createWorkflows(
         const refused = keptGrants.problems(holding, graph);
         if (refused.length > 0) {
           throw new Error(
-            `${app}'s workflow ${key} goes beyond what it holds: ${refused.map((problem) => problem.message).join("; ")}`,
+            `${app}'s workflow ${key} goes beyond what it holds: ${problemsReason(refused)}`,
           );
         }
         const view = keptGrants.view(holding);
         const { problems } = pieces.check(graph, { saving: true, view });
         if (problems.length > 0) {
           throw new Error(
-            `${app}'s workflow ${key} is not whole: ${problems.map((problem) => problem.message).join("; ")}`,
+            `${app}'s workflow ${key} is not whole: ${problemsReason(problems)}`,
           );
         }
         const by = { actor: `app:${app}` };

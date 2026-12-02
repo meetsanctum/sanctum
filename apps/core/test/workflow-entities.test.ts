@@ -362,7 +362,8 @@ describe("saving an entity piece", () => {
         {
           node: "t",
           field: "type",
-          message: "There is no entity type nope.thing",
+          code: "entity_type_missing",
+          type: "nope.thing",
         },
       ],
     });
@@ -398,9 +399,7 @@ describe("saving an entity piece", () => {
     expect(
       (await saved(core, token, { app: "test.sky", type: "sky.reading" }))
         .problems,
-    ).toEqual([
-      { node: "t", field: null, message: "An app and a key go together" },
-    ]);
+    ).toEqual([{ node: "t", field: null, code: "app_and_key" }]);
 
     const condition = await post(
       core,
@@ -428,7 +427,7 @@ describe("saving an entity piece", () => {
       { token },
     );
     expect(condition.json().problems).toEqual([
-      { node: "c", field: null, message: "Name an entity or a type" },
+      { node: "c", field: null, code: "entity_or_type" },
     ]);
   });
 });
@@ -444,7 +443,8 @@ describe("an entity that's gone", () => {
 
   const removed = {
     field: "key",
-    message: "The reading it names was removed",
+    code: "named_removed",
+    kind: "entity",
   };
 
   it("keeps a condition naming it from running, and says so, until it's back", async () => {
@@ -477,7 +477,7 @@ describe("an entity that's gone", () => {
     expect((await runByHand(core, token, id)).json()).toMatchObject({
       status: "skipped",
       reason: "broken",
-      error: removed.message,
+      error: 'named_removed at check.key {"kind":"entity"}',
     });
 
     await skyIs(core, token, { key: "garden", cloudy: true });
@@ -545,7 +545,7 @@ describe("an entity that's gone", () => {
     },
   );
 
-  it("calls it what its type is called, or an item once nothing brings that", async () => {
+  it("says it was removed once nothing brings its type either", async () => {
     const { core, token } = await home();
     await skyIs(core, token, { key: "garden", cloudy: true });
     const { id } = await addWorkflow(core, token, {
@@ -558,7 +558,8 @@ describe("an entity that's gone", () => {
       {
         node: "t",
         field: "key",
-        message: "The item it names was removed",
+        code: "named_removed",
+        kind: "entity",
       },
     ]);
   });
@@ -631,7 +632,8 @@ describe("an entity that's gone", () => {
         {
           node: "chart",
           field: "reading",
-          message: "The reading it names was removed",
+          code: "named_removed",
+          kind: "entity",
         },
       ]);
       expect((await runByHand(core, token, id)).json()).toMatchObject({

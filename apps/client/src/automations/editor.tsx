@@ -59,6 +59,7 @@ import { pieceOf, problemOf, type Automations } from "./data";
 import { FieldControl, type Home } from "./fields";
 import { autoName, graphOf, isSimple, needsValue } from "./graph";
 import { PieceIcon, Sentence } from "./parts";
+import { problemText } from "./problem-words";
 import {
   capitalize,
   fieldKind,
@@ -655,13 +656,13 @@ function NodeCard(props: {
               : undefined
           }
         />
-        {props.problems.map((problem) => (
+        {props.problems.map((problem, index) => (
           <span
-            key={problem.message}
+            key={index}
             className="flex items-center gap-1.5 text-[13px] leading-[18px] font-medium"
           >
             <CircleAlert aria-hidden="true" className="size-3.5 shrink-0" />
-            {problem.message}
+            {problemText(problem, props.names)}
           </span>
         ))}
       </span>

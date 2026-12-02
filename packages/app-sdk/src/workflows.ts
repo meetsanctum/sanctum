@@ -381,20 +381,89 @@ export const stepStatuses = [
 export type StepStatus = (typeof stepStatuses)[number];
 
 /**
- * Why a workflow cannot run, tied to the node and the field of its config
+ * Why a value in a node's config doesn't fit its piece's schema: missing, of
+ * the wrong type, below or above its limit (a number's value, a text's
+ * length or a list's count), not one of its choices, not in its format, a
+ * field the piece doesn't take, or anything else.
+ */
+export const configIssues = [
+  "required",
+  "type",
+  "too_small",
+  "too_big",
+  "choice",
+  "format",
+  "unknown_field",
+  "invalid",
+] as const;
+export type ConfigIssue = (typeof configIssues)[number];
+
+/** What a config's field names, by the field's marker or an entity's type. */
+export type NamedThing = NamedKind | "entity";
+
+/**
+ * Why a workflow cannot run, as a code with its values, which clients word
+ * in their language. Each is tied to the node and the field of its config
  * it is about when there is one, so the editor can mark that value.
  */
 export type WorkflowProblem = {
   node: string | null;
   /** The field's path in the node's config, such as place.id. */
   field: string | null;
-  message: string;
-  /**
-   * The permission it lacks, for what the grants of the app that keeps the
-   * workflow don't cover, where one would cover it.
-   */
-  permission?: string;
-};
+} & (
+  | // Two nodes share an id.
+    { code: "duplicate_node" }
+    // An edge leads to an id no node has.
+  | { code: "edge_to_nothing"; end: string }
+  // The app a node's piece comes from isn't installed.
+  | { code: "app_missing"; app: string }
+  // Its app, or the core when `app` is null, has no such piece.
+  | {
+      code: "piece_missing";
+      app: string | null;
+      kind: PieceKind;
+      piece: string;
+    }
+  // A value doesn't fit the piece's schema; `limit` for too_small and too_big.
+  | { code: "config"; issue: ConfigIssue; limit?: number }
+  // The piece's schema itself failed, so the value couldn't be checked.
+  | { code: "schema_failed" }
+  // What it names never was, by its id: a workflow being saved.
+  | { code: "named_missing"; kind: NamedThing; id: string }
+  // What it names was removed since.
+  | { code: "named_removed"; kind: NamedThing }
+  // A device step names a device, or a part of one, that isn't there.
+  | { code: "capability_missing"; device: string; capability: string }
+  // A device step's command doesn't fit its part's kind.
+  | { code: "command_unfit"; capabilityKind: string }
+  // The device can't do the command by the features it registered.
+  | { code: "device_cannot"; device: string }
+  // A press trigger's remote isn't there, or has no such button.
+  | { code: "button_missing"; device: string; capability?: string }
+  | { code: "button_action_missing"; device: string; action: string }
+  // An entity piece's type is no standard type and no app brings it.
+  | { code: "entity_type_missing"; type: string }
+  // The graph as a whole.
+  | { code: "no_trigger" }
+  | { code: "no_step" }
+  | { code: "no_path" }
+  // The core's own pieces' rules.
+  | { code: "hold_needs_state" }
+  | { code: "times_must_differ" }
+  | { code: "entity_or_type" }
+  | { code: "app_and_key" }
+  // The app that keeps it lacks a permission its grants would need.
+  | { code: "not_held"; app: string; permission: string }
+  // What an app's own workflow must say for its grants to cover it.
+  | { code: "must_name_capability"; app: string }
+  | { code: "must_name_device"; app: string }
+  | { code: "capability_not_on_device"; app: string }
+  | { code: "entity_not_own"; app: string }
+  // The app that keeps it isn't running, is paused, or is gone.
+  | { code: "app_not_running"; app: string }
+  | { code: "app_paused"; app: string }
+);
+export type WorkflowProblemCode = WorkflowProblem["code"];
 
 /** A workflow as clients see it (GET /api/workflows). */
 export type WorkflowInfo = {

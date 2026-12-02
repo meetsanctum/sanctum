@@ -51,13 +51,14 @@ describe("saving a workflow", () => {
       return response.json();
     };
 
-    const whole = (message: string) => ({ node: null, field: null, message });
+    const whole = <T extends object>(problem: T) => ({
+      node: null,
+      field: null,
+      ...problem,
+    });
     expect(await refused({ version: 1, nodes: [], edges: [] })).toEqual({
       error: "invalid_workflow",
-      problems: [
-        whole("A workflow needs a trigger"),
-        whole("A workflow needs a step"),
-      ],
+      problems: [whole({ code: "no_trigger" }), whole({ code: "no_step" })],
     });
     expect(
       (
@@ -75,7 +76,8 @@ describe("saving a workflow", () => {
       {
         node: "s",
         field: null,
-        message: "The app test.nope is not installed, for nope.do",
+        code: "app_missing",
+        app: "test.nope",
       },
     ]);
     expect(
@@ -84,9 +86,7 @@ describe("saving a workflow", () => {
           steps(trigger("t", "time", { time: "7am" }), noteStep("note")),
         )
       ).problems,
-    ).toEqual([
-      { node: "t", field: "time", message: "Use a time such as 07:30" },
-    ]);
+    ).toEqual([{ node: "t", field: "time", code: "config", issue: "format" }]);
     expect(
       (
         await refused(
@@ -102,7 +102,8 @@ describe("saving a workflow", () => {
       {
         node: "s",
         field: "command.on",
-        message: expect.stringMatching(/^The command does not fit a light: /),
+        code: "command_unfit",
+        capabilityKind: "light",
       },
     ]);
     expect(
@@ -113,8 +114,8 @@ describe("saving a workflow", () => {
         })
       ).problems,
     ).toEqual([
-      whole("An edge leads to elsewhere, which is not a node"),
-      whole("No trigger leads to a step"),
+      whole({ code: "edge_to_nothing", end: "elsewhere" }),
+      whole({ code: "no_path" }),
     ]);
     // Not a graph at all.
     const malformed = await post(

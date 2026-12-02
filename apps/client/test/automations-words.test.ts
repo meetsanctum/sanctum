@@ -535,7 +535,7 @@ describe("Automations' statuses", () => {
     expect(
       listStatus(
         clock,
-        { ...base, problems: [{ node: "n", field: null, message: "Gone" }] },
+        { ...base, problems: [{ node: "n", field: null, code: "no_step" }] },
         { now },
       ),
     ).toBeNull();

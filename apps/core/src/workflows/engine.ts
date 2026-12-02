@@ -30,7 +30,7 @@ import {
 } from "./core-pieces.js";
 import { executionPlan, statePasses } from "./graph.js";
 import { comparedState, nothingToDo } from "./media.js";
-import { problemsReason, type Pieces } from "./pieces.js";
+import { problemsReason, problemText, type Pieces } from "./pieces.js";
 import type { Runs } from "./runs.js";
 import type { RunTrigger, workflows } from "./schema.js";
 import { withinTimes } from "./time.js";
@@ -80,7 +80,7 @@ const stopped = new Error("cancelled");
 // why its grants refuse a node, and what they keep the whole from doing.
 type Acting = {
   view: View;
-  refusal: (node: WorkflowNode) => string | undefined;
+  refusal: (node: WorkflowNode) => WorkflowProblem | undefined;
   problems: () => WorkflowProblem[];
 };
 
@@ -142,7 +142,7 @@ export function createEngine(options: {
     const acting = options.actingAs?.(workflow);
     const refused = acting?.refusal(node);
     if (refused) {
-      throw new Error(refused);
+      throw new Error(problemText(refused));
     }
     return acting?.view ?? {};
   }
