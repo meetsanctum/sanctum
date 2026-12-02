@@ -158,8 +158,8 @@ describe("the lights pieces", () => {
       expect(response.statusCode).toBe(400);
       expect(response.body).toContain(
         kind === "step"
-          ? "There is no room attic"
-          : "There is no zone upstairs",
+          ? '"code":"named_missing","kind":"room","id":"attic"'
+          : '"code":"named_missing","kind":"zone","id":"upstairs"',
       );
     }
 
@@ -185,7 +185,7 @@ describe("the lights pieces", () => {
     expect(run).toMatchObject({
       status: "skipped",
       reason: "broken",
-      error: "The room it names was removed",
+      error: 'named_removed at hall-on.place.id {"kind":"room"}',
     });
     expect(radio.received).toEqual([]);
   });

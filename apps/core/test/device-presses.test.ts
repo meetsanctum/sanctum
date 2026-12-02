@@ -253,17 +253,17 @@ describe("the press trigger", () => {
   it("cannot be saved for a device with no button or an action it does not declare", async () => {
     const { core, maya, lamp, office } = await remotesHome();
 
-    for (const [config, field, message] of [
-      [{ device: lamp }, "device", `There is no device ${lamp} with a button`],
+    for (const [config, field, problem] of [
+      [{ device: lamp }, "device", { code: "button_missing", device: lamp }],
       [
         { device: office, action: "triple" },
         "action",
-        "Button has no action triple",
+        { code: "button_action_missing", device: office, action: "triple" },
       ],
       [
         { device: office, capability: "power" },
         "capability",
-        `There is no device ${office} with a button power`,
+        { code: "button_missing", device: office, capability: "power" },
       ],
     ] as const) {
       const response = await post(
@@ -277,7 +277,7 @@ describe("the press trigger", () => {
       );
       expect(response.json()).toEqual({
         error: "invalid_workflow",
-        problems: [{ node: "pressed", field, message }],
+        problems: [{ node: "pressed", field, ...problem }],
       });
     }
   });
@@ -299,7 +299,8 @@ describe("the press trigger", () => {
         {
           node: "pressed",
           field: "device",
-          message: "The device it names was removed",
+          code: "named_removed",
+          kind: "device",
         },
       ],
     });

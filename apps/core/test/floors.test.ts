@@ -339,7 +339,7 @@ describe("removing a floor", () => {
     expect((await runsOf(core, token, id))[0]).toMatchObject({
       status: "skipped",
       reason: "broken",
-      error: "The floor it names was removed",
+      error: expect.stringMatching(/^named_removed at .* \{"kind":"floor"\}$/),
     });
     expect(radio.received).toEqual([]);
   });

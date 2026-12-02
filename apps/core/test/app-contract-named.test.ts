@@ -149,7 +149,9 @@ describe("references declared in a manifest", () => {
     expect(refused.json().problems).toContainEqual({
       node: "visit",
       field: "rooms.missing",
-      message: "There is no room missing",
+      code: "named_missing",
+      kind: "room",
+      id: "missing",
     });
 
     const room = (
