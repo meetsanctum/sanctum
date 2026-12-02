@@ -329,3 +329,17 @@ it("tries a service that isn't listening yet less often each time", async () => 
     "Speech couldn't load its en voice: connect ECONNREFUSED",
   );
 });
+
+it("loads the voice Sanctum speaks in again after words in another language", async () => {
+  const { speech, texts, voices } = setup();
+  speech.start();
+  await vi.waitFor(() => expect(texts()).toEqual([warmup]));
+  const text = "Das Licht ist an.";
+  await speech.reply({ device: "a", language: "de", text });
+  await vi.waitFor(() => expect(texts()).toEqual([warmup, text, warmup]));
+  expect(voices()).toEqual([
+    languages.en.voice,
+    languages.de.voice,
+    languages.en.voice,
+  ]);
+});

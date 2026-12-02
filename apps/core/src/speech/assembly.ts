@@ -50,6 +50,7 @@ export function assembleSpeakerAudio(
   // The language Sanctum hears and speaks in now: the home's speech
   // language, or until recognition has learned it, the one before.
   const speaks = () => learning?.hearsIn() ?? language();
+  let spokenLanguage: SpeechLanguage | null = null;
   // The Assistant's, while it answers requests.
   const assistant = () =>
     apps().answersRequests() ? apps().manifest(assistantAppId) : undefined;
@@ -88,7 +89,10 @@ export function assembleSpeakerAudio(
           onWanted: () => speech.speech?.hearingChanged(),
           onHearing: (hearing) => {
             options.onHearing?.(hearing);
-            // Recognition may have moved to another language: speech too.
+            // Recognition moved to another language: speech follows it.
+            const now = speaks();
+            if (now === spokenLanguage) return;
+            spokenLanguage = now;
             speech.speech?.languageChanged();
           },
           speakersListen: () => devices.list().some(hasListeningPart),

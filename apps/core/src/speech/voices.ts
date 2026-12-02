@@ -215,6 +215,9 @@ export function createVoices(options: {
       if (warmup.loadedLanguage === language) return;
       warmup.loadedLanguage = language;
       if (options.language() === language) requestKeptPhrases(warmup);
+      // Another language's words unloaded the voice Sanctum speaks in:
+      // load it again before the next reply needs it.
+      else warmInBackground(warmup);
     };
     let asked = 0;
     return {
