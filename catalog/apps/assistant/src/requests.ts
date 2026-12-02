@@ -407,6 +407,15 @@ async function putBack(
   };
 }
 
+// Words nothing matched. A smart speaker says back what it heard, so the
+// person knows whether it heard them right; typed words are on the screen.
+function cantHelp(request: AssistantRequestCall, words: Replies) {
+  if (request.from.kind !== "speaker") return words.cantHelpYet;
+  const heard = request.text.trim().replace(/[.!?…]+$/u, "");
+  const text = words.heardButCantHelp(heard);
+  return text.length <= replyTextMaxLength ? text : words.cantHelpYet;
+}
+
 /** What the Assistant answers a request, in the request's language. */
 export async function answerRequest(
   ctx: RequestContext,
@@ -446,7 +455,7 @@ export async function answerRequest(
     const lightsHidden = overview.notAllowed.some(
       ({ title, where }) => title === lightControlTitle && where === agentsPage,
     );
-    return { text: lightsHidden ? words.notAllowed : language.notUnderstood };
+    return { text: lightsHidden ? words.notAllowed : cantHelp(request, words) };
   } catch (error) {
     // The core refused a call: what can be used is off in Settings.
     if (isActionError(error) && error.code === "forbidden") {

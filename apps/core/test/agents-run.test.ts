@@ -380,7 +380,7 @@ it("answers a mood request when no entity offers are on", async () => {
   );
 
   expect(asked.statusCode).toBe(200);
-  expect(asked.json()).toEqual({ reply: "I didn't understand that." });
+  expect(asked.json()).toEqual({ reply: "I can't help with that yet." });
 });
 
 it("blocks implicit undo only for the device that ran the mood", () => {
