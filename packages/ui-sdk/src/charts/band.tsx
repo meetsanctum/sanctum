@@ -2,7 +2,7 @@ import { memo } from "react";
 
 import { TimeTicks } from "./axis";
 import { SpokenPin, useCursor } from "./cursor";
-import { ChartFoot, plotClass, Readout, useWidth } from "./frame";
+import { ChartFoot, chartText, plotClass, Readout, useWidth } from "./frame";
 import { useHomeClock } from "../home-clock";
 import { useWords } from "../language";
 import { chartWords } from "./words";
@@ -174,13 +174,9 @@ export function DayBandChart<Span extends BandSpan>(
   const about =
     props.about ??
     ((span: Span) =>
-      span.to >= to ? (
-        <>
-          {time(span.from)}–<span lang={language}>{words.untilNow}</span>
-        </>
-      ) : (
-        `${time(span.from)}–${time(span.to)}`
-      ));
+      span.to >= to
+        ? chartText(words.untilNow(time(span.from)), language)
+        : `${time(span.from)}–${time(span.to)}`);
   const { box, width: plot } = useWidth(props.width);
   const x = (at: number) => ((at - from) / (to - from)) * plot;
   // The span at a time: under a pointer, an on span under it or within a
@@ -301,9 +297,8 @@ export function DayBandChart<Span extends BandSpan>(
       />
       <ul className="sr-only">
         {spans.map((span) => (
-          <li key={span.from}>
-            {time(span.from)} <span lang={language}>{words.to}</span>{" "}
-            {time(span.to)}: {text(span)}
+          <li key={span.from} lang={language}>
+            {words.span(time(span.from), time(span.to), text(span))}
           </li>
         ))}
       </ul>

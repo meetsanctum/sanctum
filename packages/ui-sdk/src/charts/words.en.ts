@@ -11,10 +11,10 @@ export const en = {
   off: "Off",
   /** A level, as a strip's span or its top: 40%. */
   level: (percent: number) => formatPercent("en", percent),
-  /** The end of a span that lasts until now: 09:05–now. */
-  untilNow: "now",
-  /** Between a span's times in the spoken list: 09:05 to 10:40. */
-  to: "to",
+  /** A span that lasts until now: 09:05–now. */
+  untilNow: (from: string) => `${from}–now`,
+  /** A span in a screen reader's list: 09:05 to 10:40: On. */
+  span: (from: string, to: string, what: string) => `${from} to ${to}: ${what}`,
   /** A day's line chart, for a screen reader. */
   overDay: (name: string) => `${name} over the last 24 hours`,
   brightnessOverDay: "Brightness over the last 24 hours",

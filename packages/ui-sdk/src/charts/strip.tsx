@@ -133,7 +133,9 @@ export function DayStripChart<Span extends StripSpan>(
   const { language, words } = useWords(chartWords);
   const { spans, from, to, levels = false, time = clock.timeText } = props;
   const text = (span: Span | undefined) =>
-    props.text ? props.text(span) : chartText(markText(words, span), language);
+    props.text ? props.text(span) : markText(words, span);
+  // What the chart says of a span itself is in its words' language.
+  const textLang = props.text ? undefined : language;
   const { box, width } = useWidth(props.width);
   const plot = Math.max(0, width - (levels ? gutter : 0));
   const quarterMs = (to - from) / quarters;
@@ -214,7 +216,7 @@ export function DayStripChart<Span extends StripSpan>(
           <Readout
             x={x(pointed)}
             width={plot}
-            value={text(pointedSpan)}
+            value={chartText(text(pointedSpan), textLang)}
             about={time(pointed)}
             colour={
               typeof pointedMark === "object" ? pointedMark.colour : undefined
@@ -241,21 +243,19 @@ export function DayStripChart<Span extends StripSpan>(
       <SpokenPin
         pin={cursor.pin}
         text={
-          cursor.pin === null ? (
-            ""
-          ) : (
-            <>
-              {time(cursor.pin)}: {text(spanAt(cursor.pin))}
-            </>
-          )
+          cursor.pin === null
+            ? ""
+            : chartText(
+                `${time(cursor.pin)}: ${text(spanAt(cursor.pin))}`,
+                textLang,
+              )
         }
       />
       <ul className="sr-only">
         {spans.map((span) => (
           // One text each, not one for every part of it.
-          <li key={span.from}>
-            {time(span.from)} <span lang={language}>{words.to}</span>{" "}
-            {time(span.to)}: {text(span)}
+          <li key={span.from} lang={language}>
+            {words.span(time(span.from), time(span.to), text(span))}
           </li>
         ))}
       </ul>

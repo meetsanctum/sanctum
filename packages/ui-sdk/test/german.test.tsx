@@ -289,13 +289,11 @@ describe("components on a German screen", () => {
     expect(group().lang).toBe("de");
     expect(listed().at(-1)).toBe("13:30 bis 15:30: 0,4\u00a0%");
     const lastItem = container.querySelector("ul.sr-only > li:last-child");
-    expect(lastItem?.querySelector("[lang=de]:last-child")?.textContent).toBe(
-      "0,4\u00a0%",
-    );
+    expect(lastItem?.getAttribute("lang")).toBe("de");
     await act(async () => group().focus());
     const announcement = container.querySelector('[role="status"]');
-    expect(announcement?.querySelector("[lang=de]")?.textContent).toBe(
-      "0,4\u00a0%",
+    expect(announcement?.querySelector("[lang=de]")?.textContent).toMatch(
+      /: 0,4\u00a0%$/,
     );
   });
 
@@ -317,6 +315,8 @@ describe("components on a German screen", () => {
     expect(group().getAttribute("lang")).toBeNull();
     const announcement = container.querySelector('[role="status"]');
     expect(announcement?.textContent).toBe("05:30–jetzt: Motion");
-    expect(announcement?.querySelector("[lang=de]")?.textContent).toBe("jetzt");
+    expect(announcement?.querySelector("[lang=de]")?.textContent).toBe(
+      "05:30–jetzt",
+    );
   });
 });
