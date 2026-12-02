@@ -126,10 +126,12 @@ export function createAppHost(options: {
   off: AppsOff;
   // Someone changed an app's settings.
   onSettings?: (appId: string, settings: AppSettings) => void;
-  // An app's grants changed, or it stopped: as clients list it now.
-  onApp?: (app: AppInfo) => void;
+  // An app's grants changed, or it stopped: as clients reading each
+  // language list it now.
+  onApp?: (app: (language: Language) => AppInfo) => void;
   onRemoved?: () => void;
-  // The language clients get apps' words in.
+  // The language of the home's screens, which apps' words are in where no
+  // client asked.
   language: () => Language;
   net: NetFetch;
   pairing: () => Pick<Pairing, "joining">;
@@ -164,12 +166,11 @@ export function createAppHost(options: {
   // overtaken the change.
   const announceNow = announcerOf(
     (app) => {
-      options.updates.progress.see(app);
+      options.updates.progress.see(app("en"));
       options.onApp?.(app);
     },
     log,
     ({ manifest }) => options.updates.shownFor(manifest.id),
-    options.language,
   );
   // What drivers hear of the home's network, and what those that reach
   // devices may reach, follow whether each runs.
@@ -560,20 +561,15 @@ export function createAppHost(options: {
     /** Resolves once the apps it started with are installed. */
     whenInstalled: () => installing,
 
-    /** One installed app as clients list it. */
-    info(appId: string): AppInfo | undefined {
+    /** One installed app as clients list it, in a client's language or the home's screens'. */
+    info(appId: string, language = options.language()): AppInfo | undefined {
       const entry = installed.get(appId);
       return entry
-        ? installedInfoOf(
-            entry,
-            options.updates.shownFor(appId),
-            options.language(),
-          )
+        ? installedInfoOf(entry, options.updates.shownFor(appId), language)
         : undefined;
     },
 
-    list() {
-      const language = options.language();
+    list(language = options.language()) {
       return [...installed.values()].map((entry) => ({
         ...installedInfoOf(
           entry,
@@ -582,11 +578,6 @@ export function createAppHost(options: {
         ),
         origin: entry.origin,
       }));
-    },
-
-    /** Tells clients of every installed app again, as when their language changed. */
-    announceAll() {
-      for (const entry of installed.values()) announceNow(entry);
     },
 
     /** What going back from its last update would return to, if anything. */

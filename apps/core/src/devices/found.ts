@@ -4,7 +4,6 @@ import {
   deviceKey,
   foundDevices,
   isDeclaredAddRefusal,
-  pickFound,
   problemId,
   type Actor,
   type AddResult,
@@ -15,7 +14,6 @@ import {
   type DriverAddResult,
   type DriverCancelAdd,
   type FoundDevice,
-  type Language,
   type Localized,
 } from "@meetsanctum/app-sdk";
 import { z } from "zod";
@@ -162,14 +160,12 @@ export function createFound(options: {
   return {
     /**
      * What Add devices shows: what running drivers found that the home
-     * doesn't have, in a language.
+     * doesn't have, with their driver's words in every language.
      */
-    list(language: Language): FoundDevice[] {
+    list(): FoundDevice<Localized>[] {
       return [...lists].flatMap(([driver, { run, found }]) =>
         drivers.run(driver) === run
-          ? found
-              .filter((each) => devices.idFor(driver, each.key) === null)
-              .map((each) => pickFound(each, language))
+          ? found.filter((each) => devices.idFor(driver, each.key) === null)
           : [],
       );
     },

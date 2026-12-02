@@ -46,8 +46,6 @@ export function createAvailableApps(options: {
     apps: (AppNeed & { app: string })[],
   ) => Promise<Record<string, AppCapacity> | null>;
   need?: (app: AvailableApp) => AppNeed;
-  // The language clients get apps' words in.
-  language: () => Language;
   log: (message: string) => void;
 }) {
   const { log } = options;
@@ -67,9 +65,12 @@ export function createAvailableApps(options: {
       : {};
   }
 
+  // The apps it could add, with their words in `language`: English where
+  // only ids and versions are read.
   async function read(
     only?: string,
     stagedOptions?: { requireAnswer: boolean },
+    language: Language = "en",
   ) {
     const staged = await options.staged(stagedOptions);
     // A development stack's image ships no apps: it brings what the
@@ -85,7 +86,6 @@ export function createAvailableApps(options: {
       pagesNeed: Awaited<ReturnType<typeof options.pagesNeedIn>>;
     }[] = [];
     let isComplete = true;
-    const language = options.language();
     for (const appId of ids) {
       const folder = staged[appId]?.folder;
       if (!folder) {
@@ -158,9 +158,9 @@ export function createAvailableApps(options: {
   }
 
   return {
-    async list(): Promise<AvailableApp[]> {
-      const byName = compare(options.language());
-      return (await read()).apps
+    async list(language: Language): Promise<AvailableApp[]> {
+      const byName = compare(language);
+      return (await read(undefined, undefined, language)).apps
         .map(({ app }) => app)
         .sort((a, b) => byName(a.name, b.name));
     },

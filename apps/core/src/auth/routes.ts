@@ -1,3 +1,4 @@
+import type { Language } from "@meetsanctum/app-sdk";
 import {
   keyStretching,
   platforms,
@@ -230,7 +231,12 @@ function principal(request: FastifyRequest) {
 
 export async function registerAuth(
   app: FastifyInstance,
-  options: { auth: Auth; people: People },
+  options: {
+    auth: Auth;
+    people: People;
+    // The language the core picks a client's words in.
+    languageOf: (principal: Principal) => Language;
+  },
 ) {
   const { auth, people } = options;
   const { clients, logins, pairing, agentSetups } = auth;
@@ -509,5 +515,6 @@ export async function registerAuth(
   await registerLive(app, {
     authenticate: auth.authenticate,
     connections: auth.connections,
+    languageOf: options.languageOf,
   });
 }

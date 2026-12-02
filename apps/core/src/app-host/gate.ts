@@ -34,6 +34,7 @@ export type AgentCaller = {
   name: string;
   actor: Extract<Actor, { kind: "assistant-run" }>;
   requestClientId?: string;
+  onActing?: () => void;
 };
 
 // The turn belongs to this delegated actor, even when another turn uses the

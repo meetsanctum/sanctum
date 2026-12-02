@@ -5,7 +5,6 @@ import {
   shownQuestions,
   sunTimesSchema,
   sunType,
-  type Language,
 } from "@meetsanctum/app-sdk";
 
 import { createActivity } from "./activity/activity.js";
@@ -29,18 +28,18 @@ import { createAppHost } from "./app-host/host.js";
 import { createNet } from "./app-host/net.js";
 import { publicInternet } from "./app-host/public-internet.js";
 import type { ServiceManager } from "./app-host/services.js";
-import { createAppGrants } from "./app-host/grants.js";
-import { createAppsOff } from "./app-host/off.js";
 import type { AppContainerManager } from "./app-host/supervisor.js";
 import { createAppCommits } from "./app-host/commits.js";
-import { loadApartPackage, type ApartPackage } from "./app-host/loader.js";
-import { createRoomWaits, updateRoom } from "./app-host/room-waits.js";
-import { createWaitingUpdates } from "./app-host/waiting.js";
-import { createAppUpdates, type AppUpdateManager } from "./app-host/updates.js";
-import { createAppVersions } from "./app-host/versions.js";
+import type { ApartPackage } from "./app-host/loader.js";
+import { createRoomWaits } from "./app-host/room-waits.js";
+import {
+  assembleAppUpdates,
+  type AppUpdateOptions,
+} from "./app-host/update-assembly.js";
+import type { AppUpdateManager } from "./app-host/updates.js";
 import { createAppSecrets, createSealer } from "./app-host/secrets.js";
-import { createAppSettings } from "./app-host/settings.js";
 import { createAuth, loginRule } from "./auth/auth.js";
+import { createScreenLanguages } from "./auth/screen-languages.js";
 import { assembleSpeakerAudio } from "./speech/assembly.js";
 import type { Transcriber } from "./speech/spoken.js";
 import type { Limits } from "./auth/limits.js";
@@ -71,7 +70,7 @@ import type { ModelFetchers } from "./models/endpoints.js";
 import { createLiveUpdates } from "./live-updates.js";
 import type { ManagerClient } from "./manager.js";
 import { createPages } from "./pages/pages.js";
-import { createPeople } from "./people/people.js";
+import { createPeople, type People } from "./people/people.js";
 import { createPins } from "./pins/pins.js";
 import { createPlaces } from "./places/places.js";
 import { assembleSystem, type SystemManager } from "./system/assembly.js";
@@ -158,13 +157,7 @@ export async function createModules(
     // Apps' words for clients in the home's language, else in English.
     screenLanguage?: boolean;
     // For tests: how soon an update asks for its turn again, and its versions.
-    appUpdates?: {
-      turnPauseMs?: number;
-      settleMs?: number;
-      catchUpPauseMs?: number;
-      retryAfterMs?: number;
-      loadPackage?: Parameters<typeof createAppUpdates>[0]["loadPackage"];
-    };
+    appUpdates?: AppUpdateOptions;
     supervision?: Parameters<typeof createAppHost>[0]["supervision"];
     // How long an update under way may say nothing, and how long Check
     // connection waits for a device (devices/firmware.ts).
@@ -197,13 +190,27 @@ export async function createModules(
   const eventBus = createEventBus({ log });
   const activity = createActivity(db, { now });
   const appWords = createAppWords(db);
+  const {
+    home: screenLanguage,
+    of: languageOf,
+    typed: typedLanguage,
+    forget,
+  } = createScreenLanguages({
+    enabled: options.screenLanguage,
+    home: () => places.language(),
+    person: (id): ReturnType<People["get"]> => people.get(id),
+  });
   const people = createPeople(db, {
     ...loginRule(db),
     record: activity.for("people"),
     onChange(change) {
+      forget(change.id);
       // Their clients went with them, so the live connections those had open
       // close first: whatever the removal sets off reaches none of them.
       if (!change.after) auth.connections.closePerson(change.id);
+      else if (change.before?.language !== change.after.language) {
+        live.language(change.id);
+      }
       eventBus.publish({ name: "person.changed", ...change });
     },
   });
@@ -227,10 +234,6 @@ export async function createModules(
     log,
     now,
   });
-  // The language clients and AI agents get apps' words and names
-  // in.
-  const screenLanguage = (): Language =>
-    options.screenLanguage ? places.language() : "en";
   const agentAccess = createAgentAccess(db, {
     language: screenLanguage,
     activity,
@@ -248,7 +251,11 @@ export async function createModules(
   });
   const { canUse: agentsCanUse, checkAgentCommand } = agentAccess;
   const gate = createGate(people, agentAccess.isActive, agentsCanUse.areaOn);
-  const live = createLiveUpdates(auth.connections, gate);
+  const live = createLiveUpdates(auth.connections, gate, {
+    languageOf,
+    shownIn: (device, language, problem) =>
+      devices.shownIn(device, language, problem),
+  });
   const places = createPlaces(db, {
     record: activity.for("places"),
     timeZone: options.timeZone,
@@ -258,8 +265,8 @@ export async function createModules(
       eventBus.publish({ name: "location.changed", ...change }),
     onTimeZoneChange: (at, previousZone) =>
       workflows.followTimeZone(at, previousZone),
-    // Speech recognition learns the new language.
-    onLanguageChange: () => learning?.languageChanged(),
+    // Speech recognition learns the new language, and its voice loads.
+    onLanguageChange: () => languageChanged(),
     // A room's devices move to No room as it goes, which Devices tells once
     // the removal has committed.
     onRoomRemoving: (roomId) => devices.prepareRoomRemoval(roomId),
@@ -285,7 +292,7 @@ export async function createModules(
     places,
     activity,
     hiddenDrivers: () => removedApps.ids(),
-    deliver: (driver, command, actor) => apps.deliver(driver, command, actor),
+    deliver: (...args) => apps.deliver(...args),
     driverRun: (driver) => apps.driverRun(driver),
     removeFromDriver: (driver, removal, actor, hold) =>
       apps.removeDevice(driver, removal, actor, hold),
@@ -433,7 +440,7 @@ export async function createModules(
       close: (driver, actor) => apps.closePairing(driver, actor),
     },
     deviceId: (driver, key) => devices.idFor(driver, key),
-    found: () => found.list(screenLanguage()),
+    found: () => found.list(),
     offers: () => deviceOffers.list(),
     record: activity.for("devices"),
     onChange: live.pairing,
@@ -451,39 +458,19 @@ export async function createModules(
     sweep: (app, claimed) => workflows.kept.sweep(app, claimed),
     list: (app) => workflows.kept.list(app),
   };
-  const appVersions = createAppVersions(db, { now });
   const addedApps = createAddedApps(db, { now });
-  const appSettingsStore = createAppSettings(db, { now });
-  // A version staged in its folder, as the core reads any app that runs apart.
-  const loadStagedPackage = (appId: string, folder: string) =>
-    loadApartPackage(options.packagesDir ?? "/packages", appId, folder);
-  const loadPackage = options.appUpdates?.loadPackage ?? loadStagedPackage;
-  const appUpdates = createAppUpdates({
-    db,
-    dataDir: options.dataDir,
-    versions: appVersions,
-    settings: appSettingsStore,
-    manager: options.manager,
+  const {
+    appVersions,
+    appSettingsStore,
+    loadStagedPackage,
+    appUpdates,
+    grantsStore,
+    appsOff,
+    waitingUpdates,
+  } = assembleAppUpdates(db, {
+    ...options,
     activity,
-    log,
-    now: () => now?.() ?? new Date(),
-    ...options.appUpdates,
-    loadPackage,
-    holds: (pkg) => waitingUpdates.holds(pkg),
     onProgress: live.appUpdateProgress,
-  });
-  const grantsStore = createAppGrants(db, { now });
-  const appsOff = createAppsOff(db, { now });
-  // An update that needs what nobody has allowed waits for someone to.
-  const waitingUpdates = createWaitingUpdates({
-    db,
-    versions: appVersions,
-    grants: grantsStore,
-    loadPackage,
-    off: appsOff,
-    room: updateRoom({ manager: options.manager, grants: grantsStore, log }),
-    log,
-    now,
   });
   // Pictures drivers hand over, in memory only (blobs/blobs.ts).
   const blobs = createBlobs({ now, log });
@@ -496,6 +483,7 @@ export async function createModules(
     isSpeaker,
     learning,
     hearing,
+    languageChanged,
     assistantChanged,
   } = assembleSpeakerAudio(options, {
     canUse: agentsCanUse,
@@ -574,8 +562,9 @@ export async function createModules(
     }),
     off: appsOff,
     onSettings: live.settings,
-    onApp(app) {
-      live.app(app);
+    onApp(inLanguage) {
+      live.app(inLanguage);
+      const app = inLanguage("en");
       // Its first successful start also restores workflows after a restart
       // interrupted adding it back.
       if (app.state === "running") workflows.forApps.added(app.id);
@@ -659,7 +648,6 @@ export async function createModules(
     activity,
     entities,
     now,
-    language: screenLanguage,
     log,
   });
   const workflows = createWorkflows(db, {
@@ -716,7 +704,6 @@ export async function createModules(
     live,
     motion,
     pairing,
-    screensFollowHomeLanguage: options.screenLanguage ?? false,
     speech,
     workflows,
   });
@@ -794,7 +781,8 @@ export async function createModules(
     // What the manager finds on the home's network, which starts with the
     // core (core.ts); none under a manager that can't look.
     discovery: sightings,
-    screenLanguage,
+    languageOf,
+    typedLanguage,
     startSpeech,
     ...shutdown,
   };

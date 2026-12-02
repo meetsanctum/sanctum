@@ -10,6 +10,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 type Rule = {
   media: string;
+  container: string;
   supports: string;
   isStartingStyle: boolean;
   selectors: string[];
@@ -125,6 +126,59 @@ it("gives the sign-in and dashboard bars the same height on narrow screens", () 
       "height:calc(64px + env(safe-area-inset-top))",
     ]);
   }
+});
+
+describe("Playing's built CSS", () => {
+  const forClass = (selector: string) =>
+    rules.filter(({ selectors }) => selectors.includes(selector));
+
+  it("stacks Playing and splits it 60/40 on a wide landscape page", () => {
+    expect(forClass(".grid-cols-1")).toContainEqual(
+      expect.objectContaining({
+        media: "",
+        container: "",
+        declarations: ["grid-template-columns:repeat(1,minmax(0,1fr))"],
+      }),
+    );
+    expect(
+      forClass(
+        ".\\@min-\\[880px\\]\\:landscape\\:grid-cols-\\[minmax\\(0\\,3fr\\)_minmax\\(0\\,2fr\\)\\]",
+      ),
+    ).toContainEqual(
+      expect.objectContaining({
+        media: "@media(orientation:landscape)",
+        container: "@container(width>=880px)",
+        declarations: ["grid-template-columns:minmax(0,3fr) minmax(0,2fr)"],
+      }),
+    );
+  });
+
+  it.each([
+    [12, 16],
+    [18, 24],
+  ])(
+    "switches a mounted transport button from size %i to %i at 480 px",
+    (small, large) => {
+      for (const dimension of ["width", "height"]) {
+        expect(forClass(".size-" + small)).toContainEqual(
+          expect.objectContaining({
+            container: "",
+            declarations: expect.arrayContaining([
+              `${dimension}:calc(var(--spacing) * ${small})`,
+            ]),
+          }),
+        );
+        expect(forClass(".\\@min-\\[480px\\]\\:size-" + large)).toContainEqual(
+          expect.objectContaining({
+            container: "@container(width>=480px)",
+            declarations: expect.arrayContaining([
+              `${dimension}:calc(var(--spacing) * ${large})`,
+            ]),
+          }),
+        );
+      }
+    },
+  );
 });
 
 describe("the knot loader's built CSS", () => {
@@ -502,6 +556,7 @@ function declarationsOf(
       (rule) =>
         rule.selectors.includes(selector) &&
         rule.media === "" &&
+        rule.container === "" &&
         rule.supports === supports &&
         rule.isStartingStyle === isStartingStyle,
     )
@@ -601,6 +656,7 @@ function stylesheetRules(stylesheet: string): Rule[] {
           .replace(/\s/g, "");
       found.push({
         media: within("@media"),
+        container: within("@container"),
         supports: within("@supports"),
         isStartingStyle: open.includes("@starting-style"),
         selectors: prelude

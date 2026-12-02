@@ -174,6 +174,7 @@ describe("grants when queued events reach an app", () => {
         name: "Maya",
         avatar: null,
         colour: "#8fb5c9",
+        language: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       },

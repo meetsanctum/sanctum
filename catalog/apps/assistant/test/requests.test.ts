@@ -1,4 +1,8 @@
-import { ActionError, requestReplySchema } from "@meetsanctum/app-sdk";
+import {
+  ActionError,
+  replyTextMaxLength,
+  requestReplySchema,
+} from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
 import { ask, json, lit, overview } from "./request-support.js";
@@ -187,7 +191,9 @@ describe("the Assistant's requests", () => {
           tools: answering([lit("Desk Lamp"), lit("Shelf", "offline")]),
         })
       ).replies,
-    ).toEqual([{ text: "Office lights on. Shelf didn't answer." }]);
+    ).toEqual([
+      { text: "Office lights on. Shelf didn't answer.", problem: true },
+    ]);
     expect(
       (
         await ask("lights on", {
@@ -204,7 +210,9 @@ describe("the Assistant's requests", () => {
           ]),
         })
       ).replies,
-    ).toEqual([{ text: "Nothing changed. Shelf didn't answer." }]);
+    ).toEqual([
+      { text: "Nothing changed. Shelf didn't answer.", problem: true },
+    ]);
     expect(
       (
         await ask("lights down", {
@@ -228,7 +236,7 @@ describe("the Assistant's requests", () => {
           tools: answering([lit("Desk Lamp", "offline")]),
         })
       ).replies,
-    ).toEqual([{ text: "Office lights didn't answer." }]);
+    ).toEqual([{ text: "Office lights didn't answer.", problem: true }]);
     expect((await ask("lights on", { tools: answering([]) })).replies).toEqual([
       { text: "No lights in Office." },
     ]);
@@ -274,7 +282,9 @@ describe("the Assistant's requests", () => {
           ]),
         })
       ).replies,
-    ).toEqual([{ text: "Office lights on. Shelf didn't answer." }]);
+    ).toEqual([
+      { text: "Office lights on. Shelf didn't answer.", problem: true },
+    ]);
   });
 
   it("chimes when setting a room's brightness and its rule keeps a light off", async () => {
@@ -321,7 +331,10 @@ describe("the Assistant's requests", () => {
         lit("Ceiling Light", "skipped", "kept_off"),
         lit("Shelf", "offline"),
       ],
-      { text: "Lights on where room rules allow. Shelf didn't answer." },
+      {
+        text: "Lights on where room rules allow. Shelf didn't answer.",
+        problem: true,
+      },
     ],
   ])(
     "accounts for lights kept off by room rules when asked to %s",
@@ -357,7 +370,10 @@ describe("the Assistant's requests", () => {
     {
       name: "reports a light that cannot change brightness",
       lights: [lit("Shelf", "skipped", "unsupported")],
-      reply: { text: "Office lights at 100%. Shelf couldn't be changed." },
+      reply: {
+        text: "Office lights at 100%. Shelf couldn't be changed.",
+        problem: true,
+      },
     },
     {
       name: "confirms a brightness change that leaves an off light alone",
@@ -399,15 +415,17 @@ describe("the Assistant's requests", () => {
       const text =
         "“Control your lights” is switched off for AI agents in Settings, What AI Agents Can Use.";
       const tools = { [tool]: () => ({ text, isError: true }) };
-      expect((await ask(english, { tools })).replies).toEqual([{ text }]);
+      expect((await ask(english, { tools })).replies).toEqual([
+        { text, problem: true },
+      ]);
       expect((await ask(german, { language: "de", tools })).replies).toEqual([
-        { text: "Das hat nicht geklappt." },
+        { text: "Das hat nicht geklappt.", problem: true },
       ]);
     },
   );
 
   it.each([
-    ["changed", undefined, "A light changed in the meantime."],
+    ["changed", undefined, "Someone else has changed a light since."],
     ["failed", "limited", "The device command limit blocked a restore."],
   ])(
     "reports a partial restore when an outcome is %s",
@@ -420,7 +438,7 @@ describe("the Assistant's requests", () => {
         tools: { restore: () => ({ ...response, isError: why === "limited" }) },
       });
       expect(replies).toEqual([
-        { text: `Some lights were put back. ${reason}` },
+        { text: `Some lights were put back. ${reason}`, problem: true },
       ]);
     },
   );
@@ -437,9 +455,32 @@ describe("the Assistant's requests", () => {
             json({ change: "c1", changed: [lit("Desk Lamp", result)] }),
         },
       });
-      expect(replies).toEqual([{ text: `Nothing was put back. ${reason}` }]);
+      expect(replies).toEqual([
+        { text: `Nothing was put back. ${reason}`, problem: true },
+      ]);
     },
   );
+
+  it("explains both reasons when one light changed and another is offline", async () => {
+    const { replies } = await ask("undo", {
+      tools: {
+        restore: () =>
+          json({
+            change: "c1",
+            changed: [
+              { ...lit("Desk Lamp", "changed"), by: "Natural Light" },
+              lit("Shelf", "offline"),
+            ],
+          }),
+      },
+    });
+    expect(replies).toEqual([
+      {
+        text: "Nothing was put back. Someone else has changed a light since. A light is offline.",
+        problem: true,
+      },
+    ]);
+  });
 
   it("puts back its last change", async () => {
     const { calls, replies } = await ask("put it back");
@@ -459,6 +500,7 @@ describe("the Assistant's requests", () => {
     ).toEqual([
       {
         text: "There's no change of yours to put back: only your last 5 changes are kept, for an hour.",
+        problem: true,
       },
     ]);
     expect(
@@ -467,7 +509,7 @@ describe("the Assistant's requests", () => {
           tools: { restore: () => json({ change: "c1", changed: [] }) },
         })
       ).replies,
-    ).toEqual([{ text: "There's nothing I can put back." }]);
+    ).toEqual([{ text: "There's nothing I can put back.", problem: true }]);
     expect(
       (
         await ask("undo", {
@@ -480,7 +522,61 @@ describe("the Assistant's requests", () => {
           },
         })
       ).replies,
-    ).toEqual([{ text: "Nothing put back: it changed since." }]);
+    ).toEqual([
+      {
+        text: "I can't undo that: someone else has changed that light since, and I only undo my own changes.",
+        problem: true,
+      },
+    ]);
+  });
+
+  it("names the app that changed the lights since, in English and German", async () => {
+    const restore = (by: (string | null)[]) => () =>
+      json({
+        change: "c1",
+        changed: by.map((app, index) => ({
+          name: `Lamp ${index}`,
+          result: "changed",
+          by: app,
+        })),
+      });
+    const said = async (by: (string | null)[], language?: "de") =>
+      (
+        await ask(language ? "rückgängig" : "undo", {
+          language,
+          tools: { restore: restore(by) },
+        })
+      ).replies;
+    expect(await said(["Natural Light", "Natural Light"])).toEqual([
+      {
+        text: "I can't undo that: Natural Light has changed the lights since, and I only undo my own changes.",
+        problem: true,
+      },
+    ]);
+    expect(await said(["Natural Light", null])).toEqual([
+      {
+        text: "I can't undo that: someone else has changed the lights since, and I only undo my own changes.",
+        problem: true,
+      },
+    ]);
+    expect(await said([null, null], "de")).toEqual([
+      {
+        text: "Das kann ich nicht rückgängig machen: Jemand anderes hat das Licht inzwischen geändert, und ich mache nur meine eigenen Änderungen rückgängig.",
+        problem: true,
+      },
+    ]);
+    expect(await said(["Natural Light"], "de")).toEqual([
+      {
+        text: "Das kann ich nicht rückgängig machen: Natural Light hat diese Lampe inzwischen geändert, und ich mache nur meine eigenen Änderungen rückgängig.",
+        problem: true,
+      },
+    ]);
+    expect(await said(["A".repeat(replyTextMaxLength)])).toEqual([
+      {
+        text: "I can't undo that: someone else has changed that light since, and I only undo my own changes.",
+        problem: true,
+      },
+    ]);
   });
 
   it("can't set timers, and says what it does for anything else", async () => {
@@ -493,9 +589,7 @@ describe("the Assistant's requests", () => {
       "home_overview",
       "entities",
     ]);
-    expect(replies).toEqual([
-      { text: "I can only help with lights and moods." },
-    ]);
+    expect(replies).toEqual([{ text: "I didn't understand that." }]);
   });
 
   it("answers in German", async () => {
@@ -527,12 +621,14 @@ describe("the Assistant's requests", () => {
         },
       },
     });
-    expect(replies).toEqual([{ text: "I'm not allowed to do that." }]);
+    expect(replies).toEqual([
+      { text: "I'm not allowed to do that.", problem: true },
+    ]);
   });
 
   it.each([
     ["Settings, What AI Agents Can Use", "I'm not allowed to do that."],
-    ["Example's settings", "I can only help with lights and moods."],
+    ["Example's settings", "I didn't understand that."],
   ])("checks for the light permission in %s", async (where, text) => {
     expect(
       await ask("turn off the desk lamp", {

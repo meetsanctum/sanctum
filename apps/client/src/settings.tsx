@@ -197,6 +197,7 @@ export function SettingsPage(props: {
           personId={props.params.id}
           me={props.me}
           ask={props.params.added === "yes"}
+          homeLanguage={props.devices.places?.home.language}
           back={props.back}
           backTo={backTo}
         />
@@ -262,6 +263,7 @@ export function SettingsPage(props: {
           <AppsSection apps={props.apps} onOpen={openApp} page={back} />
           <AddAppsSection
             apps={props.apps}
+            live={props.live}
             onAdded={(app) => {
               props.onAppAdded?.(app);
               // An added app opens as from Apps: its own page is where it

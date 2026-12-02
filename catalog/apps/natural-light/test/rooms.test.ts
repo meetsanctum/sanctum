@@ -318,11 +318,13 @@ describe("a room's button", () => {
       await core.changed("desk");
 
       try {
-        await vi.waitFor(() => expect(asked).toEqual(["ceiling"]));
+        await vi.waitFor(() =>
+          expect([...asked].sort()).toEqual(["ceiling", "desk"]),
+        );
         await vi.waitFor(() => expect(button("office")?.active).toBe(true));
         expect(core.state.sent).toHaveLength(sent);
 
-        // And grey again when they go off, the first still being set.
+        // And grey again when they go off, while both are still being set.
         core.set("ceiling", { on: false }, byHand);
         core.set("desk", { on: false }, byHand);
         await core.changed("ceiling");

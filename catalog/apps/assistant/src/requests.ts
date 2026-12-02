@@ -4,6 +4,7 @@ import {
   lightColours,
   middleWhite,
   permissionWords,
+  replyTextMaxLength,
   type AssistantRequestCall,
   type RequestContext,
   type RequestReply,
@@ -29,7 +30,8 @@ const lightControlTitle = permissionWords(controlPermission("light")).title;
 
 // One light in a command or restore result.
 type LightAnswer = { name: string; result: string; why?: string };
-type RestoreAnswer = Omit<LightAnswer, "name">;
+// `by` names the app that changed a light since, where one did.
+type RestoreAnswer = Omit<LightAnswer, "name"> & { by?: string | null };
 
 type Place =
   | { kind: "room" | "floor"; id: string }
@@ -258,7 +260,7 @@ function lightsReply(
     };
   }
   if (lights.every(offline)) {
-    return { text: words.notAnswering(subject) };
+    return { text: words.notAnswering(subject), problem: true };
   }
   if (lights.every(already)) {
     return { text: words.already(subject, state) };
@@ -297,6 +299,7 @@ function lightsReply(
       missed.every(offline),
       reserved,
     ),
+    problem: true,
   };
 }
 
@@ -351,7 +354,7 @@ async function changeLights(
     state = { is: to };
   }
   const answer = await callTool(ctx, "lights", input);
-  if (!answer.ok) return { text: words.failed(answer.words) };
+  if (!answer.ok) return { text: words.failed(answer.words), problem: true };
   const { lights } = answer.value as { lights: LightAnswer[] };
   return lightsReply(lights, target.subject, state, words);
 }
@@ -367,15 +370,25 @@ async function putBack(
         answer.error === "mood_not_restorable"
           ? words.cannotUndoMood
           : words.failed(answer.words),
+      problem: true,
     };
   }
   const { changed } = answer.value as { changed: RestoreAnswer[] };
-  if (changed.length === 0) return { text: words.cannotPutBack };
+  if (changed.length === 0) return { text: words.cannotPutBack, problem: true };
   const missed = changed.filter((light) => !done(light));
   if (missed.length === 0) return { text: words.putBack, confirmation: true };
   const restored = missed.length < changed.length;
   if (!restored && missed.every(({ result }) => result === "changed")) {
-    return { text: words.changedSince };
+    const apps = new Set(missed.map(({ by }) => by ?? null));
+    const [by] = apps.size === 1 ? [...apps] : [null];
+    const text = words.changedSince(by ?? null, missed.length);
+    return {
+      text:
+        text.length <= replyTextMaxLength
+          ? text
+          : words.changedSince(null, missed.length),
+      problem: true,
+    };
   }
   const issues = new Set(
     missed.map(({ result, why }) => {
@@ -395,6 +408,7 @@ async function putBack(
       restored ? words.somePutBack : words.nothingPutBack,
       ...Array.from(issues, (issue) => words.restoreIssues[issue]),
     ].join(" "),
+    problem: true,
   };
 }
 
@@ -413,7 +427,7 @@ export async function answerRequest(
     if (unnamed?.intent.do === "restore") return await putBack(ctx, words);
 
     const read = await callTool(ctx, "home_overview", {});
-    if (!read.ok) return { text: words.failed(read.words) };
+    if (!read.ok) return { text: words.failed(read.words), problem: true };
     const overview = read.value as Overview;
     const names = namesOf(overview);
     const matched = match(request.text, language, names);
@@ -424,7 +438,10 @@ export async function answerRequest(
     // its own, which lights don't wait for.
     const lookedUp = await readMoods(ctx);
     if (!lookedUp.ok) {
-      return { text: words.failed(lookedUp.words, lookedUp.error) };
+      return {
+        text: words.failed(lookedUp.words, lookedUp.error),
+        problem: true,
+      };
     }
     const { moods } = lookedUp;
     const named = match(request.text, language, {
@@ -439,8 +456,9 @@ export async function answerRequest(
     );
     return { text: lightsHidden ? words.notAllowed : language.notUnderstood };
   } catch (error) {
+    // The core refused a call: what can be used is off in Settings.
     if (isActionError(error) && error.code === "forbidden") {
-      return { text: words.notAllowed };
+      return { text: words.notAllowed, problem: true };
     }
     throw error;
   }

@@ -133,15 +133,10 @@ it("offers an app the home could add once its devices announce themselves", asyn
   // Nothing found reaches an app the home doesn't have.
   expect(pairing().found).toEqual([]);
 
-  const { places, pairing: pairingModule } = core.modules!;
-  const refresh = vi.spyOn(pairingModule, "refresh");
-  places.setLanguage({ actor: "sanctum" }, "de");
-  await vi.waitFor(() => {
-    expect(refresh).toHaveBeenCalled();
-    expect(pairing().offers).toEqual([
-      { app: appId, name: "Beispiel", found: 1 },
-    ]);
-  });
+  // A client reading German reads its name in German.
+  expect(core.modules!.pairing.info("de").offers).toEqual([
+    { app: appId, name: "Beispiel", found: 1 },
+  ]);
 
   fake.network.take(kitchen);
   await vi.waitFor(() => expect(pairing().offers).toEqual([]));

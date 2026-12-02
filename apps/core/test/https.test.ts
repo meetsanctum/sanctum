@@ -244,7 +244,12 @@ describe("the core over HTTPS", () => {
     socket.on("message", (data) => messages.push(JSON.parse(String(data))));
     await new Promise((resolve) => socket.once("open", resolve));
     socket.send(JSON.stringify({ type: "auth", token }));
-    await vi.waitFor(() => expect(messages).toEqual([{ type: "ready" }]));
+    await vi.waitFor(() =>
+      expect(messages).toEqual([
+        { type: "ready" },
+        { type: "language", language: "en" },
+      ]),
+    );
 
     // Two minutes into three: the core asks for a new one and swaps it in.
     clock.now += 2 * 60_000;

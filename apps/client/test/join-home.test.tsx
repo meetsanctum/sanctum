@@ -46,6 +46,7 @@ const maya = {
   name: "Maya Keller",
   avatar: null,
   colour: "#b9defc",
+  language: null,
 };
 
 const checked = (username: string | null = null): CheckedCode => ({

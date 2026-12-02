@@ -6,7 +6,6 @@ import Fastify, {
 } from "fastify";
 import fastifyPlugin from "fastify-plugin";
 import { createServer as createHttpsServer, type Server } from "node:https";
-import { speechLanguage } from "@meetsanctum/app-sdk";
 
 import { registerActivityRoutes } from "./activity/routes.js";
 import { createAgentLimiter } from "./agents/limits.js";
@@ -50,7 +49,8 @@ export function createServer(
     | "people"
     | "system"
     | "places"
-    | "screenLanguage"
+    | "languageOf"
+    | "typedLanguage"
     | "dashboards"
     | "pins"
     | "devices"
@@ -183,7 +183,11 @@ export function createServer(
 
       const { auth, people, places, devices, lights, pairing, gate, activity } =
         options;
-      await registerAuth(core, { auth, people });
+      await registerAuth(core, {
+        auth,
+        people,
+        languageOf: options.languageOf,
+      });
       registerPageRequests(core, { host: options.apps });
       registerPeopleRoutes(core, { people });
       registerSystemRoutes(core, { ...options.system, gate });
@@ -206,7 +210,7 @@ export function createServer(
         found: options.found,
         gate,
         activity,
-        language: options.screenLanguage,
+        language: options.languageOf,
       });
       registerEntityRoutes(core, { entities: options.entities, gate });
       registerHistoryRoutes(core, { history: options.history, gate });
@@ -214,11 +218,12 @@ export function createServer(
         activity,
         views: options.activityViews,
         gate,
+        language: options.languageOf,
       });
       registerAgentRoutes(core, {
         canUse: options.agentsCanUse,
         gate,
-        language: options.screenLanguage,
+        language: options.languageOf,
       });
       registerModelRoutes(core, { models: options.models, gate });
       registerMcpRoute(core, {
@@ -238,14 +243,14 @@ export function createServer(
         offers: options.hardwareOffers,
         gate,
         authenticate: auth.authenticate,
-        language: () => speechLanguage(places.language()),
-        screenLanguage: options.screenLanguage,
+        language: options.typedLanguage,
+        screenLanguage: options.languageOf,
         startedAfterUpdate: options.startedAfterUpdate,
       });
       registerWorkflowRoutes(core, {
         workflows: options.workflows,
         gate,
-        language: options.screenLanguage,
+        language: options.languageOf,
       });
       registerBlobRoutes(core, { blobs: options.blobs, gate });
       registerSpeechRoutes(core, { hearing: options.hearing, gate });

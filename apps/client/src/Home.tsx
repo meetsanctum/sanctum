@@ -41,7 +41,7 @@ import { usePrefersDark } from "./color-scheme";
 import { ConnectionVeil, type ConnectionState } from "./connection-veil";
 import { useGoing } from "./power-notice";
 import { coreJson } from "./core-fetch";
-import { chooseHomeLanguage } from "./language";
+import { chooseLanguage } from "./language";
 import { startCoreStatusPolling, type CoreStatus } from "./core-status";
 import {
   dashboardBackground,
@@ -315,15 +315,27 @@ function HomeScreen(
     window.addEventListener("focus", focus);
     // The apps read again whenever the connection comes back, and follow
     // its updates in between. Revoking this client elsewhere closes it at
-    // once; any other close asks whether the core is still there.
+    // once; any other close asks whether the core is still there. The
+    // language the core picks its words in comes once the connection is
+    // ready, which what is read then is in already, and as it changes,
+    // when everything is read again in it.
+    let told: Language | undefined;
     const connection = connectLive(
       (state) => {
         isLive = state === "live";
-        if (isLive) update();
+        if (isLive) {
+          told = undefined;
+          update();
+        }
         if (state === "offline") checkNow();
       },
       live.publish,
       readMe,
+      (language) => {
+        chooseLanguage(language);
+        if (told !== undefined && told !== language) update();
+        told = language;
+      },
     );
     liveConnection.current = connection;
     return () => {
@@ -540,7 +552,6 @@ function HomeScreen(
       temperatureUnit={devicesSummary.temperatureUnit}
       timeZone={devicesSummary.timeZone}
       hourCycle={devicesSummary.hourCycle}
-      language={devicesSummary.language}
     >
       <OverlayHostProvider value={overlayHost}>
         <SettingsOpenerProvider value={openSettingsPage}>
@@ -739,19 +750,13 @@ function HomeScreen(
 }
 
 // The unit the household shows temperatures in, and the home clock, in
-// which the shell and widgets' cards work out and write days and times. The
-// home's language goes to the screen language (language.tsx).
+// which the shell and widgets' cards work out and write days and times.
 function Household(props: {
   temperatureUnit: TemperatureUnit | undefined;
   timeZone: string | undefined;
   hourCycle: HourCycle | undefined;
-  language: Language | undefined;
   children: ReactNode;
 }) {
-  const { language } = props;
-  useEffect(() => {
-    if (language) chooseHomeLanguage(language);
-  }, [language]);
   return (
     <TemperatureUnitProvider unit={props.temperatureUnit}>
       <HomeTimeZoneProvider

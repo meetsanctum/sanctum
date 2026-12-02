@@ -87,6 +87,7 @@ export function createActionCalls(options: {
     actor: Actor,
     who: ActivityAuthor,
     input: unknown,
+    beforeRunning?: () => void,
   ) {
     // A turn has its own time, for the AI model's answers.
     const deadline =
@@ -114,7 +115,7 @@ export function createActionCalls(options: {
     }
     return options.track(
       entry,
-      execute(entry, action, actor, who, input, withinMs),
+      execute(entry, action, actor, who, input, withinMs, beforeRunning),
     );
   }
 
@@ -137,7 +138,14 @@ export function createActionCalls(options: {
       const actor = check(entry, action, who, request.input, () =>
         admits(entry, action, gate.admit(caller, action)),
       );
-      return run(entry, action, actor, who, request.input);
+      return run(
+        entry,
+        action,
+        actor,
+        who,
+        request.input,
+        action.runs && isAgentCaller(caller) ? caller.onActing : undefined,
+      );
     },
 
     // Runs one action for a workflow or for the app itself, as a job does:

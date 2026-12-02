@@ -1,15 +1,19 @@
 import {
   deviceJoining,
+  picked,
+  pickFound,
   type Actor,
-  type DeviceOffer,
   type FoundDevice,
   type JoinedDevice,
+  type Language,
+  type Localized,
   type PairingInfo,
 } from "@meetsanctum/app-sdk";
 import { z } from "zod";
 
 import type { RecordActivity } from "../activity/activity.js";
 import type { Outcome } from "../activity/schema.js";
+import type { LocalizedDeviceOffer } from "../app-host/device-offers.js";
 import { ActionCallError } from "../app-host/errors.js";
 import type { Rule } from "../app-host/gate.js";
 
@@ -52,6 +56,10 @@ export type PairingDrivers = {
 
 // The person and client behind a call, for the activity log.
 type Who = { personId?: string; clientId?: string };
+type PairingSnapshot = Omit<PairingInfo, "found" | "offers"> & {
+  found: FoundDevice<Localized>[];
+  offers: LocalizedDeviceOffer[];
+};
 
 // A device that joined stays on the list for an hour, so whoever is adding
 // devices can still name it; the list keeps the latest few dozen.
@@ -67,12 +75,14 @@ export function createPairing(options: {
   // The core's id for a driver's device, if it has it.
   deviceId: (driver: string, key: string) => string | null;
   // The devices drivers found and could add.
-  found?: () => FoundDevice[];
-  // The apps the home could add for devices found on its network.
-  offers?: () => DeviceOffer[];
+  found?: () => FoundDevice<Localized>[];
+  // The apps the home could add for devices found on its network, named in
+  // every language the apps have names in.
+  offers?: () => LocalizedDeviceOffer[];
   record: RecordActivity;
-  // Called after every change, so live clients can follow.
-  onChange?: (pairing: PairingInfo) => void;
+  // Called after every change, so live clients can follow, each in its
+  // language.
+  onChange?: (pairing: (language: Language) => PairingInfo) => void;
   log: (message: string) => void;
   now?: () => Date;
 }) {
@@ -83,7 +93,7 @@ export function createPairing(options: {
   let pending: Promise<unknown> = Promise.resolve();
   let timer: NodeJS.Timeout | undefined;
   let joined: JoinedDevice[] = [];
-  // Which drivers and found devices clients last heard of.
+  // Which drivers, found devices and offers clients last heard of.
   let told = "";
 
   const isOpen = (driver: string) =>
@@ -102,7 +112,7 @@ export function createPairing(options: {
       .slice(-keptDevices);
   }
 
-  function info(): PairingInfo {
+  function snapshot(): PairingSnapshot {
     prune();
     const until = Math.max(0, ...deadlines.values());
     return {
@@ -115,12 +125,27 @@ export function createPairing(options: {
     };
   }
 
-  const toldOf = ({ drivers, finders, found, offers }: PairingInfo) =>
+  function shownIn(pairing: PairingSnapshot, language: Language): PairingInfo {
+    return {
+      ...pairing,
+      found: pairing.found.map((device) => pickFound(device, language)),
+      offers: pairing.offers.map((offer) => ({
+        ...offer,
+        name: picked(offer.name, language),
+      })),
+    };
+  }
+
+  function info(language: Language = "en"): PairingInfo {
+    return shownIn(snapshot(), language);
+  }
+
+  const toldOf = ({ drivers, finders, found, offers }: PairingSnapshot) =>
     JSON.stringify({ drivers, finders, found, offers });
 
-  function changed(pairing = info()) {
+  function changed(pairing = snapshot()) {
     told = toldOf(pairing);
-    options.onChange?.(pairing);
+    options.onChange?.((language) => shownIn(pairing, language));
   }
 
   function end() {
@@ -163,6 +188,7 @@ export function createPairing(options: {
       actor: Actor,
       who: Who,
       input: unknown,
+      language: Language = "en",
     ): Promise<PairingInfo & { since: string }> {
       return sequence(async () => {
         const parsed = pairingRequest.safeParse(input ?? {});
@@ -228,12 +254,16 @@ export function createPairing(options: {
         schedule();
         note("pairing.open", who, "ok");
         changed();
-        return { ...info(), since: since.toISOString() };
+        return { ...info(language), since: since.toISOString() };
       });
     },
 
     // Stops letting new devices join. What joined stays on the list.
-    close(actor: Actor, who: Who): Promise<PairingInfo> {
+    close(
+      actor: Actor,
+      who: Who,
+      language: Language = "en",
+    ): Promise<PairingInfo> {
       return sequence(async () => {
         const ids = [...new Set([...drivers.list(), ...deadlines.keys()])];
         const answers = await Promise.allSettled(
@@ -266,7 +296,7 @@ export function createPairing(options: {
           throw failure;
         }
         note("pairing.close", who, "ok");
-        return info();
+        return info(language);
       });
     },
 
@@ -333,7 +363,7 @@ export function createPairing(options: {
     // hear of it when that changes which drivers let devices join, what was
     // found or what's offered.
     refresh() {
-      const pairing = info();
+      const pairing = snapshot();
       if (toldOf(pairing) !== told) changed(pairing);
     },
 

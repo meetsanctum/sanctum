@@ -36,14 +36,13 @@ import type { AssistantCalls, TurnOpener } from "../agents/assistants.js";
 import type { AgentsCanUse } from "../agents/can-use.js";
 import type { Claims } from "./commits.js";
 import { issuesText, type DeclaredEntityType } from "./contract.js";
-import { personInfo } from "../auth/logins.js";
 import type { Devices } from "../devices/devices.js";
 import type { View } from "../devices/views.js";
 import type { Pairing } from "../devices/pairing.js";
 import type { Firmware } from "../devices/firmware.js";
 import type { Presses } from "../devices/presses.js";
 import type { Entities } from "../entities/entities.js";
-import type { People } from "../people/people.js";
+import { personForApps, type People } from "../people/people.js";
 import type { PlacesModule } from "../places/places.js";
 import { ActionCallError } from "./errors.js";
 import type { JobCalls, KeptWorkflowCalls } from "./app-work.js";
@@ -55,6 +54,8 @@ import { secretName, secretValue, type AppSecrets } from "./secrets.js";
 
 // The protocol whose apps may say a reply is a confirmation.
 const confirmationFrom = 26;
+// The protocol whose apps may say a reply reports a problem.
+const problemFrom = 32;
 
 const isTurnOpener = (
   actor: Actor,
@@ -224,6 +225,7 @@ export function createCoreCalls(options: {
     name: string,
     input: Record<string, unknown>,
   ) => (answer: AiToolAnswer | null) => void;
+  onActing?: () => void;
   // What the machine Sanctum runs on has now.
   host: () => Promise<HostResources>;
   log: (message: string) => void;
@@ -352,7 +354,7 @@ export function createCoreCalls(options: {
       if (forAgent && !agents.areaOn(peopleReadPermission)) {
         throw new ActionError("forbidden");
       }
-      return options.people.list().map(personInfo);
+      return options.people.list().map(personForApps);
     },
 
     async places() {
@@ -690,11 +692,13 @@ export function createCoreCalls(options: {
       if (!options.reply) {
         throw new Error(`This call to ${appId} answers no request`);
       }
-      // A confirmation is an app's from protocol 26, as it knows the field.
-      const schema =
-        (options.protocol ?? confirmationFrom) >= confirmationFrom
-          ? requestReplySchema
-          : requestReplySchema.omit({ confirmation: true });
+      // A confirmation is an app's from protocol 26 and a problem from 32,
+      // as it knows the field.
+      const protocol = options.protocol ?? problemFrom;
+      const schema = requestReplySchema.omit({
+        ...(protocol < confirmationFrom ? { confirmation: true } : {}),
+        ...(protocol < problemFrom ? { problem: true } : {}),
+      } as const);
       const parsed = schema.safeParse(reply);
       if (!parsed.success) {
         throw new Error("A reply is its words, up to 4,000 characters");
@@ -734,6 +738,7 @@ export function createCoreCalls(options: {
           parsed.data.input,
           options.ended,
           options.requestClientId,
+          options.onActing,
         );
       } catch (error) {
         answered?.(null);

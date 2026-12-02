@@ -9,6 +9,21 @@ import type { SpeechAudio } from "./wyoming.js";
 
 export type Chime = "success" | "error";
 
+// An announcement has one sample rate. Wait for the first chunk to check
+// whether the chime can play at that rate before yielding either sound.
+export async function* withChime(
+  chime: readonly SpeechAudio[],
+  words: AsyncIterable<SpeechAudio>,
+) {
+  let first = true;
+  for await (const chunk of words) {
+    if (first && chime.every(({ rate }) => rate === chunk.rate)) yield* chime;
+    first = false;
+    yield chunk;
+  }
+  if (first) yield* chime;
+}
+
 /** A chime's sound, as `sounds/<chime>.wav` holds it. */
 export function readChime(chime: Chime): SpeechAudio {
   return wavSound(

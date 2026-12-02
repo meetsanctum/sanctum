@@ -240,6 +240,7 @@ describe("places", () => {
     // Messages arrive over the socket after the request has answered.
     await vi.waitFor(() =>
       expect(live.messages).toEqual([
+        { type: "language", language: "en" },
         {
           type: "places",
           places: expect.objectContaining({

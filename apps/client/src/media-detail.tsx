@@ -116,7 +116,8 @@ const missingArtwork =
   "radial-gradient(55% 60% at 36% 38%, rgb(226 84 112 / 80%) 0%, transparent 70%), radial-gradient(45% 50% at 86% 90%, rgb(242 166 92 / 90%) 0%, transparent 72%), linear-gradient(150deg, #7c2438 0%, #882a44 55%, #6f2136 100%)";
 export const missingArtworkTint = "oklch(0.42 0.12 12)";
 
-// The picture of what plays, in its own shape up to 300 by 264 px. The
+// The picture of what plays, in its own shape, as wide as its column and
+// no taller than the room Playing leaves it (`--artwork-room`). The
 // placeholder is warm if artwork is missing and grey while it loads or
 // nothing plays. A song's placeholder is square, a film's or a show's as
 // wide as a screen.
@@ -129,15 +130,15 @@ function Artwork(props: {
 }) {
   const [ratio, setRatio] = useState<number | null>(null);
   const picture = props.nothing ? null : props.url;
-  // As wide as the page beside it allows, 300 px, or 264 px tall where it's
-  // taller than that: the player's own picture by its own shape.
+  // The player's own picture by its own shape.
   const shape = (picture && ratio) || (props.square ? 1 : 16 / 9);
   const frame = {
     style: {
       aspectRatio: shape,
-      "--artwork-width": `min(300px, ${Math.round(264 * shape)}px)`,
+      "--artwork-shape": shape,
     } as CSSProperties,
-    className: "w-full rounded-xl @min-[560px]:w-(--artwork-width)",
+    className:
+      "w-[min(100%,calc(var(--artwork-room)*var(--artwork-shape)))] rounded-xl",
   };
   if (picture) {
     return (
@@ -171,17 +172,19 @@ function Artwork(props: {
   );
 }
 
-// What plays, by its title over what it is from.
+// What plays, by its title over what it is from, larger on a wide page.
 function Heading(props: { title: string | null; about: string | null }) {
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex flex-col gap-0.5 @min-[480px]:gap-1">
       {props.title && (
-        <p className="m-0 text-[22px] leading-7 font-medium text-balance">
+        <p className="m-0 text-[22px] leading-7 font-medium text-balance @min-[480px]:text-[30px] @min-[480px]:leading-9">
           {props.title}
         </p>
       )}
       {props.about && (
-        <p className="m-0 text-[15px] leading-5 text-white/64">{props.about}</p>
+        <p className="m-0 text-[15px] leading-5 text-white/64 @min-[480px]:text-lg @min-[480px]:leading-6">
+          {props.about}
+        </p>
       )}
     </div>
   );
@@ -189,7 +192,8 @@ function Heading(props: { title: string | null; about: string | null }) {
 
 // Where it is in what plays: a bar, the clock under it hanging below the
 // bar's own line, so what is laid out by the bar lines up with the bar
-// itself. Where the player seeks, the bar is a slider.
+// itself. Where the player seeks, the bar is a slider. Both are larger on a
+// wide page.
 function Timeline(
   props: Pick<Props, "capability" | "failures" | "name" | "onCommand"> & {
     canControl: boolean;
@@ -238,7 +242,7 @@ function Timeline(
 
   return (
     <div
-      className={`relative isolate h-1.5 rounded-full bg-white/22 has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50 ${duration === undefined || !props.canControl ? "opacity-45" : ""}`}
+      className={`relative isolate h-1.5 rounded-full bg-white/22 @min-[480px]:h-2 has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50 ${duration === undefined || !props.canControl ? "opacity-45" : ""}`}
     >
       {duration !== undefined && hasPosition && (
         <span
@@ -295,7 +299,7 @@ function Timeline(
         </div>
       )}
       {/* The seek hit area sits above the clock where they overlap. */}
-      <div className="absolute inset-x-0 top-full mt-1 flex justify-between text-xs text-white/64 tabular-nums">
+      <div className="absolute inset-x-0 top-full mt-1 flex justify-between text-xs text-white/64 tabular-nums @min-[480px]:mt-2 @min-[480px]:text-sm">
         <span>{hasPosition ? clock(shownAt) : "–:––"}</span>
         <span>
           {duration !== undefined && hasPosition
@@ -314,7 +318,8 @@ function seekAt(event: PointerEvent<HTMLDivElement>, duration: number) {
 }
 
 // Play or pause in the middle, between previous and next where the player
-// skips.
+// skips: spread across a narrow page, and grouped under the bar's middle,
+// larger, on a wide one.
 function Transport(props: {
   name: string;
   playback: Readonly<Media["features"]["playback"]>;
@@ -328,7 +333,7 @@ function Transport(props: {
     props.playback.includes(step) && (
       <Button
         variant="ghost"
-        size="round"
+        size="playback-skip"
         aria-label={step === "previous" ? "Previous" : "Next"}
         disabled={!props.canControl}
         onClick={() => props.onCommand({ playback: step })}
@@ -344,12 +349,12 @@ function Transport(props: {
     props.playback.includes("previous") || props.playback.includes("next");
   return (
     <div
-      className={`flex items-center px-4 ${hasSkipButtons ? "justify-between" : "justify-center"}`}
+      className={`flex items-center px-4 @min-[480px]:justify-center @min-[480px]:gap-14 @min-[480px]:px-0 ${hasSkipButtons ? "justify-between" : "justify-center"}`}
     >
       {skip("previous")}
       <Button
         variant="glass"
-        size="round-lg"
+        size="playback-toggle"
         aria-label={`${props.isPlaying ? "Pause" : "Play"} ${props.name}`}
         disabled={!props.canToggle}
         onClick={props.onToggle}
@@ -366,7 +371,7 @@ function Transport(props: {
 }
 
 /**
- * Playing: what plays and its controls, side by side where there is room,
+ * Playing: what plays and its controls, side by side on a landscape screen,
  * one layout for every player and whatever it plays: a song, a show, a film
  * or nothing.
  */
@@ -431,23 +436,28 @@ export function MediaPlaying(
   return (
     <div
       ref={page}
-      className="@container flex w-[760px] max-w-full justify-center"
+      className="@container flex w-[min(86vw,1400px)] max-w-full justify-center"
     >
-      {/* Side by side, the bar's column is as wide as it is beside the
-          widest picture, 300 px, so the bar keeps one length whatever plays,
-          and the picture is centred in the column beside it. */}
-      <div className="grid w-full items-center gap-5 px-1 pt-2 @min-[560px]:grid-cols-[calc(100%_-_300px_-_--spacing(10))_1fr] @min-[560px]:gap-10 @min-[560px]:pt-7">
+      {/* Side by side on a landscape screen at least 1024 px wide: the
+          page spans 86% of it, up to 1400 px, the controls on 60% and the
+          picture on 40%. Both columns are sized by the screen alone, so the
+          bar keeps one length and one place whatever plays. Otherwise the
+          picture is on top, the column no wider than 640 px. The picture is
+          held to the scroll area's height (cqh) less the page's padding,
+          gap and controls, including a line each for title and subtitle,
+          and no smaller than 120 px, below which the page scrolls. */}
+      <div className="grid w-full max-w-160 grid-cols-1 items-center gap-5 px-1 pt-2 [--playing-stack-space:18.5rem] [--artwork-room:clamp(120px,calc(100cqh-var(--playing-stack-space)),max(180px,calc(100dvh-560px)))] @min-[480px]:[--playing-stack-space:22.25rem] @min-[880px]:landscape:max-w-none @min-[880px]:landscape:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @min-[880px]:landscape:gap-14 @min-[880px]:landscape:pt-0 @min-[880px]:landscape:[--artwork-room:max(120px,calc(100dvh-280px))]">
         {/* The bar is on the picture's middle line whatever is above or
             below it: the rows above and below the bar are as tall as each
-            other, and the column is as tall as the picture. What plays is
-            centred in the space above the bar, at least 20 px from it. */}
-        <div className="flex min-w-0 flex-col @min-[560px]:grid @min-[560px]:grid-rows-[1fr_auto_1fr] @min-[560px]:self-stretch">
+            other, and the column is as tall as the picture. What plays
+            sits above the bar, 36 px from it, the buttons below. */}
+        <div className="flex min-w-0 flex-col @min-[880px]:landscape:grid @min-[880px]:landscape:grid-rows-[1fr_auto_1fr] @min-[880px]:landscape:self-stretch">
           {(title || about) && (
-            <div className="pb-5 @min-[560px]:self-center @min-[560px]:py-5">
+            <div className="pb-5 @min-[480px]:pb-7 @min-[880px]:landscape:self-end @min-[880px]:landscape:pb-9">
               <Heading title={title} about={about} />
             </div>
           )}
-          <div className="@min-[560px]:row-start-2">
+          <div className="@min-[880px]:landscape:row-start-2">
             <Timeline
               capability={capability}
               canControl={canControl}
@@ -456,8 +466,9 @@ export function MediaPlaying(
               onCommand={onCommand}
             />
           </div>
-          {/* Below the bar's clock: 4 px, its 16 px line and 20 px. */}
-          <div className="mt-10 @min-[560px]:row-start-3 @min-[560px]:self-start">
+          {/* Below the bar's clock: 4 px, its 16 px line and 20 px; on a
+              wide page 8 px, its 20 px line and 24 px. */}
+          <div className="mt-10 @min-[480px]:mt-13 @min-[880px]:landscape:row-start-3 @min-[880px]:landscape:self-start">
             <Transport
               name={props.name}
               playback={capability.features.playback}
@@ -469,7 +480,7 @@ export function MediaPlaying(
             />
           </div>
         </div>
-        <div className="order-first grid place-items-center self-stretch @min-[560px]:order-none">
+        <div className="order-first grid place-items-center self-stretch @min-[880px]:landscape:order-none">
           <Artwork
             key={props.artwork}
             square={square}

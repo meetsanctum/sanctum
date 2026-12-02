@@ -376,7 +376,13 @@ describe("the sidebar", () => {
     await render(
       <Navigation
         account={{
-          person: { id: "maya", name: "Maya", colour: "#ff9500", avatar: null },
+          person: {
+            id: "maya",
+            name: "Maya",
+            colour: "#ff9500",
+            avatar: null,
+            language: null,
+          },
           onProfile,
           onSettings() {},
           onSignOut() {},
@@ -402,7 +408,13 @@ describe("the sidebar", () => {
     "closes the docked account menu under a %s",
     async (state) => {
       const account: Account = {
-        person: { id: "maya", name: "Maya", colour: "#ff9500", avatar: null },
+        person: {
+          id: "maya",
+          name: "Maya",
+          colour: "#ff9500",
+          avatar: null,
+          language: null,
+        },
         onProfile() {},
         onSettings() {},
         onSignOut() {},

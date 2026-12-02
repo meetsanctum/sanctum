@@ -11,8 +11,6 @@ import { host } from "./home-shell-fixtures";
 import {
   container,
   mockCoreJson,
-  placesSnapshot,
-  pushLive,
   pushLiveState,
   refresh,
   remountHome,
@@ -26,52 +24,63 @@ afterEach(() => {
 const requests = (path: string) =>
   mockCoreJson.mock.calls.filter(([called]) => called === path).length;
 
-it.each(["en", undefined] as const)(
-  "selects the home's language from the initial snapshot and a live update with language %s",
-  async (language) => {
-    function Selection() {
-      return <output data-language={useLanguage()} />;
-    }
+it("follows the language the core says once connected, reading everything again when it changes", async () => {
+  function Selection() {
+    return <output data-language={useLanguage()} />;
+  }
+  let receive!: (data: object) => void;
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      onmessage?: (event: MessageEvent) => void;
+      constructor() {
+        receive = (data) =>
+          this.onmessage?.(
+            new MessageEvent("message", { data: JSON.stringify(data) }),
+          );
+      }
+      send() {}
+      close() {}
+    },
+  );
+  vi.spyOn(window.navigator, "languages", "get").mockReturnValue(["en-US"]);
+  setCredential(host);
+  setCoreBaseUrl(host.url);
+  const html = document.documentElement;
+  const originalLang = html.lang;
+  html.lang = "en";
+  const stop = followLanguage(window, true);
+  const selected = () =>
+    container
+      .querySelector("output[data-language]")
+      ?.getAttribute("data-language");
+  try {
+    const live =
+      await vi.importActual<typeof import("../src/live")>("../src/live");
+    const { connectLive } = await import("../src/live");
+    vi.mocked(connectLive).mockImplementationOnce(live.connectLive);
+    await remountHome(<Selection />);
+    await act(async () => receive({ type: "ready" }));
+    await act(async () => receive({ type: "language", language: "de" }));
+    expect(selected()).toBe("de");
+    expect(html.lang).toBe("en");
 
-    vi.spyOn(window.navigator, "languages", "get").mockReturnValue(["en-US"]);
-    const html = document.documentElement;
-    const originalLang = html.lang;
-    html.lang = "en";
-    const stop = followLanguage(window, true);
-    const places = placesSnapshot();
-    const original = mockCoreJson.getMockImplementation()!;
-    mockCoreJson.mockImplementation((path, init) =>
-      path === "/api/places"
-        ? Promise.resolve({
-            ...places,
-            home: { ...places.home, language: "de" },
-          })
-        : original(path, init),
-    );
-    const selected = () =>
-      container
-        .querySelector("output[data-language]")
-        ?.getAttribute("data-language");
-    try {
-      await remountHome(<Selection />);
-      expect(selected()).toBe("de");
-      expect(html.lang).toBe("en");
+    // The same language again reads nothing.
+    mockCoreJson.mockClear();
+    await act(async () => receive({ type: "language", language: "de" }));
+    expect(requests("/api/apps")).toBe(0);
 
-      const { language: _language, ...home } = places.home;
-      await act(async () =>
-        pushLive({
-          type: "places",
-          places: { ...places, home: language ? { ...home, language } : home },
-        }),
-      );
-      expect(selected()).toBe("en");
-      expect(html.lang).toBe("en");
-    } finally {
-      stop();
-      html.lang = originalLang;
-    }
-  },
-);
+    await act(async () => receive({ type: "language", language: "en" }));
+    expect(selected()).toBe("en");
+    expect(requests("/api/apps")).toBe(1);
+    expect(requests("/api/places")).toBe(1);
+  } finally {
+    stop();
+    html.lang = originalLang;
+    setCoreBaseUrl(null);
+    setCredential(null);
+  }
+});
 
 function visibility() {
   const state = vi.spyOn(document, "visibilityState", "get");

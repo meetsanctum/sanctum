@@ -95,9 +95,8 @@ describe("natural light on the core's lights", () => {
     const { colorTemperature, brightness } = target;
 
     expect(target).toMatchObject({ status: "following" });
-    expect(radio.received.map(({ command }) => command.command)).toEqual([
-      { on: false },
-    ]);
+    // The core holds the look of a light that is off: nothing goes out.
+    expect(radio.received).toEqual([]);
     expect(await lampOf(core, maya.token, lamp)).toMatchObject({
       sync: "held",
       state: { on: false, brightness, colorTemperature },
@@ -161,9 +160,15 @@ describe("natural light on the core's lights", () => {
     expect(await targetOf(core, maya.token)).toMatchObject({
       status: "following",
     });
-    expect(radio.received.at(-1)).toEqual({
-      command: expect.objectContaining({ command: { on: false } }),
-      actor: { kind: "app", id: "sanctum.natural-light" },
+    // It holds the curve again, which the core keeps without a word to the
+    // light: the panel's off is the last thing the radio carried.
+    expect(await lampOf(core, maya.token, lamp)).toMatchObject({
+      sync: "held",
+      setBy: { app: "sanctum.natural-light" },
+    });
+    expect(radio.received.at(-1)!.command.command).toEqual({ on: false });
+    expect(radio.received.at(-1)!.actor).not.toMatchObject({
+      id: "sanctum.natural-light",
     });
   });
 
@@ -214,7 +219,9 @@ describe("natural light on the core's lights", () => {
         .poll(async () => (await lampOf(core, maya.token, lamp)).state)
         .toMatchObject({ on: state !== "off", colorTemperature: 370 });
       expect(before.state.colorTemperature).not.toBe(370);
-      expect(radio.received).toHaveLength(sent + 1);
+      // A light that is off holds the look in the core; one being turned
+      // on takes it over the radio.
+      expect(radio.received).toHaveLength(sent + (state === "off" ? 0 : 1));
       // Its target follows the command, once the light's row is written.
       await expect
         .poll(() => targetOf(core, maya.token))

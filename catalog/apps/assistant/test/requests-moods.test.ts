@@ -100,20 +100,26 @@ describe("the Assistant's moods", () => {
     [
       "limited",
       "Too many calls to your home's tools just now. Try again in a minute.",
-      "Too many calls to your home's tools just now. Try again in a minute.",
+      {
+        text: "Too many calls to your home's tools just now. Try again in a minute.",
+        problem: true,
+      },
     ],
     [
       "not_allowed",
       "Nothing apps bring is switched on for AI agents.",
-      "I can only help with lights and moods.",
+      { text: "I didn't understand that." },
     ],
-  ])("handles a mood lookup that returns %s", async (error, toolText, text) => {
-    const { calls, replies } = await ask("set the mood to evening", {
-      tools: { entities: () => ({ text: toolText, isError: true, error }) },
-    });
-    expect(replies).toEqual([{ text }]);
-    expect(calls.map(({ name }) => name)).not.toContain("run");
-  });
+  ])(
+    "handles a mood lookup that returns %s",
+    async (error, toolText, reply) => {
+      const { calls, replies } = await ask("set the mood to evening", {
+        tools: { entities: () => ({ text: toolText, isError: true, error }) },
+      });
+      expect(replies).toEqual([reply]);
+      expect(calls.map(({ name }) => name)).not.toContain("run");
+    },
+  );
 
   it("names the lights a mood couldn't reach", async () => {
     const { replies } = await ask("set the mood to evening", {
@@ -129,25 +135,25 @@ describe("the Assistant's moods", () => {
       },
     });
     expect(replies).toEqual([
-      { text: "Evening in Office. Desk Lamp didn't answer." },
+      { text: "Evening in Office. Desk Lamp didn't answer.", problem: true },
     ]);
   });
 
   it.each([
-    [[], "Nothing changed."],
+    [[], { text: "Nothing changed." }],
     [
       [{ device: "device-desk", capability: "light" }],
-      "Nothing changed. Desk Lamp didn't answer.",
+      { text: "Nothing changed. Desk Lamp didn't answer.", problem: true },
     ],
   ])(
     "reports no change when a mood sets no lights (%j)",
-    async (failed, text) => {
+    async (failed, reply) => {
       const { replies } = await ask("set the mood to evening", {
         tools: {
           run: () => json({ type: "mood", result: { switched: 0, failed } }),
         },
       });
-      expect(replies).toEqual([{ text }]);
+      expect(replies).toEqual([reply]);
     },
   );
 
@@ -164,6 +170,7 @@ describe("the Assistant's moods", () => {
     ).toEqual([
       {
         text: "“Run a mood” is switched off for AI agents in Moods' settings.",
+        problem: true,
       },
     ]);
   });
@@ -195,7 +202,7 @@ describe("the Assistant's moods", () => {
             json({ entities: [mood("office-abend", "Abend", "room-office")] }),
         },
       });
-      expect(replies).toEqual([{ text }]);
+      expect(replies).toEqual([{ text, problem: true }]);
     },
   );
 

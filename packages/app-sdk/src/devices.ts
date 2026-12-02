@@ -762,7 +762,9 @@ export type DeviceCommand = {
    * yet confirmed included: once it shows otherwise the core refuses the
    * command with `conflict` and changes nothing. A caller that read a light
    * as off, and says what it comes back at, never switches off one that
-   * someone turned on meanwhile.
+   * someone turned on meanwhile. Such an off, `whileOn: false`, switches
+   * nothing: the core holds what it says the light comes back at and sends
+   * the device no off.
    */
   whileOn?: boolean;
 };

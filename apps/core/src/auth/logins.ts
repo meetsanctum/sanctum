@@ -77,8 +77,8 @@ type Pending =
     };
 
 export function personInfo(person: Person): PersonInfo {
-  const { id, name, avatar, colour } = person;
-  return { id, name, avatar, colour };
+  const { id, name, avatar, colour, language } = person;
+  return { id, name, avatar, colour, language };
 }
 
 export function isClaimed(db: CoreDatabase) {

@@ -15,7 +15,15 @@ import { base, running, useCleanUps } from "./app-apart-support.js";
 import { openLive } from "./devices-support.js";
 import { fakeManager } from "./manager-support.js";
 import { fakePiper, fakeSpeechToPhrase } from "./speech-support.js";
-import { claimed, deferredResult, get, post, testCore } from "./support.js";
+import {
+  claimed,
+  deferredDelivery,
+  deferredResult,
+  get,
+  post,
+  sharedClient,
+  testCore,
+} from "./support.js";
 
 // Household sets the home's language. Speech recognition learns it at once
 // and hears in the old one until then. The Assistant can read and follow
@@ -28,6 +36,7 @@ async function setup(
   { confirm = true } = {},
 ) {
   const asked: AssistantRequest[] = [];
+  const assistantStopped = deferredDelivery();
   const permission = {
     id: aiAssistantPermission,
     reason: "To do what you ask.",
@@ -46,6 +55,9 @@ async function setup(
     notUnderstood: {
       en: "I can only help with lights and moods",
       de: "Ich helfe nur mit Licht und Stimmungen",
+    },
+    async stop() {
+      assistantStopped.resolve();
     },
     async requests(_ctx, request) {
       asked.push({ text: request.text, language: request.language } as never);
@@ -173,6 +185,7 @@ async function setup(
     asked,
     ask,
     hearing,
+    assistantStopped: assistantStopped.promise,
     close() {
       stp.server.close();
       piper.server.close();
@@ -224,6 +237,20 @@ it("learns the language Household sets at once, and asks and replies in it", asy
       speechLanguage: "de",
       activeLanguage: "en",
     });
+    // Speech keeps the voice hearing still hears in, which replies use.
+    const germanFallback = {
+      type: "synthesize",
+      data: {
+        text: "Ich helfe nur mit Licht und Stimmungen",
+        voice: { name: languages.de.voice },
+      },
+    };
+    const voicesSaid = () =>
+      home.said.map(
+        (event) =>
+          (event as { data: { voice: { name: string } } }).data.voice.name,
+      );
+    expect(voicesSaid()).not.toContain(languages.de.voice);
     expect(await home.ask()).toContainEqual({ step: "heard", text: words });
     expect(home.asked.at(-1)).toEqual({ text: words, language: "en" });
 
@@ -246,6 +273,7 @@ it("learns the language Household sets at once, and asks and replies in it", asy
         activeLanguage: "de",
       }),
     );
+    await vi.waitFor(() => expect(home.said).toContainEqual(germanFallback));
     await vi.waitFor(() =>
       expect(messages).toContainEqual({
         type: "hearing",
@@ -291,6 +319,54 @@ it("learns the language Household sets at once, and asks and replies in it", asy
   } finally {
     training.resolve();
     socket.close();
+    home.close();
+  }
+});
+
+it("types a person's request in their own language, and a shared device's in the home's", async () => {
+  const home = await setup({ transcript: "" });
+  try {
+    await post(
+      home.core,
+      "/api/people/update",
+      { id: home.home.person.id, language: "de" },
+      home.home,
+    );
+
+    const theirs = await post(
+      home.core,
+      "/api/assistant/ask",
+      { text: "schalte das licht ein" },
+      home.home,
+    );
+    expect(theirs.statusCode).toBe(200);
+    expect(home.asked.at(-1)).toEqual({
+      text: "schalte das licht ein",
+      language: "de",
+    });
+
+    const kitchen = sharedClient(home.core);
+    const shared = await post(
+      home.core,
+      "/api/assistant/ask",
+      { text: "turn on the office lights" },
+      { token: kitchen.token },
+    );
+    expect(shared.statusCode).toBe(200);
+    expect(home.asked.at(-1)).toEqual({
+      text: "turn on the office lights",
+      language: "en",
+    });
+
+    // The core picks the language: a client never asks for one.
+    const asking = await post(
+      home.core,
+      "/api/assistant/ask",
+      { text: "turn on the office lights", language: "en" },
+      home.home,
+    );
+    expect(asking.statusCode).toBe(400);
+  } finally {
     home.close();
   }
 });
@@ -351,9 +427,34 @@ it("keeps the home language and uses English when its speech model is missing", 
   }
 });
 
-it("says the Assistant's words for speech it doesn't know", async () => {
+it("keeps the Assistant's fallback ready in the home's voice when it restarts while Piper runs", async () => {
   const home = await setup({ transcript: "" });
+  const fallback = (text: string, voice: string) => ({
+    type: "synthesize",
+    data: { text, voice: { name: voice } },
+  });
+  const english = fallback(
+    "I can only help with lights and moods",
+    languages.en.voice,
+  );
+  const german = fallback(
+    "Ich helfe nur mit Licht und Stimmungen",
+    languages.de.voice,
+  );
+  const appSwitch = `/api/apps/${assistantAppId}/off`;
   try {
+    await vi.waitFor(() => expect(home.said).toContainEqual(english));
+    // Only the home's voice: Piper holds one, so German would unload it.
+    expect(home.said).not.toContainEqual(german);
+    const off = await post(home.core, appSwitch, { off: true }, home.home);
+    expect(off.statusCode).toBe(200);
+    await home.assistantStopped;
+    // The speaker still needs Piper for announcements with the Assistant off.
+    home.said.length = 0;
+    const on = await post(home.core, appSwitch, { off: false }, home.home);
+    expect(on.statusCode).toBe(200);
+    await running(home.core, assistantAppId);
+    await vi.waitFor(() => expect(home.said).toEqual([english]));
     await vi.waitFor(
       async () => expect((await home.hearing()).state).toBe("ready"),
       { timeout: 5_000 },
@@ -367,7 +468,18 @@ it("says the Assistant's words for speech it doesn't know", async () => {
         text: "I can only help with lights and moods",
       },
     ]);
+    expect(home.said).toEqual([english]);
     expect(home.asked).toEqual([]);
+
+    // A new language for the home loads its voice and keeps its fallback.
+    const toGerman = await post(
+      home.core,
+      "/api/places/home/update",
+      { language: "de" },
+      home.home,
+    );
+    expect(toGerman.statusCode).toBe(200);
+    await vi.waitFor(() => expect(home.said).toContainEqual(german));
   } finally {
     home.close();
   }

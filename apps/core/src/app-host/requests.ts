@@ -78,6 +78,7 @@ export function createRequests(options: {
       turn: Turn;
       reply: (reply: RequestReply) => void;
       recordTool: ToolRecorder;
+      onActing?: () => void;
       opener: TurnOpener;
       requestClientId: string;
     },
@@ -158,6 +159,7 @@ export function createRequests(options: {
       actor: TurnOpener;
       who: ActivityAuthor;
       asked: AssistantRequest;
+      onActing?: () => void;
     },
   ) {
     const app = entry.app;
@@ -175,6 +177,7 @@ export function createRequests(options: {
       });
     });
     let answered = false;
+    let acting = false;
     // A speaker is no actor, so the Assistant's other calls are its own;
     // its tools act for the speaker.
     const opener = request.actor;
@@ -197,6 +200,13 @@ export function createRequests(options: {
           windows.reply(exchange, answer.text);
           resolveReply(answer);
         },
+        onActing:
+          request.onActing &&
+          (() => {
+            if (acting || run.ended) return;
+            acting = true;
+            request.onActing?.();
+          }),
         recordTool(name, input) {
           const answer = windows.tool(exchange, name, input);
           let settle!: () => void;
@@ -331,6 +341,8 @@ export function createRequests(options: {
       signal?: AbortSignal;
       // The handler's turn may outlast its reply.
       onTurnStarted?: (finished: Promise<void>) => void;
+      // Its turn starts doing what was asked for the first time.
+      onActing?: () => void;
     }): Promise<RequestReply | null> {
       if (closed) throw new ActionCallError("unavailable");
       const entry = installed.get(assistantAppId);

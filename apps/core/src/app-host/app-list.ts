@@ -1,4 +1,4 @@
-import type { AvailableApp, Language } from "@meetsanctum/app-sdk";
+import type { AvailableApp } from "@meetsanctum/app-sdk";
 
 import type { Activity } from "../activity/activity.js";
 import type { KeptAppWords } from "../activity/app-words.js";
@@ -57,8 +57,6 @@ export function createAppList(deps: {
   appWords: Pick<KeptAppWords, "keep">;
   entities: Entities;
   now: (() => Date) | undefined;
-  // The language clients get apps' words in.
-  language: () => Language;
   log: (message: string) => void;
 }) {
   const {
@@ -94,7 +92,6 @@ export function createAppList(deps: {
     pagesNeedIn: (appId, folder) => pages.pagesNeedIn(appId, folder),
     host: () => deps.manager.hostStatus(),
     need: appNeed,
-    language: deps.language,
     capacity: async (apps) =>
       deps.manager.capabilities().reserves
         ? ((await deps.manager.appCapacity?.(apps)) ?? null)
@@ -119,7 +116,6 @@ export function createAppList(deps: {
     available: availableApps,
     added,
     hasInstalled: () => apps.hasInstalled(),
-    language: deps.language,
     sightings: () => sightings?.list() ?? [],
     onChange: () => pairing.refresh(),
     log,

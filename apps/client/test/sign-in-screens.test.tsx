@@ -219,6 +219,7 @@ describe("setting up a new home", () => {
       name: "Taylor Reed",
       avatar: null,
       colour: "#fcd2b3",
+      language: null,
     },
   };
 

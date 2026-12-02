@@ -5,6 +5,7 @@ import type { AttemptEnd } from "./device-asking.js";
 import type { DeviceInfo } from "./devices.js";
 import type { EntityInfo } from "./entities.js";
 import type { Hearing } from "./hearing.js";
+import type { Language } from "./languages.js";
 import type { PairingInfo } from "./pairing.js";
 import type { Places } from "./places.js";
 import type { AppSettings } from "./settings.js";
@@ -119,6 +120,14 @@ export type LiveAttemptEnded = {
 
 /** How speech recognition is doing changed: for the Assistant's page. */
 export type LiveHearing = { type: "hearing"; hearing: Hearing };
+
+/**
+ * The language the core picks this connection's words in: the person's own
+ * on their devices, else the home's. It comes once the connection is ready
+ * and again whenever it changes, which a client follows by reading what it
+ * shows again. Only the shell gets it.
+ */
+export type LiveLanguage = { type: "language"; language: Language };
 
 export type LiveMessage =
   | LiveDevice

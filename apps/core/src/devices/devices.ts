@@ -50,7 +50,12 @@ import {
   shownState,
   type Settled,
 } from "./sync.js";
-import { createDeviceViews, viewOf, type View } from "./views.js";
+import {
+  createDeviceViews,
+  viewOf,
+  type StoredProblem,
+  type View,
+} from "./views.js";
 
 // The Devices module: the registry of what driver apps bring in, their typed
 // capabilities, state and commands, and the Drivers contract. A driver
@@ -70,6 +75,8 @@ export type DeviceChange = {
   key?: string;
   before: DeviceInfo | null;
   after: DeviceInfo | null;
+  // The driver's words at the time of the change, in every language.
+  problem?: StoredProblem;
 };
 
 /** Hands a command to the driver app that brings the device. */
@@ -77,6 +84,7 @@ export type Deliver = (
   driver: string,
   command: DriverCommand,
   actor: Actor,
+  beforeSending?: () => void,
 ) => Promise<void>;
 
 /** The fields an accepted command set and the state it replaced. */
@@ -125,7 +133,9 @@ export function createDevices(
     // agents' limit (agents/limits.ts), which logs it itself.
     agentCommand?: (agentId: string) => void;
     confirmMs?: number;
-    // The language devices' problems are shown in, English unless given.
+    // The language of the home's screens, which devices' problems are kept
+    // in here, English unless given; each client gets them in its own
+    // (shownIn).
     language?: () => Language;
     now?: () => Date;
   },
@@ -138,7 +148,7 @@ export function createDevices(
   const deviceLog = createDeviceLog({ activity: options.activity, confirmMs });
   const { rename, roomNames } = createNaming(db, places);
   const reads = createDeviceReads(db);
-  const { load, loadAll, loadEvery } = createDeviceViews(
+  const { load, snapshot, loadAll, loadEvery, shownIn } = createDeviceViews(
     reads,
     language,
     () => options.hiddenDrivers?.() ?? new Set<string>(),
@@ -211,13 +221,19 @@ export function createDevices(
 
   // Runs a change, then tells live clients what it did to the device.
   function changing<T>(id: string, work: () => T): T {
-    const before = load(id);
+    const before = snapshot(id);
     const keyBefore = keyOf(id);
     const result = work();
-    const after = load(id);
+    const after = snapshot(id);
     if (JSON.stringify(before) !== JSON.stringify(after)) {
       const key = keyBefore ?? keyOf(id);
-      options.onChange?.({ id, ...(key ? { key } : {}), before, after });
+      options.onChange?.({
+        id,
+        ...(key ? { key } : {}),
+        before: before?.info ?? null,
+        after: after?.info ?? null,
+        problem: after?.problem ?? null,
+      });
     }
     return result;
   }
@@ -313,6 +329,7 @@ export function createDevices(
     command: unknown,
     whileOn?: boolean,
     hooks?: CommandHooks,
+    onActing?: () => void,
   ): Promise<CapabilityInfo> {
     const { device, capability } = target;
     const addressed = { capability: capability.id, kind: capability.kind, app };
@@ -386,7 +403,7 @@ export function createDevices(
     // or a step of its volume, is done once its driver takes it: no report
     // can confirm it, so nothing waits for one or sends it again.
     const asksNothing = Object.keys(asked).length === 0;
-    const prepared = asksNothing ? null : prepare(row, parsedCommand);
+    const prepared = asksNothing ? null : prepare(row, parsedCommand, whileOn);
     const toSend = prepared ? prepared.send : parsedCommand;
     if (toSend && actor.kind === "assistant-run") {
       options.agentCommand?.(actor.id);
@@ -425,6 +442,7 @@ export function createDevices(
           command,
         } as DriverCommand,
         actor,
+        onResend ? undefined : onActing,
       );
     };
     const recordDelivery = prepared
@@ -498,6 +516,8 @@ export function createDevices(
       return loadAll().flatMap((device) => viewOf(device, view) ?? []);
     },
 
+    shownIn,
+
     get(id: string, view: View = {}): DeviceInfo | null {
       const device = load(id);
       return device && viewOf(device, view);
@@ -539,6 +559,7 @@ export function createDevices(
         request.data.command,
         request.data.whileOn,
         hooks,
+        isAgentCaller(caller) ? caller.onActing : undefined,
       );
     },
 

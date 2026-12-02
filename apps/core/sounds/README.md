@@ -7,14 +7,18 @@ from:
 - **`success.wav`** plays when a request only confirms what worked, such as
   "Turn off the Office lights".
 - **`error.wav`** plays when a request's listening run ends in an error
-  with no spoken reply, after the driver ends the run on the speaker.
+  with no spoken reply, after the driver ends the run on the speaker, and
+  before the words of a reply that reports a problem, such as "I didn't
+  understand that."
 
 They are the success and error cues of [Cuelume](https://cuelume.dev/)'s
 `press` theme, as its `play()` sounds them at normal
 emphasis and full volume. Cuelume synthesizes its cues with Web Audio in a
 browser, so [`render.mjs`](render.mjs) renders them once offline with
-[node-web-audio-api](https://github.com/ircam-ismm/node-web-audio-api), at
-Cuelume's own level, ending where their ring falls 60 dB below its peak. To
+[node-web-audio-api](https://github.com/ircam-ismm/node-web-audio-api),
+louder than Cuelume's own level, since a smart speaker is heard from across
+a room: success 30% louder, and the softer error cue as loud as success over
+their loudest 0.3 s. Each ends where its ring falls 60 dB below its peak. To
 render them again, in an empty folder:
 
 ```sh

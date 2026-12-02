@@ -183,6 +183,7 @@ describe("the Assistant's whites and colours", () => {
     ).toEqual([
       {
         text: "Office lights didn't answer. Shelf can't show colours.",
+        problem: true,
       },
     ]);
     expect(

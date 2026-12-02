@@ -55,10 +55,22 @@ function invite(changes: Partial<InviteInfo>): InviteInfo {
 
 const household: PeopleData & { clients: ClientInfo[] } = {
   people: [
-    { id: "alex", name: "Alex Keller", avatar: null, colour: "#c5cdac" },
-    { id: "maya", name: "Maya Keller", avatar: null, colour: "#b9defc" },
-    { id: "sam", name: "Sam", avatar: null, colour: "#fcd2b3" },
-    { id: "ida", name: "Ida", avatar: null, colour: "#dbcaf5" },
+    {
+      id: "alex",
+      name: "Alex Keller",
+      avatar: null,
+      colour: "#c5cdac",
+      language: null,
+    },
+    {
+      id: "maya",
+      name: "Maya Keller",
+      avatar: null,
+      colour: "#b9defc",
+      language: null,
+    },
+    { id: "sam", name: "Sam", avatar: null, colour: "#fcd2b3", language: null },
+    { id: "ida", name: "Ida", avatar: null, colour: "#dbcaf5", language: null },
   ],
   logins: [
     { personId: "alex", username: "alex" },

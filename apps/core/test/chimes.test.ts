@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 import { readChime, wavSound } from "../src/speech/chimes.js";
 
 // A smart speaker's chimes are Cuelume's press theme success and error cues,
-// as sounds/render.mjs renders them from Cuelume 0.2.10: rendering them
-// again changes these files only with Cuelume or the script.
+// level-matched by sounds/render.mjs from Cuelume 0.2.10:
+// rendering them again changes these files only with Cuelume or the script.
 
 const file = (chime: string) =>
   readFileSync(new URL(`../sounds/${chime}.wav`, import.meta.url));
@@ -17,19 +17,19 @@ const sha256 = (bytes: Buffer) =>
 describe("smart speakers' chimes", () => {
   it("are Cuelume's press success and error cues as rendered", () => {
     expect(sha256(file("success"))).toBe(
-      "dadc50d913cc236ea9f3222a61c1b7a38eadf930a287b229c4ce4119b68dd94e",
+      "dbfd1d76f386525f414a419544181f7c9fa5537b5eee693ad458ccd16fec0763",
     );
     expect(sha256(file("error"))).toBe(
-      "992350c400c97d63435e45fc345e1d4817086035fd5fa868f2b1ff681c0e3221",
+      "f2191c8553a72d87397f7a7e86ee1777135fe4ba3edaa33317addb06b0a11b11",
     );
   });
 
   it.each([
-    ["success", 1.52],
-    ["error", 0.59],
+    ["success", 1.52, 4_700, 4_800],
+    ["error", 0.59, 5_400, 5_500],
   ] as const)(
-    "reads %s as 22,050 Hz, 16-bit mono at Cuelume's own level",
-    (chime, seconds) => {
+    "reads %s as 22,050 Hz, 16-bit mono, louder than Cuelume's own level",
+    (chime, seconds, least, most) => {
       const { rate, samples } = readChime(chime);
       expect(rate).toBe(22_050);
       expect(samples.length / rate).toBeCloseTo(seconds, 2);
@@ -37,12 +37,27 @@ describe("smart speakers' chimes", () => {
         (most, sample) => Math.max(most, Math.abs(sample)),
         0,
       );
-      // About the level the speakers' replies have played at: well clear of
-      // clipping, as the core's other sounds.
-      expect(peak).toBeGreaterThan(2_000);
-      expect(peak).toBeLessThan(4_500);
+      // Cuelume's peaks were 3,651 and 2,589: success 30% louder, error
+      // 2.1 times, and both well clear of clipping.
+      expect(peak).toBeGreaterThan(least);
+      expect(peak).toBeLessThan(most);
     },
   );
+
+  it("are about as loud as each other over their loudest 0.3 s", () => {
+    const loudest = (chime: "success" | "error") => {
+      const { rate, samples } = readChime(chime);
+      const width = Math.round(rate * 0.3);
+      let most = 0;
+      for (let start = 0; start + width <= samples.length; start += 100) {
+        let sum = 0;
+        for (let i = start; i < start + width; i++) sum += samples[i]! ** 2;
+        most = Math.max(most, Math.sqrt(sum / width));
+      }
+      return 20 * Math.log10(most);
+    };
+    expect(Math.abs(loudest("success") - loudest("error"))).toBeLessThan(0.5);
+  });
 
   it("reads only 16-bit mono PCM", () => {
     const stereo = Buffer.from(file("error"));

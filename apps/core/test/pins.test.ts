@@ -140,6 +140,7 @@ describe("pinned apps", () => {
     for (const live of [mine, shared]) {
       await vi.waitFor(() =>
         expect(live.messages).toEqual([
+          { type: "language", language: "en" },
           { type: "pins", apps: ["sanctum.settings", "moods"] },
         ]),
       );
