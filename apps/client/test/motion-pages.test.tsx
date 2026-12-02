@@ -642,7 +642,7 @@ describe("the home's status", () => {
     expect(openCategory).toHaveBeenCalledWith("presence");
   });
 
-  it("is what the sidebar's categories say, which count two rooms with motion", async () => {
+  it("is what the sidebar's categories say, which count two rooms with motion and say nothing while quiet", async () => {
     devices = [
       motionSensor(
         "office",
@@ -670,11 +670,21 @@ describe("the home's status", () => {
     expect(statusTiles()).toContain("PresenceOffice and Hall");
     expect(categories()).toContain("Presence2 rooms");
 
+    // Quiet, Home's tile says so and the sidebar says nothing.
     devices = [motionSensor("hall", "hall", { motion: false, minutesAgo: 2 })];
     await show("status");
+    expect(statusTiles()).toEqual(["PresenceQuiet"]);
     expect([...container.querySelectorAll("nav button")][0]?.textContent).toBe(
-      "PresenceQuiet",
+      "Presence",
     );
+  });
+
+  it("shows motion in the sidebar when the only active sensor has no room", async () => {
+    devices = [motionSensor("loose", null, { motion: true, minutesAgo: 1 })];
+    await show("status");
+    expect(
+      container.querySelector('nav button[aria-label="Presence, Motion now"]'),
+    ).not.toBeNull();
   });
 
   it("says Quiet, or No readings while no motion sensor answers", async () => {
@@ -697,6 +707,9 @@ describe("the home's status", () => {
       "hall motion sensorOffline",
       "PresenceNo readings",
     ]);
+    expect(
+      container.querySelector('nav button[aria-label="Presence, No readings"]'),
+    ).not.toBeNull();
   });
 
   it("never ranges the light level across the home", async () => {

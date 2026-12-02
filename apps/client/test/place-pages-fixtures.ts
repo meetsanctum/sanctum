@@ -37,9 +37,9 @@ export function light(
   id: string,
   name: string,
   roomId: string | null,
-  on: boolean,
+  on: boolean | null,
 ): DeviceInfo {
-  const state = { on, brightness: 40 };
+  const state = on === null ? null : { on, brightness: 40 };
   return {
     id,
     name,
@@ -74,23 +74,24 @@ export function light(
     ],
   };
 }
-export const plug: DeviceInfo = {
-  ...light("plug", "Kettle", "office", true),
+export const plugOn = (on: boolean | null): DeviceInfo => ({
+  ...light("plug", "Kettle", "office", on),
   type: "switch",
   capabilities: [
     {
       id: "power",
       kind: "switch",
       features: {},
-      state: { on: true },
-      observed: { on: true },
+      state: on === null ? null : { on },
+      observed: on === null ? null : { on },
       desired: null,
       sync: "synced",
       setBy: null,
       changedAt: null,
     },
   ],
-};
+});
+export const plug = plugOn(true);
 export const lamp = light("lamp", "Lamp", "office", true);
 export const hallLight = light("hall-light", "Ceiling", "hall", false);
 export const loose = light("loose", "Loose", null, false);
