@@ -1,5 +1,5 @@
 <!-- Sanctum doesn't take outside pull requests at the moment.
-To report a bug or share an idea, open an issue:
+To report a bug or request a feature, open an issue:
 https://github.com/meetsanctum/sanctum/issues/new/choose -->
 
 ## What changes

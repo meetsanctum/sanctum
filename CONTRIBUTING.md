@@ -1,6 +1,6 @@
 # Contributing to Sanctum
 
-Thanks for your interest in Sanctum. Bug reports and ideas are welcome in
+Thanks for your interest in Sanctum. Bug reports and feature requests are welcome in
 [Issues](https://github.com/meetsanctum/sanctum/issues). Sanctum doesn't take
 outside pull requests at the moment. Report a security problem privately, as
 [SECURITY.md](SECURITY.md) says. Everyone taking part follows the
