@@ -92,7 +92,8 @@ export function createVoices(options: {
       if (at) {
         try {
           // Only the voice's loading counts, not what it says.
-          for await (const _ of say(at, warmupText, language, signal, 120_000));
+          const spoken = say(at, warmupText, language, signal, 120_000);
+          while (!(await spoken.next()).done);
           continue;
         } catch (error) {
           if (!stillWanted()) return;
@@ -128,6 +129,10 @@ export function createVoices(options: {
     warmup.warming = true;
     try {
       while (!signal.aborted) {
+        // Only the language Sanctum speaks in now. Piper holds one voice at
+        // a time and takes 4-5 s on a Pi to switch to another, so warming a
+        // second language would unload this one, and every reply would wait
+        // for its voice to load again.
         const language = options.language();
         await warmLanguage(warmup, language);
         if (options.language() === language) return;
@@ -182,14 +187,18 @@ export function createVoices(options: {
     }
   }
 
-  async function* say(
+  // What Piper says for `text`, passed straight on. Piper has loaded the
+  // voice once it has sent audio, and the next ask comes only after that,
+  // so marking the voice there adds no step between Piper and
+  // the announcement, whose timing decides whether a failed one is sent.
+  // The language Sanctum speaks in then brings its phrases to keep.
+  function say(
     at: PiperEndpoint,
     text: string,
     language: SpeechLanguage,
     signal: AbortSignal,
     idleMs: number,
-    onVoiceLoaded?: () => void,
-  ): AsyncGenerator<SpeechAudio> {
+  ): AsyncIterableIterator<SpeechAudio> {
     const warmup = warming;
     const spoken = synthesize({
       ...at,
@@ -198,27 +207,30 @@ export function createVoices(options: {
       idleMs,
       signal,
     });
-    const loaded = () => {
-      if (
-        !warmup ||
-        warmup.controller.signal.aborted ||
-        warmup.loadedLanguage === language
-      )
-        return;
-      warmup.loadedLanguage = language;
-      onVoiceLoaded?.();
-    };
-    // Piper has loaded the voice by the time it sends audio. Playback may
-    // take longer to consume it, and another request can load a voice meanwhile.
     let heard = false;
-    for await (const audio of spoken) {
-      if (!heard) {
-        heard = true;
-        loaded();
-      }
-      yield audio;
-    }
-    if (!heard) loaded();
+    const loaded = () => {
+      if (heard) return;
+      heard = true;
+      if (!warmup || warmup.controller.signal.aborted) return;
+      if (warmup.loadedLanguage === language) return;
+      warmup.loadedLanguage = language;
+      if (options.language() === language) requestKeptPhrases(warmup);
+    };
+    let asked = 0;
+    return {
+      [Symbol.asyncIterator]() {
+        return this;
+      },
+      next: () => {
+        if (asked++ > 0) loaded();
+        return spoken.next();
+      },
+      return: (value?: unknown) =>
+        spoken.return?.(value) ??
+        Promise.resolve({ done: true as const, value: undefined }),
+      throw: (error?: unknown) =>
+        spoken.throw?.(error) ?? Promise.reject(error),
+    };
   }
 
   function requestKeptPhrases(warmup: Warmup) {
@@ -232,33 +244,35 @@ export function createVoices(options: {
   // What Piper says for `text`, or what it said before for a phrase kept
   // ready, such as "One moment", so a reply that's always the same needs no
   // wait for Piper.
-  async function* said(
+  function said(
     at: PiperEndpoint,
     text: string,
     language: SpeechLanguage,
     signal: AbortSignal,
-  ): AsyncGenerator<SpeechAudio> {
+  ): AsyncIterableIterator<SpeechAudio> {
     const key = keyOf(language, text);
-    const kept = isKept(key);
-    const ready = kept ? keptSpeech.get(key) : undefined;
-    if (ready) {
-      yield* ready;
-      return;
-    }
-    const warmup = warming;
-    const chunks: SpeechAudio[] | null = kept ? [] : null;
-    let loaded = false;
-    const spoken = say(at, text, language, signal, options.idleMs, () => {
-      loaded = true;
-    });
-    for await (const audio of spoken) {
-      chunks?.push(audio);
-      yield audio;
-    }
-    if (signal.aborted) return;
-    if (chunks?.length && isKept(key)) keptSpeech.set(key, chunks);
-    if (warmup && loaded && options.language() === language)
-      requestKeptPhrases(warmup);
+    if (!isKept(key)) return say(at, text, language, signal, options.idleMs);
+    return (async function* () {
+      const ready = keptSpeech.get(key);
+      if (ready) {
+        yield* ready;
+        return;
+      }
+      const chunks: SpeechAudio[] = [];
+      for await (const audio of say(
+        at,
+        text,
+        language,
+        signal,
+        options.idleMs,
+      )) {
+        chunks.push(audio);
+        yield audio;
+      }
+      if (!signal.aborted && chunks.length > 0 && isKept(key)) {
+        keptSpeech.set(key, chunks);
+      }
+    })();
   }
 
   function warmInBackground(warmup: Warmup) {
