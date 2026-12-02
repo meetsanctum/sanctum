@@ -105,13 +105,41 @@ describe("Playing", () => {
       naturalHeight: { value: 200 },
     });
     await act(async () => portrait.dispatchEvent(new Event("load")));
-    expect(portrait.style.getPropertyValue("--artwork-width")).toBe(
-      "min(300px, 132px)",
-    );
+    const shape = (element: HTMLElement) =>
+      Number(element.style.getPropertyValue("--artwork-shape"));
+    expect(shape(portrait)).toBe(0.5);
 
     await render(MediaPlaying, device, false, "blob:replacement");
-    expect(image()!.style.getPropertyValue("--artwork-width")).toBe(
-      "min(300px, 469px)",
+    expect(shape(image()!)).toBeCloseTo(16 / 9);
+  });
+
+  it("uses responsive sizes for Playing's transport buttons", async () => {
+    const device = mediaPlayer("box", "Living Room TV", "office", {
+      on: true,
+      activity: "paused",
+      media: show,
+    });
+    await render(MediaPlaying, device);
+    const next = button("Next")!;
+    const play = button("Play Living Room TV")!;
+    expect(next.closest(".\\@container")).not.toBeNull();
+    expect(next.classList).toContain("size-12");
+    expect(next.getAttribute("data-size")).toBe("playback-skip");
+    expect(next.classList).toContain("@min-[480px]:size-16");
+    expect(play.classList).toContain("size-18");
+    expect(play.getAttribute("data-size")).toBe("playback-toggle");
+    expect(play.classList).toContain("@min-[480px]:size-24");
+  });
+
+  it("uses the stacked and wide landscape grids for Playing", async () => {
+    await render(
+      MediaPlaying,
+      mediaPlayer("box", "Living Room TV", "office", { activity: "paused" }),
+    );
+    const grid = button("Next")!.closest(".\\@container")!.firstElementChild!;
+    expect(grid.classList).toContain("grid-cols-1");
+    expect(grid.classList).toContain(
+      "@min-[880px]:landscape:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
     );
   });
 
@@ -246,9 +274,11 @@ describe("Playing", () => {
 
   it("draws the empty picture, with no words, in the frame a picture of that shape gets", async () => {
     const frame = () =>
-      container
-        .querySelector<HTMLElement>('[style*="--artwork-width"]')
-        ?.style.getPropertyValue("--artwork-width");
+      Number(
+        container
+          .querySelector<HTMLElement>('[style*="--artwork-shape"]')
+          ?.style.getPropertyValue("--artwork-shape"),
+      );
     await render(
       MediaPlaying,
       mediaPlayer("box", "Living Room TV", "office", {
@@ -256,7 +286,7 @@ describe("Playing", () => {
         activity: "idle",
       }),
     );
-    expect(frame()).toBe("min(300px, 469px)");
+    expect(frame()).toBeCloseTo(16 / 9);
     await render(
       MediaPlaying,
       mediaPlayer(
@@ -268,7 +298,7 @@ describe("Playing", () => {
         "smart-speaker",
       ),
     );
-    expect(frame()).toBe("min(300px, 264px)");
+    expect(frame()).toBe(1);
     expect(container.textContent).not.toContain("Nothing playing");
   });
 

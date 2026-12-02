@@ -1,46 +1,51 @@
 import { blobHashPattern } from "@meetsanctum/app-sdk";
 import { useEffect, useState } from "react";
 
-import { artworkColour } from "./artwork-colour";
+import { artworkField, fieldSize } from "./artwork-colour";
 import { coreFetch, currentCredential } from "./core-fetch";
 import { coreBaseUrl } from "./core-url";
 
 // The picture of what a media player plays, which its state names by hash:
 // fetched from the core with the client's token, as every core call is,
-// shown from memory, and with the colour the veil takes from it
+// shown from memory, and with the field of colours the veil takes from it
 // (artwork-colour.ts). A hash names the same picture for good, so each is
 // fetched once and kept for the few that were shown last; one the core no
 // longer has is tried again when it's next asked for, and meanwhile is
 // missing, as one is whose name isn't a hash.
 
-type Artwork = { url: string; colour: string | null };
-type Picture = { blob: Blob; colour: string | null };
+// The field is a small PNG as a data: URL, a few KB, which the veil
+// stretches over its glass.
+type Artwork = { url: string; field: string | null };
+type Picture = { blob: Blob; field: string | null };
 
 // How many pictures stay in memory.
 const keptPictures = 16;
-// How wide the picture is drawn to take its colour, in px.
-const sampleSize = 16;
 
 const kept = new Map<string, Promise<Picture | null>>();
 let cacheCredential: ReturnType<typeof currentCredential>;
 let cacheHost: string;
 
-async function colourOf(picture: Blob): Promise<string | null> {
+// The picture is drawn at the field's size to take its colours, then the
+// field is drawn on the same canvas.
+async function fieldOf(picture: Blob): Promise<string | null> {
+  const { width, height } = fieldSize;
   let bitmap: ImageBitmap | undefined;
   try {
     bitmap = await createImageBitmap(picture, {
-      resizeWidth: sampleSize,
-      resizeHeight: sampleSize,
+      resizeWidth: width,
+      resizeHeight: height,
+      resizeQuality: "high",
     });
     const canvas = document.createElement("canvas");
-    canvas.width = sampleSize;
-    canvas.height = sampleSize;
+    canvas.width = width;
+    canvas.height = height;
     const context = canvas.getContext("2d");
     if (!context) return null;
     context.drawImage(bitmap, 0, 0);
-    return artworkColour(
-      context.getImageData(0, 0, sampleSize, sampleSize).data,
-    );
+    const field = artworkField(context.getImageData(0, 0, width, height).data);
+    if (!field) return null;
+    context.putImageData(new ImageData(field, width, height), 0, 0);
+    return canvas.toDataURL("image/png");
   } catch {
     // A picture the browser can't read keeps the plain veil.
     return null;
@@ -53,7 +58,7 @@ async function fetchArtwork(hash: string): Promise<Picture | null> {
   const answer = await coreFetch(`/api/blobs/${hash}`);
   if (!answer.ok) return null;
   const blob = await answer.blob();
-  return { blob, colour: await colourOf(blob) };
+  return { blob, field: await fieldOf(blob) };
 }
 
 function pictureOf(hash: string) {
@@ -117,7 +122,7 @@ export function useArtwork(
         hash: valid,
         credential,
         host,
-        artwork: { url, colour: picture.colour },
+        artwork: { url, field: picture.field },
       });
     });
     return () => {

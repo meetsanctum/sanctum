@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useArtwork } from "../src/artwork";
+import { fieldSize } from "../src/artwork-colour";
 import { setCredential } from "../src/core-fetch";
 import { setCoreBaseUrl } from "../src/core-url";
 
@@ -22,7 +23,11 @@ const picture = () =>
 function Image({ hash }: { hash: string }) {
   const artwork = useArtwork(hash);
   if (artwork === "missing") return <span>missing</span>;
-  return artwork && <img src={artwork.url} alt="" />;
+  return (
+    artwork && (
+      <img src={artwork.url} data-field={artwork.field ?? undefined} alt="" />
+    )
+  );
 }
 
 const container = document.createElement("div");
@@ -55,10 +60,77 @@ afterEach(async () => {
   await act(async () => root.unmount());
   setCoreBaseUrl(null);
   setCredential(null);
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
 describe("player artwork", () => {
+  it("draws valid artwork into a PNG for the veil", async () => {
+    const whitePixel =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII=";
+    const bytes = Uint8Array.from(atob(whitePixel), (byte) =>
+      byte.charCodeAt(0),
+    );
+    const blob = new Blob([bytes], {
+      type: "image/png",
+    });
+    fetch.mockResolvedValueOnce(new Response(blob));
+
+    // Supply the decoded white pixels since jsdom has no bitmap decoder or canvas.
+    const { width, height } = fieldSize;
+    const bitmap = { close: vi.fn() };
+    const decode = vi.fn().mockResolvedValue(bitmap);
+    vi.stubGlobal("createImageBitmap", decode);
+    vi.stubGlobal(
+      "ImageData",
+      class {
+        constructor(
+          readonly data: Uint8ClampedArray,
+          readonly width: number,
+          readonly height: number,
+        ) {}
+      },
+    );
+    const context = {
+      drawImage: vi.fn(),
+      getImageData: vi.fn(() => ({
+        data: new Uint8ClampedArray(width * height * 4).fill(255),
+      })),
+      putImageData: vi.fn(),
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      context as unknown as CanvasRenderingContext2D,
+    );
+    const png = "data:image/png;base64,ZmllbGQ=";
+    const encode = vi
+      .spyOn(HTMLCanvasElement.prototype, "toDataURL")
+      .mockReturnValue(png);
+
+    await act(async () => root.render(<Image hash={hashOf(17)} />));
+
+    expect(decode).toHaveBeenCalledWith(expect.any(Blob), {
+      resizeWidth: width,
+      resizeHeight: height,
+      resizeQuality: "high",
+    });
+    expect(context.drawImage).toHaveBeenCalledWith(bitmap, 0, 0);
+    expect(context.getImageData).toHaveBeenCalledWith(0, 0, width, height);
+    const expected = new Uint8ClampedArray(width * height * 4).fill(85);
+    for (let alpha = 3; alpha < expected.length; alpha += 4) {
+      expected[alpha] = 255;
+    }
+    expect(context.putImageData).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expected, width, height }),
+      0,
+      0,
+    );
+    expect(encode).toHaveBeenCalledWith("image/png");
+    expect(bitmap.close).toHaveBeenCalledOnce();
+    const image = container.querySelector("img");
+    expect(image?.getAttribute("src")).toBe("blob:1");
+    expect(image?.dataset.field).toBe(png);
+  });
+
   it("keeps displayed URLs alive when their picture leaves the cache", async () => {
     const render = (index: number) =>
       act(async () => {

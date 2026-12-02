@@ -31,7 +31,7 @@ export function VeilGlass({
   tint,
   children,
   ...props
-}: ComponentProps<"div"> & { tint?: string | null }) {
+}: ComponentProps<"div"> & { tint?: VeilTint | null }) {
   return (
     <div
       data-mode="evening"
@@ -47,44 +47,71 @@ export function VeilGlass({
   );
 }
 
+/**
+ * What the veil's glass turns towards: one colour, or a field, a small
+ * picture of colours (a data: URL) stretched over the whole glass, such as
+ * the colours of what a media player plays where they sit in its picture.
+ * Either is held dark enough for White text on the glass.
+ */
+export type VeilTint = { kind: "colour" | "field"; value: string };
+
 // How long a new tint takes to come in, as the old one goes, in ms.
 const tintFadeMs = 600;
 
-// The veil's tint at 45% over its Carbon, behind what it holds. A new one
-// fades in on a layer of its own as the last fades out, by opacity alone,
-// as the shell animates only transform and opacity.
-function VeilTint(props: { tint: string | null }) {
-  const [layers, setLayers] = useState<{ id: number; colour: string }[]>([]);
+// The veil's tint over its Carbon, behind what it holds: a colour at 45%,
+// or a field at 70%, which spreads its colours thinner and so may lie
+// stronger. A new one fades in on a layer of its own as the last fades out,
+// by opacity alone, as the shell animates only transform and opacity. A
+// field is a still picture with no blur of its own, so it stays under
+// Reduce effects, on the solid Carbon.
+function VeilTint(props: { tint: VeilTint | null }) {
+  const [layers, setLayers] = useState<{ id: number; tint: VeilTint }[]>([]);
   const counter = useRef(0);
+  const kind = props.tint?.kind;
+  const value = props.tint?.value;
   useEffect(() => {
     const id = ++counter.current;
     setLayers((current) => {
-      if ((current.at(-1)?.colour ?? null) === props.tint) return current;
+      const last = current.at(-1)?.tint;
+      if (last?.kind === kind && last?.value === value) return current;
       const kept = current.slice(-1);
-      if (props.tint === null) return kept.length > 0 ? kept : current;
-      return [...kept, { id, colour: props.tint }];
+      if (kind === undefined || value === undefined) return kept;
+      return [...kept, { id, tint: { kind, value } }];
     });
     const timer = setTimeout(
-      () =>
-        setLayers((current) => (props.tint === null ? [] : current.slice(-1))),
+      () => setLayers((current) => (kind ? current.slice(-1) : [])),
       tintFadeMs + 100,
     );
     return () => clearTimeout(timer);
-  }, [props.tint]);
+  }, [kind, value]);
   return layers.map((layer, index) => {
-    const isCurrent = index === layers.length - 1 && props.tint !== null;
+    const isCurrent = index === layers.length - 1 && kind !== undefined;
+    const isField = layer.tint.kind === "field";
     return (
       <span
         key={layer.id}
         aria-hidden="true"
-        data-tint={layer.colour}
+        data-tint={layer.tint.value}
         className={cn(
-          "pointer-events-none absolute inset-0 -z-10 transition-opacity duration-600",
-          isCurrent ? "animate-in fade-in-0 duration-600" : "opacity-0",
+          "pointer-events-none absolute inset-0 -z-10 transition-opacity duration-600 reduce-effects:transition-none",
+          isCurrent
+            ? cn(
+                "animate-in fade-in-0 duration-600 reduce-effects:animate-none",
+                isField && "opacity-70",
+              )
+            : "opacity-0",
         )}
-        style={{
-          background: `color-mix(in oklab, ${layer.colour} 45%, transparent)`,
-        }}
+        style={
+          isField
+            ? {
+                backgroundImage: `url("${layer.tint.value}")`,
+                backgroundPosition: "center",
+                backgroundSize: "100% 100%",
+              }
+            : {
+                background: `color-mix(in oklab, ${layer.tint.value} 45%, transparent)`,
+              }
+        }
       />
     );
   });
