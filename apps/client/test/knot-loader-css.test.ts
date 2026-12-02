@@ -161,9 +161,12 @@ describe("Playing's built CSS", () => {
         media: "",
         container: "",
         declarations: [
-          "grid-template-rows:minmax(120px,var(--artwork-fit)) auto",
+          "grid-template-rows:minmax(var(--artwork-min),var(--artwork-fit)) auto",
         ],
       }),
+    );
+    expect(rules.flatMap(({ declarations }) => declarations)).toContain(
+      "--artwork-min:min(120px, var(--artwork-fit))",
     );
     expect(
       forClass(".\\@min-\\[880px\\]\\:landscape\\:grid-rows-none"),
@@ -184,6 +187,18 @@ describe("Playing's built CSS", () => {
         container: "@container(width>=880px)",
         declarations: ["container-type:normal"],
       }),
+    );
+  });
+
+  it("caps the stacked grid so a taller heading leaves less height for artwork", () => {
+    expect(
+      declarationsOf(".max-h-\\[calc\\(100cqh-2\\.5rem\\)\\]"),
+    ).toContainEqual(["max-height", "calc(100cqh - 2.5rem)"]);
+  });
+
+  it("grows the stacked grid when the controls and minimum artwork exceed the cap", () => {
+    expect(rules.flatMap(({ declarations }) => declarations)).toContain(
+      "min-height:calc(var(--artwork-min) + var(--playing-controls-height,0px) + var(--spacing) * 7)",
     );
   });
 

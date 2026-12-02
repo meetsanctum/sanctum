@@ -384,6 +384,7 @@ export function MediaPlaying(
   const canControl = !props.disabled && !nothing;
   const canToggle = !props.disabled && canPlayPause(capability);
   const page = useRef<HTMLDivElement>(null);
+  const controls = useRef<HTMLDivElement>(null);
   const title = nothing ? null : (state?.media?.title ?? null);
   const about = nothing ? null : aboutWhatPlays(capability);
   const square =
@@ -405,6 +406,21 @@ export function MediaPlaying(
     (url: string, ratio: number) => setLoaded({ url, ratio }),
     [],
   );
+
+  useEffect(() => {
+    const panel = controls.current;
+    const grid = panel?.parentElement;
+    if (!panel || !grid || typeof ResizeObserver === "undefined") return;
+
+    // Keep the controls' full height in the grid's minimum so growing
+    // content resizes the scroll area even after the picture stops shrinking.
+    const observer = new ResizeObserver(([entry]) => {
+      const height = entry?.borderBoxSize?.[0]?.blockSize ?? panel.offsetHeight;
+      grid.style.setProperty("--playing-controls-height", `${height}px`);
+    });
+    observer.observe(panel, { box: "border-box" });
+    return () => observer.disconnect();
+  }, []);
 
   // Space is a shortcut only while Playing is the visible page.
   const toggle = useRef<(() => void) | null>(null);
@@ -455,19 +471,25 @@ export function MediaPlaying(
           takes the height the controls leave, however many lines the title
           takes: the column is held to the scroll area's height (cqh), and
           the picture's row gives way first, from the picture's full size
-          (at most max(180px, 100dvh − 560px)) down to 120 px. Below that
-          the page scrolls, and the controls hold the page's 40 px of room
-          under them (pb-10, which -mb-10 lays over the page's own), so
-          they still end 40 px above the scroll area's edge. */}
+          (at most max(180px, 100dvh − 560px)) down to 120 px, or less if
+          the picture already fills its width. The grid grows if the rows
+          still need more height so the scroll area measures the full page.
+          The grid's minimum includes the 8 px top padding and 20 px gap.
+          The controls hold the page's 40 px of room under them (pb-10,
+          which -mb-10 lays over the page's own), so they still end 40 px
+          above the scroll area's edge. */}
       <div
         style={{ "--artwork-shape": shape } as CSSProperties}
-        className="-mb-10 grid max-h-[calc(100cqh-2.5rem)] w-full max-w-160 grid-cols-1 grid-rows-[minmax(120px,var(--artwork-fit))_auto] items-center gap-5 px-1 pt-2 [--artwork-fit:min(max(180px,calc(100dvh-560px)),calc((min(100cqw,40rem)-0.5rem)/var(--artwork-shape)))] @min-[880px]:landscape:mb-0 @min-[880px]:landscape:max-h-none @min-[880px]:landscape:max-w-none @min-[880px]:landscape:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @min-[880px]:landscape:grid-rows-none @min-[880px]:landscape:gap-14 @min-[880px]:landscape:pt-0"
+        className="-mb-10 grid max-h-[calc(100cqh-2.5rem)] min-h-[calc(var(--artwork-min)+var(--playing-controls-height,0px)+var(--spacing)*7)] w-full max-w-160 grid-cols-1 grid-rows-[minmax(var(--artwork-min),var(--artwork-fit))_auto] items-center gap-5 px-1 pt-2 [--artwork-fit:min(max(180px,calc(100dvh-560px)),calc((min(100cqw,40rem)-0.5rem)/var(--artwork-shape)))] [--artwork-min:min(120px,var(--artwork-fit))] @min-[880px]:landscape:mb-0 @min-[880px]:landscape:max-h-none @min-[880px]:landscape:min-h-0 @min-[880px]:landscape:max-w-none @min-[880px]:landscape:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @min-[880px]:landscape:grid-rows-none @min-[880px]:landscape:gap-14 @min-[880px]:landscape:pt-0"
       >
         {/* The bar is on the picture's middle line whatever is above or
             below it: the rows above and below the bar are as tall as each
             other, and the column is as tall as the picture. What plays
             sits above the bar, 36 px from it, the buttons below. */}
-        <div className="flex min-w-0 flex-col pb-10 @min-[880px]:landscape:pb-0 @min-[880px]:landscape:grid @min-[880px]:landscape:grid-rows-[1fr_auto_1fr] @min-[880px]:landscape:self-stretch">
+        <div
+          ref={controls}
+          className="flex min-w-0 flex-col pb-10 @min-[880px]:landscape:pb-0 @min-[880px]:landscape:grid @min-[880px]:landscape:grid-rows-[1fr_auto_1fr] @min-[880px]:landscape:self-stretch"
+        >
           {(title || about) && (
             <div className="pb-5 @min-[480px]:pb-7 @min-[880px]:landscape:self-end @min-[880px]:landscape:pb-9">
               <Heading title={title} about={about} />

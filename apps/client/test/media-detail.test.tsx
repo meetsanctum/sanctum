@@ -145,6 +145,7 @@ describe("Playing", () => {
     );
     const grid = button("Next")!.closest(".\\@container")!.firstElementChild!;
     expect(grid.classList).toContain("grid-cols-1");
+    expect(grid.classList).toContain("max-h-[calc(100cqh-2.5rem)]");
     expect(grid.classList).toContain(
       "@min-[880px]:landscape:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
     );
@@ -281,11 +282,9 @@ describe("Playing", () => {
 
   it("draws the empty picture, with no words, in the frame a picture of that shape gets", async () => {
     const frame = () =>
-      Number(
-        container
-          .querySelector<HTMLElement>('[style*="--artwork-shape"]')
-          ?.style.getPropertyValue("--artwork-shape"),
-      );
+      container.querySelector<HTMLElement>(
+        '.\\@container-size > div[aria-hidden="true"]',
+      )?.style.aspectRatio;
     await render(
       MediaPlaying,
       mediaPlayer("box", "Living Room TV", "office", {
@@ -293,7 +292,7 @@ describe("Playing", () => {
         activity: "idle",
       }),
     );
-    expect(frame()).toBeCloseTo(16 / 9);
+    expect(frame()).toBe(`${16 / 9} / 1`);
     await render(
       MediaPlaying,
       mediaPlayer(
@@ -305,7 +304,7 @@ describe("Playing", () => {
         "smart-speaker",
       ),
     );
-    expect(frame()).toBe(1);
+    expect(frame()).toBe("1 / 1");
     expect(container.textContent).not.toContain("Nothing playing");
   });
 
