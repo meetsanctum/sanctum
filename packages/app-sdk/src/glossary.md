@@ -1,0 +1,73 @@
+# Glossary
+
+Sanctum's nouns in each language, so every screen, app and words module
+calls a thing the same. Where Apple's German has a term, Sanctum uses it.
+
+## How German is written
+
+- Sanctum says "du": "Du kannst das später in den Einstellungen ändern."
+- Nouns start with a capital and nothing else does, apart from the start of
+  a sentence. There is no Title Case: "Rooms and Floors" is "Räume und
+  Etagen".
+- What people typed is never translated: a room called "Office" stays
+  "Office", so its light is "Office Licht". Brands keep their names:
+  Sanctum, Zigbee, ESPHome, Ollama.
+- A word that is the same in both languages is listed in the
+  untranslated-entry test (`test/untranslated.test.ts`).
+
+## The home
+
+| English    | German           | Gender, plural             |
+| ---------- | ---------------- | -------------------------- |
+| Home       | Zuhause          | neuter                     |
+| Room       | Raum             | masculine, Räume           |
+| Floor      | Etage            | feminine, Etagen           |
+| Device     | Gerät            | neuter, Geräte             |
+| Mood       | Stimmung         | feminine, Stimmungen       |
+| Automation | Automation       | feminine, Automationen     |
+| App        | App              | feminine, Apps             |
+| Settings   | Einstellungen    | plural                     |
+| AI agent   | KI-Agent         | masculine, KI-Agenten      |
+| AI model   | KI-Modell        | neuter, KI-Modelle         |
+| Wake word  | Aktivierungswort | neuter, Aktivierungswörter |
+
+## Device types
+
+| English            | German                  | Gender, plural                       |
+| ------------------ | ----------------------- | ------------------------------------ |
+| Light              | Licht                   | neuter, Lichter                      |
+| Smart speaker      | Smarter Lautsprecher    | masculine, Lautsprecher              |
+| Speaker            | Lautsprecher            | masculine, Lautsprecher              |
+| Media player       | Mediaplayer             | masculine, Mediaplayer               |
+| TV                 | Fernseher               | masculine, Fernseher                 |
+| Plug               | Steckdose               | feminine, Steckdosen                 |
+| Switch             | Schalter                | masculine, Schalter                  |
+| Button             | Taster                  | masculine, Taster                    |
+| Motion sensor      | Bewegungssensor         | masculine, Bewegungssensoren         |
+| Contact sensor     | Kontaktsensor           | masculine, Kontaktsensoren           |
+| Door               | Tür                     | feminine, Türen                      |
+| Window             | Fenster                 | neuter, Fenster                      |
+| Sensor             | Sensor                  | masculine, Sensoren                  |
+| Temperature sensor | Temperatursensor        | masculine, Temperatursensoren        |
+| Humidity sensor    | Luftfeuchtigkeitssensor | masculine, Luftfeuchtigkeitssensoren |
+| Light sensor       | Lichtsensor             | masculine, Lichtsensoren             |
+| Environment sensor | Umgebungssensor         | masculine, Umgebungssensoren         |
+| Unknown device     | Unbekanntes Gerät       | neuter, Unbekannte Geräte            |
+
+## Categories
+
+| English     | German      |
+| ----------- | ----------- |
+| Lights      | Licht       |
+| Switches    | Schalter    |
+| Environment | Umgebung    |
+| Presence    | Anwesenheit |
+| Security    | Sicherheit  |
+| Media       | Medien      |
+| Buttons     | Taster      |
+
+## Settings
+
+| English       | German              |
+| ------------- | ------------------- |
+| Reduce motion | Bewegung reduzieren |

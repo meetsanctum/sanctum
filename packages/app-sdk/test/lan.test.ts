@@ -61,10 +61,13 @@ describe("reaching devices on the network", () => {
       { from: 6053, to: 6053 },
       { from: 8080, to: 8080 },
     ]);
-    expect(permissionWords("lan:tcp:6053")).toEqual({
+    expect(permissionWords("en", "lan:tcp:6053")).toEqual({
       title: "Talk to devices on your network",
       detail: "Only the devices it found",
-      specifics: "on port 6053",
+      specific: {
+        title: "Talk to devices on your network on port 6053",
+        detail: "Only the devices it found, on port 6053",
+      },
       icon: "network",
     });
   });
@@ -105,10 +108,14 @@ describe("reaching devices on the network", () => {
       expect(lanRange(malformed), malformed).toBeNull();
       expect(isMalformedLan(malformed), malformed).toBe(true);
     }
-    expect(permissionWords("lan:tcp:49152-65535")).toEqual({
+    expect(permissionWords("en", "lan:tcp:49152-65535")).toEqual({
       title: "Talk to devices on your network",
       detail: "Only the devices it found",
-      specifics: "on any port from 49152 to 65535",
+      specific: {
+        title:
+          "Talk to devices on your network on any port from 49152 to 65535",
+        detail: "Only the devices it found, on any port from 49152 to 65535",
+      },
       icon: "network",
     });
   });

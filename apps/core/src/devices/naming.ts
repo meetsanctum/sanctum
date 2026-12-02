@@ -39,7 +39,7 @@ function capitalizeWords(name: string) {
  * What a device with these words is called in this room, before any number:
  * its title in no room, and in any room for words with no noun.
  */
-export function baseName(words: DeviceWords, room: string | null) {
+export function baseName(words: DeviceWords<"en">, room: string | null) {
   return capitalizeWords(
     room && words.noun ? `${room} ${words.noun}` : words.title,
   );
@@ -117,7 +117,7 @@ export function createNaming(
     }
     const type = deviceType(device);
     const base = baseName(
-      deviceWords(type, type === "sensor" ? measuresOf(id) : []),
+      deviceWords("en", type, type === "sensor" ? measuresOf(id) : []),
       (device.roomId && rooms.get(device.roomId)) || null,
     );
     const taken = db

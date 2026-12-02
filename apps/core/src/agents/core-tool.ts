@@ -32,7 +32,7 @@ export type CoreTool = {
 export const isOn = (canUse: AiCanUse, area: string) =>
   canUse.areas.some((each) => each.id === area && each.on);
 
-const titleOf = (area: string) => permissionWords(area).title;
+const titleOf = (area: string) => permissionWords("en", area).title;
 
 // A refusal of what's switched off, or isn't for AI agents, with the areas
 // behind it, which the activity log names.

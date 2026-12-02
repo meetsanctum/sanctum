@@ -117,7 +117,7 @@ function PermissionSheet(props: {
       onDone(true);
     } catch (error) {
       const failed = off.find((id) => !current.permissions.includes(id))!;
-      setProblem(problemOf(error, app, permissionWords(failed), true));
+      setProblem(problemOf(error, app, permissionWords("en", failed), true));
     } finally {
       setPending(false);
     }
@@ -129,7 +129,7 @@ function PermissionSheet(props: {
     if (allOn) onDone(true);
   }, [allOn, onDone]);
   const words = off.map((id) => {
-    const permission = permissionWords(id);
+    const permission = permissionWords("en", id);
     return { id, ...permission, detail: permissionDetail(permission) };
   });
   const reasonOf = (id: string) =>

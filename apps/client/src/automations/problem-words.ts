@@ -147,7 +147,7 @@ export function problemText(
     case "app_and_key":
       return "Choose what it's about";
     case "not_held":
-      return `${app(problem.app)} doesn't have “${permissionWords(problem.permission).title}”`;
+      return `${app(problem.app)} doesn't have “${permissionWords("en", problem.permission).title}”`;
     case "must_name_capability":
       return `${app(problem.app)} needs to name a device's part here`;
     case "must_name_device":

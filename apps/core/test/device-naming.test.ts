@@ -211,7 +211,7 @@ describe("a device with no capabilities", () => {
 });
 
 // A type's words, as for a device that measures nothing.
-const words = (type: DeviceType) => deviceWords(type, []);
+const words = (type: DeviceType) => deviceWords("en", type);
 
 describe("an automatic name", () => {
   it("is the room and what the device is, or just what it is", () => {

@@ -1,8 +1,13 @@
+import type { DeviceCategory } from "./device-categories.js";
+import { de } from "./device-words.de.js";
+import { en } from "./device-words.en.js";
 import type { CapabilityKind, SensorMeasure } from "./devices.js";
+import type { Language } from "./languages.js";
 
 // What a device is, to the household: what it is called, "Motion sensor" or
-// "Office motion sensor", and its icon in Settings. A capability kind says what one part
-// of a device does; its type says what the whole device is, whatever driver
+// "Office motion sensor", in each language's words (device-words.<id>.ts),
+// and its icon in Settings. A capability kind says what one part of a
+// device does; its type says what the whole device is, whatever driver
 // brings it. Its driver says the type, from what its protocol tells of the
 // device, and the core takes it where the device has what the type needs.
 // For a driver whose protocol tells no more than the kinds, deviceTypeOf
@@ -17,13 +22,6 @@ import type { CapabilityKind, SensorMeasure } from "./devices.js";
 
 type DeviceTypeDefinition = {
   id: string;
-  /** What a device of this type is called while it is in no room: "Motion sensor". */
-  title: string;
-  /**
-   * What its name calls it after its room, "Office motion sensor". A type
-   * with none goes by its title in any room.
-   */
-  noun: string | null;
   /** The capability kinds a device of this type has, each of them. */
   needs: readonly CapabilityKind[];
   /**
@@ -42,79 +40,63 @@ type DeviceTypeDefinition = {
 };
 
 const types = [
-  { id: "light", title: "Light", noun: "light", needs: ["light"] },
+  { id: "light", needs: ["light"] },
   // A speaker that listens for its wake word: its microphones tell it from
   // any other media player, whether or not it plays.
   {
     id: "smart-speaker",
-    title: "Smart speaker",
-    noun: "speaker",
     needs: ["audio"],
   },
   // A TV box or speaker defaults to a media player even if it has a button
   // or a settings switch.
   {
     id: "media-player",
-    title: "Media player",
-    noun: "media player",
     needs: ["media"],
     showAs: ["tv", "speaker"],
   },
   // What a media player is, where the household says so: the TV a box
   // plays on, or a speaker that only plays.
-  { id: "tv", title: "TV", noun: "TV", needs: ["media"], chosenOnly: true },
+  { id: "tv", needs: ["media"], chosenOnly: true },
   {
     id: "speaker",
-    title: "Speaker",
-    noun: "speaker",
     needs: ["media"],
     chosenOnly: true,
   },
   {
     id: "plug",
-    title: "Plug",
-    noun: "plug",
     needs: ["switch"],
     declaredOnly: true,
   },
-  { id: "switch", title: "Switch", noun: "switch", needs: ["switch"] },
-  { id: "button", title: "Button", noun: "button", needs: ["button"] },
+  { id: "switch", needs: ["switch"] },
+  { id: "button", needs: ["button"] },
   // A motion sensor, which may measure too.
   {
     id: "motion",
-    title: "Motion sensor",
-    noun: "motion sensor",
     needs: ["motion"],
   },
   // A sensor that says whether what it sits on is open, which may measure
   // too.
   {
     id: "contact",
-    title: "Contact sensor",
-    noun: "contact sensor",
     needs: ["contact"],
     showAs: ["door", "window"],
   },
   // What a contact sensor sits on, where the household says so.
   {
     id: "door",
-    title: "Door",
-    noun: "door",
     needs: ["contact"],
     chosenOnly: true,
   },
   {
     id: "window",
-    title: "Window",
-    noun: "window",
     needs: ["contact"],
     chosenOnly: true,
   },
-  { id: "sensor", title: "Sensor", noun: "sensor", needs: ["sensor"] },
+  { id: "sensor", needs: ["sensor"] },
   // What none of the above fits: a device with no capability Sanctum has,
   // which it cannot use. A room's name before it would promise more than
   // is known of it, so it is an unknown device wherever it is.
-  { id: "unknown", title: "Unknown device", noun: null, needs: [] },
+  { id: "unknown", needs: [] },
 ] as const satisfies readonly DeviceTypeDefinition[];
 
 /** What a device is: one of the types' ids. */
@@ -168,36 +150,78 @@ export function fitsType(
   return needs.every((kind) => kinds.has(kind));
 }
 
-/** What a device is called: in no room, and after a room's name. */
-export type DeviceWords = { title: string; noun: string | null };
-
-/** What a sensor that measures one thing is called, by what it measures. */
-const sensorWords = {
-  temperature: { title: "Temperature sensor", noun: "temperature sensor" },
-  humidity: { title: "Humidity sensor", noun: "humidity sensor" },
-  illuminance: { title: "Light sensor", noun: "light sensor" },
-} as const satisfies Record<SensorMeasure, DeviceWords>;
+/** What a device is called in English: in no room, and after a room's name. */
+export type EnglishDeviceWords = {
+  readonly title: string;
+  readonly noun: string | null;
+};
 
 /**
- * What a device of this type is called: its type's title and noun, and for
- * a sensor those of what it measures, one measure by its own words and
- * several as an environment sensor. A sensor that says no measure is a
+ * A German noun as sentences need it: the article and the words around it
+ * follow its gender, and a count above one takes its plural.
+ */
+export type GermanNoun = {
+  readonly singular: string;
+  readonly gender: "masculine" | "feminine" | "neuter";
+  readonly plural: string;
+};
+
+/** What a device is called in German: in no room, and after a room's name. */
+export type GermanDeviceWords = {
+  readonly title: string;
+  readonly noun: GermanNoun | null;
+};
+
+type DeviceWordsIn = { en: EnglishDeviceWords; de: GermanDeviceWords };
+
+/**
+ * What a device is called in a language: its title while it is in no room,
+ * "Motion sensor", and the noun its name calls it after its room's name,
+ * "Office motion sensor". A device with no noun goes by its title in any
+ * room. Each language's noun has the shape its sentences need.
+ */
+export type DeviceWords<L extends Language> = DeviceWordsIn[L];
+
+/** What one language calls each type of device and each category. */
+export type DeviceWordsTable<L extends Language> = {
+  readonly types: Readonly<Record<DeviceType, DeviceWords<L>>>;
+  /** A sensor that measures one thing, by what it measures. */
+  readonly sensors: Readonly<Record<SensorMeasure, DeviceWords<L>>>;
+  /** A sensor that measures several things. */
+  readonly environmentSensor: DeviceWords<L>;
+  /** Each category's name in the sidebar and above its section: "Lights". */
+  readonly categories: Readonly<Record<DeviceCategory, string>>;
+};
+
+const tables: { readonly [L in Language]: DeviceWordsTable<L> } = { en, de };
+
+/**
+ * What a device of this type is called in a language: its type's words,
+ * and for a sensor those of what it measures, one measure by its own words
+ * and several as an environment sensor. A sensor that says no measure is a
  * sensor.
  */
-export function deviceWords(
+export function deviceWords<L extends Language>(
+  language: L,
   type: DeviceType,
-  measures: readonly SensorMeasure[],
-): DeviceWords {
+  measures: readonly SensorMeasure[] = [],
+): DeviceWords<L> {
+  const table: DeviceWordsTable<L> = tables[language];
   if (type === "sensor") {
     const uniqueMeasures = [...new Set(measures)];
-    if (uniqueMeasures.length > 1) {
-      return { title: "Environment sensor", noun: "environment sensor" };
-    }
+    if (uniqueMeasures.length > 1) return { ...table.environmentSensor };
     const measure = uniqueMeasures[0];
-    if (measure !== undefined) return { ...sensorWords[measure] };
+    if (measure !== undefined) return { ...table.sensors[measure] };
   }
-  const { title, noun } = deviceTypes.find((each) => each.id === type)!;
-  return { title, noun };
+  return { ...table.types[type] };
+}
+
+/** A category's name in a language: "Lights". */
+export function deviceCategoryTitle(
+  language: Language,
+  category: DeviceCategory,
+): string {
+  return tables[language].categories[category];
 }
 
 /** The types the household may show a device of this type as, besides its own. */

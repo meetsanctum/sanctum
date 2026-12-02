@@ -6,28 +6,23 @@ import type { CapabilityKind } from "./devices.js";
 // holds capabilities, not devices, so a device shows wherever a part of it
 // fits: a motion sensor that measures is under Presence and under
 // Environment. A device as a whole is in the one category of its type, so
-// a list of devices by category shows each once.
+// a list of devices by category shows each once. Each language's name for
+// a category is deviceCategoryTitle's.
 
 type DeviceCategoryDefinition = {
   id: string;
-  /** Its name in the sidebar and above its section: "Lights". */
-  title: string;
   /** The capabilities it holds, by their kind. */
   holds: readonly { kind: CapabilityKind }[];
 };
 
 const categories = [
-  { id: "lights", title: "Lights", holds: [{ kind: "light" }] },
-  { id: "switches", title: "Switches", holds: [{ kind: "switch" }] },
-  { id: "environment", title: "Environment", holds: [{ kind: "sensor" }] },
-  { id: "presence", title: "Presence", holds: [{ kind: "motion" }] },
-  { id: "security", title: "Security", holds: [{ kind: "contact" }] },
-  {
-    id: "media",
-    title: "Media",
-    holds: [{ kind: "media" }, { kind: "audio" }],
-  },
-  { id: "buttons", title: "Buttons", holds: [{ kind: "button" }] },
+  { id: "lights", holds: [{ kind: "light" }] },
+  { id: "switches", holds: [{ kind: "switch" }] },
+  { id: "environment", holds: [{ kind: "sensor" }] },
+  { id: "presence", holds: [{ kind: "motion" }] },
+  { id: "security", holds: [{ kind: "contact" }] },
+  { id: "media", holds: [{ kind: "media" }, { kind: "audio" }] },
+  { id: "buttons", holds: [{ kind: "button" }] },
 ] as const satisfies readonly DeviceCategoryDefinition[];
 
 /** A category of devices: one of the categories' ids. */

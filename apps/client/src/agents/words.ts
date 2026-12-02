@@ -93,7 +93,7 @@ export const tellsWhosHome = (area: string) =>
 
 /** The question before an area that tells who's home turns on. */
 export function turnOnWords(area: string) {
-  const title = permissionWords(area).title;
+  const title = permissionWords("en", area).title;
   return {
     title: `Let AI agents ${title[0]!.toLowerCase()}${title.slice(1)}?`,
     description: `${whosHomeReasons[area]} AI agents may share what they read with the company that runs them.`,
@@ -120,7 +120,7 @@ export function missingWords(
     );
     const isArea = !own && aiAreas.includes(id);
     return {
-      title: own?.title ?? permissionWords(id).title,
+      title: own?.title ?? permissionWords("en", id).title,
       isArea,
       isOff: isArea || own?.on === false,
     };

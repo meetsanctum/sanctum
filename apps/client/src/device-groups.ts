@@ -1,6 +1,7 @@
 import {
   deviceCategories,
   deviceCategoryOfType,
+  deviceCategoryTitle,
   type DeviceCategory,
   type DeviceInfo,
   type DeviceType,
@@ -63,7 +64,8 @@ export function foundGroupOf(found: Pick<FoundDevice, "type">): DeviceGroup {
 /** A group's title, the category's own, or none for an id it isn't. */
 export function deviceGroupTitle(id: string | undefined): string | undefined {
   if (id === unknownGroup) return unknownDevicesTitle;
-  return deviceCategories.find((category) => category.id === id)?.title;
+  const category = deviceCategories.find((each) => each.id === id);
+  return category && deviceCategoryTitle("en", category.id);
 }
 
 /**

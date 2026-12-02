@@ -1,5 +1,6 @@
 import {
   deviceCategories,
+  deviceCategoryTitle,
   type AppInfo,
   type DeviceCategory,
   type DeviceType,
@@ -275,12 +276,13 @@ export function HomeStatus(props: {
     const status = categoryStatus(id, own, devices);
     if (!status) return [];
     const look = categoryLooks[id];
+    const title = deviceCategoryTitle("en", id);
     return [
       {
         key: id,
-        title: category.title,
+        title,
         value: status.value,
-        label: `${category.title}, ${status.spoken}`,
+        label: `${title}, ${status.spoken}`,
         icon: look.icon,
         colour: look.colour,
         open,
@@ -586,9 +588,10 @@ export function CategoryPage(props: {
   }, [category, back]);
   if (!category) return null;
   const own = tilesIn(category, devices.tiles);
+  const title = deviceCategoryTitle("en", category.id);
   return (
     <>
-      <PlaceHeader title={category.title} />
+      <PlaceHeader title={title} />
       {category.id === "lights" && own.length > 0 && (
         <div className="flex shrink-0">
           <LightsCard tiles={own} devices={devices} />
@@ -596,7 +599,7 @@ export function CategoryPage(props: {
       )}
       {category.id === "environment" && (
         <SummaryCards
-          label={`${category.title} summary`}
+          label={`${title} summary`}
           colour={categoryLooks.environment.colour}
           cards={environmentCards(own, unitOf(devices))}
         />
@@ -606,21 +609,21 @@ export function CategoryPage(props: {
       )}
       {category.id === "security" && (
         <SummaryCards
-          label={`${category.title} summary`}
+          label={`${title} summary`}
           colour={categoryLooks.security.colour}
           cards={securityCards(own)}
         />
       )}
       {category.id === "switches" && (
         <SummaryCards
-          label={`${category.title} summary`}
+          label={`${title} summary`}
           colour={categoryLooks.switches.colour}
           cards={switchCards(own, devices)}
         />
       )}
       {category.id === "media" && (
         <SummaryCards
-          label={`${category.title} summary`}
+          label={`${title} summary`}
           colour={categoryLooks.media.colour}
           cards={mediaCards(own, devices)}
         />
@@ -742,7 +745,7 @@ export function SidebarPlaces(props: {
           key={category.id}
           icon={categoryLooks[category.id].icon}
           colour={categoryLooks[category.id].colour}
-          name={category.title}
+          name={deviceCategoryTitle("en", category.id)}
           meta={categoryStatus(category.id, category.tiles, devices, "sidebar")}
           current={
             current?.page === "category" && current.params.id === category.id
