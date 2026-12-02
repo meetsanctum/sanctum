@@ -1,4 +1,8 @@
-import { ActionError, requestReplySchema } from "@meetsanctum/app-sdk";
+import {
+  ActionError,
+  replyTextMaxLength,
+  requestReplySchema,
+} from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
 import { ask, json, lit, overview } from "./request-support.js";
@@ -457,6 +461,27 @@ describe("the Assistant's requests", () => {
     },
   );
 
+  it("explains both reasons when one light changed and another is offline", async () => {
+    const { replies } = await ask("undo", {
+      tools: {
+        restore: () =>
+          json({
+            change: "c1",
+            changed: [
+              { ...lit("Desk Lamp", "changed"), by: "Natural Light" },
+              lit("Shelf", "offline"),
+            ],
+          }),
+      },
+    });
+    expect(replies).toEqual([
+      {
+        text: "Nothing was put back. Someone else has changed a light since. A light is offline.",
+        problem: true,
+      },
+    ]);
+  });
+
   it("puts back its last change", async () => {
     const { calls, replies } = await ask("put it back");
     expect(calls).toEqual([{ name: "restore", input: {} }]);
@@ -543,6 +568,12 @@ describe("the Assistant's requests", () => {
     expect(await said(["Natural Light"], "de")).toEqual([
       {
         text: "Das kann ich nicht rückgängig machen: Natural Light hat diese Lampe inzwischen geändert, und ich mache nur meine eigenen Änderungen rückgängig.",
+        problem: true,
+      },
+    ]);
+    expect(await said(["A".repeat(replyTextMaxLength)])).toEqual([
+      {
+        text: "I can't undo that: someone else has changed that light since, and I only undo my own changes.",
         problem: true,
       },
     ]);

@@ -71,7 +71,7 @@ it("loads only the home's voice, with a word, and keeps its phrases", async () =
   expect(texts()).toEqual([warmup, english.text]);
 });
 
-it("loads the new voice and keeps its phrases when the home's language changes", async () => {
+it("reloads a previously used voice without repeating its cached phrases", async () => {
   const { speech, setPhrases, setLanguage, texts, voices } = setup();
   setPhrases([english, german]);
   speech.start();
@@ -82,6 +82,20 @@ it("loads the new voice and keeps its phrases when the home's language changes",
     expect(texts()).toEqual([warmup, english.text, warmup, german.text]),
   );
   expect(voices().slice(2)).toEqual([languages.de.voice, languages.de.voice]);
+
+  setLanguage("en");
+  await vi.waitFor(() =>
+    expect(texts()).toEqual([
+      warmup,
+      english.text,
+      warmup,
+      german.text,
+      warmup,
+    ]),
+  );
+  expect(voices().at(-1)).toBe(languages.en.voice);
+  await speech.reply({ device: "a", ...english });
+  expect(texts()).toHaveLength(5);
 });
 
 it("loads the new voice once the voice it was loading has loaded", async () => {
@@ -242,6 +256,52 @@ it("gives a voice up with Piper's reason once Piper has refused it three times",
   await vi.advanceTimersByTimeAsync(15 * 60_000);
   expect(texts()).toEqual([warmup, warmup, warmup]);
   expect(log).toHaveBeenCalledTimes(3);
+});
+
+it("warms the new voice when the previous voice's final attempt is refused", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const finalRefusal = deferredDelivery();
+  let englishAttempts = 0;
+  const { speech, setLanguage, voices } = setup(async ({ voice }) => {
+    if (voice !== languages.en.voice) return;
+    if (++englishAttempts === 3) await finalRefusal.promise;
+    throw new wyoming.SpeechServiceError("Can't say that");
+  });
+  try {
+    speech.start();
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(voices()).toEqual(Array(3).fill(languages.en.voice));
+    setLanguage("de");
+    finalRefusal.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(voices().at(3)).toBe(languages.de.voice);
+  } finally {
+    finalRefusal.resolve();
+  }
+});
+
+it("gives a new voice its own retries when the language changes during backoff", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const { speech, setLanguage, voices } = setup(() => {
+    throw new wyoming.SpeechServiceError("Can't say that");
+  });
+  speech.start();
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(voices()).toEqual(Array(2).fill(languages.en.voice));
+
+  setLanguage("de");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(voices().slice(2)).toEqual([languages.de.voice]);
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(voices().slice(2)).toEqual(Array(2).fill(languages.de.voice));
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(voices().slice(2)).toEqual(Array(3).fill(languages.de.voice));
 });
 
 it("tries a service that isn't listening yet less often each time", async () => {

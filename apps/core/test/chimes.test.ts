@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { readChime, wavSound } from "../src/speech/chimes.js";
 
 // A smart speaker's chimes are Cuelume's press theme success and error cues,
-// 30% louder, as sounds/render.mjs renders them from Cuelume 0.2.10:
+// level-matched by sounds/render.mjs from Cuelume 0.2.10:
 // rendering them again changes these files only with Cuelume or the script.
 
 const file = (chime: string) =>

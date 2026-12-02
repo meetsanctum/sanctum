@@ -4,6 +4,7 @@ import {
   lightColours,
   middleWhite,
   permissionWords,
+  replyTextMaxLength,
   type AssistantRequestCall,
   type RequestContext,
   type RequestReply,
@@ -380,8 +381,12 @@ async function putBack(
   if (!restored && missed.every(({ result }) => result === "changed")) {
     const apps = new Set(missed.map(({ by }) => by ?? null));
     const [by] = apps.size === 1 ? [...apps] : [null];
+    const text = words.changedSince(by ?? null, missed.length);
     return {
-      text: words.changedSince(by ?? null, missed.length),
+      text:
+        text.length <= replyTextMaxLength
+          ? text
+          : words.changedSince(null, missed.length),
       problem: true,
     };
   }

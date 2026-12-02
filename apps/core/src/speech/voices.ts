@@ -11,8 +11,9 @@ type PiperEndpoint = { host: string; port: number };
 
 type Warmup = {
   controller: AbortController;
-  readyVoices: Set<SpeechLanguage>;
+  loadedLanguage: SpeechLanguage | null;
   warming: boolean;
+  retry: { language: SpeechLanguage; controller: AbortController } | null;
   keeping: boolean;
   keepRequested: boolean;
 };
@@ -73,68 +74,64 @@ export function createVoices(options: {
   // fails is tried again, less often each time, until the service has had
   // its time to start; one Piper refuses outright is given up on sooner. A
   // pass that finds the language changed loads the new voice too.
+  async function warmLanguage(warmup: Warmup, language: SpeechLanguage) {
+    const { signal } = warmup.controller;
+    const until = now() + startingForMs;
+    let wait = firstRetryMs;
+    let refusals = 0;
+    let failure: unknown;
+    const stillWanted = () =>
+      !signal.aborted && options.language() === language;
+    while (stillWanted()) {
+      if (warmup.loadedLanguage === language) {
+        await keepMissing(warmup);
+        return;
+      }
+      const at = await options.endpoint();
+      if (!stillWanted()) return;
+      if (at) {
+        try {
+          // Only the voice's loading counts, not what it says.
+          for await (const _ of say(at, warmupText, language, signal, 120_000));
+          continue;
+        } catch (error) {
+          if (!stillWanted()) return;
+          failure = error;
+          // Piper answered: the service runs, and refused to say it.
+          if (error instanceof SpeechServiceError) {
+            refusals += 1;
+            options.log(
+              `Speech couldn't load its ${language} voice: ${error.message}`,
+            );
+            if (refusals >= maxRefusals) return;
+          }
+        }
+      }
+      if (!stillWanted() || now() + wait > until) break;
+      const controller = new AbortController();
+      warmup.retry = { language, controller };
+      await pause(wait, AbortSignal.any([signal, controller.signal]));
+      warmup.retry = null;
+      wait = Math.min(wait * 2, longestRetryMs);
+    }
+    if (!stillWanted() || warmup.loadedLanguage === language) return;
+    options.log(
+      failure === undefined
+        ? `Speech couldn't load its ${language} voice: the service didn't start`
+        : `Speech couldn't load its ${language} voice: ${failure instanceof Error ? failure.message : String(failure)}`,
+    );
+  }
+
   async function warm(warmup: Warmup) {
     const { signal } = warmup.controller;
     if (warmup.warming) return;
     warmup.warming = true;
     try {
-      const until = now() + startingForMs;
-      let wait = firstRetryMs;
-      let refusals = 0;
-      let failure: unknown;
-      let language = options.language();
       while (!signal.aborted) {
-        // Only the language Sanctum speaks in now. Piper holds one voice at
-        // a time and takes 4-5 s on a Pi to switch to another, so loading a
-        // second language here would unload this one, and every reply would
-        // wait for its voice to load again.
-        language = options.language();
-        if (warmup.readyVoices.has(language)) {
-          await keepMissing(warmup);
-          if (signal.aborted || options.language() === language) return;
-          wait = firstRetryMs;
-          refusals = 0;
-          continue;
-        }
-        const at = await options.endpoint();
-        if (signal.aborted) return;
-        if (at) {
-          try {
-            const spoken = synthesize({
-              ...at,
-              text: warmupText,
-              voice: languages[language].voice,
-              idleMs: 120_000,
-              signal,
-            });
-            // Only the voice's loading counts, not what it says.
-            while (!(await spoken.next()).done);
-            warmup.readyVoices.add(language);
-            failure = undefined;
-            continue;
-          } catch (error) {
-            if (signal.aborted) return;
-            failure = error;
-            // Piper answered: the service runs, and refused to say it.
-            if (error instanceof SpeechServiceError) {
-              refusals += 1;
-              options.log(
-                `Speech couldn't load its ${language} voice: ${error.message}`,
-              );
-              if (refusals >= maxRefusals) return;
-            }
-          }
-        }
-        if (now() + wait > until) break;
-        await pause(wait, signal);
-        wait = Math.min(wait * 2, longestRetryMs);
+        const language = options.language();
+        await warmLanguage(warmup, language);
+        if (options.language() === language) return;
       }
-      if (signal.aborted || warmup.readyVoices.has(language)) return;
-      options.log(
-        failure === undefined
-          ? `Speech couldn't load its ${language} voice: the service didn't start`
-          : `Speech couldn't load its ${language} voice: ${failure instanceof Error ? failure.message : String(failure)}`,
-      );
     } finally {
       warmup.warming = false;
     }
@@ -145,7 +142,7 @@ export function createVoices(options: {
   // is only asked for once.
   async function keepMissing(warmup: Warmup) {
     const { signal } = warmup.controller;
-    if (signal.aborted || warmup.readyVoices.size === 0) return;
+    if (signal.aborted || warmup.loadedLanguage === null) return;
     warmup.keepRequested = true;
     if (warmup.keeping) return;
     warmup.keeping = true;
@@ -157,13 +154,18 @@ export function createVoices(options: {
           if (signal.aborted) return;
           // Another language's voice would unload the home's.
           if (language !== options.language()) continue;
-          if (!warmup.readyVoices.has(language)) continue;
+          if (language !== warmup.loadedLanguage) continue;
           const key = keyOf(language, text);
           if (keptSpeech.has(key)) continue;
           at ??= await options.endpoint();
           if (signal.aborted) return;
           if (!at) break;
-          if (!isKept(key)) continue;
+          if (
+            language !== options.language() ||
+            language !== warmup.loadedLanguage ||
+            !isKept(key)
+          )
+            continue;
           try {
             const saying = said(at, text, language, signal);
             while (!(await saying.next()).done);
@@ -180,6 +182,45 @@ export function createVoices(options: {
     }
   }
 
+  async function* say(
+    at: PiperEndpoint,
+    text: string,
+    language: SpeechLanguage,
+    signal: AbortSignal,
+    idleMs: number,
+    onVoiceLoaded?: () => void,
+  ): AsyncGenerator<SpeechAudio> {
+    const warmup = warming;
+    const spoken = synthesize({
+      ...at,
+      text,
+      voice: languages[language].voice,
+      idleMs,
+      signal,
+    });
+    const loaded = () => {
+      if (
+        !warmup ||
+        warmup.controller.signal.aborted ||
+        warmup.loadedLanguage === language
+      )
+        return;
+      warmup.loadedLanguage = language;
+      onVoiceLoaded?.();
+    };
+    // Piper has loaded the voice by the time it sends audio. Playback may
+    // take longer to consume it, and another request can load a voice meanwhile.
+    let heard = false;
+    for await (const audio of spoken) {
+      if (!heard) {
+        heard = true;
+        loaded();
+      }
+      yield audio;
+    }
+    if (!heard) loaded();
+  }
+
   function requestKeptPhrases(warmup: Warmup) {
     const { signal } = warmup.controller;
     void keepMissing(warmup).catch((error: unknown) => {
@@ -191,40 +232,33 @@ export function createVoices(options: {
   // What Piper says for `text`, or what it said before for a phrase kept
   // ready, such as "One moment", so a reply that's always the same needs no
   // wait for Piper.
-  function said(
+  async function* said(
     at: PiperEndpoint,
     text: string,
     language: SpeechLanguage,
     signal: AbortSignal,
-    onSynthesis?: () => void,
-  ): AsyncIterable<SpeechAudio> & AsyncIterator<SpeechAudio> {
-    const spoken = () => {
-      onSynthesis?.();
-      return synthesize({
-        ...at,
-        text,
-        voice: languages[language].voice,
-        idleMs: options.idleMs,
-        signal,
-      });
-    };
+  ): AsyncGenerator<SpeechAudio> {
     const key = keyOf(language, text);
-    if (!isKept(key)) return spoken();
-    return (async function* () {
-      const ready = keptSpeech.get(key);
-      if (ready) {
-        yield* ready;
-        return;
-      }
-      const chunks: SpeechAudio[] = [];
-      for await (const audio of spoken()) {
-        chunks.push(audio);
-        yield audio;
-      }
-      if (!signal.aborted && chunks.length > 0 && isKept(key)) {
-        keptSpeech.set(key, chunks);
-      }
-    })();
+    const kept = isKept(key);
+    const ready = kept ? keptSpeech.get(key) : undefined;
+    if (ready) {
+      yield* ready;
+      return;
+    }
+    const warmup = warming;
+    const chunks: SpeechAudio[] | null = kept ? [] : null;
+    let loaded = false;
+    const spoken = say(at, text, language, signal, options.idleMs, () => {
+      loaded = true;
+    });
+    for await (const audio of spoken) {
+      chunks?.push(audio);
+      yield audio;
+    }
+    if (signal.aborted) return;
+    if (chunks?.length && isKept(key)) keptSpeech.set(key, chunks);
+    if (warmup && loaded && options.language() === language)
+      requestKeptPhrases(warmup);
   }
 
   function warmInBackground(warmup: Warmup) {
@@ -242,8 +276,9 @@ export function createVoices(options: {
       warming?.controller.abort();
       warming = {
         controller: new AbortController(),
-        readyVoices: new Set(),
+        loadedLanguage: null,
         warming: false,
+        retry: null,
         keeping: false,
         keepRequested: false,
       };
@@ -256,20 +291,12 @@ export function createVoices(options: {
       warming = null;
     },
 
-    // For a reply that may be the first to use a voice slow to load: what to
-    // call once it has, or null where the voice has loaded already.
-    whenUsed(language: SpeechLanguage) {
-      const warmup = warming;
-      if (!warmup || warmup.readyVoices.has(language)) return null;
-      return () => {
-        if (warming !== warmup || warmup.readyVoices.has(language)) return;
-        warmup.readyVoices.add(language);
-        requestKeptPhrases(warmup);
-      };
-    },
-
     languageChanged() {
-      if (warming) warmInBackground(warming);
+      const warmup = warming;
+      if (!warmup) return;
+      if (warmup.retry && warmup.retry.language !== options.language())
+        warmup.retry.controller.abort();
+      warmInBackground(warmup);
     },
 
     keptPhrasesChanged() {

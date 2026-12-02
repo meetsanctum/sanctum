@@ -237,23 +237,12 @@ export function createSpeech(options: {
       hostNetwork(),
     ]);
     const listenerPort = options.announcements.port();
-    // A reply can be the first to use a voice that was slow to load.
-    const voiceLoaded = recorded ? null : voices.whenUsed(source.language);
-    let usedPiper = false;
     const audio = recorded
       ? () => played(source.sound)
       : at &&
         ((signal: AbortSignal) => {
           input.onSynthesisStarted?.();
-          const words = voices.said(
-            at,
-            source.text,
-            source.language,
-            signal,
-            () => {
-              usedPiper = true;
-            },
-          );
+          const words = voices.said(at, source.text, source.language, signal);
           return source.chime ? withChime(source.chime, words) : words;
         });
     input.signal?.throwIfAborted();
@@ -282,11 +271,6 @@ export function createSpeech(options: {
             : Math.max(0, how.readyBy - now()),
       },
     );
-    if (voiceLoaded) {
-      void announcement.encoded.then((encoded) => {
-        if (encoded && usedPiper) voiceLoaded();
-      });
-    }
     const withdraw = () => announcement.withdraw();
     input.signal?.addEventListener("abort", withdraw, { once: true });
     void announcement.playback.then(() =>
