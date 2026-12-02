@@ -6,6 +6,7 @@ import {
   HomeTimeZoneProvider,
   mainPage,
   PageBarSlot,
+  PageBarTitleHidden,
   TemperatureUnitProvider,
   type CoreBridge,
   type PageParams,
@@ -23,6 +24,13 @@ import {
 import { usePermissionSheet } from "./permission-sheet";
 import { hasDefaultPage, hostedApps, showsPage, type Route } from "./apps";
 import { appsPage, listedApps } from "./apps-page";
+import {
+  appViewsOn,
+  openSettingsOf,
+  showView,
+  wayOutOf,
+  type AppView,
+} from "./app-views";
 import { appBackdrop } from "./default-app-page";
 import { useDrawing } from "./drawing";
 import { appWordsOf } from "./app-status-words";
@@ -65,9 +73,9 @@ import { TopBar } from "./top-bar";
 import { isShown, onShown } from "./while-shown";
 import {
   activitySettingsPage,
-  appSettingsPage,
   automationsApp,
   settingsApp,
+  settingsPageTitle,
   systemSettingsPage,
 } from "./system-apps";
 
@@ -100,8 +108,9 @@ function useCoreStatus() {
 // Apps, which lists Settings, Automations and every installed app, then
 // lists the dashboards, the categories and the rooms
 // (home-sidebar.tsx). Room pages draw apps' room sections from their
-// entities (place-pages.tsx). An app's page opens its preferences,
-// Settings → Apps → the app. The sidebar leads between apps and places.
+// entities (place-pages.tsx). An app's main page and its settings, Settings →
+// Apps → the app, are two views of one place, switched in the top bar
+// (app-views.ts). The sidebar leads between apps and places.
 // A page opened from another has its own way back. Until the screen
 // has first connected to the stored host, and whenever the core is away after
 // that, such as when an update restarts it, the connection veil covers the
@@ -426,9 +435,10 @@ function HomeScreen(
       }),
     [],
   );
-  // An app's preferences, over the page that opened them.
+  // An app's settings, in place of its main page, or over the page that
+  // opened them.
   const settingsOf = (app: string) => () =>
-    opener(settingsApp.id)(appSettingsPage, { id: app });
+    setRoutes((current) => openSettingsOf(current, app));
 
   const route = routes.at(-1);
   const routeApp = route && apps.find((app) => app.info.id === route.app);
@@ -439,6 +449,16 @@ function HomeScreen(
   // A page another of its app's pages opened, such as an editor, has its
   // own way out, and opening settings over it would lose what it holds.
   const openedByItsApp = routes.length > 1 && routes.at(-2)?.app === route?.app;
+  // An app's main page and its settings, two views of one place.
+  const views = appViewsOn(routes, installed, isAppPage);
+  const wayOut = views && wayOutOf(views);
+  // Unless someone opened something else meanwhile.
+  const showAppView = (view: AppView) =>
+    setRoutes((current) =>
+      views && current.at(-1) === route
+        ? showView(current, views, view)
+        : current,
+    );
   const onDashboard = routes.length === 0;
   const isEditingHome =
     editingHome && onDashboard && dashboard?.kind === "home";
@@ -586,65 +606,78 @@ function HomeScreen(
                         : undefined
                     }
                     pageSlot={setPageSlot}
-                    appSettings={
-                      route && routeApp && isAppPage && !openedByItsApp
-                        ? {
-                            name: routeApp.info.name,
-                            open: settingsOf(route.app),
-                          }
-                        : undefined
+                    appViews={
+                      views && {
+                        name: views.app.name,
+                        view: views.view,
+                        onView: showAppView,
+                        back:
+                          wayOut === "back" && views.below
+                            ? {
+                                to: settingsPageTitle(
+                                  views.below.page,
+                                  views.below.params,
+                                  installed,
+                                ),
+                                onBack: back,
+                              }
+                            : undefined,
+                        onDone: wayOut === "done" ? back : undefined,
+                      }
                     }
                   />
-                  <PageBarSlot.Provider value={pageSlot}>
-                    <main
-                      ref={scrollArea}
-                      className={`page${appPage ? " app-page" : ""}`}
-                    >
-                      <HomePage
-                        route={route}
-                        routeDepth={routes.length}
-                        routeApp={routeApp}
-                        isAppPage={isAppPage}
-                        isDefaultPage={isDefaultPage}
-                        openedByItsApp={openedByItsApp}
-                        back={back}
-                        opener={opener}
-                        setRoutes={setRoutes}
-                        settingsOf={settingsOf}
-                        settings={settings}
-                        listed={listed}
-                        appsStatus={appsStatus}
-                        appsWaiting={appsWaiting}
-                        appsProgress={appsProgress}
-                        installed={installed}
-                        pins={pins}
-                        changePins={changePins}
-                        appChanged={appChanged}
-                        appAdded={appAdded}
-                        live={live}
-                        ask={ask}
-                        core={core}
-                        shownStatus={shownStatus}
-                        statusFailed={statusFailed}
-                        setUpdateRunning={setUpdateRunning}
-                        me={me}
-                        dashboard={dashboard}
-                        dashboards={dashboards}
-                        home={home}
-                        isEditingHome={isEditingHome}
-                        showDashboard={showDashboard}
-                        setEditingHome={setEditingHome}
-                        openDevice={openDevice}
-                        openRoomDevice={openRoomDevice}
-                        openAppDevice={openedDevice.openFromApp}
-                        sectionEntities={sectionEntities}
-                        widgetCards={widgetCards}
-                        hostUrl={host.url}
-                        deviceMode={deviceMode}
-                        isVeiled={isVeiled}
-                      />
-                    </main>
-                  </PageBarSlot.Provider>
+                  <PageBarTitleHidden.Provider value={!!views}>
+                    <PageBarSlot.Provider value={pageSlot}>
+                      <main
+                        ref={scrollArea}
+                        className={`page${appPage ? " app-page" : ""}`}
+                      >
+                        <HomePage
+                          route={route}
+                          routeDepth={routes.length}
+                          routeApp={routeApp}
+                          isAppPage={isAppPage}
+                          isDefaultPage={isDefaultPage}
+                          openedByItsApp={openedByItsApp}
+                          back={back}
+                          opener={opener}
+                          setRoutes={setRoutes}
+                          settingsOf={settingsOf}
+                          settings={settings}
+                          listed={listed}
+                          appsStatus={appsStatus}
+                          appsWaiting={appsWaiting}
+                          appsProgress={appsProgress}
+                          installed={installed}
+                          pins={pins}
+                          changePins={changePins}
+                          appChanged={appChanged}
+                          appAdded={appAdded}
+                          live={live}
+                          ask={ask}
+                          core={core}
+                          shownStatus={shownStatus}
+                          statusFailed={statusFailed}
+                          setUpdateRunning={setUpdateRunning}
+                          me={me}
+                          dashboard={dashboard}
+                          dashboards={dashboards}
+                          home={home}
+                          isEditingHome={isEditingHome}
+                          showDashboard={showDashboard}
+                          setEditingHome={setEditingHome}
+                          openDevice={openDevice}
+                          openRoomDevice={openRoomDevice}
+                          openAppDevice={openedDevice.openFromApp}
+                          sectionEntities={sectionEntities}
+                          widgetCards={widgetCards}
+                          hostUrl={host.url}
+                          deviceMode={deviceMode}
+                          isVeiled={isVeiled}
+                        />
+                      </main>
+                    </PageBarSlot.Provider>
+                  </PageBarTitleHidden.Provider>
                 </div>
                 {/* Over the page, under the top bar; it takes the page's
                   background, so it sits beside the page, not in it. */}

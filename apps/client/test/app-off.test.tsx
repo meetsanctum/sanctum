@@ -345,7 +345,7 @@ describe("turning it off in its settings", () => {
             background="var(--dashboard-mocha)"
             onChanged={() => undefined}
             openStatus={() => undefined}
-            onDone={() => undefined}
+            onRemoved={() => undefined}
           />
         </HomeTimeZoneProvider>
       </TemperatureUnitProvider>,

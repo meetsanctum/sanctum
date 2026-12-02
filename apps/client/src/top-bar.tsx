@@ -1,11 +1,7 @@
 import type { DashboardInfo } from "@meetsanctum/app-sdk";
-import { Button, Input, Problem } from "@meetsanctum/ui-sdk";
-import {
-  EllipsisVertical,
-  LayoutDashboard,
-  Pencil,
-  Settings,
-} from "lucide-react";
+import { cn } from "cn";
+import { Button, Input, Problem, SegmentedControl } from "@meetsanctum/ui-sdk";
+import { EllipsisVertical, LayoutDashboard, Pencil } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -28,17 +24,22 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "./components/ui/dropdown-menu";
+import type { AppView } from "./app-views";
+import { BackButton } from "./components";
 import { SidebarToggle } from "./sidebar";
 import { problemReason } from "./device-parts";
 
 // The top bar, at the top of the page: the sidebar's toggle, then on a
 // dashboard its name and at the right end its ⋮ menu, or while Home is
 // edited Edit Home and Done, and elsewhere the place where an app's page
-// puts its title and its own buttons (PageBar in @meetsanctum/ui-sdk). There
-// is no Back: the sidebar leads everywhere, Apps included. Its icon buttons
-// are ghosts in Button's bar size, 36 px with the pins' 9 px corners, and
-// its title is 20 / 28 Regular. In the desktop app on macOS it moves the
-// window.
+// puts its title and its own buttons (PageBar in @meetsanctum/ui-sdk). On an
+// app's main page and its settings, the switch between the two stands in
+// the title's place, the same on every app, with the way out of them: Back
+// before it to a page of Settings, or Done at the right end. The sidebar
+// leads everywhere else, Apps included. Its icon buttons, only for what
+// acts on the window, are ghosts in Button's bar size, 36 px with the pins'
+// 9 px corners, and its title is 20 / 28 Regular. In the desktop app on
+// macOS it moves the window.
 export function TopBar(props: {
   sidebarTrigger: RefObject<HTMLButtonElement | null>;
   /** The sidebar is docked, or floats over the page. */
@@ -57,12 +58,18 @@ export function TopBar(props: {
   editingHome?: { onDone: () => void };
   /** Where the page on show puts its title and buttons, off a dashboard. */
   pageSlot?: (element: HTMLDivElement | null) => void;
-  /**
-   * The settings of the app whose page is on show, opened by the same
-   * button at the end of the bar on every app page.
-   */
-  appSettings?: { name: string; open: () => void };
+  /** The app whose main page or settings are on show, and which. */
+  appViews?: {
+    name: string;
+    view: AppView;
+    onView: (view: AppView) => void;
+    /** Back to the page of Settings under them, named for it. */
+    back?: { to: string; onBack: () => void };
+    /** Done, back to the page under them that isn't Settings'. */
+    onDone?: () => void;
+  };
 }) {
+  const { appViews } = props;
   return (
     <header className="top-bar">
       <SidebarToggle
@@ -102,23 +109,36 @@ export function TopBar(props: {
           )}
         </>
       )}
+      {!props.dashboard && appViews && (
+        <>
+          {appViews.back && (
+            <BackButton to={appViews.back.to} onBack={appViews.back.onBack} />
+          )}
+          <SegmentedControl
+            label={appViews.name}
+            options={[
+              { value: "app", label: appViews.name },
+              { value: "settings", label: "Settings" },
+            ]}
+            value={appViews.view}
+            onValueChange={appViews.onView}
+            truncates
+            // 16 px after the toggle, as a title starts; Back keeps its own.
+            className={appViews.back ? undefined : "ms-2"}
+          />
+        </>
+      )}
       {!props.dashboard && (
         <div
           ref={props.pageSlot}
-          className="flex min-w-0 flex-1 items-center"
+          // Beside the switch, the page's buttons keep their size, and the
+          // switch's names end in an ellipsis first.
+          className={cn("flex flex-1 items-center", !appViews && "min-w-0")}
         />
       )}
-      {/* After the page's own buttons, so it is always in the same place. */}
-      {!props.dashboard && props.appSettings && (
-        <Button
-          variant="ghost"
-          size="bar"
-          aria-label={`${props.appSettings.name} settings`}
-          onClick={props.appSettings.open}
-          // Its icon, not its square, ends at the page's 24 px edge.
-          className="ms-2 -me-2.25"
-        >
-          <Settings aria-hidden="true" />
+      {!props.dashboard && appViews?.onDone && (
+        <Button variant="outline" onClick={appViews.onDone} className="ms-2">
+          Done
         </Button>
       )}
     </header>

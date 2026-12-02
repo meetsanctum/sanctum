@@ -254,7 +254,7 @@ async function show(
             onChanged={(next) => changed.push(next)}
             openStatus={() => (openedStatus += 1)}
             {...(openCanUse ? { openCanUse } : {})}
-            onDone={() => undefined}
+            onRemoved={() => undefined}
           />
         </HomeTimeZoneProvider>
       </TemperatureUnitProvider>,

@@ -17,6 +17,8 @@ import {
   weather,
 } from "./home-shell-fixtures";
 import {
+  appView,
+  appViewShown,
   backShown,
   backTo,
   container,
@@ -30,6 +32,7 @@ import {
   pushLive,
   refresh,
   remountHome,
+  showAppView,
 } from "./home-shell-harness";
 import { light } from "./settings-devices-fixtures";
 
@@ -222,84 +225,93 @@ describe("adding an app from Settings → Apps", () => {
   });
 });
 
-describe("an app's preferences", () => {
-  const done = async () => {
-    await act(async () => {
-      [...container.querySelectorAll<HTMLButtonElement>(".top-bar button")]
-        .find((button) => button.textContent === "Done")!
-        .click();
-    });
-  };
-
-  it("open from Settings → Apps, and Back before their title returns to Apps", async () => {
+describe("an app's settings", () => {
+  const openFromApps = async (name: string) => {
     await openFromOverview("Settings");
     await openArea("Apps");
     await act(async () => {
       [...container.querySelectorAll<HTMLButtonElement>("main li button")]
-        .find((button) => button.textContent?.startsWith("Moods"))!
+        .find((button) => button.textContent?.startsWith(name))!
         .click();
     });
+  };
+
+  it("open from Settings → Apps beside their app, and Back before the switch returns to Apps", async () => {
+    await openFromApps("Moods");
 
     expect(pageTitle()).toBe("Moods Settings");
+    expect(appViewShown()).toBe("Settings");
     expect(backShown()).toBe(false);
+    expect(backTo("Apps")).not.toBeNull();
+    // Back, then the switch, which stands in the title's place.
+    const bar = [...container.querySelectorAll(".top-bar button")];
+    expect(bar.indexOf(backTo("Apps")!)).toBeLessThan(
+      bar.indexOf(appView("Moods")!),
+    );
+
+    // The app's own view keeps the way back to where it was opened.
+    await showAppView("Moods");
+    expect(appViewShown()).toBe("Moods");
+    expect(container.querySelector("main")?.textContent).toContain(
+      `Version ${moods.version}`,
+    );
     await act(async () => backTo("Apps")!.click());
     expect(pageTitle()).toBe("Apps");
   });
 
-  it("open over the default page Apps shows for an app without one of its own, and Done returns there", async () => {
+  it("switch with the default page Apps shows for an app without one of its own", async () => {
     await openFromOverview("Moods");
     // The shell's own page: the app's name and version, no settings yet.
     expect(pageTitle()).toBe("Moods");
-    expect(container.querySelector("main")?.textContent).toContain(
-      `Version ${moods.version}`,
-    );
-    await act(async () =>
-      container
-        .querySelector<HTMLButtonElement>(
-          '.top-bar button[aria-label="Moods settings"]',
-        )!
-        .click(),
-    );
+    expect(appViewShown()).toBe("Moods");
+
+    await showAppView("Settings");
     expect(pageTitle()).toBe("Moods Settings");
-    await done();
+    // Opened from Apps, it needs no way out but the sidebar.
+    expect(backShown()).toBe(false);
+    expect(
+      [...container.querySelectorAll(".top-bar button")].some(
+        (button) => button.textContent === "Done",
+      ),
+    ).toBe(false);
+
+    await showAppView("Moods");
     expect(pageTitle()).toBe("Moods");
   });
 
-  it("open from the same button at the end of the bar on every app page, never on Sanctum's own", async () => {
+  it("are the same switch in the title's place on every app page, never on Sanctum's own", async () => {
     homeData.installed = [moods, weather];
+    homeData.pins = ["sanctum.settings", weather.id];
     await refresh();
-    const gear = (name: string) =>
-      container.querySelector<HTMLButtonElement>(
-        `.top-bar button[aria-label="${name} settings"]`,
-      );
+    const currentPin = () =>
+      container
+        .querySelector('aside [aria-current="page"]')
+        ?.getAttribute("aria-label");
 
     await openFromOverview("Weather");
-    expect(gear("Weather")).not.toBeNull();
-    // Last in the bar, after the page's own buttons.
-    expect([...container.querySelectorAll(".top-bar button")].at(-1)).toBe(
-      gear("Weather"),
-    );
-    await act(async () => gear("Weather")!.click());
+    expect(appViewShown()).toBe("Weather");
+    expect(currentPin()).toBe("Weather");
+    // The page's title stays for screen readers only.
+    expect(container.querySelector(".top-bar h1")?.className).toBe("sr-only");
+    // Right after the sidebar's toggle, before the page's own buttons.
+    expect(
+      container.querySelector(".top-bar button + [role=radiogroup]"),
+    ).not.toBeNull();
+    await showAppView("Settings");
     expect(pageTitle()).toBe("Weather Settings");
-    expect(gear("Weather")).toBeNull();
+    expect(appViewShown()).toBe("Settings");
+    // One place: Weather is marked in the sidebar on both views.
+    expect(currentPin()).toBe("Weather");
 
     await openFromOverview("Settings");
-    expect(
-      container.querySelector(".top-bar [aria-label$=' settings']"),
-    ).toBeNull();
+    expect(container.querySelector(".top-bar [role=radiogroup]")).toBeNull();
   });
 
-  it("open from the app's own page, and Done returns to it", async () => {
+  it("open from the app's own page, and its own view returns to it", async () => {
     homeData.installed = [moods, naturalLight];
     await refresh();
     await openFromOverview("Natural Light");
-    await act(async () => {
-      container
-        .querySelector<HTMLButtonElement>(
-          'button[aria-label="Natural Light settings"]',
-        )!
-        .click();
-    });
+    await showAppView("Settings");
 
     expect(container.querySelector("main")?.textContent).toContain(
       "Version 0.1.0",
@@ -307,10 +319,9 @@ describe("an app's preferences", () => {
     expect(container.querySelector("main")?.textContent).toContain(
       "CurveBalanced",
     );
-    await done();
-    expect(
-      container.querySelector('button[aria-label="Natural Light settings"]'),
-    ).not.toBeNull();
+    await showAppView("Natural Light");
+    expect(appViewShown()).toBe("Natural Light");
+    expect(pageTitle()).toBe("Natural Light");
   });
 
   it("go when their app does", async () => {

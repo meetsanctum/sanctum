@@ -289,8 +289,10 @@ it("puts the shell's notice above a paused app's page, which is dimmed and inert
   );
   expect(notice.nextElementSibling?.hasAttribute("inert")).toBe(true);
   expect(notice.nextElementSibling?.className).toContain("opacity-50");
-  // The gear stays, as the page's way out does.
-  expect(buttonCalled("Weather settings")).toBeDefined();
+  // The switch to its settings stays, as the page's way out does.
+  expect(
+    buttonCalled("Settings", container.querySelector(".top-bar")!),
+  ).toBeDefined();
 
   await press(buttonCalled("Open settings", notice)!);
   expect(pageTitle()).toBe("Weather Settings");

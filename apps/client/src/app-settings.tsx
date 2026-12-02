@@ -5,7 +5,7 @@ import {
   type Room,
   type WorkflowInfo,
 } from "@meetsanctum/app-sdk";
-import { Button, Problem, type LiveFeed } from "@meetsanctum/ui-sdk";
+import { Button, PageBar, Problem, type LiveFeed } from "@meetsanctum/ui-sdk";
 import { useEffect, useRef, useState } from "react";
 
 import { AppCanUseSection } from "./agents/app-section";
@@ -18,7 +18,6 @@ import { PermissionsSection } from "./app-permissions";
 import { AppRunningSection } from "./app-running";
 import { isStoppedFor, UpdateWaiting } from "./app-update-waiting";
 import { AppNotice, turningOffWords } from "./app-state";
-import { SettingsPageBar } from "./components";
 import {
   Dialog,
   DialogContent,
@@ -39,8 +38,9 @@ import { appSettingsTitle } from "./system-apps";
 // restyle or misstate what it may do. Its state first, and what needs
 // someone, then its permissions with a switch each, what AI agents can use
 // of it once the home has one, its preferences, and what it adds to the
-// home. Settings or the app's own pages open it; with no Back, Done beside
-// its title returns there, since everything on it is saved as it changes.
+// home. It is one of the app's two views, beside its main page: the top bar
+// switches between them and holds the way out (app-views.ts), so its title
+// is for screen readers. Everything on it is saved as it changes.
 
 // Turning an app off, at the end of its settings. It changes every screen in the
 // home and not only this one, so it asks first, naming what goes; Cancel is
@@ -128,10 +128,8 @@ export function AppPage(props: {
   // Opens What AI agents can use, which an item that needs one of its
   // areas leads to.
   openCanUse?: () => void;
-  onDone: () => void;
-  // The page under it in Settings, which Back returns to: without one it
-  // was opened from elsewhere, and Done closes it.
-  backTo?: string;
+  // It leaves once the app is removed.
+  onRemoved: () => void;
 }) {
   const { app } = props;
   const manifest = useAppManifest(app, props.live);
@@ -155,11 +153,7 @@ export function AppPage(props: {
   }, [showsAtStart]);
   return (
     <>
-      <SettingsPageBar
-        title={appSettingsTitle(app.name)}
-        backTo={props.backTo}
-        onBack={props.onDone}
-      />
+      <PageBar title={appSettingsTitle(app.name)} />
       <div ref={start} className="flex shrink-0 flex-col gap-3">
         <div className="flex items-center gap-3">
           <AppIcon
@@ -236,7 +230,7 @@ export function AppPage(props: {
         {app.state !== "off" && !app.alwaysOn && (
           <TurnOff app={app} deviceCount={deviceCount} />
         )}
-        {!app.alwaysOn && <RemoveApp app={app} onRemoved={props.onDone} />}
+        {!app.alwaysOn && <RemoveApp app={app} onRemoved={props.onRemoved} />}
       </div>
     </>
   );

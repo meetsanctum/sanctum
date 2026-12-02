@@ -14,7 +14,9 @@ export type SegmentedOption<T extends string> = { value: T; label: string };
 // the ink at 8%, with the chosen segment raised in the page's own colour,
 // White by day and a lighter grey in the evening. For two to five short
 // choices; more, or long ones, take a NativeSelect, and with phoneMenu it
-// becomes one on a phone where it would not fit. Arrow keys move and
+// becomes one on a phone where it would not fit. Where a label can be long,
+// such as an app's name, truncates ends it in an ellipsis instead, as the
+// control shrinks to its place. Arrow keys move and
 // choose together, and pressing the chosen segment keeps it selected.
 
 const sizes = {
@@ -68,6 +70,8 @@ export function SegmentedControl<T extends string>(props: {
   fill?: boolean;
   /** Long labels wrap onto a second line rather than run out of it. */
   wraps?: boolean;
+  /** Long labels end in an ellipsis where the control has to shrink. */
+  truncates?: boolean;
   disabled?: boolean;
   /** On a phone, the same choices as a menu, where they wouldn't fit. */
   phoneMenu?: boolean;
@@ -92,6 +96,7 @@ export function SegmentedControl<T extends string>(props: {
       // but never narrower than its own label, which would run into the next.
       className={cn(
         "inline-grid max-w-full auto-cols-[minmax(min-content,1fr)] grid-flow-col rounded-md bg-foreground/8 p-0.75",
+        props.truncates && "min-w-0 auto-cols-[minmax(0,1fr)]",
         props.fill && "grid w-full",
         props.phoneMenu && "max-sm:hidden",
         props.className,
@@ -108,9 +113,14 @@ export function SegmentedControl<T extends string>(props: {
             sizes[props.size ?? "default"],
             props.wraps &&
               "h-auto min-h-7.5 px-1.5 py-1 leading-tight whitespace-normal pointer-coarse:h-auto pointer-coarse:min-h-10",
+            props.truncates && "min-w-0",
           )}
         >
-          {option.label}
+          {props.truncates ? (
+            <span className="truncate">{option.label}</span>
+          ) : (
+            option.label
+          )}
         </ToggleGroupItem>
       ))}
     </ToggleGroup>

@@ -24,6 +24,13 @@ import { Button } from "./components/ui/button";
 export const PageBarSlot = createContext<HTMLElement | null>(null);
 
 /**
+ * The shell's top bar says what the page is in its own way, as the switch
+ * between an app and its settings does, so the page's title stays for
+ * screen readers alone, rather than say it twice.
+ */
+export const PageBarTitleHidden = createContext(false);
+
+/**
  * One of a page's actions in the top bar, such as Cancel, Save or Done: a
  * word on a button, the page's one primary filled. A page in a frame
  * describes them, and the shell draws them, since the frame can't reach the
@@ -55,6 +62,7 @@ export function PageBar(props: {
 }) {
   const slot = useContext(PageBarSlot);
   const sink = useContext(PageBarSink);
+  const isTitleHidden = useContext(PageBarTitleHidden);
   const isPhone = usePhone();
   const actions = props.actions ?? none;
   useEffect(() => {
@@ -103,6 +111,16 @@ export function PageBar(props: {
         {title}
         {buttons}
       </header>
+    );
+  }
+  if (isTitleHidden) {
+    return createPortal(
+      <>
+        {props.leading}
+        <h1 className="sr-only">{props.title}</h1>
+        {buttons}
+      </>,
+      slot,
     );
   }
   // Keep the buttons mounted as the title moves, so resizing preserves
