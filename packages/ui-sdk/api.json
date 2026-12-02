@@ -1,5 +1,5 @@
 {
-  "version": "0.1.58",
+  "version": "0.1.59",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -2748,6 +2748,10 @@
       "    icon?: LucideIcon;",
       "    label?: string;",
       "}) => import(\"react\").JSX.Element>;"
+    ],
+    "frame/painted.d.ts": [
+      "export declare const paintedWithinMs = 250;",
+      "export declare function whenPainted(done: () => void, capMs?: number): () => void;"
     ],
     "frame/protocol.d.ts": [
       "import type { AppInfo, DeviceInfo, LiveMessage, LivePress, TemperatureUnit } from \"@meetsanctum/app-sdk\";",
