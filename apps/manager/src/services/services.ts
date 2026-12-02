@@ -428,8 +428,14 @@ export function createServices(options: {
       const definition = findService(name);
       if (!definition) return undefined;
       let service = status(name);
-      if (definition.readyWhenHealthy && service.state === "running") {
-        // Docker may have restarted it since the last reconcile.
+      // An image here means the manager has seen the starting container.
+      const startingContainer =
+        service.state === "starting" && service.image !== undefined;
+      if (
+        definition.readyWhenHealthy &&
+        (service.state === "running" || startingContainer)
+      ) {
+        // Docker may have marked it healthy or restarted it since the last reconcile.
         service = await checkEndpoint(name);
       }
       const token =

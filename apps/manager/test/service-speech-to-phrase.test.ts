@@ -302,8 +302,14 @@ describe("Speech-to-Phrase", () => {
     expect(starting.json().service).not.toHaveProperty("token");
 
     docker.container(containerName)!.health = "healthy";
-    await services.reconcile();
     const getContainer = vi.spyOn(docker, "getContainer");
+    vi.advanceTimersByTime(1_999);
+    const stillStarting = await server.inject(`/api/services/${name}`);
+    expect(stillStarting.json()).toEqual(starting.json());
+    expect(getContainer).not.toHaveBeenCalled();
+
+    // The individual lookup sees the healthy container between reconciles.
+    vi.advanceTimersByTime(1);
     const status = await server.inject(`/api/services/${name}`);
     expect(status.json().service).toMatchObject({
       state: "running",
@@ -314,6 +320,8 @@ describe("Speech-to-Phrase", () => {
     expect(repeated.json()).toEqual(status.json());
     expect(getContainer).toHaveBeenCalledExactlyOnceWith(containerName);
 
+    await services.reconcile();
+    getContainer.mockClear();
     const list = await server.inject("/api/services");
     const listed = list
       .json()
@@ -328,6 +336,6 @@ describe("Speech-to-Phrase", () => {
     expect(restarted.json().service).toMatchObject({ state: "starting" });
     expect(restarted.json().service).not.toHaveProperty("url");
     expect(restarted.json().service).not.toHaveProperty("token");
-    expect(getContainer).toHaveBeenCalledTimes(2);
+    expect(getContainer).toHaveBeenCalledExactlyOnceWith(containerName);
   });
 });
