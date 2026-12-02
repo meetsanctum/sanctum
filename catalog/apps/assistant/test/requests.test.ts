@@ -1,11 +1,12 @@
 import {
   ActionError,
+  type AiToolAnswer,
   replyTextMaxLength,
   requestReplySchema,
 } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
-import { ask, json, lit, overview } from "./request-support.js";
+import { ask, json, lit, overview, refused } from "./request-support.js";
 
 describe("the Assistant's requests", () => {
   it("changes the speaker's room's lights when no named light matches", async () => {
@@ -410,19 +411,36 @@ describe("the Assistant's requests", () => {
     ["lights", "lights off", "Licht aus"],
     ["restore", "undo", "rückgängig"],
   ])(
-    "passes on a %s refusal in English, and says it failed in German",
+    "words a %s refusal by its code in English and German",
     async (tool, english, german) => {
-      const text =
-        "“Control your lights” is switched off for AI agents in Settings, What AI Agents Can Use.";
-      const tools = { [tool]: () => ({ text, isError: true }) };
+      const tools = {
+        [tool]: () =>
+          refused({ code: "areas_off", areas: ["devices.control:light"] }),
+      };
       expect((await ask(english, { tools })).replies).toEqual([
-        { text, problem: true },
+        {
+          text: "I'm not allowed to do that. It can be switched on in Settings, What AI Agents Can Use.",
+          problem: true,
+        },
       ]);
       expect((await ask(german, { language: "de", tools })).replies).toEqual([
-        { text: "Das hat nicht geklappt.", problem: true },
+        {
+          text: "Das darf ich nicht. Das lässt sich unter Settings, What AI Agents Can Use einschalten.",
+          problem: true,
+        },
       ]);
     },
   );
+
+  it("gives the generic failure reply when a tool omits its refusal", async () => {
+    const { replies } = await ask("undo", {
+      tools: {
+        restore: () =>
+          ({ text: "The tool failed.", isError: true }) as AiToolAnswer,
+      },
+    });
+    expect(replies).toEqual([{ text: "That didn't work.", problem: true }]);
+  });
 
   it.each([
     ["changed", undefined, "Someone else has changed a light since."],
@@ -435,7 +453,15 @@ describe("the Assistant's requests", () => {
         changed: [lit("Desk Lamp"), lit("Shelf", result, why)],
       });
       const { replies } = await ask("undo", {
-        tools: { restore: () => ({ ...response, isError: why === "limited" }) },
+        tools: {
+          restore: () =>
+            why === "limited"
+              ? {
+                  ...refused({ code: "limited", what: "device_commands" }),
+                  text: response.text,
+                }
+              : response,
+        },
       });
       expect(replies).toEqual([
         { text: `Some lights were put back. ${reason}`, problem: true },
@@ -490,19 +516,11 @@ describe("the Assistant's requests", () => {
       (
         await ask("undo", {
           tools: {
-            restore: () => ({
-              text: "There's no change of yours to put back: only your last 5 changes are kept, for an hour.",
-              isError: true,
-            }),
+            restore: () => refused({ code: "change_gone", asked: false }),
           },
         })
       ).replies,
-    ).toEqual([
-      {
-        text: "There's no change of yours to put back: only your last 5 changes are kept, for an hour.",
-        problem: true,
-      },
-    ]);
+    ).toEqual([{ text: "There's nothing I can put back.", problem: true }]);
     expect(
       (
         await ask("undo", {

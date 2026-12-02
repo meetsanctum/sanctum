@@ -1,5 +1,6 @@
 import {
   ActionError,
+  aiToolRefusalSchema,
   type Actor,
   type AiToolAnswer,
   type ModelTool,
@@ -69,21 +70,29 @@ export function assistantAgent(
 }
 
 const unknownTool = (name: string) =>
-  answerOf(toolError("unknown_tool", `There's no tool called "${name}".`));
+  answerOf(
+    toolError({ code: "unknown_tool" }, `There's no tool called "${name}".`),
+  );
 
 function answerOf(result: {
   content: readonly { type: string; text?: string }[];
   isError?: boolean;
   structuredContent?: unknown;
 }): AiToolAnswer {
-  const details = result.structuredContent as { error?: unknown } | null;
-  const error = details?.error;
+  const text = result.content
+    .flatMap((part) => (part.type === "text" && part.text ? [part.text] : []))
+    .join("\n");
+  if (result.isError !== true) return { text, isError: false };
+  // A refusal's code and values, without its English message or what a
+  // batch stopped short did.
+  const { error: code, ...values } = (result.structuredContent ?? {}) as {
+    error?: unknown;
+  };
+  const refusal = aiToolRefusalSchema.safeParse({ ...values, code });
   return {
-    text: result.content
-      .flatMap((part) => (part.type === "text" && part.text ? [part.text] : []))
-      .join("\n"),
-    isError: result.isError === true,
-    ...(result.isError && typeof error === "string" ? { error } : {}),
+    text,
+    isError: true,
+    refusal: refusal.success ? refusal.data : { code: "failed" },
   };
 }
 
@@ -148,7 +157,7 @@ export function createAssistantCalls(options: {
         if (!refusal) options.logLimited(agent.id, admitted.limited);
         return answerOf(
           toolError(
-            "limited",
+            { code: "limited", what: "tool_calls" },
             "Too many calls to your home's tools just now. Try again in a minute.",
           ),
         );

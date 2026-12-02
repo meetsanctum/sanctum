@@ -1,9 +1,9 @@
 {
   "id": "sanctum.assistant",
   "name": "Assistant",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "core": "^2.0.0",
-  "protocol": 32,
+  "protocol": 33,
   "summary": "Controls lights by voice or typed request.",
   "runtime": {
     "memory": 128,

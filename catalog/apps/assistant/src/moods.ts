@@ -7,7 +7,7 @@ import {
 } from "@meetsanctum/app-sdk";
 
 import { normalized, type Matched } from "./matching.js";
-import type { Replies } from "./replies.js";
+import { isSwitchRefusal, type Replies } from "./replies.js";
 import { callTool, type Overview, type ToolFailure } from "./tools.js";
 
 // The home's moods, by the standard mood type whatever app keeps them, as
@@ -32,7 +32,7 @@ export async function readMoods(
   const read = await callTool(ctx, "entities", { type: moodType.id });
   if (!read.ok) {
     // When no app offers readable entities, there are no moods to match.
-    return read.error === "not_allowed" ? { ok: true, moods: [] } : read;
+    return read.refusal.code === "apps_off" ? { ok: true, moods: [] } : read;
   }
   return { ok: true, moods: (read.value as { entities: Mood[] }).entities };
 }
@@ -89,10 +89,9 @@ export async function runMood(
   const ran = await callTool(ctx, "run", { app: mood.app, key: mood.key });
   if (!ran.ok) {
     return {
-      text:
-        ran.error === "not_allowed"
-          ? words.cannotRunMood(ran.words, mood.appName ?? mood.app)
-          : words.failed(ran.words, ran.error),
+      text: isSwitchRefusal(ran.refusal)
+        ? words.cannotRunMood(ran.refusal, mood.appName ?? mood.app)
+        : words.refused(ran.refusal),
       problem: true,
     };
   }

@@ -771,7 +771,10 @@ describe("putting an AI agent's change back", () => {
 
     expect(
       await call(client, "restore", { change: changed.content.change }),
-    ).toMatchObject({ isError: true, content: { error: "not_allowed" } });
+    ).toMatchObject({
+      isError: true,
+      content: { error: "areas_off", areas: [controlPermission("light")] },
+    });
   });
 
   it("refuses a repeat restore after its area is switched off", async () => {
@@ -787,7 +790,7 @@ describe("putting an AI agent's change back", () => {
     await area(controlPermission("light"), false);
     expect(await call(client, "restore", input)).toMatchObject({
       isError: true,
-      content: { error: "not_allowed" },
+      content: { error: "areas_off", areas: [controlPermission("light")] },
     });
   });
 });

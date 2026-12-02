@@ -1,5 +1,6 @@
 import {
   type AiToolAnswer,
+  type AiToolRefusal,
   type AssistantRequestCall,
   type RequestContext,
   type SpeechLanguage,
@@ -57,6 +58,13 @@ export const moods = [
 export const json = (value: unknown): AiToolAnswer => ({
   text: JSON.stringify(value),
   isError: false,
+});
+
+/** A tool's refusal: English for a model, which the Assistant never says. */
+export const refused = (refusal: AiToolRefusal): AiToolAnswer => ({
+  text: "The tool's own words, for a model.",
+  isError: true,
+  refusal,
 });
 
 export const lit = (name: string, result = "sent", why?: string) => ({

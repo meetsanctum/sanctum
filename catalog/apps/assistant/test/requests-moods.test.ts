@@ -1,6 +1,14 @@
+import type { AiToolRefusal, RequestReply } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
-import { ask, json, mood, moods, overview } from "./request-support.js";
+import {
+  ask,
+  json,
+  mood,
+  moods,
+  overview,
+  refused,
+} from "./request-support.js";
 
 describe("the Assistant's moods", () => {
   it("runs a mood in the speaker's room, reading the moods only for it", async () => {
@@ -96,30 +104,23 @@ describe("the Assistant's moods", () => {
     },
   );
 
-  it.each([
+  it.each<[string, AiToolRefusal, RequestReply]>([
     [
       "limited",
-      "Too many calls to your home's tools just now. Try again in a minute.",
+      { code: "limited", what: "tool_calls" },
       {
-        text: "Too many calls to your home's tools just now. Try again in a minute.",
+        text: "Too many requests just now. Try again in a minute.",
         problem: true,
       },
     ],
-    [
-      "not_allowed",
-      "Nothing apps bring is switched on for AI agents.",
-      { text: "I didn't understand that." },
-    ],
-  ])(
-    "handles a mood lookup that returns %s",
-    async (error, toolText, reply) => {
-      const { calls, replies } = await ask("set the mood to evening", {
-        tools: { entities: () => ({ text: toolText, isError: true, error }) },
-      });
-      expect(replies).toEqual([reply]);
-      expect(calls.map(({ name }) => name)).not.toContain("run");
-    },
-  );
+    ["apps_off", { code: "apps_off" }, { text: "I didn't understand that." }],
+  ])("handles a mood lookup that returns %s", async (_code, refusal, reply) => {
+    const { calls, replies } = await ask("set the mood to evening", {
+      tools: { entities: () => refused(refusal) },
+    });
+    expect(replies).toEqual([reply]);
+    expect(calls.map(({ name }) => name)).not.toContain("run");
+  });
 
   it("names the lights a mood couldn't reach", async () => {
     const { replies } = await ask("set the mood to evening", {
@@ -157,52 +158,125 @@ describe("the Assistant's moods", () => {
     },
   );
 
-  it("says where running moods is switched on when it isn't allowed", async () => {
-    const refused = {
-      run: () => ({
-        text: "“Run a mood” is switched off for AI agents in Moods' settings.",
-        isError: true,
-        error: "not_allowed",
-      }),
-    };
-    expect(
-      (await ask("set the mood to evening", { tools: refused })).replies,
-    ).toEqual([
+  const runMood: Extract<AiToolRefusal, { code: "offer_off" }> = {
+    code: "offer_off",
+    app: "sanctum.moods",
+    item: "moods.runMood",
+  };
+  it.each<[string, AiToolRefusal, string]>([
+    [
+      "offer_off",
+      runMood,
+      "I'm not allowed to run that mood. It can be switched on in Moods' settings.",
+    ],
+    [
+      "offer_needs",
+      { ...runMood, code: "offer_needs", areas: [], items: ["mood"] },
+      "I'm not allowed to run that mood. It can be switched on in Moods' settings.",
+    ],
+    [
+      "offer_needs",
       {
-        text: "“Run a mood” is switched off for AI agents in Moods' settings.",
-        problem: true,
+        ...runMood,
+        code: "offer_needs",
+        areas: ["devices.control:light"],
+        items: [],
       },
-    ]);
+      "I'm not allowed to run that mood. It can be switched on in Settings, What AI Agents Can Use.",
+    ],
+    ["needs_person", { code: "needs_person" }, "A person needs to do that."],
+  ])("says why a mood didn't run (%s)", async (_code, refusal, text) => {
+    const { replies } = await ask("set the mood to evening", {
+      tools: { run: () => refused(refusal) },
+    });
+    expect(replies).toEqual([{ text, problem: true }]);
   });
 
-  it.each([
+  it.each<[string, AiToolRefusal, string]>([
     [
-      "not_allowed",
-      "“Run a mood” is switched off for AI agents in Moods' settings.",
+      "offer_off",
+      runMood,
       "Ich darf diese Stimmung nicht starten. Das lässt sich in den Einstellungen von Moods einschalten.",
     ],
     [
-      "not_allowed",
-      "“Run a mood” needs “Control your lights”, which is switched off for AI agents in Settings, What AI Agents Can Use.",
+      "offer_needs",
+      {
+        ...runMood,
+        code: "offer_needs",
+        areas: ["devices.control:light"],
+        items: [],
+      },
       "Ich darf diese Stimmung nicht starten. Das lässt sich unter Settings, What AI Agents Can Use einschalten.",
     ],
     [
       "timeout",
-      "The app didn't answer in time.",
+      { code: "timeout" },
       "Die App hat nicht rechtzeitig geantwortet.",
     ],
   ])(
     "says in German why a mood didn't run (%s)",
-    async (error, toolText, text) => {
+    async (_code, refusal, text) => {
       const { replies } = await ask("stell die Stimmung auf Abend", {
         language: "de",
         tools: {
-          run: () => ({ text: toolText, isError: true, error }),
+          run: () => refused(refusal),
           entities: () =>
             json({ entities: [mood("office-abend", "Abend", "room-office")] }),
         },
       });
       expect(replies).toEqual([{ text, problem: true }]);
+    },
+  );
+
+  it.each([
+    {
+      language: "en",
+      request: "set the mood to evening",
+      name: "Evening",
+      both: "I'm not allowed to run that mood. It can be switched on in Settings, What AI Agents Can Use and in Example's settings.",
+      missing:
+        "I'm not allowed to run that mood. Something it needs isn't available.",
+    },
+    {
+      language: "de",
+      request: "stell die Stimmung auf Abend",
+      name: "Abend",
+      both: "Ich darf diese Stimmung nicht starten. Das lässt sich unter Settings, What AI Agents Can Use und in den Einstellungen von Example einschalten.",
+      missing:
+        "Ich darf diese Stimmung nicht starten. Etwas, das dafür nötig ist, fehlt.",
+    },
+  ] as const)(
+    "explains mixed and missing mood requirements in $language",
+    async ({ language, request, name, both, missing }) => {
+      for (const [areas, items, text] of [
+        [["devices.control:light"], ["example.prepareMood"], both],
+        [[], [], missing],
+      ] as const) {
+        const { replies } = await ask(request, {
+          language,
+          tools: {
+            entities: () =>
+              json({
+                entities: [
+                  {
+                    ...mood("office-evening", name, "room-office"),
+                    app: "sanctum.example",
+                    appName: "Example",
+                  },
+                ],
+              }),
+            run: () =>
+              refused({
+                code: "offer_needs",
+                app: "sanctum.example",
+                item: "example.runMood",
+                areas: [...areas],
+                items: [...items],
+              }),
+          },
+        });
+        expect(replies).toEqual([{ text, problem: true }]);
+      }
     },
   );
 

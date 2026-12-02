@@ -7,7 +7,6 @@ import {
   assistantAppId,
   defineApp,
   isActionError,
-  type AiToolAnswer,
   type AssistantRequestCall,
   type EarlierExchange,
   type RequestContext,
@@ -93,8 +92,8 @@ const lampIsOn = (core: TestCore, lamp: string, on: boolean) =>
     }),
   );
 
-const changeOf = (answer: AiToolAnswer) =>
-  (JSON.parse(answer.text) as { change: string }).change;
+const changeOf = (text: string) =>
+  (JSON.parse(text) as { change: string }).change;
 
 describe("a device's 5-minute window", () => {
   it("lets a second request put the lights back from the change in earlier", async () => {
@@ -117,7 +116,7 @@ describe("a device's 5-minute window", () => {
       const [tool] = last!.tools;
       if (tool?.outcome !== "answered") throw new Error("No answer kept");
       await ctx.ai.call("restore", {
-        change: changeOf({ text: tool.text, isError: tool.isError }),
+        change: changeOf(tool.text),
       });
       await request.reply({ text: "Put back." });
     };

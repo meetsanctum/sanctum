@@ -1,11 +1,15 @@
-import type { Availability, RequestContext } from "@meetsanctum/app-sdk";
+import type {
+  AiToolRefusal,
+  Availability,
+  RequestContext,
+} from "@meetsanctum/app-sdk";
 
 // The tools every AI agent gets, as the Assistant calls them, and what it
 // reads of their answers.
 
 /**
- * Where the core decides what AI agents may use: the Settings page its
- * refusals and home_overview name when one of its own areas is off.
+ * Where the core decides what AI agents may use: the Settings page that
+ * switches its own areas, which home_overview names when one is off.
  */
 export const agentsPage = "Settings, What AI Agents Can Use";
 
@@ -23,13 +27,8 @@ export type Overview = {
   notAllowed: { title: string; where: string }[];
 };
 
-// A tool's answer, read: its JSON, or its words when it refused.
-export type ToolFailure = {
-  ok: false;
-  words: string;
-  /** The tool's code when it refused, such as `not_allowed`. */
-  error?: string;
-};
+// A tool's answer, read: its JSON, or why it refused.
+export type ToolFailure = { ok: false; refusal: AiToolRefusal };
 export type ToolResult = { ok: true; value: unknown } | ToolFailure;
 
 export async function callTool(
@@ -52,11 +51,7 @@ export async function callTool(
     } catch {
       // A refusal is one sentence, not JSON.
     }
-    return {
-      ok: false,
-      words: answer.text,
-      error: answer.error,
-    };
+    return { ok: false, refusal: answer.refusal ?? { code: "failed" } };
   }
   return { ok: true, value: JSON.parse(answer.text) as unknown };
 }

@@ -354,7 +354,7 @@ async function changeLights(
     state = { is: to };
   }
   const answer = await callTool(ctx, "lights", input);
-  if (!answer.ok) return { text: words.failed(answer.words), problem: true };
+  if (!answer.ok) return { text: words.refused(answer.refusal), problem: true };
   const { lights } = answer.value as { lights: LightAnswer[] };
   return lightsReply(lights, target.subject, state, words);
 }
@@ -364,15 +364,7 @@ async function putBack(
   words: Replies,
 ): Promise<RequestReply> {
   const answer = await callTool(ctx, "restore", {});
-  if (!answer.ok) {
-    return {
-      text:
-        answer.error === "mood_not_restorable"
-          ? words.cannotUndoMood
-          : words.failed(answer.words),
-      problem: true,
-    };
-  }
+  if (!answer.ok) return { text: words.refused(answer.refusal), problem: true };
   const { changed } = answer.value as { changed: RestoreAnswer[] };
   if (changed.length === 0) return { text: words.cannotPutBack, problem: true };
   const missed = changed.filter((light) => !done(light));
@@ -427,7 +419,7 @@ export async function answerRequest(
     if (unnamed?.intent.do === "restore") return await putBack(ctx, words);
 
     const read = await callTool(ctx, "home_overview", {});
-    if (!read.ok) return { text: words.failed(read.words), problem: true };
+    if (!read.ok) return { text: words.refused(read.refusal), problem: true };
     const overview = read.value as Overview;
     const names = namesOf(overview);
     const matched = match(request.text, language, names);
@@ -438,10 +430,7 @@ export async function answerRequest(
     // its own, which lights don't wait for.
     const lookedUp = await readMoods(ctx);
     if (!lookedUp.ok) {
-      return {
-        text: words.failed(lookedUp.words, lookedUp.error),
-        problem: true,
-      };
+      return { text: words.refused(lookedUp.refusal), problem: true };
     }
     const { moods } = lookedUp;
     const named = match(request.text, language, {

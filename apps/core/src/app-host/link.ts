@@ -362,6 +362,7 @@ export function createAppLink(options: {
                 value: {
                   isError: true,
                   text: "The tool's answer is too large. Narrow the request and try again.",
+                  refusal: { code: "too_large" },
                 },
               }
             : failureOf(error);

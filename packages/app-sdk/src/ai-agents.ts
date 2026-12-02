@@ -22,13 +22,79 @@ import { placesReadPermission } from "./places.js";
  */
 export const aiAssistantPermission = "ai.assistant";
 
-/** A tool's answer as the model reads it: the home's data, or why it failed. */
-export type AiToolAnswer = {
-  text: string;
-  isError: boolean;
-  /** The tool's error code, when it refused, such as `not_allowed`. */
-  error?: string;
-};
+// Why a tool refused, as a code with its values: what an assistant says to
+// people, in their language, while a model reads the tool's English text.
+// Things are named by id, as the home's names and an app's words are the
+// assistant's to pick.
+const none = <Code extends string>(code: Code) =>
+  z.object({ code: z.literal(code) });
+const ids = z.array(z.string());
+
+export const aiToolRefusalSchema = z.discriminatedUnion("code", [
+  // Something the call needs is switched off for AI agents.
+  none("not_allowed"),
+  // The core's own areas, by permission id, are switched off in Settings.
+  z.object({ code: z.literal("areas_off"), areas: ids }),
+  // An app's offer is switched off in the app's settings.
+  z.object({ code: z.literal("offer_off"), app: z.string(), item: z.string() }),
+  // An offer that's on needs what's off: the core's areas, or the app's
+  // other offers. Both are empty when what it needs isn't there at all.
+  z.object({
+    code: z.literal("offer_needs"),
+    app: z.string(),
+    item: z.string(),
+    areas: ids,
+    items: ids,
+  }),
+  // Nothing apps bring is switched on for AI agents.
+  none("apps_off"),
+  // A device whose kind only people change, such as a lock.
+  z.object({ code: z.literal("device_not_for_agents"), device: z.string() }),
+  none("needs_person"),
+  // It asks the home's AI model, which only someone at a screen can.
+  none("needs_screen"),
+  z.object({
+    code: z.literal("not_found"),
+    thing: z.enum(["device", "speaker", "entity"]).optional(),
+  }),
+  none("invalid_input"),
+  // History reaches back only so many days.
+  z.object({ code: z.literal("history_too_far"), days: z.number() }),
+  none("unknown_tool"),
+  none("conflict"),
+  z.object({
+    code: z.literal("limited"),
+    what: z.enum(["device_commands", "tool_calls", "announcements"]),
+    // When it frees up, where it's known.
+    seconds: z.number().optional(),
+  }),
+  none("turn_ended"),
+  // The app isn't running.
+  none("unavailable"),
+  none("timeout"),
+  none("failed"),
+  // The answer was too large to pass on.
+  none("too_large"),
+  none("mood_not_restorable"),
+  // There's no change of the agent's to put back: the last one when none
+  // was asked for, else the one asked for.
+  z.object({ code: z.literal("change_gone"), asked: z.boolean() }),
+  z.object({ code: z.literal("speaker_offline"), device: z.string() }),
+  z.object({ code: z.literal("speaker_muted"), device: z.string() }),
+  z.object({ code: z.literal("speaker_turned_down"), device: z.string() }),
+  z.object({ code: z.literal("speaker_busy"), device: z.string() }),
+  // Speech isn't running, or the speaker didn't take the announcement.
+  none("speech_unavailable"),
+]);
+
+/** Why a tool refused, by code with its values. */
+export type AiToolRefusal = z.infer<typeof aiToolRefusalSchema>;
+export type AiToolRefusalCode = AiToolRefusal["code"];
+
+/** A tool's answer: the home's data, or why it failed, in English for a model and by code. */
+export type AiToolAnswer =
+  | { text: string; isError: false; refusal?: never }
+  | { text: string; isError: true; refusal: AiToolRefusal };
 
 /** Reading the activity log: who did what, when and why. */
 export const activityReadPermission = "activity.read";

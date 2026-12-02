@@ -116,7 +116,10 @@ function runToolOf(types: readonly EntityTypeDefinition[]): Tool {
 }
 
 const notRunnable = () =>
-  toolError("not_found", "Nothing that runs has that app and key.");
+  toolError(
+    { code: "not_found", thing: "entity" },
+    "Nothing that runs has that app and key.",
+  );
 
 // Short names belong to actions in the app's own namespace, such as
 // moods.runMood. A separate namespace keeps its full id after a double
@@ -149,22 +152,32 @@ const isUsable = (offer: AiOfferInfo) => offer.on && offer.missing.length === 0;
 // for the core's areas.
 function notAllowed(canUse: AiCanUse, offer: AiOfferInfo, appName: string) {
   const where = settingsOf(appName);
-  const refused = (message: string) => toolError("not_allowed", message);
+  const { app, id: item } = offer;
   if (!offer.on) {
-    return refused(
+    return toolError(
+      { code: "offer_off", app, item },
       `“${offer.title}” is switched off for AI agents in ${where}.`,
     );
   }
   const blocked = blockedNeeds(canUse, offer, where);
+  const refusal = {
+    code: "offer_needs" as const,
+    app,
+    item,
+    areas: blocked.filter((need) => need.area).map((need) => need.id),
+    items: blocked.filter((need) => !need.area).map((need) => need.id),
+  };
   if (blocked.length === 0) {
-    return refused(
+    return toolError(
+      refusal,
       `“${offer.title}” has requirements that aren't available for AI agents in ${where}.`,
     );
   }
   const needs = blocked.map(({ title }) => `“${title}”`).join(" and ");
   const wheres = [...new Set(blocked.map((need) => need.where))];
   const are = blocked.length > 1 ? "are" : "is";
-  return refused(
+  return toolError(
+    refusal,
     `“${offer.title}” needs ${needs}, which ${are} switched off for AI agents in ${wheres.join(" and ")}.`,
   );
 }
@@ -261,7 +274,10 @@ export function createAgentTools(options: AgentToolsOptions) {
       const canUse = canUseApart(within.apart);
       if (name === overviewTool.name) {
         return input !== undefined && Object.keys(input).length > 0
-          ? toolError("invalid_input", "The home overview takes no input.")
+          ? toolError(
+              { code: "invalid_input" },
+              "The home overview takes no input.",
+            )
           : answer(overview(agent, canUse));
       }
       if (name === runName) return run(agent, input ?? {}, canUse);
