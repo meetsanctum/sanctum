@@ -57,7 +57,7 @@ export function KeptAppPages(props: {
     const isShown = each.app === shown?.app;
     return (
       <div
-        key={`${each.app} ${hostUrl}`}
+        key={JSON.stringify([hostUrl, each.app, each.instance])}
         className={isShown ? "contents" : "hidden"}
       >
         {props.children({

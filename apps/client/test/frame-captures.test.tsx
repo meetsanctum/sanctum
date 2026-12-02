@@ -270,6 +270,29 @@ describe("a frame capturing a remote's presses", () => {
     }
   });
 
+  it("retries a failed release while the frame is kept off screen", async () => {
+    capturesStart();
+    const { port, bridge } = await framePort(readsButtons);
+    port.postMessage({ type: "capture", capture: 1, device: "remote-1" });
+    await vi.waitFor(() =>
+      expect(callsTo("/api/devices/capture/start")).toHaveLength(1),
+    );
+    vi.useFakeTimers();
+    try {
+      json.mockRejectedValueOnce(new Error("offline"));
+      bridge.setShown(false);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(callsTo("/api/devices/capture/stop")).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(callsTo("/api/devices/capture/stop")).toHaveLength(2);
+      bridge.close();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(callsTo("/api/devices/capture/stop")).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each([
     { change: "button access is revoked", app: info },
     {

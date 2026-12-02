@@ -79,6 +79,7 @@ function connect(loaded: Promise<Loaded>, port: MessagePort) {
   let nextId = 0;
   let ui: AppUi | undefined;
   let shown: Shown | undefined;
+  let isShown = true;
   let client: AppClient | undefined;
   let root: Root | undefined;
   // The top bar as last said to the shell, and its actions' handlers, the
@@ -238,6 +239,7 @@ function connect(loaded: Promise<Loaded>, port: MessagePort) {
         <Framed
           ui={ui}
           shown={shown}
+          isShown={isShown}
           client={client}
           send={send}
           fail={fail}
@@ -291,6 +293,9 @@ function connect(loaded: Promise<Loaded>, port: MessagePort) {
           };
         }
         return draw();
+      case "visibility":
+        isShown = message.isShown;
+        return draw();
       case "answer": {
         const found = waiting.get(message.id);
         if (!found) return;
@@ -334,13 +339,14 @@ function connect(loaded: Promise<Loaded>, port: MessagePort) {
 function Framed(props: {
   ui: AppUi;
   shown: Shown;
+  isShown: boolean;
   client: AppClient;
   send: (message: FromFrame) => void;
   fail: (failed: Extract<FromFrame, { type: "failed" }>) => void;
   sayBar: (title: string, actions: readonly PageBarAction[]) => void;
 }) {
   const { ui, shown, client, send, fail, sayBar } = props;
-  const { device } = shown;
+  const { device, generation } = shown;
   const DevicePage = device ? ui.devicePages?.[shown.page] : undefined;
   const AppPage = device ? undefined : ui.pages[shown.page];
   const Page = DevicePage ?? AppPage;
@@ -353,14 +359,14 @@ function Framed(props: {
       });
     }
     // Said once for each page shown, once it has painted (painted.ts).
-    return whenPainted(() => send({ type: "ready" }));
-  }, [Page, send, fail, shown.page, shown.generation]);
+    return whenPainted(() => send({ type: "ready", generation }));
+  }, [Page, send, fail, shown.page, generation]);
   if (!Page) return null;
   const Provider = ui.Provider ?? Passing;
   // The frame document defaults to English. Pages label translated content
   // with the language they use to render it.
   return (
-    <AppScope client={client}>
+    <AppScope client={client} isShown={props.isShown}>
       <TemperatureUnitProvider
         unit={shown.context.temperatureUnit ?? undefined}
       >

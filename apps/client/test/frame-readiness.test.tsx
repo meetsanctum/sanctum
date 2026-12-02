@@ -88,7 +88,7 @@ it("reports readiness once the mounted page has had a chance to paint", async ()
     vi.advanceTimersToNextFrame();
     expect(ready()).toEqual([]);
     vi.advanceTimersToNextFrame();
-    expect(ready()).toEqual([{ type: "ready" }]);
+    expect(ready()).toEqual([{ type: "ready", generation: 0 }]);
     vi.advanceTimersByTime(250);
     expect(ready()).toHaveLength(1);
   } finally {
@@ -118,7 +118,7 @@ it("cancels a page's readiness wait when another page replaces it", async () => 
     await Promise.resolve();
     vi.advanceTimersToNextFrame();
     vi.advanceTimersToNextFrame();
-    expect(ready()).toEqual([{ type: "ready" }]);
+    expect(ready()).toEqual([{ type: "ready", generation: 1 }]);
   } finally {
     restore();
   }

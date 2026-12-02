@@ -1,20 +1,22 @@
-import { useAppClient } from "@meetsanctum/ui-sdk";
+import { useAppClient, useIsPageShown } from "@meetsanctum/ui-sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { OllamaStatus } from "../index";
 
 // What Ollama's page shows, read from the app: every second while a model
 // downloads, so its bar moves, and every 15 seconds otherwise, as memory and
-// storage change. Each change it asks for reads again at once.
+// storage change. It also reads at once when shown or after a change it asks for.
 
 const downloadingEveryMs = 1_000;
 const restingEveryMs = 15_000;
 
 export function useStatus() {
   const client = useAppClient();
+  const isShown = useIsPageShown();
   const [status, setStatus] = useState<OllamaStatus>();
   const [hasFailed, setHasFailed] = useState(false);
   const request = useRef({ isPending: false });
+  const loadIfShown = useRef<() => Promise<void>>(undefined);
 
   const load = useCallback(async () => {
     const current = { isPending: true };
@@ -35,13 +37,17 @@ export function useStatus() {
     (download) => !download.problem,
   );
   useEffect(() => {
+    if (!isShown) return;
+    loadIfShown.current = load;
     void load();
     return () => {
+      loadIfShown.current = undefined;
       request.current = { isPending: false };
     };
-  }, [load]);
+  }, [isShown, load]);
 
   useEffect(() => {
+    if (!isShown) return;
     const timer = setInterval(
       () => {
         if (!request.current.isPending) void load();
@@ -49,7 +55,7 @@ export function useStatus() {
       isDownloading ? downloadingEveryMs : restingEveryMs,
     );
     return () => clearInterval(timer);
-  }, [load, isDownloading]);
+  }, [isShown, load, isDownloading]);
 
   /** Asks the app for a change, then reads again; false when it was refused. */
   const act = useCallback(
@@ -60,10 +66,10 @@ export function useStatus() {
       } catch {
         return false;
       } finally {
-        await load();
+        await loadIfShown.current?.();
       }
     },
-    [client, load],
+    [client],
   );
 
   return { status, hasFailed, act };

@@ -44,6 +44,11 @@ vi.mock("../src/core-fetch", async () => ({
       : Promise.resolve({ digest: "page" }),
 }));
 
+const example = "sanctum.example";
+const second = "sanctum.example-second";
+const third = "sanctum.example-third";
+const fourth = "sanctum.example-fourth";
+
 const info = (id: string, over: Partial<AppInfo> = {}): AppInfo => ({
   id,
   name: id,
@@ -51,7 +56,15 @@ const info = (id: string, over: Partial<AppInfo> = {}): AppInfo => ({
   icon: null,
   pages: ["main", "day"],
   permissions: [],
-  requests: [],
+  requests: [
+    {
+      id: "devices.read:light",
+      reason: "Show lights",
+      needed: false,
+      asked: null,
+      startsOn: false,
+    },
+  ],
   state: "running",
   settings: null,
   provides: { entities: [], widgets: [], roomSections: [], devicePages: [] },
@@ -64,13 +77,14 @@ let live: ReturnType<typeof createLiveFeed>;
 let opened: string[];
 let installed: AppInfo[];
 let apps: HostedApp[];
+const ask = vi.fn();
 
 const hosted = (app: AppInfo): HostedApp => ({
   info: app,
   client: createAppClient(app, {
     json: vi.fn(async () => []) as unknown as CoreBridge["json"],
     live,
-    ask: vi.fn(),
+    ask,
   }),
 });
 
@@ -80,7 +94,8 @@ beforeEach(() => {
   forgetPageTicket();
   live = createLiveFeed();
   opened = [];
-  installed = ["weather", "moods", "light", "zigbee"].map((id) => info(id));
+  ask.mockClear();
+  installed = [example, second, third, fourth].map((id) => info(id));
   apps = installed.map(hosted);
   container = document.createElement("div");
   document.body.append(container);
@@ -133,7 +148,12 @@ function Shell(props: { shown: ShownAppPage | undefined; hostUrl: string }) {
   );
 }
 
-const main = (app: string): ShownAppPage => ({ app, page: "main", params: {} });
+const main = (app: string): ShownAppPage => ({
+  app,
+  page: "main",
+  params: {},
+  routeDepth: 1,
+});
 
 async function show(shown: ShownAppPage | undefined, hostUrl = "https://a") {
   await act(async () => {
@@ -177,7 +197,7 @@ async function open(app: string, title: string) {
   const frame = frameOf(app);
   const end = hello(frame);
   end.port.postMessage({ type: "bar", title, actions: [], revision: 1 });
-  end.port.postMessage({ type: "ready" });
+  end.port.postMessage({ type: "ready", generation: 0 });
   await vi.waitFor(() => expect(isHidden(frame)).toBe(false));
   await vi.waitFor(() =>
     expect(frame.classList.contains("opacity-0")).toBe(false),
@@ -192,13 +212,13 @@ const settle = () =>
 
 describe("kept app pages", () => {
   it("shows the same frame again, with its title, after a trip elsewhere", async () => {
-    const weather = await open("weather", "Forecast");
+    const weather = await open(example, "Forecast");
     await vi.waitFor(() => expect(title()).toBe("Forecast"));
     await show(undefined);
     expect(isHidden(weather.frame)).toBe(true);
     expect(title()).toBeUndefined();
-    await show(main("weather"));
-    expect(frameOf("weather")).toBe(weather.frame);
+    await show(main(example));
+    expect(frameOf(example)).toBe(weather.frame);
     expect(isHidden(weather.frame)).toBe(false);
     expect(weather.frame.classList.contains("opacity-0")).toBe(false);
     expect(title()).toBe("Forecast");
@@ -208,10 +228,15 @@ describe("kept app pages", () => {
   });
 
   it("shows another of its pages in the kept frame", async () => {
-    const weather = await open("weather", "Forecast");
+    const weather = await open(example, "Forecast");
     await show(undefined);
-    await show({ app: "weather", page: "day", params: { date: "today" } });
-    expect(frameOf("weather")).toBe(weather.frame);
+    await show({
+      app: example,
+      page: "day",
+      params: { date: "today" },
+      routeDepth: 2,
+    });
+    expect(frameOf(example)).toBe(weather.frame);
     await vi.waitFor(() =>
       expect(weather.said).toContainEqual({
         type: "show",
@@ -222,7 +247,7 @@ describe("kept app pages", () => {
   });
 
   it("is quiet while hidden, and reads afresh when back", async () => {
-    const weather = await open("weather", "Forecast");
+    const weather = await open(example, "Forecast");
     weather.port.postMessage({ type: "subscribe", on: true });
     await settle();
     live.refresh();
@@ -232,6 +257,12 @@ describe("kept app pages", () => {
       ).toHaveLength(1),
     );
     await show(undefined);
+    await vi.waitFor(() =>
+      expect(weather.said).toContainEqual({
+        type: "visibility",
+        isShown: false,
+      }),
+    );
     live.refresh();
     await settle();
     expect(weather.said.filter((each) => each.type === "refresh")).toHaveLength(
@@ -246,11 +277,23 @@ describe("kept app pages", () => {
     });
     await vi.waitFor(() =>
       expect(weather.said).toContainEqual(
-        expect.objectContaining({ type: "answer", id: 7, ok: false }),
+        expect.objectContaining({
+          type: "answer",
+          id: 7,
+          ok: false,
+          error: expect.objectContaining({ code: "busy" }),
+        }),
       ),
     );
+    expect(ask).not.toHaveBeenCalled();
     // Back: told to read afresh, and live again.
-    await show(main("weather"));
+    await show(main(example));
+    await vi.waitFor(() =>
+      expect(weather.said).toContainEqual({
+        type: "visibility",
+        isShown: true,
+      }),
+    );
     await vi.waitFor(() =>
       expect(
         weather.said.filter((each) => each.type === "refresh"),
@@ -265,30 +308,35 @@ describe("kept app pages", () => {
   });
 
   it("takes no one anywhere from a hidden page", async () => {
-    const weather = await open("weather", "Forecast");
+    const weather = await open(example, "Forecast");
     await show(undefined);
     weather.port.postMessage({ type: "open", page: "day", params: {} });
     weather.port.postMessage({ type: "back" });
-    await settle();
+    weather.port.postMessage({ type: "request", id: 1, op: "entities" });
+    await vi.waitFor(() =>
+      expect(weather.said).toContainEqual(
+        expect.objectContaining({ type: "answer", id: 1 }),
+      ),
+    );
     expect(opened).toEqual([]);
-    await show(main("weather"));
+    await show(main(example));
     weather.port.postMessage({ type: "open", page: "day", params: {} });
-    await vi.waitFor(() => expect(opened).toEqual(["weather day"]));
+    await vi.waitFor(() => expect(opened).toEqual([`${example} day`]));
   });
 
   it("keeps three apps' frames, the one on screen included", async () => {
-    const weather = await open("weather", "Forecast");
-    const moods = await open("moods", "Moods");
-    const light = await open("light", "Natural Light");
+    const weather = await open(example, "Forecast");
+    const moods = await open(second, "Moods");
+    const light = await open(third, "Natural Light");
     expect(frames()).toEqual([weather.frame, moods.frame, light.frame]);
-    await open("zigbee", "Zigbee");
+    await open(fourth, "Zigbee");
     expect(frames()).toHaveLength(3);
     expect(frames()).not.toContain(weather.frame);
     expect(frames().slice(0, 2)).toEqual([moods.frame, light.frame]);
   });
 
   it("drops a frame 5 minutes after it was left", async () => {
-    await open("weather", "Forecast");
+    await open(example, "Forecast");
     await show(undefined);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(keptForMs - 1_000);
@@ -300,23 +348,53 @@ describe("kept app pages", () => {
     expect(frames()).toEqual([]);
   });
 
+  it("replaces an expired frame when the cleanup timer has yet to run", async () => {
+    const { frame } = await open(example, "Forecast");
+    await show(undefined);
+    vi.setSystemTime(Date.now() + keptForMs);
+    expect(frames()).toEqual([frame]);
+
+    await show(main(example));
+    expect(frames()).toHaveLength(1);
+    expect(frameOf(example)).not.toBe(frame);
+  });
+
   it("drops a frame left before it finished opening", async () => {
-    await show(main("weather"));
+    await show(main(example));
     expect(frames()).toHaveLength(1);
     await show(undefined);
     expect(frames()).toEqual([]);
   });
 
+  it("drops a frame when only its previous page finished opening", async () => {
+    const { frame, port, said } = await open(example, "Forecast");
+    await show({ ...main(example), page: "day", routeDepth: 2 });
+    await vi.waitFor(() =>
+      expect(said).toContainEqual({ type: "show", page: "day", params: {} }),
+    );
+    expect(frameOf(example)).toBe(frame);
+    port.postMessage({ type: "ready", generation: 0 });
+    port.postMessage({ type: "request", id: 1, op: "entities" });
+    await vi.waitFor(() =>
+      expect(said).toContainEqual(
+        expect.objectContaining({ type: "answer", id: 1 }),
+      ),
+    );
+
+    await show(undefined);
+    expect(frames()).toEqual([]);
+  });
+
   it("drops a kept frame when its app updates, and all of them for another address", async () => {
-    await open("weather", "Forecast");
-    const moods = await open("moods", "Moods");
+    await open(example, "Forecast");
+    const moods = await open(second, "Moods");
     installed = installed.map((each) =>
-      each.id === "weather" ? { ...each, version: "0.4.0" } : each,
+      each.id === example ? { ...each, version: "0.4.0" } : each,
     );
     apps = installed.map(hosted);
-    await show(main("moods"));
+    await show(main(second));
     expect(frames().map((each) => each.title)).toEqual(["Moods"]);
-    await show(main("moods"), "https://b");
+    await show(main(second), "https://b");
     expect(frames()).toHaveLength(1);
     expect(frames()[0]).not.toBe(moods.frame);
   });

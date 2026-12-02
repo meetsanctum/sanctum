@@ -408,6 +408,7 @@ function HomePageWithDevices({
 // it for a quick trip back (frames/kept-pages.ts).
 function FramedAppPages({
   route,
+  routeDepth,
   routeApp,
   apps,
   installed,
@@ -426,7 +427,7 @@ function FramedAppPages({
   const devices = useHomeDevices();
   const shown =
     route && routeApp && isAppPage && !isDefaultPage
-      ? { app: route.app, page: route.page, params: route.params }
+      ? { app: route.app, page: route.page, params: route.params, routeDepth }
       : undefined;
   const deviceCount = (app: string) =>
     devices.devices.filter((device) => device.driver === app).length;

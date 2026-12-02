@@ -13,6 +13,11 @@ import {
 
 // Which apps' page frames the shell keeps for a quick trip back.
 
+const example = "sanctum.example";
+const second = "sanctum.example-second";
+const third = "sanctum.example-third";
+const fourth = "sanctum.example-fourth";
+
 const app = (id: string, over: Partial<AppInfo> = {}): AppInfo => ({
   id,
   name: id,
@@ -26,11 +31,12 @@ const app = (id: string, over: Partial<AppInfo> = {}): AppInfo => ({
   provides: { entities: [], widgets: [], roomSections: [], devicePages: [] },
   ...over,
 });
-const installed = ["weather", "moods", "light", "zigbee"].map((id) => app(id));
+const installed = [example, second, third, fourth].map((id) => app(id));
 const main = (id: string): ShownAppPage => ({
   app: id,
   page: "main",
   params: {},
+  routeDepth: 1,
 });
 
 /** Shows each page in turn, as each one finishes opening. */
@@ -50,10 +56,12 @@ const apps = (kept: readonly KeptPage[]) => kept.map((each) => each.app);
 
 describe("kept app pages", () => {
   it("keeps the page left, off screen since it was left", () => {
-    const kept = keptAfter(visit([main("weather")]), undefined, installed, 10);
+    const kept = keptAfter(visit([main(example)]), undefined, installed, 10);
     expect(kept).toEqual([
       {
-        app: "weather",
+        app: example,
+        instance: 0,
+        routeDepth: 1,
         build: "1.0.0:",
         page: "main",
         params: {},
@@ -64,16 +72,21 @@ describe("kept app pages", () => {
   });
 
   it("brings a kept page back on screen, where it stays in its place", () => {
-    const away = visit([main("weather"), main("moods"), undefined]);
-    const back = keptAfter(away, main("weather"), installed, 20);
-    expect(apps(back)).toEqual(["weather", "moods"]);
+    const away = visit([main(example), main(second), undefined]);
+    const back = keptAfter(away, main(example), installed, 20);
+    expect(apps(back)).toEqual([example, second]);
     expect(back[0]).toMatchObject({ offSince: undefined, isReady: true });
     expect(back[1]?.offSince).toBe(0);
   });
 
   it("holds another of its pages when that one comes back", () => {
-    const away = visit([main("weather"), undefined]);
-    const day = { app: "weather", page: "day", params: { date: "today" } };
+    const away = visit([main(example), undefined]);
+    const day = {
+      app: example,
+      page: "day",
+      params: { date: "today" },
+      routeDepth: 2,
+    };
     expect(keptAfter(away, day, installed, 5)).toEqual([
       expect.objectContaining({ ...day, offSince: undefined }),
     ]);
@@ -81,66 +94,66 @@ describe("kept app pages", () => {
 
   it("keeps three apps at most, the one on screen included, dropping the one left longest ago", () => {
     expect(keptAppsAtMost).toBe(3);
-    let kept = visit([main("weather")], [], 1);
-    kept = visit([main("moods")], kept, 2);
-    kept = visit([main("light")], kept, 3);
-    expect(apps(kept)).toEqual(["weather", "moods", "light"]);
-    kept = visit([main("zigbee")], kept, 4);
-    expect(apps(kept)).toEqual(["moods", "light", "zigbee"]);
+    let kept = visit([main(example)], [], 1);
+    kept = visit([main(second)], kept, 2);
+    kept = visit([main(third)], kept, 3);
+    expect(apps(kept)).toEqual([example, second, third]);
+    kept = visit([main(fourth)], kept, 4);
+    expect(apps(kept)).toEqual([second, third, fourth]);
     // One looked at again is the newest once more.
-    kept = visit([main("moods")], kept, 5);
-    kept = visit([main("weather")], kept, 6);
-    expect(apps(kept)).toEqual(["moods", "zigbee", "weather"]);
+    kept = visit([main(second)], kept, 5);
+    kept = visit([main(example)], kept, 6);
+    expect(apps(kept)).toEqual([second, fourth, example]);
   });
 
   it("keeps a page 5 minutes from when it was last on screen", () => {
-    const away = visit([main("weather"), undefined], [], 0);
+    const away = visit([main(example), undefined], [], 0);
     expect(nextDropAt(away)).toBe(keptForMs);
     expect(keptAfter(away, undefined, installed, keptForMs - 1)).toBe(away);
     expect(keptAfter(away, undefined, installed, keptForMs)).toEqual([]);
     // Back on screen, its 5 minutes start again when it's left again.
-    const again = visit([main("weather"), undefined], away, keptForMs - 1);
+    const again = visit([main(example), undefined], away, keptForMs - 1);
     expect(nextDropAt(again)).toBe(2 * keptForMs - 1);
-    expect(nextDropAt(visit([main("weather")], away, 1))).toBeUndefined();
+    expect(nextDropAt(visit([main(example)], away, 1))).toBeUndefined();
   });
 
   it("doesn't keep a page that hadn't finished opening, or failed", () => {
-    const opening = keptAfter([], main("weather"), installed, 0);
+    const opening = keptAfter([], main(example), installed, 0);
     expect(keptAfter(opening, undefined, installed, 1)).toEqual([]);
-    const failed = withReady(visit([main("weather")]), "weather", false);
+    const failed = withReady(visit([main(example)]), example, false);
     expect(keptAfter(failed, undefined, installed, 1)).toEqual([]);
     // Off screen, a page that fails is dropped too.
-    const away = visit([main("weather"), undefined]);
+    const away = visit([main(example), undefined]);
     expect(
-      keptAfter(withReady(away, "weather", false), undefined, installed, 1),
+      keptAfter(withReady(away, example, false), undefined, installed, 1),
     ).toEqual([]);
   });
 
   it("drops a kept page when its app updates, stops, is turned off or goes", () => {
-    const away = visit([main("weather"), undefined]);
+    const away = visit([main(example), undefined]);
     const after = (weather: AppInfo | undefined) =>
       keptAfter(away, undefined, weather ? [weather] : [], 1);
-    expect(after(app("weather"))).toBe(away);
-    expect(after(app("weather", { version: "1.1.0" }))).toEqual([]);
-    expect(after(app("weather", { build: "1.0.0+abc" }))).toEqual([]);
-    expect(after(app("weather", { state: "stopped" }))).toEqual([]);
-    expect(after(app("weather", { state: "off" }))).toEqual([]);
-    expect(after(app("weather", { pages: ["day"] }))).toEqual([]);
+    expect(after(app(example))).toBe(away);
+    expect(after(app(example, { version: "1.1.0" }))).toEqual([]);
+    expect(after(app(example, { build: "1.0.0+abc" }))).toEqual([]);
+    expect(after(app(example, { state: "stopped" }))).toEqual([]);
+    expect(after(app(example, { state: "off" }))).toEqual([]);
+    expect(after(app(example, { pages: ["day"] }))).toEqual([]);
     expect(after(undefined)).toEqual([]);
   });
 
   it("follows the app on screen to its new build, which opens it again", () => {
-    const shown = visit([main("weather")]);
-    const updated = [app("weather", { version: "1.1.0" })];
-    const now = keptAfter(shown, main("weather"), updated, 1);
+    const shown = visit([main(example)]);
+    const updated = [app(example, { version: "1.1.0" })];
+    const now = keptAfter(shown, main(example), updated, 1);
     expect(now[0]?.build).toBe("1.1.0:");
-    expect(keptAfter(now, undefined, updated, 2)).toHaveLength(1);
+    expect(keptAfter(now, undefined, updated, 2)).toEqual([]);
   });
 
   it("changes nothing where nothing changed", () => {
-    const shown = visit([main("weather")]);
-    expect(keptAfter(shown, main("weather"), installed, 1)).toBe(shown);
-    expect(withReady(shown, "weather", true)).toBe(shown);
+    const shown = visit([main(example)]);
+    expect(keptAfter(shown, main(example), installed, 1)).toBe(shown);
+    expect(withReady(shown, example, true)).toBe(shown);
     expect(keptAfter([], undefined, installed, 1)).toEqual([]);
   });
 });

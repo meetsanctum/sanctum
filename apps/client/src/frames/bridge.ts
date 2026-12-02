@@ -25,7 +25,7 @@ import {
 
 /** What the frame tells the shell, once checked. */
 export type FrameEvent =
-  | { type: "ready" }
+  | { type: "ready"; isCurrentPage?: false }
   | { type: "failed"; reason: "files" | "stopped" }
   | {
       type: "bar";
@@ -59,6 +59,13 @@ export const capturesAllowed = 4;
 export const tallest = 20_000;
 // A bar title or page name longer than this isn't one.
 const longestText = 200;
+const releaseRetryMs = 5_000;
+
+type Capture = {
+  handle: { stop(): Promise<void> };
+  stopping?: Promise<void>;
+  retrying?: boolean;
+};
 
 export function openBridge(options: {
   /** The frame's window, which alone may say hello. */
@@ -87,14 +94,17 @@ export function openBridge(options: {
   // Whether the page wants live updates, which it gets only while shown.
   let wantsLive = false;
   let isHidden = false;
+  // The runtime counts show messages from setup, and a ready names that page.
+  let generation = 0;
   // The page's captures by its number for each: stopped ones stay until
   // their release succeeds, so a failed one can be tried again.
-  const captures = new Map<number, { stop(): Promise<void> }>();
+  const captures = new Map<number, Capture>();
   let waiting = 0;
   let isAsking = false;
   let isClosed = false;
 
   const send = (message: ToFrame) => {
+    if (port && message.type === "show") generation++;
     port?.postMessage(message);
   };
 
@@ -114,6 +124,7 @@ export function openBridge(options: {
     // message goes to that window alone.
     from.postMessage(answer, "*", [channel.port2]);
     send(setup());
+    if (isHidden) send({ type: "visibility", isShown: false });
   };
   host.addEventListener("message", hello);
 
@@ -145,8 +156,21 @@ export function openBridge(options: {
       case "back":
       case "openSettings":
       case "openHousehold":
-      case "ready":
         return on({ type: message.type });
+      case "ready": {
+        const painted = message.generation;
+        if (
+          painted === generation ||
+          (generation === 0 && painted === undefined)
+        ) {
+          on({ type: "ready" });
+        } else if (painted === undefined) {
+          // An older kit can finish opening the frame, but cannot tell
+          // which page painted after a show.
+          on({ type: "ready", isCurrentPage: false });
+        }
+        return;
+      }
       case "addDevices":
         if (message.returnParams === undefined)
           return on({ type: "addDevices" });
@@ -182,13 +206,14 @@ export function openBridge(options: {
   // A device the app may read, as its own client lists them: any other id
   // opens nothing.
   async function openDevice(device: unknown) {
-    if (!isText(device) || waiting >= requestsAllowed) return;
+    if (isHidden || !isText(device) || waiting >= requestsAllowed) return;
     const revision = pageRevision?.();
     waiting++;
     try {
       const readable = await client().devices();
       if (
         isClosed ||
+        isHidden ||
         revision !== pageRevision?.() ||
         !readable.some(({ id }) => id === device)
       )
@@ -249,7 +274,7 @@ export function openBridge(options: {
     if (!isCount(id) || captures.has(id)) return;
     let handle: { stop(): Promise<void> } | undefined;
     const ended = (reason: "expired" | "failed") => {
-      if (isClosed || captures.get(id) !== handle) return;
+      if (isClosed || captures.get(id)?.handle !== handle) return;
       endCapture(id, reason);
     };
     // One the page can't have ends at once, as one that couldn't start.
@@ -259,7 +284,7 @@ export function openBridge(options: {
     try {
       handle = client().capturePresses(device, {
         press: (press) => {
-          if (!isClosed && captures.get(id) === handle) {
+          if (!isClosed && !isHidden && captures.get(id)?.handle === handle) {
             send({ type: "captured", capture: id, press });
           }
         },
@@ -268,7 +293,7 @@ export function openBridge(options: {
     } catch {
       return send({ type: "captureEnded", capture: id, reason: "failed" });
     }
-    captures.set(id, handle);
+    captures.set(id, { handle });
   }
 
   function endCapture(id: number, reason: "expired" | "failed") {
@@ -282,11 +307,36 @@ export function openBridge(options: {
   function releaseOf(id: unknown): (() => Promise<unknown>) | undefined {
     if (!isCount(id)) return undefined;
     return async () => {
-      const handle = captures.get(id);
-      if (!handle) return;
-      await handle.stop();
-      if (captures.get(id) === handle) captures.delete(id);
+      const capture = captures.get(id);
+      if (capture) await releaseCapture(id, capture);
     };
+  }
+
+  function releaseCapture(id: number, capture: Capture) {
+    return (capture.stopping ??= capture.handle
+      .stop()
+      .then(() => {
+        captures.delete(id);
+      })
+      .finally(() => {
+        capture.stopping = undefined;
+      }));
+  }
+
+  // The shell owns cleanup when the page goes away, even if it comes back
+  // or the frame closes while a retry is pending.
+  function retryRelease(id: number, capture: Capture) {
+    if (capture.retrying) return;
+    capture.retrying = true;
+    const until = performance.now() + pressCaptureDurationMs;
+    const stop = () => {
+      if (captures.get(id) !== capture) return;
+      void releaseCapture(id, capture).catch(() => {
+        if (performance.now() < until) setTimeout(stop, releaseRetryMs);
+        else captures.delete(id);
+      });
+    };
+    stop();
   }
 
   function live(on: boolean) {
@@ -319,9 +369,15 @@ export function openBridge(options: {
     setShown(isShown) {
       if (isClosed || isHidden === !isShown) return;
       isHidden = !isShown;
+      send({ type: "visibility", isShown });
       if (isHidden) {
         // What the page held back reaches workflows again.
-        for (const id of captures.keys()) endCapture(id, "expired");
+        for (const [id, capture] of captures) {
+          if (!capture.retrying) {
+            send({ type: "captureEnded", capture: id, reason: "expired" });
+            retryRelease(id, capture);
+          }
+        }
         unsubscribe?.();
         unsubscribe = undefined;
         return;
@@ -333,25 +389,12 @@ export function openBridge(options: {
       isClosed = true;
       host.removeEventListener("message", hello);
       // What the page held back reaches workflows again.
-      for (const handle of captures.values()) {
-        stopAfterClosing(handle, performance.now() + pressCaptureDurationMs);
-      }
-      captures.clear();
+      for (const [id, capture] of captures) retryRelease(id, capture);
       unsubscribe?.();
       unsubscribe = undefined;
       port?.close();
     },
   };
-}
-
-// Once the frame is gone, the shell owns retries until the core's capture
-// expires. There is no page left to act on a failed release.
-function stopAfterClosing(handle: { stop(): Promise<void> }, until: number) {
-  void handle.stop().catch(() => {
-    if (performance.now() < until) {
-      setTimeout(() => stopAfterClosing(handle, until), 5_000);
-    }
-  });
 }
 
 // The operation a request names, run through the app's client, or none for

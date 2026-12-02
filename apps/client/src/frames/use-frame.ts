@@ -7,7 +7,7 @@ import {
   type FrameContext,
   type ToFrame,
 } from "@meetsanctum/ui-sdk";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { looksRunning } from "../app-state";
 import type { HostedApp } from "../apps";
@@ -86,6 +86,7 @@ export function useFrame(options: {
   );
   const [attempt, setAttempt] = useState(0);
   const [phase, setPhase] = useState<FramePhase>("opening");
+  const [pagePainted, setPagePainted] = useState(false);
   const [mismatch, setMismatch] = useState<PageMismatch>();
   // Where the frame loads from, with the code in its address. Each address
   // gets a frame of its own: one that differs only after its # would be a
@@ -109,12 +110,14 @@ export function useFrame(options: {
   useEffect(() => {
     let isCurrent = true;
     setPhase("opening");
+    setPagePainted(false);
     setMismatch(undefined);
     setSrc(undefined);
     setShowsLoader(false);
     const on = (event: FrameEvent) => {
       if (!isCurrent) return;
       if (event.type === "ready") {
+        if (event.isCurrentPage !== false) setPagePainted(true);
         setPhase((now) =>
           now === "opening" || now === "late" ? "ready" : now,
         );
@@ -192,7 +195,7 @@ export function useFrame(options: {
     bridge.current?.send({ type: "context", context });
   }, [context]);
   const isShown = options.isShown ?? true;
-  useEffect(() => {
+  useLayoutEffect(() => {
     bridge.current?.setShown(isShown);
   }, [isShown]);
 
@@ -217,6 +220,7 @@ export function useFrame(options: {
     !waits && (phase === "late" || phase === "files" || phase === "stopped");
   return {
     phase,
+    isPageReady: phase === "ready" && pagePainted,
     /** Why the page can't open here, when it's this client or this home that's too old. */
     mismatch: phase === "mismatch" ? mismatch : undefined,
     failed,
@@ -224,7 +228,10 @@ export function useFrame(options: {
     /** Whether it's still opening after 5 s, which the loader says. */
     isSlow: phase === "opening" && isSlow && !failed,
     /** Says something to the page, once it has its port. */
-    send: (message: ToFrame) => bridge.current?.send(message),
+    send(message: ToFrame) {
+      if (message.type === "show") setPagePainted(false);
+      bridge.current?.send(message);
+    },
     /** Loads the page afresh, in a new frame with a new code. */
     again() {
       setAttempt((each) => each + 1);

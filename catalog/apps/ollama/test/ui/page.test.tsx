@@ -114,11 +114,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function show(client: AppClient) {
+async function show(client: AppClient, isShown = true) {
   const Main = ui.pages.main!;
   await act(async () => {
     root.render(
-      <AppScope client={client}>
+      <AppScope client={client} isShown={isShown}>
         <Main
           params={{}}
           open={() => {}}
@@ -202,6 +202,22 @@ describe("Ollama's page", () => {
     await act(async () => respond(updated));
 
     expect(container.textContent).toContain("Downloading · 1.0 of 1.4 GB");
+  });
+
+  it("pauses polling off screen and reads fresh status as soon as it returns", async () => {
+    vi.useFakeTimers();
+    const status = capable();
+    const { client, call } = fakeClient(status);
+    await show(client);
+    await show(client, false);
+    call.mockClear();
+    await act(async () => vi.advanceTimersByTimeAsync(30_000));
+    expect(call).not.toHaveBeenCalled();
+
+    call.mockResolvedValueOnce({ ...status, models: [] });
+    await show(client);
+    expect(call).toHaveBeenCalledExactlyOnceWith("ollama.status", {});
+    expect(button("Remove")).toBeUndefined();
   });
 
   it("clears an initial load error when the next poll succeeds", async () => {

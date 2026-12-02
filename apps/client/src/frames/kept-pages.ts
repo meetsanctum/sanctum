@@ -15,19 +15,22 @@ export const keptAppsAtMost = 3;
 export const keptForMs = 5 * 60_000;
 
 export type KeptPage = {
-  app: string;
+  /** Distinguishes a replacement from the frame it evicts in the same render. */
+  instance: number;
   /** The app's version and build the frame opened with. */
   build: string;
-  /** The page it shows, and with what. */
-  page: string;
-  params: PageParams;
   /** When it went off screen; none while it's on screen. */
   offSince?: number;
   /** Whether its page has finished opening. */
   isReady: boolean;
-};
+} & ShownAppPage;
 
-export type ShownAppPage = { app: string; page: string; params: PageParams };
+export type ShownAppPage = {
+  app: string;
+  page: string;
+  params: PageParams;
+  routeDepth: number;
+};
 
 export const buildOf = (app: AppInfo) => `${app.version}:${app.build ?? ""}`;
 
@@ -46,15 +49,26 @@ export function keptAfter(
   let changed = false;
   for (const each of kept) {
     const app = installed.find((info) => info.id === each.app);
+    if (each.offSince !== undefined && now - each.offSince >= keptForMs) {
+      changed = true;
+      continue;
+    }
     if (each.app === shown?.app) {
       // On screen, it opens again by itself when its app updates.
       const build = app ? buildOf(app) : each.build;
-      const differs =
-        pageKey(each) !== pageKey(shown) ||
-        each.build !== build ||
-        each.offSince !== undefined;
+      const opensAgain =
+        pageKey(each) !== pageKey(shown) || each.build !== build;
+      const differs = opensAgain || each.offSince !== undefined;
       next.push(
-        differs ? { ...each, ...shown, build, offSince: undefined } : each,
+        differs
+          ? {
+              ...each,
+              ...shown,
+              build,
+              offSince: undefined,
+              isReady: !opensAgain && each.isReady,
+            }
+          : each,
       );
       changed ||= differs;
       continue;
@@ -62,7 +76,6 @@ export function keptAfter(
     const offSince = each.offSince ?? now;
     const isGone =
       !each.isReady ||
-      now - offSince >= keptForMs ||
       !app ||
       !looksRunning(app) ||
       buildOf(app) !== each.build ||
@@ -77,7 +90,13 @@ export function keptAfter(
   if (shown && !next.some((each) => each.app === shown.app)) {
     const app = installed.find((info) => info.id === shown.app);
     if (app) {
-      next.push({ ...shown, build: buildOf(app), isReady: false });
+      const previous = kept.find((each) => each.app === shown.app);
+      next.push({
+        ...shown,
+        instance: (previous?.instance ?? -1) + 1,
+        build: buildOf(app),
+        isReady: false,
+      });
       changed = true;
     }
   }
@@ -113,5 +132,5 @@ export function withReady(
 }
 
 /** What tells a frame which page to show: it changes only with the page. */
-export const pageKey = (page: { page: string; params: PageParams }) =>
-  JSON.stringify([page.page, page.params]);
+export const pageKey = (page: ShownAppPage) =>
+  JSON.stringify([page.routeDepth, page.page, page.params]);

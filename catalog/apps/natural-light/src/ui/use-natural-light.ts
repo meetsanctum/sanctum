@@ -5,6 +5,7 @@ import {
   number,
   useAppClient,
   useAppSettings,
+  useIsPageShown,
 } from "@meetsanctum/ui-sdk";
 import { useCallback, useEffect, useState } from "react";
 
@@ -55,6 +56,7 @@ const keyOf = (device: string, capability: string) => `${device}/${capability}`;
 
 export function useNaturalLight(): NaturalLightView {
   const client = useAppClient();
+  const isShown = useIsPageShown();
   const [devices, setDevices] = useState<DeviceInfo[]>();
   const [entities, setEntities] = useState<EntityInfo[]>();
   const [preview, setPreview] = useState<Preview | null>();
@@ -146,6 +148,7 @@ export function useNaturalLight(): NaturalLightView {
   }, [client]);
 
   useEffect(() => {
+    if (!isShown) return;
     let isCurrent = true;
     const read = async () => {
       try {
@@ -161,7 +164,7 @@ export function useNaturalLight(): NaturalLightView {
       isCurrent = false;
       clearInterval(timer);
     };
-  }, [client, settings]);
+  }, [client, isShown, settings]);
 
   const targets = new Map(
     (entities ?? []).map((entity) => [entity.key, entity.state as TargetState]),

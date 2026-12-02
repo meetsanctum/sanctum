@@ -67,7 +67,12 @@ export function AppFrame(props: {
   latestTitle.current = title;
   const pageRevision = useRef(0);
   useLayoutEffect(() => {
-    if (latest.current.shown !== props.shown) pageRevision.current++;
+    if (
+      latest.current.shown !== props.shown ||
+      (latest.current.isShown !== false && !isShown)
+    ) {
+      pageRevision.current++;
+    }
     latest.current = props;
   });
 
@@ -110,8 +115,9 @@ export function AppFrame(props: {
       }
     },
   });
-  const { phase, failed } = shown;
-  const isReady = phase === "ready" && !failed;
+  const { phase, failed, isPageReady } = shown;
+  const shownBefore = useRef(props.shown);
+  const isReady = isPageReady && shownBefore.current === props.shown;
   useEffect(() => {
     latest.current.onReady?.(isReady);
   }, [isReady]);
@@ -120,8 +126,7 @@ export function AppFrame(props: {
   const { id, version, build } = app.info;
   useEffect(() => setBar(undefined), [shown.frameKey, id, version, build]);
 
-  const shownBefore = useRef(props.shown);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (shownBefore.current === props.shown) return;
     shownBefore.current = props.shown;
     const { page, params } = latest.current;
