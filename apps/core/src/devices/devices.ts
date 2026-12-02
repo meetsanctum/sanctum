@@ -9,7 +9,7 @@ import {
   type Language,
   type DriverCommand,
 } from "@meetsanctum/app-sdk";
-import { and, asc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import type {
   Activity,
@@ -133,9 +133,9 @@ export function createDevices(
     // agents' limit (agents/limits.ts), which logs it itself.
     agentCommand?: (agentId: string) => void;
     confirmMs?: number;
-    // The language of the home's screens, which devices' problems are kept
-    // in here, English unless given; each client gets them in its own
-    // (shownIn).
+    // The language of the home's screens, English unless given: devices'
+    // problems are kept in it here, each client getting them in its own
+    // (shownIn), and automatic names are in it (naming.ts).
     language?: () => Language;
     now?: () => Date;
   },
@@ -146,7 +146,7 @@ export function createDevices(
   const confirmMs = options.confirmMs ?? defaultConfirmMs;
   const language = options.language ?? (() => "en" as const);
   const deviceLog = createDeviceLog({ activity: options.activity, confirmMs });
-  const { rename, roomNames } = createNaming(db, places);
+  const { rename, namesForAll, saveName } = createNaming(db, places, language);
   const reads = createDeviceReads(db);
   const { load, snapshot, loadAll, loadEvery, shownIn } = createDeviceViews(
     reads,
@@ -219,11 +219,11 @@ export function createDevices(
     return state;
   }
 
-  // Runs a change, then tells live clients what it did to the device.
-  function changing<T>(id: string, work: () => T): T {
-    const before = snapshot(id);
-    const keyBefore = keyOf(id);
-    const result = work();
+  function changed(
+    id: string,
+    before: ReturnType<typeof snapshot>,
+    keyBefore?: string,
+  ) {
     const after = snapshot(id);
     if (JSON.stringify(before) !== JSON.stringify(after)) {
       const key = keyBefore ?? keyOf(id);
@@ -235,6 +235,14 @@ export function createDevices(
         problem: after?.problem ?? null,
       });
     }
+  }
+
+  // Runs a change, then tells live clients what it did to the device.
+  function changing<T>(id: string, work: () => T): T {
+    const before = snapshot(id);
+    const key = keyOf(id);
+    const result = work();
+    changed(id, before, key);
     return result;
   }
 
@@ -690,19 +698,17 @@ export function createDevices(
       return load(id)!;
     },
 
-    // Names every auto-named device again after its room, as when a room
-    // is renamed or removed. The oldest go first, so they keep the lower
-    // numbers.
-    renameAll() {
-      const rooms = roomNames();
-      for (const { id } of db
-        .select({ id: devices.id })
-        .from(devices)
-        .where(eq(devices.autoNamed, true))
-        .orderBy(asc(devices.createdAt))
-        .all()) {
-        changing(id, () => rename(id, rooms));
-      }
+    // Commit the names together before telling followers what changed.
+    renameAll({ notify = true } = {}) {
+      const changes = namesForAll();
+      if (changes.length === 0) return;
+      const before = notify
+        ? changes.map(({ id }) => ({ id, snapshot: snapshot(id) }))
+        : [];
+      db.transaction(() => {
+        for (const { id, name } of changes) saveName(id, name);
+      });
+      for (const { id, snapshot } of before) changed(id, snapshot);
     },
 
     // A room's removal moves its devices to No room through the database,
