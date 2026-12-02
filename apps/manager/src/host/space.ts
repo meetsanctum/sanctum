@@ -12,6 +12,7 @@ import {
   type Labels,
 } from "../docker.js";
 import { mosquittoImage } from "../services/mosquitto.js";
+import { parakeetImage } from "../services/parakeet.js";
 import { zigbee2mqttImage } from "../services/zigbee2mqtt.js";
 import type { UpdateJournal } from "../update/journal.js";
 import {
@@ -76,6 +77,10 @@ const serviceImages: Record<string, { service: string; image: string }> = {
   [repositoryOf(zigbee2mqttImage)]: {
     service: "zigbee2mqtt",
     image: zigbee2mqttImage,
+  },
+  [repositoryOf(parakeetImage)]: {
+    service: "parakeet",
+    image: parakeetImage,
   },
 };
 

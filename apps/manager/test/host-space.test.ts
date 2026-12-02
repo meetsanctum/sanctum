@@ -5,6 +5,7 @@ import type { ContainerCreateOptions } from "../src/docker.js";
 import { createSpace, type SpaceDockerLike } from "../src/host/space.js";
 import { createServer } from "../src/server.js";
 import { mosquittoImage } from "../src/services/mosquitto.js";
+import { parakeetImage } from "../src/services/parakeet.js";
 import { zigbee2mqttImage } from "../src/services/zigbee2mqtt.js";
 import type { UpdateJournal } from "../src/update/journal.js";
 import { createRegistry } from "../src/update/registry.js";
@@ -29,6 +30,8 @@ function docker(
     deleteEnabled?: boolean;
     gcExit?: number;
     interrupted?: "created" | "running" | "exited";
+    // Parakeet's image and the one before an update to it.
+    parakeet?: boolean;
   } = {},
 ) {
   const events: string[] = [];
@@ -88,6 +91,22 @@ function docker(
       Size: 13e6,
       SharedSize: 0,
     },
+    ...(options.parakeet
+      ? [
+          {
+            Id: "sha256:parakeet-new",
+            RepoTags: [parakeetImage],
+            Size: 1_730e6,
+            SharedSize: 1_500e6,
+          },
+          {
+            Id: "sha256:parakeet-old",
+            RepoTags: ["rhasspy/wyoming-whisper:3.8.0"],
+            Size: 1_720e6,
+            SharedSize: 1_500e6,
+          },
+        ]
+      : []),
   ];
   const containers: Record<string, Record<string, unknown>> = {
     "sanctum-registry": {
@@ -299,6 +318,7 @@ function space(
     journal?: UpdateJournal | null;
     deleteStatus?: number;
     interrupted?: "created" | "running" | "exited";
+    parakeet?: boolean;
   } = {},
 ) {
   const fake = docker(options);
@@ -502,6 +522,20 @@ describe("free up space", () => {
     expect(fake.events).not.toContain("stop registry");
     expect(recounted()).toBe(1);
     expect(dev.freeing()).toBe(false);
+  });
+
+  it("removes an old version of Parakeet, keeping the one it runs", async () => {
+    const { space: stable, fake } = space({
+      channel: "stable",
+      parakeet: true,
+    });
+    expect((await stable.plan()).images).toContainEqual({
+      service: "parakeet",
+      version: "3.8.0",
+    });
+    await stable.free();
+    expect(fake.events).toContain("remove image sha256:parakeet-old");
+    expect(fake.events).not.toContain("remove image sha256:parakeet-new");
   });
 
   it("on a stable host removes only old images", async () => {
