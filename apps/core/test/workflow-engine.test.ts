@@ -463,7 +463,8 @@ describe("a workflow whose app is gone", () => {
         {
           node: "note",
           field: null,
-          message: "The app test.sample is not installed, for sample.note",
+          code: "app_missing",
+          app: "test.sample",
         },
       ],
     });
@@ -471,7 +472,7 @@ describe("a workflow whose app is gone", () => {
     expect((await runByHand(core, token, id)).json()).toMatchObject({
       status: "skipped",
       reason: "broken",
-      error: "The app test.sample is not installed, for sample.note",
+      error: 'app_missing at note {"app":"test.sample"}',
     });
     expect(sample.noted).toEqual([]);
 

@@ -33,8 +33,18 @@ type Holding = { app: string; granted: readonly string[] };
 type DeviceConfig = { device?: string; capability?: string };
 type EntityConfig = { type?: string; app?: string };
 
-// Why the app's grants do not cover a node, and the permission that would.
-type Refused = { message: string; permission?: string };
+// Why the app's grants do not cover a node, with the permission that would
+// where one would.
+type Refused =
+  | { code: "not_held"; app: string; permission: string }
+  | {
+      code:
+        | "must_name_capability"
+        | "must_name_device"
+        | "capability_not_on_device"
+        | "entity_not_own";
+      app: string;
+    };
 
 export function createKeptGrants(options: {
   pieces: Pick<Pieces, "find" | "parse">;
@@ -48,8 +58,9 @@ export function createKeptGrants(options: {
   // the usual check refuses is left to that check.
   function refused(holding: Holding, node: WorkflowNode): Refused | undefined {
     const { app, granted } = holding;
-    const missing = (permission: string) => ({
-      message: `${app} does not hold ${permission}`,
+    const missing = (permission: string): Refused => ({
+      code: "not_held",
+      app,
       permission,
     });
     if (!granted.includes(workflowsManagePermission)) {
@@ -95,25 +106,19 @@ export function createKeptGrants(options: {
         const { device, capability } = config as DeviceConfig;
         // A whole device would reach capabilities the app may not read.
         if (capability === undefined) {
-          return {
-            message: `${app}'s ${node.piece} ${node.kind} must name a capability`,
-          };
+          return { code: "must_name_capability", app };
         }
         // Capability ids are local to a device, not a kind: without the
         // device this trigger could match kinds the app may not read.
         if (device === undefined) {
-          return {
-            message: `${app}'s ${node.piece} ${node.kind} must name a device`,
-          };
+          return { code: "must_name_device", app };
         }
         const kind = devices
           .get(device)
           ?.capabilities.find((each) => each.id === capability)?.kind;
         // Without its kind, what the app would need is unknown.
         if (!kind) {
-          return {
-            message: `${app}'s ${node.piece} ${node.kind} names a capability its device does not have`,
-          };
+          return { code: "capability_not_on_device", app };
         }
         return node.kind === "step" ? control(kind) : read(kind);
       }
@@ -129,9 +134,7 @@ export function createKeptGrants(options: {
           type === undefined ||
           !standardEntityTypes.some((standard) => standard.id === type)
         ) {
-          return {
-            message: `${app}'s entity ${node.kind} must name its own entity or a standard type it reads`,
-          };
+          return { code: "entity_not_own", app };
         }
         return entityTypes(granted).includes(type)
           ? undefined
@@ -145,8 +148,9 @@ export function createKeptGrants(options: {
 
   return {
     /** Why the app's grants do not cover one node, if they do not. */
-    refusal(holding: Holding, node: WorkflowNode): string | undefined {
-      return refused(holding, node)?.message;
+    refusal(holding: Holding, node: WorkflowNode): WorkflowProblem | undefined {
+      const refusal = refused(holding, node);
+      return refusal && { node: node.id, field: null, ...refusal };
     },
 
     /** Devices as the app sees them, which its workflows read. */
@@ -162,7 +166,8 @@ export function createKeptGrants(options: {
           {
             node: null,
             field: null,
-            message: `${holding.app} does not hold ${workflowsManagePermission}`,
+            code: "not_held",
+            app: holding.app,
             permission: workflowsManagePermission,
           },
         ];

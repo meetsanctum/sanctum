@@ -5,6 +5,8 @@ import {
   pickPieceWords,
   pickSchemaWords,
   standardEntityTypes,
+  workflowRefinementCodes,
+  type WorkflowRefinementCode,
   type Language,
   type Localized,
   type PieceInfo,
@@ -23,6 +25,7 @@ import type {
   JsonSchema,
 } from "../app-host/contract.js";
 import type { AppHost } from "../app-host/host.js";
+import { zodIssues, type Issue } from "../app-host/validation-issues.js";
 import type { Devices } from "../devices/devices.js";
 import type { View } from "../devices/views.js";
 import type { Entities } from "../entities/entities.js";
@@ -100,15 +103,7 @@ function checkConfig(piece: Piece, value: unknown): Checked | undefined {
   if (!parsed) return undefined;
   return parsed.success
     ? { success: true, data: parsed.data }
-    : {
-        success: false,
-        issues: parsed.error.issues.map(({ path, message }) => ({
-          path: path.map((part) =>
-            typeof part === "number" ? part : String(part),
-          ),
-          message,
-        })),
-      };
+    : { success: false, issues: zodIssues(parsed.error.issues, value) };
 }
 
 // What a node's config names, by its piece's schema.
@@ -118,10 +113,22 @@ function namedBy(piece: Piece, config: unknown): Named[] {
     : namedInSchema(piece.schema, config);
 }
 
-// The client shows a problem as it is, so each is a sentence: schemas'
-// own messages, such as "use a time such as 07:30", start with a capital.
-const sentence = (message: string) =>
-  message.charAt(0).toUpperCase() + message.slice(1);
+function isRefinementCode(code: unknown): code is WorkflowRefinementCode {
+  return workflowRefinementCodes.some((each) => each === code);
+}
+
+// A config's issue as a problem: a rule of the core's own by its code, any
+// other by what kind of issue it is.
+function issueProblem(
+  node: string,
+  { path, message, rule, ...details }: Issue,
+): WorkflowProblem {
+  const at = { node, field: pathOf(path) };
+  if (isRefinementCode(rule)) {
+    return { ...at, code: rule };
+  }
+  return { ...at, code: "config", ...details };
+}
 
 const pathOf = (path: readonly PropertyKey[]) =>
   path.length > 0 ? path.map(String).join(".") : null;
@@ -142,9 +149,28 @@ function wordsOf(
   };
 }
 
+/**
+ * A problem as one line for the log, a run's history and an app's failed
+ * call: its code, where, and its values. Clients word the code themselves.
+ */
+export function problemText({ node, field, code, ...values }: WorkflowProblem) {
+  const at = [node, field]
+    .flatMap((part) =>
+      part === null ? [] : [JSON.stringify(part).slice(1, -1)],
+    )
+    .join(".");
+  const shown =
+    Object.keys(values).length > 0 ? ` ${JSON.stringify(values)}` : "";
+  const line = `${code}${at ? ` at ${at}` : ""}${shown}`;
+  return line.replace(
+    /[\u007f-\u009f\u2028\u2029]/gu,
+    (part) => `\\u${part.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+}
+
 /** Why a set of problems keeps a run from starting, for its history. */
 export function problemsReason(problems: readonly WorkflowProblem[]) {
-  return problems.map((problem) => problem.message).join(". ");
+  return problems.map(problemText).join("; ");
 }
 
 export function createPieces(options: {
@@ -223,18 +249,6 @@ export function createPieces(options: {
     }
   }
 
-  // An entity type's name, as the core's English sentence says it, while an
-  // app brings it.
-  function entityWord(type: string | undefined) {
-    const title = [
-      ...standardEntityTypes,
-      ...host
-        .list()
-        .flatMap((app) => host.manifest(app.id)?.provides.entities ?? []),
-    ].find(({ id }) => id === type)?.title;
-    return title === undefined ? "item" : picked(title, "en").toLowerCase();
-  }
-
   // What a node's config names that is not there, at the field that names
   // it: one it never was, when the workflow is saved, and later one that
   // was removed, which never comes back under its id.
@@ -253,13 +267,12 @@ export function createPieces(options: {
         gone.set(`${each.field}\u0000${each.kind}\u0000${each.id}`, each);
       }
     }
-    return [...gone.values()].map((each) => ({
-      node: node.id,
-      field: each.field || null,
-      message: saving
-        ? `There is no ${each.kind} ${each.id}`
-        : `The ${each.kind === "entity" ? entityWord(each.type) : each.kind} it names was removed`,
-    }));
+    return [...gone.values()].map((each) => {
+      const at = { node: node.id, field: each.field || null };
+      return saving
+        ? { ...at, code: "named_missing", kind: each.kind, id: each.id }
+        : { ...at, code: "named_removed", kind: each.kind };
+    });
   }
 
   // A device step's command, for the capability of the device it names,
@@ -283,7 +296,9 @@ export function createPieces(options: {
             {
               node: node.id,
               field: "capability",
-              message: `There is no device ${config.device} with ${config.capability}`,
+              code: "capability_missing",
+              device: config.device,
+              capability: config.capability,
             },
           ]
         : [];
@@ -291,13 +306,15 @@ export function createPieces(options: {
     const definition = capabilityOf(capability.kind);
     const command = definition.command.safeParse(config.command);
     if (!command.success) {
-      return command.error.issues.map((issue) => ({
-        node: node.id,
-        field: pathOf(
-          node.piece === "device" ? ["command", ...issue.path] : issue.path,
-        ),
-        message: `The command does not fit a ${capability.kind}: ${issue.message.charAt(0).toLowerCase()}${issue.message.slice(1)}`,
-      }));
+      return zodIssues(command.error.issues, config.command).map(
+        ({ path, message, rule, ...details }) => ({
+          node: node.id,
+          field: pathOf(node.piece === "device" ? ["command", ...path] : path),
+          code: "command_unfit",
+          capabilityKind: capability.kind,
+          ...details,
+        }),
+      );
     }
     return (
       definition.supports as (features: unknown, command: unknown) => boolean
@@ -307,7 +324,8 @@ export function createPieces(options: {
           {
             node: node.id,
             field: "device",
-            message: `${device!.name} can't do this`,
+            code: "device_cannot",
+            device: device!.id,
           },
         ];
   }
@@ -328,7 +346,11 @@ export function createPieces(options: {
       return {
         node: node.id,
         field: config.capability === undefined ? "device" : "capability",
-        message: `There is no device ${config.device} with a button${config.capability ? ` ${config.capability}` : ""}`,
+        code: "button_missing",
+        device: config.device,
+        ...(config.capability === undefined
+          ? {}
+          : { capability: config.capability }),
       };
     }
     const { action } = config;
@@ -341,7 +363,9 @@ export function createPieces(options: {
       : {
           node: node.id,
           field: "action",
-          message: `${device!.name} has no action ${action}`,
+          code: "button_action_missing",
+          device: device!.id,
+          action,
         };
   }
 
@@ -358,12 +382,12 @@ export function createPieces(options: {
   function entityTypeCheck(
     type: string | undefined,
     saving: boolean,
-  ): { problem?: string; warning?: string } {
+  ): { missing?: string; warning?: string } {
     if (type === undefined || brought(type)) {
       return {};
     }
     return saving && !standardEntityTypes.some((each) => each.id === type)
-      ? { problem: `There is no entity type ${type}` }
+      ? { missing: type }
       : { warning: `${type} waits for an app that brings it` };
   }
 
@@ -464,11 +488,7 @@ export function createPieces(options: {
       const ids = new Set<string>();
       for (const node of graph.nodes) {
         if (ids.has(node.id)) {
-          problems.push({
-            node: node.id,
-            field: null,
-            message: `Two nodes are called ${node.id}`,
-          });
+          problems.push({ node: node.id, field: null, code: "duplicate_node" });
         }
         ids.add(node.id);
       }
@@ -478,7 +498,8 @@ export function createPieces(options: {
             problems.push({
               node: null,
               field: null,
-              message: `An edge leads to ${end}, which is not a node`,
+              code: "edge_to_nothing",
+              end,
             });
           }
         }
@@ -486,26 +507,32 @@ export function createPieces(options: {
       for (const node of graph.nodes) {
         const piece = find(node);
         if (!piece) {
-          problems.push({
-            node: node.id,
-            field: null,
-            message:
-              node.app && !host.has(node.app)
-                ? `The app ${node.app} is not installed, for ${node.piece}`
-                : `${node.app ? `The app ${node.app}` : "The core"} has no ${node.kind} ${node.piece}`,
-          });
+          const at = { node: node.id, field: null };
+          problems.push(
+            node.app && !host.has(node.app)
+              ? { ...at, code: "app_missing", app: node.app }
+              : {
+                  ...at,
+                  code: "piece_missing",
+                  app: node.app ?? null,
+                  kind: node.kind,
+                  piece: node.piece,
+                },
+          );
           continue;
         }
         const config = checkConfig(piece, node.config);
         if (!config?.success) {
           problems.push(
-            ...(config
-              ? config.issues.map((issue) => ({
-                  node: node.id,
-                  field: pathOf(issue.path),
-                  message: sentence(issue.message),
-                }))
-              : [{ node: node.id, field: null, message: "Its schema failed" }]),
+            ...(config && !config.broken
+              ? config.issues.map((issue) => issueProblem(node.id, issue))
+              : [
+                  {
+                    node: node.id,
+                    field: null,
+                    code: "schema_failed" as const,
+                  },
+                ]),
           );
           continue;
         }
@@ -538,9 +565,14 @@ export function createPieces(options: {
         }
         if (piece.app === null && piece.id === "entity") {
           const { type, app, key } = config.data as EntityTriggerConfig;
-          const { problem, warning } = entityTypeCheck(type, saving);
-          if (problem) {
-            problems.push({ node: node.id, field: "type", message: problem });
+          const { missing, warning } = entityTypeCheck(type, saving);
+          if (missing) {
+            problems.push({
+              node: node.id,
+              field: "type",
+              code: "entity_type_missing",
+              type: missing,
+            });
           }
           if (!saving && app !== undefined && key !== undefined) {
             const entity = options.entities.get(app, key);
@@ -551,7 +583,8 @@ export function createPieces(options: {
               problems.push({
                 node: node.id,
                 field: "key",
-                message: `The ${entityWord(type)} it names was removed`,
+                code: "named_removed",
+                kind: "entity",
               });
             }
           }
@@ -582,16 +615,16 @@ export function createPieces(options: {
       }
       const has = (kind: PieceKind) =>
         graph.nodes.some((node) => node.kind === kind);
-      const whole = (message: string) =>
-        problems.push({ node: null, field: null, message });
+      const whole = (code: "no_trigger" | "no_step" | "no_path") =>
+        problems.push({ node: null, field: null, code });
       if (!has("trigger")) {
-        whole("A workflow needs a trigger");
+        whole("no_trigger");
       }
       if (!has("step")) {
-        whole("A workflow needs a step");
+        whole("no_step");
       }
       if (has("trigger") && has("step") && !hasTriggerToStepPath(graph)) {
-        whole("No trigger leads to a step");
+        whole("no_path");
       }
       return { problems, warnings: [...new Set(warnings)] };
     },

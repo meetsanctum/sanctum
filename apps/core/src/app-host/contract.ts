@@ -34,6 +34,8 @@ import {
 import { Ajv2020, type ValidateFunction } from "ajv/dist/2020.js";
 import { z } from "zod";
 
+import { ajvIssues, zodIssues, type Issue } from "./validation-issues.js";
+
 // The protocol that brought ranges of ports (lan:tcp:<from>-<to>).
 const lanRangesProtocol = 18;
 
@@ -71,7 +73,6 @@ function englishOf(schema: object) {
   return english;
 }
 
-export type Issue = { path: (string | number)[]; message: string };
 export type Checked =
   | { success: true; data: unknown }
   // `broken`: the schema failed, so this says nothing about the value.
@@ -98,30 +99,8 @@ export function schemaAt(root: object, pointer: string): unknown {
 
 const failed = (message: string): Checked => ({
   success: false,
-  issues: [{ path: [], message }],
+  issues: [{ path: [], message, issue: "invalid" }],
 });
-
-function issuesOf(errors: NonNullable<ValidateFunction["errors"]>): Issue[] {
-  const byPath = new Map<string, Issue>();
-  for (const { instancePath, keyword, params, message } of errors) {
-    const missing =
-      keyword === "required" ? [String(params.missingProperty)] : [];
-    const path = [
-      ...instancePath
-        .split("/")
-        .slice(1)
-        .map((part) => part.replace(/~1/g, "/").replace(/~0/g, "~"))
-        .map((part) => (/^\d+$/.test(part) ? Number(part) : part)),
-      ...missing,
-    ];
-    // A union's options each say why they refuse: the first says enough.
-    const key = JSON.stringify(path);
-    if (!byPath.has(key)) {
-      byPath.set(key, { path, message: message ?? "It does not fit" });
-    }
-  }
-  return [...byPath.values()];
-}
 
 // Ajv fills object and tuple defaults, but deliberately skips defaults inside
 // unions. Check each option on its own copy so only the matching branch's
@@ -272,7 +251,7 @@ export function schemaCheck(manifestSchema: object, pointer = ""): SchemaCheck {
       }
       return validate(data)
         ? { success: true, data }
-        : { success: false, issues: issuesOf(validate.errors ?? []) };
+        : { success: false, issues: ajvIssues(validate.errors ?? []) };
     } catch (error) {
       return {
         ...failed(
@@ -290,15 +269,7 @@ function zodCheck(schema: z.ZodType): SchemaCheck {
     const parsed = schema.safeParse(value);
     return parsed.success
       ? { success: true, data: parsed.data }
-      : {
-          success: false,
-          issues: parsed.error.issues.map(({ path, message }) => ({
-            path: path.map((part) =>
-              typeof part === "number" ? part : String(part),
-            ),
-            message,
-          })),
-        };
+      : { success: false, issues: zodIssues(parsed.error.issues, value) };
   };
 }
 
@@ -784,13 +755,4 @@ function checkPieces(manifest: StaticManifest) {
       );
     }
   }
-}
-
-/** Why a value did not pass, as one line for the log. */
-export function issuesText(issues: readonly Issue[]) {
-  return issues
-    .map(({ path, message }) =>
-      path.length > 0 ? `${path.join(".")}: ${message}` : message,
-    )
-    .join("; ");
 }

@@ -80,7 +80,7 @@ const stopped = new Error("cancelled");
 // why its grants refuse a node, and what they keep the whole from doing.
 type Acting = {
   view: View;
-  refusal: (node: WorkflowNode) => string | undefined;
+  refusal: (node: WorkflowNode) => WorkflowProblem | undefined;
   problems: () => WorkflowProblem[];
 };
 
@@ -141,8 +141,12 @@ export function createEngine(options: {
   function actingOn(workflow: WorkflowRow, node: WorkflowNode): View {
     const acting = options.actingAs?.(workflow);
     const refused = acting?.refusal(node);
+    // The step was refused, as a call to an app that stopped or one it may
+    // not make: what its grants lack shows on the workflow, by its code.
     if (refused) {
-      throw new Error(refused);
+      throw new ActionCallError(
+        refused.code === "app_not_running" ? "unavailable" : "forbidden",
+      );
     }
     return acting?.view ?? {};
   }

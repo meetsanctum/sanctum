@@ -282,7 +282,7 @@ describe("switching off a permission an app needs", () => {
     );
     expect(manual.json()).toMatchObject({
       error: "invalid_workflow",
-      problems: [{ message: "The app test.lamp is paused" }],
+      problems: [{ code: "app_paused", app: "test.lamp" }],
     });
     core.advance(4 * 60_000);
     core.workflows.tick();

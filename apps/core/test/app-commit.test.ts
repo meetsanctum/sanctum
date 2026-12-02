@@ -171,7 +171,8 @@ describe("after a change of version", () => {
       {
         node: "t",
         field: "key",
-        message: "The note it names was removed",
+        code: "named_removed",
+        kind: "entity",
       },
     ]);
   });

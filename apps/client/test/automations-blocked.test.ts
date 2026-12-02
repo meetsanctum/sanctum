@@ -126,7 +126,8 @@ describe("an app that keeps an automation from running", () => {
         {
           node: "t",
           field: null,
-          message: "sanctum.weather does not hold devices.read:button",
+          code: "not_held" as const,
+          app: "sanctum.weather",
           permission: "devices.read:button",
         },
       ],
@@ -141,7 +142,7 @@ describe("an app that keeps an automation from running", () => {
         "Weather keeps it, and no longer has that permission. Turn it back on in Weather settings.",
     });
 
-    // What no permission would cover keeps the core's words.
+    // What no permission would cover sends it to the app that keeps it.
     const other = blockedBy(
       {
         ...kept,
@@ -149,15 +150,17 @@ describe("an app that keeps an automation from running", () => {
           {
             node: "t",
             field: null,
-            message:
-              "The device trigger names a capability its device does not have",
+            code: "must_name_device",
+            app: "sanctum.weather",
           },
         ],
       },
       [moods, weather],
     )!;
-    expect(blockedLine(other)).toBe(
-      "Can't run: the device trigger names a capability its device does not have",
-    );
+    expect(blockedLine(other)).toBe("Can't run until Weather changes it");
+    expect(blockedWords(other)).toEqual({
+      title: "It can't run",
+      detail: "Weather needs to name a device here. Change it in Weather.",
+    });
   });
 });

@@ -267,7 +267,9 @@ describe("a workflow an app keeps, with the app's grants", () => {
     };
     const put = () => core.workflows.kept.put(app, input);
 
-    expect(() => put()).toThrow(`${app} does not hold ${control}`);
+    expect(() => put()).toThrow(
+      `not_held at volume {"app":"${app}","permission":"${control}"}`,
+    );
     granted.add(control);
     const kept = put();
     granted.delete(control);
@@ -283,15 +285,18 @@ describe("a workflow an app keeps, with the app's grants", () => {
 
     granted.delete(read);
     register("steps");
-    expect(() => put()).toThrow(`${app} does not hold ${control}`);
-    expect(core.workflows.get(kept.id).problems[0]?.message).toContain(
-      "can't do this",
+    expect(() => put()).toThrow(
+      `not_held at volume {"app":"${app}","permission":"${control}"}`,
     );
+    expect(core.workflows.get(kept.id).problems[0]).toMatchObject({
+      code: "device_cannot",
+    });
     expect(core.workflows.kept.list(app)[0]?.problems).toEqual([
       {
         node: "volume",
         field: "device",
-        message: "The device it names was removed",
+        code: "named_removed",
+        kind: "device",
       },
     ]);
   });
@@ -307,7 +312,7 @@ describe("a workflow an app keeps, with the app's grants", () => {
 
     expect(kept.json()).toEqual({ error: "app_failed" });
     expect(core.logs.join("\n")).toContain(
-      "test.keeper's workflow lights-out goes beyond what it holds: test.keeper does not hold devices.control:light",
+      `test.keeper's workflow lights-out goes beyond what it holds: not_held at off {"app":"test.keeper","permission":"devices.control:light"}`,
     );
     expect(await listed(core, maya)).toEqual([]);
   });
@@ -344,7 +349,8 @@ describe("a workflow an app keeps, with the app's grants", () => {
     // It says what the app lacks, so Automations can name it.
     expect(await suspensionOf(core, maya, kept!.id)).toEqual([
       expect.objectContaining({
-        message: "test.keeper does not hold devices.control:light",
+        code: "not_held",
+        app: "test.keeper",
         permission: "devices.control:light",
       }),
     ]);
@@ -357,7 +363,8 @@ describe("a workflow an app keeps, with the app's grants", () => {
     expect(byHand.json()).toMatchObject({
       status: "skipped",
       reason: "suspended",
-      error: "test.keeper does not hold devices.control:light",
+      error:
+        'not_held at off {"app":"test.keeper","permission":"devices.control:light"}',
       steps: [],
     });
     expect((await listed(core, maya))[0]).toMatchObject({
@@ -462,8 +469,13 @@ describe("a workflow an app keeps, with the app's grants", () => {
       await core.workflows.settled();
 
       const [run] = await runsOf(core, maya.token, id);
+      // An app that stopped is unavailable; one whose grants shrank refused.
       expect(run!.steps.find((step) => step.node === "on")).toMatchObject({
         status: "failed",
+        error:
+          change === "paused" || change === "removed"
+            ? "unavailable"
+            : "forbidden",
       });
       expect(core.devices.get(lamp)!.capabilities[0]!.desired).toBeNull();
       if (change === "workflows.manage") {
@@ -471,7 +483,7 @@ describe("a workflow an app keeps, with the app's grants", () => {
         expect(run!.steps.find((step) => step.node === "listen")).toMatchObject(
           {
             status: "failed",
-            error: "test.keeper does not hold workflows.manage",
+            error: "forbidden",
           },
         );
       }
@@ -504,7 +516,8 @@ describe("a workflow an app keeps, with the app's grants", () => {
       {
         node: expect.any(String),
         field: null,
-        message: "test.keeper's device trigger must name a device",
+        code: "must_name_device",
+        app: "test.keeper",
       },
     ]);
     const run = await post(core, "/api/workflows/run", { id }, maya);
@@ -565,7 +578,7 @@ describe("a workflow an app keeps, with the app's grants", () => {
       expect((await keep(graph)).json()).toEqual({ error: "app_failed" });
     }
     expect(core.logs.join("\n")).toMatch(
-      /does not hold devices\.read:switch[\s\S]*must name a device[\s\S]*must name a capability[\s\S]*names a capability its device does not have[\s\S]*does not hold devices\.control:light/,
+      /not_held[^\n]*devices\.read:switch[\s\S]*must_name_device[\s\S]*must_name_capability[\s\S]*capability_not_on_device[\s\S]*not_held[^\n]*devices\.control:light/,
     );
   });
 });
@@ -591,7 +604,7 @@ describe("an entity's piece in a workflow an app keeps", () => {
       ).json(),
     ).toEqual({ error: "app_failed" });
     expect(without.core.logs.join("\n")).toContain(
-      "test.keeper does not hold entities.read:sun",
+      `not_held at sun {"app":"test.keeper","permission":"entities.read:sun"}`,
     );
 
     const reads = await home([

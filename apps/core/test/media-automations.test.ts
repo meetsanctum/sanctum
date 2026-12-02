@@ -394,7 +394,7 @@ describe("a workflow that starts when a player stops playing", () => {
     expect(response.json().problems).toContainEqual({
       node: "player",
       field: "forSeconds",
-      message: "A hold needs a state field",
+      code: "hold_needs_state",
     });
   });
 
@@ -677,7 +677,7 @@ describe("a player's step it can't do", () => {
 
     expect(response.statusCode).toBe(400);
     expect(response.json().problems).toEqual([
-      { node: "off", field: "device", message: "Smart Speaker can't do this" },
+      { node: "off", field: "device", code: "device_cannot", device },
     ]);
   });
 
@@ -702,7 +702,7 @@ describe("a player's step it can't do", () => {
     expect(run).toMatchObject({
       status: "skipped",
       reason: "broken",
-      error: "Smart Speaker can't do this",
+      error: `device_cannot at mute.device {"device":"${device}"}`,
     });
   });
 });

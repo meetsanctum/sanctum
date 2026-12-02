@@ -11,7 +11,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AutomationsPage } from "../src/automations/page";
-import { coreJson } from "../src/core-fetch";
+import { CoreError, coreJson } from "../src/core-fetch";
 import type { useDevices } from "../src/use-devices";
 import {
   devices,
@@ -209,7 +209,8 @@ describe("an automation's page", () => {
           {
             node: "s",
             field: "place.id",
-            message: "The room it names was removed",
+            code: "named_removed",
+            kind: "room",
           },
         ],
       },
@@ -234,7 +235,9 @@ describe("an automation's page", () => {
         />,
       ),
     );
-    expect(container.textContent).toContain("Change it in Moods.");
+    expect(container.textContent).toContain(
+      "The room it names was removed. Change it in Moods.",
+    );
     expect(container.textContent).not.toContain("Edit it to fix it.");
   });
 
@@ -427,6 +430,25 @@ describe("the editor", () => {
         }),
       }),
     });
+  });
+
+  it("shows a rejected save's problem on the affected card", async () => {
+    workflows = [evening];
+    await show("edit", { id: "evening" });
+    vi.mocked(coreJson).mockRejectedValueOnce(
+      new CoreError(400, "invalid_workflow", {
+        problems: [
+          { node: "s", field: "place.id", code: "named_missing", kind: "room" },
+        ],
+      }),
+    );
+    await press("Save");
+    const explanation = "The room it names isn't there";
+    const card = container.querySelector(
+      '[aria-label="Turn on the lights in Office: more"]',
+    )?.parentElement;
+    expect(card?.textContent).toContain(explanation);
+    expect(container.textContent?.split(explanation)).toHaveLength(2);
   });
 
   it("saves what is built from Add, once it has a trigger and a step", async () => {

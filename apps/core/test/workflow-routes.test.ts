@@ -7,11 +7,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { ActionCallError } from "../src/app-host/errors.js";
 import type { Principal } from "../src/auth/clients.js";
+import { problemText } from "../src/workflows/pieces.js";
 import { workflowRules } from "../src/workflows/workflows.js";
 import { lampsCore, personWithClient } from "./devices-support.js";
-import { get, post, sharedClient } from "./support.js";
+import { claimed, get, post, sharedClient, testCore } from "./support.js";
 import {
   addWorkflow,
+  lightsOff,
   sample,
   samplePackage,
   noteStep,
@@ -37,6 +39,18 @@ const morning = steps(
   noteStep("note"),
 );
 
+it("renders workflow diagnostics on a single line", () => {
+  const diagnostic = problemText({
+    node: "first\nsecond",
+    field: "line\u2028break",
+    code: "config",
+    issue: "required",
+  });
+  expect(diagnostic).toBe(
+    'config at first\\nsecond.line\\u2028break {"issue":"required"}',
+  );
+});
+
 describe("saving a workflow", () => {
   it("refuses a graph that is not whole, saying why", async () => {
     const { core, token, lamp } = await home();
@@ -51,13 +65,14 @@ describe("saving a workflow", () => {
       return response.json();
     };
 
-    const whole = (message: string) => ({ node: null, field: null, message });
+    const whole = <T extends object>(problem: T) => ({
+      node: null,
+      field: null,
+      ...problem,
+    });
     expect(await refused({ version: 1, nodes: [], edges: [] })).toEqual({
       error: "invalid_workflow",
-      problems: [
-        whole("A workflow needs a trigger"),
-        whole("A workflow needs a step"),
-      ],
+      problems: [whole({ code: "no_trigger" }), whole({ code: "no_step" })],
     });
     expect(
       (
@@ -75,7 +90,8 @@ describe("saving a workflow", () => {
       {
         node: "s",
         field: null,
-        message: "The app test.nope is not installed, for nope.do",
+        code: "app_missing",
+        app: "test.nope",
       },
     ]);
     expect(
@@ -84,27 +100,36 @@ describe("saving a workflow", () => {
           steps(trigger("t", "time", { time: "7am" }), noteStep("note")),
         )
       ).problems,
-    ).toEqual([
-      { node: "t", field: "time", message: "Use a time such as 07:30" },
-    ]);
-    expect(
-      (
-        await refused(
-          steps(trigger("t", "manual"), {
-            id: "s",
-            kind: "step",
-            piece: "device",
-            config: { device: lamp, capability: "light", command: { on: 2 } },
-          }),
-        )
-      ).problems,
-    ).toEqual([
-      {
-        node: "s",
-        field: "command.on",
-        message: expect.stringMatching(/^The command does not fit a light: /),
-      },
-    ]);
+    ).toEqual([{ node: "t", field: "time", code: "config", issue: "format" }]);
+    for (const [brightness, detail] of [
+      ["bright", { issue: "type", expected: "number" }],
+      [101, { issue: "too_big", limit: 100 }],
+    ] as const) {
+      expect(
+        (
+          await refused(
+            steps(trigger("t", "manual"), {
+              id: "s",
+              kind: "step",
+              piece: "device",
+              config: {
+                device: lamp,
+                capability: "light",
+                command: { brightness },
+              },
+            }),
+          )
+        ).problems,
+      ).toEqual([
+        {
+          node: "s",
+          field: "command.brightness",
+          code: "command_unfit",
+          capabilityKind: "light",
+          ...detail,
+        },
+      ]);
+    }
     expect(
       (
         await refused({
@@ -113,8 +138,8 @@ describe("saving a workflow", () => {
         })
       ).problems,
     ).toEqual([
-      whole("An edge leads to elsewhere, which is not a node"),
-      whole("No trigger leads to a step"),
+      whole({ code: "edge_to_nothing", end: "elsewhere" }),
+      whole({ code: "no_path" }),
     ]);
     // Not a graph at all.
     const malformed = await post(
@@ -124,6 +149,37 @@ describe("saving a workflow", () => {
       { token },
     );
     expect(malformed.json()).toEqual({ error: "invalid_request" });
+  });
+
+  it("refuses a time condition with equal start and end times", async () => {
+    const core = await testCore();
+    const { token } = await claimed(core);
+    const graph = steps(
+      trigger("t", "manual"),
+      {
+        id: "span",
+        kind: "condition",
+        piece: "time",
+        config: { after: "07:00", before: "07:00" },
+      },
+      lightsOff("off", { kind: "home" }),
+    );
+    graph.edges = [
+      { from: "t", to: "span" },
+      { from: "span", to: "off" },
+    ];
+    const response = await post(
+      core,
+      "/api/workflows/add",
+      { name: "Morning", graph },
+      { token },
+    );
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({
+      error: "invalid_workflow",
+      problems: [{ node: "span", field: null, code: "times_must_differ" }],
+    });
   });
 
   it("raises the version only when the graph changes", async () => {

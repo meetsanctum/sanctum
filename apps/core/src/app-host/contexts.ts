@@ -26,7 +26,7 @@ import type { AgentsCanUse } from "../agents/can-use.js";
 import type { People } from "../people/people.js";
 import type { PlacesModule } from "../places/places.js";
 import { createCoreCalls } from "./calls.js";
-import { issuesText } from "./contract.js";
+import { issuesText } from "./validation-issues.js";
 import type { EventsForApps } from "./events-for-apps.js";
 import { ActionCallError } from "./errors.js";
 import type { EmittedEvent, JobCalls, KeptWorkflowCalls } from "./app-work.js";
