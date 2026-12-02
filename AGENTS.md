@@ -26,13 +26,15 @@ setup, the commands and the layout; these notes are the rules.
 - `packages/auth-protocol` — what the core's Auth and the clients share: its
   routes' shapes, the sign-in binding, username and password rules, AI
   agents' setup codes, and the host CA's pin check (`./host-chain`, Node).
+- `packages/app-testkit` — a fake core for apps' tests, and the conformance
+  checks driver apps pass.
 - `packages/mcp` — `@meetsanctum/mcp`, the connector an AI agent on a
   computer at home runs: it adds the agent with a setup's code and serves
   MCP on stdio, passing calls on to the core's `/api/mcp` over pinned HTTPS.
 - `packages/typescript-config` — shared TypeScript settings.
 - `catalog/apps/*` — Sanctum apps, driver apps included, one workspace
-  package each: `apple-home-devices`, `esphome`, `moods`, `natural-light`,
-  `ollama`, `weather` and `zigbee`. An app's UI, where it has one, is its
+  package each: `apple-home-devices`, `assistant`, `esphome`, `moods`,
+  `natural-light`, `ollama`, `weather` and `zigbee`. An app's UI, where it has one, is its
   package's `./ui` export, built into pages the core serves, which the client
   shows in frames.
 - `assets/brand` — `@meetsanctum/brand`, the brand's files under their own
@@ -79,6 +81,8 @@ This repository is public. It describes what is built, in the present tense:
   descriptions describe what exists. Example apps in tests are
   `sanctum.example`.
 - Copyright lines read "Copyright © 2026 Sanctum"; files name no person.
+- Pull request descriptions follow `.github/pull_request_template.md`: What
+  changes, How, Checked.
 
 ## Licences
 
