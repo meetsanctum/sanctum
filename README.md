@@ -10,7 +10,7 @@ app.
 
 - **No internet needed.** It works without the internet or a cloud account.
 - **Data stays local.** Your devices, automations and data stay at home.
-  Only Weather and cloud AI models, if you use them, reach the internet.
+  Weather sends only your home's location out, for the forecast.
 - **Free & open source.** All of the code is here; [Licences](#licences) has
   the details.
 
@@ -32,15 +32,12 @@ Sanctum is in pre-alpha. [Join the waitlist](https://meetsanctum.com) or
 
 ![A light's page in the Sanctum Mac app, with its colours around the current one](assets/brand/readme-light.jpg)
 
-**Voice and AI**
+**Voice**
 
-- Ask the Assistant to set a room's lights or run a mood, by voice on a smart
-  speaker or typed in the app.
-- Speech recognition runs on Sanctum, in English and German.
-- AI models run on Sanctum itself with Ollama, or come from Anthropic,
-  OpenAI or OpenRouter.
-- AI agents such as Claude Code or Codex can control your home, with only
-  what you allow.
+- Ask the Assistant on a smart speaker to set a room's lights, their colour
+  or a mood.
+- It understands a set of sentences in English and German, recognised on
+  Sanctum itself.
 
 **Devices**
 
