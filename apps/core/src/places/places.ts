@@ -219,8 +219,6 @@ export function createPlaces(
     onLocationChange?: (change: LocationChange) => void;
     // Move dependent timers in the same transaction as the zone change.
     onTimeZoneChange?: (at: Date, previousZone: string) => void;
-    // The home's language for speech changed, once it has committed.
-    onLanguageChange?: (language: Language) => void;
     // Capture dependent state before the foreign-key cascade; the returned
     // notification runs only once the removal has committed, before
     // onChange, so what follows the devices hears them move first.
@@ -413,7 +411,6 @@ export function createPlaces(
         .run();
       recordLanguage(by, language);
     });
-    options.onLanguageChange?.(language);
     // Clients follow the home's language as they follow the rest of it.
     options.onChange?.({ before, after: list() });
   }
@@ -502,57 +499,47 @@ export function createPlaces(
         language !== undefined && language !== homeInfo().language
           ? language
           : undefined;
-      return change(
-        by,
-        "home.update",
-        () => {
-          const previousZone = clockOf(read.home.get()).timeZone;
-          const current = homeInfo();
-          const zone =
-            changes.timeZone === undefined
-              ? current.timeZone
-              : changes.timeZone;
-          const at = coordinatesAfter(changes.coordinates, current.coordinates);
-          if (at && !zone) {
-            throw new PlacesError(
-              "time_zone_needed",
-              "Coordinates need a time zone",
-            );
-          }
-          const updatedAt = now();
-          const set = {
-            ...(changes.name === undefined ? {} : { name: changes.name }),
-            ...(changes.temperatureUnit === undefined
-              ? {}
-              : { temperatureUnit: changes.temperatureUnit }),
-            ...(changes.hourCycle === undefined
-              ? {}
-              : { hourCycle: changes.hourCycle }),
-            ...(newLanguage === undefined ? {} : { language: newLanguage }),
-            timeZone: zone,
-            latitude: at?.latitude ?? null,
-            longitude: at?.longitude ?? null,
-            elevation: at?.elevation ?? null,
-            updatedAt,
-          };
-          db.insert(home)
-            .values({ id: 1, name: defaultHomeName, ...set })
-            .onConflictDoUpdate({ target: home.id, set })
-            .run();
-          if (newLanguage !== undefined) recordLanguage(by, newLanguage);
-          if (
-            options.onTimeZoneChange &&
-            clockOf(read.home.get()).timeZone !== previousZone
-          ) {
-            options.onTimeZoneChange(updatedAt, previousZone);
-          }
-          return { result: homeInfo() };
-        },
-        () => {
-          if (newLanguage !== undefined)
-            options.onLanguageChange?.(newLanguage);
-        },
-      );
+      return change(by, "home.update", () => {
+        const previousZone = clockOf(read.home.get()).timeZone;
+        const current = homeInfo();
+        const zone =
+          changes.timeZone === undefined ? current.timeZone : changes.timeZone;
+        const at = coordinatesAfter(changes.coordinates, current.coordinates);
+        if (at && !zone) {
+          throw new PlacesError(
+            "time_zone_needed",
+            "Coordinates need a time zone",
+          );
+        }
+        const updatedAt = now();
+        const set = {
+          ...(changes.name === undefined ? {} : { name: changes.name }),
+          ...(changes.temperatureUnit === undefined
+            ? {}
+            : { temperatureUnit: changes.temperatureUnit }),
+          ...(changes.hourCycle === undefined
+            ? {}
+            : { hourCycle: changes.hourCycle }),
+          ...(newLanguage === undefined ? {} : { language: newLanguage }),
+          timeZone: zone,
+          latitude: at?.latitude ?? null,
+          longitude: at?.longitude ?? null,
+          elevation: at?.elevation ?? null,
+          updatedAt,
+        };
+        db.insert(home)
+          .values({ id: 1, name: defaultHomeName, ...set })
+          .onConflictDoUpdate({ target: home.id, set })
+          .run();
+        if (newLanguage !== undefined) recordLanguage(by, newLanguage);
+        if (
+          options.onTimeZoneChange &&
+          clockOf(read.home.get()).timeZone !== previousZone
+        ) {
+          options.onTimeZoneChange(updatedAt, previousZone);
+        }
+        return { result: homeInfo() };
+      });
     },
 
     addFloor(by: ChangedBy, input: z.input<typeof newFloor>): Floor {

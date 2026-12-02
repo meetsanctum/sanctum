@@ -1,6 +1,5 @@
 import {
   capabilityKinds,
-  deviceWords,
   type DeviceType,
   type SensorMeasure,
 } from "@meetsanctum/app-sdk";
@@ -16,7 +15,7 @@ import {
   openLive,
   radio,
 } from "./devices-support.js";
-import { post, type TestCore } from "./support.js";
+import { claimed, post, testCore, type TestCore } from "./support.js";
 
 // What a device is and what it is called until the household names it.
 
@@ -212,12 +211,12 @@ describe("a device with no capabilities", () => {
 
 // A type's words, as for a device that measures nothing.
 const english = (type: DeviceType, room: string | null) =>
-  baseName("en", deviceWords("en", type), room);
+  baseName("en", type, room);
 const german = (
   type: DeviceType,
   room: string | null,
   measures: SensorMeasure[] = [],
-) => baseName("de", deviceWords("de", type, measures), room);
+) => baseName("de", type, room, measures);
 
 describe("an automatic name", () => {
   it("is the room and what the device is, or just what it is", () => {
@@ -289,7 +288,7 @@ describe("an automatic name", () => {
 });
 
 describe("an automatic name in German", () => {
-  it("is the room as typed and the type's noun, starting with a capital", () => {
+  it("is the room and the type's noun, with each word capitalized", () => {
     expect(german("light", "Wohnzimmer")).toBe("Wohnzimmer Licht");
     expect(german("plug", null)).toBe("Steckdose");
     expect(german("smart-speaker", "Küche")).toBe("Küche Lautsprecher");
@@ -298,8 +297,7 @@ describe("an automatic name in German", () => {
     expect(german("sensor", "Büro", ["temperature"])).toBe(
       "Büro Temperatursensor",
     );
-    // Only nouns take a capital in German, so the room's other words stay.
-    expect(german("light", "über den Wolken")).toBe("Über den Wolken Licht");
+    expect(german("light", "über den Wolken")).toBe("Über Den Wolken Licht");
     // A room's name is never translated.
     expect(german("light", "Office")).toBe("Office Licht");
   });
@@ -438,20 +436,31 @@ describe("devices the household has not named", () => {
 
 describe("automatic names and the home's language", () => {
   async function officeLamps(screenLanguage: boolean) {
-    const home = await lampsCore({ screenLanguage });
-    const { core, maya, lamp, plug } = home;
+    const core = await testCore({ screenLanguage });
+    const maya = await claimed(core);
+    const light = (key: string, name: string) =>
+      core.devices.register("sanctum.example", {
+        key,
+        name,
+        type: "light",
+        capabilities: [{ id: "light", kind: "light" }],
+      }).id;
+    const lamp = light("lamp-1", "Kitchen lamp");
+    const desk = light("lamp-2", "Desk lamp");
+    const plug = core.devices.register("sanctum.example", {
+      key: "plug",
+      name: "Kettle plug",
+      type: "plug",
+      capabilities: [{ id: "switch", kind: "switch" }],
+    }).id;
     const office = (
       await post(core, "/api/places/rooms/add", { name: "Office" }, maya)
     ).json();
-    await radio.add("lamp-2", "light", "Desk lamp");
-    const desk = (await devicesSeenBy(core, maya.token)).find(
-      (device: { driverName: string }) => device.driverName === "Desk lamp",
-    ).id;
     for (const id of [lamp, desk]) {
       await post(core, "/api/devices/update", { id, roomId: office.id }, maya);
     }
     await post(core, "/api/devices/update", { id: plug, name: "Kettle" }, maya);
-    return { ...home, desk };
+    return { core, maya, lamp, plug, desk };
   }
 
   const language = (core: TestCore, maya: object, language: string) =>
@@ -512,6 +521,57 @@ describe("automatic names and the home's language", () => {
       "Office Light 2",
       "Kettle",
       "Office Light",
+    ]);
+  });
+
+  it("reserves a translated number before giving a blocked name a new number", async () => {
+    const { core, maya, plug } = await officeLamps(true);
+    await post(
+      core,
+      "/api/devices/update",
+      { id: plug, name: "Office Licht" },
+      maya,
+    );
+
+    await language(core, maya, "de");
+
+    expect(await names(core, maya.token)).toEqual([
+      "Office Licht 2",
+      "Office Licht",
+      "Office Licht 3",
+    ]);
+  });
+
+  it("keeps a surviving device's number when the language changes", async () => {
+    const { core, maya, lamp } = await officeLamps(true);
+    const removed = await post(
+      core,
+      "/api/devices/remove",
+      { id: lamp, force: true },
+      maya,
+    );
+    expect(removed.statusCode).toBe(200);
+    expect(await names(core, maya.token)).toEqual(["Office Light 2", "Kettle"]);
+
+    await language(core, maya, "de");
+
+    expect(await names(core, maya.token)).toEqual(["Office Licht 2", "Kettle"]);
+  });
+
+  it("updates saved automatic names before drivers register again", async () => {
+    const { core, maya } = await officeLamps(false);
+    await language(core, maya, "de");
+    await core.stop();
+
+    const restarted = await testCore({
+      dataDir: core.dataDir,
+      screenLanguage: true,
+    });
+
+    expect(await names(restarted, maya.token)).toEqual([
+      "Office Licht 2",
+      "Kettle",
+      "Office Licht",
     ]);
   });
 });

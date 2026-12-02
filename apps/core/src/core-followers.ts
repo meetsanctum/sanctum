@@ -29,6 +29,7 @@ export function setCoreFollowers(
     devices,
     history,
     holds,
+    languageChanged,
     learning,
     listening,
     live,
@@ -43,6 +44,7 @@ export function setCoreFollowers(
     devices: Pick<Devices, "renameAll">;
     history: Pick<History, "deviceChanged">;
     holds: Pick<Holds, "pressed">;
+    languageChanged: () => void;
     learning?: Pick<Learning, "changed" | "speakersChanged">;
     listening: { deviceChanged(change: DeviceChange): void };
     live: Pick<
@@ -142,6 +144,15 @@ export function setCoreFollowers(
     ],
     // Devices named after their room follow it, and the home's language.
     ["device names", { "places.changed": () => devices.renameAll() }],
+    // Speech learns the new language with the updated device names.
+    [
+      "speech language",
+      {
+        "places.changed": ({ before, after }) => {
+          if (before.home.language !== after.home.language) languageChanged();
+        },
+      },
+    ],
     // Before workflows, which follow what it makes of a place's sensors.
     ["motion", motion.follower],
     [

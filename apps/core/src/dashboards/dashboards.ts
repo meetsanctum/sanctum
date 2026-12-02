@@ -72,7 +72,6 @@ const homeNames = {
   en: "Home",
   de: "Zuhause",
 } as const satisfies Record<Language, string>;
-const givenByCore = new Set<string>(Object.values(homeNames));
 
 // Far more than a sidebar lists comfortably; it keeps any one client from
 // filling the database.
@@ -133,6 +132,23 @@ export function createDashboards(
     return (last ?? -1) + 1;
   }
 
+  function syncHomeName() {
+    const name = homeNames[language()];
+    return (
+      db
+        .update(dashboards)
+        .set({ name, updatedAt: now() })
+        .where(
+          and(
+            eq(dashboards.kind, "home"),
+            eq(dashboards.autoNamed, true),
+            ne(dashboards.name, name),
+          ),
+        )
+        .run().changes > 0
+    );
+  }
+
   // A home without Home gets it: on the first start of its database, or of
   // a core from before Home, whose first dashboard becomes it with the
   // home's lights on it by name, so nothing it showed goes. A background the
@@ -150,6 +166,7 @@ export function createDashboards(
         .where(eq(dashboards.kind, "home"))
         .get()
     ) {
+      syncHomeName();
       return;
     }
     const first = db
@@ -165,6 +182,7 @@ export function createDashboards(
           id: randomUUID(),
           ...firstDashboard,
           name: homeNames[language()],
+          autoNamed: true,
           position: 0,
           createdAt: at,
           updatedAt: at,
@@ -173,7 +191,7 @@ export function createDashboards(
       return;
     }
     db.update(dashboards)
-      .set({ kind: "home" })
+      .set({ kind: "home", autoNamed: false })
       .where(eq(dashboards.id, first.id))
       .run();
     const lights = db
@@ -505,14 +523,7 @@ export function createDashboards(
     // name the core didn't give it. It isn't recorded: the language's own
     // entry says what changed.
     languageChanged() {
-      const row = homeRow();
-      const name = homeNames[language()];
-      if (row.name === name || !givenByCore.has(row.name)) return;
-      db.update(dashboards)
-        .set({ name, updatedAt: now() })
-        .where(eq(dashboards.id, row.id))
-        .run();
-      options.onChange?.(list());
+      if (syncHomeName()) options.onChange?.(list());
     },
   };
 }

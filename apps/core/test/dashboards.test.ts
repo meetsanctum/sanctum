@@ -211,7 +211,7 @@ describe("dashboards", () => {
     const { core, maya } = await home();
     const [first] = await seenBy(core, maya.token);
     core.db.run(
-      sql`UPDATE dashboards SET name = 'Overview' WHERE kind = 'home'`,
+      sql`UPDATE dashboards SET name = 'Overview', auto_named = 0 WHERE kind = 'home'`,
     );
 
     const restarted = await testCore({ dataDir: core.dataDir });
@@ -303,7 +303,7 @@ describe("dashboards", () => {
     live.socket.terminate();
   });
 
-  it("keep Home's name in English while screens are, and a name it was given", async () => {
+  it("updates the core's saved Home name when screens start following German", async () => {
     const { core, maya } = await home();
     await post(core, "/api/places/home/update", { language: "de" }, maya);
     expect(await seenBy(core, maya.token)).toEqual([
@@ -314,16 +314,47 @@ describe("dashboards", () => {
       dataDir: core.dataDir,
       screenLanguage: true,
     });
-    german.db.run(
-      sql`UPDATE dashboards SET name = 'Overview' WHERE kind = 'home'`,
-    );
-    for (const language of ["en", "de"]) {
-      await post(german, "/api/places/home/update", { language }, maya);
-    }
-    expect(german.dashboards.list()).toEqual([
-      expect.objectContaining({ name: "Overview", kind: "home" }),
+    expect(await seenBy(german, maya.token)).toEqual([
+      expect.objectContaining({ name: "Zuhause", kind: "home" }),
     ]);
   });
+
+  it.each(["Home", "Zuhause"])(
+    "preserves the household's dashboard named %s after promotion and restart",
+    async (name) => {
+      const { core, maya, add } = await home();
+      const chosen = await add({ name });
+      core.db.run(sql`DELETE FROM dashboards WHERE kind = 'home'`);
+      const other = name === "Home" ? "de" : "en";
+      await post(
+        core,
+        "/api/places/home/update",
+        { language: other === "de" ? "en" : "de" },
+        maya,
+      );
+      const promoted = await testCore({
+        dataDir: core.dataDir,
+        screenLanguage: true,
+      });
+      expect(await seenBy(promoted, maya.token)).toEqual([
+        { ...chosen, kind: "home", devices: [] },
+      ]);
+
+      await post(
+        promoted,
+        "/api/places/home/update",
+        { language: other },
+        maya,
+      );
+      const restarted = await testCore({
+        dataDir: core.dataDir,
+        screenLanguage: true,
+      });
+      expect(await seenBy(restarted, maya.token)).toEqual([
+        { ...chosen, kind: "home", devices: [] },
+      ]);
+    },
+  );
 
   it("are followed by live clients, shared ones too", async () => {
     const { core, maya, add } = await home();
