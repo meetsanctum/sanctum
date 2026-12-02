@@ -1,6 +1,5 @@
 import {
   earlierToolLimit,
-  type AiToolAnswer,
   type EarlierExchange,
   type EarlierToolCall,
 } from "@meetsanctum/app-sdk";
@@ -23,11 +22,16 @@ export const windowLimits = {
   answerBytes: 4 * 1024,
 };
 
+type KeptAnswer = Pick<
+  Extract<EarlierToolCall, { outcome: "answered" }>,
+  "text" | "isError"
+>;
+
 type KeptTool = {
   name: string;
   input: Record<string, unknown>;
   bytes: number;
-  answer?: AiToolAnswer | { tooLong: true; isError: boolean };
+  answer?: KeptAnswer | { tooLong: true; isError: boolean };
 };
 
 /** One request's exchange, as it happens. */
@@ -49,7 +53,7 @@ type Window = {
   timer: NodeJS.Timeout;
 };
 
-const refused: AiToolAnswer = { text: "The call was refused.", isError: true };
+const refused: KeptAnswer = { text: "The call was refused.", isError: true };
 
 function toolShown(tool: KeptTool): EarlierToolCall {
   const { name, input, answer } = tool;
@@ -162,7 +166,7 @@ export function createRequestWindows(options: { now?: () => Date } = {}) {
       };
       exchange.toolBytes += bytes;
       exchange.tools.push(kept);
-      return (answer: AiToolAnswer | null) => {
+      return (answer: KeptAnswer | null) => {
         if (!exchange.tools.includes(kept)) return;
         const { text, isError } = answer ?? refused;
         kept.answer = { tooLong: true, isError };

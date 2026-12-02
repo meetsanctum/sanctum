@@ -45,7 +45,11 @@ describe("service connections from ended contexts", () => {
         assistant: {
           canActFor: () => true,
           list: () => [],
-          call: async () => ({ text: "", isError: true }),
+          call: async () => ({
+            text: "",
+            isError: true,
+            refusal: { code: "failed" },
+          }),
         },
         host: async () => {
           throw new Error("not in this test");

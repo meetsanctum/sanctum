@@ -13,31 +13,6 @@ import type {
  */
 export const agentsPage = "Settings, What AI Agents Can Use";
 
-/**
- * Whether what an offer's refusal needs is switched on in Settings' page
- * for AI agents, as one of the core's areas is off, rather than in the
- * app's settings.
- */
-export const switchedInAgents = (
-  refusal: Extract<AiToolRefusal, { code: "offer_off" | "offer_needs" }>,
-) => refusal.code === "offer_needs" && refusal.areas.length > 0;
-
-/**
- * Where a refusal says to switch what's off on: the app's settings, or
- * Settings' page for AI agents. Null when it isn't about a switch.
- */
-export function switchedIn(refusal: AiToolRefusal): "app" | "agents" | null {
-  switch (refusal.code) {
-    case "areas_off":
-      return "agents";
-    case "offer_off":
-    case "offer_needs":
-      return switchedInAgents(refusal) ? "agents" : "app";
-    default:
-      return null;
-  }
-}
-
 // What home_overview answers that the Assistant reads.
 export type Overview = {
   floors: { id: string; name: string }[];
@@ -76,7 +51,7 @@ export async function callTool(
     } catch {
       // A refusal is one sentence, not JSON.
     }
-    return { ok: false, refusal: answer.refusal ?? { code: "failed" } };
+    return { ok: false, refusal: answer.refusal };
   }
   return { ok: true, value: JSON.parse(answer.text) as unknown };
 }

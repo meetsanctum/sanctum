@@ -365,6 +365,24 @@ it("runs a named mood through the Assistant without leaving the previous light c
   expect(radio.gadgets.get("lamp-2")?.state).toMatchObject({ on: true });
 });
 
+it("answers a mood request when no entity offers are on", async () => {
+  const { core, token, offer } = await household({
+    app: assistant,
+    origin: "official",
+  });
+  expect((await offer("mood", false)).statusCode).toBe(200);
+
+  const asked = await post(
+    core,
+    "/api/assistant/ask",
+    { text: "Set the Office to Relax" },
+    { token },
+  );
+
+  expect(asked.statusCode).toBe(200);
+  expect(asked.json()).toEqual({ reply: "I didn't understand that." });
+});
+
 it("blocks implicit undo only for the device that ran the mood", () => {
   const changes = createAgentChanges({ isActiveAgent: () => true });
   const tablet = { id: assistant.id, requestClientId: "tablet" };

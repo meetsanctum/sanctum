@@ -442,7 +442,15 @@ describe("the Assistant's requests", () => {
         changed: [lit("Desk Lamp"), lit("Shelf", result, why)],
       });
       const { replies } = await ask("undo", {
-        tools: { restore: () => ({ ...response, isError: why === "limited" }) },
+        tools: {
+          restore: () =>
+            why === "limited"
+              ? {
+                  ...refused({ code: "limited", what: "device_commands" }),
+                  text: response.text,
+                }
+              : response,
+        },
       });
       expect(replies).toEqual([
         { text: `Some lights were put back. ${reason}`, problem: true },

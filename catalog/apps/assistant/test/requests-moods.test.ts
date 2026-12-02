@@ -161,7 +161,7 @@ describe("the Assistant's moods", () => {
   const runMood: Extract<AiToolRefusal, { code: "offer_off" }> = {
     code: "offer_off",
     app: "sanctum.moods",
-    item: "runMood",
+    item: "moods.runMood",
   };
   it.each<[string, AiToolRefusal, string]>([
     [
@@ -171,7 +171,7 @@ describe("the Assistant's moods", () => {
     ],
     [
       "offer_needs",
-      { ...runMood, code: "offer_needs", areas: [], items: ["readMoods"] },
+      { ...runMood, code: "offer_needs", areas: [], items: ["mood"] },
       "I'm not allowed to run that mood. It can be switched on in Moods' settings.",
     ],
     [
@@ -225,6 +225,58 @@ describe("the Assistant's moods", () => {
         },
       });
       expect(replies).toEqual([{ text, problem: true }]);
+    },
+  );
+
+  it.each([
+    {
+      language: "en",
+      request: "set the mood to evening",
+      name: "Evening",
+      both: "I'm not allowed to run that mood. Turn on what's needed in Settings, What AI Agents Can Use and in Example's settings.",
+      missing:
+        "I'm not allowed to run that mood. A requirement is unavailable.",
+    },
+    {
+      language: "de",
+      request: "stell die Stimmung auf Abend",
+      name: "Abend",
+      both: "Ich darf diese Stimmung nicht starten. Schalte die Voraussetzungen unter Settings, What AI Agents Can Use und in den Einstellungen von Example ein.",
+      missing:
+        "Ich darf diese Stimmung nicht starten. Eine Voraussetzung ist nicht verfügbar.",
+    },
+  ] as const)(
+    "explains mixed and missing mood requirements in $language",
+    async ({ language, request, name, both, missing }) => {
+      for (const [areas, items, text] of [
+        [["devices.control:light"], ["example.prepareMood"], both],
+        [[], [], missing],
+      ] as const) {
+        const { replies } = await ask(request, {
+          language,
+          tools: {
+            entities: () =>
+              json({
+                entities: [
+                  {
+                    ...mood("office-evening", name, "room-office"),
+                    app: "sanctum.example",
+                    appName: "Example",
+                  },
+                ],
+              }),
+            run: () =>
+              refused({
+                code: "offer_needs",
+                app: "sanctum.example",
+                item: "example.runMood",
+                areas: [...areas],
+                items: [...items],
+              }),
+          },
+        });
+        expect(replies).toEqual([{ text, problem: true }]);
+      }
     },
   );
 

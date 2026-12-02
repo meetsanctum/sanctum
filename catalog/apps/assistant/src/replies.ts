@@ -6,7 +6,7 @@ import {
 import { plural } from "@meetsanctum/app-sdk/words";
 
 import { deColourNames, type Look } from "./sentences.js";
-import { agentsPage, switchedInAgents } from "./tools.js";
+import { agentsPage } from "./tools.js";
 
 // What the Assistant answers, in each language: short, since a smart speaker
 // says it, and naming what changed by the home's own names. The names keep
@@ -65,12 +65,6 @@ export type Replies = {
   moodSet(mood: string, room: string): string;
   /** No mood of that name where it was asked for. */
   noSuchMood(mood: string, room: string | null): string;
-  /**
-   * `run` refused for what's switched off, and where it's switched on: the
-   * app's settings, by the app's name, or Settings' page for AI agents when
-   * the app is null.
-   */
-  cannotRunMood(appName: string | null): string;
   duplicateMood(mood: string, room: string | null): string;
   /** Several rooms have a mood of that name, and none was said. */
   whichMoodRoom(mood: string): string;
@@ -79,9 +73,23 @@ export type Replies = {
   whichRoom: string;
   whichNamed(kind: "room" | "floor" | "light", name: string): string;
   notAllowed: string;
-  /** A tool's refusal, by its code. */
-  refused(refusal: AiToolRefusal): string;
+  /** A tool's refusal, with the app's name when a mood couldn't run. */
+  refused(refusal: AiToolRefusal, moodAppName?: string): string;
 };
+
+type SettingsRefusal = Extract<
+  AiToolRefusal,
+  { code: "areas_off" | "offer_off" | "offer_needs" }
+>;
+
+function switchesFor(refusal: SettingsRefusal) {
+  if (refusal.code === "areas_off") return "agents";
+  if (refusal.code === "offer_off") return "app";
+  if (refusal.areas.length > 0) {
+    return refusal.items.length > 0 ? "both" : "agents";
+  }
+  return refusal.items.length > 0 ? "app" : null;
+}
 
 const list = (names: readonly string[], and: string) =>
   names.length < 2
@@ -147,24 +155,31 @@ const enNotAllowed = "I'm not allowed to do that.";
 const enCannotPutBack = "There's nothing I can put back.";
 const enTryInAMinute = "Try again in a minute.";
 
-// Where what's off is switched on: an app's settings, by its name, or
-// Settings' page for AI agents. Settings' pages keep their English names.
-const enSwitchOn = (appName: string | null) =>
-  appName === null
-    ? `It can be switched on in ${agentsPage}.`
-    : `It can be switched on in ${appName}${appName.endsWith("s") ? "'" : "'s"} settings.`;
+// Settings' pages keep their English names.
+function enSwitchOn(refusal: SettingsRefusal, appName?: string): string {
+  const where = switchesFor(refusal);
+  if (where === null) return "A requirement is unavailable.";
+  if (where === "agents") return `It can be switched on in ${agentsPage}.`;
+  const appSettings = appName
+    ? `${appName}${appName.endsWith("s") ? "'" : "'s"} settings`
+    : "the app's settings";
+  return where === "both"
+    ? `Turn on what's needed in ${agentsPage} and in ${appSettings}.`
+    : `It can be switched on in ${appSettings}.`;
+}
 
-function enRefused(refusal: AiToolRefusal): string {
+function enRefused(refusal: AiToolRefusal, moodAppName?: string): string {
   switch (refusal.code) {
     case "not_allowed":
       return enNotAllowed;
     case "areas_off":
-      return `${enNotAllowed} ${enSwitchOn(null)}`;
     case "offer_off":
-    case "offer_needs":
-      return switchedInAgents(refusal)
-        ? `${enNotAllowed} ${enSwitchOn(null)}`
-        : `${enNotAllowed} It can be switched on in the app's settings.`;
+    case "offer_needs": {
+      const prefix = moodAppName
+        ? "I'm not allowed to run that mood."
+        : enNotAllowed;
+      return `${prefix} ${enSwitchOn(refusal, moodAppName)}`;
+    }
     case "apps_off":
       return "I'm not allowed to use what apps bring. Each app's settings decide it.";
     case "device_not_for_agents":
@@ -280,8 +295,6 @@ const en: Replies = {
     room
       ? `${room} has no mood called ${mood}.`
       : `There's no mood called ${mood}.`,
-  cannotRunMood: (appName) =>
-    `I'm not allowed to run that mood. ${enSwitchOn(appName)}`,
   duplicateMood: (mood, room) =>
     room
       ? `More than one mood in ${room} is called ${mood}.`
@@ -322,23 +335,31 @@ const deNotAllowed = "Das darf ich nicht.";
 const deCannotPutBack = "Da kann ich nichts zurückstellen.";
 const deTryInAMinute = "Versuch es in einer Minute noch einmal.";
 
-// Settings' pages keep their English names in German too.
-const deSwitchOn = (appName: string | null) =>
-  appName === null
-    ? `Das lässt sich unter ${agentsPage} einschalten.`
-    : `Das lässt sich in den Einstellungen von ${appName} einschalten.`;
+function deSwitchOn(refusal: SettingsRefusal, appName?: string): string {
+  const where = switchesFor(refusal);
+  if (where === null) return "Eine Voraussetzung ist nicht verfügbar.";
+  if (where === "agents")
+    return `Das lässt sich unter ${agentsPage} einschalten.`;
+  const appSettings = appName
+    ? `den Einstellungen von ${appName}`
+    : "den Einstellungen der App";
+  return where === "both"
+    ? `Schalte die Voraussetzungen unter ${agentsPage} und in ${appSettings} ein.`
+    : `Das lässt sich in ${appSettings} einschalten.`;
+}
 
-function deRefused(refusal: AiToolRefusal): string {
+function deRefused(refusal: AiToolRefusal, moodAppName?: string): string {
   switch (refusal.code) {
     case "not_allowed":
       return deNotAllowed;
     case "areas_off":
-      return `${deNotAllowed} ${deSwitchOn(null)}`;
     case "offer_off":
-    case "offer_needs":
-      return switchedInAgents(refusal)
-        ? `${deNotAllowed} ${deSwitchOn(null)}`
-        : `${deNotAllowed} Das lässt sich in den Einstellungen der App einschalten.`;
+    case "offer_needs": {
+      const prefix = moodAppName
+        ? "Ich darf diese Stimmung nicht starten."
+        : deNotAllowed;
+      return `${prefix} ${deSwitchOn(refusal, moodAppName)}`;
+    }
     case "apps_off":
       return "Ich darf nichts nutzen, was Apps mitbringen. Das entscheiden die Einstellungen jeder App.";
     case "device_not_for_agents":
@@ -466,8 +487,6 @@ const de: Replies = {
     room
       ? `${room}: keine Stimmung „${mood}“.`
       : `Es gibt keine Stimmung „${mood}“.`,
-  cannotRunMood: (appName) =>
-    `Ich darf diese Stimmung nicht starten. ${deSwitchOn(appName)}`,
   duplicateMood: (mood, room) =>
     room
       ? `${room}: Mehrere Stimmungen heißen „${mood}“.`

@@ -13,7 +13,12 @@ import { createAssistantCalls } from "../src/agents/assistants.js";
 import { agentLimits, createAgentLimiter } from "../src/agents/limits.js";
 import { createGate } from "../src/app-host/gate.js";
 import { connect, names } from "./agents-support.js";
-import { lampsCore, personWithClient, radio } from "./devices-support.js";
+import {
+  lampsCore,
+  personWithClient,
+  radio,
+  settled,
+} from "./devices-support.js";
 import type { AppPackage } from "./runner-apps.js";
 import {
   deferredDelivery,
@@ -622,6 +627,35 @@ describe("an assistant app's tools", () => {
     expect(await names(await connect(core, agent.token))).toContain(
       "home_overview",
     );
+  });
+
+  it("returns both light outcomes with the device command refusal", async () => {
+    const { core, maya } = await household({
+      agentCommandLimits: { agentPerMinute: 1, homePerMinute: 10 },
+    });
+    await radio.add("lamp-2", "light", "Reading lamp");
+    await settled();
+
+    const [answer] = await used(core, maya.token, [
+      { name: "lights", input: { place: { kind: "home" }, to: "on" } },
+    ]);
+
+    expect(answer?.isError).toBe(true);
+    expect(answer?.refusal).toEqual({
+      code: "limited",
+      what: "device_commands",
+    });
+    expect(answer?.json).toMatchObject({
+      change: expect.any(String),
+      lights: expect.arrayContaining([
+        expect.objectContaining({
+          result: expect.stringMatching(/^(sent|confirmed)$/),
+        }),
+        expect.objectContaining({ result: "failed", why: "limited" }),
+      ]),
+    });
+    expect((answer?.json as { lights: unknown[] }).lights).toHaveLength(2);
+    expect(radio.received).toHaveLength(1);
   });
 
   it("counts device commands separately from MCP agents' commands", async () => {

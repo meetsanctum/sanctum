@@ -92,12 +92,9 @@ export type AiToolRefusal = z.infer<typeof aiToolRefusalSchema>;
 export type AiToolRefusalCode = AiToolRefusal["code"];
 
 /** A tool's answer: the home's data, or why it failed, in English for a model and by code. */
-export type AiToolAnswer = {
-  text: string;
-  isError: boolean;
-  /** Why it refused, when it did. */
-  refusal?: AiToolRefusal;
-};
+export type AiToolAnswer =
+  | { text: string; isError: false; refusal?: never }
+  | { text: string; isError: true; refusal: AiToolRefusal };
 
 /** Reading the activity log: who did what, when and why. */
 export const activityReadPermission = "activity.read";

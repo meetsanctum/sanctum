@@ -253,10 +253,16 @@ describe("the announce tool", () => {
         (await run({ speaker: "speaker", text: `${i}` })).isError,
       ).toBeUndefined();
     }
-    expect(errorOf(await run({ speaker: "speaker", text: "5" }))).toBe(
-      "limited",
-    );
-    tick(60_001);
+    tick(30_000);
+    expect(await run({ speaker: "speaker", text: "5" })).toMatchObject({
+      isError: true,
+      structuredContent: {
+        error: "limited",
+        what: "announcements",
+        seconds: 30,
+      },
+    });
+    tick(30_001);
     expect(
       (await run({ speaker: "speaker", text: "6" })).isError,
     ).toBeUndefined();
