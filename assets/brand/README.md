@@ -38,6 +38,10 @@ lower case: "sanctum". In running text the name stays "Sanctum".
 | `readme-home.jpg`                 | 2000 × 1305 | The README's product shot: the Mac app's Home dashboard in dark mode.   |
 | `readme-light.jpg`                | 2000 × 1305 | The README's second shot: a light's colours in the Mac app.             |
 | `app-home-window.webp`            | 1778 × 1139 | That shot's window alone, corners transparent: the website's hero.      |
+| `tour-lights.webp`                | 1778 × 1139 | The website's tour: a light's colours, the window alone.                |
+| `tour-moods.webp`                 | 1778 × 1139 | The website's tour: a room's moods and schedule.                        |
+| `tour-natural-light.webp`         | 1778 × 1139 | The website's tour: Natural Light's day and the lights that follow it.  |
+| `tour-add-devices.webp`           | 1778 × 1139 | The website's tour: the first page of adding devices.                   |
 
 The PNGs have transparent backgrounds except the app icon, which fills its
 square so each platform can apply its own mask. On macOS, whose classic icons
