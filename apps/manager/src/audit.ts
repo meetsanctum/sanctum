@@ -153,8 +153,9 @@ export function serviceChange(
       detail: detail(),
     };
   }
+  // One that waited never ran, so nothing stopped.
   if (after.state === "off") {
-    return before && before.state !== "off"
+    return before && before.state !== "off" && before.state !== "waiting"
       ? { action: "service.stop", outcome: "ok", detail: detail() }
       : null;
   }

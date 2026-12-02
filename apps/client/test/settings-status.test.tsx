@@ -645,6 +645,18 @@ describe("the words", () => {
       "Zigbee stopped",
       "Sanctum starts it again by itself",
     ]);
+    expect(
+      words({
+        kind: "service",
+        service: "parakeet",
+        state: "waiting",
+        problem: "Not enough memory beside the apps",
+        apps: [],
+      }),
+    ).toEqual([
+      "Parakeet isn't running",
+      "There isn't enough memory for it beside the apps. Turn off an app you don't use, and it starts by itself",
+    ]);
   });
 });
 

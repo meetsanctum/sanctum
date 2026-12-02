@@ -332,7 +332,8 @@ export function problemTitle(problem: HostProblem, unit: TemperatureUnit) {
 }
 
 // What a service's own problem means, and what to do. The manager says
-// why it can't start Zigbee's bridge; anything else starts again by itself.
+// why it can't start Zigbee's bridge, or that a service the core asked for
+// has no memory beside the apps; anything else starts again by itself.
 // An adapter of a type the manager can't tell is chosen on the command
 // line, which the install guide shows.
 function serviceFix(problem: { problem: string | null }) {
@@ -348,6 +349,9 @@ function serviceFix(problem: { problem: string | null }) {
   }
   if (text.startsWith("Choose the adapter type")) {
     return `${productName} doesn't recognise this Zigbee adapter's type by itself. The install guide says how to choose it, under “Zigbee does not start”`;
+  }
+  if (text.startsWith("Not enough memory")) {
+    return "There isn't enough memory for it beside the apps. Turn off an app you don't use, and it starts by itself";
   }
   return `${productName} starts it again by itself`;
 }

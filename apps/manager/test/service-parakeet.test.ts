@@ -14,7 +14,8 @@ import {
 } from "../src/services/parakeet.js";
 import { findService } from "../src/services/registry.js";
 import { createServer } from "../src/server.js";
-import { createServices } from "../src/services/services.js";
+import { serviceChange } from "../src/audit.js";
+import { createServices, noMemoryProblem } from "../src/services/services.js";
 import { createServicesStateStore } from "../src/services/state.js";
 import type { UpdateService } from "../src/update/service.js";
 import { FakeDocker } from "./fake-docker.js";
@@ -37,6 +38,8 @@ async function home({ held = [] }: { held?: HeldApp[] } = {}) {
   docker.load(parakeetImage, { title: "wyoming-whisper", version: "3.9.1" });
   const dataDir = await mkdtemp(join(tmpdir(), "sanctum-parakeet-"));
   const dev = await hostDev();
+  // What the audit records of its changes.
+  const audit: string[] = [];
   const services = createServices({
     operations: createOperations(),
     docker,
@@ -49,6 +52,10 @@ async function home({ held = [] }: { held?: HeldApp[] } = {}) {
       capacity.admitService(service, async () => held, save),
     log: () => {},
     onChange: () => {},
+    onObserved: (service, before, after) => {
+      const entry = serviceChange(service, before, after);
+      if (entry) audit.push(`${entry.action} ${entry.reason ?? ""}`.trim());
+    },
   });
   const capacity = createCapacity({
     dataDir,
@@ -61,7 +68,7 @@ async function home({ held = [] }: { held?: HeldApp[] } = {}) {
     { host: { docker, updates: {} as UpdateService, services } },
   );
   servers.push(server);
-  return { capacity, docker, services, server };
+  return { audit, capacity, docker, services, server };
 }
 
 describe("Parakeet", () => {
@@ -134,19 +141,51 @@ describe("Parakeet", () => {
     expect(docker.volumes.has("sanctum-parakeet-data")).toBe(true);
   });
 
-  it("refuses a new request when the apps leave too little memory", async () => {
-    const { services, server, docker } = await home({
+  it("waits, saying so once, while the apps leave too little memory", async () => {
+    const { audit, services, server, docker } = await home({
       held: [{ app: "sanctum.example", memoryMb: 2_000, isRunning: true }],
     });
-    const answer = await server.inject({
-      method: "PUT",
-      url: `/api/services/${name}/core`,
-    });
+    const ask = () =>
+      server.inject({ method: "PUT", url: `/api/services/${name}/core` });
+    const answer = await ask();
 
     expect(answer.statusCode).toBe(409);
     expect(answer.json().error).toMatch(/needs 1400 MB/);
     expect(services.wanted().has(name)).toBe(false);
     await services.reconcile();
     expect(docker.container(containerName)).toBeUndefined();
+    // Status shows it waiting, with why.
+    const waiting = { state: "waiting", problem: noMemoryProblem };
+    expect(services.list().find((each) => each.name === name)).toMatchObject(
+      waiting,
+    );
+
+    // The core asks again a minute later: nothing new to record.
+    expect((await ask()).statusCode).toBe(409);
+    await services.reconcile();
+    expect(audit).toEqual([`service.wait ${noMemoryProblem}`]);
+
+    // Once it isn't wanted, it's off, and nothing stopped.
+    await services.releaseForCore(name);
+    await services.reconcile();
+    expect(services.list().find((each) => each.name === name)).toMatchObject({
+      state: "off",
+    });
+    expect(audit).toEqual([`service.wait ${noMemoryProblem}`]);
+  });
+
+  it("starts once there is room when the core asks again", async () => {
+    const held: HeldApp[] = [
+      { app: "sanctum.example", memoryMb: 2_000, isRunning: true },
+    ];
+    const { audit, services, server, docker } = await home({ held });
+    const ask = () =>
+      server.inject({ method: "PUT", url: `/api/services/${name}/core` });
+    expect((await ask()).statusCode).toBe(409);
+    held.length = 0;
+    expect((await ask()).statusCode).toBe(200);
+    await services.reconcile();
+    expect(docker.container(containerName)?.running).toBe(true);
+    expect(audit).toEqual([`service.wait ${noMemoryProblem}`, "service.start"]);
   });
 });

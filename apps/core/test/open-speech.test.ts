@@ -217,7 +217,7 @@ describe("createOpenSpeech", () => {
     openSpeech.stop();
   });
 
-  it("asks again a minute after the host had no room, saying so once", async () => {
+  it("asks again each minute while the host has no room, saying so once", async () => {
     const { openSpeech, manager, logs } = setup();
     manager.wantServiceForCore.mockRejectedValue(
       new ManagerRefusal("Not enough memory", 409),
@@ -231,9 +231,18 @@ describe("createOpenSpeech", () => {
     expect(logs).toEqual([
       "speech: open speech recognition couldn't start (Not enough memory)",
     ]);
-    openSpeech.follow({ wanted: false, hears: false });
+    // An app stopped: it starts, saying so once.
+    manager.wantServiceForCore.mockResolvedValue(undefined);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(manager.wantServiceForCore).toHaveBeenCalledTimes(3);
+    expect(logs).toEqual([
+      "speech: open speech recognition couldn't start (Not enough memory)",
+      "speech: open speech recognition starts, with room for it now",
+    ]);
     await vi.advanceTimersByTimeAsync(120_000);
-    expect(manager.wantServiceForCore).toHaveBeenCalledTimes(2);
+    expect(manager.wantServiceForCore).toHaveBeenCalledTimes(3);
+    openSpeech.follow({ wanted: false, hears: false });
+    await vi.advanceTimersByTimeAsync(1);
     expect(manager.releaseServiceForCore).toHaveBeenCalledOnce();
     openSpeech.stop();
   });

@@ -548,6 +548,20 @@ describe("an entry's words", () => {
     });
     expect(
       system({
+        action: "service.wait",
+        outcome: "failed",
+        detail: {
+          service: "parakeet",
+          problem: "Not enough memory beside the apps",
+        },
+      }),
+    ).toMatchObject({
+      title: "Parakeet couldn't start",
+      detail:
+        "There isn't enough memory for it beside the apps. Turn off an app you don't use, and it starts by itself.",
+    });
+    expect(
+      system({
         source: "sanctum",
         action: "sanctum.start",
         at: "2026-10-31T03:20:00",

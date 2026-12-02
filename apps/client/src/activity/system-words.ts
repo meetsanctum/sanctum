@@ -62,6 +62,9 @@ function problemWords(problem: unknown) {
   if (text.startsWith("Choose the adapter type")) {
     return `${productName} doesn't recognise this Zigbee adapter's type by itself. The install guide says how to choose it, under “Zigbee does not start”.`;
   }
+  if (text.startsWith("Not enough memory")) {
+    return "There isn't enough memory for it beside the apps. Turn off an app you don't use, and it starts by itself.";
+  }
   return "It will try again by itself.";
 }
 

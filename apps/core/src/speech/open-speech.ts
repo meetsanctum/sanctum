@@ -99,6 +99,9 @@ export function createOpenSpeech(options: {
           await manager.wantServiceForCore(openSpeechService, {
             signal: change.signal,
           });
+          if (refusedFor) {
+            log("speech: open speech recognition starts, with room for it now");
+          }
           refusedFor = false;
         } else {
           await manager.releaseServiceForCore(openSpeechService, {
