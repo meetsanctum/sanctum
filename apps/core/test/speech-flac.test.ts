@@ -94,6 +94,14 @@ describe("createFlacEncoder", () => {
     expect(joined(frames).length).toBeLessThan(samples.length * 2 * 0.8);
   });
 
+  it("names 48,000 Hz, the rate a smart speaker plays at", async () => {
+    const samples = speechLike(48_000 + 321, 48_000);
+    const decoded = await decode(framesOf(samples, 48_000).frames);
+    expect(decoded.errors).toEqual([]);
+    expect(decoded.sampleRate).toBe(48_000);
+    expect(toInt16(decoded.channelData[0]!)).toEqual(samples);
+  });
+
   it("codes silence, full-scale steps and a last block of every short size", async () => {
     for (const length of [
       1, 2, 5, 255, 256, 257, 4_095, 4_096, 4_097, 10_000,
