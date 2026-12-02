@@ -19,7 +19,9 @@ import {
 // for AppClient's operations by name, each run through the shell's client
 // for that app, which limits it to what the app may do, and at most so many
 // at once. A capture of a remote's presses runs in the shell too, and ends
-// with the frame.
+// with the frame. A frame the shell keeps off screen (kept-pages.ts) is
+// quiet: no live updates, no captures and no asking the household, until
+// it's shown again, when it hears to read afresh what it holds.
 
 /** What the frame tells the shell, once checked. */
 export type FrameEvent =
@@ -44,6 +46,8 @@ export type FrameBridge = {
   send(message: ToFrame): void;
   /** Its live updates and captures, held to the app's current state and grants. */
   renew(): void;
+  /** Off screen or on it again. */
+  setShown(isShown: boolean): void;
   close(): void;
 };
 
@@ -80,6 +84,9 @@ export function openBridge(options: {
   } = options;
   let port: MessagePort | undefined;
   let unsubscribe: (() => void) | undefined;
+  // Whether the page wants live updates, which it gets only while shown.
+  let wantsLive = false;
+  let isHidden = false;
   // The page's captures by its number for each: stopped ones stay until
   // their release succeeds, so a failed one can be tried again.
   const captures = new Map<number, { stop(): Promise<void> }>();
@@ -209,6 +216,9 @@ export function openBridge(options: {
     }
     // The household is asked one thing at a time.
     const isAsk = message.op === "ask";
+    if (isAsk && isHidden) {
+      return send(refusal(id, "The page isn't shown", "busy"));
+    }
     if (isAsk && isAsking) {
       return send(refusal(id, "Already asking", "busy"));
     }
@@ -243,7 +253,7 @@ export function openBridge(options: {
       endCapture(id, reason);
     };
     // One the page can't have ends at once, as one that couldn't start.
-    if (!isText(device) || captures.size >= capturesAllowed) {
+    if (!isText(device) || captures.size >= capturesAllowed || isHidden) {
       return send({ type: "captureEnded", capture: id, reason: "failed" });
     }
     try {
@@ -280,7 +290,8 @@ export function openBridge(options: {
   }
 
   function live(on: boolean) {
-    if (on && !unsubscribe) {
+    wantsLive = on;
+    if (on && !unsubscribe && !isHidden) {
       unsubscribe = client().subscribe({
         message: (message) => send({ type: "live", message }),
         refresh: () => send({ type: "refresh" }),
@@ -304,6 +315,19 @@ export function openBridge(options: {
       if (!unsubscribe) return;
       live(false);
       live(true);
+    },
+    setShown(isShown) {
+      if (isClosed || isHidden === !isShown) return;
+      isHidden = !isShown;
+      if (isHidden) {
+        // What the page held back reaches workflows again.
+        for (const id of captures.keys()) endCapture(id, "expired");
+        unsubscribe?.();
+        unsubscribe = undefined;
+        return;
+      }
+      if (wantsLive) live(true);
+      send({ type: "refresh" });
     },
     close() {
       isClosed = true;

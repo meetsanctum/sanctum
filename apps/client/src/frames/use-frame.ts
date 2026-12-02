@@ -52,6 +52,8 @@ export function useFrame(options: {
   household: FrameHousehold | undefined;
   /** Whether the home is away, as while it updates. */
   isAway: boolean;
+  /** Whether the frame is on screen, rather than kept off it (kept-pages.ts). */
+  isShown?: boolean;
   pageRevision?: () => number;
   /** What else the page says: its bar, where to go, its size, a key. */
   on?: (event: FrameEvent) => void;
@@ -136,6 +138,7 @@ export function useFrame(options: {
       on,
     });
     bridge.current = opened;
+    opened.setShown(latest.current.isShown ?? true);
     // The desktop app holds the frame to the address named here, with its
     // code (apps/desktop/src/frames.ts); a plain browser has no such check.
     const frames = getShell().frames;
@@ -188,6 +191,10 @@ export function useFrame(options: {
   useEffect(() => {
     bridge.current?.send({ type: "context", context });
   }, [context]);
+  const isShown = options.isShown ?? true;
+  useEffect(() => {
+    bridge.current?.setShown(isShown);
+  }, [isShown]);
 
   const waits = options.isAway || !looksRunning(app.info);
   useEffect(() => {

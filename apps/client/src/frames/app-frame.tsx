@@ -27,14 +27,20 @@ import { possessive, useFrame, type FrameHousehold } from "./use-frame";
 // it's ready the top bar shows the app's name and the page stays in its
 // colour; after 0.4 s two sections in its place say it's opening. The
 // page's title and actions go in the shell's top bar, which the frame can't
-// reach, and another of the app's pages shows in the same frame.
+// reach, and another of the app's pages shows in the same frame. Kept off
+// screen (kept-pages.ts), it keeps its title and actions for when it's
+// back, and where its page would go meanwhile is nowhere.
 
 export function AppFrame(props: {
   app: HostedApp;
   page: string;
   params: PageParams;
-  /** Changes each time the shell shows a page afresh, as a new route does. */
+  /** Changes each time the shell shows another page in the frame. */
   shown: string;
+  /** Whether it's on screen, rather than kept off it. */
+  isShown?: boolean;
+  /** Whether its page has finished opening, as it changes. */
+  onReady?: (isReady: boolean) => void;
   open: (page: string, params?: PageParams) => void;
   back: () => void;
   openSettings: () => void;
@@ -51,6 +57,7 @@ export function AppFrame(props: {
   isAway: boolean;
 }) {
   const { app, mode, household } = props;
+  const isShown = props.isShown ?? true;
   const { name } = app.info;
   // The page's own title and actions for the top bar, once it says them.
   const [bar, setBar] = useState<Extract<FrameEvent, { type: "bar" }>>();
@@ -69,6 +76,7 @@ export function AppFrame(props: {
     mode,
     household,
     isAway: props.isAway,
+    isShown,
     pageRevision: () => pageRevision.current,
     setup: () => ({
       page: latest.current.page,
@@ -80,6 +88,10 @@ export function AppFrame(props: {
           return setBar(undefined);
         case "bar":
           return setBar(event);
+      }
+      // Only the page on screen takes anyone anywhere.
+      if (latest.current.isShown === false) return;
+      switch (event.type) {
         case "open":
           return latest.current.open(event.page, event.params);
         case "back":
@@ -99,6 +111,10 @@ export function AppFrame(props: {
     },
   });
   const { phase, failed } = shown;
+  const isReady = phase === "ready" && !failed;
+  useEffect(() => {
+    latest.current.onReady?.(isReady);
+  }, [isReady]);
 
   // A new frame starts with the app's name in the bar.
   const { id, version, build } = app.info;
@@ -123,22 +139,24 @@ export function AppFrame(props: {
   }
   return (
     <>
-      <PageBar
-        title={title ?? name}
-        actions={
-          failed
-            ? undefined
-            : bar?.actions.map((action) => ({
-                ...action,
-                onPress: () =>
-                  shown.send({
-                    type: "press",
-                    id: action.id,
-                    revision: bar.revision,
-                  }),
-              }))
-        }
-      />
+      {isShown && (
+        <PageBar
+          title={title ?? name}
+          actions={
+            failed
+              ? undefined
+              : bar?.actions.map((action) => ({
+                  ...action,
+                  onPress: () =>
+                    shown.send({
+                      type: "press",
+                      id: action.id,
+                      revision: bar.revision,
+                    }),
+                }))
+          }
+        />
+      )}
       <div className="relative flex min-h-0 grow flex-col">
         {failed ? (
           <DidntOpen
