@@ -9,10 +9,6 @@ import { devices } from "../devices/schema.js";
 export const dashboards = sqliteTable("dashboards", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
-  // Only names recorded as core-generated can be translated.
-  autoNamed: integer("auto_named", { mode: "boolean" })
-    .notNull()
-    .default(false),
   // A named preset the shell draws.
   background: text("background", { enum: dashboardBackgrounds }).notNull(),
   // Home, or one of the household's own. Dashboards from before Home was a

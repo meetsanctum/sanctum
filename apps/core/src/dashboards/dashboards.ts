@@ -72,6 +72,7 @@ const homeNames = {
   en: "Home",
   de: "Zuhause",
 } as const satisfies Record<Language, string>;
+const givenByCore = new Set<string>(Object.values(homeNames));
 
 // Far more than a sidebar lists comfortably; it keeps any one client from
 // filling the database.
@@ -132,21 +133,21 @@ export function createDashboards(
     return (last ?? -1) + 1;
   }
 
+  // Names Home in the home's language, unless it has a name the core
+  // didn't give it; whether it did.
   function syncHomeName() {
+    const row = db
+      .select({ id: dashboards.id, name: dashboards.name })
+      .from(dashboards)
+      .where(eq(dashboards.kind, "home"))
+      .get();
     const name = homeNames[language()];
-    return (
-      db
-        .update(dashboards)
-        .set({ name, updatedAt: now() })
-        .where(
-          and(
-            eq(dashboards.kind, "home"),
-            eq(dashboards.autoNamed, true),
-            ne(dashboards.name, name),
-          ),
-        )
-        .run().changes > 0
-    );
+    if (!row || row.name === name || !givenByCore.has(row.name)) return false;
+    db.update(dashboards)
+      .set({ name, updatedAt: now() })
+      .where(eq(dashboards.id, row.id))
+      .run();
+    return true;
   }
 
   // A home without Home gets it: on the first start of its database, or of
@@ -182,7 +183,6 @@ export function createDashboards(
           id: randomUUID(),
           ...firstDashboard,
           name: homeNames[language()],
-          autoNamed: true,
           position: 0,
           createdAt: at,
           updatedAt: at,
@@ -191,7 +191,7 @@ export function createDashboards(
       return;
     }
     db.update(dashboards)
-      .set({ kind: "home", autoNamed: false })
+      .set({ kind: "home" })
       .where(eq(dashboards.id, first.id))
       .run();
     const lights = db

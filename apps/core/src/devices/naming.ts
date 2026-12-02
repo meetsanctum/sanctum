@@ -20,8 +20,8 @@ import { deviceCapabilities, devices } from "./schema.js";
 // has that name: "Office Light 2". Names are compared ignoring case and
 // spacing. A device keeps a number that is still free, so removing "Office
 // Light" does not rename "Office Light 2". The type's word follows the
-// language: "Office Light 2" becomes "Office Licht 2". The room's name
-// is capitalized in the device name and never translated. A device Sanctum
+// language: "Office Light 2" becomes "Office Licht 2". The room's name is
+// never translated, and written by the language's rule for names. A device Sanctum
 // cannot use is an "Unknown Device" in any room, since its type has no word
 // to follow a room's name. A sensor is called by what it measures: "Office
 // Temperature Sensor", and "Office Environment Sensor" for one that
@@ -42,6 +42,15 @@ function capitalizeWords(name: string) {
   ).join("");
 }
 
+// How each language writes a name: English starts each word with a capital,
+// as a name's words do. German writes only its nouns with one, which a
+// type's word already is, so a name only starts with a capital and the
+// room's other words stay as typed: "Über den Wolken Licht".
+const writeName: Record<Language, (name: string) => string> = {
+  en: capitalizeWords,
+  de: (name) => name.replace(/^\p{Ll}/u, (letter) => letter.toUpperCase()),
+};
+
 /**
  * What a device of this type is called in this room, before any number:
  * its title in no room, and in any room if the type has no noun.
@@ -53,9 +62,10 @@ export function baseName(
   measures?: readonly SensorMeasure[],
 ) {
   const { noun, title } = deviceWords(language, type, measures);
+  // German's noun carries its gender and plural beside it.
   const singular =
     noun !== null && typeof noun === "object" ? noun.singular : noun;
-  return capitalizeWords(room && singular ? `${room} ${singular}` : title);
+  return writeName[language](room && singular ? `${room} ${singular}` : title);
 }
 
 const normal = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();

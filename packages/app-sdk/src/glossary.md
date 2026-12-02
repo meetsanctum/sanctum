@@ -6,13 +6,14 @@ calls a thing the same. Where Apple's German has a term, Sanctum uses it.
 ## How German is written
 
 - Sanctum says "du": "Du kannst das später in den Einstellungen ändern."
-- Labels follow sentence case, with nouns capitalized: "Rooms and Floors"
-  is "Räume und Etagen".
+- Nouns start with a capital and nothing else does, apart from the start of
+  a sentence. There is no Title Case: "Rooms and Floors" is "Räume und
+  Etagen".
 - What people typed is never translated: a room called "Office" stays
   "Office". Brands keep their names: Sanctum, Zigbee, ESPHome, Ollama.
-- A device's automatic name is its room's name, then its type's noun,
-  numbered from 2 like the English: "Office Licht", "Office Licht 2".
-  Each word starts with a capital in automatic names.
+- A device's automatic name is its room's name as typed, then its type's
+  noun, numbered from 2 like the English: "Office Licht", "Office Licht 2".
+  Only its first letter is made a capital.
 - A word that is the same in both languages is listed in the
   untranslated-entry test (`test/untranslated.test.ts`).
 

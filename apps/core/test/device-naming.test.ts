@@ -288,7 +288,7 @@ describe("an automatic name", () => {
 });
 
 describe("an automatic name in German", () => {
-  it("is the room and the type's noun, with each word capitalized", () => {
+  it("is the room as typed and the type's noun, starting with a capital", () => {
     expect(german("light", "Wohnzimmer")).toBe("Wohnzimmer Licht");
     expect(german("plug", null)).toBe("Steckdose");
     expect(german("smart-speaker", "Küche")).toBe("Küche Lautsprecher");
@@ -297,7 +297,8 @@ describe("an automatic name in German", () => {
     expect(german("sensor", "Büro", ["temperature"])).toBe(
       "Büro Temperatursensor",
     );
-    expect(german("light", "über den Wolken")).toBe("Über Den Wolken Licht");
+    // Only nouns take a capital in German, so the room's other words stay.
+    expect(german("light", "über den Wolken")).toBe("Über den Wolken Licht");
     // A room's name is never translated.
     expect(german("light", "Office")).toBe("Office Licht");
   });

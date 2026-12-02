@@ -1,1 +1,0 @@
-ALTER TABLE `dashboards` ADD `auto_named` integer DEFAULT false NOT NULL;
