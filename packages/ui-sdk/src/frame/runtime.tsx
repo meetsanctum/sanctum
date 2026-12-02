@@ -31,7 +31,6 @@ type Shown = {
   app: AppInfo;
   page: string;
   params: PageParams;
-  pageRevision?: number;
   context: FrameContext;
   // For a device page, the device it shows.
   device?: DeviceInfo;
@@ -264,7 +263,6 @@ function connect(loaded: Promise<Loaded>, port: MessagePort) {
           app: message.app,
           page: message.page,
           params: message.params,
-          pageRevision: message.pageRevision,
           context: message.context,
           ...(message.device ? { device: message.device } : {}),
           generation: 0,
@@ -289,7 +287,6 @@ function connect(loaded: Promise<Loaded>, port: MessagePort) {
             ...shown,
             page: message.page,
             params: message.params,
-            pageRevision: message.pageRevision,
             generation: shown.generation + 1,
           };
         }
@@ -343,7 +340,7 @@ function Framed(props: {
   sayBar: (title: string, actions: readonly PageBarAction[]) => void;
 }) {
   const { ui, shown, client, send, fail, sayBar } = props;
-  const { device, pageRevision } = shown;
+  const { device } = shown;
   const DevicePage = device ? ui.devicePages?.[shown.page] : undefined;
   const AppPage = device ? undefined : ui.pages[shown.page];
   const Page = DevicePage ?? AppPage;
@@ -355,9 +352,9 @@ function Framed(props: {
         message: `No page ${shown.page}`,
       });
     }
-    if (pageRevision !== undefined) send({ type: "mounted", pageRevision });
-    return whenPainted(() => send({ type: "ready", pageRevision }));
-  }, [Page, send, fail, shown.page, shown.generation, pageRevision]);
+    // Said once for each page shown, once it has painted (painted.ts).
+    return whenPainted(() => send({ type: "ready" }));
+  }, [Page, send, fail, shown.page, shown.generation]);
   if (!Page) return null;
   const Provider = ui.Provider ?? Passing;
   // The frame document defaults to English. Pages label translated content

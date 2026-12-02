@@ -75,10 +75,7 @@ export type FromFrame =
   | { type: "openHousehold" }
   | { type: "openDevice"; device: string }
   | { type: "addDevices"; returnParams?: PageParams }
-  // A page has mounted, then painted. Kits may omit the revision on ready
-  // if they only report paint or the shell did not send a revision.
-  | { type: "mounted"; pageRevision: number }
-  | { type: "ready"; pageRevision?: number }
+  | { type: "ready" }
   // Its files didn't load, or it stopped working once drawn.
   | { type: "failed"; reason: "files" | "stopped"; message: string }
   // How tall the page is drawn, for a device page's frame to fit it.
@@ -101,7 +98,6 @@ export type ToFrame =
       app: AppInfo;
       page: string;
       params: PageParams;
-      pageRevision?: number;
       context: FrameContext;
       // For a device page: the device as the app may see it, whose page
       // `page` names among the app's device pages.
@@ -111,7 +107,7 @@ export type ToFrame =
   // The device a device page shows, as it changes.
   | { type: "device"; device: DeviceInfo }
   | { type: "context"; context: FrameContext }
-  | { type: "show"; page: string; params: PageParams; pageRevision?: number }
+  | { type: "show"; page: string; params: PageParams }
   | { type: "answer"; id: number; ok: true; value: unknown }
   | {
       type: "answer";

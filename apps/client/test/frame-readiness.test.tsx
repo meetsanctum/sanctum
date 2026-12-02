@@ -47,14 +47,11 @@ async function start() {
       page: "main",
       params: {},
       context,
-      pageRevision: 1,
     });
   });
   return {
     showDay: () =>
-      act(async () =>
-        send({ type: "show", page: "day", params: {}, pageRevision: 2 }),
-      ),
+      act(async () => send({ type: "show", page: "day", params: {} })),
     ready: () =>
       postMessage.mock.calls
         .map(([message]) => message)
@@ -92,7 +89,7 @@ it("reports readiness once the mounted page has had a chance to paint", async ()
     vi.advanceTimersToNextFrame();
     expect(ready()).toEqual([]);
     vi.advanceTimersToNextFrame();
-    expect(ready()).toEqual([{ type: "ready", pageRevision: 1 }]);
+    expect(ready()).toEqual([{ type: "ready" }]);
     vi.advanceTimersByTime(250);
     expect(ready()).toHaveLength(1);
   } finally {
@@ -122,7 +119,7 @@ it("cancels a page's readiness wait when another page replaces it", async () => 
     await Promise.resolve();
     vi.advanceTimersToNextFrame();
     vi.advanceTimersToNextFrame();
-    expect(ready()).toEqual([{ type: "ready", pageRevision: 2 }]);
+    expect(ready()).toEqual([{ type: "ready" }]);
   } finally {
     restore();
   }

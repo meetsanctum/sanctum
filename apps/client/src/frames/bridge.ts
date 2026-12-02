@@ -23,7 +23,6 @@ import {
 
 /** What the frame tells the shell, once checked. */
 export type FrameEvent =
-  | { type: "mounted" }
   | { type: "ready" }
   | { type: "failed"; reason: "files" | "stopped" }
   | {
@@ -89,12 +88,7 @@ export function openBridge(options: {
   let isClosed = false;
 
   const send = (message: ToFrame) => {
-    if (!port) return;
-    const outgoing =
-      message.type === "setup" || message.type === "show"
-        ? { ...message, pageRevision: pageRevision?.() ?? 0 }
-        : message;
-    port.postMessage(outgoing);
+    port?.postMessage(message);
   };
 
   const hello = (event: MessageEvent) => {
@@ -144,17 +138,8 @@ export function openBridge(options: {
       case "back":
       case "openSettings":
       case "openHousehold":
-        return on({ type: message.type });
-      case "mounted":
       case "ready":
-        if (
-          message.pageRevision === (pageRevision?.() ?? 0) ||
-          // Older kits only send ready, without a page revision.
-          (message.type === "ready" && message.pageRevision === undefined)
-        ) {
-          on({ type: message.type });
-        }
-        return;
+        return on({ type: message.type });
       case "addDevices":
         if (message.returnParams === undefined)
           return on({ type: "addDevices" });
