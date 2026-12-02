@@ -98,8 +98,8 @@ export function createSpeech(options: {
   // voice once it loads, and kept. A function's are read each time, as an
   // app's change.
   keptPhrases?: readonly KeptPhrase[] | (() => readonly KeptPhrase[]);
-  // The language Sanctum speaks in, the home's, whose voice is kept loaded.
-  // Piper holds one voice at a time and takes seconds to load another.
+  // The language Sanctum speaks in now, whose voice is kept loaded: Piper
+  // holds one voice at a time and takes seconds to load another.
   language?: () => SpeechLanguage;
   log: (message: string) => void;
   now?: () => number;
@@ -436,7 +436,8 @@ export function createSpeech(options: {
   }
 
   return {
-    // The home's language changed: its voice loads and says the phrases.
+    // The language Sanctum speaks in may have changed: its voice loads and
+    // says the phrases.
     languageChanged() {
       voices.languageChanged();
     },

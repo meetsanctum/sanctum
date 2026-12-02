@@ -47,6 +47,9 @@ export function assembleSpeakerAudio(
   const { manager } = config;
   const { devices, places, apps } = options;
   const language = () => speechLanguage(places.language());
+  // The language Sanctum hears and speaks in now: the home's speech
+  // language, or until recognition has learned it, the one before.
+  const speaks = () => learning?.hearsIn() ?? language();
   // The Assistant's, while it answers requests.
   const assistant = () =>
     apps().answersRequests() ? apps().manifest(assistantAppId) : undefined;
@@ -83,7 +86,11 @@ export function assembleSpeakerAudio(
           language,
           homeLanguage: () => places.language(),
           onWanted: () => speech.speech?.hearingChanged(),
-          onHearing: options.onHearing,
+          onHearing: (hearing) => {
+            options.onHearing?.(hearing);
+            // Recognition may have moved to another language: speech too.
+            speech.speech?.languageChanged();
+          },
           speakersListen: () => devices.list().some(hasListeningPart),
           retrainAfterMs: config.speechRetrainAfterMs,
           log: config.log,
@@ -101,7 +108,7 @@ export function assembleSpeakerAudio(
         : (learning?.wanted() ?? false),
     // What the Assistant says for speech it didn't understand, kept ready
     // like "One moment".
-    language,
+    language: speaks,
     keptPhrases: () => {
       const replies = assistant()?.notUnderstood;
       return speechLanguages.flatMap((language) => {
@@ -114,9 +121,7 @@ export function assembleSpeakerAudio(
     ...options,
     transcriber: config.transcriber ?? (() => learning?.transcriber() ?? null),
     notHearing: () => learning?.notHearing() ?? "no_speech_to_text",
-    // The language speech recognition hears in: the home's speech language,
-    // or until it has learned that, the one before.
-    language: () => learning?.hearsIn() ?? language(),
+    language: speaks,
     notUnderstood: (language) => assistant()?.notUnderstood?.[language] ?? null,
     log: config.log,
     speech: () => speech.speech,
@@ -168,7 +173,7 @@ export function assembleSpeech(options: {
   hears?: () => boolean;
   // Phrases kept ready besides the core's own.
   keptPhrases?: () => readonly { language: SpeechLanguage; text: string }[];
-  // The home's speech language, whose voice is kept loaded.
+  // The language Sanctum speaks in now, whose voice is kept loaded.
   language?: () => SpeechLanguage;
   log: (message: string) => void;
 }) {

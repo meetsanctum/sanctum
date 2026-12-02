@@ -1,6 +1,6 @@
 import { languages, type SpeechLanguage } from "@meetsanctum/app-sdk";
 
-import { synthesize, type SpeechAudio } from "./wyoming.js";
+import { SpeechServiceError, synthesize, type SpeechAudio } from "./wyoming.js";
 
 // The voice Sanctum speaks in, loaded as Piper starts, and the phrases said
 // the same each time, such as "One moment", kept in it once Piper has said
@@ -19,9 +19,15 @@ type Warmup = {
 
 // What a voice says to load: Piper answers punctuation alone with no sound.
 const warmupText = "OK";
-/** How often to look for the service while it starts, and for how long. */
-const startingEveryMs = 10_000;
+/**
+ * How long to look for the service while it starts, waiting twice as long
+ * after each try that fails, up to two minutes; and how many times Piper may
+ * refuse the word before the voice is given up on.
+ */
 const startingForMs = 15 * 60_000;
+const firstRetryMs = 5_000;
+const longestRetryMs = 2 * 60_000;
+const maxRefusals = 3;
 
 // Waits `ms`, or less once `signal` aborts, without holding the process open.
 function pause(ms: number, signal: AbortSignal) {
@@ -40,8 +46,9 @@ function pause(ms: number, signal: AbortSignal) {
 export function createVoices(options: {
   // Where Piper listens, looked up each time, as the manager may move it.
   endpoint(): Promise<PiperEndpoint | null>;
-  // The home's speech language. Piper holds one voice at a time and takes
-  // seconds to load another, so only this one is loaded and kept in.
+  // The language Sanctum speaks in now, the one hearing hears in: replies
+  // are said in it. Piper holds one voice at a time and takes seconds to
+  // load another, so only this one is loaded and has phrases kept.
   language(): SpeechLanguage;
   keptPhrases(): readonly KeptPhrase[];
   // How long Piper may stay quiet: a voice's first use downloads it.
@@ -59,26 +66,34 @@ export function createVoices(options: {
       .keptPhrases()
       .some(({ language, text }) => keyOf(language, text) === key);
 
-  // Once the service runs, the home's voice says a word, so its download and
-  // load happen now rather than in someone's first announcement. Only that
-  // voice: Piper holds one at a time, so warming another would unload it. A
+  // Once the service runs, the voice Sanctum speaks in says a word, so its
+  // download and load happen now rather than in someone's first reply. A
   // service the manager has only just started has an address before it
-  // listens, and fetches its own default voice first, so a voice that fails
-  // is tried again until the service has had its time to start. A pass that
-  // finds the home's language changed warms the new voice too.
+  // listens, and fetches its own default voice first, so a voice that
+  // fails is tried again, less often each time, until the service has had
+  // its time to start; one Piper refuses outright is given up on sooner. A
+  // pass that finds the language changed loads the new voice too.
   async function warm(warmup: Warmup) {
     const { signal } = warmup.controller;
     if (warmup.warming) return;
     warmup.warming = true;
     try {
       const until = now() + startingForMs;
+      let wait = firstRetryMs;
+      let refusals = 0;
       let failure: unknown;
       let language = options.language();
-      while (!signal.aborted && now() < until) {
+      while (!signal.aborted) {
+        // Only the language Sanctum speaks in now. Piper holds one voice at
+        // a time and takes 4-5 s on a Pi to switch to another, so loading a
+        // second language here would unload this one, and every reply would
+        // wait for its voice to load again.
         language = options.language();
         if (warmup.readyVoices.has(language)) {
           await keepMissing(warmup);
           if (signal.aborted || options.language() === language) return;
+          wait = firstRetryMs;
+          refusals = 0;
           continue;
         }
         const at = await options.endpoint();
@@ -100,9 +115,19 @@ export function createVoices(options: {
           } catch (error) {
             if (signal.aborted) return;
             failure = error;
+            // Piper answered: the service runs, and refused to say it.
+            if (error instanceof SpeechServiceError) {
+              refusals += 1;
+              options.log(
+                `Speech couldn't load its ${language} voice: ${error.message}`,
+              );
+              if (refusals >= maxRefusals) return;
+            }
           }
         }
-        await pause(startingEveryMs, signal);
+        if (now() + wait > until) break;
+        await pause(wait, signal);
+        wait = Math.min(wait * 2, longestRetryMs);
       }
       if (signal.aborted || warmup.readyVoices.has(language)) return;
       options.log(

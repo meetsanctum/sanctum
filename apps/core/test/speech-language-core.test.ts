@@ -237,6 +237,20 @@ it("learns the language Household sets at once, and asks and replies in it", asy
       speechLanguage: "de",
       activeLanguage: "en",
     });
+    // Speech keeps the voice hearing still hears in, which replies use.
+    const germanFallback = {
+      type: "synthesize",
+      data: {
+        text: "Ich helfe nur mit Licht und Stimmungen",
+        voice: { name: languages.de.voice },
+      },
+    };
+    const voicesSaid = () =>
+      home.said.map(
+        (event) =>
+          (event as { data: { voice: { name: string } } }).data.voice.name,
+      );
+    expect(voicesSaid()).not.toContain(languages.de.voice);
     expect(await home.ask()).toContainEqual({ step: "heard", text: words });
     expect(home.asked.at(-1)).toEqual({ text: words, language: "en" });
 
@@ -259,6 +273,7 @@ it("learns the language Household sets at once, and asks and replies in it", asy
         activeLanguage: "de",
       }),
     );
+    await vi.waitFor(() => expect(home.said).toContainEqual(germanFallback));
     await vi.waitFor(() =>
       expect(messages).toContainEqual({
         type: "hearing",

@@ -221,3 +221,51 @@ it.each(["stops", "releases Piper"])(
     }
   },
 );
+
+it("gives a voice up with Piper's reason once Piper has refused it three times", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const log = vi.fn();
+  const { speech, texts } = setup(
+    () => {
+      throw new wyoming.SpeechServiceError("Can't say that");
+    },
+    { log },
+  );
+  speech.start();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(log).toHaveBeenLastCalledWith(
+    "Speech couldn't load its en voice: Can't say that",
+  );
+  await vi.advanceTimersByTimeAsync(15 * 60_000);
+  expect(texts()).toEqual([warmup, warmup, warmup]);
+  expect(log).toHaveBeenCalledTimes(3);
+});
+
+it("tries a service that isn't listening yet less often each time", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const log = vi.fn();
+  const { speech, texts } = setup(
+    () => {
+      throw new Error("connect ECONNREFUSED");
+    },
+    { log },
+  );
+  speech.start();
+  const tries: number[] = [];
+  for (const seconds of [0, 5, 10, 20, 40, 80, 120, 120]) {
+    await vi.advanceTimersByTimeAsync(seconds * 1_000);
+    tries.push(texts().length);
+  }
+  expect(tries).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  expect(log).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(15 * 60_000);
+  expect(log).toHaveBeenCalledExactlyOnceWith(
+    "Speech couldn't load its en voice: connect ECONNREFUSED",
+  );
+});
