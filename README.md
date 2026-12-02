@@ -4,20 +4,17 @@
 
 <h3>A smart home for everyone</h3>
 
-Sanctum's goal is to make it super easy and intuitive to make your home
-smart. It runs your lights, sensors and automations on a small computer in
-your home, such as a Raspberry Pi, and everyone in the household uses it from
-the Mac app.
+Sanctum runs your lights, sensors and automations on a small computer in your
+home, such as a Raspberry Pi. Everyone in the household uses it from the Mac
+app.
 
-- **No internet needed.** It works without the internet and needs no cloud
-  account.
-- **Data stays local.** Your devices, automations and data stay at home,
-  under your control.
-- **Free & open source.** All of the code is in this repository;
-  [Licences](#licences) has the details.
+- **No internet needed.** It works without the internet or a cloud account.
+- **Data stays local.** Your devices, automations and data stay at home.
+- **Free & open source.** All of the code is here; [Licences](#licences) has
+  the details.
 
 Sanctum is in pre-alpha. [Join the waitlist](https://meetsanctum.com) or
-[follow on X](https://x.com/meetsanctum) for updates on the project.
+[follow on X](https://x.com/meetsanctum) for updates.
 
 ![The Sanctum Mac app in dark mode: the Home dashboard with each room's moods and lights](assets/brand/readme-home.jpg)
 
@@ -25,55 +22,71 @@ Sanctum is in pre-alpha. [Join the waitlist](https://meetsanctum.com) or
 
 **Lights and moods**
 
-- Switch and dim lights from their tiles, and set colour, white and
-  brightness from a light's page.
-- Moods for every room, ready-made smart moods among them, previewed live as
-  you edit them.
-- Schedules that bring on a room's moods at the times you choose.
-- Natural Light: lights that follow the sun's colour and brightness through
-  the day, and step aside when someone sets them by hand.
-- A room's lights come back the way they were when it turns on again.
+- Switch, dim and colour lights one at a time, or a whole room at once.
+- Moods for every room, with ready-made ones, previewed live as you edit.
+- Schedules that start a room's moods at the times you choose.
+- Natural Light: lights follow the colour of daylight, and step aside when
+  you set them by hand.
+- A room's lights come back as they were when you turn them on again.
 
 ![A light's page in the Sanctum Mac app, with its colours around the current one](assets/brand/readme-light.jpg)
 
+**Voice and AI**
+
+- Ask the Assistant to set a room's lights or run a mood, by voice on a smart
+  speaker or typed in the app.
+- Speech recognition runs on Sanctum, in English and German.
+- AI models run on Sanctum itself with Ollama, or come from Anthropic,
+  OpenAI or OpenRouter.
+- AI agents such as Claude Code or Codex can control your home, with only
+  what you allow.
+
 **Devices**
 
-- Pair Zigbee lights, plugs, switches, remotes and sensors for doors and
-  windows, motion, temperature, humidity and light level from Settings.
-- Add the ESPHome devices on your network, encrypted with their own keys:
-  lights, plugs, buttons and their sensors.
+- Zigbee lights, plugs, switches, remotes and sensors for doors and windows,
+  motion, temperature, humidity and light level.
+- ESPHome lights, plugs, buttons, sensors and smart speakers, each encrypted
+  with its own key.
+- Apple TVs, with what's playing and a remote.
 - Choose what each button on a remote does; a new remote works from its
   first press.
-- Firmware updates, a connection check and battery levels, gathered in
-  Maintenance.
-- Needs attention lists devices that dropped off, went offline or have no
+- Firmware updates, connection checks and battery levels, in Maintenance.
+- Needs Attention lists devices that dropped off, went offline or have no
   room, each with its fix.
 
 **Automations**
 
-- Automations that read as sentences: When, And, Then, with motion, doors
-  and windows, light level, buttons, readings, times and days.
+- Automations that read as sentences: When, And, Then. They start from
+  motion, doors and windows, light level, buttons, readings, media players,
+  times and days.
 - Each automation's runs, step by step.
 
 **Your home at a glance**
 
-- A Home dashboard with your rooms, and pages for every room and for Lights,
-  Switches, Environment, Presence, Security and Buttons.
-- What the sensors read, where there's motion, whether a door or window is
-  open and how many lights are on, at the top of every dashboard.
-- A day and a week of history for every light, switch and sensor.
-- The weather and sun times for where your home is.
+- A Home dashboard, a page for every room, and pages for Lights, Switches,
+  Media, Environment, Presence, Security and Buttons.
+- Sensor readings, motion, open doors and windows, and lights that are on,
+  at the top of every dashboard.
+- A day and a week of history for every light, switch, sensor and media
+  player.
+- The weather and sun times where your home is.
 - An activity log of what changed, and who or what changed it.
+
+**Everyone at home**
+
+- Invite people with a one-time code; each chooses their own password.
+- A recovery code lets you choose a new password if you forget yours.
+- A Mac the household shares is set up once for everyone.
+- Sanctum in English or German, for the whole home or for each person.
 
 **Looks after itself**
 
-- Updates from Settings, backed up first and rolled back when a new version
+- Updates from Settings, backed up first and rolled back if the new version
   isn't healthy.
-- A status page for storage, memory, temperature and the network, with
+- A System page for storage, memory, temperature and the network, with
   Restart, Shut down and Free up space.
 - HTTPS on your home network, with your home's own certificate authority.
-- The Mac app finds your home on the network and pairs with a code, for one
-  person or as a device the household shares.
+- The Mac app finds your home on the network by itself.
 
 ## Coming soon
 
@@ -92,15 +105,15 @@ and two ways to get it running.
 - **A small computer that stays on.** Sanctum runs on a Raspberry Pi with at
   least 2 GB of memory, or another machine with Raspberry Pi OS, Debian or
   Ubuntu.
-- **A Zigbee USB stick.** We currently recommend: Nabu Casa ZBT-2 or
-  ConBee III.
+- **A Zigbee USB stick.** The Nabu Casa ZBT-2 and ConBee III work right
+  away.
 - **A Mac.** The Sanctum app runs on Macs with Apple silicon.
 
 ### Set it up with your AI agent
 
-The easiest way for now. An AI agent that can run commands on your computer
-can guide you through the setup and do most of the typing. A few steps stay
-with you, like writing the memory card and plugging things in. Give it this:
+The easiest way. An AI agent that can run commands on your computer can guide
+you through the setup and do most of the typing. A few steps stay with you,
+like writing the memory card and plugging things in. Give it this:
 
 ```text
 Read https://meetsanctum.com/install.md and guide me through setting up Sanctum.
@@ -131,9 +144,9 @@ Open [install.md](apps/website/public/install.md) to read it yourself first.
    curl -fsSL https://raw.githubusercontent.com/meetsanctum/sanctum/main/deploy/install.sh | sudo bash
    ```
 
-4. **Plug in the Zigbee stick.** Plug one stick into the Pi. It starts
-   working by itself within a minute.
-5. **Build the Mac app.** The app has no download for now, so your Mac builds
+4. **Plug in the Zigbee stick.** Plug one stick into the Pi. Once your home
+   is set up, Sanctum offers to add Zigbee for it.
+5. **Build the Mac app.** There's no download of the app, so your Mac builds
    it. It needs Git, Node.js 24 and pnpm 10. In a new Terminal window on the
    Mac:
 
@@ -150,17 +163,17 @@ Open [install.md](apps/website/public/install.md) to read it yourself first.
    into Applications.
 
 6. **Set up your home.** Open Sanctum and let it find devices on your network
-   when your Mac asks. It lists your new home: choose Set up, enter your
-   name, a username and a password, and add your first light.
+   when your Mac asks. Choose New home, and enter your name, a colour, a
+   username and a password. Save the recovery code it shows. Then add your
+   rooms, choose Add Zigbee when Sanctum offers it, and add your first light.
 
 [The full guide](https://docs.meetsanctum.com/install/) has each step in more
 detail, and what to do when one goes wrong.
 
 ### Easier ways are on the way
 
-Getting Sanctum running is still a little complicated. A simpler setup is
-being worked on. [Join the waitlist](https://meetsanctum.com) and you'll hear
-when it is ready.
+A simpler setup is being worked on. [Join the waitlist](https://meetsanctum.com)
+to hear when it's ready.
 
 ## Licences
 

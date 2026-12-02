@@ -115,9 +115,10 @@ If it stops, it says why in one sentence:
 
 ## 4. The Zigbee stick
 
-Ask the person to plug one stick into the machine. Zigbee starts by itself
-within a minute. With several sticks plugged in, Sanctum waits until only
-the one to use is left.
+Ask the person to plug one stick into the machine, now or after setting up
+the home. Once the home is set up, Sanctum offers to add the Zigbee app for
+it. With several sticks plugged in, Sanctum waits until only the one to use
+is left.
 
 ## 5. Build the Mac app
 
@@ -156,10 +157,15 @@ The person does this in the app. Tell them what to expect:
 1. Open Sanctum. When macOS asks whether Sanctum may find devices on the
    local network, allow it: that is how the app finds the home.
 2. Under **Choose your home**, choose **New home**.
-3. Enter a name, a colour, a username and a password, and choose **Set
+3. Enter their name, a colour, a username and a password, and choose **Set
    up**.
-4. The dashboard opens on **Set up your home**: set where the home is, add
-   rooms, then **Add devices** and switch a new light on or reset it as its
+4. Save the recovery code Sanctum shows, in a password manager or on paper
+   with **Print**. It lets them choose a new password if they forget theirs.
+   Then choose **Continue**.
+5. The dashboard opens on **Set up your home**: set where the home is and add
+   rooms. When Sanctum offers to add the app for the stick, choose **Add
+   Zigbee**. Once Zigbee runs, choose **Add devices**, then **Start** on the
+   **Zigbee** card, and switch a new light on or reset it as its
    instructions say.
 
 Remind them to set the home up soon after installing. Until someone has,
