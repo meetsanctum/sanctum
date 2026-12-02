@@ -26,6 +26,7 @@ import {
   moods,
   places,
   plug,
+  plugOn,
   relax,
   sensor,
   spots,
@@ -591,22 +592,6 @@ describe("the sidebar's categories", () => {
     [...container.querySelectorAll("nav button")]
       .slice(0, 3)
       .map((each) => each.textContent);
-  const plugOn = (on: boolean): DeviceInfo => ({
-    ...plug,
-    capabilities: [
-      {
-        id: "power",
-        kind: "switch",
-        features: {},
-        state: { on },
-        observed: { on },
-        desired: null,
-        sync: "synced",
-        setBy: null,
-        changedAt: null,
-      },
-    ],
-  });
 
   it("say nothing at rest: lights and switches off, every contact sensor closed", async () => {
     devices = [
@@ -634,6 +619,19 @@ describe("the sidebar's categories", () => {
     devices = [hallLight, contactSensor("front", "Front door", "office", null)];
     await show("category", "lights");
     expect(categories().slice(0, 2)).toEqual(["Lights", "SecurityNo readings"]);
+
+    devices = [
+      ...devices,
+      { ...lamp, availability: "offline" },
+      contactSensor("back", "Back door", "hall", false),
+    ];
+    await show("category", "lights");
+    const labels = [...container.querySelectorAll("nav button")].map((each) =>
+      each.getAttribute("aria-label"),
+    );
+    expect(labels).toEqual(
+      expect.arrayContaining(["Lights, 1 offline", "Security, 1 closed"]),
+    );
   });
 });
 

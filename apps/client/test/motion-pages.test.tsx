@@ -679,6 +679,14 @@ describe("the home's status", () => {
     );
   });
 
+  it("shows motion in the sidebar when the only active sensor has no room", async () => {
+    devices = [motionSensor("loose", null, { motion: true, minutesAgo: 1 })];
+    await show("status");
+    expect(
+      container.querySelector('nav button[aria-label="Presence, Motion now"]'),
+    ).not.toBeNull();
+  });
+
   it("says Quiet, or No readings while no motion sensor answers", async () => {
     devices = [motionSensor("hall", "hall", { motion: false, minutesAgo: 2 })];
     await show("status");
@@ -699,6 +707,9 @@ describe("the home's status", () => {
       "hall motion sensorOffline",
       "PresenceNo readings",
     ]);
+    expect(
+      container.querySelector('nav button[aria-label="Presence, No readings"]'),
+    ).not.toBeNull();
   });
 
   it("never ranges the light level across the home", async () => {

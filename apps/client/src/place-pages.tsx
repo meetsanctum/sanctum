@@ -33,7 +33,6 @@ import {
   measureNames,
   noRoomName,
   noRoomSection,
-  onMeta,
   readingsOf,
   sectionsByRoom,
   sectionsOfRoom,
@@ -41,6 +40,7 @@ import {
   sensorReadings,
   switchesSummary,
   tilesIn,
+  type DeviceTile,
   type Reading,
 } from "./device-tiles";
 import { useAppsUpdating } from "./apps-updating";
@@ -356,18 +356,15 @@ export function HomeStatus(props: {
 }
 
 /**
- * What a category's status tile on Home says, which its item in the sidebar
- * says too: how many lights or switches are on, the temperatures (never the
- * light level), where there is motion, or how many contact sensors are
- * open, with its words for a screen reader. Buttons have nothing to say.
- * The sidebar names one room with motion at most, so its words fit and
- * change less as people move about, and says nothing of a category at
- * rest: no lights or switches on, no motion, nothing playing, every contact
- * sensor closed. Its words then mark only what is going on or wrong.
+ * Status for Home's category tiles and the sidebar, with words for a screen
+ * reader. The sidebar leaves out idle statuses such as "All off" and
+ * "Quiet", but keeps hints such as "Offline" and "No readings". It names
+ * at most one room with motion so its words fit and change less as people
+ * move about. Buttons have nothing to say.
  */
 function categoryStatus(
   id: DeviceCategory,
-  own: readonly Tile[],
+  own: readonly DeviceTile[],
   devices: Devices,
   where: "home" | "sidebar" = "home",
 ): { value: string; spoken: string } | undefined {
@@ -379,9 +376,10 @@ function categoryStatus(
   if (appWord) return said(appWord);
   switch (id) {
     case "lights": {
-      const { on, value } = lightsStatus(own);
-      const allOff = on === 0 && own.every((tile) => !tile.disabled);
-      return allOff ? atRest?.(value) : said(value);
+      const { on, offline, value } = lightsStatus(own);
+      if (on > 0 || offline > 0) return said(value);
+      if (own.some((tile) => tile.powerUnknown)) return said("Unknown");
+      return atRest?.(value);
     }
     case "environment": {
       const [reading] = readingsOf(
@@ -408,13 +406,19 @@ function categoryStatus(
         contacts.open === 0 && contacts.unknown === 0 && contacts.closed > 0;
       return allClosed ? atRest?.(value) : said(value);
     }
-    case "switches": {
-      const value = onMeta(own);
-      return own.some((tile) => tile.on) ? said(value) : atRest?.(value);
-    }
+    case "switches":
     case "media": {
-      const playing = own.filter((tile) => tile.media?.playing).length;
-      return playing > 0 ? said(`${playing} playing`) : atRest?.("Not playing");
+      const media = id === "media";
+      const active = own.filter((tile) =>
+        media ? tile.media?.playing : tile.on,
+      ).length;
+      if (active > 0) return said(`${active} ${media ? "playing" : "on"}`);
+      if (where === "home") return said(media ? "Not playing" : "Off");
+      const offline = own.filter((tile) => tile.disabled).length;
+      if (offline > 0) {
+        return said(offline === own.length ? "Offline" : `${offline} offline`);
+      }
+      return undefined;
     }
     case "buttons":
       return undefined;
@@ -717,11 +721,11 @@ function CategorySections(props: {
   );
 }
 
-// The places in the sidebar, after the dashboards: the categories the home
-// has devices for, each saying what its status tile on Home says, then the
-// rooms (sidebar-rooms.tsx), each group under its heading. While any device
-// is in no room, No room comes last among the rooms, the only one in a home
-// that has none yet.
+// The places in the sidebar, after the dashboards: first the categories the
+// home has devices for, with their status when there is something to report.
+// Then the rooms (sidebar-rooms.tsx), each group under its heading. While
+// any device is in no room, No room comes last among the rooms, the only
+// one in a home that has none yet.
 export function SidebarPlaces(props: {
   devices: Devices;
   /** The place on show, if any. */
