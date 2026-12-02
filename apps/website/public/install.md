@@ -164,8 +164,8 @@ The person does this in the app. Tell them what to expect:
    Then choose **Continue**.
 5. The dashboard opens on **Set up your home**: set where the home is and add
    rooms. When Sanctum offers to add the app for the stick, choose **Add**.
-   Once Zigbee runs, go back to Home, choose **Add devices**, then **Start** on the
-   **Zigbee** card, and switch a new light on or reset it as its
+   Once Zigbee runs, go back to Home, choose **Add devices**, then **Start**
+   on the **Zigbee** card, and switch a new light on or reset it as its
    instructions say.
 
 Remind them to set the home up soon after installing. Until someone has,
