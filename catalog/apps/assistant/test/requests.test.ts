@@ -624,6 +624,12 @@ describe("the Assistant's requests", () => {
     ]);
   });
 
+  it("uses the generic reply when it hears only an ellipsis", async () => {
+    expect((await ask("…")).replies).toEqual([
+      { text: "I can't help with that yet." },
+    ]);
+  });
+
   it("says back what it heard in German", async () => {
     expect(
       (await ask("wie wird das Wetter morgen", { language: "de" })).replies,
