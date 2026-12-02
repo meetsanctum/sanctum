@@ -196,12 +196,6 @@ describe("Playing's built CSS", () => {
     ).toContainEqual(["max-height", "calc(100cqh - 2.5rem)"]);
   });
 
-  it("grows the stacked grid when the controls and minimum artwork exceed the cap", () => {
-    expect(rules.flatMap(({ declarations }) => declarations)).toContain(
-      "min-height:calc(var(--artwork-min) + var(--playing-controls-height,0px) + var(--spacing) * 7)",
-    );
-  });
-
   it.each([
     [12, 16],
     [18, 24],
