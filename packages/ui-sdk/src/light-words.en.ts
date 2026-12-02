@@ -1,6 +1,8 @@
 import type { LightColourName } from "@meetsanctum/app-sdk";
 import { number } from "@meetsanctum/app-sdk/words";
 
+import { percent as formatPercent } from "./percent";
+
 // What a light's tile, controls and picker say in English. A name in them
 // is the device's, as the household has it.
 
@@ -11,7 +13,7 @@ export const en = {
   turnOn: "Turn on",
   turnOff: "Turn off",
   /** A level as its slider and tile say it: 40%. */
-  level: (percent: number) => number("en", percent / 100, { style: "percent" }),
+  level: (percent: number) => formatPercent("en", percent),
   /** A colour temperature: 2,700 K. */
   kelvin: (kelvin: number) => `${number("en", kelvin)} K`,
   // The controls' pages.
@@ -39,8 +41,7 @@ export const en = {
     Magenta: "Magenta",
   } satisfies Record<LightColourName, string>,
   shades: "Shades",
-  saturation: (percent: number) =>
-    `${number("en", percent / 100, { style: "percent" })} saturation`,
+  saturation: (percent: number) => `${formatPercent("en", percent)} saturation`,
   backToColours: "Back to colours",
   doneWithShades: "Done with shades",
   colourWheel: "Colour wheel",

@@ -44,7 +44,7 @@ export function updatedWords(
   timeZone: string,
   now: Date,
 ) {
-  const there = clock.withTimeZone(timeZone);
+  const there = clock.inLanguage("en").withTimeZone(timeZone);
   const at = Date.parse(updatedAt);
   const time = there.timeText(at);
   return there.date(at) === there.date(now)

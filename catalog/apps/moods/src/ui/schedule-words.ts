@@ -70,7 +70,7 @@ export function whenWords(clock: HomeClock, at: Date, now: Date) {
   // The day before's own date: a day can be 23 or 25 hours long.
   const yesterday = clock.date(clock.startOfDay(now.getTime(), 1));
   if (date === yesterday) return `at ${time} yesterday`;
-  return `on ${clock.longDayText(at)}`;
+  return `on ${clock.inLanguage("en").longDayText(at)}`;
 }
 
 /**

@@ -24,7 +24,7 @@ export function WeekNames(props: {
   dayName?: (start: number) => string;
 }) {
   const clock = useHomeClock();
-  const { words } = useWords(chartWords);
+  const { language, words } = useWords(chartWords);
   const { days, plot, slot, dayName = clock.weekdayText } = props;
   const today = clock.startOfDay(props.now);
   return (
@@ -36,6 +36,15 @@ export function WeekNames(props: {
       {days.map((day, index) => (
         <span
           key={day.start}
+          lang={
+            day.start === today
+              ? props.today == null
+                ? language
+                : undefined
+              : props.dayName == null
+                ? clock.language
+                : undefined
+          }
           style={{ left: Math.round(slot * (index + 0.5)) }}
           className={`absolute top-0 -translate-x-1/2 text-[13px] leading-[18px] ${props.labelClass}`}
         >

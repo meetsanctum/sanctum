@@ -42,7 +42,7 @@ export function LightControls(props: {
   onPageChange?: (id: string) => void;
 }) {
   const { name, features, state, failures } = props;
-  const { words } = useWords(lightWords);
+  const { language, words } = useWords(lightWords);
   const disabled = props.disabled ?? false;
   const box = useRef<HTMLDivElement>(null);
   const seen = useRef(failures ?? 0);
@@ -57,6 +57,7 @@ export function LightControls(props: {
     pages.push({
       id: "colour",
       label: features.color ? words.colour : words.white,
+      labelLang: language,
       icon: features.color ? Palette : Thermometer,
       content: (
         <LightPicker
@@ -75,6 +76,7 @@ export function LightControls(props: {
     pages.push({
       id: "brightness",
       label: words.brightness,
+      labelLang: language,
       icon: Sun,
       content: (
         <BrightnessSlider
@@ -91,6 +93,7 @@ export function LightControls(props: {
     pages.push({
       id: "power",
       label: words.power,
+      labelLang: language,
       icon: Power,
       content: (
         <PowerButton
@@ -127,7 +130,7 @@ export function PowerButton(props: {
   onToggle: () => void;
 }) {
   const on = props.on && !props.disabled;
-  const { words } = useWords(lightWords);
+  const { language, words } = useWords(lightWords);
   return (
     <div className="flex flex-col items-center gap-4">
       <button
@@ -140,7 +143,10 @@ export function PowerButton(props: {
       >
         <Power aria-hidden="true" className="size-11" strokeWidth={1.6} />
       </button>
-      <span className="text-[13px] leading-[18px] font-medium text-(--silver)">
+      <span
+        lang={language}
+        className="text-[13px] leading-[18px] font-medium text-(--silver)"
+      >
         {props.disabled ? words.offline : on ? words.on : words.off}
       </span>
     </div>
@@ -162,7 +168,7 @@ export function BrightnessSlider(props: {
   const { state } = props;
   const disabled = props.disabled ?? false;
   const level = state.on && !disabled ? (state.brightness ?? 100) : 0;
-  const { words } = useWords(lightWords);
+  const { language, words } = useWords(lightWords);
   const said = (shown: number) => (shown > 0 ? words.level(shown) : words.off);
   return (
     <LevelSlider
@@ -176,7 +182,7 @@ export function BrightnessSlider(props: {
       frame={(slider, shown) => {
         const Icon = shown >= 34 ? Sun : SunDim;
         return (
-          <div className="flex flex-col items-center gap-4">
+          <div lang={language} className="flex flex-col items-center gap-4">
             <Icon aria-hidden="true" className="size-7 text-white/65" />
             {slider}
             <span className="text-[13px] leading-[18px] font-medium text-(--silver)">

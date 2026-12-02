@@ -2,7 +2,7 @@ import { Fragment, memo, useMemo } from "react";
 
 import { TimeTicks } from "./axis";
 import { SpokenPin, useCursor } from "./cursor";
-import { ChartFoot, plotClass, Readout, useWidth } from "./frame";
+import { ChartFoot, chartText, plotClass, Readout, useWidth } from "./frame";
 import { useHomeClock } from "../home-clock";
 import { useWords } from "../language";
 import { chartWords } from "./words";
@@ -130,15 +130,10 @@ export function DayStripChart<Span extends StripSpan>(
   props: DayStripChartProps<Span>,
 ) {
   const clock = useHomeClock();
-  const { words } = useWords(chartWords);
-  const {
-    spans,
-    from,
-    to,
-    levels = false,
-    text = (span: Span | undefined) => markText(words, span),
-    time = clock.timeText,
-  } = props;
+  const { language, words } = useWords(chartWords);
+  const { spans, from, to, levels = false, time = clock.timeText } = props;
+  const text = (span: Span | undefined) =>
+    props.text ? props.text(span) : chartText(markText(words, span), language);
   const { box, width } = useWidth(props.width);
   const plot = Math.max(0, width - (levels ? gutter : 0));
   const quarterMs = (to - from) / quarters;
@@ -179,6 +174,7 @@ export function DayStripChart<Span extends StripSpan>(
       <div
         tabIndex={0}
         role="group"
+        lang={props.label == null ? language : undefined}
         aria-label={
           props.label ??
           (levels ? words.brightnessOverDay : words.onAndOffOverDay)
@@ -229,6 +225,7 @@ export function DayStripChart<Span extends StripSpan>(
       {levels && (
         <span
           aria-hidden="true"
+          lang={props.full == null ? language : undefined}
           className="absolute top-0 right-0 -translate-y-1/2 text-[13px] leading-[18px] text-(--pewter) tabular-nums"
         >
           {props.full ?? words.level(100)}
@@ -244,16 +241,21 @@ export function DayStripChart<Span extends StripSpan>(
       <SpokenPin
         pin={cursor.pin}
         text={
-          cursor.pin === null
-            ? ""
-            : `${time(cursor.pin)}: ${text(spanAt(cursor.pin))}`
+          cursor.pin === null ? (
+            ""
+          ) : (
+            <>
+              {time(cursor.pin)}: {text(spanAt(cursor.pin))}
+            </>
+          )
         }
       />
       <ul className="sr-only">
         {spans.map((span) => (
           // One text each, not one for every part of it.
           <li key={span.from}>
-            {words.span(time(span.from), time(span.to), text(span))}
+            {time(span.from)} <span lang={language}>{words.to}</span>{" "}
+            {time(span.to)}: {text(span)}
           </li>
         ))}
       </ul>

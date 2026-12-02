@@ -6,8 +6,14 @@ import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DayStripChart, WeekRangeChart, type WeekRange } from "../src/charts";
+import {
+  DayBandChart,
+  DayStripChart,
+  WeekRangeChart,
+  type WeekRange,
+} from "../src/charts";
 import { chartWords } from "../src/charts/words";
+import { DeviceTile } from "../src/device-tile";
 import { HomeTimeZoneProvider } from "../src/home-clock";
 import { LanguageProvider } from "../src/language";
 import { LightControls } from "../src/light-controls";
@@ -40,6 +46,10 @@ describe("ui-sdk's words in German", () => {
 describe("a remote's presses in German", () => {
   it("names presses and buttons in the language asked for", () => {
     expect(pressLabel("double", "de")).toBe("Zweimal drücken");
+    expect(pressLabel("double_press", "de")).toBe("Zweimal drücken");
+    expect(pressLabel("button_1_long_press", "de")).toBe(
+      "Taste 1, lange drücken",
+    );
     expect(pressLabel("hold", "de")).toBe("Gedrückt halten");
     expect(buttonLabel("on", "de")).toBe("Ein-Taste");
     expect(buttonLabel("2", "de")).toBe("Taste 2");
@@ -49,13 +59,17 @@ describe("a remote's presses in German", () => {
       "Ein-Taste",
       "Aus-Taste",
     ]);
-    expect(pressTitle("on_hold", groups, "de")).toBe(
-      "Ein-Taste, gedrückt halten",
-    );
+    expect(groups.map(({ presses }) => presses[0]?.label)).toEqual([
+      "Drücken",
+      "Drücken",
+    ]);
+    expect(pressTitle("on_press", groups)).toBe("Ein-Taste, drücken");
+    expect(pressTitle("on_hold", groups)).toBe("Ein-Taste, gedrückt halten");
   });
 
   it("stays English when no language is given", () => {
     expect(pressLabel("double")).toBe("Double press");
+    expect(pressLabel("button_1_long_press")).toBe("1 long press");
     expect(buttonLabel("on")).toBe("On button");
   });
 });
@@ -126,11 +140,16 @@ describe("components on a German screen", () => {
     [...container.querySelectorAll("[aria-label]")].map((each) =>
       each.getAttribute("aria-label"),
     );
+  const button = (label: string) =>
+    container.querySelector<HTMLButtonElement>(
+      `button[aria-label="${label}"]`,
+    )!;
+  const click = (label: string) => act(async () => button(label).click());
 
   it("label a light's controls in German", async () => {
     const features: LightFeatures = {
       brightness: true,
-      colorTemperature: { min: 153, max: 500 },
+      colorTemperature: { min: 250, max: 454 },
       color: true,
     };
     const state: LightState = {
@@ -138,7 +157,7 @@ describe("components on a German screen", () => {
       brightness: 60,
       colorMode: "color",
       hue: 28,
-      saturation: 65,
+      saturation: 62.5,
       colorTemperature: 370,
     };
     await render(
@@ -154,6 +173,71 @@ describe("components on a German screen", () => {
     );
     expect(container.textContent).toContain("Farbe");
     expect(container.textContent).toContain("Weiß");
+    expect(button("Ausschalten").closest("[lang]")?.getAttribute("lang")).toBe(
+      "de",
+    );
+    expect(
+      container
+        .querySelector('[aria-label="Helligkeit von Lampe"]')
+        ?.closest("[lang]")
+        ?.getAttribute("lang"),
+    ).toBe("de");
+
+    await click("Abstufungen");
+    await click("Farbrad");
+    expect(
+      container
+        .querySelector('[aria-label="Sättigung von Lampe"]')
+        ?.getAttribute("aria-valuetext"),
+    ).toBe("62,5\u00a0%");
+    const whiteMode = [...container.querySelectorAll("button")].find(
+      (each) => each.textContent === "Weiß",
+    );
+    await act(async () => whiteMode!.click());
+    expect(button("4.000 K")).not.toBeNull();
+  });
+
+  it("announces a light tile's dimming in German", async () => {
+    const onDim = vi.fn();
+    await render(
+      <DeviceTile
+        tile={{
+          key: "lamp/light",
+          deviceId: "lamp",
+          capabilityId: "light",
+          kind: "light",
+          roomId: null,
+          name: "Lampe",
+          status: "40%",
+          on: true,
+          look: "lit",
+          dims: true,
+          brightness: 40,
+          disabled: false,
+        }}
+        onToggle={() => {}}
+        onDim={onDim}
+      />,
+    );
+    const slider = container.querySelector<HTMLInputElement>(
+      'input[type="range"]',
+    )!;
+    expect(slider.getAttribute("aria-label")).toBe("Helligkeit von Lampe");
+    expect(slider.lang).toBe("de");
+    const setValue = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )!.set!;
+    await act(async () => {
+      setValue.call(slider, "0");
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(onDim).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Lampe" }),
+      0,
+    );
+    expect(slider.getAttribute("aria-valuetext")).toBe("Aus");
+    expect(container.textContent).toContain("Aus");
   });
 
   it("say a chart's days, gaps and states in German", async () => {
@@ -191,7 +275,7 @@ describe("components on a German screen", () => {
           {
             from: now - 2 * hour,
             to: now,
-            mark: { level: 100, colour: "#fff" },
+            mark: { level: 0.4, colour: "#fff" },
           },
         ]}
         from={from}
@@ -202,6 +286,37 @@ describe("components on a German screen", () => {
     expect(group().getAttribute("aria-label")).toBe(
       "Helligkeit in den letzten 24 Stunden",
     );
-    expect(listed().at(-1)).toBe("13:30 bis 15:30: 100\u00a0%");
+    expect(group().lang).toBe("de");
+    expect(listed().at(-1)).toBe("13:30 bis 15:30: 0,4\u00a0%");
+    const lastItem = container.querySelector("ul.sr-only > li:last-child");
+    expect(lastItem?.querySelector("[lang=de]:last-child")?.textContent).toBe(
+      "0,4\u00a0%",
+    );
+    await act(async () => group().focus());
+    const announcement = container.querySelector('[role="status"]');
+    expect(announcement?.querySelector("[lang=de]")?.textContent).toBe(
+      "0,4\u00a0%",
+    );
+  });
+
+  it("shows the German end of an ongoing day-band span", async () => {
+    const from = now - 10 * hour;
+    await render(
+      <DayBandChart
+        spans={[{ from, to: now, level: "on" }]}
+        from={from}
+        to={now}
+        label="Motion history"
+        text={() => "Motion"}
+      />,
+    );
+    await act(async () => group().focus());
+    expect(group().querySelector(".pointer-events-none")?.textContent).toBe(
+      "Motion05:30–jetzt",
+    );
+    expect(group().getAttribute("lang")).toBeNull();
+    const announcement = container.querySelector('[role="status"]');
+    expect(announcement?.textContent).toBe("05:30–jetzt: Motion");
+    expect(announcement?.querySelector("[lang=de]")?.textContent).toBe("jetzt");
   });
 });

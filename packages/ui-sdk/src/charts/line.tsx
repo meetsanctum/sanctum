@@ -4,7 +4,7 @@ import { memo, useId, useMemo } from "react";
 import { TimeTicks } from "./axis";
 import { SpokenPin, useCursor } from "./cursor";
 import { DaysLineChart, type DaysLineChartProps } from "./days-line";
-import { plotClass, Readout, useWidth } from "./frame";
+import { chartText, plotClass, Readout, useWidth } from "./frame";
 import { LineGridLabels, LineGridMarks } from "./line-grid";
 import { scaleOf, yOn, type ChartScale } from "./scale";
 import { useHomeClock } from "../home-clock";
@@ -185,7 +185,7 @@ export function LineChart(props: LineChartInput) {
 // A day as a line, with its gridlines, hours and a cursor.
 function DayLineChart(props: LineChartProps) {
   const clock = useHomeClock();
-  const { words } = useWords(chartWords);
+  const { language, words } = useWords(chartWords);
   const { runs, now, format, height, time = clock.timeText } = props;
   const page = props.tone === "page";
   const { box, width } = useWidth(props.width);
@@ -253,10 +253,12 @@ function DayLineChart(props: LineChartProps) {
   const pointed = readingAt(cursor.shown);
   // What a reading or a time is, in the readout and to a screen reader.
   const valueOf = (reading: LinePoint | undefined) =>
-    reading ? format.text(reading.value) : (props.unknown ?? words.notKnown);
+    reading
+      ? format.text(reading.value)
+      : (props.unknown ?? chartText(words.notKnown, language));
   const aboutOf = (reading: LinePoint | undefined, at: number) =>
     reading?.at === now
-      ? (props.nowText ?? words.now)
+      ? (props.nowText ?? chartText(words.now, language))
       : time(reading?.at ?? at);
   const pinnedAt =
     cursor.pin === null ? null : cursor.pin === atNow ? now : cursor.pin;
@@ -268,6 +270,7 @@ function DayLineChart(props: LineChartProps) {
       <div
         tabIndex={0}
         role="group"
+        lang={props.label == null ? language : undefined}
         aria-label={props.label ?? words.overDay(props.name)}
         className={plotClass}
         style={{ width: plot, height }}
@@ -337,9 +340,13 @@ function DayLineChart(props: LineChartProps) {
       <SpokenPin
         pin={cursor.pin}
         text={
-          pinnedAt === null
-            ? ""
-            : `${aboutOf(pinned, pinnedAt)}: ${valueOf(pinned)}`
+          pinnedAt === null ? (
+            ""
+          ) : (
+            <>
+              {aboutOf(pinned, pinnedAt)}: {valueOf(pinned)}
+            </>
+          )
         }
       />
       <ul className="sr-only">

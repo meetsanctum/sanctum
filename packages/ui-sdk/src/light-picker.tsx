@@ -98,7 +98,7 @@ export function LightPicker(props: {
   onCommand: (command: LightCommand) => void;
 }) {
   const { name, features, state, onCommand } = props;
-  const { words } = useWords(lightWords);
+  const { language, words } = useWords(lightWords);
   const disabled = props.disabled ?? false;
   const range = features.colorTemperature;
   const canColour = features.color;
@@ -305,7 +305,7 @@ export function LightPicker(props: {
   // A wheel's Back and Done reach 44 px above the picker, so it keeps that
   // room above itself whatever it shows.
   return (
-    <div className="flex flex-col items-center gap-11 pt-11">
+    <div lang={language} className="flex flex-col items-center gap-11 pt-11">
       <div
         ref={picker}
         style={

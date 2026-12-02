@@ -19,7 +19,7 @@ export function TimeTicks(props: {
   nowText?: string;
 }) {
   const clock = useHomeClock();
-  const { words } = useWords(chartWords);
+  const { language, words } = useWords(chartWords);
   const { from, to, plot, time = clock.hourText } = props;
   // On whole pixels by default, so the labels are sharp at 1×.
   const x = (at: number) => {
@@ -47,7 +47,10 @@ export function TimeTicks(props: {
         </span>
       ))}
       {props.withNow && (
-        <span className="absolute top-0 right-0">
+        <span
+          lang={props.nowText == null ? language : undefined}
+          className="absolute top-0 right-0"
+        >
           {props.nowText ?? words.now}
         </span>
       )}

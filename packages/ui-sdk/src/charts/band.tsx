@@ -168,15 +168,19 @@ export function DayBandChart<Span extends BandSpan>(
   props: DayBandChartProps<Span>,
 ) {
   const clock = useHomeClock();
-  const { words } = useWords(chartWords);
+  const { language, words } = useWords(chartWords);
   const { spans, from, to, text, time = clock.timeText } = props;
   const page = props.tone === "page";
   const about =
     props.about ??
     ((span: Span) =>
-      span.to >= to
-        ? words.untilNow(time(span.from))
-        : `${time(span.from)}–${time(span.to)}`);
+      span.to >= to ? (
+        <>
+          {time(span.from)}–<span lang={language}>{words.untilNow}</span>
+        </>
+      ) : (
+        `${time(span.from)}–${time(span.to)}`
+      ));
   const { box, width: plot } = useWidth(props.width);
   const x = (at: number) => ((at - from) / (to - from)) * plot;
   // The span at a time: under a pointer, an on span under it or within a
@@ -285,12 +289,21 @@ export function DayBandChart<Span extends BandSpan>(
       />
       <SpokenPin
         pin={cursor.pin}
-        text={pinned ? `${about(pinned)}: ${text(pinned)}` : ""}
+        text={
+          pinned ? (
+            <>
+              {about(pinned)}: {text(pinned)}
+            </>
+          ) : (
+            ""
+          )
+        }
       />
       <ul className="sr-only">
         {spans.map((span) => (
           <li key={span.from}>
-            {words.span(time(span.from), time(span.to), text(span))}
+            {time(span.from)} <span lang={language}>{words.to}</span>{" "}
+            {time(span.to)}: {text(span)}
           </li>
         ))}
       </ul>

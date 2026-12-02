@@ -349,8 +349,6 @@ function Framed(props: {
       return fail({
         type: "failed",
         reason: "files",
-        // For the log, as an error's message is: the shell words a failure
-        // by its reason.
         message: `page not found: ${shown.page}`,
       });
     }

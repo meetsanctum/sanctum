@@ -4,6 +4,7 @@
 
 export const en = {
   presses: {
+    press: { label: "Press", phrase: "press" },
     single: { label: "Single press", phrase: "single press" },
     double: { label: "Double press", phrase: "double press" },
     triple: { label: "Triple press", phrase: "triple press" },

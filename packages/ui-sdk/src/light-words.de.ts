@@ -1,6 +1,7 @@
 import { number, type Words } from "@meetsanctum/app-sdk/words";
 
 import type { en } from "./light-words.en";
+import { percent as formatPercent } from "./percent";
 
 // What a light's tile, controls and picker say in German.
 
@@ -10,7 +11,7 @@ export const de: Words<typeof en> = {
   offline: "Offline",
   turnOn: "Einschalten",
   turnOff: "Ausschalten",
-  level: (percent) => number("de", percent / 100, { style: "percent" }),
+  level: (percent) => formatPercent("de", percent),
   kelvin: (kelvin) => `${number("de", kelvin)} K`,
   colour: "Farbe",
   white: "Weiß",
@@ -33,8 +34,7 @@ export const de: Words<typeof en> = {
     Magenta: "Magenta",
   },
   shades: "Abstufungen",
-  saturation: (percent) =>
-    `${number("de", percent / 100, { style: "percent" })} Sättigung`,
+  saturation: (percent) => `${formatPercent("de", percent)} Sättigung`,
   backToColours: "Zurück zu den Farben",
   doneWithShades: "Fertig mit den Abstufungen",
   colourWheel: "Farbrad",

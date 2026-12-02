@@ -1,7 +1,7 @@
-import { memo, useCallback, useMemo } from "react";
+import { Fragment, memo, useCallback, useMemo } from "react";
 
 import { SpokenPin, useCursor } from "./cursor";
-import { plotClass, Readout, RowsReadout, useWidth } from "./frame";
+import { chartText, plotClass, Readout, RowsReadout, useWidth } from "./frame";
 import type { ChartFormat } from "./line";
 import { LineGridLabels, LineGridMarks } from "./line-grid";
 import { scaleOf, yOn, type ChartScale } from "./scale";
@@ -123,16 +123,17 @@ const DaysMarks = memo(function DaysMarks(props: {
 /** Days as lines, a point a day, with their gridlines, three days named under them and a cursor. */
 export function DaysLineChart(props: DaysLineChartProps) {
   const clock = useHomeClock();
-  const { words } = useWords(chartWords);
+  const { language, words } = useWords(chartWords);
   const {
     days,
     series: supplied,
     format,
     height,
     date = clock.dateText,
-    today = words.today,
-    unknown = words.notKnown,
+    today,
+    unknown,
   } = props;
+  const dateLang = props.date == null ? clock.language : undefined;
   const series = useMemo(
     () =>
       supplied.map((line) => ({
@@ -159,8 +160,11 @@ export function DaysLineChart(props: DaysLineChartProps) {
     [days, last, plot],
   );
   const dayText = useCallback(
-    (start: number) => (start === days[last] ? today : date(start)),
-    [date, days, last, today],
+    (start: number) =>
+      start === days[last]
+        ? (today ?? chartText(words.today, language))
+        : chartText(date(start), dateLang),
+    [date, dateLang, days, language, last, today, words.today],
   );
   const cursor = useCursor<number>({
     width: plot,
@@ -198,8 +202,10 @@ export function DaysLineChart(props: DaysLineChartProps) {
   const y = (value: number) => yOn(scale, height, format.shown(value));
   const valueText = useCallback(
     (value: number | null | undefined) =>
-      value === null || value === undefined ? unknown : format.text(value),
-    [format, unknown],
+      value == null
+        ? (unknown ?? chartText(words.notKnown, language))
+        : format.text(value),
+    [format, language, unknown, words.notKnown],
   );
   const rowsOf = (step: number) =>
     series.map((line, index) => ({
@@ -209,14 +215,18 @@ export function DaysLineChart(props: DaysLineChartProps) {
       colour: seriesColour(index),
     }));
   const saidOf = useCallback(
-    (step: number) =>
-      `${dayText(days[step]!)}: ${series
-        .map((line) =>
-          series.length > 1
-            ? `${line.name} ${valueText(line.values[step])}`
-            : valueText(line.values[step]),
-        )
-        .join(", ")}`,
+    (step: number) => (
+      <>
+        {dayText(days[step]!)}:{" "}
+        {series.map((line, index) => (
+          <Fragment key={line.key}>
+            {index > 0 && ", "}
+            {series.length > 1 && `${line.name} `}
+            {valueText(line.values[step])}
+          </Fragment>
+        ))}
+      </>
+    ),
     [days, dayText, series, valueText],
   );
   const spokenDays = useMemo(
@@ -238,6 +248,7 @@ export function DaysLineChart(props: DaysLineChartProps) {
       <div
         tabIndex={0}
         role="group"
+        lang={props.label == null ? language : undefined}
         aria-label={props.label ?? words.eachDay(props.name)}
         className={plotClass}
         style={{ width: plot, height }}

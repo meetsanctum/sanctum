@@ -1,5 +1,5 @@
 {
-  "version": "0.1.60",
+  "version": "0.1.61",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -3206,10 +3206,18 @@
       "    children: ReactNode;",
       "}): import(\"react\").JSX.Element;"
     ],
+    "percent.d.ts": [
+      "import type { Language } from \"@meetsanctum/app-sdk/languages\";",
+      "export declare function percent(language: Language, value: number): string;"
+    ],
     "press-words.d.ts": [
       "export declare const pressWords: {",
       "    en: {",
       "        presses: {",
+      "            press: {",
+      "                label: string;",
+      "                phrase: string;",
+      "            };",
       "            single: {",
       "                label: string;",
       "                phrase: string;",
@@ -3255,6 +3263,10 @@
       "    };",
       "    de: {",
       "        readonly presses: {",
+      "            readonly press: {",
+      "                readonly label: string;",
+      "                readonly phrase: string;",
+      "            };",
       "            readonly single: {",
       "                readonly label: string;",
       "                readonly phrase: string;",
@@ -3308,6 +3320,10 @@
     "press-words.en.d.ts": [
       "export declare const en: {",
       "    presses: {",
+      "        press: {",
+      "            label: string;",
+      "            phrase: string;",
+      "        };",
       "        single: {",
       "            label: string;",
       "            phrase: string;",
@@ -3364,6 +3380,7 @@
       "    presses: {",
       "        action: string;",
       "        label: string;",
+      "        phrase?: string;",
       "    }[];",
       "};",
       "export declare function pressGroups(actions: readonly string[], language?: Language): PressGroup[];",
@@ -3475,6 +3492,7 @@
       "export type SwipePage = {",
       "    id: string;",
       "    label: string;",
+      "    labelLang?: string;",
       "    icon: LucideIcon;",
       "    content: ReactNode;",
       "    muted?: boolean;",

@@ -17,6 +17,7 @@ import { pressWords } from "./press-words";
 // The common actions, by the ids remotes give them.
 type CommonPress = keyof (typeof pressWords)["en"]["presses"];
 const common = new Map<string, CommonPress>([
+  ["press", "press"],
   ["click", "single"],
   ["single", "single"],
   ["double", "double"],
@@ -43,15 +44,21 @@ function worded(language: Language, action: string, form: "label" | "phrase") {
   const words = wordsOf(action.replace(/^button_(\d+)_/, "$1_"));
   const [first = action, second] = words;
   const say = wordsIn(language);
-  if (/^\d+$/.test(first) && second && words.length === 2) {
-    const press = common.get(second);
+  const numbered = /^\d+$/.test(first) && second !== undefined;
+  const id = (numbered ? words.slice(1) : words).join("_");
+  // Keep the English names drivers have used for these compound actions.
+  const bare =
+    language !== "en" && id.endsWith("_press") && pressParts(id).button === null
+      ? id.slice(0, -"_press".length)
+      : id;
+  const press = common.get(bare);
+  if (numbered && (press || words.length === 2)) {
     return say.numbered(
       first,
       press ? say.presses[press].phrase : second.toLowerCase(),
     );
   }
-  const press = common.get(first);
-  if (words.length === 1 && press) return say.presses[press][form];
+  if (press) return say.presses[press][form];
   return form === "label" ? asLabel(words) : words.join(" ").toLowerCase();
 }
 
@@ -91,7 +98,7 @@ export function buttonLabel(button: string, language: Language = "en") {
 /** One of a remote's buttons, by its label, with its presses; none named on a remote with one. */
 export type PressGroup = {
   button: string | null;
-  presses: { action: string; label: string }[];
+  presses: { action: string; label: string; phrase?: string }[];
 };
 
 /**
@@ -123,7 +130,11 @@ export function pressGroups(
       button: buttonLabel(button!, language),
       presses: [],
     };
-    group.presses.push({ action, label: pressLabel(press, language) });
+    group.presses.push({
+      action,
+      label: pressLabel(press, language),
+      phrase: pressPhrase(press, language),
+    });
     groups.set(button!, group);
   }
   return [...groups.values()];
@@ -132,7 +143,8 @@ export function pressGroups(
 /**
  * A press as its own page names it among its remote's: "Up button, hold"
  * where the remote has several buttons, "Double press" where it has one.
- * English unless a language is given.
+ * Uses the group's wording when it has the action, otherwise English
+ * unless a language is given.
  */
 export function pressTitle(
   action: string,
@@ -143,7 +155,7 @@ export function pressTitle(
     const press = group.presses.find((each) => each.action === action);
     if (press) {
       return group.button
-        ? `${group.button}, ${pressPhrase(pressParts(action).press, language)}`
+        ? `${group.button}, ${press.phrase ?? press.label.toLowerCase()}`
         : press.label;
     }
   }

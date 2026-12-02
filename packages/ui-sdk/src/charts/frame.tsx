@@ -1,6 +1,11 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 // What every chart is drawn in: its width and the readout over it.
+
+/** Marks the chart's own words without changing the language of the page's. */
+export function chartText(text: string, language: string | undefined) {
+  return language ? <span lang={language}>{text}</span> : text;
+}
 
 /**
  * The width a chart has, in whole pixels, so its marks sit on them at 1×:
@@ -28,8 +33,8 @@ export function useWidth<Box extends HTMLElement = HTMLDivElement>(
 export function Readout(props: {
   x: number;
   width: number;
-  value: string;
-  about: string;
+  value: ReactNode;
+  about: ReactNode;
   colour?: string;
   inside?: boolean;
 }) {
@@ -73,8 +78,13 @@ function besideCursor(x: number, width: number) {
 export function RowsReadout(props: {
   x: number;
   width: number;
-  about: string;
-  rows: readonly { key: string; name: string; value: string; colour: string }[];
+  about: ReactNode;
+  rows: readonly {
+    key: string;
+    name: string;
+    value: ReactNode;
+    colour: string;
+  }[];
 }) {
   return (
     <div

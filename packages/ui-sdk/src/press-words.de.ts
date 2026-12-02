@@ -7,6 +7,7 @@ import type { en } from "./press-words.en";
 
 export const de: Words<typeof en> = {
   presses: {
+    press: { label: "Drücken", phrase: "drücken" },
     single: { label: "Einmal drücken", phrase: "einmal drücken" },
     double: { label: "Zweimal drücken", phrase: "zweimal drücken" },
     triple: { label: "Dreimal drücken", phrase: "dreimal drücken" },

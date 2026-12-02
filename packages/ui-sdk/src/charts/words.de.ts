@@ -1,5 +1,6 @@
-import { number, type Words } from "@meetsanctum/app-sdk/words";
+import type { Words } from "@meetsanctum/app-sdk/words";
 
+import { percent as formatPercent } from "../percent";
 import type { en } from "./words.en";
 
 // What Sanctum's charts say of themselves in German.
@@ -10,9 +11,9 @@ export const de: Words<typeof en> = {
   notKnown: "Unbekannt",
   on: "Ein",
   off: "Aus",
-  level: (percent) => number("de", percent / 100, { style: "percent" }),
-  untilNow: (from) => `${from}–jetzt`,
-  span: (from, to, what) => `${from} bis ${to}: ${what}`,
+  level: (percent) => formatPercent("de", percent),
+  untilNow: "jetzt",
+  to: "bis",
   overDay: (name) => `${name} in den letzten 24 Stunden`,
   brightnessOverDay: "Helligkeit in den letzten 24 Stunden",
   onAndOffOverDay: "Ein und aus in den letzten 24 Stunden",

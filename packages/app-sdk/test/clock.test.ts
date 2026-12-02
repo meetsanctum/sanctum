@@ -217,6 +217,14 @@ describe("the home's words", () => {
     expect(zurich24.longDayText(late)).toBe("25 November");
   });
 
+  it("keeps the time zone and 12-hour time when changing language", () => {
+    const late = at("2026-11-24T23:30:00Z");
+    const clock = homeClock({ timeZone: newYork, hourCycle: "12h" });
+    const german = clock.inLanguage("de");
+    expect(german.dateText(late)).toBe("Di., 24. Nov.");
+    expect(german.timeText(late)).toBe("6:30 PM");
+  });
+
   it("write Invalid Date for a time that isn't one, rather than fail", () => {
     const twelve = homeClock({ timeZone: zurich, hourCycle: "12h" });
     const clock = homeClock({ timeZone: zurich });
