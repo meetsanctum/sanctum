@@ -1,7 +1,9 @@
 import appWindow from "@meetsanctum/brand/app-home-window.webp";
 import heroPhoto from "@meetsanctum/brand/photos/living-room-plant.jpg";
 import tourAddDevices from "@meetsanctum/brand/tour-add-devices.webp";
+import tourApps from "@meetsanctum/brand/tour-apps.webp";
 import tourLights from "@meetsanctum/brand/tour-lights.webp";
+import tourMedia from "@meetsanctum/brand/tour-media.webp";
 import tourMoods from "@meetsanctum/brand/tour-moods.webp";
 import tourNaturalLight from "@meetsanctum/brand/tour-natural-light.webp";
 
@@ -22,6 +24,21 @@ const tourStops = [
     alt: `A light's page in the ${productName} Mac app: eight colours in a ring around the light's current one`,
   },
   {
+    id: "media",
+    image: tourMedia,
+    alt: `A TV playing music in the ${productName} Mac app, the page tinted with the colours of the album's cover`,
+  },
+  {
+    id: "apps",
+    image: tourApps,
+    alt: `The apps in a home in the ${productName} Mac app, among them Moods, Natural Light, Weather and Zigbee`,
+  },
+  {
+    id: "add-devices",
+    image: tourAddDevices,
+    alt: `Adding devices in the ${productName} Mac app: devices found on the Wi-Fi, or Zigbee`,
+  },
+  {
     id: "moods",
     image: tourMoods,
     alt: `A room's moods in the ${productName} Mac app, with its schedule over the day`,
@@ -30,11 +47,6 @@ const tourStops = [
     id: "natural-light",
     image: tourNaturalLight,
     alt: `Natural Light in the ${productName} Mac app: today's curve of colour and brightness, and the lights that follow it`,
-  },
-  {
-    id: "add-devices",
-    image: tourAddDevices,
-    alt: `Adding devices in the ${productName} Mac app: devices found on the Wi-Fi, or Zigbee`,
   },
 ] satisfies readonly [Stop, ...Stop[]];
 
