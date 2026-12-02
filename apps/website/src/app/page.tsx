@@ -338,18 +338,23 @@ export default async function Page() {
                 <li>
                   <span className="count">Step 4</span>
                   <h4>Plug in the Zigbee stick</h4>
-                  <p>
-                    Plug one stick into the Pi. Once your home is set up,{" "}
-                    {productName} offers to add Zigbee for it.
-                  </p>
+                  <p>Plug one stick into the Pi.</p>
                 </li>
                 <li>
                   <span className="count">Step 5</span>
                   <h4>Build the Mac app</h4>
                   <p>
                     There's no download of the app, so your Mac builds it. It
-                    needs Git, Node.js 24 and pnpm 10. In a new Terminal window
-                    on the Mac:
+                    needs Git, Node.js 24 and pnpm 10. Run this on the Pi to
+                    find the Git commit your install uses:
+                  </p>
+                  <pre>
+                    <code>{readCoreRevision}</code>
+                  </pre>
+                  <p>
+                    In a new Terminal window on the Mac, replace{" "}
+                    <code>CORE_REVISION</code> with the commit printed on the
+                    Pi:
                   </p>
                   <pre>
                     <code>{buildTheApp}</code>
@@ -364,10 +369,13 @@ export default async function Page() {
                   <h4>Set up your home</h4>
                   <p>
                     Open {productName} and let it find devices on your network
-                    when your Mac asks. Choose New home, and enter your name, a
-                    colour, a username and a password. Save the recovery code it
-                    shows. Then add your rooms, choose Add Zigbee when{" "}
-                    {productName} offers it, and add your first light.
+                    when your Mac asks. Choose New home and follow the prompts
+                    for your username, password, name and colour. Choose Set up.
+                    If a recovery code appears, save it and choose Continue. Add
+                    your rooms. If the Add Zigbee? dialog appears, choose Add,
+                    then return to Home. Once Zigbee is running, choose Add
+                    devices. If there is a Zigbee card, choose Start. Switch on
+                    or reset your first light so it can join.
                   </p>
                 </li>
               </ol>
@@ -377,11 +385,9 @@ export default async function Page() {
             </details>
 
             <div>
-              <h3>Easier ways are on the way</h3>
+              <h3>Project updates</h3>
               <p className="closing">
-                A simpler setup is being worked on.{" "}
-                <a href="#waitlist">Join the waitlist</a> to hear when it's
-                ready.
+                <a href="#waitlist">Join the waitlist</a> for updates.
               </p>
             </div>
           </div>
@@ -431,11 +437,13 @@ function Stars({ count }: { count: string }) {
   );
 }
 
-const buildTheApp = `git clone ${repositoryUrl}.git
-cd sanctum
-git checkout "$(git describe --tags --abbrev=0 origin/main)"
-pnpm install
-pnpm --filter @meetsanctum/desktop package
+const readCoreRevision = `sudo docker inspect sanctum-core --format '{{index .Config.Labels "org.opencontainers.image.revision"}}'`;
+
+const buildTheApp = `git clone ${repositoryUrl}.git &&
+cd sanctum &&
+git checkout --detach CORE_REVISION &&
+pnpm install &&
+pnpm --filter @meetsanctum/desktop package &&
 open apps/desktop/release`;
 
 // How many stars the repository has, asked of GitHub at most once an hour;

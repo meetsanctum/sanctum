@@ -96,22 +96,25 @@ unplug the ones it shouldn't use.
 
 ## 4. Build the Mac app
 
-On the Mac:
+On the host, read the Git commit the running core was built from:
 
 ```sh
-git clone https://github.com/meetsanctum/sanctum.git
-cd sanctum
-git checkout "$(git describe --tags --abbrev=0 origin/main)"
-pnpm install
-pnpm --filter @meetsanctum/desktop package
+sudo docker inspect sanctum-core --format '{{index .Config.Labels "org.opencontainers.image.revision"}}'
+```
+
+On the Mac, replace `CORE_REVISION` with that commit:
+
+```sh
+git clone https://github.com/meetsanctum/sanctum.git &&
+cd sanctum &&
+git checkout --detach CORE_REVISION &&
+pnpm install &&
+pnpm --filter @meetsanctum/desktop package &&
 open apps/desktop/release
 ```
 
-The third line takes the code of the newest release, matching a new install
-on the stable channel. For the edge channel, use the commit described under
-[Updating](/install/updating/) instead. The last opens the folder with the disk
-image, `Sanctum-<version>-arm64.dmg`: open it and drag Sanctum into
-Applications.
+The last line opens the folder with the disk image,
+`Sanctum-<version>-arm64.dmg`: open it and drag Sanctum into Applications.
 
 Built on your own Mac, the app opens without a warning. On a Mac it was
 copied to, macOS holds it back the first time: System Settings → Privacy &
@@ -124,23 +127,26 @@ allow it. That is how the app finds your home.
 
 1. Open Sanctum. Under **Choose your home** it lists **New home**, ready to
    set up. Choose it.
-2. Enter your name, a colour, a username and a password, and choose **Set
-   up**. You are the first person in the home.
-3. Save the recovery code Sanctum shows: copy it into a password manager,
-   or choose **Print** and keep the page with your important papers. If you
-   forget your password, it lets you choose a new one. Choose **Continue**.
+2. Enter your username and password, and your name and colour. If the app
+   asks for the username and password first, choose **Continue** to enter
+   your name and colour. Then choose **Set up**. You are the first person in
+   the home.
+3. If Sanctum shows a recovery code, copy it into a password manager or
+   choose **Print** and keep the page with your important papers. If you
+   forget your password, it lets you choose a new one. Then choose **Continue**.
 4. The dashboard opens on **Set up your home**, three steps in any order:
    - **Set where the home is**, for the weather and for lights that follow
      daylight.
    - **Add your rooms**, so each device is named after the room it is in.
-   - **Add lights, switches and remotes**. When Sanctum offers to add the
-     app for your stick, choose **Add Zigbee**. If Zigbee isn't installed
-     and you don't see the offer,
+   - **Add lights, switches and remotes**. If the **Add Zigbee?** dialog
+     appears, choose **Add**, then return to Home. Zigbee comes installed
+     in Sanctum 0.1.0. If Zigbee isn't installed and you don't see the offer,
      [add Zigbee from Settings](/apps/adding-and-removing/#adding-an-app).
-     When Zigbee is running, go back to Home, choose **Add devices** and
-     choose **Start** on the **Zigbee** card. Switch a new device on or
-     reset it, as its instructions say. New devices can join for about
-     four minutes. Each shows up as it joins, ready to name and put in a room.
+     Once Zigbee is running, choose **Add devices** from Home. If there is a
+     **Zigbee** card, choose **Start**. Switch on or reset a new device as its
+     instructions say.
+     New devices can join for about four minutes. Each shows up as it joins,
+     ready to name and put in a room.
      If the card says **Not set up**, see
      [Zigbee does not start](/install/troubleshooting/#zigbee-does-not-start).
 

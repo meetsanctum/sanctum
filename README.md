@@ -8,8 +8,12 @@ Sanctum runs your lights, sensors and automations on a small computer in your
 home, such as a Raspberry Pi. Everyone in the household uses it from the Mac
 app.
 
-- **No internet needed.** It works without the internet or a cloud account.
-- **Data stays local.** Your devices, automations and data stay at home.
+- **No cloud account needed.** After installation, you can control devices
+  and run automations without the internet.
+- **Local storage.** Sanctum stores device and automation data at home.
+  Weather sends your home's coordinates and time zone to Open-Meteo. If you
+  use a cloud AI model, Sanctum sends the conversation, including any tool
+  results in it, to the provider.
 - **Free & open source.** All of the code is here; [Licences](#licences) has
   the details.
 
@@ -19,6 +23,9 @@ Sanctum is in pre-alpha. [Join the waitlist](https://meetsanctum.com) or
 ![The Sanctum Mac app in dark mode: the Home dashboard with each room's moods and lights](assets/brand/readme-home.jpg)
 
 ## What it does today
+
+These features describe the current source. The installer uses the stable
+release.
 
 **Lights and moods**
 
@@ -35,7 +42,8 @@ Sanctum is in pre-alpha. [Join the waitlist](https://meetsanctum.com) or
 
 - Ask the Assistant to set a room's lights or run a mood, by voice on a smart
   speaker or typed in the app.
-- Speech recognition runs on Sanctum, in English and German.
+- The Assistant recognises speech on Sanctum, and smart speakers use the
+  household's choice of English or German.
 - AI models run on Sanctum itself with Ollama, or come from Anthropic,
   OpenAI or OpenRouter.
 - AI agents such as Claude Code or Codex can control your home, with only
@@ -45,8 +53,9 @@ Sanctum is in pre-alpha. [Join the waitlist](https://meetsanctum.com) or
 
 - Zigbee lights, plugs, switches, remotes and sensors for doors and windows,
   motion, temperature, humidity and light level.
-- ESPHome lights, plugs, buttons, sensors and smart speakers, each encrypted
-  with its own key.
+- ESPHome lights, plugs, buttons, sensors and smart speakers can use
+  individual encryption keys. Speaker microphones require an encrypted
+  connection to stream audio to Sanctum.
 - Apple TVs, with what's playing and a remote.
 - Choose what each button on a remote does; a new remote works from its
   first press.
@@ -77,7 +86,6 @@ Sanctum is in pre-alpha. [Join the waitlist](https://meetsanctum.com) or
 - Invite people with a one-time code; each chooses their own password.
 - A recovery code lets you choose a new password if you forget yours.
 - A Mac the household shares is set up once for everyone.
-- Sanctum in English or German, for the whole home or for each person.
 
 **Looks after itself**
 
@@ -144,18 +152,24 @@ Open [install.md](apps/website/public/install.md) to read it yourself first.
    curl -fsSL https://raw.githubusercontent.com/meetsanctum/sanctum/main/deploy/install.sh | sudo bash
    ```
 
-4. **Plug in the Zigbee stick.** Plug one stick into the Pi. Once your home
-   is set up, Sanctum offers to add Zigbee for it.
+4. **Plug in the Zigbee stick.** Plug one stick into the Pi.
 5. **Build the Mac app.** There's no download of the app, so your Mac builds
-   it. It needs Git, Node.js 24 and pnpm 10. In a new Terminal window on the
-   Mac:
+   it. It needs Git, Node.js 24 and pnpm 10. On the Pi, run this to find the
+   Git commit your install uses:
 
    ```sh
-   git clone https://github.com/meetsanctum/sanctum.git
-   cd sanctum
-   git checkout "$(git describe --tags --abbrev=0 origin/main)"
-   pnpm install
-   pnpm --filter @meetsanctum/desktop package
+   sudo docker inspect sanctum-core --format '{{index .Config.Labels "org.opencontainers.image.revision"}}'
+   ```
+
+   In a new Terminal window on the Mac, replace `CORE_REVISION` with the
+   commit printed on the Pi:
+
+   ```sh
+   git clone https://github.com/meetsanctum/sanctum.git &&
+   cd sanctum &&
+   git checkout --detach CORE_REVISION &&
+   pnpm install &&
+   pnpm --filter @meetsanctum/desktop package &&
    open apps/desktop/release
    ```
 
@@ -163,17 +177,17 @@ Open [install.md](apps/website/public/install.md) to read it yourself first.
    into Applications.
 
 6. **Set up your home.** Open Sanctum and let it find devices on your network
-   when your Mac asks. Choose New home, and enter your name, a colour, a
-   username and a password. Save the recovery code it shows. Then add your
-   rooms, choose Add Zigbee when Sanctum offers it, and add your first light.
+   when your Mac asks. Choose **New home** and follow the prompts for your
+   username, password, name and colour. Choose **Set up**. If a recovery code
+   appears, save it and choose **Continue**. Add your rooms. If the
+   **Add Zigbee?** dialog appears, choose **Add**, then return to Home.
+   Once Zigbee is running, choose **Add devices**. If there is a **Zigbee**
+   card, choose **Start**. Switch on or reset your first light so it can join.
 
 [The full guide](https://docs.meetsanctum.com/install/) has each step in more
 detail, and what to do when one goes wrong.
 
-### Easier ways are on the way
-
-A simpler setup is being worked on. [Join the waitlist](https://meetsanctum.com)
-to hear when it's ready.
+[Join the waitlist](https://meetsanctum.com) for updates.
 
 ## Licences
 
