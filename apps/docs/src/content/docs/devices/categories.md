@@ -20,11 +20,11 @@ of part:
 | Buttons     | `buttons`     | Button parts  | Nothing more                                   |
 
 The sidebar lists categories in this order under Categories, while they
-have at least one part. It shows statuses such as "2 on" or "19.5–21.5°"
-beside the category name. Home still shows idle statuses such as "All off",
-"Quiet", "All closed" and "Not playing" when the sidebar leaves them out.
-The sidebar keeps hints such as "Offline" or "No readings". Buttons always
-shows only its name. Presence names one room with motion or shows a count
+have at least one part. Beside the name it shows the category's status,
+such as "2 on" or "19.5–21.5°", or a problem, such as "Offline" or "No
+readings". A category at rest shows only its name: Home's status tiles say
+"All off", "Quiet", "All closed" or "Not playing", but the sidebar leaves
+them out. Buttons always shows only its name. Presence names one room with motion or shows a count
 such as "2 rooms" when several rooms have motion.
 
 A category's page groups its parts by room. Parts from unassigned devices

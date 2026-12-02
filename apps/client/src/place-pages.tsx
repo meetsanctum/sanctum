@@ -406,23 +406,29 @@ function categoryStatus(
         contacts.open === 0 && contacts.unknown === 0 && contacts.closed > 0;
       return allClosed ? atRest?.(value) : said(value);
     }
-    case "switches":
+    case "switches": {
+      const on = own.filter((tile) => tile.on).length;
+      if (on > 0) return said(`${on} on`);
+      return where === "home" ? said("Off") : offlineStatus(own);
+    }
     case "media": {
-      const media = id === "media";
-      const active = own.filter((tile) =>
-        media ? tile.media?.playing : tile.on,
-      ).length;
-      if (active > 0) return said(`${active} ${media ? "playing" : "on"}`);
-      if (where === "home") return said(media ? "Not playing" : "Off");
-      const offline = own.filter((tile) => tile.disabled).length;
-      if (offline > 0) {
-        return said(offline === own.length ? "Offline" : `${offline} offline`);
-      }
-      return undefined;
+      const playing = own.filter((tile) => tile.media?.playing).length;
+      if (playing > 0) return said(`${playing} playing`);
+      return where === "home" ? said("Not playing") : offlineStatus(own);
     }
     case "buttons":
       return undefined;
   }
+}
+
+// What the sidebar says of switches or players none of which is on or
+// playing: how many don't answer, since an offline one may be either, or
+// nothing while all answer.
+function offlineStatus(tiles: readonly Tile[]) {
+  const offline = tiles.filter((tile) => tile.disabled).length;
+  if (offline === 0) return undefined;
+  const value = offline === tiles.length ? "Offline" : `${offline} offline`;
+  return { value, spoken: value };
 }
 
 export function RoomPage(props: {
