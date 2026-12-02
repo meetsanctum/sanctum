@@ -1,9 +1,10 @@
-import type {
-  AppInfo,
-  PieceInfo,
-  WorkflowInfo,
-  WorkflowNode,
-  WorkflowRunInfo,
+import {
+  workflowProblemText,
+  type AppInfo,
+  type PieceInfo,
+  type WorkflowInfo,
+  type WorkflowNode,
+  type WorkflowRunInfo,
 } from "@meetsanctum/app-sdk";
 import type { PersonInfo } from "@meetsanctum/auth-protocol";
 import {
@@ -24,7 +25,6 @@ import { possessive } from "../frames/use-frame";
 import { pieceOf, problemOf, runProblemOf, type Automations } from "./data";
 import { byHand } from "./list";
 import { MiniAvatar, PieceIcon, Sentence, Status } from "./parts";
-import { problemText } from "./problem-words";
 import { momentWords, runWords } from "./when";
 import { nodeParts, plain, type Names, type Part } from "./words";
 
@@ -223,7 +223,7 @@ export function AutomationPage(props: {
           title="It can't run until it's changed"
           detail={`${
             workflow.problems.length === 1
-              ? `${problemText(workflow.problems[0]!, props.names)}.`
+              ? `${workflowProblemText(workflow.problems[0]!, props.names)}.`
               : `${workflow.problems.length} cards need changing.`
           } ${keptBy ? `Change it in ${keptBy}.` : "Edit it to fix it."}`}
         />
@@ -305,7 +305,7 @@ export function AutomationPage(props: {
                                   aria-hidden="true"
                                   className="size-3.5 shrink-0"
                                 />
-                                {problemText(each, props.names)}
+                                {workflowProblemText(each, props.names)}
                               </span>
                             ))}
                         </span>

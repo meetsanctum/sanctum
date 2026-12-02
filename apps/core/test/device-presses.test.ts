@@ -275,7 +275,7 @@ describe("the press trigger", () => {
         },
         maya,
       );
-      expect(response.json()).toEqual({
+      expect(response.json()).toMatchObject({
         error: "invalid_workflow",
         problems: [{ node: "pressed", field, ...problem }],
       });

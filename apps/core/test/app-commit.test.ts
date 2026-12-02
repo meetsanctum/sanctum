@@ -167,7 +167,7 @@ describe("after a change of version", () => {
         }[]
       ).find((each) => each.id === id)!.problems;
     expect(await problems(keeps.id)).toEqual([]);
-    expect(await problems(loses.id)).toEqual([
+    expect(await problems(loses.id)).toMatchObject([
       {
         node: "t",
         field: "key",

@@ -17,6 +17,7 @@ import {
   contractOf,
   schemaCheck,
 } from "../src/app-host/contract.js";
+import { zodIssues } from "../src/app-host/validation-issues.js";
 import { loadAppPackages } from "./runner-apps.js";
 import { namedInSchema } from "../src/workflows/named.js";
 import { claimed, get, post, testCore } from "./support.js";
@@ -80,16 +81,87 @@ describe("a check against a manifest's schema", () => {
     );
     const result = strict({ minutes: 120, mode: "dim", at: "7", odd: 1 });
 
-    expect(
-      !result.success &&
-        result.issues.map(({ path, issue, limit }) => ({ path, issue, limit })),
-    ).toEqual([
-      { path: ["name"], issue: "required", limit: undefined },
-      { path: ["odd"], issue: "unknown_field", limit: undefined },
-      { path: ["minutes"], issue: "too_big", limit: 90 },
-      { path: ["mode"], issue: "choice", limit: undefined },
-      { path: ["at"], issue: "format", limit: undefined },
-    ]);
+    const issues = result.success
+      ? []
+      : result.issues.map(({ path, issue, limit }) => ({ path, issue, limit }));
+    expect(issues).toHaveLength(5);
+    expect(issues).toEqual(
+      expect.arrayContaining([
+        { path: ["name"], issue: "required", limit: undefined },
+        { path: ["odd"], issue: "unknown_field", limit: undefined },
+        { path: ["minutes"], issue: "too_big", limit: 90 },
+        { path: ["mode"], issue: "choice", limit: undefined },
+        { path: ["at"], issue: "format", limit: undefined },
+      ]),
+    );
+  });
+
+  it("keeps exclusive bounds and the units of length and count limits", () => {
+    const schema = z.object({
+      minimum: z.number().gt(0),
+      maximum: z.number().lt(100),
+      text: z.string().min(2),
+      list: z.array(z.number()).max(1),
+    });
+    const value = { minimum: 0, maximum: 100, text: "a", list: [1, 2] };
+    const json = schemaCheck(z.toJSONSchema(schema, { io: "input" }))(value);
+    const parsed = schema.safeParse(value);
+    for (const issues of [
+      json.success ? [] : json.issues,
+      parsed.success ? [] : zodIssues(parsed.error.issues, value),
+    ]) {
+      expect(issues).toHaveLength(4);
+      expect(issues).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            path: ["minimum"],
+            issue: "too_small",
+            limit: 0,
+            exclusive: true,
+          }),
+          expect.objectContaining({
+            path: ["maximum"],
+            issue: "too_big",
+            limit: 100,
+            exclusive: true,
+          }),
+          expect.objectContaining({
+            path: ["text"],
+            issue: "too_small",
+            limit: 2,
+            unit: "characters",
+          }),
+          expect.objectContaining({
+            path: ["list"],
+            issue: "too_big",
+            limit: 1,
+            unit: "items",
+          }),
+        ]),
+      );
+    }
+  });
+
+  it("reports one unexpected field per object while checking other fields", () => {
+    const schema = z.strictObject({
+      name: z.string(),
+      nested: z.strictObject({}),
+    });
+    const check = schemaCheck(z.toJSONSchema(schema, { io: "input" }));
+    const result = check({ first: 1, second: 2, nested: { one: 1, two: 2 } });
+
+    const issues = result.success ? [] : result.issues;
+    expect(issues).toHaveLength(3);
+    expect(issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: ["name"], issue: "required" }),
+        expect.objectContaining({ path: ["first"], issue: "unknown_field" }),
+        expect.objectContaining({
+          path: ["nested", "one"],
+          issue: "unknown_field",
+        }),
+      ]),
+    );
   });
 
   it("fills defaults inside the matching union branch without changing other branches", () => {

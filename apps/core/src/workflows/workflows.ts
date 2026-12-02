@@ -1,6 +1,8 @@
 import {
   compare,
   keptWorkflow,
+  picked,
+  workflowProblemText,
   type JobRequest,
   type Language,
   type NamedKind,
@@ -56,13 +58,24 @@ export const workflowRules = {
 export type WorkflowChangedBy = { personId?: string; clientId: string };
 
 export class WorkflowsError extends Error {
+  readonly problems: (WorkflowProblem & { message: string })[];
+
   constructor(
     readonly code:
       "not_found" | "invalid_workflow" | "kept_by_app" | "stopping",
-    readonly problems: WorkflowProblem[] = [],
+    problems: WorkflowProblem[] = [],
   ) {
     super(code);
+    this.problems = problems.map((problem) => withProblemMessage(problem));
   }
+}
+
+// Desktop clients that bundle the older shell read the message field.
+function withProblemMessage(
+  problem: WorkflowProblem,
+  names?: Parameters<typeof workflowProblemText>[1],
+) {
+  return { ...problem, message: workflowProblemText(problem, names) };
 }
 
 function message(error: unknown) {
@@ -136,6 +149,10 @@ export function createWorkflows(
   const mayRun = (workflow: WorkflowRow) =>
     !workflow.app ||
     (host.isRunning(workflow.app) && suspension(workflow).length === 0);
+  function appName(id: string) {
+    const name = host.manifest(id)?.name;
+    return name === undefined ? undefined : picked(name, "en");
+  }
   const engine = createEngine({
     runs,
     activity: options.activity,
@@ -162,6 +179,7 @@ export function createWorkflows(
         problems: () => keptGrants.problems(holding, workflow.graph),
       };
     },
+    appName,
     host,
     devices: options.devices,
     lights: options.lights,
@@ -251,6 +269,10 @@ export function createWorkflows(
   ): WorkflowInfo[] {
     const last = runs.latest(workflowId);
     const next = timers.next(workflowId);
+    const names = {
+      app: appName,
+      device: (id: string) => options.devices.get(id, view) ?? undefined,
+    };
     return found.map((workflow) => {
       const { problems, warnings } = pieces.check(workflow.graph, { view });
       const nextAt = workflow.enabled ? next.get(workflow.id) : undefined;
@@ -264,9 +286,11 @@ export function createWorkflows(
         createdBy: workflow.createdBy,
         app: workflow.app,
         appKey: workflow.appKey,
-        problems,
+        problems: problems.map((problem) => withProblemMessage(problem, names)),
         warnings,
-        suspended: suspension(workflow),
+        suspended: suspension(workflow).map((problem) =>
+          withProblemMessage(problem, names),
+        ),
         lastRun: last.get(workflow.id) ?? null,
         nextRun: nextAt?.toISOString() ?? null,
         createdAt: workflow.createdAt.toISOString(),

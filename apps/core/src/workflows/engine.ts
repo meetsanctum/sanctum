@@ -6,7 +6,7 @@ import type {
   WorkflowNode,
   WorkflowProblem,
 } from "@meetsanctum/app-sdk";
-import { maintenanceOf } from "@meetsanctum/app-sdk";
+import { maintenanceOf, workflowProblemText } from "@meetsanctum/app-sdk";
 
 import type { Activity } from "../activity/activity.js";
 import type { AppHost } from "../app-host/host.js";
@@ -30,7 +30,7 @@ import {
 } from "./core-pieces.js";
 import { executionPlan, statePasses } from "./graph.js";
 import { comparedState, nothingToDo } from "./media.js";
-import { problemsReason, problemText, type Pieces } from "./pieces.js";
+import { problemsReason, type Pieces } from "./pieces.js";
 import type { Runs } from "./runs.js";
 import type { RunTrigger, workflows } from "./schema.js";
 import { withinTimes } from "./time.js";
@@ -109,6 +109,7 @@ export function createEngine(options: {
   pieces: Pieces;
   // What a workflow an app keeps acts with; null for the household's.
   actingAs?: (workflow: WorkflowRow) => Acting | null;
+  appName: (id: string) => string | undefined;
   host: Pick<AppHost, "invoke">;
   devices: Pick<Devices, "get" | "command">;
   lights: Pick<Lights, "are" | "switch">;
@@ -142,7 +143,7 @@ export function createEngine(options: {
     const acting = options.actingAs?.(workflow);
     const refused = acting?.refusal(node);
     if (refused) {
-      throw new Error(problemText(refused));
+      throw new Error(workflowProblemText(refused, { app: options.appName }));
     }
     return acting?.view ?? {};
   }

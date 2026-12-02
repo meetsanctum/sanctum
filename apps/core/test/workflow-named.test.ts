@@ -140,7 +140,7 @@ describe("a workflow that names a room", () => {
       { token },
     );
     expect(refused.statusCode).toBe(400);
-    expect(refused.json().problems).toEqual([
+    expect(refused.json().problems).toMatchObject([
       {
         node: "visit",
         field: "room",
@@ -160,7 +160,7 @@ describe("a workflow that names a room", () => {
     );
     expect(preview.json().workflows).toEqual([{ id, name: "Visit" }]);
     await remove("/api/places/rooms/remove", defaultRoom);
-    expect(await problemsOf(id)).toEqual([
+    expect(await problemsOf(id)).toMatchObject([
       {
         node: "visit",
         field: "room",
@@ -204,6 +204,7 @@ describe("a workflow that names a room", () => {
         field: "place.id",
         code: "named_removed",
         kind: "room",
+        message: "The room it names was removed",
       },
     ]);
     expect(await problemsOf(kitchenOff.id)).toEqual([]);
@@ -234,7 +235,7 @@ describe("a workflow that names a room", () => {
       { id, graph },
       { token },
     );
-    expect(unchanged.json()).toEqual({
+    expect(unchanged.json()).toMatchObject({
       error: "invalid_workflow",
       problems: [
         {
@@ -285,9 +286,9 @@ describe("a workflow that names a zone or a device", () => {
       code: "named_removed",
       kind: "zone",
     };
-    expect(await problemsOf(id)).toEqual([zoneGone]);
+    expect(await problemsOf(id)).toMatchObject([zoneGone]);
     expect((await remove("/api/devices/remove", lamp)).statusCode).toBe(200);
-    expect(await problemsOf(id)).toEqual([
+    expect(await problemsOf(id)).toMatchObject([
       {
         node: "t",
         field: "device",
@@ -342,7 +343,7 @@ describe("a workflow that names a zone or a device", () => {
     );
 
     expect(refused.statusCode).toBe(400);
-    expect(refused.json().problems).toEqual([
+    expect(refused.json().problems).toMatchObject([
       {
         node: "attic",
         field: "place.id",

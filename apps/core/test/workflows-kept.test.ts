@@ -291,7 +291,7 @@ describe("a workflow an app keeps, with the app's grants", () => {
     expect(core.workflows.get(kept.id).problems[0]).toMatchObject({
       code: "device_cannot",
     });
-    expect(core.workflows.kept.list(app)[0]?.problems).toEqual([
+    expect(core.workflows.kept.list(app)[0]?.problems).toMatchObject([
       {
         node: "volume",
         field: "device",
@@ -478,8 +478,7 @@ describe("a workflow an app keeps, with the app's grants", () => {
         expect(run!.steps.find((step) => step.node === "listen")).toMatchObject(
           {
             status: "failed",
-            error:
-              'not_held at listen {"app":"test.keeper","permission":"workflows.manage"}',
+            error: "Keeper doesn't have “Keep its own workflows”",
           },
         );
       }
@@ -508,7 +507,7 @@ describe("a workflow an app keeps, with the app's grants", () => {
     const listed = await get(core, "/api/workflows", maya);
     expect(listed.statusCode).toBe(200);
     // No permission would cover it.
-    expect(listed.json()[0].suspended).toEqual([
+    expect(listed.json()[0].suspended).toMatchObject([
       {
         node: expect.any(String),
         field: null,

@@ -160,8 +160,7 @@ describe("an app that keeps an automation from running", () => {
     expect(blockedLine(other)).toBe("Can't run until Weather changes it");
     expect(blockedWords(other)).toEqual({
       title: "It can't run",
-      detail:
-        "Weather needs to name a device's part here. Change it in Weather.",
+      detail: "Weather needs to name a device here. Change it in Weather.",
     });
   });
 });

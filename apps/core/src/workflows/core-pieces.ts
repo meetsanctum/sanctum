@@ -14,6 +14,7 @@ import {
   type PieceKind,
   type PieceWords,
   type SunEvent,
+  type WorkflowRefinementCode,
 } from "@meetsanctum/app-sdk";
 import { z } from "zod";
 
@@ -47,7 +48,7 @@ const oneEntity = (config: { app?: string; key?: string }) =>
 // Each rule of the core's own carries its code, which a problem goes by.
 const pairing = {
   message: "an app and a key go together",
-  params: { code: "app_and_key" },
+  params: { code: "app_and_key" satisfies WorkflowRefinementCode },
 };
 
 /** One of the core's own pieces. */
@@ -139,7 +140,9 @@ export const corePieces = {
           {
             path: ["forSeconds"],
             message: "A hold needs a state field",
-            params: { code: "hold_needs_state" },
+            params: {
+              code: "hold_needs_state" satisfies WorkflowRefinementCode,
+            },
           },
         ),
       words: {
@@ -410,7 +413,7 @@ export const corePieces = {
           (config) => config.type !== undefined || config.key !== undefined,
           {
             message: "name an entity or a type",
-            params: { code: "entity_or_type" },
+            params: { code: "entity_or_type" satisfies WorkflowRefinementCode },
           },
         ),
     },
@@ -420,7 +423,9 @@ export const corePieces = {
         .strictObject({ after: timeOfDay, before: timeOfDay, days: daysOfWeek })
         .refine((span) => span.after !== span.before, {
           message: "the times must differ",
-          params: { code: "times_must_differ" },
+          params: {
+            code: "times_must_differ" satisfies WorkflowRefinementCode,
+          },
         }),
       words: {
         sentence: "Between {after} and {before} {days}",

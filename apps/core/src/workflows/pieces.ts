@@ -5,6 +5,8 @@ import {
   pickPieceWords,
   pickSchemaWords,
   standardEntityTypes,
+  workflowRefinementCodes,
+  type WorkflowRefinementCode,
   type Language,
   type Localized,
   type PieceInfo,
@@ -16,15 +18,14 @@ import {
 } from "@meetsanctum/app-sdk";
 import { z } from "zod";
 
-import {
-  zodIssues,
-  type Checked,
-  type DeclaredPiece,
-  type DeclaredTrigger,
-  type Issue,
-  type JsonSchema,
+import type {
+  Checked,
+  DeclaredPiece,
+  DeclaredTrigger,
+  JsonSchema,
 } from "../app-host/contract.js";
 import type { AppHost } from "../app-host/host.js";
+import { zodIssues, type Issue } from "../app-host/validation-issues.js";
 import type { Devices } from "../devices/devices.js";
 import type { View } from "../devices/views.js";
 import type { Entities } from "../entities/entities.js";
@@ -112,27 +113,21 @@ function namedBy(piece: Piece, config: unknown): Named[] {
     : namedInSchema(piece.schema, config);
 }
 
-// The rules of the core's own pieces, by the code each carries.
-const coreRules = new Set<string>([
-  "hold_needs_state",
-  "times_must_differ",
-  "entity_or_type",
-  "app_and_key",
-]);
+function isRefinementCode(code: unknown): code is WorkflowRefinementCode {
+  return workflowRefinementCodes.some((each) => each === code);
+}
 
 // A config's issue as a problem: a rule of the core's own by its code, any
 // other by what kind of issue it is.
-function issueProblem(node: string, issue: Issue): WorkflowProblem {
-  const at = { node, field: pathOf(issue.path) };
-  if (issue.rule !== undefined && coreRules.has(issue.rule)) {
-    return { ...at, code: issue.rule } as WorkflowProblem;
+function issueProblem(
+  node: string,
+  { path, message, rule, ...details }: Issue,
+): WorkflowProblem {
+  const at = { node, field: pathOf(path) };
+  if (isRefinementCode(rule)) {
+    return { ...at, code: rule };
   }
-  return {
-    ...at,
-    code: "config",
-    issue: issue.issue,
-    ...(issue.limit === undefined ? {} : { limit: issue.limit }),
-  };
+  return { ...at, code: "config", ...details };
 }
 
 const pathOf = (path: readonly PropertyKey[]) =>
@@ -159,10 +154,18 @@ function wordsOf(
  * call: its code, where, and its values. Clients word the code themselves.
  */
 export function problemText({ node, field, code, ...values }: WorkflowProblem) {
-  const at = [node, field].filter((part) => part !== null).join(".");
+  const at = [node, field]
+    .flatMap((part) =>
+      part === null ? [] : [JSON.stringify(part).slice(1, -1)],
+    )
+    .join(".");
   const shown =
     Object.keys(values).length > 0 ? ` ${JSON.stringify(values)}` : "";
-  return `${code}${at ? ` at ${at}` : ""}${shown}`;
+  const line = `${code}${at ? ` at ${at}` : ""}${shown}`;
+  return line.replace(
+    /[\u007f-\u009f\u2028\u2029]/gu,
+    (part) => `\\u${part.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
 }
 
 /** Why a set of problems keeps a run from starting, for its history. */
@@ -303,14 +306,15 @@ export function createPieces(options: {
     const definition = capabilityOf(capability.kind);
     const command = definition.command.safeParse(config.command);
     if (!command.success) {
-      return command.error.issues.map((issue) => ({
-        node: node.id,
-        field: pathOf(
-          node.piece === "device" ? ["command", ...issue.path] : issue.path,
-        ),
-        code: "command_unfit",
-        capabilityKind: capability.kind,
-      }));
+      return zodIssues(command.error.issues, config.command).map(
+        ({ path, message, rule, ...details }) => ({
+          node: node.id,
+          field: pathOf(node.piece === "device" ? ["command", ...path] : path),
+          code: "command_unfit",
+          capabilityKind: capability.kind,
+          ...details,
+        }),
+      );
     }
     return (
       definition.supports as (features: unknown, command: unknown) => boolean

@@ -398,6 +398,23 @@ export const configIssues = [
 ] as const;
 export type ConfigIssue = (typeof configIssues)[number];
 
+/** The details that explain why a value doesn't fit. */
+export type ConfigProblemDetails = {
+  issue: ConfigIssue;
+  limit?: number;
+  unit?: "characters" | "items" | "fields";
+  exclusive?: true;
+  expected?: string;
+};
+
+export const workflowRefinementCodes = [
+  "hold_needs_state",
+  "times_must_differ",
+  "entity_or_type",
+  "app_and_key",
+] as const;
+export type WorkflowRefinementCode = (typeof workflowRefinementCodes)[number];
+
 /** What a config's field names, by the field's marker or an entity's type. */
 export type NamedThing = NamedKind | "entity";
 
@@ -425,7 +442,7 @@ export type WorkflowProblem = {
       piece: string;
     }
   // A value doesn't fit the piece's schema; `limit` for too_small and too_big.
-  | { code: "config"; issue: ConfigIssue; limit?: number }
+  | ({ code: "config" } & ConfigProblemDetails)
   // The piece's schema itself failed, so the value couldn't be checked.
   | { code: "schema_failed" }
   // What it names never was, by its id: a workflow being saved.
@@ -435,7 +452,7 @@ export type WorkflowProblem = {
   // A device step names a device, or a part of one, that isn't there.
   | { code: "capability_missing"; device: string; capability: string }
   // A device step's command doesn't fit its part's kind.
-  | { code: "command_unfit"; capabilityKind: string }
+  | ({ code: "command_unfit"; capabilityKind: string } & ConfigProblemDetails)
   // The device can't do the command by the features it registered.
   | { code: "device_cannot"; device: string }
   // A press trigger's remote isn't there, or has no such button.
@@ -448,10 +465,7 @@ export type WorkflowProblem = {
   | { code: "no_step" }
   | { code: "no_path" }
   // The core's own pieces' rules.
-  | { code: "hold_needs_state" }
-  | { code: "times_must_differ" }
-  | { code: "entity_or_type" }
-  | { code: "app_and_key" }
+  | { code: WorkflowRefinementCode }
   // The app that keeps it lacks a permission its grants would need.
   | { code: "not_held"; app: string; permission: string }
   // What an app's own workflow must say for its grants to cover it.
@@ -464,6 +478,15 @@ export type WorkflowProblem = {
   | { code: "app_paused"; app: string }
 );
 export type WorkflowProblemCode = WorkflowProblem["code"];
+
+/** A problem sent to clients, including the wording older clients use. */
+export type WorkflowProblemInfo =
+  | (WorkflowProblem & { message?: string })
+  | (Pick<WorkflowProblem, "node" | "field"> & {
+      code?: undefined;
+      message: string;
+      permission?: string;
+    });
 
 /** A workflow as clients see it (GET /api/workflows). */
 export type WorkflowInfo = {
@@ -479,14 +502,14 @@ export type WorkflowInfo = {
   /** The app's own key for a workflow it keeps, which only it changes. */
   appKey: string | null;
   /** Why it cannot run, such as a piece whose app is gone; none when whole. */
-  problems: WorkflowProblem[];
+  problems: WorkflowProblemInfo[];
   /** What it may not do on its own, such as a step that needs approval. */
   warnings: string[];
   /**
    * What the grants of the app that keeps it don't cover, which suspends
    * it until they do; none while they cover it.
    */
-  suspended: WorkflowProblem[];
+  suspended: WorkflowProblemInfo[];
   /** Its latest run, when it has one. */
   lastRun: { id: string; status: RunStatus; at: string } | null;
   /** When a time or sun trigger next starts it, while it is on. */

@@ -1,7 +1,8 @@
-import type { WorkflowProblem } from "@meetsanctum/app-sdk";
+import {
+  workflowProblemText,
+  type WorkflowProblemInfo,
+} from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
-
-import { problemText } from "../src/automations/problem-words";
 
 const names = {
   app: (id: string) => ({ "sanctum.moods": "Moods" })[id],
@@ -9,9 +10,11 @@ const names = {
     id === "lamp" ? { name: "Desk Lamp", kinds: ["light"] } : undefined,
 };
 
-const at = { node: "n", field: null };
-const text = (problem: Partial<WorkflowProblem>) =>
-  problemText({ ...at, ...problem } as WorkflowProblem, names);
+type WithoutLocation<Problem> = Problem extends WorkflowProblemInfo
+  ? Omit<Problem, "node" | "field">
+  : never;
+const text = (problem: WithoutLocation<WorkflowProblemInfo>) =>
+  workflowProblemText({ node: "n", field: null, ...problem }, names);
 
 describe("a workflow problem's line", () => {
   it("words the core's codes, naming what the home still has", () => {
@@ -50,6 +53,56 @@ describe("a workflow problem's line", () => {
     );
   });
 
+  it("keeps the exact cutoff and explains what it measures", () => {
+    expect(text({ code: "config", issue: "too_small", limit: 0.0001 })).toBe(
+      "Use 0.0001 or more",
+    );
+    expect(
+      text({ code: "config", issue: "too_small", limit: 0, exclusive: true }),
+    ).toBe("Use more than 0");
+    expect(
+      text({ code: "config", issue: "too_big", limit: 100, exclusive: true }),
+    ).toBe("Use less than 100");
+    expect(
+      text({
+        code: "config",
+        issue: "too_small",
+        limit: 2,
+        unit: "characters",
+      }),
+    ).toBe("Use 2 characters or more");
+    expect(
+      text({ code: "config", issue: "too_big", limit: 1, unit: "items" }),
+    ).toBe("Use 1 item or less");
+  });
+
+  it("explains what to change in a device command", () => {
+    expect(
+      text({
+        code: "command_unfit",
+        capabilityKind: "light",
+        issue: "type",
+        expected: "number",
+      }),
+    ).toBe("Use a number");
+    expect(
+      text({
+        code: "command_unfit",
+        capabilityKind: "light",
+        issue: "too_big",
+        limit: 100,
+      }),
+    ).toBe("Use 100 or less");
+  });
+
+  it("reads older responses and prefers known codes when both are present", () => {
+    const legacy = { message: "The room is gone" };
+    expect(text(legacy)).toBe("The room is gone");
+    expect(text({ ...legacy, code: "named_removed", kind: "room" })).toBe(
+      "The room it names was removed",
+    );
+  });
+
   it("names an app and the permission it lacks in Sanctum's words", () => {
     expect(
       text({
@@ -58,8 +111,8 @@ describe("a workflow problem's line", () => {
         permission: "devices.read:button",
       }),
     ).toBe("Moods doesn't have “See your remotes' presses”");
-    expect(text({ code: "app_paused", app: "sanctum.other" })).toBe(
-      "sanctum.other is paused",
+    expect(text({ code: "app_paused", app: "sanctum.example" })).toBe(
+      "sanctum.example is paused",
     );
   });
 });

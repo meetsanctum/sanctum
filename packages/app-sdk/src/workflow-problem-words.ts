@@ -1,16 +1,14 @@
-import {
-  permissionWords,
-  type NamedThing,
-  type WorkflowProblem,
-} from "@meetsanctum/app-sdk";
-import { number } from "@meetsanctum/app-sdk/words";
-
-import type { Names } from "./words";
+import { permissionWords } from "./permission-words.js";
+import { number, plural } from "./words.js";
+import type {
+  ConfigProblemDetails,
+  NamedThing,
+  WorkflowProblemInfo,
+} from "./workflows.js";
 
 // What the core's codes for a workflow's problems say: one line each, under
-// the card it is about or on the automation's page, without a full stop, as
-// the core sends no words of its own for them. A value it names is called by
-// its name where the home still has it.
+// the card it is about or on the automation's page, without a full stop.
+// A value it names is called by its name where the home still has it.
 
 const things: Record<NamedThing, string> = {
   room: "room",
@@ -20,13 +18,75 @@ const things: Record<NamedThing, string> = {
   entity: "item",
 };
 
-/** Why an automation can't run, as one line. */
-export function problemText(
-  problem: WorkflowProblem,
-  names: Pick<Names, "device" | "app">,
+function limitWords(limit: number, unit: ConfigProblemDetails["unit"]) {
+  switch (unit) {
+    case "characters":
+      return plural("en", limit, { one: "# character", other: "# characters" });
+    case "items":
+      return plural("en", limit, { one: "# item", other: "# items" });
+    case "fields":
+      return plural("en", limit, { one: "# field", other: "# fields" });
+    default:
+      return number("en", limit, {
+        maximumSignificantDigits: 17,
+        notation:
+          limit !== 0 && Math.abs(limit) < 1e-6 ? "scientific" : "standard",
+      });
+  }
+}
+
+function configWords(
+  { issue, limit, unit, exclusive, expected }: ConfigProblemDetails,
+  fallback: string,
 ): string {
-  const app = (id: string) => names.app(id) ?? id;
-  const device = (id: string) => names.device(id)?.name;
+  switch (issue) {
+    case "required":
+      return "This needs a value";
+    case "too_small": {
+      if (limit === undefined) return "This value is too small";
+      const count = limitWords(limit, unit);
+      return exclusive ? `Use more than ${count}` : `Use ${count} or more`;
+    }
+    case "too_big": {
+      if (limit === undefined) return "This value is too large";
+      const count = limitWords(limit, unit);
+      return exclusive ? `Use less than ${count}` : `Use ${count} or less`;
+    }
+    case "choice":
+      return "Choose one of its options";
+    case "format":
+      return "This value isn't written the way it takes";
+    case "type":
+      switch (expected) {
+        case "number":
+          return "Use a number";
+        case "int":
+        case "integer":
+          return "Use a whole number";
+        case "string":
+          return "Use text";
+        case "boolean":
+          return "Choose true or false";
+        default:
+          return "This value is the wrong type";
+      }
+    case "unknown_field":
+      return "This field isn't accepted";
+    default:
+      return fallback;
+  }
+}
+
+/** Why an automation can't run, as one line. */
+export function workflowProblemText(
+  problem: WorkflowProblemInfo,
+  names?: {
+    device?(id: string): { name: string } | undefined;
+    app?(id: string): string | undefined;
+  },
+): string {
+  const app = (id: string) => names?.app?.(id) ?? id;
+  const device = (id: string) => names?.device?.(id)?.name;
   switch (problem.code) {
     case "duplicate_node":
       return "Two cards share an id";
@@ -39,26 +99,7 @@ export function problemText(
         ? "This card is no longer there"
         : `${app(problem.app)} no longer has this card`;
     case "config":
-      switch (problem.issue) {
-        case "required":
-          return "This needs a value";
-        case "too_small":
-          return problem.limit === undefined
-            ? "This value is too small"
-            : `Use ${number("en", problem.limit)} or more`;
-        case "too_big":
-          return problem.limit === undefined
-            ? "This value is too large"
-            : `Use ${number("en", problem.limit)} or less`;
-        case "choice":
-          return "Choose one of its options";
-        case "format":
-          return "This value isn't written the way it takes";
-        case "type":
-        case "unknown_field":
-        case "invalid":
-          return "This value doesn't fit";
-      }
+      return configWords(problem, "This value doesn't fit");
     case "schema_failed":
       return "Its settings couldn't be checked";
     case "named_missing":
@@ -73,7 +114,7 @@ export function problemText(
     case "capability_not_on_device":
       return "The device it names doesn't have this";
     case "command_unfit":
-      return "The device it names can't take this";
+      return configWords(problem, "The device it names can't take this");
     case "device_cannot": {
       const name = device(problem.device);
       return name
@@ -108,13 +149,16 @@ export function problemText(
     case "not_held":
       return `${app(problem.app)} doesn't have “${permissionWords(problem.permission).title}”`;
     case "must_name_capability":
-    case "must_name_device":
       return `${app(problem.app)} needs to name a device's part here`;
+    case "must_name_device":
+      return `${app(problem.app)} needs to name a device here`;
     case "entity_not_own":
       return `${app(problem.app)} can only use its own items here`;
     case "app_not_running":
       return `${app(problem.app)} isn't running`;
     case "app_paused":
       return `${app(problem.app)} is paused`;
+    default:
+      return problem.message ?? "This automation has a problem";
   }
 }
