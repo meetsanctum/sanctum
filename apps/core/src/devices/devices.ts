@@ -133,9 +133,9 @@ export function createDevices(
     // agents' limit (agents/limits.ts), which logs it itself.
     agentCommand?: (agentId: string) => void;
     confirmMs?: number;
-    // The language of the home's screens, which devices' problems are kept
-    // in here, English unless given; each client gets them in its own
-    // (shownIn).
+    // The language of the home's screens, English unless given: devices'
+    // problems are kept in it here, each client getting them in its own
+    // (shownIn), and automatic names are in it (naming.ts).
     language?: () => Language;
     now?: () => Date;
   },
@@ -146,7 +146,7 @@ export function createDevices(
   const confirmMs = options.confirmMs ?? defaultConfirmMs;
   const language = options.language ?? (() => "en" as const);
   const deviceLog = createDeviceLog({ activity: options.activity, confirmMs });
-  const { rename, roomNames } = createNaming(db, places);
+  const { rename, roomNames } = createNaming(db, places, language);
   const reads = createDeviceReads(db);
   const { load, snapshot, loadAll, loadEvery, shownIn } = createDeviceViews(
     reads,

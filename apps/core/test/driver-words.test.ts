@@ -72,9 +72,10 @@ describe("a driver's words", () => {
     const problems = core.activity
       .recent()
       .filter((entry) => entry.action === "device.problem");
+    // The devices are named in the home's language.
     expect(problems.map((entry) => entry.detail)).toEqual([
-      { name: "Plug", problemId: "loose" },
-      { name: "Light", problemId: "keyMismatch" },
+      { name: "Steckdose", problemId: "loose" },
+      { name: "Licht", problemId: "keyMismatch" },
     ]);
     const activity = await get(core, "/api/activity", maya);
     expect(activity.statusCode).toBe(200);
@@ -84,8 +85,8 @@ describe("a driver's words", () => {
         .entries.filter((entry) => entry.action === "device.problem")
         .map((entry) => entry.detail),
     ).toEqual([
-      { name: "Plug", problem: "Its plug is loose" },
-      { name: "Light", problem: "Sein Schlüssel passt nicht" },
+      { name: "Steckdose", problem: "Its plug is loose" },
+      { name: "Licht", problem: "Sein Schlüssel passt nicht" },
     ]);
     const allowed = await post(
       core,
@@ -109,7 +110,7 @@ describe("a driver's words", () => {
       entries: expect.arrayContaining([
         expect.objectContaining({
           action: "device.problem",
-          detail: { name: "Light", problem: "Its key doesn't match" },
+          detail: { name: "Licht", problem: "Its key doesn't match" },
         }),
       ]),
     });

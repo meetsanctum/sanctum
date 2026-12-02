@@ -39,7 +39,7 @@ export function setCoreFollowers(
   }: {
     apps: Pick<AppHost, "eventsForApps">;
     blobs: Pick<Blobs, "deviceChanged">;
-    dashboards: Pick<Dashboards, "deviceChanged">;
+    dashboards: Pick<Dashboards, "deviceChanged" | "languageChanged">;
     devices: Pick<Devices, "renameAll">;
     history: Pick<History, "deviceChanged">;
     holds: Pick<Holds, "pressed">;
@@ -140,7 +140,7 @@ export function setCoreFollowers(
         },
       },
     ],
-    // Devices named after their room follow it.
+    // Devices named after their room follow it, and the home's language.
     ["device names", { "places.changed": () => devices.renameAll() }],
     // Before workflows, which follow what it makes of a place's sensors.
     ["motion", motion.follower],
@@ -159,7 +159,14 @@ export function setCoreFollowers(
     ],
     [
       "dashboards",
-      { "device.changed": (change) => dashboards.deviceChanged(change) },
+      {
+        "device.changed": (change) => dashboards.deviceChanged(change),
+        "places.changed": ({ before, after }) => {
+          if (before.home.language !== after.home.language) {
+            dashboards.languageChanged();
+          }
+        },
+      },
     ],
     [
       "history",

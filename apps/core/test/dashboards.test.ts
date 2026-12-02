@@ -266,6 +266,65 @@ describe("dashboards", () => {
     expect(await seenBy(core, maya.token)).toEqual([first]);
   });
 
+  it("name Home in the home's language while screens follow it", async () => {
+    const core = await testCore({ screenLanguage: true });
+    const maya = await claimed(core);
+    const live = await openLive(core, maya.token);
+    const language = (language: string) =>
+      post(core, "/api/places/home/update", { language }, maya);
+
+    await language("de");
+    expect(await seenBy(core, maya.token)).toEqual([
+      expect.objectContaining({ name: "Zuhause", kind: "home" }),
+    ]);
+    await vi.waitFor(() =>
+      expect(live.messages).toContainEqual({
+        type: "dashboards",
+        dashboards: [expect.objectContaining({ name: "Zuhause" })],
+      }),
+    );
+    // The language's own entry says what changed.
+    expect(entries(core)).toEqual([]);
+
+    // A home that starts in German starts with it named so.
+    core.db.run(sql`DELETE FROM dashboards`);
+    const next = await testCore({
+      dataDir: core.dataDir,
+      screenLanguage: true,
+    });
+    expect(next.dashboards.list()).toEqual([
+      expect.objectContaining({ name: "Zuhause", kind: "home" }),
+    ]);
+
+    await language("en");
+    expect(await seenBy(core, maya.token)).toEqual([
+      expect.objectContaining({ name: "Home" }),
+    ]);
+    live.socket.terminate();
+  });
+
+  it("keep Home's name in English while screens are, and a name it was given", async () => {
+    const { core, maya } = await home();
+    await post(core, "/api/places/home/update", { language: "de" }, maya);
+    expect(await seenBy(core, maya.token)).toEqual([
+      expect.objectContaining({ name: "Home" }),
+    ]);
+
+    const german = await testCore({
+      dataDir: core.dataDir,
+      screenLanguage: true,
+    });
+    german.db.run(
+      sql`UPDATE dashboards SET name = 'Overview' WHERE kind = 'home'`,
+    );
+    for (const language of ["en", "de"]) {
+      await post(german, "/api/places/home/update", { language }, maya);
+    }
+    expect(german.dashboards.list()).toEqual([
+      expect.objectContaining({ name: "Overview", kind: "home" }),
+    ]);
+  });
+
   it("are followed by live clients, shared ones too", async () => {
     const { core, maya, add } = await home();
     const mine = await openLive(core, maya.token);

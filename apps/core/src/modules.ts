@@ -277,6 +277,7 @@ export async function createModules(
   const dashboards = createDashboards(db, {
     record: activity.for("dashboards"),
     onChange: live.dashboards,
+    language: screenLanguage,
     now,
   });
   const pins = createPins(db, { onChange: live.pins });
