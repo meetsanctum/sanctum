@@ -105,9 +105,16 @@ describe("Playing", () => {
       naturalHeight: { value: 200 },
     });
     await act(async () => portrait.dispatchEvent(new Event("load")));
+    // Playing holds the shape, which sizes the picture's row as well as
+    // the picture.
     const shape = (element: HTMLElement) =>
-      Number(element.style.getPropertyValue("--artwork-shape"));
+      Number(
+        element
+          .closest<HTMLElement>('[style*="--artwork-shape"]')!
+          .style.getPropertyValue("--artwork-shape"),
+      );
     expect(shape(portrait)).toBe(0.5);
+    expect(portrait.style.aspectRatio).toBe("0.5 / 1");
 
     await render(MediaPlaying, device, false, "blob:replacement");
     expect(shape(image()!)).toBeCloseTo(16 / 9);

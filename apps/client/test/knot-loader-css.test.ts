@@ -153,6 +153,40 @@ describe("Playing's built CSS", () => {
     );
   });
 
+  it("gives a stacked picture the room the controls leave, and a side-by-side one the screen's", () => {
+    // Found by its declaration: the rules are split on commas, and this
+    // class's name has one.
+    expect(rules).toContainEqual(
+      expect.objectContaining({
+        media: "",
+        container: "",
+        declarations: [
+          "grid-template-rows:minmax(120px,var(--artwork-fit)) auto",
+        ],
+      }),
+    );
+    expect(
+      forClass(".\\@min-\\[880px\\]\\:landscape\\:grid-rows-none"),
+    ).toContainEqual(
+      expect.objectContaining({
+        media: "@media(orientation:landscape)",
+        container: "@container(width>=880px)",
+        declarations: ["grid-template-rows:none"],
+      }),
+    );
+    expect(
+      forClass(
+        ".\\@min-\\[880px\\]\\:landscape\\:\\[container-type\\:normal\\]",
+      ),
+    ).toContainEqual(
+      expect.objectContaining({
+        media: "@media(orientation:landscape)",
+        container: "@container(width>=880px)",
+        declarations: ["container-type:normal"],
+      }),
+    );
+  });
+
   it.each([
     [12, 16],
     [18, 24],
