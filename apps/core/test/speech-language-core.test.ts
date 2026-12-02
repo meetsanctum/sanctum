@@ -237,6 +237,20 @@ it("learns the language Household sets at once, and asks and replies in it", asy
       speechLanguage: "de",
       activeLanguage: "en",
     });
+    // Speech keeps the voice hearing still hears in, which replies use.
+    const germanFallback = {
+      type: "synthesize",
+      data: {
+        text: "Ich helfe nur mit Licht und Stimmungen",
+        voice: { name: languages.de.voice },
+      },
+    };
+    const voicesSaid = () =>
+      home.said.map(
+        (event) =>
+          (event as { data: { voice: { name: string } } }).data.voice.name,
+      );
+    expect(voicesSaid()).not.toContain(languages.de.voice);
     expect(await home.ask()).toContainEqual({ step: "heard", text: words });
     expect(home.asked.at(-1)).toEqual({ text: words, language: "en" });
 
@@ -259,6 +273,7 @@ it("learns the language Household sets at once, and asks and replies in it", asy
         activeLanguage: "de",
       }),
     );
+    await vi.waitFor(() => expect(home.said).toContainEqual(germanFallback));
     await vi.waitFor(() =>
       expect(messages).toContainEqual({
         type: "hearing",
@@ -412,7 +427,7 @@ it("keeps the home language and uses English when its speech model is missing", 
   }
 });
 
-it("keeps the Assistant's fallback ready when it restarts while Piper runs", async () => {
+it("keeps the Assistant's fallback ready in the home's voice when it restarts while Piper runs", async () => {
   const home = await setup({ transcript: "" });
   const fallback = (text: string, voice: string) => ({
     type: "synthesize",
@@ -428,7 +443,9 @@ it("keeps the Assistant's fallback ready when it restarts while Piper runs", asy
   );
   const appSwitch = `/api/apps/${assistantAppId}/off`;
   try {
-    await vi.waitFor(() => expect(home.said).toContainEqual(german));
+    await vi.waitFor(() => expect(home.said).toContainEqual(english));
+    // Only the home's voice: Piper holds one, so German would unload it.
+    expect(home.said).not.toContainEqual(german);
     const off = await post(home.core, appSwitch, { off: true }, home.home);
     expect(off.statusCode).toBe(200);
     await home.assistantStopped;
@@ -437,7 +454,7 @@ it("keeps the Assistant's fallback ready when it restarts while Piper runs", asy
     const on = await post(home.core, appSwitch, { off: false }, home.home);
     expect(on.statusCode).toBe(200);
     await running(home.core, assistantAppId);
-    await vi.waitFor(() => expect(home.said).toEqual([english, german]));
+    await vi.waitFor(() => expect(home.said).toEqual([english]));
     await vi.waitFor(
       async () => expect((await home.hearing()).state).toBe("ready"),
       { timeout: 5_000 },
@@ -451,8 +468,18 @@ it("keeps the Assistant's fallback ready when it restarts while Piper runs", asy
         text: "I can only help with lights and moods",
       },
     ]);
-    expect(home.said).toEqual([english, german]);
+    expect(home.said).toEqual([english]);
     expect(home.asked).toEqual([]);
+
+    // A new language for the home loads its voice and keeps its fallback.
+    const toGerman = await post(
+      home.core,
+      "/api/places/home/update",
+      { language: "de" },
+      home.home,
+    );
+    expect(toGerman.statusCode).toBe(200);
+    await vi.waitFor(() => expect(home.said).toContainEqual(german));
   } finally {
     home.close();
   }

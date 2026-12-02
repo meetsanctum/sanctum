@@ -28,17 +28,16 @@ import { createAppHost } from "./app-host/host.js";
 import { createNet } from "./app-host/net.js";
 import { publicInternet } from "./app-host/public-internet.js";
 import type { ServiceManager } from "./app-host/services.js";
-import { createAppGrants } from "./app-host/grants.js";
-import { createAppsOff } from "./app-host/off.js";
 import type { AppContainerManager } from "./app-host/supervisor.js";
 import { createAppCommits } from "./app-host/commits.js";
-import { loadApartPackage, type ApartPackage } from "./app-host/loader.js";
-import { createRoomWaits, updateRoom } from "./app-host/room-waits.js";
-import { createWaitingUpdates } from "./app-host/waiting.js";
-import { createAppUpdates, type AppUpdateManager } from "./app-host/updates.js";
-import { createAppVersions } from "./app-host/versions.js";
+import type { ApartPackage } from "./app-host/loader.js";
+import { createRoomWaits } from "./app-host/room-waits.js";
+import {
+  assembleAppUpdates,
+  type AppUpdateOptions,
+} from "./app-host/update-assembly.js";
+import type { AppUpdateManager } from "./app-host/updates.js";
 import { createAppSecrets, createSealer } from "./app-host/secrets.js";
-import { createAppSettings } from "./app-host/settings.js";
 import { createAuth, loginRule } from "./auth/auth.js";
 import { createScreenLanguages } from "./auth/screen-languages.js";
 import { assembleSpeakerAudio } from "./speech/assembly.js";
@@ -158,13 +157,7 @@ export async function createModules(
     // Apps' words for clients in the home's language, else in English.
     screenLanguage?: boolean;
     // For tests: how soon an update asks for its turn again, and its versions.
-    appUpdates?: {
-      turnPauseMs?: number;
-      settleMs?: number;
-      catchUpPauseMs?: number;
-      retryAfterMs?: number;
-      loadPackage?: Parameters<typeof createAppUpdates>[0]["loadPackage"];
-    };
+    appUpdates?: AppUpdateOptions;
     supervision?: Parameters<typeof createAppHost>[0]["supervision"];
     // How long an update under way may say nothing, and how long Check
     // connection waits for a device (devices/firmware.ts).
@@ -272,8 +265,8 @@ export async function createModules(
       eventBus.publish({ name: "location.changed", ...change }),
     onTimeZoneChange: (at, previousZone) =>
       workflows.followTimeZone(at, previousZone),
-    // Speech recognition learns the new language.
-    onLanguageChange: () => learning?.languageChanged(),
+    // Speech recognition learns the new language, and its voice loads.
+    onLanguageChange: () => languageChanged(),
     // A room's devices move to No room as it goes, which Devices tells once
     // the removal has committed.
     onRoomRemoving: (roomId) => devices.prepareRoomRemoval(roomId),
@@ -465,39 +458,19 @@ export async function createModules(
     sweep: (app, claimed) => workflows.kept.sweep(app, claimed),
     list: (app) => workflows.kept.list(app),
   };
-  const appVersions = createAppVersions(db, { now });
   const addedApps = createAddedApps(db, { now });
-  const appSettingsStore = createAppSettings(db, { now });
-  // A version staged in its folder, as the core reads any app that runs apart.
-  const loadStagedPackage = (appId: string, folder: string) =>
-    loadApartPackage(options.packagesDir ?? "/packages", appId, folder);
-  const loadPackage = options.appUpdates?.loadPackage ?? loadStagedPackage;
-  const appUpdates = createAppUpdates({
-    db,
-    dataDir: options.dataDir,
-    versions: appVersions,
-    settings: appSettingsStore,
-    manager: options.manager,
+  const {
+    appVersions,
+    appSettingsStore,
+    loadStagedPackage,
+    appUpdates,
+    grantsStore,
+    appsOff,
+    waitingUpdates,
+  } = assembleAppUpdates(db, {
+    ...options,
     activity,
-    log,
-    now: () => now?.() ?? new Date(),
-    ...options.appUpdates,
-    loadPackage,
-    holds: (pkg) => waitingUpdates.holds(pkg),
     onProgress: live.appUpdateProgress,
-  });
-  const grantsStore = createAppGrants(db, { now });
-  const appsOff = createAppsOff(db, { now });
-  // An update that needs what nobody has allowed waits for someone to.
-  const waitingUpdates = createWaitingUpdates({
-    db,
-    versions: appVersions,
-    grants: grantsStore,
-    loadPackage,
-    off: appsOff,
-    room: updateRoom({ manager: options.manager, grants: grantsStore, log }),
-    log,
-    now,
   });
   // Pictures drivers hand over, in memory only (blobs/blobs.ts).
   const blobs = createBlobs({ now, log });
@@ -510,6 +483,7 @@ export async function createModules(
     isSpeaker,
     learning,
     hearing,
+    languageChanged,
     assistantChanged,
   } = assembleSpeakerAudio(options, {
     canUse: agentsCanUse,

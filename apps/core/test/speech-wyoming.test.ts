@@ -1,7 +1,11 @@
 import { createServer, type Server, type Socket } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { synthesize, SpeechError } from "../src/speech/wyoming.js";
+import {
+  synthesize,
+  SpeechError,
+  SpeechServiceError,
+} from "../src/speech/wyoming.js";
 
 // A fake speech service speaking Wyoming, as Piper does.
 function event(type: string, data: object, payload?: Buffer) {
@@ -126,7 +130,9 @@ describe("synthesize", () => {
     const port = await service((socket) => {
       socket.write(event("error", { text: "Voice not found" }));
     });
-    await expect(all(port)).rejects.toThrow(new SpeechError("Voice not found"));
+    const answer = all(port);
+    await expect(answer).rejects.toBeInstanceOf(SpeechServiceError);
+    await expect(answer).rejects.toHaveProperty("message", "Voice not found");
   });
 
   it("refuses audio that isn't 16-bit mono", async () => {

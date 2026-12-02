@@ -1,4 +1,8 @@
-import { ActionError, requestReplySchema } from "@meetsanctum/app-sdk";
+import {
+  ActionError,
+  replyTextMaxLength,
+  requestReplySchema,
+} from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
 import { ask, json, lit, overview } from "./request-support.js";
@@ -421,7 +425,7 @@ describe("the Assistant's requests", () => {
   );
 
   it.each([
-    ["changed", undefined, "A light changed in the meantime."],
+    ["changed", undefined, "Someone else has changed a light since."],
     ["failed", "limited", "The device command limit blocked a restore."],
   ])(
     "reports a partial restore when an outcome is %s",
@@ -456,6 +460,27 @@ describe("the Assistant's requests", () => {
       ]);
     },
   );
+
+  it("explains both reasons when one light changed and another is offline", async () => {
+    const { replies } = await ask("undo", {
+      tools: {
+        restore: () =>
+          json({
+            change: "c1",
+            changed: [
+              { ...lit("Desk Lamp", "changed"), by: "Natural Light" },
+              lit("Shelf", "offline"),
+            ],
+          }),
+      },
+    });
+    expect(replies).toEqual([
+      {
+        text: "Nothing was put back. Someone else has changed a light since. A light is offline.",
+        problem: true,
+      },
+    ]);
+  });
 
   it("puts back its last change", async () => {
     const { calls, replies } = await ask("put it back");
@@ -497,7 +522,61 @@ describe("the Assistant's requests", () => {
           },
         })
       ).replies,
-    ).toEqual([{ text: "Nothing put back: it changed since.", problem: true }]);
+    ).toEqual([
+      {
+        text: "I can't undo that: someone else has changed that light since, and I only undo my own changes.",
+        problem: true,
+      },
+    ]);
+  });
+
+  it("names the app that changed the lights since, in English and German", async () => {
+    const restore = (by: (string | null)[]) => () =>
+      json({
+        change: "c1",
+        changed: by.map((app, index) => ({
+          name: `Lamp ${index}`,
+          result: "changed",
+          by: app,
+        })),
+      });
+    const said = async (by: (string | null)[], language?: "de") =>
+      (
+        await ask(language ? "rückgängig" : "undo", {
+          language,
+          tools: { restore: restore(by) },
+        })
+      ).replies;
+    expect(await said(["Natural Light", "Natural Light"])).toEqual([
+      {
+        text: "I can't undo that: Natural Light has changed the lights since, and I only undo my own changes.",
+        problem: true,
+      },
+    ]);
+    expect(await said(["Natural Light", null])).toEqual([
+      {
+        text: "I can't undo that: someone else has changed the lights since, and I only undo my own changes.",
+        problem: true,
+      },
+    ]);
+    expect(await said([null, null], "de")).toEqual([
+      {
+        text: "Das kann ich nicht rückgängig machen: Jemand anderes hat das Licht inzwischen geändert, und ich mache nur meine eigenen Änderungen rückgängig.",
+        problem: true,
+      },
+    ]);
+    expect(await said(["Natural Light"], "de")).toEqual([
+      {
+        text: "Das kann ich nicht rückgängig machen: Natural Light hat diese Lampe inzwischen geändert, und ich mache nur meine eigenen Änderungen rückgängig.",
+        problem: true,
+      },
+    ]);
+    expect(await said(["A".repeat(replyTextMaxLength)])).toEqual([
+      {
+        text: "I can't undo that: someone else has changed that light since, and I only undo my own changes.",
+        problem: true,
+      },
+    ]);
   });
 
   it("can't set timers, and says what it does for anything else", async () => {

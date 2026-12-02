@@ -11,6 +11,8 @@ import { connect } from "node:net";
 export type SpeechAudio = { rate: number; samples: Int16Array };
 
 export class SpeechError extends Error {}
+/** The service's own answer that it failed, such as words it can't say. */
+export class SpeechServiceError extends SpeechError {}
 
 /** The longest header line or data block a service may send. */
 const maxHeaderBytes = 64 * 1024;
@@ -155,7 +157,7 @@ export async function* synthesize(options: {
         reader.push(item);
       }
       if (event.type === "error") {
-        throw new SpeechError(
+        throw new SpeechServiceError(
           typeof event.data.text === "string"
             ? event.data.text
             : "The speech service failed",

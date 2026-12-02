@@ -4,6 +4,7 @@ import {
   lightColours,
   middleWhite,
   permissionWords,
+  replyTextMaxLength,
   type AssistantRequestCall,
   type RequestContext,
   type RequestReply,
@@ -29,7 +30,8 @@ const lightControlTitle = permissionWords(controlPermission("light")).title;
 
 // One light in a command or restore result.
 type LightAnswer = { name: string; result: string; why?: string };
-type RestoreAnswer = Omit<LightAnswer, "name">;
+// `by` names the app that changed a light since, where one did.
+type RestoreAnswer = Omit<LightAnswer, "name"> & { by?: string | null };
 
 type Place =
   | { kind: "room" | "floor"; id: string }
@@ -377,7 +379,16 @@ async function putBack(
   if (missed.length === 0) return { text: words.putBack, confirmation: true };
   const restored = missed.length < changed.length;
   if (!restored && missed.every(({ result }) => result === "changed")) {
-    return { text: words.changedSince, problem: true };
+    const apps = new Set(missed.map(({ by }) => by ?? null));
+    const [by] = apps.size === 1 ? [...apps] : [null];
+    const text = words.changedSince(by ?? null, missed.length);
+    return {
+      text:
+        text.length <= replyTextMaxLength
+          ? text
+          : words.changedSince(null, missed.length),
+      problem: true,
+    };
   }
   const issues = new Set(
     missed.map(({ result, why }) => {
