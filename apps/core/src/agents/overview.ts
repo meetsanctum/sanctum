@@ -83,7 +83,7 @@ export function settingsOf(appName: string) {
   return `${appName}${appName.endsWith("s") ? "'" : "'s"} settings`;
 }
 
-const titleOf = (id: string) => permissionWords(id).title;
+const titleOf = (id: string) => permissionWords("en", id).title;
 
 export function notAllowedOf(
   canUse: AiCanUse,

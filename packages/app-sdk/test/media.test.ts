@@ -174,10 +174,10 @@ describe("where a media player is", () => {
   it("shows under Media, keeps whether it played and was on, and has its own permissions", () => {
     expect(deviceCategoryOf("media")?.id).toBe("media");
     expect(historyFields.media).toEqual(["playing", "on"]);
-    expect(permissionWords(readPermission("media"))?.title).toBe(
+    expect(permissionWords("en", readPermission("media"))?.title).toBe(
       "See your media players",
     );
-    expect(permissionWords(controlPermission("media"))?.title).toBe(
+    expect(permissionWords("en", controlPermission("media"))?.title).toBe(
       "Control your media players",
     );
   });

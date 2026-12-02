@@ -26,7 +26,10 @@ import { agentsPage, callTool, type Overview } from "./tools.js";
 // gets, so it can do only what the household lets AI agents do. It asks no
 // model: words outside the sentences get the words that say what it can do.
 
-const lightControlTitle = permissionWords(controlPermission("light")).title;
+const lightControlTitle = permissionWords(
+  "en",
+  controlPermission("light"),
+).title;
 
 // One light in a command or restore result.
 type LightAnswer = { name: string; result: string; why?: string };

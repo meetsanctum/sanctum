@@ -45,7 +45,7 @@ export const isStoppedFor = (app: AppInfo, waiting: AppWaitingUpdate) =>
 // "see your lights and control your switches"
 function needsList(waiting: AppWaitingUpdate) {
   const titles = waiting.needs.map((request) => {
-    const title = permissionWords(request.id).title;
+    const title = permissionWords("en", request.id).title;
     return title.charAt(0).toLowerCase() + title.slice(1);
   });
   return list("en", titles);

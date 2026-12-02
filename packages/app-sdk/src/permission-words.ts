@@ -6,16 +6,21 @@ import {
 } from "./ai-agents.js";
 import type { CapabilityKind } from "./devices.js";
 import { lanRange } from "./lan.js";
-import { modelsUsePermission } from "./models.js";
+import type { Language } from "./languages.js";
 import { turnOnType } from "./lights.js";
+import { modelsUsePermission } from "./models.js";
 import { moodType } from "./moods.js";
+import { de } from "./permission-words.de.js";
+import { en } from "./permission-words.en.js";
 import { forecastType, sunType } from "./weather.js";
+import type { Words } from "./words.js";
 
 // How Sanctum names each permission, the same for every app: a permission's
 // id means nothing to a household, and the app's reason says why it asks,
 // not what it may do. So an app's settings page shows Sanctum's title for
 // what the permission lets it do, a line of detail where one helps, and an
-// icon, then the app's reason. Every client says the same.
+// icon, then the app's reason. Every client says the same, in its language
+// (permission-words.<id>.ts).
 
 /** The icons a permission may have, as Lucide names them; the shell draws each. */
 export const permissionIcons = [
@@ -52,165 +57,150 @@ export type PermissionWords = {
   detail: string | null;
   /**
    * Which one it is, where permissions share a title and detail, as a
-   * network's ports do: an app's settings add it to tell their switches
-   * apart, while the Add sheet shows them as one.
+   * network's ports do: the title and detail naming it, which an app's
+   * settings show to tell their switches apart, while the Add sheet shows
+   * the shared ones once.
    */
-  specifics?: string;
+  specific?: { title: string; detail: string };
   icon: PermissionIcon;
 };
 
-const reads: Record<CapabilityKind, [string, PermissionIcon, string?]> = {
-  light: ["See your lights", "lightbulb"],
-  switch: ["See your switches", "toggle-right"],
-  button: ["See your remotes' presses", "circle-dot"],
-  sensor: ["See what your sensors read", "thermometer"],
-  motion: ["Know when there's motion", "activity"],
-  contact: [
-    "Know whether your doors, windows and contact sensors are open",
-    "door-closed",
-  ],
-  media: ["See your media players", "tv"],
-  audio: [
-    "See your smart speakers",
-    "mic",
-    "Whether their microphones are muted and when they last heard their wake word",
-  ],
+const tables: { readonly [L in Language]: Words<typeof en> } = { en, de };
+
+// Seeing and controlling devices of a kind share its icon.
+const kindIcons: Record<CapabilityKind, PermissionIcon> = {
+  light: "lightbulb",
+  switch: "toggle-right",
+  button: "circle-dot",
+  sensor: "thermometer",
+  motion: "activity",
+  contact: "door-closed",
+  media: "tv",
+  audio: "mic",
 };
 
-const controls: Record<CapabilityKind, [string, PermissionIcon, string?]> = {
-  light: ["Control your lights", "lightbulb"],
-  switch: ["Control your switches", "toggle-right"],
-  button: ["Use your remotes", "circle-dot"],
-  sensor: ["Change your sensors", "thermometer"],
-  motion: ["Change your motion sensors", "activity"],
-  contact: ["Change your contact sensors", "door-closed"],
-  media: ["Control your media players", "tv"],
-  audio: [
-    "Mute and turn on your smart speakers' microphones",
-    "mic",
-    "See whether the microphones are muted and when they last heard their wake word",
-  ],
+const serviceIcons: Record<keyof typeof en.services, PermissionIcon> = {
+  zigbee2mqtt: "radio-tower",
+  ollama: "sparkles",
 };
 
-// The services the manager runs: those a household knows by what they do,
-// and the rest by the names their makers give them.
-const services: Record<string, [string, PermissionIcon]> = {
-  zigbee2mqtt: ["Use your Zigbee stick", "radio-tower"],
-  ollama: ["Run AI models at home", "sparkles"],
-};
+// Services known by their makers' names, the same in every language.
 const serviceNames: Record<string, string> = { mosquitto: "Mosquitto" };
 
-/**
- * What a service keeps on Sanctum beyond the app's own data, where it's more,
- * as AI models are.
- */
-export const serviceStorageWords: Readonly<Record<string, string>> = {
-  ollama: "A few GB per model",
+// The standard types other apps read, by the words for what they hold.
+const sharedTypes: Record<string, keyof typeof en.shared> = {
+  [sunType.id]: "sun",
+  [forecastType.id]: "forecast",
+  [turnOnType.id]: "turnOn",
+  [moodType.id]: "mood",
 };
 
-// The standard types other apps read, by what they hold.
-const sharedTypes: Record<string, string> = {
-  [sunType.id]: "Read the sun times",
-  [forecastType.id]: "Read the forecast",
-  [turnOnType.id]: "Read how rooms' lights turn on",
-  [moodType.id]: "Read the rooms' moods",
+type Fixed = {
+  words: (
+    words: Words<typeof en>,
+  ) => string | { title: string; detail: string };
+  icon: PermissionIcon;
 };
 
-const fixed: Record<string, PermissionWords> = {
-  "places.read": { title: "See your rooms", detail: null, icon: "door-closed" },
-  "places.location": {
-    title: "Know where your home is",
-    detail: null,
-    icon: "map-pin",
-  },
-  "people.read": { title: "See who lives here", detail: null, icon: "users" },
+const fixed: Record<string, Fixed> = {
+  "places.read": { words: (words) => words.places, icon: "door-closed" },
+  "places.location": { words: (words) => words.location, icon: "map-pin" },
+  "people.read": { words: (words) => words.people, icon: "users" },
   // Areas of the core's AI agents can use (ai-agents.ts); no app asks for them.
-  [activityReadPermission]: {
-    title: "See what happened at home",
-    detail: null,
-    icon: "list",
-  },
-  [historyReadPermission]: {
-    title: "See what your devices reported",
-    detail: null,
-    icon: "history",
-  },
-  [announcePermission]: {
-    title: "Speak on your smart speakers",
-    detail: null,
-    icon: "megaphone",
-  },
+  [activityReadPermission]: { words: (words) => words.activity, icon: "list" },
+  [historyReadPermission]: { words: (words) => words.history, icon: "history" },
+  [announcePermission]: { words: (words) => words.announce, icon: "megaphone" },
   "devices.register": {
-    title: "Bring devices into your home",
-    detail: null,
+    words: (words) => words.register,
     icon: "square-plus",
   },
-  "workflows.manage": {
-    title: "Keep its own workflows",
-    detail: null,
-    icon: "workflow",
-  },
-  [modelsUsePermission]: {
-    title: "Use your home's AI model",
-    detail:
-      "Lets this app send what it's asked to your home's AI model and read the answers. Your home's limits apply",
-    icon: "sparkles",
-  },
-  [aiAssistantPermission]: {
-    title: "Do things in your home for you",
-    detail: "It can see and do what you allow AI agents in Settings",
-    icon: "bot",
-  },
+  "workflows.manage": { words: (words) => words.workflows, icon: "workflow" },
+  [modelsUsePermission]: { words: (words) => words.models, icon: "sparkles" },
+  [aiAssistantPermission]: { words: (words) => words.assistant, icon: "bot" },
 };
 
-const words = (
-  title: string,
-  icon: PermissionIcon,
-  detail: string | null = null,
-): PermissionWords => ({ title, detail, icon });
+const has = <T extends object>(
+  table: T,
+  key: string,
+): key is Extract<keyof T, string> => Object.hasOwn(table, key);
 
-/** How Sanctum names a permission; one it doesn't know keeps its id. */
-export function permissionWords(id: string): PermissionWords {
-  if (Object.hasOwn(fixed, id)) return { ...fixed[id]! };
+const shown = (
+  words: string | { title: string; detail?: string },
+  icon: PermissionIcon,
+): PermissionWords =>
+  typeof words === "string"
+    ? { title: words, detail: null, icon }
+    : { title: words.title, detail: words.detail ?? null, icon };
+
+/**
+ * How Sanctum names a permission in a language; one it doesn't know keeps
+ * its id.
+ */
+export function permissionWords(
+  language: Language,
+  id: string,
+): PermissionWords {
+  const words = tables[language];
+  if (Object.hasOwn(fixed, id)) {
+    const known = fixed[id]!;
+    return shown(known.words(words), known.icon);
+  }
   const colon = id.indexOf(":");
   const kind = colon === -1 ? id : id.slice(0, colon);
   const rest = colon === -1 ? "" : id.slice(colon + 1);
-  if (kind === "devices.read" && Object.hasOwn(reads, rest)) {
-    return words(...reads[rest as CapabilityKind]);
+  if (kind === "devices.read" && has(words.reads, rest)) {
+    return shown(words.reads[rest], kindIcons[rest]);
   }
-  if (kind === "devices.control" && Object.hasOwn(controls, rest)) {
-    return words(...controls[rest as CapabilityKind]);
+  if (kind === "devices.control" && has(words.controls, rest)) {
+    return shown(words.controls[rest], kindIcons[rest]);
   }
-  if (kind === "net" && rest) return words(`Reach ${rest}`, "globe");
+  if (kind === "net" && rest) return shown(words.reach(rest), "globe");
   if (kind === "discover" && rest.startsWith("mdns:")) {
-    return words("Find devices on your network", "radar");
+    return shown(words.discover, "radar");
   }
   const range = lanRange(id);
   if (range !== null) {
+    const { from, to } = range;
     return {
-      ...words(
-        "Talk to devices on your network",
-        "network",
-        "Only the devices it found",
-      ),
-      specifics:
-        range.from === range.to
-          ? `on port ${range.from}`
-          : `on any port from ${range.from} to ${range.to}`,
+      ...shown(words.lan, "network"),
+      specific:
+        from === to
+          ? {
+              title: words.lan.onPort(from),
+              detail: words.lan.detailOnPort(from),
+            }
+          : {
+              title: words.lan.onPorts(from, to),
+              detail: words.lan.detailOnPorts(from, to),
+            },
     };
   }
   if (kind === "services" && rest) {
-    if (Object.hasOwn(services, rest)) return words(...services[rest]!);
+    if (has(words.services, rest)) {
+      return shown(words.services[rest], serviceIcons[rest]);
+    }
     const name = Object.hasOwn(serviceNames, rest) ? serviceNames[rest]! : rest;
-    return words(`Use ${name}`, "radio-tower");
+    return shown(words.useService(name), "radio-tower");
   }
   if (kind === "entities.read" && rest) {
-    return words(
+    return shown(
       Object.hasOwn(sharedTypes, rest)
-        ? sharedTypes[rest]!
-        : `Read what other apps share as ${rest}`,
+        ? words.shared[sharedTypes[rest]!]
+        : words.readShared(rest),
       "share-2",
     );
   }
-  return words(id, "shield");
+  return shown(id, "shield");
+}
+
+/**
+ * What a service keeps on Sanctum beyond the app's own data, in a language,
+ * where it's more, as AI models are; null for the rest.
+ */
+export function serviceStorageWords(
+  language: Language,
+  service: string,
+): string | null {
+  const { serviceStorage } = tables[language];
+  return has(serviceStorage, service) ? serviceStorage[service] : null;
 }

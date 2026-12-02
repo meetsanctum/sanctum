@@ -131,7 +131,7 @@ describe("the core's areas", () => {
     expect(aiAreas).toContain("devices.announce");
     expect(aiAreasOnAtFirst).toContain("devices.announce");
     expect(aiAreas).not.toContain("devices.control:audio");
-    expect(permissionWords("devices.announce")).toEqual({
+    expect(permissionWords("en", "devices.announce")).toEqual({
       title: "Speak on your smart speakers",
       detail: null,
       icon: "megaphone",

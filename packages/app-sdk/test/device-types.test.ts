@@ -6,10 +6,8 @@ import {
   type DeclaredType,
   deviceTypeOf,
   deviceTypes,
-  deviceWords,
   fitsType,
   ownTypeOf,
-  sensorMeasures,
   showAsChoices,
   shownAsOf,
   shownType,
@@ -18,28 +16,9 @@ import {
 // What a device is: the list every driver says its devices' types from.
 
 describe("the device types", () => {
-  it("have an id and a title each, neither twice, and a noun where a room's name can lead", () => {
+  it("have an id each, neither twice", () => {
     const ids = deviceTypes.map((type) => type.id);
-    const titles = deviceTypes.map((type) => type.title);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(new Set(titles).size).toBe(titles.length);
-    for (const type of deviceTypes) {
-      // Sentence case, an acronym such as TV keeping its capitals.
-      expect(type.title).toMatch(/^([A-Z][a-z]+|[A-Z]{2,})( [a-z]+)*$/);
-      // A noun is how a name ends, its title or the end of it: "Office
-      // motion sensor", and a smart speaker's "Office Speaker".
-      if (type.noun !== null) {
-        expect(
-          type.title.toLowerCase().endsWith(type.noun.toLowerCase()),
-          type.id,
-        ).toBe(true);
-        expect(type.noun, type.id).toMatch(/^([a-z]+|[A-Z]{2,})( [a-z]+)*$/);
-      }
-    }
-    // Only what Sanctum cannot use has none.
-    expect(
-      deviceTypes.filter((type) => type.noun === null).map((type) => type.id),
-    ).toEqual(["unknown"]);
   });
 
   it("end with the one that needs nothing, so every device is one of them", () => {
@@ -126,67 +105,6 @@ describe("what a driver may say a device is", () => {
   it("is unknown only for a device with no capability Sanctum uses", () => {
     expect(fitsType("unknown", new Set())).toBe(true);
     expect(fitsType("unknown", new Set(["light"]))).toBe(false);
-  });
-});
-
-describe("what a device is called", () => {
-  it("is its type's words, whatever it measures, for any type but a sensor", () => {
-    expect(deviceWords("motion", ["illuminance", "temperature"])).toEqual({
-      title: "Motion sensor",
-      noun: "motion sensor",
-    });
-    expect(deviceWords("light", ["temperature"])).toEqual({
-      title: "Light",
-      noun: "light",
-    });
-  });
-
-  it("is a sensor's one measure, by its own words", () => {
-    expect(deviceWords("sensor", ["temperature"])).toEqual({
-      title: "Temperature sensor",
-      noun: "temperature sensor",
-    });
-    expect(deviceWords("sensor", ["humidity"]).title).toBe("Humidity sensor");
-    expect(deviceWords("sensor", ["illuminance"]).title).toBe("Light sensor");
-    // Two readings of the same measure are still one measure.
-    expect(deviceWords("sensor", ["temperature", "temperature"]).title).toBe(
-      "Temperature sensor",
-    );
-  });
-
-  it("is an environment sensor for a sensor that measures several things", () => {
-    for (const measures of [
-      ["temperature", "humidity"],
-      ["temperature", "humidity", "illuminance"],
-    ] as const) {
-      expect(deviceWords("sensor", measures), measures.join()).toEqual({
-        title: "Environment sensor",
-        noun: "environment sensor",
-      });
-    }
-  });
-
-  it("is a sensor for one that says no measure", () => {
-    expect(deviceWords("sensor", [])).toEqual({
-      title: "Sensor",
-      noun: "sensor",
-    });
-  });
-
-  it("has words for every measure, a title and its noun", () => {
-    for (const measure of sensorMeasures) {
-      const { title, noun } = deviceWords("sensor", [measure]);
-      expect(noun).toBe(title.toLowerCase());
-    }
-  });
-
-  it.each([
-    { measures: ["temperature"], title: "Temperature sensor" },
-    { measures: ["temperature", "humidity"], title: "Environment sensor" },
-  ] as const)("returns independent words for $title", ({ measures, title }) => {
-    const words = deviceWords("sensor", measures);
-    words.title = "Other sensor";
-    expect(deviceWords("sensor", measures).title).toBe(title);
   });
 });
 

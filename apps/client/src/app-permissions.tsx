@@ -33,7 +33,7 @@ import { permissionIconOf } from "./permission-icons";
 
 /** A permission's detail with which one it is, as a port: "…, on port 7000". */
 export function permissionDetail(words: PermissionWords) {
-  return [words.detail, words.specifics].filter(Boolean).join(", ") || null;
+  return words.specific?.detail ?? words.detail;
 }
 
 /** What went wrong switching a permission, in words for the person. */
@@ -43,9 +43,7 @@ export function problemOf(
   words: PermissionWords,
   granting: boolean,
 ) {
-  const permission = words.specifics
-    ? `${words.title} ${words.specifics}`
-    : words.title;
+  const permission = words.specific?.title ?? words.title;
   const direction = granting ? "on" : "off";
   if (
     !(error instanceof CoreError) ||
@@ -96,7 +94,9 @@ export function PermissionsSection(props: {
         ),
       );
     } catch (error) {
-      setProblem(problemOf(error, app, permissionWords(request.id), granted));
+      setProblem(
+        problemOf(error, app, permissionWords("en", request.id), granted),
+      );
     } finally {
       setPending(undefined);
     }
@@ -110,7 +110,7 @@ export function PermissionsSection(props: {
     >
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {app.requests.map((request) => {
-          const words = permissionWords(request.id);
+          const words = permissionWords("en", request.id);
           const detail = permissionDetail(words);
           const Icon = permissionIconOf[words.icon];
           const granted =
@@ -178,11 +178,12 @@ export function PermissionsSection(props: {
           <DialogContent showCloseButton={false}>
             <DialogHeader>
               <DialogTitle>
-                Turn off “{permissionWords(asking.id).title}” for {app.name}?
+                Turn off “{permissionWords("en", asking.id).title}” for{" "}
+                {app.name}?
               </DialogTitle>
               <DialogDescription>
-                {permissionDetail(permissionWords(asking.id)) &&
-                  `${permissionDetail(permissionWords(asking.id))}. `}
+                {permissionDetail(permissionWords("en", asking.id)) &&
+                  `${permissionDetail(permissionWords("en", asking.id))}. `}
                 {app.name} needs it to work. It pauses until you turn this back
                 on.
               </DialogDescription>

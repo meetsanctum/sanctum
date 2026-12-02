@@ -202,7 +202,7 @@ function offWords(app: AppInfo, deviceCount: number) {
 export function needsWords(app: AppInfo) {
   const paused = pausedFor(app);
   return paused
-    ? `it needs “${permissionWords(paused.id).title}”`
+    ? `it needs “${permissionWords("en", paused.id).title}”`
     : "it needs a permission that's off";
 }
 

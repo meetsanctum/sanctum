@@ -1,5 +1,6 @@
 import {
   deviceTypes,
+  deviceWords,
   type ActivityInfo,
   type MotionCommand,
 } from "@meetsanctum/app-sdk";
@@ -414,9 +415,10 @@ function deviceEntry(
       }
       // What the household shows it as, by what it then is.
       if (entry.detail && "shownAs" in entry.detail) {
-        const noun = deviceTypes.find(
-          (type) => type.id === entry.detail?.type,
-        )?.noun;
+        const type = deviceTypes.find(
+          (each) => each.id === entry.detail?.type,
+        )?.id;
+        const noun = type ? deviceWords("en", type).noun : null;
         return said(noun ? `Shown as a ${noun}` : "Shown as another type");
       }
       // Its name then is the new one, so the title starts with neither.

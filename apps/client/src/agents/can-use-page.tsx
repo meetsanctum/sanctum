@@ -76,7 +76,7 @@ export function CanUsePage(props: {
     try {
       acceptChange(await switchArea(id, on));
     } catch (error) {
-      setProblem(switchProblem(id, permissionWords(id).title, on, error));
+      setProblem(switchProblem(id, permissionWords("en", id).title, on, error));
       void refresh();
     } finally {
       setPending(undefined);
@@ -84,7 +84,7 @@ export function CanUsePage(props: {
   };
 
   const row = (area: AiAreaInfo) => {
-    const words = permissionWords(area.id);
+    const words = permissionWords("en", area.id);
     return (
       <CanUseRow
         key={area.id}
