@@ -22,8 +22,9 @@
 /* The gap between shots is each shot's leading padding, which the row's
    negative margin takes back at its start, as the carousel measures them. */
 .tour-row {
+  --tour-gap: 24px;
   display: flex;
-  margin-left: -24px;
+  margin-left: calc(-1 * var(--tour-gap));
   touch-action: pan-y pinch-zoom;
 }
 
@@ -31,7 +32,7 @@
 .tour-slide {
   flex: 0 0 31%;
   min-width: 0;
-  padding-left: 24px;
+  padding-left: var(--tour-gap);
 }
 
 /* Each shot is a button that opens it large. */
@@ -90,7 +91,8 @@
   background: rgb(50 51 55 / 92%);
 }
 
-.tour-arrow:disabled {
+.tour-arrow:disabled,
+.tour-arrow[aria-disabled="true"] {
   opacity: 0.35;
   cursor: default;
 }
@@ -164,11 +166,7 @@
 
 @media (max-width: 640px) {
   .tour-row {
-    margin-left: -12px;
-  }
-
-  .tour-slide {
-    padding-left: 12px;
+    --tour-gap: 12px;
   }
 
   .tour-arrow {

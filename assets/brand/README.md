@@ -37,7 +37,7 @@ lower case: "sanctum". In running text the name stays "Sanctum".
 | `readme-hero.jpg`                 | 2000 × 700  | The README's hero: the logo over that photo, lightly blurred.           |
 | `readme-home.jpg`                 | 2000 × 1305 | The README's product shot: the Mac app's Home dashboard in dark mode.   |
 | `readme-light.jpg`                | 2000 × 1305 | The README's second shot: a light's colours in the Mac app.             |
-| `app-home-window.webp`            | 1778 × 1139 | That shot's window alone, corners transparent: the website's hero.      |
+| `app-home-window.webp`            | 1778 × 1139 | The website hero's Home dashboard window, with transparent corners.     |
 | `tour-lights.webp`                | 1778 × 1139 | The website's tour: a light's colours, the window alone.                |
 | `tour-moods.webp`                 | 1778 × 1139 | The website's tour: a room's moods and schedule.                        |
 | `tour-natural-light.webp`         | 1778 × 1139 | The website's tour: Natural Light's day and the lights that follow it.  |

@@ -1,7 +1,13 @@
 "use client";
 
 import useEmblaCarousel from "embla-carousel-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import "./tour.css";
 
@@ -16,7 +22,10 @@ export type Stop = {
 // arrows over it step through, so a mouse reaches every shot too. A shot
 // opens large in a lightbox, which steps through them the same way. Embla
 // keeps the press that ends a drag from opening one.
-export function Tour(props: { stops: Stop[]; label: string }) {
+export function Tour(props: {
+  stops: readonly [Stop, ...Stop[]];
+  label: string;
+}) {
   const { stops, label } = props;
   const [viewport, carousel] = useEmblaCarousel({
     align: "start",
@@ -24,7 +33,13 @@ export function Tour(props: { stops: Stop[]; label: string }) {
   });
   const [ends, setEnds] = useState({ first: true, last: false });
   const lightbox = useRef<HTMLDialogElement>(null);
-  const [open, setOpen] = useState(0);
+  const [open, setOpen] = useState<number | null>(null);
+  const isOpen = open !== null;
+
+  useLayoutEffect(() => {
+    const dialog = lightbox.current;
+    if (isOpen && dialog && !dialog.open) dialog.showModal();
+  }, [isOpen]);
 
   useEffect(() => {
     if (!carousel) return;
@@ -53,21 +68,25 @@ export function Tour(props: { stops: Stop[]; label: string }) {
     [carousel],
   );
 
-  function show(index: number) {
-    setOpen(index);
-    if (!lightbox.current?.open) lightbox.current?.showModal();
-  }
-
-  // Stepping in the lightbox moves the row along, so closing it leaves the
-  // last shot seen in view.
   function showNext(direction: -1 | 1) {
+    if (open === null) return;
     const next = open + direction;
     if (next < 0 || next >= stops.length) return;
     setOpen(next);
-    carousel?.scrollTo(next, isReduced());
   }
 
-  const shown = stops[open]!;
+  function restoreFocus() {
+    if (open === null) return;
+    // Show the last shot before moving focus to its thumbnail.
+    carousel?.scrollTo(open, true);
+    const slide = carousel?.slideNodes()[open];
+    slide
+      ?.querySelector<HTMLButtonElement>(".tour-open")
+      ?.focus({ preventScroll: true });
+    setOpen(null);
+  }
+
+  const shown = open === null ? undefined : stops[open];
   return (
     <div
       className="tour"
@@ -88,14 +107,14 @@ export function Tour(props: { stops: Stop[]; label: string }) {
               <button
                 type="button"
                 className="tour-open"
-                onClick={() => show(index)}
+                onClick={() => setOpen(index)}
               >
                 <img
                   src={stop.image.src}
                   width={stop.image.width}
                   height={stop.image.height}
                   alt={stop.alt}
-                  loading={index < 3 ? "eager" : "lazy"}
+                  loading="lazy"
                   decoding="async"
                   draggable={false}
                 />
@@ -121,7 +140,8 @@ export function Tour(props: { stops: Stop[]; label: string }) {
       <dialog
         ref={lightbox}
         className="tour-lightbox"
-        aria-label={shown.alt}
+        aria-label={shown?.alt}
+        onClose={restoreFocus}
         onClick={(event) => {
           // A press on the dark around the shot closes it.
           if (event.target === event.currentTarget) lightbox.current?.close();
@@ -131,13 +151,15 @@ export function Tour(props: { stops: Stop[]; label: string }) {
           if (event.key === "ArrowRight") showNext(1);
         }}
       >
-        <img
-          key={shown.id}
-          src={shown.image.src}
-          width={shown.image.width}
-          height={shown.image.height}
-          alt={shown.alt}
-        />
+        {shown && (
+          <img
+            key={shown.id}
+            src={shown.image.src}
+            width={shown.image.width}
+            height={shown.image.height}
+            alt={shown.alt}
+          />
+        )}
         <button
           type="button"
           className="tour-arrow close"
@@ -152,13 +174,13 @@ export function Tour(props: { stops: Stop[]; label: string }) {
         <Arrow
           direction={-1}
           label="Previous shot"
-          disabled={open === 0}
+          ariaDisabled={open === 0}
           onClick={() => showNext(-1)}
         />
         <Arrow
           direction={1}
           label="Next shot"
-          disabled={open === stops.length - 1}
+          ariaDisabled={open === stops.length - 1}
           onClick={() => showNext(1)}
         />
       </dialog>
@@ -169,15 +191,17 @@ export function Tour(props: { stops: Stop[]; label: string }) {
 function Arrow(props: {
   direction: -1 | 1;
   label: string;
-  disabled: boolean;
+  disabled?: boolean;
+  ariaDisabled?: boolean;
   onClick: () => void;
 }) {
-  const { direction, label, disabled, onClick } = props;
+  const { direction, label, disabled, ariaDisabled, onClick } = props;
   return (
     <button
       type="button"
       className={`tour-arrow ${direction < 0 ? "previous" : "next"}`}
       aria-label={label}
+      aria-disabled={ariaDisabled}
       disabled={disabled}
       onClick={onClick}
     >

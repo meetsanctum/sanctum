@@ -15,7 +15,7 @@ import { WaitlistForm } from "./waitlist-form";
 
 const installGuide = `${docsUrl}/install/`;
 
-const tourStops: Stop[] = [
+const tourStops = [
   {
     id: "lights",
     image: tourLights,
@@ -36,7 +36,7 @@ const tourStops: Stop[] = [
     image: tourAddDevices,
     alt: `Adding devices in the ${productName} Mac app: devices found on the Wi-Fi, or Zigbee`,
   },
-];
+] satisfies readonly [Stop, ...Stop[]];
 
 export default async function Page() {
   const stars = await starCount();
@@ -131,7 +131,7 @@ export default async function Page() {
               src={appWindow.src}
               width={appWindow.width}
               height={appWindow.height}
-              alt={`The ${productName} Mac app: the Home dashboard with each room's moods, lights and sensor readings`}
+              alt={`The ${productName} Mac app's Home dashboard showing rooms grouped by floor, with moods, devices and sensor readings in the Office`}
             />
           </div>
 
@@ -180,7 +180,7 @@ export default async function Page() {
           </ul>
         </section>
 
-        <section className="tour-section" aria-label={`${productName} in use`}>
+        <section className="tour-section">
           <Tour stops={tourStops} label={`Shots of the ${productName} app`} />
         </section>
 
