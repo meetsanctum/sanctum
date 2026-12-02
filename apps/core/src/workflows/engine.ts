@@ -141,10 +141,12 @@ export function createEngine(options: {
   function actingOn(workflow: WorkflowRow, node: WorkflowNode): View {
     const acting = options.actingAs?.(workflow);
     const refused = acting?.refusal(node);
-    // The step was refused, as any call the app may not make: what its
-    // grants lack shows on the workflow, by its code.
+    // The step was refused, as a call to an app that stopped or one it may
+    // not make: what its grants lack shows on the workflow, by its code.
     if (refused) {
-      throw new ActionCallError("forbidden");
+      throw new ActionCallError(
+        refused.code === "app_not_running" ? "unavailable" : "forbidden",
+      );
     }
     return acting?.view ?? {};
   }

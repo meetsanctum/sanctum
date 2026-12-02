@@ -469,8 +469,13 @@ describe("a workflow an app keeps, with the app's grants", () => {
       await core.workflows.settled();
 
       const [run] = await runsOf(core, maya.token, id);
+      // An app that stopped is unavailable; one whose grants shrank refused.
       expect(run!.steps.find((step) => step.node === "on")).toMatchObject({
         status: "failed",
+        error:
+          change === "paused" || change === "removed"
+            ? "unavailable"
+            : "forbidden",
       });
       expect(core.devices.get(lamp)!.capabilities[0]!.desired).toBeNull();
       if (change === "workflows.manage") {

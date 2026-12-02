@@ -1,11 +1,11 @@
-import {
-  type AppInfo,
-  type PieceInfo,
-  type PieceKind,
-  type RunMode,
-  type WorkflowInfo,
-  type WorkflowNode,
-  type WorkflowProblem,
+import type {
+  AppInfo,
+  PieceInfo,
+  PieceKind,
+  RunMode,
+  WorkflowInfo,
+  WorkflowNode,
+  WorkflowProblem,
 } from "@meetsanctum/app-sdk";
 import {
   Button,

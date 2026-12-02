@@ -1,9 +1,9 @@
-import {
-  type AppInfo,
-  type PieceInfo,
-  type WorkflowInfo,
-  type WorkflowNode,
-  type WorkflowRunInfo,
+import type {
+  AppInfo,
+  PieceInfo,
+  WorkflowInfo,
+  WorkflowNode,
+  WorkflowRunInfo,
 } from "@meetsanctum/app-sdk";
 import type { PersonInfo } from "@meetsanctum/auth-protocol";
 import {
