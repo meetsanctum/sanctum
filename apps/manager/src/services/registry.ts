@@ -1,6 +1,12 @@
 import type { ServiceSpec } from "./containers.js";
 import { mosquittoSpec, type MqttClient } from "./mosquitto.js";
 import { ollamaData, ollamaMemoryMb, ollamaSpec, ollamaUrl } from "./ollama.js";
+import {
+  parakeetData,
+  parakeetMemoryMb,
+  parakeetSpec,
+  parakeetUrl,
+} from "./parakeet.js";
 import { piperData, piperMemoryMb, piperSpec, piperUrl } from "./piper.js";
 import {
   speechToPhraseData,
@@ -162,6 +168,21 @@ export const serviceDefinitions: ServiceDefinition[] = [
         ? speechToPhraseSpec(token)
         : { problem: "It has no token for the core yet" };
     },
+  },
+  {
+    name: "parakeet",
+    needs: [],
+    forApps: false,
+    forCore: true,
+    memoryMb: parakeetMemoryMb,
+    checkMemory: true,
+    url: parakeetUrl,
+    largeImage: true,
+    readyWhenHealthy: true,
+    // Its model downloads again.
+    dataNeedsNoCopy: true,
+    dataVolumes: [parakeetData],
+    spec: ({ host }) => parakeetSpec(host),
   },
 ];
 

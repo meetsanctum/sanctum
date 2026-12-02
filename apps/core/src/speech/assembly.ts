@@ -16,6 +16,7 @@ import { createAnnouncements } from "./announcements.js";
 import { readChime } from "./chimes.js";
 import { assembleHearing, hasListeningPart } from "./hearing.js";
 import { createLearning } from "./learning.js";
+import { createOpenSpeech, withOpenSpeech } from "./open-speech.js";
 import { createSpeech, speechService } from "./speech.js";
 import { spokenPhrases } from "./spoken.js";
 
@@ -54,6 +55,26 @@ export function assembleSpeakerAudio(
   // The Assistant's, while it answers requests.
   const assistant = () =>
     apps().answersRequests() ? apps().manifest(assistantAppId) : undefined;
+  // Parakeet for speech Speech-to-Phrase doesn't know, wanted once it has
+  // learned the home's sentences.
+  const openSpeech =
+    manager.serviceConnection &&
+    manager.wantServiceForCore &&
+    manager.releaseServiceForCore
+      ? createOpenSpeech({
+          manager: {
+            serviceConnection: manager.serviceConnection,
+            wantServiceForCore: manager.wantServiceForCore,
+            releaseServiceForCore: manager.releaseServiceForCore,
+          },
+          log: config.log,
+        })
+      : undefined;
+  const followRecognition = () =>
+    openSpeech?.follow({
+      wanted: learning?.wanted() ?? false,
+      hears: learning?.hearsIn() != null,
+    });
   const learning =
     manager.serviceConnection &&
     manager.wantServiceForCore &&
@@ -86,9 +107,13 @@ export function assembleSpeakerAudio(
           },
           language,
           homeLanguage: () => places.language(),
-          onWanted: () => speech.speech?.hearingChanged(),
+          onWanted: () => {
+            speech.speech?.hearingChanged();
+            followRecognition();
+          },
           onHearing: (hearing) => {
             options.onHearing?.(hearing);
+            followRecognition();
             // Recognition moved to another language: speech follows it.
             const now = speaks();
             if (now === spokenLanguage) return;
@@ -123,7 +148,14 @@ export function assembleSpeakerAudio(
   });
   const hearing = assembleHearing({
     ...options,
-    transcriber: config.transcriber ?? (() => learning?.transcriber() ?? null),
+    transcriber:
+      config.transcriber ??
+      (() => {
+        const known = learning?.transcriber() ?? null;
+        return known && openSpeech
+          ? withOpenSpeech(known, openSpeech, config.log)
+          : known;
+      }),
     notHearing: () => learning?.notHearing() ?? "no_speech_to_text",
     language: speaks,
     notUnderstood: (language) => assistant()?.notUnderstood?.[language] ?? null,
@@ -157,10 +189,12 @@ export function assembleSpeakerAudio(
     },
     async startSpeech() {
       await speech.startSpeech();
+      openSpeech?.start();
       learning?.start();
     },
     async stopSpeech() {
       learning?.stop();
+      openSpeech?.stop();
       await speech.stopSpeech();
     },
   };

@@ -41,9 +41,12 @@ export class MissingSpeechLesson extends SpeechError {}
 
 export type SpeechTranscript = { text: string; language?: SpeechLanguage };
 
-// One connection to the service: events out, and the next event back
-// within a time.
-function open(endpoint: { host: string; port: number }, signal?: AbortSignal) {
+// One connection to a speech-to-text service: events out, and the next
+// event back within a time. Open speech (open-speech.ts) uses it too.
+export function openSpeechConnection(
+  endpoint: { host: string; port: number },
+  signal?: AbortSignal,
+) {
   const cancelled = new SpeechError("Speech recognition was cancelled");
   if (signal?.aborted) throw cancelled;
   const socket = connect(endpoint);
@@ -164,7 +167,7 @@ export async function transcribe(options: {
   stopListening(): void;
   signal: AbortSignal;
 }): Promise<SpeechTranscript | null> {
-  const connection = open(options, options.signal);
+  const connection = openSpeechConnection(options, options.signal);
   const format = { rate: listenRate, width: 2, channels: 1 };
   let voice = false;
   let answered = false;
@@ -259,7 +262,7 @@ export async function describeLanguages(options: {
     Array.isArray(value)
       ? speechLanguages.filter((language) => value.includes(language))
       : [];
-  const connection = open(options, options.signal);
+  const connection = openSpeechConnection(options, options.signal);
   try {
     await connection.connected;
     connection.send("describe");
@@ -291,7 +294,7 @@ export async function train(options: {
   lesson: Lesson;
   signal?: AbortSignal;
 }): Promise<{ digest: string; changed: boolean }> {
-  const connection = open(options, options.signal);
+  const connection = openSpeechConnection(options, options.signal);
   try {
     await connection.connected;
     options.signal?.throwIfAborted();

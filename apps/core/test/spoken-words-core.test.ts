@@ -22,6 +22,8 @@ import { claimed, post, testCore } from "./support.js";
 // sentences, runs and a smart speaker listens, the core wants
 // Speech-to-Phrase and Piper, teaches Speech-to-Phrase the Assistant's
 // sentences with the home's names, and hears a speaker's run with it.
+// Once it has learned them, the core wants Parakeet too, for speech
+// Speech-to-Phrase knows no sentence of.
 
 useCleanUps();
 
@@ -111,8 +113,12 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     driver: { command: async () => undefined },
   });
 
-  const stp = await fakeSpeechToPhrase({
-    transcript: "turn off the office lamp",
+  let known = "turn off the office lamp";
+  const stp = await fakeSpeechToPhrase({ transcript: () => known });
+  const parakeet = await fakeSpeechToPhrase({
+    transcript: "what's the weather tomorrow",
+    voiceAfter: null,
+    endAfter: null,
   });
   const piper = await fakePiper([]);
   try {
@@ -124,7 +130,9 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     manager.serviceConnection = async (name) =>
       name === "speech-to-phrase" && wanted.has(name)
         ? { state: "running", url: stp.url, token: "secret" }
-        : { state: "starting", url: null, token: null };
+        : name === "parakeet" && wanted.has(name)
+          ? { state: "running", url: parakeet.url, token: null }
+          : { state: "starting", url: null, token: null };
     manager.hostStatus = async () => ({
       ...hostStatus,
       network: {
@@ -174,7 +182,11 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
         }),
       { timeout: 5_000 },
     );
-    expect(wanted).toEqual(new Set(["speech-to-phrase", "piper"]));
+    await vi.waitFor(() =>
+      expect(wanted).toEqual(
+        new Set(["speech-to-phrase", "piper", "parakeet"]),
+      ),
+    );
 
     const wake = () =>
       driverCtx!.audio.listen("speaker", { wakeWord: "Okay Nabu" });
@@ -197,6 +209,27 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     expect(asked).toEqual(["turn off the office lamp"]);
     expect(steps.at(-1)).toMatchObject({ step: "reply", text: "Done" });
     await run.close("played");
+
+    // Speech it knows no sentence of: Parakeet hears the same sound.
+    known = "";
+    const open = await wake();
+    if (!open.accepted) throw new Error("Speaker run refused");
+    for (let i = 0; i < 3; i += 1) open.send(new Uint8Array(3_200));
+    const openSteps: ListenStep[] = [];
+    for await (const step of open.steps()) {
+      openSteps.push(step);
+      if (step.step === "reply") break;
+    }
+    expect(openSteps.slice(0, 2)).toEqual([
+      { step: "stopped" },
+      { step: "heard", text: "what's the weather tomorrow" },
+    ]);
+    expect(asked.at(-1)).toBe("what's the weather tomorrow");
+    expect(
+      parakeet.heard.filter((event) => event.type === "audio-chunk"),
+    ).toHaveLength(3);
+    await open.close("played");
+    known = "turn off the office lamp";
 
     const room = await post(
       core,
@@ -294,6 +327,7 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     await expectCancelled(offRun);
   } finally {
     stp.server.close();
+    parakeet.server.close();
     piper.server.close();
   }
 });

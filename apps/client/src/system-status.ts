@@ -159,6 +159,8 @@ export const serviceNames: Record<string, string> = {
   mosquitto: "Messaging",
   ollama: "Ollama",
   piper: "Piper",
+  "speech-to-phrase": "Speech-to-Phrase",
+  parakeet: "Parakeet",
 };
 
 export const serviceName = (service: string) =>
