@@ -104,6 +104,7 @@ export const maya = {
   name: "Maya",
   avatar: null,
   colour: "#c5cdac",
+  language: null,
 } as const;
 export const macbook = {
   id: "macbook",

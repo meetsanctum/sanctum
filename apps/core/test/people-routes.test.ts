@@ -47,6 +47,7 @@ describe("people's routes", () => {
       name: "Jonas",
       avatar: null,
       colour: "#b9defc",
+      language: null,
     });
     expect(changed.json()).toMatchObject({ name: "Jonas", avatar: "fox" });
     expect(

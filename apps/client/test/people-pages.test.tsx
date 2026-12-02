@@ -12,6 +12,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CoreError, coreJson } from "../src/core-fetch";
+import { followLanguage } from "../src/language";
 import { cancelInvite, makeInvite } from "../src/people/invites";
 import { PeoplePage } from "../src/people/people-page";
 import { PersonPage } from "../src/people/person-page";
@@ -37,18 +38,21 @@ const alex: PersonInfo = {
   name: "Alex Keller",
   avatar: null,
   colour: "#c5cdac",
+  language: null,
 };
 const maya: PersonInfo = {
   id: "maya",
   name: "Maya Keller",
   avatar: null,
   colour: "#b9defc",
+  language: null,
 };
 const sam: PersonInfo = {
   id: "sam",
   name: "Sam",
   avatar: null,
   colour: "#fcd2b3",
+  language: null,
 };
 
 function client(changes: Partial<ClientInfo>): ClientInfo {
@@ -421,6 +425,59 @@ describe("a person's page", () => {
       "Maya Keller wasn't renamed",
       "Sanctum didn't answer. Check that it's on, then try again.",
     ]);
+  });
+
+  it("shows no Language card while screens stay English", async () => {
+    await show("maya");
+
+    expect(container.querySelector("select")).toBeNull();
+    expect(container.textContent).not.toContain("Same as the home");
+  });
+
+  it("saves the language their own devices show as it's picked, Same as the home naming the home's", async () => {
+    const stop = followLanguage(window, true);
+    try {
+      await act(async () =>
+        root.render(
+          <PersonPage
+            live={live}
+            personId="maya"
+            back={vi.fn()}
+            homeLanguage="en"
+          />,
+        ),
+      );
+      const select = container.querySelector("select")!;
+      expect([...select.options].map((option) => option.text)).toEqual([
+        "Same as the home (English)",
+        "English",
+        "Deutsch",
+      ]);
+      expect(select.value).toBe("home");
+      expect(container.textContent).toContain(
+        "Used on Maya’s own devices. Shared screens and smart speakers keep the home’s language.",
+      );
+
+      await act(async () => {
+        select.value = "de";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(posted).toEqual([
+        ["/api/people/update", { id: "maya", language: "de" }],
+      ]);
+      expect(container.querySelector("select")!.value).toBe("de");
+
+      await act(async () => {
+        select.value = "home";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(posted.at(-1)).toEqual([
+        "/api/people/update",
+        { id: "maya", language: null },
+      ]);
+    } finally {
+      stop();
+    }
   });
 
   it("signs out only the selected device", async () => {

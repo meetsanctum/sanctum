@@ -36,14 +36,13 @@ import type { AssistantCalls, TurnOpener } from "../agents/assistants.js";
 import type { AgentsCanUse } from "../agents/can-use.js";
 import type { Claims } from "./commits.js";
 import { issuesText, type DeclaredEntityType } from "./contract.js";
-import { personInfo } from "../auth/logins.js";
 import type { Devices } from "../devices/devices.js";
 import type { View } from "../devices/views.js";
 import type { Pairing } from "../devices/pairing.js";
 import type { Firmware } from "../devices/firmware.js";
 import type { Presses } from "../devices/presses.js";
 import type { Entities } from "../entities/entities.js";
-import type { People } from "../people/people.js";
+import { personForApps, type People } from "../people/people.js";
 import type { PlacesModule } from "../places/places.js";
 import { ActionCallError } from "./errors.js";
 import type { JobCalls, KeptWorkflowCalls } from "./app-work.js";
@@ -355,7 +354,7 @@ export function createCoreCalls(options: {
       if (forAgent && !agents.areaOn(peopleReadPermission)) {
         throw new ActionError("forbidden");
       }
-      return options.people.list().map(personInfo);
+      return options.people.list().map(personForApps);
     },
 
     async places() {

@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import type { Gate } from "../app-host/gate.js";
 import { parseRequest } from "../auth/callers.js";
+import type { Principal } from "../auth/clients.js";
 import { newWorkflow, workflowChanges, workflowRef } from "./requests.js";
 import {
   workflowRules,
@@ -37,8 +38,8 @@ export function registerWorkflowRoutes(
   options: {
     workflows: Workflows;
     gate: Gate;
-    // The language clients get apps' words in.
-    language: () => Language;
+    // The language a client gets apps' words in.
+    language: (principal: Principal | null) => Language;
   },
 ) {
   const { workflows, gate } = options;
@@ -59,7 +60,7 @@ export function registerWorkflowRoutes(
 
   app.get("/api/workflows/pieces", async (request) => {
     read(request);
-    return workflows.pieces(options.language());
+    return workflows.pieces(options.language(request.principal));
   });
 
   app.get("/api/workflows/runs", async (request) => {

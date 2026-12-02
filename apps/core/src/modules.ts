@@ -5,7 +5,6 @@ import {
   shownQuestions,
   sunTimesSchema,
   sunType,
-  type Language,
 } from "@meetsanctum/app-sdk";
 
 import { createActivity } from "./activity/activity.js";
@@ -41,6 +40,7 @@ import { createAppVersions } from "./app-host/versions.js";
 import { createAppSecrets, createSealer } from "./app-host/secrets.js";
 import { createAppSettings } from "./app-host/settings.js";
 import { createAuth, loginRule } from "./auth/auth.js";
+import { createScreenLanguages } from "./auth/screen-languages.js";
 import { assembleSpeakerAudio } from "./speech/assembly.js";
 import type { Transcriber } from "./speech/spoken.js";
 import type { Limits } from "./auth/limits.js";
@@ -71,7 +71,7 @@ import type { ModelFetchers } from "./models/endpoints.js";
 import { createLiveUpdates } from "./live-updates.js";
 import type { ManagerClient } from "./manager.js";
 import { createPages } from "./pages/pages.js";
-import { createPeople } from "./people/people.js";
+import { createPeople, type People } from "./people/people.js";
 import { createPins } from "./pins/pins.js";
 import { createPlaces } from "./places/places.js";
 import { assembleSystem, type SystemManager } from "./system/assembly.js";
@@ -197,13 +197,27 @@ export async function createModules(
   const eventBus = createEventBus({ log });
   const activity = createActivity(db, { now });
   const appWords = createAppWords(db);
+  const {
+    home: screenLanguage,
+    of: languageOf,
+    typed: typedLanguage,
+    forget,
+  } = createScreenLanguages({
+    enabled: options.screenLanguage,
+    home: () => places.language(),
+    person: (id): ReturnType<People["get"]> => people.get(id),
+  });
   const people = createPeople(db, {
     ...loginRule(db),
     record: activity.for("people"),
     onChange(change) {
+      forget(change.id);
       // Their clients went with them, so the live connections those had open
       // close first: whatever the removal sets off reaches none of them.
       if (!change.after) auth.connections.closePerson(change.id);
+      else if (change.before?.language !== change.after.language) {
+        live.language(change.id);
+      }
       eventBus.publish({ name: "person.changed", ...change });
     },
   });
@@ -227,10 +241,6 @@ export async function createModules(
     log,
     now,
   });
-  // The language clients and AI agents get apps' words and names
-  // in.
-  const screenLanguage = (): Language =>
-    options.screenLanguage ? places.language() : "en";
   const agentAccess = createAgentAccess(db, {
     language: screenLanguage,
     activity,
@@ -248,7 +258,11 @@ export async function createModules(
   });
   const { canUse: agentsCanUse, checkAgentCommand } = agentAccess;
   const gate = createGate(people, agentAccess.isActive, agentsCanUse.areaOn);
-  const live = createLiveUpdates(auth.connections, gate);
+  const live = createLiveUpdates(auth.connections, gate, {
+    languageOf,
+    shownIn: (device, language, problem) =>
+      devices.shownIn(device, language, problem),
+  });
   const places = createPlaces(db, {
     record: activity.for("places"),
     timeZone: options.timeZone,
@@ -433,7 +447,7 @@ export async function createModules(
       close: (driver, actor) => apps.closePairing(driver, actor),
     },
     deviceId: (driver, key) => devices.idFor(driver, key),
-    found: () => found.list(screenLanguage()),
+    found: () => found.list(),
     offers: () => deviceOffers.list(),
     record: activity.for("devices"),
     onChange: live.pairing,
@@ -574,8 +588,9 @@ export async function createModules(
     }),
     off: appsOff,
     onSettings: live.settings,
-    onApp(app) {
-      live.app(app);
+    onApp(inLanguage) {
+      live.app(inLanguage);
+      const app = inLanguage("en");
       // Its first successful start also restores workflows after a restart
       // interrupted adding it back.
       if (app.state === "running") workflows.forApps.added(app.id);
@@ -659,7 +674,6 @@ export async function createModules(
     activity,
     entities,
     now,
-    language: screenLanguage,
     log,
   });
   const workflows = createWorkflows(db, {
@@ -716,7 +730,6 @@ export async function createModules(
     live,
     motion,
     pairing,
-    screensFollowHomeLanguage: options.screenLanguage ?? false,
     speech,
     workflows,
   });
@@ -794,7 +807,8 @@ export async function createModules(
     // What the manager finds on the home's network, which starts with the
     // core (core.ts); none under a manager that can't look.
     discovery: sightings,
-    screenLanguage,
+    languageOf,
+    typedLanguage,
     startSpeech,
     ...shutdown,
   };

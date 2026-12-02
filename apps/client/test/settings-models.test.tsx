@@ -54,7 +54,10 @@ describe("Settings → AI models", () => {
         tokens: { today: 0, month: 0 },
       },
     ];
-    page.installed = [{ ...ollamaApp, id: "sanctum.former", name: "Former" }];
+    page.installed = [
+      { ...ollamaApp, id: "sanctum.example", name: "Beispiel" },
+      { ...ollamaApp, id: "sanctum.former", name: "Former" },
+    ];
     page.usage = usageOf(
       { mac: 100, router: 50 },
       {
@@ -87,7 +90,7 @@ describe("Settings → AI models", () => {
         (each) => each.textContent === "Apps",
       )!,
     );
-    expect(sums()).toEqual(["Example3,000", "Former1,500", "Other apps900"]);
+    expect(sums()).toEqual(["Beispiel3,000", "Former1,500", "Other apps900"]);
   });
 
   it("keeps the totals and source choices that an older core supports", async () => {
@@ -209,13 +212,13 @@ describe("Settings → AI models", () => {
       },
     ];
     page.installed = [
-      { ...ollamaApp, id: "sanctum.example", name: "Example" } as AppInfo,
+      { ...ollamaApp, id: "sanctum.example", name: "Beispiel" } as AppInfo,
     ];
     await show();
     const text = page.container.textContent ?? "";
 
     expect(text).toContain("Apps That Use It");
-    expect(text).toContain("ExampleHasn't asked in the last 30 days");
+    expect(text).toContain("BeispielHasn't asked in the last 30 days");
     await click(button("Open"));
     expect(openApp).toHaveBeenCalledWith("sanctum.example");
   });

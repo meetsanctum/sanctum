@@ -179,7 +179,7 @@ describe("a driver's words", () => {
     ]);
   });
 
-  it("reach live clients again when the home's language changes", async () => {
+  it("reach live clients in the home's new language, which they read problems and found devices in again", async () => {
     const { core, maya, lamp } = await lampsCore({ screenLanguage: true });
     await radio.rekey("lamp-1", secret);
     await radio.sayFound([
@@ -191,14 +191,16 @@ describe("a driver's words", () => {
     await post(core, "/api/places/home/update", { language: "de" }, maya);
     await settled();
 
-    const device = live.messages.find(
-      (each) => each.type === "device" && each.id === lamp,
-    );
-    expect(device?.device).toMatchObject({
-      problem: { words: "Sein Schlüssel passt nicht" },
+    expect(live.messages.filter((each) => each.type === "language")).toEqual([
+      { type: "language", language: "en" },
+      { type: "language", language: "de" },
+    ]);
+    expect(await problemOf(core, maya.token, lamp)).toMatchObject({
+      words: "Sein Schlüssel passt nicht",
     });
-    const pairing = live.messages.filter((each) => each.type === "pairing");
-    expect(pairing.at(-1)?.pairing).toMatchObject({
+    expect(
+      (await get(core, "/api/devices/pairing", maya)).json(),
+    ).toMatchObject({
       found: [{ key: "lamp-8", asks: [{ label: "Schlüssel" }] }],
     });
     live.socket.close();

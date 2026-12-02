@@ -211,10 +211,11 @@ describe("an app that runs apart", () => {
       expect(core.logs.join("\n")).toContain("does not hold people.read");
     });
 
-    it("gets what it holds", async () => {
+    it("reads people without their personal language", async () => {
+      const id = "sanctum.example";
       const app = defineApp({
         ...base,
-        id: "test.reads",
+        id,
         permissions: [{ id: "people.read", reason: "For the test." }],
         actions: [
           defineAction({
@@ -223,22 +224,25 @@ describe("an app that runs apart", () => {
             tier: "read",
             input: z.object({}),
             output: z.unknown(),
-            run: async (ctx) => (await ctx.people.list()).length,
+            run: (ctx) => ctx.people.list(),
           }),
         ],
       });
       const { core } = await apart(app);
       const maya = await claimed(core);
-      await running(core, "test.reads");
+      core.people.update(maya.person.id, { language: "de" });
+      await running(core, id);
 
       const answer = await post(
         core,
-        "/api/apps/test.reads/actions/reads.people",
+        `/api/apps/${id}/actions/reads.people`,
         {},
         maya,
       );
 
-      expect(await answer.json()).toBe(1);
+      const { id: personId, name, avatar, colour } = maya.person;
+      expect(answer.statusCode).toBe(200);
+      expect(answer.json()).toEqual([{ id: personId, name, avatar, colour }]);
     });
 
     it("stops and starts in its container as its grants change", async () => {

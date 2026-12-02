@@ -34,25 +34,23 @@ export function setCoreFollowers(
     live,
     motion,
     pairing,
-    screensFollowHomeLanguage,
     speech,
     workflows,
   }: {
-    apps: Pick<AppHost, "eventsForApps" | "announceAll">;
+    apps: Pick<AppHost, "eventsForApps">;
     blobs: Pick<Blobs, "deviceChanged">;
     dashboards: Pick<Dashboards, "deviceChanged">;
-    devices: Pick<Devices, "renameAll" | "list">;
+    devices: Pick<Devices, "renameAll">;
     history: Pick<History, "deviceChanged">;
     holds: Pick<Holds, "pressed">;
     learning?: Pick<Learning, "changed" | "speakersChanged">;
     listening: { deviceChanged(change: DeviceChange): void };
     live: Pick<
       ReturnType<typeof createLiveUpdates>,
-      "device" | "press" | "places" | "entity"
+      "device" | "press" | "places" | "entity" | "language"
     >;
     motion: Pick<Motion, "follower">;
     pairing: Pick<Pairing, "removed" | "refresh">;
-    screensFollowHomeLanguage: boolean;
     speech?: Pick<Speech, "deviceChanged">;
     workflows: Pick<
       Workflows,
@@ -101,21 +99,13 @@ export function setCoreFollowers(
         "entity.changed": (change) => live.entity(change),
       },
     ],
-    // Apps' and drivers' words reach clients again in the home's new
-    // language.
+    // Clients that read the home's language hear its new one, and read
+    // apps' and drivers' words again in it.
     [
-      "apps' words",
+      "languages",
       {
         "places.changed": ({ before, after }) => {
-          if (before.home.language !== after.home.language) {
-            apps.announceAll();
-            pairing.refresh();
-            if (!screensFollowHomeLanguage) return;
-            for (const device of devices.list()) {
-              if (device.problem === null) continue;
-              live.device({ id: device.id, before: device, after: device });
-            }
-          }
+          if (before.home.language !== after.home.language) live.language();
         },
       },
     ],

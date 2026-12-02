@@ -5,6 +5,7 @@ import {
   livePath,
   type LiveReady,
 } from "@meetsanctum/auth-protocol";
+import type { Language, LiveLanguage } from "@meetsanctum/app-sdk";
 import websocket from "@fastify/websocket";
 import type { FastifyInstance } from "fastify";
 import type { WebSocket } from "ws";
@@ -15,9 +16,10 @@ import type { Principal } from "./clients.js";
 // The live-update WebSocket. Browsers cannot set headers on a WebSocket, so
 // it authenticates with its first message, and receives nothing until then.
 // Each connection stays tied to the client it authenticated as, and closes
-// when that client is revoked or its person removed. Modules push updates to
-// it, each connection getting only what its principal may see. Settings →
-// Status lists the clients connected now.
+// when that client is revoked or its person removed. Once ready it hears the
+// language the core picks its words in. Modules push updates to it, each
+// connection getting only what its principal may see. Settings → Status
+// lists the clients connected now.
 
 const authMessage = z.object({ type: z.literal("auth"), token: z.string() });
 
@@ -109,6 +111,8 @@ export async function registerLive(
   options: {
     authenticate: (token: string) => Principal | undefined;
     connections: LiveConnections;
+    // The language the core picks a connection's words in.
+    languageOf: (principal: Principal) => Language;
   },
 ) {
   await app.register(websocket, { options: { maxPayload: 4_096 } });
@@ -135,6 +139,12 @@ export async function registerLive(
       }
       release = options.connections.add(principal, socket);
       socket.send(JSON.stringify({ type: "ready" } satisfies LiveReady));
+      socket.send(
+        JSON.stringify({
+          type: "language",
+          language: options.languageOf(principal),
+        } satisfies LiveLanguage),
+      );
     });
     socket.on("close", () => {
       clearTimeout(timer);

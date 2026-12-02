@@ -1,6 +1,7 @@
 import {
   defineApp,
   type ActivityPage,
+  type LiveActivity,
   type StaticManifest,
 } from "@meetsanctum/app-sdk";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -12,9 +13,16 @@ import { createAppWords } from "../src/activity/app-words.js";
 import { openCoreDatabase } from "../src/database.js";
 import { useCleanUps } from "./app-apart-support.js";
 import { running, versions } from "./app-update-support.js";
-import { lampsCore, radio } from "./devices-support.js";
+import { lampsCore, openLive, radio } from "./devices-support.js";
 import lamps from "./fixtures/apps/lamps/index.js";
-import { claimed, get, post, testCore, type TestCore } from "./support.js";
+import {
+  claimed,
+  get,
+  post,
+  sharedClient,
+  testCore,
+  type TestCore,
+} from "./support.js";
 
 // The activity log keeps an app's id and its action's, offer's or problem's,
 // and words them in the reader's language when they are shown, from the
@@ -82,6 +90,42 @@ const manifest = (words: {
   }) as unknown as StaticManifest;
 
 describe("an app's words in the activity log", () => {
+  it("shows the same action in each client's language in reads and live updates", async () => {
+    const { core, maya, lamp } = await lampsCore({
+      screenLanguage: true,
+      lampAppId: appId,
+    });
+    core.people.update(maya.person.id, { language: "de" });
+    const shared = sharedClient(core);
+    const hers = await openLive(core, maya.token);
+    onTestFinished(() => hers.socket.close());
+    const kitchen = await openLive(core, shared.token);
+    onTestFinished(() => kitchen.socket.close());
+    expect(
+      (await post(core, nudgeUrl, { device: lamp }, maya)).statusCode,
+    ).toBe(200);
+
+    const [personalEntry] = await nudges(core, maya.token);
+    const [sharedEntry] = await nudges(core, shared.token);
+    expect(personalEntry).toMatchObject({ title: "Anstupsen" });
+    expect(sharedEntry).toMatchObject({
+      id: personalEntry!.id,
+      title: "Nudge it",
+    });
+
+    const published = (messages: typeof hers.messages) =>
+      messages
+        .filter((each) => each.type === "activity")
+        .map((each) => each.entry as LiveActivity["entry"])
+        .find((entry) => entry.id === personalEntry!.id);
+    await expect
+      .poll(() => published(hers.messages))
+      .toMatchObject({ title: "Anstupsen" });
+    await expect
+      .poll(() => published(kitchen.messages))
+      .toMatchObject({ title: "Nudge it" });
+  });
+
   it("are kept by id and shown in the language screens get", async () => {
     const { core, maya, lamp } = await nudgedHome({ screenLanguage: true });
 

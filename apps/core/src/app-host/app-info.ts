@@ -194,16 +194,17 @@ export function installedInfoOf(
 }
 
 /**
- * Tells clients an installed app changed, through `onApp`: a listener that
- * fails is logged, so it never undoes or fails the change it announces.
+ * Tells clients an installed app changed, through `onApp`, which gets it as
+ * clients reading each language see it: a listener that fails is logged, so
+ * it never undoes or fails the change it announces.
  */
 export function announcerOf(
-  onApp: ((app: AppInfo) => void | Promise<void>) | undefined,
+  onApp:
+    | ((app: (language: Language) => AppInfo) => void | Promise<void>)
+    | undefined,
   log: (message: string) => void,
   // How its update stands, which isn't the entry's to know.
   updateOf: (entry: Installed) => AppRunUpdate | undefined,
-  // The language clients get its words in.
-  language: () => Language,
 ) {
   return (entry: Installed) => {
     const failed = (error: unknown) =>
@@ -211,9 +212,16 @@ export function announcerOf(
         `apps: ${entry.manifest.id}'s change was not announced (${error instanceof Error ? error.message : String(error)})`,
       );
     try {
-      const pending = onApp?.(
-        installedInfoOf(entry, updateOf(entry), language()),
-      );
+      const update = updateOf(entry);
+      const views = new Map<Language, AppInfo>();
+      const pending = onApp?.((language) => {
+        let view = views.get(language);
+        if (!view) {
+          view = installedInfoOf(entry, update, language);
+          views.set(language, view);
+        }
+        return view;
+      });
       if (pending instanceof Promise) pending.catch(failed);
     } catch (error) {
       failed(error);

@@ -1,4 +1,4 @@
-import type { Language, Sighting } from "@meetsanctum/app-sdk";
+import type { Sighting } from "@meetsanctum/app-sdk";
 import { describe, expect, it, vi } from "vitest";
 
 import { createDeviceOffers } from "../src/app-host/device-offers.js";
@@ -30,7 +30,6 @@ const sighting = (name: string, service = "_example._tcp"): Sighting => ({
 function home() {
   const state = {
     available: [finder, other] as DiscoveryApp[],
-    language: "en" as Language,
     isComplete: true,
     hasShipped: true,
     fails: false,
@@ -53,7 +52,6 @@ function home() {
     available: { listing },
     added: { ids: () => state.added },
     hasInstalled: () => state.hasInstalled,
-    language: () => state.language,
     sightings: () => state.sightings,
     onChange: () => void (state.changes += 1),
     log: () => undefined,
@@ -130,16 +128,13 @@ describe("Add devices' offers", () => {
     expect(state.changes).toBe(1);
   });
 
-  it("picks names in the current language without rereading the catalog", async () => {
+  it("keeps names in each language without rereading the catalog", async () => {
     const { offers, state } = home();
     state.available = [{ ...finder, name: { en: "Example", de: "Beispiel" } }];
     state.sightings = [sighting("kitchen")];
     await offers.check();
-    expect(offers.list()[0]?.name).toBe("Example");
-
-    state.language = "de";
     await offers.check();
-    expect(offers.list()[0]?.name).toBe("Beispiel");
+    expect(offers.list()[0]?.name).toEqual({ en: "Example", de: "Beispiel" });
     expect(state.reads).toBe(1);
   });
 

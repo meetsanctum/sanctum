@@ -126,3 +126,15 @@ export function agentsGoText(agents: readonly AgentInfo[], person: PersonInfo) {
     ? `${whose} AI agent ${names[0]} is removed.`
     : `${whose} AI agents ${listed(names)} are removed.`;
 }
+
+/** A person's Language card: the language their own devices show. */
+export const languageWords = {
+  title: "Language",
+  /** The choice that follows the home's language, which it names. */
+  sameAsHome: (home: string | undefined) =>
+    home ? `Same as the home (${home})` : "Same as the home",
+  /** Where it applies: never a shared screen or a speaker. */
+  where: (person: PersonInfo) =>
+    `Used on ${firstName(person.name)}’s own devices. Shared screens and smart speakers keep the home’s language.`,
+  failed: (person: PersonInfo) => `${person.name}’s language wasn’t changed`,
+};
