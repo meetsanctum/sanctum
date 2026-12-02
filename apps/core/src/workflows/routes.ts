@@ -29,7 +29,7 @@ import {
 //   POST /api/workflows/run                 { id }: the run, as it started
 //
 // A graph that is not whole is refused as invalid_workflow, with its
-// problems: { node, field, code, ...values }[], with a message for older clients.
+// problems: { node, field, code, ...values }[], which clients word.
 
 const runsQuery = z.object({ workflow: z.string().min(1).max(64) });
 

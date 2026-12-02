@@ -1,6 +1,5 @@
 import {
   permissionWords,
-  workflowProblemText,
   type AppInfo,
   type PieceInfo,
   type WorkflowInfo,
@@ -9,6 +8,7 @@ import { list } from "@meetsanctum/app-sdk/words";
 
 import { looksRunning, pausedFor } from "../app-state";
 import { productName } from "../brand";
+import { problemText } from "./problem-words";
 
 // An app that keeps an automation from running: the app that keeps it, or
 // one whose pieces it uses, while that app isn't running, the app that keeps
@@ -90,14 +90,15 @@ export function blockedBy(
     lacks: [
       ...new Set(
         workflow.suspended.flatMap((each) =>
-          "permission" in each && each.permission
+          each.code === "not_held"
             ? [permissionWords(each.permission).title]
             : [],
         ),
       ),
     ],
-    message: workflowProblemText(first, {
+    message: problemText(first, {
       app: (id) => apps.find((app) => app.id === id)?.name,
+      device: () => undefined,
     }),
   };
 }

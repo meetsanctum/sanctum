@@ -356,7 +356,7 @@ describe("saving an entity piece", () => {
 
   it("refuses a type that is neither standard nor brought by an installed app", async () => {
     const { core, token } = await home();
-    expect(await saved(core, token, { type: "nope.thing" })).toMatchObject({
+    expect(await saved(core, token, { type: "nope.thing" })).toEqual({
       error: "invalid_workflow",
       problems: [
         {
@@ -399,7 +399,7 @@ describe("saving an entity piece", () => {
     expect(
       (await saved(core, token, { app: "test.sky", type: "sky.reading" }))
         .problems,
-    ).toMatchObject([{ node: "t", field: null, code: "app_and_key" }]);
+    ).toEqual([{ node: "t", field: null, code: "app_and_key" }]);
 
     const condition = await post(
       core,
@@ -426,7 +426,7 @@ describe("saving an entity piece", () => {
       },
       { token },
     );
-    expect(condition.json().problems).toMatchObject([
+    expect(condition.json().problems).toEqual([
       { node: "c", field: null, code: "entity_or_type" },
     ]);
   });
@@ -471,7 +471,7 @@ describe("an entity that's gone", () => {
 
     await forgotten(core, token, "garden");
 
-    expect(await problemsOf(core, token, id)).toMatchObject([
+    expect(await problemsOf(core, token, id)).toEqual([
       { node: "check", ...removed },
     ]);
     expect((await runByHand(core, token, id)).json()).toMatchObject({
@@ -496,7 +496,7 @@ describe("an entity that's gone", () => {
 
     await forgotten(core, token, "garden");
 
-    expect(await problemsOf(core, token, id)).toMatchObject([
+    expect(await problemsOf(core, token, id)).toEqual([
       { node: "t", ...removed },
     ]);
   });
@@ -527,7 +527,7 @@ describe("an entity that's gone", () => {
       await forgotten(core, token, "garden");
       await skyIs(core, token, { key: "garden", type: wind.id, cloudy: true });
 
-      expect(await problemsOf(core, token, id)).toMatchObject([
+      expect(await problemsOf(core, token, id)).toEqual([
         { node: "named", ...removed },
       ]);
       expect((await runByHand(core, token, id)).json()).toMatchObject({
@@ -554,7 +554,7 @@ describe("an entity that's gone", () => {
 
     await forgotten(core, token, "garden");
 
-    expect(await problemsOf(core, token, id)).toMatchObject([
+    expect(await problemsOf(core, token, id)).toEqual([
       {
         node: "t",
         field: "key",
@@ -628,7 +628,7 @@ describe("an entity that's gone", () => {
 
       await forgotten(core, token, "garden");
 
-      expect(await problemsOf(core, token, id)).toMatchObject([
+      expect(await problemsOf(core, token, id)).toEqual([
         {
           node: "chart",
           field: "reading",

@@ -114,7 +114,6 @@ export * from "./sun.js";
 export * from "./weather.js";
 export * from "./widgets.js";
 export * from "./workflows.js";
-export * from "./workflow-problem-words.js";
 // The core can reload this build in a development stack with older package exports.
 export { compare } from "./words.js";
 

@@ -6,7 +6,7 @@ import type {
   WorkflowNode,
   WorkflowProblem,
 } from "@meetsanctum/app-sdk";
-import { maintenanceOf, workflowProblemText } from "@meetsanctum/app-sdk";
+import { maintenanceOf } from "@meetsanctum/app-sdk";
 
 import type { Activity } from "../activity/activity.js";
 import type { AppHost } from "../app-host/host.js";
@@ -109,7 +109,6 @@ export function createEngine(options: {
   pieces: Pieces;
   // What a workflow an app keeps acts with; null for the household's.
   actingAs?: (workflow: WorkflowRow) => Acting | null;
-  appName: (id: string) => string | undefined;
   host: Pick<AppHost, "invoke">;
   devices: Pick<Devices, "get" | "command">;
   lights: Pick<Lights, "are" | "switch">;
@@ -142,8 +141,10 @@ export function createEngine(options: {
   function actingOn(workflow: WorkflowRow, node: WorkflowNode): View {
     const acting = options.actingAs?.(workflow);
     const refused = acting?.refusal(node);
+    // The step was refused, as any call the app may not make: what its
+    // grants lack shows on the workflow, by its code.
     if (refused) {
-      throw new Error(workflowProblemText(refused, { app: options.appName }));
+      throw new ActionCallError("forbidden");
     }
     return acting?.view ?? {};
   }

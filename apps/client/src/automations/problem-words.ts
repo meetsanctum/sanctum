@@ -1,14 +1,17 @@
-import { permissionWords } from "./permission-words.js";
-import { number, plural } from "./words.js";
-import type {
-  ConfigProblemDetails,
-  NamedThing,
-  WorkflowProblemInfo,
-} from "./workflows.js";
+import {
+  permissionWords,
+  type ConfigProblemDetails,
+  type NamedThing,
+  type WorkflowProblem,
+} from "@meetsanctum/app-sdk";
+import { number, plural } from "@meetsanctum/app-sdk/words";
+
+import type { Names } from "./words";
 
 // What the core's codes for a workflow's problems say: one line each, under
-// the card it is about or on the automation's page, without a full stop.
-// A value it names is called by its name where the home still has it.
+// the card it is about or on the automation's page, without a full stop, as
+// the core sends no words of its own for them. A value it names is called by
+// its name where the home still has it.
 
 const things: Record<NamedThing, string> = {
   room: "room",
@@ -78,15 +81,12 @@ function configWords(
 }
 
 /** Why an automation can't run, as one line. */
-export function workflowProblemText(
-  problem: WorkflowProblemInfo,
-  names?: {
-    device?(id: string): { name: string } | undefined;
-    app?(id: string): string | undefined;
-  },
+export function problemText(
+  problem: WorkflowProblem,
+  names: Pick<Names, "device" | "app">,
 ): string {
-  const app = (id: string) => names?.app?.(id) ?? id;
-  const device = (id: string) => names?.device?.(id)?.name;
+  const app = (id: string) => names.app(id) ?? id;
+  const device = (id: string) => names.device(id)?.name;
   switch (problem.code) {
     case "duplicate_node":
       return "Two cards share an id";
@@ -158,7 +158,5 @@ export function workflowProblemText(
       return `${app(problem.app)} isn't running`;
     case "app_paused":
       return `${app(problem.app)} is paused`;
-    default:
-      return problem.message ?? "This automation has a problem";
   }
 }

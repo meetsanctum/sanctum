@@ -1,12 +1,11 @@
 import {
-  workflowProblemText,
   type AppInfo,
   type PieceInfo,
   type PieceKind,
   type RunMode,
   type WorkflowInfo,
   type WorkflowNode,
-  type WorkflowProblemInfo,
+  type WorkflowProblem,
 } from "@meetsanctum/app-sdk";
 import {
   Button,
@@ -60,6 +59,7 @@ import { pieceOf, problemOf, type Automations } from "./data";
 import { FieldControl, type Home } from "./fields";
 import { autoName, graphOf, isSimple, needsValue } from "./graph";
 import { PieceIcon, Sentence } from "./parts";
+import { problemText } from "./problem-words";
 import {
   capitalize,
   fieldKind,
@@ -164,7 +164,7 @@ export function EditorPage(props: {
   // What didn't happen, and why.
   const [problem, setProblem] = useState<{ title: string; reason: string }>();
   // The core's problems, as saved or as a failed save answered.
-  const [answered, setProblems] = useState<WorkflowProblemInfo[]>();
+  const [answered, setProblems] = useState<WorkflowProblem[]>();
   const problems = answered ?? workflow?.problems ?? [];
   const [deleting, setDeleting] = useState(false);
   const [discarding, setDiscarding] = useState(false);
@@ -246,7 +246,7 @@ export function EditorPage(props: {
       });
       // The core's problems mark the cards they are about.
       if (error instanceof CoreError && error.code === "invalid_workflow") {
-        const body = error.body as { problems?: WorkflowProblemInfo[] } | null;
+        const body = error.body as { problems?: WorkflowProblem[] } | null;
         setProblems(Array.isArray(body?.problems) ? body.problems : []);
       }
     } finally {
@@ -604,7 +604,7 @@ function NodeCard(props: {
   apps: readonly AppInfo[];
   home: Home;
   names: Names;
-  problems: WorkflowProblemInfo[];
+  problems: WorkflowProblem[];
   readOnly: boolean;
   first: boolean;
   last: boolean;
@@ -662,7 +662,7 @@ function NodeCard(props: {
             className="flex items-center gap-1.5 text-[13px] leading-[18px] font-medium"
           >
             <CircleAlert aria-hidden="true" className="size-3.5 shrink-0" />
-            {workflowProblemText(problem, props.names)}
+            {problemText(problem, props.names)}
           </span>
         ))}
       </span>

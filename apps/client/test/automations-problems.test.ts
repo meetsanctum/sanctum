@@ -1,8 +1,7 @@
-import {
-  workflowProblemText,
-  type WorkflowProblemInfo,
-} from "@meetsanctum/app-sdk";
+import type { WorkflowProblem } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
+
+import { problemText } from "../src/automations/problem-words";
 
 const names = {
   app: (id: string) => ({ "sanctum.moods": "Moods" })[id],
@@ -10,11 +9,11 @@ const names = {
     id === "lamp" ? { name: "Desk Lamp", kinds: ["light"] } : undefined,
 };
 
-type WithoutLocation<Problem> = Problem extends WorkflowProblemInfo
+type WithoutLocation<Problem> = Problem extends WorkflowProblem
   ? Omit<Problem, "node" | "field">
   : never;
-const text = (problem: WithoutLocation<WorkflowProblemInfo>) =>
-  workflowProblemText({ node: "n", field: null, ...problem }, names);
+const text = (problem: WithoutLocation<WorkflowProblem>) =>
+  problemText({ node: "n", field: null, ...problem }, names);
 
 describe("a workflow problem's line", () => {
   it("words the core's codes, naming what the home still has", () => {
@@ -93,14 +92,6 @@ describe("a workflow problem's line", () => {
         limit: 100,
       }),
     ).toBe("Use 100 or less");
-  });
-
-  it("reads older responses and prefers known codes when both are present", () => {
-    const legacy = { message: "The room is gone" };
-    expect(text(legacy)).toBe("The room is gone");
-    expect(text({ ...legacy, code: "named_removed", kind: "room" })).toBe(
-      "The room it names was removed",
-    );
   });
 
   it("names an app and the permission it lacks in Sanctum's words", () => {

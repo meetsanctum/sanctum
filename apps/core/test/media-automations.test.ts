@@ -391,13 +391,11 @@ describe("a workflow that starts when a player stops playing", () => {
       { token },
     );
     expect(response.statusCode).toBe(400);
-    expect(response.json().problems).toContainEqual(
-      expect.objectContaining({
-        node: "player",
-        field: "forSeconds",
-        code: "hold_needs_state",
-      }),
-    );
+    expect(response.json().problems).toContainEqual({
+      node: "player",
+      field: "forSeconds",
+      code: "hold_needs_state",
+    });
   });
 
   it("fires both triggers together when the second player stays stopped", async () => {
@@ -678,7 +676,7 @@ describe("a player's step it can't do", () => {
     );
 
     expect(response.statusCode).toBe(400);
-    expect(response.json().problems).toMatchObject([
+    expect(response.json().problems).toEqual([
       { node: "off", field: "device", code: "device_cannot", device },
     ]);
   });

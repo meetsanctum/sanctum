@@ -479,15 +479,6 @@ export type WorkflowProblem = {
 );
 export type WorkflowProblemCode = WorkflowProblem["code"];
 
-/** A problem sent to clients, including the wording older clients use. */
-export type WorkflowProblemInfo =
-  | (WorkflowProblem & { message?: string })
-  | (Pick<WorkflowProblem, "node" | "field"> & {
-      code?: undefined;
-      message: string;
-      permission?: string;
-    });
-
 /** A workflow as clients see it (GET /api/workflows). */
 export type WorkflowInfo = {
   id: string;
@@ -502,14 +493,14 @@ export type WorkflowInfo = {
   /** The app's own key for a workflow it keeps, which only it changes. */
   appKey: string | null;
   /** Why it cannot run, such as a piece whose app is gone; none when whole. */
-  problems: WorkflowProblemInfo[];
+  problems: WorkflowProblem[];
   /** What it may not do on its own, such as a step that needs approval. */
   warnings: string[];
   /**
    * What the grants of the app that keeps it don't cover, which suspends
    * it until they do; none while they cover it.
    */
-  suspended: WorkflowProblemInfo[];
+  suspended: WorkflowProblem[];
   /** Its latest run, when it has one. */
   lastRun: { id: string; status: RunStatus; at: string } | null;
   /** When a time or sun trigger next starts it, while it is on. */

@@ -2,7 +2,7 @@ import type {
   PieceInfo,
   WorkflowGraph,
   WorkflowNode,
-  WorkflowProblemInfo,
+  WorkflowProblem,
 } from "@meetsanctum/app-sdk";
 
 import { pieceOf } from "./data";
@@ -76,7 +76,7 @@ export function needsValue(
   piece: PieceInfo | undefined,
   node: WorkflowNode,
   names: Names,
-  problems: readonly WorkflowProblemInfo[] = [],
+  problems: readonly WorkflowProblem[] = [],
 ) {
   if (!piece) return true;
   if (problems.some((problem) => problem.node === node.id)) return true;

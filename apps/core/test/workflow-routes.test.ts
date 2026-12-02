@@ -70,7 +70,7 @@ describe("saving a workflow", () => {
       field: null,
       ...problem,
     });
-    expect(await refused({ version: 1, nodes: [], edges: [] })).toMatchObject({
+    expect(await refused({ version: 1, nodes: [], edges: [] })).toEqual({
       error: "invalid_workflow",
       problems: [whole({ code: "no_trigger" }), whole({ code: "no_step" })],
     });
@@ -86,7 +86,7 @@ describe("saving a workflow", () => {
           }),
         )
       ).problems,
-    ).toMatchObject([
+    ).toEqual([
       {
         node: "s",
         field: null,
@@ -100,15 +100,10 @@ describe("saving a workflow", () => {
           steps(trigger("t", "time", { time: "7am" }), noteStep("note")),
         )
       ).problems,
-    ).toMatchObject([
-      { node: "t", field: "time", code: "config", issue: "format" },
-    ]);
+    ).toEqual([{ node: "t", field: "time", code: "config", issue: "format" }]);
     for (const [brightness, detail] of [
-      [
-        "bright",
-        { issue: "type", expected: "number", message: "Use a number" },
-      ],
-      [101, { issue: "too_big", limit: 100, message: "Use 100 or less" }],
+      ["bright", { issue: "type", expected: "number" }],
+      [101, { issue: "too_big", limit: 100 }],
     ] as const) {
       expect(
         (
@@ -125,7 +120,7 @@ describe("saving a workflow", () => {
             }),
           )
         ).problems,
-      ).toMatchObject([
+      ).toEqual([
         {
           node: "s",
           field: "command.brightness",
@@ -142,7 +137,7 @@ describe("saving a workflow", () => {
           edges: [{ from: "t", to: "elsewhere" }],
         })
       ).problems,
-    ).toMatchObject([
+    ).toEqual([
       whole({ code: "edge_to_nothing", end: "elsewhere" }),
       whole({ code: "no_path" }),
     ]);
