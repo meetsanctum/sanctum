@@ -105,9 +105,12 @@ it("redraws only the sidebar item whose status changes", async () => {
   expect(itemsDrawn()).toEqual(
     expect.arrayContaining(["Lights", "Switches", "Kitchen", "Home", "Night"]),
   );
-  expect(
-    container.querySelector('nav button[aria-label="Lights, All off"]'),
-  ).not.toBeNull();
+  // All off, the Lights item says nothing beside its name.
+  const lightsItem = [...container.querySelectorAll("nav button")].find(
+    (each) => each.textContent?.startsWith("Lights"),
+  );
+  expect(lightsItem?.textContent).toBe("Lights");
+  expect(lightsItem?.getAttribute("aria-label")).toBeNull();
   buttons.mockClear();
 
   await act(async () => {

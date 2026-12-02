@@ -393,7 +393,7 @@ describe("the devices in no room", () => {
     devices = [loose];
     await show(noRoomPage);
     expect(headings()).toEqual(["Lights", "Categories", "Rooms"]);
-    expect(sidebar()).toEqual(["LightsAll off", "No room"]);
+    expect(sidebar()).toEqual(["Lights", "No room"]);
   });
 
   it("leave the sidebar and their page once each has a room", async () => {
@@ -583,6 +583,57 @@ describe("a room's page", () => {
       });
     });
     expect(back).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the sidebar's categories", () => {
+  const categories = () =>
+    [...container.querySelectorAll("nav button")]
+      .slice(0, 3)
+      .map((each) => each.textContent);
+  const plugOn = (on: boolean): DeviceInfo => ({
+    ...plug,
+    capabilities: [
+      {
+        id: "power",
+        kind: "switch",
+        features: {},
+        state: { on },
+        observed: { on },
+        desired: null,
+        sync: "synced",
+        setBy: null,
+        changedAt: null,
+      },
+    ],
+  });
+
+  it("say nothing at rest: lights and switches off, every contact sensor closed", async () => {
+    devices = [
+      hallLight,
+      plugOn(false),
+      contactSensor("front", "Front door", "office", false),
+    ];
+    await show("category", "lights");
+    expect(categories()).toEqual(["Lights", "Security", "Switches"]);
+
+    devices = [
+      lamp,
+      plugOn(true),
+      contactSensor("front", "Front door", "office", true),
+    ];
+    await show("category", "lights");
+    expect(categories()).toEqual([
+      "Lights1 on",
+      "Security1 open",
+      "Switches1 on",
+    ]);
+  });
+
+  it("still say what is wrong while nothing is on", async () => {
+    devices = [hallLight, contactSensor("front", "Front door", "office", null)];
+    await show("category", "lights");
+    expect(categories().slice(0, 2)).toEqual(["Lights", "SecurityNo readings"]);
   });
 });
 

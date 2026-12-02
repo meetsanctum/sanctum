@@ -361,7 +361,9 @@ export function HomeStatus(props: {
  * light level), where there is motion, or how many contact sensors are
  * open, with its words for a screen reader. Buttons have nothing to say.
  * The sidebar names one room with motion at most, so its words fit and
- * change less as people move about.
+ * change less as people move about, and says nothing of a category at
+ * rest: no lights or switches on, no motion, nothing playing, every contact
+ * sensor closed. Its words then mark only what is going on or wrong.
  */
 function categoryStatus(
   id: DeviceCategory,
@@ -370,13 +372,17 @@ function categoryStatus(
   where: "home" | "sidebar" = "home",
 ): { value: string; spoken: string } | undefined {
   const said = (value: string) => ({ value, spoken: value });
+  const atRest = where === "sidebar" ? undefined : said;
   // None answers while the apps that bring them aren't running: what
   // they're doing, as "Restarting", rather than "No readings".
   const appWord = id === "buttons" ? undefined : appWordOf(own);
   if (appWord) return said(appWord);
   switch (id) {
-    case "lights":
-      return said(lightsStatus(own).value);
+    case "lights": {
+      const { on, value } = lightsStatus(own);
+      const allOff = on === 0 && own.every((tile) => !tile.disabled);
+      return allOff ? atRest?.(value) : said(value);
+    }
     case "environment": {
       const [reading] = readingsOf(
         sensorReadings(own),
@@ -389,21 +395,26 @@ function categoryStatus(
     }
     case "presence": {
       const motion = homeMotion(own, devices.places);
-      return said(
-        motion.answering
-          ? motionWhere(motion, where === "sidebar" ? 1 : 2)
-          : "No readings",
-      );
+      if (!motion.answering) return said("No readings");
+      const value = motionWhere(motion, where === "sidebar" ? 1 : 2);
+      const quiet = motion.rooms.length === 0 && !motion.elsewhere;
+      return quiet ? atRest?.(value) : said(value);
     }
     case "security": {
       const contacts = contactsOf(own);
-      return said(contacts ? contactsStatus(contacts) : "No readings");
+      if (!contacts) return said("No readings");
+      const value = contactsStatus(contacts);
+      const allClosed =
+        contacts.open === 0 && contacts.unknown === 0 && contacts.closed > 0;
+      return allClosed ? atRest?.(value) : said(value);
     }
-    case "switches":
-      return said(onMeta(own));
+    case "switches": {
+      const value = onMeta(own);
+      return own.some((tile) => tile.on) ? said(value) : atRest?.(value);
+    }
     case "media": {
       const playing = own.filter((tile) => tile.media?.playing).length;
-      return said(playing > 0 ? `${playing} playing` : "Not playing");
+      return playing > 0 ? said(`${playing} playing`) : atRest?.("Not playing");
     }
     case "buttons":
       return undefined;

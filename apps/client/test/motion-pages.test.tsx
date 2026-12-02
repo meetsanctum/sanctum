@@ -642,7 +642,7 @@ describe("the home's status", () => {
     expect(openCategory).toHaveBeenCalledWith("presence");
   });
 
-  it("is what the sidebar's categories say, which count two rooms with motion", async () => {
+  it("is what the sidebar's categories say, which count two rooms with motion and say nothing while quiet", async () => {
     devices = [
       motionSensor(
         "office",
@@ -670,10 +670,12 @@ describe("the home's status", () => {
     expect(statusTiles()).toContain("PresenceOffice and Hall");
     expect(categories()).toContain("Presence2 rooms");
 
+    // Quiet, Home's tile says so and the sidebar says nothing.
     devices = [motionSensor("hall", "hall", { motion: false, minutesAgo: 2 })];
     await show("status");
+    expect(statusTiles()).toEqual(["PresenceQuiet"]);
     expect([...container.querySelectorAll("nav button")][0]?.textContent).toBe(
-      "PresenceQuiet",
+      "Presence",
     );
   });
 
