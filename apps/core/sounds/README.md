@@ -19,9 +19,9 @@ emphasis and full volume. Cuelume synthesizes its cues with Web Audio in a
 browser, so [`render.mjs`](render.mjs) renders them once offline with
 [node-web-audio-api](https://github.com/ircam-ismm/node-web-audio-api),
 louder than Cuelume's own level, since a smart speaker is heard from across
-a room: each as loud as Piper's words over their loudest 0.3 s, -15 dBFS.
-Each ends where its ring falls 60 dB below its peak. To
-render them again, in an empty folder:
+a room: each as loud as Piper's words over their loudest 0.3 s, -15 dBFS,
+as [`wav.ts`](wav.ts) sets them. Each ends where its ring falls 60 dB below
+its peak. To render them again with Node 24, in an empty folder:
 
 ```sh
 npm install cuelume@0.2.10 node-web-audio-api@2.3.0
@@ -35,5 +35,5 @@ It writes the same files each time.
 - **`success.wav` and `error.wav`** are rendered from Cuelume 0.2.10, under
   the MIT licence:
   [`LICENSE-cuelume`](LICENSE-cuelume).
-- **`render.mjs`** and this README are Sanctum's, under the repository's
+- **`render.mjs`**, **`wav.ts`** and this README are Sanctum's, under the repository's
   AGPL-3.0-only like the rest of the core.
