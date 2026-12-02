@@ -39,6 +39,12 @@ async function looksAfter(
   return run.core.state.sent.slice(from);
 }
 
+function holdCommand() {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  return { held, release };
+}
+
 describe("a room switched off while its lights are in a mood", () => {
   it("follows multiple capabilities together within the command limit", async () => {
     const run = running();
@@ -117,6 +123,88 @@ describe("a room switched off while its lights are in a mood", () => {
         });
       }
     } finally {
+      await app.stop!(core.ctx, { reason: "shutdown" });
+    }
+  });
+
+  it("takes new settings before device reports that arrive while a look is held", async () => {
+    const { app, core } = await inAMood();
+    const ceiling = holdCommand();
+    try {
+      let started = false;
+      core.state.beforeCommand = async (device) => {
+        if (device !== "ceiling") return;
+        started = true;
+        await ceiling.held;
+      };
+      core.set("ceiling", { on: false }, byHand);
+      await core.changed("ceiling");
+      await expect.poll(() => started).toBe(true);
+
+      const statusAtRead = new Map<string, unknown>();
+      for (const id of ["sensor-1", "sensor-2", "sensor-3"]) {
+        core.addLight(id, id, null);
+        core.state.devices.at(-1)!.capabilities = [];
+      }
+      core.state.beforeDeviceRead = (device) => {
+        if (!device.startsWith("sensor-")) return;
+        const target = core.state.entities.get("ceiling/light")?.state;
+        statusAtRead.set(device, target);
+      };
+      await core.changeSettings({ on: false });
+      await core.changed("sensor-1");
+      await core.changed("sensor-2");
+      await core.changed("sensor-3");
+      ceiling.release();
+
+      await expect
+        .poll(() => [...statusAtRead.values()])
+        .toEqual(
+          Array.from({ length: 3 }, () =>
+            expect.objectContaining({ status: "off" }),
+          ),
+        );
+    } finally {
+      ceiling.release();
+      await app.stop!(core.ctx, { reason: "shutdown" });
+    }
+  });
+
+  it("finishes a pass once the devices it started with are done and its later lights have drained", async () => {
+    const run = await inAMood();
+    const { app, core } = run;
+    const ceiling = holdCommand();
+    const desk = holdCommand();
+    try {
+      const started: string[] = [];
+      core.state.beforeCommand = async (device) => {
+        started.push(device);
+        if (device === "ceiling") await ceiling.held;
+        if (device === "desk") await desk.held;
+      };
+      const from = core.state.sent.length;
+      core.set("ceiling", { on: false }, byHand);
+      await core.changed("ceiling");
+      await expect.poll(() => started).toEqual(["ceiling"]);
+      core.set("desk", { on: false }, byHand);
+      await core.changed("desk");
+      await expect.poll(() => started).toEqual(["ceiling", "desk"]);
+
+      ceiling.release();
+      await expect
+        .poll(() => core.state.entities.get("ceiling/light")?.state)
+        .toMatchObject({ status: "following" });
+      core.set("shelf", { on: false }, byHand);
+      await core.changed("shelf");
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(started).toEqual(["ceiling", "desk"]);
+
+      desk.release();
+      await looksAfter(run, from, room.length);
+      expect(started).toEqual(room);
+    } finally {
+      ceiling.release();
+      desk.release();
       await app.stop!(core.ctx, { reason: "shutdown" });
     }
   });

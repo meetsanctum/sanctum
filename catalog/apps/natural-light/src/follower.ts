@@ -164,10 +164,13 @@ export function createFollower(
   // publication waits its turn.
   const waitsForBack = (room: string) => backRooms.has(room);
 
+  const hasPendingUpdates = () =>
+    isSettingsChanged || isLocationChanged || isDeviceAdded;
+
   // Lights that changed meanwhile, and their rooms' buttons, side by side
   // as the core switches a room's lights. The core hands the app one event
-  // at a time, so a room's lights arrive one after another: each joins the
-  // pass already under way rather than waiting for the lights before it.
+  // at a time, so a room's lights can join the pass while the initial
+  // devices are still being followed and no other update is waiting.
   // Each light's own calls still finish in order (runForLight).
   async function takeChanges() {
     const rooms = new Set<string | null>();
@@ -175,9 +178,9 @@ export function createFollower(
     const started = new Set<string>();
     const failures: unknown[] = [];
     let active = 0;
-    // Each new device can join the current pass when its event arrives.
+    let initialActive = 0;
     // A second change for the same device waits for the next pass.
-    function startChanges() {
+    function startChanges(isInitial = false) {
       for (const [id, change] of changed) {
         if (active >= maxFollowing || isStopped) break;
         if (started.has(id)) continue;
@@ -186,20 +189,18 @@ export function createFollower(
         for (const room of change.rooms) rooms.add(room);
         backRoomsFollowed.push(...change.backRooms);
         active++;
+        if (isInitial) initialActive++;
         void takeChange(id, change)
           .catch((error) => failures.push(error))
           .finally(() => {
             active--;
+            if (isInitial) initialActive--;
             wake?.();
           });
       }
     }
 
-    // If settings cannot be read, finish this pass and free its rooms
-    // just as for a failed device read.
-    const options = followOptionsFor(ctx, timing);
     async function takeChange(deviceId: string, change: DeviceChange) {
-      const current = await options;
       let device: DeviceInfo | null;
       try {
         device = await ctx.devices.state(deviceId);
@@ -207,24 +208,23 @@ export function createFollower(
         if (!isActionError(error) || error.code !== "not_found") throw error;
         device = null;
       }
-      if (device) {
-        if (
-          !change.cameBackAt &&
-          isDeepStrictEqual(seen.get(deviceId), device)
-        ) {
-          return;
-        }
-        seen.set(deviceId, device);
-      } else {
-        seen.delete(deviceId);
+      if (
+        device &&
+        !change.cameBackAt &&
+        isDeepStrictEqual(seen.get(deviceId), device)
+      ) {
+        return;
       }
+      const options = await followOptionsFor(ctx, timing);
+      if (device) seen.set(deviceId, device);
+      else seen.delete(deviceId);
       // One light that can't be set leaves the others' changes, and their
       // rooms' buttons, to go on.
       try {
         await followDevice(
           ctx,
           deviceId,
-          current,
+          options,
           runChangedLight,
           change.cameBackAt,
           change.lights,
@@ -235,26 +235,25 @@ export function createFollower(
         );
       }
     }
-    startChanges();
+    startChanges(true);
     while (active > 0) {
       await new Promise<void>((resolve) => {
         wake = resolve;
       });
       wake = undefined;
-      startChanges();
+      if (initialActive > 0 && !hasPendingUpdates()) startChanges();
     }
     // Those back from offline are followed now. A room where another came
     // back since waits for that one, whose own turn publishes it.
     followedBackIn(backRoomsFollowed);
     if (failures.length > 0) throw failures[0];
-    await publishRooms(ctx, await options, {
+    await publishRooms(ctx, timing, {
       rooms: [...rooms],
       waits: waitsForBack,
     });
   }
 
-  const isAsked = () =>
-    isSettingsChanged || isLocationChanged || isDeviceAdded || changed.size > 0;
+  const isAsked = () => hasPendingUpdates() || changed.size > 0;
 
   // The rooms' buttons as their lights stand now, in a loop of its own:
   // following takes a moment for each light, and a button that waited its
@@ -301,9 +300,11 @@ export function createFollower(
       isLocationChanged = false;
       try {
         if (added) await takeInNewLights();
-        if (changed.size > 0 && !isStopped) await takeChanges();
         if (settings) await takeNewSettings();
         else if (moved) await takeNewLocation();
+        if (changed.size > 0 && !isStopped && !hasPendingUpdates()) {
+          await takeChanges();
+        }
       } catch (error) {
         if (!isStopped) {
           ctx.log(
