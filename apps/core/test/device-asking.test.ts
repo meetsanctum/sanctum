@@ -183,7 +183,9 @@ describe("adding that asks", () => {
     expect(entries(core, "device.add")).toMatchObject([{ outcome: "ok" }]);
     // No answer and no attempt reaches the log or the activity log.
     const said = JSON.stringify([core.logs, core.activity.recent()]);
-    expect(withoutIds(said)).not.toContain("0042");
+    const saidWithoutIds = withoutIds(said);
+    expect(saidWithoutIds).not.toContain("1234");
+    expect(saidWithoutIds).not.toContain("0042");
     expect(said).not.toContain(attempt);
   });
 
@@ -659,6 +661,9 @@ describe("adding that asks", () => {
     });
 
     expect(failed.json()).toEqual({ error: "app_failed" });
+    expect(core.logs).toContain(
+      "apps: sanctum.example did not add a device (failed)",
+    );
     expect(withoutIds(core.logs.join("\n"))).not.toContain("1234");
     expect(screens.calls.at(-1)).toBe("cancelAdd tv-1");
   });
