@@ -3,6 +3,8 @@ import { memo } from "react";
 import { SpokenPin } from "./cursor";
 import { ChartFoot, plotClass, Readout, useWidth } from "./frame";
 import { useHomeClock } from "../home-clock";
+import { useWords } from "../language";
+import { chartWords } from "./words";
 import { useWeekCursor, WeekNames, weekSlots } from "./week";
 
 // A week as a column a day, as tall as that day's value on a round scale
@@ -91,6 +93,7 @@ export function WeekColumnsChart<Day extends WeekColumn>(
   props: WeekColumnsChartProps<Day>,
 ) {
   const clock = useHomeClock();
+  const { words } = useWords(chartWords);
   const { days, now, text, date = clock.dateText } = props;
   const page = props.tone === "page";
   const labelClass = page ? "text-muted-foreground" : "text-(--pewter)";
@@ -108,9 +111,9 @@ export function WeekColumnsChart<Day extends WeekColumn>(
     props.topText ?? ((shown: number) => (counts ? `${shown}` : `${shown} h`));
   const valueOf = (day: Day) =>
     day.value === null
-      ? (props.unknown ?? "Not known")
+      ? (props.unknown ?? words.notKnown)
       : day.value === 0
-        ? (props.none ?? "Off")
+        ? (props.none ?? words.off)
         : text(day);
   const pointed = cursor.step === null ? undefined : days[cursor.step];
   const pinned = days.find((day) => day.start === cursor.pin);

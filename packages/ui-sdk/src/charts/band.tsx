@@ -4,6 +4,8 @@ import { TimeTicks } from "./axis";
 import { SpokenPin, useCursor } from "./cursor";
 import { ChartFoot, plotClass, Readout, useWidth } from "./frame";
 import { useHomeClock } from "../home-clock";
+import { useWords } from "../language";
+import { chartWords } from "./words";
 
 // A day as a band 40 px tall: what is on as solid spans, what is faint as a
 // faint fill across the band, the rest as a 2 px line along its foot, and
@@ -166,12 +168,15 @@ export function DayBandChart<Span extends BandSpan>(
   props: DayBandChartProps<Span>,
 ) {
   const clock = useHomeClock();
+  const { words } = useWords(chartWords);
   const { spans, from, to, text, time = clock.timeText } = props;
   const page = props.tone === "page";
   const about =
     props.about ??
     ((span: Span) =>
-      `${time(span.from)}–${span.to >= to ? "now" : time(span.to)}`);
+      span.to >= to
+        ? words.untilNow(time(span.from))
+        : `${time(span.from)}–${time(span.to)}`);
   const { box, width: plot } = useWidth(props.width);
   const x = (at: number) => ((at - from) / (to - from)) * plot;
   // The span at a time: under a pointer, an on span under it or within a
@@ -285,7 +290,7 @@ export function DayBandChart<Span extends BandSpan>(
       <ul className="sr-only">
         {spans.map((span) => (
           <li key={span.from}>
-            {time(span.from)} to {time(span.to)}: {text(span)}
+            {words.span(time(span.from), time(span.to), text(span))}
           </li>
         ))}
       </ul>

@@ -349,7 +349,9 @@ function Framed(props: {
       return fail({
         type: "failed",
         reason: "files",
-        message: `No page ${shown.page}`,
+        // For the log, as an error's message is: the shell words a failure
+        // by its reason.
+        message: `page not found: ${shown.page}`,
       });
     }
     // Said once for each page shown, once it has painted (painted.ts).

@@ -8,6 +8,8 @@ import { plotClass, Readout, useWidth } from "./frame";
 import { LineGridLabels, LineGridMarks } from "./line-grid";
 import { scaleOf, yOn, type ChartScale } from "./scale";
 import { useHomeClock } from "../home-clock";
+import { useWords } from "../language";
+import { chartWords } from "./words";
 import { dayMs, hourMs } from "./time";
 
 // A day as a line through each 5 minutes' mean, such as a sensor's reading.
@@ -183,6 +185,7 @@ export function LineChart(props: LineChartInput) {
 // A day as a line, with its gridlines, hours and a cursor.
 function DayLineChart(props: LineChartProps) {
   const clock = useHomeClock();
+  const { words } = useWords(chartWords);
   const { runs, now, format, height, time = clock.timeText } = props;
   const page = props.tone === "page";
   const { box, width } = useWidth(props.width);
@@ -250,9 +253,11 @@ function DayLineChart(props: LineChartProps) {
   const pointed = readingAt(cursor.shown);
   // What a reading or a time is, in the readout and to a screen reader.
   const valueOf = (reading: LinePoint | undefined) =>
-    reading ? format.text(reading.value) : (props.unknown ?? "Not known");
+    reading ? format.text(reading.value) : (props.unknown ?? words.notKnown);
   const aboutOf = (reading: LinePoint | undefined, at: number) =>
-    reading?.at === now ? (props.nowText ?? "Now") : time(reading?.at ?? at);
+    reading?.at === now
+      ? (props.nowText ?? words.now)
+      : time(reading?.at ?? at);
   const pinnedAt =
     cursor.pin === null ? null : cursor.pin === atNow ? now : cursor.pin;
   const pinned = cursor.pin === cursor.shown ? pointed : readingAt(cursor.pin);
@@ -263,7 +268,7 @@ function DayLineChart(props: LineChartProps) {
       <div
         tabIndex={0}
         role="group"
-        aria-label={props.label ?? `${props.name} over the last 24 hours`}
+        aria-label={props.label ?? words.overDay(props.name)}
         className={plotClass}
         style={{ width: plot, height }}
         {...cursor.plot}

@@ -5,57 +5,87 @@ import {
   type PressCapture,
 } from "@meetsanctum/app-sdk";
 
+import type { Language } from "@meetsanctum/app-sdk/languages";
+
 import type { CoreBridge } from "./client";
+import { pressWords } from "./press-words";
 
 // A remote's presses on screen: what to call each of its actions, its
 // presses by button, and capturing the next presses while someone picks one,
 // as binding a button to a mood or choosing a press trigger does.
 
-// What the common actions are called, alone or after a button's number.
-const common = new Map([
-  ["click", "Single press"],
-  ["single", "Single press"],
-  ["double", "Double press"],
-  ["triple", "Triple press"],
-  ["quadruple", "Quadruple press"],
-  ["hold", "Hold"],
-  ["long", "Long press"],
-  ["on", "On"],
-  ["off", "Off"],
+// The common actions, by the ids remotes give them.
+type CommonPress = keyof (typeof pressWords)["en"]["presses"];
+const common = new Map<string, CommonPress>([
+  ["click", "single"],
+  ["single", "single"],
+  ["double", "double"],
+  ["triple", "triple"],
+  ["quadruple", "quadruple"],
+  ["hold", "hold"],
+  ["long", "long"],
+  ["on", "on"],
+  ["off", "off"],
 ]);
 
-/**
- * What to call one of a remote's actions, such as "Single press" for
- * single, "On press" for on_press or "1 double press" for button_1_double.
- */
-export function pressLabel(action: string) {
-  const words = action
-    .replace(/^button_(\d+)_/, "$1_")
-    .split(/[_\s-]+/)
-    .filter(Boolean);
-  const [first = action, second] = words;
-  if (/^\d+$/.test(first) && second && words.length === 2) {
-    return `${first} ${(common.get(second) ?? second).toLowerCase()}`;
-  }
-  const label = common.get(first);
-  if (words.length === 1 && label) {
-    return label;
-  }
+const wordsIn = (language: Language) => pressWords[language] ?? pressWords.en;
+
+const wordsOf = (id: string) => id.split(/[_\s-]+/).filter(Boolean);
+
+// An action or a button the remote names itself, in its driver's words:
+// "Brightness step up" to start a line, "brightness step up" inside one.
+function asLabel(words: readonly string[]) {
   const text = words.join(" ").toLowerCase();
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 }
 
-/** What to call one of a remote's buttons, such as "Up button" or "Button 1". */
-export function buttonLabel(button: string) {
-  const words = button
-    .replace(/^button_/, "")
-    .split(/[_\s-]+/)
-    .filter(Boolean);
-  if (words.length === 1 && /^\d+$/.test(words[0]!)) {
-    return `Button ${words[0]}`;
+function worded(language: Language, action: string, form: "label" | "phrase") {
+  const words = wordsOf(action.replace(/^button_(\d+)_/, "$1_"));
+  const [first = action, second] = words;
+  const say = wordsIn(language);
+  if (/^\d+$/.test(first) && second && words.length === 2) {
+    const press = common.get(second);
+    return say.numbered(
+      first,
+      press ? say.presses[press].phrase : second.toLowerCase(),
+    );
   }
-  const text = words.join(" ").toLowerCase();
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)} button`;
+  const press = common.get(first);
+  if (words.length === 1 && press) return say.presses[press][form];
+  return form === "label" ? asLabel(words) : words.join(" ").toLowerCase();
+}
+
+/**
+ * What to call one of a remote's actions, to start a line: "Single press"
+ * for single, "On press" for on_press or "1 double press" for
+ * button_1_double. English unless a language is given.
+ */
+export function pressLabel(action: string, language: Language = "en") {
+  return worded(language, action, "label");
+}
+
+/**
+ * What to call one of a remote's actions inside a line, as in "Office
+ * Remote, double press". English unless a language is given.
+ */
+export function pressPhrase(action: string, language: Language = "en") {
+  return worded(language, action, "phrase");
+}
+
+/**
+ * What to call one of a remote's buttons, such as "Up button" or "Button 1".
+ * English unless a language is given.
+ */
+export function buttonLabel(button: string, language: Language = "en") {
+  const words = wordsOf(button.replace(/^button_/, ""));
+  const say = wordsIn(language);
+  if (words.length === 1 && /^\d+$/.test(words[0]!)) {
+    return say.button(words[0]!);
+  }
+  const name = words.join(" ").toLowerCase();
+  return Object.hasOwn(say.buttons, name)
+    ? say.buttons[name as keyof typeof say.buttons]
+    : say.namedButton(asLabel(words));
 }
 
 /** One of a remote's buttons, by its label, with its presses; none named on a remote with one. */
@@ -68,8 +98,12 @@ export type PressGroup = {
  * A remote's presses by button, where it names more than one, such as a
  * Hue dimmer's on, up, down and off buttons, each with its press and hold.
  * A remote with one button, or whose actions name none, is one group.
+ * English unless a language is given.
  */
-export function pressGroups(actions: readonly string[]): PressGroup[] {
+export function pressGroups(
+  actions: readonly string[],
+  language: Language = "en",
+): PressGroup[] {
   const buttons = new Set(actions.map((action) => pressParts(action).button));
   if (buttons.size < 2 || buttons.has(null)) {
     return [
@@ -77,7 +111,7 @@ export function pressGroups(actions: readonly string[]): PressGroup[] {
         button: null,
         presses: actions.map((action) => ({
           action,
-          label: pressLabel(action),
+          label: pressLabel(action, language),
         })),
       },
     ];
@@ -86,10 +120,10 @@ export function pressGroups(actions: readonly string[]): PressGroup[] {
   for (const action of actions) {
     const { button, press } = pressParts(action);
     const group = groups.get(button!) ?? {
-      button: buttonLabel(button!),
+      button: buttonLabel(button!, language),
       presses: [],
     };
-    group.presses.push({ action, label: pressLabel(press) });
+    group.presses.push({ action, label: pressLabel(press, language) });
     groups.set(button!, group);
   }
   return [...groups.values()];
@@ -98,17 +132,22 @@ export function pressGroups(actions: readonly string[]): PressGroup[] {
 /**
  * A press as its own page names it among its remote's: "Up button, hold"
  * where the remote has several buttons, "Double press" where it has one.
+ * English unless a language is given.
  */
-export function pressTitle(action: string, groups: readonly PressGroup[]) {
+export function pressTitle(
+  action: string,
+  groups: readonly PressGroup[],
+  language: Language = "en",
+) {
   for (const group of groups) {
     const press = group.presses.find((each) => each.action === action);
     if (press) {
       return group.button
-        ? `${group.button}, ${press.label.toLowerCase()}`
+        ? `${group.button}, ${pressPhrase(pressParts(action).press, language)}`
         : press.label;
     }
   }
-  return pressLabel(action);
+  return pressLabel(action, language);
 }
 
 export type PressCaptureListener = {

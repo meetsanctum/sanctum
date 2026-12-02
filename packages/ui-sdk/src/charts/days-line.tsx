@@ -6,6 +6,8 @@ import type { ChartFormat } from "./line";
 import { LineGridLabels, LineGridMarks } from "./line-grid";
 import { scaleOf, yOn, type ChartScale } from "./scale";
 import { useHomeClock } from "../home-clock";
+import { useWords } from "../language";
+import { chartWords } from "./words";
 
 // Days as lines, a point a day, such as each model's tokens over the last
 // 30: up to three, in the theme's series colours in their order, broken
@@ -121,14 +123,15 @@ const DaysMarks = memo(function DaysMarks(props: {
 /** Days as lines, a point a day, with their gridlines, three days named under them and a cursor. */
 export function DaysLineChart(props: DaysLineChartProps) {
   const clock = useHomeClock();
+  const { words } = useWords(chartWords);
   const {
     days,
     series: supplied,
     format,
     height,
     date = clock.dateText,
-    today = "Today",
-    unknown = "Not known",
+    today = words.today,
+    unknown = words.notKnown,
   } = props;
   const series = useMemo(
     () =>
@@ -235,7 +238,7 @@ export function DaysLineChart(props: DaysLineChartProps) {
       <div
         tabIndex={0}
         role="group"
-        aria-label={props.label ?? `${props.name} each day`}
+        aria-label={props.label ?? words.eachDay(props.name)}
         className={plotClass}
         style={{ width: plot, height }}
         {...cursor.plot}

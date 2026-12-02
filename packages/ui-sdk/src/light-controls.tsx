@@ -6,8 +6,10 @@ import type {
 import { Palette, Power, Sun, SunDim, Thermometer } from "lucide-react";
 import { useEffect, useRef } from "react";
 
+import { useWords } from "./language";
 import { LevelSlider } from "./level-slider";
 import { LightPicker } from "./light-picker";
+import { lightWords } from "./light-words";
 import { showFailed } from "./show-failed";
 import { SwipePages, type SwipePage } from "./swipe-pages";
 import { lightColour } from "./tiles";
@@ -40,6 +42,7 @@ export function LightControls(props: {
   onPageChange?: (id: string) => void;
 }) {
   const { name, features, state, failures } = props;
+  const { words } = useWords(lightWords);
   const disabled = props.disabled ?? false;
   const box = useRef<HTMLDivElement>(null);
   const seen = useRef(failures ?? 0);
@@ -53,7 +56,7 @@ export function LightControls(props: {
   if (features.color || features.colorTemperature) {
     pages.push({
       id: "colour",
-      label: features.color ? "Colour" : "White",
+      label: features.color ? words.colour : words.white,
       icon: features.color ? Palette : Thermometer,
       content: (
         <LightPicker
@@ -71,7 +74,7 @@ export function LightControls(props: {
   if (features.brightness) {
     pages.push({
       id: "brightness",
-      label: "Brightness",
+      label: words.brightness,
       icon: Sun,
       content: (
         <BrightnessSlider
@@ -87,7 +90,7 @@ export function LightControls(props: {
   if (pages.length === 0) {
     pages.push({
       id: "power",
-      label: "Power",
+      label: words.power,
       icon: Power,
       content: (
         <PowerButton
@@ -124,6 +127,7 @@ export function PowerButton(props: {
   onToggle: () => void;
 }) {
   const on = props.on && !props.disabled;
+  const { words } = useWords(lightWords);
   return (
     <div className="flex flex-col items-center gap-4">
       <button
@@ -137,7 +141,7 @@ export function PowerButton(props: {
         <Power aria-hidden="true" className="size-11" strokeWidth={1.6} />
       </button>
       <span className="text-[13px] leading-[18px] font-medium text-(--silver)">
-        {props.disabled ? "Offline" : on ? "On" : "Off"}
+        {props.disabled ? words.offline : on ? words.on : words.off}
       </span>
     </div>
   );
@@ -158,13 +162,14 @@ export function BrightnessSlider(props: {
   const { state } = props;
   const disabled = props.disabled ?? false;
   const level = state.on && !disabled ? (state.brightness ?? 100) : 0;
-  const words = (shown: number) => (shown > 0 ? `${shown}%` : "Off");
+  const { words } = useWords(lightWords);
+  const said = (shown: number) => (shown > 0 ? words.level(shown) : words.off);
   return (
     <LevelSlider
-      label={`${props.name} brightness`}
+      label={words.brightnessOf(props.name)}
       level={level}
       fill={lightColour(state)}
-      valueText={words}
+      valueText={said}
       disabled={disabled}
       failures={props.failures}
       onLevel={props.onBrightness}
@@ -175,7 +180,7 @@ export function BrightnessSlider(props: {
             <Icon aria-hidden="true" className="size-7 text-white/65" />
             {slider}
             <span className="text-[13px] leading-[18px] font-medium text-(--silver)">
-              {words(shown)}
+              {said(shown)}
             </span>
           </div>
         );

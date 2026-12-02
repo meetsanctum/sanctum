@@ -4,6 +4,9 @@ import { TimeTicks } from "./axis";
 import { SpokenPin, useCursor } from "./cursor";
 import { ChartFoot, plotClass, Readout, useWidth } from "./frame";
 import { useHomeClock } from "../home-clock";
+import { useWords } from "../language";
+import { chartWords } from "./words";
+import type { Words } from "../words";
 
 // A day as a strip: each span on filled in its own colour, as high as its
 // level where the strip shows levels, off as a 2 px line along its foot and
@@ -89,10 +92,13 @@ const StripMarks = memo(function StripMarks(props: {
 });
 
 /** What a span says by default: Not known, Off, On or its level, as 40%. */
-function markText(span: StripSpan | undefined) {
-  if (!span || span.mark === "unknown") return "Not known";
-  if (span.mark === "off") return "Off";
-  return span.mark.level === null ? "On" : `${span.mark.level}%`;
+function markText(
+  words: (typeof chartWords)["en"] | Words<(typeof chartWords)["en"]>,
+  span: StripSpan | undefined,
+) {
+  if (!span || span.mark === "unknown") return words.notKnown;
+  if (span.mark === "off") return words.off;
+  return span.mark.level === null ? words.on : words.level(span.mark.level);
 }
 
 /** What a day's strip chart takes. */
@@ -124,12 +130,13 @@ export function DayStripChart<Span extends StripSpan>(
   props: DayStripChartProps<Span>,
 ) {
   const clock = useHomeClock();
+  const { words } = useWords(chartWords);
   const {
     spans,
     from,
     to,
     levels = false,
-    text = markText,
+    text = (span: Span | undefined) => markText(words, span),
     time = clock.timeText,
   } = props;
   const { box, width } = useWidth(props.width);
@@ -174,7 +181,7 @@ export function DayStripChart<Span extends StripSpan>(
         role="group"
         aria-label={
           props.label ??
-          `${levels ? "Brightness" : "On and off"} over the last 24 hours`
+          (levels ? words.brightnessOverDay : words.onAndOffOverDay)
         }
         className={plotClass}
         style={{ width: plot, height }}
@@ -224,7 +231,7 @@ export function DayStripChart<Span extends StripSpan>(
           aria-hidden="true"
           className="absolute top-0 right-0 -translate-y-1/2 text-[13px] leading-[18px] text-(--pewter) tabular-nums"
         >
-          {props.full ?? "100%"}
+          {props.full ?? words.level(100)}
         </span>
       )}
       <TimeTicks
@@ -246,7 +253,7 @@ export function DayStripChart<Span extends StripSpan>(
         {spans.map((span) => (
           // One text each, not one for every part of it.
           <li key={span.from}>
-            {`${time(span.from)} to ${time(span.to)}: ${text(span)}`}
+            {words.span(time(span.from), time(span.to), text(span))}
           </li>
         ))}
       </ul>

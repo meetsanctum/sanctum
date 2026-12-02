@@ -5,6 +5,8 @@ import { ChartFoot, plotClass, Readout, useWidth } from "./frame";
 import type { ChartFormat } from "./line";
 import { scaleFraction, scaleOf, type ChartScale } from "./scale";
 import { useHomeClock } from "../home-clock";
+import { useWords } from "../language";
+import { chartWords } from "./words";
 import { useWeekCursor, WeekNames, weekSlots } from "./week";
 
 // A week as a bar a day from its lowest to its highest, such as a sensor's
@@ -105,6 +107,7 @@ export type WeekRangeChartProps = {
 /** Each day of the week as a bar from its lowest to its highest. */
 export function WeekRangeChart(props: WeekRangeChartProps) {
   const clock = useHomeClock();
+  const { words } = useWords(chartWords);
   const { days, now, format, date = clock.dateText } = props;
   const page = props.tone === "page";
   const labelClass = page ? "text-muted-foreground" : "text-(--pewter)";
@@ -122,7 +125,7 @@ export function WeekRangeChart(props: WeekRangeChartProps) {
   }, [days, format]);
   const valueOf = (day: WeekRange) =>
     day.min === null
-      ? (props.unknown ?? "Not known")
+      ? (props.unknown ?? words.notKnown)
       : format.range(day.min, day.max);
   const pointed = cursor.step === null ? undefined : days[cursor.step];
   const pinned = days.find((day) => day.start === cursor.pin);
@@ -132,10 +135,7 @@ export function WeekRangeChart(props: WeekRangeChartProps) {
       <div
         tabIndex={0}
         role="group"
-        aria-label={
-          props.label ??
-          `Each day's lowest and highest ${props.name.toLowerCase()}`
-        }
+        aria-label={props.label ?? words.rangesEachDay(props.name)}
         className={plotClass}
         style={{ width: plot, height: barsHeight }}
         {...cursor.plot}

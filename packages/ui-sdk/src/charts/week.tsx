@@ -1,5 +1,7 @@
 import { useCursor } from "./cursor";
 import { useHomeClock } from "../home-clock";
+import { useWords } from "../language";
+import { chartWords } from "./words";
 
 // What a week's charts share: a slot a day across the plot, a mark up to 24
 // px wide in the middle of each, and the days' names under them, today's as
@@ -22,6 +24,7 @@ export function WeekNames(props: {
   dayName?: (start: number) => string;
 }) {
   const clock = useHomeClock();
+  const { words } = useWords(chartWords);
   const { days, plot, slot, dayName = clock.weekdayText } = props;
   const today = clock.startOfDay(props.now);
   return (
@@ -36,7 +39,9 @@ export function WeekNames(props: {
           style={{ left: Math.round(slot * (index + 0.5)) }}
           className={`absolute top-0 -translate-x-1/2 text-[13px] leading-[18px] ${props.labelClass}`}
         >
-          {day.start === today ? (props.today ?? "Today") : dayName(day.start)}
+          {day.start === today
+            ? (props.today ?? words.today)
+            : dayName(day.start)}
         </span>
       ))}
     </div>
