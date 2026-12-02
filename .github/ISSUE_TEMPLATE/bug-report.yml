@@ -54,7 +54,7 @@ body:
       description: >-
         To see what Sanctum was doing, run
         `sudo docker logs --since 1h sanctum-core` on the machine, or
-        `sudo docker logs sanctum-manager` if the installer stopped. Issues
+        `sudo docker logs --since 1h sanctum-manager` if the installer stopped. Issues
         are public, so paste only the lines that show the problem. Leave out
         passwords, names and anything else private.
       render: shell

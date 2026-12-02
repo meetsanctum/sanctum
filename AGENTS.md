@@ -34,9 +34,9 @@ setup, the commands and the layout; these notes are the rules.
 - `packages/typescript-config` — shared TypeScript settings.
 - `catalog/apps/*` — Sanctum apps, driver apps included, one workspace
   package each: `apple-home-devices`, `assistant`, `esphome`, `moods`,
-  `natural-light`, `ollama`, `weather` and `zigbee`. An app's UI, where it has one, is its
-  package's `./ui` export, built into pages the core serves, which the client
-  shows in frames.
+  `natural-light`, `ollama`, `weather` and `zigbee`. An app's UI, where it
+  has one, is its package's `./ui` export, built into pages the core serves,
+  which the client shows in frames.
 - `assets/brand` — `@meetsanctum/brand`, the brand's files under their own
   licence: the logo, the app icons, the desktop app's icon and the brand's
   photos.
