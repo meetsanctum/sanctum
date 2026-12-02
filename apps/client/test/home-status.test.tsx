@@ -321,7 +321,7 @@ describe("the home's status", () => {
     expect(row.scrollLeft).toBe(0);
   });
 
-  it("gives each tile its whole words, at least two cells", async () => {
+  it("gives each tile its whole words, at least two cells or half the row on phones", async () => {
     devices = [
       lamp,
       { ...hallLight, availability: "offline" },
@@ -342,6 +342,9 @@ describe("the home's status", () => {
     expect(container.querySelector(".truncate")).toBeNull();
     expect(tiles()[2]?.className).toContain(
       "min-w-[calc(var(--cell)*2+var(--cell-gap))]",
+    );
+    expect(tiles()[2]?.classList).toContain(
+      "max-sm:min-w-[calc(50%-var(--cell-gap)/2)]",
     );
     expect(shown(tiles()[0]!)).toContain("Offline");
     // Attention too grows with its words from two cells.
