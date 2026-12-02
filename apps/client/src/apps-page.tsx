@@ -12,6 +12,7 @@ import { compare } from "@meetsanctum/app-sdk/words";
 
 import { AppIcon, plainIcon } from "./app-icon";
 import type { Route } from "./apps";
+import { appSettingsPage, settingsApp } from "./system-apps";
 
 const compareNames = compare("en");
 
@@ -49,9 +50,15 @@ export function listedApps(
   ].sort((a, b) => compareNames(a.name, b.name));
 }
 
-/** The app on show: the one whose page it is. */
+/**
+ * The app on show: the one whose page it is, or whose settings, which are a
+ * view of the same place.
+ */
 export function appOnShow(routes: readonly Route[]) {
-  return routes.at(-1)?.app;
+  const route = routes.at(-1);
+  return route?.app === settingsApp.id && route.page === appSettingsPage
+    ? route.params.id
+    : route?.app;
 }
 
 // Apps: the page the sidebar's last tile opens, an app's page like any

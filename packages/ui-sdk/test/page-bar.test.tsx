@@ -10,6 +10,7 @@ import {
   PageBarButton,
   PageBarSink,
   PageBarSlot,
+  PageBarTitleHidden,
 } from "../src/page-bar";
 
 let container: HTMLDivElement;
@@ -70,6 +71,28 @@ afterEach(() => {
 });
 
 describe("in the shell", () => {
+  it.each([800, 390])(
+    "keeps the title for screen readers alone where the bar says what the page is, %i px wide",
+    async (width) => {
+      screenWidth(width);
+      await act(async () => {
+        root.render(
+          <PageBarSlot.Provider value={slot}>
+            <PageBarTitleHidden.Provider value>
+              <PageBar title="Weather Settings">
+                <Button variant="outline">Refresh</Button>
+              </PageBar>
+            </PageBarTitleHidden.Provider>
+          </PageBarSlot.Provider>,
+        );
+      });
+      expect(slot.querySelector("h1")?.className).toBe("sr-only");
+      expect(titleIn(slot)).toBe("Weather Settings");
+      expect(container.querySelector("h1")).toBeNull();
+      expect(buttonsIn(slot)).toEqual([["Refresh", null]]);
+    },
+  );
+
   it.each([0, 1, 2])(
     "keeps button %i focused when crossing the phone breakpoint",
     async (index) => {

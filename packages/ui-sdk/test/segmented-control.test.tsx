@@ -34,7 +34,7 @@ const options = [
 async function render(
   value: (typeof options)[number]["value"] | undefined,
   onValueChange = vi.fn(),
-  extra: { fill?: boolean } = {},
+  extra: { fill?: boolean; truncates?: boolean } = {},
 ) {
   await act(async () => {
     root.render(
@@ -184,4 +184,16 @@ it("is a menu of the same choices on a phone, with phoneMenu", async () => {
 it("has no menu without phoneMenu", async () => {
   await render("devices");
   expect(container.querySelector("select")).toBeNull();
+});
+
+it("ends long labels in an ellipsis where it truncates, rather than set its width", async () => {
+  const { group, segments } = await render("all", vi.fn(), {
+    truncates: true,
+  });
+  expect(group.className).toContain("auto-cols-[minmax(0,1fr)]");
+  expect(
+    segments.map((segment) => segment.querySelector(".truncate")?.textContent),
+  ).toEqual(["All", "Devices", "Automations"]);
+  // Its name stays whole for screen readers.
+  expect(segments[2]!.textContent).toBe("Automations");
 });

@@ -14,6 +14,7 @@ import {
   pushLive,
   refresh,
   remountHome,
+  showAppView,
 } from "./home-shell-harness";
 import { light, maya } from "./settings-devices-fixtures";
 import { piStatus } from "./system-status-fixtures";
@@ -186,13 +187,7 @@ describe("Settings' pages", () => {
     await openFromOverview("Settings");
     await openArea("Devices");
     await openFromOverview("Moods");
-    await act(async () =>
-      container
-        .querySelector<HTMLButtonElement>(
-          '.top-bar button[aria-label="Moods settings"]',
-        )!
-        .click(),
-    );
+    await showAppView("Settings");
     expect(pageTitle()).toBe("Moods Settings");
 
     await act(async () => pin("Settings").click());
@@ -200,13 +195,7 @@ describe("Settings' pages", () => {
 
     // An app opens on its own first page too, not on a page opened over it.
     await openFromOverview("Moods");
-    await act(async () =>
-      container
-        .querySelector<HTMLButtonElement>(
-          '.top-bar button[aria-label="Moods settings"]',
-        )!
-        .click(),
-    );
+    await showAppView("Settings");
     await goHome();
     await act(async () => pin("Moods").click());
     expect(pageTitle()).toBe("Moods");

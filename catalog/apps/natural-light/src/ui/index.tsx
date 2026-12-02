@@ -13,9 +13,9 @@ import { version } from "../../sanctum-app.json";
 
 // Natural Light's UI, in a frame the core serves: its main page with today's
 // curve and the lights, by room, that follow it. Whether it is on and the
-// curve are its preferences, which the shell's settings button at the end of
-// the top bar opens; while it is off, the page says so first, with a link
-// there. Lights are household things, so it is the same on every device.
+// curve are its preferences, which the top bar's Settings segment opens.
+// While it is off, the page says so first, with a link there. Lights are
+// household things, so it is the same on every device.
 
 const grid =
   "grid auto-rows-(--cell) grid-cols-[repeat(auto-fill,var(--cell))] gap-(--cell-gap)";

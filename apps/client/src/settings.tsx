@@ -169,8 +169,7 @@ export function SettingsPage(props: {
           onChanged={props.onAppChanged ?? (() => undefined)}
           openStatus={openStatus}
           openCanUse={openCanUse}
-          onDone={props.back}
-          backTo={backTo}
+          onRemoved={props.back}
         />
       ) : null;
     }

@@ -1,5 +1,5 @@
 {
-  "version": "0.1.57",
+  "version": "0.1.58",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -47,6 +47,7 @@
       "PageBarButton",
       "PageBarSink",
       "PageBarSlot",
+      "PageBarTitleHidden",
       "PageParams",
       "PageProps",
       "PageSection",
@@ -3038,6 +3039,7 @@
       "import { type ComponentProps, type ReactNode } from \"react\";",
       "import { Button } from \"./components/ui/button\";",
       "export declare const PageBarSlot: import(\"react\").Context<HTMLElement | null>;",
+      "export declare const PageBarTitleHidden: import(\"react\").Context<boolean>;",
       "export type PageBarAction = {",
       "    id: string;",
       "    label: string;",
@@ -3170,11 +3172,16 @@
       "    describedBy?: string;",
       "    size?: keyof typeof sizes;",
       "    fill?: boolean;",
-      "    wraps?: boolean;",
       "    disabled?: boolean;",
       "    phoneMenu?: boolean;",
       "    className?: string;",
-      "}): import(\"react\").JSX.Element;",
+      "} & ({",
+      "    wraps?: boolean;",
+      "    truncates?: false;",
+      "} | {",
+      "    wraps?: false;",
+      "    truncates: boolean;",
+      "})): import(\"react\").JSX.Element;",
       "export {};"
     ],
     "show-failed.d.ts": [

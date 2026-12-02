@@ -232,6 +232,23 @@ export async function openArea(name: string) {
   });
 }
 
+// One of an app's two views in the top bar's switch, by its name.
+export const appView = (name: string) =>
+  [
+    ...container.querySelectorAll<HTMLButtonElement>(
+      '.top-bar [role="radiogroup"] [role="radio"]',
+    ),
+  ].find((segment) => segment.textContent === name);
+
+export async function showAppView(name: string) {
+  await act(async () => appView(name)!.click());
+}
+
+// The view the switch shows, by its name.
+export const appViewShown = () =>
+  container.querySelector('.top-bar [role="radio"][aria-checked="true"]')
+    ?.textContent;
+
 // The way back before a page's title, by the page it returns to.
 export const backTo = (name: string) =>
   container.querySelector<HTMLButtonElement>(

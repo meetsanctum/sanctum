@@ -32,8 +32,11 @@ Choose **Apps** from the tiles at the top of the sidebar. It lists your
 installed apps, along with **Settings** and **Automations**. Press an app
 to open it. An app with no page of its own, such as ESPHome, opens a page
 in its colours that says what it does, with its version. **Show devices**
-there opens **Settings → Devices**, where its devices are, and the gear at
-the top opens its settings.
+there opens **Settings → Devices**, where its devices are.
+
+At the top of an app's main page, the app's name and **Settings** sit side
+by side. Choose **Settings** to see the app's settings, and its name to go
+back to the app.
 
 To keep an app close at hand, choose **Pin apps** at the top of Apps. Press
 an app to pin or unpin it, then choose **Done**. Pinned apps sit at the top
@@ -41,7 +44,9 @@ of the sidebar, in the order you pinned them, on every device in your home.
 
 **Settings → Apps** lists your apps with their versions. Press one to see
 its settings: whether it's running, what it's allowed to do and what it adds
-to your home. **Add Apps**, below it, lists the apps you could add.
+to your home. Choose the app's name at the top to open the app itself. Use
+the back button to return to the list. **Add Apps** lists the apps you could
+add.
 
 ## Each app runs on its own
 

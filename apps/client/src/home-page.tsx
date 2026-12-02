@@ -312,7 +312,6 @@ function HomePageWithDevices({
         />
       ) : route && routeApp && isAppPage ? (
         <>
-          {/* Its top bar keeps the page's way out, and the gear. */}
           <AppNotice
             app={routeApp.info}
             permissionsAre="settings"
