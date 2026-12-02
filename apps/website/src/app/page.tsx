@@ -131,7 +131,7 @@ export default async function Page() {
               src={appWindow.src}
               width={appWindow.width}
               height={appWindow.height}
-              alt={`The ${productName} Mac app's Home dashboard showing rooms grouped by floor, with moods, devices and sensor readings in the Office`}
+              alt={`The ${productName} Mac app: the Home dashboard with each room's moods, lights and sensor readings`}
             />
           </div>
 

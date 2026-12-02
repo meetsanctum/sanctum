@@ -17,7 +17,7 @@ app.
 Sanctum is in pre-alpha. [Join the waitlist](https://meetsanctum.com) or
 [follow on X](https://x.com/meetsanctum) for updates.
 
-![The Sanctum Mac app in dark mode: the Home dashboard with each floor's rooms, their moods and devices](assets/brand/readme-home.jpg)
+![The Sanctum Mac app in dark mode: the Home dashboard with each room's moods and lights](assets/brand/readme-home.jpg)
 
 ## What it does today
 
