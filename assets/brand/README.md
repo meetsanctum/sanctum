@@ -37,8 +37,7 @@ lower case: "sanctum". In running text the name stays "Sanctum".
 | `readme-hero.jpg`                 | 2000 × 700  | The README's hero: the logo over that photo, lightly blurred.           |
 | `readme-home.jpg`                 | 2000 × 1305 | The README's product shot: the Mac app's Home dashboard in dark mode.   |
 | `readme-light.jpg`                | 2000 × 1305 | The README's second shot: a light's colours in the Mac app.             |
-| `app-home.jpg`                    | 2000 × 1305 | The Mac app's Home dashboard with every app pinned and each category.   |
-| `app-home-window.webp`            | 1778 × 1139 | That shot's window alone, its corners transparent: the website's.       |
+| `app-home-window.webp`            | 1778 × 1139 | The README's product shot's window alone, corners transparent.          |
 
 The PNGs have transparent backgrounds except the app icon, which fills its
 square so each platform can apply its own mask. On macOS, whose classic icons

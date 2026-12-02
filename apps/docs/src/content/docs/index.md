@@ -8,7 +8,7 @@ your home, such as a Raspberry Pi, and everyone in the household uses it from
 the Mac app. It works without the internet, and your devices, automations and
 data stay at home.
 
-![The Sanctum Mac app in dark mode: the Home dashboard with each room's moods and lights](@meetsanctum/brand/readme-home.jpg)
+![The Sanctum Mac app in dark mode: the Home dashboard with each floor's rooms, their moods and devices](@meetsanctum/brand/readme-home.jpg)
 
 ## Where to start
 
