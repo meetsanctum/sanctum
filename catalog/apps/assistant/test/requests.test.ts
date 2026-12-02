@@ -1,5 +1,6 @@
 import {
   ActionError,
+  type AiToolAnswer,
   replyTextMaxLength,
   requestReplySchema,
 } from "@meetsanctum/app-sdk";
@@ -430,6 +431,16 @@ describe("the Assistant's requests", () => {
       ]);
     },
   );
+
+  it("gives the generic failure reply when a tool omits its refusal", async () => {
+    const { replies } = await ask("undo", {
+      tools: {
+        restore: () =>
+          ({ text: "The tool failed.", isError: true }) as AiToolAnswer,
+      },
+    });
+    expect(replies).toEqual([{ text: "That didn't work.", problem: true }]);
+  });
 
   it.each([
     ["changed", undefined, "Someone else has changed a light since."],

@@ -51,7 +51,7 @@ export async function callTool(
     } catch {
       // A refusal is one sentence, not JSON.
     }
-    return { ok: false, refusal: answer.refusal };
+    return { ok: false, refusal: answer.refusal ?? { code: "failed" } };
   }
   return { ok: true, value: JSON.parse(answer.text) as unknown };
 }
