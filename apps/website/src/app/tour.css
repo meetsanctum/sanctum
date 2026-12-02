@@ -1,0 +1,196 @@
+/* The tour of the app: a row of shots across the page, between its side
+   margins, with round arrows over its ends. */
+.tour-section {
+  align-self: stretch;
+  margin-top: var(--gap);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.tour {
+  position: relative;
+  align-self: stretch;
+}
+
+.tour-viewport {
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+
+/* The gap between shots is each shot's leading padding, which the row's
+   negative margin takes back at its start, as the carousel measures them. */
+.tour-row {
+  --tour-gap: 24px;
+  display: flex;
+  margin-left: calc(-1 * var(--tour-gap));
+  touch-action: pan-y pinch-zoom;
+}
+
+/* Small shots, three or so to the row on a wide screen. */
+.tour-slide {
+  flex: 0 0 31%;
+  min-width: 0;
+  padding-left: var(--tour-gap);
+}
+
+/* Each shot is a button that opens it large. */
+.tour-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.tour-open img {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  transition: opacity 150ms ease;
+}
+
+.tour-open:hover img {
+  opacity: 0.85;
+}
+
+.tour-open:focus-visible {
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+
+.tour-arrow {
+  position: absolute;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  margin-top: -26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--hairline-on-carbon);
+  border-radius: 50%;
+  background: rgb(34 35 38 / 82%);
+  color: var(--white);
+  cursor: pointer;
+  transition: opacity 150ms ease;
+}
+
+.tour-arrow.previous {
+  left: 16px;
+}
+
+.tour-arrow.next {
+  right: 16px;
+}
+
+.tour-arrow:hover {
+  background: rgb(50 51 55 / 92%);
+}
+
+.tour-arrow:disabled,
+.tour-arrow[aria-disabled="true"] {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.tour-arrow svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (max-width: 1100px) {
+  .tour-slide {
+    flex-basis: 46%;
+  }
+}
+
+@media (max-width: 640px) {
+  .tour-slide {
+    flex-basis: 78%;
+  }
+}
+
+/* The lightbox: one shot as large as the screen allows, over a dark veil,
+   with Close at the top right and arrows at its sides. */
+.tour-lightbox {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--white);
+}
+
+.tour-lightbox[open] {
+  display: grid;
+  place-items: center;
+  animation: tour-fade 150ms ease;
+}
+
+.tour-lightbox::backdrop {
+  background: rgb(18 19 21 / 92%);
+}
+
+.tour-lightbox img {
+  width: auto;
+  height: auto;
+  max-width: min(92vw, 1778px);
+  max-height: 86dvh;
+}
+
+.tour-lightbox .close {
+  top: 24px;
+  right: 24px;
+  margin-top: 0;
+}
+
+:root:has(.tour-lightbox[open]) {
+  overflow: hidden;
+}
+
+@keyframes tour-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .tour-row {
+    --tour-gap: 12px;
+  }
+
+  .tour-arrow {
+    width: 44px;
+    height: 44px;
+    margin-top: -22px;
+  }
+
+  .tour-arrow.previous {
+    left: 8px;
+  }
+
+  .tour-arrow.next {
+    right: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-arrow,
+  .tour-open img {
+    transition: none;
+  }
+
+  .tour-lightbox[open] {
+    animation: none;
+  }
+}
