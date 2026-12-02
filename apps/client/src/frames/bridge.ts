@@ -261,7 +261,9 @@ export function openBridge(options: {
       endCapture(id, reason);
     };
     // One the page can't have ends at once, as one that couldn't start.
-    if (!isText(device) || captures.size >= capturesAllowed || isHidden) {
+    // Those the shell is still releasing for a page it hid don't count.
+    const held = [...captures.values()].filter((each) => !each.retrying);
+    if (!isText(device) || held.length >= capturesAllowed || isHidden) {
       return send({ type: "captureEnded", capture: id, reason: "failed" });
     }
     try {
