@@ -10,6 +10,7 @@ import { HomeTimeZoneProvider } from "../home-clock";
 import { LanguageProvider } from "../language";
 import { PageBarSink, type PageBarAction } from "../page-bar";
 import { TemperatureUnitProvider } from "../temperature-unit";
+import { whenPainted } from "./painted";
 import {
   frameBridge,
   type FrameContext,
@@ -344,15 +345,15 @@ function Framed(props: {
   const AppPage = device ? undefined : ui.pages[shown.page];
   const Page = DevicePage ?? AppPage;
   useEffect(() => {
-    if (Page) send({ type: "ready" });
-    else {
-      fail({
+    if (!Page) {
+      return fail({
         type: "failed",
         reason: "files",
         message: `No page ${shown.page}`,
       });
     }
-    // Said once for each page shown.
+    // Said once for each page shown, once it has painted (painted.ts).
+    return whenPainted(() => send({ type: "ready" }));
   }, [Page, send, fail, shown.page, shown.generation]);
   if (!Page) return null;
   const Provider = ui.Provider ?? Passing;

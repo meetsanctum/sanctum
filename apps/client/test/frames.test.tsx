@@ -80,7 +80,8 @@ describe("a page in its frame", () => {
     );
     // Asked as the app, which the core answers with what it may see.
     expect(json).toHaveBeenCalledWith("/api/entities", { app: info.id });
-    expect(events).toContainEqual({ type: "ready" });
+    // Said once the page has painted, a frame or two after it renders.
+    await vi.waitFor(() => expect(events).toContainEqual({ type: "ready" }));
     expect(events).toContainEqual({
       type: "bar",
       title: "Forecast",
