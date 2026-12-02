@@ -113,7 +113,7 @@ async function connect() {
     }),
   );
   await vi.waitFor(() => expect(said[0]?.type).toBe("setup"));
-  return { port, said };
+  return { iframe, port, said };
 }
 
 const dialog = () =>
@@ -193,13 +193,17 @@ it("opens Add devices and restores Setup's Try it parameters on return", async (
 });
 
 it("opens Household from Setup and returns to Setup", async () => {
-  const { port, said } = await connect();
+  const { iframe, port, said } = await connect();
   await send(port, { type: "open", page: "setup", params: {} });
   await waitFor(() =>
     expect(said).toContainEqual({ type: "show", page: "setup", params: {} }),
   );
+  await send(port, { type: "ready" });
   await send(port, { type: "bar", title: "Setup", actions: [], revision: 1 });
-  await waitFor(() => expect(pageTitle()).toBe("Setup"));
+  await waitFor(() => {
+    expect(pageTitle()).toBe("Setup");
+    expect(iframe.classList.contains("opacity-0")).toBe(false);
+  });
   await send(port, { type: "openHousehold" });
 
   const back = () =>
@@ -211,10 +215,11 @@ it("opens Household from Setup and returns to Setup", async () => {
     expect(back()).not.toBeNull();
   });
   await act(async () => back()!.click());
-  expect((await connect()).said[0]).toMatchObject({
-    type: "setup",
-    page: "setup",
-  });
+  await waitFor(() => expect(said).toContainEqual({ type: "refresh" }));
+  expect(pageTitle()).toBe("Setup");
+  expect(container.querySelector("iframe[src]")).toBe(iframe);
+  expect(said.filter(({ type }) => type === "setup")).toHaveLength(1);
+  expect(said.filter(({ type }) => type === "show")).toHaveLength(1);
 });
 
 it("discards a speaker lookup from a page that has been left", async () => {
@@ -228,6 +233,46 @@ it("discards a speaker lookup from a page that has been left", async () => {
   );
   expect(mockCoreJson).toHaveBeenCalledWith("/api/devices", { app: app.id });
 
+  await act(async () => pending.resolve(speakers));
+  expect(dialog()).toBeNull();
+});
+
+it("ignores device navigation from a previous visit to the same page", async () => {
+  const pending = deferred<DeviceInfo[]>();
+  lookup = pending.promise;
+  const { iframe, port, said } = await connect();
+  await send(port, { type: "ready" });
+  await send(port, { type: "bar", title: app.name, actions: [], revision: 1 });
+  await waitFor(() =>
+    expect(iframe.classList.contains("opacity-0")).toBe(false),
+  );
+  await send(port, { type: "openDevice", device: "office" });
+  await waitFor(() =>
+    expect(mockCoreJson).toHaveBeenCalledWith("/api/devices", { app: app.id }),
+  );
+  await send(port, { type: "openHousehold" });
+  await waitFor(() => expect(pageTitle()).toBe("Household"));
+
+  await send(port, { type: "openDevice", device: "hall" });
+  await send(port, { type: "request", id: 1, op: "entities" });
+  await waitFor(() =>
+    expect(said).toContainEqual(
+      expect.objectContaining({ type: "answer", id: 1 }),
+    ),
+  );
+  expect(
+    mockCoreJson.mock.calls.filter(
+      ([path, init]) => path === "/api/devices" && init?.app === app.id,
+    ),
+  ).toHaveLength(1);
+
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>('button[aria-label="Back to Example"]')!
+      .click(),
+  );
+  await waitFor(() => expect(said).toContainEqual({ type: "refresh" }));
+  expect(container.querySelector("iframe[src]")).toBe(iframe);
   await act(async () => pending.resolve(speakers));
   expect(dialog()).toBeNull();
 });

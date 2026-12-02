@@ -646,6 +646,7 @@ function HomeScreen(
                           route={route}
                           routeDepth={routes.length}
                           routeApp={routeApp}
+                          apps={apps}
                           isAppPage={isAppPage}
                           isDefaultPage={isDefaultPage}
                           openedByItsApp={openedByItsApp}

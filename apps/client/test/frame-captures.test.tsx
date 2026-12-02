@@ -270,6 +270,29 @@ describe("a frame capturing a remote's presses", () => {
     }
   });
 
+  it("retries a failed release while the frame is kept off screen", async () => {
+    capturesStart();
+    const { port, bridge } = await framePort(readsButtons);
+    port.postMessage({ type: "capture", capture: 1, device: "remote-1" });
+    await vi.waitFor(() =>
+      expect(callsTo("/api/devices/capture/start")).toHaveLength(1),
+    );
+    vi.useFakeTimers();
+    try {
+      json.mockRejectedValueOnce(new Error("offline"));
+      bridge.setShown(false);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(callsTo("/api/devices/capture/stop")).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(callsTo("/api/devices/capture/stop")).toHaveLength(2);
+      bridge.close();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(callsTo("/api/devices/capture/stop")).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each([
     { change: "button access is revoked", app: info },
     {
@@ -314,6 +337,36 @@ describe("a frame capturing a remote's presses", () => {
       expect(callsTo("/api/devices/capture/stop")).toHaveLength(1);
     },
   );
+
+  it("ends its captures when the shell keeps the frame off screen, and starts none there", async () => {
+    capturesStart();
+    const { port, answers, bridge } = await framePort(readsButtons);
+    port.postMessage({ type: "capture", capture: 1, device: "remote-1" });
+    await vi.waitFor(() =>
+      expect(callsTo("/api/devices/capture/start")).toHaveLength(1),
+    );
+    bridge.setShown(false);
+    await vi.waitFor(() =>
+      expect(answers).toContainEqual({
+        type: "captureEnded",
+        capture: 1,
+        reason: "expired",
+      }),
+    );
+    // What the page held back reaches workflows again.
+    await vi.waitFor(() =>
+      expect(callsTo("/api/devices/capture/stop")).toHaveLength(1),
+    );
+    port.postMessage({ type: "capture", capture: 2, device: "remote-1" });
+    await vi.waitFor(() =>
+      expect(answers).toContainEqual({
+        type: "captureEnded",
+        capture: 2,
+        reason: "failed",
+      }),
+    );
+    expect(callsTo("/api/devices/capture/start")).toHaveLength(1);
+  });
 
   it("ends a capture its app can't have at once, holds so many, and ends them with the frame", async () => {
     capturesStart();

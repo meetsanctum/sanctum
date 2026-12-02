@@ -23,6 +23,8 @@ import type { CoreStatus } from "./core-status";
 import { dashboardBackground, type OnHome } from "./dashboards";
 import { EditHome } from "./edit-home";
 import { AppFrame } from "./frames/app-frame";
+import { KeptAppPages } from "./frames/kept-app-pages";
+import { pageKey } from "./frames/kept-pages";
 import { HomeAppsStatus } from "./home-apps-status";
 import { HomeRooms } from "./home-dashboard";
 import { useHomeDevices } from "./home-devices";
@@ -77,6 +79,7 @@ type HomePageProps = {
   route: Route | undefined;
   routeDepth: number;
   routeApp: HostedApp | undefined;
+  apps: readonly HostedApp[];
   isAppPage: boolean;
   isDefaultPage: boolean;
   openedByItsApp: boolean;
@@ -130,18 +133,22 @@ export function HomePage(props: HomePageProps) {
           {isEditingHome ? `Edit ${dashboard.name}` : dashboard.name}
         </h1>
       )}
-      {route?.app === appsPage ? (
-        <AppsPage
-          apps={props.listed}
-          starting={props.appsWaiting && props.installed.length === 0}
-          pins={props.pins}
-          onPins={(next) => void props.changePins(next).catch(() => undefined)}
-        />
-      ) : (
-        <AppsUpdatingContext.Provider value={progress}>
+      <AppsUpdatingContext.Provider value={progress}>
+        {route?.app === appsPage ? (
+          <AppsPage
+            apps={props.listed}
+            starting={props.appsWaiting && props.installed.length === 0}
+            pins={props.pins}
+            onPins={(next) =>
+              void props.changePins(next).catch(() => undefined)
+            }
+          />
+        ) : (
           <HomePageWithDevices {...props} />
-        </AppsUpdatingContext.Provider>
-      )}
+        )}
+        {/* Where it keeps its place whatever else the page shows. */}
+        <FramedAppPages {...props} />
+      </AppsUpdatingContext.Provider>
     </Suspense>
   );
 }
@@ -157,7 +164,6 @@ function HomePageWithDevices({
   routeApp,
   isAppPage,
   isDefaultPage,
-  openedByItsApp,
   back,
   opener,
   setRoutes,
@@ -181,12 +187,8 @@ function HomePageWithDevices({
   setEditingHome,
   openDevice,
   openRoomDevice,
-  openAppDevice,
   sectionEntities,
   widgetCards,
-  hostUrl,
-  deviceMode,
-  isVeiled,
 }: HomePageProps) {
   const devices = useHomeDevices();
   const onDashboard = routeDepth === 0;
@@ -310,73 +312,7 @@ function HomePageWithDevices({
           openSettings={settingsOf(route.app)}
           openStatus={() => opener(settingsApp.id)(systemSettingsPage)}
         />
-      ) : route && routeApp && isAppPage ? (
-        <>
-          <AppNotice
-            app={routeApp.info}
-            permissionsAre="settings"
-            deviceCount={
-              devices.devices.filter(
-                (device) => device.driver === routeApp.info.id,
-              ).length
-            }
-            openSettings={openedByItsApp ? undefined : settingsOf(route.app)}
-            openStatus={() => opener(settingsApp.id)(systemSettingsPage)}
-          />
-          <WhileNotRunning
-            app={routeApp.info}
-            // The page's sections, as they stand in it.
-            className="flex shrink-0 grow flex-col gap-6"
-          >
-            <AppFrame
-              // Afresh when the home moves to another address.
-              key={`${route.app} ${hostUrl}`}
-              app={routeApp}
-              page={route.page}
-              params={route.params}
-              shown={routeKey}
-              open={opener(route.app)}
-              back={back}
-              openSettings={settingsOf(route.app)}
-              openHousehold={(title) =>
-                opener(settingsApp.id)(
-                  householdSettingsPage,
-                  title ? { from: title } : {},
-                )
-              }
-              openDevice={(id) => {
-                // A device's detail opens on its first tile, as from a room.
-                const tile = devices.tiles.find((each) => each.deviceId === id);
-                if (tile) openAppDevice(tile);
-              }}
-              addDevices={(returnParams, title) =>
-                setRoutes((current) => {
-                  if (current.at(-1) !== route) return current;
-                  const origin = returnParams
-                    ? { ...route, params: { ...route.params, ...returnParams } }
-                    : route;
-                  return [
-                    ...current.slice(0, -1),
-                    origin,
-                    {
-                      app: settingsApp.id,
-                      page: devicesSettingsPage,
-                      // Back names the page it returns to.
-                      params: {
-                        add: "true",
-                        ...(title ? { from: title } : {}),
-                      },
-                    },
-                  ];
-                })
-              }
-              mode={deviceMode}
-              household={devices.places?.home}
-              isAway={isVeiled}
-            />
-          </WhileNotRunning>
-        </>
-      ) : isEditingHome ? (
+      ) : route && routeApp && isAppPage ? null : isEditingHome ? (
         <EditHome devices={devices} home={home} />
       ) : (
         onDashboard &&
@@ -465,6 +401,108 @@ function HomePageWithDevices({
         ))
       )}
     </>
+  );
+}
+
+// The apps' pages drawn in frames: the one on screen, and those kept off
+// it for a quick trip back (frames/kept-pages.ts).
+function FramedAppPages({
+  route,
+  routeApp,
+  apps,
+  installed,
+  isAppPage,
+  isDefaultPage,
+  openedByItsApp,
+  back,
+  opener,
+  setRoutes,
+  settingsOf,
+  openAppDevice,
+  hostUrl,
+  deviceMode,
+  isVeiled,
+}: HomePageProps) {
+  const devices = useHomeDevices();
+  const shown =
+    route && routeApp && isAppPage && !isDefaultPage
+      ? { app: route.app, page: route.page, params: route.params }
+      : undefined;
+  const deviceCount = (app: string) =>
+    devices.devices.filter((device) => device.driver === app).length;
+  return (
+    <KeptAppPages
+      shown={shown}
+      apps={apps}
+      installed={installed}
+      hostUrl={hostUrl}
+    >
+      {({ app, kept, isShown, onReady }) => (
+        <>
+          {isShown && (
+            <AppNotice
+              app={app.info}
+              permissionsAre="settings"
+              deviceCount={deviceCount(kept.app)}
+              openSettings={openedByItsApp ? undefined : settingsOf(kept.app)}
+              openStatus={() => opener(settingsApp.id)(systemSettingsPage)}
+            />
+          )}
+          <WhileNotRunning
+            app={app.info}
+            // The page's sections, as they stand in it.
+            className="flex shrink-0 grow flex-col gap-6"
+          >
+            <AppFrame
+              app={app}
+              page={kept.page}
+              params={kept.params}
+              shown={pageKey(kept)}
+              isShown={isShown}
+              onReady={onReady}
+              open={opener(kept.app)}
+              back={back}
+              openSettings={settingsOf(kept.app)}
+              openHousehold={(title) =>
+                opener(settingsApp.id)(
+                  householdSettingsPage,
+                  title ? { from: title } : {},
+                )
+              }
+              openDevice={(id) => {
+                // A device's detail opens on its first tile, as from a room.
+                const tile = devices.tiles.find((each) => each.deviceId === id);
+                if (tile) openAppDevice(tile);
+              }}
+              addDevices={(returnParams, title) =>
+                setRoutes((current) => {
+                  if (!route || current.at(-1) !== route) return current;
+                  const origin = returnParams
+                    ? { ...route, params: { ...route.params, ...returnParams } }
+                    : route;
+                  return [
+                    ...current.slice(0, -1),
+                    origin,
+                    {
+                      app: settingsApp.id,
+                      page: devicesSettingsPage,
+                      // Back names the page it returns to.
+                      params: {
+                        add: "true",
+                        ...(title ? { from: title } : {}),
+                      },
+                    },
+                  ];
+                })
+              }
+              mode={deviceMode}
+              household={devices.places?.home}
+              isAway={isVeiled}
+            />
+          </WhileNotRunning>
+        </>
+      )}
+    </KeptAppPages>
   );
 }
 
