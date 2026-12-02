@@ -54,9 +54,11 @@ describe("an app's two views", () => {
     const shown = appViewsOn(fromApps, apps, false)!;
     const app = showView(fromApps, shown, "app");
     expect(app).toEqual([overview, appsArea, main]);
-    expect(showView(app, appViewsOn(app, apps, true)!, "settings")).toEqual(
-      fromApps,
-    );
+    expect(showView(app, appViewsOn(app, apps, true)!, "settings")).toEqual([
+      overview,
+      appsArea,
+      settingsRouteOf(example.id, main),
+    ]);
     expect(showView(fromApps, shown, "settings")).toEqual(fromApps);
   });
 
@@ -67,10 +69,38 @@ describe("an app's two views", () => {
     ]);
   });
 
-  it("open settings in place of the main page, and over any other", () => {
-    expect(openSettingsOf([main], example.id)).toEqual([settings]);
+  it("restore the main page's parameters when settings replace it", () => {
+    const appPage = { ...main, params: { step: "try" } };
+    const routes = [overview, appsArea, appPage];
+    const fromSwitch = showView(
+      routes,
+      appViewsOn(routes, apps, true)!,
+      "settings",
+    );
+    const fromPage = openSettingsOf(routes, example.id);
+    for (const over of [fromSwitch, fromPage]) {
+      expect(over).toHaveLength(routes.length);
+      expect(showView(over, appViewsOn(over, apps, false)!, "app").at(-1)).toBe(
+        appPage,
+      );
+    }
+  });
+
+  it("open settings in place of the main view, and over any other page", () => {
+    expect(openSettingsOf([main], example.id)).toEqual([
+      settingsRouteOf(example.id, main),
+    ]);
     expect(openSettingsOf([room], example.id)).toEqual([room, settings]);
     expect(openSettingsOf([editor], example.id)).toEqual([editor, settings]);
+  });
+
+  it("return to the main page that an editor opened", () => {
+    const routes = [editor, main];
+    const over = openSettingsOf(routes, example.id);
+    expect(over).toEqual([editor, main, settings]);
+    expect(showView(over, appViewsOn(over, apps, false)!, "app")).toEqual(
+      routes,
+    );
   });
 
   it("leave by Back to Settings, Done to anywhere else, and nothing from the sidebar", () => {

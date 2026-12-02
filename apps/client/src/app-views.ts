@@ -21,11 +21,21 @@ export type AppViews = {
 };
 
 /** The route of an app's settings. */
-export const settingsRouteOf = (app: string): Route => ({
+export const settingsRouteOf = (app: string, appView?: Route): Route => ({
   app: settingsApp.id,
   page: appSettingsPage,
   params: { id: app },
+  ...(appView && { appView }),
 });
+
+function mainAppRoute(routes: readonly Route[], app: string) {
+  const route = routes.at(-1);
+  return route?.app === app &&
+    route.page === mainPage &&
+    routes.at(-2)?.app !== app
+    ? route
+    : undefined;
+}
 
 /**
  * The app whose two views are on show, and which: its settings, or its
@@ -44,7 +54,7 @@ export function appViewsOn(
     const app = apps.find((each) => each.id === route.params.id);
     return app && { app, view: "settings", below };
   }
-  if (!isAppPage || route.page !== mainPage || below?.app === route.app) {
+  if (!isAppPage || !mainAppRoute(routes, route.app)) {
     return undefined;
   }
   const app = apps.find((each) => each.id === route.app);
@@ -58,22 +68,27 @@ export function showView(
   view: AppView,
 ): Route[] {
   if (view === views.view) return [...routes];
+  if (view === "settings") return openSettingsOf(routes, views.app.id);
   const under = routes.slice(0, -1);
-  if (view === "settings") return [...under, settingsRouteOf(views.app.id)];
   // Settings opened over another of the app's pages return to it.
   if (views.below?.app === views.app.id) return under;
-  return [...under, { app: views.app.id, page: mainPage, params: {} }];
+  const appView = routes.at(-1)?.appView;
+  return [
+    ...under,
+    appView ?? { app: views.app.id, page: mainPage, params: {} },
+  ];
 }
 
 /**
- * An app's settings: in place of its main page where that is on show, else
- * over the page that opened them.
+ * An app's settings replace its main view, or sit over the page that
+ * opened them when it has its own way out.
  */
 export function openSettingsOf(routes: readonly Route[], app: string): Route[] {
-  const top = routes.at(-1);
-  const under =
-    top?.app === app && top.page === mainPage ? routes.slice(0, -1) : routes;
-  return [...under, settingsRouteOf(app)];
+  const appView = mainAppRoute(routes, app);
+  return [
+    ...(appView ? routes.slice(0, -1) : routes),
+    settingsRouteOf(app, appView),
+  ];
 }
 
 /**

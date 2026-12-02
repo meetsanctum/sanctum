@@ -8,6 +8,7 @@ import type {
 import { act } from "react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { pieces, workflow } from "./automations-fixtures";
 import { deferred } from "./deferred";
 import {
   homeDashboard,
@@ -236,6 +237,69 @@ describe("an app's settings", () => {
     });
   };
 
+  it.each(["Settings", "Moods"])(
+    "return to the same blocked automation with Done from %s",
+    async (view) => {
+      homeData.installed = [{ ...moods, state: "paused" }];
+      const evening = workflow({
+        id: "evening",
+        name: "Evening lights",
+        graph: {
+          version: 1,
+          nodes: [
+            { id: "trigger", kind: "trigger", piece: "manual", config: {} },
+            {
+              id: "mood",
+              kind: "step",
+              app: moods.id,
+              piece: "moods.runMood",
+              config: { id: "evening" },
+            },
+          ],
+          edges: [{ from: "trigger", to: "mood" }],
+        },
+      });
+      const usual = mockCoreJson.getMockImplementation()!;
+      mockCoreJson.mockImplementation(async (path, init) => {
+        switch (path) {
+          case "/api/workflows":
+            return [evening];
+          case "/api/workflows/pieces":
+            return pieces;
+          case "/api/workflows/runs?workflow=evening":
+            return [];
+          default:
+            return usual(path, init);
+        }
+      });
+      await refresh();
+      await openFromOverview("Automations");
+      const eveningRow = () =>
+        [...container.querySelectorAll<HTMLButtonElement>("main button")].find(
+          (button) => button.textContent?.includes(evening.name),
+        );
+      await vi.waitFor(() => expect(eveningRow()).toBeDefined());
+      await act(async () => eveningRow()!.click());
+      expect(pageTitle()).toBe(evening.name);
+      const openMoodsSettings = () =>
+        [...container.querySelectorAll<HTMLButtonElement>("main button")].find(
+          (button) => button.textContent === "Open Moods settings",
+        );
+      await act(async () => openMoodsSettings()!.click());
+      expect(appViewShown()).toBe("Settings");
+      if (view === "Moods") await showAppView(view);
+      expect(appViewShown()).toBe(view);
+
+      await act(async () => {
+        [...container.querySelectorAll<HTMLButtonElement>(".top-bar button")]
+          .find((button) => button.textContent === "Done")!
+          .click();
+      });
+      expect(pageTitle()).toBe(evening.name);
+      expect(openMoodsSettings()).toBeDefined();
+    },
+  );
+
   it("open from Settings → Apps beside their app, and Back before the switch returns to Apps", async () => {
     await openFromApps("Moods");
 
@@ -364,6 +428,32 @@ describe("apps' widgets", () => {
   // A home with a device shows its dashboard, not how to set it up.
   beforeEach(() => {
     homeData.devices = [light("lamp", "Lamp")];
+  });
+
+  it("opens settings from a widget's app page and returns to that page", async () => {
+    homeData.installed = [{ ...withCard, pages: ["details"] }];
+    homeData.entities = [
+      card({
+        blocks: [{ kind: "action", label: "See forecast", page: "details" }],
+      }),
+    ];
+    await refresh();
+
+    await act(async () => cardOnHome()!.querySelector("button")!.click());
+    const settings = () =>
+      container.querySelector<HTMLButtonElement>(
+        '.top-bar button[aria-label="Weather settings"]',
+      );
+    expect(appView("Settings")).toBeUndefined();
+    await act(async () => settings()!.click());
+    expect(pageTitle()).toBe("Weather Settings");
+
+    await showAppView("Weather");
+    expect(settings()).not.toBeNull();
+    expect(appView("Settings")).toBeUndefined();
+    expect(container.querySelector("main")?.textContent).not.toContain(
+      `Version ${weather.version}`,
+    );
   });
 
   it("draws each card on Home after the rooms, from what its app shows, and follows it", async () => {

@@ -54,30 +54,39 @@ function selectWithArrowKey(event: KeyboardEvent<HTMLDivElement>) {
 }
 
 /** Two to five short choices side by side, one chosen at a time. */
-export function SegmentedControl<T extends string>(props: {
-  options: readonly SegmentedOption<T>[];
-  /** The chosen one; none while it isn't known yet. */
-  value: T | undefined;
-  onValueChange(value: T): void;
-  /** Its accessible name, where no visible label names it. */
-  label?: string;
-  /** The id of the visible label that names it. */
-  labelledBy?: string;
-  /** The id of what explains it. */
-  describedBy?: string;
-  size?: keyof typeof sizes;
-  /** Stretches to its container; segments are of equal width either way. */
-  fill?: boolean;
-  /** Long labels wrap onto a second line rather than run out of it. */
-  wraps?: boolean;
-  /** Long labels end in an ellipsis where the control has to shrink. */
-  truncates?: boolean;
-  disabled?: boolean;
-  /** On a phone, the same choices as a menu, where they wouldn't fit. */
-  phoneMenu?: boolean;
-  /** Places it; its look comes from its size alone. */
-  className?: string;
-}) {
+export function SegmentedControl<T extends string>(
+  props: {
+    options: readonly SegmentedOption<T>[];
+    /** The chosen one; none while it isn't known yet. */
+    value: T | undefined;
+    onValueChange(value: T): void;
+    /** Its accessible name, where no visible label names it. */
+    label?: string;
+    /** The id of the visible label that names it. */
+    labelledBy?: string;
+    /** The id of what explains it. */
+    describedBy?: string;
+    size?: keyof typeof sizes;
+    /** Stretches to its container; segments are of equal width either way. */
+    fill?: boolean;
+    disabled?: boolean;
+    /** On a phone, the same choices as a menu, where they wouldn't fit. */
+    phoneMenu?: boolean;
+    /** Places it; its look comes from its size alone. */
+    className?: string;
+  } & (
+    | {
+        /** Long labels wrap onto a second line. */
+        wraps?: boolean;
+        truncates?: false;
+      }
+    | {
+        wraps?: false;
+        /** Long labels end in an ellipsis where the control has to shrink. */
+        truncates: boolean;
+      }
+  ),
+) {
   const segments = (
     <ToggleGroup
       type="single"

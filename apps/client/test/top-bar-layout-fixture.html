@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>App top bar layout test</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <pre></pre>
+    <script>
+      addEventListener("error", (event) => {
+        document.querySelector("pre").textContent = JSON.stringify({
+          error: event.error?.stack ?? event.message,
+        });
+      });
+    </script>
+    <script type="module" src="./top-bar-layout-fixture.tsx"></script>
+  </body>
+</html>

@@ -36,8 +36,9 @@ export type PageProps = {
   back(): void;
   /**
    * Opens the app's preferences, the same page as Settings → Apps → the
-   * app, over this one; Done beside its title returns here. For a quiet
-   * place of the app's own.
+   * app. Select the app's name in the top bar to return to this page.
+   * If there is a separate Back or Done button, it returns to the page
+   * the app was opened from.
    */
   openSettings(): void;
   /**

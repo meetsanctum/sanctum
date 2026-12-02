@@ -19,7 +19,13 @@ export type HostedApp = {
 };
 
 /** What is on show when it is not the dashboard: one of an app's pages. */
-export type Route = { app: string; page: string; params: PageParams };
+export type Route = {
+  app: string;
+  page: string;
+  params: PageParams;
+  /** The app page the Settings view replaces, when there is one. */
+  appView?: Route;
+};
 
 /** The installed apps, each with its client. */
 export function hostedApps(

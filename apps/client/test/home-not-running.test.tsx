@@ -281,7 +281,24 @@ it("says beside a stopped app's card that it isn't running, and nothing on it pr
 it("puts the shell's notice above a paused app's page, which is dimmed and inert, and opens its settings", async () => {
   installed = [moods, { ...weather, permissions: [], state: "paused" }];
   await act(async () => window.dispatchEvent(new Event("focus")));
-  await openWeather();
+  const main = container.querySelector("main")!;
+  const bar = container.querySelector(".top-bar")!;
+  await press(buttonCalled("Apps")!);
+  await press(buttonCalled("Settings", main)!);
+  await press(
+    [
+      ...main.querySelectorAll<HTMLButtonElement>(
+        'nav[aria-label="Settings"] button',
+      ),
+    ].find((button) => button.textContent?.startsWith("Apps"))!,
+  );
+  await press(
+    [...main.querySelectorAll<HTMLButtonElement>("li button")].find((button) =>
+      button.textContent?.startsWith("Weather"),
+    )!,
+  );
+  expect(pageTitle()).toBe("Weather Settings");
+  await press(buttonCalled("Weather", bar)!);
 
   const notice = container.querySelector('main [role="status"]')!;
   expect(notice.textContent).toBe(
@@ -290,12 +307,12 @@ it("puts the shell's notice above a paused app's page, which is dimmed and inert
   expect(notice.nextElementSibling?.hasAttribute("inert")).toBe(true);
   expect(notice.nextElementSibling?.className).toContain("opacity-50");
   // The switch to its settings stays, as the page's way out does.
-  expect(
-    buttonCalled("Settings", container.querySelector(".top-bar")!),
-  ).toBeDefined();
+  expect(buttonCalled("Settings", bar)).toBeDefined();
 
   await press(buttonCalled("Open settings", notice)!);
   expect(pageTitle()).toBe("Weather Settings");
+  await press(buttonCalled("Back to Apps", bar)!);
+  expect(pageTitle()).toBe("Apps");
 });
 
 it("follows an app paused on another device at once, with no refresh", async () => {

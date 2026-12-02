@@ -435,8 +435,7 @@ function HomeScreen(
       }),
     [],
   );
-  // An app's settings, in place of its main page, or over the page that
-  // opened them.
+  // An app's settings, alongside its main view or over the page that opens them.
   const settingsOf = (app: string) => () =>
     setRoutes((current) => openSettingsOf(current, app));
 
@@ -606,6 +605,18 @@ function HomeScreen(
                         : undefined
                     }
                     pageSlot={setPageSlot}
+                    appSettings={
+                      route &&
+                      routeApp &&
+                      isAppPage &&
+                      !openedByItsApp &&
+                      !views
+                        ? {
+                            name: routeApp.info.name,
+                            open: settingsOf(route.app),
+                          }
+                        : undefined
+                    }
                     appViews={
                       views && {
                         name: views.app.name,

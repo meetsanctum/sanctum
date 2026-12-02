@@ -34,9 +34,10 @@ to open it. An app with no page of its own, such as ESPHome, opens a page
 in its colours that says what it does, with its version. **Show devices**
 there opens **Settings → Devices**, where its devices are.
 
-At the top of every app's page, the app's name and **Settings** sit side by
-side: choose **Settings** to see the app's settings, and its name to go back
-to the app.
+At the top of an app's main page, the app's name and **Settings** sit side
+by side. Choose **Settings** to see the app's settings, and its name to go
+back to the app. If a widget opens a different app page, use the settings
+button in its top bar. The app's name in settings takes you back to that page.
 
 To keep an app close at hand, choose **Pin apps** at the top of Apps. Press
 an app to pin or unpin it, then choose **Done**. Pinned apps sit at the top
@@ -44,8 +45,9 @@ of the sidebar, in the order you pinned them, on every device in your home.
 
 **Settings → Apps** lists your apps with their versions. Press one to see
 its settings: whether it's running, what it's allowed to do and what it adds
-to your home. Choose the app's name at the top to open the app itself, and
-**Apps** to go back to the list. **Add Apps**, below it, lists the apps you could add.
+to your home. Choose the app's name at the top to open the app itself. Use
+the back button to return to the list. **Add Apps** lists the apps you could
+add.
 
 ## Each app runs on its own
 
