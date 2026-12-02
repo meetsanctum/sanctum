@@ -15,8 +15,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 });
 
-// Drive the page runtime directly so even a stale message the shell would
-// drop is visible in these tests.
+// Drive the page's runtime directly, to see every message it posts.
 async function start() {
   const postMessage = vi.fn<(message: FromFrame) => void>();
   const port = { postMessage, onmessage: null } as unknown as MessagePort;
