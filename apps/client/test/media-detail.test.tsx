@@ -2,6 +2,7 @@
 import type { DeviceInfo, MediaCommand } from "@meetsanctum/app-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { build } from "vite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Media } from "../src/media";
@@ -90,6 +91,32 @@ async function press(label: string) {
   await act(async () => button(label)!.click());
 }
 
+// jsdom resolves text alignment and inheritance, but does not evaluate
+// Playing's layout queries. Apply the built rules for each layout in order.
+function textAlignmentRules(
+  rules: CSSRuleList,
+  wide: boolean,
+  landscape: boolean,
+): string[] {
+  return Array.from(rules).flatMap((rule) => {
+    if (rule instanceof CSSStyleRule && rule.style.textAlign) {
+      return [rule.cssText];
+    }
+    if (
+      rule instanceof CSSLayerBlockRule ||
+      (rule instanceof CSSContainerRule &&
+        wide &&
+        rule.conditionText === "(width>=880px)") ||
+      (rule instanceof CSSMediaRule &&
+        landscape &&
+        rule.conditionText === "(orientation:landscape)")
+    ) {
+      return textAlignmentRules(rule.cssRules, wide, landscape);
+    }
+    return [];
+  });
+}
+
 describe("Playing", () => {
   it("sizes each replacement image independently", async () => {
     const device = mediaPlayer("box", "Living Room TV", "office", {
@@ -160,11 +187,45 @@ describe("Playing", () => {
         media: show,
       }),
     );
-    const heading = [...container.querySelectorAll("p")].find(
-      (each) => each.textContent === show.title,
-    )!.parentElement!;
-    expect(heading.classList).toContain("text-center");
-    expect(heading.classList).toContain("@min-[880px]:landscape:text-start");
+    const lines = [...container.querySelectorAll("p")];
+    expect(lines.map((line) => line.textContent)).toEqual([
+      show.title,
+      "Season 2, episode 4",
+    ]);
+
+    const result = await build({
+      logLevel: "silent",
+      build: { write: false, rollupOptions: { input: "src/styles.css" } },
+    });
+    const stylesheet = [result]
+      .flat()
+      .flatMap((bundle) => ("output" in bundle ? bundle.output : []))
+      .find((file) => file.type === "asset" && file.fileName.endsWith(".css"));
+    if (stylesheet?.type !== "asset") throw new Error("Missing client styles");
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(String(stylesheet.source));
+
+    const style = document.createElement("style");
+    document.head.append(style);
+    try {
+      for (const { wide, landscape, alignment } of [
+        { wide: false, landscape: true, alignment: "center" },
+        { wide: true, landscape: false, alignment: "center" },
+        { wide: true, landscape: true, alignment: "start" },
+      ]) {
+        style.textContent = textAlignmentRules(
+          sheet.cssRules,
+          wide,
+          landscape,
+        ).join("\n");
+        expect(lines.map((line) => getComputedStyle(line).textAlign)).toEqual([
+          alignment,
+          alignment,
+        ]);
+      }
+    } finally {
+      style.remove();
+    }
   });
 
   it("shows what plays, where it is, and pauses it", async () => {
