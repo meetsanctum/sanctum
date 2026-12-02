@@ -168,9 +168,11 @@ function Artwork(props: {
 }
 
 // What plays, by its title over what it is from, larger on a wide page.
+// Centred over the bar when stacked, like the picture and buttons around
+// it; side by side it starts where the bar does.
 function Heading(props: { title: string | null; about: string | null }) {
   return (
-    <div className="flex flex-col gap-0.5 @min-[480px]:gap-1">
+    <div className="flex flex-col gap-0.5 text-center @min-[480px]:gap-1 @min-[880px]:landscape:text-start">
       {props.title && (
         <p className="m-0 text-[22px] leading-7 font-medium text-balance @min-[480px]:text-[30px] @min-[480px]:leading-9">
           {props.title}
