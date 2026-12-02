@@ -67,6 +67,14 @@ function entries(core: TestCore, action: string) {
   return core.activity.recent().filter((entry) => entry.action === action);
 }
 
+// Logs and the activity log carry random ids, whose hex can hold a code's
+// digits by chance: a code is looked for with them taken out.
+const withoutIds = (text: string) =>
+  text.replace(
+    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
+    "",
+  );
+
 describe("a device its driver can't add", () => {
   it("is listed with its refusal, and adding it is refused without asking the driver", async () => {
     const { core, maya } = await tvsCore();
@@ -175,7 +183,7 @@ describe("adding that asks", () => {
     expect(entries(core, "device.add")).toMatchObject([{ outcome: "ok" }]);
     // No answer and no attempt reaches the log or the activity log.
     const said = JSON.stringify([core.logs, core.activity.recent()]);
-    expect(said).not.toContain("0042");
+    expect(withoutIds(said)).not.toContain("0042");
     expect(said).not.toContain(attempt);
   });
 
@@ -651,7 +659,7 @@ describe("adding that asks", () => {
     });
 
     expect(failed.json()).toEqual({ error: "app_failed" });
-    expect(core.logs.join("\n")).not.toContain("1234");
+    expect(withoutIds(core.logs.join("\n"))).not.toContain("1234");
     expect(screens.calls.at(-1)).toBe("cancelAdd tv-1");
   });
 });
