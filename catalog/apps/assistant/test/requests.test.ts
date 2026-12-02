@@ -3,6 +3,7 @@ import {
   type AiToolAnswer,
   replyTextMaxLength,
   requestReplySchema,
+  requestTextMaxLength,
 } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
@@ -597,7 +598,7 @@ describe("the Assistant's requests", () => {
     ]);
   });
 
-  it("can't set timers, and says what it heard for anything else", async () => {
+  it("can't set timers and gives a generic reply to unmatched requests", async () => {
     expect(await ask("set a timer for five minutes")).toEqual({
       calls: [],
       replies: [{ text: "I can't set timers yet." }],
@@ -607,29 +608,23 @@ describe("the Assistant's requests", () => {
       "home_overview",
       "entities",
     ]);
-    expect(replies).toEqual([
-      {
-        text: "I heard “What's the weather tomorrow”, but I can't help with that yet.",
-      },
-    ]);
-    // Typed words are on the screen already.
+    expect(replies).toEqual([{ text: "I can't help with that yet." }]);
     expect(
       (await ask("what's the weather tomorrow", { from: "client" })).replies,
     ).toEqual([{ text: "I can't help with that yet." }]);
-    // Words too long to say back.
-    expect((await ask("la ".repeat(1_990))).replies).toEqual([
+  });
+
+  it("gives a generic reply to an unmatched transcript at the request limit", async () => {
+    const transcript = "a".repeat(requestTextMaxLength);
+    expect((await ask(transcript)).replies).toEqual([
       { text: "I can't help with that yet." },
     ]);
   });
 
-  it("says back what it heard in German", async () => {
+  it("gives a generic reply to unmatched requests in German", async () => {
     expect(
       (await ask("wie wird das Wetter morgen", { language: "de" })).replies,
-    ).toEqual([
-      {
-        text: "Ich habe „wie wird das Wetter morgen“ gehört, aber dabei kann ich noch nicht helfen.",
-      },
-    ]);
+    ).toEqual([{ text: "Dabei kann ich noch nicht helfen." }]);
     expect(
       (
         await ask("wie wird das Wetter morgen", {

@@ -69,9 +69,7 @@ export type Replies = {
   /** Several rooms have a mood of that name, and none was said. */
   whichMoodRoom(mood: string): string;
   noTimers: string;
-  /** Spoken words it can't act on yet, said back as it heard them. */
-  heardButCantHelp(heard: string): string;
-  /** Typed words it can't act on yet. */
+  /** Requests it can't act on. */
   cantHelpYet: string;
   notInARoom: string;
   whichRoom: string;
@@ -320,8 +318,6 @@ const en: Replies = {
   whichMoodRoom: (mood) =>
     `Which room? Several have a mood called ${mood}. Say the room too.`,
   noTimers: "I can't set timers yet.",
-  heardButCantHelp: (heard) =>
-    `I heard “${heard}”, but I can't help with that yet.`,
   cantHelpYet: "I can't help with that yet.",
   notInARoom: "I'm not in a room yet. Choose my room in Settings, Devices.",
   whichRoom: "Which room's lights? Say the room too.",
@@ -514,8 +510,6 @@ const de: Replies = {
   whichMoodRoom: (mood) =>
     `Welcher Raum? Mehrere haben die Stimmung „${mood}“. Sag den Raum mit dazu.`,
   noTimers: "Ich kann noch keine Timer stellen.",
-  heardButCantHelp: (heard) =>
-    `Ich habe „${heard}“ gehört, aber dabei kann ich noch nicht helfen.`,
   cantHelpYet: "Dabei kann ich noch nicht helfen.",
   notInARoom:
     "Ich bin noch in keinem Raum. Wähle meinen Raum unter Settings, Devices.",

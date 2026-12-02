@@ -113,13 +113,7 @@ describe("the Assistant's moods", () => {
         problem: true,
       },
     ],
-    [
-      "apps_off",
-      { code: "apps_off" },
-      {
-        text: "I heard “set the mood to evening”, but I can't help with that yet.",
-      },
-    ],
+    ["apps_off", { code: "apps_off" }, { text: "I can't help with that yet." }],
   ])("handles a mood lookup that returns %s", async (_code, refusal, reply) => {
     const { calls, replies } = await ask("set the mood to evening", {
       tools: { entities: () => refused(refusal) },
