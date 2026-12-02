@@ -88,9 +88,17 @@ export type AssistantRequest = AssistantRequestInput & {
  * The Assistant's answer to a request, in words. Words that only confirm an
  * action that worked, such as "Turned off the Office lights", are a
  * `confirmation`: a client shows them, and where spoken replies are available
- * a speaker can play a success chime in their place.
+ * a speaker can play a success chime in their place. Words that say something
+ * it tried didn't work, such as lights that didn't answer, are a `problem`:
+ * a speaker plays the error chime before them. With both flags set, the
+ * error chime replaces the words when it can play. Omit `confirmation`
+ * when the speaker should say the problem details.
  */
-export type RequestReply = { text: string; confirmation?: boolean };
+export type RequestReply = {
+  text: string;
+  confirmation?: boolean;
+  problem?: boolean;
+};
 
 /** A request as the handler gets it: its words, and how to answer them. */
 export type AssistantRequestCall = AssistantRequest & {
@@ -167,4 +175,5 @@ export type EarlierAssistantRequest = Omit<
 export const requestReplySchema = z.strictObject({
   text: z.string().trim().min(1).max(replyTextMaxLength),
   confirmation: z.boolean().optional(),
+  problem: z.boolean().optional(),
 }) satisfies z.ZodType<RequestReply>;

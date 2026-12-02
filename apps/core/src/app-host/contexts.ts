@@ -64,6 +64,7 @@ type ContextOptions = {
   // when that isn't the actor, as a smart speaker never is.
   reply?: (reply: RequestReply) => void;
   recordTool?: ToolRecorder;
+  onActing?: () => void;
   opener?: TurnOpener;
   requestClientId?: string;
 };
@@ -193,6 +194,7 @@ export function createAppContexts(options: {
       turn,
       reply,
       recordTool,
+      onActing,
       opener,
       requestClientId,
     }: ContextOptions = {},
@@ -272,6 +274,7 @@ export function createAppContexts(options: {
       assistant: options.assistant,
       ...(reply ? { reply } : {}),
       ...(recordTool ? { recordTool } : {}),
+      ...(onActing ? { onActing } : {}),
       ...(opener ? { opener } : {}),
       ...(requestClientId === undefined ? {} : { requestClientId }),
       host: options.host,

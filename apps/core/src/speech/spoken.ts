@@ -127,6 +127,7 @@ export function createSpokenRequests(options: {
       check?: () => void;
       signal?: AbortSignal;
       onTurnStarted?: (finished: Promise<void>) => void;
+      onActing?: () => void;
     }): Promise<RequestReply | null>;
     forget(key: string): void;
   };
@@ -134,6 +135,7 @@ export function createSpokenRequests(options: {
     | {
         keepRepliesReady?(): () => void;
         reply: Speech["reply"];
+        replyChime: Speech["replyChime"];
         speak(input: {
           device: string;
           text: string;
@@ -141,6 +143,7 @@ export function createSpokenRequests(options: {
           actor: { kind: "app"; id: string };
           finishing: true;
           confirmation?: boolean;
+          problem?: boolean;
           beforeTelling: () => void;
           signal: AbortSignal;
         }): Promise<unknown>;
@@ -274,7 +277,8 @@ export function createSpokenRequests(options: {
     errorChimes.get(device)?.cancel.abort();
   }
 
-  // Says a reply after "One moment", unless a newer request took over.
+  // Says a reply after "One moment" or the success chime, unless a newer
+  // request took over.
   async function sayLate(
     request: Asking,
     reply: RequestReply,
@@ -295,6 +299,7 @@ export function createSpokenRequests(options: {
           if (!isCurrent(request)) throw new ActionCallError("turn_ended");
         },
         ...(reply.confirmation ? { confirmation: true } : {}),
+        ...(reply.problem ? { problem: true } : {}),
       });
       return true;
     } catch (error) {
@@ -325,6 +330,7 @@ export function createSpokenRequests(options: {
         text: reply.text,
         language,
         ...(reply.confirmation ? { confirmation: true } : {}),
+        ...(reply.problem ? { problem: true } : {}),
         readyBy,
         signal,
         onPlayback(finished) {
@@ -338,6 +344,31 @@ export function createSpokenRequests(options: {
       if (!signal.aborted) {
         options.log(
           `speech: a smart speaker's reply wasn't said (${error instanceof Error ? error.message : String(error)})`,
+        );
+      }
+      return null;
+    }
+  }
+
+  // The success chime as a run's reply, as the Assistant starts acting: its
+  // address, or null where it can't play.
+  async function chimeFor(
+    run: HeardRun,
+    signal: AbortSignal,
+    onPlayback: (finished: boolean) => void,
+  ) {
+    const speech = options.speech();
+    if (!speech) return null;
+    try {
+      return await speech.replyChime({
+        device: run.device,
+        signal,
+        onPlayback,
+      });
+    } catch (error) {
+      if (!signal.aborted) {
+        options.log(
+          `speech: a smart speaker's success chime wasn't played (${error instanceof Error ? error.message : String(error)})`,
         );
       }
       return null;
@@ -425,7 +456,7 @@ export function createSpokenRequests(options: {
           (await Promise.race([
             prepareReply(
               run,
-              { text: sorry },
+              { text: sorry, problem: true },
               language,
               AbortSignal.any([run.signal, signal]),
             ),
@@ -446,6 +477,10 @@ export function createSpokenRequests(options: {
       const stopped = run.moments.stoppedListening ?? now();
       wait = delay(Math.max(0, stopped + oneMomentAfterMs - now()));
       const deadline = wait.waited.then(() => "late" as const);
+      let actingNow!: () => void;
+      const acting = new Promise<"acting">((resolve) => {
+        actingNow = () => resolve("acting");
+      });
       const answer = async () => {
         const reply = await options.requests.ask({
           actor: { kind: "device", id: key },
@@ -464,29 +499,61 @@ export function createSpokenRequests(options: {
           onTurnStarted(finished) {
             turnFinished = finished;
           },
+          onActing: () => actingNow(),
         });
         return { reply };
       };
       const answered = answer().catch((error: unknown) => ({ error }));
-      const prepared = answered.then(async (result) => {
-        if (!("reply" in result) || !result.reply || preparing.signal.aborted)
-          return result;
-        const url = await prepareReply(
-          run,
-          result.reply,
-          language,
-          AbortSignal.any([run.signal, preparing.signal]),
-          false,
-          stopped + oneMomentAfterMs - startsByMs,
-        );
-        return { ...result, url };
-      });
-      const first = await Promise.race([
-        prepared,
+      const limits = [
         deadline,
         interrupted,
         runEnded.then(() => "run_ended" as const),
-      ]);
+      ] as const;
+      const unanswered = [answered, ...limits] as const;
+      let first = await Promise.race([...unanswered, acting]);
+      // Only one sound can prepare for the run at a time. A final reply
+      // queued before the chime would hold up the chime until it was fetched.
+      let chime: string | null = null;
+      let chimePlayed = false;
+      if (first === "acting") {
+        const cue = new AbortController();
+        const prepared = await Promise.race([
+          chimeFor(
+            run,
+            AbortSignal.any([run.signal, signal, cue.signal]),
+            (finished) => {
+              chimePlayed = finished;
+              if (finished) run.done();
+              else run.fail("failed");
+            },
+          ).then((url) => ({ url })),
+          ...limits,
+        ]);
+        if (typeof prepared === "string") {
+          cue.abort();
+          first = prepared;
+        } else {
+          chime = prepared.url;
+          if (!chime) first = await Promise.race(unanswered);
+        }
+      }
+
+      let replyUrl: string | null = null;
+      if (typeof first !== "string" && "reply" in first && first.reply) {
+        const prepared = await Promise.race([
+          prepareReply(
+            run,
+            first.reply,
+            language,
+            AbortSignal.any([run.signal, signal, preparing.signal]),
+            false,
+            stopped + oneMomentAfterMs - startsByMs,
+          ).then((url) => ({ url })),
+          ...limits,
+        ]);
+        if (typeof prepared === "string") first = prepared;
+        else replyUrl = prepared.url;
+      }
       wait.clear();
       if (first === "ended" || signal.aborted) {
         recorded(request, speaker, { ok: false, reason: "turn_ended" });
@@ -497,19 +564,19 @@ export function createSpokenRequests(options: {
         return;
       }
 
-      if (first !== "late") {
+      if (!chime && first !== "late" && first !== "acting") {
         if ("error" in first) {
           recorded(request, speaker, { ok: false, reason: reasonOf(first) });
           void failAloud(run, "failed");
           return;
         }
         if (first.reply) {
-          if (!("url" in first) || !first.url) {
+          if (!replyUrl) {
             recorded(request, speaker, { ok: false, reason: "unavailable" });
             void failAloud(run, "failed");
             return;
           }
-          run.reply(first.url, first.reply.text);
+          run.reply(replyUrl, first.reply.text);
         } else {
           run.done();
         }
@@ -527,48 +594,98 @@ export function createSpokenRequests(options: {
         return;
       }
 
-      // Too slow: "One moment" ends the run, and the reply follows.
+      // Too slow: "One moment" ends the run, and the reply follows, as it
+      // does the success chime.
       preparing.abort();
-      const oneMoment = { text: spokenPhrases.oneMoment[language] };
-      const placeholder = await prepareReply(
-        run,
-        oneMoment,
-        language,
-        run.signal,
-        true,
-      );
-      if (placeholder) run.reply(placeholder, oneMoment.text);
-      else run.done();
+      if (chime) {
+        run.reply(chime, "");
+      } else {
+        const oneMoment = { text: spokenPhrases.oneMoment[language] };
+        const placeholder = await prepareReply(
+          run,
+          oneMoment,
+          language,
+          run.signal,
+          true,
+        );
+        if (placeholder) run.reply(placeholder, oneMoment.text);
+        else run.done();
+      }
+      // The chime's timings are the reply's, recorded once it has played;
+      // "One moment"'s are not.
+      const handedOff = !chime;
+      const played = () =>
+        chime ? Promise.race([runEnded, interrupted]) : undefined;
       const later = await Promise.race([answered, interrupted]);
       if (later === "ended" || signal.aborted) {
-        recorded(request, speaker, { ok: false, reason: "turn_ended" }, true);
+        recorded(
+          request,
+          speaker,
+          { ok: false, reason: "turn_ended" },
+          handedOff,
+        );
       } else if ("error" in later) {
         await sayLate(
           request,
-          { text: spokenPhrases.failed[language] },
+          { text: spokenPhrases.failed[language], problem: true },
           language,
         );
+        await played();
         recorded(
           request,
           speaker,
           { ok: false, reason: reasonOf(later) },
-          true,
+          handedOff,
         );
       } else if (later.reply) {
-        const said = await sayLate(request, later.reply, language);
+        const confirmationAfterChime =
+          chime !== null &&
+          later.reply.confirmation === true &&
+          !later.reply.problem;
+        if (confirmationAfterChime) await played();
+        const quiet =
+          confirmationAfterChime && (chimePlayed || run.ended === "played");
+        // The driver must leave the failed run before it can play the words.
+        const canSay =
+          !confirmationAfterChime ||
+          (!quiet &&
+            (await Promise.race([run.driverClosed, interrupted])) === "done");
+        const said =
+          quiet ||
+          (canSay &&
+            (await sayLate(
+              request,
+              confirmationAfterChime
+                ? { ...later.reply, confirmation: false }
+                : later.reply,
+              language,
+            )));
+        const late = quiet ? undefined : now() - run.moments.heard;
+        await played();
         recorded(
           request,
           speaker,
-          said
-            ? { ok: true, late: now() - run.moments.heard }
+          said && !signal.aborted
+            ? { ok: true, late }
             : {
                 ok: false,
                 reason: signal.aborted ? "turn_ended" : "unavailable",
               },
-          true,
+          handedOff,
         );
       } else {
-        recorded(request, speaker, { ok: true }, true);
+        await played();
+        recorded(
+          request,
+          speaker,
+          !chime || chimePlayed || run.ended === "played"
+            ? { ok: true }
+            : {
+                ok: false,
+                reason: signal.aborted ? "turn_ended" : "unavailable",
+              },
+          handedOff,
+        );
       }
     } finally {
       wait?.clear();
