@@ -7,7 +7,7 @@ import {
 } from "@meetsanctum/app-sdk";
 
 import { normalized, type Matched } from "./matching.js";
-import type { Replies } from "./replies.js";
+import { isSwitchRefusal, type Replies } from "./replies.js";
 import { callTool, type Overview, type ToolFailure } from "./tools.js";
 
 // The home's moods, by the standard mood type whatever app keeps them, as
@@ -89,7 +89,9 @@ export async function runMood(
   const ran = await callTool(ctx, "run", { app: mood.app, key: mood.key });
   if (!ran.ok) {
     return {
-      text: words.refused(ran.refusal, mood.appName ?? mood.app),
+      text: isSwitchRefusal(ran.refusal)
+        ? words.cannotRunMood(ran.refusal, mood.appName ?? mood.app)
+        : words.refused(ran.refusal),
       problem: true,
     };
   }

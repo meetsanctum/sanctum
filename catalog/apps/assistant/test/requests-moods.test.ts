@@ -233,17 +233,17 @@ describe("the Assistant's moods", () => {
       language: "en",
       request: "set the mood to evening",
       name: "Evening",
-      both: "I'm not allowed to run that mood. Turn on what's needed in Settings, What AI Agents Can Use and in Example's settings.",
+      both: "I'm not allowed to run that mood. It can be switched on in Settings, What AI Agents Can Use and in Example's settings.",
       missing:
-        "I'm not allowed to run that mood. A requirement is unavailable.",
+        "I'm not allowed to run that mood. Something it needs isn't available.",
     },
     {
       language: "de",
       request: "stell die Stimmung auf Abend",
       name: "Abend",
-      both: "Ich darf diese Stimmung nicht starten. Schalte die Voraussetzungen unter Settings, What AI Agents Can Use und in den Einstellungen von Example ein.",
+      both: "Ich darf diese Stimmung nicht starten. Das lässt sich unter Settings, What AI Agents Can Use und in den Einstellungen von Example einschalten.",
       missing:
-        "Ich darf diese Stimmung nicht starten. Eine Voraussetzung ist nicht verfügbar.",
+        "Ich darf diese Stimmung nicht starten. Etwas, das dafür nötig ist, fehlt.",
     },
   ] as const)(
     "explains mixed and missing mood requirements in $language",

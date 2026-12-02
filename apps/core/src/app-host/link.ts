@@ -5,8 +5,6 @@ import {
   NotReady,
   type ActionErrorCode,
   type Actor,
-  type AiToolAnswer,
-  type AiToolRefusalCode,
   type CoreCalls,
 } from "@meetsanctum/app-sdk";
 import {
@@ -68,23 +66,6 @@ const codeSince: Partial<Record<string, number>> = {
 };
 // The version whose runner aborts a request's signal on `end`.
 const endSince = 22;
-// The version that takes a tool's refusal with its values.
-const toolRefusalSince = 33;
-const legacyToolCodes: Partial<Record<AiToolRefusalCode, string>> = {
-  areas_off: "not_allowed",
-  offer_off: "not_allowed",
-  offer_needs: "not_allowed",
-  apps_off: "not_allowed",
-  device_not_for_agents: "not_allowed",
-  needs_person: "not_allowed",
-  needs_screen: "not_allowed",
-  history_too_far: "invalid_input",
-  speaker_offline: "unavailable",
-  speaker_muted: "muted",
-  speaker_turned_down: "muted",
-  speaker_busy: "busy",
-  speech_unavailable: "unavailable",
-};
 
 type Open = {
   // What it may do, decided when the core issued it.
@@ -368,24 +349,6 @@ export function createAppLink(options: {
       if (connection.phase !== "ready") {
         return;
       }
-      if (
-        method === "callAiTool" &&
-        outcome.ok &&
-        connection.protocol < toolRefusalSince
-      ) {
-        const answer = outcome.value as AiToolAnswer;
-        if (answer.isError) {
-          const { text, refusal } = answer;
-          outcome = {
-            ok: true,
-            value: {
-              text,
-              isError: true,
-              error: legacyToolCodes[refusal.code] ?? refusal.code,
-            },
-          };
-        }
-      }
       try {
         send(connection, { type: "reply", id, outcome });
       } catch (error) {
@@ -399,9 +362,7 @@ export function createAppLink(options: {
                 value: {
                   isError: true,
                   text: "The tool's answer is too large. Narrow the request and try again.",
-                  ...(connection.protocol >= toolRefusalSince
-                    ? { refusal: { code: "too_large" } }
-                    : {}),
+                  refusal: { code: "too_large" },
                 },
               }
             : failureOf(error);
