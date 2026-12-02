@@ -421,6 +421,8 @@ function categoryStatus(
   }
 }
 
+// What the sidebar says of lights or switches none of which is on while
+// some haven't said whether they are: how many, or nothing.
 function unknownPowerStatus(tiles: readonly DeviceTile[]) {
   const unknown = tiles.filter((tile) => tile.powerUnknown).length;
   if (unknown === 0) return undefined;
