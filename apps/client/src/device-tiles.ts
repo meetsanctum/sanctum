@@ -63,9 +63,9 @@ export const tileKey = (device: string, capability: string) =>
 export const noRoomName = "No room";
 
 /** The tiles a category holds: those of the kinds of capability it does. */
-export const tilesIn = (
+export const tilesIn = <T extends Tile>(
   category: (typeof deviceCategories)[number],
-  tiles: readonly Tile[],
+  tiles: readonly T[],
 ) =>
   tiles.filter((tile) =>
     category.holds.some((each) => each.kind === tile.kind),
@@ -99,7 +99,10 @@ function statusOf(capability: Switchable, onText: string) {
 const offline = (device: DeviceInfo) =>
   device.leftAt === null ? "Offline" : "Not paired";
 
-export type DeviceTile = Tile & { driverStatus?: AppBrief };
+export type DeviceTile = Tile & {
+  driverStatus?: AppBrief;
+  powerUnknown?: true;
+};
 
 // What a set of tiles says when none answers because the apps that bring
 // them aren't running: those apps' word, the furthest along first where they
@@ -118,7 +121,7 @@ export const isSwitchable = (
 ): capability is Switchable =>
   capability.kind === "light" || capability.kind === "switch";
 
-type LightTile = Tile & {
+type LightTile = DeviceTile & {
   supportsBrightness?: boolean;
   supportsColour?: boolean;
   supportsWhite?: boolean;
@@ -163,7 +166,7 @@ function tileOf(
     return { ...base, status: offline(device), disabled: true };
   }
   if (!capability.state) {
-    return { ...base, status: "Unknown" };
+    return { ...base, status: "Unknown", powerUnknown: true };
   }
   const { on } = capability.state;
   if (capability.kind === "light") {

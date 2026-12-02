@@ -33,7 +33,7 @@ useCleanUps();
 
 async function setup(
   speech: Parameters<typeof fakeSpeechToPhrase>[0],
-  { confirm = true } = {},
+  { confirm = true, screenLanguage = false } = {},
 ) {
   const asked: AssistantRequest[] = [];
   const assistantStopped = deferredDelivery();
@@ -50,7 +50,10 @@ async function setup(
     actions: [],
     sentences: {
       en: ["turn (on|off) the {room} lights"],
-      de: ["schalte das licht im {room} (ein|aus)"],
+      de: [
+        "schalte das licht im {room} (ein|aus)",
+        "schalte {light} (ein|aus)",
+      ],
     },
     notUnderstood: {
       en: "I can only help with lights and moods",
@@ -127,6 +130,7 @@ async function setup(
   const core = await testCore({
     manager,
     allowed: false,
+    screenLanguage,
     speakerPort: 0,
     speechRetrainAfterMs: 100,
     apps: [
@@ -196,16 +200,19 @@ async function setup(
 it("learns the language Household sets at once, and asks and replies in it", async () => {
   let words = "turn on the office lights";
   const training = deferredResult<void>();
-  const started = deferredResult<void>();
-  const home = await setup({
-    transcript: () => words,
-    beforeTrain(lesson) {
-      if (lesson.language === "de") {
-        started.resolve();
-        return training.promise;
-      }
+  const started = deferredResult<unknown>();
+  const home = await setup(
+    {
+      transcript: () => words,
+      beforeTrain(lesson) {
+        if (lesson.language === "de") {
+          started.resolve(lesson.lists);
+          return training.promise;
+        }
+      },
     },
-  });
+    { screenLanguage: true },
+  );
   const { socket, messages } = await openLive(home.core, home.home.token);
   try {
     await vi.waitFor(
@@ -221,6 +228,12 @@ it("learns the language Household sets at once, and asks and replies in it", asy
     expect(home.stp.lessons).toEqual([
       expect.objectContaining({ language: "en" }),
     ]);
+    home.core.devices.register("sanctum.example", {
+      key: "lamp",
+      name: "Desk lamp",
+      type: "light",
+      capabilities: [{ id: "light", kind: "light", features: {} }],
+    });
 
     const set = await post(
       home.core,
@@ -230,7 +243,10 @@ it("learns the language Household sets at once, and asks and replies in it", asy
     );
     expect(set.statusCode).toBe(200);
     expect(set.json()).toMatchObject({ language: "de" });
-    await started.promise;
+    expect(await started.promise).toEqual({
+      room: ["Office"],
+      light: ["Licht"],
+    });
     expect(await home.hearing()).toEqual({
       state: "downloading",
       language: "de",
@@ -261,8 +277,11 @@ it("learns the language Household sets at once, and asks and replies in it", asy
         // The model Sanctum's catalog names for German.
         backend: "nemo",
         model: "stt_de_citrinet_1024",
-        templates: ["schalte das licht im {room} (ein|aus)"],
-        lists: { room: ["Office"] },
+        templates: [
+          "schalte das licht im {room} (ein|aus)",
+          "schalte {light} (ein|aus)",
+        ],
+        lists: { room: ["Office"], light: ["Licht"] },
       }),
     );
     await vi.waitFor(async () =>

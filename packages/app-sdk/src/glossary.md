@@ -11,6 +11,9 @@ calls a thing the same. Where Apple's German has a term, Sanctum uses it.
   Etagen".
 - What people typed is never translated: a room called "Office" stays
   "Office". Brands keep their names: Sanctum, Zigbee, ESPHome, Ollama.
+- A device's automatic name is its room's name as typed, then its type's
+  noun, numbered from 2 like the English: "Office Licht", "Office Licht 2".
+  Only its first letter is made a capital.
 - A word that is the same in both languages is listed in the
   untranslated-entry test (`test/untranslated.test.ts`).
 

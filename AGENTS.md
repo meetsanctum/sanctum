@@ -162,10 +162,12 @@ What is under which licence, and what neither covers, is in
   Light") and the types summary tiles count ("Contact Sensors"), and in
   Settings' titles: its areas' and pages' names and the headings over its
   cards ("AI Models", "Needs Attention"), where "and", articles and short
-  prepositions inside a title stay small ("Rooms and Floors"); no dividing
-  lines; corners from the `--radius` scale, nothing pill-shaped but a
-  count's badge ("3 found") and the short segments that show how far a
-  dialog of steps has come.
+  prepositions inside a title stay small ("Rooms and Floors"). In German a
+  name starts with a capital and otherwise only nouns have one, as
+  `packages/app-sdk/src/glossary.md` says ("Über den Wolken Licht"); no
+  dividing lines; corners from the `--radius` scale, nothing pill-shaped
+  but a count's badge ("3 found") and the short segments that show how far
+  a dialog of steps has come.
 - Widget titles in the app's colour, but room sections' headings neutral like
   the shell's own; one primary action per widget or card at most, and an
   overlay's Back and Done are outlined, except that Done is the primary

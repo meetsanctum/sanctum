@@ -1,6 +1,5 @@
 import {
   capabilityKinds,
-  deviceWords,
   type DeviceType,
   type SensorMeasure,
 } from "@meetsanctum/app-sdk";
@@ -16,7 +15,7 @@ import {
   openLive,
   radio,
 } from "./devices-support.js";
-import { post, type TestCore } from "./support.js";
+import { claimed, post, testCore, type TestCore } from "./support.js";
 
 // What a device is and what it is called until the household names it.
 
@@ -211,43 +210,43 @@ describe("a device with no capabilities", () => {
 });
 
 // A type's words, as for a device that measures nothing.
-const words = (type: DeviceType) => deviceWords("en", type);
+const english = (type: DeviceType, room: string | null) =>
+  baseName("en", type, room);
+const german = (
+  type: DeviceType,
+  room: string | null,
+  measures: SensorMeasure[] = [],
+) => baseName("de", type, room, measures);
 
 describe("an automatic name", () => {
   it("is the room and what the device is, or just what it is", () => {
-    expect(baseName(words("light"), "Office")).toBe("Office Light");
-    expect(baseName(words("plug"), null)).toBe("Plug");
+    expect(english("light", "Office")).toBe("Office Light");
+    expect(english("plug", null)).toBe("Plug");
     // What Sanctum cannot use is an unknown device wherever it is.
-    expect(baseName(words("unknown"), "Hall")).toBe("Unknown Device");
-    expect(baseName(words("unknown"), null)).toBe("Unknown Device");
-    expect(baseName(words("motion"), null)).toBe("Motion Sensor");
+    expect(english("unknown", "Hall")).toBe("Unknown Device");
+    expect(english("unknown", null)).toBe("Unknown Device");
+    expect(english("motion", null)).toBe("Motion Sensor");
   });
 
   it("starts each word with a capital, but keeps a word's own capitals", () => {
-    expect(baseName(words("contact"), "living room")).toBe(
+    expect(english("contact", "living room")).toBe(
       "Living Room Contact Sensor",
     );
-    expect(baseName(words("light"), "über den Wolken")).toBe(
-      "Über Den Wolken Light",
-    );
-    expect(baseName(words("plug"), "TV room")).toBe("TV Room Plug");
-    expect(baseName(words("switch"), "iPad corner")).toBe("iPad Corner Switch");
-    expect(baseName(words("sensor"), "2nd floor")).toBe("2nd Floor Sensor");
+    expect(english("light", "über den Wolken")).toBe("Über Den Wolken Light");
+    expect(english("plug", "TV room")).toBe("TV Room Plug");
+    expect(english("switch", "iPad corner")).toBe("iPad Corner Switch");
+    expect(english("sensor", "2nd floor")).toBe("2nd Floor Sensor");
   });
 
   it("finds words beside punctuation and keeps apostrophes within them", () => {
-    expect(baseName(words("light"), "(office)")).toBe("(Office) Light");
-    expect(baseName(words("contact"), "living-room")).toBe(
+    expect(english("light", "(office)")).toBe("(Office) Light");
+    expect(english("contact", "living-room")).toBe(
       "Living-Room Contact Sensor",
     );
-    expect(baseName(words("plug"), "TV-room")).toBe("TV-Room Plug");
-    expect(baseName(words("light"), "children’s room")).toBe(
-      "Children’s Room Light",
-    );
-    expect(baseName(words("switch"), "iPad's corner")).toBe(
-      "iPad's Corner Switch",
-    );
-    expect(baseName(words("light"), "🛋living room")).toBe("🛋Living Room Light");
+    expect(english("plug", "TV-room")).toBe("TV-Room Plug");
+    expect(english("light", "children’s room")).toBe("Children’s Room Light");
+    expect(english("switch", "iPad's corner")).toBe("iPad's Corner Switch");
+    expect(english("light", "🛋living room")).toBe("🛋Living Room Light");
   });
 
   it("follows the capitals of a name a device was given before", () => {
@@ -285,6 +284,42 @@ describe("an automatic name", () => {
     expect(automaticName("Office Light", [], "office light 3")).toBe(
       "Office Light 3",
     );
+  });
+});
+
+describe("an automatic name in German", () => {
+  it("is the room as typed and the type's noun, starting with a capital", () => {
+    expect(german("light", "Wohnzimmer")).toBe("Wohnzimmer Licht");
+    expect(german("plug", null)).toBe("Steckdose");
+    expect(german("smart-speaker", "Küche")).toBe("Küche Lautsprecher");
+    expect(german("smart-speaker", null)).toBe("Smarter Lautsprecher");
+    expect(german("unknown", "Flur")).toBe("Unbekanntes Gerät");
+    expect(german("sensor", "Büro", ["temperature"])).toBe(
+      "Büro Temperatursensor",
+    );
+    // Only nouns take a capital in German, so the room's other words stay.
+    expect(german("light", "über den Wolken")).toBe("Über den Wolken Licht");
+    // A room's name is never translated.
+    expect(german("light", "Office")).toBe("Office Licht");
+  });
+
+  it("keeps the number a name had in another language, while it is free", () => {
+    expect(
+      automaticName("Office Licht", [], "Office Light 2", ["Office Light"]),
+    ).toBe("Office Licht 2");
+    expect(
+      automaticName("Office Light", [], "Office Licht 2", ["Office Licht"]),
+    ).toBe("Office Light 2");
+    // A name someone typed keeps it, and the device takes a free number.
+    expect(
+      automaticName("Office Licht", ["Office Licht"], "Office Light", [
+        "Office Light",
+      ]),
+    ).toBe("Office Licht 2");
+    // A name after neither is named afresh.
+    expect(
+      automaticName("Office Licht", [], "Hall Light 2", ["Office Light"]),
+    ).toBe("Office Licht");
   });
 });
 
@@ -396,6 +431,148 @@ describe("devices the household has not named", () => {
       "Light 3",
       "Light 2",
       "Light",
+    ]);
+  });
+});
+
+describe("automatic names and the home's language", () => {
+  async function officeLamps(screenLanguage: boolean) {
+    const core = await testCore({ screenLanguage });
+    const maya = await claimed(core);
+    const light = (key: string, name: string) =>
+      core.devices.register("sanctum.example", {
+        key,
+        name,
+        type: "light",
+        capabilities: [{ id: "light", kind: "light" }],
+      }).id;
+    const lamp = light("lamp-1", "Kitchen lamp");
+    const desk = light("lamp-2", "Desk lamp");
+    const plug = core.devices.register("sanctum.example", {
+      key: "plug",
+      name: "Kettle plug",
+      type: "plug",
+      capabilities: [{ id: "switch", kind: "switch" }],
+    }).id;
+    const office = (
+      await post(core, "/api/places/rooms/add", { name: "Office" }, maya)
+    ).json();
+    for (const id of [lamp, desk]) {
+      await post(core, "/api/devices/update", { id, roomId: office.id }, maya);
+    }
+    await post(core, "/api/devices/update", { id: plug, name: "Kettle" }, maya);
+    return { core, maya, lamp, plug, desk };
+  }
+
+  const language = (core: TestCore, maya: object, language: string) =>
+    post(core, "/api/places/home/update", { language }, maya);
+
+  const names = async (core: TestCore, token: string) =>
+    (await devicesSeenBy(core, token)).map(
+      (device: { name: string }) => device.name,
+    );
+
+  it("follow it while screens do, keeping their numbers, and only the type's word changes", async () => {
+    const { core, maya, desk } = await officeLamps(true);
+    // Desk lamp, Kettle plug, Kitchen lamp
+    expect(await names(core, maya.token)).toEqual([
+      "Office Light 2",
+      "Kettle",
+      "Office Light",
+    ]);
+    const live = await openLive(core, maya.token);
+    const before = core.activity.recent().length;
+
+    await language(core, maya, "de");
+    expect(await names(core, maya.token)).toEqual([
+      "Office Licht 2",
+      "Kettle",
+      "Office Licht",
+    ]);
+    expect(live.messages).toContainEqual(
+      expect.objectContaining({
+        type: "device",
+        id: desk,
+        device: expect.objectContaining({ name: "Office Licht 2" }),
+      }),
+    );
+    // The language's own entry says what changed, and no device's does.
+    expect(
+      core.activity
+        .recent()
+        .slice(0, core.activity.recent().length - before)
+        .map((entry) => entry.action),
+    ).toEqual(["home.language"]);
+
+    // Back in English, they have the names they had.
+    await language(core, maya, "en");
+    expect(await names(core, maya.token)).toEqual([
+      "Office Light 2",
+      "Kettle",
+      "Office Light",
+    ]);
+  });
+
+  it("stay English while screens do", async () => {
+    const { core, maya } = await officeLamps(false);
+
+    await language(core, maya, "de");
+
+    expect(await names(core, maya.token)).toEqual([
+      "Office Light 2",
+      "Kettle",
+      "Office Light",
+    ]);
+  });
+
+  it("reserves a translated number before giving a blocked name a new number", async () => {
+    const { core, maya, plug } = await officeLamps(true);
+    await post(
+      core,
+      "/api/devices/update",
+      { id: plug, name: "Office Licht" },
+      maya,
+    );
+
+    await language(core, maya, "de");
+
+    expect(await names(core, maya.token)).toEqual([
+      "Office Licht 2",
+      "Office Licht",
+      "Office Licht 3",
+    ]);
+  });
+
+  it("keeps a surviving device's number when the language changes", async () => {
+    const { core, maya, lamp } = await officeLamps(true);
+    const removed = await post(
+      core,
+      "/api/devices/remove",
+      { id: lamp, force: true },
+      maya,
+    );
+    expect(removed.statusCode).toBe(200);
+    expect(await names(core, maya.token)).toEqual(["Office Light 2", "Kettle"]);
+
+    await language(core, maya, "de");
+
+    expect(await names(core, maya.token)).toEqual(["Office Licht 2", "Kettle"]);
+  });
+
+  it("updates saved automatic names before drivers register again", async () => {
+    const { core, maya } = await officeLamps(false);
+    await language(core, maya, "de");
+    await core.stop();
+
+    const restarted = await testCore({
+      dataDir: core.dataDir,
+      screenLanguage: true,
+    });
+
+    expect(await names(restarted, maya.token)).toEqual([
+      "Office Licht 2",
+      "Kettle",
+      "Office Licht",
     ]);
   });
 });
