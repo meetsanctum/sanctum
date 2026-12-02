@@ -280,6 +280,33 @@ describe("Speech-to-Phrase", () => {
     });
   });
 
+  it("still reports a starting service while Docker restarts its container", async () => {
+    const { docker, services } = await home();
+    docker.onStart = (container) => {
+      if (container === containerName)
+        docker.container(container)!.health = "starting";
+    };
+    await services.wantForCore(name);
+    await services.reconcile();
+
+    const starting = services.status(name);
+    expect(starting).toMatchObject({
+      state: "starting",
+      image: speechToPhraseImage,
+    });
+    const container = docker.getContainer(containerName);
+    const inspected = await container.inspect();
+    vi.spyOn(docker, "getContainer").mockReturnValueOnce({
+      ...container,
+      inspect: async () => ({
+        ...inspected,
+        State: { ...inspected.State, Restarting: true, Status: "restarting" },
+      }),
+    });
+
+    expect(await services.endpoint(name)).toEqual(starting);
+  });
+
   it("returns the endpoint and token only from the individual lookup when healthy", async () => {
     vi.useFakeTimers({ toFake: ["performance"] });
     const { docker, server, services } = await home();

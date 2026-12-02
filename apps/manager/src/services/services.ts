@@ -258,7 +258,12 @@ export function createServices(options: {
     try {
       const result = await check.result;
       // A reconcile may have changed the service while this check was pending.
-      return status(name, observed.get(name) === before ? result : undefined);
+      if (observed.get(name) !== before) return status(name);
+      // Reconciliation handles startup failures. A lookup can see readiness sooner.
+      if (before?.state === "starting" && result.state !== "running") {
+        return status(name, before);
+      }
+      return status(name, result);
     } catch (error) {
       if (endpointChecks.get(name) === check) endpointChecks.delete(name);
       throw error;

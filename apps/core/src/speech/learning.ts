@@ -35,7 +35,7 @@ export const wordsService = "speech-to-phrase";
 
 /** How long after the last change it retrains. */
 export const retrainAfterMs = 60_000;
-/** How often it looks for the service after it failed. */
+/** The default retry delay for finding, teaching or admitting the service. */
 const lookEveryMs = 10_000;
 /** How often it looks while the manager says the service is starting. */
 export const lookWhileStartingMs = 2_000;
