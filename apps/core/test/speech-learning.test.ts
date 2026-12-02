@@ -402,16 +402,21 @@ describe("what speech recognition learns", () => {
     }
   });
 
-  it("looks again while the service starts", async () => {
+  it("looks again every 2 s while the service starts", async () => {
     const fake = await service({});
-    const { learning, setRunning } = learningSetup(fake);
+    const { learning, manager, setRunning } = learningSetup(fake);
     setRunning(false);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     learning.start();
     await vi.advanceTimersByTimeAsync(1);
     expect(fake.lessons).toHaveLength(0);
+    expect(manager.serviceConnection).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1_998);
+    expect(manager.serviceConnection).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2);
+    expect(manager.serviceConnection).toHaveBeenCalledTimes(2);
     setRunning(true);
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(2_000);
     vi.useRealTimers();
     await vi.waitFor(() => expect(fake.lessons).toHaveLength(1));
     learning.stop();

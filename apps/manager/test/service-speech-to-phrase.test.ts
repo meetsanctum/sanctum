@@ -125,6 +125,8 @@ describe("Speech-to-Phrase", () => {
     expect(String(container.options.Healthcheck?.Test)).toContain(
       "nc -w 1 localhost 10300",
     );
+    // Asked every second while it starts, so hearing resumes sooner.
+    expect(container.options.Healthcheck?.StartInterval).toBe(1_000_000_000);
     expect(container.options.Env).toContain(`SANCTUM_TRAIN_TOKEN=${token}`);
     expect(container.options.HostConfig?.Binds).toEqual([
       "sanctum-speech-to-phrase-data:/data",

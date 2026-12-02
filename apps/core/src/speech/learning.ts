@@ -35,8 +35,10 @@ export const wordsService = "speech-to-phrase";
 
 /** How long after the last change it retrains. */
 export const retrainAfterMs = 60_000;
-/** How often it looks for the service while it starts. */
+/** How often it looks for the service after it failed. */
 const lookEveryMs = 10_000;
+/** How often it looks while the manager says the service is starting. */
+export const lookWhileStartingMs = 2_000;
 const maxAdmissionRetryMs = 60_000;
 
 /** Why nothing hears a speaker's run now. */
@@ -264,7 +266,9 @@ export function createLearning(options: {
       if (controller.signal.aborted || teachAgain) return;
       if (state != null) managerFailed = state === "failed";
       if (managerFailed || !at) {
-        looking = setTimeout(() => void teach(), lookEveryMs).unref();
+        // A starting service is ready within seconds, a failed one isn't.
+        const after = state === "starting" ? lookWhileStartingMs : lookEveryMs;
+        looking = setTimeout(() => void teach(), after).unref();
         return;
       }
       const models = await describeLanguages({
