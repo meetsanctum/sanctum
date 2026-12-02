@@ -56,9 +56,12 @@ describe("a device's problem", () => {
       {
         outcome: "ok",
         subjectId: lamp,
-        detail: { problem: "Its key doesn't match" },
+        detail: { problemId: "keyMismatch" },
       },
     ]);
+    expect(
+      core.activityViews.info(entries(core, "device.problem")[0]!).detail,
+    ).toMatchObject({ problem: "Its key doesn't match" });
 
     await radio.sayProblem("lamp-1", "loose");
     expect(await problemOf(core, maya.token, lamp)).toMatchObject({

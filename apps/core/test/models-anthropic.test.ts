@@ -338,7 +338,6 @@ describe("a turn with Claude", () => {
       });
       const turn = turns.open({
         appId: "sanctum.example",
-        appName: "Example",
         who: { actor: "user" },
       });
       const tools = [

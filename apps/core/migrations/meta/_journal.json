@@ -435,6 +435,20 @@
       "when": 1795819602396,
       "tag": "0061_recovery-codes",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "6",
+      "when": 1796157342614,
+      "tag": "0062_activity-app-words",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "6",
+      "when": 1796164413230,
+      "tag": "0063_person-language",
+      "breakpoints": true
     }
   ]
 }

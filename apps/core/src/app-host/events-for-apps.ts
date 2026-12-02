@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 import {
   peopleReadPermission,
   placesLocationPermission,
@@ -13,9 +15,9 @@ import {
   type Places,
 } from "@meetsanctum/app-sdk";
 
-import { personInfo } from "../auth/logins.js";
 import type { CoreNounsFollower } from "../event-bus.js";
 import { viewOf } from "../devices/views.js";
+import { personForApps } from "../people/people.js";
 import { deviceKinds, deviceViewOf, entityTypes } from "./calls.js";
 import { TimedOut, withTimeout } from "./errors.js";
 
@@ -353,11 +355,11 @@ export function createEventsForApps(options: { timeoutMs: number; log: Log }) {
     },
 
     "person.changed"({ before, after }) {
-      changed({
-        noun: "person",
-        before: before && personInfo(before),
-        after: after && personInfo(after),
-      });
+      const was = before && personForApps(before);
+      const is = after && personForApps(after);
+      // A change apps don't see, as to a person's language, is none to them.
+      if (was && is && isDeepStrictEqual(was, is)) return;
+      changed({ noun: "person", before: was, after: is });
     },
 
     "entity.changed"({ before, after }) {

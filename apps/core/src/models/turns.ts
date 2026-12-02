@@ -249,7 +249,7 @@ export function createTurns(options: {
     },
 
     /** Opens a turn for one call to an app's action. */
-    open(turn: { appId: string; appName: string; who: ActivityAuthor }): Turn {
+    open(turn: { appId: string; who: ActivityAuthor }): Turn {
       const answers = new Map<string, Answer>();
       const startedAt = Date.now();
       let tokens = 0;
@@ -370,8 +370,8 @@ export function createTurns(options: {
             ...turn.who,
             ...(only ? { subjectId: only.id } : {}),
             detail: {
+              // Its app is named by its words when shown.
               app: turn.appId,
-              appName: turn.appName,
               ...(used.length > 1
                 ? { models: used.map(({ detail }) => detail) }
                 : only?.detail),

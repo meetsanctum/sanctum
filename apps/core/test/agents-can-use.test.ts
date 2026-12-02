@@ -288,6 +288,31 @@ describe("what AI agents can use", () => {
     expect(unknown.statusCode).toBe(404);
   });
 
+  it("names the entity offer when an unoffered action shares its id", async () => {
+    const { core, maya } = await household();
+    const changed = await post(
+      core,
+      "/api/agents/can-use/offer",
+      {
+        app: "sanctum.example",
+        id: reset.id,
+        on: false,
+      },
+      maya,
+    );
+    expect(changed.statusCode).toBe(200);
+
+    const entry = core.activity
+      .recent()
+      .find((each) => each.action === "agents.can-use")!;
+    expect(core.activityViews.info(entry).detail).toEqual({
+      app: "sanctum.example",
+      item: reset.id,
+      on: false,
+      title: "Example state",
+    });
+  });
+
   it("runs an app's action only while it and what it needs are on", async () => {
     const { core, maya, principal } = await household();
     seen.length = 0;

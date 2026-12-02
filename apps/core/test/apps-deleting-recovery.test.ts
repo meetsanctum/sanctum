@@ -39,7 +39,7 @@ async function setup() {
     ),
   };
   const record = (id = appId, isDone = true) => {
-    removed.record(id, {}, { name: "Example", version: "1.0.0" });
+    removed.record(id, {}, { version: "1.0.0" });
     if (isDone) removed.done(id);
   };
   const finishRemoval = vi.fn(async (id: string) => removed.done(id));
@@ -319,7 +319,7 @@ describe("deletion deadlines and recovery", () => {
   it("starts expiry after the core's trial commits", async () => {
     const { manager, deleted } = fakeManager();
     const before = await testCore({ manager });
-    before.removedApps.record(appId, {}, { name: "Example", version: "1.0.0" });
+    before.removedApps.record(appId, {}, { version: "1.0.0" });
     before.removedApps.done(appId);
     await before.stop();
 

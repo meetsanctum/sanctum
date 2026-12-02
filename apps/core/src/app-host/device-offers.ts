@@ -1,8 +1,6 @@
 import {
   discoveredServices,
-  picked,
   type DeviceOffer,
-  type Language,
   type Localized,
   type Sighting,
 } from "@meetsanctum/app-sdk";
@@ -21,6 +19,9 @@ import type { AvailableApps, DiscoveryApp } from "./available.js";
 const againMs = 60_000;
 
 type Offered = { app: string; name: Localized; services: readonly string[] };
+export type LocalizedDeviceOffer = Omit<DeviceOffer, "name"> & {
+  name: Localized;
+};
 
 const offeredOf = (apps: readonly DiscoveryApp[]): Offered[] =>
   apps.flatMap((app) => {
@@ -34,7 +35,6 @@ export function createDeviceOffers(options: {
   available: Pick<AvailableApps, "listing">;
   added: Pick<AddedApps, "ids">;
   hasInstalled: () => boolean;
-  language: () => Language;
   // What the manager found on the home's network, of the services asked for.
   sightings: () => readonly Sighting[];
   // The apps offered, or what they'd look for, changed.
@@ -112,10 +112,9 @@ export function createDeviceOffers(options: {
       return [...new Set(current().flatMap(({ services }) => services))];
     },
 
-    /** The apps offered for devices found now, with how many each found. */
-    list(): DeviceOffer[] {
+    /** The apps offered for devices found now, with their names and how many each found. */
+    list(): LocalizedDeviceOffer[] {
       const sightings = options.sightings();
-      const language = options.language();
       return current().flatMap(({ app, name, services }) => {
         // A device that announces two of its services is one device: each
         // counts once, by the host it announces.
@@ -124,7 +123,7 @@ export function createDeviceOffers(options: {
             .filter((each) => services.includes(each.service))
             .map((each) => each.host.toLowerCase()),
         ).size;
-        return found > 0 ? [{ app, name: picked(name, language), found }] : [];
+        return found > 0 ? [{ app, name, found }] : [];
       });
     },
 

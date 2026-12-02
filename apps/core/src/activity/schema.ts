@@ -1,4 +1,4 @@
-import type { ActivityWho } from "@meetsanctum/app-sdk";
+import type { ActivityWho, Localized } from "@meetsanctum/app-sdk";
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 // The activity log: who did what, through which client, and how it ended.
@@ -19,6 +19,17 @@ export type AgentAdder = NonNullable<
 // the home's lists it shows in (kinds.ts).
 export const kinds = ["devices", "automations", "setup", "system"] as const;
 export type Kind = (typeof kinds)[number];
+
+/** What the log's entries say of an app, by the ids they keep. */
+export type AppWords = {
+  name: Localized;
+  // Its actions' titles, and what one about a device says it did.
+  actions: Record<string, { title: Localized; done?: Localized }>;
+  // Its entity types' titles, which its offers to AI agents may be.
+  entities: Record<string, Localized>;
+  // A driver's problems.
+  problems: Record<string, Localized>;
+};
 
 export const activity = sqliteTable(
   "activity",
@@ -73,3 +84,11 @@ export const activity = sqliteTable(
     index("activity_cause").on(table.causeId),
   ],
 );
+
+// The words the log's entries are worded with when shown, each app's in
+// every language it has (app-words.ts): kept past the app's removal, as
+// long as its entries may be.
+export const activityAppWords = sqliteTable("activity_app_words", {
+  appId: text("app_id").primaryKey(),
+  words: text("words", { mode: "json" }).$type<AppWords>().notNull(),
+});

@@ -247,7 +247,10 @@ it("draws device detail only from opening through its exit fade", async () => {
 
 it("keeps the player's artwork and tint visible through the exit fade", async () => {
   const hash = "a".repeat(64);
-  const artwork = { url: "blob:artwork", colour: "oklch(0.4 0.1 80)" };
+  const artwork = {
+    url: "blob:artwork",
+    field: "data:image/png;base64,ZmllbGQ=",
+  };
   vi.mocked(useArtwork).mockImplementation((requested) =>
     requested === hash ? artwork : null,
   );
@@ -270,15 +273,18 @@ it("keeps the player's artwork and tint visible through the exit fade", async ()
   );
   const opened = dialog()!;
   const image = () => opened.querySelector("img");
-  const tint = () => opened.querySelector("[data-tint]:not(.opacity-0)");
+  const tint = () =>
+    opened.querySelector<HTMLElement>("[data-tint]:not(.opacity-0)");
+  const background = `url("${artwork.field}")`;
   expect(image()?.getAttribute("src")).toBe(artwork.url);
-  expect(tint()?.getAttribute("data-tint")).toBe(artwork.colour);
+  expect(tint()?.style.backgroundImage).toBe(background);
+  expect(tint()?.style.backgroundSize).toBe("100% 100%");
 
   await pressDone(opened);
   expect(dialog()).toBe(opened);
   expect(opened.getAttribute("data-state")).toBe("closed");
   expect(image()?.getAttribute("src")).toBe(artwork.url);
-  expect(tint()?.getAttribute("data-tint")).toBe(artwork.colour);
+  expect(tint()?.style.backgroundImage).toBe(background);
 
   await finishFade(opened);
   expect(dialog()).toBeNull();

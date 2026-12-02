@@ -63,7 +63,9 @@ export function fakeCore(app: AppDefinition, clock: () => Date) {
     sent: [] as { device: string; command: LightCommand; actor: Actor }[],
     jobs: [] as Job[],
     logs: [] as string[],
-    beforeCommand: null as ((device: string) => Promise<void>) | null,
+    beforeCommand: null as
+      ((device: string, capability: string) => Promise<void>) | null,
+    beforeDeviceRead: null as ((device: string) => void) | null,
     // What the household chose in Settings → Apps; the app applies its
     // defaults.
     settings: {} as AppSettings,
@@ -215,6 +217,7 @@ export function fakeCore(app: AppDefinition, clock: () => Date) {
       },
       async device(id) {
         holds("devices.control:light");
+        state.beforeDeviceRead?.(id);
         const device = state.devices.find((each) => each.id === id);
         if (!device) throw new ActionError("not_found");
         return structuredClone(device);
@@ -222,7 +225,7 @@ export function fakeCore(app: AppDefinition, clock: () => Date) {
       async command({ device, capability, command, whileOn }) {
         holds("devices.control:light");
         capabilityOf(device, capability);
-        await state.beforeCommand?.(device);
+        await state.beforeCommand?.(device, capability);
         if (
           whileOn !== undefined &&
           capabilityOf(device, capability).state?.on !== whileOn

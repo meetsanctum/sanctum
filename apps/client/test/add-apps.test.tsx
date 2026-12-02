@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { AppInfo, AvailableApp } from "@meetsanctum/app-sdk";
+import { createLiveFeed } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -73,6 +74,7 @@ const added = {
 let root: Root;
 let container: HTMLDivElement;
 let available: AvailableApp[];
+let live: ReturnType<typeof createLiveFeed>;
 let onAdded: ReturnType<typeof vi.fn<(app: AppInfo) => void>>;
 let openSettings:
   ReturnType<typeof vi.fn<(page: string, params?: object) => void>> | undefined;
@@ -81,7 +83,7 @@ const render = (apps: AppInfo[] = [weather]) =>
   act(async () =>
     root.render(
       <SettingsOpenerProvider value={openSettings}>
-        <AddAppsSection apps={apps} onAdded={onAdded} />
+        <AddAppsSection apps={apps} live={live} onAdded={onAdded} />
       </SettingsOpenerProvider>,
     ),
   );
@@ -99,6 +101,7 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
+  live = createLiveFeed();
   available = [example];
   onAdded = vi.fn();
   openSettings = vi.fn();
@@ -143,6 +146,19 @@ describe("Add apps", () => {
     expect(container.textContent).toContain(
       "Removed on 17 November. Its data is kept until 17 December.",
     );
+  });
+
+  it("refreshes names and summaries in the list and the open sheet", async () => {
+    await render();
+    await press(container, "Add Example");
+    expect(dialog()?.textContent).toContain("Add Example?");
+
+    const summary = "Fügt deinem Zuhause Beispielgeräte hinzu.";
+    available = [{ ...example, name: "Beispiel", summary }];
+    await act(async () => live.refresh());
+
+    expect(container.textContent).toContain(`Beispiel${summary}`);
+    expect(dialog()?.textContent).toContain("Add Beispiel?");
   });
 
   it("isn't there with nothing to add, nor offers one the home has now", async () => {

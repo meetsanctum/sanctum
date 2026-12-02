@@ -230,7 +230,6 @@ describe("OpenAI as a source", () => {
     });
     const turn = turns.open({
       appId: "sanctum.example",
-      appName: "Example",
       who: { actor: "user" },
     });
     const tools = [

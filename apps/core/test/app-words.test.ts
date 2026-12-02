@@ -20,7 +20,7 @@ import { checkManifest } from "../src/app-host/contract.js";
 import { connect } from "./agents-support.js";
 import { apart, base, running, useCleanUps } from "./app-apart-support.js";
 import { openLive } from "./devices-support.js";
-import { claimed, get, post } from "./support.js";
+import { claimed, get, post, sharedClient } from "./support.js";
 import { addWorkflow, steps } from "./workflows-support.js";
 
 // An app's words in English and German: the core keeps both and picks one
@@ -143,8 +143,10 @@ async function lampHome(screenLanguage: boolean, language: Language = "de") {
 }
 
 describe("an app's words", () => {
-  it("reach clients in the home's language where screens follow it", async () => {
-    const { core, maya, app } = await lampHome(true);
+  it("reach personal and shared clients in their own languages", async () => {
+    const { core, maya, app } = await lampHome(true, "en");
+    core.people.update(maya.person.id, { language: "de" });
+    const shared = sharedClient(core);
 
     expect(await app()).toMatchObject({
       language: "de",
@@ -195,6 +197,30 @@ describe("an app's words", () => {
     ).json() as AiCanUse;
     expect(canUse.offers.find(({ id }) => id === glow.id)?.title).toBe(
       "Leuchten",
+    );
+
+    const sharedManifest = (
+      await get(core, `/api/apps/${lamp.id}/manifest`, shared)
+    ).json<ManifestInfo>();
+    expect(sharedManifest).toMatchObject({
+      name: "Lamp",
+      summary: "Lights a lamp.",
+      actions: [{ title: "Glow" }],
+    });
+    const sharedPieces = (
+      await get(core, "/api/workflows/pieces", shared)
+    ).json<PieceInfo[]>();
+    expect(sharedPieces.find(({ id }) => id === "lamp.litUp")?.title).toBe(
+      "A lamp lights up",
+    );
+    expect(sharedPieces.find(({ id }) => id === glow.id)?.sentence).toBe(
+      "Glow at level {level}",
+    );
+    const sharedOffers = (
+      await get(core, "/api/agents/can-use", shared)
+    ).json<AiCanUse>();
+    expect(sharedOffers.offers.find(({ id }) => id === glow.id)?.title).toBe(
+      "Glow",
     );
   });
 
@@ -252,7 +278,7 @@ describe("an app's words", () => {
     );
   });
 
-  it("stay English for AI agents and in the activity log", async () => {
+  it("stay English for AI agents, and the activity log keeps their ids", async () => {
     const { core, maya } = await lampHome(true);
     const agent = core.auth.clients.createAgent({
       name: "Codex on the office Mac",
@@ -276,10 +302,18 @@ describe("an app's words", () => {
       { app: lamp.id, id: glow.id, on: false },
       maya,
     );
-    expect(
-      core.activity.recent().find(({ action }) => action === "agents.can-use")
-        ?.detail,
-    ).toMatchObject({ title: "Glow" });
+    const entry = core.activity
+      .recent()
+      .find(({ action }) => action === "agents.can-use")!;
+    expect(entry.detail).toEqual({
+      app: lamp.id,
+      item: glow.id,
+      offerKind: "action",
+      on: false,
+    });
+    expect(core.activityViews.info(entry).detail).toMatchObject({
+      title: "Leuchten",
+    });
   });
 
   it("are English while screens are", async () => {
@@ -291,12 +325,21 @@ describe("an app's words", () => {
     });
   });
 
-  it("reach live clients again when the home's language changes", async () => {
-    const { core, maya } = await lampHome(true, "en");
+  it("reach live clients in the home's new language, which they read apps in again", async () => {
+    const { core, maya, app } = await lampHome(true, "en");
     const live = await openLive(core, maya.token);
 
     await post(core, "/api/places/home/update", { language: "de" }, maya);
 
+    await expect
+      .poll(() => live.messages.filter((each) => each.type === "language"))
+      .toEqual([
+        { type: "language", language: "en" },
+        { type: "language", language: "de" },
+      ]);
+    expect(await app()).toMatchObject({ name: "Lampe", language: "de" });
+    // What changes next reaches it in German too.
+    await post(core, `/api/apps/${lamp.id}/off`, { off: true }, maya);
     await expect
       .poll(() =>
         live.messages
@@ -304,7 +347,7 @@ describe("an app's words", () => {
           .map((each) => each.app as AppInfo),
       )
       .toContainEqual(
-        expect.objectContaining({ id: lamp.id, name: "Lampe", language: "de" }),
+        expect.objectContaining({ id: lamp.id, name: "Lampe", state: "off" }),
       );
   });
 

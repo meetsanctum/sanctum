@@ -89,11 +89,7 @@ describe("finishing an app's removal", () => {
         manager: { servicesHeldBy, releaseService },
         log: () => undefined,
       });
-      core.removedApps.record(
-        "sanctum.example",
-        {},
-        { name: "Example", version: "1.0.0" },
-      );
+      core.removedApps.record("sanctum.example", {}, { version: "1.0.0" });
 
       const removeApp = vi.spyOn(core.entities, "removeApp");
       await removing.resume();
@@ -136,11 +132,7 @@ describe("finishing an app's removal", () => {
       },
       log: () => undefined,
     });
-    core.removedApps.record(
-      "sanctum.example",
-      {},
-      { name: "Example", version: "1.0.0" },
-    );
+    core.removedApps.record("sanctum.example", {}, { version: "1.0.0" });
     core.removedApps.done("sanctum.example");
 
     await removing.releaseLeftover("sanctum.example");
@@ -183,11 +175,7 @@ describe("finishing an app's removal", () => {
       finishWithinMs: 50,
       log: () => undefined,
     });
-    core.removedApps.record(
-      "sanctum.example",
-      {},
-      { name: "Example", version: "1.0.0" },
-    );
+    core.removedApps.record("sanctum.example", {}, { version: "1.0.0" });
 
     await removing.resume();
 
@@ -227,7 +215,7 @@ describe("finishing an app's removal", () => {
       finishWithinMs: 50,
       log: () => undefined,
     });
-    core.removedApps.record(app.id, {}, { name: "Example", version: "1.0.0" });
+    core.removedApps.record(app.id, {}, { version: "1.0.0" });
 
     try {
       await expect(removing.finish(app.id)).rejects.toThrow();
@@ -252,11 +240,7 @@ describe("finishing an app's removal", () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     manager.removeAppContainer = vi.fn(() => held);
-    core.removedApps.record(
-      "sanctum.example",
-      {},
-      { name: "Example", version: "1.0.0" },
-    );
+    core.removedApps.record("sanctum.example", {}, { version: "1.0.0" });
     const done = vi.spyOn(core.removedApps, "done");
     const resuming = core.appRemoving.resume();
     await vi.waitFor(() =>

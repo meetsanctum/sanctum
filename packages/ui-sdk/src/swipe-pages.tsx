@@ -58,9 +58,10 @@ export function useSwipePageSelected(): boolean {
 // viewport at least, so a short page sits in the middle. What scrolls past
 // the top or bottom fades out over 40 px, as the pages' sides do, which a
 // page's own room hides at either end: 24 px around it and its content's
-// 16.
+// 16. Its size is a container's, so a page can fit what it holds to the
+// height it is given (`cqh`).
 const pageScroll = cn(
-  "h-full",
+  "@container-size h-full",
   "[&>[data-slot=scroll-area-viewport]>div]:flex! [&>[data-slot=scroll-area-viewport]>div]:min-h-full",
   "[&>[data-slot=scroll-area-viewport]]:[mask-image:linear-gradient(to_bottom,transparent,black_40px,black_calc(100%-40px),transparent)] reduce-effects:[&>[data-slot=scroll-area-viewport]]:[mask-image:none]",
 );

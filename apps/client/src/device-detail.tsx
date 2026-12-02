@@ -57,6 +57,7 @@ import { Overlay } from "./overlay";
 import { SensorDetail } from "./sensor-detail";
 import { seenText } from "./settings-clients";
 import type { Devices } from "./use-devices";
+import type { VeilTint } from "./veil";
 
 // A device's detail, opened from any of its tiles: an overlay, with the
 // controls straight on its glass and no card. Its name, room and status sit
@@ -454,13 +455,16 @@ export function DeviceDetail(props: {
   const [selection, setSelection] = useState<{
     detailKey: string;
     page: string;
-    tint: string | null;
+    tint: VeilTint | null;
   } | null>(null);
   const selected = selection?.detailKey === detailKey ? selection : null;
   const openingPage = initial ?? (controlTile ? undefined : after[0]?.id);
   const page = selected?.page ?? openingPage;
-  const playingTint =
-    artwork?.colour ?? (isArtworkMissing ? missingArtworkTint : null);
+  const playingTint: VeilTint | null = artwork?.field
+    ? { kind: "field", value: artwork.field }
+    : isArtworkMissing
+      ? { kind: "colour", value: missingArtworkTint }
+      : null;
   const tint = page === "playing" ? playingTint : (selected?.tint ?? null);
   // The other pages keep the colour of the page they came from, even when
   // several page changes are queued before the detail draws again.

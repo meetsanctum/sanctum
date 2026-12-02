@@ -317,7 +317,7 @@ const en: LanguageSentences = {
       intent: { do: "timer" },
     },
   ],
-  notUnderstood: "I can only help with lights and moods.",
+  notUnderstood: "I didn't understand that.",
 };
 
 export const deColourNames: Record<LightColourName, string> = {
@@ -564,7 +564,7 @@ const de: LanguageSentences = {
       intent: { do: "timer" },
     },
   ],
-  notUnderstood: "Ich kann nur mit Licht und Stimmungen helfen.",
+  notUnderstood: "Das habe ich nicht verstanden.",
 };
 
 export const languageSentences: Record<SpeechLanguage, LanguageSentences> = {

@@ -1,5 +1,5 @@
 import type { AppInfo, AvailableApp } from "@meetsanctum/app-sdk";
-import { Button, useHomeClock } from "@meetsanctum/ui-sdk";
+import { Button, useHomeClock, type LiveFeed } from "@meetsanctum/ui-sdk";
 import { ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -70,11 +70,12 @@ export function AppsSection(props: {
 
 export function AddAppsSection(props: {
   apps: readonly AppInfo[];
+  live: LiveFeed;
   /** One was added, as the core lists it now. */
   onAdded: (app: AppInfo) => void;
 }) {
   const clock = useHomeClock();
-  const { available, refresh } = useAvailableApps(props.apps);
+  const { available, refresh } = useAvailableApps(props.apps, props.live);
   const [adding, setAdding] = useState<AvailableApp>();
   // The sheet shows the app as last read, and closes if it's gone, as when
   // another device added it.

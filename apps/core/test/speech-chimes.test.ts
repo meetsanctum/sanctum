@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { maxAnnouncements } from "../src/speech/announcements.js";
+import { withChime } from "../src/speech/chimes.js";
 import { SpeechUnavailable } from "../src/speech/speech.js";
 import * as wyoming from "../src/speech/wyoming.js";
 import { setupSpeech } from "./speech-service-support.js";
@@ -156,6 +157,174 @@ describe("speech chimes", () => {
     } finally {
       speech.stop();
       synthesize.mockRestore();
+    }
+  });
+
+  describe("a reply that reports a problem", () => {
+    // What each announcement plays, chunk by chunk: its sample counts.
+    function played(
+      announcements: ReturnType<typeof setupSpeech>["announcements"],
+    ) {
+      const sounds: Promise<number[]>[] = [];
+      const create = announcements.create.bind(announcements);
+      vi.spyOn(announcements, "create").mockImplementation(
+        (device, network, port, audio, ...rest) => {
+          let sound!: (lengths: number[]) => void;
+          sounds.push(new Promise((done) => (sound = done)));
+          return create(
+            device,
+            network,
+            port,
+            async function* (signal) {
+              const lengths: number[] = [];
+              for await (const chunk of audio(signal)) {
+                lengths.push(chunk.samples.length);
+                yield chunk;
+              }
+              sound(lengths);
+            },
+            ...rest,
+          );
+        },
+      );
+      return sounds;
+    }
+
+    function speechWith(
+      voiceRate = 22_050,
+      serviceUrl: string | null = "tcp://127.0.0.1:1",
+    ) {
+      const synthesize = vi
+        .spyOn(wyoming, "synthesize")
+        .mockImplementation(async function* () {
+          yield { rate: voiceRate, samples: new Int16Array(4096) };
+        });
+      onTestFinished(() => synthesize.mockRestore());
+      const fixture = setupSpeech({
+        devices: [],
+        serviceUrl,
+        chime: [{ rate: 22_050, samples: new Int16Array(1024) }],
+        errorChime: [{ rate: 22_050, samples: new Int16Array(2048) }],
+      });
+      fixture.announcements.port = () => 4180;
+      fixture.speech.start();
+      onTestFinished(() => fixture.speech.stop());
+      return { ...fixture, synthesize, sounds: played(fixture.announcements) };
+    }
+
+    it("plays the error chime once, right before its words", async () => {
+      const { speech, sounds } = speechWith();
+      await speech.reply({
+        device: "a",
+        text: "The Desk Lamp didn't answer.",
+        language: "en",
+        problem: true,
+      });
+      expect(await sounds[0]).toEqual([2048, 4096]);
+    });
+
+    it("plays the error chime alone for a confirmation, and words without a problem as before", async () => {
+      const { speech, sounds, synthesize } = speechWith();
+      await speech.reply({
+        device: "a",
+        text: "Done",
+        language: "en",
+        confirmation: true,
+        problem: true,
+      });
+      expect(await sounds[0]).toEqual([2048]);
+      expect(synthesize).not.toHaveBeenCalled();
+      await speech.reply({ device: "b", text: "Hi", language: "en" });
+      expect(await sounds[1]).toEqual([4096]);
+    });
+
+    it("says only the words where the voice's sample rate isn't the chime's", async () => {
+      const { speech, sounds } = speechWith(16_000);
+      await speech.reply({
+        device: "a",
+        text: "The Desk Lamp didn't answer.",
+        language: "en",
+        problem: true,
+      });
+      expect(await sounds[0]).toEqual([4096]);
+    });
+
+    it("plays the error chime first in a later announcement too", async () => {
+      const { speech, sounds } = speechWith();
+      await speech.speak({
+        device: "a",
+        text: "The Desk Lamp didn't answer.",
+        language: "en",
+        actor: { kind: "app", id: "sanctum.example" },
+        finishing: true,
+        problem: true,
+      });
+      expect(await sounds[0]).toEqual([2048, 4096]);
+    });
+
+    it.each([null, "tcp://127.0.0.1:1"])(
+      "plays the recorded error chime if the words are unavailable with Piper at %s",
+      async (serviceUrl) => {
+        const { speech, sounds, synthesize } = speechWith(22_050, serviceUrl);
+        synthesize.mockImplementation(async function* () {
+          throw new Error("Speech synthesis failed");
+        });
+        await speech.speak({
+          device: "a",
+          text: "The Desk Lamp didn't answer.",
+          language: "en",
+          actor: { kind: "app", id: "sanctum.example" },
+          finishing: true,
+          problem: true,
+        });
+        expect(await sounds.at(-1)).toEqual([2048]);
+      },
+    );
+
+    it("closes synthesis if playback stops while yielding the chime", async () => {
+      const closed = vi.fn();
+      const chime = { rate: 22_050, samples: new Int16Array(1024) };
+      async function* words() {
+        try {
+          yield { rate: 22_050, samples: new Int16Array(4096) };
+        } finally {
+          closed();
+        }
+      }
+      const audio = withChime([chime], words());
+      expect(await audio.next()).toEqual({ value: chime, done: false });
+      await audio.return(undefined);
+      expect(closed).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("makes the success chime a run's reply as the Assistant acts, without Piper", async () => {
+    const synthesize = vi.spyOn(wyoming, "synthesize");
+    const chime = [{ rate: 22_050, samples: new Int16Array(1024) }];
+    const { announcements, speech, told } = setupSpeech({
+      devices: [],
+      serviceUrl: null,
+      chime,
+    });
+    announcements.port = () => 4180;
+    speech.start();
+    try {
+      expect(await speech.replyChime({ device: "a" })).toMatch(/\.flac$/);
+      expect(synthesize).not.toHaveBeenCalled();
+      expect(told).toEqual([]);
+    } finally {
+      speech.stop();
+      synthesize.mockRestore();
+    }
+    const without = setupSpeech({ devices: [], serviceUrl: null });
+    without.announcements.port = () => 4180;
+    without.speech.start();
+    try {
+      await expect(without.speech.replyChime({ device: "a" })).rejects.toThrow(
+        SpeechUnavailable,
+      );
+    } finally {
+      without.speech.stop();
     }
   });
 });

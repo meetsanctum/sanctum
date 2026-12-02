@@ -54,6 +54,7 @@ const maya = {
   name: "Maya",
   avatar: null,
   colour: "#c5cdac",
+  language: null,
 } as const;
 const macbook = {
   id: "macbook",

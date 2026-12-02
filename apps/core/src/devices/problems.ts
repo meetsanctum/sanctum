@@ -3,7 +3,6 @@ import {
   attemptId,
   deviceProblemReport,
   isDeclaredRefusal,
-  picked,
   problemId,
   type Actor,
   type AttemptEnded,
@@ -176,8 +175,8 @@ export function createProblems(options: {
           subjectId: id,
           detail: {
             name: devices.get(id)?.name ?? null,
-            // In English, as the activity log keeps it.
-            problem: picked(problem.words, "en"),
+            // Worded by its driver's words when shown.
+            problemId: problem.id,
           },
         });
       }

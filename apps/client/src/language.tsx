@@ -3,8 +3,9 @@ import { LanguageProvider } from "@meetsanctum/ui-sdk";
 import { useSyncExternalStore, type ReactNode } from "react";
 
 // The language supplied to the shell and app pages through LanguageProvider.
-// The home supplies it once known. Before then, use the last language seen
-// for the home, then the device's first supported language, then English.
+// The core says it once connected: the person's own on their devices, else
+// the home's. Before then, use the last language it said, then the device's
+// first supported language, then English.
 //
 // Production builds always supply English. Development and display builds
 // follow that selection and let `?language=` override it, and
@@ -19,7 +20,7 @@ const isLanguage = (value: unknown): value is Language =>
 let allowsSelection = false;
 let asked: Language | undefined;
 let pseudo = false;
-let home: Language | undefined;
+let told: Language | undefined;
 let selected: Language = "en";
 let win: Window | undefined;
 const listeners = new Set<() => void>();
@@ -44,7 +45,7 @@ function devices(): Language | undefined {
 
 function apply() {
   const next: Language = allowsSelection
-    ? (asked ?? home ?? stored() ?? devices() ?? "en")
+    ? (asked ?? told ?? stored() ?? devices() ?? "en")
     : "en";
   if (next === selected) return;
   selected = next;
@@ -71,14 +72,14 @@ export function followLanguage(
     allowsSelection = false;
     asked = undefined;
     pseudo = false;
-    home = undefined;
+    told = undefined;
     selected = "en";
   };
 }
 
-/** The home's language, as the core says it, remembered for the next start. */
-export function chooseHomeLanguage(language: Language) {
-  home = language;
+/** The language the core picks this device's words in, remembered for the next start. */
+export function chooseLanguage(language: Language) {
+  told = language;
   try {
     win?.localStorage.setItem(remembered, language);
   } catch {
@@ -86,6 +87,9 @@ export function chooseHomeLanguage(language: Language) {
   }
   apply();
 }
+
+/** Whether this device's screens follow languages other than English. */
+export const followsLanguages = () => allowsSelection;
 
 /** Whether this device's screens write in the pseudo-language. */
 export const showsPseudoLanguage = () => pseudo;

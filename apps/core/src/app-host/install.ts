@@ -2,6 +2,7 @@ import { appApiVersion, appSectionOrderFrom } from "@meetsanctum/app-sdk";
 import { coreSocketName } from "@meetsanctum/app-sdk/protocol";
 import { join } from "node:path";
 
+import type { KeptAppWords } from "../activity/app-words.js";
 import type { AgentsCanUse } from "../agents/can-use.js";
 import type { Entities } from "../entities/entities.js";
 import { apartApp, apartStorage } from "./apart.js";
@@ -44,6 +45,7 @@ export function createAppInstaller(options: {
   versions: Pick<AppVersions, "last">;
   waiting: Pick<WaitingUpdates, "get" | "of">;
   off: Pick<AppsOff, "isOff">;
+  appWords: Pick<KeptAppWords, "keep">;
   appServices: Pick<
     ReturnType<typeof createAppServices>,
     "releaseOff" | "releaseUndeclared" | "request"
@@ -162,6 +164,7 @@ export function createAppInstaller(options: {
       appServices.releaseOff(appId, name);
     }
     appServices.releaseUndeclared(appId, services);
+    options.appWords.keep(manifest);
     installed.set(appId, {
       app: code,
       manifest,

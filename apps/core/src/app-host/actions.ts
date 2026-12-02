@@ -1,6 +1,5 @@
 import {
   isActionError,
-  picked,
   type ActionDefinition,
   type Actor,
   type AppContext,
@@ -29,7 +28,7 @@ const appSteps: Joining = {
   matches: () => true,
 };
 
-type DeviceSubject = { id: string; name: string; title: string; done: string };
+type DeviceSubject = { id: string; name: string };
 
 function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -85,9 +84,8 @@ export function createActionRunner<
       joining = {
         ...appSteps,
         matches: (previous) =>
-          !runningDeviceEntries.has(previous.id) &&
-          previous.detail?.actionTitle === device.title &&
-          previous.detail?.actionDone === device.done,
+          previous.detail?.deviceAction === true &&
+          !runningDeviceEntries.has(previous.id),
       };
     } else if (!device && who.actor?.startsWith("app:") && !activity.cause()) {
       joining = appSteps;
@@ -98,11 +96,8 @@ export function createActionRunner<
         outcome,
         reason,
         subjectId,
-        detail: device && {
-          name: device.name,
-          actionTitle: device.title,
-          actionDone: device.done,
-        },
+        // The action's words are its app's, looked up when shown.
+        detail: device && { name: device.name, deviceAction: true },
         ...who,
       },
       joining,
@@ -121,13 +116,7 @@ export function createActionRunner<
     if (typeof id !== "string") return undefined;
     const device = options.deviceById(id);
     if (device?.driver !== appId) return undefined;
-    return {
-      id,
-      name: device.name ?? device.driverName,
-      // The activity log keeps them as they were, in English.
-      title: picked(declared.title, "en"),
-      done: picked(declared.aboutDevice.done, "en"),
-    };
+    return { id, name: device.name ?? device.driverName };
   }
 
   function recordRefusal(
@@ -156,6 +145,7 @@ export function createActionRunner<
     who: ActivityAuthor,
     rawInput: unknown,
     withinMs = timeoutMs,
+    beforeRunning?: () => void,
   ): Promise<unknown> {
     const appId = entry.app.id;
     const action = entry.actions.get(declared.id);
@@ -245,7 +235,10 @@ export function createActionRunner<
     }
     const running = () =>
       withTimeout(
-        Promise.resolve().then(() => action.run(ctx, input.data)),
+        Promise.resolve().then(() => {
+          beforeRunning?.();
+          return action.run(ctx, input.data);
+        }),
         withinMs,
       );
     let result: unknown;

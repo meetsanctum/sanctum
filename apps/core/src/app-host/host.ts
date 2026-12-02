@@ -7,12 +7,12 @@ import {
   type AppSettings,
   type AppInfo,
   type Language,
-  type Localized,
   type Sighting,
 } from "@meetsanctum/app-sdk";
 import { randomUUID } from "node:crypto";
 
 import type { Activity } from "../activity/activity.js";
+import type { KeptAppWords } from "../activity/app-words.js";
 import type { AssistantCalls } from "../agents/assistants.js";
 import { createRequests } from "./requests.js";
 import type { Turns } from "../models/turns.js";
@@ -83,6 +83,8 @@ function message(error: unknown) {
 export function createAppHost(options: {
   gate: Gate;
   activity: Activity;
+  // Each version's words, which the activity log words its entries with.
+  appWords: Pick<KeptAppWords, "keep">;
   manager: ServiceManager &
     AppContainerManager &
     Pick<ManagerClient, "hostResources">;
@@ -124,10 +126,12 @@ export function createAppHost(options: {
   off: AppsOff;
   // Someone changed an app's settings.
   onSettings?: (appId: string, settings: AppSettings) => void;
-  // An app's grants changed, or it stopped: as clients list it now.
-  onApp?: (app: AppInfo) => void;
+  // An app's grants changed, or it stopped: as clients reading each
+  // language list it now.
+  onApp?: (app: (language: Language) => AppInfo) => void;
   onRemoved?: () => void;
-  // The language clients get apps' words in.
+  // The language of the home's screens, which apps' words are in where no
+  // client asked.
   language: () => Language;
   net: NetFetch;
   pairing: () => Pick<Pairing, "joining">;
@@ -162,12 +166,11 @@ export function createAppHost(options: {
   // overtaken the change.
   const announceNow = announcerOf(
     (app) => {
-      options.updates.progress.see(app);
+      options.updates.progress.see(app("en"));
       options.onApp?.(app);
     },
     log,
     ({ manifest }) => options.updates.shownFor(manifest.id),
-    options.language,
   );
   // What drivers hear of the home's network, and what those that reach
   // devices may reach, follow whether each runs.
@@ -241,6 +244,7 @@ export function createAppHost(options: {
     versions: options.versions,
     waiting: options.waiting,
     off: options.off,
+    appWords: options.appWords,
     appServices,
     supervisor: () => supervisor,
     isWritingOut: () => manager.writingOut?.() === true,
@@ -296,13 +300,7 @@ export function createAppHost(options: {
     log,
     contextFor,
     deliver,
-    turnFor: (entry, who) =>
-      options.turns.open({
-        appId: entry.app.id,
-        // The activity log keeps it as it was, in English.
-        appName: picked(entry.manifest.name, "en"),
-        who,
-      }),
+    turnFor: (entry, who) => options.turns.open({ appId: entry.app.id, who }),
     deviceById: options.devices.row,
   });
   const { offChangeOf, ...runChoices } = createAppRunChoices({
@@ -374,13 +372,7 @@ export function createAppHost(options: {
         : supervisor.arrives(entry, timeoutMs, signal),
     contextFor,
     coreOf: contexts.coreOf,
-    turnFor: (entry, who) =>
-      options.turns.open({
-        appId: entry.app.id,
-        // The activity log keeps it as it was, in English.
-        appName: picked(entry.manifest.name, "en"),
-        who,
-      }),
+    turnFor: (entry, who) => options.turns.open({ appId: entry.app.id, who }),
     track,
     log,
   });
@@ -561,13 +553,6 @@ export function createAppHost(options: {
       }
     },
 
-    // An installed app's action by its title, for the activity log.
-    actionTitle(appId: string, actionId: string): Localized | null {
-      return (
-        installed.get(appId)?.contract.actions.get(actionId)?.title ?? null
-      );
-    },
-
     updateProgress: options.updates.progress.current,
 
     /** Whether the apps it started with are installed, so `list` is the home's apps. */
@@ -576,20 +561,15 @@ export function createAppHost(options: {
     /** Resolves once the apps it started with are installed. */
     whenInstalled: () => installing,
 
-    /** One installed app as clients list it. */
-    info(appId: string): AppInfo | undefined {
+    /** One installed app as clients list it, in a client's language or the home's screens'. */
+    info(appId: string, language = options.language()): AppInfo | undefined {
       const entry = installed.get(appId);
       return entry
-        ? installedInfoOf(
-            entry,
-            options.updates.shownFor(appId),
-            options.language(),
-          )
+        ? installedInfoOf(entry, options.updates.shownFor(appId), language)
         : undefined;
     },
 
-    list() {
-      const language = options.language();
+    list(language = options.language()) {
       return [...installed.values()].map((entry) => ({
         ...installedInfoOf(
           entry,
@@ -598,11 +578,6 @@ export function createAppHost(options: {
         ),
         origin: entry.origin,
       }));
-    },
-
-    /** Tells clients of every installed app again, as when their language changed. */
-    announceAll() {
-      for (const entry of installed.values()) announceNow(entry);
     },
 
     /** What going back from its last update would return to, if anything. */

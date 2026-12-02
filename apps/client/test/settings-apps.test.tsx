@@ -46,6 +46,7 @@ const admin: Me = {
     name: "Maya",
     avatar: null,
     colour: "#c5cdac",
+    language: null,
   },
 };
 const tablet: Me = {

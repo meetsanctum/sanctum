@@ -279,13 +279,17 @@ describe("an app's turn with the home's AI model", () => {
       personId: maya.person.id,
       detail: {
         app: "sanctum.example",
-        appName: "Example",
         kind: "computer",
         model: "Qwen3 8B",
         computer: "Office Mac",
         answers: 1,
         tokens: 129,
       },
+    });
+    // The app by its id, named as it is shown.
+    expect(entry!.detail).not.toHaveProperty("appName");
+    expect(core.activityViews.info(entry!).detail).toMatchObject({
+      appName: "Example",
     });
     // Nothing that was said.
     expect(JSON.stringify(entry)).not.toContain("half past");

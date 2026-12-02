@@ -80,27 +80,80 @@ describe("a command conditional on whether a light is on", () => {
       states: { light: { on: false, brightness: 80 } },
     });
 
-    // Off, it takes what it comes back at.
-    const held = send({ on: false, brightness: 40 }, false);
-    deliveries[1]!.resolve();
-    await held;
-    expect(state().desired).toEqual({ on: false, brightness: 40 });
+    // Off, it holds what it comes back at, and nothing goes to the driver.
+    await send({ on: false, brightness: 40 }, false);
+    expect(state()).toMatchObject({
+      sync: "held",
+      desired: { brightness: 40 },
+    });
+    expect(sent()).toHaveLength(1);
 
     // Someone turns it on, which it has yet to confirm.
     const on = send({ on: true });
-    deliveries[2]!.resolve();
+    deliveries[1]!.resolve();
     await on;
     expect(state()).toMatchObject({ sync: "pending", state: { on: true } });
 
     await expect(
       send({ on: false, brightness: 60 }, false),
     ).rejects.toMatchObject({ code: "conflict" });
-    expect(sent()).toHaveLength(3);
+    expect(sent()).toEqual([{ on: false }, { on: true, brightness: 40 }]);
     expect(state()).toMatchObject({
       sync: "pending",
       desired: { on: true },
       setBy: { asked: { on: true } },
     });
+  });
+});
+
+describe("an off that holds only while a light is off", () => {
+  it("reuses a pending off without sending another command", async () => {
+    const { devices, id, deliveries, state, sent } = await setupCommands();
+    const panel = { kind: "app", id: "sanctum.example" } as const;
+    const send = (command: object, whileOn?: boolean) =>
+      devices.command(
+        panel,
+        { device: id, capability: "light", command, whileOn },
+        {},
+        panel.id,
+      );
+    const off = send({ on: false });
+    deliveries[0]!.resolve();
+    await off;
+
+    // Asked while the off is on its way, it waits for that off's report.
+    await send({ on: false, brightness: 40 }, false);
+    expect(state()).toMatchObject({
+      sync: "pending",
+      desired: { on: false, brightness: 40 },
+    });
+    devices.report("test.driver", {
+      key: "lamp",
+      states: { light: { on: false, brightness: 80 } },
+    });
+    expect(state()).toMatchObject({
+      sync: "held",
+      desired: { brightness: 40 },
+    });
+
+    // Asked again once it is off, it is held at once.
+    await send({ on: false, brightness: 60 }, false);
+    expect(state()).toMatchObject({
+      sync: "held",
+      desired: { brightness: 60 },
+      setBy: { app: panel.id, asked: { on: false, brightness: 60 } },
+    });
+
+    // With nothing more, it drops what was held.
+    await send({ on: false }, false);
+    expect(state()).toMatchObject({ sync: "synced", desired: null });
+    expect(sent()).toEqual([{ on: false }]);
+
+    // An off without the condition still goes, as it always does.
+    const again = send({ on: false, brightness: 50 });
+    deliveries[1]!.resolve();
+    await again;
+    expect(sent()).toEqual([{ on: false }, { on: false }]);
   });
 });
 

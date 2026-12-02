@@ -10,6 +10,7 @@ import { TimedOut, withTimeout } from "../app-host/errors.js";
 import { announcementCapability } from "../devices/announce.js";
 import type { DeviceChange } from "../devices/devices.js";
 import { speakerNetwork, type Announcements } from "./announcements.js";
+import { withChime } from "./chimes.js";
 import { listeningRunMs } from "./listening.js";
 import { synthesize, type SpeechAudio } from "./wyoming.js";
 
@@ -20,6 +21,22 @@ import { synthesize, type SpeechAudio } from "./wyoming.js";
 // Piper runs when the home can use announcements or spoken replies.
 
 type KeptPhrase = { language: SpeechLanguage; text: string };
+type PiperEndpoint = NonNullable<ReturnType<typeof endpointOf>>;
+
+type Warmup = {
+  controller: AbortController;
+  readyVoices: Set<SpeechLanguage>;
+  keeping: boolean;
+  keepRequested: boolean;
+};
+type ReplyWords = {
+  text: string;
+  language: SpeechLanguage;
+  chime?: readonly SpeechAudio[];
+};
+// A reply's chime, with the words said where it can't play, or its words.
+type ReplySource =
+  { sound: readonly SpeechAudio[]; words: ReplyWords } | { words: ReplyWords };
 
 /** The service the manager runs for it. */
 export const speechService = "piper";
@@ -37,6 +54,7 @@ const startingForMs = 15 * 60_000;
 const addressKeptMs = 5 * 60_000;
 
 export class SpeechUnavailable extends Error {}
+class SpeechAudioUnavailable extends SpeechUnavailable {}
 /** AI agents may no longer speak on smart speakers. */
 export class SpeechSwitchedOff extends Error {}
 
@@ -99,7 +117,8 @@ export function createSpeech(options: {
   // The success chime a confirmation plays on a smart speaker, kept ready;
   // without one, a confirmation's words are said.
   chime?: readonly SpeechAudio[];
-  // The error chime a smart speaker plays after a request of its failed.
+  // The error chime a smart speaker plays after a request of its failed,
+  // and before a reply's words that report a problem.
   errorChime?: readonly SpeechAudio[];
   // Words said the same each time, such as "One moment": said as each voice
   // loads, and kept. A function's are read each time, as an app's change.
@@ -113,7 +132,7 @@ export function createSpeech(options: {
   let replying = 0;
   let desired: boolean | null = null;
   let changing: AbortController | null = null;
-  let warming: AbortController | null = null;
+  let warming: Warmup | null = null;
   let address: {
     value: NonNullable<ReturnType<typeof speakerNetwork>>;
     at: number;
@@ -154,7 +173,8 @@ export function createSpeech(options: {
   // the manager has only just started has an address before it listens,
   // and fetches its own default voice first, so a voice that fails is tried
   // again until the service has had its time to start.
-  async function warm(signal: AbortSignal) {
+  async function warm(warmup: Warmup) {
+    const { signal } = warmup.controller;
     const until = now() + startingForMs;
     const failed = new Map<SpeechLanguage, unknown>(
       speechLanguages.map((language) => [language, undefined]),
@@ -165,6 +185,10 @@ export function createSpeech(options: {
       if (at) {
         for (const language of failed.keys()) {
           if (signal.aborted) return;
+          if (warmup.readyVoices.has(language)) {
+            failed.delete(language);
+            continue;
+          }
           try {
             const spoken = synthesize({
               ...at,
@@ -175,30 +199,80 @@ export function createSpeech(options: {
             });
             // Only the voice's loading counts, not what it says.
             while (!(await spoken.next()).done);
-            for (const phrase of keptPhrases()) {
-              if (phrase.language !== language || signal.aborted) continue;
-              // Saying it keeps it.
-              const saying = said(at, phrase.text, language, signal);
-              while (!(await saying.next()).done);
-            }
-            failed.delete(language);
           } catch (error) {
             if (signal.aborted) return;
             failed.set(language, error);
+            continue;
           }
+          if (signal.aborted) return;
+          failed.delete(language);
+          warmup.readyVoices.add(language);
+          await keepMissing(warmup);
         }
-        if (failed.size === 0) return;
+        if (failed.size === 0 || signal.aborted) return;
       }
       await pause(startingEveryMs, signal);
     }
     if (signal.aborted) return;
     for (const [language, error] of failed) {
+      if (warmup.readyVoices.has(language)) continue;
       options.log(
         error === undefined
           ? `Speech couldn't load its ${language} voice: the service didn't start`
           : `Speech couldn't load its ${language} voice: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
+  }
+
+  // Both a newly loaded voice and an app change can bring phrases to keep.
+  // Let the current pass finish before looking again so a phrase in flight
+  // is only asked for once.
+  async function keepMissing(warmup: Warmup) {
+    const { signal } = warmup.controller;
+    if (signal.aborted || warmup.readyVoices.size === 0) return;
+    warmup.keepRequested = true;
+    if (warmup.keeping) return;
+    warmup.keeping = true;
+    try {
+      do {
+        warmup.keepRequested = false;
+        let at: PiperEndpoint | null = null;
+        for (const { language, text } of keptPhrases()) {
+          if (signal.aborted) return;
+          if (!warmup.readyVoices.has(language)) continue;
+          const key = keyOf(language, text);
+          if (keptSpeech.has(key)) continue;
+          at ??= await endpoint();
+          if (signal.aborted) return;
+          if (!at) break;
+          if (!isKept(key)) continue;
+          try {
+            const saying = said(at, text, language, signal);
+            while (!(await saying.next()).done);
+          } catch (error) {
+            if (signal.aborted) return;
+            options.log(
+              `Speech couldn't keep a phrase ready: ${String(error)}`,
+            );
+          }
+        }
+      } while (!signal.aborted && warmup.keepRequested);
+    } finally {
+      warmup.keeping = false;
+    }
+  }
+
+  function requestKeptPhrases(warmup: Warmup) {
+    const { signal } = warmup.controller;
+    void keepMissing(warmup).catch((error: unknown) => {
+      if (!signal.aborted)
+        options.log(`Speech couldn't keep a phrase ready: ${String(error)}`);
+    });
+  }
+
+  function stopWarmup() {
+    warming?.controller.abort();
+    warming = null;
   }
 
   // Only one manager write at a time. A setting change cancels retries
@@ -219,9 +293,15 @@ export function createSpeech(options: {
           });
         }
         if (running && !change.signal.aborted && want) {
-          warming = new AbortController();
-          const signal = warming.signal;
-          void warm(signal).catch((error: unknown) => {
+          const controller = new AbortController();
+          warming = {
+            controller,
+            readyVoices: new Set(),
+            keeping: false,
+            keepRequested: false,
+          };
+          const { signal } = controller;
+          void warm(warming).catch((error: unknown) => {
             if (!signal.aborted)
               options.log(`Speech warmup failed: ${String(error)}`);
           });
@@ -249,8 +329,7 @@ export function createSpeech(options: {
         replying > 0);
     if (want === desired) return;
     desired = want;
-    warming?.abort();
-    warming = null;
+    stopWarmup();
     if (changing) changing.abort();
     else void applyServiceState();
   }
@@ -267,7 +346,12 @@ export function createSpeech(options: {
     },
     source:
       | { sound: readonly SpeechAudio[] }
-      | { text: string; language: SpeechLanguage },
+      | {
+          text: string;
+          language: SpeechLanguage;
+          // A chime played right before the words.
+          chime?: readonly SpeechAudio[];
+        },
     how: {
       finishing: boolean;
       replaceable?: boolean;
@@ -283,8 +367,8 @@ export function createSpeech(options: {
       new SpeechUnavailable(
         "The speaker didn't take the announcement in time.",
       );
-    const unavailable = () =>
-      new SpeechUnavailable("Speech isn't running on Sanctum right now");
+    const unavailable = (Failure = SpeechUnavailable) =>
+      new Failure("Speech isn't running on Sanctum right now");
     input.signal?.throwIfAborted();
     if (!running || options.announcements.port() === null) throw unavailable();
     const recorded = "sound" in source;
@@ -293,17 +377,23 @@ export function createSpeech(options: {
       hostNetwork(),
     ]);
     const listenerPort = options.announcements.port();
+    const warmup = warming;
+    let usedPiper = false;
     const audio = recorded
       ? () => played(source.sound)
       : at &&
         ((signal: AbortSignal) => {
           input.onSynthesisStarted?.();
-          return said(at, source.text, source.language, signal);
+          const words = said(at, source.text, source.language, signal, () => {
+            usedPiper = true;
+          });
+          return source.chime ? withChime(source.chime, words) : words;
         });
     input.signal?.throwIfAborted();
-    if (!running || listenerPort === null || !audio || !network) {
+    if (!running || listenerPort === null || !network) {
       throw unavailable();
     }
+    if (!audio) throw unavailable(SpeechAudioUnavailable);
     if (now() >= dispatchBy) throw waitExpired();
     const announcement = options.announcements.create(
       input.device,
@@ -325,6 +415,16 @@ export function createSpeech(options: {
             : Math.max(0, how.readyBy - now()),
       },
     );
+    if (!recorded && warmup && !warmup.readyVoices.has(source.language)) {
+      const { language } = source;
+      // A reply can be the first to use a voice that was slow to load.
+      void announcement.encoded.then((encoded) => {
+        if (!encoded || !usedPiper || warming !== warmup) return;
+        if (warmup.readyVoices.has(language)) return;
+        warmup.readyVoices.add(language);
+        requestKeptPhrases(warmup);
+      });
+    }
     const withdraw = () => announcement.withdraw();
     input.signal?.addEventListener("abort", withdraw, { once: true });
     void announcement.playback.then(() =>
@@ -333,7 +433,8 @@ export function createSpeech(options: {
     const tell = async () => {
       // The speaker needs a playable frame, and those ahead of it must have
       // finished, before the driver gets the address.
-      const playable = (await announcement.ready) && (await announcement.turn);
+      const ready = await announcement.ready;
+      const playable = ready && (await announcement.turn);
       input.signal?.throwIfAborted();
       if (!how.finishing && !options.areaOn()) throw new SpeechSwitchedOff();
       if (playable) {
@@ -345,9 +446,9 @@ export function createSpeech(options: {
           return;
         }
       }
-      throw running
-        ? new SpeechUnavailable("The announcement audio couldn't be generated.")
-        : unavailable();
+      if (!running) throw unavailable();
+      const Failure = ready ? SpeechUnavailable : SpeechAudioUnavailable;
+      throw new Failure("The announcement audio couldn't be generated.");
     };
     try {
       await withTimeout(tell(), Math.max(0, dispatchBy - now()));
@@ -385,23 +486,69 @@ export function createSpeech(options: {
     yield* sound;
   }
 
+  // What a request's reply plays: the success chime for words that only
+  // confirm, the error chime alone for a confirmation of a problem, the
+  // error chime before the words of a problem, or else the words. Where a
+  // chime alone can't be played, the words are said.
+  function replySource(input: {
+    text: string;
+    language: SpeechLanguage;
+    confirmation?: boolean;
+    problem?: boolean;
+  }): ReplySource {
+    const words = { text: input.text, language: input.language };
+    const chime = input.problem ? options.errorChime : options.chime;
+    if (input.confirmation && chime) return { sound: chime, words };
+    if (input.problem && chime) return { words: { ...words, chime } };
+    return { words };
+  }
+
+  async function prepareReply(
+    input: Parameters<typeof prepare>[0],
+    source: ReplySource,
+    how: Parameters<typeof prepare>[2],
+  ) {
+    if (!("sound" in source)) {
+      try {
+        return await prepare(input, source.words, how);
+      } catch (error) {
+        if (
+          !source.words.chime ||
+          !(error instanceof SpeechAudioUnavailable) ||
+          input.signal?.aborted
+        )
+          throw error;
+        return prepare(input, { sound: source.words.chime }, how);
+      }
+    }
+    return prepare(input, { sound: source.sound }, how).catch(
+      (error: unknown) => {
+        if (input.signal?.aborted) throw error;
+        return prepare(input, source.words, how);
+      },
+    );
+  }
+
   // What Piper says for `text`, or what it said before for a phrase kept
   // ready, such as "One moment", so a reply that's always the same needs no
   // wait for Piper.
   function said(
-    at: NonNullable<Awaited<ReturnType<typeof endpoint>>>,
+    at: PiperEndpoint,
     text: string,
     language: SpeechLanguage,
     signal: AbortSignal,
+    onSynthesis?: () => void,
   ): AsyncIterable<SpeechAudio> & AsyncIterator<SpeechAudio> {
-    const spoken = () =>
-      synthesize({
+    const spoken = () => {
+      onSynthesis?.();
+      return synthesize({
         ...at,
         text,
         voice: languages[language].voice,
         idleMs: speechIdleMs,
         signal,
       });
+    };
     const key = keyOf(language, text);
     if (!isKept(key)) return spoken();
     return (async function* () {
@@ -421,6 +568,35 @@ export function createSpeech(options: {
     })();
   }
 
+  // A request's reply, made ready for its speaker's run: its address, once
+  // there is sound to play and its turn has come.
+  async function replyWith(
+    input: {
+      signal?: AbortSignal;
+      onPlayback?: (finished: boolean) => void;
+      readyBy?: number;
+    },
+    made: (how: Parameters<typeof prepare>[2]) => ReturnType<typeof prepare>,
+  ) {
+    let told = "";
+    const announcement = await made({
+      finishing: true,
+      tell: async (url: string) => {
+        input.signal?.throwIfAborted();
+        told = url;
+      },
+      playbackGraceMs: replyPlaybackGraceMs,
+      readyBy: input.readyBy,
+    });
+    const onPlayback = input.onPlayback;
+    if (onPlayback) {
+      void announcement.playback.then((outcome) => {
+        if (outcome !== "withdrawn") onPlayback(outcome === "finished");
+      });
+    }
+    return told;
+  }
+
   function updateSpeaker(id: string, device: DeviceInfo | null) {
     const announces = Boolean(announcementCapability(device));
     const listens =
@@ -437,13 +613,16 @@ export function createSpeech(options: {
   }
 
   return {
-    pruneKeptPhrases() {
+    // Forgets the phrases no longer kept and says the new ones in the
+    // voices that have loaded.
+    keptPhrasesChanged() {
       const keys = new Set(
         keptPhrases().map(({ language, text }) => keyOf(language, text)),
       );
       for (const key of keptSpeech.keys()) {
         if (!keys.has(key)) keptSpeech.delete(key);
       }
+      if (warming) requestKeptPhrases(warming);
     },
 
     start() {
@@ -507,22 +686,15 @@ export function createSpeech(options: {
       // A request's reply that only confirms what worked: the success
       // chime, or the words where it can't play.
       confirmation?: boolean;
+      // A request's reply that reports a problem: the error chime first.
+      problem?: boolean;
       beforeTelling?: () => void;
       onSynthesisStarted?: () => void;
       onDelivery?: (fetched: boolean) => void;
       signal?: AbortSignal;
     }) {
       const how = announcing(input.device, input.actor, input.finishing);
-      const chime = input.confirmation ? options.chime : undefined;
-      const words = { text: input.text, language: input.language };
-      const announcement = chime
-        ? await prepare(input, { sound: chime }, how).catch(
-            (error: unknown) => {
-              if (input.signal?.aborted) throw error;
-              return prepare(input, words, how);
-            },
-          )
-        : await prepare(input, words, how);
+      const announcement = await prepareReply(input, replySource(input), how);
       const onDelivery = input.onDelivery;
       if (onDelivery) {
         void announcement.delivery
@@ -578,48 +750,40 @@ export function createSpeech(options: {
       // Words that only confirm an action that worked: the success chime
       // plays in their place, or they're said where it can't.
       confirmation?: boolean;
+      // Words that report a problem: the error chime plays before them.
+      problem?: boolean;
       signal?: AbortSignal;
       onPlayback?: (finished: boolean) => void;
       // Timestamp in ms when any playable sound can go, short of the
       // usual lead, as before "One moment".
       readyBy?: number;
     }): Promise<string> {
-      let told = "";
-      const tell = async (url: string) => {
-        input.signal?.throwIfAborted();
-        told = url;
-      };
-      const how = {
-        finishing: true,
-        tell,
-        playbackGraceMs: replyPlaybackGraceMs,
-        readyBy: input.readyBy,
-      };
-      const chime = input.confirmation ? options.chime : undefined;
-      const words = { text: input.text, language: input.language };
-      const announcement = chime
-        ? await prepare(input, { sound: chime }, how).catch(
-            (error: unknown) => {
-              if (input.signal?.aborted) throw error;
-              return prepare(input, words, how);
-            },
-          )
-        : await prepare(input, words, how);
-      const onPlayback = input.onPlayback;
-      if (onPlayback) {
-        void announcement.playback.then((outcome) => {
-          if (outcome !== "withdrawn") onPlayback(outcome === "finished");
-        });
-      }
-      return told;
+      return replyWith(input, (how) =>
+        prepareReply(input, replySource(input), how),
+      );
+    },
+
+    /**
+     * Makes the success chime ready as a request's reply, as the Assistant
+     * starts doing what was asked, before its words: resolves with its
+     * address, as `reply` does. Throws SpeechUnavailable without a success
+     * chime, and as `speak` does.
+     */
+    async replyChime(input: {
+      device: string;
+      signal?: AbortSignal;
+      onPlayback?: (finished: boolean) => void;
+    }): Promise<string> {
+      const sound = options.chime;
+      if (!sound) throw new SpeechUnavailable("There's no success chime.");
+      return replyWith(input, (how) => prepare(input, { sound }, how));
     },
 
     stop() {
       running = false;
       desired = null;
       changing?.abort();
-      warming?.abort();
-      warming = null;
+      stopWarmup();
     },
   };
 }

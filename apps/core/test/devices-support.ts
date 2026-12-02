@@ -1,3 +1,4 @@
+import { defineApp } from "@meetsanctum/app-sdk";
 import { join } from "node:path";
 import type { WebSocket } from "ws";
 
@@ -24,6 +25,7 @@ export { radio };
 export async function lampsCore(
   options: {
     origin?: Origin;
+    lampAppId?: string;
     confirmMs?: number;
     appTimeoutMs?: number;
     firmwareStaleMs?: number;
@@ -38,10 +40,16 @@ export async function lampsCore(
   radio.reset();
   await radio.add("lamp-1", "light", "Kitchen lamp");
   await radio.add("plug-1", "switch", "Kettle plug");
-  const lamps = await loadAppPackage(
+  const fixture = await loadAppPackage(
     join(fixtureApps, "lamps"),
     options.origin ?? "system",
   );
+  const lamps = options.lampAppId
+    ? {
+        app: defineApp({ ...fixture.app, id: options.lampAppId }),
+        origin: fixture.origin,
+      }
+    : fixture;
   const panel = await loadAppPackage(join(fixtureApps, "panel"), "system");
   const core = await testCore({
     apps: [lamps, panel, ...(options.apps ?? [])],
@@ -111,7 +119,8 @@ export async function devicesSeenBy(core: TestCore, token: string) {
 // Waits until the radio's reports have reached the core.
 export const settled = () => new Promise((resolve) => setImmediate(resolve));
 
-// A live connection, authenticated and ready, collecting what it is sent.
+// A live connection, authenticated and ready, collecting what it is sent
+// after its ready: the language it reads first.
 export async function openLive(core: TestCore, token: string) {
   await core.server.ready();
   const socket: WebSocket = await core.server.injectWS("/api/live");
@@ -119,9 +128,14 @@ export async function openLive(core: TestCore, token: string) {
   const closed = new Promise<{ code: number }>((resolve) =>
     socket.on("close", (code) => resolve({ code })),
   );
-  const ready = new Promise((resolve) => socket.once("message", resolve));
+  const ready = new Promise<void>((resolve) =>
+    socket.on("message", (data) => {
+      const message = JSON.parse(String(data));
+      if (message.type === "ready") resolve();
+      else messages.push(message);
+    }),
+  );
   socket.send(JSON.stringify({ type: "auth", token }));
   await ready;
-  socket.on("message", (data) => messages.push(JSON.parse(String(data))));
   return { socket, messages, closed };
 }

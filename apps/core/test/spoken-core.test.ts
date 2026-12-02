@@ -2,16 +2,18 @@ import {
   aiAssistantPermission,
   announcePermission,
   assistantAppId,
+  controlPermission,
   defineApp,
   registerPermission,
   type AppContext,
   type AssistantRequestCall,
   type ListenStep,
+  type RequestContext,
   type VoiceRun,
 } from "@meetsanctum/app-sdk";
 import { expect, it, vi } from "vitest";
 
-import { readChime } from "../src/speech/chimes.js";
+import { readChime, type Chime } from "../src/speech/chimes.js";
 import { createFlacEncoder } from "../src/speech/flac.js";
 import { base, running, useCleanUps } from "./app-apart-support.js";
 import { fakeManager } from "./manager-support.js";
@@ -28,6 +30,11 @@ it("answers a smart speaker's request through the Assistant, for the speaker, in
   const asked: Omit<AssistantRequestCall, "reply" | "signal">[] = [];
   const afterPlayback = deferredResult<void>();
   const commandResult = deferredResult<unknown>();
+  const finishCommand = deferredResult<void>();
+  const commandStarted = vi.fn();
+  let nextRequest:
+    | ((ctx: RequestContext, request: AssistantRequestCall) => Promise<void>)
+    | undefined;
   const assistant = defineApp({
     ...base,
     id: assistantAppId,
@@ -35,6 +42,9 @@ it("answers a smart speaker's request through the Assistant, for the speaker, in
     permissions: [{ id: aiAssistantPermission, reason: "To do what you ask." }],
     actions: [],
     async requests(ctx, request) {
+      const handle = nextRequest;
+      nextRequest = undefined;
+      if (handle) return handle(ctx, request);
       if (asked.length > 0) throw new Error("Could not answer");
       const { reply: _reply, signal: _signal, ...words } = request;
       asked.push(words);
@@ -100,10 +110,15 @@ it("answers a smart speaker's request through the Assistant, for the speaker, in
           errorChimeUrl.resolve(command.command.announce.url);
           return;
         }
+        const on = command.kind === "light" && command.command.on === true;
+        if (on) {
+          commandStarted();
+          await finishCommand.promise;
+        }
         await ctx.devices.report({
           key: command.key,
           availability: "online",
-          states: { light: { on: false } },
+          states: { light: { on } },
         } as never);
       },
     },
@@ -237,6 +252,67 @@ it("answers a smart speaker's request through the Assistant, for the speaker, in
       });
     }
 
+    const askSpeaker = async (handle: NonNullable<typeof nextRequest>) => {
+      nextRequest = handle;
+      const voice = await wake();
+      if (!voice.accepted) throw new Error(voice.refusal);
+      voice.send(new Uint8Array(3_200));
+      for await (const step of voice.steps()) {
+        if (step.step === "reply") return { voice, step };
+      }
+      throw new Error("No reply");
+    };
+    const turnOn = (ctx: RequestContext) =>
+      ctx.ai.call("lights", { place: { kind: "home" }, to: "on" });
+    const allowLights = async (on: boolean) => {
+      const response = await post(
+        core,
+        "/api/agents/can-use/area",
+        { id: controlPermission("light"), on },
+        maya,
+      );
+      expect(response.statusCode).toBe(200);
+    };
+    await allowLights(false);
+    const denied = await askSpeaker(async (ctx, request) => {
+      const result = await turnOn(ctx);
+      expect(result.error).toBe("not_allowed");
+      await request.reply({ text: "Light control is off.", problem: true });
+    });
+    expect(denied.step.text).toBe("Light control is off.");
+    await (await fetch(denied.step.url)).arrayBuffer();
+    await denied.voice.close("played");
+    await allowLights(true);
+
+    const missing = await askSpeaker(async (ctx, request) => {
+      const result = await ctx.ai.call("restore", { change: "missing" });
+      expect(result.error).toBe("change_gone");
+      await request.reply({
+        text: "There's nothing to put back.",
+        problem: true,
+      });
+    });
+    expect(missing.step.text).toBe("There's nothing to put back.");
+    await (await fetch(missing.step.url)).arrayBuffer();
+    await missing.voice.close("played");
+
+    const acted = deferredResult<Awaited<ReturnType<typeof turnOn>>>();
+    const acting = await askSpeaker(async (ctx, request) => {
+      const result = await turnOn(ctx);
+      await request.reply({ text: "Turned on the lights", confirmation: true });
+      acted.resolve(result);
+    });
+    expect(acting.step.text).toBe("");
+    expect(commandStarted).toHaveBeenCalledOnce();
+    const success = await fetch(acting.step.url);
+    expect(success.headers.get("content-type")).toBe("audio/flac");
+    expect(Buffer.from(await success.arrayBuffer())).toEqual(
+      encodedChime("success"),
+    );
+    await acting.voice.close("played");
+    finishCommand.resolve();
+    expect(await acted.promise).not.toHaveProperty("isError", true);
+
     const failed = await wake();
     if (!failed.accepted) throw new Error(failed.refusal);
     failed.send(new Uint8Array(3_200));
@@ -248,10 +324,7 @@ it("answers a smart speaker's request through the Assistant, for the speaker, in
     const cue = await fetch(await errorChimeUrl.promise);
     expect(cue.status).toBe(200);
     expect(cue.headers.get("content-type")).toBe("audio/flac");
-    const { rate, samples } = readChime("error");
-    const encoder = createFlacEncoder(rate);
-    const expected = Buffer.concat([encoder.push(samples), encoder.end()]);
-    expect(Buffer.from(await cue.arrayBuffer()).equals(expected)).toBe(true);
+    expect(Buffer.from(await cue.arrayBuffer())).toEqual(encodedChime("error"));
     expect(core.activity.recent()).toContainEqual(
       expect.objectContaining({
         action: "device.request",
@@ -261,6 +334,13 @@ it("answers a smart speaker's request through the Assistant, for the speaker, in
     );
   } finally {
     afterPlayback.resolve();
+    finishCommand.resolve();
     server.close();
   }
 }, 12_000);
+
+function encodedChime(chime: Chime) {
+  const { rate, samples } = readChime(chime);
+  const encoder = createFlacEncoder(rate);
+  return Buffer.concat([encoder.push(samples), encoder.end()]);
+}
