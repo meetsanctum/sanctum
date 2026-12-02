@@ -22,6 +22,7 @@ export function renderChimeWav(
 
   // The loudest 0.3 s, its root mean square, sets the gain.
   const width = Math.round(rate * 0.3);
+  if (end < width) throw new Error(`${cue} rings for less than 0.3 s`);
   let sum = 0;
   for (let i = 0; i < width; i++) sum += sound[i]! ** 2;
   let loudest = sum;
