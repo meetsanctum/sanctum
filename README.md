@@ -5,8 +5,7 @@
 <h3>A smart home for everyone</h3>
 
 Sanctum runs your lights, sensors and automations on a small computer in your
-home, such as a Raspberry Pi. Everyone in the household uses it from the Mac
-app.
+own home.
 
 - **No internet needed.** It works without the internet or a cloud account.
 - **Data stays local.** Your devices, automations and data stay at home.
