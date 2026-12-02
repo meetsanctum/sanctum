@@ -111,6 +111,9 @@ const controlKinds = (canUse: AiCanUse) =>
       isOn(canUse, controlPermission(kind)),
   );
 
+// How far back history reaches for AI agents: as long as each change is kept.
+const historyDays = historyTimes.statesKeptMs / (24 * historyTimes.hourMs);
+
 const deviceCommandAreas = capabilityKinds
   .map(controlPermission)
   .filter((area) => aiAreas.includes(area));
@@ -128,7 +131,7 @@ function batchAnswer(
   }
   if (outcomes.some(({ why }) => why === "limited")) {
     const refusal = limitedMessage
-      ? toolError("limited", limitedMessage)
+      ? toolError({ code: "limited", what: "device_commands" }, limitedMessage)
       : errorAnswer(new ActionCallError("limited"));
     return {
       ...answer(Object.assign({}, refusal.structuredContent, result)),
@@ -254,13 +257,16 @@ export function createCoreTools(options: CoreToolsOptions) {
         (each) => each.id === capabilityId,
       );
       if (!device || !capability) {
-        return toolError("not_found", "There's no such device in the home.");
+        return toolError(
+          { code: "not_found", thing: "device" },
+          "There's no such device in the home.",
+        );
       }
       const area = controlPermission(capability.kind);
       if (!aiAreas.includes(area)) {
         throw new Refused(
           toolError(
-            "not_allowed",
+            { code: "device_not_for_agents", device: device.id },
             `Changing “${device.name}” isn't for AI agents: a person does that in Settings, Devices.`,
           ),
           [area],
@@ -338,11 +344,14 @@ export function createCoreTools(options: CoreToolsOptions) {
           ? options.changes.last(agent)
           : options.changes.find(agent, asked);
       if (change === "mood") {
-        return toolError("mood_not_restorable", "I can't undo a mood.");
+        return toolError(
+          { code: "mood_not_restorable" },
+          "I can't undo a mood.",
+        );
       }
       if (!change) {
         return toolError(
-          "change_gone",
+          { code: "change_gone", asked: asked !== undefined },
           asked === undefined
             ? "There's no change of yours to put back: only your last 5 changes are kept, for an hour."
             : "That change can't be put back: only your last 5 changes are kept, for an hour.",
@@ -415,7 +424,7 @@ export function createCoreTools(options: CoreToolsOptions) {
     refusal: () =>
       new Refused(
         toolError(
-          "not_allowed",
+          { code: "apps_off" },
           "Nothing apps bring is switched on for AI agents: each app's settings decide it.",
         ),
         [],
@@ -504,7 +513,10 @@ export function createCoreTools(options: CoreToolsOptions) {
       const target =
         deviceId === undefined ? null : options.devices.get(deviceId, seen);
       if (deviceId !== undefined && !target) {
-        return toolError("not_found", "There's no such device in the home.");
+        return toolError(
+          { code: "not_found", thing: "device" },
+          "There's no such device in the home.",
+        );
       }
       const devices = new Map(
         (target ? [target] : options.devices.list(seen)).map((device) => [
@@ -592,8 +604,8 @@ export function createCoreTools(options: CoreToolsOptions) {
         requestedFrom ?? new Date(to.getTime() - 24 * historyTimes.hourMs);
       if (from.getTime() < earliest) {
         return toolError(
-          "invalid_input",
-          "History goes back 10 days at most for AI agents.",
+          { code: "history_too_far", days: historyDays },
+          `History goes back ${historyDays} days at most for AI agents.`,
         );
       }
       const query = { ...target, from, to };

@@ -1,7 +1,12 @@
-import { replyTextMaxLength, type SpeechLanguage } from "@meetsanctum/app-sdk";
+import {
+  replyTextMaxLength,
+  type AiToolRefusal,
+  type SpeechLanguage,
+} from "@meetsanctum/app-sdk";
+import { plural } from "@meetsanctum/app-sdk/words";
 
 import { deColourNames, type Look } from "./sentences.js";
-import { agentsPage } from "./tools.js";
+import { agentsPage, switchedInAgents } from "./tools.js";
 
 // What the Assistant answers, in each language: short, since a smart speaker
 // says it, and naming what changed by the home's own names. The names keep
@@ -56,16 +61,16 @@ export type Replies = {
    */
   changedSince(by: string | null, lights: number): string;
   cannotPutBack: string;
-  cannotUndoMood: string;
   /** A mood that ran, by its name and its room's. */
   moodSet(mood: string, room: string): string;
   /** No mood of that name where it was asked for. */
   noSuchMood(mood: string, room: string | null): string;
   /**
-   * `run` refused: its own words, or where it's switched on: the app's
-   * settings, or Settings' page for AI agents when a core area is off.
+   * `run` refused for what's switched off, and where it's switched on: the
+   * app's settings, by the app's name, or Settings' page for AI agents when
+   * the app is null.
    */
-  cannotRunMood(toolWords: string, appName: string): string;
+  cannotRunMood(appName: string | null): string;
   duplicateMood(mood: string, room: string | null): string;
   /** Several rooms have a mood of that name, and none was said. */
   whichMoodRoom(mood: string): string;
@@ -74,8 +79,8 @@ export type Replies = {
   whichRoom: string;
   whichNamed(kind: "room" | "floor" | "light", name: string): string;
   notAllowed: string;
-  /** A tool's refusal in this language, where its own words are English. */
-  failed(toolWords: string, error?: string): string;
+  /** A tool's refusal, by its code. */
+  refused(refusal: AiToolRefusal): string;
 };
 
 const list = (names: readonly string[], and: string) =>
@@ -138,6 +143,89 @@ const enSubject = (subject: Subject) =>
       ? `${subject.name} lights`
       : subject.name;
 
+const enNotAllowed = "I'm not allowed to do that.";
+const enCannotPutBack = "There's nothing I can put back.";
+const enTryInAMinute = "Try again in a minute.";
+
+// Where what's off is switched on: an app's settings, by its name, or
+// Settings' page for AI agents. Settings' pages keep their English names.
+const enSwitchOn = (appName: string | null) =>
+  appName === null
+    ? `It can be switched on in ${agentsPage}.`
+    : `It can be switched on in ${appName}${appName.endsWith("s") ? "'" : "'s"} settings.`;
+
+function enRefused(refusal: AiToolRefusal): string {
+  switch (refusal.code) {
+    case "not_allowed":
+      return enNotAllowed;
+    case "areas_off":
+      return `${enNotAllowed} ${enSwitchOn(null)}`;
+    case "offer_off":
+    case "offer_needs":
+      return switchedInAgents(refusal)
+        ? `${enNotAllowed} ${enSwitchOn(null)}`
+        : `${enNotAllowed} It can be switched on in the app's settings.`;
+    case "apps_off":
+      return "I'm not allowed to use what apps bring. Each app's settings decide it.";
+    case "device_not_for_agents":
+      return "Only a person can change that device.";
+    case "needs_person":
+      return "A person needs to do that.";
+    case "needs_screen":
+      return "Only someone at a screen can do that.";
+    case "not_found":
+      return refusal.thing === "device"
+        ? "That device isn't there."
+        : refusal.thing === "speaker"
+          ? "That speaker isn't there."
+          : "That isn't there anymore.";
+    case "history_too_far":
+      return `I can only look back ${plural("en", refusal.days, { one: "# day", other: "# days" })}.`;
+    case "conflict":
+      return "That clashes with how things are now.";
+    case "limited":
+      switch (refusal.what) {
+        case "device_commands":
+          return `Too many device commands just now. ${enTryInAMinute}`;
+        case "tool_calls":
+          return `Too many requests just now. ${enTryInAMinute}`;
+        case "announcements":
+          return refusal.seconds === undefined
+            ? `Too many announcements just now. ${enTryInAMinute}`
+            : `Too many announcements just now. Try again in ${plural("en", refusal.seconds, { one: "# second", other: "# seconds" })}.`;
+      }
+      break;
+    case "turn_ended":
+      return "The request ended before that was done.";
+    case "unavailable":
+      return "The app isn't running just now. Try again in a while.";
+    case "timeout":
+      return "The app didn't answer in time.";
+    case "mood_not_restorable":
+      return "I can't undo a mood.";
+    case "change_gone":
+      return refusal.asked
+        ? "That change can't be put back anymore."
+        : enCannotPutBack;
+    case "speaker_offline":
+      return "That speaker is offline.";
+    case "speaker_muted":
+      return "That speaker is muted.";
+    case "speaker_turned_down":
+      return "That speaker is turned all the way down.";
+    case "speaker_busy":
+      return `That speaker already has announcements waiting. ${enTryInAMinute}`;
+    case "speech_unavailable":
+      return "Speech isn't running just now.";
+    case "invalid_input":
+    case "unknown_tool":
+    case "too_large":
+    case "failed":
+      break;
+  }
+  return "That didn't work.";
+}
+
 const en: Replies = {
   changed: (subject, state) => `${enSubject(subject)} ${enState(state)}.`,
   already: (subject, state) =>
@@ -186,14 +274,14 @@ const en: Replies = {
   },
   changedSince: (by, lights) =>
     `I can't undo that: ${by ?? "someone else"} has changed ${lights === 1 ? "that light" : "the lights"} since, and I only undo my own changes.`,
-  cannotPutBack: "There's nothing I can put back.",
-  cannotUndoMood: "I can't undo a mood.",
+  cannotPutBack: enCannotPutBack,
   moodSet: (mood, room) => `${mood} in ${room}.`,
   noSuchMood: (mood, room) =>
     room
       ? `${room} has no mood called ${mood}.`
       : `There's no mood called ${mood}.`,
-  cannotRunMood: (toolWords) => toolWords,
+  cannotRunMood: (appName) =>
+    `I'm not allowed to run that mood. ${enSwitchOn(appName)}`,
   duplicateMood: (mood, room) =>
     room
       ? `More than one mood in ${room} is called ${mood}.`
@@ -204,8 +292,8 @@ const en: Replies = {
   notInARoom: "I'm not in a room yet. Choose my room in Settings, Devices.",
   whichRoom: "Which room's lights? Say the room too.",
   whichNamed: (kind, name) => `Which ${kind}? More than one is named ${name}.`,
-  notAllowed: "I'm not allowed to do that.",
-  failed: (toolWords) => toolWords,
+  notAllowed: enNotAllowed,
+  refused: enRefused,
 };
 
 const deWhites = { picker: "weiß", warm: "warmweiß", cool: "kaltweiß" };
@@ -229,6 +317,88 @@ const deSaid = (subject: Subject, words: string) =>
     : subject.kind === "place"
       ? `${subject.name}: Licht ${words}.`
       : `${subject.name} ${words}.`;
+
+const deNotAllowed = "Das darf ich nicht.";
+const deCannotPutBack = "Da kann ich nichts zurückstellen.";
+const deTryInAMinute = "Versuch es in einer Minute noch einmal.";
+
+// Settings' pages keep their English names in German too.
+const deSwitchOn = (appName: string | null) =>
+  appName === null
+    ? `Das lässt sich unter ${agentsPage} einschalten.`
+    : `Das lässt sich in den Einstellungen von ${appName} einschalten.`;
+
+function deRefused(refusal: AiToolRefusal): string {
+  switch (refusal.code) {
+    case "not_allowed":
+      return deNotAllowed;
+    case "areas_off":
+      return `${deNotAllowed} ${deSwitchOn(null)}`;
+    case "offer_off":
+    case "offer_needs":
+      return switchedInAgents(refusal)
+        ? `${deNotAllowed} ${deSwitchOn(null)}`
+        : `${deNotAllowed} Das lässt sich in den Einstellungen der App einschalten.`;
+    case "apps_off":
+      return "Ich darf nichts nutzen, was Apps mitbringen. Das entscheiden die Einstellungen jeder App.";
+    case "device_not_for_agents":
+      return "Dieses Gerät kann nur ein Mensch ändern.";
+    case "needs_person":
+      return "Das muss ein Mensch machen.";
+    case "needs_screen":
+      return "Das geht nur an einem Bildschirm.";
+    case "not_found":
+      return refusal.thing === "device"
+        ? "Dieses Gerät gibt es nicht."
+        : refusal.thing === "speaker"
+          ? "Diesen Lautsprecher gibt es nicht."
+          : "Das gibt es nicht mehr.";
+    case "history_too_far":
+      return `Ich kann nur ${plural("de", refusal.days, { one: "# Tag", other: "# Tage" })} zurückschauen.`;
+    case "conflict":
+      return "Das passt nicht dazu, wie es gerade ist.";
+    case "limited":
+      switch (refusal.what) {
+        case "device_commands":
+          return `Zu viele Gerätebefehle. ${deTryInAMinute}`;
+        case "tool_calls":
+          return `Zu viele Anfragen. ${deTryInAMinute}`;
+        case "announcements":
+          return refusal.seconds === undefined
+            ? `Zu viele Durchsagen. ${deTryInAMinute}`
+            : `Zu viele Durchsagen. Versuch es in ${plural("de", refusal.seconds, { one: "# Sekunde", other: "# Sekunden" })} noch einmal.`;
+      }
+      break;
+    case "turn_ended":
+      return "Die Anfrage war vorbei, bevor das erledigt war.";
+    case "unavailable":
+      return "Die App läuft gerade nicht. Versuch es später noch einmal.";
+    case "timeout":
+      return "Die App hat nicht rechtzeitig geantwortet.";
+    case "mood_not_restorable":
+      return "Eine Stimmung kann ich nicht rückgängig machen.";
+    case "change_gone":
+      return refusal.asked
+        ? "Diese Änderung kann ich nicht mehr zurückstellen."
+        : deCannotPutBack;
+    case "speaker_offline":
+      return "Dieser Lautsprecher ist offline.";
+    case "speaker_muted":
+      return "Dieser Lautsprecher ist stummgeschaltet.";
+    case "speaker_turned_down":
+      return "Dieser Lautsprecher ist ganz heruntergedreht.";
+    case "speaker_busy":
+      return `Bei diesem Lautsprecher warten schon Durchsagen. ${deTryInAMinute}`;
+    case "speech_unavailable":
+      return "Die Sprachausgabe läuft gerade nicht.";
+    case "invalid_input":
+    case "unknown_tool":
+    case "too_large":
+    case "failed":
+      break;
+  }
+  return "Das hat nicht geklappt.";
+}
 
 const de: Replies = {
   changed: (subject, state) => deSaid(subject, deState(state)),
@@ -290,20 +460,14 @@ const de: Replies = {
   },
   changedSince: (by, lights) =>
     `Das kann ich nicht rückgängig machen: ${by ?? "Jemand anderes"} hat ${lights === 1 ? "diese Lampe" : "das Licht"} inzwischen geändert, und ich mache nur meine eigenen Änderungen rückgängig.`,
-  cannotPutBack: "Da kann ich nichts zurückstellen.",
-  cannotUndoMood: "Eine Stimmung kann ich nicht rückgängig machen.",
+  cannotPutBack: deCannotPutBack,
   moodSet: (mood, room) => `${room}: ${mood}.`,
   noSuchMood: (mood, room) =>
     room
       ? `${room}: keine Stimmung „${mood}“.`
       : `Es gibt keine Stimmung „${mood}“.`,
-  // Where it's decided is the app's settings, whose words are English.
-  // The core's words name the place; German names it too, as Settings'
-  // pages are in English.
-  cannotRunMood: (toolWords, appName) =>
-    toolWords.includes(agentsPage)
-      ? `Ich darf diese Stimmung nicht starten. Das lässt sich unter ${agentsPage} einschalten.`
-      : `Ich darf diese Stimmung nicht starten. Das lässt sich in den Einstellungen von ${appName} einschalten.`,
+  cannotRunMood: (appName) =>
+    `Ich darf diese Stimmung nicht starten. ${deSwitchOn(appName)}`,
   duplicateMood: (mood, room) =>
     room
       ? `${room}: Mehrere Stimmungen heißen „${mood}“.`
@@ -316,15 +480,8 @@ const de: Replies = {
   whichRoom: "Welcher Raum? Sag den Raum mit dazu.",
   whichNamed: (kind, name) =>
     `Mehrere ${{ room: "Räume", floor: "Etagen", light: "Lampen" }[kind]} heißen „${name}“. Welche davon meinst du?`,
-  notAllowed: "Das darf ich nicht.",
-  failed: (_toolWords, error) => {
-    if (error === "limited") {
-      return "Zu viele Anfragen. Versuch es in einer Minute noch einmal.";
-    }
-    if (error === "timeout")
-      return "Die App hat nicht rechtzeitig geantwortet.";
-    return "Das hat nicht geklappt.";
-  },
+  notAllowed: deNotAllowed,
+  refused: deRefused,
 };
 
 export const replies: Record<SpeechLanguage, Replies> = { en, de };

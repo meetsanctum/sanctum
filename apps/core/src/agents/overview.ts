@@ -107,6 +107,14 @@ export function notAllowedOf(
   return [...areas, ...offers];
 }
 
+/** A switch that holds an offer back: the core's area or the app's offer. */
+type Blocker = {
+  id: string;
+  title: string;
+  where: string;
+  area: boolean;
+};
+
 // Follow unavailable offers to the switches that actually hold them back.
 export function blockedNeeds(
   canUse: AiCanUse,
@@ -114,7 +122,7 @@ export function blockedNeeds(
   where: string,
 ) {
   const seen = new Set<string>();
-  const blockers: Pick<NotAllowed, "title" | "where">[] = [];
+  const blockers: Blocker[] = [];
 
   function visit(id: string) {
     if (seen.has(id)) return;
@@ -126,9 +134,9 @@ export function blockedNeeds(
       item.missing.forEach(visit);
       return;
     }
-    if (item) blockers.push({ title: item.title, where });
+    if (item) blockers.push({ id, title: item.title, where, area: false });
     else if (canUse.areas.some((area) => area.id === id && !area.on)) {
-      blockers.push({ title: titleOf(id), where: areasPage });
+      blockers.push({ id, title: titleOf(id), where: areasPage, area: true });
     }
   }
 

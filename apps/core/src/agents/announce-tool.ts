@@ -67,14 +67,20 @@ export function createAnnounceTool(options: {
   const speakers = () => options.devices.list().filter(announcementCapability);
 
   const noSpeaker = () =>
-    toolError("not_found", "There's no such smart speaker in the home.");
+    toolError(
+      { code: "not_found", thing: "speaker" },
+      "There's no such smart speaker in the home.",
+    );
 
   function heard(device: DeviceInfo | null) {
     const audio = announcementCapability(device);
     if (!device || !audio) throw new NotHeard(noSpeaker());
     if (device.availability !== "online") {
       throw new NotHeard(
-        toolError("unavailable", `“${device.name}” is offline.`),
+        toolError(
+          { code: "speaker_offline", device: device.id },
+          `“${device.name}” is offline.`,
+        ),
       );
     }
     const players = device.capabilities.filter(
@@ -90,7 +96,7 @@ export function createAnnounceTool(options: {
     if (player?.observed?.volume === 0) {
       throw new NotHeard(
         toolError(
-          "muted",
+          { code: "speaker_turned_down", device: device.id },
           `“${device.name}” is turned all the way down, so nobody would hear it.`,
         ),
       );
@@ -98,7 +104,7 @@ export function createAnnounceTool(options: {
     if (player?.observed?.muted === true) {
       throw new NotHeard(
         toolError(
-          "muted",
+          { code: "speaker_muted", device: device.id },
           `“${device.name}” is muted, so nobody would hear it. Someone at home unmutes it.`,
         ),
       );
@@ -167,7 +173,7 @@ export function createAnnounceTool(options: {
       if (wait > 0) {
         releaseQuota();
         return toolError(
-          "limited",
+          { code: "limited", what: "announcements", seconds: wait },
           `That's enough announcements for now. Try again in ${wait} seconds.`,
         );
       }
@@ -202,16 +208,16 @@ export function createAnnounceTool(options: {
         if (error instanceof AnnouncementRefused) {
           return error.reason === "busy"
             ? toolError(
-                "busy",
+                { code: "speaker_busy", device: device.id },
                 `“${device.name}” already has two announcements waiting. Try again in a minute.`,
               )
             : toolError(
-                "limited",
+                { code: "limited", what: "announcements" },
                 "Too many announcements at once. Try again in a minute.",
               );
         }
         if (error instanceof SpeechUnavailable) {
-          return toolError("unavailable", error.message);
+          return toolError({ code: "speech_unavailable" }, error.message);
         }
         return errorAnswer(error);
       }

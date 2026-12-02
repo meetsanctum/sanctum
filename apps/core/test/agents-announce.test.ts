@@ -191,7 +191,7 @@ describe("the announce tool", () => {
           text: "Hi",
         }),
       ),
-    ).toBe("muted");
+    ).toBe("speaker_muted");
     expect(
       errorOf(
         await setup(speakerDevice({ availability: "offline" })).run({
@@ -199,7 +199,7 @@ describe("the announce tool", () => {
           text: "Hi",
         }),
       ),
-    ).toBe("unavailable");
+    ).toBe("speaker_offline");
     const { run, said } = setup();
     expect(errorOf(await run({ speaker: "kitchen", text: "Hi" }))).toBe(
       "not_found",
@@ -237,7 +237,8 @@ describe("the announce tool", () => {
     );
     const result = await run({ speaker: "speaker", text: "Hi" });
     expect(result.structuredContent).toEqual({
-      error: "muted",
+      error: "speaker_turned_down",
+      device: "speaker",
       message:
         "“Office Speaker” is turned all the way down, so nobody would hear it.",
     });
@@ -268,7 +269,7 @@ describe("the announce tool", () => {
       );
     });
     expect(errorOf(await run({ speaker: "speaker", text: "Hi" }))).toBe(
-      "unavailable",
+      "speech_unavailable",
     );
     expect(recorded).toEqual([]);
   });
@@ -288,7 +289,7 @@ describe("the announce tool", () => {
     );
     expect(said).toHaveLength(6);
     fail(new SpeechUnavailable("offline"));
-    expect(errorOf(await first)).toBe("unavailable");
+    expect(errorOf(await first)).toBe("speech_unavailable");
     expect(
       (await run({ speaker: "other", text: "Hi" })).isError,
     ).toBeUndefined();
@@ -301,7 +302,7 @@ describe("the announce tool", () => {
     });
     for (let i = 0; i < 4; i++) {
       expect(errorOf(await run({ speaker: "speaker", text: "Hi" }))).toBe(
-        "unavailable",
+        "speech_unavailable",
       );
     }
     expect(errorOf(await run({ speaker: "speaker", text: "Hi" }))).toBe(
@@ -325,7 +326,7 @@ describe("the announce tool", () => {
     ).toBeUndefined();
     player.observed!.volume = 0;
     expect(errorOf(await run({ speaker: "speaker", text: "Hi" }))).toBe(
-      "muted",
+      "speaker_turned_down",
     );
     player.observed!.volume = 40;
     const waiting = setup(device, async (input) => {
@@ -333,7 +334,7 @@ describe("the announce tool", () => {
       input.beforeTelling?.();
     });
     expect(errorOf(await waiting.run({ speaker: "speaker", text: "Hi" }))).toBe(
-      "muted",
+      "speaker_muted",
     );
   });
 
@@ -346,7 +347,7 @@ describe("the announce tool", () => {
       input.beforeTelling?.();
     });
     const result = await run({ speaker: "speaker", text: "Hi" });
-    expect(errorOf(result)).toBe("muted");
+    expect(errorOf(result)).toBe("speaker_muted");
     expect(recorded).toEqual([]);
   });
 
@@ -354,9 +355,11 @@ describe("the announce tool", () => {
     const busy = setup(speakerDevice(), async () => {
       throw new AnnouncementRefused("busy");
     });
-    expect(errorOf(await busy.run({ speaker: "speaker", text: "Hi" }))).toBe(
-      "busy",
-    );
+    await expect(
+      busy.run({ speaker: "speaker", text: "Hi" }),
+    ).resolves.toMatchObject({
+      structuredContent: { error: "speaker_busy", device: "speaker" },
+    });
     expect(busy.recorded).toEqual([]);
     const full = setup(speakerDevice(), async () => {
       throw new AnnouncementRefused("full");
@@ -368,7 +371,7 @@ describe("the announce tool", () => {
       throw new SpeechUnavailable("Speech isn't running on Sanctum right now");
     });
     const result = await off.run({ speaker: "speaker", text: "Hi" });
-    expect(errorOf(result)).toBe("unavailable");
+    expect(errorOf(result)).toBe("speech_unavailable");
     expect(result.content).toEqual([
       { type: "text", text: "Speech isn't running on Sanctum right now" },
     ]);

@@ -227,7 +227,8 @@ describe("the core's tools for AI agents", () => {
     ).toEqual({
       isError: true,
       content: {
-        error: "not_allowed",
+        error: "areas_off",
+        areas: [controlPermission("light")],
         message:
           "“Control your lights” is switched off for AI agents in Settings, What AI Agents Can Use.",
       },
@@ -263,7 +264,8 @@ describe("the core's tools for AI agents", () => {
     ).toEqual({
       isError: true,
       content: {
-        error: "not_allowed",
+        error: "areas_off",
+        areas: [controlPermission("switch")],
         message:
           "“Control your switches” is switched off for AI agents in Settings, What AI Agents Can Use.",
       },
@@ -631,7 +633,8 @@ describe("the core's tools for AI agents", () => {
     ).toEqual({
       isError: true,
       content: {
-        error: "invalid_input",
+        error: "history_too_far",
+        days: 10,
         message: "History goes back 10 days at most for AI agents.",
       },
     });

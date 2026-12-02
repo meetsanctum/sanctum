@@ -64,6 +64,8 @@
 // it meets (a found device's refusal), which a core before would refuse.
 // 32 lets a reply say it reports a problem, something the Assistant tried
 // that didn't work, so a smart speaker plays the error chime before it.
-export const protocolVersion = 32;
+// 33 gives an assistant app a tool's refusal as a code with its values
+// (an answer's `refusal`), in place of its bare code (`error`).
+export const protocolVersion = 33;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;

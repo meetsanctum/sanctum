@@ -179,7 +179,11 @@ describe("the run tool", () => {
 
     expect(listed).not.toContain("run");
     expect(refused.isError).toBe(true);
-    expect(refused.content).toMatchObject({ error: "not_allowed" });
+    expect(refused.content).toMatchObject({
+      error: "offer_off",
+      app: "sanctum.moods",
+      item: "moods.runMood",
+    });
     expect(refused.content.message).toContain("Moods' settings");
     expect(core.activity.recent()).toEqual(
       expect.arrayContaining([
@@ -194,8 +198,8 @@ describe("the run tool", () => {
     );
   });
 
-  // The Assistant's German reply goes by this place in the words, to say
-  // where running a mood is switched on.
+  // The Assistant says where running a mood is switched on by the areas
+  // the refusal names.
   it("names Settings' page for AI agents when a core area it needs is off", async () => {
     const { client, core, token } = await household();
     const [relax] = await moodsSeen(client);
@@ -214,7 +218,11 @@ describe("the run tool", () => {
     expect(refused).toEqual({
       isError: true,
       content: {
-        error: "not_allowed",
+        error: "offer_needs",
+        app: "sanctum.moods",
+        item: "moods.runMood",
+        areas: ["devices.control:light"],
+        items: [],
         message:
           "“Run a mood” needs “Control your lights”, which is switched off for AI agents in Settings, What AI Agents Can Use.",
       },
@@ -234,7 +242,13 @@ describe("the run tool", () => {
 
     expect(listed).not.toContain("run");
     expect(refused.isError).toBe(true);
-    expect(refused.content).toMatchObject({ error: "not_allowed" });
+    expect(refused.content).toMatchObject({
+      error: "offer_needs",
+      app: "sanctum.moods",
+      item: "moods.runMood",
+      areas: [],
+      items: ["mood"],
+    });
     expect(refused.content.message).toContain("Moods' settings");
   });
 

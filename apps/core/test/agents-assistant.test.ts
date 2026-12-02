@@ -579,6 +579,7 @@ describe("an assistant app's tools", () => {
     expect(answer).toMatchObject({
       isError: true,
       text: expect.stringContaining("Narrow the request"),
+      refusal: { code: "too_large" },
     });
   });
 
@@ -602,7 +603,10 @@ describe("an assistant app's tools", () => {
         expect((await listed(core, token)).got).toBeDefined();
         expect(await listed(core, token)).toEqual({ refused: "limited" });
         expect(await used(core, token, overviewCalls(1))).toMatchObject([
-          { isError: true },
+          {
+            isError: true,
+            refusal: { code: "limited", what: "tool_calls" },
+          },
         ]);
       }
     }
@@ -645,12 +649,13 @@ describe("an assistant app's tools", () => {
     expect(await byAssistant(false)).toMatchObject([{ isError: false }]);
     expect(await byAgent(true)).toMatchObject({
       isError: true,
-      structuredContent: { error: "limited" },
+      structuredContent: { error: "limited", what: "device_commands" },
     });
     expect(await byAssistant(true)).toMatchObject([
       {
         isError: true,
         text: expect.stringContaining("too many device commands"),
+        refusal: { code: "limited", what: "device_commands" },
       },
     ]);
     expect(radio.received).toHaveLength(2);

@@ -276,7 +276,10 @@ it("answers a smart speaker's request through the Assistant, for the speaker, in
     await allowLights(false);
     const denied = await askSpeaker(async (ctx, request) => {
       const result = await turnOn(ctx);
-      expect(result.error).toBe("not_allowed");
+      expect(result.refusal).toEqual({
+        code: "areas_off",
+        areas: [controlPermission("light")],
+      });
       await request.reply({ text: "Light control is off.", problem: true });
     });
     expect(denied.step.text).toBe("Light control is off.");
@@ -286,7 +289,7 @@ it("answers a smart speaker's request through the Assistant, for the speaker, in
 
     const missing = await askSpeaker(async (ctx, request) => {
       const result = await ctx.ai.call("restore", { change: "missing" });
-      expect(result.error).toBe("change_gone");
+      expect(result.refusal).toEqual({ code: "change_gone", asked: true });
       await request.reply({
         text: "There's nothing to put back.",
         problem: true,

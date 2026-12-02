@@ -256,7 +256,9 @@ describe("the MCP endpoint", () => {
     const off = await client.callTool({ name: "sanctum_example_peek" });
     expect(off.isError).toBe(true);
     expect(off.structuredContent).toEqual({
-      error: "not_allowed",
+      error: "offer_off",
+      app: "sanctum.example",
+      item: "example.peek",
       message: "“Peek” is switched off for AI agents in Example's settings.",
     });
     expect(
@@ -268,13 +270,21 @@ describe("the MCP endpoint", () => {
     });
     const needs = await client.callTool({ name: "sanctum_example_sweep" });
     expect(needs.structuredContent).toEqual({
-      error: "not_allowed",
+      error: "offer_needs",
+      app: "sanctum.example",
+      item: "example.sweep",
+      areas: ["people.read"],
+      items: [],
       message:
         "“Sweep” needs “See who lives here”, which is switched off for AI agents in Settings, What AI Agents Can Use.",
     });
     const indirect = await client.callTool({ name: "sanctum_example_inspect" });
     expect(indirect.structuredContent).toEqual({
-      error: "not_allowed",
+      error: "offer_needs",
+      app: "sanctum.example",
+      item: "example.inspect",
+      areas: ["people.read"],
+      items: [],
       message:
         "“Inspect the floors” needs “See who lives here”, which is switched off for AI agents in Settings, What AI Agents Can Use.",
     });
@@ -291,7 +301,11 @@ describe("the MCP endpoint", () => {
       name: "sanctum_example_tidy",
       arguments: { room: "Kitchen" },
     });
-    expect(refused.structuredContent).toMatchObject({ error: "not_allowed" });
+    expect(refused.structuredContent).toMatchObject({
+      error: "offer_off",
+      app: "sanctum.example",
+      item: "example.tidy",
+    });
     expect(await names(client)).toEqual([
       "home_overview",
       "lights",

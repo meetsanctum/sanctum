@@ -1,13 +1,42 @@
-import type { Availability, RequestContext } from "@meetsanctum/app-sdk";
+import type {
+  AiToolRefusal,
+  Availability,
+  RequestContext,
+} from "@meetsanctum/app-sdk";
 
 // The tools every AI agent gets, as the Assistant calls them, and what it
 // reads of their answers.
 
 /**
- * Where the core decides what AI agents may use: the Settings page its
- * refusals and home_overview name when one of its own areas is off.
+ * Where the core decides what AI agents may use: the Settings page that
+ * switches its own areas, which home_overview names when one is off.
  */
 export const agentsPage = "Settings, What AI Agents Can Use";
+
+/**
+ * Whether what an offer's refusal needs is switched on in Settings' page
+ * for AI agents, as one of the core's areas is off, rather than in the
+ * app's settings.
+ */
+export const switchedInAgents = (
+  refusal: Extract<AiToolRefusal, { code: "offer_off" | "offer_needs" }>,
+) => refusal.code === "offer_needs" && refusal.areas.length > 0;
+
+/**
+ * Where a refusal says to switch what's off on: the app's settings, or
+ * Settings' page for AI agents. Null when it isn't about a switch.
+ */
+export function switchedIn(refusal: AiToolRefusal): "app" | "agents" | null {
+  switch (refusal.code) {
+    case "areas_off":
+      return "agents";
+    case "offer_off":
+    case "offer_needs":
+      return switchedInAgents(refusal) ? "agents" : "app";
+    default:
+      return null;
+  }
+}
 
 // What home_overview answers that the Assistant reads.
 export type Overview = {
@@ -23,13 +52,8 @@ export type Overview = {
   notAllowed: { title: string; where: string }[];
 };
 
-// A tool's answer, read: its JSON, or its words when it refused.
-export type ToolFailure = {
-  ok: false;
-  words: string;
-  /** The tool's code when it refused, such as `not_allowed`. */
-  error?: string;
-};
+// A tool's answer, read: its JSON, or why it refused.
+export type ToolFailure = { ok: false; refusal: AiToolRefusal };
 export type ToolResult = { ok: true; value: unknown } | ToolFailure;
 
 export async function callTool(
@@ -52,11 +76,7 @@ export async function callTool(
     } catch {
       // A refusal is one sentence, not JSON.
     }
-    return {
-      ok: false,
-      words: answer.text,
-      error: answer.error,
-    };
+    return { ok: false, refusal: answer.refusal ?? { code: "failed" } };
   }
   return { ok: true, value: JSON.parse(answer.text) as unknown };
 }

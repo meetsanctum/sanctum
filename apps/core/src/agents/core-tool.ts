@@ -50,7 +50,7 @@ export function areasOff(areas: readonly string[]) {
   const are = areas.length > 1 ? "are" : "is";
   return new Refused(
     toolError(
-      "not_allowed",
+      { code: "areas_off", areas: [...areas] },
       `${titles} ${are} switched off for AI agents in ${areasPage}.`,
     ),
     areas,

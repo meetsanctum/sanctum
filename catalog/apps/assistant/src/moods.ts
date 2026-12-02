@@ -8,7 +8,12 @@ import {
 
 import { normalized, type Matched } from "./matching.js";
 import type { Replies } from "./replies.js";
-import { callTool, type Overview, type ToolFailure } from "./tools.js";
+import {
+  callTool,
+  switchedIn,
+  type Overview,
+  type ToolFailure,
+} from "./tools.js";
 
 // The home's moods, by the standard mood type whatever app keeps them, as
 // the entities tool lists them for AI agents, and running one with the run
@@ -32,7 +37,7 @@ export async function readMoods(
   const read = await callTool(ctx, "entities", { type: moodType.id });
   if (!read.ok) {
     // When no app offers readable entities, there are no moods to match.
-    return read.error === "not_allowed" ? { ok: true, moods: [] } : read;
+    return read.refusal.code === "apps_off" ? { ok: true, moods: [] } : read;
   }
   return { ok: true, moods: (read.value as { entities: Mood[] }).entities };
 }
@@ -88,11 +93,14 @@ export async function runMood(
   const { mood } = choice;
   const ran = await callTool(ctx, "run", { app: mood.app, key: mood.key });
   if (!ran.ok) {
+    const where = switchedIn(ran.refusal);
     return {
       text:
-        ran.error === "not_allowed"
-          ? words.cannotRunMood(ran.words, mood.appName ?? mood.app)
-          : words.failed(ran.words, ran.error),
+        where === null
+          ? words.refused(ran.refusal)
+          : words.cannotRunMood(
+              where === "agents" ? null : (mood.appName ?? mood.app),
+            ),
       problem: true,
     };
   }
