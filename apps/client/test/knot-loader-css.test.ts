@@ -190,6 +190,25 @@ describe("Playing's built CSS", () => {
     );
   });
 
+  it("centres what plays when stacked and starts it with the bar side by side", () => {
+    expect(forClass(".text-center")).toContainEqual(
+      expect.objectContaining({
+        media: "",
+        container: "",
+        declarations: ["text-align:center"],
+      }),
+    );
+    expect(
+      forClass(".\\@min-\\[880px\\]\\:landscape\\:text-start"),
+    ).toContainEqual(
+      expect.objectContaining({
+        media: "@media(orientation:landscape)",
+        container: "@container(width>=880px)",
+        declarations: ["text-align:start"],
+      }),
+    );
+  });
+
   it("caps the stacked grid so a taller heading leaves less height for artwork", () => {
     expect(
       declarationsOf(".max-h-\\[calc\\(100cqh-2\\.5rem\\)\\]"),
