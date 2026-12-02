@@ -23,6 +23,7 @@ import {
   takesColorTemperature,
   type FollowOptions,
   type RunForLight,
+  type Timing,
 } from "./lights.js";
 import { followedLights, roomButtons } from "./schema.js";
 import { targetKey } from "./target.js";
@@ -194,17 +195,17 @@ let turn: Promise<unknown> = Promise.resolve();
  */
 export function publishRooms(
   ctx: AppContext,
-  options: FollowOptions,
+  timing: Timing,
   which?: PublishedRooms,
 ) {
-  const mine = turn.then(() => publishNow(ctx, options, which ?? {}));
+  const mine = turn.then(() => publishNow(ctx, timing, which ?? {}));
   turn = mine.catch(() => undefined);
   return mine;
 }
 
 async function publishNow(
   ctx: AppContext,
-  options: FollowOptions,
+  timing: Timing,
   which: PublishedRooms,
 ) {
   const { db } = ctx.storage;
@@ -217,7 +218,7 @@ async function publishNow(
   const devices = await ctx.devices.list();
   // A call may have waited for a light or another publication while the
   // household switched natural light off. Publish what stands now.
-  options = await followOptionsFor(ctx, options);
+  const options = await followOptionsFor(ctx, timing);
   const shows = options.isOn && (await homeSun(ctx, options.now())) !== null;
   const rows = shows ? await rowsOf(ctx) : new Map<string, Followed>();
   const wanted = rooms ?? [

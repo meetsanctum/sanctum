@@ -403,7 +403,7 @@ export function createDevices(
     // or a step of its volume, is done once its driver takes it: no report
     // can confirm it, so nothing waits for one or sends it again.
     const asksNothing = Object.keys(asked).length === 0;
-    const prepared = asksNothing ? null : prepare(row, parsedCommand);
+    const prepared = asksNothing ? null : prepare(row, parsedCommand, whileOn);
     const toSend = prepared ? prepared.send : parsedCommand;
     if (toSend && actor.kind === "assistant-run") {
       options.agentCommand?.(actor.id);
