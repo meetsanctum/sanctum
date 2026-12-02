@@ -24,8 +24,9 @@ have at least one part. Beside the name it shows the category's status,
 such as "2 on" or "19.5–21.5°", or a problem, such as "Offline" or "No
 readings". A category at rest shows only its name: Home's status tiles say
 "All off", "Quiet", "All closed" or "Not playing", but the sidebar leaves
-them out. Buttons always shows only its name. Presence names one room with motion or shows a count
-such as "2 rooms" when several rooms have motion.
+them out. Buttons always shows only its name. Presence names one room
+with motion or shows a count such as "2 rooms" when several rooms have
+motion.
 
 A category's page groups its parts by room. Parts from unassigned devices
 in the category appear under **No room**.

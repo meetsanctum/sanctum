@@ -74,7 +74,7 @@ export function light(
     ],
   };
 }
-export const plugOn = (on: boolean): DeviceInfo => ({
+export const plugOn = (on: boolean | null): DeviceInfo => ({
   ...light("plug", "Kettle", "office", on),
   type: "switch",
   capabilities: [
@@ -82,8 +82,8 @@ export const plugOn = (on: boolean): DeviceInfo => ({
       id: "power",
       kind: "switch",
       features: {},
-      state: { on },
-      observed: { on },
+      state: on === null ? null : { on },
+      observed: on === null ? null : { on },
       desired: null,
       sync: "synced",
       setBy: null,

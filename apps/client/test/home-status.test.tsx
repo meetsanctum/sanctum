@@ -188,18 +188,41 @@ describe("the home's status", () => {
     );
   });
 
-  it("shows an unread light in the sidebar until it reports that it is off", async () => {
-    devices = [light("hall-light", "Ceiling", "hall", null)];
-    await showStatus({ withSidebar: true });
-    expect(sidebarItem("Lights")?.getAttribute("aria-label")).toBe(
-      "Lights, Unknown",
-    );
+  it.each([
+    {
+      category: "Lights",
+      unread: light("hall-light", "Ceiling", "hall", null),
+      off: hallLight,
+      homeStatus: "All off",
+    },
+    {
+      category: "Switches",
+      unread: plugOn(null),
+      off: plugOn(false),
+      homeStatus: "Off",
+    },
+  ])(
+    "reports unread power for $category in the sidebar",
+    async ({ category, unread, off, homeStatus }) => {
+      devices = [unread];
+      await showStatus({ withSidebar: true });
+      expect(sidebarItem(category)?.getAttribute("aria-label")).toBe(
+        `${category}, Unknown`,
+      );
+      expect(shown(tiles()[0]!)).toBe(`${category}${homeStatus}`);
 
-    devices = [hallLight];
-    await showStatus({ withSidebar: true });
-    expect(sidebarItem("Lights")?.textContent).toBe("Lights");
-    expect(sidebarItem("Lights")?.getAttribute("aria-label")).toBeNull();
-  });
+      devices = [unread, { ...off, id: "other" }];
+      await showStatus({ withSidebar: true });
+      expect(sidebarItem(category)?.getAttribute("aria-label")).toBe(
+        `${category}, 1 unknown`,
+      );
+
+      devices = [off];
+      await showStatus({ withSidebar: true });
+      expect(sidebarItem(category)?.textContent).toBe(category);
+      expect(sidebarItem(category)?.getAttribute("aria-label")).toBeNull();
+    },
+  );
 
   it("redraws the Environment status and skips unchanged Lights contents", async () => {
     const thermometer = sensor("desk", "office", 21.5, 48);

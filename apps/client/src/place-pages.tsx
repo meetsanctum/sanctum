@@ -378,8 +378,7 @@ function categoryStatus(
     case "lights": {
       const { on, offline, value } = lightsStatus(own);
       if (on > 0 || offline > 0) return said(value);
-      if (own.some((tile) => tile.powerUnknown)) return said("Unknown");
-      return atRest?.(value);
+      return unknownPowerStatus(own) ?? atRest?.(value);
     }
     case "environment": {
       const [reading] = readingsOf(
@@ -409,7 +408,8 @@ function categoryStatus(
     case "switches": {
       const on = own.filter((tile) => tile.on).length;
       if (on > 0) return said(`${on} on`);
-      return where === "home" ? said("Off") : offlineStatus(own);
+      if (where === "home") return said("Off");
+      return offlineStatus(own) ?? unknownPowerStatus(own);
     }
     case "media": {
       const playing = own.filter((tile) => tile.media?.playing).length;
@@ -419,6 +419,13 @@ function categoryStatus(
     case "buttons":
       return undefined;
   }
+}
+
+function unknownPowerStatus(tiles: readonly DeviceTile[]) {
+  const unknown = tiles.filter((tile) => tile.powerUnknown).length;
+  if (unknown === 0) return undefined;
+  const value = unknown === tiles.length ? "Unknown" : `${unknown} unknown`;
+  return { value, spoken: value };
 }
 
 // What the sidebar says of switches or players none of which is on or
