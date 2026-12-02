@@ -3,6 +3,7 @@ import {
   type AiToolAnswer,
   replyTextMaxLength,
   requestReplySchema,
+  requestTextMaxLength,
 } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
@@ -616,9 +617,10 @@ describe("the Assistant's requests", () => {
     expect(
       (await ask("what's the weather tomorrow", { from: "client" })).replies,
     ).toEqual([{ text: "I can't help with that yet." }]);
-    // Words too long to say back.
-    expect((await ask("la ".repeat(1_990))).replies).toEqual([
-      { text: "I can't help with that yet." },
+    // The longest request still fits in a reply.
+    const longest = "a".repeat(requestTextMaxLength);
+    expect((await ask(longest)).replies).toEqual([
+      { text: `I heard “${longest}”, but I can't help with that yet.` },
     ]);
   });
 

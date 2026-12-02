@@ -411,9 +411,8 @@ async function putBack(
 // person knows whether it heard them right; typed words are on the screen.
 function cantHelp(request: AssistantRequestCall, words: Replies) {
   if (request.from.kind !== "speaker") return words.cantHelpYet;
-  const heard = request.text.trim().replace(/[.!?…]+$/u, "");
-  const text = words.heardButCantHelp(heard);
-  return text.length <= replyTextMaxLength ? text : words.cantHelpYet;
+  // A request's text is short enough that the reply always fits.
+  return words.heardButCantHelp(request.text.trim().replace(/[.!?…]+$/u, ""));
 }
 
 /** What the Assistant answers a request, in the request's language. */
