@@ -91,26 +91,14 @@ export function defineAppUi(ui: AppUi): AppUi {
 }
 
 const AppClientContext = createContext<AppClient | null>(null);
-const PageShownContext = createContext(true);
 
 /** Where the shell puts an app's UI: everything inside reaches that app's client. */
-export function AppScope(props: {
-  client: AppClient;
-  isShown?: boolean;
-  children: ReactNode;
-}) {
+export function AppScope(props: { client: AppClient; children: ReactNode }) {
   return (
     <AppClientContext.Provider value={props.client}>
-      <PageShownContext.Provider value={props.isShown ?? true}>
-        {props.children}
-      </PageShownContext.Provider>
+      {props.children}
     </AppClientContext.Provider>
   );
-}
-
-/** Whether the shell is showing the page. Pause recurring work while it is hidden. */
-export function useIsPageShown(): boolean {
-  return useContext(PageShownContext);
 }
 
 export function useAppClient(): AppClient {

@@ -75,8 +75,7 @@ export type FromFrame =
   | { type: "openHousehold" }
   | { type: "openDevice"; device: string }
   | { type: "addDevices"; returnParams?: PageParams }
-  // The first page is generation zero; each show advances it.
-  | { type: "ready"; generation?: number }
+  | { type: "ready" }
   // Its files didn't load, or it stopped working once drawn.
   | { type: "failed"; reason: "files" | "stopped"; message: string }
   // How tall the page is drawn, for a device page's frame to fit it.
@@ -109,7 +108,6 @@ export type ToFrame =
   | { type: "device"; device: DeviceInfo }
   | { type: "context"; context: FrameContext }
   | { type: "show"; page: string; params: PageParams }
-  | { type: "visibility"; isShown: boolean }
   | { type: "answer"; id: number; ok: true; value: unknown }
   | {
       type: "answer";

@@ -36,7 +36,6 @@ const main = (id: string): ShownAppPage => ({
   app: id,
   page: "main",
   params: {},
-  routeDepth: 1,
 });
 
 /** Shows each page in turn, as each one finishes opening. */
@@ -61,7 +60,6 @@ describe("kept app pages", () => {
       {
         app: example,
         instance: 0,
-        routeDepth: 1,
         build: "1.0.0:",
         page: "main",
         params: {},
@@ -85,7 +83,6 @@ describe("kept app pages", () => {
       app: example,
       page: "day",
       params: { date: "today" },
-      routeDepth: 2,
     };
     expect(keptAfter(away, day, installed, 5)).toEqual([
       expect.objectContaining({ ...day, offSince: undefined }),
@@ -147,7 +144,11 @@ describe("kept app pages", () => {
     const updated = [app(example, { version: "1.1.0" })];
     const now = keptAfter(shown, main(example), updated, 1);
     expect(now[0]?.build).toBe("1.1.0:");
-    expect(keptAfter(now, undefined, updated, 2)).toEqual([]);
+    // Its frame opens again and says when it's ready: left before, it goes.
+    const opening = withReady(now, example, false);
+    expect(keptAfter(opening, undefined, updated, 2)).toEqual([]);
+    const opened = withReady(opening, example, true);
+    expect(keptAfter(opened, undefined, updated, 2)).toHaveLength(1);
   });
 
   it("changes nothing where nothing changed", () => {

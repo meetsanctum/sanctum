@@ -152,7 +152,6 @@ const main = (app: string): ShownAppPage => ({
   app,
   page: "main",
   params: {},
-  routeDepth: 1,
 });
 
 async function show(shown: ShownAppPage | undefined, hostUrl = "https://a") {
@@ -197,7 +196,7 @@ async function open(app: string, title: string) {
   const frame = frameOf(app);
   const end = hello(frame);
   end.port.postMessage({ type: "bar", title, actions: [], revision: 1 });
-  end.port.postMessage({ type: "ready", generation: 0 });
+  end.port.postMessage({ type: "ready" });
   await vi.waitFor(() => expect(isHidden(frame)).toBe(false));
   await vi.waitFor(() =>
     expect(frame.classList.contains("opacity-0")).toBe(false),
@@ -234,7 +233,6 @@ describe("kept app pages", () => {
       app: example,
       page: "day",
       params: { date: "today" },
-      routeDepth: 2,
     });
     expect(frameOf(example)).toBe(weather.frame);
     await vi.waitFor(() =>
@@ -244,6 +242,12 @@ describe("kept app pages", () => {
         params: { date: "today" },
       }),
     );
+    // Left again from that page, it's kept still.
+    await show(undefined);
+    await settle();
+    expect(frameOf(example)).toBe(weather.frame);
+    await show(main(example));
+    expect(frameOf(example)).toBe(weather.frame);
   });
 
   it("is quiet while hidden, and reads afresh when back", async () => {
@@ -257,12 +261,7 @@ describe("kept app pages", () => {
       ).toHaveLength(1),
     );
     await show(undefined);
-    await vi.waitFor(() =>
-      expect(weather.said).toContainEqual({
-        type: "visibility",
-        isShown: false,
-      }),
-    );
+    await settle();
     live.refresh();
     await settle();
     expect(weather.said.filter((each) => each.type === "refresh")).toHaveLength(
@@ -288,12 +287,7 @@ describe("kept app pages", () => {
     expect(ask).not.toHaveBeenCalled();
     // Back: told to read afresh, and live again.
     await show(main(example));
-    await vi.waitFor(() =>
-      expect(weather.said).toContainEqual({
-        type: "visibility",
-        isShown: true,
-      }),
-    );
+    await settle();
     await vi.waitFor(() =>
       expect(
         weather.said.filter((each) => each.type === "refresh"),
@@ -362,25 +356,6 @@ describe("kept app pages", () => {
   it("drops a frame left before it finished opening", async () => {
     await show(main(example));
     expect(frames()).toHaveLength(1);
-    await show(undefined);
-    expect(frames()).toEqual([]);
-  });
-
-  it("drops a frame when only its previous page finished opening", async () => {
-    const { frame, port, said } = await open(example, "Forecast");
-    await show({ ...main(example), page: "day", routeDepth: 2 });
-    await vi.waitFor(() =>
-      expect(said).toContainEqual({ type: "show", page: "day", params: {} }),
-    );
-    expect(frameOf(example)).toBe(frame);
-    port.postMessage({ type: "ready", generation: 0 });
-    port.postMessage({ type: "request", id: 1, op: "entities" });
-    await vi.waitFor(() =>
-      expect(said).toContainEqual(
-        expect.objectContaining({ type: "answer", id: 1 }),
-      ),
-    );
-
     await show(undefined);
     expect(frames()).toEqual([]);
   });

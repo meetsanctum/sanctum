@@ -25,12 +25,7 @@ export type KeptPage = {
   isReady: boolean;
 } & ShownAppPage;
 
-export type ShownAppPage = {
-  app: string;
-  page: string;
-  params: PageParams;
-  routeDepth: number;
-};
+export type ShownAppPage = { app: string; page: string; params: PageParams };
 
 export const buildOf = (app: AppInfo) => `${app.version}:${app.build ?? ""}`;
 
@@ -54,21 +49,15 @@ export function keptAfter(
       continue;
     }
     if (each.app === shown?.app) {
-      // On screen, it opens again by itself when its app updates.
+      // On screen, it opens again by itself when its app updates, and
+      // says so (withReady).
       const build = app ? buildOf(app) : each.build;
-      const opensAgain =
-        pageKey(each) !== pageKey(shown) || each.build !== build;
-      const differs = opensAgain || each.offSince !== undefined;
+      const differs =
+        pageKey(each) !== pageKey(shown) ||
+        each.build !== build ||
+        each.offSince !== undefined;
       next.push(
-        differs
-          ? {
-              ...each,
-              ...shown,
-              build,
-              offSince: undefined,
-              isReady: !opensAgain && each.isReady,
-            }
-          : each,
+        differs ? { ...each, ...shown, build, offSince: undefined } : each,
       );
       changed ||= differs;
       continue;
@@ -132,5 +121,5 @@ export function withReady(
 }
 
 /** What tells a frame which page to show: it changes only with the page. */
-export const pageKey = (page: ShownAppPage) =>
-  JSON.stringify([page.routeDepth, page.page, page.params]);
+export const pageKey = (page: { page: string; params: PageParams }) =>
+  JSON.stringify([page.page, page.params]);

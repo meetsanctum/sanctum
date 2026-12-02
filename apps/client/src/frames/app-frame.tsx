@@ -115,9 +115,8 @@ export function AppFrame(props: {
       }
     },
   });
-  const { phase, failed, isPageReady } = shown;
-  const shownBefore = useRef(props.shown);
-  const isReady = isPageReady && shownBefore.current === props.shown;
+  const { phase, failed } = shown;
+  const isReady = phase === "ready" && !failed;
   useEffect(() => {
     latest.current.onReady?.(isReady);
   }, [isReady]);
@@ -126,7 +125,8 @@ export function AppFrame(props: {
   const { id, version, build } = app.info;
   useEffect(() => setBar(undefined), [shown.frameKey, id, version, build]);
 
-  useLayoutEffect(() => {
+  const shownBefore = useRef(props.shown);
+  useEffect(() => {
     if (shownBefore.current === props.shown) return;
     shownBefore.current = props.shown;
     const { page, params } = latest.current;

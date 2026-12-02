@@ -166,20 +166,18 @@ afterEach(() => {
   container.remove();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
-  vi.useRealTimers();
 });
 
 async function show(
   client: AppClient,
   openSettings = () => undefined,
   hourCycle: HourCycle = "24h",
-  isShown = true,
 ) {
   const Page = ui.pages.main!;
   await act(async () => {
     root.render(
       <HomeTimeZoneProvider timeZone="Europe/Zurich" hourCycle={hourCycle}>
-        <AppScope client={client} isShown={isShown}>
+        <AppScope client={client}>
           <Page
             params={{}}
             open={() => undefined}
@@ -200,23 +198,6 @@ const rows = () =>
   [...container.querySelectorAll("li")].map((each) => each.textContent);
 
 describe("natural light's page", () => {
-  it("pauses preview polling off screen and reads a fresh curve when shown", async () => {
-    vi.useFakeTimers();
-    const { client, call } = fakeClient({
-      devices: [],
-      entities: [],
-      preview: today,
-    });
-    await show(client);
-    await show(client, undefined, undefined, false);
-    call.mockClear();
-    await act(async () => vi.advanceTimersByTimeAsync(120_000));
-    expect(call).not.toHaveBeenCalled();
-
-    await show(client);
-    expect(call).toHaveBeenCalledExactlyOnceWith("naturalLight.preview", {});
-  });
-
   it("keeps the refreshed status when an older read finishes later", async () => {
     const { client, refresh } = fakeClient({
       devices: [device("office", "Office light")],

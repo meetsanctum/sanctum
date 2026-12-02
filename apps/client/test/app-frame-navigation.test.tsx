@@ -198,7 +198,7 @@ it("opens Household from Setup and returns to Setup", async () => {
   await waitFor(() =>
     expect(said).toContainEqual({ type: "show", page: "setup", params: {} }),
   );
-  await send(port, { type: "ready", generation: 1 });
+  await send(port, { type: "ready" });
   await send(port, { type: "bar", title: "Setup", actions: [], revision: 1 });
   await waitFor(() => {
     expect(pageTitle()).toBe("Setup");
@@ -222,18 +222,6 @@ it("opens Household from Setup and returns to Setup", async () => {
   expect(said.filter(({ type }) => type === "show")).toHaveLength(1);
 });
 
-it("shows a fresh page on each push of an identical app route", async () => {
-  const { iframe, port, said } = await connect();
-  const open = { type: "open", page: "setup", params: {} } as const;
-  const shows = () => said.filter(({ type }) => type === "show");
-  await send(port, open);
-  await waitFor(() => expect(shows()).toHaveLength(1));
-
-  await send(port, open);
-  await waitFor(() => expect(shows()).toHaveLength(2));
-  expect(container.querySelector("iframe[src]")).toBe(iframe);
-});
-
 it("discards a speaker lookup from a page that has been left", async () => {
   const pending = deferred<DeviceInfo[]>();
   lookup = pending.promise;
@@ -253,7 +241,7 @@ it("ignores device navigation from a previous visit to the same page", async () 
   const pending = deferred<DeviceInfo[]>();
   lookup = pending.promise;
   const { iframe, port, said } = await connect();
-  await send(port, { type: "ready", generation: 0 });
+  await send(port, { type: "ready" });
   await send(port, { type: "bar", title: app.name, actions: [], revision: 1 });
   await waitFor(() =>
     expect(iframe.classList.contains("opacity-0")).toBe(false),

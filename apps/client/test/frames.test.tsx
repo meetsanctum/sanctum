@@ -7,7 +7,6 @@ import {
   startFrame,
   useAppClient,
   useHomeClock,
-  useIsPageShown,
   useLanguage,
   useReducedEffects,
   useReducedMotion,
@@ -74,28 +73,6 @@ function Main(props: PageProps) {
 const ui: AppUi = { id: info.id, version: info.version, pages: { main: Main } };
 
 describe("a page in its frame", () => {
-  it("sees visibility change without starting a new page", async () => {
-    function Page() {
-      const isShown = useIsPageShown();
-      const [count, setCount] = useState(0);
-      return (
-        <button onClick={() => setCount(count + 1)}>
-          {isShown ? "Shown" : "Hidden"} {count}
-        </button>
-      );
-    }
-    const { bridge } = framed(async () => ({
-      default: { ...ui, pages: { main: Page } },
-    }));
-    const button = () => document.querySelector("button")!;
-    await vi.waitFor(() => expect(button()?.textContent).toBe("Shown 0"));
-    button().click();
-    bridge.setShown(false);
-    await vi.waitFor(() => expect(button().textContent).toBe("Hidden 1"));
-    bridge.setShown(true);
-    await vi.waitFor(() => expect(button().textContent).toBe("Shown 1"));
-  });
-
   it("is drawn with what the shell's client for its app answers", async () => {
     const { events } = framed(async () => ({ default: ui }));
     await vi.waitFor(() =>

@@ -25,7 +25,7 @@ import {
 
 /** What the frame tells the shell, once checked. */
 export type FrameEvent =
-  | { type: "ready"; isCurrentPage?: false }
+  | { type: "ready" }
   | { type: "failed"; reason: "files" | "stopped" }
   | {
       type: "bar";
@@ -94,8 +94,6 @@ export function openBridge(options: {
   // Whether the page wants live updates, which it gets only while shown.
   let wantsLive = false;
   let isHidden = false;
-  // The runtime counts show messages from setup, and a ready names that page.
-  let generation = 0;
   // The page's captures by its number for each: stopped ones stay until
   // their release succeeds, so a failed one can be tried again.
   const captures = new Map<number, Capture>();
@@ -104,7 +102,6 @@ export function openBridge(options: {
   let isClosed = false;
 
   const send = (message: ToFrame) => {
-    if (port && message.type === "show") generation++;
     port?.postMessage(message);
   };
 
@@ -124,7 +121,6 @@ export function openBridge(options: {
     // message goes to that window alone.
     from.postMessage(answer, "*", [channel.port2]);
     send(setup());
-    if (isHidden) send({ type: "visibility", isShown: false });
   };
   host.addEventListener("message", hello);
 
@@ -156,21 +152,8 @@ export function openBridge(options: {
       case "back":
       case "openSettings":
       case "openHousehold":
+      case "ready":
         return on({ type: message.type });
-      case "ready": {
-        const painted = message.generation;
-        if (
-          painted === generation ||
-          (generation === 0 && painted === undefined)
-        ) {
-          on({ type: "ready" });
-        } else if (painted === undefined) {
-          // An older kit can finish opening the frame, but cannot tell
-          // which page painted after a show.
-          on({ type: "ready", isCurrentPage: false });
-        }
-        return;
-      }
       case "addDevices":
         if (message.returnParams === undefined)
           return on({ type: "addDevices" });
@@ -369,7 +352,6 @@ export function openBridge(options: {
     setShown(isShown) {
       if (isClosed || isHidden === !isShown) return;
       isHidden = !isShown;
-      send({ type: "visibility", isShown });
       if (isHidden) {
         // What the page held back reaches workflows again.
         for (const [id, capture] of captures) {

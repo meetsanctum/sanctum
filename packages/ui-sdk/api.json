@@ -1,5 +1,5 @@
 {
-  "version": "0.1.60",
+  "version": "0.1.59",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -118,7 +118,6 @@
       "useAppClient",
       "useAppSettings",
       "useHomeClock",
-      "useIsPageShown",
       "useLanguage",
       "usePhone",
       "useReducedEffects",
@@ -2361,10 +2360,8 @@
       "export declare function defineAppUi(ui: AppUi): AppUi;",
       "export declare function AppScope(props: {",
       "    client: AppClient;",
-      "    isShown?: boolean;",
       "    children: ReactNode;",
       "}): import(\"react\").JSX.Element;",
-      "export declare function useIsPageShown(): boolean;",
       "export declare function useAppClient(): AppClient;"
     ],
     "charts/axis.d.ts": [
@@ -2838,7 +2835,6 @@
       "    returnParams?: PageParams;",
       "} | {",
       "    type: \"ready\";",
-      "    generation?: number;",
       "} | {",
       "    type: \"failed\";",
       "    reason: \"files\" | \"stopped\";",
@@ -2876,9 +2872,6 @@
       "    type: \"show\";",
       "    page: string;",
       "    params: PageParams;",
-      "} | {",
-      "    type: \"visibility\";",
-      "    isShown: boolean;",
       "} | {",
       "    type: \"answer\";",
       "    id: number;",
