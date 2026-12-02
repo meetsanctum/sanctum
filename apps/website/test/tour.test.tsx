@@ -51,12 +51,7 @@ beforeEach(async () => {
   document.body.append(container);
   root = createRoot(container);
   await act(async () =>
-    root.render(
-      <>
-        <Tour label="App screenshots" stops={stops} />
-        <style>{".tour-slide { margin-right: 0; }"}</style>
-      </>,
-    ),
+    root.render(<Tour label="App screenshots" stops={stops} />),
   );
 
   // jsdom exposes the dialog element but lacks its native open and close.
