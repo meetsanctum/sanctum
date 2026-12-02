@@ -184,7 +184,7 @@ describe("the Assistant's page", () => {
     expect(container.querySelector('[role="progressbar"]')).toBeNull();
     expect(text()).toContain("“Turn on the Office lights”");
     expect(text()).toContain(
-      "When it hears speech it doesn't recognize, it says “I didn't understand that.”",
+      "For anything else, it repeats what it heard and says it can't help with that yet.",
     );
   });
 
