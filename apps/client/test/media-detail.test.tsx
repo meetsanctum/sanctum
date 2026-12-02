@@ -151,6 +151,22 @@ describe("Playing", () => {
     );
   });
 
+  it("centres what plays when stacked, and starts it with the bar side by side", async () => {
+    await render(
+      MediaPlaying,
+      mediaPlayer("box", "Living Room TV", "office", {
+        on: true,
+        activity: "paused",
+        media: show,
+      }),
+    );
+    const heading = [...container.querySelectorAll("p")].find(
+      (each) => each.textContent === show.title,
+    )!.parentElement!;
+    expect(heading.classList).toContain("text-center");
+    expect(heading.classList).toContain("@min-[880px]:landscape:text-start");
+  });
+
   it("shows what plays, where it is, and pauses it", async () => {
     await render(
       MediaPlaying,
