@@ -15,6 +15,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -116,27 +117,21 @@ const missingArtwork =
   "radial-gradient(55% 60% at 36% 38%, rgb(226 84 112 / 80%) 0%, transparent 70%), radial-gradient(45% 50% at 86% 90%, rgb(242 166 92 / 90%) 0%, transparent 72%), linear-gradient(150deg, #7c2438 0%, #882a44 55%, #6f2136 100%)";
 export const missingArtworkTint = "oklch(0.42 0.12 12)";
 
-// The picture of what plays, in its own shape, as wide as its column and
-// no taller than the room Playing leaves it (`--artwork-room`). The
-// placeholder is warm if artwork is missing and grey while it loads or
-// nothing plays. A song's placeholder is square, a film's or a show's as
-// wide as a screen.
+// The picture of what plays, in its own shape (`--artwork-shape`, which
+// Playing sets), as wide as its column and no taller than the room Playing
+// leaves it (`--artwork-room`). The placeholder is warm if artwork is
+// missing and grey while it loads or nothing plays.
 function Artwork(props: {
-  square: boolean;
+  shape: number;
   nothing: boolean;
   isMissing: boolean;
   url: string | null;
+  onShape: (url: string, ratio: number) => void;
   onError: (url: string) => void;
 }) {
-  const [ratio, setRatio] = useState<number | null>(null);
   const picture = props.nothing ? null : props.url;
-  // The player's own picture by its own shape.
-  const shape = (picture && ratio) || (props.square ? 1 : 16 / 9);
   const frame = {
-    style: {
-      aspectRatio: shape,
-      "--artwork-shape": shape,
-    } as CSSProperties,
+    style: { aspectRatio: props.shape } as CSSProperties,
     className:
       "w-[min(100%,calc(var(--artwork-room)*var(--artwork-shape)))] rounded-xl",
   };
@@ -149,7 +144,7 @@ function Artwork(props: {
         onLoad={(event) => {
           const { naturalWidth, naturalHeight } = event.currentTarget;
           if (naturalWidth > 0 && naturalHeight > 0) {
-            setRatio(naturalWidth / naturalHeight);
+            props.onShape(picture, naturalWidth / naturalHeight);
           }
         }}
         style={frame.style}
@@ -396,6 +391,20 @@ export function MediaPlaying(
     (state?.media?.type === undefined &&
       (props.device.type === "speaker" ||
         props.device.type === "smart-speaker"));
+  // The picture's shape: its own once it has loaded, otherwise a song's
+  // square or a film's or a show's screen. The stacked layout sizes the
+  // picture's row by it, so Playing holds it rather than the picture.
+  const [loaded, setLoaded] = useState<{ url: string; ratio: number } | null>(
+    null,
+  );
+  const picture = nothing ? null : props.artwork;
+  const shape =
+    (picture !== null && loaded?.url === picture && loaded.ratio) ||
+    (square ? 1 : 16 / 9);
+  const onShape = useCallback(
+    (url: string, ratio: number) => setLoaded({ url, ratio }),
+    [],
+  );
 
   // Space is a shortcut only while Playing is the visible page.
   const toggle = useRef<(() => void) | null>(null);
@@ -436,22 +445,31 @@ export function MediaPlaying(
   return (
     <div
       ref={page}
-      className="@container flex w-[min(86vw,1400px)] max-w-full justify-center"
+      className="@container flex w-[min(86vw,1400px)] max-w-full flex-col items-center"
     >
       {/* Side by side on a landscape screen at least 1024 px wide: the
           page spans 86% of it, up to 1400 px, the controls on 60% and the
           picture on 40%. Both columns are sized by the screen alone, so the
           bar keeps one length and one place whatever plays. Otherwise the
-          picture is on top, the column no wider than 640 px. The picture is
-          held to the scroll area's height (cqh) less the page's padding,
-          gap and controls, including a line each for title and subtitle,
-          and no smaller than 120 px, below which the page scrolls. */}
-      <div className="grid w-full max-w-160 grid-cols-1 items-center gap-5 px-1 pt-2 [--playing-stack-space:18.5rem] [--artwork-room:clamp(120px,calc(100cqh-var(--playing-stack-space)),max(180px,calc(100dvh-560px)))] @min-[480px]:[--playing-stack-space:22.25rem] @min-[880px]:landscape:max-w-none @min-[880px]:landscape:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @min-[880px]:landscape:gap-14 @min-[880px]:landscape:pt-0 @min-[880px]:landscape:[--artwork-room:max(120px,calc(100dvh-280px))]">
+          picture is on top, the column no wider than 640 px, and its row
+          takes the height the controls leave, however many lines the title
+          takes: the column is held to the scroll area's height (cqh), and
+          the picture's row gives way first, from the picture's full size
+          (at most max(180px, 100dvh − 560px)) down to 120 px, or to its
+          full size where the column's width holds it under that. Below
+          that the page scrolls, and the controls hold the page's 40 px of
+          room under them (pb-10, which -mb-10 lays over the page's own), so
+          they still end 40 px above the scroll area's edge. The column has
+          no min-height: WebKit then stops shrinking the picture's row. */}
+      <div
+        style={{ "--artwork-shape": shape } as CSSProperties}
+        className="-mb-10 grid max-h-[calc(100cqh-2.5rem)] w-full max-w-160 grid-cols-1 grid-rows-[minmax(var(--artwork-min),var(--artwork-fit))_auto] items-center gap-5 px-1 pt-2 [--artwork-fit:min(max(180px,calc(100dvh-560px)),calc((min(100cqw,40rem)-0.5rem)/var(--artwork-shape)))] [--artwork-min:min(120px,var(--artwork-fit))] @min-[880px]:landscape:mb-0 @min-[880px]:landscape:max-h-none @min-[880px]:landscape:max-w-none @min-[880px]:landscape:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @min-[880px]:landscape:grid-rows-none @min-[880px]:landscape:gap-14 @min-[880px]:landscape:pt-0"
+      >
         {/* The bar is on the picture's middle line whatever is above or
             below it: the rows above and below the bar are as tall as each
             other, and the column is as tall as the picture. What plays
             sits above the bar, 36 px from it, the buttons below. */}
-        <div className="flex min-w-0 flex-col @min-[880px]:landscape:grid @min-[880px]:landscape:grid-rows-[1fr_auto_1fr] @min-[880px]:landscape:self-stretch">
+        <div className="flex min-w-0 flex-col pb-10 @min-[880px]:landscape:pb-0 @min-[880px]:landscape:grid @min-[880px]:landscape:grid-rows-[1fr_auto_1fr] @min-[880px]:landscape:self-stretch">
           {(title || about) && (
             <div className="pb-5 @min-[480px]:pb-7 @min-[880px]:landscape:self-end @min-[880px]:landscape:pb-9">
               <Heading title={title} about={about} />
@@ -480,13 +498,17 @@ export function MediaPlaying(
             />
           </div>
         </div>
-        <div className="order-first grid place-items-center self-stretch @min-[880px]:landscape:order-none">
+        {/* Stacked, the picture fills its row's height (its own cqh);
+            side by side, the screen's height less the page's header and
+            tabs. */}
+        <div className="order-first grid place-items-center self-stretch @container-size [--artwork-room:100cqh] @min-[880px]:landscape:order-none @min-[880px]:landscape:[container-type:normal] @min-[880px]:landscape:[--artwork-room:max(120px,calc(100dvh-280px))]">
           <Artwork
             key={props.artwork}
-            square={square}
+            shape={shape}
             nothing={nothing}
             isMissing={props.isArtworkMissing}
             url={props.artwork}
+            onShape={onShape}
             onError={props.onArtworkError}
           />
         </div>
