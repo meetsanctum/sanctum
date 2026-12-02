@@ -10,6 +10,7 @@ let frames: Map<number, FrameRequestCallback>;
 let nextFrame: number;
 let fontsAskedAt: number[];
 let loadFonts: () => void;
+let startedLayout: boolean;
 
 /** Runs the animation frames asked for so far, as the next one would. */
 function paint() {
@@ -23,17 +24,25 @@ beforeEach(() => {
   frames = new Map();
   nextFrame = 0;
   fontsAskedAt = [];
+  startedLayout = false;
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
     frames.set(++nextFrame, callback);
     return nextFrame;
   });
   vi.stubGlobal("cancelAnimationFrame", (id: number) => frames.delete(id));
   const ready = new Promise<void>((resolve) => (loadFonts = resolve));
+  Object.defineProperty(document.body, "offsetHeight", {
+    configurable: true,
+    get: () => {
+      startedLayout = true;
+      return 0;
+    },
+  });
   Object.defineProperty(document, "fonts", {
     configurable: true,
     get: () => {
       fontsAskedAt.push(nextFrame);
-      return { ready };
+      return { ready: startedLayout ? ready : Promise.resolve() };
     },
   });
 });
@@ -42,21 +51,23 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   delete (document as { fonts?: unknown }).fonts;
+  delete (document.body as { offsetHeight?: unknown }).offsetHeight;
 });
 
-it("waits for a frame, the fonts, then another frame", async () => {
+it("starts font loading with layout, then allows a paint after the fonts load", async () => {
   const done = vi.fn();
   whenPainted(done);
   // The fonts are asked about only once the first frame has laid it out.
   expect(fontsAskedAt).toEqual([]);
   paint();
   expect(fontsAskedAt).toEqual([1]);
+  expect(startedLayout).toBe(true);
   await Promise.resolve();
   paint();
   expect(done).not.toHaveBeenCalled();
   loadFonts();
   await Promise.resolve();
-  await Promise.resolve();
+  paint();
   expect(done).not.toHaveBeenCalled();
   paint();
   expect(done).toHaveBeenCalledOnce();

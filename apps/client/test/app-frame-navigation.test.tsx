@@ -149,7 +149,9 @@ it("opens Add devices and restores Setup's Try it parameters on return", async (
   const { port, said } = await connect();
   await send(port, { type: "open", page: "setup", params: {} });
   await waitFor(() =>
-    expect(said).toContainEqual({ type: "show", page: "setup", params: {} }),
+    expect(said).toContainEqual(
+      expect.objectContaining({ type: "show", page: "setup", params: {} }),
+    ),
   );
   // The page says its title, which Back then names.
   await send(port, { type: "bar", title: "Setup", actions: [], revision: 1 });
@@ -196,7 +198,9 @@ it("opens Household from Setup and returns to Setup", async () => {
   const { port, said } = await connect();
   await send(port, { type: "open", page: "setup", params: {} });
   await waitFor(() =>
-    expect(said).toContainEqual({ type: "show", page: "setup", params: {} }),
+    expect(said).toContainEqual(
+      expect.objectContaining({ type: "show", page: "setup", params: {} }),
+    ),
   );
   await send(port, { type: "bar", title: "Setup", actions: [], revision: 1 });
   await waitFor(() => expect(pageTitle()).toBe("Setup"));
@@ -224,7 +228,9 @@ it("discards a speaker lookup from a page that has been left", async () => {
   await send(port, { type: "openDevice", device: "office" });
   await send(port, { type: "open", page: "setup", params: {} });
   await waitFor(() =>
-    expect(said).toContainEqual({ type: "show", page: "setup", params: {} }),
+    expect(said).toContainEqual(
+      expect.objectContaining({ type: "show", page: "setup", params: {} }),
+    ),
   );
   expect(mockCoreJson).toHaveBeenCalledWith("/api/devices", { app: app.id });
 

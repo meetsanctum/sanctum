@@ -30,7 +30,7 @@ import { forgetPageTicket, pageAddress } from "./page-ticket";
 // old instead (page-mismatch.tsx).
 
 export type FramePhase =
-  "opening" | "ready" | "late" | "files" | "stopped" | "mismatch";
+  "opening" | "painting" | "ready" | "late" | "files" | "stopped" | "mismatch";
 
 export type FrameHousehold = Pick<
   Places["home"],
@@ -112,9 +112,13 @@ export function useFrame(options: {
     setShowsLoader(false);
     const on = (event: FrameEvent) => {
       if (!isCurrent) return;
-      if (event.type === "ready") {
+      if (event.type === "mounted") {
+        setPhase((now) => (now === "opening" ? "painting" : now));
+      } else if (event.type === "ready") {
         setPhase((now) =>
-          now === "opening" || now === "late" ? "ready" : now,
+          now === "opening" || now === "painting" || now === "late"
+            ? "ready"
+            : now,
         );
       } else if (event.type === "failed") {
         setPhase(event.reason);
@@ -190,34 +194,46 @@ export function useFrame(options: {
   }, [context]);
 
   const waits = options.isAway || !looksRunning(app.info);
+  const isOpening = phase === "opening" || phase === "painting";
   useEffect(() => {
     setIsSlow(false);
-    if (phase !== "opening" || waits) return;
+    if (!isOpening || waits) return;
     const loader = setTimeout(() => setShowsLoader(true), loaderAfterMs);
     const slow = setTimeout(() => setIsSlow(true), slowAfterMs);
+    return () => {
+      clearTimeout(loader);
+      clearTimeout(slow);
+    };
+  }, [isOpening, waits, attempt, id, version, build]);
+
+  // The page can finish painting after the deadline once it has mounted.
+  useEffect(() => {
+    if (phase !== "opening" || waits) return;
     const late = setTimeout(
       () => setPhase((now) => (now === "opening" ? "late" : now)),
       answerWithinMs,
     );
-    return () => {
-      clearTimeout(loader);
-      clearTimeout(slow);
-      clearTimeout(late);
-    };
+    return () => clearTimeout(late);
   }, [phase, waits, attempt, id, version, build]);
 
   const failed =
     !waits && (phase === "late" || phase === "files" || phase === "stopped");
   return {
     phase,
+    isOpening,
     /** Why the page can't open here, when it's this client or this home that's too old. */
     mismatch: phase === "mismatch" ? mismatch : undefined,
     failed,
-    showsLoader: phase === "opening" && showsLoader && !failed,
+    showsLoader: isOpening && showsLoader,
     /** Whether it's still opening after 5 s, which the loader says. */
-    isSlow: phase === "opening" && isSlow && !failed,
+    isSlow: isOpening && isSlow,
     /** Says something to the page, once it has its port. */
-    send: (message: ToFrame) => bridge.current?.send(message),
+    send(message: ToFrame) {
+      if (message.type === "show") {
+        setPhase((now) => (now === "painting" ? "opening" : now));
+      }
+      bridge.current?.send(message);
+    },
     /** Loads the page afresh, in a new frame with a new code. */
     again() {
       setAttempt((each) => each + 1);

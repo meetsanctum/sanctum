@@ -6,6 +6,7 @@ import {
   frameBridge,
   LanguageProvider,
   type CoreBridge,
+  type FromFrame,
   type ToFrame,
 } from "@meetsanctum/ui-sdk";
 import { act, type ComponentProps } from "react";
@@ -159,6 +160,23 @@ function hello() {
   return port!;
 }
 
+async function sendFromFrame(port: MessagePort, message: FromFrame) {
+  await act(async () => {
+    const answered = new Promise<void>((resolve) => {
+      const answer = (event: MessageEvent<ToFrame>) => {
+        if (event.data.type !== "answer" || event.data.id !== 0) return;
+        port.removeEventListener("message", answer);
+        resolve();
+      };
+      port.addEventListener("message", answer);
+    });
+    port.postMessage(message);
+    // The shell answers this after handling the preceding message.
+    port.postMessage({ type: "request", id: 0, op: "unknown" });
+    await answered;
+  });
+}
+
 describe("an app's page in its frame", () => {
   it("sends the selected language on setup and when only the language changes", async () => {
     const app = info();
@@ -295,7 +313,7 @@ describe("an app's page in its frame", () => {
   it("shows the app's name, and the page's sections only after 0.4 s", async () => {
     await show();
     expect(container.querySelector("h1")?.textContent).toBe("Example");
-    expect(frame().className).toContain("opacity-0");
+    expect(frame().classList.contains("invisible")).toBe(true);
     expect(frame().getAttribute("sandbox")).toBe("allow-scripts");
     expect(frame().getAttribute("allow")).toBe("");
     await after(399);
@@ -321,8 +339,77 @@ describe("an app's page in its frame", () => {
       port.postMessage({ type: "ready" });
       await vi.waitFor(() => expect(status?.isConnected).toBe(false));
       expect(container.querySelector("[data-slot=skeleton]")).toBeNull();
-      expect(frame().classList.contains("opacity-0")).toBe(false);
+      expect(frame().classList.contains("invisible")).toBe(false);
       expect(frame().classList.contains("hidden")).toBe(false);
+    } finally {
+      port.close();
+    }
+  });
+
+  it("keeps the loader past the deadline if the page has mounted and is painting", async () => {
+    const openedAt = Date.now();
+    await show();
+    const port = hello();
+    const messages: ToFrame[] = [];
+    port.onmessage = (event: MessageEvent<ToFrame>) =>
+      messages.push(event.data);
+    try {
+      await vi.waitFor(() => expect(messages[0]?.type).toBe("setup"));
+      const setup = messages[0];
+      if (setup?.type !== "setup" || setup.pageRevision === undefined) {
+        throw new Error("Expected setup with a page revision");
+      }
+      await after(9_900 - (Date.now() - openedAt));
+      expect(container.querySelector("[role=alert]")).toBeNull();
+      await sendFromFrame(port, {
+        type: "mounted",
+        pageRevision: setup.pageRevision,
+      });
+      await after(100);
+      expect(container.querySelector("[role=alert]")).toBeNull();
+      expect(container.querySelector("[role=status]")?.textContent).toBe(
+        "Opening Example is taking longer than usual.",
+      );
+      expect(frame().classList.contains("invisible")).toBe(true);
+      await sendFromFrame(port, {
+        type: "ready",
+        pageRevision: setup.pageRevision,
+      });
+      expect(frame().classList.contains("invisible")).toBe(false);
+      expect(container.querySelector("[role=status]")).toBeNull();
+    } finally {
+      port.close();
+    }
+  });
+
+  it("waits for the new page if an earlier page reports ready while opening", async () => {
+    await show();
+    const port = hello();
+    const messages: ToFrame[] = [];
+    port.onmessage = (event: MessageEvent<ToFrame>) =>
+      messages.push(event.data);
+    try {
+      await vi.waitFor(() => expect(messages[0]?.type).toBe("setup"));
+      const setup = messages[0];
+      if (setup?.type !== "setup") throw new Error("Expected setup");
+      await show({ shown: "2" });
+      await vi.waitFor(() =>
+        expect(messages).toContainEqual(
+          expect.objectContaining({ type: "show" }),
+        ),
+      );
+      const next = messages.find((message) => message.type === "show")!;
+      expect(next.pageRevision).not.toBe(setup.pageRevision);
+      await sendFromFrame(port, {
+        type: "ready",
+        pageRevision: setup.pageRevision,
+      });
+      expect(frame().classList.contains("invisible")).toBe(true);
+      await sendFromFrame(port, {
+        type: "ready",
+        pageRevision: next.pageRevision,
+      });
+      expect(frame().classList.contains("invisible")).toBe(false);
     } finally {
       port.close();
     }

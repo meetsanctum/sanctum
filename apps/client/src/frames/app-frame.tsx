@@ -109,7 +109,7 @@ export function AppFrame(props: {
     if (shownBefore.current === props.shown) return;
     shownBefore.current = props.shown;
     const { page, params } = latest.current;
-    if (phase === "opening" || phase === "ready") {
+    if (shown.isOpening || phase === "ready") {
       // The app's name until the new page says its own title.
       setBar(undefined);
       shown.send({ type: "show", page, params });
@@ -156,7 +156,7 @@ export function AppFrame(props: {
           // Full bleed to the panel's sides and foot, as the page it holds.
           className={cn(
             "-mx-6 -mb-6 min-h-0 grow border-0",
-            failed ? "hidden" : phase !== "ready" && "opacity-0",
+            failed ? "hidden" : phase !== "ready" && "invisible",
           )}
         />
       </div>
