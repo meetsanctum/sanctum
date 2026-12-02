@@ -1,5 +1,6 @@
 import {
   deviceTypes,
+  deviceWords,
   showAsChoices,
   type DeviceInfo,
   type DeviceType,
@@ -146,8 +147,7 @@ export function problemReason(error: unknown) {
 export function showAsOf(device: Pick<DeviceInfo, "type" | "shownAs">) {
   const [own, ...others] = showAsChoices(device.type, device.shownAs);
   if (!own) return null;
-  const title = (id: DeviceType) =>
-    deviceTypes.find((type) => type.id === id)!.title;
+  const title = (id: DeviceType) => deviceWords("en", id).title;
   return {
     current: device.type,
     options: [own, ...others].map((id) => ({ id, title: title(id) })),

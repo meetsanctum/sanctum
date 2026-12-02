@@ -1,5 +1,9 @@
 import { homeClock } from "@meetsanctum/app-sdk/clock";
-import { deviceCategories, type DeviceInfo } from "@meetsanctum/app-sdk";
+import {
+  deviceCategories,
+  deviceCategoryTitle,
+  type DeviceInfo,
+} from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -157,7 +161,7 @@ describe("a contact sensor's tile", () => {
 
     expect(
       deviceCategories.map((category) => [
-        category.title,
+        deviceCategoryTitle("en", category.id),
         tilesIn(category, shown).map((tile) => tile.status),
       ]),
     ).toEqual([

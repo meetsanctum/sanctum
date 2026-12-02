@@ -77,7 +77,7 @@ export function blockedBy(
       return {
         app,
         kind: "needs",
-        lacks: off.map((id) => permissionWords(id).title),
+        lacks: off.map((id) => permissionWords("en", id).title),
       };
     }
   }
@@ -91,7 +91,7 @@ export function blockedBy(
       ...new Set(
         workflow.suspended.flatMap((each) =>
           each.code === "not_held"
-            ? [permissionWords(each.permission).title]
+            ? [permissionWords("en", each.permission).title]
             : [],
         ),
       ),
@@ -141,7 +141,7 @@ export function blockedWords(blocked: Blocked) {
         title: `It can't run while ${name} is paused`,
         detail: `${name} needs ${
           needs
-            ? `“${permissionWords(needs.id).title}”`
+            ? `“${permissionWords("en", needs.id).title}”`
             : "a permission that's off"
         }. Turn it back on in ${name} settings.`,
       };

@@ -65,7 +65,7 @@ export function aiEntry(clock: HomeClock, entry: ActivityInfo): Words | null {
       const title =
         typeof entry.detail?.title === "string"
           ? entry.detail.title
-          : permissionWords(item).title;
+          : permissionWords("en", item).title;
       return said(
         entry.detail?.on === true
           ? `Let AI agents use “${title}”`
@@ -76,7 +76,7 @@ export function aiEntry(clock: HomeClock, entry: ActivityInfo): Words | null {
     case "agents.refused": {
       const items = Array.isArray(entry.detail?.items)
         ? entry.detail.items.map(
-            (item) => `“${permissionWords(String(item)).title}”`,
+            (item) => `“${permissionWords("en", String(item)).title}”`,
           )
         : [];
       return said(

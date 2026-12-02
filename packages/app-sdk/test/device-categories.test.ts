@@ -5,21 +5,29 @@ import {
   deviceCategories,
   deviceCategoryOf,
   deviceCategoryOfType,
+  deviceCategoryTitle,
   deviceTypes,
+  languageIds,
 } from "../src/index.js";
 
 // Where a device's parts show: the list the shell's sidebar, room pages and
 // status read.
 
 describe("the device categories", () => {
-  it("have an id and a title each, neither twice", () => {
+  it("have an id each, and a title in each language, neither twice", () => {
     const ids = deviceCategories.map((category) => category.id);
-    const titles = deviceCategories.map((category) => category.title);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(new Set(titles).size).toBe(titles.length);
-    for (const title of titles) {
-      expect(title).toMatch(/^[A-Z][a-z]+( [a-z]+)*$/);
+    for (const language of languageIds) {
+      const titles = deviceCategories.map((category) =>
+        deviceCategoryTitle(language, category.id),
+      );
+      expect(new Set(titles).size, language).toBe(titles.length);
+      for (const title of titles) {
+        expect(title, language).toMatch(/^\p{Lu}\p{Ll}+( \p{Ll}+)*$/u);
+      }
     }
+    expect(deviceCategoryTitle("en", "lights")).toBe("Lights");
+    expect(deviceCategoryTitle("de", "lights")).toBe("Licht");
   });
 
   it("hold every capability kind, each in one category", () => {

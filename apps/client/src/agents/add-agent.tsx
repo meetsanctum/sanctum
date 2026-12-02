@@ -362,7 +362,10 @@ function CanUseList(props: { apps: readonly AppInfo[]; canUse: AiCanUse }) {
   const group = (isOn: boolean) => {
     const areas = props.canUse.areas
       .filter((area) => area.on === isOn)
-      .map((area) => ({ id: area.id, title: permissionWords(area.id).title }));
+      .map((area) => ({
+        id: area.id,
+        title: permissionWords("en", area.id).title,
+      }));
     const apps = props.apps.flatMap((app) => {
       const { actions, information } = offersByGroup(
         offersOf(props.canUse, app.id),

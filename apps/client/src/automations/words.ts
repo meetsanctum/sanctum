@@ -2,6 +2,7 @@ import {
   capabilities,
   capabilityKinds,
   deviceCategoryOf,
+  deviceCategoryTitle,
   stateOperators,
   type CapabilityInfo,
   type PieceInfo,
@@ -518,8 +519,11 @@ export function cardOf(
 // its name, and By hand last. A motion sensor's device trigger joins the
 // core's Motion.
 const firstGroups = ["Time", "Sunrise and sunset", "Motion"];
-const deviceGroup = (kind: string) =>
-  kind === "motion" ? "Motion" : deviceCategoryOf(kind)?.title;
+const deviceGroup = (kind: string) => {
+  if (kind === "motion") return "Motion";
+  const category = deviceCategoryOf(kind);
+  return category && deviceCategoryTitle("en", category.id);
+};
 const deviceGroups = new Set(capabilityKinds.map(deviceGroup));
 const lastGroup = "By hand";
 

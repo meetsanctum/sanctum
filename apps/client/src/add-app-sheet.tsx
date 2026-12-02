@@ -65,15 +65,14 @@ export function memoryWords(app: AvailableApp) {
 
 /** What it keeps on Sanctum, its services' where they keep more. */
 export function storageWords(app: AvailableApp) {
-  const service = app.requests
+  const kept = app.requests
     .filter((request) => request.needed || request.startsOn)
     .map((request) => serviceOf(request.id))
-    .find(
-      (name) => name !== undefined && Object.hasOwn(serviceStorageWords, name),
-    );
-  return service
-    ? serviceStorageWords[service]!
-    : `Up to ${sizeWords(app.data * mebibyte)}`;
+    .map((name) =>
+      name === undefined ? null : serviceStorageWords("en", name),
+    )
+    .find((words) => words !== null);
+  return kept ?? `Up to ${sizeWords(app.data * mebibyte)}`;
 }
 
 const serviceOf = (permission: string) =>
@@ -249,7 +248,7 @@ export function Asks(props: {
 }) {
   const seen = new Set<string>();
   const rows = props.requests
-    .map(({ id, reason }) => ({ id, reason, words: permissionWords(id) }))
+    .map(({ id, reason }) => ({ id, reason, words: permissionWords("en", id) }))
     .filter(({ words, reason }) => {
       if (!props.compact) return true;
       const key = JSON.stringify([words.title, words.detail, reason]);

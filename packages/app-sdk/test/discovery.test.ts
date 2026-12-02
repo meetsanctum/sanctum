@@ -48,7 +48,7 @@ describe("looking for devices on the network", () => {
         "devices.register",
       ]),
     ).toEqual(["_example._tcp", "_other._udp"]);
-    expect(permissionWords("discover:mdns:_example._tcp")).toEqual({
+    expect(permissionWords("en", "discover:mdns:_example._tcp")).toEqual({
       title: "Find devices on your network",
       detail: null,
       icon: "radar",

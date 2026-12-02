@@ -1,6 +1,7 @@
 import {
   deviceCategories,
   deviceCategoryOf,
+  deviceCategoryTitle,
   deviceTypes,
   maintenanceOf,
   sensorMeasures,
@@ -727,7 +728,7 @@ export function sectionsOfRoom(
     ...deviceCategories
       .map((category) => ({
         id: category.id,
-        title: category.title,
+        title: deviceCategoryTitle("en", category.id),
         tiles: of(category.id),
       }))
       .filter(
