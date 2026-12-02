@@ -26,6 +26,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: node .github/check-action-pins.mjs
       # Turbo's cache from this branch's last run, or else main's: packages
       # that did not change replay their builds and tests from it.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
