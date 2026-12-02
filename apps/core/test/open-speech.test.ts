@@ -256,6 +256,24 @@ describe("createOpenSpeech", () => {
     openSpeech.stop();
   });
 
+  it("releases quietly when the manager does not know Parakeet", async () => {
+    const { openSpeech, manager, logs } = setup();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    manager.releaseServiceForCore.mockRejectedValueOnce(
+      new ManagerRefusal("No service parakeet for the core", 404),
+    );
+
+    openSpeech.follow({ wanted: false, hears: false });
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(manager.releaseServiceForCore).toHaveBeenCalledExactlyOnceWith(
+      openSpeechService,
+      { signal: expect.any(AbortSignal) },
+    );
+    expect(logs).toEqual([]);
+    openSpeech.stop();
+  });
+
   it("retries if the manager has yet to upgrade and cancels when released", async () => {
     const { openSpeech, manager } = setup();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

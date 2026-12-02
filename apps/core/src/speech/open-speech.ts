@@ -109,6 +109,7 @@ export function createOpenSpeech(options: {
         if (!change.signal.aborted) {
           const status = error instanceof ManagerRefusal ? error.status : 0;
           // The core can start before its manager has been upgraded.
+          if (!want && status === 404) return;
           const willRetry = want && (status === 409 || status === 404);
           if (!willRetry || retryStatus !== status) {
             log(
