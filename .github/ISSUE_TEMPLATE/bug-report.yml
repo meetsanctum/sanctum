@@ -27,8 +27,8 @@ body:
     attributes:
       label: Sanctum's version
       description: >-
-        It's in Settings → System, under Updates. Leave this blank if you
-        can't open Settings.
+        It's in Settings → System, under Updates. If the installer stopped,
+        leave it blank.
   - type: dropdown
     id: where
     attributes:
@@ -52,12 +52,11 @@ body:
     attributes:
       label: Logs
       description: >-
-        Issues are public. Paste only the lines that show the problem.
-        Remove passwords, tokens, device names, hardware addresses and other
-        private details before posting.
-        To see recent logs, run `sudo docker logs --since 1h sanctum-core`.
-        If the installer times out waiting for Sanctum to start, run
-        `sudo docker logs --since 1h sanctum-manager` instead.
+        To see what Sanctum was doing, run
+        `sudo docker logs --since 1h sanctum-core` on the machine, or
+        `sudo docker logs sanctum-manager` if the installer stopped. Issues
+        are public, so paste only the lines that show the problem. Leave out
+        passwords, names and anything else private.
       render: shell
   - type: textarea
     id: screenshots

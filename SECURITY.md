@@ -2,8 +2,8 @@
 
 To keep a security problem private until it's fixed, don't open an issue.
 [Report it privately](https://github.com/meetsanctum/sanctum/security/advisories/new)
-on GitHub instead. The report stays private until it's published. People
-with access include the maintainers and any collaborators invited to help.
+on GitHub instead. Only Sanctum's maintainers see the report, and anyone
+they ask to help fix it.
 
 Say what you found and how to make it happen again. Add Sanctum's version,
 which is in Settings → System, under Updates.
