@@ -1,4 +1,4 @@
-import type { LucideIcon } from "@meetsanctum/ui-sdk";
+import { Button, type LucideIcon } from "@meetsanctum/ui-sdk";
 import { memo } from "react";
 
 import { sameData } from "./same-data";
@@ -15,6 +15,8 @@ import { sameData } from "./same-data";
 /**
  * A status tile's outer frame, shared by whole and segmented tiles. It
  * grows with its words and has room for at least two cells or half a phone's line.
+ * A tile that opens something is a `Button` in the status variant and size,
+ * which has this look.
  */
 export const statusTileFrame =
   "min-w-[calc(var(--cell)*2+var(--cell-gap))] max-sm:min-w-[calc(50%-var(--cell-gap)/2)] flex h-(--cell) w-max shrink-0 rounded-lg frosted";
@@ -87,11 +89,12 @@ export type StatusTile = {
 
 export function StatusTileButton({ tile }: { tile: StatusTile }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="status"
+      size="status"
       aria-label={tile.label}
       onClick={tile.open}
-      className={`${statusTile} outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50`}
     >
       <StatusTileWords
         icon={tile.icon}
@@ -99,6 +102,6 @@ export function StatusTileButton({ tile }: { tile: StatusTile }) {
         title={tile.title}
         value={tile.value}
       />
-    </button>
+    </Button>
   );
 }
