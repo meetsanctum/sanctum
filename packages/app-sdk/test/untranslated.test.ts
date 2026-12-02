@@ -5,31 +5,41 @@ import { en as deviceEn } from "../src/device-words.en.js";
 import { de as permissionDe } from "../src/permission-words.de.js";
 import { en as permissionEn } from "../src/permission-words.en.js";
 
-// German words left the same as English's are words someone forgot to
-// translate, which the types can't see: a German table only has to have
-// every entry. The few that read the same in both are listed here.
+// The types require entries in both languages. This checks that German
+// entries contain words and that only the listed words match English.
 
 const sameInBoth = new Set(["Sensor"]);
 
 /**
- * The paths of a German table's entries that read as English's do, case
- * aside: each string, and what each function writes for sample values.
+ * Empty German entries and ones that match English, ignoring case. Checks
+ * each string and what each function writes for sample values.
  */
-function sameAsEnglish(en: unknown, de: unknown, path = ""): string[] {
-  if (typeof en === "string" && typeof de === "string") {
-    return en.toLowerCase() === de.toLowerCase() && !sameInBoth.has(de)
+function translationProblems(en: unknown, de: unknown, path = ""): string[] {
+  if (typeof de === "string") {
+    if (!de.trim()) return [`${path}: blank`];
+    return typeof en === "string" &&
+      en.toLowerCase() === de.toLowerCase() &&
+      !sameInBoth.has(de)
       ? [`${path}: “${de}”`]
       : [];
   }
-  if (typeof en === "function" && typeof de === "function") {
-    const samples = Array.from({ length: en.length }, (_, at) => 7 + at);
-    return sameAsEnglish(en(...samples), de(...samples), `${path}()`);
+  if (typeof de === "function") {
+    const source = typeof en === "function" ? en : undefined;
+    const samples = Array.from(
+      { length: (source ?? de).length },
+      (_, at) => 7 + at,
+    );
+    return translationProblems(
+      source?.(...samples),
+      de(...samples),
+      `${path}()`,
+    );
   }
-  if (typeof en === "object" && en !== null) {
-    return Object.entries(en).flatMap(([key, entry]) =>
-      sameAsEnglish(
+  if (typeof de === "object" && de !== null) {
+    return Object.entries(de).flatMap(([key, entry]) =>
+      translationProblems(
+        (en as Record<string, unknown> | null)?.[key],
         entry,
-        (de as Record<string, unknown> | null)?.[key],
         path ? `${path}.${key}` : key,
       ),
     );
@@ -39,32 +49,27 @@ function sameAsEnglish(en: unknown, de: unknown, path = ""): string[] {
 
 describe("Sanctum's shared words in German", () => {
   it("translate every permission's words", () => {
-    expect(sameAsEnglish(permissionEn, permissionDe)).toEqual([]);
+    expect(translationProblems(permissionEn, permissionDe)).toEqual([]);
   });
 
   it("translate every device type's and category's words", () => {
-    const nouns = (table: typeof deviceDe | typeof deviceEn) => ({
+    const english = {
       types: Object.fromEntries(
-        Object.entries(table.types).map(([id, { title, noun }]) => [
+        Object.entries(deviceEn.types).map(([id, { title, noun }]) => [
           id,
-          {
-            title,
-            noun: typeof noun === "object" && noun ? noun.singular : noun,
-          },
+          { title, noun: noun === null ? null : { singular: noun } },
         ]),
       ),
-      sensors: Object.fromEntries(
-        Object.entries(table.sensors).map(([id, { title }]) => [id, title]),
-      ),
-      environmentSensor: table.environmentSensor.title,
-      categories: table.categories,
-    });
-    expect(sameAsEnglish(nouns(deviceEn), nouns(deviceDe))).toEqual([]);
+      sensors: deviceEn.sensors,
+      environmentSensor: deviceEn.environmentSensor,
+      categories: deviceEn.categories,
+    };
+    expect(translationProblems(english, deviceDe)).toEqual([]);
   });
 
   it("finds an entry left in English, and lets the listed ones be", () => {
     expect(
-      sameAsEnglish(
+      translationProblems(
         {
           title: "Lights",
           reach: (host: number) => `Reach ${host}`,
@@ -77,5 +82,14 @@ describe("Sanctum's shared words in German", () => {
         },
       ),
     ).toEqual(["title: “Lights”", "reach(): “Reach 7”"]);
+  });
+
+  it("finds empty words and whitespace-only formatter results", () => {
+    expect(
+      translationProblems(
+        { title: "See your rooms", reach: (host: number) => `Reach ${host}` },
+        { title: "", reach: (_host: number) => " \t" },
+      ),
+    ).toEqual(["title: blank", "reach(): blank"]);
   });
 });

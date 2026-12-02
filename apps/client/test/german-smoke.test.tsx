@@ -22,9 +22,8 @@ import {
 } from "./place-pages-fixtures";
 import { remote } from "./settings-devices-fixtures";
 
-// Every page in German once: each renders without an error, and nothing
-// on it comes out empty or as a value's leftovers. As screens get their
-// German, their pages join here.
+// With German selected, Home and the sidebar destinations render without
+// errors, blank labels or stray values such as undefined.
 
 let stop = () => {};
 beforeEach(async () => {
@@ -63,7 +62,7 @@ async function shownInGerman() {
   );
 }
 
-it("shows Home in German", async () => {
+it("renders Home with German selected", async () => {
   const watch = watchErrors();
   try {
     await shownInGerman();
@@ -74,28 +73,42 @@ it("shows Home in German", async () => {
   expect(watch.errors).toEqual([]);
 });
 
-it("shows every page the sidebar opens in German", async () => {
+it("opens each sidebar destination with German selected", async () => {
   await shownInGerman();
   // The sidebar's dashboards, categories and rooms, apps' pins aside.
   const items = () =>
     [
       ...container.querySelectorAll<HTMLButtonElement>("aside nav button"),
     ].filter((button) => !button.closest("ul[aria-label='Pinned apps']"));
-  const count = items().length;
-  expect(count).toBeGreaterThan(8);
-  for (let at = 0; at < count; at++) {
+  const titles = [
+    "Lights",
+    "Switches",
+    "Environment",
+    "Presence",
+    "Security",
+    "Media",
+    "Buttons",
+    ...places.rooms.map(({ name }) => name),
+    "No room",
+    "Home",
+  ];
+  expect(items()).toHaveLength(titles.length);
+  for (const title of titles) {
+    const item = items().find(
+      (button) =>
+        button.textContent === title ||
+        button.getAttribute("aria-label")?.startsWith(`${title}, `),
+    );
+    expect(item, title).toBeDefined();
     const watch = watchErrors();
-    let label = "";
     try {
-      const item = items()[at]!;
-      label = item.getAttribute("aria-label") ?? item.textContent ?? "";
-      await act(async () => item.click());
-      expect(pageTitle(), label).toBeTruthy();
-      expect(germanProblems(container), label).toEqual([]);
+      await act(async () => item!.click());
+      expect(pageTitle()).toBe(title);
+      expect(germanProblems(container), title).toEqual([]);
     } finally {
       watch.stop();
     }
-    expect(watch.errors, label).toEqual([]);
+    expect(watch.errors, title).toEqual([]);
   }
 });
 

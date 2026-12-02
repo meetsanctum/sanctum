@@ -207,13 +207,17 @@ export function deviceWords<L extends Language>(
   measures: readonly SensorMeasure[] = [],
 ): DeviceWords<L> {
   const table: DeviceWordsTable<L> = tables[language];
+  let words = table.types[type];
   if (type === "sensor") {
-    const uniqueMeasures = [...new Set(measures)];
-    if (uniqueMeasures.length > 1) return { ...table.environmentSensor };
-    const measure = uniqueMeasures[0];
-    if (measure !== undefined) return { ...table.sensors[measure] };
+    const [first, second] = new Set(measures);
+    if (second !== undefined) words = table.environmentSensor;
+    else if (first !== undefined) words = table.sensors[first];
   }
-  return { ...table.types[type] };
+  const { noun } = words;
+  return {
+    ...words,
+    noun: noun !== null && typeof noun === "object" ? { ...noun } : noun,
+  };
 }
 
 /** A category's name in a language: "Lights". */

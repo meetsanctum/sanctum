@@ -4,6 +4,8 @@ import type { Words } from "./words.js";
 // What each permission lets an app do, in German: a title, and a line of
 // detail where one helps.
 
+const lanDetail = "Nur mit den Geräten, die sie gefunden hat";
+
 export const de: Words<typeof en> = {
   reads: {
     light: { title: "Deine Lichter sehen" },
@@ -57,15 +59,14 @@ export const de: Words<typeof en> = {
   discover: "Geräte in deinem Netzwerk finden",
   lan: {
     title: "Mit Geräten in deinem Netzwerk kommunizieren",
-    detail: "Nur mit den Geräten, die sie gefunden hat",
+    detail: lanDetail,
     onPort: (port) =>
       `Über Port ${port} mit Geräten in deinem Netzwerk kommunizieren`,
     onPorts: (from, to) =>
       `Über die Ports ${from} bis ${to} mit Geräten in deinem Netzwerk kommunizieren`,
-    detailOnPort: (port) =>
-      `Nur mit den Geräten, die sie gefunden hat, über Port ${port}`,
+    detailOnPort: (port) => `${lanDetail}, über Port ${port}`,
     detailOnPorts: (from, to) =>
-      `Nur mit den Geräten, die sie gefunden hat, über die Ports ${from} bis ${to}`,
+      `${lanDetail}, über die Ports ${from} bis ${to}`,
   },
   services: {
     zigbee2mqtt: "Deinen Zigbee-Stick nutzen",

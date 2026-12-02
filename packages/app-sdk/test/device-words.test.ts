@@ -156,4 +156,18 @@ describe("what a device is called in German", () => {
     expect(deviceWords("de", "door").noun?.gender).toBe("feminine");
     expect(deviceWords("de", "plug").noun?.plural).toBe("Steckdosen");
   });
+
+  it.each([
+    { type: "light", measures: [] },
+    { type: "sensor", measures: ["temperature"] },
+    { type: "sensor", measures: ["temperature", "humidity"] },
+  ] as const)(
+    "returns an independent noun for $type ($measures)",
+    ({ type, measures }) => {
+      const { noun } = deviceWords("de", type, measures);
+      const next = deviceWords("de", type, measures).noun;
+      expect(next).toEqual(noun);
+      expect(next).not.toBe(noun);
+    },
+  );
 });

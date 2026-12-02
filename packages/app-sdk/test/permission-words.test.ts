@@ -61,6 +61,12 @@ describe("a permission's words", () => {
       detail: null,
       icon: "lightbulb",
     });
+    expect(permissionWords("de", "devices.read:audio")).toEqual({
+      title: "Deine smarten Lautsprecher sehen",
+      detail:
+        "Ob ihre Mikrofone stummgeschaltet sind und wann sie zuletzt ihr Aktivierungswort gehört haben",
+      icon: "mic",
+    });
     expect(permissionWords("de", "net:api.open-meteo.com").title).toBe(
       "api.open-meteo.com erreichen",
     );

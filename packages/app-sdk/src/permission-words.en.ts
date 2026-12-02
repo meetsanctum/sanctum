@@ -1,5 +1,9 @@
+import type { CapabilityKind } from "./devices.js";
+
 // What each permission lets an app do, in English: a title, and a line of
 // detail where one helps.
+
+const lanDetail = "Only the devices it found";
 
 export const en = {
   /** Seeing devices of each capability kind. */
@@ -18,7 +22,7 @@ export const en = {
       detail:
         "Whether their microphones are muted and when they last heard their wake word",
     },
-  },
+  } satisfies Record<CapabilityKind, { title: string; detail?: string }>,
   /** Controlling devices of each capability kind. */
   controls: {
     light: { title: "Control your lights" },
@@ -33,7 +37,7 @@ export const en = {
       detail:
         "See whether the microphones are muted and when they last heard their wake word",
     },
-  },
+  } satisfies Record<CapabilityKind, { title: string; detail?: string }>,
   places: "See your rooms",
   location: "Know where your home is",
   people: "See who lives here",
@@ -55,15 +59,14 @@ export const en = {
   discover: "Find devices on your network",
   lan: {
     title: "Talk to devices on your network",
-    detail: "Only the devices it found",
+    detail: lanDetail,
     // Ports are written as they are, never grouped like counts.
     onPort: (port: number) => `Talk to devices on your network on port ${port}`,
     onPorts: (from: number, to: number) =>
       `Talk to devices on your network on any port from ${from} to ${to}`,
-    detailOnPort: (port: number) =>
-      `Only the devices it found, on port ${port}`,
+    detailOnPort: (port: number) => `${lanDetail}, on port ${port}`,
     detailOnPorts: (from: number, to: number) =>
-      `Only the devices it found, on any port from ${from} to ${to}`,
+      `${lanDetail}, on any port from ${from} to ${to}`,
   },
   // The services the manager runs: those a household knows by what they
   // do, and the rest by the names their makers give them.

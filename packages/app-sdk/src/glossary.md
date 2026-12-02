@@ -10,8 +10,7 @@ calls a thing the same. Where Apple's German has a term, Sanctum uses it.
   a sentence. There is no Title Case: "Rooms and Floors" is "Räume und
   Etagen".
 - What people typed is never translated: a room called "Office" stays
-  "Office", so its light is "Office Licht". Brands keep their names:
-  Sanctum, Zigbee, ESPHome, Ollama.
+  "Office". Brands keep their names: Sanctum, Zigbee, ESPHome, Ollama.
 - A word that is the same in both languages is listed in the
   untranslated-entry test (`test/untranslated.test.ts`).
 
