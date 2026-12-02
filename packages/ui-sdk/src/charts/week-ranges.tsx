@@ -1,10 +1,12 @@
 import { memo, useMemo } from "react";
 
 import { SpokenPin } from "./cursor";
-import { ChartFoot, plotClass, Readout, useWidth } from "./frame";
+import { ChartFoot, chartText, plotClass, Readout, useWidth } from "./frame";
 import type { ChartFormat } from "./line";
 import { scaleFraction, scaleOf, type ChartScale } from "./scale";
 import { useHomeClock } from "../home-clock";
+import { useWords } from "../language";
+import { chartWords } from "./words";
 import { useWeekCursor, WeekNames, weekSlots } from "./week";
 
 // A week as a bar a day from its lowest to its highest, such as a sensor's
@@ -105,6 +107,7 @@ export type WeekRangeChartProps = {
 /** Each day of the week as a bar from its lowest to its highest. */
 export function WeekRangeChart(props: WeekRangeChartProps) {
   const clock = useHomeClock();
+  const { language, words } = useWords(chartWords);
   const { days, now, format, date = clock.dateText } = props;
   const page = props.tone === "page";
   const labelClass = page ? "text-muted-foreground" : "text-(--pewter)";
@@ -122,8 +125,10 @@ export function WeekRangeChart(props: WeekRangeChartProps) {
   }, [days, format]);
   const valueOf = (day: WeekRange) =>
     day.min === null
-      ? (props.unknown ?? "Not known")
+      ? (props.unknown ?? chartText(words.notKnown, language))
       : format.range(day.min, day.max);
+  const dateOf = (day: WeekRange) =>
+    chartText(date(day.start), props.date == null ? clock.language : undefined);
   const pointed = cursor.step === null ? undefined : days[cursor.step];
   const pinned = days.find((day) => day.start === cursor.pin);
 
@@ -132,10 +137,8 @@ export function WeekRangeChart(props: WeekRangeChartProps) {
       <div
         tabIndex={0}
         role="group"
-        aria-label={
-          props.label ??
-          `Each day's lowest and highest ${props.name.toLowerCase()}`
-        }
+        lang={props.label == null ? language : undefined}
+        aria-label={props.label ?? words.rangesEachDay(props.name)}
         className={plotClass}
         style={{ width: plot, height: barsHeight }}
         {...cursor.plot}
@@ -165,7 +168,7 @@ export function WeekRangeChart(props: WeekRangeChartProps) {
             x={Math.round(slot * (cursor.step! + 0.5))}
             width={plot}
             value={valueOf(pointed)}
-            about={date(pointed.start)}
+            about={dateOf(pointed)}
           />
         )}
       </div>
@@ -190,12 +193,20 @@ export function WeekRangeChart(props: WeekRangeChartProps) {
       />
       <SpokenPin
         pin={cursor.pin}
-        text={pinned ? `${date(pinned.start)}: ${valueOf(pinned)}` : ""}
+        text={
+          pinned ? (
+            <>
+              {dateOf(pinned)}: {valueOf(pinned)}
+            </>
+          ) : (
+            ""
+          )
+        }
       />
       <ul className="sr-only">
         {days.map((day) => (
           <li key={day.start}>
-            {date(day.start)}: {valueOf(day)}
+            {dateOf(day)}: {valueOf(day)}
           </li>
         ))}
       </ul>

@@ -190,6 +190,18 @@ describe("the home's words", () => {
     expect(dayText(late, newYork)).toBe("24 Nov");
   });
 
+  it("write days in a language, and its times as in English", () => {
+    const late = at("2026-11-24T23:30:00Z");
+    expect(weekdayText(late, zurich, "de")).toBe("Mi");
+    expect(dateText(late, zurich, "de")).toBe("Mi., 25. Nov.");
+    expect(dayText(late, zurich, "de")).toBe("25. Nov.");
+    const german = homeClock({ timeZone: zurich, language: "de" });
+    expect(german.longWeekdayText(late)).toBe("Mittwoch");
+    expect(german.withTimeZone(newYork).weekdayText(late)).toBe("Di");
+    expect(german.timeText(late)).toBe("00:30");
+    expect(german.inLanguage("en").weekdayText(late)).toBe("Wed");
+  });
+
   it("write a time to the second, a schedule's time and whole names", () => {
     const late = at("2026-11-24T23:30:12Z");
     const zurich24 = homeClock({ timeZone: zurich });
@@ -203,6 +215,14 @@ describe("the home's words", () => {
     expect(zurich24.longWeekdayText(late)).toBe("Wednesday");
     expect(newYork12.longWeekdayText(late)).toBe("Tuesday");
     expect(zurich24.longDayText(late)).toBe("25 November");
+  });
+
+  it("keeps the time zone and 12-hour time when changing language", () => {
+    const late = at("2026-11-24T23:30:00Z");
+    const clock = homeClock({ timeZone: newYork, hourCycle: "12h" });
+    const german = clock.inLanguage("de");
+    expect(german.dateText(late)).toBe("Di., 24. Nov.");
+    expect(german.timeText(late)).toBe("6:30 PM");
   });
 
   it("write Invalid Date for a time that isn't one, rather than fail", () => {

@@ -8,7 +8,7 @@ import {
   type SunTimes,
   type TemperatureUnit,
 } from "@meetsanctum/app-sdk";
-import type { HourCycle } from "@meetsanctum/app-sdk/clock";
+import { homeClock, type HourCycle } from "@meetsanctum/app-sdk/clock";
 import {
   AppScope,
   HomeTimeZoneProvider,
@@ -22,6 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { weatherCard } from "../../src/card";
 import ui from "../../src/ui/index";
+import { updatedWords } from "../../src/ui/words";
 import { forecast, hourAt, morning } from "../sample";
 
 // Weather's page: the weather now, the next 24 hours, the next ten days,
@@ -199,6 +200,21 @@ const friday = "Fri";
 const column = (hour: number) => new RegExp(`^${time(hour)}$`);
 
 describe("Weather's page", () => {
+  it("dates an older forecast in the update message's language", () => {
+    const clock = homeClock({
+      timeZone: "America/Los_Angeles",
+      hourCycle: "12h",
+      language: "de",
+    });
+    expect(
+      updatedWords(
+        clock,
+        "2026-03-24T07:00:00Z",
+        "Europe/Zurich",
+        new Date("2026-03-25T12:00:00Z"),
+      ),
+    ).toBe("Updated 24 Mar, 8:00 AM");
+  });
   it("says where to set the location before the home has one", async () => {
     const text = await show(fakeClient([]).client);
 

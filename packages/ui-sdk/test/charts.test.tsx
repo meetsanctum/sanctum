@@ -499,7 +499,7 @@ describe("a week's ranges", () => {
       />,
     );
     expect(group().getAttribute("aria-label")).toBe(
-      "Each day's lowest and highest temperature",
+      "Temperature, each day's lowest and highest",
     );
     expect(container.querySelectorAll('rect[rx="4"]')).toHaveLength(6);
     expect(listed()[2]).toBe("Sat 14 Nov: Not known");

@@ -40,6 +40,8 @@ const tabsFade = 24;
 export type SwipePage = {
   id: string;
   label: string;
+  /** The label's language when it differs from the surrounding page. */
+  labelLang?: string;
   icon: LucideIcon;
   content: ReactNode;
   /** Shown faded, as an offline light's controls are. */
@@ -381,9 +383,13 @@ export function SwipePages(props: {
               // away; an overlay keeps a column round its content.
               data-current={index === page ? "" : undefined}
               role={pages.length > 1 ? "tabpanel" : undefined}
-              aria-label={pages.length > 1 ? undefined : each.label}
+              aria-label={
+                pages.length > 1 || each.labelLang ? undefined : each.label
+              }
               aria-labelledby={
-                pages.length > 1 ? `${id}-${each.id}-tab` : undefined
+                pages.length > 1 || each.labelLang
+                  ? `${id}-${each.id}-tab`
+                  : undefined
               }
               // Only the page on show can be reached, and the one left
               // until the pages have slid.
@@ -393,6 +399,11 @@ export function SwipePages(props: {
               }}
               className="col-start-1 row-start-1 min-h-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
             >
+              {pages.length === 1 && each.labelLang && (
+                <span hidden id={`${id}-${each.id}-tab`} lang={each.labelLang}>
+                  {each.label}
+                </span>
+              )}
               {(drawsAll || index === page) && (
                 <ScrollArea type="scroll" className={pageScroll}>
                   <div className="flex min-w-0 flex-1 flex-col items-center justify-center ps-[calc(24px+env(safe-area-inset-left))] pe-[calc(24px+env(safe-area-inset-right))] py-6 sm:ps-[calc(48px+env(safe-area-inset-left))] sm:pe-[calc(48px+env(safe-area-inset-right))]">
@@ -444,6 +455,7 @@ export function SwipePages(props: {
                   role="tab"
                   id={`${id}-${each.id}-tab`}
                   aria-label={each.label}
+                  lang={each.labelLang}
                   aria-selected={current}
                   aria-controls={`${id}-${each.id}`}
                   tabIndex={current ? 0 : -1}

@@ -20,8 +20,10 @@ import {
   useState,
 } from "react";
 
-import { useShowFailed } from "./show-failed";
 import { contactIcon } from "./contact-icons";
+import { useWords } from "./language";
+import { lightWords } from "./light-words";
+import { useShowFailed } from "./show-failed";
 import type { Tile } from "./tiles";
 import { useThrottledSend } from "./use-throttled-send";
 
@@ -79,6 +81,7 @@ export const DeviceTile = memo(function DeviceTile(props: {
 }) {
   const { tile, onOpen } = props;
   const label = props.label ?? tile.name;
+  const { language, words } = useWords(lightWords);
   const [preview, setPreview] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const drag = useRef<Drag | null>(null);
@@ -226,7 +229,11 @@ export const DeviceTile = memo(function DeviceTile(props: {
   const look =
     preview === null ? tile.look : tile.kind === "light" && on ? "lit" : "off";
   const status =
-    preview === null ? tile.status : preview > 0 ? `${preview}%` : "Off";
+    preview === null
+      ? tile.status
+      : preview > 0
+        ? words.level(preview)
+        : words.off;
   const switches = tile.kind === "light" || tile.kind === "switch";
   // A media player's round icon plays or pauses it.
   const plays = tile.kind === "media";
@@ -234,7 +241,9 @@ export const DeviceTile = memo(function DeviceTile(props: {
     !tile.disabled &&
     (switches || (plays && tile.media?.canPlayPause === true));
   const playbackLabel = plays
-    ? `${tile.media?.playing ? "Pause" : "Play"} ${label}`
+    ? tile.media?.playing
+      ? words.pause(label)
+      : words.play(label)
     : undefined;
   // The round icon switches it only where the rest opens the detail.
   const iconSwitches = onOpen !== undefined && (switches || plays);
@@ -277,6 +286,11 @@ export const DeviceTile = memo(function DeviceTile(props: {
         aria-haspopup={onOpen ? "dialog" : undefined}
         aria-label={
           onOpen ? `${label}, ${status}` : (playbackLabel ?? props.label)
+        }
+        lang={
+          (onOpen ? preview !== null : playbackLabel !== undefined)
+            ? language
+            : undefined
         }
         disabled={!onOpen && !canToggle}
         data-look={look}
@@ -321,7 +335,10 @@ export const DeviceTile = memo(function DeviceTile(props: {
         )}
         <span className="relative flex min-w-0 flex-col gap-px leading-tight">
           <span className="truncate text-sm font-medium">{tile.name}</span>
-          <span className="truncate text-[13px] font-medium text-(--tile-secondary) group-data-[look=lit]:text-(--carbon)/65 group-data-[look=on]:text-(--tile-on-ink)/65">
+          <span
+            lang={preview === null ? undefined : language}
+            className="truncate text-[13px] font-medium text-(--tile-secondary) group-data-[look=lit]:text-(--carbon)/65 group-data-[look=on]:text-(--tile-on-ink)/65"
+          >
             {status}
           </span>
         </span>
@@ -330,6 +347,7 @@ export const DeviceTile = memo(function DeviceTile(props: {
         <button
           type="button"
           aria-label={playbackLabel ?? label}
+          lang={playbackLabel === undefined ? undefined : language}
           aria-pressed={plays ? undefined : on}
           disabled={!canToggle}
           data-look={look}
@@ -354,8 +372,9 @@ export const DeviceTile = memo(function DeviceTile(props: {
           max={100}
           step={1}
           value={level ?? 0}
-          aria-label={`${label} brightness`}
-          aria-valuetext={on ? `${level ?? 0}%` : "Off"}
+          lang={language}
+          aria-label={words.brightnessOf(label)}
+          aria-valuetext={on ? words.level(level ?? 0) : words.off}
           onChange={(event) => {
             const brightness = Number(event.target.value);
             show(brightness);

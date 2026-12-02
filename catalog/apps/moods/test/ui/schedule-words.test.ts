@@ -19,15 +19,18 @@ describe("snapshot dates", () => {
     );
   });
 
-  it("names an older day by its date", () => {
-    expect(
-      whenWords(
-        zurich,
-        new Date("2026-10-28T12:00:00Z"),
-        new Date("2026-10-30T12:00:00Z"),
-      ),
-    ).toBe("on 28 October");
-  });
+  it.each([zurich, zurich.inLanguage("de")])(
+    "names an older day in the message's language ($language)",
+    (clock) => {
+      expect(
+        whenWords(
+          clock,
+          new Date("2026-10-28T12:00:00Z"),
+          new Date("2026-10-30T12:00:00Z"),
+        ),
+      ).toBe("on 28 October");
+    },
+  );
 });
 
 describe("a schedule's minutes", () => {
