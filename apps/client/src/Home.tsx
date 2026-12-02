@@ -605,18 +605,6 @@ function HomeScreen(
                         : undefined
                     }
                     pageSlot={setPageSlot}
-                    appSettings={
-                      route &&
-                      routeApp &&
-                      isAppPage &&
-                      !openedByItsApp &&
-                      !views
-                        ? {
-                            name: routeApp.info.name,
-                            open: settingsOf(route.app),
-                          }
-                        : undefined
-                    }
                     appViews={
                       views && {
                         name: views.app.name,

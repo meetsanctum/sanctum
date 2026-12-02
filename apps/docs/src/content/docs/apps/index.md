@@ -36,8 +36,7 @@ there opens **Settings → Devices**, where its devices are.
 
 At the top of an app's main page, the app's name and **Settings** sit side
 by side. Choose **Settings** to see the app's settings, and its name to go
-back to the app. If a widget opens a different app page, use the settings
-button in its top bar. The app's name in settings takes you back to that page.
+back to the app.
 
 To keep an app close at hand, choose **Pin apps** at the top of Apps. Press
 an app to pin or unpin it, then choose **Done**. Pinned apps sit at the top

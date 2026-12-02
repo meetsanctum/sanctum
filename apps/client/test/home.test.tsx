@@ -430,7 +430,7 @@ describe("apps' widgets", () => {
     homeData.devices = [light("lamp", "Lamp")];
   });
 
-  it("opens settings from a widget's app page and returns to that page", async () => {
+  it("opens another of its app's pages with that page's own title, and no switch", async () => {
     homeData.installed = [{ ...withCard, pages: ["details"] }];
     homeData.entities = [
       card({
@@ -440,19 +440,13 @@ describe("apps' widgets", () => {
     await refresh();
 
     await act(async () => cardOnHome()!.querySelector("button")!.click());
-    const settings = () =>
-      container.querySelector<HTMLButtonElement>(
-        '.top-bar button[aria-label="Weather settings"]',
-      );
+    // The switch is the main page's; the sidebar leads there.
     expect(appView("Settings")).toBeUndefined();
-    await act(async () => settings()!.click());
-    expect(pageTitle()).toBe("Weather Settings");
-
-    await showAppView("Weather");
-    expect(settings()).not.toBeNull();
-    expect(appView("Settings")).toBeUndefined();
-    expect(container.querySelector("main")?.textContent).not.toContain(
-      `Version ${weather.version}`,
+    expect(
+      container.querySelector('.top-bar button[aria-label="Weather settings"]'),
+    ).toBeNull();
+    expect(container.querySelector(".top-bar h1")?.className).not.toBe(
+      "sr-only",
     );
   });
 

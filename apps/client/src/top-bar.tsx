@@ -1,12 +1,7 @@
 import type { DashboardInfo } from "@meetsanctum/app-sdk";
 import { cn } from "cn";
 import { Button, Input, Problem, SegmentedControl } from "@meetsanctum/ui-sdk";
-import {
-  EllipsisVertical,
-  LayoutDashboard,
-  Pencil,
-  Settings,
-} from "lucide-react";
+import { EllipsisVertical, LayoutDashboard, Pencil } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -63,8 +58,6 @@ export function TopBar(props: {
   editingHome?: { onDone: () => void };
   /** Where the page on show puts its title and buttons, off a dashboard. */
   pageSlot?: (element: HTMLDivElement | null) => void;
-  /** Opens settings from an app page with its own title. */
-  appSettings?: { name: string; open: () => void };
   /** The app whose main page or settings are on show, and which. */
   appViews?: {
     name: string;
@@ -146,17 +139,6 @@ export function TopBar(props: {
       {!props.dashboard && appViews?.onDone && (
         <Button variant="outline" onClick={appViews.onDone} className="ms-2">
           Done
-        </Button>
-      )}
-      {!props.dashboard && props.appSettings && (
-        <Button
-          variant="ghost"
-          size="bar"
-          aria-label={`${props.appSettings.name} settings`}
-          onClick={props.appSettings.open}
-          className="ms-2 -me-2.25"
-        >
-          <Settings aria-hidden="true" />
         </Button>
       )}
     </header>
