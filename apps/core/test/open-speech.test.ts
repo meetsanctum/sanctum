@@ -1,3 +1,4 @@
+import { maxListenChunkBytes } from "@meetsanctum/app-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ManagerRefusal } from "../src/manager.js";
@@ -6,6 +7,7 @@ import {
   openSpeechService,
   transcribeRecorded,
   withOpenSpeech,
+  type OpenSpeech,
 } from "../src/speech/open-speech.js";
 import type { Transcriber } from "../src/speech/spoken.js";
 import { fakeSpeechToPhrase, speechSound } from "./speech-support.js";
@@ -36,11 +38,12 @@ const chunk = (byte: number) => Buffer.alloc(3_200, byte);
 describe("transcribeRecorded", () => {
   it("sends all the kept sound, then stops, and returns the words", async () => {
     const fake = await fakeParakeet(" What's the weather tomorrow? ");
+    const sound = [chunk(1), chunk(2), chunk(3)];
     const words = await transcribeRecorded({
       host: "127.0.0.1",
       port: fake.port,
       language: "de",
-      sound: [chunk(1), chunk(2), chunk(3)],
+      sound,
       signal: new AbortController().signal,
     });
     expect(words).toBe("What's the weather tomorrow?");
@@ -53,11 +56,11 @@ describe("transcribeRecorded", () => {
       "audio-stop",
     ]);
     expect(fake.heard[0]!.data).toEqual({ language: "de" });
-    expect(fake.heard.filter((event) => event.type === "audio-chunk")).toEqual(
-      Array.from({ length: 3 }, () =>
-        expect.objectContaining({ bytes: 3_200 }),
-      ),
-    );
+    expect(
+      fake.heard
+        .filter((event) => event.type === "audio-chunk")
+        .map((event) => event.payload),
+    ).toEqual(sound);
   });
 
   it("gives up when no words come in time", async () => {
@@ -98,22 +101,32 @@ describe("withOpenSpeech", () => {
     };
 
   it("hands Parakeet the sound Speech-to-Phrase heard but didn't know", async () => {
-    const hear = vi.fn(async () => "what's the weather tomorrow");
+    const hear = vi.fn<OpenSpeech["hear"]>(
+      async () => "what's the weather tomorrow",
+    );
     const transcribe = withOpenSpeech(
       known({ text: "", language: "de" }),
       { hear },
       () => {},
     );
-    await expect(transcribe(run())).resolves.toEqual({
+    const chunks = Array.from({ length: maxListenChunkBytes / 2 + 3 }, (_, i) =>
+      Buffer.from([i % 256, 255 - (i % 256)]),
+    );
+    async function* sound() {
+      yield* chunks;
+    }
+    await expect(transcribe({ ...run(), sound: sound() })).resolves.toEqual({
       text: "what's the weather tomorrow",
       language: "de",
     });
     expect(hear).toHaveBeenCalledOnce();
-    const [{ sound, language }] = hear.mock.calls[0] as unknown as [
-      { sound: Buffer[]; language: string },
-    ];
-    expect(sound).toHaveLength(3);
-    expect(language).toBe("de");
+    const [replay] = hear.mock.calls[0]!;
+    expect(replay.sound.map((block) => block.length)).toEqual([
+      maxListenChunkBytes,
+      6,
+    ]);
+    expect(Buffer.concat(replay.sound)).toEqual(Buffer.concat(chunks));
+    expect(replay.language).toBe("de");
   });
 
   it("leaves known words, silence and unknown noise as they were", async () => {
@@ -214,6 +227,59 @@ describe("createOpenSpeech", () => {
     await expect(openSpeech.hear({ ...kept, signal })).resolves.toBe(
       "wie wird das Wetter morgen",
     );
+    openSpeech.stop();
+  });
+
+  it("logs failed service lookups and stays quiet while there is no address", async () => {
+    const { openSpeech, manager, logs } = setup();
+    openSpeech.follow({ wanted: true, hears: true });
+    const transcribe = withOpenSpeech(
+      async () => ({ text: "" }),
+      openSpeech,
+      (line) => logs.push(line),
+    );
+    const run = {
+      ...speechSound(1, 1),
+      language: "en" as const,
+      signal: new AbortController().signal,
+    };
+    await expect(transcribe(run)).resolves.toEqual({ text: "" });
+    expect(logs).toEqual([]);
+
+    manager.serviceConnection.mockRejectedValueOnce(
+      new Error("Manager timed out"),
+    );
+    await expect(transcribe(run)).resolves.toEqual({ text: "" });
+    expect(logs).toEqual([
+      "speech: open speech recognition failed (Manager timed out)",
+    ]);
+    openSpeech.stop();
+  });
+
+  it("retries if the manager has yet to upgrade and cancels when released", async () => {
+    const { openSpeech, manager } = setup();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const listening = { wanted: true, hears: true };
+    manager.wantServiceForCore.mockRejectedValueOnce(
+      new ManagerRefusal("No service", 404),
+    );
+    openSpeech.follow(listening);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(manager.wantServiceForCore).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(manager.wantServiceForCore).toHaveBeenCalledTimes(2);
+
+    openSpeech.follow({ wanted: false, hears: false });
+    await vi.advanceTimersByTimeAsync(1);
+    manager.wantServiceForCore.mockRejectedValueOnce(
+      new ManagerRefusal("No service", 404),
+    );
+    openSpeech.follow(listening);
+    await vi.advanceTimersByTimeAsync(1);
+    openSpeech.follow({ wanted: false, hears: false });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(manager.wantServiceForCore).toHaveBeenCalledTimes(3);
+    expect(manager.releaseServiceForCore).toHaveBeenCalledTimes(2);
     openSpeech.stop();
   });
 

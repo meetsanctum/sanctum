@@ -214,7 +214,8 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     known = "";
     const open = await wake();
     if (!open.accepted) throw new Error("Speaker run refused");
-    for (let i = 0; i < 3; i += 1) open.send(new Uint8Array(3_200));
+    const recording = [1, 2, 3].map((value) => Buffer.alloc(3_200, value));
+    for (const chunk of recording) open.send(chunk);
     const openSteps: ListenStep[] = [];
     for await (const step of open.steps()) {
       openSteps.push(step);
@@ -226,8 +227,12 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     ]);
     expect(asked.at(-1)).toBe("what's the weather tomorrow");
     expect(
-      parakeet.heard.filter((event) => event.type === "audio-chunk"),
-    ).toHaveLength(3);
+      Buffer.concat(
+        parakeet.heard
+          .filter((event) => event.type === "audio-chunk")
+          .map((event) => event.payload),
+      ),
+    ).toEqual(Buffer.concat(recording));
     await open.close("played");
     known = "turn off the office lamp";
 
@@ -325,6 +330,7 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     );
     expect(off.statusCode).toBe(200);
     await expectCancelled(offRun);
+    await vi.waitFor(() => expect(wanted.has("parakeet")).toBe(false));
   } finally {
     stp.server.close();
     parakeet.server.close();

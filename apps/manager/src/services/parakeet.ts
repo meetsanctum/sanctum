@@ -15,6 +15,7 @@ import { stacked } from "../stack.js";
 
 export const parakeetImage = "rhasspy/wyoming-whisper:3.9.1";
 const port = 10300;
+const python = "/usr/src/.venv/bin/python3";
 export const parakeetUrl = `tcp://${stacked("sanctum-parakeet")}:${port}`;
 export const parakeetData = stacked("sanctum-parakeet-data");
 export const parakeetModel = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8";
@@ -25,13 +26,29 @@ export const parakeetMemoryMb = 1_400;
 /** Every core but one. */
 const parakeetCpus = (hostCpus: number) => Math.max(1, hostCpus - 1);
 
+// The model downloader uses tarfile's default extraction policy. Constrain
+// it to data files and keep utterances out of the server's INFO logs.
+const startWyoming = `
+import logging
+import runpy
+import tarfile
+
+tarfile.TarFile.extraction_filter = staticmethod(tarfile.data_filter)
+logging.getLogger("wyoming_faster_whisper.dispatch_handler").setLevel(logging.WARNING)
+runpy.run_module("wyoming_faster_whisper", run_name="__main__", alter_sys=True)
+`;
+
 export function parakeetSpec(host: { cpus: number }): ServiceSpec {
   const cpus = parakeetCpus(host.cpus);
   return {
     image: parakeetImage,
-    // The image's entrypoint listens on every address at this port and
-    // keeps models in /data. Its threads follow its share of the cores.
+    entrypoint: [python, "-c", startWyoming],
+    env: ["TMPDIR=/tmp"],
     cmd: [
+      "--uri",
+      `tcp://0.0.0.0:${port}`,
+      "--data-dir",
+      "/data",
       "--stt-library",
       "sherpa",
       "--model",
@@ -40,17 +57,14 @@ export function parakeetSpec(host: { cpus: number }): ServiceSpec {
       String(cpus),
     ],
     volumes: [{ name: parakeetData, target: "/data" }],
+    // The batch recognizer writes a temporary WAV for each recording.
+    tmpfs: { "/tmp": "size=16m" },
     cpus,
     // The image's own check, which asks the server to describe itself, run
     // every second while it starts, so open speech is ready as soon as it
     // is. The first start downloads the model, about 640 MB.
     healthcheck: {
-      Test: [
-        "CMD",
-        "/usr/src/.venv/bin/python3",
-        "-m",
-        "wyoming_faster_whisper.health_check",
-      ],
+      Test: ["CMD", python, "-m", "wyoming_faster_whisper.health_check"],
       Interval: 30_000_000_000,
       Timeout: 20_000_000_000,
       Retries: 3,

@@ -1,7 +1,7 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createCapacity, type HeldApp } from "../src/apps/capacity.js";
 import { sanctumNetworkName } from "../src/core-container.js";
@@ -33,7 +33,10 @@ afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => server.close()));
 });
 
-async function home({ held = [] }: { held?: HeldApp[] } = {}) {
+async function setupHost({
+  held = [],
+  beforeAdmission,
+}: { held?: HeldApp[]; beforeAdmission?: () => Promise<void> } = {}) {
   const docker = new FakeDocker();
   docker.load(parakeetImage, { title: "wyoming-whisper", version: "3.9.1" });
   const dataDir = await mkdtemp(join(tmpdir(), "sanctum-parakeet-"));
@@ -48,8 +51,10 @@ async function home({ held = [] }: { held?: HeldApp[] } = {}) {
     hostDevDir: dev.root,
     totalMemory,
     cpus: () => 4,
-    admitCoreService: (service, save) =>
-      capacity.admitService(service, async () => held, save),
+    admitCoreService: async (service, save) => {
+      await beforeAdmission?.();
+      return capacity.admitService(service, async () => held, save);
+    },
     log: () => {},
     onChange: () => {},
     onObserved: (service, before, after) => {
@@ -92,6 +97,10 @@ describe("Parakeet", () => {
     expect(parakeetSpec({ cpus: 4 })).toMatchObject({
       image: "rhasspy/wyoming-whisper:3.9.1",
       cmd: [
+        "--uri",
+        "tcp://0.0.0.0:10300",
+        "--data-dir",
+        "/data",
         "--stt-library",
         "sherpa",
         "--model",
@@ -109,7 +118,7 @@ describe("Parakeet", () => {
   });
 
   it("runs once healthy while the core wants it, and stops with its model kept", async () => {
-    const { docker, services } = await home();
+    const { docker, services } = await setupHost();
 
     await services.wantForCore(name);
     await services.reconcile();
@@ -117,6 +126,8 @@ describe("Parakeet", () => {
     expect(container.running).toBe(true);
     expect(container.networks[sanctumNetworkName]).toBeDefined();
     expect(container.options.HostConfig?.PortBindings).toBeUndefined();
+    expect(container.options.HostConfig?.Tmpfs).toEqual({ "/tmp": "size=16m" });
+    expect(container.options.Env).toContain("TMPDIR=/tmp");
     expect(container.options.Healthcheck).toMatchObject({
       Test: [
         "CMD",
@@ -142,7 +153,7 @@ describe("Parakeet", () => {
   });
 
   it("waits, saying so once, while the apps leave too little memory", async () => {
-    const { audit, services, server, docker } = await home({
+    const { audit, services, server, docker } = await setupHost({
       held: [{ app: "sanctum.example", memoryMb: 2_000, isRunning: true }],
     });
     const ask = () =>
@@ -174,11 +185,31 @@ describe("Parakeet", () => {
     expect(audit).toEqual([`service.wait ${noMemoryProblem}`]);
   });
 
+  it("clears the memory wait when a release queues behind admission", async () => {
+    let finishCheck!: () => void;
+    const checked = new Promise<void>((resolve) => (finishCheck = resolve));
+    const checking = vi.fn(() => checked);
+    const { services } = await setupHost({
+      held: [{ app: "sanctum.example", memoryMb: 2_000, isRunning: true }],
+      beforeAdmission: checking,
+    });
+
+    const wanted = services.wantForCore(name);
+    await vi.waitFor(() => expect(checking).toHaveBeenCalledOnce());
+    const released = services.releaseForCore(name);
+    finishCheck();
+    await expect(wanted).rejects.toMatchObject({ status: 409 });
+    await released;
+    await services.reconcile();
+
+    expect(services.status(name)).toEqual({ name, apps: [], state: "off" });
+  });
+
   it("starts once there is room when the core asks again", async () => {
     const held: HeldApp[] = [
       { app: "sanctum.example", memoryMb: 2_000, isRunning: true },
     ];
-    const { audit, services, server, docker } = await home({ held });
+    const { audit, services, server, docker } = await setupHost({ held });
     const ask = () =>
       server.inject({ method: "PUT", url: `/api/services/${name}/core` });
     expect((await ask()).statusCode).toBe(409);

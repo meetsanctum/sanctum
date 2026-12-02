@@ -25,10 +25,12 @@ import { restartPolicy, stack, stacked } from "../stack.js";
 
 export type ServiceSpec = {
   image: string;
+  entrypoint?: string[];
   env?: string[];
   cmd?: string[];
   healthcheck?: ContainerCreateOptions["Healthcheck"];
   volumes?: Array<{ name: string; target: string }>;
+  tmpfs?: Record<string, string>;
   // Host devices, such as a Zigbee coordinator.
   devices?: Array<{ host: string; container: string }>;
   // Caps on its memory, with no swap beyond it, and on its cores.
@@ -51,6 +53,7 @@ export function serviceContainerOptions(
   const options: ContainerCreateOptions = {
     name: serviceContainerName(service),
     Image: spec.image,
+    ...(spec.entrypoint ? { Entrypoint: spec.entrypoint } : {}),
     ...(spec.env ? { Env: spec.env } : {}),
     ...(spec.cmd ? { Cmd: spec.cmd } : {}),
     ...(spec.healthcheck ? { Healthcheck: spec.healthcheck } : {}),
@@ -59,6 +62,7 @@ export function serviceContainerOptions(
       Binds: (spec.volumes ?? []).map(
         (volume) => `${volume.name}:${volume.target}`,
       ),
+      ...(spec.tmpfs ? { Tmpfs: spec.tmpfs } : {}),
       ...(spec.devices
         ? {
             Devices: spec.devices.map((device) => ({

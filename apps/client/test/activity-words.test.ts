@@ -558,7 +558,7 @@ describe("an entry's words", () => {
     ).toMatchObject({
       title: "Parakeet couldn't start",
       detail:
-        "There isn't enough memory for it beside the apps. Turn off an app you don't use, and it starts by itself.",
+        "It needs more memory and will keep trying to start. Turning off an app you don't use may help.",
     });
     expect(
       system({

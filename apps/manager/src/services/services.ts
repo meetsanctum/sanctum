@@ -540,20 +540,22 @@ export function createServices(options: {
             };
           }
         });
-      try {
-        await inServiceTurn(name, () =>
-          definition.checkMemory && options.admitCoreService
-            ? options.admitCoreService(name, save)
-            : save(),
-        );
-      } catch (error) {
-        if (error instanceof AppRefusal && error.status === 409) {
-          waitingForMemory.add(name);
-          observed.set(name, { state: "waiting", problem: noMemoryProblem });
+      await inServiceTurn(name, async () => {
+        try {
+          if (definition.checkMemory && options.admitCoreService) {
+            await options.admitCoreService(name, save);
+          } else {
+            await save();
+          }
+        } catch (error) {
+          if (error instanceof AppRefusal && error.status === 409) {
+            waitingForMemory.add(name);
+            observed.set(name, { state: "waiting", problem: noMemoryProblem });
+          }
+          throw error;
         }
-        throw error;
-      }
-      waitingForMemory.delete(name);
+        waitingForMemory.delete(name);
+      });
       void options.onChange?.();
       return { service: status(name) };
     },
@@ -563,17 +565,17 @@ export function createServices(options: {
     // it, as an app's release does.
     async releaseForCore(name: string) {
       forCore(name);
-      waitingForMemory.delete(name);
-      await inServiceTurn(name, () =>
-        store.update((draft) => {
+      await inServiceTurn(name, async () => {
+        await store.update((draft) => {
           const core = (draft.core ?? []).filter((each) => each !== name);
           if (core.length > 0) {
             draft.core = core;
           } else {
             delete draft.core;
           }
-        }),
-      );
+        });
+        waitingForMemory.delete(name);
+      });
       await options.onChange?.();
     },
 

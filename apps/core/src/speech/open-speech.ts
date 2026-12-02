@@ -1,9 +1,13 @@
-import { listenRate, type SpeechLanguage } from "@meetsanctum/app-sdk";
+import {
+  listenRate,
+  maxListenChunkBytes,
+  type SpeechLanguage,
+} from "@meetsanctum/app-sdk";
 
 import { ManagerRefusal, type ManagerClient } from "../manager.js";
 import type { Transcriber } from "./spoken.js";
 import { openSpeechConnection, type SpeechTranscript } from "./words.js";
-import { SpeechError } from "./wyoming.js";
+import { SpeechError, wyomingEndpoint } from "./wyoming.js";
 
 // Open speech: what someone says to a smart speaker that Speech-to-Phrase
 // doesn't know. Speech-to-Phrase hears every run first, as it answers known
@@ -22,20 +26,13 @@ export const openSpeechService = "parakeet";
 
 /** How long it may take once it has the sound. */
 const answerMs = 15_000;
-/** How long it waits before asking again when the host had no room. */
+/** How long it waits before asking again after a temporary refusal. */
 const retryAfterMs = 60_000;
 
 type Manager = Pick<
   ManagerClient,
   "serviceConnection" | "wantServiceForCore" | "releaseServiceForCore"
 >;
-
-function endpointOf(url: string) {
-  const parsed = URL.parse(url);
-  const port = Number(parsed?.port);
-  if (parsed?.protocol !== "tcp:" || !parsed.hostname || !port) return null;
-  return { host: parsed.hostname, port };
-}
 
 /**
  * Hears sound that has already come: sends it all, then `audio-stop`, and
@@ -86,7 +83,7 @@ export function createOpenSpeech(options: {
   let desired: boolean | null = null;
   let changing: AbortController | null = null;
   let retry: NodeJS.Timeout | undefined;
-  let refusedFor = false;
+  let retryStatus: number | undefined;
 
   // One manager write at a time; the newest want wins.
   async function apply() {
@@ -99,10 +96,10 @@ export function createOpenSpeech(options: {
           await manager.wantServiceForCore(openSpeechService, {
             signal: change.signal,
           });
-          if (refusedFor) {
+          if (retryStatus === 409) {
             log("speech: open speech recognition starts, with room for it now");
           }
-          refusedFor = false;
+          retryStatus = undefined;
         } else {
           await manager.releaseServiceForCore(openSpeechService, {
             signal: change.signal,
@@ -110,16 +107,16 @@ export function createOpenSpeech(options: {
         }
       } catch (error) {
         if (!change.signal.aborted) {
-          const noRoom =
-            error instanceof ManagerRefusal && error.status === 409;
-          // Logged once while the host has no room, not every minute.
-          if (!noRoom || !refusedFor) {
+          const status = error instanceof ManagerRefusal ? error.status : 0;
+          // The core can start before its manager has been upgraded.
+          const willRetry = want && (status === 409 || status === 404);
+          if (!willRetry || retryStatus !== status) {
             log(
               `speech: open speech recognition couldn't ${want ? "start" : "stop"} (${error instanceof Error ? error.message : String(error)})`,
             );
           }
-          if (want && noRoom) {
-            refusedFor = true;
+          if (willRetry) {
+            retryStatus = status;
             retry = setTimeout(() => void apply(), retryAfterMs).unref();
           }
         }
@@ -133,7 +130,7 @@ export function createOpenSpeech(options: {
   function want(next: boolean) {
     if (!running || next === desired) return;
     desired = next;
-    refusedFor = false;
+    retryStatus = undefined;
     clearTimeout(retry);
     if (changing) changing.abort();
     else void apply();
@@ -160,19 +157,22 @@ export function createOpenSpeech(options: {
       signal: AbortSignal;
     }): Promise<string | null> {
       if (desired !== true) return null;
-      const found = await manager
-        .serviceConnection(openSpeechService, run.signal)
-        .catch(() => null);
-      const at = found?.url ? endpointOf(found.url) : null;
+      const found = await manager.serviceConnection(
+        openSpeechService,
+        run.signal,
+      );
       run.signal.throwIfAborted();
-      if (!at) return null;
+      if (!found?.url) return null;
+      const at = wyomingEndpoint(found.url);
+      if (!at)
+        throw new SpeechError("Open speech recognition has an invalid address");
       return transcribeRecorded({ ...at, ...run });
     },
 
     stop() {
       running = false;
       desired = null;
-      refusedFor = false;
+      retryStatus = undefined;
       clearTimeout(retry);
       changing?.abort();
     },
@@ -182,11 +182,29 @@ export function createOpenSpeech(options: {
 
 export type OpenSpeech = ReturnType<typeof createOpenSpeech>;
 
-// The run's sound as it goes to Speech-to-Phrase, each chunk kept.
+// Keep the recording in blocks of bounded size regardless of how the
+// speaker splits it. Speech-to-Phrase still gets each chunk as it arrives.
 async function* keeping(sound: AsyncIterable<Buffer>, kept: Buffer[]) {
-  for await (const chunk of sound) {
-    kept.push(chunk);
-    yield chunk;
+  let block: Buffer | undefined;
+  let used = 0;
+  try {
+    for await (const chunk of sound) {
+      let offset = 0;
+      while (offset < chunk.length) {
+        block ??= Buffer.allocUnsafe(maxListenChunkBytes);
+        const copied = chunk.copy(block, used, offset);
+        offset += copied;
+        used += copied;
+        if (used === block.length) {
+          kept.push(block);
+          block = undefined;
+          used = 0;
+        }
+      }
+      yield chunk;
+    }
+  } finally {
+    if (block) kept.push(block.subarray(0, used));
   }
 }
 

@@ -30,7 +30,7 @@ function docker(
     deleteEnabled?: boolean;
     gcExit?: number;
     interrupted?: "created" | "running" | "exited";
-    // Parakeet's image and the one before an update to it.
+    // Parakeet's image and an unrelated tag of the same repository.
     parakeet?: boolean;
   } = {},
 ) {
@@ -524,17 +524,16 @@ describe("free up space", () => {
     expect(dev.freeing()).toBe(false);
   });
 
-  it("removes an old version of Parakeet, keeping the one it runs", async () => {
+  it("keeps Wyoming Whisper images it cannot identify as old services", async () => {
     const { space: stable, fake } = space({
       channel: "stable",
       parakeet: true,
     });
-    expect((await stable.plan()).images).toContainEqual({
-      service: "parakeet",
-      version: "3.8.0",
-    });
+    expect((await stable.plan()).images).not.toContainEqual(
+      expect.objectContaining({ service: "parakeet" }),
+    );
     await stable.free();
-    expect(fake.events).toContain("remove image sha256:parakeet-old");
+    expect(fake.events).not.toContain("remove image sha256:parakeet-old");
     expect(fake.events).not.toContain("remove image sha256:parakeet-new");
   });
 
