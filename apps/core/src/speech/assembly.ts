@@ -101,6 +101,7 @@ export function assembleSpeakerAudio(
         : (learning?.wanted() ?? false),
     // What the Assistant says for speech it didn't understand, kept ready
     // like "One moment".
+    language,
     keptPhrases: () => {
       const replies = assistant()?.notUnderstood;
       return speechLanguages.flatMap((language) => {
@@ -135,6 +136,11 @@ export function assembleSpeakerAudio(
         }
       );
     },
+    // Speech recognition learns the home's new language, and its voice loads.
+    languageChanged() {
+      learning?.languageChanged();
+      speech.speech?.languageChanged();
+    },
     assistantChanged() {
       if (!apps().answersRequests()) hearing.listening.cancelRuns();
       learning?.changed();
@@ -162,6 +168,8 @@ export function assembleSpeech(options: {
   hears?: () => boolean;
   // Phrases kept ready besides the core's own.
   keptPhrases?: () => readonly { language: SpeechLanguage; text: string }[];
+  // The home's speech language, whose voice is kept loaded.
+  language?: () => SpeechLanguage;
   log: (message: string) => void;
 }) {
   const { speaker, manager, devices, areaOn, log } = options;
@@ -188,6 +196,7 @@ export function assembleSpeech(options: {
           chime: [readChime("success")],
           errorChime: [readChime("error")],
           publishedPort: speaker.publishedPort,
+          language: options.language,
           keptPhrases: () => [
             ...Object.values(spokenPhrases).flatMap((phrase) =>
               speechLanguages.map((language) => ({

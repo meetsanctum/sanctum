@@ -272,8 +272,8 @@ export async function createModules(
       eventBus.publish({ name: "location.changed", ...change }),
     onTimeZoneChange: (at, previousZone) =>
       workflows.followTimeZone(at, previousZone),
-    // Speech recognition learns the new language.
-    onLanguageChange: () => learning?.languageChanged(),
+    // Speech recognition learns the new language, and its voice loads.
+    onLanguageChange: () => languageChanged(),
     // A room's devices move to No room as it goes, which Devices tells once
     // the removal has committed.
     onRoomRemoving: (roomId) => devices.prepareRoomRemoval(roomId),
@@ -510,6 +510,7 @@ export async function createModules(
     isSpeaker,
     learning,
     hearing,
+    languageChanged,
     assistantChanged,
   } = assembleSpeakerAudio(options, {
     canUse: agentsCanUse,

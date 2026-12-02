@@ -20,16 +20,16 @@ describe("smart speakers' chimes", () => {
       "dbfd1d76f386525f414a419544181f7c9fa5537b5eee693ad458ccd16fec0763",
     );
     expect(sha256(file("error"))).toBe(
-      "1c169fddcb981d3c0f065eefca5d11fa01743f02505d39b844f888d0f2617e14",
+      "f2191c8553a72d87397f7a7e86ee1777135fe4ba3edaa33317addb06b0a11b11",
     );
   });
 
   it.each([
-    ["success", 1.52],
-    ["error", 0.59],
+    ["success", 1.52, 4_700, 4_800],
+    ["error", 0.59, 5_400, 5_500],
   ] as const)(
-    "reads %s as 22,050 Hz, 16-bit mono, 30% above Cuelume's own level",
-    (chime, seconds) => {
+    "reads %s as 22,050 Hz, 16-bit mono, louder than Cuelume's own level",
+    (chime, seconds, least, most) => {
       const { rate, samples } = readChime(chime);
       expect(rate).toBe(22_050);
       expect(samples.length / rate).toBeCloseTo(seconds, 2);
@@ -37,12 +37,27 @@ describe("smart speakers' chimes", () => {
         (most, sample) => Math.max(most, Math.abs(sample)),
         0,
       );
-      // Cuelume's peaks were 3,651 and 2,589: 30% louder, and still well
-      // clear of clipping.
-      expect(peak).toBeGreaterThan(3_300);
-      expect(peak).toBeLessThan(5_000);
+      // Cuelume's peaks were 3,651 and 2,589: success 30% louder, error
+      // 2.1 times, and both well clear of clipping.
+      expect(peak).toBeGreaterThan(least);
+      expect(peak).toBeLessThan(most);
     },
   );
+
+  it("are about as loud as each other over their loudest 0.3 s", () => {
+    const loudest = (chime: "success" | "error") => {
+      const { rate, samples } = readChime(chime);
+      const width = Math.round(rate * 0.3);
+      let most = 0;
+      for (let start = 0; start + width <= samples.length; start += 100) {
+        let sum = 0;
+        for (let i = start; i < start + width; i++) sum += samples[i]! ** 2;
+        most = Math.max(most, Math.sqrt(sum / width));
+      }
+      return 20 * Math.log10(most);
+    };
+    expect(Math.abs(loudest("success") - loudest("error"))).toBeLessThan(0.5);
+  });
 
   it("reads only 16-bit mono PCM", () => {
     const stereo = Buffer.from(file("error"));

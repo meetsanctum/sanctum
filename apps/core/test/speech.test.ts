@@ -211,7 +211,7 @@ describe("createSpeech", () => {
     }
   });
 
-  it("loads each voice once Piper listens, though it refused at first", async () => {
+  it("loads the home's voice once Piper listens, though it refused at first", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     const loaded: string[] = [];
     let listening = false;
@@ -232,17 +232,13 @@ describe("createSpeech", () => {
     try {
       speech.start();
       await vi.advanceTimersByTimeAsync(0);
-      expect(loaded).toEqual([languages.en.voice, languages.de.voice]);
+      // Only the home's: Piper holds one voice, so another would unload it.
+      expect(loaded).toEqual([languages.en.voice]);
       listening = true;
       await vi.advanceTimersByTimeAsync(10_000);
-      expect(loaded).toEqual([
-        languages.en.voice,
-        languages.de.voice,
-        languages.en.voice,
-        languages.de.voice,
-      ]);
+      expect(loaded).toEqual([languages.en.voice, languages.en.voice]);
       await vi.advanceTimersByTimeAsync(60_000);
-      expect(loaded).toHaveLength(4);
+      expect(loaded).toHaveLength(2);
       expect(logged).toEqual([]);
     } finally {
       speech.stop();

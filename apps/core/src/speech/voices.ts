@@ -1,0 +1,262 @@
+import { languages, type SpeechLanguage } from "@meetsanctum/app-sdk";
+
+import { synthesize, type SpeechAudio } from "./wyoming.js";
+
+// The voice Sanctum speaks in, loaded as Piper starts, and the phrases said
+// the same each time, such as "One moment", kept in it once Piper has said
+// them, so a reply that's always the same needs no wait for Piper.
+
+export type KeptPhrase = { language: SpeechLanguage; text: string };
+type PiperEndpoint = { host: string; port: number };
+
+type Warmup = {
+  controller: AbortController;
+  readyVoices: Set<SpeechLanguage>;
+  warming: boolean;
+  keeping: boolean;
+  keepRequested: boolean;
+};
+
+// What a voice says to load: Piper answers punctuation alone with no sound.
+const warmupText = "OK";
+/** How often to look for the service while it starts, and for how long. */
+const startingEveryMs = 10_000;
+const startingForMs = 15 * 60_000;
+
+// Waits `ms`, or less once `signal` aborts, without holding the process open.
+function pause(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    timer.unref?.();
+    signal.addEventListener("abort", done, { once: true });
+  });
+}
+
+export function createVoices(options: {
+  // Where Piper listens, looked up each time, as the manager may move it.
+  endpoint(): Promise<PiperEndpoint | null>;
+  // The home's speech language. Piper holds one voice at a time and takes
+  // seconds to load another, so only this one is loaded and kept in.
+  language(): SpeechLanguage;
+  keptPhrases(): readonly KeptPhrase[];
+  // How long Piper may stay quiet: a voice's first use downloads it.
+  idleMs: number;
+  log(message: string): void;
+  now(): number;
+}) {
+  const { now } = options;
+  let warming: Warmup | null = null;
+  const keptSpeech = new Map<string, SpeechAudio[]>();
+  const keyOf = (language: SpeechLanguage, text: string) =>
+    `${language}\n${text}`;
+  const isKept = (key: string) =>
+    options
+      .keptPhrases()
+      .some(({ language, text }) => keyOf(language, text) === key);
+
+  // Once the service runs, the home's voice says a word, so its download and
+  // load happen now rather than in someone's first announcement. Only that
+  // voice: Piper holds one at a time, so warming another would unload it. A
+  // service the manager has only just started has an address before it
+  // listens, and fetches its own default voice first, so a voice that fails
+  // is tried again until the service has had its time to start. A pass that
+  // finds the home's language changed warms the new voice too.
+  async function warm(warmup: Warmup) {
+    const { signal } = warmup.controller;
+    if (warmup.warming) return;
+    warmup.warming = true;
+    try {
+      const until = now() + startingForMs;
+      let failure: unknown;
+      let language = options.language();
+      while (!signal.aborted && now() < until) {
+        language = options.language();
+        if (warmup.readyVoices.has(language)) {
+          await keepMissing(warmup);
+          if (signal.aborted || options.language() === language) return;
+          continue;
+        }
+        const at = await options.endpoint();
+        if (signal.aborted) return;
+        if (at) {
+          try {
+            const spoken = synthesize({
+              ...at,
+              text: warmupText,
+              voice: languages[language].voice,
+              idleMs: 120_000,
+              signal,
+            });
+            // Only the voice's loading counts, not what it says.
+            while (!(await spoken.next()).done);
+            warmup.readyVoices.add(language);
+            failure = undefined;
+            continue;
+          } catch (error) {
+            if (signal.aborted) return;
+            failure = error;
+          }
+        }
+        await pause(startingEveryMs, signal);
+      }
+      if (signal.aborted || warmup.readyVoices.has(language)) return;
+      options.log(
+        failure === undefined
+          ? `Speech couldn't load its ${language} voice: the service didn't start`
+          : `Speech couldn't load its ${language} voice: ${failure instanceof Error ? failure.message : String(failure)}`,
+      );
+    } finally {
+      warmup.warming = false;
+    }
+  }
+
+  // Both a newly loaded voice and an app change can bring phrases to keep.
+  // Let the current pass finish before looking again so a phrase in flight
+  // is only asked for once.
+  async function keepMissing(warmup: Warmup) {
+    const { signal } = warmup.controller;
+    if (signal.aborted || warmup.readyVoices.size === 0) return;
+    warmup.keepRequested = true;
+    if (warmup.keeping) return;
+    warmup.keeping = true;
+    try {
+      do {
+        warmup.keepRequested = false;
+        let at: PiperEndpoint | null = null;
+        for (const { language, text } of options.keptPhrases()) {
+          if (signal.aborted) return;
+          // Another language's voice would unload the home's.
+          if (language !== options.language()) continue;
+          if (!warmup.readyVoices.has(language)) continue;
+          const key = keyOf(language, text);
+          if (keptSpeech.has(key)) continue;
+          at ??= await options.endpoint();
+          if (signal.aborted) return;
+          if (!at) break;
+          if (!isKept(key)) continue;
+          try {
+            const saying = said(at, text, language, signal);
+            while (!(await saying.next()).done);
+          } catch (error) {
+            if (signal.aborted) return;
+            options.log(
+              `Speech couldn't keep a phrase ready: ${String(error)}`,
+            );
+          }
+        }
+      } while (!signal.aborted && warmup.keepRequested);
+    } finally {
+      warmup.keeping = false;
+    }
+  }
+
+  function requestKeptPhrases(warmup: Warmup) {
+    const { signal } = warmup.controller;
+    void keepMissing(warmup).catch((error: unknown) => {
+      if (!signal.aborted)
+        options.log(`Speech couldn't keep a phrase ready: ${String(error)}`);
+    });
+  }
+
+  // What Piper says for `text`, or what it said before for a phrase kept
+  // ready, such as "One moment", so a reply that's always the same needs no
+  // wait for Piper.
+  function said(
+    at: PiperEndpoint,
+    text: string,
+    language: SpeechLanguage,
+    signal: AbortSignal,
+    onSynthesis?: () => void,
+  ): AsyncIterable<SpeechAudio> & AsyncIterator<SpeechAudio> {
+    const spoken = () => {
+      onSynthesis?.();
+      return synthesize({
+        ...at,
+        text,
+        voice: languages[language].voice,
+        idleMs: options.idleMs,
+        signal,
+      });
+    };
+    const key = keyOf(language, text);
+    if (!isKept(key)) return spoken();
+    return (async function* () {
+      const ready = keptSpeech.get(key);
+      if (ready) {
+        yield* ready;
+        return;
+      }
+      const chunks: SpeechAudio[] = [];
+      for await (const audio of spoken()) {
+        chunks.push(audio);
+        yield audio;
+      }
+      if (!signal.aborted && chunks.length > 0 && isKept(key)) {
+        keptSpeech.set(key, chunks);
+      }
+    })();
+  }
+
+  function warmInBackground(warmup: Warmup) {
+    void warm(warmup).catch((error: unknown) => {
+      if (!warmup.controller.signal.aborted)
+        options.log(`Speech warmup failed: ${String(error)}`);
+    });
+  }
+
+  return {
+    said,
+
+    // Piper runs: the home's voice loads and says the phrases.
+    start() {
+      warming?.controller.abort();
+      warming = {
+        controller: new AbortController(),
+        readyVoices: new Set(),
+        warming: false,
+        keeping: false,
+        keepRequested: false,
+      };
+      warmInBackground(warming);
+    },
+
+    // Piper is released or speech stops.
+    stop() {
+      warming?.controller.abort();
+      warming = null;
+    },
+
+    // For a reply that may be the first to use a voice slow to load: what to
+    // call once it has, or null where the voice has loaded already.
+    whenUsed(language: SpeechLanguage) {
+      const warmup = warming;
+      if (!warmup || warmup.readyVoices.has(language)) return null;
+      return () => {
+        if (warming !== warmup || warmup.readyVoices.has(language)) return;
+        warmup.readyVoices.add(language);
+        requestKeptPhrases(warmup);
+      };
+    },
+
+    languageChanged() {
+      if (warming) warmInBackground(warming);
+    },
+
+    keptPhrasesChanged() {
+      const keys = new Set(
+        options
+          .keptPhrases()
+          .map(({ language, text }) => keyOf(language, text)),
+      );
+      for (const key of keptSpeech.keys()) {
+        if (!keys.has(key)) keptSpeech.delete(key);
+      }
+      if (warming) requestKeptPhrases(warming);
+    },
+  };
+}

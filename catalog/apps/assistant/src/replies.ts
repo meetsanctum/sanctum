@@ -50,7 +50,11 @@ export type Replies = {
   somePutBack: string;
   nothingPutBack: string;
   restoreIssues: Record<RestoreIssue, string>;
-  changedSince: string;
+  /**
+   * Nothing put back since every light was changed after: by the app
+   * named, or else by someone, a switch or the light itself.
+   */
+  changedSince(by: string | null, lights: number): string;
   cannotPutBack: string;
   cannotUndoMood: string;
   /** A mood that ran, by its name and its room's. */
@@ -174,13 +178,14 @@ const en: Replies = {
   somePutBack: "Some lights were put back.",
   nothingPutBack: "Nothing was put back.",
   restoreIssues: {
-    changed: "A light changed in the meantime.",
+    changed: "Someone else has changed a light since.",
     offline: "A light is offline.",
     uncertain: "A light still has a command pending.",
     limited: "The device command limit blocked a restore.",
     failed: "A light couldn't be restored.",
   },
-  changedSince: "Nothing put back: it changed since.",
+  changedSince: (by, lights) =>
+    `I can't undo that: ${by ?? "someone else"} has changed ${lights === 1 ? "that light" : "the lights"} since, and I only undo my own changes.`,
   cannotPutBack: "There's nothing I can put back.",
   cannotUndoMood: "I can't undo a mood.",
   moodSet: (mood, room) => `${mood} in ${room}.`,
@@ -276,14 +281,15 @@ const de: Replies = {
   somePutBack: "Einige Lichter wurden zurückgestellt.",
   nothingPutBack: "Nichts wurde zurückgestellt.",
   restoreIssues: {
-    changed: "Ein Licht wurde inzwischen geändert.",
+    changed: "Jemand anderes hat inzwischen ein Licht geändert.",
     offline: "Ein Licht ist offline.",
     uncertain: "Bei einem Licht steht noch ein Befehl aus.",
     limited:
       "Das Limit für Gerätebefehle hat eine Wiederherstellung verhindert.",
     failed: "Ein Licht konnte nicht zurückgestellt werden.",
   },
-  changedSince: "Nichts zurückgestellt: es wurde inzwischen geändert.",
+  changedSince: (by, lights) =>
+    `Das kann ich nicht rückgängig machen: ${by ?? "Jemand anderes"} hat ${lights === 1 ? "diese Lampe" : "das Licht"} inzwischen geändert, und ich mache nur meine eigenen Änderungen rückgängig.`,
   cannotPutBack: "Da kann ich nichts zurückstellen.",
   cannotUndoMood: "Eine Stimmung kann ich nicht rückgängig machen.",
   moodSet: (mood, room) => `${room}: ${mood}.`,
