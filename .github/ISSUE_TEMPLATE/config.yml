@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Help with installing
+    url: https://docs.meetsanctum.com/install/troubleshooting/
+    about: Steps for when the installer stops or the app finds no home

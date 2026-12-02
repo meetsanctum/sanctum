@@ -154,7 +154,7 @@ describe("what speech recognition learns", () => {
     }
   });
 
-  it("retries teaching after a speaker finds the service unavailable", async () => {
+  it("retries teaching after 2 s when a speaker finds the service restarting", async () => {
     const describe = vi.spyOn(words, "describeLanguages").mockResolvedValue([]);
     const teach = vi
       .spyOn(words, "train")
@@ -180,7 +180,9 @@ describe("what speech recognition learns", () => {
       names.room.length = 0;
       names.light.length = 0;
       setRunning(true);
-      await vi.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(1_999);
+      expect(learning.transcriber()).toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
       expect(teach).toHaveBeenCalledTimes(2);
       expect(teach.mock.lastCall?.[0].lesson.lists).toEqual({
         room: ["Office", "Kitchen"],
@@ -402,19 +404,43 @@ describe("what speech recognition learns", () => {
     }
   });
 
-  it("looks again while the service starts", async () => {
+  it("looks again every 2 s while the service starts", async () => {
     const fake = await service({});
-    const { learning, setRunning } = learningSetup(fake);
+    const { learning, manager, setRunning } = learningSetup(fake);
     setRunning(false);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     learning.start();
     await vi.advanceTimersByTimeAsync(1);
     expect(fake.lessons).toHaveLength(0);
+    expect(manager.serviceConnection).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1_998);
+    expect(manager.serviceConnection).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2);
+    expect(manager.serviceConnection).toHaveBeenCalledTimes(2);
     setRunning(true);
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(2_000);
     vi.useRealTimers();
     await vi.waitFor(() => expect(fake.lessons).toHaveLength(1));
     learning.stop();
+  });
+
+  it("waits 10 s to look again when the manager lookup fails", async () => {
+    const { learning, manager } = learningSetup({ url: "" });
+    manager.serviceConnection.mockRejectedValueOnce(
+      new Error("Manager offline"),
+    );
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      learning.start();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(manager.serviceConnection).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(manager.serviceConnection).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(manager.serviceConnection).toHaveBeenCalledTimes(2);
+    } finally {
+      learning.stop();
+    }
   });
 
   it("reports a failed service until the manager recovers", async () => {

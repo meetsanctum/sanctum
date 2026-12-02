@@ -1,0 +1,64 @@
+name: Bug report
+description: Something in Sanctum doesn't work as it should
+type: Bug
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        To keep a security problem private until it's fixed,
+        [report it privately](https://github.com/meetsanctum/sanctum/security/advisories/new)
+        instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Say what you did, what you saw and what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen again
+      placeholder: |
+        1. Open Settings → Devices
+        2. …
+  - type: input
+    id: version
+    attributes:
+      label: Sanctum's version
+      description: >-
+        It's in Settings → System, under Updates. If the installer stopped,
+        leave it blank.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did you see it?
+      multiple: true
+      options:
+        - Mac app
+        - Browser
+        - Wall display
+        - Installer
+        - Somewhere else
+  - type: dropdown
+    id: machine
+    attributes:
+      label: What Sanctum runs on
+      options:
+        - Raspberry Pi
+        - Another machine
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: >-
+        To see what Sanctum was doing, run
+        `sudo docker logs --since 1h sanctum-core` on the machine, or
+        `sudo docker logs --since 1h sanctum-manager` if the installer stopped. Issues
+        are public, so paste only the lines that show the problem. Leave out
+        passwords, names and anything else private.
+      render: shell
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or a recording

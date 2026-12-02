@@ -101,7 +101,7 @@ On the Mac:
 ```sh
 git clone https://github.com/meetsanctum/sanctum.git
 cd sanctum
-git checkout "$(git describe --tags --abbrev=0 origin/main)"
+git checkout "$(git describe --tags --abbrev=0 --match 'v*' origin/main)"
 pnpm install
 pnpm --filter @meetsanctum/desktop package
 open apps/desktop/release
@@ -134,7 +134,7 @@ allow it. That is how the app finds your home.
      daylight.
    - **Add your rooms**, so each device is named after the room it is in.
    - **Add lights, switches and remotes**. When Sanctum offers to add the
-     app for your stick, choose **Add Zigbee**. If Zigbee isn't installed
+     app for your stick, choose **Add**. If Zigbee isn't installed
      and you don't see the offer,
      [add Zigbee from Settings](/apps/adding-and-removing/#adding-an-app).
      When Zigbee is running, go back to Home, choose **Add devices** and

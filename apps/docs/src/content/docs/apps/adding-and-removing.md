@@ -44,7 +44,7 @@ You don't have to look for these two:
 
 - **Zigbee.** If the Zigbee app isn't installed, plugging a supported stick
   into Sanctum's computer brings up an offer on connected devices in your
-  home. Choose **Add Zigbee** or **Cancel**. If someone cancels the offer,
+  home. Choose **Add** or **Cancel**. If someone cancels the offer,
   it closes on every device and stays closed while the stick stays plugged
   in. You can still add Zigbee from **Settings → Apps** under **Add Apps**.
 - **ESPHome.** If the ESPHome app isn't installed, Sanctum can offer it
