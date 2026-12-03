@@ -526,7 +526,14 @@ describe("AI models", () => {
     const sourceId = source!.id;
     const model = { model: "qwen3:8b", modelName: "Qwen3 8B" };
     expect(core.db.select().from(modelTokens).all()).toEqual([
-      { day: "2026-10-31", sourceId, ...model, usedBy: "check", tokens: 46 },
+      {
+        day: "2026-10-31",
+        sourceId,
+        ...model,
+        usedBy: "check",
+        tokens: 46,
+        lastUsedAt: core.now().getTime(),
+      },
     ]);
     core.db
       .insert(modelTokens)
@@ -566,7 +573,7 @@ describe("AI models", () => {
     );
     expect(changed.statusCode).toBe(200);
     const { sources, usage } = await checked(core);
-    const llamaCheck = usage.sources[0]!.tokens.at(-1)!;
+    const llamaCheck = usage.models[0]!.tokens.at(-1)!;
     expect(llamaCheck).toBeGreaterThan(0);
     expect(sources[0]).toMatchObject({
       modelName: "Llama3.2 3B",
@@ -574,7 +581,7 @@ describe("AI models", () => {
     });
     // The model now first, then the earlier ones, the most recent first.
     expect(
-      usage.sources.map(({ id, model, modelName, tokens }) => ({
+      usage.models.map(({ id, model, modelName, tokens }) => ({
         id,
         model,
         modelName,
@@ -595,7 +602,14 @@ describe("AI models", () => {
       },
       { id: sourceId, model: "", modelName: "", today: 0 },
     ]);
-    expect(usage.sources[1]!.tokens.at(-1)).toBeGreaterThanOrEqual(1_000);
+    const qwenTokens = usage.models[1]!.tokens.at(-1)!;
+    expect(qwenTokens).toBeGreaterThanOrEqual(1_000);
+    expect(usage.sources).toEqual([
+      {
+        id: sourceId,
+        tokens: [7, ...Array(28).fill(0), llamaCheck + qwenTokens],
+      },
+    ]);
   });
 
   it("asks nothing of a local model that has become a remote alias, and says why", async () => {

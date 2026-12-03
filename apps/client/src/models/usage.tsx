@@ -25,15 +25,13 @@ import { modelsWords } from "./words";
 
 type Shown = "models" | "apps";
 
-type Series = { key: string; name: string; values: number[] };
+type Series = { key: string; name: string; values: number[]; model?: string };
+type ChartSeries = [] | [Series] | [Series, Series] | [Series, Series, Series];
 
 // Each keeps the colour of its place in the home's list, the theme's
 // --series-1 to --series-3, whichever is shown or in use. More than three
 // fold into one.
-function withOthers(
-  series: Series[],
-  others: string,
-): DaysLineChartProps["series"] {
+function withOthers(series: Series[], others: string): ChartSeries {
   const [first, second, third, ...rest] = series;
   if (!first) return [];
   if (!second) return [first];
@@ -125,15 +123,23 @@ export function TokensUsed(props: {
   const appNames = new Map(
     [...info.apps, ...props.installed].map((app) => [app.id, app.name]),
   );
+  const dailyModels: (ModelsInfo["usage"]["sources"][number] & {
+    model?: string;
+    modelName?: string;
+  })[] = usage?.models ?? usage?.sources ?? [];
   const bySource = withOthers(
-    (usage?.sources ?? []).map((each) => {
+    dailyModels.map((each) => {
       const source = sources.get(each.id);
       return {
-        key: `${each.id} ${each.model}`,
+        key: each.model === undefined ? each.id : `${each.id} ${each.model}`,
+        model: each.model,
         name: source
           ? sourceName(language, {
               ...source,
-              modelName: each.modelName || words.earlierModel,
+              modelName:
+                each.model === undefined
+                  ? source.modelName
+                  : each.modelName || each.model || words.earlierModel,
             })
           : words.aSource,
         values: each.tokens,
@@ -141,6 +147,17 @@ export function TokensUsed(props: {
     }),
     words.otherModelsLine,
   );
+  const labels = bySource.map(({ name, model }) => ({ name, model }));
+  for (const each of bySource) {
+    if (
+      each.model &&
+      labels.some(
+        (other) => other.name === each.name && other.model !== each.model,
+      )
+    ) {
+      each.name = `${each.name} (${each.model})`;
+    }
+  }
   const byApp = withOthers(
     [
       ...(usage?.apps ?? []).map((each) => ({

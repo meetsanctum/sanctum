@@ -12,6 +12,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
+import type { ModelsResponse } from "../src/models/data";
 import { ModelsPage } from "../src/models/models-page";
 import { sourceName } from "../src/models/sentences";
 import {
@@ -50,7 +51,15 @@ export function usageOf(
   const each = (tokens: number) => days.map(() => tokens);
   return {
     days,
-    sources: [
+    sources: Object.entries(bySource).map(([id, tokens]) => ({
+      id,
+      tokens: each(
+        earlier
+          .filter((model) => model.id === id)
+          .reduce((total, model) => total + model.tokens, tokens),
+      ),
+    })),
+    models: [
       ...Object.entries(bySource).map(([id, tokens]) => {
         const source = [mac, router, anthropic].find((one) => one.id === id)!;
         const { model, modelName } = source;
@@ -106,7 +115,7 @@ export const page = {
   container: document.createElement("div"),
   sources: [] as ModelSourceInfo[],
   apps: [] as ModelsInfo["apps"],
-  usage: undefined as ModelsInfo["usage"] | undefined,
+  usage: undefined as ModelsResponse["usage"],
   installed: [] as AppInfo[],
   requests: [] as [string, string, unknown][],
   sanctumModels: [] as ModelChoice[],

@@ -350,8 +350,11 @@ describe("Ollama on Sanctum as a source", () => {
       usage.days.slice(1).map((day, at) => apart(usage.days[at]!, day)),
     ).toEqual(Array(29).fill(1));
     expect(usage.sources).toEqual([
+      { id: source.id, tokens: expect.any(Array) },
+    ]);
+    expect(usage.models).toEqual([
       {
-        id: sources[0]!.id,
+        id: source.id,
         model: source.model,
         modelName: source.modelName,
         tokens: expect.any(Array),
@@ -363,6 +366,6 @@ describe("Ollama on Sanctum as a source", () => {
     ]);
     expect(apps).toEqual([]);
     expect(usage.sources[0]!.tokens.at(-1)).toBe(usage.checks.at(-1)! + 40);
-    expect(updated[0]!.tokens.today).toBe(usage.sources[0]!.tokens.at(-1));
+    expect(updated[0]!.tokens.today).toBe(usage.models[0]!.tokens.at(-1));
   });
 });

@@ -23,6 +23,13 @@ vi.mock("../src/core-fetch", async (importOriginal) => ({
   coreJson: vi.fn(),
 }));
 
+const sums = () =>
+  [
+    ...page.container.querySelectorAll(
+      '[aria-labelledby="settings-models-tokens"] ul:not(.sr-only) > li',
+    ),
+  ].map((each) => each.textContent);
+
 describe("Settings → AI models", () => {
   it("shows the source in use first, the others with Use, and their tokens", async () => {
     await show();
@@ -68,13 +75,6 @@ describe("Settings → AI models", () => {
       },
     );
     await show();
-    const sums = () =>
-      [
-        ...page.container.querySelectorAll(
-          '[aria-labelledby="settings-models-tokens"] ul:not(.sr-only) > li',
-        ),
-      ].map((each) => each.textContent);
-
     expect(sums()).toEqual([
       "Qwen3 8B on Office Mac3,000",
       "OpenAI: GPT-5 Mini with OpenRouter1,500",
@@ -105,16 +105,37 @@ describe("Settings → AI models", () => {
       { id: "router", model: "", modelName: "", tokens: 1 },
     ]);
     await show();
-    expect(
-      [
-        ...page.container.querySelectorAll(
-          '[aria-labelledby="settings-models-tokens"] ul:not(.sr-only) > li',
-        ),
-      ].map((each) => each.textContent),
-    ).toEqual([
+    expect(sums()).toEqual([
       "OpenAI: GPT-5 Mini with OpenRouter0",
       "Thinking Machines: Inkling with OpenRouter3,000",
       "Earlier model with OpenRouter30",
+    ]);
+  });
+
+  it("distinguishes models on the same source that share a display name", async () => {
+    page.sources = [mac];
+    page.usage = usageOf({ mac: 100 }, {}, [
+      {
+        id: mac.id,
+        model: "qwen3:latest",
+        modelName: mac.modelName,
+        tokens: 50,
+      },
+    ]);
+    await show();
+    expect(sums()).toEqual([
+      "Qwen3 8B on Office Mac (qwen3:8b)3,000",
+      "Qwen3 8B on Office Mac (qwen3:latest)1,500",
+    ]);
+  });
+
+  it("uses the configured model name for daily source totals from an older core", async () => {
+    const { days, sources, apps, checks } = usageOf({ mac: 100, router: 50 });
+    page.usage = { days, sources, apps, checks };
+    await show();
+    expect(sums()).toEqual([
+      "Qwen3 8B on Office Mac3,000",
+      "OpenAI: GPT-5 Mini with OpenRouter1,500",
     ]);
   });
 
@@ -143,7 +164,7 @@ describe("Settings → AI models", () => {
 
   it("reads one day's tokens with the arrow keys", async () => {
     vi.stubEnv("TZ", "America/Los_Angeles");
-    page.usage!.sources[0]!.tokens[28] = 175;
+    page.usage!.models![0]!.tokens[28] = 175;
     await show();
     const chart = page.container.querySelector<HTMLElement>(
       '[aria-label^="Tokens used"]',
@@ -174,8 +195,8 @@ describe("Settings → AI models", () => {
 
   it("reads the nearest plotted day on hover and keeps a tapped day pinned", async () => {
     vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(270);
-    page.usage!.sources[0]!.tokens[3] = 125;
-    page.usage!.sources[0]!.tokens[4] = 175;
+    page.usage!.models![0]!.tokens[3] = 125;
+    page.usage!.models![0]!.tokens[4] = 175;
     await show();
     const chart = page.container.querySelector<HTMLElement>(
       '[aria-label^="Tokens used"]',

@@ -95,12 +95,14 @@ export type ModelAppInfo = {
 export type ModelUsage = {
   /** Each day, as YYYY-MM-DD in the home's time zone. */
   days: string[];
+  /** One series per source, with all of its models' tokens. */
+  sources: { id: string; tokens: number[] }[];
   /**
-   * A source's model now first, then each model it had before that used
-   * tokens in these days, the most recently used first. `model` and
-   * `modelName` are empty for tokens counted before models were kept.
+   * All current models in source order, followed by earlier models used in
+   * these days, most recently used first. `model` and `modelName` are empty
+   * for tokens counted before models were kept.
    */
-  sources: { id: string; model: string; modelName: string; tokens: number[] }[];
+  models: { id: string; model: string; modelName: string; tokens: number[] }[];
   apps: { id: string; tokens: number[] }[];
   checks: number[];
 };

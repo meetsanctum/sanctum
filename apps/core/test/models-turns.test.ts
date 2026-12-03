@@ -14,6 +14,7 @@ import { z } from "zod";
 
 import { activity } from "../src/activity/schema.js";
 import { maxResponseBytes } from "../src/models/client.js";
+import { modelTokens } from "../src/models/schema.js";
 import { fakeSources, officeMac, type FakeSources } from "./models-support.js";
 import { claimed, post, testCore, type TestCore } from "./support.js";
 
@@ -639,6 +640,15 @@ describe("an app's turn with the home's AI model", () => {
     expect(result.statusCode).toBe(200);
     expect(result.json<Asked>().answers[1]?.got).toEqual([
       { type: "end", stop: "unavailable", tokens: { read: 0, written: 0 } },
+    ]);
+    expect(
+      core.db
+        .select()
+        .from(modelTokens)
+        .where(eq(modelTokens.usedBy, "sanctum.example"))
+        .all(),
+    ).toMatchObject([
+      { sourceId: id, model: "qwen3:8b", modelName: "Qwen3 8B", tokens: 12 },
     ]);
     expect(turns(core)).toMatchObject([
       {

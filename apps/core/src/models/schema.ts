@@ -51,6 +51,8 @@ export const modelTokens = sqliteTable(
     modelName: text("model_name").notNull().default(""),
     usedBy: text("used_by").notNull(),
     tokens: integer("tokens").notNull(),
+    // Milliseconds since the epoch. Older rows have only the day.
+    lastUsedAt: integer("last_used_at"),
   },
   (table) => [
     primaryKey({
