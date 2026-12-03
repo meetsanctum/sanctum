@@ -125,6 +125,36 @@ describe("a HomePod", () => {
     expect(stateOf(core, box)?.activity).toBe("playing");
   });
 
+  it("leaves out the last track's place and length that a new one first says", async () => {
+    const { core, box } = await addedSpeaker();
+    const at = Date.now();
+    box.play({ title: "Go Easy", duration: 200, position: 70, positionAt: at });
+    await core.until(() => stateOf(core, box)?.activity === "playing", "plays");
+    box.play({
+      title: "Smalltown Boy",
+      duration: 200,
+      position: 70,
+      positionAt: at,
+    });
+    await core.until(
+      () => stateOf(core, box)?.media?.title === "Smalltown Boy",
+      "the new track",
+    );
+    expect(stateOf(core, box)?.media).not.toHaveProperty("position");
+    expect(stateOf(core, box)?.media).not.toHaveProperty("duration");
+    box.play({
+      title: "Smalltown Boy",
+      duration: 165,
+      position: 0,
+      positionAt: at,
+    });
+    await core.until(
+      () => stateOf(core, box)?.media?.duration === 165,
+      "its own length",
+    );
+    expect(stateOf(core, box)?.media?.position).toBe(0);
+  });
+
   it("is paused once a new track's pause lasts", async () => {
     const { core, box } = await addedSpeaker();
     box.play({ title: "Go Easy", duration: 200, position: 10 });
@@ -160,6 +190,27 @@ describe("a HomePod", () => {
     const position = stateOf(core, box)?.media?.position ?? 0;
     expect(position).toBeGreaterThanOrEqual(29);
     expect(position).toBeLessThan(35);
+  });
+
+  it("plays on from where it paused until it says its new place", async () => {
+    const { core, box } = await addedSpeaker();
+    const started = Date.now() - 20_000;
+    const song = { title: "Go Easy", duration: 200, position: 10 };
+    box.play({ ...song, positionAt: started });
+    await core.until(() => stateOf(core, box)?.activity === "playing", "plays");
+    box.play({ ...song, positionAt: started, state: "paused" });
+    await core.until(() => stateOf(core, box)?.activity === "paused", "paused");
+    const pausedAt = stateOf(core, box)!.media!.position!;
+    // Played again, it first says the place from before the pause.
+    box.play({ ...song, positionAt: started });
+    await core.until(() => stateOf(core, box)?.activity === "playing", "plays");
+    expect(stateOf(core, box)?.media?.position).toBe(pausedAt);
+    const fresh = Date.now();
+    box.play({ ...song, position: 29, positionAt: fresh });
+    await core.until(
+      () => stateOf(core, box)?.media?.position === 29,
+      "its new place",
+    );
   });
 
   it("goes offline while it can't be reached, and comes back by itself", async () => {

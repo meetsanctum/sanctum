@@ -32,12 +32,14 @@ import { mediaId } from "./tv.js";
 // always wanted; while it's open the HomePod is online, and after a while
 // without it, offline.
 //
-// What a HomePod says needs smoothing in two places. A new track passes
-// through a short Paused, its words half updated, before it plays: a pause
-// within a few seconds of a new item while playing is taken as playing until
-// that while is over. And a paused item keeps the position from when it last
+// What a HomePod says needs smoothing in three places. A new track passes
+// through a short Paused before it plays: a pause within a few seconds of a
+// new item while playing is taken as playing until that while is over. Its
+// words come half updated at first, with the last track's place and length,
+// which are left out until it says its own. And a paused item keeps the position from when it last
 // started playing, so its position is counted on from that to when the pause
-// was heard.
+// was heard; played again, it goes on from there until the HomePod says
+// where it is.
 
 export type SpeakerTimings = PlayerTimings & {
   /** How long without the player before the HomePod is offline. */
@@ -125,10 +127,18 @@ export function createSpeaker(options: SpeakerOptions) {
   let reportAgain = false;
   let before: { item: string; activity: MediaActivity } | null = null;
   // The item it plays, when it became the one, and where it was while it
-  // played, for the two smoothings above.
-  let current: { item: string; since: number; playing: boolean } | null = null;
+  // played, for the smoothings above.
+  type Times = { position?: number; duration?: number };
+  let current: {
+    item: string;
+    since: number;
+    playing: boolean;
+    before: Times | null;
+    times: Times | null;
+  } | null = null;
   let lastPlayed: { item: string; position: number; at: number } | null = null;
-  let pausedAt: { item: string; at: number } | null = null;
+  let paused: { item: string; at: number; position: number } | null = null;
+  let resumedAt: number | null = null;
   let gather: NodeJS.Timeout | null = null;
   let timer: NodeJS.Timeout | null = null;
   let updates = Promise.resolve();
@@ -213,18 +223,45 @@ export function createSpeaker(options: SpeakerOptions) {
   });
 
   // What it plays, as the HomePod means it.
-  function smoothed(playing: Playing, item: string): Playing {
+  function smoothed(said: Playing, item: string): Playing {
     const at = now();
+    let playing = said;
     if (current?.item !== item) {
       current = {
         item,
         since: at,
         playing: current?.playing ?? false,
+        // The last item's place and length, which a new one first repeats.
+        before: current?.times ?? null,
+        times: null,
       };
+    }
+    const times = { position: said.position, duration: said.duration };
+    if (
+      times.position !== undefined &&
+      current.before?.position === times.position &&
+      current.before.duration === times.duration
+    ) {
+      const { position: _p, positionAt: _at, duration: _d, ...rest } = said;
+      playing = rest;
+    } else {
+      current.before = null;
+      current.times = times;
     }
     if (playing.state === "playing") {
       current.playing = true;
-      pausedAt = null;
+      // Played again, it first says the place from before the pause, and
+      // the right one a few seconds later: until then, it goes on from where
+      // it paused.
+      const stale =
+        paused?.item === item &&
+        (playing.positionAt === undefined || playing.positionAt < paused.at);
+      if (paused && stale) {
+        resumedAt ??= at;
+        return { ...playing, position: paused.position, positionAt: resumedAt };
+      }
+      paused = null;
+      resumedAt = null;
       if (playing.position !== undefined && playing.positionAt !== undefined) {
         lastPlayed = {
           item,
@@ -234,9 +271,10 @@ export function createSpeaker(options: SpeakerOptions) {
       }
       return playing;
     }
+    resumedAt = null;
     if (playing.state !== "paused") {
       current.playing = false;
-      pausedAt = null;
+      paused = null;
       return playing;
     }
     // A pause just after a new item, while it was playing: a track change.
@@ -247,16 +285,18 @@ export function createSpeaker(options: SpeakerOptions) {
     }
     current.playing = false;
     if (lastPlayed?.item !== item) return playing;
-    if (pausedAt?.item !== item) pausedAt = { item, at };
-    const position = lastPlayed.position + (pausedAt.at - lastPlayed.at) / 1000;
-    return {
-      ...playing,
-      position:
-        playing.duration === undefined
-          ? position
-          : Math.min(position, playing.duration),
-      positionAt: pausedAt.at,
-    };
+    if (paused?.item !== item) {
+      const position = lastPlayed.position + (at - lastPlayed.at) / 1000;
+      paused = {
+        item,
+        at,
+        position:
+          playing.duration === undefined
+            ? position
+            : Math.min(position, playing.duration),
+      };
+    }
+    return { ...playing, position: paused.position, positionAt: paused.at };
   }
 
   async function register() {

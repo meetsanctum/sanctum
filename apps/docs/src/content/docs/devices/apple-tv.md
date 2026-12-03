@@ -12,8 +12,7 @@ under TVs in the Media category; **Show as** in its settings shows it as a
 media player instead.
 
 Any Apple TV from the Apple TV HD on works, on the same network as Sanctum.
-HomePods are listed in **Add devices** too, with **Not supported** in place
-of **Add**, as they can't be added.
+The same app brings in [HomePods](/devices/homepod/).
 
 ## What Sanctum shows
 
