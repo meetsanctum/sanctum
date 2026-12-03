@@ -16,6 +16,8 @@ import {
   showAppView,
 } from "./home-shell-harness";
 import { germanProblems, screensInGerman, watchErrors } from "./german-smoke";
+import { entry } from "./activity-fixtures";
+import { lights, manual, time, workflow } from "./automations-fixtures";
 import { moods } from "./home-shell-fixtures";
 import {
   contactSensor,
@@ -123,6 +125,12 @@ it("opens each sidebar destination with German selected", async () => {
 
 it("opens each of Settings' areas with German selected", async () => {
   await import("../src/settings");
+  const request = mockCoreJson.getMockImplementation()!;
+  mockCoreJson.mockImplementation(async (path, init) =>
+    path.startsWith("/api/activity?")
+      ? { entries: [entry({ at: new Date().toISOString() })], more: false }
+      : request(path, init),
+  );
   await shownInGerman();
   const areas = [
     { row: "Haushalt", heading: "Haushalt", lang: "de" },
@@ -130,7 +138,7 @@ it("opens each of Settings' areas with German selected", async () => {
     { row: "Räume und Etagen", heading: "Räume und Etagen", lang: "de" },
     { row: "Geräte", heading: "Geräte", lang: "de" },
     { row: "Wartung", heading: "Wartung", lang: "de" },
-    { row: "Aktivität", heading: "Activity" },
+    { row: "Aktivität", heading: "Aktivität", lang: "de" },
     { row: "Apps", heading: "Apps", lang: "de" },
     { row: "AI Agents", heading: "AI Agents" },
     { row: "AI Models", heading: "AI Models" },
@@ -159,6 +167,19 @@ it("opens each of Settings' areas with German selected", async () => {
         expect(
           container.querySelector(".top-bar h1")?.getAttribute("lang"),
         ).toBe(lang);
+      if (row === "Aktivität") {
+        await vi.waitFor(() => {
+          const main = container.querySelector("main");
+          expect(main?.textContent).toContain(
+            "Lamp: Eingeschaltet mit 80\u00a0%",
+          );
+          expect(
+            [...(main?.querySelectorAll("h2, h3") ?? [])].map(
+              (heading) => heading.textContent,
+            ),
+          ).toContain("Heute");
+        });
+      }
       expect(germanProblems(container), row).toEqual([]);
     } finally {
       watch.stop();
@@ -240,7 +261,20 @@ it("shows the sensor's update age and recorded history in German", async () => {
   expect(weekHeadings).toHaveLength(2);
 });
 
-it("marks the German playback and history tabs with their language", async () => {
+it("marks the German device tabs with their language and shows Activity", async () => {
+  const request = mockCoreJson.getMockImplementation()!;
+  mockCoreJson.mockImplementation(async (path, init) =>
+    path === "/api/activity?limit=8&device=tv"
+      ? {
+          entries: [
+            entry({
+              subject: { type: "device", id: "tv", name: "TV", gone: false },
+            }),
+          ],
+          more: false,
+        }
+      : request(path, init),
+  );
   await shownInGerman();
   const category = [
     ...container.querySelectorAll<HTMLButtonElement>("aside nav button"),
@@ -254,10 +288,17 @@ it("marks the German playback and history tabs with their language", async () =>
     'main button[aria-label^="TV,"]',
   )!;
   await act(async () => tile.click());
-  for (const name of ["Wiedergabe", "Verlauf"]) {
+  for (const name of ["Wiedergabe", "Verlauf", "Aktivität"]) {
     const tab = container.querySelector(`[role="tab"][aria-label="${name}"]`);
     expect(tab?.getAttribute("lang"), name).toBe("de");
   }
+  const activity = container.querySelector<HTMLButtonElement>(
+    '[role="tab"][aria-label="Aktivität"]',
+  )!;
+  await act(async () => activity.click());
+  const dialog = container.querySelector('[role="dialog"]');
+  expect(dialog?.textContent).toContain("Letzte Änderung");
+  expect(dialog?.textContent).toContain("Alex hat es um 21:52 eingeschaltet");
 });
 
 it("names Home's status region and app update progress in German", async () => {
@@ -350,6 +391,132 @@ it("opens Apps and an app's settings in German", async () => {
       "Vorschau der Kacheln von Moods in der Zeile eines Raums: Aurora, eingeschaltet und Night",
     );
     expect(germanProblems(container)).toEqual([]);
+  } finally {
+    watch.stop();
+  }
+  expect(watch.errors).toEqual([]);
+});
+
+it("shows German automation groups, trigger cards and chooser options", async () => {
+  await import("../src/automations/page");
+  const zeit = { ...moods, id: "sanctum.example", name: "Zeit" };
+  homeData.installed.push(zeit);
+  const appTrigger = {
+    ...manual,
+    app: zeit.id,
+    id: "example.starts",
+    title: "Zeit meldet sich",
+    group: null,
+  };
+  const scheduled = workflow({
+    id: "friday",
+    name: "Freitagmorgen",
+    graph: {
+      version: 1,
+      nodes: [
+        {
+          id: "t",
+          kind: "trigger",
+          piece: "time",
+          config: { time: "07:00", days: ["fri"] },
+        },
+      ],
+      edges: [],
+    },
+  });
+  const fromApp = workflow({
+    id: "from-app",
+    name: "Vom Beispiel ausgelöst",
+    graph: {
+      version: 1,
+      nodes: [
+        {
+          id: "t",
+          kind: "trigger",
+          app: zeit.id,
+          piece: appTrigger.id,
+          config: {},
+        },
+      ],
+      edges: [],
+    },
+  });
+  const germanPieces = [
+    {
+      ...manual,
+      title: "Von Hand starten",
+      sentence: "Von Hand",
+      card: { name: "Von Hand", specifics: null },
+    },
+    { ...time, title: "Zu einer Uhrzeit", sentence: "Um {time} {days}" },
+    {
+      ...lights,
+      title: "Licht schalten",
+      sentence: "Licht in {place}: {to}",
+      presets: [
+        {
+          title: "Licht einschalten",
+          sentence: "Licht in {place} einschalten",
+          config: { to: "on" },
+        },
+      ],
+    },
+    appTrigger,
+  ];
+  const request = mockCoreJson.getMockImplementation()!;
+  mockCoreJson.mockImplementation(async (path, init) => {
+    if (path === "/api/workflows") return [scheduled, fromApp];
+    if (path === "/api/workflows/pieces") return germanPieces;
+    if (path === "/api/people") return [];
+    return request(path, init);
+  });
+  await shownInGerman();
+  const watch = watchErrors();
+  try {
+    await openFromOverview("Automationen");
+    await vi.waitFor(() => expect(pageTitle()).toBe("Automationen"));
+    const button = [
+      ...container.querySelectorAll<HTMLButtonElement>("button"),
+    ].find((each) => each.textContent === "Neue Automation");
+    expect(button).toBeDefined();
+    await vi.waitFor(() => expect(container.textContent).toContain("Freitags"));
+    const timeGroups = [...container.querySelectorAll("h2")].filter(
+      (heading) => heading.textContent === "Zeit",
+    );
+    expect(timeGroups).toHaveLength(2);
+    expect(timeGroups[0]?.closest("section")?.textContent).toContain(
+      "Freitags",
+    );
+    expect(timeGroups[1]?.closest("section")?.textContent).toContain(
+      fromApp.name,
+    );
+    expect(germanProblems(container)).toEqual([]);
+    await act(async () => button!.click());
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain("Auslöser hinzufügen"),
+    );
+    expect(document.body.textContent).toContain("Wenn");
+    expect(document.body.textContent).toContain("Dann");
+    expect(germanProblems(container)).toEqual([]);
+
+    const press = async (label: string) => {
+      const button = [
+        ...document.querySelectorAll<HTMLButtonElement>("button"),
+      ].find((each) => each.textContent === label);
+      expect(button, label).toBeDefined();
+      await act(async () => button!.click());
+    };
+    await press("Auslöser hinzufügen");
+    const chooser = document.querySelector('[role="dialog"]')!;
+    const byHand = chooser.querySelector('section[aria-label="Von Hand"]');
+    expect(byHand?.querySelector("h3")?.textContent).toBe("Von Hand");
+    expect(byHand?.textContent).toContain("Von Hand starten");
+    const timeOptions = [
+      ...chooser.querySelectorAll('section[aria-label="Zeit"]'),
+    ];
+    expect(timeOptions).toHaveLength(2);
+    expect(timeOptions[0]?.textContent).toContain("Zu einer Uhrzeit");
+    expect(timeOptions[1]?.textContent).toContain("Zeit meldet sich");
   } finally {
     watch.stop();
   }

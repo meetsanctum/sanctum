@@ -69,9 +69,11 @@ describe("an app that keeps an automation from running", () => {
       needs: ["people.read"],
       group: null,
     };
-    const blocked = blockedBy(household, [moods, weather], [step])!;
-    expect(blockedLine(blocked)).toBe("Can't run without “See who lives here”");
-    expect(blockedWords(blocked)).toEqual({
+    const blocked = blockedBy("en", household, [moods, weather], [step])!;
+    expect(blockedLine("en", blocked)).toBe(
+      "Can't run without “See who lives here”",
+    );
+    expect(blockedWords("en", blocked)).toEqual({
       title: "It can't run without “See who lives here”",
       detail:
         "Moods needs it for this automation. Turn it on in Moods settings.",
@@ -79,6 +81,7 @@ describe("an app that keeps an automation from running", () => {
     // Once it is on, nothing keeps it.
     expect(
       blockedBy(
+        "en",
         household,
         [{ ...moods, permissions: ["people.read"] }, weather],
         [step],
@@ -87,29 +90,33 @@ describe("an app that keeps an automation from running", () => {
   });
 
   it("is none while the apps it uses run and its grants cover it", () => {
-    expect(blockedBy(household, [moods, weather])).toBeNull();
-    expect(blockedBy(kept, [moods, weather])).toBeNull();
+    expect(blockedBy("en", household, [moods, weather])).toBeNull();
+    expect(blockedBy("en", kept, [moods, weather])).toBeNull();
   });
 
   it("is an app whose piece it uses while the app is paused or stopped", () => {
     const paused = { ...moods, state: "paused" as const };
-    const blocked = blockedBy(household, [paused])!;
-    expect(blockedLine(blocked)).toBe("Can't run while Moods is paused");
-    expect(blockedWords(blocked)).toEqual({
+    const blocked = blockedBy("en", household, [paused])!;
+    expect(blockedLine("en", blocked)).toBe("Can't run while Moods is paused");
+    expect(blockedWords("en", blocked)).toEqual({
       title: "It can't run while Moods is paused",
       detail:
         "Moods needs “Control your lights”. Turn it back on in Moods settings.",
     });
 
-    const stopped = blockedBy(household, [{ ...moods, state: "stopped" }])!;
-    expect(blockedLine(stopped)).toBe("Can't run while Moods isn't running");
-    expect(blockedWords(stopped).detail).toBe(
+    const stopped = blockedBy("en", household, [
+      { ...moods, state: "stopped" },
+    ])!;
+    expect(blockedLine("en", stopped)).toBe(
+      "Can't run while Moods isn't running",
+    );
+    expect(blockedWords("en", stopped).detail).toBe(
       "Moods starts again when Sanctum restarts.",
     );
   });
 
   it("is the app that keeps it first", () => {
-    const blocked = blockedBy(kept, [
+    const blocked = blockedBy("en", kept, [
       { ...moods, state: "paused" },
       { ...weather, state: "stopped" },
     ]);
@@ -132,11 +139,11 @@ describe("an app that keeps an automation from running", () => {
         },
       ],
     };
-    const blocked = blockedBy(suspended, [moods, weather])!;
-    expect(blockedLine(blocked)).toBe(
+    const blocked = blockedBy("en", suspended, [moods, weather])!;
+    expect(blockedLine("en", blocked)).toBe(
       "Can't run without “See your remotes' presses”",
     );
-    expect(blockedWords(blocked)).toEqual({
+    expect(blockedWords("en", blocked)).toEqual({
       title: "It can't run without “See your remotes' presses”",
       detail:
         "Weather keeps it, and no longer has that permission. Turn it back on in Weather settings.",
@@ -144,6 +151,7 @@ describe("an app that keeps an automation from running", () => {
 
     // What no permission would cover sends it to the app that keeps it.
     const other = blockedBy(
+      "en",
       {
         ...kept,
         suspended: [
@@ -157,8 +165,8 @@ describe("an app that keeps an automation from running", () => {
       },
       [moods, weather],
     )!;
-    expect(blockedLine(other)).toBe("Can't run until Weather changes it");
-    expect(blockedWords(other)).toEqual({
+    expect(blockedLine("en", other)).toBe("Can't run until Weather changes it");
+    expect(blockedWords("en", other)).toEqual({
       title: "It can't run",
       detail: "Weather needs to name a device here. Change it in Weather.",
     });

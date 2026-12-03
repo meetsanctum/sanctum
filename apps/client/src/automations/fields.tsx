@@ -11,6 +11,7 @@ import {
   SegmentedControl,
   ToggleGroup,
   ToggleGroupItem,
+  useWords,
 } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import { Check, Sun, Volume2 } from "lucide-react";
@@ -18,20 +19,19 @@ import { useEffect, useState, type ReactNode } from "react";
 import { compare } from "@meetsanctum/app-sdk/words";
 
 import {
-  capitalize,
   fieldKind,
-  formatDays,
   formatLux,
   formatMinutes,
   formatPercent,
   matchesCapability,
+  sentenceStart,
+  shortDay,
   weekOrder,
   weekdaysOnly,
   weekendsOnly,
   type FieldSchema,
-} from "./words";
-
-const compareNames = compare("en");
+} from "./sentences";
+import { automationsWords } from "./words";
 
 // The control for one field of a piece's config, chosen by the marker its
 // JSON Schema carries: it opens from the field's token in a sentence, and
@@ -112,6 +112,7 @@ function DaysControl(props: {
   value: Weekday[] | undefined;
   onChange(value: Weekday[] | undefined): void;
 }) {
+  const { language, words } = useWords(automationsWords);
   const days = props.value ?? [...weekOrder];
   const same = (than: readonly Weekday[]) =>
     days.length === than.length && than.every((day) => days.includes(day));
@@ -126,11 +127,11 @@ function DaysControl(props: {
     <div className="flex flex-col gap-3">
       <SegmentedControl
         fill
-        label="Days"
+        label={words.days}
         options={[
-          { value: "every", label: "Every day" },
-          { value: "weekdays", label: "Weekdays" },
-          { value: "weekends", label: "Weekends" },
+          { value: "every", label: words.daysCard.everyDay },
+          { value: "weekdays", label: words.daysCard.weekdays },
+          { value: "weekends", label: words.daysCard.weekends },
         ]}
         value={preset}
         onValueChange={(value) =>
@@ -143,7 +144,7 @@ function DaysControl(props: {
       />
       <ToggleGroup
         type="multiple"
-        aria-label="Days"
+        aria-label={words.days}
         variant="outline"
         spacing={1.5}
         value={days}
@@ -165,7 +166,7 @@ function DaysControl(props: {
               onLook,
             )}
           >
-            {formatDays([day], "card").slice(0, 3)}
+            {shortDay(language, day)}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
@@ -177,17 +178,18 @@ function OffsetControl(props: {
   value: number;
   onChange(value: number): void;
 }) {
+  const { words } = useWords(automationsWords);
   const side = props.value < 0 ? "before" : props.value > 0 ? "after" : "dot";
   const [minutes, setMinutes] = useState(Math.abs(props.value) || 15);
   return (
     <div className="flex flex-col gap-3">
       <SegmentedControl
         fill
-        label="When"
+        label={words.when}
         options={[
-          { value: "before", label: "Before" },
-          { value: "dot", label: "On the dot" },
-          { value: "after", label: "After" },
+          { value: "before", label: words.before },
+          { value: "dot", label: words.offsetCard.onTheDot },
+          { value: "after", label: words.after },
         ]}
         value={side}
         onValueChange={(value) =>
@@ -213,7 +215,7 @@ function OffsetControl(props: {
             }}
             className="w-24"
           />
-          minutes {side}
+          {side === "before" ? words.minutesBefore : words.minutesAfter}
         </label>
       )}
     </div>
@@ -277,8 +279,12 @@ export function lightLevelIn(
 }
 
 // What a place is called at the start of a sentence: "Office", "The whole home".
-function placeName(home: Home, place: { kind: string; id?: string }) {
-  if (place.kind === "home") return "The whole home";
+function placeName(
+  home: Home,
+  place: { kind: string; id?: string },
+  wholeHome: string,
+) {
+  if (place.kind === "home") return wholeHome;
   const list =
     place.kind === "room"
       ? home.places?.rooms
@@ -302,6 +308,7 @@ function NumberChoice(props: {
   onChange(value: number): void;
   children?: ReactNode;
 }) {
+  const { words } = useWords(automationsWords);
   const [text, setText] = useState(
     props.value === undefined ? "" : String(props.value),
   );
@@ -357,7 +364,7 @@ function NumberChoice(props: {
       </label>
       <ToggleGroup
         type="single"
-        aria-label={`Usual ${props.label.toLowerCase()}`}
+        aria-label={words.usual(props.label)}
         variant="outline"
         spacing={1.5}
         value={props.value === undefined ? "" : String(props.value)}
@@ -416,12 +423,14 @@ export function FieldControl(props: {
   context: FieldContext;
   onChange(value: unknown): void;
 }) {
-  const kind = fieldKind(props.field);
+  const { language, words } = useWords(automationsWords);
+  const kind = fieldKind(language, props.field);
   const { home } = props.context;
   const rooms = home.places?.rooms ?? [];
   const floors = home.places?.floors ?? [];
   const zones = home.places?.zones ?? [];
-  const label = String(props.field.title ?? capitalize(props.name));
+  const label = String(props.field.title ?? sentenceStart(props.name));
+  const compareNames = compare(language);
   switch (kind.kind) {
     case "timeOfDay":
       return (
@@ -451,15 +460,15 @@ export function FieldControl(props: {
     case "minutes":
       return (
         <NumberChoice
-          label={String(props.field.title ?? "Minutes")}
-          unit="minutes"
+          label={String(props.field.title ?? words.minutes)}
+          unit={words.minutesUnit}
           value={typeof props.value === "number" ? props.value : undefined}
           minimum={numberOr(props.field.minimum, 1)}
           maximum={numberOr(props.field.maximum, 240)}
           whole
           chips={minuteChips.map((value) => ({
             value,
-            label: formatMinutes(value, "card"),
+            label: formatMinutes(language, value, "card"),
           }))}
           onChange={props.onChange}
         />
@@ -469,7 +478,7 @@ export function FieldControl(props: {
       const now = levelIn(home, props.context.config, props.name);
       return (
         <NumberChoice
-          label={String(props.field.title ?? "Level")}
+          label={String(props.field.title ?? words.level)}
           unit="%"
           value={typeof props.value === "number" ? props.value : undefined}
           minimum={numberOr(props.field.minimum, 0)}
@@ -477,14 +486,14 @@ export function FieldControl(props: {
           whole
           chips={percentChips.map((value) => ({
             value,
-            label: formatPercent(value),
+            label: formatPercent(language, value),
           }))}
           onChange={props.onChange}
         >
           {now && (
             <p className="m-0 flex items-center gap-1.5 text-[13px] leading-[18px] text-muted-foreground">
               <Volume2 aria-hidden="true" className="size-3.5 shrink-0" />
-              {now.name} is at {formatPercent(now.level)} now
+              {words.levelNow(now.name, formatPercent(language, now.level))}
             </p>
           )}
         </NumberChoice>
@@ -494,22 +503,25 @@ export function FieldControl(props: {
       // What the node's place reads now, beside the level to compare it with.
       const place = placeIn(props.context.config);
       const level = place ? lightLevelIn(home, place) : null;
-      const name = place && placeName(home, place);
+      const name = place && placeName(home, place, words.wholeHomeFirst);
       return (
         <NumberChoice
-          label={String(props.field.title ?? "Light level")}
+          label={String(props.field.title ?? words.lightLevel)}
           unit="lx"
           value={typeof props.value === "number" ? props.value : undefined}
           minimum={numberOr(props.field.minimum, 0)}
           maximum={numberOr(props.field.maximum, 200_000)}
           whole={false}
-          chips={luxChips.map((value) => ({ value, label: formatLux(value) }))}
+          chips={luxChips.map((value) => ({
+            value,
+            label: formatLux(language, value),
+          }))}
           onChange={props.onChange}
         >
           {level !== null && name && (
             <p className="m-0 flex items-center gap-1.5 text-[13px] leading-[18px] text-muted-foreground">
               <Sun aria-hidden="true" className="size-3.5 shrink-0" />
-              {name} reads {formatLightLevel(level)} now
+              {words.readsNow(name, formatLightLevel(level, language))}
             </p>
           )}
         </NumberChoice>
@@ -518,7 +530,7 @@ export function FieldControl(props: {
     case "choice": {
       const options = Object.entries(kind.labels).map(([value, text]) => ({
         value,
-        label: capitalize(text),
+        label: sentenceStart(text),
       }));
       return options.length <= 3 ? (
         <SegmentedControl
@@ -543,8 +555,8 @@ export function FieldControl(props: {
           fill
           label={label}
           options={[
-            { value: "true", label: "On" },
-            { value: "false", label: "Off" },
+            { value: "true", label: words.on },
+            { value: "false", label: words.off },
           ]}
           value={
             props.value === undefined ? undefined : String(props.value === true)
@@ -568,7 +580,7 @@ export function FieldControl(props: {
             ),
         );
         const roomName = (id: string | null) =>
-          rooms.find((room) => room.id === id)?.name ?? "No room";
+          rooms.find((room) => room.id === id)?.name ?? words.noRoom;
         return (
           <OptionList
             label={label}
@@ -609,21 +621,25 @@ export function FieldControl(props: {
           // floors in their order, its rooms, then the zones that cross
           // them.
           options={[
-            { value: "home", label: "The whole home", group: "Everywhere" },
+            {
+              value: "home",
+              label: words.wholeHomeFirst,
+              group: words.everywhere,
+            },
             ...floors.map((floor) => ({
               value: `floor:${floor.id}`,
               label: floor.name,
-              group: "Floors",
+              group: words.floors,
             })),
             ...rooms.map((room) => ({
               value: `room:${room.id}`,
               label: room.name,
-              group: "Rooms",
+              group: words.rooms,
             })),
             ...zones.map((zone) => ({
               value: `zone:${zone.id}`,
               label: zone.name,
-              group: "Zones",
+              group: words.zones,
             })),
           ]}
           selected={
@@ -661,7 +677,7 @@ export function FieldControl(props: {
           label={label}
           options={(device?.capabilities ?? []).map((capability) => ({
             value: capability.id,
-            label: `${capitalize(capability.kind)} (${capability.id})`,
+            label: `${sentenceStart(capability.kind)} (${capability.id})`,
           }))}
           selected={props.value as string | undefined}
           onSelect={props.onChange}
@@ -730,6 +746,7 @@ function JsonControl(props: {
     props.value === undefined ? "" : JSON.stringify(props.value, null, 2),
   );
   const [valid, setValid] = useState(true);
+  const { words } = useWords(automationsWords);
   return (
     <div className="flex flex-col gap-1.5">
       <textarea
@@ -757,7 +774,7 @@ function JsonControl(props: {
       />
       {!valid && (
         <span className="text-[13px] leading-[18px] font-medium">
-          Use JSON, such as {'{ "on": true }'}
+          {words.useJson}
         </span>
       )}
     </div>

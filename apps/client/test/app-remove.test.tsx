@@ -6,7 +6,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { activityWords } from "../src/activity/words";
+import { activityWords } from "../src/activity/entries";
 import { RemoveApp, removalWords } from "../src/app-remove";
 import { CoreError, coreJson } from "../src/core-fetch";
 import { entry } from "./activity-fixtures";
@@ -163,6 +163,7 @@ describe("removing an app", () => {
   it("is in the activity log, by the name kept once it's gone", () => {
     expect(
       activityWords(
+        "en",
         clock,
         entry({
           kind: "setup",

@@ -10,7 +10,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { activityWords } from "../src/activity/words";
+import { activityWords } from "../src/activity/entries";
 import { AppPage } from "../src/app-settings";
 import {
   AppNotice,
@@ -159,6 +159,7 @@ describe("an app that's off", () => {
 
   it("keeps automations from running, saying where to turn it on", () => {
     const blocked = blockedBy(
+      "en",
       {
         id: "w",
         app: "test.weather",
@@ -168,8 +169,8 @@ describe("an app that's off", () => {
     )!;
 
     expect(blocked.kind).toBe("off");
-    expect(blockedLine(blocked)).toBe("Can't run while Weather is off");
-    expect(blockedWords(blocked).detail).toBe(
+    expect(blockedLine("en", blocked)).toBe("Can't run while Weather is off");
+    expect(blockedWords("en", blocked).detail).toBe(
       "Turn it back on in Weather settings.",
     );
   });
@@ -180,7 +181,12 @@ describe("an app that's off", () => {
     ["turn-on", "ok", "Turned the app on"],
     ["turn-on", "failed", "Couldn't turn the app on"],
   ] as const)("goes in the activity log (%s, %s)", (action, outcome, title) => {
-    const words = activityWords(clock, entry({ action, outcome }), "home");
+    const words = activityWords(
+      "en",
+      clock,
+      entry({ action, outcome }),
+      "home",
+    );
     expect(words.title).toBe(title);
   });
 });

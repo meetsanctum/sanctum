@@ -2,8 +2,9 @@ import { homeClock } from "@meetsanctum/app-sdk/clock";
 import type { ActivityInfo } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
-import { triggerWords } from "../src/activity/actor-words";
-import { activityWords, lastChangeWords } from "../src/activity/words";
+import { triggerWords } from "../src/activity/actors";
+import { lastChangeWords } from "../src/activity/device-entries";
+import { activityWords } from "../src/activity/entries";
 import { productName } from "../src/brand";
 import { entry } from "./activity-fixtures";
 
@@ -31,6 +32,7 @@ describe("an entry's words", () => {
     [{ hue: 20, saturation: 80 }, "Set to a colour"],
   ])("says what a command asked for (%j)", (asked, title) => {
     const words = activityWords(
+      "en",
       clock,
       entry({ detail: { capability: "light", asked } }),
       "device",
@@ -41,6 +43,7 @@ describe("an entry's words", () => {
   it("says which way a remote's hold moved a light, and a stop that failed", () => {
     expect(
       activityWords(
+        "en",
         clock,
         entry({ detail: { capability: "light", move: "down" } }),
         "device",
@@ -48,6 +51,7 @@ describe("an entry's words", () => {
     ).toBe("Dimmed while held");
     expect(
       activityWords(
+        "en",
         clock,
         entry({ detail: { capability: "light", move: "up" } }),
         "home",
@@ -55,6 +59,7 @@ describe("an entry's words", () => {
     ).toBe("Lamp brightened while held");
     expect(
       activityWords(
+        "en",
         clock,
         entry({
           outcome: "failed",
@@ -76,6 +81,7 @@ describe("an entry's words", () => {
   ])("says the home couldn't check a shared device (%s)", (reason, title) => {
     expect(
       activityWords(
+        "en",
         clock,
         entry({
           kind: "system",
@@ -95,6 +101,7 @@ describe("an entry's words", () => {
     const device = { kind: "device" as const };
     const shown = (detail: Record<string, unknown>) =>
       activityWords(
+        "en",
         clock,
         entry({ action: "device.update", who: device, detail }),
         "device",
@@ -116,6 +123,7 @@ describe("an entry's words", () => {
     const device = { kind: "device" as const };
     expect(
       activityWords(
+        "en",
         clock,
         entry({ action: "device.quiet", who: device, detail: { battery: 6 } }),
         "home",
@@ -127,6 +135,7 @@ describe("an entry's words", () => {
     });
     expect(
       activityWords(
+        "en",
         clock,
         entry({ action: "device.quiet", who: device, detail: null }),
         "device",
@@ -134,6 +143,7 @@ describe("an entry's words", () => {
     ).toBe("Not heard from");
     expect(
       activityWords(
+        "en",
         clock,
         entry({
           action: "device.battery.low",
@@ -150,6 +160,7 @@ describe("an entry's words", () => {
     // The device said so itself, at no charge that is low.
     expect(
       activityWords(
+        "en",
         clock,
         entry({ action: "device.battery.low", who: device }),
         "home",
@@ -161,6 +172,7 @@ describe("an entry's words", () => {
     });
     expect(
       activityWords(
+        "en",
         clock,
         entry({
           action: "device.battery.new",
@@ -185,6 +197,7 @@ describe("an entry's words", () => {
     };
     const asked = (fields: Partial<ActivityInfo>) =>
       activityWords(
+        "en",
         clock,
         entry({
           action: "device.request",
@@ -237,6 +250,7 @@ describe("an entry's words", () => {
     });
     expect(
       activityWords(
+        "en",
         clock,
         entry({
           action: "device.declined",
@@ -256,7 +270,7 @@ describe("an entry's words", () => {
   });
 
   it("starts with the device's name in the home's list", () => {
-    expect(activityWords(clock, entry(), "home").title).toBe(
+    expect(activityWords("en", clock, entry(), "home").title).toBe(
       "Lamp turned on at 80%",
     );
   });
@@ -270,10 +284,11 @@ describe("an entry's words", () => {
       trigger: { piece: "press", app: null },
     };
     expect(
-      activityWords(clock, entry({ who: press, app: moods }), "device").detail,
+      activityWords("en", clock, entry({ who: press, app: moods }), "device")
+        .detail,
     ).toBe("Office button, single press, with Moods");
     expect(
-      activityWords(clock, entry({ who: press, run }), "device").detail,
+      activityWords("en", clock, entry({ who: press, run }), "device").detail,
     ).toBe("Office button, single press, through Desk focus");
     const sunset = {
       ...run,
@@ -287,6 +302,7 @@ describe("an entry's words", () => {
     };
     expect(
       activityWords(
+        "en",
         clock,
         entry({
           who: { kind: "workflow", id: "evening", name: "Evening" },
@@ -297,6 +313,7 @@ describe("an entry's words", () => {
     ).toBe("Evening, 20 min before sunset");
     expect(
       activityWords(
+        "en",
         clock,
         entry({
           who: { kind: "client", id: "tablet", name: "Hallway tablet" },
@@ -305,7 +322,8 @@ describe("an entry's words", () => {
       ).detail,
     ).toBe("Hallway tablet");
     expect(
-      activityWords(clock, entry({ who: { kind: "device" } }), "device").detail,
+      activityWords("en", clock, entry({ who: { kind: "device" } }), "device")
+        .detail,
     ).toBe("Outside Sanctum, at the device or its switch");
   });
 
@@ -314,14 +332,15 @@ describe("an entry's words", () => {
     const at = "2026-03-29T01:30:00Z";
     const trigger = { piece: "time", app: null };
     // The configured 02:30 is in the spring's missing hour.
-    expect(triggerWords(zurich, { ...trigger, time: "02:30" }, at)).toBe(
+    expect(triggerWords("en", zurich, { ...trigger, time: "02:30" }, at)).toBe(
       "at 2:30 AM",
     );
-    expect(triggerWords(zurich, trigger, at)).toBe("at 3:30 AM");
+    expect(triggerWords("en", zurich, trigger, at)).toBe("at 3:30 AM");
   });
 
   it("joins a morning of adjustments into one", () => {
     const words = activityWords(
+      "en",
       clock,
       entry({
         count: 12,
@@ -347,6 +366,7 @@ describe("an entry's words", () => {
   it("says when a device didn't answer, as a problem", () => {
     expect(
       activityWords(
+        "en",
         clock,
         entry({
           outcome: "failed",
@@ -369,7 +389,7 @@ describe("an entry's words", () => {
     const detail = { asked: { on: false }, resent: true };
     const reason = outcome === "failed" ? "no_answer" : null;
     expect(
-      activityWords(clock, entry({ outcome, reason, detail }), "device"),
+      activityWords("en", clock, entry({ outcome, reason, detail }), "device"),
     ).toEqual({ title, detail: "Alex · Sent again", problem });
   });
 
@@ -382,14 +402,14 @@ describe("an entry's words", () => {
       app: { id: "sanctum.zigbee", name: "Zigbee" },
       subject: { type: "device", id: "plug", name: "Hall plug", gone: false },
     });
-    expect(activityWords(clock, left, "home")).toEqual({
+    expect(activityWords("en", clock, left, "home")).toEqual({
       title: "Hall plug left the Zigbee network",
       detail: "Its network no longer has it, as after a reset",
       problem: false,
     });
-    expect(activityWords(clock, { ...left, app: null }, "device").title).toBe(
-      "Left its network",
-    );
+    expect(
+      activityWords("en", clock, { ...left, app: null }, "device").title,
+    ).toBe("Left its network");
   });
 
   it("says what its driver found wrong with a device, in the driver's words", () => {
@@ -404,7 +424,7 @@ describe("an entry's words", () => {
       app: { id: "sanctum.example", name: "Example" },
       subject: { type: "device", id: "plug", name: "Hall plug", gone: false },
     });
-    expect(activityWords(clock, found, "home")).toEqual({
+    expect(activityWords("en", clock, found, "home")).toEqual({
       title: "Hall plug has a problem",
       detail: "Its encryption key doesn't match",
       problem: true,
@@ -421,7 +441,7 @@ describe("an entry's words", () => {
       outcome,
       detail: { name: "Hall plug" },
     });
-    expect(activityWords(clock, repaired, "device")).toMatchObject({
+    expect(activityWords("en", clock, repaired, "device")).toMatchObject({
       title,
       problem,
     });
@@ -445,7 +465,7 @@ describe("an entry's words", () => {
           gone: false,
         },
       });
-      expect(activityWords(clock, added, "home")).toMatchObject({
+      expect(activityWords("en", clock, added, "home")).toMatchObject({
         title,
         problem,
       });
@@ -455,6 +475,7 @@ describe("an entry's words", () => {
   it("says what a press did", () => {
     const pressed = (fields: Partial<ActivityInfo>) =>
       activityWords(
+        "en",
         clock,
         entry({
           action: "device.press",
@@ -499,6 +520,7 @@ describe("an entry's words", () => {
   it("says how the system's things went, in the household's words", () => {
     const system = (fields: Partial<ActivityInfo>) =>
       activityWords(
+        "en",
         clock,
         entry({
           kind: "system",
@@ -577,6 +599,7 @@ describe("an entry's words", () => {
   it("words restarting an app, and a restart that was refused", () => {
     expect(
       activityWords(
+        "en",
         clock,
         entry({
           source: "sanctum.moods",
@@ -588,6 +611,7 @@ describe("an entry's words", () => {
     ).toMatchObject({ title: "Restarted the app", problem: false });
     expect(
       activityWords(
+        "en",
         clock,
         entry({
           source: "sanctum.moods",
@@ -604,6 +628,7 @@ describe("an entry's words", () => {
   it("words settings changes and refused updates without claiming success", () => {
     expect(
       activityWords(
+        "en",
         clock,
         entry({
           source: "sanctum.moods",
@@ -619,6 +644,7 @@ describe("an entry's words", () => {
     });
     expect(
       activityWords(
+        "en",
         clock,
         entry({
           source: "system",
@@ -633,6 +659,7 @@ describe("an entry's words", () => {
   it("says a run the core stopped during didn't finish", () => {
     expect(
       activityWords(
+        "en",
         clock,
         entry({
           kind: "automations",
@@ -663,6 +690,7 @@ describe("an entry's words", () => {
 
     expect(
       activityWords(
+        "en",
         clock,
         home("device.home.add", { dashboard: "Home" }),
         "device",
@@ -670,12 +698,13 @@ describe("an entry's words", () => {
     ).toBe("Added to Home");
     expect(
       activityWords(
+        "en",
         clock,
         home("device.home.remove", { dashboard: "Overview" }),
       ).title,
     ).toBe("Lamp removed from Overview");
     expect(
-      activityWords(clock, {
+      activityWords("en", clock, {
         ...home("dashboard.order", null),
         subject: { type: "dashboard", id: "home", name: "Home", gone: false },
       }),
@@ -685,6 +714,7 @@ describe("an entry's words", () => {
   it("says an app's update and going back ended, by the name kept once it's gone", () => {
     const ended = (fields: Partial<ActivityInfo>) =>
       activityWords(
+        "en",
         clock,
         entry({
           kind: "system",
@@ -731,6 +761,7 @@ describe("an entry's words", () => {
   it("says who added an app, by the name kept once it's gone", () => {
     const added = (fields: Partial<ActivityInfo>) =>
       activityWords(
+        "en",
         clock,
         entry({
           kind: "setup",
@@ -755,6 +786,7 @@ describe("an entry's words", () => {
   it("reads an app's action by its title", () => {
     expect(
       activityWords(
+        "en",
         clock,
         entry({
           kind: "setup",
@@ -774,8 +806,8 @@ describe("an entry's words", () => {
   });
 
   it("says the last change as a sentence", () => {
-    expect(lastChangeWords(clock, entry({ at: "2026-10-31T21:52:00" }))).toBe(
-      "Alex turned it on at 21:52",
-    );
+    expect(
+      lastChangeWords("en", clock, entry({ at: "2026-10-31T21:52:00" })),
+    ).toBe("Alex turned it on at 21:52");
   });
 });

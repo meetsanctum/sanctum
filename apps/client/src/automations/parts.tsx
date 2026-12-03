@@ -24,7 +24,7 @@ import {
 import type { ReactNode } from "react";
 
 import { AppIcon } from "../app-icon";
-import { presetOf, type Names, type Part } from "./words";
+import { presetOf, type Names, type Part } from "./sentences";
 import type { StatusKind } from "./when";
 
 // What Automations' pages share: a piece's icon, a trigger's card, a status

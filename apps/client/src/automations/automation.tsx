@@ -1,5 +1,6 @@
 import type {
   AppInfo,
+  Language,
   PieceInfo,
   WorkflowInfo,
   WorkflowNode,
@@ -15,18 +16,21 @@ import {
   Problem,
   Switch,
   useHomeClock,
+  useWords,
 } from "@meetsanctum/ui-sdk";
 import { ChevronRight, CircleAlert, Pencil, Play } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 
+import { appStateWords } from "../app-state-words";
+import { shellWords } from "../shell-words";
 import { blockedBy, blockedWords } from "./blocked";
-import { possessive } from "../frames/use-frame";
 import { pieceOf, problemOf, runProblemOf, type Automations } from "./data";
 import { byHand } from "./list";
 import { MiniAvatar, PieceIcon, Sentence, Status } from "./parts";
-import { problemText } from "./problem-words";
+import { problemText } from "./problems";
+import { nodeParts, plain, type Names, type Part } from "./sentences";
 import { momentWords, runWords } from "./when";
-import { nodeParts, plain, type Names, type Part } from "./words";
+import { automationsWords } from "./words";
 
 // An automation's page: its cards read as sentences under When, And and
 // Then, with Runs on its own beside its triggers, and its history beside
@@ -35,14 +39,11 @@ import { nodeParts, plain, type Names, type Part } from "./words";
 // that can't run until it is changed. One an app keeps from running says so
 // first, with the way to fix it.
 
-const groups = [
-  { kind: "trigger", title: "When" },
-  { kind: "condition", title: "And" },
-  { kind: "step", title: "Then" },
-] as const;
+const kinds = ["trigger", "condition", "step"] as const;
 
 /** A node's sentence, with the value a problem is about marked missing. */
 export function partsWithProblems(
+  language: Language,
   piece: PieceInfo,
   node: WorkflowNode,
   names: Names,
@@ -53,7 +54,7 @@ export function partsWithProblems(
       .filter((problem) => problem.node === node.id && problem.field)
       .map((problem) => problem.field!.split(".")[0]),
   );
-  return nodeParts(piece, node, names).map((part) =>
+  return nodeParts(language, piece, node, names).map((part) =>
     typeof part !== "string" && fields.has(part.field)
       ? { ...part, missing: true }
       : part,
@@ -92,16 +93,19 @@ export function AutomationPage(props: {
   openStatus(): void;
 }) {
   const clock = useHomeClock();
+  const { language, words } = useWords(automationsWords);
+  const shell = useWords(shellWords).words;
+  const appState = useWords(appStateWords).words;
   const { workflows, pieces } = props.automations;
   const workflow = workflows?.find((each) => each.id === props.id);
   const [runs, setRuns] = useState<WorkflowRunInfo[]>();
-  const [runsProblem, setRunsProblem] = useState<string>();
+  const [runsProblem, setRunsProblem] = useState<{ error: unknown }>();
   const [historyRefresh, setHistoryRefresh] = useState(0);
   // What didn't happen, and why.
   const [problem, setProblem] = useState<{ title: string; reason: string }>();
   const [working, setWorking] = useState(false);
   const loadRuns = props.automations.runs;
-  const reload = props.automations.load;
+  const reload = useEffectEvent(() => props.automations.load());
 
   // One that is gone, deleted here or elsewhere, leaves for the list.
   const gone = workflows !== undefined && !workflow;
@@ -129,7 +133,7 @@ export function AutomationPage(props: {
         if (wasActive && !hasActiveRun) void reload();
       } catch (error) {
         if (!current) return;
-        setRunsProblem(problemOf(error));
+        setRunsProblem({ error });
       }
       // The run route answers as a run starts. Follow runs already in
       // progress until they end: no live message carries a run.
@@ -140,16 +144,18 @@ export function AutomationPage(props: {
       current = false;
       clearTimeout(timer);
     };
-  }, [loadRuns, reload, props.id, updatedAt, lastRunId, historyRefresh]);
+  }, [loadRuns, props.id, updatedAt, lastRunId, historyRefresh]);
 
   if (!workflow || !pieces) {
-    return <PageBar title="Automation" />;
+    return <PageBar title={words.automation} titleLang={language} />;
   }
 
   const runsByHand = byHand(workflow, pieces);
   const broken = workflow.problems.length > 0;
   // What needs changing comes first; then an app that keeps it from running.
-  const blocked = broken ? null : blockedBy(workflow, props.apps, pieces);
+  const blocked = broken
+    ? null
+    : blockedBy(language, workflow, props.apps, pieces);
   // One an app keeps is changed in that app: it reads and runs here, with no
   // Edit and no switch.
   const keptBy = workflow.app
@@ -174,74 +180,80 @@ export function AutomationPage(props: {
     workflow.graph.nodes.filter((node) => node.kind === kind);
   // One that can't run keeps its timers, but won't run when they fire.
   const nextRun = broken
-    ? "Next: once it's changed"
+    ? words.nextOnceChanged
     : blocked
-      ? "Next: once it can run again"
+      ? words.nextOnceRunsAgain
       : workflow.nextRun
-        ? `Next: ${momentWords(clock, new Date(workflow.nextRun), new Date())}`
+        ? words.next(momentWords(clock, new Date(workflow.nextRun), new Date()))
         : undefined;
+  const fix = keptBy ? words.changeIn(keptBy) : words.editToFix;
 
   return (
-    <>
+    <div lang={language} className="contents">
       <PageBar title={workflow.name}>
         <PageBarButton
+          lang={language}
           primary={runsByHand}
           icon={Play}
-          label="Run"
+          label={words.run}
           disabled={broken || !!blocked || working}
           onClick={() =>
             void act(
               () => props.automations.run(workflow.id),
               (error) => {
                 setHistoryRefresh((count) => count + 1);
-                return runProblemOf(workflow.name, error);
+                return runProblemOf(language, workflow.name, error);
               },
             )
           }
         />
         {!keptBy && (
           <PageBarButton
+            lang={language}
             primary={broken}
             icon={Pencil}
-            label="Edit"
+            label={words.edit}
             onClick={() => props.open("edit", { id: workflow.id })}
           />
         )}
-        <Button variant="outline" onClick={props.back}>
-          Done
+        <Button variant="outline" lang={language} onClick={props.back}>
+          {shell.done}
         </Button>
       </PageBar>
       {keptBy && (
         <Card className="max-w-263 px-4 py-3.5">
           <span role="note" className="text-[15px] leading-5">
-            {keptBy} keeps this automation, so it&apos;s changed in {keptBy}.
+            {words.keptBy(keptBy)}
           </span>
         </Card>
       )}
       {broken && (
         <CantRun
-          title="It can't run until it's changed"
-          detail={`${
+          title={words.cantRunUntilItsChanged}
+          detail={
             workflow.problems.length === 1
-              ? `${problemText(workflow.problems[0]!, props.names)}.`
-              : `${workflow.problems.length} cards need changing.`
-          } ${keptBy ? `Change it in ${keptBy}.` : "Edit it to fix it."}`}
+              ? words.oneProblem(
+                  problemText(language, workflow.problems[0]!, props.names),
+                  fix,
+                )
+              : words.problems(workflow.problems.length, fix)
+          }
         />
       )}
       {blocked && (
         <CantRun
-          {...blockedWords(blocked)}
+          {...blockedWords(language, blocked)}
           action={
             blocked.kind === "stopped" ? (
               <Button variant="outline" onClick={props.openStatus}>
-                Open System
+                {appState.notice.openSystem}
               </Button>
             ) : (
               <Button
                 variant="outline"
                 onClick={() => props.openAppSettings(blocked.app.id)}
               >
-                Open {blocked.app.name} settings
+                {words.openSettingsOf(blocked.app.name)}
               </Button>
             )
           }
@@ -251,25 +263,29 @@ export function AutomationPage(props: {
         <Problem title={problem.title}>{problem.reason}</Problem>
       ) : (
         runsProblem && (
-          <Problem title={`${possessive(workflow.name)} runs didn't load`}>
-            {runsProblem}
+          <Problem title={words.runsNotLoaded(workflow.name)}>
+            {problemOf(language, runsProblem.error)}
           </Problem>
         )
       )}
       <div className="flex flex-wrap items-start gap-8">
         <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-6 sm:max-w-130">
-          {groups.map(({ kind, title }) => {
+          {kinds.map((kind) => {
             const list = nodes(kind);
             if (list.length === 0) return null;
             return (
-              <PageSection key={kind} id={`automation-${kind}`} title={title}>
+              <PageSection
+                key={kind}
+                id={`automation-${kind}`}
+                title={words.sections[kind]}
+              >
                 {list.map((node, index) => {
                   const piece = pieceOf(pieces, node);
                   return (
                     <div key={node.id} className="flex flex-col">
                       {kind === "step" && index > 0 && (
                         <span className="ps-12.5 text-[13px] leading-4 font-medium text-muted-foreground">
-                          then
+                          {words.then}
                         </span>
                       )}
                       <div className="flex items-start gap-3 px-2.5 py-1.5">
@@ -286,6 +302,7 @@ export function AutomationPage(props: {
                             parts={
                               piece
                                 ? partsWithProblems(
+                                    language,
                                     piece,
                                     node,
                                     props.names,
@@ -305,7 +322,7 @@ export function AutomationPage(props: {
                                   aria-hidden="true"
                                   className="size-3.5 shrink-0"
                                 />
-                                {problemText(each, props.names)}
+                                {problemText(language, each, props.names)}
                               </span>
                             ))}
                         </span>
@@ -315,7 +332,7 @@ export function AutomationPage(props: {
                 })}
                 {kind === "trigger" && !runsByHand && !keptBy && (
                   <label className="flex items-center gap-3 px-2.5 py-2 text-[15px] leading-5">
-                    <span className="flex-1">Runs on its own</span>
+                    <span className="flex-1">{words.runsOnItsOwn}</span>
                     <Switch
                       checked={workflow.enabled}
                       disabled={working}
@@ -327,8 +344,10 @@ export function AutomationPage(props: {
                               enabled,
                             }),
                           (error) => ({
-                            title: `“Runs on its own” wasn't turned ${enabled ? "on" : "off"}`,
-                            reason: problemOf(error),
+                            title: enabled
+                              ? words.notTurnedOn
+                              : words.notTurnedOff,
+                            reason: problemOf(language, error),
                           }),
                         )
                       }
@@ -340,14 +359,18 @@ export function AutomationPage(props: {
           })}
         </div>
         <div className="flex min-w-0 flex-[999_1_400px] flex-col gap-2 sm:max-w-125">
-          <PageSection id="automation-history" title="History" hint={nextRun}>
+          <PageSection
+            id="automation-history"
+            title={words.history}
+            hint={nextRun}
+          >
             {runs === undefined ? (
               <span className="px-2.5 py-2 text-[13px] text-muted-foreground">
-                Loading its runs…
+                {words.loadingRuns}
               </span>
             ) : runs.length === 0 ? (
               <span className="px-2.5 py-2 text-[15px] leading-5 text-muted-foreground">
-                It hasn't run yet.
+                {words.notRunYet}
               </span>
             ) : (
               <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
@@ -367,11 +390,11 @@ export function AutomationPage(props: {
             )}
           </PageSection>
           <p className="m-0 text-[13px] leading-[18px] text-muted-foreground">
-            The latest 50 runs are kept.
+            {words.runsKept}
           </p>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -406,13 +429,24 @@ function stepsOf(run: WorkflowRunInfo, workflow: WorkflowInfo) {
   return [...run.steps, ...unreached];
 }
 
-const stepWords: Record<string, string> = {
-  succeeded: "Done",
-  failed: "Failed",
-  skipped: "Not reached",
-  cancelled: "Stopped",
-  running: "Running",
-};
+// How a step went, by its status.
+const stepStatuses = {
+  succeeded: "done",
+  failed: "failed",
+  skipped: "notReached",
+  cancelled: "stopped",
+  running: "running",
+} as const;
+
+const stepStatus = (
+  words: {
+    step: Record<(typeof stepStatuses)[keyof typeof stepStatuses], string>;
+  },
+  status: string,
+) =>
+  Object.hasOwn(stepStatuses, status)
+    ? words.step[stepStatuses[status as keyof typeof stepStatuses]]
+    : status;
 
 function RunRow(props: {
   run: WorkflowRunInfo;
@@ -424,18 +458,19 @@ function RunRow(props: {
   opened: boolean;
 }) {
   const clock = useHomeClock();
+  const { language, words } = useWords(automationsWords);
   const { run } = props;
   const [open, setOpen] = useState(props.opened && run.steps.length > 0);
   const person = (id: string) => props.people.find((each) => each.id === id);
-  const words = runWords(run, (id) => person(id)?.name);
+  const headline = runWords(language, run, (id) => person(id)?.name);
   const at = new Date(run.endedAt ?? run.startedAt ?? run.queuedAt);
   const byPerson = run.startedBy ? person(run.startedBy) : undefined;
   // A run with steps opens to show them; one without is only its line.
   const line = (
     <>
-      <Status kind={words.kind} ink className="flex-1 text-[15px] leading-5">
-        {words.text}
-        {byPerson && words.text === "Run by" && (
+      <Status kind={headline.kind} ink className="flex-1 text-[15px] leading-5">
+        {headline.text}
+        {byPerson && headline.by !== undefined && (
           <>
             <MiniAvatar name={byPerson.name} colour={byPerson.colour} />
             {byPerson.name}
@@ -504,7 +539,7 @@ function RunRow(props: {
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span>
                     {piece && node
-                      ? plain(nodeParts(piece, node, props.names))
+                      ? plain(nodeParts(language, piece, node, props.names))
                       : step.piece}
                   </span>
                   {step.error && (
@@ -514,15 +549,15 @@ function RunRow(props: {
                 <span className="shrink-0 font-medium text-muted-foreground">
                   {step.kind === "condition"
                     ? step.status === "succeeded"
-                      ? "Passed"
+                      ? words.step.passed
                       : step.status === "skipped"
-                        ? "Not met"
-                        : (stepWords[step.status] ?? step.status)
+                        ? words.step.notMet
+                        : stepStatus(words, step.status)
                     : step.status === "skipped" && step.error
                       ? // A step with nothing to act on, such as Pause
                         // with nothing playing, ran and did nothing.
-                        "Skipped"
-                      : (stepWords[step.status] ?? step.status)}
+                        words.step.skipped
+                      : stepStatus(words, step.status)}
                 </span>
               </li>
             );

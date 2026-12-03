@@ -5,7 +5,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { activityWords } from "../src/activity/words";
+import { activityWords } from "../src/activity/entries";
 import {
   UpdateWaiting,
   waitingAttentionText,
@@ -301,6 +301,7 @@ describe("in Needs attention", () => {
     ["refused", "Couldn't allow the app's new version"],
   ] as const)("goes in the activity log (%s)", (outcome, title) => {
     const words = activityWords(
+      "en",
       clock,
       entry({ action: "allow-update", outcome }),
       "home",

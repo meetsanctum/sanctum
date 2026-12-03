@@ -2,6 +2,7 @@ import type {
   AppInfo,
   DeviceInfo,
   EntityInfo,
+  Language,
   PieceInfo,
   Places,
   WorkflowGraph,
@@ -9,12 +10,13 @@ import type {
   WorkflowRunInfo,
 } from "@meetsanctum/app-sdk";
 import type { PersonInfo } from "@meetsanctum/auth-protocol";
-import type { LiveFeed } from "@meetsanctum/ui-sdk";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLanguage, type LiveFeed } from "@meetsanctum/ui-sdk";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { CoreError, coreJson } from "../core-fetch";
 import { problemReason } from "../device-parts";
-import type { Names } from "./words";
+import type { Names } from "./sentences";
+import { automationsWords } from "./words";
 
 // What Automations reads from the core: the household's workflows and the
 // pieces they are built from, which every person and shared device may read
@@ -30,42 +32,49 @@ export type NewWorkflow = {
 };
 
 /** A problem the core reports for a request, in words for the page. */
-export function problemOf(error: unknown) {
+export function problemOf(language: Language, error: unknown) {
   if (error instanceof CoreError) {
     if (error.code === "invalid_workflow") {
-      return "It can't be saved as it is. Check the cards marked here.";
+      return automationsWords[language].invalidWorkflow;
     }
-    if (error.code === "not_found") {
-      return "That automation is gone. It may have been deleted elsewhere.";
-    }
+    if (error.code === "not_found") return automationsWords[language].gone;
   }
-  return problemReason("en", error);
+  return problemReason(language, error);
 }
 
-export function runProblemOf(name: string, error: unknown) {
+export function runProblemOf(language: Language, name: string, error: unknown) {
+  const words = automationsWords[language];
   if (
     error instanceof CoreError &&
     ((error.status < 500 && error.status !== 408) ||
       error.code === "stopping" ||
       error.code === "update_pending")
   ) {
-    return { title: `${name} didn't run`, reason: problemOf(error) };
+    return { title: words.didntRun(name), reason: problemOf(language, error) };
   }
-  return {
-    title: `Couldn't confirm that ${name} ran`,
-    reason: "Check History before running it again.",
-  };
+  return { title: words.notConfirmed(name), reason: words.checkHistory };
+}
+
+function runs(id: string) {
+  return coreJson<WorkflowRunInfo[]>(
+    `/api/workflows/runs?workflow=${encodeURIComponent(id)}`,
+  );
 }
 
 export function useAutomations(live: LiveFeed) {
+  const language = useLanguage();
   const [workflows, setWorkflows] = useState<WorkflowInfo[]>();
   const [pieces, setPieces] = useState<PieceInfo[]>();
   const [entities, setEntities] = useState<EntityInfo[]>([]);
   // Who ran a workflow by hand, for its history.
   const [people, setPeople] = useState<PersonInfo[]>([]);
-  const [problem, setProblem] = useState<string>();
+  // Why the list didn't load, worded as it shows.
+  const [failure, setFailure] = useState<{ error: unknown }>();
+
+  const loadId = useRef(0);
 
   const load = useCallback(async () => {
+    const id = ++loadId.current;
     try {
       const [nextWorkflows, nextPieces, nextEntities, nextPeople] =
         await Promise.all([
@@ -75,13 +84,14 @@ export function useAutomations(live: LiveFeed) {
           coreJson<EntityInfo[]>("/api/entities").catch(() => []),
           coreJson<PersonInfo[]>("/api/people").catch(() => []),
         ]);
+      if (id !== loadId.current) return;
       setWorkflows(nextWorkflows);
       setPieces(nextPieces);
       setEntities(nextEntities);
       setPeople(nextPeople);
-      setProblem(undefined);
+      setFailure(undefined);
     } catch (error) {
-      setProblem(problemOf(error));
+      if (id === loadId.current) setFailure({ error });
     }
   }, []);
 
@@ -131,15 +141,21 @@ export function useAutomations(live: LiveFeed) {
         void load();
         return run;
       },
-      runs: (id: string) =>
-        coreJson<WorkflowRunInfo[]>(
-          `/api/workflows/runs?workflow=${encodeURIComponent(id)}`,
-        ),
     }),
     [load, replace],
   );
 
-  return { workflows, pieces, entities, people, problem, load, ...actions };
+  const problem = failure && problemOf(language, failure.error);
+  return {
+    workflows,
+    pieces,
+    entities,
+    people,
+    problem,
+    load,
+    runs,
+    ...actions,
+  };
 }
 
 export type Automations = ReturnType<typeof useAutomations>;

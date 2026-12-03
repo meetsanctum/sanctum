@@ -2,7 +2,7 @@ import { homeClock } from "@meetsanctum/app-sdk/clock";
 import type { ActivityInfo } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
-import { activityWords } from "../src/activity/words";
+import { activityWords } from "../src/activity/entries";
 import { entry } from "./activity-fixtures";
 
 // The device's own zone, which the expectations here are worked out in.
@@ -60,17 +60,20 @@ describe("a motion sensor's settings in the activity log", () => {
       "No longer blinks on motion",
     ],
   ])("says what changed (%j)", (asked, home, device) => {
-    expect(activityWords(clock, setting(asked), "home")).toEqual({
+    expect(activityWords("en", clock, setting(asked), "home")).toEqual({
       title: home,
       detail: "Alex",
       problem: false,
     });
-    expect(activityWords(clock, setting(asked), "device").title).toBe(device);
+    expect(activityWords("en", clock, setting(asked), "device").title).toBe(
+      device,
+    );
   });
 
   it("says a change it didn't take as other commands do", () => {
     expect(
       activityWords(
+        "en",
         clock,
         setting(
           { sensitivity: "high" },
@@ -86,6 +89,7 @@ describe("a motion sensor's settings in the activity log", () => {
     });
     expect(
       activityWords(
+        "en",
         clock,
         setting(
           { indicator: true },
@@ -96,6 +100,7 @@ describe("a motion sensor's settings in the activity log", () => {
     ).toBe("Couldn't start blinking on motion");
     expect(
       activityWords(
+        "en",
         clock,
         setting(
           { clearAfter: 60 },
@@ -124,6 +129,7 @@ describe("a run that motion starts, in the activity log", () => {
   it("names the motion that started it, in the place it was", () => {
     expect(
       activityWords(
+        "en",
         clock,
         by({ place: "Office" }, "Office lights on with motion"),
         "home",
@@ -131,6 +137,7 @@ describe("a run that motion starts, in the activity log", () => {
     ).toBe("Office lights on with motion, motion in Office");
     expect(
       activityWords(
+        "en",
         clock,
         by(
           { piece: "noMotion", place: "Office", forMinutes: 10 },
@@ -141,6 +148,7 @@ describe("a run that motion starts, in the activity log", () => {
     ).toBe("Office lights off with no motion, no motion in Office for 10 min");
     expect(
       activityWords(
+        "en",
         clock,
         entry({
           action: "workflow.run",
@@ -160,6 +168,7 @@ describe("a run that motion starts, in the activity log", () => {
   it("names the contact sensor that started a run, and which way it went", () => {
     const opened = (trigger: Record<string, unknown>) =>
       activityWords(
+        "en",
         clock,
         by({ piece: "device", ...trigger }, "Hall light"),
         "home",
@@ -179,12 +188,16 @@ describe("a run that motion starts, in the activity log", () => {
   });
 
   it("still reads when the run doesn't say where", () => {
-    expect(activityWords(clock, by({}, "Hall lights"), "home").detail).toBe(
-      "Hall lights, after motion",
-    );
     expect(
-      activityWords(clock, by({ piece: "noMotion" }, "Hall lights off"), "home")
-        .detail,
+      activityWords("en", clock, by({}, "Hall lights"), "home").detail,
+    ).toBe("Hall lights, after motion");
+    expect(
+      activityWords(
+        "en",
+        clock,
+        by({ piece: "noMotion" }, "Hall lights off"),
+        "home",
+      ).detail,
     ).toBe("Hall lights off, after no motion");
   });
 });

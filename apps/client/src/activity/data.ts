@@ -4,12 +4,14 @@ import type {
   ActivityPage,
 } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
-import type { LiveFeed } from "@meetsanctum/ui-sdk";
-import { useCallback, useEffect, useRef, useState } from "react";
+import type { Language } from "@meetsanctum/app-sdk/languages";
 import { date } from "@meetsanctum/app-sdk/words";
+import { useLanguage, type LiveFeed } from "@meetsanctum/ui-sdk";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { coreJson } from "../core-fetch";
 import { problemReason } from "../device-parts";
+import { logWords } from "./log-words";
 
 // What the activity lists show: pages of entries from GET /api/activity,
 // newest first, and each entry the live socket brings that belongs, in its
@@ -60,8 +62,14 @@ export function belongsTo(filter: ActivityFilter) {
 const dayMs = 24 * 60 * 60_000;
 
 /** A day's heading on the home clock: Today, Yesterday, or the day and date. */
-export function dayHeading(clock: HomeClock, at: number, now = Date.now()) {
+export function dayHeading(
+  language: Language,
+  clock: HomeClock,
+  at: number,
+  now = Date.now(),
+) {
   return headingForDay(
+    language,
     clock,
     clock.startOfDay(at),
     clock.startOfDay(now),
@@ -70,14 +78,15 @@ export function dayHeading(clock: HomeClock, at: number, now = Date.now()) {
 }
 
 function headingForDay(
+  language: Language,
   clock: HomeClock,
   day: number,
   today: number,
   yesterday: number,
 ) {
-  if (day === today) return "Today";
-  if (day === yesterday) return "Yesterday";
-  return date("en", day, {
+  if (day === today) return logWords[language].today;
+  if (day === yesterday) return logWords[language].yesterday;
+  return date(language, day, {
     timeZone: clock.timeZone,
     weekday: "long",
     day: "numeric",
@@ -90,6 +99,7 @@ export type Day = { key: number; heading: string; entries: ActivityInfo[] };
 
 /** Entries by the home's day they happened on, newest first. */
 export function daysOf(
+  language: Language,
   clock: HomeClock,
   entries: readonly ActivityInfo[],
   now = Date.now(),
@@ -109,7 +119,7 @@ export function daysOf(
       end = clock.startOfDay(at, -1);
       days.push({
         key,
-        heading: headingForDay(clock, key, today, yesterday),
+        heading: headingForDay(language, clock, key, today, yesterday),
         entries: [entry],
       });
     }
@@ -176,8 +186,9 @@ export function useActivity(
   });
   const [state, setState] = useState<ActivityState>("loading");
   const [older, setOlder] = useState<ActivityState>("ready");
-  // Why the last read that failed did, for its notice.
-  const [problem, setProblem] = useState<string>();
+  // Why the last read that failed did, for its notice, worded as it shows.
+  const language = useLanguage();
+  const [failure, setFailure] = useState<{ error: unknown }>();
   const [attempt, setAttempt] = useState(0);
   const { device, kind } = filter;
   const current = useRef(0);
@@ -261,7 +272,7 @@ export function useActivity(
       })
       .catch((error: unknown) => {
         if (load === current.current && !isRefresh) {
-          setProblem(problemReason("en", error));
+          setFailure({ error });
           setState("failed");
         }
       });
@@ -296,7 +307,7 @@ export function useActivity(
       .catch((error: unknown) => {
         if (load === current.current) {
           isLoadingOlder.current = false;
-          setProblem(problemReason("en", error));
+          setFailure({ error });
           setOlder("failed");
         }
       });
@@ -307,7 +318,7 @@ export function useActivity(
     state,
     more,
     older,
-    problem,
+    problem: failure && problemReason(language, failure.error),
     loadOlder,
     retry: () => setAttempt((count) => count + 1),
   };
