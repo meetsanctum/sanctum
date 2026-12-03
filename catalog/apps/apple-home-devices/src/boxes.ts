@@ -196,13 +196,14 @@ export function clientDeviceIdOf(keys: Keys) {
     .join(":");
 }
 
-// How often an open link asks the box something, and how many questions in
-// a row it may leave unanswered before the link closes. A box that drops its
-// connections answers the next question, or the socket's keepalive probe,
-// with a reset; one that's gone from the network sends nothing, and TCP's
-// keepalive takes minutes to give up on it.
+// Power checks also catch a box that stops answering Companion requests
+// while its TCP connection stays open.
 export const checkEveryMs = 60_000;
 const missesToClose = 2;
+const powerTimeoutMessage = "Companion request timeout: FetchAttentionState";
+const powerReplyError = "Companion FetchAttentionState failed: ";
+const powerReplyWithoutContent =
+  "Companion FetchAttentionState: missing content";
 
 // HAP's TLV error 2, Authentication: a wrong code in pair-setup's M4, and
 // keys the box doesn't know in pair-verify's M4, AirPlay's or Companion's,
@@ -294,6 +295,7 @@ class CompanionLink extends EventEmitter implements Link {
   controls: number | null = null;
   private closed = false;
   private check: NodeJS.Timeout | null = null;
+  private answersPower = false;
   private misses = 0;
 
   constructor(private readonly tv: AppleTV) {
@@ -324,11 +326,8 @@ class CompanionLink extends EventEmitter implements Link {
 
   async start() {
     this.tv.subscribePowerState();
-    // tvOS 26 has no handler for this, and tells power only by its events,
-    // if at all.
-    const power = await this.tv.fetchPowerState().catch(() => null);
+    await this.ask();
     if (this.closed) throw new Unreachable("Companion closed during setup");
-    if (power) this.power = powerOf(power);
     this.volume = volumeOf(this.tv);
     this.check = setInterval(() => void this.ask(), checkEveryMs);
   }
@@ -337,14 +336,24 @@ class CompanionLink extends EventEmitter implements Link {
   private async ask() {
     try {
       await this.tv.fetchPowerState();
+      this.answersPower = true;
       this.misses = 0;
     } catch (error) {
       if (this.closed) return;
+      const message = error instanceof Error ? error.message : "";
+      if (message === powerTimeoutMessage) {
+        // Some boxes ignore this request even on a usable connection.
+        if (this.answersPower && ++this.misses >= missesToClose) this.end();
+        return;
+      }
       // An error reply, such as tvOS 26's "No request handler", is an answer.
-      const unanswered =
-        error instanceof Error && /request timeout/i.test(error.message);
-      this.misses = unanswered ? this.misses + 1 : 0;
-      if (this.misses >= missesToClose) this.end();
+      if (
+        message.startsWith(powerReplyError) ||
+        message === powerReplyWithoutContent
+      ) {
+        this.answersPower = true;
+      }
+      this.misses = 0;
     }
   }
 

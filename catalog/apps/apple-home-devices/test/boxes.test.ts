@@ -89,6 +89,10 @@ async function remote(protocol: "airplay" | "companion") {
 }
 
 describe("Companion connection", () => {
+  const powerTimeout = new Error(
+    "Companion request timeout: FetchAttentionState",
+  );
+
   async function connect() {
     const { endpoint, keys } = await remote("companion");
     return createBoxes().connect(endpoint, keys);
@@ -104,7 +108,7 @@ describe("Companion connection", () => {
       () => {},
     );
     vi.spyOn(AppleTV.prototype, "fetchPowerState").mockRejectedValue(
-      new Error("No request handler"),
+      new Error("Companion FetchAttentionState failed: No request handler"),
     );
     const wake = vi
       .spyOn(AppleTV.prototype, "wake")
@@ -151,16 +155,14 @@ describe("Companion connection", () => {
     link.close();
 
     const id = dial.mock.calls[0]![2]?.clientDeviceId;
-    expect(id).toBe(clientDeviceIdOf(keys));
-    expect(id).toMatch(/^[0-9A-F]{2}(:[0-9A-F]{2}){5}$/);
+    expect(id).toBe("B2:CF:1E:2D:17:E5");
     expect(id).not.toBe(endpoint.deviceId);
     // Locally administered and unicast, as no maker's address is.
     expect(parseInt(id!.slice(0, 2), 16) & 0x03).toBe(0x02);
-    expect(clientDeviceIdOf(keys)).toBe(id);
     expect(clientDeviceIdOf({ ...keys, clientId: "another" })).not.toBe(id);
   });
 
-  it("closes after two unanswered checks, and takes an error reply as an answer", async () => {
+  it("keeps a link whose power checks have never received a reply", async () => {
     vi.useFakeTimers();
     vi.spyOn(AppleTV.prototype, "connectCompanion").mockResolvedValue(
       undefined,
@@ -168,27 +170,120 @@ describe("Companion connection", () => {
     vi.spyOn(AppleTV.prototype, "subscribePowerState").mockImplementation(
       () => {},
     );
-    const timeout = new Error("Companion request timeout: FetchAttentionState");
     const ask = vi
       .spyOn(AppleTV.prototype, "fetchPowerState")
-      .mockResolvedValueOnce(PowerState.Off)
-      .mockRejectedValueOnce(timeout)
-      .mockRejectedValueOnce(new Error("No request handler"))
-      .mockRejectedValueOnce(timeout)
-      .mockRejectedValueOnce(timeout);
+      .mockRejectedValue(powerTimeout);
+    const wake = vi
+      .spyOn(AppleTV.prototype, "wake")
+      .mockResolvedValue(undefined);
     const link = await connect();
     const closed = vi.fn();
     link.on("close", closed);
+    try {
+      await vi.advanceTimersByTimeAsync(checkEveryMs * 3);
+      expect(ask).toHaveBeenCalledTimes(4);
+      expect(closed).not.toHaveBeenCalled();
+      await link.wake();
+      expect(wake).toHaveBeenCalledOnce();
 
-    await vi.advanceTimersByTimeAsync(checkEveryMs * 3);
-    expect(ask).toHaveBeenCalledTimes(4);
-    expect(closed).not.toHaveBeenCalled();
-
-    await vi.advanceTimersByTimeAsync(checkEveryMs);
-    expect(closed).toHaveBeenCalledOnce();
-    await vi.advanceTimersByTimeAsync(checkEveryMs * 2);
-    expect(ask).toHaveBeenCalledTimes(5);
+      ask.mockResolvedValueOnce(PowerState.On);
+      await vi.advanceTimersByTimeAsync(checkEveryMs * 2);
+      expect(closed).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(checkEveryMs);
+      expect(closed).toHaveBeenCalledOnce();
+    } finally {
+      link.close();
+    }
   });
+
+  it.each([
+    ["a power state", PowerState.Off],
+    [
+      "a TV error",
+      new Error("Companion FetchAttentionState failed: request timeout"),
+    ],
+  ] as const)(
+    "clears a missed check when the TV replies with %s",
+    async (_, reply) => {
+      vi.useFakeTimers();
+      vi.spyOn(AppleTV.prototype, "connectCompanion").mockResolvedValue(
+        undefined,
+      );
+      vi.spyOn(AppleTV.prototype, "subscribePowerState").mockImplementation(
+        () => {},
+      );
+      const ask = vi
+        .spyOn(AppleTV.prototype, "fetchPowerState")
+        .mockRejectedValue(powerTimeout)
+        .mockResolvedValueOnce(PowerState.Off)
+        .mockRejectedValueOnce(powerTimeout);
+      if (reply instanceof Error) ask.mockRejectedValueOnce(reply);
+      else ask.mockResolvedValueOnce(reply);
+      const link = await connect();
+      const closed = vi.fn();
+      link.on("close", closed);
+      try {
+        await vi.advanceTimersByTimeAsync(checkEveryMs * 3);
+        expect(ask).toHaveBeenCalledTimes(4);
+        expect(closed).not.toHaveBeenCalled();
+
+        await vi.advanceTimersByTimeAsync(checkEveryMs);
+        expect(closed).toHaveBeenCalledOnce();
+        await vi.advanceTimersByTimeAsync(checkEveryMs * 2);
+        expect(ask).toHaveBeenCalledTimes(5);
+      } finally {
+        link.close();
+      }
+    },
+  );
+
+  it.each([
+    ["off", 1],
+    ["on", 3],
+  ])(
+    "keeps a newer sleep event when the TV was %s",
+    async (initialPower, initialState) => {
+      const status = (state: number) =>
+        new Map([["_c", new Map([["state", state]])]]);
+      vi.useFakeTimers();
+      vi.spyOn(CompanionConnection.prototype, "connect").mockResolvedValue(
+        undefined,
+      );
+      vi.spyOn(CompanionConnection.prototype, "sendMessage").mockImplementation(
+        () => {},
+      );
+      const request = vi
+        .spyOn(CompanionConnection.prototype, "sendRequest")
+        .mockImplementation(async (id) =>
+          id === "FetchAttentionState"
+            ? status(initialState)
+            : new Map([["_c", new Map()]]),
+        );
+      const link = await connect();
+      const changes: string[] = [];
+      link.on("change", () => changes.push(link.power));
+      try {
+        expect(link.power).toBe(initialPower);
+        request.mockImplementationOnce(function (this: CompanionConnection) {
+          const reply = Promise.resolve(status(3));
+          this.emit("event", {
+            identifier: "SystemStatus",
+            data: status(1),
+          });
+          return reply;
+        });
+        await vi.advanceTimersByTimeAsync(checkEveryMs);
+        expect(link.power).toBe("off");
+        expect(changes).toEqual(initialPower === "on" ? ["off"] : []);
+
+        request.mockResolvedValueOnce(status(3));
+        await vi.advanceTimersByTimeAsync(checkEveryMs);
+        expect(link.power).toBe("on");
+      } finally {
+        link.close();
+      }
+    },
+  );
 });
 
 describe("node-appletv-remote's Companion, as patched", () => {
@@ -224,26 +319,42 @@ describe("node-appletv-remote's Companion, as patched", () => {
     expect(info?.get("_pubID")).toBe("02:AB:CD:EF:01:23");
   });
 
-  it("probes an idle connection, so a TV that dropped it answers with a reset", async () => {
+  it("enables TCP keepalive and closes the link when the TV resets the socket", async () => {
     const keepAlive = vi.spyOn(Socket.prototype, "setKeepAlive");
+    vi.spyOn(
+      CompanionConnection.prototype as unknown as {
+        pairVerify(): Promise<void>;
+      },
+      "pairVerify",
+    ).mockResolvedValue(undefined);
+    vi.spyOn(CompanionConnection.prototype, "sendRequest").mockResolvedValue(
+      new Map([["_c", new Map()]]),
+    );
+    vi.spyOn(CompanionConnection.prototype, "sendMessage").mockImplementation(
+      () => {},
+    );
+    const { endpoint, keys } = await remote("companion");
     const server = createServer();
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
     const { port } = server.address() as { port: number };
-    const connection = new CompanionConnection("127.0.0.1", port, {
-      clientId: "",
-      clientLTSK: Buffer.alloc(0),
-      clientLTPK: Buffer.alloc(0),
-      serverLTPK: Buffer.alloc(0),
-      serverId: "",
-    });
+    const peer = once(server, "connection") as Promise<[Socket]>;
     try {
-      await (
-        connection as unknown as { openSocket(): Promise<void> }
-      ).openSocket();
-      expect(keepAlive).toHaveBeenCalledWith(true, 10_000);
+      const link = await createBoxes().connect(
+        { ...endpoint, companionAddress: "127.0.0.1", companionPort: port },
+        keys,
+      );
+      try {
+        expect(keepAlive).toHaveBeenCalledWith(true, 10_000);
+        const closed = vi.fn();
+        link.on("close", closed);
+        const [socket] = await peer;
+        socket.resetAndDestroy();
+        await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
+      } finally {
+        link.close();
+      }
     } finally {
-      connection.close();
       server.close();
     }
   });

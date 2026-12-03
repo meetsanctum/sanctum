@@ -24,10 +24,18 @@ index e3cbd71d514355fe8a2f10fabe406589a52fabce..2195cd676f7f3aa066ad5ab5c3cae9bf
      sendCompanionRequest(identifier: string, content: OpackDict, timeoutMs?: number): Promise<OpackDict>;
      /** Send a raw Companion message without waiting for a reply. */
 diff --git a/dist/appletv.js b/dist/appletv.js
-index 15d6a354b3114b0bf4663b988a05797537f8aaef..2c983c557352dbf3720d5147d59da89e271ce1a2 100644
+index 15d6a354b3114b0bf4663b988a05797537f8aaef..10ee5d80be9f1571b8fdf2bcc231d248c33440e9 100644
 --- a/dist/appletv.js
 +++ b/dist/appletv.js
-@@ -398,7 +398,7 @@ export class AppleTV extends EventEmitter {
+@@ -264,6 +264,7 @@ export class AppleTV extends EventEmitter {
+      */
+     volume;
+     powerState = PowerState.Unknown;
++    #companionPowerEvents = 0;
+     /** Last text-field focus from Companion RTI; set by connectCompanion()'s `_tiStart` reply, then `_tiStarted`/`_tiStopped` events; unknown before Companion connects and after it closes. */
+     textFocusState = KeyboardFocusState.Unknown;
+     constructor(info) {
+@@ -398,7 +399,7 @@ export class AppleTV extends EventEmitter {
       * A rejected `_tiStart` only emits `companionError` and leaves `textFocusState` unknown.
       * @throws If no Companion port was given or discovered, or the TV rejects `_systemInfo`.
       */
@@ -36,7 +44,7 @@ index 15d6a354b3114b0bf4663b988a05797537f8aaef..2c983c557352dbf3720d5147d59da89e
          if (this.companionConnection)
              throw new Error('Companion already connected');
          const port = companionPort ?? this.companionPort;
-@@ -428,10 +428,13 @@ export class AppleTV extends EventEmitter {
+@@ -428,10 +429,13 @@ export class AppleTV extends EventEmitter {
          });
          try {
              await connection.connect();
@@ -52,7 +60,21 @@ index 15d6a354b3114b0bf4663b988a05797537f8aaef..2c983c557352dbf3720d5147d59da89e
                  ['model', this.model], ['name', this.name],
              ]));
              connection.sendMessage('_interest', new Map([['_regEvents', ['_iMC']]]));
-@@ -793,7 +796,7 @@ export class AppleTV extends EventEmitter {
+@@ -499,8 +503,12 @@ export class AppleTV extends EventEmitter {
+     async fetchPowerState() {
+         if (!this.companionConnection && this.connection)
+             return this.powerState;
++        const connection = this.companionConnection;
++        const events = this.#companionPowerEvents;
+         const content = await this.companionContent('FetchAttentionState');
+-        this.updatePowerState(powerStateFromStatus(content.get('state')));
++        // A power event can arrive while the request is pending or in the same batch as its reply.
++        if (this.companionConnection === connection && this.#companionPowerEvents === events)
++            this.updatePowerState(powerStateFromStatus(content.get('state')));
+         return this.powerState;
+     }
+     /** Subscribe to SystemStatus events; changes then emit `powerState`. MRP pushes DeviceInfoUpdate unasked. */
+@@ -793,7 +801,7 @@ export class AppleTV extends EventEmitter {
                  return artworkData;
              }
              if (artworkData instanceof Uint8Array) {
@@ -61,6 +83,18 @@ index 15d6a354b3114b0bf4663b988a05797537f8aaef..2c983c557352dbf3720d5147d59da89e
              }
          }
          return null;
+@@ -1111,8 +1119,10 @@ export class AppleTV extends EventEmitter {
+         this.emit('companionEvent', event);
+         const content = event.data.get('_c');
+         if (event.identifier === 'SystemStatus' || event.identifier === 'TVSystemStatus') {
+-            if (content instanceof Map)
++            if (content instanceof Map) {
++                this.#companionPowerEvents++;
+                 this.updatePowerState(powerStateFromStatus(content.get('state')));
++            }
+         }
+         if (event.identifier === '_tiStarted' || event.identifier === '_tiStopped') {
+             this.updateTextFocusState(content instanceof Map ? textFocusFrom(content) : KeyboardFocusState.Unfocused);
 diff --git a/dist/companion/connection.js b/dist/companion/connection.js
 index c7bfb6a17646990cba3fd2b12c740a819c8c3ea0..f9109f70aba53249fec73957f4296af653e2ddaa 100644
 --- a/dist/companion/connection.js

@@ -207,7 +207,7 @@ export function createConnection(options: ConnectionOptions) {
     retry = clear(retry);
     offline = clear(offline);
     if (opened.power !== "unknown") assumed = null;
-    const openedAt = Date.now();
+    const openedAt = performance.now();
     opened.on("change", () => {
       if (link === opened) say();
     });
@@ -217,7 +217,7 @@ export function createConnection(options: ConnectionOptions) {
       if (stopped) return;
       // A link that drops as soon as it opens waits, so a box that keeps
       // doing so isn't dialled over and over.
-      later(Date.now() - openedAt >= timings.firstRetryMs);
+      later(performance.now() - openedAt >= timings.firstRetryMs);
       goingOffline();
     });
     news.online(true);

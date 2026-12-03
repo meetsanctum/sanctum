@@ -108,10 +108,13 @@ it("ignores a pending rejection for superseded pairing keys", async () => {
 });
 
 it("tries a link that dropped after a while again at once, and one that dropped at once later", async () => {
-  const { box, connection, endpoint, keys } = await remote({
+  const { box, boxes, connection, endpoint, keys } = await remote({
     firstRetryMs: 15_000,
   });
-  vi.useFakeTimers();
+  const dial = vi.spyOn(boxes, "connect");
+  vi.useFakeTimers({
+    toFake: ["Date", "performance", "setTimeout", "clearTimeout"],
+  });
   try {
     connection.seen(endpoint);
     connection.start(keys);
@@ -119,9 +122,18 @@ it("tries a link that dropped after a while again at once, and one that dropped 
     expect(connection.connected).toBe(true);
 
     await vi.advanceTimersByTimeAsync(60_000);
+    vi.setSystemTime(Date.now() - 120_000);
+    dial.mockRejectedValueOnce(new Error("Connection refused"));
     box.dropAll();
     expect(connection.connected).toBe(false);
     await vi.advanceTimersByTimeAsync(0);
+    expect(dial).toHaveBeenCalledTimes(2);
+    expect(connection.connected).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(dial).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(dial).toHaveBeenCalledTimes(3);
     expect(connection.connected).toBe(true);
 
     box.dropAll();
