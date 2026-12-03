@@ -65,9 +65,19 @@ const host: StoredHost = {
 };
 const setControls = vi.fn(async (_visible: boolean, _by?: number) => {});
 const door = contactSensor("door", "Hallway door", "office", false);
+const windowSensor = contactSensor("window", "Office window", "office", false);
+const openContact = contactSensor("window", "Office window", "office", true)
+  .capabilities[0]!;
 const devices = [
   lamp,
   { ...door, capabilities: [...door.capabilities, motionCapability(false)] },
+  {
+    ...windowSensor,
+    capabilities: [
+      ...windowSensor.capabilities,
+      { ...openContact, id: "upper" },
+    ],
+  },
 ];
 let root: Root;
 let container: HTMLDivElement;
@@ -123,7 +133,7 @@ beforeEach(async () => {
           name: "Home",
           kind: "home",
           background: "mocha",
-          devices: [lamp.id],
+          devices: [lamp.id, windowSensor.id],
         },
       ];
     if (path === "/api/devices") return devices;
@@ -182,6 +192,14 @@ it("opens a room's contact tile on the device's first page", async () => {
     '[role="tab"][aria-selected="true"]',
   );
   expect(selected?.getAttribute("aria-label")).toBe("Motion");
+});
+
+it("opens the contact whose state the grouped Home tile shows", async () => {
+  await press("Office window, Open");
+
+  expect(dialog()?.querySelector("h2")?.textContent).toBe("Office window");
+  expect(dialog()?.textContent).toContain("Open");
+  expect(dialog()?.textContent).not.toContain("Closed");
 });
 
 it("opens the room's shared light controls from its Lights tile", async () => {
