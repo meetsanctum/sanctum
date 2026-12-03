@@ -1,6 +1,7 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { modelMessageLimits } from "@meetsanctum/app-sdk";
 import type {
   ModelMessage,
   ModelProblem,
@@ -226,7 +227,7 @@ export type AskOptions = {
 // Real answers call a handful of tools. Tracking each streamed call costs
 // more the more calls an answer has, so a malformed stream of thousands
 // could keep the core busy for up to a minute.
-export const maxToolCalls = 64;
+export const maxToolCalls = modelMessageLimits.toolCalls;
 
 function stopOf(
   reason: string,

@@ -132,6 +132,13 @@ export const turnLimits = {
   answers: 8,
 } as const;
 
+/** The size of a model question and its individual messages. */
+export const modelMessageLimits = {
+  count: 256,
+  content: 200_000,
+  toolCalls: 64,
+} as const;
+
 /** A call the model made to one of the tools it was given. */
 export type ModelToolCall = { id: string; name: string; input: unknown };
 
@@ -147,6 +154,8 @@ export type ModelTool = {
   description: string;
   /** Claude requires object input and uses that type when it is omitted. */
   input: Record<string, unknown>;
+  /** Whether this tool only reads data, when listed by the Assistant's core. */
+  readOnly?: boolean;
 };
 
 /** The tokens an answer read and wrote. */

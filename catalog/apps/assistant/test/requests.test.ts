@@ -660,7 +660,7 @@ describe("the Assistant's requests", () => {
       (await ask("wie wird das Wetter morgen", { language: "de" })).replies,
     ).toEqual([
       {
-        text: "Ich habe „wie wird das Wetter morgen“ gehört, aber dafür brauche ich ein KI-Modell. Du kannst eins in den Einstellungen unter KI-Modelle wählen.",
+        text: "Ich habe „wie wird das Wetter morgen“ gehört, aber dafür brauche ich ein KI-Modell. Du kannst eins in den Einstellungen unter AI Models wählen.",
         problem: true,
       },
     ]);
@@ -673,7 +673,7 @@ describe("the Assistant's requests", () => {
       ).replies,
     ).toEqual([
       {
-        text: "Dafür brauche ich ein KI-Modell. Du kannst eins in den Einstellungen unter KI-Modelle wählen.",
+        text: "Dafür brauche ich ein KI-Modell. Du kannst eins in den Einstellungen unter AI Models wählen.",
         problem: true,
       },
     ]);

@@ -66,6 +66,8 @@
 // that didn't work, so a smart speaker plays the error chime before it.
 // 33 gives an assistant app a tool's refusal as a code with its values
 // (an answer's `refusal`), in place of its bare code (`error`).
-export const protocolVersion = 33;
+// 34 marks previous requests sent to the model and carries lighting
+// proposals to confirm on the same client or speaker.
+export const protocolVersion = 34;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;

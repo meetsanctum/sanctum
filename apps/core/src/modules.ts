@@ -503,6 +503,7 @@ export async function createModules(
     },
     record: activity.for("models"),
     dayOf: (date) => places.clock().date(date),
+    onActiveChanged: () => apps.invalidateRequests(),
     appsUsing: () =>
       apps
         .list()

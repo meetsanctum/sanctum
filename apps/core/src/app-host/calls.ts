@@ -2,6 +2,7 @@ import {
   aiAssistantPermission,
   aiToolCallSchema,
   requestReplySchema,
+  requestProposalsFrom,
   blobOf,
   ActionError,
   actionErrorCodes,
@@ -695,10 +696,11 @@ export function createCoreCalls(options: {
       }
       // A confirmation is an app's from protocol 26 and a problem from 32,
       // as it knows the field.
-      const protocol = options.protocol ?? problemFrom;
+      const protocol = options.protocol ?? requestProposalsFrom;
       const schema = requestReplySchema.omit({
         ...(protocol < confirmationFrom ? { confirmation: true } : {}),
         ...(protocol < problemFrom ? { problem: true } : {}),
+        ...(protocol < requestProposalsFrom ? { lightProposal: true } : {}),
       } as const);
       const parsed = schema.safeParse(reply);
       if (!parsed.success) {

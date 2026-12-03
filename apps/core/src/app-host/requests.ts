@@ -115,8 +115,10 @@ export function createRequests(options: {
   // The Assistant or the core stops: its requests end, and every window goes.
   function stopRequests() {
     clearWindows();
-    for (const run of runs.values()) {
-      endRun(run, new ActionCallError("unavailable"));
+    for (const latest of runs.values()) {
+      for (let run: Run | undefined = latest; run; run = run.previous) {
+        endRun(run, new ActionCallError("unavailable"));
+      }
     }
   }
 
@@ -191,14 +193,22 @@ export function createRequests(options: {
       },
       {
         withinMs: turnLimits.turnMs,
-        turn,
+        turn: {
+          ...turn,
+          open(question, watch) {
+            const handle = turn.open(question, watch);
+            exchange.modelUsed = true;
+            return handle;
+          },
+        },
         opener,
         requestClientId: run.device,
         reply(answer) {
           if (answered) throw new Error("A request is answered once");
           answered = true;
-          windows.reply(exchange, answer.text);
-          resolveReply(answer);
+          const { lightProposal, ...reply } = answer;
+          windows.reply(exchange, reply.text, lightProposal);
+          resolveReply(reply);
         },
         onActing:
           request.onActing &&
@@ -295,10 +305,10 @@ export function createRequests(options: {
     },
 
     /**
-     * Something AI agents could use was switched off: every window goes, so
-     * no later request carries what the Assistant heard through it.
+     * The model changed or access was revoked: end requests and drop their
+     * windows before anything can reuse data from the old turn.
      */
-    clearWindows,
+    invalidate: stopRequests,
 
     /**
      * A smart speaker went: its request under way ends, and its window

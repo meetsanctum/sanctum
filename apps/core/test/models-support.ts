@@ -10,6 +10,7 @@ export type FakeAnswer = {
   text?: string[];
   // Whether it calls the tool it was given.
   callsTool?: boolean;
+  toolName?: string;
   toolArguments?: string;
   tokens?: { read: number; written: number };
   // How long it waits before the first piece.
@@ -93,7 +94,10 @@ function events(answer: FakeAnswer, signal?: AbortSignal | null) {
                 {
                   index: 0,
                   id: "call-1",
-                  function: { name: "get_time", arguments: input.slice(0, 1) },
+                  function: {
+                    name: answer.toolName ?? "get_time",
+                    arguments: input.slice(0, 1),
+                  },
                 },
               ],
             },

@@ -17,10 +17,16 @@ import {
   type Replies,
   type Subject,
 } from "./replies.js";
-import { askModel, hasModel, needsModel } from "./model.js";
+import { askModel, modelAvailability, needsModel } from "./model.js";
+import { confirmsLights, lightProposal } from "./light-proposal.js";
 import { readMoods, runMood } from "./moods.js";
 import { languageSentences, type Look } from "./sentences.js";
-import { agentsPage, callTool, type Overview } from "./tools.js";
+import {
+  agentsPage,
+  callTool,
+  type LightAnswer,
+  type Overview,
+} from "./tools.js";
 
 // Answers a request: matches its words against the sentences with the
 // home's names, then does what it asks through the tools every AI agent
@@ -34,7 +40,6 @@ const lightControlTitle = permissionWords(
 ).title;
 
 // One light in a command or restore result.
-type LightAnswer = { name: string; result: string; why?: string };
 // `by` names the app that changed a light since, where one did.
 type RestoreAnswer = Omit<LightAnswer, "name"> & { by?: string | null };
 
@@ -429,6 +434,29 @@ export async function answerRequest(
     const read = await callTool(ctx, "home_overview", {});
     if (!read.ok) return { text: words.refused(read.refusal), problem: true };
     const overview = read.value as Overview;
+    if (confirmsLights(request)) {
+      const previous = request.earlier.at(-1);
+      const confirmed =
+        previous?.modelUsed &&
+        previous.lightProposal &&
+        lightProposal(
+          previous.lightProposal,
+          previous.asked,
+          request.room,
+          overview,
+          request.language,
+        );
+      if (!confirmed || confirmed.reply !== previous?.reply) {
+        return { text: words.nothingChanged };
+      }
+      const model = await modelAvailability(ctx);
+      if (model === "off") return { text: words.modelOff, problem: true };
+      if (model === "unselected") return needsModel(request, words);
+      return await askModel(ctx, request, overview, words, {
+        asked: previous.asked,
+        input: confirmed.input,
+      });
+    }
     const names = namesOf(overview);
     const matched = match(request.text, language, names);
     if (matched) {
@@ -441,7 +469,9 @@ export async function answerRequest(
       );
       if (changed) return changed;
       // A name the home doesn't have, such as a room said another way.
-      if (await hasModel(ctx)) {
+      const model = await modelAvailability(ctx);
+      if (model === "off") return { text: words.modelOff, problem: true };
+      if (model === "ready") {
         return await askModel(ctx, request, overview, words);
       }
       return { text: language.notUnderstood };
@@ -461,7 +491,9 @@ export async function answerRequest(
     if (named?.intent.do === "mood") {
       return await runMood(ctx, named, moods, overview, request, words);
     }
-    if (await hasModel(ctx)) {
+    const model = await modelAvailability(ctx);
+    if (model === "off") return { text: words.modelOff, problem: true };
+    if (model === "ready") {
       return await askModel(ctx, request, overview, words);
     }
     const lightsHidden = overview.notAllowed.some(

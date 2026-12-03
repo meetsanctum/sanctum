@@ -98,6 +98,7 @@ export function createModels(
     dayOf: (date: Date) => string;
     // The apps that may use the home's AI model, for what Settings shows.
     appsUsing: () => { id: string; name: string }[];
+    onActiveChanged?: () => void;
     // Where the manager's Ollama answers while it runs, or null.
     sanctumUrl: () => Promise<string | null>;
     log: (message: string) => void;
@@ -488,6 +489,7 @@ export function createModels(
         detail: named(row),
       });
     });
+    if (row.inUse) options.onActiveChanged?.();
     startCheck(row);
     return { ...info(), addedSourceId: id };
   }
@@ -513,6 +515,7 @@ export function createModels(
     cancelWatch();
     downSince = undefined;
     if (before) left(before.id);
+    options.onActiveChanged?.();
     // Reuse a recent provider answer to avoid another billed question. An
     // Ollama check also verifies that the selected model is still local.
     const check = row.check;
@@ -591,7 +594,10 @@ export function createModels(
       });
     });
     if (changesConnection) {
-      if (changed.inUse) downSince = undefined;
+      if (changed.inUse) {
+        downSince = undefined;
+        options.onActiveChanged?.();
+      }
       left(id);
       cancelCheck(id);
       startCheck(changed);
@@ -615,6 +621,7 @@ export function createModels(
     cancelCheck(id);
     left(id);
     if (row.inUse) {
+      options.onActiveChanged?.();
       cancelWatch();
       downSince = undefined;
     }

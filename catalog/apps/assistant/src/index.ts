@@ -46,8 +46,10 @@ export const app = defineApp({
     },
     {
       id: modelsUsePermission,
-      reason: "To answer what simple commands don't cover.",
-      needed: true,
+      reason:
+        "External models get requests, recent chats, room and device names, tool results.",
+      needed: false,
+      startsOn: true,
     },
     {
       id: readPermission("audio"),

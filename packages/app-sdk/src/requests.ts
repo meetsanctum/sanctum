@@ -48,6 +48,10 @@ export type EarlierExchange = {
   reply: string | null;
   /** Whether a newer request took over while it was still running. */
   cutOff: boolean;
+  /** Whether this request was sent to the home's AI model. */
+  modelUsed?: boolean;
+  /** A proposed change, waiting for someone to confirm it here. */
+  lightProposal?: Record<string, unknown>;
 };
 
 /** Where a request was asked: on a smart speaker or a client, by its name. */
@@ -98,6 +102,8 @@ export type RequestReply = {
   text: string;
   confirmation?: boolean;
   problem?: boolean;
+  /** Kept in the request window for the next request on this device. */
+  lightProposal?: Record<string, unknown>;
 };
 
 /** A request as the handler gets it: its words, and how to answer them. */
@@ -120,6 +126,11 @@ export const aiToolCallSchema = z.strictObject({
 });
 
 export const earlierToolLimit = 512;
+export const requestProposalsFrom = 34;
+
+const lightProposalSchema = z
+  .record(z.string(), z.unknown())
+  .refine((input) => JSON.stringify(input).length <= replyTextMaxLength);
 
 export const earlierExchangeSchema = z.strictObject({
   asked: z.string().max(requestTextMaxLength),
@@ -142,6 +153,8 @@ export const earlierExchangeSchema = z.strictObject({
     .max(earlierToolLimit),
   reply: z.string().max(replyTextMaxLength).nullable(),
   cutOff: z.boolean(),
+  modelUsed: z.boolean().optional(),
+  lightProposal: lightProposalSchema.optional(),
 }) satisfies z.ZodType<EarlierExchange>;
 
 const nameSchema = z.string().min(1).max(128);
@@ -176,4 +189,5 @@ export const requestReplySchema = z.strictObject({
   text: z.string().trim().min(1).max(replyTextMaxLength),
   confirmation: z.boolean().optional(),
   problem: z.boolean().optional(),
+  lightProposal: lightProposalSchema.optional(),
 }) satisfies z.ZodType<RequestReply>;
