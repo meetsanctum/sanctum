@@ -423,10 +423,10 @@ function Toggle(props: {
   );
 }
 
-// The volume's + over its −, one shape the size of the volume's level, for
-// a player that can only step it. Holding either repeats it.
 type VolumeStep = "up" | "down";
 
+// The volume's + over its −, one shape the size of the volume's level, for
+// a player that can only step it. Holding either repeats it.
 function VolumeSteps(props: {
   name: string;
   disabled: boolean;
