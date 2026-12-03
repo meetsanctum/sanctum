@@ -14,6 +14,7 @@ import { expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { base, running, useCleanUps } from "./app-apart-support.js";
+import { openLive } from "./devices-support.js";
 import { fakeManager } from "./manager-support.js";
 import { fakePiper, fakeSpeechToPhrase } from "./speech-support.js";
 import { claimed, deferredDelivery, get, post, testCore } from "./support.js";
@@ -116,6 +117,7 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
   let known = "turn off the office lamp";
   const firstLesson = deferredDelivery();
   const acknowledgeLesson = deferredDelivery();
+  const parakeetReady = deferredDelivery();
   const stp = await fakeSpeechToPhrase({
     transcript: () => known,
     beforeTrain() {
@@ -129,18 +131,26 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     endAfter: null,
   });
   const piper = await fakePiper([]);
+  let live: Awaited<ReturnType<typeof openLive>> | undefined;
   try {
     const { manager } = fakeManager();
     const hostStatus = await manager.hostStatus();
     const wanted = new Set<string>();
+    let parakeetFailed = false;
     manager.serviceUrl = async (name) =>
       name === "piper" && wanted.has("piper") ? piper.url : null;
-    manager.serviceConnection = async (name) =>
-      name === "speech-to-phrase" && wanted.has(name)
-        ? { state: "running", url: stp.url, token: "secret" }
-        : name === "parakeet" && wanted.has(name)
-          ? { state: "running", url: parakeet.url, token: null }
-          : { state: "starting", url: null, token: null };
+    manager.serviceConnection = async (name) => {
+      if (name === "speech-to-phrase" && wanted.has(name)) {
+        return { state: "running", url: stp.url, token: "secret" };
+      }
+      if (name === "parakeet" && wanted.has(name)) {
+        await parakeetReady.promise;
+        return parakeetFailed
+          ? { state: "failed", url: null, token: null }
+          : { state: "running", url: parakeet.url, token: null };
+      }
+      return { state: "starting", url: null, token: null };
+    };
     manager.hostStatus = async () => ({
       ...hostStatus,
       network: {
@@ -170,6 +180,8 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
       ],
     });
     const home = await claimed(core);
+    live = await openLive(core, home.token);
+    const { messages } = live;
     await running(core, assistantAppId);
     await running(core, "sanctum.example");
 
@@ -205,12 +217,26 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     // The Assistant's Setup offers what only the model answers from here.
     const hearing = async () =>
       (await get(core, "/api/speech/hearing", home)).json();
-    await vi.waitFor(async () =>
-      expect(await hearing()).toMatchObject({
-        state: "ready",
-        openSpeech: true,
+    const readyHearing = {
+      state: "ready",
+      language: "en",
+      speechLanguage: "en",
+      activeLanguage: "en",
+    };
+    const readyMessage = { type: "hearing", hearing: readyHearing };
+    await vi.waitFor(() => expect(messages).toContainEqual(readyMessage));
+    expect(await hearing()).toEqual(readyHearing);
+
+    const beforeReady = messages.length;
+    parakeetReady.resolve();
+    const openHearing = { ...readyHearing, openSpeech: true };
+    await vi.waitFor(() =>
+      expect(messages.slice(beforeReady)).toContainEqual({
+        type: "hearing",
+        hearing: openHearing,
       }),
     );
+    expect(await hearing()).toEqual(openHearing);
 
     const wake = () =>
       driverCtx!.audio.listen("speaker", { wakeWord: "Okay Nabu" });
@@ -258,6 +284,22 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
       ),
     ).toEqual(Buffer.concat(recording));
     await open.close("played");
+
+    const beforeFailure = messages.length;
+    parakeetFailed = true;
+    const fallback = await wake();
+    if (!fallback.accepted) throw new Error("Speaker run refused");
+    for (const chunk of recording) fallback.send(chunk);
+    const fallbackSteps: ListenStep[] = [];
+    for await (const step of fallback.steps()) fallbackSteps.push(step);
+    await fallback.close("done");
+    expect(fallbackSteps).toContainEqual({
+      step: "error",
+      error: "not-understood",
+    });
+    await vi.waitFor(() =>
+      expect(messages.slice(beforeFailure)).toContainEqual(readyMessage),
+    );
     known = "turn off the office lamp";
 
     const room = await post(
@@ -358,6 +400,8 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     expect(await hearing()).not.toHaveProperty("openSpeech");
   } finally {
     acknowledgeLesson.resolve();
+    parakeetReady.resolve();
+    live?.socket.close();
     stp.server.close();
     parakeet.server.close();
     piper.server.close();

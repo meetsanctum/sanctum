@@ -39,6 +39,7 @@ async function fakeParakeet(transcript: string) {
 }
 
 const chunk = (byte: number) => Buffer.alloc(3_200, byte);
+const endpoint = "tcp://127.0.0.1:10300";
 
 describe("transcribeRecorded", () => {
   it("sends all the kept sound, then stops, and returns the words", async () => {
@@ -184,11 +185,13 @@ describe("createOpenSpeech", () => {
   function setup(url: string | null = null) {
     const calls: string[] = [];
     const manager = {
-      serviceConnection: vi.fn(async () => ({
-        state: url ? "running" : "starting",
-        url,
-        token: null,
-      })),
+      serviceConnection: vi.fn(
+        async (_name: string, _signal?: AbortSignal) => ({
+          state: url ? "running" : "starting",
+          url,
+          token: null,
+        }),
+      ),
       wantServiceForCore: vi.fn(
         async (name: string, _options: { signal?: AbortSignal }) => {
           calls.push(`want ${name}`);
@@ -209,20 +212,31 @@ describe("createOpenSpeech", () => {
     return { openSpeech, manager, calls, logs, onChange };
   }
 
-  it("hears from when the manager takes it on until it's released", async () => {
-    const { openSpeech, manager, onChange } = setup();
-    const start = deferredDelivery();
-    manager.wantServiceForCore.mockReturnValueOnce(start.promise);
-    openSpeech.follow({ wanted: true, hears: true });
-    expect(openSpeech.hears()).toBe(false);
-    start.resolve();
-    await vi.waitFor(() => expect(openSpeech.hears()).toBe(true));
-    expect(onChange).toHaveBeenCalledOnce();
+  it("hears from when its endpoint is ready until it's released", async () => {
+    const { openSpeech, manager, onChange } = setup(endpoint);
+    manager.serviceConnection.mockResolvedValueOnce({
+      state: "starting",
+      url: null,
+      token: null,
+    });
+    try {
+      openSpeech.follow({ wanted: true, hears: true });
+      await vi.waitFor(() =>
+        expect(manager.serviceConnection).toHaveBeenCalledOnce(),
+      );
+      expect(openSpeech.hears()).toBe(false);
+      expect(onChange).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(openSpeech.hears()).toBe(true), {
+        timeout: 3_000,
+      });
+      expect(onChange).toHaveBeenCalledOnce();
 
-    openSpeech.follow({ wanted: false, hears: false });
-    expect(openSpeech.hears()).toBe(false);
-    expect(onChange).toHaveBeenCalledTimes(2);
-    await openSpeech.stop();
+      openSpeech.follow({ wanted: false, hears: false });
+      expect(openSpeech.hears()).toBe(false);
+      expect(onChange).toHaveBeenCalledTimes(2);
+    } finally {
+      await openSpeech.stop();
+    }
   });
 
   it("doesn't hear while the host has no room for it", async () => {
@@ -240,25 +254,33 @@ describe("createOpenSpeech", () => {
     await openSpeech.stop();
   });
 
-  it("stops hearing when a run finds it failed", async () => {
-    const { openSpeech, manager, onChange } = setup();
-    openSpeech.follow({ wanted: true, hears: true });
-    await vi.waitFor(() => expect(openSpeech.hears()).toBe(true));
-    manager.serviceConnection.mockResolvedValueOnce({
-      state: "failed",
-      url: null,
-      token: null,
-    });
-    await expect(
+  it("stops hearing when a run finds it failed and hears again on recovery", async () => {
+    const fake = await fakeParakeet("what's the weather tomorrow");
+    const { openSpeech, manager, onChange } = setup(fake.url);
+    const hear = () =>
       openSpeech.hear({
         sound: [chunk(1)],
         language: "en",
         signal: new AbortController().signal,
-      }),
-    ).resolves.toBeNull();
-    expect(openSpeech.hears()).toBe(false);
-    expect(onChange).toHaveBeenCalledTimes(2);
-    await openSpeech.stop();
+      });
+    try {
+      openSpeech.follow({ wanted: true, hears: true });
+      await vi.waitFor(() => expect(openSpeech.hears()).toBe(true));
+      manager.serviceConnection.mockResolvedValueOnce({
+        state: "failed",
+        url: null,
+        token: null,
+      });
+      await expect(hear()).resolves.toBeNull();
+      expect(openSpeech.hears()).toBe(false);
+      expect(onChange).toHaveBeenCalledTimes(2);
+
+      await expect(hear()).resolves.toBe("what's the weather tomorrow");
+      expect(openSpeech.hears()).toBe(true);
+      expect(onChange).toHaveBeenCalledTimes(3);
+    } finally {
+      await openSpeech.stop();
+    }
   });
 
   it("is wanted once speech recognition hears, and released with it", async () => {
@@ -281,7 +303,7 @@ describe("createOpenSpeech", () => {
   });
 
   it("waits for a pending start before releasing the service", async () => {
-    const { openSpeech, manager } = setup();
+    const { openSpeech, manager, onChange } = setup(endpoint);
     const start = deferredDelivery();
     manager.wantServiceForCore.mockReturnValueOnce(start.promise);
 
@@ -297,8 +319,42 @@ describe("createOpenSpeech", () => {
     await vi.waitFor(() =>
       expect(manager.releaseServiceForCore).toHaveBeenCalledOnce(),
     );
+    expect(manager.serviceConnection).not.toHaveBeenCalled();
+    expect(openSpeech.hears()).toBe(false);
+    expect(onChange).not.toHaveBeenCalled();
     await openSpeech.stop();
   });
+
+  it.each(["release", "shutdown"])(
+    "cancels a pending endpoint check on %s",
+    async (when) => {
+      const { openSpeech, manager, onChange } = setup(endpoint);
+      const checked = deferredDelivery();
+      const ready = deferredDelivery();
+      manager.serviceConnection.mockImplementationOnce(async () => {
+        checked.resolve();
+        await ready.promise;
+        return { state: "running", url: endpoint, token: null };
+      });
+      openSpeech.follow({ wanted: true, hears: true });
+      await checked.promise;
+      const signal = manager.serviceConnection.mock.calls[0]?.[1];
+      const stopping = when === "shutdown" ? openSpeech.stop() : undefined;
+      if (!stopping) openSpeech.follow({ wanted: false, hears: false });
+      expect(signal?.aborted).toBe(true);
+
+      ready.resolve();
+      if (stopping) await stopping;
+      else {
+        await vi.waitFor(() =>
+          expect(manager.releaseServiceForCore).toHaveBeenCalledOnce(),
+        );
+      }
+      expect(openSpeech.hears()).toBe(false);
+      expect(onChange).not.toHaveBeenCalled();
+      await openSpeech.stop();
+    },
+  );
 
   it("waits for a pending manager write at shutdown", async () => {
     const { openSpeech, manager } = setup();
