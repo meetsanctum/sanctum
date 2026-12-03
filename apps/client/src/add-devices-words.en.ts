@@ -1,4 +1,4 @@
-import { plural } from "@meetsanctum/app-sdk/words";
+import { number, plural } from "@meetsanctum/app-sdk/words";
 
 import { productName } from "./brand";
 import { en as devicePage } from "./device-page-words.en";
@@ -61,7 +61,6 @@ export const en = {
   gaveUp: (app: string, why: string) => `${app} ${why}.`,
   stoppedUntilRestart: (app: string) =>
     `${app} isn't running. It starts again when ${productName} restarts.`,
-  isStarting: (app: string) => `${app} is starting`,
   /** Names those it means where only some need starting, else "it" or "them". */
   turnOnInApps: (names: string | null, count: number) =>
     names
@@ -233,16 +232,12 @@ export const en = {
   offer: {
     /** On its card: "2 ESPHome devices found". */
     found: (app: string, found: number) =>
-      plural("en", found, {
-        one: `# ${app} device found`,
-        other: `# ${app} devices found`,
-      }),
+      `${number("en", found)} ${app} ${plural("en", found, { one: "device found", other: "devices found" })}`,
     /** Above its add sheet's title: "2 ESPHome devices were found". */
     lead: (app: string, found: number) =>
-      plural("en", found, {
-        one: `${/^[AEIOU]/i.test(app) ? "An" : "A"} ${app} device was found`,
-        other: `# ${app} devices were found`,
-      }),
+      found === 1
+        ? `${/^[AEIOU]/i.test(app) ? "An" : "A"} ${app} device was found`
+        : `${number("en", found)} ${app} devices were found`,
     detailsDidntLoad: (app: string) => `${app}'s details didn't load`,
   },
 };

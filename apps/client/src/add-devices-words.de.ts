@@ -55,7 +55,6 @@ export const de: Words<typeof en> = {
   gaveUp: (app, why) => `${app} ${why}.`,
   stoppedUntilRestart: (app) =>
     `${app} läuft nicht. Sie startet wieder, wenn ${productName} neu startet.`,
-  isStarting: (app) => `${app} startet`,
   turnOnInApps: (names) =>
     names ? `Schalte ${names} in „Apps“ ein.` : "Schalte sie in „Apps“ ein.",
   startAgainInApps: (names) =>
@@ -196,15 +195,11 @@ export const de: Words<typeof en> = {
       : "Ein Zigbee-Stick wurde eingesteckt",
   offer: {
     found: (app, found) =>
-      plural("de", found, {
-        one: `# ${app}-Gerät gefunden`,
-        other: `# ${app}-Geräte gefunden`,
-      }),
+      `${number("de", found)} ${app}-${plural("de", found, { one: "Gerät gefunden", other: "Geräte gefunden" })}`,
     lead: (app, found) =>
-      plural("de", found, {
-        one: `Ein ${app}-Gerät wurde gefunden`,
-        other: `# ${app}-Geräte wurden gefunden`,
-      }),
+      found === 1
+        ? `Ein ${app}-Gerät wurde gefunden`
+        : `${number("de", found)} ${app}-Geräte wurden gefunden`,
     detailsDidntLoad: (app) => `Die Angaben zu ${app} wurden nicht geladen`,
   },
 };

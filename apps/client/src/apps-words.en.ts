@@ -1,6 +1,7 @@
 import type { CapabilityKind } from "@meetsanctum/app-sdk";
 import { plural } from "@meetsanctum/app-sdk/words";
 
+import { failureWindow } from "./app-state-words.en";
 import { productName } from "./brand";
 
 // What adding and managing apps says in English: Apps and pinning, the sheet
@@ -217,7 +218,7 @@ export const en = {
     title: "How It's Running",
     underOnePercent: "Under 1%",
     noneLately: "None lately",
-    recent: (restarts: number) => `${restarts} in 10 minutes`,
+    recent: (restarts: number) => `${restarts} in ${failureWindow}`,
     /** The last restart, with what stopped it in a clause: "it ran out of memory". */
     lastToday: (time: string, failure: string) => `Last at ${time}: ${failure}`,
     lastOn: (day: string, time: string, failure: string) =>

@@ -175,8 +175,11 @@ export function AppPage(props: {
             icon={app.icon ?? plainIcon}
             className="size-12 [&_svg]:size-7"
           />
-          <span className="flex min-w-0 flex-col gap-px leading-tight">
-            <span lang={language} className="text-sm font-medium">
+          <span
+            lang={language}
+            className="flex min-w-0 flex-col gap-px leading-tight"
+          >
+            <span className="text-sm font-medium">
               {words.version(app.version)}
             </span>
             <span className="flex items-center gap-1.5 text-[13px] leading-[18px] font-medium text-muted-foreground">

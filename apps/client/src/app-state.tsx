@@ -17,6 +17,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { appStateWords } from "./app-state-words";
+import { waitingReasons } from "./app-state-words.de";
 import { coreJson } from "./core-fetch";
 import { shellWords } from "./shell-words";
 
@@ -89,26 +90,21 @@ export function isWaitingForUpdateTurn(app: AppInfo) {
   );
 }
 
-/** "Waiting for Zigbee2MQTT", as it says, or for Sanctum itself. */
-export const waitingWords = (language: Language, app: AppInfo) =>
-  app.run?.waitingFor ?? appStateWords[language].waitingForProduct;
+/** What it waits for, translated where the reason is known. */
+export function waitingWords(language: Language, app: AppInfo) {
+  const reason = app.run?.waitingFor;
+  if (reason === undefined) return appStateWords[language].waitingForProduct;
+  return language === "de" ? (waitingReasons.get(reason) ?? reason) : reason;
+}
 
 /**
- * "Weather is waiting for the internet": what it waits for as its title,
- * where that reads as a sentence, else the fallback given or its name and
- * what it says.
+ * "Weather is waiting for the internet": its name, state and reason.
  */
-export function waitingTitle(
-  language: Language,
-  app: AppInfo,
-  fallback?: string,
-) {
+export function waitingTitle(language: Language, app: AppInfo) {
   const words = appStateWords[language].notice;
-  const waiting = app.run?.waitingFor;
-  if (waiting === undefined) return words.waitingForProduct(app.name);
-  return (
-    words.waiting(app.name, waiting) ?? fallback ?? `${app.name}: ${waiting}`
-  );
+  return app.run?.waitingFor === undefined
+    ? words.waitingForProduct(app.name)
+    : words.waiting(app.name, waitingWords(language, app));
 }
 
 export const startingTitle = (language: Language, app: AppInfo) =>

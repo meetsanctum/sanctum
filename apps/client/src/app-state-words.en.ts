@@ -1,3 +1,4 @@
+import { appFailureLimit } from "@meetsanctum/app-sdk";
 import { plural } from "@meetsanctum/app-sdk/words";
 
 import { productName } from "./brand";
@@ -10,6 +11,12 @@ import { productName } from "./brand";
 // An app's name as its own: "Moods'", "Weather's".
 const possessive = (name: string) =>
   /s$/.test(name) ? `${name}'` : `${name}'s`;
+
+export const failureWindow = plural("en", appFailureLimit.minutes, {
+  one: "# minute",
+  other: "# minutes",
+});
+const failuresInWindow = `${plural("en", appFailureLimit.failures, { one: "# failure", other: "# failures" })} in ${failureWindow}`;
 
 export const en = {
   /** Its state in a word, beside its mark, on its tiles and on its devices'. */
@@ -36,17 +43,17 @@ export const en = {
   notStoppedCleanly: `It didn't stop cleanly, so it starts again when ${productName} restarts`,
   /** With what stopped it the last time, in its inline form. */
   givenUp: (failure: string) =>
-    `Stopped after 5 failures in 10 minutes. The last time, ${failure}.`,
+    `Stopped after ${failuresInWindow}. The last time, ${failure}.`,
   /** Why it stopped trying, after its name: "Zigbee stopped after …". */
-  givenUpInline: "stopped after 5 failures in 10 minutes",
+  givenUpInline: `stopped after ${failuresInWindow}`,
   /** A permission it needs that is off, by its title. */
   needs: (permission: string) => `Needs “${permission}”`,
   needsOff: "Needs a permission that's off",
   /** How often it has restarted lately, from the second time. */
   restartedTimes: {
-    second: "Second time in 10 minutes",
-    third: "Third time in 10 minutes",
-    fourth: "Fourth time in 10 minutes",
+    second: `Second time in ${failureWindow}`,
+    third: `Third time in ${failureWindow}`,
+    fourth: `Fourth time in ${failureWindow}`,
   },
   waitingForProduct: `Waiting for ${productName}`,
   /** It went back because someone chose to. */
@@ -94,7 +101,7 @@ export const en = {
     notStoppedCleanly: `It didn't stop cleanly, so it starts again only when ${productName} restarts.`,
     /** With what stopped it the last time, in its inline form. */
     givenUp: (failure: string) =>
-      `It stopped after 5 failures in 10 minutes. The last time, ${failure}.`,
+      `It stopped after ${failuresInWindow}. The last time, ${failure}.`,
     paused: (app: string) => `${app} is paused`,
     /** What it needs, by the permission's title, and where to turn it on. */
     needsBelow: (permission: string) =>
@@ -109,11 +116,13 @@ export const en = {
     /**
      * What it waits for, as it says it, made a sentence where it reads as
      * one: "Weather is waiting for the internet" from "Waiting for the
-     * internet"; nothing where it doesn't.
+     * internet"; otherwise, the app's waiting state followed by its reason.
      */
     waiting: (app: string, waiting: string) => {
       const what = /^waiting (.+)$/is.exec(`${waiting}`)?.[1];
-      return what === undefined ? undefined : `${app} is waiting ${what}`;
+      return what === undefined
+        ? `${app} is waiting: ${waiting}`
+        : `${app} is waiting ${what}`;
     },
     startsOnceItCan: "It starts by itself once it can.",
     adding: (app: string) => `Adding ${app}`,
@@ -251,16 +260,10 @@ export const en = {
     }),
   /** Under the permissions of a version that waits to start, counted. */
   pausesLater: (count: number, app: string) =>
-    plural("en", count, {
-      one: `Turning this off later pauses ${app}.`,
-      other: `Turning these off later pauses ${app}.`,
-    }),
+    `Turning ${count === 1 ? "this" : "these"} off later pauses ${app}.`,
   /** Under the permissions of an update, counted. */
   staysAndPausesLater: (count: number, app: string) =>
-    plural("en", count, {
-      one: `Everything it may do now stays as it is. Turning this off later pauses ${app}.`,
-      other: `Everything it may do now stays as it is. Turning these off later pauses ${app}.`,
-    }),
+    `Everything it may do now stays as it is. Turning ${count === 1 ? "this" : "these"} off later pauses ${app}.`,
   changedMeanwhile:
     "It changed meanwhile, as when it was allowed on another device. Close this and look again.",
   notAllowed: (app: string) => `${possessive(app)} update wasn't allowed`,

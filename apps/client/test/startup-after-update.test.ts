@@ -80,7 +80,7 @@ describe("devices while their app restarts", () => {
       places,
       new Map(),
       Date.now(),
-      appWordsOf("en", [zigbeeWaits]),
+      appWordsOf([zigbeeWaits]),
     );
     expect(tiles.map((tile) => tile.status)).toEqual(["Restarting"]);
     expect(appWordOf("en", tiles)).toBe("Restarting");
@@ -102,7 +102,7 @@ describe("devices while their app restarts", () => {
       places,
       new Map(),
       Date.now(),
-      appWordsOf("en", [zigbeeWaits]),
+      appWordsOf([zigbeeWaits]),
     );
     expect(tiles.map((tile) => [tile.status, tile.disabled, tile.on])).toEqual([
       ["Restarting", true, false],
@@ -118,7 +118,7 @@ describe("devices while their app restarts", () => {
       { since, quiet: true },
       { adds: { joins: true } },
     );
-    expect(appWordsOf("en", [quiet]).size).toBe(0);
+    expect(appWordsOf([quiet]).size).toBe(0);
     expect(appTileWord("en", quiet)).toBeNull();
   });
 
@@ -129,7 +129,7 @@ describe("devices while their app restarts", () => {
       places,
       new Map(),
       Date.now(),
-      appWordsOf("en", [zigbeeWaits]),
+      appWordsOf([zigbeeWaits]),
     );
     expect(tile?.status).toBe("Not paired");
   });
@@ -153,7 +153,7 @@ describe("devices while their app restarts", () => {
   });
 
   it("stay Offline when their app runs, or someone turned it off", () => {
-    const words = appWordsOf("en", [
+    const words = appWordsOf([
       zigbeeRuns,
       { ...zigbeeRuns, id: "sanctum.example", state: "off" },
     ]);
@@ -180,7 +180,7 @@ describe("devices while their app restarts", () => {
       places,
       new Map(),
       Date.now(),
-      appWordsOf("en", [zigbeeWaits, esphomeWaits]),
+      appWordsOf([zigbeeWaits, esphomeWaits]),
     );
     expect(appWordOf("en", tiles)).toBe("Updating");
   });
@@ -192,7 +192,7 @@ describe("devices while their app restarts", () => {
       places,
       new Map(),
       Date.now(),
-      appWordsOf("en", [esphomeWaits]),
+      appWordsOf([esphomeWaits]),
     );
     expect(tiles[0]?.status).toBe("Wird aktualisiert");
     expect(lightsStatus("de", tiles).value).toBe("Wird aktualisiert");

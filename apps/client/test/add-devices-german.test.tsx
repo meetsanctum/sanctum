@@ -10,6 +10,7 @@ import { stageText } from "../src/add-devices-cards";
 import { noWayWords } from "../src/add-devices-choose";
 import { de } from "../src/add-devices-words.de";
 import { en } from "../src/add-devices-words.en";
+import { appStateWords } from "../src/app-state-words";
 import { endedWords } from "../src/device-asking";
 import { placeOf, someNames } from "../src/setup-guide";
 import { core, example, live, page, root, way } from "./add-devices-support";
@@ -22,6 +23,19 @@ import { office, zigbee } from "./settings-devices-fixtures";
 it("words every entry in German", () => {
   // An app's name with why it gave up, which the app's state words.
   expect(untranslatedEntries(en, de, ["7 8."])).toEqual([]);
+});
+
+it("preserves hashes in app names alongside counts", () => {
+  expect(en.offer.found("Home #1", 2)).toBe("2 Home #1 devices found");
+  expect(en.offer.lead("Home #1", 2)).toBe("2 Home #1 devices were found");
+  expect(de.offer.found("Home #1", 2)).toBe("2 Home #1-Geräte gefunden");
+  expect(de.offer.lead("Home #1", 2)).toBe("2 Home #1-Geräte wurden gefunden");
+  expect(appStateWords.en.pausesLater(2, "Home #1")).toBe(
+    "Turning these off later pauses Home #1.",
+  );
+  expect(appStateWords.en.staysAndPausesLater(1, "Home #1")).toBe(
+    "Everything it may do now stays as it is. Turning this off later pauses Home #1.",
+  );
 });
 
 it("says in German how adding ended and what a device's card shows", () => {
@@ -45,6 +59,20 @@ it("says in German that no app adds devices", () => {
   expect(noWayWords("de", [])).toMatchObject({
     title: "Keine App in diesem Zuhause fügt bisher Geräte hinzu",
   });
+});
+
+it("says what a driver is waiting for when there are no ways to add devices", () => {
+  const waiting: AppInfo = {
+    ...zigbee,
+    state: "waiting",
+    run: {
+      since: "2026-12-01T16:53:25Z",
+      waitingFor: "Waiting for Zigbee2MQTT",
+    },
+  };
+  expect(noWayWords("de", [waiting]).line).toMatch(
+    /^Zigbee wartet auf Zigbee2MQTT\./,
+  );
 });
 
 it("writes rooms and coordinates as German does", () => {
@@ -74,12 +102,22 @@ it("shows the devices found in German", async () => {
     ),
   );
   expect(page().textContent).toContain("Was fügst du hinzu?");
+  expect(document.querySelector("[role=dialog] h2[lang=de]")?.textContent).toBe(
+    "Geräte hinzufügen",
+  );
   await way("Gefundene Geräte");
   const dialog = document.querySelector<HTMLElement>("[role=dialog]")!;
+  expect(dialog.querySelector("h2[lang=de]")?.textContent).toBe(
+    "Gefundene Geräte",
+  );
   expect(page().getAttribute("lang")).toBe("de");
   expect(dialog.textContent).toContain("Deins ist nicht dabei?");
   expect(
     dialog.querySelector('button[aria-label="Zurück zu „Geräte hinzufügen“"]'),
   ).not.toBeNull();
+  expect(
+    dialog.querySelector('button[aria-label="Kitchen sensor hinzufügen"]')
+      ?.textContent,
+  ).toBe("Hinzufügen");
   expect(germanProblems(dialog)).toEqual([]);
 });

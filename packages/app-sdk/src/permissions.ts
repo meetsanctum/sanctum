@@ -151,6 +151,9 @@ export type AppState =
 /** What stopped an app in its own container last. */
 export type AppFailure = "crashed" | "out_of_memory" | "hung" | "failed_start";
 
+/** When automatic restarts stop for an app in its own container. */
+export const appFailureLimit = { failures: 5, minutes: 10 } as const;
+
 /** How an app's update stands, for what clients say of it. */
 export type AppRunUpdate =
   | { stage: "updating"; from?: string; to: string; queued?: true }

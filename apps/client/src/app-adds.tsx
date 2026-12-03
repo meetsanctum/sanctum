@@ -1,4 +1,5 @@
 import {
+  deviceCategories,
   entityReadPermission,
   type AppInfo,
   type CapabilityKind,
@@ -35,6 +36,7 @@ import { list } from "@meetsanctum/app-sdk/words";
 import { appsWords } from "./apps-words";
 import { Sentence } from "./automations/parts";
 import type { Part } from "./automations/words";
+import { categoryOrder } from "./category-looks";
 import { Section } from "./components";
 import { settingsWords } from "./settings-words";
 
@@ -56,7 +58,11 @@ export type HomeNow = {
 };
 
 // The kinds of devices it names, in the order the sidebar lists them.
-const kindOrder = Object.keys(appsWords.en.adds.kinds) as CapabilityKind[];
+const kindOrder = categoryOrder.flatMap((id) =>
+  deviceCategories
+    .find((category) => category.id === id)!
+    .holds.map(({ kind }) => kind),
+);
 
 function Line(props: { icon: LucideIcon; title: ReactNode; detail: string }) {
   const Icon = props.icon;

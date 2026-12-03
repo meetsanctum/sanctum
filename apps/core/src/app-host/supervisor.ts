@@ -1,4 +1,8 @@
-import type { AppFailure, AppRunning } from "@meetsanctum/app-sdk";
+import {
+  appFailureLimit,
+  type AppFailure,
+  type AppRunning,
+} from "@meetsanctum/app-sdk";
 
 import type { ManagerClient } from "../manager.js";
 import { ManagerRefusal } from "../manager.js";
@@ -68,8 +72,7 @@ export type Supervision = {
   waiters: Set<() => void>;
 };
 
-const failuresBeforeGivingUp = 5;
-const failureWindowMs = 10 * 60_000;
+const failureWindowMs = appFailureLimit.minutes * 60_000;
 // After a failure, a pause of each of these in turn.
 const defaultRestartPausesMs = [1_000, 5_000, 30_000, 120_000];
 // While it waits for something, tried again after each of these, then the last.
@@ -276,7 +279,7 @@ export function createSupervisor(options: {
       waitingFor: undefined,
       retries: 0,
     };
-    if (failures.length >= failuresBeforeGivingUp) {
+    if (failures.length >= appFailureLimit.failures) {
       become(entry, "failed", change);
       void stopContainer(entry);
       return;

@@ -1,5 +1,6 @@
 import { plural, type Words } from "@meetsanctum/app-sdk/words";
 
+import { failureWindow } from "./app-state-words.de";
 import type { en } from "./apps-words.en";
 import { productName } from "./brand";
 
@@ -169,7 +170,7 @@ export const de: Words<typeof en> = {
     title: "Wie sie läuft",
     underOnePercent: "Unter 1 %",
     noneLately: "Zuletzt keine",
-    recent: (restarts) => `${restarts} in 10 Minuten`,
+    recent: (restarts) => `${restarts} in ${failureWindow}`,
     lastToday: (time, failure) => `Zuletzt um ${time}: ${failure}`,
     lastOn: (day, time, failure) => `Zuletzt am ${day} um ${time}: ${failure}`,
     onlyItRestarts: (app) =>
@@ -188,7 +189,7 @@ export const de: Words<typeof en> = {
 
   goBack: {
     text: (day, version, current) =>
-      `Ihre Daten kehren zum Stand vor dem Update am ${day} zurück. Was sie seitdem gesichert hat, geht verloren, und Automationen, die sie verwenden, müssen eventuell angepasst werden. Einstellungen, die du gewählt hast, bleiben so erhalten, dass ${version} sie nutzen kann. Sie bleibt bei ${version}, bis eine neuere Version als ${current} erscheint.`,
+      `Ihre Daten kehren zum Stand vor dem Update am ${day} zurück. Was sie seitdem gesichert hat, geht verloren, und Automationen, die sie verwenden, müssen eventuell angepasst werden. Einstellungen, die ${version} unterstützt, bleiben erhalten. Andere Einstellungen können zurückgesetzt werden oder verloren gehen. Sie bleibt bei ${version}, bis eine neuere Version als ${current} erscheint.`,
     to: (version) => `Zurück zu ${version}`,
     didntGoBack: (app, version) =>
       `${app} ist nicht zu ${version} zurückgekehrt`,

@@ -16,6 +16,7 @@ import {
   showAppView,
 } from "./home-shell-harness";
 import { germanProblems, screensInGerman, watchErrors } from "./german-smoke";
+import { moods } from "./home-shell-fixtures";
 import {
   contactSensor,
   light,
@@ -137,7 +138,7 @@ it("opens each of Settings' areas with German selected", async () => {
     { row: "System", heading: "System", lang: "de" },
   ];
   for (const { row, heading, lang } of areas) {
-    await openFromOverview("Settings");
+    await openFromOverview("Einstellungen");
     expect(pageTitle()).toBe("Einstellungen");
     expect(container.querySelector(".top-bar h1")?.getAttribute("lang")).toBe(
       "de",
@@ -279,6 +280,29 @@ it("names Home's status region and app update progress in German", async () => {
 
 it("opens Apps and an app's settings in German", async () => {
   await import("../src/settings");
+  homeData.manifests.set(moods.id, {
+    driver: null,
+    actions: [],
+    runtime: { memory: 128, data: 256 },
+    provides: {
+      ...moods.provides,
+      triggers: [],
+      conditions: [],
+      steps: [],
+      roomSections: [
+        {
+          id: "moods.room",
+          title: "Moods",
+          entityType: "mood",
+          kind: "tiles",
+          preview: [
+            { icon: "sparkles", name: "Aurora", active: true },
+            { icon: "moon", name: "Night", active: false },
+          ],
+        },
+      ],
+    },
+  });
   await shownInGerman();
   const watch = watchErrors();
   try {
@@ -287,9 +311,25 @@ it("opens Apps and an app's settings in German", async () => {
         .querySelector<HTMLButtonElement>('aside button[aria-label="Apps"]')!
         .click();
     });
-    expect(
-      container.querySelector("main input")?.getAttribute("placeholder"),
-    ).toBe("Apps durchsuchen");
+    const search = container.querySelector<HTMLInputElement>("main input")!;
+    expect(search.placeholder).toBe("Apps durchsuchen");
+    const searchFor = (name: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )!.set!.call(search, name);
+        search.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    for (const name of ["Einstellungen", "Automationen"]) {
+      await searchFor(name);
+      expect(
+        [...container.querySelectorAll("main li button")].map(
+          (button) => button.textContent,
+        ),
+      ).toEqual([name]);
+    }
+    await searchFor("");
     expect(germanProblems(container)).toEqual([]);
 
     await openFromOverview("Moods");
@@ -297,6 +337,18 @@ it("opens Apps and an app's settings in German", async () => {
     const page = container.querySelector("main")?.textContent;
     expect(page).toContain("Moods ausschalten");
     expect(page).toContain("Moods entfernen");
+    expect(
+      [...container.querySelectorAll("main span[lang=de] > span")].some(
+        (span) => span.textContent === "Läuft",
+      ),
+    ).toBe(true);
+    expect(
+      container
+        .querySelector('main [role="img"].home-slice')
+        ?.getAttribute("aria-label"),
+    ).toBe(
+      "Vorschau der Kacheln von Moods in der Zeile eines Raums: Aurora, eingeschaltet und Night",
+    );
     expect(germanProblems(container)).toEqual([]);
   } finally {
     watch.stop();

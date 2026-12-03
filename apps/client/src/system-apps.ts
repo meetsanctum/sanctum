@@ -14,13 +14,14 @@ import { settingsTitles } from "./settings-title-words";
 
 export const settingsApp = {
   id: "sanctum.settings",
-  name: "Settings",
+  name: (language: Language) => settingsTitles[language].settings,
   icon: { glyph: "settings", color: "graphite" },
 } as const;
 
 export const automationsApp = {
   id: "sanctum.automations",
-  name: "Automations",
+  name: (language: Language) =>
+    language === "de" ? "Automationen" : "Automations",
   icon: { glyph: "sparkles", color: "blossom" },
 } as const;
 

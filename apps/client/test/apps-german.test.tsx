@@ -89,13 +89,21 @@ describe("the words of adding and managing apps", () => {
       fix: { label: "Speicher freigeben" },
     });
     expect(
-      restartsWords(homeClock().inLanguage("de"), "Moods", {
-        recent: 2,
-        last: { at: new Date().toISOString(), failure: "failed_start" },
-      }),
+      restartsWords(
+        homeClock({
+          timeZone: "UTC",
+          language: "de",
+          now: () => new Date("2026-12-01T17:00:00Z"),
+        }),
+        "Moods",
+        {
+          recent: 2,
+          last: { at: "2026-12-01T16:53:25Z", failure: "failed_start" },
+        },
+      ),
     ).toEqual({
       figure: "2 in 10 Minuten",
-      line: expect.stringMatching(/^Zuletzt um .+: Sie ist nicht gestartet$/),
+      line: "Zuletzt um 16:53: Sie ist nicht gestartet",
     });
     expect(processorWords("de", 49.6)).toMatch(/^50\s%$/);
   });

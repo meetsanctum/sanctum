@@ -175,7 +175,7 @@ describe("Add devices, choosing what to add", () => {
     await render(undefined, "Its adapter is busy");
     expect(emptyWords()).toEqual([
       "No app that adds devices is running",
-      "Zigbee is starting. It shows here once it's running.",
+      "Zigbee is waiting: Its adapter is busy. It shows here once it's running.",
     ]);
   });
 

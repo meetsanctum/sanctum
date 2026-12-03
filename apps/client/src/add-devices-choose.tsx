@@ -526,7 +526,7 @@ function stateWords(language: Language, app: AppInfo) {
     case "stopped":
       return words.stoppedUntilRestart(app.name);
     case "waiting":
-      return `${waitingTitle(language, app, words.isStarting(app.name))}.`;
+      return `${waitingTitle(language, app)}.`;
     default:
       return `${startingTitle(language, app)}.`;
   }

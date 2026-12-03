@@ -598,6 +598,7 @@ export function AddDevices(props: {
       onCovering={host.onCovering}
       isDonePrimary={isDonePrimary}
       title={title}
+      titleLang={language}
       subtitle={
         page.kind === "found" && (addable > 0 || shown.length === 0) ? (
           <span lang={language}>

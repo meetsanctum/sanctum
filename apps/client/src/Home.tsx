@@ -185,8 +185,8 @@ function HomeScreen(
   // doing, as "Restarting", rather than "Offline".
   const { showAppWords } = devicesSummary;
   useEffect(() => {
-    showAppWords(appWordsOf(screenLanguage, installed));
-  }, [installed, screenLanguage, showAppWords]);
+    showAppWords(appWordsOf(installed));
+  }, [installed, showAppWords]);
   // A restart or shutdown someone asked for, which the veil says.
   const going = useGoing(live, core.state);
   // How the machine Sanctum runs on is doing, for the dashboard's Attention
@@ -499,8 +499,16 @@ function HomeScreen(
   const listed = listedApps(
     screenLanguage,
     [
-      { ...settingsApp, onOpen: settings.openSettings },
-      { ...automationsApp, onOpen: openAutomations },
+      {
+        ...settingsApp,
+        name: settingsApp.name(screenLanguage),
+        onOpen: settings.openSettings,
+      },
+      {
+        ...automationsApp,
+        name: automationsApp.name(screenLanguage),
+        onOpen: openAutomations,
+      },
     ],
     installed,
     setRoutes,

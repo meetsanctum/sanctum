@@ -61,16 +61,16 @@ export function RemoveApp(props: {
   const shell = useWords(shellWords).words;
   const [removal, setRemoval] = useState<AppRemoval>();
   const [pending, setPending] = useState(false);
-  const [problem, setProblem] = useState<{ title: string; reason: string }>();
+  const [problem, setProblem] = useState<{
+    operation: "preview" | "remove";
+    error: unknown;
+  }>();
   const path = `/api/apps/${encodeURIComponent(app.id)}`;
 
   const ask = () => {
     setProblem(undefined);
     coreJson<AppRemoval>(`${path}/removal`).then(setRemoval, (error: unknown) =>
-      setProblem({
-        title: words.couldntCheck(app.name),
-        reason: problemReason(language, error),
-      }),
+      setProblem({ operation: "preview", error }),
     );
   };
   const remove = async () => {
@@ -82,13 +82,7 @@ export function RemoveApp(props: {
       props.onRemoved();
     } catch (error) {
       setRemoval(undefined);
-      setProblem({
-        title: words.notRemoved(app.name),
-        reason:
-          error instanceof CoreError && error.code === "conflict"
-            ? words.changingVersion
-            : problemReason(language, error),
-      });
+      setProblem({ operation: "remove", error });
     } finally {
       setPending(false);
     }
@@ -100,7 +94,21 @@ export function RemoveApp(props: {
       <Button variant="destructive" onClick={ask}>
         {words.app(app.name)}
       </Button>
-      {problem && <Problem title={problem.title}>{problem.reason}</Problem>}
+      {problem && (
+        <Problem
+          title={
+            problem.operation === "preview"
+              ? words.couldntCheck(app.name)
+              : words.notRemoved(app.name)
+          }
+        >
+          {problem.operation === "remove" &&
+          problem.error instanceof CoreError &&
+          problem.error.code === "conflict"
+            ? words.changingVersion
+            : problemReason(language, problem.error)}
+        </Problem>
+      )}
       <Dialog
         open={removal !== undefined}
         onOpenChange={(open) => {

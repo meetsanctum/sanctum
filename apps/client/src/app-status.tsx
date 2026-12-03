@@ -55,81 +55,91 @@ export function isInUpdate(app: AppInfo) {
   );
 }
 
-export function appStatus(language: Language, app: AppInfo): AppStatus {
-  const words = appStateWords[language];
-  const brief = (brief: AppBrief, tone: AppTone, reason?: string) => ({
-    tone,
-    word: words.briefs[brief],
-    brief,
-    ...(reason === undefined ? {} : { reason }),
-  });
+type AppStatusCode = Pick<AppStatus, "tone" | "brief">;
+
+const stateCodes = {
+  running: { tone: "running", brief: "running" },
+  off: { tone: "quiet", brief: "off" },
+  paused: { tone: "quiet", brief: "paused" },
+  stopped: { tone: "wrong", brief: "notRunning" },
+  failed: { tone: "wrong", brief: "notRunning" },
+  waiting: { tone: "quiet", brief: "waiting" },
+  restarting: { tone: "underWay", brief: "restarting" },
+  starting: { tone: "underWay", brief: "starting" },
+} as const satisfies Record<AppInfo["state"], AppStatusCode>;
+
+function statusCode(app: AppInfo): AppStatusCode {
   const update = app.run?.update;
-  const isUnderWay =
-    app.state === "starting" ||
-    app.state === "waiting" ||
-    app.state === "restarting";
   if (update?.stage === "updating" && isInUpdate(app)) {
-    const restarts = isRebuild(update);
-    const kind = restarts ? "restarting" : "updating";
-    if (app.state === "waiting") {
-      return {
-        tone: "quiet",
-        word: words.briefs.waiting,
-        brief: kind,
-        reason: isWaitingForUpdateTurn(app)
-          ? restarts
-            ? words.restartQueued
-            : words.updateQueued(update.to)
-          : waitingWords(language, app),
-      };
-    }
-    return brief(
-      kind,
-      "underWay",
-      restarts ? words.afterUpdate : words.toVersion(update.to),
-    );
+    return {
+      tone: app.state === "waiting" ? "quiet" : "underWay",
+      brief: isRebuild(update) ? "restarting" : "updating",
+    };
   }
   // Someone just asked, and it hasn't stopped yet.
   if (
     update?.stage === "goingBack" &&
-    (isUnderWay || app.state === "running")
+    (app.state === "running" ||
+      app.state === "starting" ||
+      app.state === "waiting" ||
+      app.state === "restarting")
   ) {
-    return brief("goingBack", "underWay", words.toVersion(update.to));
+    return { tone: "underWay", brief: "goingBack" };
+  }
+  if (app.state === "starting" && app.run?.isAdding) {
+    return { tone: "underWay", brief: "adding" };
+  }
+  return stateCodes[app.state];
+}
+
+function statusReason(language: Language, app: AppInfo, brief: AppBrief) {
+  const words = appStateWords[language];
+  const update = app.run?.update;
+  if (
+    update?.stage === "updating" &&
+    (brief === "updating" || brief === "restarting")
+  ) {
+    if (app.state === "waiting") {
+      if (!isWaitingForUpdateTurn(app)) return waitingWords(language, app);
+      return brief === "restarting"
+        ? words.restartQueued
+        : words.updateQueued(update.to);
+    }
+    return brief === "restarting"
+      ? words.afterUpdate
+      : words.toVersion(update.to);
+  }
+  if (brief === "goingBack" && update?.stage === "goingBack") {
+    return words.toVersion(update.to);
   }
   switch (app.state) {
     case "running":
-      return brief(
-        "running",
-        "running",
-        update?.stage === "wentBack"
-          ? wentBackWords(language, app, update)
-          : undefined,
-      );
-    case "off":
-      return brief("off", "quiet");
+      return update?.stage === "wentBack"
+        ? wentBackWords(language, app, update)
+        : undefined;
     case "paused":
-      return brief("paused", "quiet", needsWords(language, app));
+      return needsWords(language, app);
     case "stopped":
-      return brief("notRunning", "wrong", words.notStoppedCleanly);
+      return words.notStoppedCleanly;
     case "failed":
-      return brief(
-        "notRunning",
-        "wrong",
-        words.givenUp(whyItStopped(language, app, "inline")),
-      );
+      return words.givenUp(whyItStopped(language, app, "inline"));
     case "waiting":
-      return brief("waiting", "quiet", waitingWords(language, app));
+      return waitingWords(language, app);
     case "restarting": {
       const time = restartedTimes[app.run?.failures ?? 0];
-      return brief(
-        "restarting",
-        "underWay",
-        time && words.restartedTimes[time],
-      );
+      return time && words.restartedTimes[time];
     }
-    case "starting":
-      return brief(app.run?.isAdding ? "adding" : "starting", "underWay");
   }
+}
+
+export function appStatus(language: Language, app: AppInfo): AppStatus {
+  const code = statusCode(app);
+  const word = appBriefWord(
+    language,
+    app.state === "waiting" && code.tone === "quiet" ? "waiting" : code.brief,
+  );
+  const reason = statusReason(language, app, code.brief);
+  return { ...code, word, ...(reason === undefined ? {} : { reason }) };
 }
 
 // Down moments ago, or on its way up the first time, which Home doesn't
@@ -143,7 +153,7 @@ const isQuietlyDown = (app: AppInfo) => looksRunning(app) && !isInUpdate(app);
  */
 export function appTileWord(language: Language, app: AppInfo) {
   if (isQuietlyDown(app)) return null;
-  const status = appStatus(language, app);
+  const status = statusCode(app);
   return status.tone === "underWay" || isInUpdate(app)
     ? appBriefWord(language, status.brief)
     : stateShort(language, app);
@@ -153,12 +163,12 @@ export function appTileWord(language: Language, app: AppInfo) {
  * What each app that isn't running is doing, by its id, which the devices
  * it brings say while they don't answer.
  */
-export function appWordsOf(language: Language, apps: readonly AppInfo[]) {
+export function appWordsOf(apps: readonly AppInfo[]) {
   const words = new Map<string, AppBrief>();
   for (const app of apps) {
     // One someone turned off leaves its devices offline, as they asked.
     if (app.state === "off" || isQuietlyDown(app)) continue;
-    const status = appStatus(language, app);
+    const status = statusCode(app);
     if (status.tone !== "running") words.set(app.id, status.brief);
   }
   return words;
