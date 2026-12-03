@@ -10,7 +10,14 @@ import {
 } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
-import { answer, ask, json, lit, refused } from "./request-support.js";
+import {
+  answer,
+  ask,
+  json,
+  lit,
+  overview,
+  refused,
+} from "./request-support.js";
 
 // What none of the Assistant's sentences answer goes to the home's AI model,
 // which acts through the tools every AI agent gets.
@@ -26,16 +33,15 @@ const deviceCommand: ModelTool = {
 describe("the Assistant with a model", () => {
   it("gives the model the home, where and when it was asked, and the request", async () => {
     const asked: ModelQuestion[] = [];
-    const { calls, replies } = await ask("Make it cosy in here", {
+    const { calls } = await ask("Make it cosy in here", {
       language: "de",
       aiTools: [deviceCommand],
-      model: { answers: [answer("Wie gemütlich soll es sein?")], asked },
+      model: { answers: [answer("Done.")], asked },
     });
     expect(calls.map(({ name }) => name)).toEqual([
       "home_overview",
       "entities",
     ]);
-    expect(replies).toEqual([{ text: "Wie gemütlich soll es sein?" }]);
     const [question] = asked;
     expect(question?.tools).toEqual([deviceCommand]);
     const messages = question!.messages;
@@ -51,8 +57,13 @@ describe("the Assistant with a model", () => {
     // It acts on a wish for a look, speaks as the household does, and keeps
     // the home's names and what's switched off to what matters.
     for (const rule of [
-      "without asking first whether you should",
-      "set the room as a whole",
+      'a wish for a feeling or an occasion, such as "make it cosy" or "make it spooky for Halloween", is clear enough when you know where: choose a look that fits and set it without asking first whether you should',
+      "When it isn't clear what action someone wants, or which room or device they mean, ask back in one short question",
+      "Before acting on a conditional request, verify that the condition has been met",
+      "If you can't verify it or act at the time asked, say so and leave things as they are",
+      "For a new room look, set the room as a whole by default",
+      "If they ask to leave off lights off, read their states with home_overview and target only lights you can verify are on",
+      "When they ask only to adjust brightness, use the lights tool's brightness-only controls, which leave off lights alone in a lit room",
       '"du" in German',
       "never translated",
       'a mood is a "Stimmung"',
@@ -349,6 +360,28 @@ describe("the Assistant with a model", () => {
         .replies,
     ).toEqual([{ text: "2*3 is 6." }]);
   });
+
+  it.each([
+    ["*Office*", "- ***Office* is on the ground floor.**"],
+    [
+      "East Wing (*Office*)",
+      "East Wing (*Office*) is on the **ground floor**.",
+    ],
+    ["# Office", "# Office is on the **ground floor**."],
+  ])(
+    "keeps the punctuation in the room name %s while removing markdown from the reply",
+    async (name, modelText) => {
+      const { replies } = await ask("What rooms are there?", {
+        from: "client",
+        tools: {
+          home_overview: () =>
+            json({ ...overview, rooms: [{ id: "room-office", name }] }),
+        },
+        model: { answers: [answer(modelText)] },
+      });
+      expect(replies).toEqual([{ text: `${name} is on the ground floor.` }]);
+    },
+  );
 
   it("confirms only a change that went through", async () => {
     const offline = () =>
