@@ -188,31 +188,27 @@ export function modelTry(language: SpeechLanguage, room: string | null) {
   return room ? `Make it cosy in the ${room}` : "Make it cosy in here";
 }
 
-/** The AI model's row: where requests go and when it stopped answering. */
-export function modelLine(
-  source: { name: string; inHome: boolean },
-  downSince: string | null,
-) {
-  const where = source.inHome
-    ? "receives requests on your home network"
-    : "what you ask it leaves your home";
-  return downSince
-    ? `${source.name} · ${where} · not answering since ${downSince}`
-    : `${source.name} · ${where}`;
+/** The AI model's row: where it runs, in Settings' words. */
+export function modelLine(source: { name: string; inHome: boolean }) {
+  return source.inHome
+    ? `${source.name} · stays in your home`
+    : `${source.name} · what you ask it leaves your home`;
 }
 
 export const modelWords = {
   title: "AI model",
-  help: "The Assistant handles commands it can carry out directly in your home. Requests it can’t resolve may go to the AI model with room and device names and recent exchanges from the same device. If the model gets something wrong, “Put it back” can undo the last light change if no mood has run since.",
-  downHelp: "Commands the Assistant handles directly still work.",
+  help: "It answers what simple commands don't cover, with your home's names and what was just said on the same device. It can get things wrong: “Put it back” undoes the last light change.",
+  downHelp: (since: string) =>
+    `It hasn't answered since ${since}. Simple commands still work.`,
   none: "Simple commands only",
   noneHelp: "With an AI model, it can answer anything else too.",
   choose: "Choose a model",
   example: "Anything else goes to the AI model, and takes a few seconds longer",
-  exampleDown: "The AI model hasn't answered its latest check",
+  exampleDown: "Anything else needs the AI model, which isn't answering",
   exampleWithout: "Anything else needs an AI model",
-  secondTry:
-    "Then something the simple commands don't cover. The AI model takes a few seconds longer. If you're still waiting, the speaker lets you know it's working on your request.",
+  /** What follows the second thing to try, with what the speaker says. */
+  secondTry: (language: SpeechLanguage) =>
+    `Then something the simple commands don't cover. The AI model works it out, so the answer takes a few seconds longer; after five, the speaker says “${language === "de" ? "Einen Moment" : "One moment"}”.`,
   firstTryHelp:
     "A simple command like this one is answered in your home, in about a second.",
 };

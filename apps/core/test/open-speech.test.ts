@@ -181,7 +181,7 @@ describe("withOpenSpeech", () => {
 });
 
 describe("createOpenSpeech", () => {
-  function setup(url: string | null = null, onReadyChanged?: () => void) {
+  function setup(url: string | null = null) {
     const calls: string[] = [];
     const manager = {
       serviceConnection: vi.fn(async () => ({
@@ -202,40 +202,10 @@ describe("createOpenSpeech", () => {
     const openSpeech = createOpenSpeech({
       manager,
       log: (line) => logs.push(line),
-      onReadyChanged,
     });
     openSpeech.start();
     return { openSpeech, manager, calls, logs };
   }
-
-  it("follows readiness as open speech starts and stops", async () => {
-    vi.useFakeTimers();
-    const changed = vi.fn();
-    const { openSpeech, manager } = setup(null, changed);
-    try {
-      openSpeech.follow({ wanted: true, hears: true });
-      await vi.advanceTimersByTimeAsync(0);
-      expect(manager.serviceConnection).toHaveBeenCalled();
-      expect(openSpeech.ready()).toBe(false);
-      expect(changed).not.toHaveBeenCalled();
-
-      manager.serviceConnection.mockResolvedValue({
-        state: "running",
-        url: "tcp://127.0.0.1:10300",
-        token: null,
-      });
-      await vi.advanceTimersByTimeAsync(5_000);
-      expect(openSpeech.ready()).toBe(true);
-      expect(changed).toHaveBeenCalledOnce();
-
-      openSpeech.follow({ wanted: false, hears: false });
-      expect(openSpeech.ready()).toBe(false);
-      expect(changed).toHaveBeenCalledTimes(2);
-    } finally {
-      await openSpeech.stop();
-      vi.useRealTimers();
-    }
-  });
 
   it("is wanted once speech recognition hears, and released with it", async () => {
     const { openSpeech, calls } = setup();

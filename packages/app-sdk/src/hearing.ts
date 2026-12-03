@@ -48,8 +48,6 @@ export type Hearing = {
   speechLanguage: SpeechLanguage;
   /** What speakers can hear now, or null while they cannot listen. */
   activeLanguage: SpeechLanguage | null;
-  /** Whether speakers can transcribe speech beyond the known sentences. */
-  openSpeechReady?: boolean;
   /**
    * The blanks whose sentences speech recognition learned without, as the
    * home has more of their names than it can learn with the rest, such as

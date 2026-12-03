@@ -323,14 +323,12 @@ function ModelSection(props: {
         <Row
           icon={<Icon aria-hidden="true" className="size-4" />}
           title={source.model}
-          line={modelLine(source, since)}
+          line={modelLine(source)}
           onPress={props.page.openAiModels}
         />
         {(props.withHelp || since) && (
           <p className={`${help} px-2.5 pb-2`}>
-            {props.withHelp && modelWords.help}
-            {props.withHelp && since && " "}
-            {since && modelWords.downHelp}
+            {since ? modelWords.downHelp(since) : modelWords.help}
           </p>
         )}
       </div>
@@ -521,7 +519,7 @@ function SetupPage(page: PageProps) {
                 : "Say your speaker's wake word first."}{" "}
               {modelWords.firstTryHelp}
             </p>
-            {assistant.modelState === "ready" && hearing?.openSpeechReady && (
+            {assistant.modelState === "ready" && (
               <>
                 <p
                   className="m-0 text-xl leading-7 font-semibold"
@@ -530,7 +528,7 @@ function SetupPage(page: PageProps) {
                   “{modelTry(tryLanguage, room)}”
                 </p>
                 <p className="m-0 text-sm leading-5 text-muted-foreground">
-                  {modelWords.secondTry}
+                  {modelWords.secondTry(tryLanguage)}
                 </p>
               </>
             )}

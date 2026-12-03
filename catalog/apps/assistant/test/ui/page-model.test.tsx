@@ -20,7 +20,6 @@ describe("the AI model section", () => {
     language: "en",
     speechLanguage: "en",
     activeLanguage: "en",
-    openSpeechReady: true,
   };
   const office = speaker("s", "Office Speaker", "office");
   const local = { name: "Office Mac", model: "Qwen3 8B", inHome: true };
@@ -35,11 +34,7 @@ describe("the AI model section", () => {
     )?.textContent ?? "";
 
   it.each([
-    [
-      "a model in the home",
-      local,
-      "Qwen3 8BOffice Mac · receives requests on your home network",
-    ],
+    ["a model in the home", local, "Qwen3 8BOffice Mac · stays in your home"],
     [
       "a provider",
       provider,
@@ -56,10 +51,10 @@ describe("the AI model section", () => {
       const props = await show(client);
       expect(sectionText()).toContain(line);
       expect(sectionText()).toContain(
-        "“Put it back” can undo the last light change if no mood has run since.",
+        "It answers what simple commands don't cover, with your home's names and what was just said on the same device.",
       );
       expect(sectionText()).toContain(
-        "Requests it can’t resolve may go to the AI model with room and device names and recent exchanges from the same device.",
+        "“Put it back” undoes the last light change.",
       );
       expect(text()).toContain(
         "Anything else goes to the AI model, and takes a few seconds longer",
@@ -84,10 +79,13 @@ describe("the AI model section", () => {
         });
         await show(client, "main", pageProps(), "Europe/Zurich");
         expect(button(provider.model).textContent).toBe(
-          `${provider.model}OpenRouter · what you ask it leaves your home · not answering since ${since}`,
+          `${provider.model}OpenRouter · what you ask it leaves your home`,
+        );
+        expect(sectionText()).toContain(
+          `It hasn't answered since ${since}. Simple commands still work.`,
         );
         expect(text()).toContain(
-          "The AI model hasn't answered its latest check",
+          "Anything else needs the AI model, which isn't answering",
         );
         expect(text()).not.toContain("takes a few seconds longer");
       } finally {
@@ -163,22 +161,18 @@ describe("the AI model section", () => {
     expect(sectionText()).toContain(local.model);
   });
 
-  it("shows Setup's spoken model example once open speech is ready", async () => {
-    const { client, push } = fakeClient({
-      hearing: { ...ready, openSpeechReady: false },
+  it("shows Setup's spoken model example with a model that answers", async () => {
+    const { client } = fakeClient({
+      hearing: ready,
       devices: [office],
       source: local,
     });
     await show(client, "setup");
-    expect(text()).not.toContain("Make it cosy");
-    await push({ type: "hearing", hearing: ready });
     expect(text()).toContain("“Make it cosy in the Office”");
-    expect(text()).toContain(
-      "the speaker lets you know it's working on your request",
-    );
+    expect(text()).toContain("after five, the speaker says “One moment”.");
     expect(sectionText()).toContain(local.model);
     // Setup leaves out what the model does; the page says it.
-    expect(sectionText()).not.toContain("recent exchanges");
+    expect(sectionText()).not.toContain("what was just said");
   });
 
   it.each([null, { ...local, downSince: "2026-11-25T23:05:00Z" }])(
@@ -194,7 +188,7 @@ describe("the AI model section", () => {
     },
   );
 
-  it("describes the wait without quoting English next to the German example", async () => {
+  it("quotes what a German speaker says while it waits", async () => {
     const { client } = fakeClient({
       hearing: {
         ...ready,
@@ -208,6 +202,7 @@ describe("the AI model section", () => {
     await show(client, "setup");
     expect(text()).toContain("“Mach es hier gemütlich”");
     expect(text()).not.toContain("Make it cosy");
+    expect(text()).toContain("the speaker says “Einen Moment”.");
     expect(text()).not.toContain("One moment");
   });
 });
