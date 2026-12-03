@@ -164,7 +164,7 @@ describe("a room's row", () => {
     ).toEqual(["Lights"]);
   });
 
-  it("shows a tile with untranslated state in the screen's requested language", async () => {
+  it("shows a tile that still carries every language in the screen's", async () => {
     const url = window.location.href;
     window.history.replaceState(null, "", "?language=de");
     const stop = followLanguage(window, true);
@@ -189,9 +189,6 @@ describe("a room's row", () => {
     ];
     try {
       await show("room", [example]);
-      expect(coreJson).toHaveBeenCalledWith(
-        "/api/entities?app=sanctum.example&type=example.glow&tileLanguage=de",
-      );
       expect(named("Schreibtisch in Office")?.textContent).toBe("Schreibtisch");
     } finally {
       stop();

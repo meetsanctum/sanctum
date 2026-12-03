@@ -248,11 +248,6 @@ describe("room sections", () => {
     const shared = sharedClient(core);
     const hers = await openLive(core, maya.token);
     const kitchen = await openLive(core, shared.token);
-    const display = await openLive(
-      core,
-      shared.token,
-      "/api/live?tileLanguage=de",
-    );
     const named = { ...spot, name: { en: "Desk", de: "Schreibtisch" } };
 
     core.entities.publish(example.id, {
@@ -263,25 +258,22 @@ describe("room sections", () => {
     });
     await settled();
 
-    const states = async (token: string, query = "") =>
-      (await get(core, `/api/entities?type=nook.spot${query}`, { token }))
+    const states = async (token: string) =>
+      (await get(core, "/api/entities?type=nook.spot", { token }))
         .json<{ state: unknown }[]>()
         .map((each) => each.state);
     const german = { ...spot, name: "Schreibtisch" };
     expect(await states(maya.token)).toEqual([german]);
     expect(await states(shared.token)).toEqual([spot]);
-    expect(await states(shared.token, "&tileLanguage=de")).toEqual([german]);
     const live = (messages: { type: string; [field: string]: unknown }[]) =>
       messages
         .filter((each) => each.type === "entity")
         .map((each) => (each.entity as { state: unknown }).state);
     expect(live(hers.messages)).toEqual([german]);
     expect(live(kitchen.messages)).toEqual([spot]);
-    expect(live(display.messages)).toEqual([german]);
     expect(core.entities.get(example.id, "desk")?.state).toEqual(named);
     hers.socket.close();
     kitchen.socket.close();
-    display.socket.close();
   });
 
   it("lists entities even when a retained tile has an invalid name", async () => {

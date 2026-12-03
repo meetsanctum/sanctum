@@ -3,7 +3,6 @@ import type { LiveFeed } from "@meetsanctum/ui-sdk";
 import { useEffect, useRef, useState } from "react";
 
 import { coreJson } from "./core-fetch";
-import { screenLanguageOverride } from "./language";
 
 // Installed apps' entities that the shell draws itself, such as room
 // sections' tiles and widgets' cards: each app's of the types it names, read
@@ -58,13 +57,12 @@ export function useAppEntities<T>(
       const request = { updates: [] as Update[] };
       pendingLoad.current = request;
       try {
-        const tileLanguage = screenLanguageOverride();
         const lists = await Promise.all(
-          pairs.map(([app, type]) => {
-            const query = new URLSearchParams({ app, type });
-            if (tileLanguage) query.set("tileLanguage", tileLanguage);
-            return coreJson<EntityInfo[]>(`/api/entities?${query}`);
-          }),
+          pairs.map(([app, type]) =>
+            coreJson<EntityInfo[]>(
+              `/api/entities?app=${encodeURIComponent(app)}&type=${encodeURIComponent(type)}`,
+            ),
+          ),
         );
         if (isStopped || pendingLoad.current !== request) return;
         const loaded = new Map<string, T>();

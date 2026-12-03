@@ -1,8 +1,4 @@
-import {
-  languageIds,
-  type EntityInfo,
-  type Language,
-} from "@meetsanctum/app-sdk";
+import type { EntityInfo, Language } from "@meetsanctum/app-sdk";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 
@@ -24,7 +20,6 @@ import type { Entities } from "./entities.js";
 const query = z.object({
   app: z.string().min(1).max(128).optional(),
   type: z.string().min(1).max(128).optional(),
-  tileLanguage: z.enum(languageIds).optional().catch(undefined),
 });
 
 export function registerEntityRoutes(
@@ -42,14 +37,11 @@ export function registerEntityRoutes(
   app.get("/api/entities", async (request): Promise<EntityInfo[]> => {
     gate.admit(request.principal!, { tier: "read" });
     const language = options.language(request.principal!);
-    const { tileLanguage, ...filter } = parseRequest(query, request.query);
-    return entitiesForPage(request, entities.list(filter)).map((entity) => {
-      const shown = options.shownAs(entity.app, entity.type);
-      return entityIn(
-        entity,
-        shown === "tile" ? (tileLanguage ?? language) : language,
-        shown,
-      );
-    });
+    return entitiesForPage(
+      request,
+      entities.list(parseRequest(query, request.query)),
+    ).map((entity) =>
+      entityIn(entity, language, options.shownAs(entity.app, entity.type)),
+    );
   });
 }

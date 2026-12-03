@@ -5,11 +5,7 @@ import {
   livePath,
   type LiveReady,
 } from "@meetsanctum/auth-protocol";
-import {
-  languageIds,
-  type Language,
-  type LiveLanguage,
-} from "@meetsanctum/app-sdk";
+import type { Language, LiveLanguage } from "@meetsanctum/app-sdk";
 import websocket from "@fastify/websocket";
 import type { FastifyInstance } from "fastify";
 import type { WebSocket } from "ws";
@@ -26,16 +22,12 @@ import type { Principal } from "./clients.js";
 // lists the clients connected now.
 
 const authMessage = z.object({ type: z.literal("auth"), token: z.string() });
-const tileLanguageQuery = z.object({ tileLanguage: z.enum(languageIds) });
 
 type Socket = Pick<WebSocket, "close" | "send">;
 
 export function createConnections(options: { now?: () => Date } = {}) {
   const now = options.now ?? (() => new Date());
-  const open = new Map<
-    Socket,
-    { principal: Principal; since: Date; tileLanguage?: Language }
-  >();
+  const open = new Map<Socket, { principal: Principal; since: Date }>();
 
   function close(matches: (principal: Principal) => boolean) {
     for (const [socket, { principal }] of open) {
@@ -48,14 +40,9 @@ export function createConnections(options: { now?: () => Date } = {}) {
 
   // Sends every open connection what `message` builds for its principal;
   // nothing where it builds nothing.
-  function publish(
-    message: (
-      principal: Principal,
-      tileLanguage?: Language,
-    ) => object | undefined,
-  ) {
-    for (const [socket, { principal, tileLanguage }] of open) {
-      const built = message(principal, tileLanguage);
+  function publish(message: (principal: Principal) => object | undefined) {
+    for (const [socket, { principal }] of open) {
+      const built = message(principal);
       if (built) {
         try {
           socket.send(JSON.stringify(built));
@@ -67,8 +54,8 @@ export function createConnections(options: { now?: () => Date } = {}) {
   }
 
   return {
-    add(principal: Principal, socket: Socket, tileLanguage?: Language) {
-      open.set(socket, { principal, since: now(), tileLanguage });
+    add(principal: Principal, socket: Socket) {
+      open.set(socket, { principal, since: now() });
       return () => {
         open.delete(socket);
       };
@@ -129,10 +116,7 @@ export async function registerLive(
   },
 ) {
   await app.register(websocket, { options: { maxPayload: 4_096 } });
-  const route = { websocket: true, config: { public: true } } as const;
-  app.get(livePath, route, (socket, request) => {
-    const tileLanguage = tileLanguageQuery.safeParse(request.query).data
-      ?.tileLanguage;
+  app.get(livePath, { websocket: true, config: { public: true } }, (socket) => {
     let release: (() => void) | undefined;
     const refuse = () =>
       socket.close(liveInvalidTokenCode, "invalid_client_token");
@@ -153,7 +137,7 @@ export async function registerLive(
         refuse();
         return;
       }
-      release = options.connections.add(principal, socket, tileLanguage);
+      release = options.connections.add(principal, socket);
       socket.send(JSON.stringify({ type: "ready" } satisfies LiveReady));
       socket.send(
         JSON.stringify({
