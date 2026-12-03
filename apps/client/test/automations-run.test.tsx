@@ -40,7 +40,7 @@ beforeEach(() => {
     switch (path) {
       case "/api/workflows":
         return workflows;
-      case "/api/workflows/pieces?language=en":
+      case "/api/workflows/pieces":
         return pieces;
       case "/api/entities":
       case "/api/people":

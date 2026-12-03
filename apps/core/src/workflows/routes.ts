@@ -1,4 +1,4 @@
-import { languageIds, type Language } from "@meetsanctum/app-sdk";
+import type { Language } from "@meetsanctum/app-sdk";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 
@@ -21,7 +21,7 @@ import {
 // modules' routes they use GET and POST only.
 //
 //   GET  /api/workflows                     WorkflowInfo[]
-//   GET  /api/workflows/pieces?language=<language>  PieceInfo[]
+//   GET  /api/workflows/pieces              PieceInfo[]
 //   GET  /api/workflows/runs?workflow=<id>  WorkflowRunInfo[], newest first
 //   POST /api/workflows/add                 { name, enabled?, runMode?, graph }
 //   POST /api/workflows/update              { id, name?, enabled?, runMode?, graph? }
@@ -32,7 +32,6 @@ import {
 // problems: { node, field, code, ...values }[], which clients word.
 
 const runsQuery = z.object({ workflow: z.string().min(1).max(64) });
-const piecesQuery = z.object({ language: z.enum(languageIds).optional() });
 
 export function registerWorkflowRoutes(
   app: FastifyInstance,
@@ -61,8 +60,7 @@ export function registerWorkflowRoutes(
 
   app.get("/api/workflows/pieces", async (request) => {
     read(request);
-    const { language } = parseRequest(piecesQuery, request.query);
-    return workflows.pieces(language ?? options.language(request.principal));
+    return workflows.pieces(options.language(request.principal));
   });
 
   app.get("/api/workflows/runs", async (request) => {

@@ -193,7 +193,7 @@ export function createPieces(options: {
             app: null,
             kind: node.kind,
             id: node.piece,
-            title: picked(own.title, "en"),
+            title: own.title,
             config: own.config,
           } satisfies Piece)
         : undefined;
@@ -421,8 +421,8 @@ export function createPieces(options: {
             kind,
             app: null,
             id: piece,
-            title: picked(title, language),
-            config: pickSchemaWords(jsonSchema(config), language),
+            title,
+            config: jsonSchema(config),
             ...wordsOf(words, language),
             // The core's own pieces need only the household's access.
             needs: [],

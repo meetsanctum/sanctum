@@ -136,18 +136,11 @@ function mountAutomation() {
   return { container, show, close };
 }
 
-it("shows an automation's history and a skipped media step in German", async () => {
-  const run = workflowRun();
-  run.steps[0] = {
-    ...run.steps[0]!,
-    piece: "device",
-    status: "skipped",
-    error: "Nothing was playing",
-  };
+it("shows an automation's page and its history in German", async () => {
   vi.mocked(coreJson).mockImplementation(async (path) => {
     if (path === "/api/workflows") return [movie];
-    if (path === "/api/workflows/pieces?language=de") return pieces;
-    return path.startsWith("/api/workflows/runs") ? [run] : [];
+    if (path === "/api/workflows/pieces") return pieces;
+    return path.startsWith("/api/workflows/runs") ? [workflowRun()] : [];
   });
   const { container, show, close } = mountAutomation();
   try {
@@ -158,8 +151,6 @@ it("shows an automation's history and a skipped media step in German", async () 
     const history = container.querySelector("#automation-history")!;
     expect(history.textContent).toBe("Verlauf");
     expect(history.closest("[lang]")?.getAttribute("lang")).toBe("de");
-    expect(container.textContent).toContain("Es lief keine Wiedergabe");
-    expect(container.textContent).toContain("Übersprungen");
     expect(germanProblems(container)).toEqual([]);
   } finally {
     close();
@@ -172,7 +163,7 @@ it("rewords a visible history error when the language changes without fetching h
     .mockClear()
     .mockImplementation(async (path) => {
       if (path === "/api/workflows") return [movie];
-      if (path.startsWith("/api/workflows/pieces?")) return pieces;
+      if (path === "/api/workflows/pieces") return pieces;
       if (path === runs) throw new CoreError(404, "not_found");
       return [];
     });

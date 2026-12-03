@@ -17,7 +17,7 @@ import {
 } from "./home-shell-harness";
 import { germanProblems, screensInGerman, watchErrors } from "./german-smoke";
 import { entry } from "./activity-fixtures";
-import { lights, manual, pieces, time, workflow } from "./automations-fixtures";
+import { lights, manual, time, workflow } from "./automations-fixtures";
 import { moods } from "./home-shell-fixtures";
 import {
   contactSensor,
@@ -466,10 +466,7 @@ it("shows German automation groups, trigger cards and chooser options", async ()
   const request = mockCoreJson.getMockImplementation()!;
   mockCoreJson.mockImplementation(async (path, init) => {
     if (path === "/api/workflows") return [scheduled, fromApp];
-    if (path === "/api/workflows/pieces?language=de") return germanPieces;
-    if (path === "/api/workflows/pieces?language=en") return pieces;
-    if (path === "/api/workflows/add")
-      return workflow({ ...scheduled, id: "new" });
+    if (path === "/api/workflows/pieces") return germanPieces;
     if (path === "/api/people") return [];
     return request(path, init);
   });
@@ -520,17 +517,6 @@ it("shows German automation groups, trigger cards and chooser options", async ()
     expect(timeOptions).toHaveLength(2);
     expect(timeOptions[0]?.textContent).toContain("Zu einer Uhrzeit");
     expect(timeOptions[1]?.textContent).toContain("Zeit meldet sich");
-
-    await press("Von Hand starten");
-    await press("Schritt hinzufügen");
-    await press("Licht in Office einschalten");
-    await press("Sichern");
-    expect(mockCoreJson).toHaveBeenCalledWith(
-      "/api/workflows/add",
-      expect.objectContaining({
-        json: expect.objectContaining({ name: "By hand" }),
-      }),
-    );
   } finally {
     watch.stop();
   }

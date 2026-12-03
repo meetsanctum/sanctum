@@ -20,7 +20,7 @@ import { checkManifest } from "../src/app-host/contract.js";
 import { connect } from "./agents-support.js";
 import { apart, base, running, useCleanUps } from "./app-apart-support.js";
 import { openLive } from "./devices-support.js";
-import { claimed, get, post, sharedClient, testCore } from "./support.js";
+import { claimed, get, post, sharedClient } from "./support.js";
 import { addWorkflow, steps } from "./workflows-support.js";
 
 // An app's words in English and German: the core keeps both and picks one
@@ -216,66 +216,12 @@ describe("an app's words", () => {
     expect(sharedPieces.find(({ id }) => id === glow.id)?.sentence).toBe(
       "Glow at level {level}",
     );
-    const english = (
-      await get(core, "/api/workflows/pieces?language=en", maya)
-    ).json<PieceInfo[]>();
-    expect(english.find(({ id }) => id === "lamp.litUp")?.title).toBe(
-      "A lamp lights up",
-    );
     const sharedOffers = (
       await get(core, "/api/agents/can-use", shared)
     ).json<AiCanUse>();
     expect(sharedOffers.offers.find(({ id }) => id === glow.id)?.title).toBe(
       "Glow",
     );
-  });
-
-  it("words built-in pieces and their options in the requested language", async () => {
-    const core = await testCore({ screenLanguage: true });
-    const maya = await claimed(core);
-    core.people.update(maya.person.id, { language: "de" });
-    const path = "/api/workflows/pieces";
-    const german = (await get(core, path, maya)).json<PieceInfo[]>();
-    const builtIn = german.filter(({ app }) => app === null);
-    const time = builtIn.find(
-      ({ kind, id }) => kind === "trigger" && id === "time",
-    );
-    expect(time).toMatchObject({
-      title: "Zu einer Uhrzeit",
-      group: "Time",
-      sentence: "Um {time} {days}",
-    });
-    expect(fieldOf(time, "time")).toMatchObject({
-      title: "Uhrzeit",
-      timeOfDay: true,
-    });
-    const sun = builtIn.find(({ id }) => id === "sun");
-    expect(sun?.presets[0]).toMatchObject({
-      title: "Bei Sonnenaufgang",
-      sentence: "Bei Sonnenaufgang, {offsetMinutes}",
-      config: { event: "sunrise" },
-    });
-    expect(fieldOf(sun, "event")?.labels).toEqual({
-      sunrise: "Sonnenaufgang",
-      sunset: "Sonnenuntergang",
-    });
-    const device = builtIn.find(
-      ({ kind, id }) => kind === "trigger" && id === "device",
-    );
-    expect(fieldOf(device, "device")).toMatchObject({
-      title: "Gerät",
-      names: "device",
-    });
-
-    const english = (await get(core, `${path}?language=en`, maya)).json<
-      PieceInfo[]
-    >();
-    expect(
-      english.find(({ kind, id }) => kind === "trigger" && id === "time"),
-    ).toMatchObject({
-      title: "At a time of day",
-      sentence: "At {time} {days}",
-    });
   });
 
   it("saves a preference whose title and description are translated", async () => {

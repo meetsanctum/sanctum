@@ -151,9 +151,6 @@ export const en = {
     passed: "Passed",
     notMet: "Not met",
     skipped: "Skipped",
-    wasPlaying: "It was playing",
-    nothingPaused: "Nothing was paused",
-    nothingPlaying: "Nothing was playing",
   },
   didntRun: (name: string) => `${name} didn't run`,
   notConfirmed: (name: string) => `Couldn't confirm that ${name} ran`,
@@ -234,6 +231,8 @@ export const en = {
   madeAnotherWay:
     "This automation was made another way, so it can be read here but not changed.",
   namedAfter: "Named after what it does, until you name it",
+  trySteps: "Try the steps",
+  notInThisVersion: "Not available in this version",
   ifStartsAgain: "If it starts again while it's still running",
   deleteAutomation: "Delete automation",
   allOptions: "All options",

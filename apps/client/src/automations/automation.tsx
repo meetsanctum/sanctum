@@ -5,7 +5,6 @@ import type {
   WorkflowInfo,
   WorkflowNode,
   WorkflowRunInfo,
-  WorkflowRunStep,
 } from "@meetsanctum/app-sdk";
 import type { PersonInfo } from "@meetsanctum/auth-protocol";
 import {
@@ -449,30 +448,6 @@ const stepStatus = (
     ? words.step[stepStatuses[status as keyof typeof stepStatuses]]
     : status;
 
-function stepError(language: Language, step: WorkflowRunStep) {
-  if (
-    step.status !== "skipped" ||
-    step.kind !== "step" ||
-    step.app !== null ||
-    step.piece !== "device"
-  ) {
-    return step.error;
-  }
-  // Run history keeps the original explanation, including for older runs.
-  const original = automationsWords.en.step;
-  const words = automationsWords[language].step;
-  switch (step.error) {
-    case original.wasPlaying:
-      return words.wasPlaying;
-    case original.nothingPaused:
-      return words.nothingPaused;
-    case original.nothingPlaying:
-      return words.nothingPlaying;
-    default:
-      return step.error;
-  }
-}
-
 function RunRow(props: {
   run: WorkflowRunInfo;
   workflow: WorkflowInfo;
@@ -545,7 +520,6 @@ function RunRow(props: {
               config: (step.input ?? {}) as Record<string, unknown>,
             };
             const piece = pieceOf(props.pieces, node);
-            const error = stepError(language, step);
             return (
               <li
                 key={step.node}
@@ -568,7 +542,9 @@ function RunRow(props: {
                       ? plain(nodeParts(language, piece, node, props.names))
                       : step.piece}
                   </span>
-                  {error && <span className="font-medium">{error}</span>}
+                  {step.error && (
+                    <span className="font-medium">{step.error}</span>
+                  )}
                 </span>
                 <span className="shrink-0 font-medium text-muted-foreground">
                   {step.kind === "condition"

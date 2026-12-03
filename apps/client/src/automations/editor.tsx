@@ -2,7 +2,6 @@ import type {
   AppInfo,
   PieceInfo,
   PieceKind,
-  Places,
   RunMode,
   WorkflowInfo,
   WorkflowNode,
@@ -22,6 +21,7 @@ import {
   ChevronDown,
   CircleAlert,
   EllipsisVertical,
+  Play,
   Plus,
   Trash2,
 } from "lucide-react";
@@ -48,7 +48,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "../components/ui/popover";
-import { CoreError, coreJson } from "../core-fetch";
+import { CoreError } from "../core-fetch";
 import { shellWords } from "../shell-words";
 import {
   Chooser,
@@ -57,7 +57,7 @@ import {
   withDevice,
   type NewNode,
 } from "./chooser";
-import { pieceOf, piecesIn, problemOf, type Automations } from "./data";
+import { pieceOf, problemOf, type Automations } from "./data";
 import { FieldControl, type Home } from "./fields";
 import { autoName, graphOf, isSimple, needsValue } from "./graph";
 import { PieceIcon, Sentence } from "./parts";
@@ -209,19 +209,9 @@ export function EditorPage(props: {
   const save = async () => {
     setSaving(true);
     setProblem(undefined);
+    const name = draft.name.trim() || automatic || words.newAutomation;
     const graph = graphOf(draft.nodes);
     try {
-      let name = draft.name.trim();
-      if (!name) {
-        const home =
-          props.home.places?.home ??
-          (await coreJson<Places["home"]>("/api/places/home"));
-        const homeLanguage = home.language ?? "en";
-        const homePieces = await piecesIn(homeLanguage);
-        name =
-          autoName(homeLanguage, draft.nodes, homePieces, props.names) ||
-          automationsWords[homeLanguage].newAutomation;
-      }
       if (workflow) {
         await props.automations.update({
           id: workflow.id,
@@ -240,11 +230,7 @@ export function EditorPage(props: {
       props.back();
     } catch (error) {
       setProblem({
-        title: workflow
-          ? words.notSaved(workflow.name)
-          : words.notAdded(
-              draft.name.trim() || automatic || words.newAutomation,
-            ),
+        title: workflow ? words.notSaved(workflow.name) : words.notAdded(name),
         reason: problemOf(language, error),
       });
       // The core's problems mark the cards they are about.
@@ -413,6 +399,27 @@ export function EditorPage(props: {
                     <Plus aria-hidden="true" />
                     {words.add[kind]}
                   </Button>
+                  {kind === "step" && (
+                    // Try would run the draft's steps once without saving;
+                    // it is disabled.
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled
+                        aria-describedby="try-later"
+                      >
+                        <Play aria-hidden="true" />
+                        {words.trySteps}
+                      </Button>
+                      <span
+                        id="try-later"
+                        className="text-[13px] leading-[18px] font-medium text-muted-foreground"
+                      >
+                        {words.notInThisVersion}
+                      </span>
+                    </>
+                  )}
                 </div>
               )}
             </PageSection>
