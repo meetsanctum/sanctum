@@ -85,16 +85,20 @@ export function artworkOf(playing: Playing, item = itemOf(playing)) {
     : item;
 }
 
-// The core shows the address in device state, so report only public Apple
-// cover templates. An arbitrary artwork URL may carry a secret in its path.
-const appleCoverTemplate =
-  /^https:\/\/is\d+-ssl\.mzstatic\.com\/image\/thumb\/(?:Music|Video)\d*\/v4\/(?:[0-9a-f]{2}\/){3}[\w.-]+\.(?:jpe?g|png)\/\{w\}x\{h\}\{c\}\.\{f\}$/;
+/**
+ * The cover's address on Apple's public image server, which is the same on
+ * every box that plays the same item, so a box that can't hand over its
+ * picture shows the one another box did. The core keeps and shows the
+ * address with the state, so any other address the box gives, which could
+ * carry a secret in its path, or a bare id, gives none.
+ */
+const appleCover = /^https:\/\/is\d+-ssl\.mzstatic\.com\/image\/thumb\//;
 
 function artworkKeyOf({ artworkId }: Playing) {
-  // The address can identify a shared cover even if this player has no bytes.
+  // Even where this box has no picture to give, the address names the cover.
   if (
     artworkId &&
-    appleCoverTemplate.test(artworkId) &&
+    appleCover.test(artworkId) &&
     mediaArtworkKey.safeParse(artworkId).success
   ) {
     return artworkId;

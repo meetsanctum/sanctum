@@ -65,7 +65,7 @@ const film = {
 };
 
 const cover =
-  "https://is1-ssl.mzstatic.com/image/thumb/Video/v4/ab/cd/ef/cover.jpg/{w}x{h}{c}.{f}";
+  "https://is1-ssl.mzstatic.com/image/thumb/Video126/v4/ab/cd/ef/abcdef01-2345-6789-abcd-ef0123456789/cover.jpg/{w}x{h}{c}.{f}";
 
 async function playing(box: FakeBox) {
   const made = await home(box);

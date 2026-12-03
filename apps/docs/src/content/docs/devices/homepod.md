@@ -39,8 +39,9 @@ along the song is.
 
 HomePods playing together, as when the same music goes to several of them
 from an iPhone, pause, play and skip together. Each keeps its own volume.
-If a HomePod can't supply the picture, Sanctum can show one supplied by
-another HomePod or Apple TV that reports the same Apple cover address.
+A HomePod that can't give its picture, as the one that receives the music
+for the group can't, shows the one another HomePod or Apple TV playing the
+same item gave.
 
 ## Removing it
 

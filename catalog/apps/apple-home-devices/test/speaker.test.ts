@@ -272,7 +272,7 @@ describe("a HomePod", () => {
     async ({ artwork, requests }) => {
       const { core, box } = await addedSpeaker();
       const cover =
-        "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/f3/da/6f/cover.png/{w}x{h}{c}.{f}";
+        "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/f3/da/6f/f3da6f88-067f-4299-8476-f28e7a11797d/715187894525.png/{w}x{h}{c}.{f}";
       box.play({ title: "Sunrise", artwork, artworkId: cover });
       await core.until(
         () => stateOf(core, box)?.media?.artworkKey === cover,
