@@ -46,7 +46,7 @@ export function createAppleHomeDevicesApp(options: DriverOptions = {}) {
   return defineApp({
     id: "sanctum.apple-home-devices",
     name: "Apple Home Devices",
-    version: "0.3.2",
+    version: "0.3.3",
     core: "^2.0.0",
     summary: "Brings your Apple TVs and HomePods into your home.",
     icon: { glyph: "tv", color: "graphite" },

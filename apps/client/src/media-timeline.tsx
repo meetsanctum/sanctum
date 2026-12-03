@@ -72,6 +72,11 @@ export function Timeline(props: {
   const seekTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
   const shownAt = canSeek ? (seeking ?? position) : position;
   const hasPosition = props.canControl && shownAt !== null;
+  // A live stream, such as a radio station, has no place or length: it says
+  // Live where the time would be, so the empty bar doesn't read as missing.
+  // The bar is as faint as one dimmed, and Live keeps its full colour.
+  const isLive =
+    props.canControl && capability.state?.media?.live === true && !hasPosition;
 
   useEffect(() => {
     if (canSeek) return;
@@ -102,7 +107,7 @@ export function Timeline(props: {
 
   return (
     <div
-      className={`relative isolate h-1.5 rounded-full bg-white/22 @min-[480px]:h-2 has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50 ${duration === undefined || !props.canControl ? "opacity-45" : ""}`}
+      className={`relative isolate h-1.5 rounded-full @min-[480px]:h-2 has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50 ${isLive ? "bg-white/10" : "bg-white/22"} ${(duration === undefined || !props.canControl) && !isLive ? "opacity-45" : ""}`}
     >
       {duration !== undefined && hasPosition && (
         <span
@@ -163,12 +168,20 @@ export function Timeline(props: {
       )}
       {/* The seek hit area sits above the clock where they overlap. */}
       <div className="absolute inset-x-0 top-full mt-1 flex justify-between text-xs text-white/64 tabular-nums @min-[480px]:mt-2 @min-[480px]:text-sm">
-        <span>{hasPosition ? clock(shownAt) : "–:––"}</span>
-        <span>
-          {duration !== undefined && hasPosition
-            ? `−${clock(duration - shownAt)}`
-            : "–:––"}
-        </span>
+        {isLive ? (
+          <span className="rounded-xs bg-(--ruby-on-white) px-1.5 text-[11px] leading-4 font-semibold text-white @min-[480px]:text-xs @min-[480px]:leading-5">
+            {words.live}
+          </span>
+        ) : (
+          <>
+            <span>{hasPosition ? clock(shownAt) : "–:––"}</span>
+            <span>
+              {duration !== undefined && hasPosition
+                ? `−${clock(duration - shownAt)}`
+                : "–:––"}
+            </span>
+          </>
+        )}
       </div>
     </div>
   );

@@ -117,7 +117,8 @@ Opening a device shows the tabs that apply to it, in this order.
    followed by **Brightness**, depending on its features. **Power** appears
    when neither control applies.
 2. **Playing**, what a media player plays, with its playback controls and
-   position. Press Space on this tab to play or pause. A player with power
+   position, or **Live** under the bar for a live stream such as a radio
+   station. Press Space on this tab to play or pause. A player with power
    controls also has **Remote**, with power above any volume steps. Other
    players with volume or mute controls have them under **Volume**.
 3. **Motion**.
