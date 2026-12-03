@@ -17,14 +17,16 @@ import {
   type Replies,
   type Subject,
 } from "./replies.js";
+import { askModel, hasModel, needsModel } from "./model.js";
 import { readMoods, runMood } from "./moods.js";
 import { languageSentences, type Look } from "./sentences.js";
 import { agentsPage, callTool, type Overview } from "./tools.js";
 
 // Answers a request: matches its words against the sentences with the
 // home's names, then does what it asks through the tools every AI agent
-// gets, so it can do only what the household lets AI agents do. It asks no
-// model: words outside the sentences get the words that say what it can do.
+// gets, so it can do only what the household lets AI agents do. Words
+// outside the sentences, or a name the home doesn't have, go to the home's
+// AI model, which acts through the same tools (./model.ts).
 
 const lightControlTitle = permissionWords(
   "en",
@@ -306,13 +308,14 @@ function lightsReply(
   };
 }
 
+/** What a command did, or null for a name the home doesn't have. */
 async function changeLights(
   ctx: RequestContext,
   matched: Matched,
   overview: Overview,
   request: AssistantRequestCall,
   words: Replies,
-): Promise<RequestReply> {
+): Promise<RequestReply | null> {
   const { intent } = matched;
   if (
     intent.do === "restore" ||
@@ -322,8 +325,7 @@ async function changeLights(
     throw new Error("Not a change of lights");
   }
   const target = targetOf(matched, intent.where, overview, request, words);
-  if (!target)
-    return { text: languageSentences[request.language].notUnderstood };
+  if (!target) return null;
   if ("reply" in target) return { text: target.reply };
 
   let input: Record<string, unknown>;
@@ -407,20 +409,14 @@ async function putBack(
   };
 }
 
-// Words nothing matched. A smart speaker says back what it heard, so the
-// person knows whether it heard them right; typed words are on the screen.
-function cantHelp(request: AssistantRequestCall, words: Replies) {
-  if (request.from.kind !== "speaker") return words.cantHelpYet;
-  // A request's text is short enough that the reply always fits.
-  const heard = request.text.trim().replace(/[.!?…]+$/u, "");
-  return heard ? words.heardButCantHelp(heard) : words.cantHelpYet;
-}
-
-/** What the Assistant answers a request, in the request's language. */
+/**
+ * What the Assistant answers a request, in the request's language; null
+ * when the request ended before there was an answer.
+ */
 export async function answerRequest(
   ctx: RequestContext,
   request: AssistantRequestCall,
-): Promise<RequestReply> {
+): Promise<RequestReply | null> {
   const language = languageSentences[request.language];
   const words = replies[request.language];
   try {
@@ -435,8 +431,21 @@ export async function answerRequest(
     const overview = read.value as Overview;
     const names = namesOf(overview);
     const matched = match(request.text, language, names);
-    if (matched)
-      return await changeLights(ctx, matched, overview, request, words);
+    if (matched) {
+      const changed = await changeLights(
+        ctx,
+        matched,
+        overview,
+        request,
+        words,
+      );
+      if (changed) return changed;
+      // A name the home doesn't have, such as a room said another way.
+      if (await hasModel(ctx)) {
+        return await askModel(ctx, request, overview, words);
+      }
+      return { text: language.notUnderstood };
+    }
 
     // A mood's name only after nothing else matched: its list is a read of
     // its own, which lights don't wait for.
@@ -452,10 +461,15 @@ export async function answerRequest(
     if (named?.intent.do === "mood") {
       return await runMood(ctx, named, moods, overview, request, words);
     }
+    if (await hasModel(ctx)) {
+      return await askModel(ctx, request, overview, words);
+    }
     const lightsHidden = overview.notAllowed.some(
       ({ title, where }) => title === lightControlTitle && where === agentsPage,
     );
-    return { text: lightsHidden ? words.notAllowed : cantHelp(request, words) };
+    return lightsHidden
+      ? { text: words.notAllowed }
+      : needsModel(request, words);
   } catch (error) {
     // The core refused a call: what can be used is off in Settings.
     if (isActionError(error) && error.code === "forbidden") {

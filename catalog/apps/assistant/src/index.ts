@@ -2,6 +2,7 @@ import {
   aiAssistantPermission,
   assistantAppId,
   defineApp,
+  modelsUsePermission,
   placesReadPermission,
   readPermission,
 } from "@meetsanctum/app-sdk";
@@ -14,8 +15,8 @@ import { notUnderstood, sentences } from "./sentences.js";
 // tools every AI agent gets: lights on, off, brighter, dimmer, to a
 // brightness, a white or a colour, for the speaker's room, a room, a floor,
 // a light or the whole home; a room's mood by its name; and putting back a
-// direct light change when no mood has run since. It asks no model. Its
-// page is in ./ui.
+// direct light change when no mood has run since. Anything else goes to the
+// home's AI model, when the household chose one. Its page is in ./ui.
 
 export const app = defineApp({
   id: assistantAppId,
@@ -31,7 +32,8 @@ export const app = defineApp({
   // 0.5.1: quicker sentence matching, with expressions kept for the home's names.
   // 0.8.0: repeats spoken requests that match no command.
   // 0.8.1: answers in whole sentences.
-  version: "0.8.1",
+  // 0.9.0: anything else goes to the home's AI model.
+  version: "0.9.0",
   core: "^2.0.0",
   summary: "Controls lights by voice or typed request.",
   icon: { glyph: "message-circle-more", color: "iris" },
@@ -40,6 +42,12 @@ export const app = defineApp({
     {
       id: aiAssistantPermission,
       reason: "To control your lights when you ask.",
+      needed: true,
+    },
+    {
+      id: modelsUsePermission,
+      reason:
+        "To answer more than simple commands, from what you ask and your home's names.",
       needed: true,
     },
     {
@@ -59,7 +67,7 @@ export const app = defineApp({
   notUnderstood,
   async requests(ctx, request) {
     const reply = await answerRequest(ctx, request);
-    if (!request.signal.aborted) await request.reply(reply);
+    if (reply && !request.signal.aborted) await request.reply(reply);
   },
 });
 

@@ -4,6 +4,7 @@ import {
   replyTextMaxLength,
   requestReplySchema,
   requestTextMaxLength,
+  type RequestReply,
 } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
@@ -613,7 +614,7 @@ describe("the Assistant's requests", () => {
     ]);
   });
 
-  it("can't set timers, and says what it heard for anything else", async () => {
+  it("can't set timers, and says what it heard for anything else without a model", async () => {
     expect(await ask("set a timer for five minutes")).toEqual({
       calls: [],
       replies: [{ text: "I can't set timers yet." }],
@@ -625,23 +626,32 @@ describe("the Assistant's requests", () => {
     ]);
     expect(replies).toEqual([
       {
-        text: "I heard “What's the weather tomorrow”, but I can't help with that yet.",
+        text: "I heard “What's the weather tomorrow”, but that needs an AI model. You can choose one in Settings, AI Models.",
+        problem: true,
       },
     ]);
     // Typed words are on the screen already.
     expect(
       (await ask("what's the weather tomorrow", { from: "client" })).replies,
-    ).toEqual([{ text: "I can't help with that yet." }]);
+    ).toEqual([
+      {
+        text: "That needs an AI model. You can choose one in Settings, AI Models.",
+        problem: true,
+      },
+    ]);
     // The longest request still fits in a reply.
     const longest = "a".repeat(requestTextMaxLength);
-    expect((await ask(longest)).replies).toEqual([
-      { text: `I heard “${longest}”, but I can't help with that yet.` },
-    ]);
+    const [said] = (await ask(longest)).replies;
+    expect(said?.text).toContain(longest);
+    expect(said!.text.length).toBeLessThanOrEqual(replyTextMaxLength);
   });
 
   it("uses the generic reply when it hears only an ellipsis", async () => {
     expect((await ask("…")).replies).toEqual([
-      { text: "I can't help with that yet." },
+      {
+        text: "That needs an AI model. You can choose one in Settings, AI Models.",
+        problem: true,
+      },
     ]);
   });
 
@@ -650,7 +660,8 @@ describe("the Assistant's requests", () => {
       (await ask("wie wird das Wetter morgen", { language: "de" })).replies,
     ).toEqual([
       {
-        text: "Ich habe „wie wird das Wetter morgen“ gehört, aber dabei kann ich noch nicht helfen.",
+        text: "Ich habe „wie wird das Wetter morgen“ gehört, aber dafür brauche ich ein KI-Modell. Du kannst eins in den Einstellungen unter KI-Modelle wählen.",
+        problem: true,
       },
     ]);
     expect(
@@ -660,7 +671,12 @@ describe("the Assistant's requests", () => {
           from: "client",
         })
       ).replies,
-    ).toEqual([{ text: "Dabei kann ich noch nicht helfen." }]);
+    ).toEqual([
+      {
+        text: "Dafür brauche ich ein KI-Modell. Du kannst eins in den Einstellungen unter KI-Modelle wählen.",
+        problem: true,
+      },
+    ]);
   });
 
   it("acts on known words in open speech's capitals and punctuation", async () => {
@@ -703,10 +719,19 @@ describe("the Assistant's requests", () => {
     ]);
   });
 
-  it.each([
-    ["Settings, What AI Agents Can Use", "I'm not allowed to do that."],
-    ["Example's settings", "I can't help with that yet."],
-  ])("checks for the light permission in %s", async (where, text) => {
+  it.each<[string, RequestReply]>([
+    [
+      "Settings, What AI Agents Can Use",
+      { text: "I'm not allowed to do that." },
+    ],
+    [
+      "Example's settings",
+      {
+        text: "That needs an AI model. You can choose one in Settings, AI Models.",
+        problem: true,
+      },
+    ],
+  ])("checks for the light permission in %s", async (where, reply) => {
     expect(
       await ask("turn off the desk lamp", {
         from: "client",
@@ -724,7 +749,7 @@ describe("the Assistant's requests", () => {
         { name: "home_overview", input: {} },
         { name: "entities", input: { type: "mood" } },
       ],
-      replies: [{ text }],
+      replies: [reply],
     });
   });
 
