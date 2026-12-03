@@ -128,6 +128,9 @@ describe("a media player's state", () => {
     expect(key(" https://example.com/cover.png")).toBe(false);
     expect(key("https://example.com/a cover.png")).toBe(false);
     expect(key(`https://example.com/${"a".repeat(512)}`)).toBe(false);
+    expect(key("https://user:secret@example.com/cover.png")).toBe(false);
+    expect(key("https://example.com/cover.png?token=secret")).toBe(false);
+    expect(key("https://example.com/cover.png#secret")).toBe(false);
   });
 
   it("says what the app playing takes now, each step once", () => {

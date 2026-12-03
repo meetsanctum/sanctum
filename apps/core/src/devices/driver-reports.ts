@@ -29,8 +29,9 @@ import { observe, reconcile } from "./sync.js";
 // A media player's report that names its picture's key goes through the
 // pictures' catalog (blobs.ts) on its way in: with a picture it teaches the
 // key, without one it is filled from it. A key that gains a picture fills
-// the players whose stored state waits for it, which isn't them answering:
-// it leaves when they were last seen, the log and onReport alone.
+// the players whose stored state names it with no picture, or with one that
+// has gone, as after the core restarts; that isn't them answering, so it
+// leaves when they were last seen, the log and onReport alone.
 
 type CapabilityRow = typeof deviceCapabilities.$inferSelect;
 
@@ -74,7 +75,7 @@ export function createDriverReports(
     // Called after a device's report has committed: it answered.
     onReport?: (id: string) => void;
     // The pictures' catalog by their source's address.
-    artwork?: Pick<Blobs, "learn" | "fill" | "waitingFor">;
+    artwork?: Pick<Blobs, "learn" | "fill" | "keyed" | "get">;
     now: () => Date;
   },
 ) {
@@ -112,7 +113,7 @@ export function createDriverReports(
 
   // Fills the stored state of the players that wait for a key's picture.
   function fillWaiting(key: string) {
-    for (const id of artwork?.waitingFor(key) ?? []) {
+    for (const id of artwork?.keyed(key) ?? []) {
       const driver = reads.address(id)?.driver;
       if (!driver) continue;
       changing(id, () =>
@@ -130,7 +131,11 @@ export function createDriverReports(
           for (const capability of media) {
             const state = capability.observed;
             const playing = state?.media as Record<string, unknown> | undefined;
-            if (playing?.artworkKey !== key || playing.artwork !== undefined) {
+            const shown = playing?.artwork;
+            if (
+              playing?.artworkKey !== key ||
+              (typeof shown === "string" && artwork!.get(shown))
+            ) {
               continue;
             }
             const hash = artwork!.fill(driver, key);

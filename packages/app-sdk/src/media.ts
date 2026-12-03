@@ -17,7 +17,9 @@ const percent = z.number().int().min(0).max(100);
 const words = z.string().trim().min(1).max(256);
 const seconds = z.number().min(0).max(1_000_000);
 // The address a source gives a picture of what plays, such as a music
-// service's cover: an https URL, compared as it is written.
+// service's cover: an https URL, compared as it is written. It is kept and
+// shown with the rest of the state, so it carries no name, password, query
+// or fragment, where a source's signed or private addresses put their keys.
 const artworkKey = z
   .string()
   .max(512)
@@ -25,11 +27,18 @@ const artworkKey = z
   .refine((value) => {
     try {
       const url = new URL(value);
-      return url.protocol === "https:" && url.hostname !== "";
+      return (
+        url.protocol === "https:" &&
+        url.hostname !== "" &&
+        url.username === "" &&
+        url.password === "" &&
+        !value.includes("?") &&
+        !value.includes("#")
+      );
     } catch {
       return false;
     }
-  }, "an https URL");
+  }, "an https URL with no name, password, query or fragment");
 
 /** What a media player's playback can do, each as its own word. */
 export const mediaPlaybacks = [

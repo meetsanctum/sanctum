@@ -107,9 +107,10 @@ Sanctum can't take.
   with its picture, the core fills that picture in for the others that
   report the address alone, whichever driver brings them. The driver's own
   picture comes first; another driver's counts against its 16 MB and 128
-  pictures, and none is filled in once it has reached them. Report the
-  address exactly as the source gives it, and leave it out where the source
-  gives no `https` address.
+  pictures, and none is filled in once it would have to let its own go.
+  Report the address exactly as the source gives it. Leave it out where the
+  source gives no `https` address, or one with a name, password, query or
+  fragment: the address is kept and shown with the player's state.
 
 ## In the code
 

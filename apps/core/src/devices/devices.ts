@@ -122,7 +122,7 @@ export function createDevices(
     // Called after a device's report has committed: it answered.
     onReport?: (id: string) => void;
     // The pictures' catalog by their source's address (blobs.ts).
-    artwork?: Pick<Blobs, "learn" | "fill" | "waitingFor">;
+    artwork?: Pick<Blobs, "learn" | "fill" | "keyed" | "get">;
     // Called before a command goes to a capability's driver, so a remote's
     // hold that has the light moving ends first (holds.ts); it answers
     // nothing while there is nothing to wait for.
