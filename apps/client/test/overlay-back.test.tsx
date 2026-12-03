@@ -44,7 +44,7 @@ describe("how Back shows for the room the header has", () => {
 
 let root: Root;
 let container: HTMLDivElement;
-let resized: (() => void) | undefined;
+const observers = new Map<Element, () => void>();
 let room = 1052;
 
 // What a window lays out for "Devices found" and its Back in English. jsdom
@@ -58,16 +58,20 @@ const measured: Record<string, number> = {
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  resized = undefined;
+  observers.clear();
   room = 1052;
   vi.stubGlobal(
     "ResizeObserver",
     class {
-      constructor(callback: () => void) {
-        resized = callback;
+      constructor(private callback: () => void) {}
+      observe(element: Element) {
+        observers.set(element, this.callback);
       }
-      observe() {}
-      disconnect() {}
+      disconnect() {
+        for (const [element, callback] of observers) {
+          if (callback === this.callback) observers.delete(element);
+        }
+      }
     },
   );
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
@@ -94,12 +98,15 @@ afterEach(async () => {
 });
 
 const onBack = vi.fn();
-const show = (language: "en" | "de" = "en") =>
+const show = (
+  language: "en" | "de" = "en",
+  portal: HTMLElement | null = container,
+) =>
   act(async () => {
     root.render(
       <LanguageProvider language={language}>
         <Overlay
-          container={container}
+          container={portal}
           open
           onClose={() => {}}
           onCovering={() => {}}
@@ -112,15 +119,15 @@ const show = (language: "en" | "de" = "en") =>
     );
   });
 
+const header = () =>
+  document.querySelector<HTMLElement>("[role=dialog] header")!;
 const back = () =>
-  container.querySelector<HTMLButtonElement>(
-    "header > div:first-child button",
-  )!;
+  header().querySelector<HTMLButtonElement>("div:first-child button")!;
 
 const resize = (width: number) =>
   act(async () => {
     room = width;
-    resized!();
+    observers.get(header())?.();
   });
 
 describe("an overlay's Back", () => {
@@ -148,6 +155,27 @@ describe("an overlay's Back", () => {
 
     await resize(1052);
     expect(back().textContent).toBe("Add devices");
+  });
+
+  it("fits Back when an open overlay mounts into the document body", async () => {
+    room = 397;
+    await show("en", null);
+
+    expect(container.contains(header())).toBe(false);
+    expect(back().textContent).toBe("Back");
+    await resize(1052);
+    expect(back().textContent).toBe("Add devices");
+  });
+
+  it("allows for the header's padding and column gaps", async () => {
+    await show();
+    header().style.paddingInlineStart = "24px";
+    header().style.paddingInlineEnd = "24px";
+    header().style.columnGap = "12px";
+
+    // The full label needs 422 px with gaps, and padding leaves 402 px.
+    await resize(450);
+    expect(back().textContent).toBe("Back");
   });
 
   it("says Zurück in German, still named for its page", async () => {

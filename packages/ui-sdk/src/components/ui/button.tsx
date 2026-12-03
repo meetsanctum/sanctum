@@ -119,6 +119,8 @@ const buttonVariants = cva(
         // Words, with or without an icon, such as Done.
         default:
           "h-9 gap-1.5 px-4 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+        // A long label in a card can take another line when space runs out.
+        wrap: "min-h-9 gap-1.5 px-4 py-1.5 text-center whitespace-normal wrap-anywhere",
         // A page's way back, its chevron and where it goes: as tall as
         // Default, pressable in the 44 px around it, as a finger on a wall
         // display needs.

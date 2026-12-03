@@ -42,14 +42,11 @@ export function QuestionField(props: {
   onChange: (value: string) => void;
   // Beside the field, such as the button that sends the answers.
   beside?: ReactNode;
-  // The field shares a narrow card with what is beside it, rather than
-  // taking a line of its own.
-  narrow?: boolean;
   disabled?: boolean;
   // The seconds a question that lasts has left, or that its time is up.
   remaining?: number | "up";
 }) {
-  const { id, question, refused, remaining } = props;
+  const { id, question, refused, remaining, beside } = props;
   const { language, words } = useWords(repairWords);
   const why =
     refused?.question === question.id
@@ -73,21 +70,19 @@ export function QuestionField(props: {
           className={cn(
             // Grows far faster than what is beside it, so that takes only
             // its own width while they share a row.
-            props.narrow
+            beside
               ? "flex min-w-0 grow-1000 basis-0 flex-col gap-2"
               : "flex min-w-0 flex-[1_1_220px] flex-col gap-2",
+            beside && !codeLength && "min-w-[min(100%,--spacing(32))]",
             !!codeLength &&
               "[--code-gap:--spacing(2)] max-sm:[--code-gap:--spacing(1)]",
           )}
           // Keep one readable row if it fits beside Add. Otherwise Add
           // wraps, and the digits use as many rows as the card needs.
-          // A text field keeps room for a few characters the same way.
           style={
-            props.narrow && props.beside
+            beside && codeLength
               ? {
-                  minWidth: codeLength
-                    ? `min(100%, calc(${codeLength * 5} * var(--spacing) + ${codeLength - 1} * var(--code-gap)))`
-                    : "min(100%, 8rem)",
+                  minWidth: `min(100%, calc(${codeLength * 5} * var(--spacing) + ${codeLength - 1} * var(--code-gap)))`,
                 }
               : undefined
           }
@@ -143,7 +138,7 @@ export function QuestionField(props: {
             />
           )}
         </div>
-        {props.beside}
+        {beside}
       </div>
       {why && <FieldProblem id={refusalId}>{why}</FieldProblem>}
       {showHelp && (

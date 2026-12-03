@@ -57,7 +57,7 @@ describe("Add devices, adding what drivers found", () => {
     expect(page().textContent).not.toContain("Don't see yours?");
   });
 
-  it("keeps a question's field readable beside Add, which wraps under it where both don't fit", async () => {
+  it("allows the question and Add to wrap within the card", async () => {
     await show();
     await way("Devices found");
 
@@ -70,9 +70,13 @@ describe("Add devices, adding what drivers found", () => {
     // keeps 8 rem or the card's width; Add on a row alone takes the card's
     // width and no more.
     expect(field.parentElement).toBe(add.parentElement);
-    expect(field.style.minWidth).toBe("min(100%, 8rem)");
+    expect(field.parentElement!.classList.contains("flex-wrap")).toBe(true);
     expect([...field.classList]).toEqual(
-      expect.arrayContaining(["grow-1000", "basis-0"]),
+      expect.arrayContaining([
+        "grow-1000",
+        "basis-0",
+        "min-w-[min(100%,--spacing(32))]",
+      ]),
     );
     expect([...add.classList]).toEqual(
       expect.arrayContaining(["min-w-0", "shrink", "grow"]),

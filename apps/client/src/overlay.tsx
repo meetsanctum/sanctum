@@ -7,6 +7,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentProps,
   type ReactNode,
   type Ref,
 } from "react";
@@ -135,7 +136,43 @@ export function fitBack(widths: HeaderWidths): BackShows {
   return "chevron";
 }
 
-export function Overlay(props: {
+type OverlayBack = {
+  to: string;
+  onBack: () => void;
+  ref?: Ref<HTMLButtonElement>;
+};
+
+type OverlayLeading =
+  | {
+      /** What the header starts with, opposite Done. */
+      leading?: ReactNode;
+      back?: never;
+    }
+  | {
+      leading?: never;
+      /**
+       * The way back to the page it is named for. Where the header has too
+       * little room, it says "Back", then shows its chevron alone.
+       */
+      back: OverlayBack;
+    };
+
+const titleType = "text-xl leading-7 font-normal";
+
+function OverlayBackButton({ children, ...props }: ComponentProps<"button">) {
+  return (
+    <Button
+      {...props}
+      variant="outline"
+      size={children == null ? "bar" : "back"}
+    >
+      <ChevronLeft data-icon="inline-start" aria-hidden="true" />
+      {children}
+    </Button>
+  );
+}
+
+type OverlayProps = {
   container: HTMLElement | null;
   open: boolean;
   onClose: () => void;
@@ -149,34 +186,24 @@ export function Overlay(props: {
   subtitle?: ReactNode;
   /** Uses the primary button style when closing is the main action. */
   isDonePrimary?: boolean;
-  /** What the header starts with, opposite Done. */
-  leading?: ReactNode;
-  /**
-   * The way back to the page it is named for, in place of leading. Where the
-   * header has too little room for it and the title whole, it says "Back",
-   * then shows its chevron alone, and is still named for the page.
-   */
-  back?: {
-    to: string;
-    onBack: () => void;
-    ref?: Ref<HTMLButtonElement>;
-  };
   /** Under the pages, along the bottom, however far they scroll. */
   footer?: ReactNode;
   /** What the veil's glass turns towards, such as what a player plays. */
   tint?: VeilTint | null;
   children: ReactNode;
-}) {
+} & OverlayLeading;
+
+export function Overlay(props: OverlayProps) {
   const { onClose } = props;
   const { language, words } = useWords(shellWords);
   useCovers(props.container, props.open);
-  const header = useRef<HTMLElement>(null);
+  const [header, setHeader] = useState<HTMLElement | null>(null);
   const [backShows, setBackShows] = useState<BackShows>("page");
   const backTo = props.back?.to;
   // Measured as the header is laid out and each time its width changes,
   // never while it stays as it is.
   useLayoutEffect(() => {
-    const element = header.current;
+    const element = header;
     if (!element || backTo === undefined) return;
     const measure = () => {
       const style = getComputedStyle(element);
@@ -211,7 +238,7 @@ export function Overlay(props: {
       isMeasuring = false;
       observer?.disconnect();
     };
-  }, [backTo, props.title, language, props.open]);
+  }, [header, backTo, props.title, language, props.open]);
   const opener = useRef<HTMLElement | null>(null);
   const glass = useRef<HTMLDivElement>(null);
   // Whether the press now under way started, and so far ended, on the
@@ -290,26 +317,23 @@ export function Overlay(props: {
               gives up its words before the title does (fitBack). It is
               centred on the top bar's row, which a phone's has higher. */}
             <header
-              ref={header}
+              ref={props.back ? setHeader : undefined}
               className="overlay-header relative grid shrink-0 grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-3 ps-[calc(24px+env(safe-area-inset-left))] pe-[calc(24px+env(safe-area-inset-right))] pt-[calc(13px+env(safe-area-inset-top))] pb-4 max-sm:pt-[calc(10px+env(safe-area-inset-top))]"
             >
               <div className="flex justify-start">
                 {props.back ? (
-                  <Button
+                  <OverlayBackButton
                     ref={props.back.ref}
                     lang={language}
-                    variant="outline"
-                    size={backShows === "chevron" ? "bar" : "back"}
                     aria-label={words.backTo(props.back.to)}
                     onClick={props.back.onBack}
                   >
-                    <ChevronLeft data-icon="inline-start" aria-hidden="true" />
                     {backShows === "page"
                       ? props.back.to
                       : backShows === "back"
                         ? words.back
                         : null}
-                  </Button>
+                  </OverlayBackButton>
                 ) : (
                   props.leading
                 )}
@@ -317,7 +341,7 @@ export function Overlay(props: {
               <div className="flex min-w-0 flex-col items-center gap-0.5 text-center">
                 <DialogPrimitive.Title
                   lang={props.titleLang}
-                  className="m-0 max-w-full truncate text-xl leading-7 font-normal"
+                  className={`m-0 max-w-full truncate ${titleType}`}
                 >
                   {props.title}
                 </DialogPrimitive.Title>
@@ -350,30 +374,24 @@ export function Overlay(props: {
                     <span
                       data-measure="title"
                       lang={props.titleLang}
-                      className="text-xl leading-7 font-normal whitespace-nowrap"
+                      className={`${titleType} whitespace-nowrap`}
                     >
                       {props.title}
                     </span>
-                    <Button
+                    <OverlayBackButton
                       data-measure="back-page"
                       tabIndex={-1}
                       lang={language}
-                      variant="outline"
-                      size="back"
                     >
-                      <ChevronLeft data-icon="inline-start" />
                       {props.back.to}
-                    </Button>
-                    <Button
+                    </OverlayBackButton>
+                    <OverlayBackButton
                       data-measure="back-word"
                       tabIndex={-1}
                       lang={language}
-                      variant="outline"
-                      size="back"
                     >
-                      <ChevronLeft data-icon="inline-start" />
                       {words.back}
-                    </Button>
+                    </OverlayBackButton>
                   </div>
                 </div>
               )}
