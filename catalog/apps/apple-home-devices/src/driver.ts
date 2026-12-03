@@ -17,9 +17,8 @@ import {
   NotAllowed,
   Unreachable,
   type Boxes,
-  type Keys,
+  type Player,
   type PlayerEndpoint,
-  type SpeakerPlayer,
 } from "./boxes.js";
 import { logText } from "./connection.js";
 import { isHomePodName, modelName } from "./models.js";
@@ -63,33 +62,16 @@ export type DriverOptions = {
 /** The secret that keeps one box's keys. */
 export const secretOf = (key: string) => `box:${key}`;
 
-// The secret keeps AirPlay and Companion keys in separate fields, which also
-// identify the service for saved keys without a tag.
-function readKeys<Service extends "airplay" | "companion">(
-  value: unknown,
-  service: Service,
-): Keys<Service> | null {
-  if (typeof value !== "object" || value === null) return null;
-  const {
-    service: savedService,
-    clientId,
-    clientLTSK,
-    clientLTPK,
-    serverLTPK,
-    serverId,
-  } = value as Record<string, unknown>;
-  if (
-    (savedService !== undefined && savedService !== service) ||
-    typeof clientId !== "string" ||
-    typeof clientLTSK !== "string" ||
-    typeof clientLTPK !== "string" ||
-    typeof serverLTPK !== "string" ||
-    typeof serverId !== "string"
-  ) {
-    return null;
-  }
-  return { service, clientId, clientLTSK, clientLTPK, serverLTPK, serverId };
-}
+const isKeys = (value: unknown): value is BoxKeys => {
+  const keys = (value ?? {}) as Partial<BoxKeys>;
+  const fine = (part: unknown) =>
+    typeof part === "object" &&
+    part !== null &&
+    ["clientId", "clientLTSK", "clientLTPK", "serverLTPK", "serverId"].every(
+      (field) => typeof (part as Record<string, unknown>)[field] === "string",
+    );
+  return fine(keys.airplay) && fine(keys.companion);
+};
 
 export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
   const boxes = options.boxes ?? createBoxes();
@@ -102,11 +84,8 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
     const kept = await ctx.secrets.get(secretOf(key));
     if (!kept) return null;
     try {
-      const keys: { airplay?: unknown; companion?: unknown } | null =
-        JSON.parse(kept);
-      const airplay = readKeys(keys?.airplay, "airplay");
-      const companion = readKeys(keys?.companion, "companion");
-      return airplay && companion ? { airplay, companion } : null;
+      const keys: unknown = JSON.parse(kept);
+      return isKeys(keys) ? keys : null;
     } catch {
       return null;
     }
@@ -196,9 +175,9 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
     key: string,
     box: Box & { kind: "homepod" },
   ): Promise<DriverAddResult> {
-    let opened: SpeakerPlayer;
+    let opened: Player;
     try {
-      opened = await boxes.playHomePod(box);
+      opened = await boxes.play(box, null);
     } catch (error) {
       if (error instanceof NotAllowed) {
         return { refused: { refusal: "speakerAccess" } };

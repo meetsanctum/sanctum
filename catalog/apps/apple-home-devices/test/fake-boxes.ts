@@ -16,7 +16,7 @@ import {
   type Link,
   type Pairing,
   type Picture,
-  type SpeakerPlayer,
+  type Player,
   type PlayerEndpoint,
   type PlayerClose,
   type PlayerCommand,
@@ -211,7 +211,7 @@ export class FakeBox {
   // gets a code of its own that the screen doesn't show.
   private dead: string | null = null;
 
-  pair<Service extends Protocol>(protocol: Service): Pairing<Service> {
+  pair(protocol: Protocol): Pairing {
     if (!this.reachable) throw new Unreachable("connect ECONNREFUSED");
     if (!this.allowsPairing)
       throw new NotAllowed("HTTP 470 from /pair-pin-start");
@@ -250,7 +250,6 @@ export class FakeBox {
         const clientId = `${protocol}-client-${this.clients}`;
         this.known.get(protocol)!.add(clientId);
         return {
-          service: protocol,
           clientId,
           clientLTSK: "aa".repeat(32),
           clientLTPK: "bb".repeat(32),
@@ -326,7 +325,7 @@ const nothing: Playing = {
   series: "",
 };
 
-export class FakePlayer extends EventEmitter implements SpeakerPlayer {
+export class FakePlayer extends EventEmitter implements Player {
   closed = false;
 
   constructor(private readonly box: FakeBox) {
@@ -407,7 +406,7 @@ export function createFakeBoxes(...list: FakeBox[]) {
     async pairCompanion(endpoint) {
       return boxOf(endpoint).pair("companion");
     },
-    async connect(endpoint, keys) {
+    async connect(endpoint, keys: Keys) {
       const box = boxOf(endpoint);
       box.endpoints.push(endpoint);
       if (!box.reachable) throw new Unreachable("connect ETIMEDOUT");
@@ -418,30 +417,27 @@ export function createFakeBoxes(...list: FakeBox[]) {
       box.links.push(link);
       return link;
     },
-    play: (endpoint, keys) => play(endpoint, keys),
-    playHomePod: (endpoint) => play(endpoint, null),
-  };
-
-  async function play(endpoint: PlayerEndpoint, keys: Keys<"airplay"> | null) {
-    const box = boxOf(endpoint);
-    box.playerEndpoints.push(endpoint);
-    box.playerAttempts += 1;
-    if (box.playerHold) await box.playerHold;
-    if (!box.reachable || !box.playerReachable) {
-      throw new Unreachable("connect ETIMEDOUT");
-    }
-    if (keys === null) {
-      if (!box.isHomePod) throw new Error("An Apple TV needs keys");
-      if (!box.allowsPairing) {
-        throw new NotAllowed("Transient pair-setup M2 error: 2");
+    async play(endpoint, keys: Keys | null) {
+      const box = boxOf(endpoint);
+      box.playerEndpoints.push(endpoint);
+      box.playerAttempts += 1;
+      if (box.playerHold) await box.playerHold;
+      if (!box.reachable || !box.playerReachable) {
+        throw new Unreachable("connect ETIMEDOUT");
       }
-    } else if (!box.known.get("airplay")!.has(keys.clientId)) {
-      throw new PairingLost("The player no longer knows these keys");
-    }
-    const player = new FakePlayer(box);
-    box.players.push(player);
-    box.playersOpened += 1;
-    return player;
-  }
+      if (keys === null) {
+        if (!box.isHomePod) throw new Error("An Apple TV needs keys");
+        if (!box.allowsPairing) {
+          throw new NotAllowed("Transient pair-setup M2 error: 2");
+        }
+      } else if (!box.known.get("airplay")!.has(keys.clientId)) {
+        throw new PairingLost("The player no longer knows these keys");
+      }
+      const player = new FakePlayer(box);
+      box.players.push(player);
+      box.playersOpened += 1;
+      return player;
+    },
+  };
   return { boxes, add: (box: FakeBox) => all.set(box.deviceId, box) };
 }

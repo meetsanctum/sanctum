@@ -19,10 +19,7 @@ import {
 // that stops halfway saves nothing.
 
 /** Both protocols' keys, as one box's secret keeps them. */
-export type BoxKeys = {
-  airplay: Keys<"airplay">;
-  companion: Keys<"companion">;
-};
+export type BoxKeys = { airplay: Keys; companion: Keys };
 
 /** One step of an attempt, as driver.add and driver.repair hand it over. */
 export type PairingStep = {
@@ -41,12 +38,12 @@ export const airplayCode = "airplayCode";
 export const companionCode = "companionCode";
 
 type Open =
-  | { attempt: string; step: "airplay"; pairing: Pairing<"airplay"> }
+  | { attempt: string; step: "airplay"; pairing: Pairing }
   | {
       attempt: string;
       step: "companion";
-      pairing: Pairing<"companion">;
-      airplay: Keys<"airplay">;
+      pairing: Pairing;
+      airplay: Keys;
       endpoint: Endpoint;
     };
 
@@ -113,7 +110,7 @@ export function createPairings(boxes: Boxes, options: PairingOptions = {}) {
     now: Extract<Open, { step: "airplay" }>,
     code: string,
   ): Promise<PairingAnswer> {
-    let keys: Keys<"airplay">;
+    let keys: Keys;
     try {
       keys = await now.pairing.finish(code);
     } catch (error) {
@@ -147,7 +144,7 @@ export function createPairings(boxes: Boxes, options: PairingOptions = {}) {
     code: string,
     done: Paired,
   ): Promise<PairingAnswer> {
-    let keys: Keys<"companion">;
+    let keys: Keys;
     try {
       keys = await now.pairing.finish(code);
     } catch (error) {

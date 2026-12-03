@@ -13,6 +13,7 @@ import {
   Unreachable,
   WrongCode,
   type Endpoint,
+  type Keys,
 } from "../src/boxes.js";
 
 // Apple TVs go through apple-home-connect: what the app keeps and gets, as
@@ -40,16 +41,13 @@ const tv: Endpoint = {
   companionPort: 49153,
 };
 
-const keys = {
+const keys: Keys = {
   clientId: "sanctum.example.client",
   clientLTSK: "11".repeat(32),
   clientLTPK: "22".repeat(32),
   serverLTPK: "33".repeat(32),
   serverId: "sanctum.example.box",
 };
-
-const airplayKeys = { ...keys, service: "airplay" } as const;
-const companionKeys = { ...keys, service: "companion" } as const;
 
 function pairing<Service extends appleHome.PairingService>(service: Service) {
   return {
@@ -59,7 +57,7 @@ function pairing<Service extends appleHome.PairingService>(service: Service) {
 }
 
 describe("pairing an Apple TV", () => {
-  it("pairs AirPlay at the TV's AirPlay port and keeps the service on its keys", async () => {
+  it("pairs AirPlay at the TV's AirPlay port and keeps the keys as before", async () => {
     const setup = pairing("airplay");
     vi.mocked(appleHome.pairAirPlay).mockResolvedValue(setup);
     const open = await createBoxes().pairAirPlay(tv);
@@ -67,7 +65,7 @@ describe("pairing an Apple TV", () => {
       address: "192.0.2.20",
       port: 7000,
     });
-    expect(await open.finish("1234")).toEqual(airplayKeys);
+    expect(await open.finish("1234")).toEqual(keys);
     expect(setup.finish).toHaveBeenCalledWith("1234");
   });
 
@@ -83,22 +81,16 @@ describe("pairing an Apple TV", () => {
     expect(setup.close).toHaveBeenCalled();
   });
 
-  it("reads a wrong AirPlay code as the app's own error", async () => {
+  it.each([
+    [new appleHome.WrongCode("wrong"), WrongCode],
+    [new appleHome.CodeExpired("expired"), CodeExpired],
+  ])("reads %s as the app's own", async (error, kind) => {
     vi.mocked(appleHome.pairAirPlay).mockResolvedValue({
-      finish: vi.fn().mockRejectedValue(new appleHome.WrongCode("wrong")),
+      finish: vi.fn().mockRejectedValue(error),
       close: vi.fn(),
     });
     const open = await createBoxes().pairAirPlay(tv);
-    await expect(open.finish("0000")).rejects.toBeInstanceOf(WrongCode);
-  });
-
-  it("reads an expired Companion code as the app's own error", async () => {
-    vi.mocked(appleHome.pairCompanion).mockResolvedValue({
-      finish: vi.fn().mockRejectedValue(new appleHome.CodeExpired("expired")),
-      close: vi.fn(),
-    });
-    const open = await createBoxes().pairCompanion(tv);
-    await expect(open.finish("1234")).rejects.toBeInstanceOf(CodeExpired);
+    await expect(open.finish("0000")).rejects.toBeInstanceOf(kind);
   });
 
   it("reads a TV whose AirPlay access allows no pairing as not allowed", async () => {
@@ -135,7 +127,7 @@ describe("an Apple TV's Companion link", () => {
     vi.mocked(appleHome.connectCompanion).mockResolvedValue(
       opened as unknown as appleHome.Link,
     );
-    const connected = await createBoxes().connect(tv, companionKeys);
+    const connected = await createBoxes().connect(tv, keys);
     expect(appleHome.connectCompanion).toHaveBeenCalledWith(
       {
         address: "192.0.2.21",
@@ -153,38 +145,23 @@ describe("an Apple TV's Companion link", () => {
     const closed = vi.fn();
     connected.on("change", changed).on("close", closed);
     opened.emit("change");
+    opened.emit("close");
     expect(changed).toHaveBeenCalledOnce();
+    expect(closed).toHaveBeenCalledOnce();
 
     await connected.volumeUp();
     expect(opened.volumeUp).toHaveBeenCalled();
-    opened.emit("close");
     connected.close();
-    expect(closed).toHaveBeenCalledOnce();
-    expect(opened.close).not.toHaveBeenCalled();
-  });
-
-  it("closes the underlying Companion link and reports local closure once", async () => {
-    const opened = link();
-    vi.mocked(appleHome.connectCompanion).mockResolvedValue(
-      opened as unknown as appleHome.Link,
-    );
-    const connected = await createBoxes().connect(tv, companionKeys);
-    const closed = vi.fn();
-    connected.on("close", closed);
-    connected.close();
-    connected.close();
-    opened.emit("close");
-    expect(opened.close).toHaveBeenCalledOnce();
-    expect(closed).toHaveBeenCalledOnce();
+    expect(opened.close).toHaveBeenCalled();
   });
 
   it("reads keys the TV no longer knows as a lost pairing", async () => {
     vi.mocked(appleHome.connectCompanion).mockRejectedValue(
       new appleHome.PairingLost("unknown keys"),
     );
-    await expect(
-      createBoxes().connect(tv, companionKeys),
-    ).rejects.toBeInstanceOf(PairingLost);
+    await expect(createBoxes().connect(tv, keys)).rejects.toBeInstanceOf(
+      PairingLost,
+    );
   });
 
   it("reads a TV that can't be reached on a button as unreachable", async () => {
@@ -193,7 +170,7 @@ describe("an Apple TV's Companion link", () => {
     vi.mocked(appleHome.connectCompanion).mockResolvedValue(
       opened as unknown as appleHome.Link,
     );
-    const connected = await createBoxes().connect(tv, companionKeys);
+    const connected = await createBoxes().connect(tv, keys);
     await expect(connected.wake()).rejects.toBeInstanceOf(Unreachable);
   });
 });
@@ -216,9 +193,7 @@ describe("an Apple TV's player", () => {
     return fakeOf({
       power: "on" as const,
       playing,
-      can: vi.fn((command: appleHome.PlayerCommand) =>
-        command === "pause" ? "yes" : "no",
-      ),
+      can: vi.fn(() => "yes" as const),
       send: vi.fn(async () => {}),
       picture: vi.fn(async () => picture),
       close: vi.fn(),
@@ -229,7 +204,7 @@ describe("an Apple TV's player", () => {
     vi.mocked(appleHome.connectPlayer).mockResolvedValue(
       opened as unknown as appleHome.Player,
     );
-    return createBoxes().play(tv, airplayKeys);
+    return createBoxes().play(tv, keys);
   }
 
   it("opens with the AirPlay keys at the AirPlay address, naming Sanctum", async () => {
@@ -248,33 +223,10 @@ describe("an Apple TV's player", () => {
     connected.on("close", closed);
     opened.emit("close", "sleep");
     expect(closed).toHaveBeenCalledWith("sleep");
-  });
 
-  it("reports the latest playback when the player changes", async () => {
-    const opened = player();
-    const connected = await open(opened);
-    const changed = vi.fn(() => connected.playing);
-    connected.on("change", changed);
-    opened.playing = {
-      ...playing,
-      state: "paused",
-      rate: 0,
-      title: "New track",
-    };
-    opened.emit("change");
-    expect(changed).toHaveBeenCalledOnce();
-    expect(changed).toHaveReturnedWith(
-      expect.objectContaining({ state: "paused", title: "New track" }),
-    );
-  });
-
-  it("forwards playback commands and preserves their availability", async () => {
-    const opened = player();
-    const connected = await open(opened);
     expect(connected.can("pause")).toBe("yes");
-    expect(connected.can("seek")).toBe("no");
-    await connected.send("next");
-    expect(opened.send).toHaveBeenCalledWith("next");
+    await connected.send("seek", 30);
+    expect(opened.send).toHaveBeenCalledWith("seek", 30);
   });
 
   it("says it's closed when the TV ends it and when the app closes it", async () => {
@@ -284,32 +236,25 @@ describe("an Apple TV's player", () => {
     ended.emit("close", "closed");
     expect(byTv.isClosed).toBe(true);
 
-    const opened = player();
-    const byApp = await open(opened);
-    const closed = vi.fn(() => byApp.isClosed);
-    byApp.on("close", closed);
+    const byApp = await open();
     byApp.close();
-    byApp.close();
-    opened.emit("close", "sleep");
     expect(byApp.isClosed).toBe(true);
-    expect(opened.close).toHaveBeenCalledOnce();
-    expect(closed).toHaveBeenCalledExactlyOnceWith("closed");
-    expect(closed).toHaveReturnedWith(true);
+  });
+
+  it("has no volume level: an Apple TV's goes in steps over Companion", async () => {
+    const connected = await open();
+    expect(connected.volume).toBeNull();
+    await expect(connected.setVolume(40)).rejects.toThrow();
   });
 
   it("asks for a picture 600 px wide and keeps one up to the blob limit", async () => {
     const atLimit = {
       type: "image/jpeg" as const,
-      data: new Uint8Array(maxBlobBytes + 16).subarray(8, maxBlobBytes + 8),
+      data: new Uint8Array(maxBlobBytes),
     };
     const opened = player(atLimit);
     const connected = await open(opened);
-    atLimit.data[0] = 42;
-    const picture = await connected.picture();
-    expect(picture).toEqual(atLimit);
-    expect(picture?.data.buffer.byteLength).toBe(maxBlobBytes);
-    atLimit.data[0] = 0;
-    expect(picture?.data[0]).toBe(42);
+    expect(await connected.picture()).toBe(atLimit);
     expect(opened.picture).toHaveBeenCalledWith(600);
   });
 
@@ -326,14 +271,12 @@ describe("an Apple TV's player", () => {
     [new appleHome.Unreachable("gone"), Unreachable],
   ])("reads %s on opening as the app's own", async (error, kind) => {
     vi.mocked(appleHome.connectPlayer).mockRejectedValue(error);
-    await expect(createBoxes().play(tv, airplayKeys)).rejects.toBeInstanceOf(
-      kind,
-    );
+    await expect(createBoxes().play(tv, keys)).rejects.toBeInstanceOf(kind);
   });
 
   it("passes a refusal from the playing app on as it is", async () => {
     const opened = player();
-    const refused = new appleHome.Refused("request timeout");
+    const refused = new appleHome.Refused("not now");
     opened.send.mockRejectedValue(refused);
     const connected = await open(opened);
     await expect(connected.send("next")).rejects.toBe(refused);

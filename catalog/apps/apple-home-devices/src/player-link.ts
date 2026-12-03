@@ -1,6 +1,7 @@
 import {
   PairingLost,
   PlayerSleeping,
+  type Boxes,
   type Keys,
   type Player,
   type PlayerEndpoint,
@@ -45,10 +46,11 @@ export type PlayerNews = {
   log(message: string): void;
 };
 
-type PlayerKeys = Keys<"airplay"> | null;
-
-type PlayerLinkOptions<P extends Player, K extends PlayerKeys> = {
-  openPlayer(at: PlayerEndpoint, keys: K): Promise<P>;
+export type PlayerLinkOptions = {
+  key: string;
+  /** Opens without keys, as a HomePod does. */
+  transient?: boolean;
+  boxes: Boxes;
   news: PlayerNews;
   timings?: Partial<PlayerTimings>;
   random?: () => number;
@@ -58,18 +60,17 @@ type PlayerLinkOptions<P extends Player, K extends PlayerKeys> = {
 const sameAddress = (a: PlayerEndpoint | null, b: PlayerEndpoint | null) =>
   a?.address === b?.address && a?.airplayPort === b?.airplayPort;
 
-export function createPlayerLink<P extends Player, K extends PlayerKeys>(
-  options: PlayerLinkOptions<P, K>,
-) {
-  const { openPlayer, news } = options;
+export function createPlayerLink(options: PlayerLinkOptions) {
+  const { boxes, news } = options;
   const timings = { ...defaultPlayerTimings, ...options.timings };
   const random = options.random ?? Math.random;
   const now = options.now ?? Date.now;
+  const transient = options.transient ?? false;
 
   let endpoint: PlayerEndpoint | null = null;
   let verified: PlayerEndpoint | null = null;
-  let keys: K | undefined;
-  let player: P | null = null;
+  let keys: Keys | null = null;
+  let player: Player | null = null;
   let opening = false;
   let generation = 0;
   let stopped = true;
@@ -117,7 +118,7 @@ export function createPlayerLink<P extends Player, K extends PlayerKeys>(
       !wanted ||
       opening ||
       !at ||
-      keys === undefined ||
+      (!keys && !transient) ||
       (player && sameAddress(at, verified))
     ) {
       return;
@@ -126,7 +127,7 @@ export function createPlayerLink<P extends Player, K extends PlayerKeys>(
     const attempt = generation;
     const withKeys = keys;
     const current = () => !stopped && !lost && wanted && attempt === generation;
-    let opened: P | undefined;
+    let opened: Player | undefined;
     let pairingRejected = false;
     let slept = false;
     // A candidate cannot displace or invalidate a verified link. If that
@@ -136,7 +137,7 @@ export function createPlayerLink<P extends Player, K extends PlayerKeys>(
       if (!current() || !address) break;
       if (player && sameAddress(address, verified)) break;
       try {
-        opened = await openPlayer(address, withKeys);
+        opened = await boxes.play(address, withKeys);
       } catch (error) {
         if (!current()) break;
         if (!verified || sameAddress(address, verified)) {
@@ -179,7 +180,7 @@ export function createPlayerLink<P extends Player, K extends PlayerKeys>(
     use(opened);
   }
 
-  function use(opened: P) {
+  function use(opened: Player) {
     const was = player;
     player = opened;
     was?.close();
@@ -222,16 +223,16 @@ export function createPlayerLink<P extends Player, K extends PlayerKeys>(
 
     /** Starts with these keys, wanted until the box says it sleeps. */
     start(
-      withKeys: K | undefined,
+      withKeys: Keys | null,
       at: PlayerEndpoint | null = null,
-      opened?: P,
+      opened?: Player,
     ) {
       stopped = false;
       keys = withKeys;
       if (at) endpoint = at;
       verified = at;
       generation += 1;
-      lost = keys === undefined;
+      lost = keys === null && !transient;
       wanted = true;
       if (opened && !opened.isClosed) use(opened);
       else void open(verified ?? endpoint);
@@ -249,7 +250,7 @@ export function createPlayerLink<P extends Player, K extends PlayerKeys>(
     },
 
     /** Takes new keys, as after a repair. */
-    rekey(withKeys: K, at: PlayerEndpoint) {
+    rekey(withKeys: Keys, at: PlayerEndpoint) {
       keys = withKeys;
       endpoint = at;
       verified = at;
@@ -300,6 +301,4 @@ export function createPlayerLink<P extends Player, K extends PlayerKeys>(
   };
 }
 
-export type PlayerLink<P extends Player, K extends PlayerKeys> = ReturnType<
-  typeof createPlayerLink<P, K>
->;
+export type PlayerLink = ReturnType<typeof createPlayerLink>;

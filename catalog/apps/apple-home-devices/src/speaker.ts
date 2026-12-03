@@ -10,7 +10,7 @@ import {
 
 import type {
   Boxes,
-  SpeakerPlayer,
+  Player,
   PlayerEndpoint,
   PlayerRequest,
   Playing,
@@ -224,8 +224,10 @@ export function createSpeaker(options: SpeakerOptions) {
     }, timings.offlineMs);
   }
 
-  const player: PlayerLink<SpeakerPlayer, null> = createPlayerLink({
-    openPlayer: (at, _keys: null) => boxes.playHomePod(at),
+  const player: PlayerLink = createPlayerLink({
+    key,
+    boxes,
+    transient: true,
     timings: options.timings,
     random: options.random,
     now,
@@ -401,9 +403,7 @@ export function createSpeaker(options: SpeakerOptions) {
     }
   }
 
-  async function compose(
-    open: SpeakerPlayer | null,
-  ): Promise<MediaState | null> {
+  async function compose(open: Player | null): Promise<MediaState | null> {
     if (!open) {
       const holdUntil = droppedAt === null ? null : droppedAt + timings.holdMs;
       if (held && holdUntil !== null && now() < holdUntil) {
@@ -471,7 +471,7 @@ export function createSpeaker(options: SpeakerOptions) {
       return speaker.model;
     },
 
-    start(at: PlayerEndpoint | null, opened?: SpeakerPlayer) {
+    start(at: PlayerEndpoint | null, opened?: Player) {
       startedAt = now();
       goingOffline();
       player.start(null, at, opened);
