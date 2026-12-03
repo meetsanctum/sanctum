@@ -5,15 +5,9 @@ import type {
   Language,
   Room,
 } from "@meetsanctum/app-sdk";
-import {
-  Button,
-  Input,
-  Problem,
-  SegmentedControl,
-  useWords,
-} from "@meetsanctum/ui-sdk";
+import { Button, Input, Problem, useWords } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
-import { Check, CircleAlert } from "lucide-react";
+import { Check, ChevronDown, CircleAlert } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -27,6 +21,13 @@ import {
 } from "react";
 
 import { addDevicesWords } from "./add-devices-words";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "./components/ui/dropdown-menu";
 import { coreJson } from "./core-fetch";
 import {
   DeviceIcon,
@@ -41,11 +42,16 @@ import { shellWords } from "./shell-words";
 // what it is, and once it is ready its name, what it is shown as and its
 // room, set right on the card. A card says how a device got on by its look:
 // neutral while it waits or joins, green with a check once it is added or
-// ready, red where it did not finish joining. Cards in a row are as tall as
-// the tallest, and grow with their words rather than cut them off. A device
-// added or ready for the first time while someone watches is greeted once: a
-// warm light sweeps across its card, and a light's round glows as a bulb
-// switching on.
+// ready, red where it did not finish joining. Cards in a row grow with their
+// content and match the tallest. The Show as button shortens its label with
+// an ellipsis when space runs out. A device added or ready for the first time
+// while someone watches is greeted once: a warm light sweeps across its
+// card, and a light's round glows as a bulb switching on.
+
+// Add devices' grid of cards: two a row, three from 640 px and four from
+// 768 px, so that no card is much narrower than a phone's two.
+export const deviceCardGrid =
+  "m-0 grid w-full list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 sm:gap-4 md:grid-cols-4";
 
 /** What a card saves of its device. */
 export type DeviceChanges = {
@@ -343,32 +349,62 @@ function UnusableCardContent(props: { device: DeviceInfo; work: CardWork }) {
   );
 }
 
-// What a device is shown as, where its type may be shown as another: the
-// choices side by side under their label, the one in effect chosen.
+// What a device is shown as, where its type may be shown as another: a
+// button with the one in effect under its label, which opens the choices as
+// a menu, as the room's button under it does. Side by side the choices
+// would not fit a card, such as "Media player", "TV" and "Speaker".
 function ShowAsChoice(props: { device: DeviceInfo; work: CardWork }) {
   const { language, words } = useWords(addDevicesWords);
+  // The choice last picked while its save waits. The card shows the saved
+  // one until then, so picking that again is a change of mind to save, and
+  // picking what is already asked for, or shown with nothing waiting, isn't.
+  const asked = useRef<string | null>(null);
   const showAs = showAsOf(language, props.device);
   if (!showAs) return null;
+  const current =
+    showAs.options.find((option) => option.id === showAs.current) ??
+    showAs.options[0]!;
   return (
-    <div className="flex flex-col gap-1 text-start">
-      <span className="text-xs font-medium text-(--silver)">
+    // The button may take 6 px of the card's padding at each side, so that
+    // "Lautsprecher" fits a card in a phone's two columns from 360 px up.
+    <div className="-mx-1.5 flex flex-col items-center gap-1">
+      <span aria-hidden="true" className="text-xs font-medium text-(--silver)">
         {words.showAs}
       </span>
-      <SegmentedControl
-        fill
-        label={words.showAsOf(props.device.name)}
-        options={showAs.options.map((option) => ({
-          value: option.id,
-          label: option.title,
-        }))}
-        value={showAs.current}
-        wraps
-        onValueChange={(value) =>
-          void props.work.onSave(props.device, {
-            shownAs: showAs.choice(value),
-          })
-        }
-      />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="outline"
+            size="sm"
+            lang={language}
+            aria-label={words.showAsChosen(props.device.name, current.title)}
+            className="max-w-full"
+          >
+            <span className="truncate">{current.title}</span>
+            <ChevronDown data-icon="inline-end" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent lang={language} align="center" className="w-44">
+          <DropdownMenuRadioGroup
+            value={current.id}
+            onValueChange={(value) => {
+              if (value === (asked.current ?? current.id)) return;
+              asked.current = value;
+              void props.work
+                .onSave(props.device, { shownAs: showAs.choice(value) })
+                .finally(() => {
+                  if (asked.current === value) asked.current = null;
+                });
+            }}
+          >
+            {showAs.options.map((option) => (
+              <DropdownMenuRadioItem key={option.id} value={option.id}>
+                {option.title}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }
