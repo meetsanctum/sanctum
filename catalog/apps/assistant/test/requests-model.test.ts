@@ -26,15 +26,17 @@ const deviceCommand: ModelTool = {
 describe("the Assistant with a model", () => {
   it("gives the model the home, where and when it was asked, and the request", async () => {
     const asked: ModelQuestion[] = [];
-    const { calls } = await ask("Make it cosy in here", {
+    const { calls, replies } = await ask("Make it cosy in here", {
       language: "de",
       aiTools: [deviceCommand],
-      model: { answers: [answer("Done.")], asked },
+      model: { answers: [answer("Welcher Raum?")], asked },
     });
     expect(calls.map(({ name }) => name)).toEqual([
       "home_overview",
       "entities",
     ]);
+    // A question back is said as it is.
+    expect(replies).toEqual([{ text: "Welcher Raum?" }]);
     const [question] = asked;
     expect(question?.tools).toEqual([deviceCommand]);
     const messages = question!.messages;
