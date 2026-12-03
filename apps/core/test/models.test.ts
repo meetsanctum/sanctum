@@ -1,4 +1,8 @@
-import type { ModelSourceLook, ModelsInfo } from "@meetsanctum/app-sdk";
+import {
+  assistantAppId,
+  type ModelSourceLook,
+  type ModelsInfo,
+} from "@meetsanctum/app-sdk";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
@@ -98,11 +102,16 @@ describe("AI models", () => {
 
   it("finds Ollama on a computer in the home and lists its models", async () => {
     const { core, token, sources } = await home();
-    sources.ollama.models.push({
-      name: "cloud-alias:latest",
-      size: 300,
-      remote_host: "https://ollama.com",
-    });
+    sources.ollama.models.push(
+      {
+        name: "cloud-alias:latest",
+        size: 300,
+        remote_host: "https://ollama.com",
+      },
+      // Cloud models by name, whatever Ollama marks.
+      { name: "gpt-oss:120b-cloud", size: 300 },
+      { name: "gemma4:cloud", size: 300 },
+    );
     const look = await post(
       core,
       "/api/models/look",
@@ -533,7 +542,7 @@ describe("AI models", () => {
     });
   });
 
-  it("does not send a check when a local model has become a remote alias", async () => {
+  it("asks nothing of a local model that has become a remote alias, and says why", async () => {
     const { core, token, sources } = await home();
     await addOfficeMac(core, token);
     const [source] = (await checked(core)).sources;
@@ -543,9 +552,69 @@ describe("AI models", () => {
     await post(core, `/api/models/sources/${source!.id}/check`, {}, { token });
     expect((await checked(core)).sources[0]?.check).toMatchObject({
       outcome: "failed",
-      problem: "model",
+      problem: "remote",
     });
     expect(sources.chats).toHaveLength(1);
+    // Held back until it runs in the home again, and shown as not answering.
+    expect(core.models.inUse()).toMatchObject({
+      remote: true,
+      shown: { downSince: core.now().toISOString() },
+    });
+
+    delete sources.ollama.models.find(
+      (choice) => choice.name === source!.model,
+    )!.remote_host;
+    await post(core, `/api/models/sources/${source!.id}/check`, {}, { token });
+    await checked(core);
+    expect(core.models.inUse()?.remote).toBe(false);
+    expect(core.models.inUse()?.shown.downSince).toBeUndefined();
+  });
+
+  it("detects a cloud alias and its return to local Ollama in the background", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const { core, token, sources } = await home();
+      expect((await addOfficeMac(core, token)).statusCode).toBe(200);
+      const [source] = (await checked(core)).sources;
+      const model = sources.ollama.models.find(
+        ({ name }) => name === source!.model,
+      )!;
+      model.remote_host = "https://ollama.com";
+      sources.chats.length = 0;
+
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(core.models.info().sources[0]).toMatchObject({
+        remote: true,
+        check: source!.check,
+        downSince: expect.any(String),
+      });
+      const turn = core.turns.open({
+        appId: assistantAppId,
+        who: { actor: "user" },
+      });
+      try {
+        const handle = turn.open(
+          { messages: [{ role: "user", content: "Make it cosy" }] },
+          () => ({ signal: new AbortController().signal, done: vi.fn() }),
+        );
+        expect(await turn.read(handle, 0)).toEqual([
+          { type: "end", stop: "unavailable", tokens: { read: 0, written: 0 } },
+        ]);
+        expect(sources.chats).toEqual([]);
+      } finally {
+        turn.end();
+      }
+
+      delete model.remote_host;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(core.models.info().sources[0]).toMatchObject({
+        remote: false,
+        check: source!.check,
+      });
+      expect(core.models.info().sources[0]?.downSince).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says since when the source in use hasn't answered", async () => {

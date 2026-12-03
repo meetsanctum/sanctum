@@ -4,6 +4,7 @@ import {
   isActionError,
   turnLimits,
   type Actor,
+  type ModelSourceShown,
   type AssistantRequest,
   type AssistantRequestInput,
   type RequestContext,
@@ -18,7 +19,11 @@ import { appStateOf } from "./app-info.js";
 import type { ToolRecorder } from "./contexts.js";
 import { ActionCallError, TimedOut, withTimeout } from "./errors.js";
 import type { InstalledApp } from "./installed.js";
-import { createRequestWindows, type Exchange } from "./request-window.js";
+import {
+  createRequestWindows,
+  windowLimits,
+  type Exchange,
+} from "./request-window.js";
 
 // A request, typed on a client or said to a smart speaker, runs the
 // Assistant's handler within a turn for whoever asked. The reply goes back as
@@ -87,6 +92,9 @@ export function createRequests(options: {
     replyRequest(reply: RequestReply): Promise<void>;
   };
   turnFor: (entry: InstalledApp, who: ActivityAuthor) => Turn;
+  // The home's AI model as apps see it, which decides how far back a
+  // request's earlier exchanges go.
+  source: () => ModelSourceShown | null;
   track: <T>(entry: InstalledApp, call: Promise<T>) => Promise<T>;
   log: (message: string) => void;
 }) {
@@ -139,6 +147,13 @@ export function createRequests(options: {
       run.exchange.cutOff = true;
     }
     run.steering.abort(reason);
+  }
+
+  function discardRuns(head: Run | undefined) {
+    for (let run = head; run; run = run.previous) {
+      run.discarded = true;
+      endRun(run, new ActionCallError("turn_ended"));
+    }
   }
 
   // A newer request gives the older one's tools up to 2 s to settle.
@@ -295,20 +310,20 @@ export function createRequests(options: {
     },
 
     /**
-     * Something AI agents could use was switched off: every window goes, so
-     * no later request carries what the Assistant heard through it.
+     * The model changed or access to AI tools shrank: end requests under
+     * way and drop every window.
      */
-    clearWindows,
+    revoke() {
+      clearWindows();
+      for (const head of runs.values()) discardRuns(head);
+    },
 
     /**
      * A smart speaker went: its request under way ends, and its window
      * goes.
      */
     forget(key: string) {
-      for (let run = runs.get(key); run; run = run.previous) {
-        run.discarded = true;
-        endRun(run, new ActionCallError("turn_ended"));
-      }
+      discardRuns(runs.get(key));
       windows.drop(key);
     },
 
@@ -422,10 +437,14 @@ export function createRequests(options: {
           throw new ActionCallError("unavailable");
         }
         request.check?.();
+        // An online provider gets earlier exchanges only for a follow-up.
         const { exchange, earlier } = windows.begin(
           device,
           entry.runId,
           request.asked.text,
+          options.source()?.inHome === false
+            ? windowLimits.withProviderMs
+            : windowLimits.ms,
         );
         run.exchange = exchange;
         const { reply, finished } = dispatch(entry, run, exchange, {

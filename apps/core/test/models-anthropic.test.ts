@@ -17,8 +17,6 @@ import {
 } from "../src/models/client.js";
 import type { KeptAnswers } from "../src/models/conversation.js";
 import { endpointOf } from "../src/models/endpoints.js";
-import type { SourceInUse } from "../src/models/models.js";
-import { createTurns } from "../src/models/turns.js";
 import { fakeSources, type FakeSources } from "./models-support.js";
 import { claimed, post, testCore, type TestCore } from "./support.js";
 
@@ -315,28 +313,24 @@ describe("a turn with Claude", () => {
     });
   });
 
-  it.each(["source", "model", "key"] as const)(
-    "leaves out thinking when the turn switches %s",
+  it.each(["model", "key"] as const)(
+    "refuses to send the next answer after a change to the selected source's %s",
     async (changed) => {
-      const sources = fakeSources();
+      const { core, token, sources } = await home();
+      const added = await post(
+        core,
+        "/api/models/sources",
+        {
+          kind: "anthropic",
+          key: sources.anthropic.key,
+          model: "claude-sonnet-5-5",
+        },
+        { token },
+      );
+      expect(added.statusCode).toBe(200);
+      const [source] = (await checked(core)).sources;
       sources.anthropic.answer = { callsTool: true, thinks: true };
-      const source: SourceInUse = {
-        id: "first-source",
-        model: "claude-sonnet-5-5",
-        shown: { name: "Anthropic", model: "Sonnet", inHome: false },
-        detail: { kind: "anthropic", model: "Sonnet" },
-        endpoint: () =>
-          endpointOf(
-            { kind: "anthropic", key: sources.anthropic.key },
-            sources.fetchers,
-          ),
-      };
-      const turns = createTurns({
-        models: { inUse: () => source, count: vi.fn(), onLeaving: vi.fn() },
-        record: () => "turn",
-        log: vi.fn(),
-      });
-      const turn = turns.open({
+      const turn = core.turns.open({
         appId: "sanctum.example",
         who: { actor: "user" },
       });
@@ -363,11 +357,21 @@ describe("a turn with Claude", () => {
           name: "lights",
           input: {},
         });
-        if (changed === "source") source.id = "second-source";
-        if (changed === "model") source.model = "claude-haiku-5-5";
         if (changed === "key")
           sources.anthropic.key = "sk-ant-api03-new-test-key";
         sources.anthropic.answer = { text: ["Done."] };
+        const result = await core.server.inject({
+          method: "PATCH",
+          url: `/api/models/sources/${source!.id}`,
+          headers: { authorization: `Bearer ${token}` },
+          payload:
+            changed === "model"
+              ? { model: "claude-haiku-5-5" }
+              : { key: sources.anthropic.key },
+        });
+        expect(result.statusCode).toBe(200);
+        await checked(core);
+        sources.chats.length = 0;
 
         expect(
           await reply([
@@ -379,15 +383,10 @@ describe("a turn with Claude", () => {
             },
             { role: "tool", toolCallId: "toolu_1", content: "On" },
           ]),
-        ).toContainEqual({ type: "text", text: "Done." });
-        const continued = sources.chats[1] as { messages: unknown[] };
-        expect(continued.messages[1]).toEqual({
-          role: "assistant",
-          content: [
-            { type: "text", text: "It's noon." },
-            { type: "tool_use", id: "toolu_1", name: "lights", input: {} },
-          ],
-        });
+        ).toEqual([
+          { type: "end", stop: "unavailable", tokens: { read: 0, written: 0 } },
+        ]);
+        expect(sources.chats).toEqual([]);
       } finally {
         turn.end();
       }

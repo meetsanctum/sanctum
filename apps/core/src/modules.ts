@@ -579,6 +579,8 @@ export async function createModules(
     supervision: options.supervision,
     now,
   });
+  // End requests holding a copy of the history before they can ask the new model.
+  models.onLeaving(() => apps.revokeRequests());
   // What the manager finds on the home's network for the drivers that look
   // for it, which they hear of as it changes.
   const lookFor = options.manager.discovery;

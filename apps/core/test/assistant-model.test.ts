@@ -1,3 +1,4 @@
+import type { AppDefinition, AssistantRequestCall } from "@meetsanctum/app-sdk";
 import assistant from "@meetsanctum/assistant";
 import { expect, it, vi } from "vitest";
 
@@ -8,7 +9,7 @@ import {
   type FakeAnswer,
   type FakeSources,
 } from "./models-support.js";
-import { post } from "./support.js";
+import { deferredDelivery, deferredResult, post } from "./support.js";
 
 // Sanctum's Assistant with the home's AI model: what none of its sentences
 // cover goes to the model, whose tool calls change the home through the
@@ -23,10 +24,10 @@ function answering(sources: FakeSources, answers: FakeAnswer[]) {
   });
 }
 
-async function household() {
+async function household(app: AppDefinition = assistant) {
   const sources = fakeSources();
   const { core, maya, lamp } = await lampsCore({
-    apps: [{ app: assistant, origin: "official" }],
+    apps: [{ app, origin: "official" }],
     modelFetchers: sources.fetchers,
   });
   const office = (
@@ -38,8 +39,8 @@ async function household() {
   return { core, maya, office, sources, ask };
 }
 
-async function withModel() {
-  const home = await household();
+async function withModel(app?: AppDefinition) {
+  const home = await household(app);
   const added = await post(
     home.core,
     "/api/models/sources",
@@ -57,6 +58,31 @@ async function withModel() {
   );
   home.sources.chats.length = 0;
   return home;
+}
+
+async function addProvider({
+  core,
+  maya,
+  sources,
+}: Awaited<ReturnType<typeof household>>) {
+  const added = await post(
+    core,
+    "/api/models/sources",
+    {
+      kind: "openrouter",
+      key: sources.openRouter.key,
+      model: "openai/gpt-5-mini",
+    },
+    maya,
+  );
+  expect(added.statusCode).toBe(200);
+  const { addedSourceId } = added.json<{ addedSourceId: string }>();
+  await vi.waitFor(() =>
+    expect(
+      core.models.info().sources.find(({ id }) => id === addedSourceId)?.check,
+    ).toBeDefined(),
+  );
+  return addedSourceId;
 }
 
 it("returns the selected model and its outage time through the Assistant action", async () => {
@@ -143,6 +169,121 @@ it("changes the lights the model asks for, and confirms when it says Done", asyn
       }),
     ],
   });
+});
+
+it("gives a newly chosen model none of what the one before heard", async () => {
+  const home = await withModel();
+  const { ask, core, maya, sources } = home;
+  answering(sources, [{ text: ["It's cosy now."] }]);
+  expect((await ask("Make it cosy in the Office")).json()).toEqual({
+    reply: "It's cosy now.",
+  });
+
+  const provider = await addProvider(home);
+  await post(core, `/api/models/sources/${provider}/use`, {}, maya);
+  sources.chats.length = 0;
+  sources.openRouter.answer = { text: ["Here's one."] };
+
+  expect((await ask("Tell me a joke")).json()).toEqual({
+    reply: "Here's one.",
+  });
+  const asked = JSON.stringify(sources.chats);
+  expect(asked).toContain("Tell me a joke");
+  expect(asked).not.toContain("Make it cosy");
+  expect(asked).not.toContain("It's cosy now.");
+});
+
+it("ends a follow-up holding earlier exchanges when the model changes before its first answer", async () => {
+  const entered = deferredResult<AssistantRequestCall>();
+  const resume = deferredDelivery();
+  const finished = deferredDelivery();
+  const followUp = "Tell me a joke";
+  const home = await withModel({
+    ...assistant,
+    async requests(ctx, request) {
+      if (request.text !== followUp) return assistant.requests!(ctx, request);
+      entered.resolve(request);
+      try {
+        await resume.promise;
+        await assistant.requests!(ctx, request);
+      } finally {
+        finished.resolve();
+      }
+    },
+  });
+  const { ask, core, maya, sources } = home;
+  const provider = await addProvider(home);
+  answering(sources, [{ text: ["It's cosy now."] }]);
+  expect((await ask("Make it cosy in the Office")).json()).toEqual({
+    reply: "It's cosy now.",
+  });
+  sources.chats.length = 0;
+
+  const pending = ask(followUp);
+  try {
+    const request = await entered.promise;
+    expect(request.earlier).toMatchObject([
+      { asked: "Make it cosy in the Office", reply: "It's cosy now." },
+    ]);
+    expect(
+      (await post(core, `/api/models/sources/${provider}/use`, {}, maya))
+        .statusCode,
+    ).toBe(200);
+    await vi.waitFor(() => expect(request.signal.aborted).toBe(true));
+    resume.resolve();
+    expect((await pending).json()).toEqual({ reply: null });
+    await finished.promise;
+    expect(sources.chats).toEqual([]);
+  } finally {
+    resume.resolve();
+  }
+});
+
+it.each(["change", "remove"] as const)(
+  "keeps the active model's history when the household uses %s on a saved source",
+  async (operation) => {
+    const home = await withModel();
+    const { ask, core, maya, sources } = home;
+    const provider = await addProvider(home);
+    answering(sources, [{ text: ["It's cosy now."] }]);
+    await ask("Make it cosy in the Office");
+    const by = { clientId: maya.client.id };
+    if (operation === "change") {
+      await core.models.change(
+        provider,
+        { model: "anthropic/claude-haiku-4.5" },
+        by,
+      );
+      await vi.waitFor(() =>
+        expect(
+          core.models.info().sources.find(({ id }) => id === provider)
+            ?.checking,
+        ).toBeUndefined(),
+      );
+    } else {
+      core.models.remove(provider, by);
+    }
+    sources.chats.length = 0;
+    await ask("Tell me a joke");
+
+    expect(sources.chats).toHaveLength(1);
+    expect(JSON.stringify(sources.chats[0]?.messages)).toContain(
+      "It's cosy now.",
+    );
+  },
+);
+
+it("checks that Ollama still runs the selected model locally before asking it", async () => {
+  const { ask, core, sources } = await withModel();
+  const [source] = core.models.info().sources;
+  expect(source?.remote).toBe(false);
+  sources.ollama.models[0]!.remote_host = "https://ollama.com";
+
+  expect((await ask("Make it cosy in the Office")).json()).toEqual({
+    reply: "The AI model isn't answering. Simple commands still work.",
+  });
+  expect(sources.chats).toEqual([]);
+  expect(core.models.info().sources[0]?.remote).toBe(true);
 });
 
 it("says a model is needed when the household chose none", async () => {

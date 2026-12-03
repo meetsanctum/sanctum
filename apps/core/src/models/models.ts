@@ -26,8 +26,11 @@ import {
 import { checkSource } from "./check.js";
 import { ModelError, type ModelEndpoint } from "./client.js";
 import {
+  checkedEndpointOf,
   endpointOf,
   listModels,
+  ollamaModelWhere,
+  requireLocalOllama,
   warmOllama,
   type ModelFetchers,
   type SourceReach,
@@ -57,12 +60,15 @@ type SanctumReach = Extract<SourceReach, { kind: "sanctum" }>;
 /** The source in use, as a turn asks it. */
 export type SourceInUse = {
   id: string;
+  connection: symbol;
   model: string;
   shown: ModelSourceShown;
   // What the activity log says of it.
   detail: ReturnType<typeof named>;
-  // Throws a ModelError when its key doesn't open.
+  // Verifies locality for Ollama and opens the key for a provider.
   endpoint: () => ModelEndpoint;
+  // The last locality check found this model running on ollama.com.
+  remote: boolean;
 };
 
 const providerNames = {
@@ -112,9 +118,11 @@ export function createModels(
   const checking = new Map<string, RunningCheck>();
   const stopping = new AbortController();
   let downSince: Date | undefined;
-  function setDownSince(next: Date | undefined) {
-    if (downSince === next) return;
+  let remote = false;
+  function setAvailability(next: Date | undefined, onCloud = remote) {
+    if (downSince === next && remote === onCloud) return;
     downSince = next;
+    remote = onCloud;
     options.onSourceChanged?.();
   }
 
@@ -123,10 +131,14 @@ export function createModels(
   let initialWarm:
     | { id: string; controller: AbortController; hasStarted: boolean }
     | undefined;
-  // Told of a source that no longer answers as it did: no longer in use,
-  // removed, or on another model or key.
+  // Changes whenever the active connection leaves, including when its
+  // saved source stays selected but its model or key changes.
+  let connection = Symbol();
+  let sanctumEndpoint: ModelEndpoint | undefined;
   const leaving = new Set<(sourceId: string) => void>();
   const left = (sourceId: string) => {
+    connection = Symbol();
+    sanctumEndpoint = undefined;
     if (initialWarm?.id === sourceId) {
       initialWarm.controller.abort();
       initialWarm = undefined;
@@ -167,7 +179,10 @@ export function createModels(
     const lookup = ++lookups;
     const url = await options.sanctumUrl().catch(() => null);
     signal?.throwIfAborted();
-    if (lookup === lookups) sanctumUrl = url;
+    if (lookup === lookups && url !== sanctumUrl) {
+      sanctumUrl = url;
+      sanctumEndpoint = undefined;
+    }
     return url ? { kind: "sanctum", url } : cachedSanctumReach();
   }
 
@@ -216,6 +231,9 @@ export function createModels(
       ...(row.check ? { check: row.check } : {}),
       ...(checking.has(row.id) ? { checking: true } : {}),
       ...(row.inUse && downSince ? { downSince: downSince.toISOString() } : {}),
+      ...(row.inUse && (row.kind === "computer" || row.kind === "sanctum")
+        ? { remote }
+        : {}),
       tokens: tokenTotals(tokens),
     };
   }
@@ -297,8 +315,10 @@ export function createModels(
   function inUse(): SourceInUse | null {
     const row = activeRow();
     if (!row) return null;
+    const currentConnection = connection;
     return {
       id: row.id,
+      connection: currentConnection,
       model: row.model,
       shown: {
         name:
@@ -312,7 +332,17 @@ export function createModels(
         ...(downSince ? { downSince: downSince.toISOString() } : {}),
       },
       detail: named(row),
-      endpoint: () => endpointOf(reachOf(row), options.fetchers),
+      endpoint: () => {
+        const makeEndpoint = () =>
+          checkedEndpointOf(reachOf(row), options.fetchers, row.model, () => {
+            if (currentConnection === connection)
+              setAvailability(downSince ?? now(), true);
+          });
+        return row.kind === "sanctum" && currentConnection === connection
+          ? (sanctumEndpoint ??= makeEndpoint())
+          : makeEndpoint();
+      },
+      remote,
     };
   }
 
@@ -398,11 +428,7 @@ export function createModels(
       try {
         const reach = await reachNow(row, signal);
         if (reach.kind === "computer" || reach.kind === "sanctum") {
-          // A tag can be removed or replaced by a remote model after setup.
-          const available = await listModels(reach, options.fetchers, signal);
-          if (!available.some((choice) => choice.id === row.model)) {
-            throw new ModelError("model");
-          }
+          await requireLocalOllama(reach, options.fetchers, row.model, signal);
         }
         signal.throwIfAborted();
         result = await checkSource({
@@ -433,9 +459,12 @@ export function createModels(
         if (result.tokens) count(id, "check", result.tokens);
       });
       if (current.inUse) {
-        if (result.check.outcome !== "failed") setDownSince(undefined);
+        if (result.check.problem === "remote")
+          setAvailability(downSince ?? now(), true);
+        else if (result.check.outcome !== "failed")
+          setAvailability(undefined, false);
         else if (result.check.problem === "unreachable" && !downSince)
-          setDownSince(now());
+          setAvailability(now());
       }
     })()
       .catch((error: unknown) => {
@@ -522,6 +551,7 @@ export function createModels(
     });
     cancelWatch();
     downSince = undefined;
+    remote = false;
     if (before) left(before.id);
     options.onSourceChanged?.();
     // Reuse a recent provider answer to avoid another billed question. An
@@ -602,8 +632,11 @@ export function createModels(
       });
     });
     if (changesConnection) {
-      if (changed.inUse) downSince = undefined;
-      left(id);
+      if (changed.inUse) {
+        downSince = undefined;
+        remote = false;
+        left(id);
+      }
       cancelCheck(id);
       startCheck(changed);
     }
@@ -625,10 +658,11 @@ export function createModels(
       });
     });
     cancelCheck(id);
-    left(id);
     if (row.inUse) {
       cancelWatch();
       downSince = undefined;
+      remote = false;
+      left(id);
       options.onSourceChanged?.();
     }
     return info();
@@ -644,21 +678,35 @@ export function createModels(
     try {
       const { signal } = controller;
       const reach = await reachNow(row, signal);
-      const models = await listModels(reach, options.fetchers, signal);
+      let where: Awaited<ReturnType<typeof ollamaModelWhere>> | undefined;
+      if (reach.kind === "computer" || reach.kind === "sanctum") {
+        where = await ollamaModelWhere(
+          reach,
+          options.fetchers,
+          row.model,
+          signal,
+        );
+      } else {
+        await listModels(reach, options.fetchers, signal);
+      }
       if (signal.aborted) return;
-      setDownSince(undefined);
+      if (where === "remote") {
+        setAvailability(downSince ?? now(), true);
+        return;
+      }
+      setAvailability(undefined, false);
       const warmup = initialWarm;
       if (
         reach.kind === "sanctum" &&
         warmup?.id === row.id &&
         !warmup.hasStarted &&
-        models.some((model) => model.id === row.model)
+        where === "here"
       ) {
         warmup.hasStarted = true;
         void warm(row, reach, warmup.controller.signal);
       }
     } catch {
-      if (!controller.signal.aborted && !downSince) setDownSince(now());
+      if (!controller.signal.aborted && !downSince) setAvailability(now());
     } finally {
       if (watching === controller) watching = undefined;
     }
@@ -705,7 +753,7 @@ export function createModels(
     info,
     inUse,
     count,
-    /** Hears of each source that stops answering as it did. */
+    /** Hears when the active source leaves or changes its model or key. */
     onLeaving(listener: (sourceId: string) => void) {
       leaving.add(listener);
       return () => void leaving.delete(listener);

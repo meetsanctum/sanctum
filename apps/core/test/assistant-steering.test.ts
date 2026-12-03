@@ -239,8 +239,11 @@ describe("a device's 5-minute window", () => {
     },
   );
 
-  it("forgets what the Assistant heard once an AI area is switched off", async () => {
-    const { core, maya, script } = await household();
+  it("ends the Assistant's request and forgets what it heard when an AI area is switched off", async () => {
+    const { core, maya, script } = await household([
+      assistantGrant,
+      { id: modelsUsePermission, reason: "To answer requests.", needed: true },
+    ]);
     const setArea = (on: boolean) =>
       post(
         core,
@@ -249,25 +252,50 @@ describe("a device's 5-minute window", () => {
         { token: maya.token },
       );
     expect((await setArea(true)).statusCode).toBe(200);
+    const reading = deferredResult<AbortSignal>();
+    const resume = deferredDelivery();
+    const refusal = deferredResult<unknown>();
     let seen: EarlierExchange[] | undefined;
     script.current = async (ctx, request) => {
       seen = request.earlier;
       const answer = await ctx.ai.call("activity", {});
+      if (request.text === "What happened?") {
+        expect(answer.isError).toBe(false);
+        reading.resolve(request.signal);
+        await resume.promise;
+        try {
+          await ctx.models
+            .answer({
+              messages: [{ role: "user", content: answer.text }],
+            })
+            .text();
+          refusal.resolve(null);
+        } catch (error) {
+          refusal.resolve(isActionError(error) ? error.code : error);
+        }
+        return;
+      }
       await request.reply({
         text: answer.isError
           ? "Activity unavailable."
           : "Here's what happened.",
       });
     };
-    expect((await ask(core, maya.token, "What happened?")).json()).toEqual({
-      reply: "Here's what happened.",
-    });
-    expect((await setArea(false)).statusCode).toBe(200);
-    expect((await ask(core, maya.token, "And before that?")).json()).toEqual({
-      reply: "Activity unavailable.",
-    });
-    // What it read while the area was on goes with the switch.
-    expect(seen).toEqual([]);
+    const pending = ask(core, maya.token, "What happened?");
+    try {
+      const signal = await reading.promise;
+      expect((await setArea(false)).statusCode).toBe(200);
+      await vi.waitFor(() => expect(signal.aborted).toBe(true));
+      resume.resolve();
+      expect((await pending).json()).toEqual({ reply: null });
+      expect(await refusal.promise).toBe("turn_ended");
+      expect((await ask(core, maya.token, "And before that?")).json()).toEqual({
+        reply: "Activity unavailable.",
+      });
+      expect(seen).toEqual([]);
+    } finally {
+      resume.resolve();
+    }
   });
 });
 

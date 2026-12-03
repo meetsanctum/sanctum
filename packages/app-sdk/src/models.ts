@@ -44,7 +44,14 @@ export type ModelCheck = {
 
 /** Why a source gave no answer, in words Settings turns into a sentence. */
 export type ModelProblem =
-  "unreachable" | "timeout" | "key" | "model" | "refused" | "answer";
+  | "unreachable"
+  | "timeout"
+  | "key"
+  | "model"
+  // The model now runs on ollama.com, through Ollama in the home.
+  | "remote"
+  | "refused"
+  | "answer";
 
 export type ModelSourceInfo = {
   id: string;
@@ -65,6 +72,8 @@ export type ModelSourceInfo = {
   checking?: boolean;
   /** While the source in use doesn't answer, since when. */
   downSince?: string;
+  /** Whether the selected Ollama model was found running on ollama.com. */
+  remote?: boolean;
   /** Tokens read and written, today and the last 30 days with today. */
   tokens: { today: number; month: number };
 };

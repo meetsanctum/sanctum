@@ -212,6 +212,53 @@ describe("Ollama on Sanctum as a source", () => {
     });
   });
 
+  it("reuses a successful model check across sends for five seconds", async () => {
+    const { core, token, sources } = await home();
+    await addSanctum(core, token);
+    await checked(core);
+    sources.requests.length = 0;
+    sources.chats.length = 0;
+
+    const send = async () => {
+      const endpoint = core.models.inUse()!.endpoint();
+      const response = await endpoint.fetch(
+        `${endpoint.baseUrl}/chat/completions`,
+        {
+          method: "POST",
+          body: JSON.stringify({ model: "qwen3:8b", messages: [] }),
+        },
+      );
+      await response.body?.cancel();
+      expect(response.ok).toBe(true);
+    };
+    const listings = () =>
+      sources.requests.filter(
+        ({ url }) => new URL(url).pathname === "/api/tags",
+      );
+    let at = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => at);
+    try {
+      await send();
+      at = 4_999;
+      await send();
+      expect(listings()).toHaveLength(1);
+      expect(sources.chats).toHaveLength(2);
+
+      at = 5_000;
+      const [removed] = sources.ollama.models.splice(0, 1);
+      await expect(send()).rejects.toMatchObject({ problem: "model" });
+      expect(listings()).toHaveLength(2);
+      expect(sources.chats).toHaveLength(2);
+
+      sources.ollama.models.push(removed!);
+      await send();
+      expect(listings()).toHaveLength(3);
+      expect(sources.chats).toHaveLength(3);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("refuses a key or a computer's name for it", async () => {
     const { core, token } = await home();
     await addSanctum(core, token);

@@ -611,7 +611,7 @@ describe("an app's turn with the home's AI model", () => {
     expect(turnCall.statusCode).toBe(200);
   });
 
-  it("attributes usage to both models when the model changes between answers", async () => {
+  it("keeps the turn's usage with the first model when the model changes", async () => {
     const { core, maya, sources } = await home();
     await withOfficeMac(core, maya.token);
     const id = core.models.info().sources[0]!.id;
@@ -635,17 +635,20 @@ describe("an app's turn with the home's AI model", () => {
       { clientId: maya.client.id },
     );
 
-    expect((await asking).statusCode).toBe(200);
+    const result = await asking;
+    expect(result.statusCode).toBe(200);
+    expect(result.json<Asked>().answers[1]?.got).toEqual([
+      { type: "end", stop: "unavailable", tokens: { read: 0, written: 0 } },
+    ]);
     expect(turns(core)).toMatchObject([
       {
-        subjectId: null,
+        subjectId: id,
         detail: {
-          models: [{ model: "Qwen3 8B" }, { model: "Llama3.2 3B" }],
-          tokens: 24,
+          model: "Qwen3 8B",
+          tokens: 12,
         },
       },
     ]);
-    expect(turns(core)[0]?.detail).not.toHaveProperty("model");
   });
 
   it("takes no more turns once the core is stopping", async () => {

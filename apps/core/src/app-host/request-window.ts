@@ -14,6 +14,11 @@ import {
 export const windowLimits = {
   /** How long after a device's last request its window is kept. */
   ms: 5 * 60_000,
+  /**
+   * How recent an exchange must be to go with a request while the home's
+   * AI model is an online provider's: only a follow-up's.
+   */
+  withProviderMs: 60_000,
   /** How many earlier exchanges a request gets. */
   exchanges: 6,
   /** How large they may be together, as JSON. */
@@ -96,16 +101,24 @@ export function createRequestWindows(options: { now?: () => Date } = {}) {
   return {
     /**
      * Starts a device's exchange for its new request, and answers what came
-     * before it: the last 6, oldest first, within 32 KB.
+     * before it: the last 6, oldest first, within 32 KB, of those no older
+     * than `withinMs`.
      */
-    begin(device: string, runId: number, asked: string) {
+    begin(
+      device: string,
+      runId: number,
+      asked: string,
+      withinMs: number = windowLimits.ms,
+    ) {
       let window = windows.get(device);
       if (window?.runId !== runId) {
         drop(device);
         window = undefined;
       }
+      const since = now().getTime() - withinMs;
       const earlier = (window?.exchanges ?? [])
         .slice(-windowLimits.exchanges)
+        .filter((exchange) => exchange.at.getTime() >= since)
         .map(shown);
       let size = sizeOf(earlier);
       while (earlier.length > 0 && size > windowLimits.bytes) {

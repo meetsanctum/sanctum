@@ -148,6 +148,8 @@ export function problemText(
         return `It took too long to answer. A model that's large for ${productName} can be slow at first: check again in a minute.`;
       case "model":
         return "That model isn't on Ollama any more. Choose another.";
+      case "remote":
+        return `That model now runs on ollama.com, not on ${productName}. Choose one that runs here.`;
       default:
         return `Its answer didn't make sense to ${productName}.`;
     }
@@ -165,6 +167,8 @@ export function problemText(
       return `${provider || "The source"} didn't take that key. Check it in your account there.`;
     case "model":
       return "That model isn't there any more. Choose another.";
+    case "remote":
+      return "That model now runs on ollama.com, not on that computer. Choose one that runs there.";
     case "refused":
       return where.kind === "computer"
         ? "That isn't an address on your home's network, such as 192.168.1.40."
@@ -198,7 +202,13 @@ export function checkLine(
   if (source.checking) {
     return { text: "Checking: asking it a short question", tone: "plain" };
   }
-  const check = source.check;
+  if (source.remote) {
+    return { text: checkProblemText("remote", source), tone: "problem" };
+  }
+  const check =
+    source.remote === false && source.check?.problem === "remote"
+      ? undefined
+      : source.check;
   if (
     source.downSince &&
     (check?.outcome !== "failed" || check.problem === "unreachable")

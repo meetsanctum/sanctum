@@ -6,7 +6,7 @@ import {
   type ModelSourceShown,
   type ModelStop,
 } from "@meetsanctum/app-sdk";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import type { ActivityAuthor, NewActivityEntry } from "../activity/activity.js";
@@ -155,23 +155,16 @@ export function createTurns(options: {
     appId: string,
     counted: (tokens: number) => void,
     watched: Watched,
-    keptBySource: Map<string, KeptAnswers>,
+    kept: KeptAnswers,
   ) {
     const revoked = () => stop(answer, "cancelled");
     watched.signal.addEventListener("abort", revoked, { once: true });
     try {
-      const endpoint = source.endpoint();
-      // Kept by source, model and key, so an answer goes back only to
-      // where it came from.
-      const keyHash = createHash("sha256")
-        .update(endpoint.key ?? "")
-        .digest("hex");
-      const connection = `${source.id} ${source.model} ${keyHash}`;
-      let kept = keptBySource.get(connection);
-      if (!kept) {
-        kept = new Map();
-        keptBySource.set(connection, kept);
+      if (watched.signal.aborted) {
+        revoked();
+        return;
       }
+      const endpoint = source.endpoint();
       const pieces = ask(
         endpoint,
         {
@@ -253,10 +246,9 @@ export function createTurns(options: {
       const answers = new Map<string, Answer>();
       const startedAt = Date.now();
       let tokens = 0;
-      const used: Pick<SourceInUse, "id" | "model" | "detail">[] = [];
-      // Claude's tool answers are kept only for this turn, scoped to the
-      // source, model and key that produced them.
-      const keptBySource = new Map<string, KeptAnswers>();
+      let used: Pick<SourceInUse, "id" | "detail" | "connection"> | undefined;
+      // Claude's tool answers are kept only for this turn and connection.
+      const kept: KeptAnswers = new Map();
       let ended = false;
 
       function answerOf(handle: unknown) {
@@ -289,14 +281,18 @@ export function createTurns(options: {
             waiting: new Set(),
           };
           answers.set(handle, answer);
-          if (!source || closed) {
+          // A turn only sends its transcript to the connection it started with.
+          if (
+            !source ||
+            closed ||
+            source.remote ||
+            (used && used.connection !== source.connection)
+          ) {
             stop(answer, "unavailable");
             return handle;
           }
-          const { id, model, detail } = source;
-          if (!used.some((asked) => asked.id === id && asked.model === model)) {
-            used.push({ id, model, detail });
-          }
+          const { id, connection, detail } = source;
+          used ??= { id, connection, detail };
           underWay.add(answer);
           void run(
             answer,
@@ -307,7 +303,7 @@ export function createTurns(options: {
               tokens += more;
             },
             watch(),
-            keptBySource,
+            kept,
           );
           return handle;
         },
@@ -354,7 +350,7 @@ export function createTurns(options: {
           if (ended) return;
           ended = true;
           for (const answer of answers.values()) stop(answer, "cancelled");
-          keptBySource.clear();
+          kept.clear();
           if (answers.size === 0) return;
           const answered = [...answers.values()].some((answer) => {
             const last = answer.pieces.at(-1);
@@ -362,19 +358,16 @@ export function createTurns(options: {
           });
           const answerCount = answers.size;
           answers.clear();
-          const only = used.length === 1 ? used[0] : undefined;
           options.record({
             action: "models.turn",
             outcome: answered ? "ok" : "failed",
             ...(answered ? {} : { reason: "unavailable" }),
             ...turn.who,
-            ...(only ? { subjectId: only.id } : {}),
+            ...(used ? { subjectId: used.id } : {}),
             detail: {
               // Its app is named by its words when shown.
               app: turn.appId,
-              ...(used.length > 1
-                ? { models: used.map(({ detail }) => detail) }
-                : only?.detail),
+              ...used?.detail,
               answers: answerCount,
               tokens,
               ms: Date.now() - startedAt,
