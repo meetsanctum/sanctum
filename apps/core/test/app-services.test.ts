@@ -75,7 +75,8 @@ const asked = (socket: { received: { method: string; url: string }[] }) =>
     ({ method, url }) =>
       method !== "GET" &&
       !url.endsWith("/piper/core") &&
-      !url.endsWith("/speech-to-phrase/core"),
+      !url.endsWith("/speech-to-phrase/core") &&
+      !url.endsWith("/parakeet/core"),
   );
 
 // The manager's socket, answering for services as `answer` says, with no app's

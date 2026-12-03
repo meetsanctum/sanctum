@@ -14,6 +14,14 @@ export class SpeechError extends Error {}
 /** The service's own answer that it failed, such as words it can't say. */
 export class SpeechServiceError extends SpeechError {}
 
+/** Where a Wyoming service listens, from its `tcp://host:port`. */
+export function wyomingEndpoint(url: string) {
+  const parsed = URL.parse(url);
+  const port = Number(parsed?.port);
+  if (parsed?.protocol !== "tcp:" || !parsed.hostname || !port) return null;
+  return { host: parsed.hostname, port };
+}
+
 /** The longest header line or data block a service may send. */
 const maxHeaderBytes = 64 * 1024;
 /** The most audio one answer may hold, in bytes (about 5 minutes). */

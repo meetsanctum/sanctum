@@ -3,7 +3,7 @@ import type { HomeClock } from "@meetsanctum/app-sdk/clock";
 
 import { productName } from "../brand";
 import { durationText } from "../device-history-data";
-import { formatBytes, serviceName } from "../system-status";
+import { formatBytes, memoryWaitWords, serviceName } from "../system-status";
 import { byWords } from "./actor-words";
 import type { Words } from "./words";
 
@@ -62,7 +62,8 @@ function problemWords(problem: unknown) {
   if (text.startsWith("Choose the adapter type")) {
     return `${productName} doesn't recognise this Zigbee adapter's type by itself. The install guide says how to choose it, under “Zigbee does not start”.`;
   }
-  return "It will try again by itself.";
+  const memory = memoryWaitWords("en", text);
+  return memory ? `${memory}.` : "It will try again by itself.";
 }
 
 // An app's change of version, which Sanctum makes, by the name the entry

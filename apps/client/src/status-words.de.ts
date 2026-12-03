@@ -24,6 +24,8 @@ export const de: Words<typeof en> = {
     mosquitto: "Nachrichtenvermittlung",
     ollama: "Ollama",
     piper: "Piper",
+    "speech-to-phrase": "Speech-to-Phrase",
+    parakeet: "Parakeet",
   },
 
   underOneKilobyte: "unter 1 KB",
@@ -83,6 +85,8 @@ export const de: Words<typeof en> = {
     severalZigbeeAdapters:
       "Mehrere Zigbee-Adapter sind angeschlossen. Zieh die ab, die es nicht nutzen soll",
     zigbeeAdapterType: `${productName} erkennt den Typ dieses Zigbee-Adapters nicht von selbst. Die Installationsanleitung erklärt unter „Zigbee does not start“, wie du ihn auswählst`,
+    needsMemory:
+      "Es braucht mehr Arbeitsspeicher und versucht weiter zu starten. Eine App auszuschalten, die du nicht verwendest, kann helfen",
     startsAgain: `${productName} startet es von selbst neu`,
   },
   notSetUp: (service) => `${service} ist nicht eingerichtet`,

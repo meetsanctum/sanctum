@@ -24,6 +24,8 @@ const sameInBoth = [
   "Zigbee",
   "Ollama",
   "Piper",
+  "Speech-to-Phrase",
+  "Parakeet",
   "7, 8",
   "Ethernet",
   "Ethernet · 7",

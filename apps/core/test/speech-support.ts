@@ -40,7 +40,7 @@ export async function fakePiper(asked: unknown[]) {
   return { server, url: `tcp://127.0.0.1:${address.port}` };
 }
 
-type Heard = { type: string; data: Record<string, unknown>; bytes: number };
+type Heard = { type: string; data: Record<string, unknown>; payload: Buffer };
 
 /**
  * A fake Speech-to-Phrase: it says voice-started once `voiceAfter` bytes of
@@ -114,9 +114,12 @@ export async function fakeSpeechToPhrase(
                 .toString(),
             ) as Record<string, unknown>)
           : {};
-        const payload = head.payload_length ?? 0;
+        const payload = buffered.subarray(
+          end - (head.payload_length ?? 0),
+          end,
+        );
         buffered = buffered.subarray(end);
-        heard.push({ type: head.type, data, bytes: payload });
+        heard.push({ type: head.type, data, payload });
         if (head.type === "describe") {
           send("info", {
             asr: [
@@ -150,7 +153,7 @@ export async function fakeSpeechToPhrase(
         }
         if (head.type === "audio-start") runLanguage = loaded;
         if (head.type === "audio-chunk" && hasLesson && !answered) {
-          bytes += payload;
+          bytes += payload.length;
           const voiceAfter =
             options.voiceAfter === undefined ? 3_200 : options.voiceAfter;
           if (!voice && voiceAfter !== null && bytes >= voiceAfter) {

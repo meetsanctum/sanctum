@@ -1,14 +1,54 @@
 import appWindow from "@meetsanctum/brand/app-home-window.webp";
 import heroPhoto from "@meetsanctum/brand/photos/living-room-plant.jpg";
+import tourAddDevices from "@meetsanctum/brand/tour-add-devices.webp";
+import tourApps from "@meetsanctum/brand/tour-apps.webp";
+import tourLights from "@meetsanctum/brand/tour-lights.webp";
+import tourMedia from "@meetsanctum/brand/tour-media.webp";
+import tourMoods from "@meetsanctum/brand/tour-moods.webp";
+import tourNaturalLight from "@meetsanctum/brand/tour-natural-light.webp";
 
 import { productName } from "../../../client/src/brand";
 import { docsUrl, repositoryUrl, siteUrl, xUrl } from "../site";
 import { CopyPrompt } from "./copy-prompt";
 import { DocsIcon, GitHubIcon, MenuIcon, XIcon } from "./icons";
 import { Knot } from "./knot";
+import { Tour, type Stop } from "./tour";
 import { WaitlistForm } from "./waitlist-form";
 
 const installGuide = `${docsUrl}/install/`;
+
+const tourStops = [
+  {
+    id: "lights",
+    image: tourLights,
+    alt: `A light's page in the ${productName} Mac app: eight colours in a ring around the light's current one`,
+  },
+  {
+    id: "media",
+    image: tourMedia,
+    alt: `A TV playing music in the ${productName} Mac app, the page tinted with the colours of the album's cover`,
+  },
+  {
+    id: "apps",
+    image: tourApps,
+    alt: `The apps in a home in the ${productName} Mac app, among them Moods, Natural Light, Weather and Zigbee`,
+  },
+  {
+    id: "add-devices",
+    image: tourAddDevices,
+    alt: `Adding devices in the ${productName} Mac app: devices found on the Wi-Fi, or Zigbee`,
+  },
+  {
+    id: "moods",
+    image: tourMoods,
+    alt: `A room's moods in the ${productName} Mac app, with its schedule over the day`,
+  },
+  {
+    id: "natural-light",
+    image: tourNaturalLight,
+    alt: `Natural Light in the ${productName} Mac app: today's curve of colour and brightness, and the lights that follow it`,
+  },
+] satisfies readonly [Stop, ...Stop[]];
 
 export default async function Page() {
   const stars = await starCount();
@@ -88,8 +128,7 @@ export default async function Page() {
             <h1 id="tagline">A smart home for everyone</h1>
             <p className="description">
               {productName} runs your lights, sensors and automations on a small
-              computer in your home, such as a Raspberry Pi. Everyone in the
-              household uses it from the Mac app.
+              computer in your own home.
             </p>
             <p className="stage">
               {productName} is in pre-alpha. Join the waitlist or{" "}
@@ -150,6 +189,10 @@ export default async function Page() {
               <span>Free &amp; open source</span>
             </li>
           </ul>
+        </section>
+
+        <section className="tour-section">
+          <Tour stops={tourStops} label={`Shots of the ${productName} app`} />
         </section>
 
         <section

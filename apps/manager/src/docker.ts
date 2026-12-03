@@ -29,7 +29,7 @@ export type ContainerInfo = {
     ExitCode?: number;
     OOMKilled?: boolean;
     Error?: string;
-    Health?: { Status: string };
+    Health?: { Status: string; Log?: Array<{ Output: string }> };
   };
   Config: {
     Image: string;

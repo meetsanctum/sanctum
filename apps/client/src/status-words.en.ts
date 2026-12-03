@@ -29,6 +29,8 @@ export const en = {
     mosquitto: "Messaging",
     ollama: "Ollama",
     piper: "Piper",
+    "speech-to-phrase": "Speech-to-Phrase",
+    parakeet: "Parakeet",
   } as Record<string, string>,
 
   // Sizes and readings.
@@ -110,6 +112,8 @@ export const en = {
     severalZigbeeAdapters:
       "Several Zigbee adapters are plugged in. Unplug the ones it shouldn't use",
     zigbeeAdapterType: `${productName} doesn't recognise this Zigbee adapter's type by itself. The install guide says how to choose it, under “Zigbee does not start”`,
+    needsMemory:
+      "It needs more memory and will keep trying to start. Turning off an app you don't use may help",
     startsAgain: `${productName} starts it again by itself`,
   },
   /** A service the home never set up: "Zigbee isn't set up". */

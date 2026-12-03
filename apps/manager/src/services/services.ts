@@ -4,6 +4,7 @@ import { availableParallelism, totalmem } from "node:os";
 import { join } from "node:path";
 
 import { isBroker, joinAppNetworks } from "../apps/broker.js";
+import { AppRefusal } from "../apps/refusal.js";
 import { reaches, syncServiceNetworks } from "../apps/service-networks.js";
 import { assertManaged, type Log } from "../docker-resources.js";
 import {
@@ -64,6 +65,12 @@ export type ServiceStatus = {
 
 type Observed = Omit<ServiceStatus, "name" | "apps" | "core">;
 
+/**
+ * Why a service the core asked for waits: the host had no memory for it.
+ * The same words each time the core asks again, so it is one change.
+ */
+export const noMemoryProblem = "Not enough memory beside the apps";
+
 // A request the manager cannot act on, such as an unknown coordinator.
 export class ServiceRequestError extends Error {}
 /** What's asked of a service can't happen now, as erasing one an app holds. */
@@ -102,15 +109,29 @@ function isRunning(container: ContainerInfo) {
   return container.State.Running && !container.State.Restarting;
 }
 
-function isUnhealthy(container: ContainerInfo) {
-  return isRunning(container) && container.State.Health?.Status === "unhealthy";
+function isUnresponsive(
+  container: ContainerInfo,
+  definition: ServiceDefinition,
+) {
+  const health = container.State.Health;
+  return (
+    definition.readyWhenHealthy &&
+    isRunning(container) &&
+    health?.Status === "unhealthy" &&
+    (!definition.setupHealthOutput ||
+      health.Log?.at(-1)?.Output.trim() !== definition.setupHealthOutput)
+  );
 }
 
-function observe(container: ContainerInfo, needsHealthCheck?: true): Observed {
+function observe(
+  container: ContainerInfo,
+  definition: ServiceDefinition,
+): Observed {
   const running = isRunning(container);
-  const unhealthy = needsHealthCheck && isUnhealthy(container);
+  const unhealthy = isUnresponsive(container, definition);
   const ready =
-    !needsHealthCheck || container.State.Health?.Status === "healthy";
+    !definition.readyWhenHealthy ||
+    container.State.Health?.Status === "healthy";
   return {
     state: !running || unhealthy ? "failed" : ready ? "running" : "starting",
     ...(!running && {
@@ -173,6 +194,10 @@ export function createServices(options: {
   // What each service was last seen as.
   const observed = {
     get: (name: string) => seen.get(name),
+    clear(name: string) {
+      endpointChecks.delete(name);
+      seen.delete(name);
+    },
     set(name: string, next: Observed) {
       const before = seen.get(name);
       endpointChecks.delete(name);
@@ -183,6 +208,9 @@ export function createServices(options: {
   // Requests that need a service and operations that clear its demand or
   // data take turns, even when the caller stops waiting for a reply.
   const serviceTurns = new Map<string, Promise<unknown>>();
+  // Services the core asked for that the host had no memory for. They wait
+  // until the core asks again and there is room, or no longer wants them.
+  const waitingForMemory = new Set<string>();
   function inServiceTurn<T>(name: string, work: () => Promise<T>) {
     const next = (serviceTurns.get(name) ?? Promise.resolve()).then(work);
     serviceTurns.set(
@@ -231,7 +259,9 @@ export function createServices(options: {
         : { state: "starting" }
       : last?.state === "failed"
         ? last
-        : { state: "off" };
+        : waitingForMemory.has(name)
+          ? { state: "waiting", problem: noMemoryProblem }
+          : { state: "off" };
     const url = findService(name)?.url;
     return {
       name,
@@ -242,7 +272,8 @@ export function createServices(options: {
     };
   }
 
-  async function checkEndpoint(name: string) {
+  async function checkEndpoint(definition: ServiceDefinition) {
+    const { name } = definition;
     const before = observed.get(name);
     const now = performance.now();
     let check = endpointChecks.get(name);
@@ -250,7 +281,7 @@ export function createServices(options: {
       check = {
         until: now + endpointCheckMs,
         result: inspectService(docker, name).then((container) =>
-          container ? observe(container, true) : { state: "starting" },
+          container ? observe(container, definition) : { state: "starting" },
         ),
       };
       endpointChecks.set(name, check);
@@ -401,8 +432,8 @@ export function createServices(options: {
         }),
       });
     }
-    if (definition.readyWhenHealthy && isUnhealthy(container)) {
-      observed.set(name, observe(container, true));
+    if (isUnresponsive(container, definition)) {
+      observed.set(name, observe(container, definition));
       log(`Restarting ${name}: it stopped answering`);
       await docker.getContainer(container.Id).restart();
       const restarted = await inspectService(docker, name);
@@ -423,7 +454,7 @@ export function createServices(options: {
       );
     }
     if (!isMissingImage) await imageChanges.ran(name, wanted.image);
-    observed.set(name, observe(container, definition.readyWhenHealthy));
+    observed.set(name, observe(container, definition));
   }
 
   return {
@@ -441,7 +472,7 @@ export function createServices(options: {
         (service.state === "running" || startingContainer)
       ) {
         // Docker may have marked it healthy or restarted it since the last reconcile.
-        service = await checkEndpoint(name);
+        service = await checkEndpoint(definition);
       }
       const token =
         service.url && definition.token && store.current().tokens?.[name];
@@ -539,11 +570,27 @@ export function createServices(options: {
             };
           }
         });
-      await inServiceTurn(name, () =>
-        definition.checkMemory && options.admitCoreService
-          ? options.admitCoreService(name, save)
-          : save(),
-      );
+      await inServiceTurn(name, async () => {
+        try {
+          if (definition.checkMemory && options.admitCoreService) {
+            await options.admitCoreService(name, save);
+          } else {
+            await save();
+          }
+        } catch (error) {
+          if (error instanceof AppRefusal && error.status === 409) {
+            waitingForMemory.add(name);
+            observed.set(name, { state: "waiting", problem: noMemoryProblem });
+          }
+          throw error;
+        }
+        if (
+          waitingForMemory.delete(name) &&
+          observed.get(name)?.problem === noMemoryProblem
+        ) {
+          observed.clear(name);
+        }
+      });
       void options.onChange?.();
       return { service: status(name) };
     },
@@ -553,16 +600,17 @@ export function createServices(options: {
     // it, as an app's release does.
     async releaseForCore(name: string) {
       forCore(name);
-      await inServiceTurn(name, () =>
-        store.update((draft) => {
+      await inServiceTurn(name, async () => {
+        await store.update((draft) => {
           const core = (draft.core ?? []).filter((each) => each !== name);
           if (core.length > 0) {
             draft.core = core;
           } else {
             delete draft.core;
           }
-        }),
-      );
+        });
+        waitingForMemory.delete(name);
+      });
       await options.onChange?.();
     },
 
@@ -679,7 +727,12 @@ export function createServices(options: {
             log,
           });
           mayBeRunning.delete(definition.name);
-          observed.set(definition.name, { state: "off" });
+          observed.set(
+            definition.name,
+            waitingForMemory.has(definition.name)
+              ? { state: "waiting", problem: noMemoryProblem }
+              : { state: "off" },
+          );
           if (definition.name === "mosquitto") brokerState = state;
         } catch (error) {
           observed.set(definition.name, {

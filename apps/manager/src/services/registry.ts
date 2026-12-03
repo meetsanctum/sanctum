@@ -1,6 +1,13 @@
 import type { ServiceSpec } from "./containers.js";
 import { mosquittoSpec, type MqttClient } from "./mosquitto.js";
 import { ollamaData, ollamaMemoryMb, ollamaSpec, ollamaUrl } from "./ollama.js";
+import {
+  parakeetData,
+  parakeetMemoryMb,
+  parakeetSetupProbe,
+  parakeetSpec,
+  parakeetUrl,
+} from "./parakeet.js";
 import { piperData, piperMemoryMb, piperSpec, piperUrl } from "./piper.js";
 import {
   speechToPhraseData,
@@ -63,6 +70,8 @@ export type ServiceDefinition = {
   largeImage?: true;
   // Publish its endpoint only after Docker's health check passes.
   readyWhenHealthy?: true;
+  // A failed health probe during setup, while the container must keep running.
+  setupHealthOutput?: string;
   // Its data needs no copy before a new version, as models that download
   // again, too large to copy (image-change.ts).
   dataNeedsNoCopy?: true;
@@ -162,6 +171,22 @@ export const serviceDefinitions: ServiceDefinition[] = [
         ? speechToPhraseSpec(token)
         : { problem: "It has no token for the core yet" };
     },
+  },
+  {
+    name: "parakeet",
+    needs: [],
+    forApps: false,
+    forCore: true,
+    memoryMb: parakeetMemoryMb,
+    checkMemory: true,
+    url: parakeetUrl,
+    largeImage: true,
+    readyWhenHealthy: true,
+    setupHealthOutput: parakeetSetupProbe,
+    // Its model downloads again.
+    dataNeedsNoCopy: true,
+    dataVolumes: [parakeetData],
+    spec: ({ host }) => parakeetSpec(host),
   },
 ];
 

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
+import { noMemoryProblem } from "./services/services.js";
 import { readJson, writeJson } from "./state.js";
 import type { UpdateJournal } from "./update/journal.js";
 
@@ -153,8 +154,11 @@ export function serviceChange(
       detail: detail(),
     };
   }
+  // A memory admission refusal means the service never ran.
   if (after.state === "off") {
-    return before && before.state !== "off"
+    return before &&
+      before.state !== "off" &&
+      !(before.state === "waiting" && before.problem === noMemoryProblem)
       ? { action: "service.stop", outcome: "ok", detail: detail() }
       : null;
   }

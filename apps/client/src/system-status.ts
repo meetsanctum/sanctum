@@ -351,8 +351,19 @@ export function problemTitle(
   }
 }
 
+/** What a service that has no memory beside the apps does, and what helps. */
+export function memoryWaitWords(
+  language: Language,
+  problem: string,
+): string | undefined {
+  if (/^Not enough memory/.test(problem)) {
+    return wordsIn(language).serviceFixes.needsMemory;
+  }
+}
+
 // What a service's own problem means, and what to do. The manager says
-// why it can't start Zigbee's bridge; anything else starts again by itself.
+// why it can't start Zigbee's bridge, or that a service the core asked for
+// has no memory beside the apps; anything else starts again by itself.
 // An adapter of a type the manager can't tell is chosen on the command
 // line, which the install guide shows.
 function serviceFix(language: Language, problem: { problem: string | null }) {
@@ -370,7 +381,7 @@ function serviceFix(language: Language, problem: { problem: string | null }) {
   if (/^Choose the adapter type/.test(text)) {
     return serviceFixes.zigbeeAdapterType;
   }
-  return serviceFixes.startsAgain;
+  return memoryWaitWords(language, text) ?? serviceFixes.startsAgain;
 }
 
 /** What a service that was never set up says on the System page, and what starts it. */

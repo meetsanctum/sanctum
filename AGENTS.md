@@ -106,6 +106,9 @@ What is under which licence, and what neither covers, is in
 - Preserve unrelated local changes. Do not revert or rewrite files you did not
   touch for the current task.
 - Prefer the repo's existing patterns over new abstractions.
+- Workflows pin each action to a full commit SHA, with its version in a
+  comment (`actions/checkout@<sha> # v5.1.0`): a tag can be moved to other
+  code. Dependabot keeps the pins current.
 - Use `rg` for searching.
 - Avoid cosmetic refactors. Moving code means moving ownership, not adding
   re-export wrappers.
