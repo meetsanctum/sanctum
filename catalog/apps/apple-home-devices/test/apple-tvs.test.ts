@@ -242,54 +242,6 @@ describe("an Apple TV's player", () => {
     return createBoxes().play(tv, keys);
   }
 
-  it("plays a TV app trailer at rate 1 until the TV reports a new pause", async () => {
-    // Feed the installed player decoded reports in place of an AirPlay session.
-    const {
-      MrpPlayer,
-    }: { MrpPlayer: new (session: EventEmitter) => appleHome.Player } =
-      await import(
-        new URL(
-          "./mrp/player.js",
-          import.meta.resolve("@meetsanctum/apple-home-connect"),
-        ).href
-      );
-    const session = fakeOf({ close() {} });
-    vi.mocked(appleHome.connectPlayer).mockResolvedValue(
-      new MrpPlayer(session),
-    );
-    const connected = await createBoxes().play(tv, keys);
-
-    function report(timestamp: number | undefined, rate?: number) {
-      session.emit("message", {
-        type: 4, // SetState
-        ".setStateMessage": {
-          playerPath: { client: { bundleIdentifier: "com.apple.TVWatchList" } },
-          playbackState: 2, // Paused
-          playbackStateTimestamp: timestamp,
-          nowPlayingInfo:
-            rate === undefined ? undefined : { playbackRate: rate },
-        },
-      });
-    }
-
-    try {
-      report(1000, 1);
-      expect(connected.playing.state).toBe("playing");
-      report(1000);
-      expect(connected.playing.state).toBe("playing");
-      report(undefined);
-      expect(connected.playing.state).toBe("playing");
-      report(1005);
-      expect(connected.playing.state).toBe("paused");
-      report(1005, 1);
-      expect(connected.playing.state).toBe("playing");
-      report(1005, 0);
-      expect(connected.playing.state).toBe("paused");
-    } finally {
-      connected.close();
-    }
-  });
-
   it("opens with the AirPlay keys at the AirPlay address, naming Sanctum", async () => {
     const opened = player();
     const connected = await open(opened);
