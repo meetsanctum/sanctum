@@ -23,9 +23,9 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { AreaGroup, AreaRow } from "./components";
 import { useAgents } from "./agents/data";
-import { agentsTitle, assistantAppsOf } from "./agents/words";
+import { assistantAppsOf } from "./agents/sentences";
 import { useModels } from "./models/data";
-import { modelsTitle, sourceName } from "./models/words";
+import { sourceName } from "./models/sentences";
 import { coreJson } from "./core-fetch";
 import { maintenanceHint } from "./maintenance";
 import { peopleSummary } from "./people/sentences";
@@ -180,7 +180,7 @@ export function SettingsOverview(props: {
         {row(
           "agents",
           Bot,
-          agentsTitle,
+          titles.agents,
           agentCount > 0
             ? overview.agents(agentCount)
             : agents
@@ -190,11 +190,11 @@ export function SettingsOverview(props: {
         {row(
           "ai-models",
           Sparkles,
-          modelsTitle,
+          titles.models,
           models === undefined
             ? ""
             : modelInUse
-              ? sourceName(modelInUse)
+              ? sourceName(language, modelInUse)
               : models.length === 0
                 ? overview.noneYet
                 : overview.noneInUse,

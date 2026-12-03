@@ -55,6 +55,11 @@ it("takes as words what a screen shows, not its code, errors or logs", () => {
     'const key = event.key === "Escape";',
     'throw new Error("This page has no lights");',
     'console.warn("Lights didn\'t answer");',
+    "class LightsError extends Error {",
+    "  constructor(code: string) {",
+    "    super(`The lights answered ${code}`);",
+    "  }",
+    "}",
   ].join("\n");
   expect(wordsInText("card.tsx", text)).toEqual([
     "Office lights",
@@ -62,6 +67,18 @@ it("takes as words what a screen shows, not its code, errors or logs", () => {
     "Turn off",
     "Lights in … are on",
   ]);
+});
+
+it("exempts only the frame bridge refusal message", () => {
+  const bridge =
+    'send(refusal(id, "That isn\'t something a page can ask for"));';
+  expect(wordsInText("apps/client/src/frames/bridge.ts", bridge)).toEqual([]);
+  const wrongArgument = 'send(refusal("Request identifier", message));';
+  expect(
+    wordsInText("apps/client/src/frames/bridge.ts", wrongArgument),
+  ).toEqual(["Request identifier"]);
+  const display = '<p>{refusal("Permission denied")}</p>';
+  expect(wordsInText("card.tsx", display)).toEqual(["Permission denied"]);
 });
 
 it("knows a words module by its name", () => {

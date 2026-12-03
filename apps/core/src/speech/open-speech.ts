@@ -77,9 +77,20 @@ export async function transcribeRecorded(
 export function createOpenSpeech(options: {
   manager: Manager;
   log: (message: string) => void;
+  // Whether it hears changed.
+  onChange?: () => void;
 }) {
   const { manager, log } = options;
   let running = false;
+  // Whether it hears: from when the manager takes it on for the core, as
+  // what a run finds in between says, until it's released. Only what the
+  // manager answers anyway sets it; nothing asks it for this alone.
+  let hears = false;
+  function setHears(next: boolean) {
+    if (hears === next) return;
+    hears = next;
+    options.onChange?.();
+  }
   let desired: boolean | null = null;
   let changing: AbortController | null = null;
   let applying = Promise.resolve();
@@ -101,6 +112,7 @@ export function createOpenSpeech(options: {
             log("speech: open speech recognition starts, with room for it now");
           }
           retryStatus = undefined;
+          if (!change.signal.aborted && desired === true) setHears(true);
         } else {
           await manager.releaseServiceForCore(openSpeechService, {
             signal: change.signal,
@@ -136,6 +148,7 @@ export function createOpenSpeech(options: {
   function want(next: boolean) {
     if (!running || next === desired) return;
     desired = next;
+    if (!next) setHears(false);
     retryStatus = undefined;
     clearTimeout(retry);
     if (changing) changing.abort();
@@ -146,6 +159,9 @@ export function createOpenSpeech(options: {
     start() {
       running = true;
     },
+
+    /** Whether it hears what speech recognition doesn't know now. */
+    hears: () => hears,
 
     /**
      * Follows speech recognition: wanted once it hears with a lesson,
@@ -168,6 +184,10 @@ export function createOpenSpeech(options: {
         run.signal,
       );
       run.signal.throwIfAborted();
+      if (desired === true) {
+        if (found?.url) setHears(true);
+        else if (found?.state === "failed") setHears(false);
+      }
       if (!found?.url) return null;
       const at = wyomingEndpoint(found.url);
       if (!at)
@@ -178,6 +198,7 @@ export function createOpenSpeech(options: {
     stop() {
       running = false;
       desired = null;
+      hears = false;
       retryStatus = undefined;
       clearTimeout(retry);
       changing?.abort();

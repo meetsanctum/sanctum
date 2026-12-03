@@ -8,7 +8,7 @@ import { BackButton } from "../src/components";
 import { coreJson } from "../src/core-fetch";
 import type { ModelsResponse } from "../src/models/data";
 import { ModelsPage } from "../src/models/models-page";
-import { sourceName } from "../src/models/words";
+import { sourceName } from "../src/models/sentences";
 import { mac } from "./settings-models-fixtures";
 
 vi.mock("../src/core-fetch", async (importOriginal) => ({
@@ -105,7 +105,7 @@ describe("Loading AI Models", () => {
     expect(coreJson).toHaveBeenCalledTimes(2);
     expect(body.textContent).not.toContain("Couldn't read");
     expect(body.querySelector("#settings-models")?.textContent).toContain(
-      sourceName(mac),
+      sourceName("en", mac),
     );
     expect(button("Add a source", bar)).toBeDefined();
   });

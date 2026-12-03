@@ -54,6 +54,12 @@ export type Hearing = {
    * ["mood"]; left out while it hears every sentence.
    */
   leftOut?: SentenceBlank[];
+  /**
+   * Present when smart speakers are ready and Sanctum runs open speech
+   * recognition for them, to hear words outside the Assistant's known
+   * sentences; it may still be starting.
+   */
+  openSpeech?: true;
 } & (
   | { state: Exclude<HearingState, "failed"> }
   | { state: "failed"; failure: HearingFailure }

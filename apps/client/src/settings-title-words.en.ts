@@ -12,5 +12,8 @@ export const en = {
   apps: "Apps",
   linkedDevices: "Linked Devices",
   system: "System",
+  agents: "AI Agents",
+  canUse: "What AI Agents Can Use",
+  models: "AI Models",
   app: (name: string) => `${name} Settings`,
 };

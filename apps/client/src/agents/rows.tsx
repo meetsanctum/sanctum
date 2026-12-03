@@ -1,9 +1,12 @@
-import { Problem, Switch } from "@meetsanctum/ui-sdk";
+import type { Language } from "@meetsanctum/app-sdk";
+import { Problem, Switch, useWords } from "@meetsanctum/ui-sdk";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
+import { appsWords } from "../apps-words";
 import { CoreError } from "../core-fetch";
 import { problemReason } from "../device-parts";
+import { agentsWords } from "./agents-words";
 
 // A line of what AI agents can use: what it is, a line under it, and its
 // switch, or the words that say it has none. The line under it wraps rather
@@ -19,6 +22,7 @@ export function CanUseRow(props: {
   disabled?: boolean;
   onSwitch: (on: boolean, trigger: HTMLButtonElement | null) => void;
 }) {
+  const { words } = useWords(agentsWords);
   const Icon = props.icon;
   const detailId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -45,7 +49,7 @@ export function CanUseRow(props: {
       </span>
       {props.always ? (
         <span className="shrink-0 text-[13px] font-medium text-muted-foreground">
-          Always on
+          {words.alwaysOn}
         </span>
       ) : (
         <Switch
@@ -69,7 +73,7 @@ export function CanUseRows(props: { children: ReactNode }) {
 
 /** The words under a list, after what went wrong with its last change. */
 export function CanUseNote(props: {
-  problem?: SwitchProblem;
+  problem?: { title: string; reason: string };
   children: ReactNode;
 }) {
   return (
@@ -84,13 +88,13 @@ export function CanUseNote(props: {
   );
 }
 
-type SwitchProblem = { id: string; on: boolean; title: string; reason: string };
+export type SwitchFailure = { id: string; on: boolean; error: unknown };
 
 /** Keep the alert until the saved value confirms the requested setting. */
-export function useSwitchProblem(
+export function useSwitchProblem<Failure extends SwitchFailure = SwitchFailure>(
   items: readonly { id: string; on: boolean }[],
 ) {
-  const [problem, setProblem] = useState<SwitchProblem>();
+  const [problem, setProblem] = useState<Failure>();
   const confirmed =
     problem && items.find((item) => item.id === problem.id)?.on === problem.on;
   useEffect(() => {
@@ -100,20 +104,16 @@ export function useSwitchProblem(
 }
 
 export function switchProblem(
-  id: string,
+  language: Language,
   title: string,
-  on: boolean,
-  error: unknown,
-): SwitchProblem {
-  const setting = on ? "on" : "off";
+  { on, error }: SwitchFailure,
+) {
   const refused =
     error instanceof CoreError && error.status < 500 && error.status !== 408;
   return {
-    id,
-    on,
     title: refused
-      ? `“${title}” wasn't turned ${setting}`
-      : `Couldn't confirm that “${title}” was turned ${setting}`,
-    reason: problemReason("en", error),
+      ? appsWords[language].permissions.notSwitched(title, on)
+      : agentsWords[language].couldntConfirm(title, on),
+    reason: problemReason(language, error),
   };
 }

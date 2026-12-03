@@ -1,6 +1,7 @@
 import {
   modelProviders,
   type ModelChoice,
+  type ModelProblem,
   type ModelProvider,
   type ModelSourceLook,
   type AppInfo,
@@ -11,12 +12,12 @@ import {
   Input,
   Problem,
   SegmentedControl,
+  useWords,
 } from "@meetsanctum/ui-sdk";
 import { CircleCheck } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
 
 import { useAuthAttempt } from "../auth/use-auth-attempt";
-import { productName } from "../brand";
 import {
   Dialog,
   DialogContent,
@@ -27,20 +28,20 @@ import {
 } from "../components/ui/dialog";
 import { coreJson } from "../core-fetch";
 import { problemReason } from "../device-parts";
+import { shellWords } from "../shell-words";
 import { AddSanctum, ollamaAppId } from "./add-sanctum";
 import type { AddSourceResponse, ModelsResponse } from "./data";
 import { ModelPicker } from "./model-picker";
 import { SourceCheck } from "./source-check";
 import {
   availablePlaces,
-  checkCostText,
-  placeDetails,
-  placeNames,
+  placeDetail,
   placePrivacy,
   problemText,
   providerNames,
   type Place,
-} from "./words";
+} from "./sentences";
+import { modelsWords } from "./words";
 
 // Adding a source of the home's AI model: first where it runs, then Ollama
 // on Sanctum (add-sanctum.tsx), a computer's address, which Sanctum looks at
@@ -50,6 +51,9 @@ import {
 
 type Where = Place;
 type Found = { models: ModelChoice[]; address?: string };
+type Refusal =
+  | { problem: ModelProblem; kind: "computer" | ModelProvider; address: string }
+  | { problem: "empty"; kind: "computer" | ModelProvider };
 
 const help = "m-0 text-[13px] leading-[18px] text-muted-foreground";
 const fieldLabel = "text-[13px] font-medium";
@@ -80,6 +84,8 @@ export function AddSource(props: {
   // Opens an app's page, as Ollama's.
   onOpenApp?: (appId: string) => void;
 }) {
+  const { language, words } = useWords(modelsWords);
+  const { words: shell } = useWords(shellWords);
   const [step, setStep] = useState<"where" | Where>("where");
   const places = availablePlaces(props.supportsSanctum);
   const defaultSource = places[0];
@@ -91,7 +97,7 @@ export function AddSource(props: {
   const [found, setFound] = useState<Found>();
   const [model, setModel] = useState("");
   // What a Check found at the address or key, said under its field.
-  const [refused, setRefused] = useState<string>();
+  const [refused, setRefused] = useState<Refusal>();
   // A check or an add that didn't reach its end.
   const [problem, setProblem] = useState<{ title: string; reason: string }>();
   const [looking, setLooking] = useState(false);
@@ -163,18 +169,13 @@ export function AddSource(props: {
           : "",
       );
       if (!answer.found) {
-        setRefused(
-          problemText(answer.problem, {
-            kind,
-            address: answer.address ?? address.trim(),
-          }),
-        );
+        setRefused({
+          problem: answer.problem,
+          kind,
+          address: answer.address ?? address.trim(),
+        });
       } else if (answer.models.length === 0) {
-        setRefused(
-          kind === "computer"
-            ? "Ollama answered, but has no local models. Run ollama pull on that computer, then check again."
-            : `${providerNames[kind]} lists no models for this key.`,
-        );
+        setRefused({ problem: "empty", kind });
       } else {
         setFound({ models: answer.models, address: answer.address });
       }
@@ -183,9 +184,9 @@ export function AddSource(props: {
         setProblem({
           title:
             kind === "computer"
-              ? "Couldn't check the address"
-              : "Couldn't check the key",
-          reason: problemReason("en", error),
+              ? words.couldntCheckAddress
+              : words.couldntCheckKey,
+          reason: problemReason(language, error),
         });
     } finally {
       if (!signal.aborted) setLooking(false);
@@ -235,17 +236,15 @@ export function AddSource(props: {
     } catch (error) {
       if (signal.aborted) return;
       setProblem({
-        title: `Couldn't add ${
-          step === "computer" ? computer.trim() : providerNames[provider]
-        }`,
-        reason: problemReason("en", error),
+        title: words.couldntAdd(
+          step === "computer" ? computer.trim() : providerNames[provider],
+        ),
+        reason: problemReason(language, error),
       });
       setAdding(false);
     }
   };
 
-  const count = (models: number) =>
-    models === 1 ? "1 model" : `${models} models`;
   // What the check found, under the field it checked: where the eye is
   // after pressing Check.
   const status = found && (
@@ -255,19 +254,30 @@ export function AddSource(props: {
         className="mt-px size-4.5 shrink-0 fill-(--leaf-text) text-background"
       />
       {step === "computer"
-        ? `Found Ollama at ${found.address}, with ${count(found.models.length)}.`
-        : `The key works. It can use ${count(found.models.length)}.`}
+        ? words.foundOllama(
+            found.address ?? address.trim(),
+            found.models.length,
+          )
+        : words.keyWorks(found.models.length)}
     </p>
   );
   const foundEdge = found ? "border-(--leaf-text)/60" : undefined;
   const problemLine = problem && (
     <Problem title={problem.title}>{problem.reason}</Problem>
   );
-  const refusedLine = refused && <FieldProblem>{refused}</FieldProblem>;
+  const refusedLine = refused && (
+    <FieldProblem>
+      {refused.problem !== "empty"
+        ? problemText(language, refused.problem, refused)
+        : refused.kind === "computer"
+          ? words.noLocalModels
+          : words.noModelsForKey(providerNames[refused.kind])}
+    </FieldProblem>
+  );
   const models = found && (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={ids.model} className={fieldLabel}>
-        Model
+        {words.model}
       </label>
       <ModelPicker
         id={ids.model}
@@ -281,7 +291,7 @@ export function AddSource(props: {
           nothing to say there; a computer has only what was pulled. */}
       {step === "computer" && (
         <p id={`${ids.model}-help`} className={help}>
-          For another model, run ollama pull on that computer, then check again.
+          {words.pullAnother}
         </p>
       )}
     </div>
@@ -289,22 +299,14 @@ export function AddSource(props: {
   // What pressing Add and check does, and what it costs, right above it.
   const checkCard = (
     <div className="flex flex-col gap-1 rounded-md bg-card px-4 py-3">
-      <span className="text-sm font-medium">Adding it runs a check</span>
-      <p className={cardLine}>
-        {productName} asks the model one short question to see that it answers
-        and can use your home's tools.
-      </p>
-      {step === "provider" && <p className={cardLine}>{checkCostText}</p>}
+      <span className="text-sm font-medium">{words.runsACheck}</span>
+      <p className={cardLine}>{words.asksOneQuestion}</p>
+      {step === "provider" && <p className={cardLine}>{words.checkCost}</p>}
       {step === "provider" && provider === "openrouter" && (
-        <p className={cardLine}>
-          OpenRouter passes the question to the company behind the model.
-        </p>
+        <p className={cardLine}>{words.openRouterPasses}</p>
       )}
       {step === "provider" && provider === "anthropic" && (
-        <p className={cardLine}>
-          Anthropic keeps the start of a conversation for a few minutes to
-          answer faster.
-        </p>
+        <p className={cardLine}>{words.anthropicKeeps}</p>
       )}
     </div>
   );
@@ -321,6 +323,7 @@ export function AddSource(props: {
   return (
     <Dialog open={props.open} onOpenChange={setOpen}>
       <DialogContent
+        lang={language}
         className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
@@ -333,7 +336,7 @@ export function AddSource(props: {
             inUse={props.info.sources.find(
               (source) => source.inUse && source.id !== added,
             )}
-            done="Added to your sources"
+            done="addedToSources"
             onClose={() => props.onOpenChange(false)}
             onChanged={props.onAdded}
           />
@@ -348,14 +351,11 @@ export function AddSource(props: {
             }}
           >
             <DialogHeader>
-              <DialogTitle>Add a source</DialogTitle>
-              <DialogDescription>
-                Choose where your home's AI model runs. If you add more than
-                one, you choose which one is in use.
-              </DialogDescription>
+              <DialogTitle>{words.addSource}</DialogTitle>
+              <DialogDescription>{words.chooseWhere}</DialogDescription>
             </DialogHeader>
             <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-              <legend className="sr-only">Where it runs</legend>
+              <legend className="sr-only">{words.whereItRuns}</legend>
               {places.map((place) => (
                 <label key={place} className={choice}>
                   <input
@@ -367,10 +367,13 @@ export function AddSource(props: {
                   />
                   <span className="flex flex-col gap-0.5 leading-tight">
                     <span className="text-sm font-medium">
-                      {placeNames[place]}
+                      {words.places[place]}
                     </span>
                     <span className="text-[13px] leading-[18px] font-medium text-muted-foreground">
-                      {placeDetails[place]} {placePrivacy[place]}.
+                      {words.placeLine(
+                        placeDetail(language, place),
+                        placePrivacy(language, place),
+                      )}
                     </span>
                   </span>
                 </label>
@@ -382,9 +385,9 @@ export function AddSource(props: {
                 variant="outline"
                 onClick={() => setOpen(false)}
               >
-                Cancel
+                {shell.cancel}
               </Button>
-              <Button type="submit">Continue</Button>
+              <Button type="submit">{words.continue}</Button>
             </DialogFooter>
           </form>
         )}
@@ -416,15 +419,12 @@ export function AddSource(props: {
         {!added && step === "computer" && (
           <form className="flex flex-col gap-5" onSubmit={add}>
             <DialogHeader>
-              <DialogTitle>Add a computer in your home</DialogTitle>
-              <DialogDescription>
-                Install Ollama on that computer and let it listen on your
-                network, then enter its address.
-              </DialogDescription>
+              <DialogTitle>{words.addComputer}</DialogTitle>
+              <DialogDescription>{words.installOllama}</DialogDescription>
             </DialogHeader>
             <div className="flex flex-col gap-1.5">
               <label htmlFor={ids.address} className={fieldLabel}>
-                Address
+                {words.address}
               </label>
               <div className="flex gap-2">
                 <Input
@@ -455,25 +455,26 @@ export function AddSource(props: {
                   disabled={!address.trim() || looking || adding}
                   onClick={() => void look()}
                 >
-                  {(refused || problem) && !found ? "Check again" : "Check"}
+                  {(refused || problem) && !found
+                    ? words.checkAgain
+                    : words.check}
                 </Button>
               </div>
               {status}
               {refusedLine}
               <p id={`${ids.address}-help`} className={help}>
-                An address on your network, such as 192.168.1.40. Port 11434,
-                unless you changed it there: add it as 192.168.1.40:11500.
+                {words.addressHelp}
               </p>
             </div>
             {found && (
               <div className="flex flex-col gap-1.5">
                 <label htmlFor={ids.computer} className={fieldLabel}>
-                  Computer
+                  {words.computer}
                 </label>
                 <Input
                   id={ids.computer}
                   value={computer}
-                  placeholder="Office Mac"
+                  placeholder={words.computerExample}
                   maxLength={64}
                   disabled={adding}
                   onChange={(event) => setComputer(event.target.value)}
@@ -494,13 +495,13 @@ export function AddSource(props: {
                   setStep("where");
                 }}
               >
-                Back
+                {shell.back}
               </Button>
               <Button
                 type="submit"
                 disabled={!canAdd || !computer.trim() || adding}
               >
-                Add and check
+                {words.addAndCheck}
               </Button>
             </DialogFooter>
           </form>
@@ -509,14 +510,11 @@ export function AddSource(props: {
         {!added && step === "provider" && (
           <form className="flex flex-col gap-5" onSubmit={add}>
             <DialogHeader>
-              <DialogTitle>Add an AI provider</DialogTitle>
-              <DialogDescription>
-                Your home's AI model runs at the provider, with your own API
-                key.
-              </DialogDescription>
+              <DialogTitle>{words.addProvider}</DialogTitle>
+              <DialogDescription>{words.atProvider}</DialogDescription>
             </DialogHeader>
             <SegmentedControl
-              label="Provider"
+              label={words.provider}
               options={providerOptions}
               value={provider}
               onValueChange={(each) => {
@@ -531,7 +529,7 @@ export function AddSource(props: {
             />
             <div className="flex flex-col gap-1.5">
               <label htmlFor={ids.key} className={fieldLabel}>
-                API key
+                {words.apiKey}
               </label>
               <div className="flex gap-2">
                 <Input
@@ -562,15 +560,13 @@ export function AddSource(props: {
                   disabled={key.trim().length < 8 || looking || adding}
                   onClick={() => void look()}
                 >
-                  Check key
+                  {words.checkKey}
                 </Button>
               </div>
               {status}
               {refusedLine}
               <p id={`${ids.key}-help`} className={help}>
-                Create one in your {providerNames[provider]} account, where you
-                can also set a spending limit. {productName} stores it encrypted
-                and never shows it again.
+                {words.keyHelp(providerNames[provider])}
               </p>
             </div>
             {models}
@@ -586,10 +582,10 @@ export function AddSource(props: {
                   setStep("where");
                 }}
               >
-                Back
+                {shell.back}
               </Button>
               <Button type="submit" disabled={!canAdd || adding}>
-                Add and check
+                {words.addAndCheck}
               </Button>
             </DialogFooter>
           </form>

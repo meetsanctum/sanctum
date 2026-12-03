@@ -131,9 +131,11 @@ function isJsxCopy(node: ts.Expression): boolean {
 }
 
 // Whether a literal is an error's or a log's: thrown, made into an Error,
+// an Error class's own message, a refusal answered to an app's page's code,
 // or passed to console or a log function.
 function isDiagnostic(node: ts.Node): boolean {
-  for (let at = node.parent; at && !ts.isSourceFile(at); at = at.parent) {
+  for (let value = node; value.parent && !ts.isSourceFile(value.parent);) {
+    const at = value.parent;
     if (ts.isThrowStatement(at)) return true;
     if (ts.isNewExpression(at) && /Error$/.test(at.expression.getText())) {
       return true;
@@ -144,7 +146,35 @@ function isDiagnostic(node: ts.Node): boolean {
     ) {
       return true;
     }
+    if (
+      ts.isCallExpression(at) &&
+      at.expression.getText() === "refusal" &&
+      at.arguments[1] === value &&
+      node.getSourceFile().fileName === "apps/client/src/frames/bridge.ts"
+    ) {
+      return true;
+    }
+    if (
+      ts.isCallExpression(at) &&
+      at.expression.kind === ts.SyntaxKind.SuperKeyword &&
+      isErrorClass(at)
+    ) {
+      return true;
+    }
     if (ts.isBlock(at)) return false;
+    value = at;
+  }
+  return false;
+}
+
+// Whether a node sits in a class that extends an Error.
+function isErrorClass(node: ts.Node) {
+  for (let at = node.parent; at; at = at.parent) {
+    if (ts.isClassLike(at)) {
+      return (at.heritageClauses ?? []).some((clause) =>
+        clause.types.some((type) => /Error$/.test(type.expression.getText())),
+      );
+    }
   }
   return false;
 }

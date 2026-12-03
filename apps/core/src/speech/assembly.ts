@@ -68,8 +68,25 @@ export function assembleSpeakerAudio(
             releaseServiceForCore: manager.releaseServiceForCore,
           },
           log: config.log,
+          onChange: () => {
+            if (learning) showHearing(learning.hearing());
+          },
         })
       : undefined;
+  // How speech recognition is doing, with whether open speech hears too,
+  // told once for each change.
+  const markOpenSpeech = (hearing: Hearing): Hearing =>
+    hearing.state === "ready" && openSpeech?.hears()
+      ? { ...hearing, openSpeech: true }
+      : hearing;
+  let shownHearing: string | undefined;
+  function showHearing(hearing: Hearing) {
+    const next = markOpenSpeech(hearing);
+    const key = JSON.stringify(next);
+    if (key === shownHearing) return;
+    shownHearing = key;
+    options.onHearing?.(next);
+  }
   const followRecognition = () =>
     openSpeech?.follow({
       wanted: learning?.wanted() ?? false,
@@ -112,7 +129,7 @@ export function assembleSpeakerAudio(
             followRecognition();
           },
           onHearing: (hearing) => {
-            options.onHearing?.(hearing);
+            showHearing(hearing);
             followRecognition();
             // Recognition moved to another language: speech follows it.
             const now = speaks();
@@ -168,7 +185,7 @@ export function assembleSpeakerAudio(
     learning,
     hearing(): Hearing {
       return (
-        learning?.hearing() ?? {
+        (learning && markOpenSpeech(learning.hearing())) ?? {
           state: "failed",
           language: places.language(),
           speechLanguage: language(),

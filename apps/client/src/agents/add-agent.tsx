@@ -2,6 +2,7 @@ import {
   permissionWords,
   type AiCanUse,
   type AppInfo,
+  type Language,
 } from "@meetsanctum/app-sdk";
 import {
   agentSetupCommand,
@@ -9,12 +10,18 @@ import {
   type AgentSetupStarted,
   type AgentSetupStatus,
 } from "@meetsanctum/auth-protocol";
-import { Button, Input, Problem, useHomeClock } from "@meetsanctum/ui-sdk";
+import {
+  Button,
+  Input,
+  Problem,
+  useHomeClock,
+  useWords,
+} from "@meetsanctum/ui-sdk";
 import { Copy, LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { appsWords } from "../apps-words";
 import { useAuthAttempt } from "../auth/use-auth-attempt";
-import { productName } from "../brand";
 import {
   Dialog,
   DialogContent,
@@ -25,7 +32,9 @@ import {
 } from "../components/ui/dialog";
 import { CoreError, coreJson } from "../core-fetch";
 import { problemReason } from "../device-parts";
-import { canUseTitle, missingWords, offersByGroup, offersOf } from "./words";
+import { shellWords } from "../shell-words";
+import { agentsWords } from "./agents-words";
+import { missingWords, offersByGroup, offersOf } from "./sentences";
 
 // Adding an AI agent: a name, with everything AI agents can use named under
 // On and Off until you switch them on, then Continue starts a one-time setup
@@ -40,7 +49,6 @@ import { canUseTitle, missingWords, offersByGroup, offersOf } from "./words";
 const watchEvery = 1_500;
 const watchTimeoutMs = 10_000;
 const setupMinutes = agentSetupMs / 60_000;
-const canUseListLabel = "What AI agents can use";
 type SetupProblem = { title: string; reason: string };
 
 type Step =
@@ -56,32 +64,32 @@ type Step =
   | { kind: "ended"; name: string; status: "expired" | "failed" | "cancelled" };
 
 /** What a setup's prompt says to the agent. */
-export function promptText(code: string) {
-  return `Connect to my ${productName} home. Run \`${agentSetupCommand(code)}\` and do what it says.`;
+export function promptText(language: Language, code: string) {
+  return agentsWords[language].prompt(agentSetupCommand(code));
 }
 
-const endedWords = {
-  expired: {
-    title: "The prompt has run out",
-    description: (name: string) =>
-      `${name} didn't connect within ${setupMinutes} minutes. Make a new prompt and paste it in again.`,
-  },
-  failed: {
-    title: "The prompt has stopped working",
-    description: () =>
-      `Wrong codes were tried with it too often, so ${productName} stopped it. Make a new prompt and paste it in again.`,
-  },
-  cancelled: {
-    title: "The prompt was cancelled",
-    description: (name: string) => `Make a new prompt to add ${name}.`,
-  },
-} as const;
+/** Why a setup that ended before the agent connected ended. */
+function endedWords(
+  language: Language,
+  name: string,
+  status: Extract<Step, { kind: "ended" }>["status"],
+) {
+  const words = agentsWords[language];
+  if (status === "expired")
+    return {
+      title: words.expired,
+      description: words.expiredAbout(name, setupMinutes),
+    };
+  if (status === "failed")
+    return { title: words.failed, description: words.failedAbout };
+  return { title: words.cancelled, description: words.cancelledAbout(name) };
+}
 
-function startProblem(error: unknown) {
+function startProblem(language: Language, error: unknown) {
   if (error instanceof CoreError && error.code === "busy") {
-    return "Several agents are being added already. Wait a few minutes, then try again.";
+    return agentsWords[language].busy;
   }
-  return problemReason("en", error);
+  return problemReason(language, error);
 }
 
 export function AddAgent(props: {
@@ -95,6 +103,8 @@ export function AddAgent(props: {
   onConnected: () => void;
 }) {
   const clock = useHomeClock();
+  const { language, words } = useWords(agentsWords);
+  const shell = useWords(shellWords).words;
   const [step, setStep] = useState<Step>({ kind: "name" });
   const [name, setName] = useState("");
   const [working, setWorking] = useState(false);
@@ -136,9 +146,9 @@ export function AddAgent(props: {
         setProblem({
           title:
             step.kind === "ended"
-              ? "Couldn't make a new prompt"
-              : `Couldn't add ${agentName}`,
-          reason: startProblem(error),
+              ? words.couldntMakePrompt
+              : appsWords[language].add.couldntAdd(agentName),
+          reason: startProblem(language, error),
         });
     } finally {
       if (!signal.aborted) setWorking(false);
@@ -208,6 +218,7 @@ export function AddAgent(props: {
   return (
     <Dialog open={props.open} onOpenChange={changeOpen}>
       <DialogContent
+        lang={language}
         showCloseButton={false}
         className="sm:max-w-lg"
         onCloseAutoFocus={(event) => {
@@ -243,16 +254,17 @@ export function AddAgent(props: {
         {step.kind === "connected" && (
           <>
             <DialogHeader>
-              <DialogTitle>{step.name} is connected</DialogTitle>
+              <DialogTitle>{words.connected(step.name)}</DialogTitle>
               <DialogDescription>
-                It connected from {step.address} at{" "}
-                {clock.timeText(new Date(step.connectedAt))}. It can use what's
-                on in {canUseTitle}.
+                {words.connectedFrom(
+                  step.address,
+                  clock.timeText(new Date(step.connectedAt)),
+                )}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
               <Button autoFocus onClick={close}>
-                Done
+                {shell.done}
               </Button>
             </DialogFooter>
           </>
@@ -260,9 +272,11 @@ export function AddAgent(props: {
         {step.kind === "ended" && (
           <>
             <DialogHeader>
-              <DialogTitle>{endedWords[step.status].title}</DialogTitle>
+              <DialogTitle>
+                {endedWords(language, step.name, step.status).title}
+              </DialogTitle>
               <DialogDescription>
-                {endedWords[step.status].description(step.name)}
+                {endedWords(language, step.name, step.status).description}
               </DialogDescription>
             </DialogHeader>
             {problem && (
@@ -270,14 +284,14 @@ export function AddAgent(props: {
             )}
             <DialogFooter>
               <Button variant="outline" onClick={close}>
-                Cancel
+                {shell.cancel}
               </Button>
               <Button
                 autoFocus
                 disabled={working}
                 onClick={() => void start(step.name)}
               >
-                Make a new prompt
+                {words.makeNewPrompt}
               </Button>
             </DialogFooter>
           </>
@@ -299,6 +313,8 @@ function NameStep(props: {
   onCancel: () => void;
   onContinue: () => void;
 }) {
+  const { words } = useWords(agentsWords);
+  const shell = useWords(shellWords).words;
   const canContinue = !!props.canUse && !props.working && !!props.name.trim();
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -307,18 +323,15 @@ function NameStep(props: {
   return (
     <form onSubmit={submit} className="flex min-h-0 flex-col gap-5">
       <DialogHeader>
-        <DialogTitle>Add an agent</DialogTitle>
-        <DialogDescription>
-          An agent is an AI program on a computer at home, such as Claude Code
-          or Codex.
-        </DialogDescription>
+        <DialogTitle>{words.addAgent}</DialogTitle>
+        <DialogDescription>{words.about}</DialogDescription>
       </DialogHeader>
       <label className="flex flex-col gap-1.5 text-[13px] font-medium">
-        Name
+        {shell.name}
         <Input
           value={props.name}
           maxLength={60}
-          placeholder="Codex on the office Mac"
+          placeholder={words.namePlaceholder}
           onChange={(event) => props.onName(event.target.value)}
           required
           autoFocus
@@ -326,19 +339,17 @@ function NameStep(props: {
       </label>
       {props.canUse ? (
         <div className="flex min-h-0 flex-col gap-1.5">
-          <span className="text-[13px] font-medium">{canUseListLabel}</span>
+          <span className="text-[13px] font-medium">{words.canUseList}</span>
           <CanUseList apps={props.apps} canUse={props.canUse} />
           <span className="text-[13px] leading-[18px] text-muted-foreground">
-            Change any of these in Settings, under {canUseTitle}.
+            {words.changeUnder}
           </span>
         </div>
       ) : props.hasPermissionsFailed ? (
-        <Problem title={`${canUseListLabel} didn't load`}>
-          Close this and open it again.
-        </Problem>
+        <Problem title={words.canUseDidntLoad}>{words.closeAndOpen}</Problem>
       ) : (
         <p role="status" className="m-0 text-[13px] text-muted-foreground">
-          Loading what AI agents can use…
+          {words.loadingCanUse}
         </p>
       )}
       {props.problem && (
@@ -346,10 +357,10 @@ function NameStep(props: {
       )}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={props.onCancel}>
-          Cancel
+          {shell.cancel}
         </Button>
         <Button type="submit" disabled={!canContinue}>
-          Continue
+          {words.continue}
         </Button>
       </DialogFooter>
     </form>
@@ -359,12 +370,13 @@ function NameStep(props: {
 // What's on, then what's off, each the core's areas first and then each
 // app's items under its name. It scrolls, and the buttons stay in view.
 function CanUseList(props: { apps: readonly AppInfo[]; canUse: AiCanUse }) {
+  const { language, words } = useWords(agentsWords);
   const group = (isOn: boolean) => {
     const areas = props.canUse.areas
       .filter((area) => area.on === isOn)
       .map((area) => ({
         id: area.id,
-        title: permissionWords("en", area.id).title,
+        title: permissionWords(language, area.id).title,
       }));
     const apps = props.apps.flatMap((app) => {
       const { actions, information } = offersByGroup(
@@ -398,7 +410,7 @@ function CanUseList(props: { apps: readonly AppInfo[]; canUse: AiCanUse }) {
     return (
       <div className="flex flex-col gap-2">
         <h3 className="m-0 text-[13px] font-semibold text-muted-foreground">
-          {isOn ? "On" : "Off until you switch them on"}
+          {isOn ? words.on : words.offUntil}
         </h3>
         {items(areas)}
         {apps.map(({ app, offers }) => (
@@ -409,7 +421,7 @@ function CanUseList(props: { apps: readonly AppInfo[]; canUse: AiCanUse }) {
                 id: offer.id,
                 title: offer.title,
                 detail: isOn
-                  ? missingWords(offer, props.canUse.offers)?.text
+                  ? missingWords(language, offer, props.canUse.offers)?.text
                   : undefined,
               })),
             )}
@@ -422,7 +434,7 @@ function CanUseList(props: { apps: readonly AppInfo[]; canUse: AiCanUse }) {
     <div
       tabIndex={0}
       role="region"
-      aria-label={canUseListLabel}
+      aria-label={words.canUseList}
       className="flex max-h-[min(22rem,40vh)] flex-col gap-4 overflow-y-auto rounded-md bg-card px-3.5 py-3 text-card-foreground"
     >
       {group(true)}
@@ -439,12 +451,14 @@ function PromptStep(props: {
   onDone: () => void;
 }) {
   const { step } = props;
+  const { language, words } = useWords(agentsWords);
+  const shell = useWords(shellWords).words;
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   const shown = useRef<HTMLParagraphElement>(null);
   const text = step.byHand
     ? agentSetupCommand(step.code)
-    : promptText(step.code);
+    : promptText(language, step.code);
 
   useEffect(() => {
     if (!copied) return;
@@ -468,17 +482,15 @@ function PromptStep(props: {
     }
   };
 
-  const copyLabel = step.byHand ? "Copy command" : "Copy prompt";
+  const copyLabel = step.byHand ? words.copyCommand : words.copyPrompt;
   return (
     <>
       <DialogHeader>
         <DialogTitle>
-          {step.byHand ? "Set it up by hand" : `Connect ${step.name}`}
+          {step.byHand ? words.byHand : words.connect(step.name)}
         </DialogTitle>
         <DialogDescription>
-          {step.byHand
-            ? "For an agent that can't run commands. Run this yourself in a terminal on that computer:"
-            : `Copy this prompt and paste it into the agent on that computer. ${productName} shows here when it has connected.`}
+          {step.byHand ? words.byHandAbout : words.promptAbout}
         </DialogDescription>
       </DialogHeader>
       <div className="flex flex-col gap-2">
@@ -490,18 +502,14 @@ function PromptStep(props: {
         </p>
         <span className="text-[13px] leading-[18px] text-muted-foreground">
           {step.byHand
-            ? `It works once and expires ${setupMinutes} minutes after you make it. It sets up the connector and shows the commands that add it to your agent, with nothing secret in them.`
-            : `The prompt works once and expires ${setupMinutes} minutes after you make it.`}
+            ? words.byHandExpires(setupMinutes)
+            : words.promptExpires(setupMinutes)}
         </span>
         {copyFailed && (
           <Problem
-            title={
-              step.byHand
-                ? "The command wasn't copied"
-                : "The prompt wasn't copied"
-            }
+            title={step.byHand ? words.commandNotCopied : words.promptNotCopied}
           >
-            It's selected: copy it with your keyboard.
+            {words.selected}
           </Problem>
         )}
       </div>
@@ -513,12 +521,12 @@ function PromptStep(props: {
           aria-hidden="true"
           className="size-4 shrink-0 animate-spin"
         />
-        Waiting for {step.name} to connect
+        {words.waiting(step.name)}
       </p>
       <DialogFooter>
         {step.byHand ? (
           <Button variant="outline" onClick={() => props.onByHand(false)}>
-            Back
+            {shell.back}
           </Button>
         ) : (
           <>
@@ -528,16 +536,16 @@ function PromptStep(props: {
               className="sm:me-auto sm:self-center"
               onClick={() => props.onByHand(true)}
             >
-              Set it up by hand
+              {words.byHand}
             </Button>
             <Button variant="outline" onClick={props.onDone}>
-              Done
+              {shell.done}
             </Button>
           </>
         )}
         <Button autoFocus onClick={() => void copy()}>
           <Copy data-icon="inline-start" aria-hidden="true" />
-          {copied ? "Copied" : copyLabel}
+          {copied ? words.copied : copyLabel}
         </Button>
       </DialogFooter>
     </>

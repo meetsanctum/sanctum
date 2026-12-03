@@ -1,10 +1,11 @@
 import type {
+  Language,
   ModelCheck,
   ModelChoice,
   ModelSourceInfo,
   ModelSourceLook,
 } from "@meetsanctum/app-sdk";
-import { Button, Problem } from "@meetsanctum/ui-sdk";
+import { Button, Problem, useWords } from "@meetsanctum/ui-sdk";
 import {
   Check,
   Circle,
@@ -17,7 +18,6 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { number } from "@meetsanctum/app-sdk/words";
 
 import { useAuthAttempt } from "../auth/use-auth-attempt";
 import {
@@ -28,15 +28,11 @@ import {
 } from "../components/ui/dialog";
 import { coreJson } from "../core-fetch";
 import { problemReason } from "../device-parts";
+import { shellWords } from "../shell-words";
 import type { ModelsResponse } from "./data";
 import { ModelPicker } from "./model-picker";
-import {
-  checkCostText,
-  checkProblemText,
-  otherName,
-  ownName,
-  problemText,
-} from "./words";
+import { checkProblemText, otherName, ownName, problemText } from "./sentences";
+import { modelsWords } from "./words";
 
 // A source's check, followed in the dialog that started it: adding a source,
 // changing its model or key, switching to it or checking it again asks the
@@ -49,6 +45,8 @@ import {
 
 type Shown = { kind: "check" } | { kind: "choose" };
 type CheckAction = "check" | "use";
+type DoneStepKey =
+  "addedToSources" | "keyReplaced" | "modelChanged" | "nowInUse";
 // The steps shown while a check runs, and after it until each has had its
 // time on screen.
 type Step = "idle" | "asking" | "seeing" | "done";
@@ -58,15 +56,13 @@ const stepMs = 2_000;
 const help = "m-0 text-[13px] leading-[18px] font-medium text-muted-foreground";
 
 /** What a check found, in one line: "Answered in 1.0 s · used 169 tokens". */
-export function factsText(check: ModelCheck) {
-  const answered =
-    check.outcome !== "failed" && check.firstWordMs !== undefined
-      ? `Answered in ${(check.firstWordMs / 1000).toFixed(1)} s`
-      : undefined;
-  const tokens = check.tokens
-    ? `${answered ? "used" : "Used"} ${number("en", check.tokens)} ${check.tokens === 1 ? "token" : "tokens"}`
-    : undefined;
-  return [answered, tokens].filter(Boolean).join(" · ") || undefined;
+export function factsText(language: Language, check: ModelCheck) {
+  const words = modelsWords[language].facts;
+  const ms = check.outcome !== "failed" ? check.firstWordMs : undefined;
+  if (ms !== undefined) {
+    return check.tokens ? words.both(ms, check.tokens) : words.answered(ms);
+  }
+  return check.tokens ? words.used(check.tokens) : undefined;
 }
 
 /** Whether the source runs in the home, where a first answer can wait for the model to load. */
@@ -111,10 +107,12 @@ export function SourceCheck(props: {
   inUse: ModelSourceInfo | undefined;
   // What was done before the check, such as "Added to your sources";
   // nothing when the check is all there is.
-  done?: string;
+  done?: DoneStepKey;
   onClose: () => void;
   onChanged: (info: ModelsResponse) => void;
 }) {
+  const { language, words } = useWords(modelsWords);
+  const { words: shell } = useWords(shellWords);
   const { source } = props;
   const check = source?.check;
   const [shown, setShown] = useState<Shown>({ kind: "check" });
@@ -122,11 +120,11 @@ export function SourceCheck(props: {
   // The action that didn't go through, and why.
   const [failed, setFailed] = useState<{
     action: CheckAction;
-    reason: string;
+    error: unknown;
   }>();
   // What was done before the check that's under way: the dialog's own
   // change, or a switch; Check again has nothing before it.
-  const [done, setDone] = useState<string | undefined>(props.done);
+  const [done, setDone] = useState(props.done);
   const step = useSteps(
     !!source?.checking,
     !!check && check.outcome !== "failed",
@@ -143,10 +141,10 @@ export function SourceCheck(props: {
         `/api/models/sources/${source.id}/${action}`,
         { method: "POST", signal: AbortSignal.timeout(10_000) },
       );
-      setDone(action === "use" ? "Now your home's AI model" : undefined);
+      setDone(action === "use" ? "nowInUse" : undefined);
       props.onChanged(info);
     } catch (error) {
-      setFailed({ action, reason: problemReason("en", error) });
+      setFailed({ action, error });
     } finally {
       setActing(false);
     }
@@ -155,8 +153,8 @@ export function SourceCheck(props: {
   if (!source) {
     return (
       <Result
-        title="This source was removed"
-        footer={<Button onClick={props.onClose}>Done</Button>}
+        title={words.sourceRemoved}
+        footer={<Button onClick={props.onClose}>{shell.done}</Button>}
       />
     );
   }
@@ -182,70 +180,69 @@ export function SourceCheck(props: {
       <Result
         // What's being checked, as its row shows it; the step below turns.
         badge={<SourceIcon source={source} />}
-        title={`Checking ${name}`}
+        title={words.checkingSource(name)}
         footer={
           <Button variant="outline" onClick={props.onClose}>
-            Close
+            {shell.close}
           </Button>
         }
       >
         <ol
-          aria-label="Steps"
+          aria-label={words.steps}
           className="m-0 flex w-full list-none flex-col gap-2 rounded-md bg-card px-4 py-3 text-start text-sm font-medium"
         >
-          {done && <DoneStep>{done}</DoneStep>}
+          {done && <DoneStep>{words[done]}</DoneStep>}
           {isSeeing ? (
-            <DoneStep>Asked it one short question</DoneStep>
+            <DoneStep>{words.asked}</DoneStep>
           ) : (
-            <CurrentStep>Asking it one short question</CurrentStep>
+            <CurrentStep>{words.asking}</CurrentStep>
           )}
           {isSeeing ? (
-            <CurrentStep>Seeing whether it uses the tool</CurrentStep>
+            <CurrentStep>{words.seeing}</CurrentStep>
           ) : (
             <li className="flex items-center gap-2.5 text-muted-foreground">
               <Circle aria-hidden="true" className="size-4 opacity-70" />
-              Seeing whether it uses the tool
+              {words.seeing}
             </li>
           )}
         </ol>
         {source.checking && (
           <p className={help}>
-            {inHome(source)
-              ? "This can take a minute while the model loads."
-              : "This takes a few seconds."}{" "}
-            If you close this, the check carries on. AI Models shows any
-            problems it finds.
+            {inHome(source) ? words.carriesOn.home : words.carriesOn.provider}
           </p>
         )}
       </Result>
     );
   }
 
-  const facts = check && factsText(check);
+  const facts = check && factsText(language, check);
 
   if (!check || check.outcome === "failed") {
     return (
       <Result
         badge={<CircleAlert className="size-6.5 text-destructive" />}
-        title={check ? `${name} didn't answer` : "The check didn't finish"}
+        title={check ? words.didntAnswer(name) : words.didntFinish}
         line={
           check
-            ? checkProblemText(check.problem ?? "answer", source)
-            : "You can start a new check."
+            ? checkProblemText(language, check.problem ?? "answer", source)
+            : words.newCheck
         }
         facts={facts}
         problem={
           failed?.action === "check"
-            ? { title: "The check didn't start", reason: failed.reason }
+            ? {
+                title: words.didntStart,
+                reason: problemReason(language, failed.error),
+              }
             : undefined
         }
         footer={
           <>
             <Button variant="outline" onClick={props.onClose}>
-              Done
+              {shell.done}
             </Button>
             <Button disabled={acting} onClick={() => void act("check")}>
-              Check again
+              {words.checkAgain}
             </Button>
           </>
         }
@@ -257,16 +254,16 @@ export function SourceCheck(props: {
     return (
       <Result
         badge={<TriangleAlert className="size-6 text-(--sun-text)" />}
-        title={`${name} may not act on your devices`}
-        line="It answered but didn't use the tool. A model that supports tools works better."
+        title={words.mayNotAct(name)}
+        line={words.noToolLine}
         facts={facts}
         footer={
           <>
             <Button variant="outline" onClick={props.onClose}>
-              Keep it
+              {words.keepIt}
             </Button>
             <Button onClick={() => setShown({ kind: "choose" })}>
-              Choose another model
+              {words.chooseAnother}
             </Button>
           </>
         }
@@ -277,20 +274,20 @@ export function SourceCheck(props: {
   return (
     <Result
       badge={<CircleCheck className="size-6.5 text-(--leaf-text)" />}
-      title={`${name} is ready`}
+      title={words.ready(name)}
       line={
         source.inUse
-          ? "It's now your home's AI model."
+          ? words.nowYours
           : props.inUse
-            ? `Your home still uses ${otherName(props.inUse, source)}.`
-            : "No source is in use."
+            ? words.stillUses(otherName(language, props.inUse, source))
+            : words.noneInUse
       }
       facts={facts}
       problem={
         !source.inUse && failed?.action === "use"
           ? {
-              title: `Your home didn't switch to ${name}`,
-              reason: failed.reason,
+              title: words.didntSwitch(name),
+              reason: problemReason(language, failed.error),
             }
           : undefined
       }
@@ -303,11 +300,11 @@ export function SourceCheck(props: {
                 disabled={acting}
                 onClick={() => void act("use")}
               >
-                <span className="truncate">Switch to {name}</span>
+                <span className="truncate">{words.switchTo(name)}</span>
               </Button>
             </div>
           )}
-          <Button onClick={props.onClose}>Done</Button>
+          <Button onClick={props.onClose}>{shell.done}</Button>
         </>
       }
     />
@@ -361,8 +358,9 @@ function Result(props: {
   problem?: { title: string; reason: string };
   footer: ReactNode;
 }) {
+  const language = useWords(modelsWords).language;
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div lang={language} className="flex min-w-0 flex-col gap-6">
       <div
         role="status"
         className="flex flex-col items-center gap-3.5 pt-3 text-center"
@@ -409,6 +407,8 @@ function ChooseModel(props: {
 }) {
   // The source as the result had it: the page's answers keep coming while
   // this is open.
+  const { language, words } = useWords(modelsWords);
+  const { words: shell } = useWords(shellWords);
   const [source] = useState(props.source);
   const [models, setModels] = useState<ModelChoice[]>();
   const [model, setModel] = useState("");
@@ -426,16 +426,16 @@ function ChooseModel(props: {
         if (signal.aborted) return;
         if (!look.found)
           setProblem({
-            title: "Models didn't load",
-            reason: problemText(look.problem, source),
+            title: words.modelsDidntLoad,
+            reason: problemText(language, look.problem, source),
           });
         else setModels(look.models.filter((each) => each.id !== source.model));
       })
       .catch((error: unknown) => {
         if (!signal.aborted)
           setProblem({
-            title: "Models didn't load",
-            reason: problemReason("en", error),
+            title: words.modelsDidntLoad,
+            reason: problemReason(language, error),
           });
       });
     return () => {
@@ -460,29 +460,29 @@ function ChooseModel(props: {
     } catch (error) {
       if (signal.aborted) return;
       setProblem({
-        title: "The model wasn't changed",
+        title: words.modelNotChanged,
         reason:
           (error as { status?: number }).status === 404
-            ? problemText("model", source)
-            : problemReason("en", error),
+            ? problemText(language, "model", source)
+            : problemReason(language, error),
       });
       setWorking(false);
     }
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-5">
+    <form lang={language} onSubmit={submit} className="flex flex-col gap-5">
       <DialogHeader>
-        <DialogTitle>Choose another model</DialogTitle>
+        <DialogTitle>{words.chooseAnother}</DialogTitle>
         <DialogDescription>
           {source.kind === "computer" || source.kind === "sanctum"
-            ? "Choose one that can use tools, so it can act on your devices."
-            : checkCostText}
+            ? words.chooseToolModel
+            : words.checkCost}
         </DialogDescription>
       </DialogHeader>
       {models && models.length > 0 && (
         <ModelPicker
-          aria-label="Model"
+          aria-label={words.model}
           models={models}
           value={model}
           onChange={setModel}
@@ -491,12 +491,9 @@ function ChooseModel(props: {
       )}
       {models?.length === 0 && (
         <p className={help}>
-          This source has no other models to choose from.{" "}
-          {source.kind === "computer"
-            ? "For another, run ollama pull on that computer."
-            : source.kind === "sanctum"
-              ? "For another, download it on Ollama's page."
-              : null}
+          {source.kind === "computer" || source.kind === "sanctum"
+            ? words.noOther[source.kind]
+            : words.noOther.provider}
         </p>
       )}
       {problem && <Problem title={problem.title}>{problem.reason}</Problem>}
@@ -507,10 +504,10 @@ function ChooseModel(props: {
           disabled={working}
           onClick={props.onBack}
         >
-          Back
+          {shell.back}
         </Button>
         <Button type="submit" disabled={!model || working}>
-          Change and check
+          {words.changeAndCheck}
         </Button>
       </DialogFooter>
     </form>

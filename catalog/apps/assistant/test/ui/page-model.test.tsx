@@ -21,6 +21,8 @@ describe("the AI model section", () => {
     speechLanguage: "en",
     activeLanguage: "en",
   };
+  // Speakers that hear more than the Assistant's sentences.
+  const hearsAll: Hearing = { ...ready, openSpeech: true };
   const office = speaker("s", "Office Speaker", "office");
   const local = { name: "Office Mac", model: "Qwen3 8B", inHome: true };
   const provider = {
@@ -163,7 +165,7 @@ describe("the AI model section", () => {
 
   it("shows Setup's spoken model example with a model that answers", async () => {
     const { client } = fakeClient({
-      hearing: ready,
+      hearing: hearsAll,
       devices: [office],
       source: local,
     });
@@ -179,7 +181,7 @@ describe("the AI model section", () => {
     "leaves the spoken model example out of Setup with an unavailable source (%j)",
     async (source) => {
       const { client } = fakeClient({
-        hearing: ready,
+        hearing: hearsAll,
         devices: [office],
         source,
       });
@@ -188,10 +190,25 @@ describe("the AI model section", () => {
     },
   );
 
+  it("leaves it out until speakers hear more than its sentences", async () => {
+    const { client, push } = fakeClient({
+      hearing: ready,
+      devices: [office],
+      source: local,
+    });
+    await show(client, "setup");
+    expect(text()).toContain("“Turn off the Office lights”");
+    expect(text()).not.toContain("Make it cosy");
+    push({ type: "hearing", hearing: hearsAll });
+    expect(text()).toContain("“Make it cosy in the Office”");
+    push({ type: "hearing", hearing: ready });
+    expect(text()).not.toContain("Make it cosy");
+  });
+
   it("quotes what a German speaker says while it waits", async () => {
     const { client } = fakeClient({
       hearing: {
-        ...ready,
+        ...hearsAll,
         language: "de",
         speechLanguage: "de",
         activeLanguage: "de",
