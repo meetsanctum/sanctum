@@ -26,14 +26,12 @@ export const parakeetMemoryMb = 1_400;
 /** Every core but one. */
 const parakeetCpus = (hostCpus: number) => Math.max(1, hostCpus - 1);
 
-// The model downloader uses tarfile's default extraction policy. Constrain
-// it to data files and keep utterances out of the server's INFO logs.
+// The server logs each transcript at INFO: its words stay out of the
+// container's log, which Docker keeps on the host.
 const startWyoming = `
 import logging
 import runpy
-import tarfile
 
-tarfile.TarFile.extraction_filter = staticmethod(tarfile.data_filter)
 logging.getLogger("wyoming_faster_whisper.dispatch_handler").setLevel(logging.WARNING)
 runpy.run_module("wyoming_faster_whisper", run_name="__main__", alter_sys=True)
 `;
