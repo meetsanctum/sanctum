@@ -63,7 +63,8 @@ async function start(
   {
     data,
     unpackedSpace = 4_096,
-  }: { data?: string; unpackedSpace?: number } = {},
+    mismatchWait = 0,
+  }: { data?: string; unpackedSpace?: number; mismatchWait?: number } = {},
 ) {
   data ??= await dataDir();
   const run = await execFile(
@@ -86,7 +87,7 @@ async function start(
         SANCTUM_MODEL_SHA256: expected,
         SANCTUM_MODEL_ARCHIVE_BYTES: String(bytes),
         SANCTUM_MODEL_UNPACKED_SPACE_BYTES: String(unpackedSpace),
-        SANCTUM_MODEL_MISMATCH_WAIT_S: "0",
+        SANCTUM_MODEL_MISMATCH_WAIT_S: String(mismatchWait),
       },
       timeout: 30_000,
     },
@@ -115,7 +116,30 @@ it("unpacks nothing from an archive that isn't the pinned one", async () => {
   expect(stderr).toContain(
     `The model archive isn't the pinned one: expected SHA-256 ${expected}, found ${sha256(archive)}`,
   );
-  expect(await readdir(data)).toEqual([]);
+  expect(await readdir(data)).toEqual([".model-mismatch"]);
+});
+
+it("stops starts without a download for a while after a mismatch", async () => {
+  const archive = await modelArchive();
+  const { url, requests } = await serve(archive);
+  const first = await start(url, "0".repeat(64), archive.length);
+  expect(requests).toHaveLength(1);
+
+  const again = await start(url, sha256(archive), archive.length, {
+    data: first.data,
+    mismatchWait: 3_600,
+  });
+
+  expect(again.code).toBe(1);
+  expect(again.stderr).toContain(
+    "Waiting after a model archive that wasn't the pinned one",
+  );
+  expect(requests).toHaveLength(1);
+
+  // Once the wait is over, the next start downloads again.
+  await start(url, sha256(archive), archive.length, { data: first.data });
+  expect(requests).toHaveLength(2);
+  expect(await readdir(first.data)).toContain(model);
 });
 
 it("rejects an oversized download before unpacking", async () => {
@@ -127,7 +151,7 @@ it("rejects an oversized download before unpacking", async () => {
 
   expect(code).toBe(1);
   expect(stderr).toContain(`The model archive exceeds ${bytes} bytes`);
-  expect(await readdir(data)).toEqual([]);
+  expect(await readdir(data)).toEqual([".model-mismatch"]);
 });
 
 it("waits for enough disk space before fetching the archive", async () => {

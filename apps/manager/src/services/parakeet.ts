@@ -36,8 +36,9 @@ export const parakeetArchive = {
   unpackedSpaceBytes: 700 * 1024 * 1024,
 };
 
-/** How long a start waits after an archive that isn't the pinned one, so a
- * bad download isn't fetched again at every restart. */
+/** How long starts stop at once after an archive that isn't the pinned one,
+ * so a bad download isn't fetched again at every restart while Status shows
+ * the service failed. */
 const mismatchWaitS = 3_600;
 export const parakeetSetupProbe = "Parakeet model setup is in progress";
 
@@ -46,7 +47,8 @@ export const parakeetSetupProbe = "Parakeet model setup is in progress";
 // server, which finds the model in place. The download goes to a hidden file
 // beside the model and unpacks into a hidden folder that is renamed into
 // place, so an interrupted start leaves nothing the next one mistakes for the
-// model. The server logs each transcript at INFO: its words stay out of the
+// model. An archive that isn't the pinned one leaves a marker with its time,
+// and starts within the wait after it stop before downloading. The server logs each transcript at INFO: its words stay out of the
 // container's log, which Docker keeps on the host.
 export const parakeetStartScript = `
 import hashlib
@@ -71,6 +73,10 @@ def ensure_model():
     model = option("--model")
     if os.path.isdir(os.path.join(data, model)):
         return
+    marker = os.path.join(data, ".model-mismatch")
+    wait = int(os.environ["SANCTUM_MODEL_MISMATCH_WAIT_S"])
+    if os.path.exists(marker) and time.time() - os.path.getmtime(marker) < wait:
+        sys.exit("Waiting after a model archive that wasn't the pinned one")
     for name in os.listdir(data):
         if name.startswith(".sanctum-"):
             path = os.path.join(data, name)
@@ -116,9 +122,9 @@ def ensure_model():
 try:
     ensure_model()
 except ArchiveMismatch as error:
-    print(error, file=sys.stderr, flush=True)
-    time.sleep(int(os.environ["SANCTUM_MODEL_MISMATCH_WAIT_S"]))
-    sys.exit(1)
+    with open(os.path.join(option("--data-dir"), ".model-mismatch"), "w"):
+        pass
+    sys.exit(str(error))
 
 logging.getLogger("wyoming_faster_whisper.dispatch_handler").setLevel(logging.WARNING)
 runpy.run_module("wyoming_faster_whisper", run_name="__main__", alter_sys=True)
