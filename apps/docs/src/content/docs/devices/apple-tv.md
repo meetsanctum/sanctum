@@ -25,7 +25,7 @@ much each app tells differs:
 - Netflix tells only that it plays.
 
 An app doesn't take every control at every moment, and the buttons it doesn't
-take are dimmed while it plays: Netflix, for one, doesn't skip to the next or
+take are dimmed while it is open: Netflix, for one, doesn't skip to the next or
 the previous. A press that still doesn't go through turns red for a moment, and
 shakes when **Reduce motion** is off. Netflix doesn't say how far along it is
 either, so there's no point in it to move to.
