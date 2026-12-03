@@ -15,6 +15,7 @@ import { z } from "zod";
 
 import { presses } from "../moods/schema.js";
 import { readMoods } from "../moods/store.js";
+import { wordsIn } from "../words.js";
 
 // What each press of a remote does: the household chooses on the remote's
 // Presses page, Moods keeps the choice, and from it a workflow from the
@@ -32,7 +33,8 @@ import { readMoods } from "../moods/store.js";
 // may not read remotes, their lights or the home's places: their workflows
 // go and the choices stay, since losing sight of something is not losing
 // it. Without its own automations it can change none of them, so it leaves
-// them all as they are.
+// them all as they are. The workflow for presses not chosen is named in the
+// home's language, and named again when it changes.
 
 type Db = AppContext["storage"]["db"];
 
@@ -396,7 +398,10 @@ async function sync(ctx: AppContext, deviceId?: string) {
     if (defaults.length > 0) {
       wanted.set(fallbackKey(deviceId), {
         key: fallbackKey(deviceId),
-        name: workflowName(device.name, "presses not chosen"),
+        name: workflowName(
+          device.name,
+          wordsIn(places?.home.language).workflows.pressesNotChosen,
+        ),
         runMode: "queued",
         graph: graphOf(deviceId, defaults),
       });

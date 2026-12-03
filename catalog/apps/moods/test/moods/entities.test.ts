@@ -129,9 +129,11 @@ describe("mood entities", () => {
       lights: cooking,
     });
     expect(entity(lit.id)?.state).toMatchObject({ order: 1, active: false });
+    // A smart mood's name in each language, which the core picks for each
+    // reader.
     expect(entity(aurora.id)?.state).toMatchObject({
       placeId: "office",
-      name: "Aurora",
+      name: { en: "Aurora", de: "Aurora" },
       icon: "sparkles",
       order: 2,
       active: false,

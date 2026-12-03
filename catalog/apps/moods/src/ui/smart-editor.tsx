@@ -1,4 +1,4 @@
-import { DeviceSections, Slider } from "@meetsanctum/ui-sdk";
+import { DeviceSections, Slider, useWords } from "@meetsanctum/ui-sdk";
 import { useMemo, useState } from "react";
 
 import { keyOf, lightKey } from "../moods/light-states.js";
@@ -7,6 +7,7 @@ import {
   type SmartDefinition,
   type SmartSettings,
 } from "../moods/smart.js";
+import { moodsWords, smartName } from "../words";
 import { draftOf, draftTile, roomLights, type Mood } from "./mood-draft";
 import {
   EditorFooter,
@@ -45,9 +46,11 @@ export function SmartMoodEditor(props: {
 }) {
   const { room, definition, mood, leave } = props;
   const { devices, moods } = useMoodsApp();
+  const said = useWords(moodsWords);
+  const { language, words } = said;
   const lights = useMemo(
-    () => roomLights(devices, room.id),
-    [devices, room.id],
+    () => roomLights(language, devices, room.id),
+    [language, devices, room.id],
   );
   const online = useMemo(
     () => lights.filter((light) => light.device.availability !== "offline"),
@@ -84,7 +87,7 @@ export function SmartMoodEditor(props: {
       const state = states.get(keyOf(light));
       // Its level is the mood's, so a tile only switches.
       return {
-        ...draftTile(light, state && draftOf(state)),
+        ...draftTile(said, light, state && draftOf(state)),
         dims: false,
       };
     }),
@@ -106,7 +109,11 @@ export function SmartMoodEditor(props: {
   return (
     <>
       <EditorHeader
-        title={mood?.name ?? definition?.name ?? ""}
+        title={
+          mood?.name ??
+          (definition && smartName(words, "moods", definition.id)) ??
+          ""
+        }
         room={room.name}
 
         editing={editing}
@@ -128,10 +135,10 @@ export function SmartMoodEditor(props: {
             id="smart-brightness"
             className="text-[13px] leading-[18px] font-medium text-muted-foreground"
           >
-            Brightness
+            {words.brightness}
           </span>
           <span className="text-[13px] leading-[18px] font-medium tabular-nums">
-            {shown}%
+            {words.level(shown)}
           </span>
         </div>
         <Slider
@@ -151,7 +158,7 @@ export function SmartMoodEditor(props: {
       <div className="flex flex-col gap-3">
         <PreviewButton editing={editing} disabled={moodLights.length === 0} />
         <DeviceSections
-          sections={[{ id: "mood-lights", title: "Lights", tiles }]}
+          sections={[{ id: "mood-lights", title: words.lights, tiles }]}
           onToggle={(tile) => toggle(tile.deviceId, tile.capabilityId)}
           onDim={() => {}}
         />

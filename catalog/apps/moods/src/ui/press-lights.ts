@@ -2,11 +2,11 @@ import type { DeviceInfo, Places } from "@meetsanctum/app-sdk";
 import { compare } from "@meetsanctum/ui-sdk";
 
 import type { PressPlace } from "../presses/presses.js";
-
-const compareNames = compare("en");
+import type { MoodsWords, Said } from "../words";
 
 // The lights a press can be for, on its Which lights page: offered by
-// room, with a choice of them kept each once and in a stable order.
+// room, each by name as the screen's language orders names, with a choice
+// of them kept each once and in a stable order.
 
 export type ChosenLight = { device: string; capability: string };
 
@@ -38,37 +38,48 @@ export function chosenLights(lights: Iterable<ChosenLight>): ChosenLight[] {
     .map(([, light]) => light);
 }
 
-function detailOf(device: DeviceInfo, state: unknown, canDim: boolean) {
-  if (device.availability === "offline") return "Offline";
+function detailOf(
+  words: MoodsWords,
+  device: DeviceInfo,
+  state: unknown,
+  canDim: boolean,
+) {
+  if (device.availability === "offline") return words.offline;
   const shown = state as { on?: boolean; brightness?: number } | null;
   const now =
     shown?.on === true
       ? canDim && shown.brightness !== undefined
-        ? `On · ${shown.brightness}%`
-        : "On"
-      : "Off";
-  return canDim ? now : `${now} · Can't dim`;
+        ? words.onAt(words.level(shown.brightness))
+        : words.on
+      : words.off;
+  return canDim ? now : words.cantDim(now);
 }
 
-/** Every light Moods sees, each with how it is now. */
-export function lightOptions(devices: readonly DeviceInfo[]): LightOption[] {
-  return devices.flatMap((device) =>
-    device.capabilities.flatMap((capability) => {
-      if (capability.kind !== "light") return [];
-      const canDim = capability.features.brightness;
-      const several =
-        device.capabilities.filter((each) => each.kind === "light").length > 1;
-      return [
-        {
-          device: device.id,
-          capability: capability.id,
-          name: several ? `${device.name} ${capability.id}` : device.name,
-          detail: detailOf(device, capability.state, canDim),
-          canDim,
-        },
-      ];
-    }),
+// Every light Moods sees, by its device and capability.
+const lightsIn = (devices: readonly DeviceInfo[]) =>
+  devices.flatMap((device) =>
+    device.capabilities
+      .filter((capability) => capability.kind === "light")
+      .map((capability) => ({ device, capability })),
   );
+
+/** Every light Moods sees, each with how it is now. */
+export function lightOptions(
+  words: MoodsWords,
+  devices: readonly DeviceInfo[],
+): LightOption[] {
+  return lightsIn(devices).map(({ device, capability }) => {
+    const canDim = capability.features.brightness;
+    const several =
+      device.capabilities.filter((each) => each.kind === "light").length > 1;
+    return {
+      device: device.id,
+      capability: capability.id,
+      name: several ? `${device.name} ${capability.id}` : device.name,
+      detail: detailOf(words, device, capability.state, canDim),
+      canDim,
+    };
+  });
 }
 
 /**
@@ -76,15 +87,17 @@ export function lightOptions(devices: readonly DeviceInfo[]): LightOption[] {
  * home's other rooms in order, then those in no room.
  */
 export function lightGroups(
+  { language, words }: Said,
   devices: readonly DeviceInfo[],
   places: Places | undefined,
   firstRoomId: string | null,
 ): LightGroup[] {
+  const compareNames = compare(language);
   const roomOf = new Map(devices.map((device) => [device.id, device.roomId]));
   const rooms = [...(places?.rooms ?? [])].sort(
     (a, b) => Number(b.id === firstRoomId) - Number(a.id === firstRoomId),
   );
-  const options = lightOptions(devices).sort((a, b) =>
+  const options = lightOptions(words, devices).sort((a, b) =>
     compareNames(a.name, b.name),
   );
   const groups = rooms.map((room) => ({
@@ -95,7 +108,7 @@ export function lightGroups(
   const known = new Set(rooms.map((room) => room.id));
   groups.push({
     id: "none",
-    name: "No room",
+    name: words.noRoom,
     lights: options.filter((light) => {
       const room = roomOf.get(light.device);
       return room === null || room === undefined || !known.has(room);
@@ -125,11 +138,14 @@ export function lightsOf(
                 []),
         );
   return chosenLights(
-    lightOptions(
+    lightsIn(
       devices.filter(
         (device) =>
           !rooms || (device.roomId !== null && rooms.has(device.roomId)),
       ),
-    ),
+    ).map(({ device, capability }) => ({
+      device: device.id,
+      capability: capability.id,
+    })),
   );
 }

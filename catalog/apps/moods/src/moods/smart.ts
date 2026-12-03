@@ -7,14 +7,14 @@ import type { Mood } from "./store.js";
 // brightness and the lights it leaves off. It works out each light's state
 // from the room's lights as they are, so a light added to the room joins
 // in. Moods' actions and its pages share it, so it imports nothing at run
-// time.
+// time; its groups' and moods' names, in each language, are in the words
+// modules, by id (words.ts).
 
 export type SmartColour = { hue: number; saturation: number };
 
 export type SmartDefinition = {
   /** Permanent: an assignment names it. */
   id: string;
-  name: string;
   icon: MoodIcon;
   /** The brightness it starts at, 1 to 100. */
   brightness: number;
@@ -24,19 +24,16 @@ export type SmartDefinition = {
 
 export type SmartGroup = {
   id: string;
-  name: string;
   moods: readonly SmartDefinition[];
 };
 
-/** The catalog, its names in sentence case. */
+/** The catalog, in the order the pages show it. */
 export const smartCatalog: readonly SmartGroup[] = [
   {
     id: "color",
-    name: "Colour",
     moods: [
       {
         id: "aurora",
-        name: "Aurora",
         icon: "sparkles",
         brightness: 70,
         colours: [
@@ -48,7 +45,6 @@ export const smartCatalog: readonly SmartGroup[] = [
       },
       {
         id: "crimson-pulse",
-        name: "Crimson pulse",
         icon: "flame",
         brightness: 65,
         colours: [
@@ -59,7 +55,6 @@ export const smartCatalog: readonly SmartGroup[] = [
       },
       {
         id: "chromaluminescentdreamscape",
-        name: "Chroma",
         icon: "palette",
         brightness: 65,
         colours: [
@@ -71,7 +66,6 @@ export const smartCatalog: readonly SmartGroup[] = [
       },
       {
         id: "quiet-harbor",
-        name: "Quiet harbour",
         icon: "waves",
         brightness: 53,
         colours: [
@@ -82,7 +76,6 @@ export const smartCatalog: readonly SmartGroup[] = [
       },
       {
         id: "circuit-bloom",
-        name: "Circuit bloom",
         icon: "zap",
         brightness: 74,
         colours: [
@@ -95,11 +88,9 @@ export const smartCatalog: readonly SmartGroup[] = [
   },
   {
     id: "calm",
-    name: "Calm",
     moods: [
       {
         id: "late-night-library-warm-corners",
-        name: "Library",
         icon: "book-open",
         brightness: 50,
         colours: [
@@ -112,11 +103,9 @@ export const smartCatalog: readonly SmartGroup[] = [
   },
   {
     id: "energy",
-    name: "Energy",
     moods: [
       {
         id: "morningsunshinethatneverquiteends",
-        name: "Sunrise",
         icon: "sunrise",
         brightness: 76,
         colours: [

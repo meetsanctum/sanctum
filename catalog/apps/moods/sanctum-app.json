@@ -1,10 +1,16 @@
 {
   "id": "sanctum.moods",
-  "name": "Moods",
-  "version": "0.14.0",
-  "core": "^2.0.0",
+  "name": {
+    "en": "Moods",
+    "de": "Stimmungen"
+  },
+  "version": "0.15.0",
+  "core": "^2.4.0",
   "protocol": 37,
-  "summary": "Moods for each room, and what remotes and motion do with its lights.",
+  "summary": {
+    "en": "Moods for each room, and what remotes and motion do with its lights.",
+    "de": "Stimmungen pro Raum und was Fernbedienungen und Bewegung mit seinem Licht tun."
+  },
   "runtime": {
     "memory": 128,
     "data": 256
@@ -14,44 +20,74 @@
   "permissions": [
     {
       "id": "places.read",
-      "reason": "To keep moods for each room.",
+      "reason": {
+        "en": "To keep moods for each room.",
+        "de": "Um Stimmungen für jeden Raum zu sichern."
+      },
       "needed": true,
       "asked": null,
       "startsOn": false
     },
     {
       "id": "devices.control:light",
-      "reason": "To set your lights when a mood runs.",
+      "reason": {
+        "en": "To set your lights when a mood runs.",
+        "de": "Um deine Lichter einzustellen, wenn eine Stimmung startet."
+      },
       "needed": true,
       "asked": null,
       "startsOn": false
     },
     {
       "id": "devices.read:button",
-      "reason": "So a press of a remote can run the mood you chose.",
+      "reason": {
+        "en": "So a press of a remote can run the mood you chose.",
+        "de": "Damit ein Druck auf eine Fernbedienung die gewählte Stimmung starten kann."
+      },
       "needed": false,
-      "asked": "when you choose what a remote's press does",
+      "asked": {
+        "en": "when you choose what a remote's press does",
+        "de": "wenn du wählst, was ein Druck auf eine Fernbedienung tut"
+      },
       "startsOn": true
     },
     {
       "id": "devices.read:motion",
-      "reason": "To turn a room's lights on when someone comes in.",
+      "reason": {
+        "en": "To turn a room's lights on when someone comes in.",
+        "de": "Um die Lichter eines Raums einzuschalten, wenn jemand hereinkommt."
+      },
       "needed": false,
-      "asked": "when you turn on lights for motion",
+      "asked": {
+        "en": "when you turn on lights for motion",
+        "de": "wenn du Lichter bei Bewegung einschaltest"
+      },
       "startsOn": false
     },
     {
       "id": "devices.read:sensor",
-      "reason": "To leave a room's lights off while it is bright enough.",
+      "reason": {
+        "en": "To leave a room's lights off while it is bright enough.",
+        "de": "Um die Lichter eines Raums aus zu lassen, solange es hell genug ist."
+      },
       "needed": false,
-      "asked": "when you choose a light level for motion",
+      "asked": {
+        "en": "when you choose a light level for motion",
+        "de": "wenn du eine Helligkeit für Bewegung wählst"
+      },
       "startsOn": false
     },
     {
       "id": "workflows.manage",
-      "reason": "So presses and motion run what you chose for them.",
+      "reason": {
+        "en": "So presses and motion run what you chose for them.",
+        "de": "Damit Tastendrücke und Bewegung tun, was du für sie gewählt hast."
+      },
       "needed": false,
-      "asked": "with presses and motion",
+      "asked": {
+        "en": "with presses and motion",
+        "de": "mit Tastendrücken und Bewegung"
+      },
       "startsOn": true
     }
   ],
@@ -69,7 +105,10 @@
   "actions": [
     {
       "id": "moods.moods",
-      "title": "Moods",
+      "title": {
+        "en": "Moods",
+        "de": "Stimmungen"
+      },
       "tier": "read",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -266,7 +305,10 @@
     },
     {
       "id": "moods.createMood",
-      "title": "Create a mood",
+      "title": {
+        "en": "Create a mood",
+        "de": "Eine Stimmung erstellen"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -587,7 +629,10 @@
     },
     {
       "id": "moods.updateMood",
-      "title": "Change a mood",
+      "title": {
+        "en": "Change a mood",
+        "de": "Eine Stimmung ändern"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -898,7 +943,10 @@
     },
     {
       "id": "moods.deleteMood",
-      "title": "Delete a mood",
+      "title": {
+        "en": "Delete a mood",
+        "de": "Eine Stimmung löschen"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -930,7 +978,10 @@
     },
     {
       "id": "moods.orderMoods",
-      "title": "Order a room's moods",
+      "title": {
+        "en": "Order a room's moods",
+        "de": "Die Stimmungen eines Raums ordnen"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -973,7 +1024,10 @@
     },
     {
       "id": "moods.runMood",
-      "title": "Run a mood",
+      "title": {
+        "en": "Run a mood",
+        "de": "Eine Stimmung starten"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1039,7 +1093,10 @@
     },
     {
       "id": "moods.previewMood",
-      "title": "Preview a mood",
+      "title": {
+        "en": "Preview a mood",
+        "de": "Eine Stimmung als Vorschau zeigen"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1190,7 +1247,10 @@
     },
     {
       "id": "moods.smartMoods",
-      "title": "Smart moods",
+      "title": {
+        "en": "Smart moods",
+        "de": "Smarte Stimmungen"
+      },
       "tier": "read",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1271,7 +1331,10 @@
     },
     {
       "id": "moods.assignSmartMood",
-      "title": "Add a smart mood",
+      "title": {
+        "en": "Add a smart mood",
+        "de": "Eine smarte Stimmung hinzufügen"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1501,7 +1564,10 @@
     },
     {
       "id": "moods.updateSmartMood",
-      "title": "Change a smart mood",
+      "title": {
+        "en": "Change a smart mood",
+        "de": "Eine smarte Stimmung ändern"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1725,7 +1791,10 @@
     },
     {
       "id": "moods.presses",
-      "title": "What a remote's presses do",
+      "title": {
+        "en": "What a remote's presses do",
+        "de": "Was die Tastendrücke einer Fernbedienung tun"
+      },
       "tier": "read",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2168,7 +2237,10 @@
     },
     {
       "id": "moods.choosePress",
-      "title": "Choose what a press does",
+      "title": {
+        "en": "Choose what a press does",
+        "de": "Wählen, was ein Druck tut"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2793,7 +2865,10 @@
     },
     {
       "id": "moods.schedules",
-      "title": "Schedules",
+      "title": {
+        "en": "Schedules",
+        "de": "Zeitpläne"
+      },
       "tier": "read",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2911,7 +2986,10 @@
     },
     {
       "id": "moods.scheduleMood",
-      "title": "Schedule a mood",
+      "title": {
+        "en": "Schedule a mood",
+        "de": "Eine Stimmung planen"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3052,7 +3130,10 @@
     },
     {
       "id": "moods.unscheduleMood",
-      "title": "Take a mood off the schedule",
+      "title": {
+        "en": "Take a mood off the schedule",
+        "de": "Eine Stimmung aus dem Zeitplan nehmen"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3170,7 +3251,10 @@
     },
     {
       "id": "moods.setTurnOn",
-      "title": "Choose how a room's lights turn on",
+      "title": {
+        "en": "Choose how a room's lights turn on",
+        "de": "Wählen, wie die Lichter eines Raums angehen"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3296,7 +3380,10 @@
     },
     {
       "id": "moods.applySchedule",
-      "title": "Run a room's schedule",
+      "title": {
+        "en": "Run a room's schedule",
+        "de": "Den Zeitplan eines Raums ausführen"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3365,7 +3452,10 @@
     },
     {
       "id": "moods.motion",
-      "title": "What motion does to rooms' lights",
+      "title": {
+        "en": "What motion does to rooms' lights",
+        "de": "Was Bewegung mit den Lichtern der Räume tut"
+      },
       "tier": "read",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3421,7 +3511,10 @@
     },
     {
       "id": "moods.setMotion",
-      "title": "Choose what motion does to a room's lights",
+      "title": {
+        "en": "Choose what motion does to a room's lights",
+        "de": "Wählen, was Bewegung mit den Lichtern eines Raums tut"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3568,7 +3661,26 @@
               ]
             },
             "name": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "en": {
+                      "type": "string"
+                    },
+                    "de": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "en"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
             },
             "order": {
               "type": "integer",
@@ -3726,7 +3838,10 @@
     "roomSections": [
       {
         "id": "moods.room",
-        "title": "Moods",
+        "title": {
+          "en": "Moods",
+          "de": "Stimmungen"
+        },
         "entityType": "mood",
         "kind": "tiles",
         "order": 200,
@@ -3736,17 +3851,26 @@
         "preview": [
           {
             "icon": "sparkles",
-            "name": "Aurora",
+            "name": {
+              "en": "Aurora",
+              "de": "Aurora"
+            },
             "active": true
           },
           {
             "icon": "book-open",
-            "name": "Reading",
+            "name": {
+              "en": "Reading",
+              "de": "Lesen"
+            },
             "active": false
           },
           {
             "icon": "moon",
-            "name": "Night",
+            "name": {
+              "en": "Night",
+              "de": "Nacht"
+            },
             "active": false
           }
         ]
@@ -3755,7 +3879,10 @@
     "devicePages": [
       {
         "id": "moods.presses",
-        "title": "Presses",
+        "title": {
+          "en": "Presses",
+          "de": "Tastendrücke"
+        },
         "kinds": [
           "button"
         ]
@@ -3767,9 +3894,15 @@
       {
         "id": "moods.runMood",
         "words": {
-          "sentence": "Run {id}",
+          "sentence": {
+            "en": "Run {id}",
+            "de": "{id} starten"
+          },
           "preview": {
-            "id": "Aurora"
+            "id": {
+              "en": "Aurora",
+              "de": "Aurora"
+            }
           }
         },
         "needs": []

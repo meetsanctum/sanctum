@@ -311,6 +311,25 @@ describe("the workflows motion runs", () => {
     );
   });
 
+  it("are named in the home's language, again when it changes", async () => {
+    const { start, call, state, hand, workflow } = home();
+    await start();
+    await call(setMotion, { roomId: "office", turnOn: true, turnOffAfter: 15 });
+    const before = { kind: "home" as const, ...state.places.home };
+    state.places.home.language = "de";
+    await hand({
+      name: "place.changed",
+      place: { kind: "home", ...state.places.home },
+      before,
+    });
+    expect(workflow("motion-on:office")?.name).toBe(
+      "Office Licht an bei Bewegung",
+    );
+    expect(workflow("motion-off:office")?.name).toBe(
+      "Office Licht aus ohne Bewegung",
+    );
+  });
+
   it("keep a long room name within the core's limit", async () => {
     const { start, call, state, workflow } = home();
     state.places.rooms[0]!.name = "A".repeat(120);

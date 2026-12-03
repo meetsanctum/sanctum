@@ -73,7 +73,7 @@ export const roomSectionTile = z.object({
   icon: z.enum(tileIcons),
   /**
    * In each language the app has it in, such as Natural Light's; the core
-   * gives each client and page its own. A mood's name is the household's,
+   * gives each client and page its own. A mood the household named has its
    * one string.
    */
   name: localizedSchema(z.string()),

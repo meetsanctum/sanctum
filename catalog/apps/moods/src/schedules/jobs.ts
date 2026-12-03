@@ -11,6 +11,7 @@ import {
 import { lightsOf } from "../moods/smart.js";
 import { readMood } from "../moods/store.js";
 import { lightsInRoom } from "../targets.js";
+import { inEachLanguage } from "../words.js";
 import { readSchedule } from "./store.js";
 import { publishTurnOn } from "./turn-on.js";
 import { day, formatMinute } from "./times.js";
@@ -33,7 +34,7 @@ const on = (state: { on: boolean } | null) => state?.on === true;
 
 export const applySchedule = defineAction({
   id: "moods.applySchedule",
-  title: "Run a room's schedule",
+  title: inEachLanguage((words) => words.actions.applySchedule),
   tier: "write",
   input: z.object({
     roomId: z.string().min(1),

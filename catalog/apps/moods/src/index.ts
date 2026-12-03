@@ -33,6 +33,7 @@ import {
 } from "./schedules/store.js";
 import { publishTurnOn } from "./schedules/turn-on.js";
 import { lightsInRoom } from "./targets.js";
+import { inEachLanguage } from "./words.js";
 
 // Moods: the moods that set a room's lights, in its own database. The
 // devices, places and the pages that show them are the core's and the
@@ -51,7 +52,8 @@ import { lightsInRoom } from "./targets.js";
 // lights switch, from the snapshot it takes as the room goes dark
 // (schedules/). A room may turn its lights on with motion and off with no
 // motion, which Moods keeps as a workflow each from the core's motion pieces
-// (motion/). Its UI is in ./ui, which opens in frames the core serves.
+// (motion/). Its UI is in ./ui, which opens in frames the core serves. Its
+// words, in English and German, are in its words modules (words.ts).
 
 // What its start keeps of the home, which a resume catches up.
 let running:
@@ -60,11 +62,12 @@ let running:
 
 export default defineApp({
   id: "sanctum.moods",
-  name: "Moods",
-  version: "0.14.0",
-  core: "^2.0.0",
-  summary:
-    "Moods for each room, and what remotes and motion do with its lights.",
+  name: inEachLanguage((words) => words.name),
+  // 0.15.0: in German too, its smart moods' names in its room tiles and
+  // moods included, which a core of 2.4 takes.
+  version: "0.15.0",
+  core: "^2.4.0",
+  summary: inEachLanguage((words) => words.summary),
   icon: { glyph: "swatch-book", color: "ember" },
   // The app overview opens main, every room, which opens room, the room's
   // moods, schedule and turning on, which opens the mood editor and the
@@ -77,35 +80,35 @@ export default defineApp({
   permissions: [
     {
       id: "places.read",
-      reason: "To keep moods for each room.",
+      reason: inEachLanguage((words) => words.reasons.places),
       needed: true,
     },
     {
       id: "devices.control:light",
-      reason: "To set your lights when a mood runs.",
+      reason: inEachLanguage((words) => words.reasons.lights),
       needed: true,
     },
     {
       id: "devices.read:button",
-      reason: "So a press of a remote can run the mood you chose.",
+      reason: inEachLanguage((words) => words.reasons.presses),
       startsOn: true,
-      asked: "when you choose what a remote's press does",
+      asked: inEachLanguage((words) => words.reasons.pressesAsked),
     },
     {
       id: "devices.read:motion",
-      reason: "To turn a room's lights on when someone comes in.",
-      asked: "when you turn on lights for motion",
+      reason: inEachLanguage((words) => words.reasons.motion),
+      asked: inEachLanguage((words) => words.reasons.motionAsked),
     },
     {
       id: "devices.read:sensor",
-      reason: "To leave a room's lights off while it is bright enough.",
-      asked: "when you choose a light level for motion",
+      reason: inEachLanguage((words) => words.reasons.lightLevel),
+      asked: inEachLanguage((words) => words.reasons.lightLevelAsked),
     },
     {
       id: "workflows.manage",
-      reason: "So presses and motion run what you chose for them.",
+      reason: inEachLanguage((words) => words.reasons.workflows),
       startsOn: true,
-      asked: "with presses and motion",
+      asked: inEachLanguage((words) => words.reasons.workflowsAsked),
     },
   ],
   migrations: "migrations",
@@ -122,7 +125,7 @@ export default defineApp({
     roomSections: [
       defineRoomSection({
         id: "moods.room",
-        title: "Moods",
+        title: inEachLanguage((words) => words.name),
         entityType: moodType.id,
         kind: "tiles",
         // The room's moods, named, in its row after its buttons; Moods'
@@ -130,9 +133,21 @@ export default defineApp({
         order: 200,
         press: runMood,
         preview: [
-          { icon: "sparkles", name: "Aurora", active: true },
-          { icon: "book-open", name: "Reading", active: false },
-          { icon: "moon", name: "Night", active: false },
+          {
+            icon: "sparkles",
+            name: inEachLanguage((words) => words.samples.aurora),
+            active: true,
+          },
+          {
+            icon: "book-open",
+            name: inEachLanguage((words) => words.samples.reading),
+            active: false,
+          },
+          {
+            icon: "moon",
+            name: inEachLanguage((words) => words.samples.night),
+            active: false,
+          },
         ],
       }),
     ],
@@ -141,7 +156,7 @@ export default defineApp({
     devicePages: [
       defineDevicePage({
         id: "moods.presses",
-        title: "Presses",
+        title: inEachLanguage((words) => words.presses),
         kinds: ["button"],
       }),
     ],
@@ -168,8 +183,9 @@ export default defineApp({
       }
       await syncPresses(ctx);
     });
-    // The home's day may now run in another time zone, and a room renamed
-    // names the workflows motion runs in it.
+    // The home's day may now run in another time zone, the workflows it
+    // keeps are named in the home's language, and a room renamed names the
+    // workflows motion runs in it.
     await ctx.events.on("place.changed", async ({ place, before }) => {
       if (
         place.kind === "home" &&
@@ -178,6 +194,14 @@ export default defineApp({
       ) {
         await syncJobs(ctx, { fresh: true });
         await publishTurnOn(ctx);
+      }
+      if (
+        place.kind === "home" &&
+        before.kind === "home" &&
+        place.language !== before.language
+      ) {
+        await syncPresses(ctx);
+        await syncMotion(ctx);
       }
       if (place.kind === "room" && place.name !== before.name) {
         await syncMotion(ctx, place.id);

@@ -9,6 +9,7 @@ import { lightsOf } from "../../src/ui/press-lights";
 import { placeLabel } from "../../src/ui/press-words";
 import { WhichLightsPage } from "../../src/ui/which-lights";
 import { device, lightCapability } from "../moods/home";
+import { english } from "./support";
 
 // A press for a floor's lights: the remote's floor among Which lights'
 // places, its lights, and a choice that goes with the floor.
@@ -162,9 +163,9 @@ describe("a press for a floor", () => {
       { device: "counter", capability: "light" },
       { device: "desk", capability: "light" },
     ]);
-    expect(placeLabel({ kind: "floor", id: "ground" }, places, devices)).toBe(
-      "Ground floor",
-    );
+    expect(
+      placeLabel(english, { kind: "floor", id: "ground" }, places, devices),
+    ).toBe("Ground floor");
   });
 
   it("goes back to the remote's default once the floor is removed", () => {

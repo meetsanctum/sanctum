@@ -4,13 +4,15 @@ import {
   Problem,
   icons,
   tileIconOf,
+  useWords,
   type LucideIcon,
 } from "@meetsanctum/ui-sdk";
 import type { ReactNode } from "react";
 
 import type { PressChoice, PressPlace } from "../presses/presses.js";
+import { moodsWords } from "../words";
 import type { Mood } from "./mood-draft";
-import { placeLabel, pressVerbs, verbsFor, verbsNote } from "./press-words";
+import { placeLabel, verbsFor, verbsNote } from "./press-words";
 import type { PressProblem } from "./presses";
 
 // A press's own page in a remote's detail: what it does, from lists with one
@@ -121,6 +123,8 @@ export function ChoicePage(props: {
   onWhichLights: () => void;
 }) {
   const { device, places, choice } = props;
+  const said = useWords(moodsWords);
+  const { words } = said;
   const room = places?.rooms.find((each) => each.id === device.roomId);
   // The remote's room's moods first, then the other rooms'.
   const rooms = [...(places?.rooms ?? [])].sort(
@@ -143,28 +147,28 @@ export function ChoicePage(props: {
   return (
     <section aria-labelledby="press-heading" className="flex flex-col gap-5">
       <PageHeader
-        back="Presses"
+        back={words.presses}
         title={props.title}
         id="press-heading"
         onBack={props.onBack}
       />
       <div role="radiogroup" aria-labelledby="press-heading">
-        {option("nothing", "Nothing", { kind: "nothing" })}
+        {option("nothing", words.nothing, { kind: "nothing" })}
       </div>
       <section
         aria-labelledby="lights-heading"
         className="flex flex-col gap-1.5"
       >
-        <Heading id="lights-heading">Lights</Heading>
+        <Heading id="lights-heading">{words.lights}</Heading>
         <Button
           variant="option"
           size="option"
           type="button"
           onClick={props.onWhichLights}
         >
-          <span className="shrink-0">Which lights</span>
+          <span className="shrink-0">{words.whichLights}</span>
           <span className="ms-auto min-w-0 truncate text-(--silver)">
-            {placeLabel(props.place, places, props.devices)}
+            {placeLabel(said, props.place, places, props.devices)}
           </span>
           <icons.ChevronRight
             aria-hidden="true"
@@ -177,7 +181,7 @@ export function ChoicePage(props: {
           className="mt-1.5 flex flex-col gap-1"
         >
           {verbsFor(props.hold).map((to) =>
-            option(to, pressVerbs[to], {
+            option(to, words.verbs[to], {
               kind: "lights",
               place: props.place,
               to,
@@ -185,7 +189,7 @@ export function ChoicePage(props: {
           )}
         </div>
         <div className="mt-1">
-          <Note>{verbsNote(props.hold)}</Note>
+          <Note>{verbsNote(words, props.hold)}</Note>
         </div>
       </section>
       {moodGroups.length > 0 && (
@@ -193,12 +197,12 @@ export function ChoicePage(props: {
           aria-labelledby="moods-heading"
           className="flex flex-col gap-3"
         >
-          <Heading id="moods-heading">Moods</Heading>
+          <Heading id="moods-heading">{words.moods}</Heading>
           {moodGroups.map(({ room: where, moods }) => (
             <div
               key={where.id}
               role="radiogroup"
-              aria-label={`${where.name}'s moods`}
+              aria-label={words.moodsOf(where.name)}
               className="flex flex-col gap-1.5"
             >
               <p className="m-0 px-1 text-[13px] leading-[18px] text-(--pewter)">

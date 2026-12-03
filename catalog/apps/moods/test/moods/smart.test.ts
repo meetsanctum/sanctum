@@ -10,13 +10,13 @@ import {
   type SmartDefinition,
 } from "../../src/moods/smart.js";
 import type { Mood } from "../../src/moods/store.js";
+import { moodsWords, smartName } from "../../src/words.js";
 import { light } from "./home.js";
 
 const colour = { color: true };
 
 const testSmart: SmartDefinition = {
   id: "test-smart",
-  name: "Test smart",
   icon: "sparkles",
   brightness: 30,
   colours: [
@@ -185,6 +185,26 @@ describe("smart moods", () => {
       "circuit-bloom",
       "late-night-library-warm-corners",
       "morningsunshinethatneverquiteends",
+    ]);
+  });
+
+  it("names each group and mood in every language", () => {
+    const named = (kind: "moods" | "groups", ids: string[]) =>
+      Object.values(moodsWords).map((words) =>
+        ids.map((id) => smartName(words, kind, id)),
+      );
+    const ids = smartDefinitions.map((definition) => definition.id);
+    const groups = smartCatalog.map((group) => group.id);
+    expect(named("groups", groups)).toEqual([
+      ["Colour", "Calm", "Energy"],
+      ["Farbe", "Ruhe", "Energie"],
+    ]);
+    for (const names of named("moods", ids)) {
+      expect(names).not.toContain(undefined);
+    }
+    expect(named("moods", ["quiet-harbor"])).toEqual([
+      ["Quiet harbour"],
+      ["Ruhiger Hafen"],
     ]);
   });
 });

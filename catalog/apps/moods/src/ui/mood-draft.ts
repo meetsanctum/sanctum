@@ -1,5 +1,5 @@
-import type { ActionOutput, DeviceInfo } from "@meetsanctum/app-sdk";
-import { compare, lightColour, type Tile } from "@meetsanctum/ui-sdk";
+import type { ActionOutput, DeviceInfo, Language } from "@meetsanctum/app-sdk";
+import { compare, lightColour, number, type Tile } from "@meetsanctum/ui-sdk";
 
 import type { listMoods } from "../moods/actions.js";
 import type { MoodIcon } from "../moods/icons.js";
@@ -13,8 +13,7 @@ import {
   type PreviewLightState,
 } from "../moods/light-states.js";
 import type { Light } from "../targets.js";
-
-const compareNames = compare("en");
+import type { Said } from "../words";
 
 // The mood editor's draft: each of the room's lights on or off, with the
 // level and colour it has when on, kept while it is off so it comes back
@@ -30,11 +29,16 @@ export type Draft = ReadonlyMap<string, DraftLight>;
 
 const editable = (light: Light) => light.device.availability !== "offline";
 
-/** A room's lights as the editor shows them, those offline included, which it cannot set. */
+/**
+ * A room's lights as the editor shows them, those offline included, which it
+ * cannot set, by name as the language orders names.
+ */
 export function roomLights(
+  language: Language,
   devices: readonly DeviceInfo[],
   roomId: string,
 ): Light[] {
+  const compareNames = compare(language);
   return devices
     .filter((device) => device.roomId === roomId)
     .flatMap((device) =>
@@ -212,20 +216,25 @@ export function changes(
  * What a tile says of a draft light: its level, and its colour or colour
  * temperature.
  */
-export function draftStatus(state: MoodLightState) {
-  if (!state.on) return "Off";
+export function draftStatus({ language, words }: Said, state: MoodLightState) {
+  if (!state.on) return words.off;
   const parts = [
-    state.brightness === undefined ? "On" : `${state.brightness}%`,
+    state.brightness === undefined ? words.on : words.level(state.brightness),
   ];
-  if (state.hue !== undefined) parts.push("Colour");
+  if (state.hue !== undefined) parts.push(words.colour);
   else if (state.colorTemperature !== undefined) {
-    parts.push(`${Math.round(1_000_000 / state.colorTemperature)} K`);
+    const kelvin = Math.round(1_000_000 / state.colorTemperature);
+    parts.push(`${number(language, kelvin, { useGrouping: false })} K`);
   }
   return parts.join(" · ");
 }
 
 /** A room's light in the editor, as a tile showing what the draft sets it to. */
-export function draftTile(light: Light, drafted: DraftLight | undefined): Tile {
+export function draftTile(
+  said: Said,
+  light: Light,
+  drafted: DraftLight | undefined,
+): Tile {
   const { device, capability } = light;
   const several =
     device.capabilities.filter(
@@ -242,7 +251,7 @@ export function draftTile(light: Light, drafted: DraftLight | undefined): Tile {
   if (!drafted || !editable(light)) {
     return {
       ...base,
-      status: "Offline",
+      status: said.words.offline,
       on: false,
       look: "off",
       dims: false,
@@ -253,7 +262,7 @@ export function draftTile(light: Light, drafted: DraftLight | undefined): Tile {
   const state = moodState(drafted);
   return {
     ...base,
-    status: draftStatus(state),
+    status: draftStatus(said, state),
     on: drafted.on,
     look: drafted.on ? "lit" : "off",
     colour: lightColour({

@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { MoodIcon } from "./icons.js";
 import type { MoodLight } from "./light-states.js";
 import { moodLights, moods } from "./schema.js";
+import { moodsWords, smartName } from "../words.js";
 import { smartDefinition, type SmartSettings } from "./smart.js";
 
 // Moods in the app's own database. A mood belongs to one room and sits in
@@ -31,13 +32,17 @@ type MoodRow = typeof moods.$inferSelect;
 type LightRow = typeof moodLights.$inferSelect;
 
 function expand(row: MoodRow, lights: readonly LightRow[]): Mood {
-  // A smart mood takes its name and icon from the catalog as it is now.
+  // A smart mood takes its name and icon from the catalog as it is now,
+  // its name in English here; its entity and its pages name it in each
+  // language.
   const definition =
     row.definitionId === null ? undefined : smartDefinition(row.definitionId);
   return {
     id: row.id,
     roomId: row.roomId,
-    name: definition?.name ?? row.name,
+    name:
+      (definition && smartName(moodsWords.en, "moods", definition.id)) ??
+      row.name,
     icon: definition?.icon ?? (row.icon as MoodIcon),
     smart:
       row.definitionId === null

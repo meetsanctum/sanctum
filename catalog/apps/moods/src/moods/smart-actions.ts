@@ -4,6 +4,7 @@ import { z } from "zod";
 import { assertRoom, lightRef, mood, roomId } from "./actions.js";
 import { refreshRoom } from "../refresh.js";
 import { lightKey } from "./light-states.js";
+import { inEachLanguage, moodsWords, smartName } from "../words.js";
 import { smartCatalog, smartDefinition } from "./smart.js";
 import { changeSmartMood, insertMood } from "./store.js";
 
@@ -11,7 +12,11 @@ import { changeSmartMood, insertMood } from "./store.js";
 // per room, with a brightness and the lights it leaves off. They run,
 // list, order and delete with the custom moods (actions.ts), and their
 // editor previews them through moods.previewMood. Who may do what is as
-// for those: they are the household's.
+// for those: they are the household's. The catalog they list names its
+// groups and moods in English, as a smart mood is saved.
+
+const english = (kind: "moods" | "groups", id: string) =>
+  smartName(moodsWords.en, kind, id) ?? id;
 
 const brightness = z.number().int().min(1).max(100);
 const off = z
@@ -31,7 +36,7 @@ const colour = z.object({
 
 export const listSmartMoods = defineAction({
   id: "moods.smartMoods",
-  title: "Smart moods",
+  title: inEachLanguage((words) => words.actions.smartMoods),
   tier: "read",
   input: z.object({}),
   output: z.array(
@@ -52,8 +57,10 @@ export const listSmartMoods = defineAction({
   run: async () =>
     smartCatalog.map((group) => ({
       ...group,
+      name: english("groups", group.id),
       moods: group.moods.map((each) => ({
         ...each,
+        name: english("moods", each.id),
         colours: [...each.colours],
       })),
     })),
@@ -61,7 +68,7 @@ export const listSmartMoods = defineAction({
 
 export const assignSmartMood = defineAction({
   id: "moods.assignSmartMood",
-  title: "Add a smart mood",
+  title: inEachLanguage((words) => words.actions.assignSmartMood),
   tier: "write",
   input: z.object({
     roomId,
@@ -77,7 +84,7 @@ export const assignSmartMood = defineAction({
     await assertRoom(ctx, input.roomId);
     const assigned = await insertMood(ctx.storage.db, {
       roomId: input.roomId,
-      name: definition.name,
+      name: english("moods", definition.id),
       icon: definition.icon,
       lights: [],
       smart: {
@@ -93,7 +100,7 @@ export const assignSmartMood = defineAction({
 
 export const updateSmartMood = defineAction({
   id: "moods.updateSmartMood",
-  title: "Change a smart mood",
+  title: inEachLanguage((words) => words.actions.updateSmartMood),
   tier: "write",
   input: z
     .object({

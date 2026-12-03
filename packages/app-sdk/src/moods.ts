@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { defineEntityType } from "./entities.js";
+import { localizedSchema } from "./localized.js";
 import { tileIcons } from "./room-sections.js";
 
 // A mood: a look a room's devices take together, such as its lights, which an
@@ -14,7 +15,12 @@ export const moodSchema = z.object({
   /** The mood's room. */
   placeId: z.string(),
   icon: z.enum(tileIcons),
-  name: z.string(),
+  /**
+   * One string for a mood the household named; in each language the app
+   * has it in for one from the app's own catalog, such as Moods' smart
+   * moods, which the core picks for each reader as a room section's tile.
+   */
+  name: localizedSchema(z.string()),
   /** Its place among the room's moods, from 0. */
   order: z.number().int().min(0),
   /** Whether the room shows it now. */

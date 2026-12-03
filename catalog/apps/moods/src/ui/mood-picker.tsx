@@ -3,17 +3,20 @@ import {
   SectionHeading,
   SectionTile,
   tileIconOf,
+  useWords,
 } from "@meetsanctum/ui-sdk";
 import type { ReactNode } from "react";
 
 import { smartCatalog, type SmartColour } from "../moods/smart.js";
+import { moodsWords, smartName } from "../words";
 import { EditorHeader } from "./mood-editing";
 import { useMoodsApp } from "./state";
 
 // A new mood's first step: a mood from the room's lights as they are, or a
 // smart mood from Moods' catalog, each group in a section. A smart mood
 // the room has already is there, but cannot be added again. Cancel, at its
-// end, leaves without a new mood.
+// end, leaves without a new mood. The catalog keeps its order in every
+// language.
 
 // A definition's colours, in the order the lights take them.
 function Swatches(props: { colours: readonly SmartColour[] }) {
@@ -53,6 +56,7 @@ export function MoodPicker(props: {
   onCancel: () => void;
 }) {
   const { moods } = useMoodsApp();
+  const { words } = useWords(moodsWords);
   const { room, onChoose } = props;
   const added = new Set(
     (moods.moods ?? [])
@@ -62,28 +66,32 @@ export function MoodPicker(props: {
   return (
     <>
       <EditorHeader
-        title="New mood"
+        title={words.newMood}
         room={room.name}
         onCancel={props.onCancel}
       />
-      <Section id="own" title="Your own">
+      <Section id="own" title={words.yourOwn}>
         <SectionTile
           icon={icons.Lightbulb}
-          name="From the lights"
-          status="As they are now"
+          name={words.fromTheLights}
+          status={words.asTheyAreNow}
           onClick={() => onChoose("custom")}
         />
       </Section>
       {smartCatalog.map((group) => (
-        <Section key={group.id} id={group.id} title={group.name}>
+        <Section
+          key={group.id}
+          id={group.id}
+          title={smartName(words, "groups", group.id) ?? ""}
+        >
           {group.moods.map((definition) => (
             <SectionTile
               key={definition.id}
               icon={tileIconOf[definition.icon]}
-              name={definition.name}
+              name={smartName(words, "moods", definition.id) ?? ""}
               status={
                 added.has(definition.id) ? (
-                  "Added"
+                  words.added
                 ) : (
                   <Swatches colours={definition.colours} />
                 )

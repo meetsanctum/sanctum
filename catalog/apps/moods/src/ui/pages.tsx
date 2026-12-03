@@ -6,10 +6,12 @@ import {
   PageSection,
   tileIconOf,
   useHomeClock,
+  useWords,
 } from "@meetsanctum/ui-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
 
 import { byStart, holds } from "../schedules/times.js";
+import { moodsWords, type MoodsWords } from "../words";
 import { roomLights } from "./mood-draft";
 import { motionLine } from "./motion-words";
 import { useNow } from "./schedule-sections";
@@ -25,6 +27,7 @@ import { useMoodsApp } from "./state";
 
 // The scheduled mood holding now, else the next to start, by name.
 function scheduleWords(
+  words: MoodsWords,
   schedule: RoomSchedule | undefined,
   names: ReadonlyMap<string, string>,
   minute: number,
@@ -35,40 +38,43 @@ function scheduleWords(
   if (now) {
     return {
       moodId: now.moodId,
-      words: `${names.get(now.moodId) ?? "A mood"} until ${endWords(clock, now.end)}`,
+      words: words.holdsUntil(
+        names.get(now.moodId) ?? words.aMood,
+        endWords(words, clock, now.end),
+      ),
     };
   }
   const next = scheduled.find((span) => span.start > minute) ?? scheduled[0];
   if (!next) return null;
   return {
     moodId: next.moodId,
-    words: `${names.get(next.moodId) ?? "A mood"} at ${minuteWords(clock, next.start)}`,
+    words: words.nextAt(
+      names.get(next.moodId) ?? words.aMood,
+      minuteWords(clock, next.start),
+    ),
   };
 }
 
-const count = (moods: number) =>
-  moods === 0 ? "No moods yet" : moods === 1 ? "1 mood" : `${moods} moods`;
-
 export function MainPage(props: PageProps) {
   const { devices, places, moods, schedules, motion } = useMoodsApp();
+  const { language, words } = useWords(moodsWords);
   const now = useNow();
   const rooms = (places?.rooms ?? []).filter(
-    (room) => roomLights(devices, room.id).length > 0,
+    (room) => roomLights(language, devices, room.id).length > 0,
   );
   const clock = useHomeClock();
   const minute = minuteOfDay(clock, now);
   return (
     <>
-      <PageBar title="Moods" />
+      <PageBar title={words.name} titleLang={language} />
       <PageSection
         id="rooms-heading"
-        title="Rooms"
-        hint="Their moods, schedules and how their lights turn on"
+        title={words.rooms}
+        hint={words.roomsHint}
       >
         {rooms.length === 0 ? (
           <p className="m-0 px-2.5 py-2 text-[15px] leading-[22px] text-muted-foreground">
-            Rooms with lights show here. Rooms and their lights are set up in
-            Settings.
+            {words.noRooms}
           </p>
         ) : (
           rooms.map((room) => {
@@ -77,6 +83,7 @@ export function MainPage(props: PageProps) {
             );
             const schedule = schedules.of(room.id);
             const held = scheduleWords(
+              words,
               schedule,
               new Map(own.map((mood) => [mood.id, mood.name])),
               minute,
@@ -85,12 +92,12 @@ export function MainPage(props: PageProps) {
             const mood = held && own.find((each) => each.id === held.moodId);
             const Icon = mood ? tileIconOf[mood.icon] : null;
             const line = [
-              held?.words ?? (own.length > 0 ? "No schedule" : null),
-              count(own.length),
+              held?.words ?? (own.length > 0 ? words.noSchedule : null),
+              words.moodCount(own.length),
               schedule?.turnOn === "asTheyWere"
-                ? "Turns on as they were"
+                ? words.turnsOnAsTheyWere
                 : null,
-              motionLine(motion.of(room.id)),
+              motionLine(words, motion.of(room.id)),
             ]
               .filter(Boolean)
               .join(" · ");

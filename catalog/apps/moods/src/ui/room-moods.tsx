@@ -4,6 +4,7 @@ import {
   SectionTile,
   tileIconOf,
   useAppClient,
+  useWords,
   type PageProps,
 } from "@meetsanctum/ui-sdk";
 import {
@@ -14,6 +15,7 @@ import {
   type PointerEvent,
 } from "react";
 
+import { moodsWords } from "../words";
 import { roomLights, type Mood } from "./mood-draft";
 import { MotionSection } from "./motion-section";
 import { ScheduleSection, TurnOnSection, useNow } from "./schedule-sections";
@@ -44,6 +46,7 @@ type Drag = {
 export function RoomMoodsPage(props: PageProps) {
   const client = useAppClient();
   const { devices, places, moods, schedules, motion } = useMoodsApp();
+  const { language, words } = useWords(moodsWords);
   const now = useNow();
   const { open, back } = props;
   const roomId = props.params.placeId ?? "";
@@ -59,7 +62,7 @@ export function RoomMoodsPage(props: PageProps) {
   const own = (moods.moods ?? []).filter((mood) => mood.roomId === roomId);
   const byId = new Map(own.map((mood) => [mood.id, mood]));
   const shown = moving ? moving.ids.flatMap((id) => byId.get(id) ?? []) : own;
-  const hasLights = roomLights(devices, roomId).length > 0;
+  const hasLights = roomLights(language, devices, roomId).length > 0;
   // A room removed meanwhile leaves its page.
   const gone = places !== undefined && !room;
   useEffect(() => {
@@ -69,7 +72,7 @@ export function RoomMoodsPage(props: PageProps) {
   const schedule = schedules.of(roomId);
   const roomMotion = motion.of(roomId);
   const lightName = (light: { device: string }) =>
-    devices.find((device) => device.id === light.device)?.name ?? "A light";
+    devices.find((device) => device.id === light.device)?.name ?? words.aLight;
   const turnOn = (behaviour: "followSchedule" | "asTheyWere") =>
     void schedules.setTurnOn(roomId, behaviour).catch(() => undefined);
 
@@ -163,8 +166,9 @@ export function RoomMoodsPage(props: PageProps) {
   return (
     <>
       <PageBar
-        title={`${room.name} moods`}
-        actions={[{ id: "done", label: "Done", onPress: back }]}
+        title={words.roomMoods(room.name)}
+        titleLang={language}
+        actions={[{ id: "done", label: words.done, onPress: back }]}
       />
       <section
         aria-labelledby="moods-heading"
@@ -174,7 +178,7 @@ export function RoomMoodsPage(props: PageProps) {
           id="moods-heading"
           className="m-0 text-[15px] leading-[22px] font-medium"
         >
-          Moods
+          {words.moods}
         </h2>
         <div className="grid auto-rows-(--cell) grid-cols-[repeat(auto-fill,var(--cell))] gap-(--cell-gap)">
           {shown.map((mood) => (
@@ -182,7 +186,7 @@ export function RoomMoodsPage(props: PageProps) {
               key={mood.id}
               icon={tileIconOf[mood.icon]}
               name={mood.name}
-              label={`Edit ${mood.name}`}
+              label={words.edit(mood.name)}
               editing
               dragging={moving?.id === mood.id}
               tileRef={(element) => {
@@ -208,19 +212,15 @@ export function RoomMoodsPage(props: PageProps) {
           {hasLights && (
             <SectionTile
               icon={icons.Plus}
-              name="New mood"
+              name={words.newMood}
               onClick={() => open("mood", { room: roomId })}
             />
           )}
         </div>
-        {own.length > 1 && (
-          <p className="sr-only">
-            Drag a mood, or use the arrow keys, to change its place.
-          </p>
-        )}
+        {own.length > 1 && <p className="sr-only">{words.dragToMove}</p>}
         {!hasLights && own.length === 0 && (
           <p className="m-0 text-[13px] leading-[18px] font-medium text-muted-foreground">
-            Moods set the room&apos;s lights, and it has none yet.
+            {words.noLights}
           </p>
         )}
       </section>

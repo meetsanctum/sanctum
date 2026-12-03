@@ -9,6 +9,7 @@ import {
   tileIconOf,
   type PageProps,
   useHomeClock,
+  useWords,
 } from "@meetsanctum/ui-sdk";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -20,6 +21,7 @@ import {
   step,
   type Span,
 } from "../schedules/times.js";
+import { moodsWords } from "../words";
 import type { Mood } from "./mood-draft";
 import {
   endWords,
@@ -111,6 +113,7 @@ function Editor(props: {
   const { schedule, moods, editing, leave } = props;
   const { schedules } = useMoodsApp();
   const clock = useHomeClock();
+  const { language, words } = useWords(moodsWords);
   const [draft, setDraft] = useState(() => initial(schedule, moods, editing));
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -139,9 +142,8 @@ function Editor(props: {
       leave();
     } catch {
       setError({
-        title: "Couldn't confirm that the schedule was saved",
-        reason:
-          "Close Moods and reopen it to check the room's schedule before trying again.",
+        title: words.scheduleSaveFailed,
+        reason: words.checkSchedule,
       });
       setBusy(false);
     }
@@ -156,8 +158,8 @@ function Editor(props: {
       leave();
     } catch {
       setError({
-        title: "Couldn't confirm that this time was removed",
-        reason: "Close Moods and reopen it to check the room's schedule.",
+        title: words.scheduleRemoveFailed,
+        reason: words.checkScheduleNow,
       });
       setBusy(false);
     }
@@ -167,21 +169,22 @@ function Editor(props: {
   const timesOf = (moodId: string) => {
     const times = others.filter((each) => each.moodId === moodId);
     return times.length
-      ? times.map((each) => spanWords(clock, each)).join(", ")
+      ? times.map((each) => spanWords(words, clock, each)).join(", ")
       : moodId === editing?.moodId
-        ? "Scheduled here only"
-        : "Not scheduled";
+        ? words.scheduledHereOnly
+        : words.notScheduled;
   };
 
   return (
     <>
       <PageBar
-        title={editing ? "Scheduled mood" : "Schedule a mood"}
+        title={editing ? words.scheduledMood : words.scheduleMood}
+        titleLang={language}
         actions={[
-          { id: "cancel", label: "Cancel", disabled: busy, onPress: leave },
+          { id: "cancel", label: words.cancel, disabled: busy, onPress: leave },
           {
             id: "save",
-            label: "Save",
+            label: words.save,
             primary: true,
             disabled: busy || !mood || !ends.includes(draft.end),
             onPress: () => void save(),
@@ -190,13 +193,13 @@ function Editor(props: {
       />
       <PageSection
         id="when-heading"
-        title="When"
-        hint={`Every day, in ${props.roomName}`}
+        title={words.when}
+        hint={words.everyDayIn(props.roomName)}
       >
         <div className="flex flex-wrap gap-3 px-2.5 pt-1.5 pb-1">
           <label className="flex min-w-48 flex-1 flex-col gap-1.5">
             <span className="text-[13px] leading-[18px] font-medium text-muted-foreground">
-              From
+              {words.from}
             </span>
             <NativeSelect
               className="w-full"
@@ -214,7 +217,7 @@ function Editor(props: {
                     disabled={taken !== undefined}
                   >
                     {taken
-                      ? `${minuteWords(clock, start)} · ${by?.name ?? "Taken"}`
+                      ? `${minuteWords(clock, start)} · ${by?.name ?? words.taken}`
                       : minuteWords(clock, start)}
                   </NativeSelectOption>
                 );
@@ -223,7 +226,7 @@ function Editor(props: {
           </label>
           <label className="flex min-w-48 flex-1 flex-col gap-1.5">
             <span className="text-[13px] leading-[18px] font-medium text-muted-foreground">
-              To
+              {words.to}
             </span>
             <NativeSelect
               className="w-full"
@@ -235,21 +238,21 @@ function Editor(props: {
               {ends.map((end) => (
                 <NativeSelectOption key={end} value={String(end)}>
                   {end <= draft.start
-                    ? `${minuteWords(clock, end)}, next day`
-                    : endWords(clock, end)}
+                    ? words.nextDay(minuteWords(clock, end))
+                    : endWords(words, clock, end)}
                 </NativeSelectOption>
               ))}
             </NativeSelect>
           </label>
         </div>
         <p className="m-0 px-2.5 pt-1 pb-2.5 text-[13px] leading-[18px] text-muted-foreground">
-          {lengthWords(span)}
+          {lengthWords(words, span)}
         </p>
       </PageSection>
       <PageSection
         id="mood-heading"
-        title="Mood"
-        hint={`${props.roomName}'s moods`}
+        title={words.mood}
+        hint={words.moodsOf(props.roomName)}
       >
         <div
           role="radiogroup"
@@ -293,10 +296,9 @@ function Editor(props: {
       </PageSection>
       {mood && (
         <p className="m-0 shrink-0 text-[13px] leading-[18px] font-medium text-muted-foreground">
-          At {minuteWords(clock, draft.start)} {mood.name} comes on if one of
-          the room&apos;s lights is on.
+          {words.comesOn(minuteWords(clock, draft.start), mood.name)}
           {schedule.turnOn === "followSchedule" &&
-            ` Until ${minuteWords(clock, draft.end)}, turning the room's lights on brings ${mood.name}.`}
+            ` ${words.untilBrings(minuteWords(clock, draft.end), mood.name)}`}
         </p>
       )}
       {error && <Problem title={error.title}>{error.reason}</Problem>}
@@ -305,21 +307,21 @@ function Editor(props: {
           {confirming ? (
             <>
               <span className="text-[13px] font-medium text-muted-foreground">
-                Take {mood?.name ?? "it"} off the schedule?
+                {words.takeOff(mood?.name ?? null)}
               </span>
               <Button
                 variant="destructive"
                 onClick={() => void remove()}
                 disabled={busy}
               >
-                Remove
+                {words.remove}
               </Button>
               <Button
                 variant="ghost"
                 onClick={() => setConfirming(false)}
                 disabled={busy}
               >
-                Keep it
+                {words.keepIt}
               </Button>
             </>
           ) : (
@@ -329,7 +331,7 @@ function Editor(props: {
               disabled={busy}
               className="-ms-2.5"
             >
-              Remove from the schedule
+              {words.removeFromSchedule}
             </Button>
           )}
         </div>

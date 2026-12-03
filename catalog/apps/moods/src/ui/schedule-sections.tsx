@@ -4,6 +4,7 @@ import {
   PageSection,
   tileIconOf,
   useHomeClock,
+  useWords,
 } from "@meetsanctum/ui-sdk";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -15,6 +16,7 @@ import {
   windowsOf,
 } from "../schedules/times.js";
 import type { TurnOnBehaviour } from "../schedules/store.js";
+import { moodsWords } from "../words";
 import type { Mood } from "./mood-draft";
 import {
   minuteOfDay,
@@ -76,19 +78,20 @@ export function DayBar(props: {
 }) {
   const { scheduled, moods, minute } = props;
   const clock = useHomeClock();
+  const { words } = useWords(moodsWords);
   const summary = scheduled.length
     ? scheduled
         .map(
           (span) =>
-            `${moods.get(span.moodId)?.name ?? "A mood"} ${spanWords(clock, span)}`,
+            `${moods.get(span.moodId)?.name ?? words.aMood} ${spanWords(words, clock, span)}`,
         )
         .join(", ")
-    : "Nothing scheduled";
+    : words.nothingScheduled;
   return (
     <div className="flex flex-col gap-1.5 px-2.5 pt-2.5 pb-3">
       <div
         role="img"
-        aria-label={`${summary}. Now ${minuteWords(clock, minute)}.`}
+        aria-label={words.dayNow(summary, minuteWords(clock, minute))}
         className="relative h-11 overflow-hidden rounded-sm bg-foreground/5"
       >
         {scheduled.flatMap((span) => {
@@ -148,13 +151,18 @@ export function ScheduleSection(props: {
 }) {
   const { schedule, now } = props;
   const clock = useHomeClock();
+  const { words } = useWords(moodsWords);
   const minute = minuteOfDay(clock, now);
   const moods = new Map(props.moods.map((mood) => [mood.id, mood]));
   const scheduled = byStart(schedule.scheduled);
   const free = nextFreeWindow(scheduled);
   return (
     <div className="flex flex-col gap-2">
-      <PageSection id="schedule-heading" title="Schedule" hint="Every day">
+      <PageSection
+        id="schedule-heading"
+        title={words.schedule}
+        hint={words.everyDay}
+      >
         <DayBar scheduled={scheduled} moods={moods} minute={minute} />
         {scheduled.map((span) => {
           const mood = moods.get(span.moodId);
@@ -172,12 +180,12 @@ export function ScheduleSection(props: {
                 <Icon aria-hidden="true" />
               </Squircle>
               <RowText
-                name={mood?.name ?? "A mood"}
-                line={spanWords(clock, span)}
+                name={mood?.name ?? words.aMood}
+                line={spanWords(words, clock, span)}
               />
               {holds(span, minute) && (
                 <span className="shrink-0 text-[13px] leading-[18px] font-medium">
-                  Now
+                  {words.now}
                 </span>
               )}
               <icons.ChevronRight
@@ -199,43 +207,37 @@ export function ScheduleSection(props: {
             <icons.Plus aria-hidden="true" />
           </Squircle>
           <RowText
-            name="Schedule a mood"
+            name={words.scheduleMood}
             line={
               props.moods.length === 0
-                ? "Make a mood first"
+                ? words.makeMoodFirst
                 : free
-                  ? `${spanWords(clock, free)} is free`
-                  : "The day is full"
+                  ? words.isFree(spanWords(words, clock, free))
+                  : words.dayIsFull
             }
           />
         </Button>
       </PageSection>
       <p className="m-0 text-[13px] leading-[18px] font-medium text-muted-foreground">
-        Each comes on at its start if one of the room&apos;s lights is on.
-        Between them, the lights are left as they are.
+        {words.scheduleNote}
       </p>
     </div>
   );
 }
 
+// Each worded by the words under its value, its line by those under the
+// value with Line after it.
 const choices: {
   value: TurnOnBehaviour;
-  name: string;
-  line: string;
+  line: `${TurnOnBehaviour}Line`;
   icon: typeof icons.CalendarClock;
 }[] = [
   {
     value: "followSchedule",
-    name: "Follow the schedule",
-    line: "Or the lights that were on",
+    line: "followScheduleLine",
     icon: icons.CalendarClock,
   },
-  {
-    value: "asTheyWere",
-    name: "Exactly as they were",
-    line: "Even during a scheduled mood",
-    icon: icons.RotateCcw,
-  },
+  { value: "asTheyWere", line: "asTheyWereLine", icon: icons.RotateCcw },
 ];
 
 /** How the room's lights turn on, and what that brings now. */
@@ -248,7 +250,10 @@ export function TurnOnSection(props: {
 }) {
   const { schedule, now } = props;
   const clock = useHomeClock();
-  const words = turnOnWords({
+  const said = useWords(moodsWords);
+  const { words } = said;
+  const bringsNow = turnOnWords({
+    said,
     schedule,
     moodNames: new Map(props.moods.map((mood) => [mood.id, mood.name])),
     lightName: props.lightName,
@@ -258,7 +263,7 @@ export function TurnOnSection(props: {
   });
   return (
     <div className="flex flex-col gap-2">
-      <PageSection id="turn-on-heading" title="Turning the lights on">
+      <PageSection id="turn-on-heading" title={words.turningOn}>
         <div
           role="radiogroup"
           aria-labelledby="turn-on-heading"
@@ -282,7 +287,7 @@ export function TurnOnSection(props: {
                 <Squircle>
                   <choice.icon aria-hidden="true" />
                 </Squircle>
-                <RowText name={choice.name} line={choice.line} />
+                <RowText name={words[choice.value]} line={words[choice.line]} />
                 {chosen && (
                   <icons.Check
                     aria-hidden="true"
@@ -298,7 +303,7 @@ export function TurnOnSection(props: {
         aria-live="polite"
         className="m-0 text-[13px] leading-[18px] font-medium text-muted-foreground"
       >
-        {words}
+        {bringsNow}
       </p>
     </div>
   );

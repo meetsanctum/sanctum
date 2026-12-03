@@ -1,4 +1,10 @@
-import { Button, PageBar, Problem, type Tile } from "@meetsanctum/ui-sdk";
+import {
+  Button,
+  PageBar,
+  Problem,
+  useWords,
+  type Tile,
+} from "@meetsanctum/ui-sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
@@ -7,6 +13,7 @@ import {
   type PreviewLight,
 } from "../moods/light-states.js";
 import type { Light } from "../targets.js";
+import { moodsWords } from "../words";
 import { restoreLights, type Mood } from "./mood-draft";
 import { useMoodsApp } from "./state";
 
@@ -28,6 +35,7 @@ export function useMoodEditing(options: {
 }) {
   const { roomId, lights, moodLights, mood, leave } = options;
   const { moods, schedules } = useMoodsApp();
+  const { words } = useWords(moodsWords);
   const { preview } = moods;
   const [previewing, setPreviewing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -68,16 +76,7 @@ export function useMoodEditing(options: {
             });
           } catch {
             setError(
-              next.isRestore
-                ? {
-                    title: "Couldn't restore the previous light settings",
-                    reason: "Check the lights and adjust them if needed.",
-                  }
-                : {
-                    title: "The lights didn't show the mood",
-                    reason:
-                      "Moods couldn't send it to them. Try again in a moment.",
-                  },
+              next.isRestore ? words.restoreFailed : words.previewFailed,
             );
           }
         }
@@ -85,7 +84,7 @@ export function useMoodEditing(options: {
       })();
       return queue.done;
     },
-    [preview, roomId],
+    [preview, roomId, words],
   );
 
   // The draft goes to the lights as it changes, while previewing, and a
@@ -140,11 +139,8 @@ export function useMoodEditing(options: {
       leave();
     } catch {
       setError({
-        title: mood
-          ? `Couldn't confirm that ${mood.name} was saved`
-          : "Couldn't confirm that the mood was saved",
-        reason:
-          "Close Moods and reopen it to check the room's moods before trying again.",
+        title: words.saveFailed(mood?.name ?? null),
+        reason: words.checkMoods,
       });
       setBusy(false);
     }
@@ -171,9 +167,8 @@ export function useMoodEditing(options: {
       leave();
     } catch {
       setError({
-        title: `Couldn't confirm that ${mood.name} was deleted`,
-        reason:
-          "Close Moods and reopen it to check the room's moods before trying again.",
+        title: words.deleteFailed(mood.name),
+        reason: words.checkMoods,
       });
       setConfirming(false);
       setBusy(false);
@@ -213,28 +208,36 @@ export function EditorHeader(
     | { onCancel: () => void }
   ),
 ) {
+  const { language, words } = useWords(moodsWords);
   return (
     <>
       <PageBar
         title={props.title}
+        titleLang={language}
         actions={
           "editing" in props
             ? [
                 {
                   id: "cancel",
-                  label: "Cancel",
+                  label: words.cancel,
                   disabled: props.editing.busy,
                   onPress: () => void props.editing.cancel(),
                 },
                 {
                   id: "save",
-                  label: "Save",
+                  label: words.save,
                   primary: true,
                   disabled: props.editing.busy || !props.canSave,
                   onPress: props.onSave,
                 },
               ]
-            : [{ id: "cancel", label: "Cancel", onPress: props.onCancel }]
+            : [
+                {
+                  id: "cancel",
+                  label: words.cancel,
+                  onPress: props.onCancel,
+                },
+              ]
         }
       />
       <p className="m-0 shrink-0 text-[13px] leading-[18px] font-medium text-muted-foreground">
@@ -249,6 +252,7 @@ export function PreviewButton(props: {
   disabled?: boolean;
 }) {
   const { editing } = props;
+  const { words } = useWords(moodsWords);
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button
@@ -258,7 +262,7 @@ export function PreviewButton(props: {
         onClick={() => void editing.togglePreview()}
         disabled={editing.busy || props.disabled}
       >
-        Preview on the lights
+        {words.previewOnLights}
       </Button>
     </div>
   );
@@ -273,6 +277,7 @@ export function EditorFooter(props: { editing: MoodEditing; mood?: Mood }) {
   const { editing, mood } = props;
   const { busy } = editing;
   const { schedules } = useMoodsApp();
+  const { words } = useWords(moodsWords);
   const scheduled =
     mood !== undefined &&
     (schedules.of(mood.roomId)?.scheduled ?? []).some(
@@ -288,23 +293,21 @@ export function EditorFooter(props: { editing: MoodEditing; mood?: Mood }) {
           {editing.confirming ? (
             <>
               <span className="text-[13px] font-medium text-muted-foreground">
-                {scheduled
-                  ? `Delete ${mood.name}? It comes off the schedule too.`
-                  : `Delete ${mood.name}?`}
+                {words.deleteAsk(mood.name, scheduled)}
               </span>
               <Button
                 variant="destructive"
                 onClick={() => void editing.remove()}
                 disabled={busy}
               >
-                Delete
+                {words.delete}
               </Button>
               <Button
                 variant="ghost"
                 onClick={() => editing.setConfirming(false)}
                 disabled={busy}
               >
-                Keep it
+                {words.keepIt}
               </Button>
             </>
           ) : (
@@ -314,7 +317,7 @@ export function EditorFooter(props: { editing: MoodEditing; mood?: Mood }) {
               disabled={busy}
               className="-ms-2.5"
             >
-              Delete mood
+              {words.deleteMood}
             </Button>
           )}
         </div>
