@@ -1,0 +1,105 @@
+import assistant from "@meetsanctum/assistant";
+import { expect, it, vi } from "vitest";
+
+import { lampsCore, radio } from "./devices-support.js";
+import {
+  fakeSources,
+  officeMac,
+  type FakeAnswer,
+  type FakeSources,
+} from "./models-support.js";
+import { post } from "./support.js";
+
+// Sanctum's Assistant with the home's AI model: what none of its sentences
+// cover goes to the model, whose tool calls change the home through the
+// core, and whose last words are the reply.
+
+/** The model's answers, one per question, the last one from then on. */
+function answering(sources: FakeSources, answers: FakeAnswer[]) {
+  let asked = 0;
+  Object.defineProperty(sources.ollama, "answer", {
+    get: () => answers[Math.min(asked++, answers.length - 1)],
+    configurable: true,
+  });
+}
+
+async function household() {
+  const sources = fakeSources();
+  const { core, maya, lamp } = await lampsCore({
+    apps: [{ app: assistant, origin: "official" }],
+    modelFetchers: sources.fetchers,
+  });
+  const office = (
+    await post(core, "/api/places/rooms/add", { name: "Office" }, maya)
+  ).json().id as string;
+  await post(core, "/api/devices/update", { id: lamp, roomId: office }, maya);
+  const ask = (text: string) =>
+    post(core, "/api/assistant/ask", { text }, maya);
+  return { core, maya, office, sources, ask };
+}
+
+async function withModel() {
+  const home = await household();
+  const added = await post(
+    home.core,
+    "/api/models/sources",
+    {
+      kind: "computer",
+      address: officeMac,
+      computer: "Office Mac",
+      model: "qwen3:8b",
+    },
+    home.maya,
+  );
+  expect(added.statusCode).toBe(200);
+  await vi.waitFor(() =>
+    expect(home.core.models.info().sources[0]?.check).toBeDefined(),
+  );
+  home.sources.chats.length = 0;
+  return home;
+}
+
+it("changes the lights the model asks for, and confirms when it says Done", async () => {
+  const { ask, office, sources } = await withModel();
+  answering(sources, [
+    {
+      text: [],
+      callsTool: true,
+      toolName: "lights",
+      toolArguments: JSON.stringify({
+        place: { kind: "room", id: office },
+        to: "on",
+      }),
+    },
+    { text: ["Done."] },
+  ]);
+
+  const asked = await ask("Make it cosy in the Office");
+
+  expect(asked.statusCode).toBe(200);
+  expect(asked.json()).toEqual({ reply: "Done." });
+  expect(radio.gadgets.get("lamp-1")?.state).toMatchObject({ on: true });
+  expect(sources.chats).toHaveLength(2);
+  // The second question carries the lights tool's answer.
+  const messages = sources.chats[1]!.messages as {
+    role: string;
+    content: string;
+  }[];
+  const result = messages.findLast(({ role }) => role === "tool");
+  expect(JSON.parse(result!.content)).toMatchObject({
+    lights: [
+      expect.objectContaining({
+        result: expect.stringMatching(/^(sent|confirmed)$/),
+      }),
+    ],
+  });
+});
+
+it("says a model is needed when the household chose none", async () => {
+  const { ask, sources } = await household();
+  const asked = await ask("Make it cosy in the Office");
+  expect(asked.json()).toEqual({
+    reply: "That needs an AI model. You can choose one in Settings, AI Models.",
+  });
+  expect(sources.chats).toEqual([]);
+});

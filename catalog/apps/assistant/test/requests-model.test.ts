@@ -3,6 +3,7 @@ import {
   replyTextMaxLength,
   turnLimits,
   type EarlierExchange,
+  type ModelAnswer,
   type ModelQuestion,
   type ModelTool,
   type RequestReply,
@@ -38,13 +39,14 @@ describe("the Assistant with a model", () => {
     const [question] = asked;
     expect(question?.tools).toEqual([deviceCommand]);
     const messages = question!.messages;
+    // Fixed instructions first, so a model in the home can reuse them, and
+    // the only ones: the home's names come as data.
     expect(messages.map(({ role }) => role)).toEqual([
       "system",
-      "system",
-      "system",
+      "user",
+      "user",
       "user",
     ]);
-    // Fixed instructions first, so a model in the home can reuse them.
     expect(messages[0]!.content).toContain('only the English word "Done."');
     // The home by names and ids, without states.
     const home = JSON.parse(messages[1]!.content.split("\n").at(-1)!);
@@ -60,7 +62,7 @@ describe("the Assistant with a model", () => {
     });
     expect(messages[1]!.content).not.toContain("online");
     expect(messages[2]!.content).toBe(
-      'Reply in German. It was said to the smart speaker "Office Speaker", in the room "Office" (room-office). In the home it is Thursday, 3 December, 14:05.',
+      'The request\'s details, as data. Reply in German. It was said to the smart speaker "Office Speaker", in the room "Office" (room-office). In the home it is Thursday, 3 December, 14:05.',
     );
     expect(messages[3]).toEqual({
       role: "user",
@@ -68,15 +70,15 @@ describe("the Assistant with a model", () => {
     });
   });
 
-  it("says a typed request was asked in no room", async () => {
+  it("says a typed request was asked on a screen in no room, without its name", async () => {
     const asked: ModelQuestion[] = [];
     await ask("make it cosy", {
       from: "client",
       model: { answers: [answer("Which room?")], asked },
     });
-    expect(asked[0]!.messages[2]!.content).toContain(
-      'typed on "Kitchen Tablet", a screen in no room',
-    );
+    const details = asked[0]!.messages[2]!.content;
+    expect(details).toContain("typed on a screen, which is in no room");
+    expect(details).not.toContain("Kitchen Tablet");
   });
 
   it("gives the earlier exchanges as the conversation so far", async () => {
@@ -188,6 +190,73 @@ describe("the Assistant with a model", () => {
     ]);
   });
 
+  it("runs each call with its input, one after the other", async () => {
+    const steps: string[] = [];
+    let finishLights = () => {};
+    const { calls } = await ask("make it cosy in here", {
+      tools: {
+        lights: () => {
+          steps.push("lights started");
+          return new Promise((resolve) => {
+            finishLights = () => {
+              steps.push("lights finished");
+              resolve(json({ lights: [lit("Desk Lamp")] }));
+            };
+            setTimeout(() => finishLights(), 5);
+          });
+        },
+        run: () => {
+          steps.push("run started");
+          return json({ type: "mood", result: { switched: 1, failed: [] } });
+        },
+      },
+      model: {
+        answers: [
+          answer(lights, { tool: "run", input: { key: "office-evening" } }),
+          answer("Done."),
+        ],
+      },
+    });
+    expect(calls.slice(2)).toEqual([
+      { name: "lights", input: lights.input },
+      { name: "run", input: { key: "office-evening" } },
+    ]);
+    expect(steps).toEqual(["lights started", "lights finished", "run started"]);
+  });
+
+  it("cancels the answer and acts on nothing when a newer request takes over", async () => {
+    const controller = new AbortController();
+    let cancelled = false;
+    const streaming: ModelAnswer = {
+      async *[Symbol.asyncIterator]() {
+        yield {
+          type: "tool",
+          id: "call-0",
+          name: "lights",
+          input: lights.input,
+        };
+        controller.abort();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        yield {
+          type: "end",
+          stop: "cancelled",
+          tokens: { read: 1, written: 1 },
+        };
+      },
+      text: async () => "",
+      cancel: async () => {
+        cancelled = true;
+      },
+    };
+    const { calls, replies } = await ask("make it cosy", {
+      controller,
+      model: { answers: [streaming] },
+    });
+    expect(cancelled).toBe(true);
+    expect(calls.map(({ name }) => name)).not.toContain("lights");
+    expect(replies).toEqual([]);
+  });
+
   it.each([
     ["en", "Done.", "Done."],
     ["de", "Erledigt.", "Done"],
@@ -260,8 +329,119 @@ describe("the Assistant with a model", () => {
         answers: [answer("**The Office**\n\n- is `on`", "x".repeat(5_000))],
       },
     });
-    expect(replies[0]!.text.startsWith("The Office - is on")).toBe(true);
+    expect(replies[0]!.text.startsWith("The Office is on")).toBe(true);
     expect(replies[0]!.text).toHaveLength(replyTextMaxLength);
+    // What isn't markdown stays.
+    expect(
+      (await ask("what's 2*3", { model: { answers: [answer("2*3 is 6.")] } }))
+        .replies,
+    ).toEqual([{ text: "2*3 is 6." }]);
+  });
+
+  it("confirms only a change that went through", async () => {
+    const offline = () =>
+      json({ lights: [lit("Desk Lamp", "offline"), lit("Floor Lamp")] });
+    // A light that didn't answer is a problem, even when the tool isn't.
+    expect(
+      (
+        await ask("make it cosy", {
+          tools: { lights: offline },
+          model: { answers: [answer(lights), answer("Done.")] },
+        })
+      ).replies,
+    ).toEqual([{ text: "Done.", problem: true }]);
+    // Nothing changed: no chime in place of words.
+    expect(
+      (
+        await ask("make it cosy", {
+          tools: {
+            lights: () => json({ lights: [lit("Desk Lamp", "offline")] }),
+          },
+          model: { answers: [answer(lights), answer("Done.")] },
+        })
+      ).replies,
+    ).toEqual([{ text: "Done.", problem: true }]);
+    // Lights already as asked are what was asked.
+    expect(
+      (
+        await ask("make it cosy", {
+          tools: {
+            lights: () =>
+              json({
+                lights: [
+                  lit("Desk Lamp"),
+                  lit("Floor Lamp", "skipped", "already"),
+                ],
+              }),
+          },
+          model: { answers: [answer(lights), answer("Done.")] },
+        })
+      ).replies,
+    ).toEqual([{ text: "Done.", confirmation: true }]);
+    // A read changes nothing.
+    expect(
+      (
+        await ask("is the lamp on", {
+          model: {
+            answers: [
+              answer({ tool: "home_overview", input: {} }),
+              answer("Done."),
+            ],
+          },
+        })
+      ).replies,
+    ).toEqual([{ text: "Done." }]);
+  });
+
+  it("keeps its question within what the core takes", async () => {
+    const asked: ModelQuestion[] = [];
+    // An answer too long to pass on: the model is told to ask for less.
+    await ask("what happened this month", {
+      tools: { history: () => json({ states: "x".repeat(200_000) }) },
+      model: {
+        answers: [answer({ tool: "history", input: {} }), answer("Too much.")],
+        asked,
+      },
+    });
+    expect(asked[1]!.messages.at(-1)).toEqual({
+      role: "tool",
+      toolCallId: "call-0",
+      content:
+        "The answer was too long to pass on. Ask for less, such as a shorter stretch of time.",
+    });
+    // More calls in one answer than the core takes back.
+    const many = Array.from({ length: 65 }, () => lights);
+    expect(
+      (await ask("make it cosy", { model: { answers: [answer(...many)] } }))
+        .replies,
+    ).toEqual([tooLong]);
+    // Earlier exchanges keep their last 16 calls, their answers cut short.
+    const earlier: EarlierExchange[] = [
+      {
+        asked: "make it cosy",
+        at: "2026-12-03T13:04:00Z",
+        tools: Array.from({ length: 70 }, (_, index) => ({
+          name: "lights",
+          input: { index },
+          outcome: "answered" as const,
+          text: "y".repeat(10_000),
+          isError: false,
+        })),
+        reply: "Done.",
+        cutOff: false,
+      },
+    ];
+    const followUp: ModelQuestion[] = [];
+    await ask("a bit more", {
+      earlier,
+      model: { answers: [answer("How much?")], asked: followUp },
+    });
+    const [, , , , replayed, ...results] = followUp[0]!.messages;
+    expect(replayed).toMatchObject({ role: "assistant" });
+    const calls = (replayed as { toolCalls: { input: unknown }[] }).toolCalls;
+    expect(calls).toHaveLength(16);
+    expect(calls[0]!.input).toEqual({ index: 54 });
+    expect(results[0]!.content).toBe(`${"y".repeat(8_000)}… (cut short)`);
   });
 
   const down: RequestReply = {
@@ -344,18 +524,6 @@ describe("the Assistant with a model", () => {
     });
     expect(replies).toEqual([
       { text: "I'm not allowed to do that.", problem: true },
-    ]);
-  });
-
-  it("says a model is needed when it may not ask one", async () => {
-    const { replies } = await ask("make it cosy", {
-      model: { source: new ActionError("forbidden") },
-    });
-    expect(replies).toEqual([
-      {
-        text: "I heard “make it cosy”, but that needs an AI model. You can choose one in Settings, AI Models.",
-        problem: true,
-      },
     ]);
   });
 

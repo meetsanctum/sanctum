@@ -46,7 +46,8 @@ export const app = defineApp({
     },
     {
       id: modelsUsePermission,
-      reason: "To answer what simple commands don't cover.",
+      reason:
+        "To answer more than simple commands, from what you ask and your home's names.",
       needed: true,
     },
     {

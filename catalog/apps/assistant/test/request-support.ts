@@ -117,12 +117,15 @@ export const chosenModel: ModelSourceShown = {
 /** The home's model: each answer, in order, and what it was asked. */
 export type FakeModel = {
   source?: ModelSourceShown | null | Error;
-  answers?: (ModelAnswerPiece[] | Error)[];
+  answers?: (ModelAnswerPiece[] | Error | ModelAnswer)[];
   /** Filled with each question, as it was asked. */
   asked?: ModelQuestion[];
 };
 
-function modelAnswer(pieces: ModelAnswerPiece[] | Error): ModelAnswer {
+function modelAnswer(
+  pieces: ModelAnswerPiece[] | Error | ModelAnswer,
+): ModelAnswer {
+  if (!Array.isArray(pieces) && !(pieces instanceof Error)) return pieces;
   return {
     async *[Symbol.asyncIterator]() {
       if (pieces instanceof Error) throw pieces;
@@ -150,6 +153,8 @@ export async function ask(
     model?: FakeModel;
     earlier?: EarlierExchange[];
     aiTools?: ModelTool[];
+    /** Its request's, to end it while it runs. */
+    controller?: AbortController;
   } = {},
 ) {
   const calls: { name: string; input: Record<string, unknown> }[] = [];
@@ -199,7 +204,7 @@ export async function ask(
     },
   } as unknown as RequestContext;
   const replies: RequestReply[] = [];
-  const controller = new AbortController();
+  const controller = options.controller ?? new AbortController();
   if (options.aborted) controller.abort();
   const from = options.from ?? "speaker";
   const request = {
