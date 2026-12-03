@@ -1,50 +1,22 @@
 // @vitest-environment jsdom
-import type {
-  AppInfo,
-  DeviceInfo,
-  Hearing,
-  LiveMessage,
-} from "@meetsanctum/app-sdk";
-import {
-  AppScope,
-  type AppClient,
-  type LiveListener,
-  type PageProps,
-} from "@meetsanctum/ui-sdk";
+import type { DeviceInfo } from "@meetsanctum/app-sdk";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import ui from "../../src/ui/index";
+import {
+  button,
+  container,
+  fakeClient,
+  pageProps,
+  press,
+  show,
+  speaker,
+  text,
+} from "./page-support";
 
 // The Assistant's page: how speech recognition is getting on, its smart
 // speakers by room, opening each in the shell, the home's language, and
 // Setup.
-
-const speaker = (
-  id: string,
-  name: string,
-  roomId: string | null,
-  options: { muted?: boolean; offline?: boolean; listens?: boolean } = {},
-): DeviceInfo =>
-  ({
-    id,
-    name,
-    roomId,
-    availability: options.offline ? "offline" : "online",
-    capabilities: [
-      {
-        id: "audio",
-        kind: "audio",
-        features: {
-          listens: options.listens ?? true,
-          announces: true,
-          mutes: true,
-        },
-        state: { muted: options.muted ?? false },
-      },
-    ],
-  }) as unknown as DeviceInfo;
 
 const lamp = {
   id: "lamp",
@@ -53,92 +25,6 @@ const lamp = {
   availability: "online",
   capabilities: [{ id: "light", kind: "light", features: {}, state: {} }],
 } as unknown as DeviceInfo;
-
-function fakeClient(options: { hearing: Hearing; devices?: DeviceInfo[] }) {
-  const app = {
-    id: "sanctum.assistant",
-    name: "Assistant",
-    version: "0.2.0",
-    pages: ["main", "setup"],
-    permissions: [],
-  } as unknown as AppInfo;
-  const listeners = new Set<LiveListener>();
-  const call = vi.fn(async () => ({}));
-  const client = {
-    app,
-    call,
-    hearing: async () => options.hearing,
-    devices: vi.fn(async () => options.devices ?? []),
-    places: async () => ({
-      home: { name: "Home" },
-      floors: [],
-      rooms: [
-        { id: "office", name: "Office", floorId: null },
-        { id: "kitchen", name: "Kitchen", floorId: null },
-      ],
-      zones: [],
-    }),
-    subscribe: (listener: LiveListener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  } as unknown as AppClient;
-  const push = (message: LiveMessage) =>
-    act(() => {
-      for (const listener of listeners) listener.message?.(message);
-    });
-  return { client, call, push };
-}
-
-let root: Root;
-let container: HTMLDivElement;
-
-beforeEach(() => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-});
-afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
-  vi.unstubAllGlobals();
-});
-
-function pageProps() {
-  return {
-    params: {},
-    open: vi.fn(),
-    back: vi.fn(),
-    openSettings: vi.fn(),
-    openDevice: vi.fn(),
-    openHousehold: vi.fn(),
-    addDevices: vi.fn(),
-  } satisfies PageProps;
-}
-
-async function show(
-  client: AppClient,
-  page = "main",
-  props: PageProps = pageProps(),
-) {
-  const Page = ui.pages[page]!;
-  await act(async () => {
-    root.render(
-      <AppScope client={client}>
-        <Page {...props} />
-      </AppScope>,
-    );
-  });
-  return props;
-}
-
-const text = () => container.textContent ?? "";
-const button = (name: string) =>
-  [...container.querySelectorAll("button")].find((each) =>
-    each.textContent?.includes(name),
-  )!;
-const press = (name: string) => act(() => button(name).click());
 
 const office = speaker("office-speaker", "Office Speaker", "office");
 const playback = speaker("playback", "Playback only", null, { listens: false });
@@ -184,7 +70,7 @@ describe("the Assistant's page", () => {
     expect(container.querySelector('[role="progressbar"]')).toBeNull();
     expect(text()).toContain("“Turn on the Office lights”");
     expect(text()).toContain(
-      "Anything else goes to your home's AI model, if you chose one in Settings, and takes a few seconds longer.",
+      "“Make it cosy in here”Anything else needs an AI model",
     );
   });
 
@@ -635,7 +521,8 @@ describe("Setup", () => {
     expect(text()).toContain("Office Speaker");
     await press("Change in Household");
     expect(props.openHousehold).toHaveBeenCalledOnce();
-    expect(call).not.toHaveBeenCalled();
+    // It only reads which model answers.
+    expect(call.mock.calls).toEqual([["assistant.model", {}]]);
 
     await press("Done");
     expect(props.back).toHaveBeenCalledOnce();

@@ -37,6 +37,9 @@ async function start() {
         pages: {
           main: () => <p>Forecast</p>,
           day: () => <p>Today's forecast</p>,
+          models: ({ openAiModels }) => (
+            <button onClick={openAiModels}>Choose a model</button>
+          ),
         },
       },
     }));
@@ -49,6 +52,9 @@ async function start() {
     });
   });
   return {
+    postMessage,
+    showModels: () =>
+      act(async () => send({ type: "show", page: "models", params: {} })),
     showDay: () =>
       act(async () => send({ type: "show", page: "day", params: {} })),
     ready: () =>
@@ -76,6 +82,20 @@ function controlPaint(ready: () => Promise<void>) {
     delete (document as { fonts?: unknown }).fonts;
   };
 }
+
+it("sends the AI Models navigation message when the page's button is pressed", async () => {
+  const restore = controlPaint(() => Promise.resolve());
+  try {
+    const { postMessage, showModels } = await start();
+    await showModels();
+    const button = document.querySelector("button")!;
+    expect(button.textContent).toBe("Choose a model");
+    await act(async () => button.click());
+    expect(postMessage).toHaveBeenCalledWith({ type: "openAiModels" });
+  } finally {
+    restore();
+  }
+});
 
 it("reports readiness once the mounted page has had a chance to paint", async () => {
   const restore = controlPaint(() => Promise.resolve());

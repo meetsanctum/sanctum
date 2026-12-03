@@ -59,6 +59,56 @@ async function withModel() {
   return home;
 }
 
+it("returns the selected model and its outage time through the Assistant action", async () => {
+  const { core, maya, sources } = await household();
+  const status = async () => {
+    const response = await post(
+      core,
+      "/api/apps/sanctum.assistant/actions/assistant.model",
+      {},
+      maya,
+    );
+    expect(response.statusCode).toBe(200);
+    return response.json();
+  };
+  expect(await status()).toEqual({ source: null });
+
+  const added = await post(
+    core,
+    "/api/models/sources",
+    {
+      kind: "computer",
+      address: officeMac,
+      computer: "Office Mac",
+      model: "qwen3:8b",
+    },
+    maya,
+  );
+  expect(added.statusCode).toBe(200);
+  const { addedSourceId } = added.json();
+  await vi.waitFor(() =>
+    expect(core.models.info().sources[0]?.checking).toBeUndefined(),
+  );
+  sources.ollama.up = false;
+  const checked = await post(
+    core,
+    `/api/models/sources/${addedSourceId}/check`,
+    {},
+    maya,
+  );
+  expect(checked.statusCode).toBe(200);
+  await vi.waitFor(async () =>
+    expect(await status()).toEqual({
+      source: {
+        name: "Office Mac",
+        model: "Qwen3 8B",
+        inHome: true,
+        downSince: core.now().toISOString(),
+      },
+    }),
+  );
+});
+
 it("changes the lights the model asks for, and confirms when it says Done", async () => {
   const { ask, office, sources } = await withModel();
   answering(sources, [

@@ -12,12 +12,14 @@ import {
   defineAppUi,
   icons,
   languages,
+  useHomeClock,
   useReducedMotion,
   type PageProps,
 } from "@meetsanctum/ui-sdk";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
 import { version } from "../../sanctum-app.json";
+import type { AssistantModel } from "../index";
 import { useAssistant } from "./use-assistant";
 import {
   assignSpeakerRoom,
@@ -25,6 +27,9 @@ import {
   firstTry,
   hearingWords,
   listeningAudio,
+  modelLine,
+  modelTry,
+  modelWords,
   moodsLeftOut,
   mutedWords,
   speakerLine,
@@ -32,7 +37,8 @@ import {
 
 // The Assistant's page: how speech recognition is getting on, or what to
 // try once it listens; Setup, with a first command to try; the smart
-// speakers, each opening its own detail, with Add a smart speaker; the
+// speakers, each opening its own detail, with Add a smart speaker; the AI
+// model that answers what the sentences don't, which AI Models chooses; the
 // language they hear and speak, with a link to Household, which sets it;
 // and what you can say.
 // Devices stay the shell's: the page lists them and opens them there. It's
@@ -245,12 +251,24 @@ function Speakers(props: {
 function Examples(props: {
   language: SpeechLanguage;
   room: string | null;
-  withAnythingElse?: boolean;
+  modelState: ReturnType<typeof useAssistant>["modelState"];
 }) {
+  const phrases = examples(props.language, props.room);
+  if (props.modelState !== "unknown") {
+    phrases.push({
+      say: modelTry(props.language, null),
+      what:
+        props.modelState === "ready"
+          ? modelWords.example
+          : props.modelState === "down"
+            ? modelWords.exampleDown
+            : modelWords.exampleWithout,
+    });
+  }
   return (
     <>
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
-        {examples(props.language, props.room).map(({ say, what }) => (
+        {phrases.map(({ say, what }) => (
           <li key={say} className="flex flex-col gap-0.5">
             <span className="text-sm font-medium" lang={props.language}>
               “{say}”
@@ -261,13 +279,68 @@ function Examples(props: {
           </li>
         ))}
       </ul>
-      {props.withAnythingElse && (
-        <p className={help}>
-          Anything else goes to your home's AI model, if you chose one in
-          Settings, and takes a few seconds longer.
-        </p>
-      )}
     </>
+  );
+}
+
+// Which model answers what the sentences don't, and where, or that none
+// does yet, with AI Models a press away; Settings there adds and changes it.
+function ModelSection(props: {
+  source: AssistantModel["source"];
+  page: PageProps;
+  /** Whether it says what the model does, as the page does but Setup not. */
+  withHelp?: boolean;
+}) {
+  const id = useId();
+  const clock = useHomeClock();
+  const { source } = props;
+  let content: ReactNode;
+  if (!source) {
+    content = (
+      <div className={card}>
+        <div className="flex flex-col gap-0.5">
+          <p className="m-0 text-sm font-medium">{modelWords.none}</p>
+          <p className={help}>{modelWords.noneHelp}</p>
+        </div>
+        <div className="flex">
+          <Button variant="outline" onClick={props.page.openAiModels}>
+            {modelWords.choose}
+          </Button>
+        </div>
+      </div>
+    );
+  } else {
+    const down = source.downSince ? Date.parse(source.downSince) : null;
+    const since =
+      down === null
+        ? null
+        : clock.date(down) === clock.date()
+          ? clock.timeText(down)
+          : `${clock.dayText(down)}, ${clock.timeText(down)}`;
+    const Icon = since ? icons.CircleAlert : icons.Sparkles;
+    content = (
+      <div className={`${card} gap-1 p-1.5`}>
+        <Row
+          icon={<Icon aria-hidden="true" className="size-4" />}
+          title={source.model}
+          line={modelLine(source)}
+          onPress={props.page.openAiModels}
+        />
+        {(props.withHelp || since) && (
+          <p className={`${help} px-2.5 pb-2`}>
+            {since ? modelWords.downHelp(since) : modelWords.help}
+          </p>
+        )}
+      </div>
+    );
+  }
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <h2 id={id} className="m-0 text-[15px] leading-[22px] font-medium">
+        {modelWords.title}
+      </h2>
+      {content}
+    </section>
   );
 }
 
@@ -323,7 +396,7 @@ function LanguageCard(props: {
 
 function MainPage(page: PageProps) {
   const assistant = useAssistant();
-  const { hearing, speakers, roomName } = assistant;
+  const { hearing, speakers, roomName, model } = assistant;
   const languageId = useId();
   const room = firstRoom(speakers, roomName);
 
@@ -376,6 +449,7 @@ function MainPage(page: PageProps) {
       {speakers.length > 0 && (
         <Speakers speakers={speakers} roomName={roomName} page={page} />
       )}
+      {model && <ModelSection source={model.source} page={page} withHelp />}
       <section aria-labelledby={languageId} className="flex flex-col gap-2">
         <h2
           id={languageId}
@@ -394,7 +468,7 @@ function MainPage(page: PageProps) {
           <Examples
             language={activeLanguage ?? speechLanguage}
             room={room}
-            withAnythingElse
+            modelState={assistant.modelState}
           />
         </div>
       </PageSection>
@@ -403,11 +477,11 @@ function MainPage(page: PageProps) {
 }
 
 // Setup, opened from the page whenever someone wants it: the language it
-// hears, which Household sets, and a first command to try. Done goes back to
-// the page.
+// hears, which Household sets, a first command to try and, with a model,
+// something only the model answers. Done goes back to the page.
 function SetupPage(page: PageProps) {
   const assistant = useAssistant();
-  const { hearing, speakers, roomName } = assistant;
+  const { hearing, speakers, roomName, model } = assistant;
   const titleId = useId();
   const room = firstRoom(speakers, roomName);
   const tryLanguage = hearing?.activeLanguage ?? hearing?.speechLanguage;
@@ -442,8 +516,22 @@ function SetupPage(page: PageProps) {
             <p className="m-0 text-sm leading-5 text-muted-foreground">
               {tryLanguage === "de"
                 ? `At a speaker in ${room}, say its wake word first.`
-                : "Say your speaker's wake word first."}
+                : "Say your speaker's wake word first."}{" "}
+              {modelWords.firstTryHelp}
             </p>
+            {assistant.modelState === "ready" && (
+              <>
+                <p
+                  className="m-0 text-xl leading-7 font-semibold"
+                  lang={tryLanguage}
+                >
+                  “{modelTry(tryLanguage, room)}”
+                </p>
+                <p className="m-0 text-sm leading-5 text-muted-foreground">
+                  {modelWords.secondTry(tryLanguage)}
+                </p>
+              </>
+            )}
           </>
         )}
         {speakers && speakers.length > 0 && !room && (
@@ -456,6 +544,7 @@ function SetupPage(page: PageProps) {
             <HearingLine hearing={hearing} />
           </div>
         )}
+        {model && <ModelSection source={model.source} page={page} />}
         {speakers && speakers.length > 0 ? (
           <PageSection
             id="assistant-setup-speakers"

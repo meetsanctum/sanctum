@@ -50,6 +50,8 @@ export function AppFrame(props: {
   openSettings: () => void;
   /** Opens Settings at Household, for a page's link to the home's language. */
   openHousehold: (title?: string) => void;
+  /** Opens Settings at AI Models, for a page's row for the home's model. */
+  openAiModels: (title?: string) => void;
   /** Opens a device's detail, one the app may read, as the bridge checks. */
   openDevice: (device: string) => void;
   /** Opens Add devices, saying the page's title for Back on the way out. */
@@ -109,6 +111,8 @@ export function AppFrame(props: {
           return latest.current.openSettings();
         case "openHousehold":
           return latest.current.openHousehold(latestTitle.current);
+        case "openAiModels":
+          return latest.current.openAiModels(latestTitle.current);
         case "openDevice":
           return latest.current.openDevice(event.device);
         case "addDevices":

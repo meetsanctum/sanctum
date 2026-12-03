@@ -6,7 +6,14 @@ import { activity } from "../src/activity/schema.js";
 import { maxResponseBytes } from "../src/models/client.js";
 import { modelSources, modelTokens } from "../src/models/schema.js";
 import { fakeSources, officeMac, type FakeSources } from "./models-support.js";
-import { claimed, get, post, testCore, type TestCore } from "./support.js";
+import {
+  claimed,
+  get,
+  post,
+  sharedClient,
+  testCore,
+  type TestCore,
+} from "./support.js";
 
 // The home's AI models: the household adds Ollama on a computer in the home
 // or a provider with its key, one source is in use, and Settings checks each
@@ -63,6 +70,32 @@ const addOpenRouter = (core: TestCore, token: string, sources: FakeSources) =>
   );
 
 describe("AI models", () => {
+  it("notifies other clients when a source is selected or cleared", async () => {
+    const { core, token, sources } = await home();
+    const display = sharedClient(core);
+    const messages: unknown[] = [];
+    core.auth.connections.add(core.auth.clients.authenticate(display.token)!, {
+      close() {},
+      send(raw) {
+        const message = JSON.parse(String(raw));
+        if (message.type === "models.source") messages.push(message);
+      },
+    });
+
+    expect((await addOfficeMac(core, token)).statusCode).toBe(200);
+    expect(messages).toEqual([{ type: "models.source" }]);
+    const provider = await addOpenRouter(core, token, sources);
+    expect(provider.statusCode).toBe(200);
+    expect(messages).toHaveLength(1);
+
+    const url = `/api/models/sources/${provider.json().addedSourceId}`;
+    expect((await post(core, `${url}/use`, {}, { token })).statusCode).toBe(
+      200,
+    );
+    expect((await send(core, "DELETE", url, token)).statusCode).toBe(200);
+    expect(messages).toEqual(Array(3).fill({ type: "models.source" }));
+  });
+
   it("finds Ollama on a computer in the home and lists its models", async () => {
     const { core, token, sources } = await home();
     sources.ollama.models.push({
@@ -531,10 +564,18 @@ describe("AI models", () => {
       check: { outcome: "failed", problem: "unreachable", tokens: 0 },
       downSince: "2026-10-26T12:00:00.000Z",
     });
+    // Apps see it too, as the Assistant's page says it.
+    expect(core.models.inUse()?.shown).toEqual({
+      name: "Office Mac",
+      model: "Qwen3 8B",
+      inHome: true,
+      downSince: "2026-10-26T12:00:00.000Z",
+    });
     sources.ollama.up = true;
     await post(core, `/api/models/sources/${source!.id}/check`, {}, { token });
     [source] = (await checked(core)).sources;
     expect(source!.downSince).toBeUndefined();
+    expect(core.models.inUse()?.shown.downSince).toBeUndefined();
   });
 
   it("keeps the sources across a restart", async () => {

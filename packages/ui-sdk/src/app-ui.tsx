@@ -51,6 +51,11 @@ export type PageProps = {
    * place, how it writes units and times, and its language are set.
    */
   openHousehold(): void;
+  /**
+   * Opens Settings at AI Models over this page, where the household adds
+   * and chooses the home's AI model.
+   */
+  openAiModels(): void;
   /** Opens Add devices over this page, with optional page params to restore on return. */
   addDevices(returnParams?: PageParams): void;
 };

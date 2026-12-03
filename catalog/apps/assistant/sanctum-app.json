@@ -1,7 +1,7 @@
 {
   "id": "sanctum.assistant",
   "name": "Assistant",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "core": "^2.0.0",
   "protocol": 34,
   "summary": "Controls lights by voice or typed request.",
@@ -159,7 +159,59 @@
     "setup"
   ],
   "settings": null,
-  "actions": [],
+  "actions": [
+    {
+      "id": "assistant.model",
+      "title": "The AI model it asks",
+      "tier": "read",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "source": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "inHome": {
+                    "type": "boolean"
+                  },
+                  "downSince": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "model",
+                  "inHome"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "assistant": null
+    }
+  ],
   "events": [],
   "provides": {
     "entities": [],
