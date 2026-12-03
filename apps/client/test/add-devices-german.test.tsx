@@ -71,7 +71,7 @@ it("says what a driver is waiting for when there are no ways to add devices", ()
     },
   };
   expect(noWayWords("de", [waiting]).line).toMatch(
-    /^Zigbee wartet auf Zigbee2MQTT\./,
+    /^Zigbee wartet: Waiting for Zigbee2MQTT\./,
   );
 });
 

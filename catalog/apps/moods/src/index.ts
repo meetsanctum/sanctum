@@ -89,35 +89,23 @@ export default defineApp({
       id: "devices.read:button",
       reason: "So a press of a remote can run the mood you chose.",
       startsOn: true,
-      asked: {
-        en: "when you choose what a remote's press does",
-        de: "wenn du festlegst, was ein Tastendruck auslöst",
-      },
+      asked: "when you choose what a remote's press does",
     },
     {
       id: "devices.read:motion",
       reason: "To turn a room's lights on when someone comes in.",
-      asked: {
-        en: "when you turn on lights for motion",
-        de: "wenn du Licht bei Bewegung einschaltest",
-      },
+      asked: "when you turn on lights for motion",
     },
     {
       id: "devices.read:sensor",
       reason: "To leave a room's lights off while it is bright enough.",
-      asked: {
-        en: "when you choose a light level for motion",
-        de: "wenn du die Helligkeitsgrenze für Bewegung festlegst",
-      },
+      asked: "when you choose a light level for motion",
     },
     {
       id: "workflows.manage",
       reason: "So presses and motion run what you chose for them.",
       startsOn: true,
-      asked: {
-        en: "with presses and motion",
-        de: "wenn du Automationen für Tastendrücke oder Bewegung nutzt",
-      },
+      asked: "with presses and motion",
     },
   ],
   migrations: "migrations",

@@ -17,7 +17,6 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { appStateWords } from "./app-state-words";
-import { waitingReasons } from "./app-state-words.de";
 import { coreJson } from "./core-fetch";
 import { shellWords } from "./shell-words";
 
@@ -90,12 +89,9 @@ export function isWaitingForUpdateTurn(app: AppInfo) {
   );
 }
 
-/** What it waits for, translated where the reason is known. */
-export function waitingWords(language: Language, app: AppInfo) {
-  const reason = app.run?.waitingFor;
-  if (reason === undefined) return appStateWords[language].waitingForProduct;
-  return language === "de" ? (waitingReasons.get(reason) ?? reason) : reason;
-}
+/** "Waiting for Zigbee2MQTT", as it says, or for Sanctum itself. */
+export const waitingWords = (language: Language, app: AppInfo) =>
+  app.run?.waitingFor ?? appStateWords[language].waitingForProduct;
 
 /**
  * "Weather is waiting for the internet": its name, state and reason.

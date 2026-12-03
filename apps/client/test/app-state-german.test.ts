@@ -67,21 +67,7 @@ describe("an app's state in German", () => {
     );
   });
 
-  it("translates the wait for device access and preserves custom reasons", () => {
-    const waiting = app("waiting", {
-      since,
-      waitingFor: "Waiting for an update that lets it reach your devices",
-    });
-    expect(appStatus("de", waiting).reason).toBe(
-      "Wartet auf ein Update für den Zugriff auf deine Geräte",
-    );
-    expect(waitingTitle("de", waiting)).toBe(
-      "Example wartet auf ein Update für den Zugriff auf deine Geräte",
-    );
-    const clock = homeClock({ language: "de", timeZone: "UTC" });
-    expect(appAttentionText("de", clock, waiting)).toBe(
-      "Wartet auf ein Update für den Zugriff auf deine Geräte seit 16:53. Sie startet von selbst, sobald sie kann",
-    );
+  it("keeps a reason the app gives as it gives it", () => {
     const custom = app("waiting", { since, waitingFor: "Radio unavailable" });
     expect(waitingTitle("de", custom)).toBe(
       "Example wartet: Radio unavailable",

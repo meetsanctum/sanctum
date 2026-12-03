@@ -1,4 +1,3 @@
-import { appFailureLimit } from "@meetsanctum/app-sdk";
 import { plural } from "@meetsanctum/app-sdk/words";
 
 import { productName } from "./brand";
@@ -12,11 +11,8 @@ import { productName } from "./brand";
 const possessive = (name: string) =>
   /s$/.test(name) ? `${name}'` : `${name}'s`;
 
-export const failureWindow = plural("en", appFailureLimit.minutes, {
-  one: "# minute",
-  other: "# minutes",
-});
-const failuresInWindow = `${plural("en", appFailureLimit.failures, { one: "# failure", other: "# failures" })} in ${failureWindow}`;
+export const failureWindow = "10 minutes";
+const failuresInWindow = `5 failures in ${failureWindow}`;
 
 export const en = {
   /** Its state in a word, beside its mark, on its tiles and on its devices'. */

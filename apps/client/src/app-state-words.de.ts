@@ -1,31 +1,9 @@
-import { appFailureLimit } from "@meetsanctum/app-sdk";
 import { number, plural, type Words } from "@meetsanctum/app-sdk/words";
 
 import type { en } from "./app-state-words.en";
 import { productName } from "./brand";
 
 // What the shell says of an app's state in German.
-
-/** The fixed reasons reported by the core and bundled apps. */
-export const waitingReasons = new Map([
-  [
-    "Waiting for an update that lets it reach your devices",
-    "Wartet auf ein Update für den Zugriff auf deine Geräte",
-  ],
-  [
-    "Waiting for its data to come back",
-    "Wartet darauf, dass ihre Daten wiederhergestellt sind",
-  ],
-  [
-    "Waiting for its turn to go back",
-    "Wartet darauf, dass die Rückkehr zur vorherigen Version an der Reihe ist",
-  ],
-  [
-    "Waiting for its turn to update",
-    "Wartet darauf, dass ihr Update an der Reihe ist",
-  ],
-  ["Waiting for Zigbee2MQTT", "Wartet auf Zigbee2MQTT"],
-]);
 
 const failures = {
   crashed: "Sie wurde nach einem Fehler in ihrem Code beendet",
@@ -37,11 +15,8 @@ const failures = {
 const needsLine = (needs: string, where: string) =>
   `${needs}, um zu funktionieren. Schalte sie ${where} wieder ein, um die App wieder zu starten.`;
 
-export const failureWindow = plural("de", appFailureLimit.minutes, {
-  one: "# Minute",
-  other: "# Minuten",
-});
-const failuresInWindow = `${plural("de", appFailureLimit.failures, { one: "# Fehler", other: "# Fehlern" })} in ${failureWindow}`;
+export const failureWindow = "10 Minuten";
+const failuresInWindow = `5 Fehlern in ${failureWindow}`;
 export const stoppedAfterFailures = `nach ${failuresInWindow} gestoppt`;
 
 export const de: Words<typeof en> = {
