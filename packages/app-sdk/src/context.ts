@@ -1,6 +1,7 @@
 import { drizzle, type SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
 import { z } from "zod";
 
+import { picked } from "./localized.js";
 import {
   fitsPictureBudget,
   maxBlobBytes,
@@ -638,7 +639,10 @@ export function createRequestContext(options: ContextOptions): RequestContext {
         publish({
           type: widget.id,
           key,
-          name: widget.title,
+          // A card's entity is named after its widget in English, which
+          // every core takes; clients show the widget's title from the
+          // manifest, in their language.
+          name: picked(widget.title, "en"),
           state: content,
         }),
       hide: (key) => core.unpublish(key),

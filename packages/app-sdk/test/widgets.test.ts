@@ -609,7 +609,7 @@ describe("a widget", () => {
     expect(unpublish).toHaveBeenCalledWith("desk");
   });
 
-  it("names its card in each language of its title, for the core to pick", async () => {
+  it("names its card after its widget in English, which every core takes", async () => {
     const publish = vi.fn(async () => {});
     const ctx = createAppContext({
       appId: "sanctum.example",
@@ -623,7 +623,7 @@ describe("a widget", () => {
     expect(publish).toHaveBeenCalledWith({
       type: "lamp.card",
       key: "desk",
-      name: title,
+      name: "Lamp",
       state: german,
     });
   });

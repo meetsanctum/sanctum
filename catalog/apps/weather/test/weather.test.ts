@@ -80,7 +80,7 @@ describe("Weather", () => {
     });
     expect(state.entities.get(cardKey)).toMatchObject({
       type: "weather.card",
-      name: { en: "Weather", de: "Wetter" },
+      name: "Weather",
     });
     expect(card(state)).toEqual(["headline", "line", "facts", "columns"]);
   });

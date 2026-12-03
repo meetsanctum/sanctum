@@ -146,12 +146,10 @@ function followRefusal(name: CoreEventName, permissions: readonly string[]) {
   return null;
 }
 
-const entityName = localizedSchema(z.string().trim().min(1).max(120));
 const publication = z.object({
   type: z.string().min(1).max(128),
   key: z.string().min(1).max(128),
-  name: entityName,
-  translatedName: entityName.optional(),
+  name: localizedSchema(z.string().trim().min(1).max(120)),
   state: z.unknown(),
 });
 
@@ -551,10 +549,7 @@ export function createCoreCalls(options: {
       options.entities.publish(appId, {
         type: entity.data.type,
         key: entity.data.key,
-        name: picked(
-          entity.data.translatedName ?? entity.data.name,
-          options.homeLanguage(),
-        ),
+        name: picked(entity.data.name, options.homeLanguage()),
         state: state.data,
       });
       options.claims?.()?.entities.add(entity.data.key);

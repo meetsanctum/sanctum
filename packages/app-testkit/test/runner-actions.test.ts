@@ -1,8 +1,6 @@
 import {
   ActionError,
   defineAction,
-  defineApp,
-  defineWidget,
   type AppContext,
 } from "@meetsanctum/app-sdk";
 import { maxMessageBytes } from "@meetsanctum/app-sdk/protocol";
@@ -21,53 +19,6 @@ const fixture = createRunnerFixture();
 describe("actions", () => {
   const start = (running: CorePeer) =>
     running.call({ kind: "start", reason: "started" });
-
-  it("puts a string name on the wire for older cores and carries the translations beside it", async () => {
-    const card = defineWidget({
-      id: "example.card",
-      title: { en: "Board", de: "Tafel" },
-      size: { columns: 4, rows: 2 },
-      preview: { blocks: [{ kind: "note", text: "Fresh" }] },
-    });
-    const show = defineAction({
-      ...statement("example.show"),
-      async run(ctx) {
-        await ctx.widgets.show(card, "home", card.preview);
-      },
-    });
-    const olderPublication = z.object({
-      type: z.string(),
-      key: z.string(),
-      name: z.string(),
-      state: z.unknown(),
-    });
-    const publish = vi.fn(async (entity: unknown) => {
-      olderPublication.parse(entity);
-    });
-    const app = defineApp({
-      ...testApp([show]),
-      id: "sanctum.example",
-      core: "^2.1.0",
-      provides: { widgets: [card] },
-    });
-    const running = await fixture.connected(app, { publish });
-    await start(running);
-
-    expect(
-      await running.call({
-        kind: "action",
-        action: show.id,
-        input: {},
-      }),
-    ).toMatchObject({ ok: true });
-    expect(publish).toHaveBeenCalledWith({
-      type: card.id,
-      key: "home",
-      name: "Board",
-      translatedName: card.title,
-      state: card.preview,
-    });
-  });
 
   it("runs one with its own schemas, as the actor the core names", async () => {
     const run = vi.fn(async (ctx: AppContext, input: { name: string }) => ({

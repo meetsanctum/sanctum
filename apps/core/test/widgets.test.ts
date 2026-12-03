@@ -317,7 +317,13 @@ const bilingual = defineApp({
       ...show,
       input: z.object({ key: z.string() }),
       async run(ctx, input) {
-        await ctx.widgets.show(tafel, input.key, groceries as never);
+        // Published as an entity, so its name comes in each language.
+        await ctx.entities.publish({
+          type: tafel.id,
+          key: input.key,
+          name: tafel.title,
+          state: groceries,
+        });
         return {};
       },
     }),
