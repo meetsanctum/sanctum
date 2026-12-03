@@ -141,6 +141,9 @@ export const en = {
   showAs: devicePage.menu.showAs,
   /** Its choices, for a screen reader: "Desk: show as". */
   showAsOf: (name: string) => `${name}: show as`,
+  /** Its menu button, for a screen reader: "Desk: show as, Door". */
+  showAsChosen: (name: string, shownAs: string) =>
+    `${name}: show as, ${shownAs}`,
   room: devicePage.menu.room,
   newRoom: "New room",
   addRoom: placesSettings.addRoom,

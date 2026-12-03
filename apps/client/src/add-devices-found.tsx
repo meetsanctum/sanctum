@@ -64,7 +64,10 @@ export function FoundPage(props: {
       ) : (
         <ul
           aria-label={words.devicesFound}
-          className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-4 sm:gap-4"
+          // Two a row, three from 640 px and four from 768 px, so that no
+          // card is much narrower than a phone's two and its buttons' words
+          // fit, as "Lautsprecher" for Show as.
+          className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 sm:gap-4 md:grid-cols-4"
         >
           {props.shown.map((each, index) => {
             const key = foundKey(each);

@@ -116,6 +116,7 @@ export const de: Words<typeof en> = {
   removeNamed: (name) => `${name} entfernen`,
   showAs: devicePage.menu.showAs,
   showAsOf: (name) => `${name}: anzeigen als`,
+  showAsChosen: (name, shownAs) => `${name}: anzeigen als, ${shownAs}`,
   room: devicePage.menu.room,
   newRoom: "Neuer Raum",
   addRoom: placesSettings.addRoom,

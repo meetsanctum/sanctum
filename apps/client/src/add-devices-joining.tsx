@@ -201,7 +201,9 @@ export function JoiningPage(props: {
       {hasJoined && (
         <ul
           aria-label={words.devicesThatJoined}
-          className="m-0 grid w-full list-none grid-cols-2 gap-3 p-0 sm:grid-cols-4 sm:gap-4"
+          // As Add devices' other cards: two a row, three from 640 px and
+          // four from 768 px.
+          className="m-0 grid w-full list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 sm:gap-4 md:grid-cols-4"
         >
           {joined.map((each) => {
             const key = foundKey(each);

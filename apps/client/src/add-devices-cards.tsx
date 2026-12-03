@@ -5,15 +5,9 @@ import type {
   Language,
   Room,
 } from "@meetsanctum/app-sdk";
-import {
-  Button,
-  Input,
-  Problem,
-  SegmentedControl,
-  useWords,
-} from "@meetsanctum/ui-sdk";
+import { Button, Input, Problem, useWords } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
-import { Check, CircleAlert } from "lucide-react";
+import { Check, ChevronDown, CircleAlert } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -27,6 +21,13 @@ import {
 } from "react";
 
 import { addDevicesWords } from "./add-devices-words";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "./components/ui/dropdown-menu";
 import { coreJson } from "./core-fetch";
 import {
   DeviceIcon,
@@ -137,8 +138,10 @@ export function DeviceCard(props: {
           "--card-wait": `${props.waitMs ?? 0}ms`,
         } as CSSProperties
       }
+      // 14 px at the sides leaves a card in a phone's two columns room for
+      // its widest button, as "Lautsprecher" for Show as.
       className={cn(
-        "relative flex min-h-55 flex-col items-center rounded-lg bg-linear-to-b px-4 pt-4.5 pb-4 text-center shadow-[0_16px_40px_rgb(0_0_0/0.24)] reduce-effects:shadow-none",
+        "relative flex min-h-55 flex-col items-center rounded-lg bg-linear-to-b px-3.5 pt-4.5 pb-4 text-center shadow-[0_16px_40px_rgb(0_0_0/0.24)] reduce-effects:shadow-none",
         "animate-in fill-mode-both fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:animation-duration-500 motion-safe:[animation-delay:calc(var(--card-stagger)+var(--card-wait))] motion-reduce:[animation-delay:var(--card-stagger)]",
         tones[props.tone ?? "neutral"],
       )}
@@ -343,32 +346,52 @@ function UnusableCardContent(props: { device: DeviceInfo; work: CardWork }) {
   );
 }
 
-// What a device is shown as, where its type may be shown as another: the
-// choices side by side under their label, the one in effect chosen.
+// What a device is shown as, where its type may be shown as another: a
+// button with the one in effect under its label, which opens the choices as
+// a menu, as the room's button under it does. Side by side the choices
+// would not fit a card, such as "Media player", "TV" and "Speaker".
 function ShowAsChoice(props: { device: DeviceInfo; work: CardWork }) {
   const { language, words } = useWords(addDevicesWords);
   const showAs = showAsOf(language, props.device);
   if (!showAs) return null;
+  const current =
+    showAs.options.find((option) => option.id === showAs.current) ??
+    showAs.options[0]!;
   return (
-    <div className="flex flex-col gap-1 text-start">
-      <span className="text-xs font-medium text-(--silver)">
+    <div className="flex flex-col items-center gap-1">
+      <span aria-hidden="true" className="text-xs font-medium text-(--silver)">
         {words.showAs}
       </span>
-      <SegmentedControl
-        fill
-        label={words.showAsOf(props.device.name)}
-        options={showAs.options.map((option) => ({
-          value: option.id,
-          label: option.title,
-        }))}
-        value={showAs.current}
-        wraps
-        onValueChange={(value) =>
-          void props.work.onSave(props.device, {
-            shownAs: showAs.choice(value),
-          })
-        }
-      />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="outline"
+            size="sm"
+            lang={language}
+            aria-label={words.showAsChosen(props.device.name, current.title)}
+            className="max-w-full"
+          >
+            <span className="truncate">{current.title}</span>
+            <ChevronDown data-icon="inline-end" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent lang={language} align="center" className="w-44">
+          <DropdownMenuRadioGroup
+            value={current.id}
+            onValueChange={(value) =>
+              void props.work.onSave(props.device, {
+                shownAs: showAs.choice(value),
+              })
+            }
+          >
+            {showAs.options.map((option) => (
+              <DropdownMenuRadioItem key={option.id} value={option.id}>
+                {option.title}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }
