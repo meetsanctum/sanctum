@@ -17,8 +17,8 @@ import { logText } from "./connection.js";
 // to 5 minutes, each spread by up to a third. Wanted after a wake, it tries
 // every few seconds for 30 s while the box comes up. One open runs at a
 // time. Its failures never make a TV offline: that is Companion's to say.
-// A box that refuses the keys has lost its pairing, and is still tried at
-// the same waits, since a refusal is neither signed nor encrypted.
+// If the box refuses its keys, the driver reports a lost pairing and
+// keeps trying at the same intervals. A refusal is neither signed nor encrypted.
 //
 // A HomePod's link has no keys: each open pairs afresh without a code, so
 // its pairing is never lost.
@@ -166,6 +166,8 @@ export function createPlayerLink(options: PlayerLinkOptions) {
     if (!opened) {
       if (player) return;
       if (pairingRejected) news.lost(true);
+      // A keyed player can signal sleep only after AirPlay verifies its keys.
+      if (slept && withKeys) news.lost(false);
       if (slept) news.slept();
       if (!wanted) return;
       failed = true;

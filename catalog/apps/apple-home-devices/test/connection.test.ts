@@ -107,6 +107,35 @@ it("ignores a pending rejection for superseded pairing keys", async () => {
   }
 });
 
+it("waits between pairing refusals and doubles the retry delay", async () => {
+  const { box, boxes, connection, endpoint, keys, news } = await remote({
+    firstRetryMs: 15_000,
+  });
+  box.known.get("companion")!.clear();
+  const dial = vi.spyOn(boxes, "connect");
+  vi.useFakeTimers();
+  try {
+    connection.seen(endpoint);
+    connection.start(keys);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(dial).toHaveBeenCalledTimes(1);
+    expect(news.lost).toHaveBeenCalledExactlyOnceWith(true);
+
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(dial).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(dial).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(dial).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(dial).toHaveBeenCalledTimes(3);
+  } finally {
+    connection.stop();
+    vi.useRealTimers();
+  }
+});
+
 it("tries a link that dropped after a while again at once, and one that dropped at once later", async () => {
   const { box, boxes, connection, endpoint, keys } = await remote({
     firstRetryMs: 15_000,

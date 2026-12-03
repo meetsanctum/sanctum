@@ -1,4 +1,8 @@
-import { ActionError, type DeviceRegistration } from "@meetsanctum/app-sdk";
+import {
+  ActionError,
+  type DeviceProblemReport,
+  type DeviceRegistration,
+} from "@meetsanctum/app-sdk";
 import { createDriverCore } from "@meetsanctum/app-testkit";
 import { describe, expect, it, vi } from "vitest";
 
@@ -620,33 +624,88 @@ describe("a lost pairing", () => {
 
   it("stays lost while the player still refuses its keys", async () => {
     const box = livingRoom();
-    const { core } = await home(box);
+    const reports = vi.fn<(input: DeviceProblemReport) => void>();
+    const { core } = await homeWith([box], (ctx) => {
+      const report = ctx.devices.problem;
+      vi.spyOn(ctx.devices, "problem").mockImplementation((input) => {
+        reports(input);
+        return report(input);
+      });
+    });
     await added(core, box);
     await core.until(() => box.players.length === 1, "player open");
     const companion = [...box.known.get("companion")!];
+    const before = box.playerAttempts;
     box.forget();
     box.endSessions();
-    await core.until(() => core.problems.has(box.key), "lost");
+    await core.until(
+      () => core.problems.has(box.key) && box.playerAttempts > before,
+      "both links tried and pairing lost",
+    );
+    reports.mockClear();
     for (const id of companion) box.known.get("companion")!.add(id);
     await core.until(() => box.links.length === 1, "Companion again");
     const tries = box.playerAttempts;
     await core.until(() => box.playerAttempts > tries, "player tried again");
+    expect(reports).not.toHaveBeenCalledWith({ key: box.key, problem: null });
     expect(core.problems.get(box.key)?.id).toBe("pairingLost");
   });
 
-  it("clears a lost pairing kept from before once the TV takes its keys", async () => {
+  it("keeps a saved warning after restart until AirPlay accepts its keys", async () => {
     const box = livingRoom();
     const { core } = await home(box);
     await added(core, box);
+    await core.until(() => box.players.length === 1, "player open");
     const restore = remembering(box);
-    box.forget();
+    box.known.get("airplay")!.clear();
+    box.endSessions();
     await core.until(() => core.problems.has(box.key), "lost");
     await core.stop();
-    restore();
+    box.setPower(false);
+    box.playerReachable = false;
     await core.start();
-    expect(core.problems.has(box.key)).toBe(true);
     await core.discovered({ found: box.sightings(), lost: [] });
+    await core.until(
+      () => box.links.length === 1 && stateOf(core, box)?.on === false,
+      "Companion connected while the TV sleeps",
+    );
+    expect(core.problems.get(box.key)?.id).toBe("pairingLost");
+
+    restore();
+    box.playerReachable = true;
+    box.setPower(true);
     await core.until(() => !core.problems.has(box.key), "kept");
+    expect(box.players).toHaveLength(1);
+  });
+
+  it("retries a failed pairing clear while both links stay connected", async () => {
+    const box = livingRoom();
+    let rejectClear = false;
+    const refused = vi.fn(() => Promise.reject(new Error("Core unavailable")));
+    const { core } = await homeWith([box], (ctx) => {
+      const report = ctx.devices.problem;
+      vi.spyOn(ctx.devices, "problem").mockImplementation((input) => {
+        if (rejectClear && input.problem === null) {
+          rejectClear = false;
+          return refused();
+        }
+        return report(input);
+      });
+    });
+    await added(core, box);
+    await core.until(() => box.players.length === 1, "player open");
+    const player = box.players[0];
+    const restore = remembering(box);
+    box.known.get("companion")!.clear();
+    box.dropAll();
+    await core.until(() => core.problems.has(box.key), "lost");
+
+    rejectClear = true;
+    restore();
+    await core.until(() => !core.problems.has(box.key), "cleared on retry");
+    expect(refused).toHaveBeenCalledOnce();
+    expect(box.links).toHaveLength(1);
+    expect(box.players).toEqual([player]);
   });
 
   it("pairs again with both codes on Repair", async () => {

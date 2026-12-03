@@ -16,7 +16,12 @@ import type {
   Player,
   PlayerRequest,
 } from "./boxes.js";
-import { createConnection, logText, type Timings } from "./connection.js";
+import {
+  createConnection,
+  defaultTimings,
+  logText,
+  type Timings,
+} from "./connection.js";
 import type { BoxKeys } from "./pairing.js";
 import {
   createPlayerLink,
@@ -141,7 +146,11 @@ export type TvOptions = {
 
 export function createTv(options: TvOptions) {
   const { ctx, key, boxes } = options;
-  const timings = { ...defaultTvTimings, ...options.timings };
+  const timings = {
+    ...defaultTimings,
+    ...defaultTvTimings,
+    ...options.timings,
+  };
   const now = options.now ?? Date.now;
 
   const tv = {
@@ -176,11 +185,15 @@ export function createTv(options: TvOptions) {
   let controlsWake: NodeJS.Timeout | null = null;
   let timer: NodeJS.Timeout | null = null;
   let updates = Promise.resolve();
-  // Which of its links last had its keys refused, and whether a lost
-  // pairing was last said, or nothing since the app started or a repair,
-  // so the first link to settle clears one kept from before.
-  const refused = { companion: false, player: false };
+  // A saved warning stays until both links have accepted their keys.
+  const refused: Record<"companion" | "player", boolean | null> = {
+    companion: null,
+    player: null,
+  };
   let saidLost: boolean | null = null;
+  let pairingUpdate: Promise<void> | null = null;
+  let pairingRetry: NodeJS.Timeout | null = null;
+  let pairingFailures = 0;
 
   const waking = () => now() - wokeAt < timings.wakeMs;
   // As it goes to sleep, its controls change and it still says it's on for
@@ -267,12 +280,52 @@ export function createTv(options: TvOptions) {
   // Either link refusing its keys is a lost pairing, until both take them.
   function pairing(link: keyof typeof refused, lost: boolean) {
     refused[link] = lost;
-    const either = refused.companion || refused.player;
-    if (either === saidLost) return;
-    saidLost = either;
-    void ctx.devices
-      .problem({ key, problem: either ? "pairingLost" : null })
-      .catch(() => {});
+    reportPairing();
+  }
+
+  function reportPairing() {
+    if (stopped || pairingUpdate || pairingRetry) return;
+    const lost = refused.companion === true || refused.player === true;
+    if (!lost && (refused.companion === null || refused.player === null))
+      return;
+    if (lost !== saidLost) void sendPairing(lost);
+  }
+
+  // Send one update at a time, including the clear after a repair.
+  function sendPairing(lost: boolean) {
+    const sent = (pairingUpdate ?? Promise.resolve()).then(async () => {
+      if (stopped) return;
+      await ctx.devices.problem({ key, problem: lost ? "pairingLost" : null });
+      saidLost = lost;
+      pairingFailures = 0;
+    });
+    const settled = sent.then(
+      () => finish(false),
+      () => finish(true),
+    );
+    pairingUpdate = settled;
+    return sent;
+
+    function finish(failed: boolean) {
+      // The core may have saved the update even if its answer was lost.
+      if (failed) saidLost = null;
+      if (pairingUpdate !== settled) return;
+      pairingUpdate = null;
+      if (stopped) return;
+      if (!failed) {
+        reportPairing();
+        return;
+      }
+      const wait = Math.min(
+        timings.firstRetryMs * 2 ** pairingFailures,
+        timings.lastRetryMs,
+      );
+      pairingFailures += 1;
+      pairingRetry = setTimeout(() => {
+        pairingRetry = null;
+        reportPairing();
+      }, wait);
+    }
   }
 
   const connection = createConnection({
@@ -501,10 +554,15 @@ export function createTv(options: TvOptions) {
     },
 
     rekey(keys: BoxKeys, at: Endpoint) {
+      // Both new keys were accepted during repair.
       refused.companion = refused.player = false;
-      saidLost = null;
+      if (pairingRetry) clearTimeout(pairingRetry);
+      pairingRetry = null;
+      pairingFailures = 0;
+      const cleared = sendPairing(false);
       connection.rekey(keys.companion, at);
       player.rekey(keys.airplay, at);
+      return cleared;
     },
 
     async command(command: MediaCommand) {
@@ -552,10 +610,11 @@ export function createTv(options: TvOptions) {
       if (gather) clearTimeout(gather);
       if (timer) clearTimeout(timer);
       if (grace) clearTimeout(grace);
+      if (pairingRetry) clearTimeout(pairingRetry);
       clearControlsWake();
       connection.stop();
       player.stop();
-      await updates;
+      await Promise.all([updates, pairingUpdate]);
     },
   };
 }
