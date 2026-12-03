@@ -251,28 +251,33 @@ function Speakers(props: {
 function Examples(props: {
   language: SpeechLanguage;
   room: string | null;
-  /** Whether the household chose a model, which answers anything else. */
-  hasModel: boolean;
+  modelState: ReturnType<typeof useAssistant>["modelState"];
 }) {
-  const anythingElse = {
-    say: modelTry(props.language, null),
-    what: props.hasModel ? modelWords.example : modelWords.exampleWithout,
-  };
+  const phrases = examples(props.language, props.room);
+  if (props.modelState !== "unknown") {
+    phrases.push({
+      say: modelTry(props.language, null),
+      what:
+        props.modelState === "ready"
+          ? modelWords.example
+          : props.modelState === "down"
+            ? modelWords.exampleDown
+            : modelWords.exampleWithout,
+    });
+  }
   return (
     <>
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
-        {[...examples(props.language, props.room), anythingElse].map(
-          ({ say, what }) => (
-            <li key={say} className="flex flex-col gap-0.5">
-              <span className="text-sm font-medium" lang={props.language}>
-                “{say}”
-              </span>
-              <span className="text-[13px] leading-[18px] text-muted-foreground">
-                {what}
-              </span>
-            </li>
-          ),
-        )}
+        {phrases.map(({ say, what }) => (
+          <li key={say} className="flex flex-col gap-0.5">
+            <span className="text-sm font-medium" lang={props.language}>
+              “{say}”
+            </span>
+            <span className="text-[13px] leading-[18px] text-muted-foreground">
+              {what}
+            </span>
+          </li>
+        ))}
       </ul>
     </>
   );
@@ -323,7 +328,9 @@ function ModelSection(props: {
         />
         {(props.withHelp || since) && (
           <p className={`${help} px-2.5 pb-2`}>
-            {since ? modelWords.downHelp : modelWords.help}
+            {props.withHelp && modelWords.help}
+            {props.withHelp && since && " "}
+            {since && modelWords.downHelp}
           </p>
         )}
       </div>
@@ -463,7 +470,7 @@ function MainPage(page: PageProps) {
           <Examples
             language={activeLanguage ?? speechLanguage}
             room={room}
-            hasModel={Boolean(model?.source)}
+            modelState={assistant.modelState}
           />
         </div>
       </PageSection>
@@ -514,7 +521,7 @@ function SetupPage(page: PageProps) {
                 : "Say your speaker's wake word first."}{" "}
               {modelWords.firstTryHelp}
             </p>
-            {model?.source && (
+            {assistant.modelState === "ready" && hearing?.openSpeechReady && (
               <>
                 <p
                   className="m-0 text-xl leading-7 font-semibold"

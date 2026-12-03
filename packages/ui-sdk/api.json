@@ -1,5 +1,5 @@
 {
-  "version": "0.1.63",
+  "version": "0.1.64",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -2760,7 +2760,7 @@
       "import type { HourCycle } from \"@meetsanctum/app-sdk/clock\";",
       "import type { Language } from \"@meetsanctum/app-sdk/languages\";",
       "import type { PageParams } from \"../app-ui\";",
-      "export declare const frameBridge = 4;",
+      "export declare const frameBridge = 5;",
       "export type FrameHello = {",
       "    sanctum: \"hello\";",
       "    code: string;",

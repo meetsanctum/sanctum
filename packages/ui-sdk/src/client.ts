@@ -2,6 +2,7 @@ import {
   assistantAppId,
   entityReadPermission,
   knownParts,
+  modelsUsePermission,
   registerPermission,
   standardEntityTypes,
 } from "@meetsanctum/app-sdk";
@@ -268,6 +269,11 @@ export function createAppClient(
           }
           if (message.type === "hearing") {
             if (app.id === assistantAppId) listener.message?.(message);
+            return;
+          }
+          if (message.type === "models.source") {
+            if (access.held.includes(modelsUsePermission))
+              listener.message?.(message);
             return;
           }
           if (message.type === "entity") {

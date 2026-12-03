@@ -28,6 +28,9 @@ export const openSpeechService = "parakeet";
 const answerMs = 15_000;
 /** How long it waits before asking again after a temporary refusal. */
 const retryAfterMs = 60_000;
+/** How often the core checks whether the service can listen. */
+const checkWhileStartingMs = 5_000;
+const checkWhileReadyMs = 30_000;
 
 type Manager = Pick<
   ManagerClient,
@@ -77,6 +80,7 @@ export async function transcribeRecorded(
 export function createOpenSpeech(options: {
   manager: Manager;
   log: (message: string) => void;
+  onReadyChanged?: () => void;
 }) {
   const { manager, log } = options;
   let running = false;
@@ -85,6 +89,34 @@ export function createOpenSpeech(options: {
   let applying = Promise.resolve();
   let retry: NodeJS.Timeout | undefined;
   let retryStatus: number | undefined;
+  let ready = false;
+  let checking: AbortController | undefined;
+  let checkAgain: NodeJS.Timeout | undefined;
+
+  function setReady(next: boolean) {
+    if (ready === next) return;
+    ready = next;
+    options.onReadyChanged?.();
+  }
+
+  function stopChecking() {
+    clearTimeout(checkAgain);
+    checking?.abort();
+    setReady(false);
+  }
+
+  async function checkReadiness() {
+    const controller = new AbortController();
+    checking = controller;
+    const found = await manager
+      .serviceConnection(openSpeechService, controller.signal)
+      .catch(() => null);
+    if (controller.signal.aborted) return;
+    checking = undefined;
+    setReady(Boolean(found?.url && wyomingEndpoint(found.url)));
+    const delay = ready ? checkWhileReadyMs : checkWhileStartingMs;
+    checkAgain = setTimeout(() => void checkReadiness(), delay).unref();
+  }
 
   // One manager write at a time; the newest want wins.
   async function apply() {
@@ -97,6 +129,9 @@ export function createOpenSpeech(options: {
           await manager.wantServiceForCore(openSpeechService, {
             signal: change.signal,
           });
+          if (!change.signal.aborted && options.onReadyChanged) {
+            void checkReadiness();
+          }
           if (retryStatus === 409) {
             log("speech: open speech recognition starts, with room for it now");
           }
@@ -136,6 +171,7 @@ export function createOpenSpeech(options: {
   function want(next: boolean) {
     if (!running || next === desired) return;
     desired = next;
+    if (!next) stopChecking();
     retryStatus = undefined;
     clearTimeout(retry);
     if (changing) changing.abort();
@@ -155,6 +191,8 @@ export function createOpenSpeech(options: {
       if (!recognition.wanted) want(false);
       else if (recognition.hears) want(true);
     },
+
+    ready: () => ready,
 
     /** Hears kept sound, or null while it isn't running. */
     async hear(run: {
@@ -181,6 +219,7 @@ export function createOpenSpeech(options: {
       retryStatus = undefined;
       clearTimeout(retry);
       changing?.abort();
+      stopChecking();
       return applying;
     },
   };

@@ -222,18 +222,23 @@ it("opens Household from Setup and returns to Setup", async () => {
   expect(said.filter(({ type }) => type === "show")).toHaveLength(1);
 });
 
-it("opens AI Models from a page and returns to it", async () => {
+it("opens AI Models from Setup and returns to Setup", async () => {
   const { iframe, port, said } = await connect();
-  await send(port, { type: "ready" });
-  await send(port, { type: "bar", title: app.name, actions: [], revision: 1 });
+  await send(port, { type: "open", page: "setup", params: {} });
   await waitFor(() =>
-    expect(iframe.classList.contains("opacity-0")).toBe(false),
+    expect(said).toContainEqual({ type: "show", page: "setup", params: {} }),
   );
+  await send(port, { type: "ready" });
+  await send(port, { type: "bar", title: "Setup", actions: [], revision: 1 });
+  await waitFor(() => {
+    expect(pageTitle()).toBe("Setup");
+    expect(iframe.classList.contains("opacity-0")).toBe(false);
+  });
   await send(port, { type: "openAiModels" });
 
   const back = () =>
     container.querySelector<HTMLButtonElement>(
-      'button[aria-label="Back to Example"]',
+      'button[aria-label="Back to Setup"]',
     );
   await waitFor(() => {
     expect(pageTitle()).toBe("AI Models");
@@ -241,7 +246,9 @@ it("opens AI Models from a page and returns to it", async () => {
   });
   await act(async () => back()!.click());
   await waitFor(() => expect(said).toContainEqual({ type: "refresh" }));
+  expect(pageTitle()).toBe("Setup");
   expect(container.querySelector("iframe[src]")).toBe(iframe);
+  expect(said.filter(({ type }) => type === "show")).toHaveLength(1);
 });
 
 it("discards a speaker lookup from a page that has been left", async () => {

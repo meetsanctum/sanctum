@@ -25,6 +25,7 @@ import type {
   Language,
   LiveHearing,
   LiveLanguage,
+  LiveModelSourceChanged,
   PairingInfo,
   Places,
 } from "@meetsanctum/app-sdk";
@@ -222,6 +223,12 @@ export function createLiveUpdates(
     hearing(hearing: Hearing) {
       connections.publish((principal): LiveHearing | undefined =>
         reads(principal) ? { type: "hearing", hearing } : undefined,
+      );
+    },
+
+    modelSourceChanged() {
+      connections.publish((principal): LiveModelSourceChanged | undefined =>
+        reads(principal) ? { type: "models.source" } : undefined,
       );
     },
 

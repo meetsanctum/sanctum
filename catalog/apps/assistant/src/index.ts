@@ -3,6 +3,7 @@ import {
   assistantAppId,
   defineAction,
   defineApp,
+  modelSourceShownSchema,
   modelsUsePermission,
   placesReadPermission,
   readPermission,
@@ -22,14 +23,7 @@ import { notUnderstood, sentences } from "./sentences.js";
 // home's AI model, when the household chose one. Its page is in ./ui.
 
 const modelShape = z.object({
-  source: z
-    .object({
-      name: z.string(),
-      model: z.string(),
-      inHome: z.boolean(),
-      downSince: z.string().optional(),
-    })
-    .nullable(),
+  source: modelSourceShownSchema.nullable(),
 });
 
 /** The home's AI model as the Assistant's page shows it, or null for none. */

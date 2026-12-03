@@ -68,6 +68,9 @@ export function assembleSpeakerAudio(
             releaseServiceForCore: manager.releaseServiceForCore,
           },
           log: config.log,
+          onReadyChanged: config.transcriber
+            ? undefined
+            : () => options.onHearing?.(hearingStatus()),
         })
       : undefined;
   const followRecognition = () =>
@@ -112,7 +115,7 @@ export function assembleSpeakerAudio(
             followRecognition();
           },
           onHearing: (hearing) => {
-            options.onHearing?.(hearing);
+            options.onHearing?.(withOpenSpeechStatus(hearing));
             followRecognition();
             // Recognition moved to another language: speech follows it.
             const now = speaks();
@@ -162,21 +165,29 @@ export function assembleSpeakerAudio(
     log: config.log,
     speech: () => speech.speech,
   });
+  function withOpenSpeechStatus(status: Hearing): Hearing {
+    return status.activeLanguage && openSpeech?.ready()
+      ? { ...status, openSpeechReady: true }
+      : status;
+  }
+
+  function hearingStatus(): Hearing {
+    return withOpenSpeechStatus(
+      learning?.hearing() ?? {
+        state: "failed",
+        language: places.language(),
+        speechLanguage: language(),
+        activeLanguage: null,
+        failure: "unavailable",
+      },
+    );
+  }
+
   return {
     ...speech,
     ...hearing,
     learning,
-    hearing(): Hearing {
-      return (
-        learning?.hearing() ?? {
-          state: "failed",
-          language: places.language(),
-          speechLanguage: language(),
-          activeLanguage: null,
-          failure: "unavailable",
-        }
-      );
-    },
+    hearing: hearingStatus,
     // Speech recognition learns the home's new language, and its voice loads.
     languageChanged() {
       learning?.languageChanged();

@@ -121,6 +121,9 @@ export type LiveAttemptEnded = {
 /** How speech recognition is doing changed: for the Assistant's page. */
 export type LiveHearing = { type: "hearing"; hearing: Hearing };
 
+/** The model in use or its availability changed. Apps read it again. */
+export type LiveModelSourceChanged = { type: "models.source" };
+
 /**
  * The language the core picks this connection's words in: the person's own
  * on their devices, else the home's. It comes once the connection is ready
@@ -145,4 +148,5 @@ export type LiveMessage =
   | LiveOffer
   | LiveSystem
   | LiveHearing
+  | LiveModelSourceChanged
   | LiveAttemptEnded;

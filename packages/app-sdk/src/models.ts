@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 // The home's AI models, as Settings shows and changes them: the sources the
 // household added, one of them in use, each with how its last check went and
 // the tokens it used. A source is Ollama on Sanctum itself, which the
@@ -174,16 +176,17 @@ export type ModelQuestion = {
 };
 
 /** The source in use as apps see it, never its address or key. */
-export type ModelSourceShown = {
+export const modelSourceShownSchema = z.object({
   /** A computer's name, or the provider's, such as Office Mac or OpenRouter. */
-  name: string;
+  name: z.string(),
   /** The model, such as Qwen3 8B. */
-  model: string;
-  /** Whether it runs on a computer in the home. */
-  inHome: boolean;
+  model: z.string(),
+  /** Whether Sanctum sends requests to a device in the home. */
+  inHome: z.boolean(),
   /** Since when it hasn't answered, as an ISO 8601 time, while it doesn't. */
-  downSince?: string;
-};
+  downSince: z.string().optional(),
+});
+export type ModelSourceShown = z.infer<typeof modelSourceShownSchema>;
 
 /** An answer under way. Each reader sees its pieces from the start. */
 export interface ModelAnswer extends AsyncIterable<ModelAnswerPiece> {

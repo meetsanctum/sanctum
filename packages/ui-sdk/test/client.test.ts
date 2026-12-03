@@ -613,6 +613,21 @@ describe("how speech recognition is doing", () => {
 });
 
 describe("the shell's live feed", () => {
+  it("only forwards model changes to pages with permission to use the model", () => {
+    const update = { type: "models.source" } as const;
+    const allowed = setup(["models.use"]);
+    const denied = setup([]);
+    const heard = vi.fn();
+    const blocked = vi.fn();
+    allowed.client.subscribe({ message: heard });
+    denied.client.subscribe({ message: blocked });
+
+    allowed.live.publish(update);
+    denied.live.publish(update);
+    expect(heard).toHaveBeenCalledExactlyOnceWith(update);
+    expect(blocked).not.toHaveBeenCalled();
+  });
+
   it("hands every listener a device with the parts this build knows", () => {
     const live = createLiveFeed();
     const messages: LiveMessage[] = [];

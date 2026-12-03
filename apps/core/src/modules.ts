@@ -509,6 +509,7 @@ export async function createModules(
         .filter((app) => app.permissions.includes(modelsUsePermission)),
     // Ollama on Sanctum, at the address the manager gives while it runs.
     sanctumUrl: () => options.manager.serviceUrl("ollama"),
+    onSourceChanged: live.modelSourceChanged,
     log,
     now,
   });

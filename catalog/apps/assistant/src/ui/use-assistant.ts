@@ -12,8 +12,7 @@ import { listeningAudio } from "./words";
 
 // What the Assistant's page shows, read once and then followed live: how
 // speech recognition is doing, the smart speakers (devices whose
-// microphones listen) and the rooms they're in. The home's AI model is read
-// with them, and again whenever the page refreshes.
+// microphones listen), the rooms they're in and the AI model in use.
 
 const byName = (a: DeviceInfo, b: DeviceInfo) => compare("en")(a.name, b.name);
 
@@ -40,20 +39,26 @@ export function useAssistant() {
   const [model, setModel] = useState<AssistantModel>();
   const [hasFailed, setHasFailed] = useState(false);
   const pending = useRef<PendingRead | undefined>(undefined);
+  const modelRead = useRef(0);
+
+  const loadModel = useCallback(async () => {
+    const read = ++modelRead.current;
+    try {
+      const next = (await client.call("assistant.model", {})) as AssistantModel;
+      if (modelRead.current === read) setModel(next);
+    } catch {
+      // A failed lookup leaves the last known status alone.
+    }
+  }, [client]);
 
   const load = useCallback(async () => {
     const reading: PendingRead = { devices: new Map() };
     pending.current = reading;
     try {
-      const [nextHearing, devices, places, nextModel] = await Promise.all([
+      const [nextHearing, devices, places] = await Promise.all([
         client.hearing(),
         client.devices(),
         client.places(),
-        // Without it, the page leaves its AI model out.
-        client
-          .call("assistant.model", {})
-          .then((answer) => answer as AssistantModel)
-          .catch(() => undefined),
       ]);
       if (pending.current !== reading) return;
       let nextSpeakers = devices.filter(listeningAudio).sort(byName);
@@ -63,7 +68,6 @@ export function useAssistant() {
       setHearing(reading.hearing ?? nextHearing);
       setSpeakers(nextSpeakers);
       setRooms(reading.rooms ?? places.rooms);
-      setModel(nextModel);
       setHasFailed(false);
     } catch {
       if (pending.current === reading) setHasFailed(true);
@@ -72,9 +76,14 @@ export function useAssistant() {
     }
   }, [client]);
 
+  const reload = useCallback(
+    () => Promise.all([load(), loadModel()]),
+    [load, loadModel],
+  );
+
   useEffect(() => {
     const unsubscribe = client.subscribe({
-      refresh: () => void load(),
+      refresh: () => void reload(),
       message(message) {
         const reading = pending.current;
         if (message.type === "hearing") {
@@ -88,27 +97,39 @@ export function useAssistant() {
           setSpeakers((current) =>
             current ? updateSpeakers(current, message) : current,
           );
+        } else if (message.type === "models.source") {
+          setModel(undefined);
+          void loadModel();
         }
       },
     });
-    void load();
+    void reload();
     return () => {
       pending.current = undefined;
+      modelRead.current++;
       unsubscribe();
     };
-  }, [client, load]);
+  }, [client, loadModel, reload]);
 
   const roomName = useCallback(
     (id: string | null) => rooms.find((room) => room.id === id)?.name ?? null,
     [rooms],
   );
+  const modelState = !model
+    ? "unknown"
+    : !model.source
+      ? "none"
+      : model.source.downSince
+        ? "down"
+        : "ready";
 
   return {
     hearing,
     speakers,
     roomName,
     model,
+    modelState,
     hasFailed,
-    reload: load,
+    reload,
   };
 }

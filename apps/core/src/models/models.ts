@@ -100,6 +100,7 @@ export function createModels(
     appsUsing: () => { id: string; name: string }[];
     // Where the manager's Ollama answers while it runs, or null.
     sanctumUrl: () => Promise<string | null>;
+    onSourceChanged?: () => void;
     log: (message: string) => void;
     now?: () => Date;
   },
@@ -111,6 +112,12 @@ export function createModels(
   const checking = new Map<string, RunningCheck>();
   const stopping = new AbortController();
   let downSince: Date | undefined;
+  function setDownSince(next: Date | undefined) {
+    if (downSince === next) return;
+    downSince = next;
+    options.onSourceChanged?.();
+  }
+
   let watching: AbortController | undefined;
   let watchTimer: NodeJS.Timeout | undefined;
   let initialWarm:
@@ -426,8 +433,9 @@ export function createModels(
         if (result.tokens) count(id, "check", result.tokens);
       });
       if (current.inUse) {
-        if (result.check.outcome !== "failed") downSince = undefined;
-        else if (result.check.problem === "unreachable") downSince ??= now();
+        if (result.check.outcome !== "failed") setDownSince(undefined);
+        else if (result.check.problem === "unreachable" && !downSince)
+          setDownSince(now());
       }
     })()
       .catch((error: unknown) => {
@@ -489,6 +497,7 @@ export function createModels(
         detail: named(row),
       });
     });
+    if (row.inUse) options.onSourceChanged?.();
     startCheck(row);
     return { ...info(), addedSourceId: id };
   }
@@ -514,6 +523,7 @@ export function createModels(
     cancelWatch();
     downSince = undefined;
     if (before) left(before.id);
+    options.onSourceChanged?.();
     // Reuse a recent provider answer to avoid another billed question. An
     // Ollama check also verifies that the selected model is still local.
     const check = row.check;
@@ -597,6 +607,7 @@ export function createModels(
       cancelCheck(id);
       startCheck(changed);
     }
+    if (changed.inUse) options.onSourceChanged?.();
     return info();
   }
 
@@ -618,6 +629,7 @@ export function createModels(
     if (row.inUse) {
       cancelWatch();
       downSince = undefined;
+      options.onSourceChanged?.();
     }
     return info();
   }
@@ -634,7 +646,7 @@ export function createModels(
       const reach = await reachNow(row, signal);
       const models = await listModels(reach, options.fetchers, signal);
       if (signal.aborted) return;
-      downSince = undefined;
+      setDownSince(undefined);
       const warmup = initialWarm;
       if (
         reach.kind === "sanctum" &&
@@ -646,7 +658,7 @@ export function createModels(
         void warm(row, reach, warmup.controller.signal);
       }
     } catch {
-      if (!controller.signal.aborted) downSince ??= now();
+      if (!controller.signal.aborted && !downSince) setDownSince(now());
     } finally {
       if (watching === controller) watching = undefined;
     }
