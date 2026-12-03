@@ -45,9 +45,11 @@ describe("a device's icon", () => {
   it.each([
     ["contact", "lucide-contact-closed"],
     ["plug", "lucide-power"],
-    ["door", "lucide-radio"],
-    ["window", "lucide-radio"],
-  ])("shows a driver's type %s only when a driver may say it", (type, icon) => {
+    // What it will be shown as once added, as its driver says.
+    ["tv", "lucide-tv"],
+    ["speaker", "lucide-speaker"],
+    ["door", "lucide-door-closed"],
+  ])("shows a found device's type %s by its icon", (type, icon) => {
     expect(renderToStaticMarkup(<DeviceIcon type={type} />)).toContain(icon);
   });
 

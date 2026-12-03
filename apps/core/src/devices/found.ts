@@ -204,7 +204,7 @@ export function createFound(options: {
           key: each.key,
           name: each.name,
           description: each.description,
-          type: each.type,
+          type: each.shownAs ?? each.type,
           asks,
           later: [...lister.later],
           help: lister.help,

@@ -156,6 +156,55 @@ describe("a contact sensor shown as a door or a window", () => {
     expect(device).toBeUndefined();
   });
 
+  it("starts as what its driver says, and then is the household's", async () => {
+    const { core, maya } = await contactCore();
+    const registration = {
+      key: "magnet-1",
+      name: "Door and window sensor",
+      type: "contact",
+      shownAs: "door",
+      capabilities: [{ id: "contact", kind: "contact" as const }],
+    };
+    core.devices.register("test.lamps", registration);
+    const byDriverName = async () =>
+      (await get(core, "/api/devices", { token: maya.token }))
+        .json()
+        .find(
+          (each: { driverName: string }) =>
+            each.driverName === "Door and window sensor",
+        );
+    const { id } = await byDriverName();
+    expect(await byDriverName()).toMatchObject({
+      type: "door",
+      shownAs: "door",
+      name: "Door",
+    });
+
+    // The household's choice outlives its driver saying it again, or
+    // saying another.
+    await post(core, "/api/devices/update", { id, shownAs: null }, maya);
+    core.devices.register("test.lamps", registration);
+    core.devices.register("test.lamps", { ...registration, shownAs: "window" });
+    expect(await byDriverName()).toMatchObject({
+      id,
+      type: "contact",
+      shownAs: null,
+    });
+  });
+
+  it("is not shown as a type its own doesn't list on its driver's word", async () => {
+    const { core } = await contactCore();
+    expect(() =>
+      core.devices.register("test.lamps", {
+        key: "magnet-1",
+        name: "Door and window sensor",
+        type: "contact",
+        shownAs: "speaker",
+        capabilities: [{ id: "contact", kind: "contact" }],
+      }),
+    ).toThrow("cannot take");
+  });
+
   it("keeps the choice while the device does not fit it, and uses it once it does again", async () => {
     const { core, maya } = await contactCore();
     const registration = {

@@ -29,6 +29,7 @@ describe("found devices", () => {
         name: "Kitchen sensor",
         description: null,
         type: "sensor",
+        shownAs: null,
         asks: [],
         refusal: null,
       },
@@ -37,6 +38,7 @@ describe("found devices", () => {
         name: "Living room plug",
         description: "needs its encryption key",
         type: null,
+        shownAs: null,
         asks: ["key"],
         refusal: null,
       },
@@ -45,6 +47,7 @@ describe("found devices", () => {
         name: "Old plug",
         description: null,
         type: null,
+        shownAs: null,
         asks: [],
         // One it can't add, by the refusal adding it meets.
         refusal: "tooOld",
@@ -57,6 +60,24 @@ describe("found devices", () => {
       expect(
         foundDevices.safeParse([{ key: "a", name: "A", type }]).success,
         type,
+      ).toBe(false);
+    }
+  });
+
+  it("may say what one will start shown as, one its type lists", () => {
+    expect(
+      foundDevices.parse([
+        { key: "a", name: "A", type: "media-player", shownAs: "speaker" },
+      ])[0]?.shownAs,
+    ).toBe("speaker");
+    for (const found of [
+      { type: "media-player", shownAs: "door" },
+      { type: null, shownAs: "tv" },
+      { type: "contact", shownAs: "contact" },
+    ]) {
+      expect(
+        foundDevices.safeParse([{ key: "a", name: "A", ...found }]).success,
+        JSON.stringify(found),
       ).toBe(false);
     }
   });

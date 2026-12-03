@@ -68,6 +68,8 @@
 // (an answer's `refusal`), in place of its bare code (`error`).
 // 34 lets a media player say what the app playing takes now (its state's
 // `takes`), which a core before would refuse in a report.
-export const protocolVersion = 34;
+// 35 lets a driver say what a new device starts shown as (a registration's
+// `shownAs`), which a core before would refuse in a registration.
+export const protocolVersion = 35;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;

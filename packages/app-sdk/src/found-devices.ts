@@ -13,7 +13,12 @@ import {
   type AddRefusal,
   type DeviceQuestion,
 } from "./device-problems.js";
-import { declaredTypes } from "./device-types.js";
+import {
+  declaredTypes,
+  deviceTypes,
+  shownAsOf,
+  type DeviceType,
+} from "./device-types.js";
 import { deviceKey, type DeviceInfo } from "./devices.js";
 import type { Language } from "./languages.js";
 import { picked, type Localized } from "./localized.js";
@@ -33,30 +38,44 @@ import { picked, type Localized } from "./localized.js";
 export const maxFound = 64;
 
 /** One device a driver could add, as it lists it (ctx.devices.found). */
-export const foundDevice = z.strictObject({
-  /** The driver's own id for it, which it registers the device by once added. */
-  key: deviceKey,
-  /** What it calls itself, such as its name on the network. */
-  name: z.string().trim().min(1).max(120),
-  /**
-   * What it has, or what adding it needs, in the driver's words, after the
-   * app's name on its row: "temperature, humidity, motion".
-   */
-  description: z.string().trim().min(1).max(120).nullable().default(null),
-  /** What it is, where the driver knows, by device type. */
-  type: z.enum(declaredTypes).nullable().default(null),
-  /** The questions adding it asks, by their ids among driver.questions. */
-  asks: z
-    .array(z.string().regex(problemId))
-    .max(maxQuestions)
-    .refine((asks) => new Set(asks).size === asks.length, "each question once")
-    .default([]),
-  /**
-   * Where the driver can't add it whatever it's asked, the refusal adding it
-   * would meet, by its id among driver.refusals.
-   */
-  refusal: z.string().regex(problemId).nullable().default(null),
-});
+export const foundDevice = z
+  .strictObject({
+    /** The driver's own id for it, which it registers the device by once added. */
+    key: deviceKey,
+    /** What it calls itself, such as its name on the network. */
+    name: z.string().trim().min(1).max(120),
+    /**
+     * What it has, or what adding it needs, in the driver's words, after the
+     * app's name on its row: "temperature, humidity, motion".
+     */
+    description: z.string().trim().min(1).max(120).nullable().default(null),
+    /** What it is, where the driver knows, by device type. */
+    type: z.enum(declaredTypes).nullable().default(null),
+    /** What it will start shown as once added, as its registration says. */
+    shownAs: z
+      .enum(deviceTypes.map((each) => each.id) as [DeviceType, ...DeviceType[]])
+      .nullable()
+      .default(null),
+    /** The questions adding it asks, by their ids among driver.questions. */
+    asks: z
+      .array(z.string().regex(problemId))
+      .max(maxQuestions)
+      .refine(
+        (asks) => new Set(asks).size === asks.length,
+        "each question once",
+      )
+      .default([]),
+    /**
+     * Where the driver can't add it whatever it's asked, the refusal adding it
+     * would meet, by its id among driver.refusals.
+     */
+    refusal: z.string().regex(problemId).nullable().default(null),
+  })
+  .refine(
+    ({ type, shownAs }) =>
+      shownAs === null || (type !== null && shownAsOf(type).includes(shownAs)),
+    { path: ["shownAs"], message: "shown as a type its own doesn't list" },
+  );
 export type FoundReport = z.input<typeof foundDevice>;
 
 /** Every device a driver could add, replacing what it listed before. */
@@ -78,6 +97,7 @@ export type FoundDevice<Text extends Localized = string> = {
   key: string;
   name: string;
   description: string | null;
+  /** What it is, as it will be shown once added. */
   type: string | null;
   /** What adding it asks, in the words its driver declares. */
   asks: DeviceQuestion<Text>[];

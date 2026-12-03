@@ -24,7 +24,7 @@ export function createDriverFound(
     if (!driver?.add) {
       refuse(new Error(`${app.id} lists devices it found but cannot add`));
     }
-    found = parsed.data.map((each) => {
+    found = parsed.data.map(({ shownAs, ...each }) => {
       const asks = shownQuestions(driver, each.asks);
       if (asks.length !== each.asks.length) {
         refuse(new Error(`${app.id} asks something adding it doesn't declare`));
@@ -40,6 +40,8 @@ export function createDriverFound(
       const shown = pickFound(
         {
           ...each,
+          // As the core lists it: what it will be shown as once added.
+          type: shownAs ?? each.type,
           driver: app.id,
           asks,
           later: [...(driver.addLater ?? [])],

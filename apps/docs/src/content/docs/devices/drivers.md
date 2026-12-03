@@ -55,6 +55,13 @@ which is what makes it one, or `media-player` for another playback
 device. The household can
 [show a media player as a TV or a speaker](/devices/types/#tv-and-speaker).
 
+Where the driver knows more than the type says, it can give a new device's
+first **Show as** with `shownAs`, one its type lists: the Apple Home Devices
+app registers an Apple TV box as a `media-player` shown as a `tv`. Sanctum
+takes it only when the device first comes in; after that the choice is the
+household's, and later registrations leave it. A found device can say the
+same `shownAs`, so **Add devices** shows it as it will be.
+
 ## What Sanctum checks
 
 Sanctum takes the driver's word for the type, as long as the device has the

@@ -55,21 +55,22 @@ describe("finding", () => {
       {
         name: "Living Room",
         description: "Apple TV 4K (3rd generation)",
-        type: "media-player",
+        // As it will be shown once added: the TV the box plays on.
+        type: "tv",
         asks: [],
         refusal: null,
       },
       {
         name: "Gym",
         description: "Apple TV 4K",
-        type: "media-player",
+        type: "tv",
         asks: [],
         refusal: null,
       },
       {
         name: "Kitchen",
         description: "HomePod mini",
-        type: "media-player",
+        type: "speaker",
         asks: [],
         // It's listed, but has no screen to show a code on.
         refusal: "homePod",
@@ -174,6 +175,7 @@ describe("adding", () => {
       manufacturer: "Apple",
       model: "Apple TV 4K (3rd generation)",
       type: "media-player",
+      shownAs: "tv",
       capabilities: [
         {
           id: "media",

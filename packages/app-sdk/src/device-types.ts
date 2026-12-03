@@ -18,7 +18,8 @@ import type { Language } from "./languages.js";
 // The household may show a device as another type where its own type
 // lists it (`showAs`): a contact sensor as a door or a window, which no
 // sensor can tell of itself. Nothing asks for it, and a device is complete
-// as its own type.
+// as its own type. A driver that knows more than the type says may give a
+// new device's first choice, which is the household's from then on.
 
 type DeviceTypeDefinition = {
   id: string;
@@ -33,8 +34,8 @@ type DeviceTypeDefinition = {
   /** The types the household may show a device of this type as instead. */
   showAs?: readonly string[];
   /**
-   * A device is one only where the household shows it as one: no driver
-   * may say it.
+   * A device is one only where it is shown as one: no driver may say it is
+   * one, though a driver may say a new device starts shown as one.
    */
   chosenOnly?: true;
 };

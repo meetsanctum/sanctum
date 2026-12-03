@@ -1,6 +1,12 @@
 import { z } from "zod";
 
-import { declaredTypes, fitsType } from "./device-types.js";
+import {
+  declaredTypes,
+  deviceTypes,
+  fitsType,
+  shownAsOf,
+  type DeviceType,
+} from "./device-types.js";
 import { capabilityRegistration, deviceKey } from "./devices.js";
 import { protocolVersion } from "./protocol-version.js";
 
@@ -20,6 +26,14 @@ const registration = z.strictObject({
   // driver decides, from what its protocol tells of the device; the core
   // takes its word once the device has what that type needs (fitsType).
   type: z.enum(declaredTypes),
+  // What a new device starts shown as, one its type lists (showAs), where
+  // its driver knows more than the type says: an Apple TV box as the TV it
+  // plays on. It is the household's from then on, to change or clear; the
+  // core takes it only when the device first comes in.
+  shownAs: z
+    .enum(deviceTypes.map((each) => each.id) as [DeviceType, ...DeviceType[]])
+    .nullable()
+    .default(null),
   // What it can do, as capabilities of the kinds Sanctum has. A device
   // with none is one Sanctum cannot use: it is still the household's, to
   // name, put in a room and remove.
@@ -50,18 +64,27 @@ const registration = z.strictObject({
 });
 
 function registrationSchema(legacy: boolean) {
-  return registration.superRefine(({ type, capabilities }, context) => {
-    const kinds = new Set(capabilities.map((capability) => capability.kind));
-    // Drivers through protocol 18 describe a smart speaker by its playback.
-    if (legacy && type === "smart-speaker" && kinds.has("media")) return;
-    if (!fitsType(type, kinds)) {
-      context.addIssue({
-        code: "custom",
-        path: ["type"],
-        message: `capabilities do not fit the declared type ${type}`,
-      });
-    }
-  });
+  return registration.superRefine(
+    ({ type, shownAs, capabilities }, context) => {
+      if (shownAs !== null && !shownAsOf(type).includes(shownAs)) {
+        context.addIssue({
+          code: "custom",
+          path: ["shownAs"],
+          message: `a ${type} is never shown as ${shownAs}`,
+        });
+      }
+      const kinds = new Set(capabilities.map((capability) => capability.kind));
+      // Drivers through protocol 18 describe a smart speaker by its playback.
+      if (legacy && type === "smart-speaker" && kinds.has("media")) return;
+      if (!fitsType(type, kinds)) {
+        context.addIssue({
+          code: "custom",
+          path: ["type"],
+          message: `capabilities do not fit the declared type ${type}`,
+        });
+      }
+    },
+  );
 }
 
 /** What a driver tells the core about one of its devices (ctx.devices.register). */
