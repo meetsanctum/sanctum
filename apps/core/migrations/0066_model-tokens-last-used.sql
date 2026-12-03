@@ -1,0 +1,1 @@
+ALTER TABLE `model_tokens` ADD `last_used_at` integer;

@@ -34,6 +34,7 @@ export const de: Words<typeof en> = {
     `Staffel ${number("de", season)}, Folge ${number("de", episode)}`,
   whereIs: (name) => `Wiedergabeposition von ${name}`,
   positionOf: (at, length) => `${at} von ${length}`,
+  live: "Live",
   previous: "Zurück",
   next: "Weiter",
   play: (name) => `${name} abspielen`,

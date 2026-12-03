@@ -139,28 +139,24 @@ describe.each(["Settings", "Add devices"])("saving Show as in %s", (where) => {
   }
 
   async function choose(title: string) {
-    // On a card in Add devices, the choices are side by side.
+    // On a card in Add devices, a button with the choice in effect opens the
+    // choices; in Settings, they are a level down in the device's menu.
     if (where === "Add devices") {
-      await act(async () => {
-        [
-          ...document.querySelectorAll<HTMLButtonElement>(
-            `[aria-label="${sensor.name}: show as"] button`,
-          ),
-        ]
-          .find((choice) => choice.textContent === title)!
-          .click();
-      });
-      return;
+      await enter(
+        document.querySelector(
+          `button[aria-label^="${sensor.name}: show as, "]`,
+        )!,
+      );
+    } else {
+      await enter(
+        document.querySelector(`button[aria-label="${sensor.name}: more"]`)!,
+      );
+      await enter(
+        [...document.querySelectorAll("[role=menuitem]")].find(
+          (item) => item.textContent === "Show as",
+        )!,
+      );
     }
-    const label = "more";
-    await enter(
-      document.querySelector(`button[aria-label="${sensor.name}: ${label}"]`)!,
-    );
-    await enter(
-      [...document.querySelectorAll("[role=menuitem]")].find(
-        (item) => item.textContent === "Show as",
-      )!,
-    );
     await act(async () => {
       [...document.querySelectorAll<HTMLElement>("[role=menuitemradio]")]
         .find((item) => item.textContent === title)!

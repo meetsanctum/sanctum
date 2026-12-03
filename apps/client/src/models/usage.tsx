@@ -18,21 +18,20 @@ import { sourceName } from "./sentences";
 import { modelsWords } from "./words";
 
 // Settings → AI models' Tokens used: the last 30 days as a line for each
-// model or each app, as Show chooses, with each one's total under it, and
+// source's model, earlier models apart from the one it has now, or for each
+// app, as Show chooses, with each one's total under it, and
 // the apps that may use the home's AI model. Hover, a tap or the arrow keys
 // read a day's tokens. A home that hasn't used any says so instead.
 
 type Shown = "models" | "apps";
 
-type Series = { key: string; name: string; values: number[] };
+type Series = { key: string; name: string; values: number[]; model?: string };
+type ChartSeries = [] | [Series] | [Series, Series] | [Series, Series, Series];
 
 // Each keeps the colour of its place in the home's list, the theme's
 // --series-1 to --series-3, whichever is shown or in use. More than three
 // fold into one.
-function withOthers(
-  series: Series[],
-  others: string,
-): DaysLineChartProps["series"] {
+function withOthers(series: Series[], others: string): ChartSeries {
   const [first, second, third, ...rest] = series;
   if (!first) return [];
   if (!second) return [first];
@@ -120,20 +119,45 @@ export function TokensUsed(props: {
   const { usage } = info;
   const [shown, setShown] = useState<Shown>("models");
   const showId = useId();
-  const names = new Map(
-    info.sources.map((each) => [each.id, sourceName(language, each)]),
-  );
+  const sources = new Map(info.sources.map((each) => [each.id, each]));
   const appNames = new Map(
     [...info.apps, ...props.installed].map((app) => [app.id, app.name]),
   );
+  const dailyModels: (ModelsInfo["usage"]["sources"][number] & {
+    model?: string;
+    modelName?: string;
+  })[] = usage?.models ?? usage?.sources ?? [];
   const bySource = withOthers(
-    (usage?.sources ?? []).map((each) => ({
-      key: each.id,
-      name: names.get(each.id) ?? words.aSource,
-      values: each.tokens,
-    })),
-    words.otherSourcesLine,
+    dailyModels.map((each) => {
+      const source = sources.get(each.id);
+      return {
+        key: each.model === undefined ? each.id : `${each.id} ${each.model}`,
+        model: each.model,
+        name: source
+          ? sourceName(language, {
+              ...source,
+              modelName:
+                each.model === undefined
+                  ? source.modelName
+                  : each.modelName || each.model || words.earlierModel,
+            })
+          : words.aSource,
+        values: each.tokens,
+      };
+    }),
+    words.otherModelsLine,
   );
+  const labels = bySource.map(({ name, model }) => ({ name, model }));
+  for (const each of bySource) {
+    if (
+      each.model &&
+      labels.some(
+        (other) => other.name === each.name && other.model !== each.model,
+      )
+    ) {
+      each.name = `${each.name} (${each.model})`;
+    }
+  }
   const byApp = withOthers(
     [
       ...(usage?.apps ?? []).map((each) => ({

@@ -24,7 +24,7 @@ import {
   type Playing,
 } from "../src/boxes.js";
 
-// Apple TVs and HomePods for the tests, standing in for node-appletv-remote:
+// Apple TVs and HomePods for the tests, standing in for the libraries:
 // a TV shows a code for every pairing it opens, knows the keys it handed out,
 // and keeps the connections made to it, Companion's and its players, which a
 // test can drop, sleep or wake, and play something on. A HomePod takes a

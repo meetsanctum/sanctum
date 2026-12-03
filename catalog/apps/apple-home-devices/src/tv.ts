@@ -176,6 +176,16 @@ export function createTv(options: TvOptions) {
   let controlsWake: NodeJS.Timeout | null = null;
   let timer: NodeJS.Timeout | null = null;
   let updates = Promise.resolve();
+  // Whether each link last had its keys refused, or nothing yet since the
+  // app started, and whether a lost pairing was last said. A problem kept
+  // from before clears only once both links have taken their keys.
+  const refused: Record<"companion" | "player", boolean | null> = {
+    companion: null,
+    player: null,
+  };
+  let saidLost: boolean | null = null;
+  // Problem reports go one at a time, so a clear can't overtake a loss.
+  let pairingUpdates = Promise.resolve();
 
   const waking = () => now() - wokeAt < timings.wakeMs;
   // As it goes to sleep, its controls change and it still says it's on for
@@ -259,6 +269,30 @@ export function createTv(options: TvOptions) {
     }
   }
 
+  // Either link refusing its keys is a lost pairing, until both take them.
+  function pairing(link: keyof typeof refused, lost: boolean) {
+    refused[link] = lost;
+    reportPairing();
+  }
+
+  function reportPairing() {
+    const lost = refused.companion === true || refused.player === true;
+    if (!lost && (refused.companion === null || refused.player === null)) {
+      return pairingUpdates;
+    }
+    if (lost === saidLost) return pairingUpdates;
+    saidLost = lost;
+    pairingUpdates = pairingUpdates.then(() =>
+      ctx.devices
+        .problem({ key, problem: lost ? "pairingLost" : null })
+        .catch(() => {
+          // Said again on the next try that settles it.
+          if (saidLost === lost) saidLost = null;
+        }),
+    );
+    return pairingUpdates;
+  }
+
   const connection = createConnection({
     key,
     boxes,
@@ -288,11 +322,7 @@ export function createTv(options: TvOptions) {
         if (power !== wasOn) powerChanged();
         schedule();
       },
-      lost() {
-        void ctx.devices
-          .problem({ key, problem: "pairingLost" })
-          .catch(() => {});
-      },
+      lost: (lost) => pairing("companion", lost),
       log: (message) => ctx.log(message),
     },
   });
@@ -330,11 +360,7 @@ export function createTv(options: TvOptions) {
         }
         schedule();
       },
-      lost() {
-        void ctx.devices
-          .problem({ key, problem: "pairingLost" })
-          .catch(() => {});
-      },
+      lost: (lost) => pairing("player", lost),
       log: (message) => ctx.log(message),
     },
   });
@@ -493,8 +519,13 @@ export function createTv(options: TvOptions) {
     },
 
     rekey(keys: BoxKeys, at: Endpoint) {
+      // Both new keys were just taken as the TV paired again.
+      refused.companion = refused.player = false;
+      saidLost = null;
+      const cleared = reportPairing();
       connection.rekey(keys.companion, at);
       player.rekey(keys.airplay, at);
+      return cleared;
     },
 
     async command(command: MediaCommand) {
@@ -545,7 +576,7 @@ export function createTv(options: TvOptions) {
       clearControlsWake();
       connection.stop();
       player.stop();
-      await updates;
+      await Promise.all([updates, pairingUpdates]);
     },
   };
 }

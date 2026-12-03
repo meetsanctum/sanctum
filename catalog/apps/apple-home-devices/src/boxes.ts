@@ -1,19 +1,15 @@
-import { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
 
 import { maxBlobBytes } from "@meetsanctum/app-sdk";
+import * as appleHome from "@meetsanctum/apple-home-connect";
 import {
   AppleTV,
-  CompanionPairSetup,
   Credentials,
   MediaSubType,
   MediaType,
-  PairSetup,
   PlaybackState,
   PowerState,
-  type CompanionEvent,
   type FeatureAvailability,
-  type HAPCredentials,
   type Message,
   type NowPlayingInfo,
 } from "node-appletv-remote";
@@ -24,11 +20,11 @@ import { episodeOf, seasonOf } from "./playing.js";
 // The one module that speaks to Apple TVs and HomePods: pairing an Apple TV
 // with a code on its screen, over AirPlay and over Companion, a Companion
 // connection for its power and volume, and a player connection, MRP over
-// AirPlay, for what plays. A HomePod has no screen and pairs afresh without a
-// code on every player connection, which is all it has. It goes through
-// node-appletv-remote, whose errors are plain messages, and turns those it
-// knows into errors of its own, so the rest of the app and its tests never
-// see the library.
+// AirPlay, for what plays. Apple TVs go through @meetsanctum/apple-home-connect.
+// A HomePod has no screen and pairs afresh without a code on every player
+// connection, which is all it has; its player goes through node-appletv-remote,
+// whose errors are plain messages. Both libraries' errors become errors of
+// this module's own, so the rest of the app and its tests never see either.
 
 /** Where one box is reached, from what it announces. */
 export type Endpoint = {
@@ -113,6 +109,11 @@ export type Playing = {
   /** Where it was, in seconds, at `positionAt`, in ms since 1970. */
   position?: number;
   positionAt?: number;
+  /**
+   * Whether it's a live stream, such as a radio station, whose position
+   * counts the stream across its songs rather than the item.
+   */
+  live?: boolean;
   /** Whether it says the item has a picture, and the picture's id. */
   artwork?: boolean;
   artworkId?: string;
@@ -202,43 +203,8 @@ export class PlayerSleeping extends Error {
 // What the box calls itself on the pairings it lists.
 const pairingName = "Sanctum";
 
-/**
- * The id Sanctum gives a box's Companion sessions, as a MAC address. The box
- * sends a client's events only to its newest session with an id, so sessions
- * that share one, as the library's default of the box's own id makes every
- * client's, take each other's events and leave the older ones deaf. This one
- * comes from the pairing's client id: no other client has it, and it stays
- * the same across restarts.
- */
-export function clientDeviceIdOf(keys: Keys) {
-  const id = createHash("sha256").update(keys.clientId).digest();
-  // A locally administered, unicast address.
-  id[0] = (id[0]! & 0xfc) | 0x02;
-  return [...id.subarray(0, 6)]
-    .map((byte) => byte.toString(16).padStart(2, "0").toUpperCase())
-    .join(":");
-}
-
-// Power checks also catch a box that stops answering Companion requests
-// while its TCP connection stays open.
-export const checkEveryMs = 60_000;
-const missesToClose = 2;
-const powerTimeoutMessage = "Companion request timeout: FetchAttentionState";
-const powerReplyError = "Companion FetchAttentionState failed: ";
-const powerReplyWithoutContent =
-  "Companion FetchAttentionState: missing content";
-
-// HAP's TLV error 2, Authentication: a wrong code in pair-setup's M4, and
-// keys the box doesn't know in pair-verify's M4, AirPlay's or Companion's,
-// both of which Repair pairs again. A box whose identity was reset also
-// fails the signature check in M2.
-const wrongCodeMessage = /M4 missing Proof \(error=2\)/;
-const lostMessage =
-  /pair-verify M4 error: 2\b|^Companion server signature verification failed$/i;
-const expiredMessage = /PIN expired/;
-// /pair-pin-start refused: the box's AirPlay access setting allows no
-// pairing from here.
-// A HomePod refusing transient pairing in its M2 or M4.
+// A HomePod refusing its pairing without a code, as the Home app's speaker
+// access decides: /pair-pin-start refused, or an error in its M2 or M4.
 const refusedMessage =
   /^HTTP (401|403|470) |^Transient pair-setup M[24] error: 2$/;
 const unreachableCodes = new Set([
@@ -250,13 +216,14 @@ const unreachableCodes = new Set([
   "EPIPE",
 ]);
 
-/** The library's error as one of ours, where it is one we know. */
+/** An error from either library as one of ours, where it is one we know. */
 export function errorOf(error: unknown): unknown {
   if (!(error instanceof Error)) return error;
+  const ours = fromAppleHome(error);
+  if (ours) return ours;
+  // The rest of apple-home-connect's errors say what they are already.
+  if (error instanceof appleHome.AppleHomeError) return error;
   const { message } = error;
-  if (wrongCodeMessage.test(message)) return new WrongCode(message);
-  if (lostMessage.test(message)) return new PairingLost(message);
-  if (expiredMessage.test(message)) return new CodeExpired(message);
   if (refusedMessage.test(message)) return new NotAllowed(message);
   const code = (error as NodeJS.ErrnoException).code;
   if (
@@ -268,6 +235,25 @@ export function errorOf(error: unknown): unknown {
   return error;
 }
 
+// apple-home-connect's errors are typed; Refused, ProtocolError and Closed
+// stay as they are, with their messages, for the activity log.
+function fromAppleHome(error: Error): Error | null {
+  const options = { cause: error };
+  if (error instanceof appleHome.WrongCode)
+    return new WrongCode(error.message, options);
+  if (error instanceof appleHome.CodeExpired)
+    return new CodeExpired(error.message, options);
+  if (error instanceof appleHome.NotAllowed)
+    return new NotAllowed(error.message, options);
+  if (error instanceof appleHome.PairingLost)
+    return new PairingLost(error.message, options);
+  if (error instanceof appleHome.Unreachable)
+    return new Unreachable(error.message, options);
+  if (error instanceof appleHome.Sleeping)
+    return new PlayerSleeping(error.message, options);
+  return null;
+}
+
 async function translated<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
@@ -276,130 +262,148 @@ async function translated<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-const hex = (keys: HAPCredentials): Keys => ({
+// The keys the app keeps, from before apple-home-connect tagged each with
+// its service, and back.
+const keysFor = <Service extends appleHome.PairingService>(
+  keys: Keys,
+  service: Service,
+): appleHome.Keys<Service> => ({ ...keys, service });
+
+const keysOf = (keys: appleHome.Keys): Keys => ({
   clientId: keys.clientId,
-  clientLTSK: keys.clientLTSK.toString("hex"),
-  clientLTPK: keys.clientLTPK.toString("hex"),
-  serverLTPK: keys.serverLTPK.toString("hex"),
+  clientLTSK: keys.clientLTSK,
+  clientLTPK: keys.clientLTPK,
+  serverLTPK: keys.serverLTPK,
   serverId: keys.serverId,
 });
 
-const bytes = (keys: Keys): HAPCredentials => ({
-  clientId: keys.clientId,
-  clientLTSK: Buffer.from(keys.clientLTSK, "hex"),
-  clientLTPK: Buffer.from(keys.clientLTPK, "hex"),
-  serverLTPK: Buffer.from(keys.serverLTPK, "hex"),
-  serverId: keys.serverId,
-});
-
-function pairing(setup: PairSetup | CompanionPairSetup): Pairing {
-  return {
-    finish: (code) => translated(async () => hex(await setup.finish(code))),
-    close: () => setup.destroy(),
-  };
+function pairing(open: Promise<appleHome.Pairing>): Promise<Pairing> {
+  return translated(async () => {
+    const setup = await open;
+    return {
+      finish: (code) =>
+        translated(async () => keysOf(await setup.finish(code))),
+      close: () => setup.close(),
+    };
+  });
 }
 
-// Volume up and down are known missing only where the box says what else
-// its media controls offer: with nothing playing it may say nothing at all.
-function volumeOf(tv: AppleTV): BoxVolume {
-  const volume = tv.featureAvailability("volumeUp");
-  if (volume === "supported") return "available";
-  if (volume !== "unavailable") return "unknown";
-  const others = ["play", "pause", "next", "previous"] as const;
-  return others.some((each) => tv.featureAvailability(each) === "supported")
-    ? "unavailable"
-    : "unknown";
-}
-
-const powerOf = (state: PowerState): BoxPower =>
-  state === PowerState.On ? "on" : state === PowerState.Off ? "off" : "unknown";
-
-class CompanionLink extends EventEmitter implements Link {
-  power: BoxPower = "unknown";
-  volume: BoxVolume = "unknown";
-  controls: number | null = null;
+/**
+ * An Apple TV's Companion connection, through apple-home-connect. It says it
+ * closed once, whichever side closed it, as the HomePod's player does.
+ */
+class TvLink extends EventEmitter implements Link {
   private closed = false;
-  private check: NodeJS.Timeout | null = null;
-  private answersPower = false;
-  private misses = 0;
 
-  constructor(private readonly tv: AppleTV) {
+  constructor(private readonly link: appleHome.Link) {
     super();
-    tv.on("powerState", (state: PowerState) => {
-      const power = powerOf(state);
-      if (power === this.power || this.closed) return;
-      this.power = power;
-      this.emit("change");
-    });
-    tv.on("featureAvailability", () => {
-      const volume = volumeOf(tv);
-      if (volume === this.volume || this.closed) return;
-      this.volume = volume;
-      this.emit("change");
-    });
-    tv.on("companionEvent", (event: CompanionEvent) => {
-      if (event.identifier !== "_iMC" || this.closed) return;
-      const content = event.data.get("_c");
-      const flags = content instanceof Map ? content.get("_mcF") : undefined;
-      const controls = typeof flags === "number" ? flags : 0;
-      if (controls === this.controls) return;
-      this.controls = controls;
-      this.emit("change");
-    });
-    tv.on("companionClose", () => this.end());
+    link.on("change", () => this.emit("change"));
+    link.on("close", () => this.end());
   }
 
-  async start() {
-    this.tv.subscribePowerState();
-    await this.ask();
-    if (this.closed) throw new Unreachable("Companion closed during setup");
-    this.volume = volumeOf(this.tv);
-    this.check = setInterval(() => void this.ask(), checkEveryMs);
+  get power() {
+    return this.link.power;
   }
 
-  // Its answer also brings power up to date where the box tells it.
-  private async ask() {
-    try {
-      await this.tv.fetchPowerState();
-      this.answersPower = true;
-      this.misses = 0;
-    } catch (error) {
-      if (this.closed) return;
-      const message = error instanceof Error ? error.message : "";
-      if (message === powerTimeoutMessage) {
-        // Some boxes ignore this request even on a usable connection.
-        if (this.answersPower && ++this.misses >= missesToClose) this.end();
-        return;
-      }
-      // An error reply, such as tvOS 26's "No request handler", is an answer.
-      if (
-        message.startsWith(powerReplyError) ||
-        message === powerReplyWithoutContent
-      ) {
-        this.answersPower = true;
-      }
-      this.misses = 0;
-    }
+  get volume() {
+    return this.link.volume;
   }
+
+  get controls() {
+    return this.link.controls;
+  }
+
+  wake = () => translated(() => this.link.wake());
+  sleep = () => translated(() => this.link.sleep());
+  volumeUp = () => translated(() => this.link.volumeUp());
+  volumeDown = () => translated(() => this.link.volumeDown());
 
   private end() {
     if (this.closed) return;
     this.closed = true;
-    if (this.check) clearInterval(this.check);
-    this.check = null;
-    void this.tv.close();
     this.emit("close");
   }
 
-  wake = () => translated(() => this.tv.wake());
-  sleep = () => translated(() => this.tv.suspend());
-  volumeUp = () => translated(() => this.tv.volumeUp());
-  volumeDown = () => translated(() => this.tv.volumeDown());
-
   close() {
-    this.end();
+    if (this.closed) return;
+    try {
+      this.link.close();
+    } finally {
+      this.end();
+    }
   }
 }
+
+/**
+ * A picture we send, or null where it's too big to keep. The library's bytes
+ * are a view into the whole reply, so a kept picture gets its own copy.
+ */
+function pictureOf(picture: appleHome.Picture | null): Picture | null {
+  if (!picture || picture.data.byteLength > maxBlobBytes) return null;
+  return { type: picture.type, data: new Uint8Array(picture.data) };
+}
+
+/** An Apple TV's player, through apple-home-connect, closing as the link does. */
+class TvPlayer extends EventEmitter implements Player {
+  // An Apple TV's volume goes in steps, on its Companion connection.
+  readonly volume = null;
+  private closed = false;
+
+  constructor(private readonly player: appleHome.Player) {
+    super();
+    player.on("change", () => this.emit("change"));
+    player.on("close", (reason) => this.end(reason));
+  }
+
+  get isClosed() {
+    return this.closed;
+  }
+
+  get power() {
+    return this.player.power;
+  }
+
+  get playing(): Playing {
+    const { rate: _rate, ...playing } = this.player.playing;
+    return playing;
+  }
+
+  can(command: PlayerCommand) {
+    return this.player.can(command);
+  }
+
+  send(...request: PlayerRequest) {
+    return translated(() => this.player.send(...request));
+  }
+
+  setVolume(): Promise<void> {
+    return Promise.reject(
+      new Error("An Apple TV's volume changes in steps, over Companion"),
+    );
+  }
+
+  picture() {
+    return translated(async () => pictureOf(await this.player.picture(600)));
+  }
+
+  private end(reason: PlayerClose) {
+    if (this.closed) return;
+    this.closed = true;
+    this.emit("close", reason);
+  }
+
+  close() {
+    if (this.closed) return;
+    try {
+      this.player.close();
+    } finally {
+      this.end("closed");
+    }
+  }
+}
+
+const powerOf = (state: PowerState): BoxPower =>
+  state === PowerState.On ? "on" : state === PowerState.Off ? "off" : "unknown";
 
 // MRP's timestamps count seconds from 2001, Apple's epoch.
 const appleEpochMs = Date.UTC(2001, 0, 1);
@@ -475,6 +479,7 @@ export function playingOf(info: NowPlayingInfo): Playing {
     duration: info.hasDuration ? finite(info.duration) : undefined,
     position: info.hasElapsedTime ? finite(info.elapsedTime) : undefined,
     positionAt: at !== undefined && Number.isFinite(at) ? at : undefined,
+    live: info.isAlwaysLive,
     artwork: info.artworkAvailable,
     artworkId: info.artworkIdentifier,
   };
@@ -519,6 +524,7 @@ const features = {
   seek: "setPosition",
 } as const;
 
+/** A HomePod's player, through node-appletv-remote. */
 class MrpPlayer extends EventEmitter implements Player {
   power: BoxPower = "unknown";
   playing: Playing = nothingPlaying;
@@ -621,83 +627,72 @@ class MrpPlayer extends EventEmitter implements Player {
   }
 }
 
-/** Boxes on the home's network, through node-appletv-remote. */
+/** Boxes on the home's network. */
 export function createBoxes(): Boxes {
-  const tvOf = (box: PlayerEndpoint & Partial<Endpoint>) =>
-    new AppleTV({
-      name: box.name,
-      deviceId: box.deviceId,
-      model: box.model,
-      address: box.address,
-      port: box.airplayPort,
-      companionAddress: box.companionAddress,
-      companionPort: box.companionPort,
-    });
-
   return {
     pairAirPlay: (box) =>
-      translated(async () => {
-        const setup = new PairSetup(box.address, box.airplayPort);
-        try {
-          await setup.start();
-        } catch (error) {
-          setup.destroy();
-          throw error;
-        }
-        return pairing(setup);
-      }),
+      pairing(
+        appleHome.pairAirPlay({ address: box.address, port: box.airplayPort }),
+      ),
 
     pairCompanion: (box) =>
-      translated(async () => {
-        const setup = new CompanionPairSetup(
-          box.companionAddress,
-          box.companionPort,
+      pairing(
+        appleHome.pairCompanion(
+          { address: box.companionAddress, port: box.companionPort },
           { name: pairingName },
-        );
-        try {
-          await setup.start();
-        } catch (error) {
-          setup.destroy();
-          throw error;
-        }
-        return pairing(setup);
-      }),
+        ),
+      ),
 
     connect: (box, keys) =>
       translated(async () => {
-        const tv = tvOf(box);
-        const link = new CompanionLink(tv);
-        try {
-          await tv.connectCompanion(bytes(keys), box.companionPort, {
-            clientDeviceId: clientDeviceIdOf(keys),
-          });
-          await link.start();
-        } catch (error) {
-          void tv.close();
-          throw error;
-        }
-        return link;
+        const link = await appleHome.connectCompanion(
+          {
+            address: box.companionAddress,
+            port: box.companionPort,
+            name: box.name,
+            model: box.model,
+          },
+          keysFor(keys, "companion"),
+        );
+        return new TvLink(link);
       }),
+
     play: (box, keys) =>
       translated(async () => {
-        const tv = tvOf(box);
-        const player = new MrpPlayer(tv);
-        try {
-          // MRP over AirPlay only; Companion stays on its own connection.
-          await tv.connect(
-            keys
-              ? new Credentials(bytes(keys), bytes(keys))
-              : Credentials.transient(),
+        if (keys) {
+          const player = await appleHome.connectPlayer(
+            { address: box.address, port: box.airplayPort },
+            keysFor(keys, "airplay"),
+            { name: pairingName },
           );
-          await player.start();
-        } catch (error) {
-          void tv.close();
-          if (player.sleeping) {
-            throw new PlayerSleeping("The TV slept during player setup");
-          }
-          throw error;
+          return new TvPlayer(player);
         }
-        return player;
+        return playHomePod(box);
       }),
   };
+}
+
+// A HomePod's player, through node-appletv-remote with a pairing of its own
+// that needs no code.
+async function playHomePod(box: PlayerEndpoint): Promise<Player> {
+  const tv = new AppleTV({
+    name: box.name,
+    deviceId: box.deviceId,
+    model: box.model,
+    address: box.address,
+    port: box.airplayPort,
+  });
+  const player = new MrpPlayer(tv);
+  try {
+    // MRP over AirPlay, all a HomePod has.
+    await tv.connect(Credentials.transient());
+    await player.start();
+  } catch (error) {
+    void tv.close();
+    if (player.sleeping) {
+      throw new PlayerSleeping("The HomePod slept during player setup");
+    }
+    throw error;
+  }
+  return player;
 }

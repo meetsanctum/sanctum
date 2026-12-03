@@ -256,3 +256,188 @@ describe("an episode in the TV app", () => {
     expect(mediaOf(playingOf(info), Date.now())?.type).toBe("video");
   });
 });
+
+describe("a live radio station on a HomePod", () => {
+  // As a HomePod mini says it: the station's item has no length, and its
+  // elapsed time counts the stream from when it started, across its songs.
+  const station = {
+    title: "If I Didn't Know You",
+    trackArtistName: "The Red Clay Strays",
+    albumName: "If I Didn't Know You - Single",
+    mediaType: 1,
+    isAlwaysLive: true,
+    playbackRate: 1,
+    elapsedTime: 127.121072334,
+    elapsedTimeTimestamp: 818_016_772.074,
+    artworkAvailable: true,
+  };
+  const playerPath = {
+    client: { bundleIdentifier: "com.apple.Music", displayName: "Music" },
+    player: { identifier: "MediaRemote-DefaultPlayer" },
+  };
+
+  function homePodQueue(
+    metadata: Record<string, unknown>,
+    identifier = "station::STREAM",
+  ) {
+    return {
+      playerPath,
+      playbackState: PlaybackState.Playing,
+      playbackQueue: {
+        location: 0,
+        contentItems: [{ identifier, metadata }],
+      },
+    };
+  }
+
+  function homePodState(metadata: Record<string, unknown>) {
+    const state = new PlayerState();
+    state.update(MessageType.SetState, homePodQueue(metadata));
+    return state;
+  }
+
+  it("shows what plays with no place or length of its own", () => {
+    const playing = playingOf(homePodState(station).snapshot());
+    expect(playing).toMatchObject({ live: true, position: 127.121072334 });
+    const media = mediaOf(playing, Date.now());
+    expect(media).toMatchObject({
+      title: "If I Didn't Know You",
+      artist: "The Red Clay Strays",
+      album: "If I Didn't Know You - Single",
+      live: true,
+    });
+    expect(media).not.toHaveProperty("position");
+    expect(media).not.toHaveProperty("positionAt");
+    expect(media).not.toHaveProperty("duration");
+  });
+
+  it("omits the duration even when a live item reports one", () => {
+    const snapshot = homePodState({ ...station, duration: 190 }).snapshot();
+    expect(snapshot.duration).toBe(190);
+    const media = mediaOf(playingOf(snapshot), Date.now());
+    expect(media).toMatchObject({ title: station.title });
+    expect(media).not.toHaveProperty("duration");
+  });
+
+  it("omits timing when the live flag arrives without a queue", () => {
+    const state = new PlayerState();
+    state.update(MessageType.SetState, {
+      playerPath,
+      playbackState: PlaybackState.Playing,
+      nowPlayingInfo: {
+        title: station.title,
+        isAlwaysLive: true,
+        elapsedTime: station.elapsedTime,
+        timestamp: station.elapsedTimeTimestamp,
+        duration: 190,
+      },
+    });
+    expect(mediaOf(playingOf(state.snapshot()), Date.now())).toEqual({
+      title: station.title,
+      live: true,
+    });
+  });
+
+  it("keeps the live flag when an artwork reply refreshes the same queue item", () => {
+    const state = homePodState(station);
+    const refreshed = { title: station.title, elapsedTime: 128 };
+    state.update(MessageType.SetState, homePodQueue(refreshed));
+    expect(mediaOf(playingOf(state.snapshot()), Date.now())).toEqual({
+      title: station.title,
+      live: true,
+    });
+
+    state.update(MessageType.SetState, {
+      playerPath,
+      nowPlayingInfo: { isAlwaysLive: false },
+    });
+    state.update(MessageType.SetState, homePodQueue(refreshed));
+    expect(state.snapshot().isAlwaysLive).toBe(false);
+
+    state.update(
+      MessageType.SetState,
+      homePodQueue({ ...refreshed, isAlwaysLive: true }),
+    );
+    expect(state.snapshot().isAlwaysLive).toBe(true);
+
+    const song = { title: "Album song", duration: 190, elapsedTime: 5 };
+    state.update(MessageType.SetState, homePodQueue(song, "song"));
+    expect(mediaOf(playingOf(state.snapshot()), Date.now())).toEqual({
+      title: song.title,
+      position: 5,
+      duration: 190,
+    });
+  });
+
+  it("shows song timing when direct playback leaves an unidentified station", () => {
+    const state = new PlayerState();
+    state.update(MessageType.SetState, {
+      playerPath,
+      playbackState: PlaybackState.Playing,
+      nowPlayingInfo: { title: station.title, isAlwaysLive: true },
+    });
+    const song = { title: "Album song", duration: 190, elapsedTime: 5 };
+    state.update(MessageType.SetState, {
+      playerPath,
+      nowPlayingInfo: { ...song, uniqueIdentifier: 123 },
+    });
+    expect(mediaOf(playingOf(state.snapshot()), Date.now())).toEqual({
+      title: song.title,
+      duration: 190,
+      position: 5,
+    });
+  });
+
+  it("uses the latest explicit live flag from direct or queue updates", () => {
+    const state = homePodState(station);
+    state.update(MessageType.SetState, {
+      playerPath,
+      nowPlayingInfo: { isAlwaysLive: false, elapsedTime: 5, duration: 190 },
+    });
+    expect(mediaOf(playingOf(state.snapshot()), Date.now())).toMatchObject({
+      position: 5,
+      duration: 190,
+    });
+
+    state.update(MessageType.UpdateContentItem, {
+      playerPath,
+      contentItems: [
+        { identifier: "station::STREAM", metadata: { elapsedTime: 10 } },
+      ],
+    });
+    expect(state.snapshot().isAlwaysLive).toBe(false);
+
+    state.update(MessageType.UpdateContentItem, {
+      playerPath,
+      contentItems: [
+        { identifier: "station::STREAM", metadata: { isAlwaysLive: true } },
+      ],
+    });
+    expect(state.snapshot().isAlwaysLive).toBe(true);
+
+    state.update(MessageType.UpdateContentItem, {
+      playerPath,
+      contentItems: [
+        { identifier: "station::STREAM", metadata: { isAlwaysLive: false } },
+      ],
+    });
+    const media = mediaOf(playingOf(state.snapshot()), Date.now());
+    expect(media).not.toHaveProperty("live");
+    expect(media?.position).toBe(10);
+  });
+
+  it("keeps the place of an item that isn't live", () => {
+    const playing = playingOf(
+      homePodState({
+        ...station,
+        isAlwaysLive: false,
+        duration: 190,
+      }).snapshot(),
+    );
+    expect(playing.live).toBe(false);
+    expect(mediaOf(playing, Date.now())).toMatchObject({
+      position: 127.121072334,
+      duration: 190,
+    });
+  });
+});
