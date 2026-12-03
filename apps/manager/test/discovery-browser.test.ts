@@ -83,6 +83,39 @@ describe("browsing with bonjour-service", () => {
     expect(mdns.listenerCount("response")).toBe(1);
   });
 
+  it("asks three times each minute, finding a device that answers only the last", async () => {
+    const mdns = setUp();
+    const first = await discovery!.poll(null, [service]);
+    const asked = () => mdns.query.mock.calls.length;
+    expect(asked()).toBe(1);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(asked()).toBe(2);
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(asked()).toBe(3);
+    expect(mdns.query).toHaveBeenLastCalledWith(`${service}.local`, "PTR");
+
+    // The first two answers were lost on the way.
+    mdns.emit("response", response("192.168.1.40"), {});
+    await vi.advanceTimersByTimeAsync(250);
+    expect(await discovery!.poll(first.after, [service])).toMatchObject({
+      found: [{ name: "kitchen", addresses: ["192.168.1.40"] }],
+    });
+
+    await vi.advanceTimersByTimeAsync(60_000 - 6_250);
+    expect(asked()).toBe(4);
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(asked()).toBe(6);
+  });
+
+  it("stops asking for a service no longer looked for", async () => {
+    const mdns = setUp();
+    await discovery!.poll(null, [service]);
+    await discovery!.poll(null, []);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(mdns.query).toHaveBeenCalledTimes(1);
+    expect(mdns.listenerCount("response")).toBe(0);
+  });
+
   it("loses an unanswered sighting after ten minutes even with a longer DNS TTL", async () => {
     const mdns = setUp();
     const first = await discovery!.poll(null, [service]);
