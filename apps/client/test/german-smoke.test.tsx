@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { DeviceStatistics } from "@meetsanctum/app-sdk";
+import type { PersonInfo } from "@meetsanctum/auth-protocol";
 import { useLanguage } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -125,12 +126,26 @@ it("opens each sidebar destination with German selected", async () => {
 
 it("opens each of Settings' areas with German selected", async () => {
   await import("../src/settings");
+  const person: PersonInfo = {
+    id: "maya",
+    name: "Maya Keller",
+    avatar: null,
+    colour: "#b9defc",
+    language: null,
+  };
   const request = mockCoreJson.getMockImplementation()!;
-  mockCoreJson.mockImplementation(async (path, init) =>
-    path.startsWith("/api/activity?")
-      ? { entries: [entry({ at: new Date().toISOString() })], more: false }
-      : request(path, init),
-  );
+  mockCoreJson.mockImplementation(async (path, init) => {
+    if (path === "/api/people") return [person];
+    if (path === "/api/auth/logins")
+      return [{ personId: person.id, username: "maya" }];
+    if (path === "/api/auth/invites") return [];
+    if (path.startsWith("/api/activity?"))
+      return {
+        entries: [entry({ at: new Date().toISOString() })],
+        more: false,
+      };
+    return request(path, init);
+  });
   await shownInGerman();
   const areas = [
     { row: "Haushalt", heading: "Haushalt", lang: "de" },
@@ -167,6 +182,14 @@ it("opens each of Settings' areas with German selected", async () => {
         expect(
           container.querySelector(".top-bar h1")?.getAttribute("lang"),
         ).toBe(lang);
+      if (row === "Personen") {
+        await vi.waitFor(() => {
+          const personRow = container.querySelector(
+            'button[aria-label="Maya Keller: Meldet sich an"]',
+          );
+          expect(personRow?.textContent).toContain("Meldet sich an");
+        });
+      }
       if (row === "Aktivität") {
         await vi.waitFor(() => {
           const main = container.querySelector("main");

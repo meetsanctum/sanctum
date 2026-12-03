@@ -415,12 +415,9 @@ export function ApproveDevice(props: {
                   {named || platformName(language, step.request.platform)}
                 </span>
                 <span className="text-[13px] text-muted-foreground tabular-nums">
-                  {named
-                    ? words.platformAndCode(
-                        platformName(language, step.request.platform),
-                        formatPairingCode(step.code),
-                      )
-                    : words.code(formatPairingCode(step.code))}
+                  {named &&
+                    `${platformName(language, step.request.platform)} · `}
+                  {words.code} {formatPairingCode(step.code)}
                 </span>
               </span>
             </div>

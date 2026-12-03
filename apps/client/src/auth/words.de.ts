@@ -102,7 +102,7 @@ export const de: Words<typeof en> = {
     doesntWork:
       "Dieser Code funktioniert nicht. Prüfe jedes Zeichen oder versuch es in ein paar Minuten noch einmal.",
     ended:
-      "Dieser Code ist abgelaufen. Bitte jemanden zu Hause um einen neuen.",
+      "Dieser Code ist nicht mehr gültig. Bitte jemanden zu Hause um einen neuen.",
     tooMany:
       "Es wurden zu viele Codes ausprobiert. Versuch es in 15 Minuten noch einmal.",
     usernameTaken: "Dieser Benutzername ist vergeben. Versuch einen anderen.",
@@ -174,7 +174,8 @@ export const de: Words<typeof en> = {
     passwordTooLong: "Dieses Passwort ist zu lang.",
   },
   approve: {
-    about: `Wähle auf dem Wanddisplay oder Tablet dein Zuhause, dann „${everyone}“. Gib den Code ein, den es anzeigt.`,
+    about:
+      "Wähle auf dem Wanddisplay oder Tablet dein Zuhause und gib an, dass alle zu Hause das Gerät verwenden. Gib den Code ein, den es anzeigt.",
     codeShown: "Code auf dem Gerät",
     lookAlike:
       "Codes verwenden kein 0, 1, I, L, O oder U. Prüfe den Code auf dem Gerät.",
@@ -185,8 +186,7 @@ export const de: Words<typeof en> = {
     title: "Dieses Gerät bestätigen?",
     seesEverything:
       "Alle, die es verwenden, können alles im Zuhause sehen und steuern, ohne sich anzumelden.",
-    code: (code) => `Code ${code}`,
-    platformAndCode: (platform, code) => `${platform} · Code ${code}`,
+    code: "Code",
     namePlaceholder: "Wohnzimmer-Display",
     approve: "Bestätigen",
     approving: "Wird bestätigt …",

@@ -1,5 +1,6 @@
 import { number } from "@meetsanctum/app-sdk/words";
 
+import { de as germanAuth } from "../auth/words.de";
 import { en as auth } from "../auth/words.en";
 import { productName } from "../brand";
 import { en as titles } from "../settings-title-words.en";
@@ -187,8 +188,8 @@ export const en = {
     open: (person: string) =>
       `On ${person}’s Mac, open ${productName} and choose your home.`,
     openYours: `Open ${productName} on your Mac and choose your home.`,
-    forgot: `Choose ${auth.justMe}, then ${auth.forgotPassword}`,
-    invited: `Choose ${auth.justMe}, then ${auth.haveInvite}.`,
+    forgot: `Choose “${auth.justMe}” (“${germanAuth.justMe}”), then “${auth.forgotPassword}” (“${germanAuth.forgotPassword}”).`,
+    invited: `Choose “${auth.justMe}” (“${germanAuth.justMe}”), then “${auth.haveInvite}” (“${germanAuth.haveInvite}”).`,
     newPassword: "Enter this code, then choose a new password.",
     join: "Enter this code, then choose a username and password.",
   },

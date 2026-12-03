@@ -17,14 +17,9 @@ import { peopleWords } from "./people-words";
 // here gives a username in the list or a time of day a device was used:
 // names, avatars and whether someone signs in are the household's to see.
 
-/** Names as people list them: "Alex", "Alex and Maya", "Alex, Maya and Sam". */
-export function listed(language: Language, names: readonly string[]) {
-  return list(language, names);
-}
-
 /** Settings' row: everyone up to three, then the first and how many more. */
 export function peopleSummary(language: Language, names: readonly string[]) {
-  if (names.length <= 3) return listed(language, names);
+  if (names.length <= 3) return list(language, names);
   return peopleWords[language].andMore(names[0]!, names.length - 1);
 }
 
@@ -112,7 +107,7 @@ export function signsOutText(
   if (others.length > 0) {
     lines.push(
       words.signOutNow(
-        listed(
+        list(
           language,
           others.map((client) => client.name),
         ),
@@ -144,5 +139,5 @@ export function agentsGoText(
   const whose = firstName(person.name);
   return names.length === 1
     ? words.agentRemoved(whose, names[0]!)
-    : words.agentsRemoved(whose, listed(language, names));
+    : words.agentsRemoved(whose, list(language, names));
 }

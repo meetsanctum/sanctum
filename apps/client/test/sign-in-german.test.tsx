@@ -2,7 +2,7 @@
 import { untranslatedEntries } from "@meetsanctum/app-sdk/words";
 import { LanguageProvider } from "@meetsanctum/ui-sdk";
 import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { ClaimHost } from "../src/auth/ClaimHost";
@@ -29,14 +29,17 @@ const office: FoundHost = {
   url: "https://192.168.7.222:4100",
 };
 
-afterEach(() => {
-  vi.unstubAllGlobals();
+let root: Root | undefined;
+
+afterEach(async () => {
+  if (root) await act(async () => root?.unmount());
+  root = undefined;
   document.body.replaceChildren();
+  vi.unstubAllGlobals();
 });
 
 it("words every entry in German", () => {
-  // A shared device's code under its name, as "Code K7QX-M4PD".
-  expect(untranslatedEntries(en, de, ["Code 7", "7 · Code 8"])).toEqual([]);
+  expect(untranslatedEntries(en, de, ["Code"])).toEqual([]);
 });
 
 it("says why signing in or a new password didn't work in German", () => {
@@ -61,14 +64,23 @@ it("names Everyone at home as Who uses this device? does", () => {
 
 async function render(screen: ReactNode) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+    },
+  );
   vi.stubGlobal("sanctumShell", {
     platform: "macos",
     credentials: { isSecure: async () => true },
   });
   const container = document.createElement("div");
   document.body.append(container);
+  const screenRoot = createRoot(container);
+  root = screenRoot;
   await act(async () => {
-    createRoot(container).render(
+    screenRoot.render(
       <LanguageProvider language="de">{screen}</LanguageProvider>,
     );
   });
@@ -104,4 +116,29 @@ it("sets up a home in German", async () => {
   expect(
     container.querySelector('button[aria-label="Passwort anzeigen"]'),
   ).not.toBeNull();
+  await act(async () => {
+    const setValue = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )!.set!;
+    for (const [autocomplete, value] of [
+      ["username", "maya"],
+      ["new-password", "a long password"],
+    ]) {
+      const input = container.querySelector(
+        `input[autocomplete="${autocomplete}"]`,
+      )!;
+      setValue.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  });
+  const next = container.querySelector<HTMLButtonElement>(
+    'button[type="submit"]',
+  )!;
+  await act(async () => next.click());
+  expect(
+    [...container.querySelectorAll('[role="radio"]')].map((swatch) =>
+      swatch.getAttribute("aria-label"),
+    ),
+  ).toEqual(["Salbeigrün", "Blau", "Pfirsich", "Lavendel"]);
 });

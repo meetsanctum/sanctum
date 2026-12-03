@@ -30,7 +30,7 @@ export function usePeople(live: LiveFeed, includeClients = false) {
     PeopleData & { clients: ClientInfo[]; agents: AgentInfo[] }
   >();
   // Why the last read failed, until one succeeds.
-  const [problem, setProblem] = useState<string>();
+  const [failure, setFailure] = useState<{ error: unknown }>();
   const refreshId = useRef(0);
   const lastApplied = useRef(0);
 
@@ -49,16 +49,16 @@ export function usePeople(live: LiveFeed, includeClients = false) {
       if (id >= lastApplied.current) {
         lastApplied.current = id;
         setData(loaded);
-        setProblem(undefined);
+        setFailure(undefined);
       }
       return loaded;
     } catch (error) {
       if (id >= lastApplied.current) {
         lastApplied.current = id;
-        setProblem(problemReason(language, error));
+        setFailure({ error });
       }
     }
-  }, [includeClients, language]);
+  }, [includeClients]);
 
   useEffect(() => {
     const update = () => void refresh();
@@ -75,7 +75,7 @@ export function usePeople(live: LiveFeed, includeClients = false) {
       stop();
       lastApplied.current = ++refreshId.current;
     };
-  }, [live, includeClients, refresh]);
+  }, [live, refresh]);
 
   // An unused code can expire without generating an activity entry.
   useEffect(() => {
@@ -92,7 +92,8 @@ export function usePeople(live: LiveFeed, includeClients = false) {
     return () => clearTimeout(timer);
   }, [data?.invites, refresh]);
 
-  return { data, failed: problem !== undefined, problem, refresh };
+  const problem = failure && problemReason(language, failure.error);
+  return { data, failed: failure !== undefined, problem, refresh };
 }
 
 /** How a person stands with signing in. */

@@ -64,7 +64,6 @@ export function PersonPage(props: {
   const { data, failed, problem, refresh } = usePeople(props.live, true);
   const { language, words } = useWords(peopleWords);
   const { words: shell } = useWords(shellWords);
-  const { words: linked } = useWords(linkedDevicesWords);
   const [asking, setAsking] = useState<Asking>();
   const [inviting, setInviting] = useState<Inviting>();
   const [saving, setSaving] = useState(false);
@@ -128,12 +127,14 @@ export function PersonPage(props: {
   const askCancelCode = (code: InviteInfo, trigger: HTMLButtonElement) => {
     const reset = code.kind === "reset";
     setAsking({
-      title: reset ? words.cancelPasswordCodeTitle : words.cancelInviteTitle,
-      description: reset ? words.passwordCodeStops : words.inviteCodeStops,
-      confirm: reset ? words.cancelCode : words.cancelInvite,
-      failed: reset
-        ? words.passwordCodeNotCancelled(person.name)
-        : words.inviteNotCancelled(person.name),
+      text: ({ people: words }) => ({
+        title: reset ? words.cancelPasswordCodeTitle : words.cancelInviteTitle,
+        description: reset ? words.passwordCodeStops : words.inviteCodeStops,
+        confirm: reset ? words.cancelCode : words.cancelInvite,
+        failed: reset
+          ? words.passwordCodeNotCancelled(person.name)
+          : words.inviteNotCancelled(person.name),
+      }),
       trigger,
       run: async () => {
         try {
@@ -142,7 +143,7 @@ export function PersonPage(props: {
           await done();
         }
       },
-      problem: (error) =>
+      problem: (error, { language, people: words }) =>
         error instanceof CoreError &&
         (error.code === "invite_changed" || error.code === "not_found")
           ? words.codeNoLongerActive
@@ -160,31 +161,30 @@ export function PersonPage(props: {
     const devices = devicesOf(snapshot.clients, target.id);
     const name = firstName(target.name);
     const removePerson = kind === "person";
-    const codeEnds =
-      signIn.state === "signs-in" && signIn.reset
-        ? words.passwordCodeStops
-        : signIn.state === "invited" && removePerson
-          ? words.inviteCodeStops
-          : null;
+    const endsReset = signIn.state === "signs-in" && !!signIn.reset;
+    const endsInvite = signIn.state === "invited" && removePerson;
     setAsking({
-      title: removePerson
-        ? words.removePersonTitle(target.name)
-        : words.removeSignInTitle(target.name),
-      description: [
-        removePerson
-          ? signIn.state === "signs-in" && words.signInEnds(name)
-          : words.staysInPeople(name),
-        signsOutText(language, devices),
-        codeEnds,
-        removePerson && agentsGoText(language, snapshot.agents, target),
-        removePerson && words.addAgain(name),
-      ]
-        .filter(Boolean)
-        .join(" "),
-      confirm: removePerson ? words.remove : words.removeSignIn,
-      failed: removePerson
-        ? words.personNotRemoved(target.name)
-        : words.signInNotRemoved(target.name),
+      text: ({ language, people: words }) => ({
+        title: removePerson
+          ? words.removePersonTitle(target.name)
+          : words.removeSignInTitle(target.name),
+        description: [
+          removePerson
+            ? signIn.state === "signs-in" && words.signInEnds(name)
+            : words.staysInPeople(name),
+          signsOutText(language, devices),
+          endsReset && words.passwordCodeStops,
+          endsInvite && words.inviteCodeStops,
+          removePerson && agentsGoText(language, snapshot.agents, target),
+          removePerson && words.addAgain(name),
+        ]
+          .filter(Boolean)
+          .join(" "),
+        confirm: removePerson ? words.remove : words.removeSignIn,
+        failed: removePerson
+          ? words.personNotRemoved(target.name)
+          : words.signInNotRemoved(target.name),
+      }),
       trigger,
       run: async () => {
         if (removePerson) {
@@ -200,7 +200,8 @@ export function PersonPage(props: {
         }
         await done();
       },
-      problem: (error) => lastSignInProblem(language, target, error),
+      problem: (error, { language }) =>
+        lastSignInProblem(language, target, error),
     });
   }
 
@@ -253,10 +254,12 @@ export function PersonPage(props: {
           stale={failed}
           onSignOut={(client, trigger) =>
             setAsking({
-              title: linked.signOutTitle(client.name),
-              description: linked.signsInAgain(firstName(person.name)),
-              confirm: linked.signOut,
-              failed: linked.notSignedOut(client.name),
+              text: ({ linked }) => ({
+                title: linked.signOutTitle(client.name),
+                description: linked.signsInAgain(firstName(person.name)),
+                confirm: linked.signOut,
+                failed: linked.notSignedOut(client.name),
+              }),
               trigger,
               run: async () => {
                 await coreJson("/api/auth/clients/revoke", {
@@ -265,7 +268,7 @@ export function PersonPage(props: {
                 });
                 await done();
               },
-              problem: (error) => problemReason(language, error),
+              problem: (error, { language }) => problemReason(language, error),
             })
           }
         />
