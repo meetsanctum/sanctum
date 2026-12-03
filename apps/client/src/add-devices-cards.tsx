@@ -48,6 +48,8 @@ import { shellWords } from "./shell-words";
 // while someone watches is greeted once: a warm light sweeps across its
 // card, and a light's round glows as a bulb switching on.
 
+// Add devices' grid of cards: two a row, three from 640 px and four from
+// 768 px, so that no card is much narrower than a phone's two.
 export const deviceCardGrid =
   "m-0 grid w-full list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 sm:gap-4 md:grid-cols-4";
 
@@ -142,7 +144,7 @@ export function DeviceCard(props: {
         } as CSSProperties
       }
       className={cn(
-        "relative flex min-h-55 flex-col items-center rounded-lg bg-linear-to-b px-3.5 pt-4.5 pb-4 text-center shadow-[0_16px_40px_rgb(0_0_0/0.24)] reduce-effects:shadow-none",
+        "relative flex min-h-55 flex-col items-center rounded-lg bg-linear-to-b px-4 pt-4.5 pb-4 text-center shadow-[0_16px_40px_rgb(0_0_0/0.24)] reduce-effects:shadow-none",
         "animate-in fill-mode-both fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:animation-duration-500 motion-safe:[animation-delay:calc(var(--card-stagger)+var(--card-wait))] motion-reduce:[animation-delay:var(--card-stagger)]",
         tones[props.tone ?? "neutral"],
       )}
@@ -359,8 +361,8 @@ function ShowAsChoice(props: { device: DeviceInfo; work: CardWork }) {
     showAs.options.find((option) => option.id === showAs.current) ??
     showAs.options[0]!;
   return (
-    // Let the button use 6 px of the card's side padding on each side so
-    // labels like "Lautsprecher" fit in two columns on a narrow phone.
+    // The button may take 6 px of the card's padding at each side, so that
+    // "Lautsprecher" fits a card in a phone's two columns from 360 px up.
     <div className="-mx-1.5 flex flex-col items-center gap-1">
       <span aria-hidden="true" className="text-xs font-medium text-(--silver)">
         {words.showAs}
