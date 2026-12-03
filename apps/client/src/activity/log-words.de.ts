@@ -129,7 +129,8 @@ export const de: Words<typeof en> = {
       `${automation ?? "Eine Automation"} und ${number("de", more)} weitere ausgeführt`,
     changed: (what) => `${what} geändert`,
     alsoChanged: (what) => `${what} geändert`,
-    appsChanged: (apps, what) => `${apps} hat ${what} geändert`,
+    appsChanged: (apps, what, count) =>
+      `${apps} ${count === 1 ? "hat" : "haben"} ${what} geändert`,
     appsDidIt: (apps) => `Von ${apps} erledigt`,
     aDevice: "ein Gerät",
     devices: (count) => `${number("de", count)} Geräte`,

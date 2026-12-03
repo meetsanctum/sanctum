@@ -1,3 +1,4 @@
+import type { ActivityCaused } from "@meetsanctum/app-sdk";
 import { homeClock } from "@meetsanctum/app-sdk/clock";
 import { untranslatedEntries } from "@meetsanctum/app-sdk/words";
 import { expect, it } from "vitest";
@@ -107,4 +108,34 @@ it("words setup and the system, and heads days", () => {
   expect(dayHeading("de", clock, Date.parse("2026-10-29T10:00:00Z"), now)).toBe(
     "Donnerstag, 29. Oktober",
   );
+});
+
+it("matches the German verb to the number of apps that acted on a press", () => {
+  const app = {
+    type: "app",
+    id: "sanctum.example",
+    name: "Beispiel",
+    gone: false,
+  } as const;
+  const devices = [
+    { type: "device", id: "lamp", name: "Lampe", gone: false },
+  ] as const;
+  const details = (apps: ActivityCaused["apps"]) =>
+    activityWords(
+      "de",
+      clock,
+      entry({
+        action: "device.press",
+        caused: { runs: [], apps, devices: [...devices], failed: 0 },
+      }),
+      "home",
+    ).detail;
+
+  expect(details([app])).toBe("Beispiel hat Lampe geändert");
+  expect(
+    details([
+      app,
+      { ...app, id: "sanctum.example.second", name: "Zweites Beispiel" },
+    ]),
+  ).toBe("Beispiel und Zweites Beispiel haben Lampe geändert");
 });

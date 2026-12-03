@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { Language } from "@meetsanctum/app-sdk";
 import { homeClock } from "@meetsanctum/app-sdk/clock";
 import { untranslatedEntries } from "@meetsanctum/app-sdk/words";
 import { createLiveFeed, LanguageProvider } from "@meetsanctum/ui-sdk";
@@ -9,14 +10,16 @@ import { expect, it, vi } from "vitest";
 import { AutomationsPage } from "../src/automations/page";
 import { problemText } from "../src/automations/problems";
 import {
+  appGroup,
   compareGroups,
+  coreGroup,
   formatDays,
   formatOffset,
 } from "../src/automations/sentences";
 import { listStatus, momentWords } from "../src/automations/when";
 import { de } from "../src/automations/words.de";
 import { en } from "../src/automations/words.en";
-import { coreJson } from "../src/core-fetch";
+import { CoreError, coreJson } from "../src/core-fetch";
 import type { useDevices } from "../src/use-devices";
 import { germanProblems } from "./german-smoke";
 import {
@@ -55,8 +58,20 @@ it("says days, offsets, groups and problems in German", () => {
   expect(formatDays("de", ["fri"], "card")).toBe("Freitags");
   expect(formatOffset("de", -15, "card")).toBe("15 Min. vorher");
   expect(
-    ["Von Hand", "Moods", "Licht", "Zeit"].sort(compareGroups("de")),
-  ).toEqual(["Zeit", "Licht", "Moods", "Von Hand"]);
+    [
+      coreGroup("de", "By hand"),
+      appGroup("sanctum.example", "Zeit"),
+      coreGroup("de", "Lights"),
+      coreGroup("de", "Time"),
+    ]
+      .sort(compareGroups("de"))
+      .map(({ id }) => id),
+  ).toEqual([
+    "core:Time",
+    "core:Lights",
+    "app:sanctum.example",
+    "core:By hand",
+  ]);
   const permission = "devices.read:button";
   expect(
     problemText(
@@ -65,12 +80,15 @@ it("says days, offsets, groups and problems in German", () => {
         node: "n",
         field: null,
         code: "not_held",
-        app: "sanctum.moods",
+        app: "sanctum.example",
         permission,
       },
-      names,
+      {
+        ...names,
+        app: (id) => (id === "sanctum.example" ? "Beispiel" : undefined),
+      },
     ),
-  ).toBe("Moods hat „Sehen, wann deine Taster gedrückt werden“ nicht");
+  ).toBe("Beispiel hat „Sehen, wann deine Taster gedrückt werden“ nicht");
 });
 
 it("says in German when runs were", () => {
@@ -84,43 +102,91 @@ it("says in German when runs were", () => {
   );
 });
 
-it("shows an automation's page and its history in German", async () => {
+function mountAutomation() {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.mocked(coreJson).mockImplementation(async (path) => {
-    if (path === "/api/workflows") return [movie];
-    if (path === "/api/workflows/pieces") return pieces;
-    return path.startsWith("/api/workflows/runs") ? [workflowRun()] : [];
-  });
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
-  await act(async () =>
-    root.render(
-      <LanguageProvider language="de">
-        <AutomationsPage
-          page="automation"
-          params={{ id: "movie" }}
-          open={() => {}}
-          back={() => {}}
-          apps={[]}
-          devices={
-            { places, devices } as unknown as ReturnType<typeof useDevices>
-          }
-          live={createLiveFeed()}
-          openAppSettings={() => {}}
-          openStatus={() => {}}
-          ask={async () => true}
-        />
-      </LanguageProvider>,
-    ),
-  );
-  await vi.waitFor(() =>
-    expect(container.textContent).toContain("Auf Kitchen tablet ausgeführt"),
-  );
-  const history = container.querySelector("#automation-history")!;
-  expect(history.textContent).toBe("Verlauf");
-  expect(history.closest("[lang]")?.getAttribute("lang")).toBe("de");
-  expect(germanProblems(container)).toEqual([]);
-  act(() => root.unmount());
-  container.remove();
-  vi.unstubAllGlobals();
+  const live = createLiveFeed();
+  const show = (language: Language) =>
+    act(async () =>
+      root.render(
+        <LanguageProvider language={language}>
+          <AutomationsPage
+            page="automation"
+            params={{ id: "movie" }}
+            open={() => {}}
+            back={() => {}}
+            apps={[]}
+            devices={
+              { places, devices } as unknown as ReturnType<typeof useDevices>
+            }
+            live={live}
+            openAppSettings={() => {}}
+            openStatus={() => {}}
+            ask={async () => true}
+          />
+        </LanguageProvider>,
+      ),
+    );
+  const close = () => {
+    act(() => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  };
+  return { container, show, close };
+}
+
+it("shows an automation's history and a skipped media step in German", async () => {
+  const run = workflowRun();
+  run.steps[0] = {
+    ...run.steps[0]!,
+    piece: "device",
+    status: "skipped",
+    error: "Nothing was playing",
+  };
+  vi.mocked(coreJson).mockImplementation(async (path) => {
+    if (path === "/api/workflows") return [movie];
+    if (path === "/api/workflows/pieces?language=de") return pieces;
+    return path.startsWith("/api/workflows/runs") ? [run] : [];
+  });
+  const { container, show, close } = mountAutomation();
+  try {
+    await show("de");
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain("Auf Kitchen tablet ausgeführt"),
+    );
+    const history = container.querySelector("#automation-history")!;
+    expect(history.textContent).toBe("Verlauf");
+    expect(history.closest("[lang]")?.getAttribute("lang")).toBe("de");
+    expect(container.textContent).toContain("Es lief keine Wiedergabe");
+    expect(container.textContent).toContain("Übersprungen");
+    expect(germanProblems(container)).toEqual([]);
+  } finally {
+    close();
+  }
+});
+
+it("rewords a visible history error when the language changes without fetching history again", async () => {
+  const runs = "/api/workflows/runs?workflow=movie";
+  vi.mocked(coreJson)
+    .mockClear()
+    .mockImplementation(async (path) => {
+      if (path === "/api/workflows") return [movie];
+      if (path.startsWith("/api/workflows/pieces?")) return pieces;
+      if (path === runs) throw new CoreError(404, "not_found");
+      return [];
+    });
+  const { container, show, close } = mountAutomation();
+  const historyRequests = () =>
+    vi.mocked(coreJson).mock.calls.filter(([path]) => path === runs).length;
+  try {
+    await show("en");
+    expect(container.textContent).toContain(en.gone);
+    const initialRequests = historyRequests();
+    await show("de");
+    expect(container.textContent).toContain(de.gone);
+    expect(historyRequests()).toBe(initialRequests);
+  } finally {
+    close();
+  }
 });

@@ -59,7 +59,8 @@ beforeEach(async () => {
   ask.mockClear();
   vi.mocked(coreJson).mockImplementation(async (path) => {
     if (path === "/api/workflows") return [];
-    if (path === "/api/workflows/pieces") return [...pieces, addEntry];
+    if (path === "/api/workflows/pieces?language=en")
+      return [...pieces, addEntry];
     if (path === "/api/entities" || path === "/api/people") return [];
     throw new Error(`Unexpected request: ${path}`);
   });

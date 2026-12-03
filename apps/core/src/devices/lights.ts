@@ -98,14 +98,20 @@ export const lightsSwitch = choice({
 
 // What the step does, each read at the start of its sentence.
 export const lightsChange = choice({
-  toggle: "Turn on or off",
-  on: "Turn on",
-  off: "Turn off",
-  brighter: "Brighten",
-  dimmer: "Dim",
-  brightenWhileHeld: "While held, brighten",
-  dimWhileHeld: "While held, dim",
-  brightenOrDimWhileHeld: "While held, brighten or dim",
+  toggle: { en: "Turn on or off", de: "Ein- oder ausschalten" },
+  on: { en: "Turn on", de: "Einschalten" },
+  off: { en: "Turn off", de: "Ausschalten" },
+  brighter: { en: "Brighten", de: "Heller stellen" },
+  dimmer: { en: "Dim", de: "Dimmen" },
+  brightenWhileHeld: {
+    en: "While held, brighten",
+    de: "Beim Gedrückthalten heller stellen",
+  },
+  dimWhileHeld: { en: "While held, dim", de: "Beim Gedrückthalten dimmen" },
+  brightenOrDimWhileHeld: {
+    en: "While held, brighten or dim",
+    de: "Beim Gedrückthalten heller stellen oder dimmen",
+  },
 }) satisfies z.ZodType<LightsChange>;
 
 const held: Partial<Record<LightsChange, HoldDirection>> = {
@@ -115,8 +121,8 @@ const held: Partial<Record<LightsChange, HoldDirection>> = {
 };
 
 export const lightsAre = choice({
-  anyOn: "any light is on",
-  allOff: "every light is off",
+  anyOn: { en: "any light is on", de: "ist mindestens ein Licht an" },
+  allOff: { en: "every light is off", de: "sind alle Lichter aus" },
 });
 
 const lightsSet = z.union([

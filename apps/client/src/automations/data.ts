@@ -11,7 +11,7 @@ import type {
 } from "@meetsanctum/app-sdk";
 import type { PersonInfo } from "@meetsanctum/auth-protocol";
 import { useLanguage, type LiveFeed } from "@meetsanctum/ui-sdk";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { CoreError, coreJson } from "../core-fetch";
 import { problemReason } from "../device-parts";
@@ -55,6 +55,17 @@ export function runProblemOf(language: Language, name: string, error: unknown) {
   return { title: words.notConfirmed(name), reason: words.checkHistory };
 }
 
+/** Pieces with their titles, sentences and fields in one language. */
+export function piecesIn(language: Language) {
+  return coreJson<PieceInfo[]>(`/api/workflows/pieces?language=${language}`);
+}
+
+function runs(id: string) {
+  return coreJson<WorkflowRunInfo[]>(
+    `/api/workflows/runs?workflow=${encodeURIComponent(id)}`,
+  );
+}
+
 export function useAutomations(live: LiveFeed) {
   const language = useLanguage();
   const [workflows, setWorkflows] = useState<WorkflowInfo[]>();
@@ -64,26 +75,29 @@ export function useAutomations(live: LiveFeed) {
   const [people, setPeople] = useState<PersonInfo[]>([]);
   // Why the list didn't load, worded as it shows.
   const [failure, setFailure] = useState<{ error: unknown }>();
+  const loadId = useRef(0);
 
   const load = useCallback(async () => {
+    const id = ++loadId.current;
     try {
       const [nextWorkflows, nextPieces, nextEntities, nextPeople] =
         await Promise.all([
           coreJson<WorkflowInfo[]>("/api/workflows"),
-          coreJson<PieceInfo[]>("/api/workflows/pieces"),
+          piecesIn(language),
           // Names for what configs and runs name; the list works without.
           coreJson<EntityInfo[]>("/api/entities").catch(() => []),
           coreJson<PersonInfo[]>("/api/people").catch(() => []),
         ]);
+      if (id !== loadId.current) return;
       setWorkflows(nextWorkflows);
       setPieces(nextPieces);
       setEntities(nextEntities);
       setPeople(nextPeople);
       setFailure(undefined);
     } catch (error) {
-      setFailure({ error });
+      if (id === loadId.current) setFailure({ error });
     }
-  }, []);
+  }, [language]);
 
   useEffect(() => {
     void load();
@@ -131,16 +145,21 @@ export function useAutomations(live: LiveFeed) {
         void load();
         return run;
       },
-      runs: (id: string) =>
-        coreJson<WorkflowRunInfo[]>(
-          `/api/workflows/runs?workflow=${encodeURIComponent(id)}`,
-        ),
     }),
     [load, replace],
   );
 
   const problem = failure && problemOf(language, failure.error);
-  return { workflows, pieces, entities, people, problem, load, ...actions };
+  return {
+    workflows,
+    pieces,
+    entities,
+    people,
+    problem,
+    load,
+    runs,
+    ...actions,
+  };
 }
 
 export type Automations = ReturnType<typeof useAutomations>;

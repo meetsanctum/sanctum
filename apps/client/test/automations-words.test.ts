@@ -17,8 +17,10 @@ import {
   runWords,
 } from "../src/automations/when";
 import {
+  appGroup,
   cardOf,
   compareGroups,
+  coreGroup,
   fieldKind,
   fieldsOf,
   formatDays,
@@ -224,22 +226,28 @@ describe("Automations' words", () => {
   });
 
   it("group triggers by their type: the core's groups, a device's category, an app", () => {
-    expect(groupOf("en", time, { config: {} }, names)).toBe("Time");
+    expect(groupOf("en", time, { config: {} }, names).title).toBe("Time");
     expect(
       groupOf(
         "en",
         { ...press, group: null },
         { config: { device: "button" } },
         names,
-      ),
+      ).title,
     ).toBe("Buttons");
     expect(
-      groupOf("en", { ...runMood, kind: "trigger" }, { config: {} }, names),
+      groupOf("en", { ...runMood, kind: "trigger" }, { config: {} }, names)
+        .title,
     ).toBe("Moods");
     expect(
-      ["By hand", "Moods", "Lights", "Time", "Sunrise and sunset"].sort(
-        compareGroups("en"),
-      ),
+      [
+        ...["By hand", "Lights", "Time", "Sunrise and sunset"].map((group) =>
+          coreGroup("en", group),
+        ),
+        appGroup(runMood.app!, "Moods"),
+      ]
+        .sort(compareGroups("en"))
+        .map(({ title }) => title),
     ).toEqual(["Time", "Sunrise and sunset", "Lights", "Moods", "By hand"]);
   });
 });
@@ -399,27 +407,28 @@ describe("Automations' words for motion and light", () => {
       }),
     ).toEqual(["contact"]);
     expect(
-      groupOf("en", deviceTrigger, { config: { kind: "contact" } }, names),
+      groupOf("en", deviceTrigger, { config: { kind: "contact" } }, names)
+        .title,
     ).toBe("Security");
   });
 
   it("list motion among the core's named groups, a motion sensor's device trigger too", () => {
-    expect(groupOf("en", motion, { config: {} }, names)).toBe("Motion");
+    expect(groupOf("en", motion, { config: {} }, names).title).toBe("Motion");
     expect(
-      groupOf("en", deviceTrigger, { config: { kind: "motion" } }, names),
+      groupOf("en", deviceTrigger, { config: { kind: "motion" } }, names).title,
     ).toBe("Motion");
     expect(
-      groupOf("en", deviceTrigger, { config: { kind: "sensor" } }, names),
+      groupOf("en", deviceTrigger, { config: { kind: "sensor" } }, names).title,
     ).toBe("Environment");
     expect(
       [
-        "By hand",
-        "Moods",
-        "Lights",
-        "Motion",
-        "Time",
-        "Sunrise and sunset",
-      ].sort(compareGroups("en")),
+        ...["By hand", "Lights", "Motion", "Time", "Sunrise and sunset"].map(
+          (group) => coreGroup("en", group),
+        ),
+        appGroup(runMood.app!, "Moods"),
+      ]
+        .sort(compareGroups("en"))
+        .map(({ title }) => title),
     ).toEqual([
       "Time",
       "Sunrise and sunset",

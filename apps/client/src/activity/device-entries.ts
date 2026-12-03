@@ -174,7 +174,9 @@ function causedWords(language: Language, entry: ActivityInfo) {
   if (apps.length > 0 && runs === 0) {
     const named = list(language, apps);
     parts.push(
-      changed ? said.appsChanged(named, changed) : said.appsDidIt(named),
+      changed
+        ? said.appsChanged(named, changed, apps.length)
+        : said.appsDidIt(named),
     );
   } else if (changed) {
     parts.push(runs > 0 ? said.alsoChanged(changed) : said.changed(changed));

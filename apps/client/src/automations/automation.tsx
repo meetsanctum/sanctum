@@ -5,6 +5,7 @@ import type {
   WorkflowInfo,
   WorkflowNode,
   WorkflowRunInfo,
+  WorkflowRunStep,
 } from "@meetsanctum/app-sdk";
 import type { PersonInfo } from "@meetsanctum/auth-protocol";
 import {
@@ -19,7 +20,7 @@ import {
   useWords,
 } from "@meetsanctum/ui-sdk";
 import { ChevronRight, CircleAlert, Pencil, Play } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 
 import { appStateWords } from "../app-state-words";
 import { shellWords } from "../shell-words";
@@ -99,13 +100,13 @@ export function AutomationPage(props: {
   const { workflows, pieces } = props.automations;
   const workflow = workflows?.find((each) => each.id === props.id);
   const [runs, setRuns] = useState<WorkflowRunInfo[]>();
-  const [runsProblem, setRunsProblem] = useState<string>();
+  const [runsProblem, setRunsProblem] = useState<{ error: unknown }>();
   const [historyRefresh, setHistoryRefresh] = useState(0);
   // What didn't happen, and why.
   const [problem, setProblem] = useState<{ title: string; reason: string }>();
   const [working, setWorking] = useState(false);
   const loadRuns = props.automations.runs;
-  const reload = props.automations.load;
+  const reload = useEffectEvent(() => props.automations.load());
 
   // One that is gone, deleted here or elsewhere, leaves for the list.
   const gone = workflows !== undefined && !workflow;
@@ -133,7 +134,7 @@ export function AutomationPage(props: {
         if (wasActive && !hasActiveRun) void reload();
       } catch (error) {
         if (!current) return;
-        setRunsProblem(problemOf(language, error));
+        setRunsProblem({ error });
       }
       // The run route answers as a run starts. Follow runs already in
       // progress until they end: no live message carries a run.
@@ -144,15 +145,7 @@ export function AutomationPage(props: {
       current = false;
       clearTimeout(timer);
     };
-  }, [
-    loadRuns,
-    reload,
-    props.id,
-    updatedAt,
-    lastRunId,
-    historyRefresh,
-    language,
-  ]);
+  }, [loadRuns, props.id, updatedAt, lastRunId, historyRefresh]);
 
   if (!workflow || !pieces) {
     return <PageBar title={words.automation} titleLang={language} />;
@@ -272,7 +265,7 @@ export function AutomationPage(props: {
       ) : (
         runsProblem && (
           <Problem title={words.runsNotLoaded(workflow.name)}>
-            {runsProblem}
+            {problemOf(language, runsProblem.error)}
           </Problem>
         )
       )}
@@ -456,6 +449,30 @@ const stepStatus = (
     ? words.step[stepStatuses[status as keyof typeof stepStatuses]]
     : status;
 
+function stepError(language: Language, step: WorkflowRunStep) {
+  if (
+    step.status !== "skipped" ||
+    step.kind !== "step" ||
+    step.app !== null ||
+    step.piece !== "device"
+  ) {
+    return step.error;
+  }
+  // Run history keeps the original explanation, including for older runs.
+  const original = automationsWords.en.step;
+  const words = automationsWords[language].step;
+  switch (step.error) {
+    case original.wasPlaying:
+      return words.wasPlaying;
+    case original.nothingPaused:
+      return words.nothingPaused;
+    case original.nothingPlaying:
+      return words.nothingPlaying;
+    default:
+      return step.error;
+  }
+}
+
 function RunRow(props: {
   run: WorkflowRunInfo;
   workflow: WorkflowInfo;
@@ -528,6 +545,7 @@ function RunRow(props: {
               config: (step.input ?? {}) as Record<string, unknown>,
             };
             const piece = pieceOf(props.pieces, node);
+            const error = stepError(language, step);
             return (
               <li
                 key={step.node}
@@ -550,9 +568,7 @@ function RunRow(props: {
                       ? plain(nodeParts(language, piece, node, props.names))
                       : step.piece}
                   </span>
-                  {step.error && (
-                    <span className="font-medium">{step.error}</span>
-                  )}
+                  {error && <span className="font-medium">{error}</span>}
                 </span>
                 <span className="shrink-0 font-medium text-muted-foreground">
                   {step.kind === "condition"

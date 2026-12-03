@@ -123,6 +123,9 @@ export const de: Words<typeof en> = {
     passed: "Erfüllt",
     notMet: "Nicht erfüllt",
     skipped: "Übersprungen",
+    wasPlaying: "Die Wiedergabe lief bereits",
+    nothingPaused: "Es war keine Wiedergabe pausiert",
+    nothingPlaying: "Es lief keine Wiedergabe",
   },
   didntRun: (name) => `${name} wurde nicht ausgeführt`,
   notConfirmed: (name) =>
@@ -199,8 +202,6 @@ export const de: Words<typeof en> = {
   madeAnotherWay:
     "Diese Automation wurde auf anderem Weg erstellt. Du kannst sie hier lesen, aber nicht ändern.",
   namedAfter: "Nach dem benannt, was sie tut, bis du ihr einen Namen gibst",
-  trySteps: "Schritte testen",
-  notInThisVersion: "In dieser Version nicht verfügbar",
   ifStartsAgain: "Wenn sie erneut startet, während sie noch läuft",
   deleteAutomation: "Automation löschen",
   allOptions: "Alle Optionen",

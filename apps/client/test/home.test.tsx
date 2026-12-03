@@ -264,7 +264,7 @@ describe("an app's settings", () => {
         switch (path) {
           case "/api/workflows":
             return [evening];
-          case "/api/workflows/pieces":
+          case "/api/workflows/pieces?language=en":
             return pieces;
           case "/api/workflows/runs?workflow=evening":
             return [];

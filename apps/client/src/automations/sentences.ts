@@ -1,6 +1,5 @@
 import {
   capabilities,
-  capabilityKinds,
   deviceCategories,
   deviceCategoryOf,
   deviceCategoryTitle,
@@ -566,23 +565,29 @@ type CoreGroup = keyof typeof coreGroups;
 export const isByHand = (piece: Pick<PieceInfo, "group"> | undefined) =>
   piece?.group === coreGroups.byHand;
 
-/** A group the core names, in a language: "Sunrise and sunset". */
-export function groupTitle(language: Language, group: string) {
+export type Group = { id: string; title: string };
+
+const coreGroupId = (group: string) => `core:${group}`;
+
+/** A group the core names, with its title in the screen's language. */
+export function coreGroup(language: Language, group: string): Group {
   const id = (Object.keys(coreGroups) as CoreGroup[]).find(
     (each) => coreGroups[each] === group,
   );
-  if (id) return automationsWords[language].groups[id];
   const category = deviceCategories.find(
     (each) => deviceCategoryTitle("en", each.id) === group,
   );
-  return category ? deviceCategoryTitle(language, category.id) : group;
+  const title = id
+    ? automationsWords[language].groups[id]
+    : category
+      ? deviceCategoryTitle(language, category.id)
+      : group;
+  return { id: coreGroupId(group), title };
 }
 
-const deviceGroup = (language: Language, kind: string) => {
-  if (kind === "motion") return automationsWords[language].groups.motion;
-  const category = deviceCategoryOf(kind);
-  return category && deviceCategoryTitle(language, category.id);
-};
+export function appGroup(app: string, title = app): Group {
+  return { id: `app:${app}`, title };
+}
 
 /** The group a trigger's workflow is listed under, in a language. */
 export function groupOf(
@@ -590,33 +595,41 @@ export function groupOf(
   piece: PieceInfo,
   node: Pick<WorkflowNode, "config">,
   names: Names,
-): string {
-  if (piece.group) return groupTitle(language, piece.group);
-  if (piece.app) return names.app(piece.app) ?? piece.app;
+): Group {
+  if (piece.group) return coreGroup(language, piece.group);
+  if (piece.app) return appGroup(piece.app, names.app(piece.app));
   const kind =
     (typeof node.config.kind === "string" && node.config.kind) ||
     (typeof node.config.device === "string" &&
       names.device(node.config.device)?.kinds[0]);
-  return (
-    (kind && deviceGroup(language, kind)) ||
-    automationsWords[language].groups.devices
-  );
+  const category = kind && deviceCategoryOf(kind);
+  const group =
+    kind === "motion"
+      ? coreGroups.motion
+      : category
+        ? deviceCategoryTitle("en", category.id)
+        : coreGroups.devices;
+  return coreGroup(language, group);
 }
 
-/** Sorts group names in a language into the list's order. */
+/** Sorts groups by type, then by their displayed names. */
 export function compareGroups(language: Language) {
-  const { groups } = automationsWords[language];
-  const first = [groups.time, groups.sun, groups.motion];
+  const first = [coreGroups.time, coreGroups.sun, coreGroups.motion].map(
+    coreGroupId,
+  );
   const devices = new Set([
-    groups.devices,
-    ...capabilityKinds.map((kind) => deviceGroup(language, kind)),
+    coreGroupId(coreGroups.devices),
+    ...deviceCategories.map(({ id }) =>
+      coreGroupId(deviceCategoryTitle("en", id)),
+    ),
   ]);
   const compareNames = compare(language);
   const rank = (group: string) => {
     const at = first.indexOf(group);
     if (at >= 0) return at;
-    if (group === groups.byHand) return first.length + 2;
+    if (group === coreGroupId(coreGroups.byHand)) return first.length + 2;
     return devices.has(group) ? first.length : first.length + 1;
   };
-  return (a: string, b: string) => rank(a) - rank(b) || compareNames(a, b);
+  return (a: Group, b: Group) =>
+    rank(a.id) - rank(b.id) || compareNames(a.title, b.title);
 }

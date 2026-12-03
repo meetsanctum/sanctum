@@ -152,7 +152,8 @@ export const en = {
     /** After what it ran. */
     alsoChanged: (what: string) => `changed ${what}`,
     /** "Moods changed Office Light". */
-    appsChanged: (apps: string, what: string) => `${apps} changed ${what}`,
+    appsChanged: (apps: string, what: string, _count: number) =>
+      `${apps} changed ${what}`,
     appsDidIt: (apps: string) => `${apps} did it`,
     /** What it changed, where nothing names it. */
     aDevice: "a device",

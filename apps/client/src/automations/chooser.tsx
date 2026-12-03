@@ -26,9 +26,10 @@ import { shellWords } from "../shell-words";
 import type { Home } from "./fields";
 import { PieceIcon } from "./parts";
 import {
+  appGroup,
   compareGroups,
+  coreGroup,
   fieldsOf,
-  groupTitle,
   matchesCapability,
   plain,
   presetOf,
@@ -264,41 +265,43 @@ function sectionsFor(
   // Each piece by its group or its app, filled in on its card. A core
   // piece about a device shows once, by its title; its presets are under
   // the rooms.
-  const { groups: titles, more } = automationsWords[language];
-  const grouped = new Map<string, Entry[]>();
+  const more = { id: "more", title: automationsWords[language].more };
+  const grouped = new Map<string, Section>();
   for (const piece of ofKind) {
     const group = piece.group
-      ? groupTitle(language, piece.group)
+      ? coreGroup(language, piece.group)
       : piece.app
-        ? (apps.find((app) => app.id === piece.app)?.name ?? piece.app)
+        ? appGroup(piece.app, apps.find((app) => app.id === piece.app)?.name)
         : more;
+    let section = grouped.get(group.id);
+    if (!section) {
+      section = { ...group, entries: [] };
+      grouped.set(group.id, section);
+    }
     const { device } = deviceFields(piece);
     const list = device && !piece.app ? [undefined] : variants(piece);
     for (const [index, preset] of list.entries()) {
       const config = { ...(preset?.config ?? {}) };
-      grouped.set(group, [
-        ...(grouped.get(group) ?? []),
-        {
-          key: `${piece.app}:${piece.id}:${index}`,
-          title: preset?.title ?? piece.title,
-          ...(preset && piece.presets.length > 1 && { sub: piece.title }),
-          icon: icon(piece, config),
-          node: node(piece, config),
-        },
-      ]);
+      section.entries.push({
+        key: `${piece.app}:${piece.id}:${index}`,
+        title: preset?.title ?? piece.title,
+        ...(preset && piece.presets.length > 1 && { sub: piece.title }),
+        icon: icon(piece, config),
+        node: node(piece, config),
+      });
     }
   }
   const order = compareGroups(language);
-  const groups = [...grouped]
-    .sort(([a], [b]) => (a === more ? 1 : b === more ? -1 : order(a, b)))
-    .map(([title, entries]) => ({ id: `group-${title}`, title, entries }));
+  const groups = [...grouped.values()].sort((a, b) =>
+    a.id === more.id ? 1 : b.id === more.id ? -1 : order(a, b),
+  );
   // A trigger is mostly about a time or the sun; a step about a room.
+  const { time, sun, byHand } = automationsWords.en.groups;
+  const early = new Set(
+    [time, sun, byHand].map((group) => coreGroup(language, group).id),
+  );
   const first =
-    kind === "trigger"
-      ? groups.filter((group) =>
-          [titles.time, titles.sun, titles.byHand].includes(group.title),
-        )
-      : [];
+    kind === "trigger" ? groups.filter(({ id }) => early.has(id)) : [];
   const rest = groups.filter((group) => !first.includes(group));
   return [...first, ...roomSections, ...rest].filter(
     (section) => section.entries.length > 0,

@@ -37,7 +37,7 @@ it("writes a schedule's time on its card in the home's hour format", async () =>
   });
   vi.mocked(coreJson).mockImplementation(async (path) => {
     if (path === "/api/workflows") return [scheduled];
-    if (path === "/api/workflows/pieces") return pieces;
+    if (path === "/api/workflows/pieces?language=en") return pieces;
     return [];
   });
   const live = createLiveFeed();

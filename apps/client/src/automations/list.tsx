@@ -24,10 +24,12 @@ import { PieceIcon, Status, TriggerCard } from "./parts";
 import {
   cardOf,
   compareGroups,
+  coreGroup,
   groupOf,
   isByHand,
   nodeParts,
   plain,
+  type Group,
   type Names,
 } from "./sentences";
 import { listStatus, nextOf } from "./when";
@@ -42,7 +44,6 @@ import { automationsWords } from "./words";
 
 type Row = {
   workflow: WorkflowInfo;
-  group: string;
   // Where it sorts within its group: a time of day, else its name.
   order: string;
 };
@@ -91,15 +92,15 @@ function rowsOf(
   workflows: readonly WorkflowInfo[],
   pieces: readonly PieceInfo[],
   names: Names,
-): Map<string, Row[]> {
-  const groups = new Map<string, Row[]>();
+) {
+  const groups = new Map<string, Group & { rows: Row[] }>();
   for (const workflow of workflows) {
     const first = triggersOf(workflow)[0];
     const piece = first && pieceOf(pieces, first);
     const group =
       piece && first
         ? groupOf(language, piece, first, names)
-        : automationsWords[language].groups.other;
+        : coreGroup(language, automationsWords.en.groups.other);
     const config = first?.config ?? {};
     const order =
       typeof config.time === "string"
@@ -109,16 +110,17 @@ function rowsOf(
               Number(config.offsetMinutes ?? 0) + 1000,
             ).padStart(5, "0")}`
           : workflow.name.toLocaleLowerCase();
-    groups.set(group, [
-      ...(groups.get(group) ?? []),
-      { workflow, group, order },
-    ]);
+    const existing = groups.get(group.id);
+    if (existing) {
+      existing.rows.push({ workflow, order });
+    } else {
+      groups.set(group.id, { ...group, rows: [{ workflow, order }] });
+    }
   }
-  for (const rows of groups.values()) {
+  for (const { rows } of groups.values()) {
     rows.sort((a, b) => a.order.localeCompare(b.order));
   }
-  const order = compareGroups(language);
-  return new Map([...groups].sort(([a], [b]) => order(a, b)));
+  return [...groups.values()].sort(compareGroups(language));
 }
 
 export function AutomationsList(props: {
@@ -237,8 +239,8 @@ export function AutomationsList(props: {
       {bar}
       {detachedRunProblem}
       <div className="flex flex-col gap-6">
-        {[...groups].map(([group, rows], index) => (
-          <PageSection key={group} id={`automations-${index}`} title={group}>
+        {groups.map(({ id, title, rows }, index) => (
+          <PageSection key={id} id={`automations-${index}`} title={title}>
             <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
               {rows.map(({ workflow }) => (
                 <Fragment key={workflow.id}>

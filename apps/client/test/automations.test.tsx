@@ -95,7 +95,7 @@ beforeEach(() => {
     switch (path) {
       case "/api/workflows":
         return workflows;
-      case "/api/workflows/pieces":
+      case "/api/workflows/pieces?language=en":
         return availablePieces;
       case "/api/entities":
       case "/api/people":
@@ -533,15 +533,6 @@ describe("the editor", () => {
     } finally {
       devices.pop();
     }
-  });
-
-  it("has Try the steps, disabled", async () => {
-    await show("edit");
-    const tryIt = buttons(container).find(
-      (each) => each.textContent === "Try the steps",
-    )!;
-    expect(tryIt.disabled).toBe(true);
-    expect(container.textContent).toContain("Not available in this version");
   });
 });
 
