@@ -92,8 +92,8 @@ export const de: Words<typeof en> = {
     media: "Abspielen, Pause, Lautstärke und Stummschalten, sie auch sehen",
     sensors: "Etwa Temperatur und Luftfeuchtigkeit",
     tellsWhosHome: "Verrät, wer gerade zu Hause ist",
-    activity:
-      "Das Aktivitätsprotokoll, mit Namen nur, wenn „Sehen, wer hier wohnt“ an ist",
+    activity: (peopleTitle) =>
+      `Das Aktivitätsprotokoll, mit Namen nur, wenn „${peopleTitle}“ an ist`,
     history: "Bis zu 10 Tage zurück",
     announce: `Mit der Stimme von ${productName}, nie auf einem stummgeschalteten Lautsprecher`,
     people: "Namen, auch im Aktivitätsprotokoll",

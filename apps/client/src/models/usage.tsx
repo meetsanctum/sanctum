@@ -61,11 +61,16 @@ function niceTop(most: number) {
   return [1, 2, 5, 10].map((step) => step * power).find((top) => top >= most)!;
 }
 
-function scaleText(value: number) {
+function scaleText(language: Language, value: number) {
   if (value >= 1000) {
-    return `${(value / 1000).toFixed(value % 1000 === 0 ? 0 : 1)}k`;
+    const digits = value % 1000 === 0 ? 0 : 1;
+    return `${number(language, value / 1000, {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+      useGrouping: false,
+    })}k`;
   }
-  return String(value);
+  return number(language, value);
 }
 
 // A day of the home's, 2026-11-03, as the chart takes it: its midnight in
@@ -93,7 +98,7 @@ function Chart(props: {
         gutter: 40,
         shown: (value: number) => value,
         text: (value: number) => number(language, value),
-        grid: scaleText,
+        grid: (value) => scaleText(language, value),
       }}
       scale={{ min: 0, max: top, lines: [0, top / 2, top] }}
       name={words.tokensChart}

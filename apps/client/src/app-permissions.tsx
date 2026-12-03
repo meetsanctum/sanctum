@@ -84,6 +84,7 @@ export function PermissionsSection(props: {
   const { language, words: all } = useWords(appsWords);
   const words = all.permissions;
   const shell = useWords(shellWords).words;
+  const { words: titles } = useWords(settingsTitles);
   // The switch being changed, shown where it is going until the core answers.
   const [pending, setPending] = useState<{ id: string; granted: boolean }>();
   const [asking, setAsking] = useState<PermissionInfo>();
@@ -183,7 +184,7 @@ export function PermissionsSection(props: {
               className="self-start"
               onClick={props.onOpenCanUse}
             >
-              {settingsTitles[language].canUse}
+              {titles.canUse}
             </Button>
           )}
         {problem && <Problem title={problem.title}>{problem.reason}</Problem>}

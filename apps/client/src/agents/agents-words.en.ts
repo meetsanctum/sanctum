@@ -107,7 +107,8 @@ export const en = {
     media: "Play, pause, volume and mute, seeing them too",
     sensors: "Such as temperature and humidity",
     tellsWhosHome: "Tells who's home right now",
-    activity: "The activity log, with names only if See who lives here is on",
+    activity: (peopleTitle: string) =>
+      `The activity log, with names only if ${peopleTitle} is on`,
     history: "Up to 10 days back",
     announce: `In ${productName}'s voice, never on a muted speaker`,
     people: "Names, in the activity log too",

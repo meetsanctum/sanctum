@@ -59,8 +59,7 @@ export function EditSource(props: {
   const [model, setModel] = useState("");
   const [models, setModels] = useState<ModelChoice[]>();
   const [problem, setProblem] = useState<
-    | { kind: "key-refusal"; reason: string }
-    | { kind: "failure"; title: string; reason: string }
+    { kind: "key-refusal" } | { kind: "failure"; title: string; reason: string }
   >();
   // A source that lists no models has nothing to choose from.
   const [noModels, setNoModels] = useState(false);
@@ -199,10 +198,7 @@ export function EditSource(props: {
       const status = (error as { status?: number }).status;
       setProblem(
         action === "key" && status === 403
-          ? {
-              kind: "key-refusal",
-              reason: problemText(language, "key", source),
-            }
+          ? { kind: "key-refusal" }
           : {
               kind: "failure",
               title:
@@ -265,9 +261,9 @@ export function EditSource(props: {
             )}
             done={
               action === "key"
-                ? words.keyReplaced
+                ? "keyReplaced"
                 : action === "model"
-                  ? words.modelChanged
+                  ? "modelChanged"
                   : undefined
             }
             onClose={close}
@@ -328,8 +324,10 @@ export function EditSource(props: {
                 aria-invalid={problem?.kind === "key-refusal"}
               />
             )}
-            {problem?.kind === "key-refusal" && (
-              <FieldProblem>{problem.reason}</FieldProblem>
+            {source && problem?.kind === "key-refusal" && (
+              <FieldProblem>
+                {problemText(language, "key", source)}
+              </FieldProblem>
             )}
             {action === "model" && models && (
               <ModelPicker

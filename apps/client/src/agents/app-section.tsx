@@ -16,6 +16,7 @@ import {
   CanUseRows,
   switchProblem,
   useSwitchProblem,
+  type SwitchFailure,
 } from "./rows";
 import { missingWords, offersByGroup, offersOf } from "./sentences";
 
@@ -33,11 +34,15 @@ export function AppCanUseSection(props: {
   onOpenCanUse?: () => void;
 }) {
   const { language, words } = useWords(agentsWords);
+  const { words: titles } = useWords(settingsTitles);
   const { agents } = useAgents(props.live);
   const { canUse, acceptChange, refresh } = useAiCanUse(props.live);
   const [pending, setPending] = useState<{ id: string; on: boolean }>();
   const offers = offersOf(canUse, props.app.id);
-  const [problem, setProblem] = useSwitchProblem(offers);
+  const [failure, setFailure] = useSwitchProblem<
+    SwitchFailure & { title: string }
+  >(offers);
+  const problem = failure && switchProblem(language, failure.title, failure);
   const hasAgent =
     (agents?.length ?? 0) > 0 ||
     // An assistant app never uses its own offers.
@@ -50,11 +55,11 @@ export function AppCanUseSection(props: {
 
   const change = async (offer: AiOfferInfo, on: boolean) => {
     setPending({ id: offer.id, on });
-    setProblem(undefined);
+    setFailure(undefined);
     try {
       acceptChange(await switchOffer(offer.app, offer.id, on));
     } catch (error) {
-      setProblem(switchProblem(language, offer.id, offer.title, on, error));
+      setFailure({ id: offer.id, title: offer.title, on, error });
       void refresh();
     } finally {
       setPending(undefined);
@@ -103,7 +108,7 @@ export function AppCanUseSection(props: {
 
   return (
     <div lang={language} className="contents">
-      <Section id="settings-app-ai" title={settingsTitles[language].canUse}>
+      <Section id="settings-app-ai" title={titles.canUse}>
         {group(words.actions, actions)}
         {group(words.information, information)}
         <CanUseNote problem={problem}>{words.toldWhatsOff}</CanUseNote>

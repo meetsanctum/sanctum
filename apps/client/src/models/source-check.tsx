@@ -45,6 +45,8 @@ import { modelsWords } from "./words";
 
 type Shown = { kind: "check" } | { kind: "choose" };
 type CheckAction = "check" | "use";
+type DoneStepKey =
+  "addedToSources" | "keyReplaced" | "modelChanged" | "nowInUse";
 // The steps shown while a check runs, and after it until each has had its
 // time on screen.
 type Step = "idle" | "asking" | "seeing" | "done";
@@ -105,7 +107,7 @@ export function SourceCheck(props: {
   inUse: ModelSourceInfo | undefined;
   // What was done before the check, such as "Added to your sources";
   // nothing when the check is all there is.
-  done?: string;
+  done?: DoneStepKey;
   onClose: () => void;
   onChanged: (info: ModelsResponse) => void;
 }) {
@@ -118,11 +120,11 @@ export function SourceCheck(props: {
   // The action that didn't go through, and why.
   const [failed, setFailed] = useState<{
     action: CheckAction;
-    reason: string;
+    error: unknown;
   }>();
   // What was done before the check that's under way: the dialog's own
   // change, or a switch; Check again has nothing before it.
-  const [done, setDone] = useState<string | undefined>(props.done);
+  const [done, setDone] = useState(props.done);
   const step = useSteps(
     !!source?.checking,
     !!check && check.outcome !== "failed",
@@ -139,10 +141,10 @@ export function SourceCheck(props: {
         `/api/models/sources/${source.id}/${action}`,
         { method: "POST", signal: AbortSignal.timeout(10_000) },
       );
-      setDone(action === "use" ? words.nowInUse : undefined);
+      setDone(action === "use" ? "nowInUse" : undefined);
       props.onChanged(info);
     } catch (error) {
-      setFailed({ action, reason: problemReason(language, error) });
+      setFailed({ action, error });
     } finally {
       setActing(false);
     }
@@ -189,7 +191,7 @@ export function SourceCheck(props: {
           aria-label={words.steps}
           className="m-0 flex w-full list-none flex-col gap-2 rounded-md bg-card px-4 py-3 text-start text-sm font-medium"
         >
-          {done && <DoneStep>{done}</DoneStep>}
+          {done && <DoneStep>{words[done]}</DoneStep>}
           {isSeeing ? (
             <DoneStep>{words.asked}</DoneStep>
           ) : (
@@ -228,7 +230,10 @@ export function SourceCheck(props: {
         facts={facts}
         problem={
           failed?.action === "check"
-            ? { title: words.didntStart, reason: failed.reason }
+            ? {
+                title: words.didntStart,
+                reason: problemReason(language, failed.error),
+              }
             : undefined
         }
         footer={
@@ -282,7 +287,7 @@ export function SourceCheck(props: {
         !source.inUse && failed?.action === "use"
           ? {
               title: words.didntSwitch(name),
-              reason: failed.reason,
+              reason: problemReason(language, failed.error),
             }
           : undefined
       }

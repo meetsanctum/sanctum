@@ -134,14 +134,23 @@ function isJsxCopy(node: ts.Expression): boolean {
 // an Error class's own message, a refusal answered to an app's page's code,
 // or passed to console or a log function.
 function isDiagnostic(node: ts.Node): boolean {
-  for (let at = node.parent; at && !ts.isSourceFile(at); at = at.parent) {
+  for (let value = node; value.parent && !ts.isSourceFile(value.parent);) {
+    const at = value.parent;
     if (ts.isThrowStatement(at)) return true;
     if (ts.isNewExpression(at) && /Error$/.test(at.expression.getText())) {
       return true;
     }
     if (
       ts.isCallExpression(at) &&
-      /^(console\.\w+|log|\w+\.log|refusal)$/.test(at.expression.getText())
+      /^(console\.\w+|log|\w+\.log)$/.test(at.expression.getText())
+    ) {
+      return true;
+    }
+    if (
+      ts.isCallExpression(at) &&
+      at.expression.getText() === "refusal" &&
+      at.arguments[1] === value &&
+      node.getSourceFile().fileName === "apps/client/src/frames/bridge.ts"
     ) {
       return true;
     }
@@ -153,6 +162,7 @@ function isDiagnostic(node: ts.Node): boolean {
       return true;
     }
     if (ts.isBlock(at)) return false;
+    value = at;
   }
   return false;
 }

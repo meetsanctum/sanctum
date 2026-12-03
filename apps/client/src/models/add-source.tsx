@@ -1,6 +1,7 @@
 import {
   modelProviders,
   type ModelChoice,
+  type ModelProblem,
   type ModelProvider,
   type ModelSourceLook,
   type AppInfo,
@@ -50,6 +51,9 @@ import { modelsWords } from "./words";
 
 type Where = Place;
 type Found = { models: ModelChoice[]; address?: string };
+type Refusal =
+  | { problem: ModelProblem; kind: "computer" | ModelProvider; address: string }
+  | { problem: "empty"; kind: "computer" | ModelProvider };
 
 const help = "m-0 text-[13px] leading-[18px] text-muted-foreground";
 const fieldLabel = "text-[13px] font-medium";
@@ -93,7 +97,7 @@ export function AddSource(props: {
   const [found, setFound] = useState<Found>();
   const [model, setModel] = useState("");
   // What a Check found at the address or key, said under its field.
-  const [refused, setRefused] = useState<string>();
+  const [refused, setRefused] = useState<Refusal>();
   // A check or an add that didn't reach its end.
   const [problem, setProblem] = useState<{ title: string; reason: string }>();
   const [looking, setLooking] = useState(false);
@@ -165,18 +169,13 @@ export function AddSource(props: {
           : "",
       );
       if (!answer.found) {
-        setRefused(
-          problemText(language, answer.problem, {
-            kind,
-            address: answer.address ?? address.trim(),
-          }),
-        );
+        setRefused({
+          problem: answer.problem,
+          kind,
+          address: answer.address ?? address.trim(),
+        });
       } else if (answer.models.length === 0) {
-        setRefused(
-          kind === "computer"
-            ? words.noLocalModels
-            : words.noModelsForKey(providerNames[kind]),
-        );
+        setRefused({ problem: "empty", kind });
       } else {
         setFound({ models: answer.models, address: answer.address });
       }
@@ -266,7 +265,15 @@ export function AddSource(props: {
   const problemLine = problem && (
     <Problem title={problem.title}>{problem.reason}</Problem>
   );
-  const refusedLine = refused && <FieldProblem>{refused}</FieldProblem>;
+  const refusedLine = refused && (
+    <FieldProblem>
+      {refused.problem !== "empty"
+        ? problemText(language, refused.problem, refused)
+        : refused.kind === "computer"
+          ? words.noLocalModels
+          : words.noModelsForKey(providerNames[refused.kind])}
+    </FieldProblem>
+  );
   const models = found && (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={ids.model} className={fieldLabel}>
@@ -329,7 +336,7 @@ export function AddSource(props: {
             inUse={props.info.sources.find(
               (source) => source.inUse && source.id !== added,
             )}
-            done={words.addedToSources}
+            done="addedToSources"
             onClose={() => props.onOpenChange(false)}
             onChanged={props.onAdded}
           />

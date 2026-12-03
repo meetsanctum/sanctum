@@ -54,6 +54,7 @@ export function CanUsePage(props: {
 }) {
   const { language, words } = useWords(agentsWords);
   const shell = useWords(shellWords).words;
+  const { words: titles } = useWords(settingsTitles);
   const {
     canUse,
     acceptChange,
@@ -64,7 +65,15 @@ export function CanUsePage(props: {
   const [pending, setPending] = useState<{ id: string; on: boolean }>();
   const [asking, setAsking] = useState<string>();
   const areas = canUse?.areas ?? [];
-  const [problem, setProblem] = useSwitchProblem(areas);
+  const [failure, setFailure] = useSwitchProblem(areas);
+  const problem =
+    failure &&
+    switchProblem(
+      language,
+      permissionWords(language, failure.id).title,
+      failure,
+    );
+  const isPrivacyProblem = failure && tellsWhosHome(failure.id);
   const focusAfterConfirm = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -76,19 +85,11 @@ export function CanUsePage(props: {
 
   const change = async (id: string, on: boolean) => {
     setPending({ id, on });
-    setProblem(undefined);
+    setFailure(undefined);
     try {
       acceptChange(await switchArea(id, on));
     } catch (error) {
-      setProblem(
-        switchProblem(
-          language,
-          id,
-          permissionWords(language, id).title,
-          on,
-          error,
-        ),
-      );
+      setFailure({ id, on, error });
       void refresh();
     } finally {
       setPending(undefined);
@@ -125,7 +126,7 @@ export function CanUsePage(props: {
   return (
     <div lang={language} className="contents">
       <SettingsPageBar
-        title={settingsTitles[language].canUse}
+        title={titles.canUse}
         titleLang={language}
         backTo={props.backTo}
         onBack={props.onDone}
@@ -148,7 +149,7 @@ export function CanUsePage(props: {
             <CanUseRows>
               {areas.filter((area) => !tellsWhosHome(area.id)).map(row)}
             </CanUseRows>
-            {problem && !tellsWhosHome(problem.id) && (
+            {problem && !isPrivacyProblem && (
               <Problem title={problem.title}>{problem.reason}</Problem>
             )}
           </Section>
@@ -160,11 +161,7 @@ export function CanUsePage(props: {
             <CanUseRows>
               {areas.filter((area) => tellsWhosHome(area.id)).map(row)}
             </CanUseRows>
-            <CanUseNote
-              problem={
-                problem && tellsWhosHome(problem.id) ? problem : undefined
-              }
-            >
+            <CanUseNote problem={isPrivacyProblem ? problem : undefined}>
               {words.toldWhatsOff}
             </CanUseNote>
           </Section>

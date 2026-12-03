@@ -100,7 +100,7 @@ async function showCheck(
           <SourceCheck
             source={source}
             inUse={inUse}
-            done="Added to your sources"
+            done="addedToSources"
             onClose={onClose}
             onChanged={onChanged}
           />
@@ -261,7 +261,7 @@ describe("A source's check in the dialog", () => {
             <SourceCheck
               source={{ ...added, inUse: true, checking: true }}
               inUse={undefined}
-              done="Added to your sources"
+              done="addedToSources"
               onClose={() => {}}
               onChanged={() => {}}
             />

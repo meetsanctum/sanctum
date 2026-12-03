@@ -73,7 +73,7 @@ export function CanUseRows(props: { children: ReactNode }) {
 
 /** The words under a list, after what went wrong with its last change. */
 export function CanUseNote(props: {
-  problem?: SwitchProblem;
+  problem?: { title: string; reason: string };
   children: ReactNode;
 }) {
   return (
@@ -88,13 +88,13 @@ export function CanUseNote(props: {
   );
 }
 
-type SwitchProblem = { id: string; on: boolean; title: string; reason: string };
+export type SwitchFailure = { id: string; on: boolean; error: unknown };
 
 /** Keep the alert until the saved value confirms the requested setting. */
-export function useSwitchProblem(
+export function useSwitchProblem<Failure extends SwitchFailure = SwitchFailure>(
   items: readonly { id: string; on: boolean }[],
 ) {
-  const [problem, setProblem] = useState<SwitchProblem>();
+  const [problem, setProblem] = useState<Failure>();
   const confirmed =
     problem && items.find((item) => item.id === problem.id)?.on === problem.on;
   useEffect(() => {
@@ -105,16 +105,12 @@ export function useSwitchProblem(
 
 export function switchProblem(
   language: Language,
-  id: string,
   title: string,
-  on: boolean,
-  error: unknown,
-): SwitchProblem {
+  { on, error }: SwitchFailure,
+) {
   const refused =
     error instanceof CoreError && error.status < 500 && error.status !== 408;
   return {
-    id,
-    on,
     title: refused
       ? appsWords[language].permissions.notSwitched(title, on)
       : agentsWords[language].couldntConfirm(title, on),

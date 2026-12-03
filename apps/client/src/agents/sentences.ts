@@ -72,7 +72,10 @@ const areaKeys: Record<string, AreaKey> = {
 /** What one of the core's areas covers, under its title, where it says. */
 export function areaDetail(language: Language, area: string) {
   const key = areaKeys[area];
-  return key && agentsWords[language].areas[key];
+  const detail = key && agentsWords[language].areas[key];
+  return typeof detail === "function"
+    ? detail(permissionWords(language, peopleReadPermission).title)
+    : detail;
 }
 
 /**

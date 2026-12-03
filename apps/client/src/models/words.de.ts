@@ -241,7 +241,7 @@ export const de: Words<typeof en> = {
     apps: "Verbrauchte Tokens an jedem der letzten 30 Tage, nach App. Die Pfeiltasten lesen jeden Tag vor.",
   },
   providerCharges:
-    "Was ein Anbieter berechnet und ein Limit dafür legst du bei diesem Anbieter fest.",
+    "Der Anbieter legt die Preise fest. Ein Ausgabenlimit kannst du beim Anbieter einstellen.",
   appsThatUseIt: "Apps, die es nutzen",
   noAppUses:
     "Noch keine App nutzt das KI-Modell deines Zuhauses. Apps, die es brauchen, fragen beim Hinzufügen um Erlaubnis.",
