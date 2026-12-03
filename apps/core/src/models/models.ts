@@ -302,6 +302,7 @@ export function createModels(
               : providerNames[row.kind],
         model: row.modelName,
         inHome: row.kind === "computer" || row.kind === "sanctum",
+        ...(downSince ? { downSince: downSince.toISOString() } : {}),
       },
       detail: named(row),
       endpoint: () => endpointOf(reachOf(row), options.fetchers),

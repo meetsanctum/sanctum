@@ -389,6 +389,7 @@ function Framed(props: {
                       back={() => send({ type: "back" })}
                       openSettings={() => send({ type: "openSettings" })}
                       openHousehold={() => send({ type: "openHousehold" })}
+                      openAiModels={() => send({ type: "openAiModels" })}
                       openDevice={(device) =>
                         send({ type: "openDevice", device })
                       }

@@ -15,6 +15,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { AssistantModel } from "../../src/index";
 import ui from "../../src/ui/index";
 
 // The Assistant's page: how speech recognition is getting on, its smart
@@ -54,7 +55,12 @@ const lamp = {
   capabilities: [{ id: "light", kind: "light", features: {}, state: {} }],
 } as unknown as DeviceInfo;
 
-function fakeClient(options: { hearing: Hearing; devices?: DeviceInfo[] }) {
+function fakeClient(options: {
+  hearing: Hearing;
+  devices?: DeviceInfo[];
+  /** The home's AI model, none unless said. */
+  source?: AssistantModel["source"];
+}) {
   const app = {
     id: "sanctum.assistant",
     name: "Assistant",
@@ -63,7 +69,7 @@ function fakeClient(options: { hearing: Hearing; devices?: DeviceInfo[] }) {
     permissions: [],
   } as unknown as AppInfo;
   const listeners = new Set<LiveListener>();
-  const call = vi.fn(async () => ({}));
+  const call = vi.fn(async () => ({ source: options.source ?? null }));
   const client = {
     app,
     call,
@@ -113,6 +119,7 @@ function pageProps() {
     openSettings: vi.fn(),
     openDevice: vi.fn(),
     openHousehold: vi.fn(),
+    openAiModels: vi.fn(),
     addDevices: vi.fn(),
   } satisfies PageProps;
 }
@@ -184,7 +191,7 @@ describe("the Assistant's page", () => {
     expect(container.querySelector('[role="progressbar"]')).toBeNull();
     expect(text()).toContain("“Turn on the Office lights”");
     expect(text()).toContain(
-      "Anything else goes to your home's AI model, if you chose one in Settings, and takes a few seconds longer.",
+      "“Make it cosy in here”Anything else needs an AI model",
     );
   });
 
@@ -635,7 +642,8 @@ describe("Setup", () => {
     expect(text()).toContain("Office Speaker");
     await press("Change in Household");
     expect(props.openHousehold).toHaveBeenCalledOnce();
-    expect(call).not.toHaveBeenCalled();
+    // It only reads which model answers.
+    expect(call.mock.calls).toEqual([["assistant.model", {}]]);
 
     await press("Done");
     expect(props.back).toHaveBeenCalledOnce();
@@ -673,5 +681,101 @@ describe("Setup", () => {
       "Assign a room to a smart speaker to try a command.",
     );
     expect(text()).not.toContain("“Mach das Licht aus”");
+  });
+});
+
+describe("the AI model section", () => {
+  const ready: Hearing = {
+    state: "ready",
+    language: "en",
+    speechLanguage: "en",
+    activeLanguage: "en",
+  } as Hearing;
+  const office = speaker("s", "Office Speaker", "office");
+  const sectionText = () =>
+    [...container.querySelectorAll("section")].find(
+      (each) => each.querySelector("h2")?.textContent === "AI model",
+    )?.textContent ?? "";
+
+  it.each([
+    [
+      "a model in the home",
+      { name: "Office Mac", model: "Qwen3 8B", inHome: true },
+      "Qwen3 8BOffice Mac · stays in your home",
+    ],
+    [
+      "a provider",
+      { name: "OpenRouter", model: "Claude Haiku 4.5", inHome: false },
+      "Claude Haiku 4.5OpenRouter · what you ask it leaves your home",
+    ],
+  ])(
+    "names %s and where it runs, and opens AI Models",
+    async (_case, source, line) => {
+      const { client } = fakeClient({
+        hearing: ready,
+        devices: [office],
+        source,
+      });
+      const props = await show(client);
+      expect(sectionText()).toContain(line);
+      expect(sectionText()).toContain(
+        "It can get things wrong: “Put it back” undoes its light changes.",
+      );
+      expect(text()).toContain(
+        "Anything else goes to the AI model, and takes a few seconds longer",
+      );
+      await press(source.model);
+      expect(props.openAiModels).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("says when the model isn't answering", async () => {
+    const { client } = fakeClient({
+      hearing: ready,
+      devices: [office],
+      source: {
+        name: "Office Mac",
+        model: "Qwen3 8B",
+        inHome: true,
+        downSince: new Date(Date.now() - 60_000).toISOString(),
+      },
+    });
+    await show(client);
+    expect(sectionText()).toMatch(/Office Mac · not answering since \S+/);
+    expect(sectionText()).toContain(
+      "Simple commands still work. For anything else, it says the AI model isn't answering.",
+    );
+  });
+
+  it("offers to choose one when there's none", async () => {
+    const { client } = fakeClient({ hearing: ready, devices: [office] });
+    const props = await show(client);
+    expect(sectionText()).toContain(
+      "Simple commands onlyWith an AI model, it can answer anything else too.",
+    );
+    await press("Choose a model");
+    expect(props.openAiModels).toHaveBeenCalledOnce();
+  });
+
+  it("gives Setup something only the model answers", async () => {
+    const source = { name: "Office Mac", model: "Qwen3 8B", inHome: true };
+    const { client } = fakeClient({
+      hearing: ready,
+      devices: [office],
+      source,
+    });
+    await show(client, "setup");
+    expect(text()).toContain("“Make it cosy in the Office”");
+    expect(text()).toContain("after five, the speaker says “One moment”.");
+    expect(sectionText()).toContain("Qwen3 8BOffice Mac · stays in your home");
+    // Setup leaves out what the model does; the page says it.
+    expect(sectionText()).not.toContain("It can get things wrong");
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    const without = fakeClient({ hearing: ready, devices: [office] });
+    await show(without.client, "setup");
+    expect(text()).not.toContain("Make it cosy");
+    expect(text()).toContain("Choose a model");
   });
 });

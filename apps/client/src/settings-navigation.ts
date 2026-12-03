@@ -8,6 +8,7 @@ import {
   appSettingsPage,
   devicesSettingsPage,
   householdSettingsPage,
+  modelsSettingsPage,
   peopleSettingsPage,
   personSettingsPage,
   settingsApp,
@@ -68,7 +69,8 @@ export function useSettingsNavigation(
       ? settingsPageTitle(language, parent.page, parent.params, apps)
       : route?.app === settingsApp.id &&
           (route.page === devicesSettingsPage ||
-            route.page === householdSettingsPage)
+            route.page === householdSettingsPage ||
+            route.page === modelsSettingsPage)
         ? (route.params.from ??
           apps.find((app) => app.id === parent?.app)?.name)
         : undefined;

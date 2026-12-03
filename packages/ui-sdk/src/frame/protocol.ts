@@ -73,6 +73,8 @@ export type FromFrame =
   // Settings at Household, where the home's name, place, units and
   // language are set.
   | { type: "openHousehold" }
+  // Settings at AI Models, where the home's AI model is chosen.
+  | { type: "openAiModels" }
   | { type: "openDevice"; device: string }
   | { type: "addDevices"; returnParams?: PageParams }
   | { type: "ready" }

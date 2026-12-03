@@ -126,6 +126,7 @@ async function show(client: AppClient) {
           openSettings={() => {}}
           openDevice={() => {}}
           openHousehold={() => {}}
+          openAiModels={() => {}}
           addDevices={() => {}}
         />
       </AppScope>,

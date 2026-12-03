@@ -181,6 +181,8 @@ export type ModelSourceShown = {
   model: string;
   /** Whether it runs on a computer in the home. */
   inHome: boolean;
+  /** Since when it hasn't answered, as an ISO 8601 time, while it doesn't. */
+  downSince?: string;
 };
 
 /** An answer under way. Each reader sees its pieces from the start. */

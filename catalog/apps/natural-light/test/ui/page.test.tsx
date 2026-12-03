@@ -185,6 +185,7 @@ async function show(
             openSettings={openSettings}
             openDevice={() => undefined}
             openHousehold={() => undefined}
+            openAiModels={() => undefined}
             addDevices={() => undefined}
           />
         </AppScope>

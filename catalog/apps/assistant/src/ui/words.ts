@@ -181,3 +181,36 @@ export function speakerLine(device: DeviceInfo, room: string | null): string {
   }
   return room ? room : "No room · say the room when you ask";
 }
+
+/** Something only the AI model answers, to say in the speaker's room. */
+export function modelTry(language: SpeechLanguage, room: string | null) {
+  if (language === "de") return "Mach es hier gemütlich";
+  return room ? `Make it cosy in the ${room}` : "Make it cosy in here";
+}
+
+/** The AI model's row: where it runs, or since when it hasn't answered. */
+export function modelLine(
+  source: { name: string; inHome: boolean },
+  downSince: string | null,
+) {
+  if (downSince) return `${source.name} · not answering since ${downSince}`;
+  return source.inHome
+    ? `${source.name} · stays in your home`
+    : `${source.name} · what you ask it leaves your home`;
+}
+
+export const modelWords = {
+  title: "AI model",
+  help: "It answers what simple commands don't cover, and simple commands never reach it. It can get things wrong: “Put it back” undoes its light changes.",
+  downHelp:
+    "Simple commands still work. For anything else, it says the AI model isn't answering.",
+  none: "Simple commands only",
+  noneHelp: "With an AI model, it can answer anything else too.",
+  choose: "Choose a model",
+  example: "Anything else goes to the AI model, and takes a few seconds longer",
+  exampleWithout: "Anything else needs an AI model",
+  secondTry:
+    "Then something the simple commands don't cover. The AI model works it out, so the answer takes a few seconds longer; after five, the speaker says “One moment”.",
+  firstTryHelp:
+    "A simple command like this one is answered in your home, in about a second.",
+};

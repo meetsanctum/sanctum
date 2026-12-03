@@ -1,11 +1,14 @@
 import {
   aiAssistantPermission,
   assistantAppId,
+  defineAction,
   defineApp,
   modelsUsePermission,
   placesReadPermission,
   readPermission,
 } from "@meetsanctum/app-sdk";
+import { z } from "zod";
+
 import { answerRequest } from "./requests.js";
 import { notUnderstood, sentences } from "./sentences.js";
 
@@ -17,6 +20,32 @@ import { notUnderstood, sentences } from "./sentences.js";
 // a light or the whole home; a room's mood by its name; and putting back a
 // direct light change when no mood has run since. Anything else goes to the
 // home's AI model, when the household chose one. Its page is in ./ui.
+
+const modelShape = z.object({
+  source: z
+    .object({
+      name: z.string(),
+      model: z.string(),
+      inHome: z.boolean(),
+      downSince: z.string().optional(),
+    })
+    .nullable(),
+});
+
+/** The home's AI model as the Assistant's page shows it, or null for none. */
+export type AssistantModel = z.infer<typeof modelShape>;
+
+// Which model answers what the sentences don't, and where, for its page.
+const model = defineAction({
+  id: "assistant.model",
+  title: "The AI model it asks",
+  tier: "read",
+  input: z.object({}),
+  output: modelShape,
+  async run(ctx) {
+    return { source: await ctx.models.source() };
+  },
+});
 
 export const app = defineApp({
   id: assistantAppId,
@@ -33,7 +62,8 @@ export const app = defineApp({
   // 0.8.0: repeats spoken requests that match no command.
   // 0.8.1: answers in whole sentences.
   // 0.9.0: anything else goes to the home's AI model.
-  version: "0.9.0",
+  // 0.10.0: its page shows the AI model and opens AI Models.
+  version: "0.10.0",
   core: "^2.0.0",
   summary: "Controls lights by voice or typed request.",
   icon: { glyph: "message-circle-more", color: "iris" },
@@ -61,7 +91,7 @@ export const app = defineApp({
       needed: true,
     },
   ],
-  actions: [],
+  actions: [model],
   events: [],
   sentences,
   notUnderstood,

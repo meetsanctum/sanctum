@@ -135,6 +135,7 @@ function Shell(props: { shown: ShownAppPage | undefined; hostUrl: string }) {
                 openSettings={() => {}}
                 openDevice={() => {}}
                 openHousehold={() => {}}
+                openAiModels={() => {}}
                 addDevices={() => {}}
                 mode="day"
                 household={undefined}

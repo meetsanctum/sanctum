@@ -192,6 +192,7 @@ async function show(
             openSettings={() => {}}
             openDevice={() => {}}
             openHousehold={() => {}}
+            openAiModels={() => {}}
             addDevices={() => {}}
           />
         </MoodsProvider>

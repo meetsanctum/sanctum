@@ -37,6 +37,7 @@ export type FrameEvent =
   | { type: "back" }
   | { type: "openSettings" }
   | { type: "openHousehold" }
+  | { type: "openAiModels" }
   | { type: "openDevice"; device: string }
   | { type: "addDevices"; returnParams?: PageParams }
   | { type: "size"; height: number }
@@ -152,6 +153,7 @@ export function openBridge(options: {
       case "back":
       case "openSettings":
       case "openHousehold":
+      case "openAiModels":
       case "ready":
         return on({ type: message.type });
       case "addDevices":

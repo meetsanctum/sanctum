@@ -120,6 +120,7 @@ async function show(
           openSettings={() => {}}
           openDevice={() => {}}
           openHousehold={() => {}}
+          openAiModels={() => {}}
           addDevices={() => {}}
           mode="day"
           household={options.household}

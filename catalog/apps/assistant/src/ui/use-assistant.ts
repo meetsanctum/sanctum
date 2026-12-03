@@ -7,11 +7,13 @@ import type {
 import { compare, useAppClient } from "@meetsanctum/ui-sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import type { AssistantModel } from "../index";
 import { listeningAudio } from "./words";
 
 // What the Assistant's page shows, read once and then followed live: how
 // speech recognition is doing, the smart speakers (devices whose
-// microphones listen) and the rooms they're in.
+// microphones listen) and the rooms they're in. The home's AI model is read
+// with them, and again whenever the page refreshes.
 
 const byName = (a: DeviceInfo, b: DeviceInfo) => compare("en")(a.name, b.name);
 
@@ -35,6 +37,7 @@ export function useAssistant() {
   const [hearing, setHearing] = useState<Hearing>();
   const [speakers, setSpeakers] = useState<DeviceInfo[]>();
   const [rooms, setRooms] = useState<Places["rooms"]>([]);
+  const [model, setModel] = useState<AssistantModel>();
   const [hasFailed, setHasFailed] = useState(false);
   const pending = useRef<PendingRead | undefined>(undefined);
 
@@ -42,10 +45,15 @@ export function useAssistant() {
     const reading: PendingRead = { devices: new Map() };
     pending.current = reading;
     try {
-      const [nextHearing, devices, places] = await Promise.all([
+      const [nextHearing, devices, places, nextModel] = await Promise.all([
         client.hearing(),
         client.devices(),
         client.places(),
+        // Without it, the page leaves its AI model out.
+        client
+          .call("assistant.model", {})
+          .then((answer) => answer as AssistantModel)
+          .catch(() => undefined),
       ]);
       if (pending.current !== reading) return;
       let nextSpeakers = devices.filter(listeningAudio).sort(byName);
@@ -55,6 +63,7 @@ export function useAssistant() {
       setHearing(reading.hearing ?? nextHearing);
       setSpeakers(nextSpeakers);
       setRooms(reading.rooms ?? places.rooms);
+      setModel(nextModel);
       setHasFailed(false);
     } catch {
       if (pending.current === reading) setHasFailed(true);
@@ -98,6 +107,7 @@ export function useAssistant() {
     hearing,
     speakers,
     roomName,
+    model,
     hasFailed,
     reload: load,
   };

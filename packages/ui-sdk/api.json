@@ -1,5 +1,5 @@
 {
-  "version": "0.1.62",
+  "version": "0.1.63",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -2343,6 +2343,7 @@
       "    openSettings(): void;",
       "    openDevice(device: string): void;",
       "    openHousehold(): void;",
+      "    openAiModels(): void;",
       "    addDevices(returnParams?: PageParams): void;",
       "};",
       "export type DevicePageProps = {",
@@ -2828,6 +2829,8 @@
       "    type: \"openSettings\";",
       "} | {",
       "    type: \"openHousehold\";",
+      "} | {",
+      "    type: \"openAiModels\";",
       "} | {",
       "    type: \"openDevice\";",
       "    device: string;",

@@ -531,10 +531,18 @@ describe("AI models", () => {
       check: { outcome: "failed", problem: "unreachable", tokens: 0 },
       downSince: "2026-10-26T12:00:00.000Z",
     });
+    // Apps see it too, as the Assistant's page says it.
+    expect(core.models.inUse()?.shown).toEqual({
+      name: "Office Mac",
+      model: "Qwen3 8B",
+      inHome: true,
+      downSince: "2026-10-26T12:00:00.000Z",
+    });
     sources.ollama.up = true;
     await post(core, `/api/models/sources/${source!.id}/check`, {}, { token });
     [source] = (await checked(core)).sources;
     expect(source!.downSince).toBeUndefined();
+    expect(core.models.inUse()?.shown.downSince).toBeUndefined();
   });
 
   it("keeps the sources across a restart", async () => {

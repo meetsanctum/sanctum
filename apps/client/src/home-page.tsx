@@ -49,6 +49,7 @@ import {
   devicesSettingsPage,
   householdSettingsPage,
   maintenanceSettingsPage,
+  modelsSettingsPage,
   settingsApp,
   systemSettingsPage,
 } from "./system-apps";
@@ -469,6 +470,12 @@ function FramedAppPages({
               openHousehold={(title) =>
                 opener(settingsApp.id)(
                   householdSettingsPage,
+                  title ? { from: title } : {},
+                )
+              }
+              openAiModels={(title) =>
+                opener(settingsApp.id)(
+                  modelsSettingsPage,
                   title ? { from: title } : {},
                 )
               }
