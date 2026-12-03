@@ -83,16 +83,17 @@ function aboutWhatPlays(words: Words, capability: Media): string | null {
 }
 
 // A picture the shell draws for something playing that has none to show,
-// because its player gave none, the core refused it or it didn't load:
-// warm, so it reads as something playing, not as nothing. The veil takes
-// its colour as it would one taken from a picture.
+// because its player gave none, the core refused it or it didn't load: in
+// colour, violet to magenta and lighter towards the bottom, so it reads as
+// something playing, not as nothing. The veil takes its colour as it would
+// one taken from a picture.
 const missingArtwork =
-  "radial-gradient(55% 60% at 36% 38%, rgb(226 84 112 / 80%) 0%, transparent 70%), radial-gradient(45% 50% at 86% 90%, rgb(242 166 92 / 90%) 0%, transparent 72%), linear-gradient(150deg, #7c2438 0%, #882a44 55%, #6f2136 100%)";
-export const missingArtworkTint = "oklch(0.42 0.12 12)";
+  "linear-gradient(180deg, rgb(24 8 40 / 60%) 0%, rgb(24 8 40 / 0%) 100%), linear-gradient(90deg, hsl(268 55% 55%) 0%, hsl(308 55% 55%) 100%)";
+export const missingArtworkTint = "oklch(0.52 0.18 322)";
 
 // The picture of what plays, in its own shape (`--artwork-shape`, which
 // Playing sets), as wide as its column and no taller than the room Playing
-// leaves it (`--artwork-room`). The placeholder is warm if artwork is
+// leaves it (`--artwork-room`). The placeholder is in colour if artwork is
 // missing and grey while it loads or nothing plays.
 function Artwork(props: {
   shape: number;
