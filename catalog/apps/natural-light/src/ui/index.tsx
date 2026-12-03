@@ -3,9 +3,11 @@ import {
   Card,
   PageBar,
   defineAppUi,
+  useWords,
   type PageProps,
 } from "@meetsanctum/ui-sdk";
 
+import { naturalLightWords } from "../words";
 import { CurveCard } from "./curve-card";
 import { LightList } from "./light-list";
 import { useNaturalLight } from "./use-natural-light";
@@ -15,22 +17,24 @@ import { version } from "../../sanctum-app.json";
 // curve and the lights, by room, that follow it. Whether it is on and the
 // curve are its preferences, which the top bar's Settings segment opens.
 // While it is off, the page says so first, with a link there. Lights are
-// household things, so it is the same on every device.
+// household things, so it is the same on every device, in the screen's
+// language.
 
 const grid =
   "grid auto-rows-(--cell) grid-cols-[repeat(auto-fill,var(--cell))] gap-(--cell-gap)";
 
 function MainPage(props: PageProps) {
   const view = useNaturalLight();
+  const { language, words } = useWords(naturalLightWords);
   return (
     <>
-      <PageBar title="Natural Light" />
+      <PageBar title={words.name} titleLang={language} />
       {view.loaded && !view.isOn && (
         <Card className="max-w-md shrink-0">
-          <div className="flex flex-col gap-1 px-2.5 py-2">
-            <p className="m-0 text-sm font-medium">Natural Light is off</p>
+          <div lang={language} className="flex flex-col gap-1 px-2.5 py-2">
+            <p className="m-0 text-sm font-medium">{words.isOff}</p>
             <p className="m-0 text-[13px] leading-[18px] font-medium text-muted-foreground">
-              Lights keep the look they have and don’t change with the day.
+              {words.keepTheirLook}
             </p>
             <div>
               <Button
@@ -38,7 +42,7 @@ function MainPage(props: PageProps) {
                 size="label"
                 onClick={() => props.openSettings()}
               >
-                Open settings
+                {words.openSettings}
               </Button>
             </div>
           </div>

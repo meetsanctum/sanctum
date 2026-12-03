@@ -38,7 +38,7 @@ import type { DeviceChange, Devices } from "./devices/devices.js";
 import { viewOf } from "./devices/views.js";
 import { pairingRules } from "./devices/pairing.js";
 import type { Press } from "./devices/presses.js";
-import { entityIn, type IsCard } from "./entities/cards.js";
+import { entityIn, type ShownAs } from "./entities/cards.js";
 import type { EntityChange } from "./entities/entities.js";
 import { pinRules } from "./pins/pins.js";
 
@@ -62,9 +62,10 @@ export function createLiveUpdates(
     languageOf: (principal: Principal) => Language;
     // A device as a client reading another language sees it.
     shownIn: Devices["shownIn"];
-    // Whether an app's entities of a type are its widgets' cards, whose
-    // words each connection reads in its language.
-    isCard: IsCard;
+    // What an app's entities of a type are shown as, a widget's card or a
+    // room section's tile, whose words each connection reads in its
+    // language.
+    shownAs: ShownAs;
   },
 ) {
   const { languageOf } = options;
@@ -132,7 +133,7 @@ export function createLiveUpdates(
         type: "entity",
         app,
         key,
-        entity: after && entityIn(after, language, options.isCard),
+        entity: after && entityIn(after, language, options.shownAs),
         was: before?.type ?? null,
       }));
       connections.publish((principal) =>

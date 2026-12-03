@@ -13,6 +13,7 @@ import { createRunForLight, type Timing } from "./lights.js";
 import { roomType } from "./rooms.js";
 import { naturalLightSettings } from "./settings.js";
 import { targetType } from "./target.js";
+import { inEachLanguage } from "./words.js";
 
 // Natural Light: lights that follow the sun through the day, warm and dim at
 // night and cooler and brighter towards noon. It works out the sun itself
@@ -23,7 +24,8 @@ import { targetType } from "./target.js";
 // (rooms.ts). A switch in its settings turns it off altogether. Workflows
 // can have a light follow it, pause or resume, or
 // bring a room to natural light. Its UI is in ./ui, which opens in frames
-// the core serves.
+// the core serves. Its words, in English and German, are in its words
+// modules (words.ts).
 //
 // The check is the app's job every 5 minutes; a light that is on is due
 // every 5 minutes and one that is off every 15 (lights.ts). The core logs
@@ -54,28 +56,30 @@ export function createNaturalLightApp(options: NaturalLightOptions = {}) {
 
   return defineApp({
     id: "sanctum.natural-light",
-    name: "Natural Light",
-    version: "0.5.0",
-    core: "^2.0.0",
-    summary: "Lights that follow the colour of daylight through the day.",
+    name: inEachLanguage((words) => words.name),
+    // 0.6.0: in German too, its entities' and its room tile's names
+    // included, which a core of 2.3 takes.
+    version: "0.6.0",
+    core: "^2.3.0",
+    summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "sun", color: "sun" },
     pages: ["main"],
     permissions: [
       {
         id: placesLocationPermission,
-        reason: "To know when the sun rises and sets there.",
+        reason: inEachLanguage((words) => words.locationReason),
         needed: true,
       },
       {
         id: controlPermission("light"),
-        reason: "To match your lights' colour to daylight.",
+        reason: inEachLanguage((words) => words.controlReason),
         needed: true,
       },
       // Its page lists lights by room, and lists them all together without
       // it.
       {
         id: placesReadPermission,
-        reason: "To list your lights by room.",
+        reason: inEachLanguage((words) => words.placesReason),
         startsOn: true,
       },
     ],
@@ -85,14 +89,20 @@ export function createNaturalLightApp(options: NaturalLightOptions = {}) {
       roomSections: [
         defineRoomSection({
           id: "naturalLight.room",
-          title: "Natural Light",
+          title: inEachLanguage((words) => words.name),
           entityType: roomType.id,
           kind: "tiles",
           // The room's first look, before Moods' tiles at 200: a tile of
           // Sanctum's own, as theirs are.
           order: 100,
           press: bringRoom,
-          preview: [{ icon: "sun", name: "Natural Light", active: true }],
+          preview: [
+            {
+              icon: "sun",
+              name: inEachLanguage((words) => words.name),
+              active: true,
+            },
+          ],
         }),
       ],
     },

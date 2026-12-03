@@ -27,6 +27,7 @@ import { preview, previewOf } from "./preview.js";
 import { bringRoom as bringToNaturalLight, publishRooms } from "./rooms.js";
 import { followedLights } from "./schema.js";
 import { targetState, type TargetState } from "./target.js";
+import { inEachLanguage } from "./words.js";
 
 // Natural Light's actions: leaving a light or a room's lights out of the
 // curve or having them follow again, pausing and resuming one, bringing a
@@ -66,24 +67,24 @@ async function roomsChanged(
 export function naturalLightActions(timing: Timing, runForLight: RunForLight) {
   const follow = defineAction({
     id: "naturalLight.follow",
-    title: "Follow natural light",
+    title: inEachLanguage((words) => words.actions.follow),
     tier: "write",
     input: light.extend({ follow: z.boolean() }),
     output: targetState.nullable(),
     words: {
       presets: [
         {
-          title: "Let a light follow natural light",
-          sentence: "Let {device} follow natural light",
+          title: inEachLanguage((words) => words.pieces.followTitle),
+          sentence: inEachLanguage((words) => words.pieces.followSentence),
           config: { follow: true },
         },
         {
-          title: "Stop a light following natural light",
-          sentence: "Stop {device} following natural light",
+          title: inEachLanguage((words) => words.pieces.stopTitle),
+          sentence: inEachLanguage((words) => words.pieces.stopSentence),
           config: { follow: false },
         },
       ],
-      preview: { device: "Desk lamp" },
+      preview: { device: inEachLanguage((words) => words.pieces.sampleLight) },
     },
     assistant: {
       starts: "on",
@@ -107,7 +108,7 @@ export function naturalLightActions(timing: Timing, runForLight: RunForLight) {
   // can't be changed is named in `failed`, and the others still are.
   const followRoom = defineAction({
     id: "naturalLight.followRoom",
-    title: "Follow natural light in a room",
+    title: inEachLanguage((words) => words.actions.followRoom),
     tier: "write",
     input: z.object({
       placeId: z.string().min(1).max(64).nullable(),
@@ -155,13 +156,15 @@ export function naturalLightActions(timing: Timing, runForLight: RunForLight) {
   // a step for automations.
   const bringRoom = defineAction({
     id: "naturalLight.bringRoom",
-    title: "Bring a room to natural light",
+    title: inEachLanguage((words) => words.actions.bringRoom),
     tier: "write",
     input: z.object({ placeId: names("room") }),
     output: failedLights,
     words: {
-      sentence: "Bring {placeId} to natural light",
-      preview: { placeId: "Living room" },
+      sentence: inEachLanguage((words) => words.pieces.bringRoom),
+      preview: {
+        placeId: inEachLanguage((words) => words.pieces.sampleRoom),
+      },
     },
     assistant: {
       starts: "on",
@@ -184,13 +187,13 @@ export function naturalLightActions(timing: Timing, runForLight: RunForLight) {
 
   const resume = defineAction({
     id: "naturalLight.resume",
-    title: "Resume natural light",
+    title: inEachLanguage((words) => words.actions.resume),
     tier: "write",
     input: light,
     output: targetState,
     words: {
-      sentence: "Resume natural light on {device}",
-      preview: { device: "Desk lamp" },
+      sentence: inEachLanguage((words) => words.pieces.resume),
+      preview: { device: inEachLanguage((words) => words.pieces.sampleLight) },
     },
     assistant: {
       starts: "on",
@@ -230,13 +233,13 @@ export function naturalLightActions(timing: Timing, runForLight: RunForLight) {
 
   const pause = defineAction({
     id: "naturalLight.pause",
-    title: "Pause natural light",
+    title: inEachLanguage((words) => words.actions.pause),
     tier: "write",
     input: light,
     output: targetState,
     words: {
-      sentence: "Pause natural light on {device}",
-      preview: { device: "Desk lamp" },
+      sentence: inEachLanguage((words) => words.pieces.pause),
+      preview: { device: inEachLanguage((words) => words.pieces.sampleLight) },
     },
     assistant: {
       starts: "on",
@@ -273,7 +276,7 @@ export function naturalLightActions(timing: Timing, runForLight: RunForLight) {
 
   const showPreview = defineAction({
     id: "naturalLight.preview",
-    title: "Today's natural light",
+    title: inEachLanguage((words) => words.actions.preview),
     tier: "read",
     input: z.object({}),
     // None until the home has a location and the sun rises and sets today.
@@ -297,7 +300,7 @@ export function naturalLightActions(timing: Timing, runForLight: RunForLight) {
   // then brings every light that follows to the curve.
   const check = defineAction({
     id: "naturalLight.check",
-    title: "Bring lights to natural light",
+    title: inEachLanguage((words) => words.actions.check),
     tier: "write",
     input: z.object({}),
     output: z.object({}),

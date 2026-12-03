@@ -1,4 +1,9 @@
-import { defineApp, toStaticManifest } from "@meetsanctum/app-sdk";
+import {
+  defineApp,
+  pickManifest,
+  toStaticManifest,
+  untranslatedWords,
+} from "@meetsanctum/app-sdk";
 import { describe, expect, it, vi } from "vitest";
 
 import { kelvinToMired, type CurveSettings } from "../src/curve.js";
@@ -709,8 +714,8 @@ describe("natural light", () => {
       ["naturalLight.target", "on", ["devices.control:light"]],
     ]);
     // Each with its words, and a light for their {device} on its
-    // settings page.
-    expect(manifest.provides.steps).toEqual([
+    // settings page, here in English.
+    expect(pickManifest(manifest, "en").provides.steps).toEqual([
       {
         id: "naturalLight.follow",
         words: expect.objectContaining({
@@ -751,5 +756,27 @@ describe("natural light", () => {
         needs: [],
       },
     ]);
+  });
+
+  it("says all of it in German too", () => {
+    const manifest = toStaticManifest(defineApp(createNaturalLightApp()));
+
+    expect(manifest.name).toEqual({
+      en: "Natural Light",
+      de: "Natürliches Licht",
+    });
+    expect(untranslatedWords(manifest, "de")).toEqual([]);
+    const german = pickManifest(manifest, "de");
+    expect(german.provides.roomSections[0]?.title).toBe("Natürliches Licht");
+    expect(german.provides.steps.map((step) => step.words?.sentence)).toEqual([
+      undefined,
+      "Natürliches Licht für {device} pausieren",
+      "Natürliches Licht für {device} fortsetzen",
+      "{placeId} auf natürliches Licht stellen",
+    ]);
+    expect(german.settings?.properties.shape?.options).toEqual({
+      balanced: "Ausgewogen",
+      early_riser: "Frühaufsteher",
+    });
   });
 });

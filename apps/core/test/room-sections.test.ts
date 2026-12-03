@@ -10,6 +10,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { openLive, settled } from "./devices-support.js";
 import { createCoreCalls } from "../src/app-host/calls.js";
 import { checkManifest } from "../src/app-host/contract.js";
 import { claimed, get, post, sharedClient, testCore } from "./support.js";
@@ -225,6 +226,63 @@ describe("room sections", () => {
     expect(
       (await get(core, "/api/entities?type=nook.spot", maya)).json(),
     ).toMatchObject([{ app: "test.nook", key: "desk", state: spot }]);
+  });
+
+  it("reach each client with their tiles' names in its language", async () => {
+    // A tile's name in each language, as Sanctum's own sections give it.
+    const spotsInEach = nook(
+      spotState.extend({
+        name: z.union([
+          z.string(),
+          z.object({ en: z.string(), de: z.string() }),
+        ]),
+      }),
+    );
+    const core = await testCore({
+      screenLanguage: true,
+      apps: [{ app: defineApp(spotsInEach), origin: "official" }],
+    });
+    const maya = await claimed(core);
+    await post(
+      core,
+      "/api/people/update",
+      { id: maya.person.id, language: "de" },
+      maya,
+    );
+    const shared = sharedClient(core);
+    const hers = await openLive(core, maya.token);
+    const kitchen = await openLive(core, shared.token);
+    const named = { ...spot, name: { en: "Desk", de: "Schreibtisch" } };
+
+    expect(
+      (
+        await post(
+          core,
+          "/api/apps/test.nook/actions/nook.publish",
+          { key: "desk", state: named },
+          maya,
+        )
+      ).statusCode,
+    ).toBe(200);
+    await settled();
+
+    const names = async (token: string) =>
+      (await get(core, "/api/entities?type=nook.spot", { token }))
+        .json<{ state: { name: unknown } }[]>()
+        .map((each) => each.state.name);
+    expect(await names(maya.token)).toEqual(["Schreibtisch"]);
+    expect(await names(shared.token)).toEqual(["Desk"]);
+    const live = (messages: { type: string; [field: string]: unknown }[]) =>
+      messages
+        .filter((each) => each.type === "entity")
+        .map(
+          (each) => (each.entity as { state: { name: unknown } }).state.name,
+        );
+    expect(live(hers.messages)).toEqual(["Schreibtisch"]);
+    expect(live(kitchen.messages)).toEqual(["Desk"]);
+    expect(core.entities.get("test.nook", "desk")?.state).toEqual(named);
+    hers.socket.close();
+    kitchen.socket.close();
   });
 
   it("fail an app that publishes one of their entities out of the tile shape", async () => {

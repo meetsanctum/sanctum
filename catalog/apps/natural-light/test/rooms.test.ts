@@ -48,7 +48,7 @@ describe("a room's button", () => {
     expect(button("office")).toEqual({
       placeId: "office",
       icon: "sun",
-      name: "Natural Light",
+      name: { en: "Natural Light", de: "Natürliches Licht" },
       order: 0,
       active: true,
       input: { placeId: "office" },

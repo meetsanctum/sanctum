@@ -1,7 +1,14 @@
 import { z } from "zod";
 
 import type { ActionDefinition, AppDefinition } from "./index.js";
-import { isLocalized, localizedSchema, type Localized } from "./localized.js";
+import type { Language } from "./languages.js";
+import {
+  isLocalized,
+  localizedSchema,
+  picked,
+  type Localized,
+  type Picked,
+} from "./localized.js";
 
 // Room sections: what an app adds to a room's row, the buttons and tiles
 // under the room's name on its page and on Home that set its lights' look.
@@ -65,7 +72,12 @@ export const roomSectionTile = z.object({
   /** The room it is in. */
   placeId: z.string(),
   icon: z.enum(tileIcons),
-  name: z.string(),
+  /**
+   * In each language the app has it in, such as Natural Light's; the core
+   * gives each client and page its own. A mood's name is the household's,
+   * one string.
+   */
+  name: localizedSchema(z.string()),
   /** Its place among the section's tiles or buttons in the room, from 0. */
   order: z.number().int().min(0),
   /** Whether it is active now, which the shell shows White, and pressed. */
@@ -74,6 +86,14 @@ export const roomSectionTile = z.object({
   input: z.record(z.string(), z.unknown()),
 });
 export type RoomSectionTile = z.infer<typeof roomSectionTile>;
+
+/** A tile with its name in one language, English where it has none in it. */
+export function pickRoomSectionTile<Tile extends RoomSectionTile>(
+  tile: Tile,
+  language: Language,
+): Picked<Tile> {
+  return { ...tile, name: picked(tile.name, language) } as Picked<Tile>;
+}
 
 /**
  * A sample tile, which the app's settings page shows as its section would:
@@ -162,6 +182,7 @@ const memberId = /^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)+$/;
 
 type JsonSchema = {
   type?: unknown;
+  anyOf?: JsonSchema[];
   enum?: unknown[];
   const?: unknown;
   minimum?: number;
@@ -179,7 +200,15 @@ const fits: Record<keyof RoomSectionTile, (field: JsonSchema) => boolean> = {
       values.every((value) => tileIcons.includes(value as TileIcon))
     );
   },
-  name: (field) => field.type === "string",
+  // One string, or words in each language: a string or an object with en.
+  name: (field) =>
+    field.type === "string" ||
+    (field.anyOf?.some((each) => each.type === "string") === true &&
+      field.anyOf.every(
+        (each) =>
+          each.type === "string" ||
+          (each.type === "object" && each.required?.includes("en") === true),
+      )),
   order: (field) =>
     field.type === "integer" &&
     field.minimum !== undefined &&

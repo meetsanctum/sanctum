@@ -1,10 +1,16 @@
 {
   "id": "sanctum.natural-light",
-  "name": "Natural Light",
-  "version": "0.5.0",
-  "core": "^2.0.0",
+  "name": {
+    "en": "Natural Light",
+    "de": "Natürliches Licht"
+  },
+  "version": "0.6.0",
+  "core": "^2.3.0",
   "protocol": 36,
-  "summary": "Lights that follow the colour of daylight through the day.",
+  "summary": {
+    "en": "Lights that follow the colour of daylight through the day.",
+    "de": "Lichter, die im Lauf des Tages der Farbe des Tageslichts folgen."
+  },
   "runtime": {
     "memory": 128,
     "data": 256
@@ -14,21 +20,30 @@
   "permissions": [
     {
       "id": "places.location",
-      "reason": "To know when the sun rises and sets there.",
+      "reason": {
+        "en": "To know when the sun rises and sets there.",
+        "de": "Um zu wissen, wann dort die Sonne auf- und untergeht."
+      },
       "needed": true,
       "asked": null,
       "startsOn": false
     },
     {
       "id": "devices.control:light",
-      "reason": "To match your lights' colour to daylight.",
+      "reason": {
+        "en": "To match your lights' colour to daylight.",
+        "de": "Um die Farbe deiner Lichter an das Tageslicht anzupassen."
+      },
       "needed": true,
       "asked": null,
       "startsOn": false
     },
     {
       "id": "places.read",
-      "reason": "To list your lights by room.",
+      "reason": {
+        "en": "To list your lights by room.",
+        "de": "Um deine Lichter nach Raum aufzulisten."
+      },
       "needed": false,
       "asked": null,
       "startsOn": true
@@ -47,17 +62,35 @@
     "properties": {
       "on": {
         "default": true,
-        "title": "Natural Light",
-        "description": "Lights that follow it change with the day. Off, each keeps the look it has.",
+        "title": {
+          "en": "Natural Light",
+          "de": "Natürliches Licht"
+        },
+        "description": {
+          "en": "Lights that follow it change with the day. Off, each keeps the look it has.",
+          "de": "Lichter, die ihm folgen, ändern sich mit dem Tag. Ist es aus, bleibt jedes Licht, wie es ist."
+        },
         "type": "boolean"
       },
       "shape": {
         "default": "balanced",
-        "title": "Curve",
-        "description": "When the curve peaks: at solar noon, or a third of the way into the day.",
+        "title": {
+          "en": "Curve",
+          "de": "Kurve"
+        },
+        "description": {
+          "en": "When the curve peaks: at solar noon, or a third of the way into the day.",
+          "de": "Wann die Kurve ihren Höhepunkt erreicht: am Sonnenmittag oder nach einem Drittel des Tages."
+        },
         "options": {
-          "balanced": "Balanced",
-          "early_riser": "Early riser"
+          "balanced": {
+            "en": "Balanced",
+            "de": "Ausgewogen"
+          },
+          "early_riser": {
+            "en": "Early riser",
+            "de": "Frühaufsteher"
+          }
         },
         "type": "string",
         "enum": [
@@ -67,8 +100,14 @@
       },
       "lowKelvin": {
         "default": 2000,
-        "title": "Colour temperature at night",
-        "description": "In kelvin, from sunset to sunrise. Lower is warmer.",
+        "title": {
+          "en": "Colour temperature at night",
+          "de": "Farbtemperatur in der Nacht"
+        },
+        "description": {
+          "en": "In kelvin, from sunset to sunrise. Lower is warmer.",
+          "de": "In Kelvin, von Sonnenuntergang bis Sonnenaufgang. Niedriger ist wärmer."
+        },
         "type": "integer",
         "minimum": 2000,
         "maximum": 6500,
@@ -76,8 +115,14 @@
       },
       "highKelvin": {
         "default": 5500,
-        "title": "Colour temperature at the peak",
-        "description": "In kelvin. Higher is cooler.",
+        "title": {
+          "en": "Colour temperature at the peak",
+          "de": "Farbtemperatur am Höhepunkt"
+        },
+        "description": {
+          "en": "In kelvin. Higher is cooler.",
+          "de": "In Kelvin. Höher ist kühler."
+        },
         "type": "integer",
         "minimum": 2000,
         "maximum": 6500,
@@ -85,8 +130,14 @@
       },
       "lowBrightness": {
         "default": 80,
-        "title": "Brightness at night",
-        "description": "In percent, from sunset to sunrise.",
+        "title": {
+          "en": "Brightness at night",
+          "de": "Helligkeit in der Nacht"
+        },
+        "description": {
+          "en": "In percent, from sunset to sunrise.",
+          "de": "In Prozent, von Sonnenuntergang bis Sonnenaufgang."
+        },
         "type": "integer",
         "minimum": 20,
         "maximum": 100,
@@ -94,8 +145,14 @@
       },
       "highBrightness": {
         "default": 100,
-        "title": "Brightness at the peak",
-        "description": "In percent.",
+        "title": {
+          "en": "Brightness at the peak",
+          "de": "Helligkeit am Höhepunkt"
+        },
+        "description": {
+          "en": "In percent.",
+          "de": "In Prozent."
+        },
         "type": "integer",
         "minimum": 20,
         "maximum": 100,
@@ -103,8 +160,14 @@
       },
       "sunriseOffsetMinutes": {
         "default": 0,
-        "title": "Minutes after sunrise",
-        "description": "When the curve starts towards its peak; a negative number starts it before sunrise.",
+        "title": {
+          "en": "Minutes after sunrise",
+          "de": "Minuten nach Sonnenaufgang"
+        },
+        "description": {
+          "en": "When the curve starts towards its peak; a negative number starts it before sunrise.",
+          "de": "Wann die Kurve zu ihrem Höhepunkt aufbricht; eine negative Zahl lässt sie vor Sonnenaufgang beginnen."
+        },
         "type": "integer",
         "minimum": -120,
         "maximum": 120,
@@ -112,8 +175,14 @@
       },
       "sunsetOffsetMinutes": {
         "default": 0,
-        "title": "Minutes after sunset",
-        "description": "When the curve is back at night; a negative number ends it before sunset.",
+        "title": {
+          "en": "Minutes after sunset",
+          "de": "Minuten nach Sonnenuntergang"
+        },
+        "description": {
+          "en": "When the curve is back at night; a negative number ends it before sunset.",
+          "de": "Wann die Kurve wieder bei der Nacht ankommt; eine negative Zahl lässt sie vor Sonnenuntergang enden."
+        },
         "type": "integer",
         "minimum": -120,
         "maximum": 120,
@@ -124,7 +193,10 @@
   "actions": [
     {
       "id": "naturalLight.follow",
-      "title": "Follow natural light",
+      "title": {
+        "en": "Follow natural light",
+        "de": "Dem natürlichen Licht folgen"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -223,7 +295,10 @@
     },
     {
       "id": "naturalLight.followRoom",
-      "title": "Follow natural light in a room",
+      "title": {
+        "en": "Follow natural light in a room",
+        "de": "In einem Raum dem natürlichen Licht folgen"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -289,7 +364,10 @@
     },
     {
       "id": "naturalLight.bringRoom",
-      "title": "Bring a room to natural light",
+      "title": {
+        "en": "Bring a room to natural light",
+        "de": "Einen Raum auf natürliches Licht stellen"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -345,7 +423,10 @@
     },
     {
       "id": "naturalLight.resume",
-      "title": "Resume natural light",
+      "title": {
+        "en": "Resume natural light",
+        "de": "Natürliches Licht fortsetzen"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -433,7 +514,10 @@
     },
     {
       "id": "naturalLight.pause",
-      "title": "Pause natural light",
+      "title": {
+        "en": "Pause natural light",
+        "de": "Natürliches Licht pausieren"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -521,7 +605,10 @@
     },
     {
       "id": "naturalLight.preview",
-      "title": "Today's natural light",
+      "title": {
+        "en": "Today's natural light",
+        "de": "Natürliches Licht heute"
+      },
       "tier": "read",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -544,13 +631,6 @@
                 "type": "object",
                 "properties": {
                   "shape": {
-                    "default": "balanced",
-                    "title": "Curve",
-                    "description": "When the curve peaks: at solar noon, or a third of the way into the day.",
-                    "options": {
-                      "balanced": "Balanced",
-                      "early_riser": "Early riser"
-                    },
                     "type": "string",
                     "enum": [
                       "balanced",
@@ -558,54 +638,36 @@
                     ]
                   },
                   "lowKelvin": {
-                    "default": 2000,
-                    "title": "Colour temperature at night",
-                    "description": "In kelvin, from sunset to sunrise. Lower is warmer.",
                     "type": "integer",
                     "minimum": 2000,
                     "maximum": 6500,
                     "multipleOf": 100
                   },
                   "highKelvin": {
-                    "default": 5500,
-                    "title": "Colour temperature at the peak",
-                    "description": "In kelvin. Higher is cooler.",
                     "type": "integer",
                     "minimum": 2000,
                     "maximum": 6500,
                     "multipleOf": 100
                   },
                   "lowBrightness": {
-                    "default": 80,
-                    "title": "Brightness at night",
-                    "description": "In percent, from sunset to sunrise.",
                     "type": "integer",
                     "minimum": 20,
                     "maximum": 100,
                     "multipleOf": 5
                   },
                   "highBrightness": {
-                    "default": 100,
-                    "title": "Brightness at the peak",
-                    "description": "In percent.",
                     "type": "integer",
                     "minimum": 20,
                     "maximum": 100,
                     "multipleOf": 5
                   },
                   "sunriseOffsetMinutes": {
-                    "default": 0,
-                    "title": "Minutes after sunrise",
-                    "description": "When the curve starts towards its peak; a negative number starts it before sunrise.",
                     "type": "integer",
                     "minimum": -120,
                     "maximum": 120,
                     "multipleOf": 15
                   },
                   "sunsetOffsetMinutes": {
-                    "default": 0,
-                    "title": "Minutes after sunset",
-                    "description": "When the curve is back at night; a negative number ends it before sunset.",
                     "type": "integer",
                     "minimum": -120,
                     "maximum": 120,
@@ -716,7 +778,10 @@
     },
     {
       "id": "naturalLight.check",
-      "title": "Bring lights to natural light",
+      "title": {
+        "en": "Bring lights to natural light",
+        "de": "Lichter auf natürliches Licht stellen"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -737,7 +802,10 @@
     "entities": [
       {
         "id": "naturalLight.target",
-        "title": "Light following the sun",
+        "title": {
+          "en": "Light following the sun",
+          "de": "Licht, das der Sonne folgt"
+        },
         "standard": false,
         "state": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -803,7 +871,10 @@
       },
       {
         "id": "naturalLight.room",
-        "title": "Natural Light in a room",
+        "title": {
+          "en": "Natural Light in a room",
+          "de": "Natürliches Licht in einem Raum"
+        },
         "standard": false,
         "state": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -819,7 +890,26 @@
               ]
             },
             "name": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "en": {
+                      "type": "string"
+                    },
+                    "de": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "en"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
             },
             "order": {
               "type": "integer",
@@ -979,7 +1069,10 @@
     "roomSections": [
       {
         "id": "naturalLight.room",
-        "title": "Natural Light",
+        "title": {
+          "en": "Natural Light",
+          "de": "Natürliches Licht"
+        },
         "entityType": "naturalLight.room",
         "kind": "tiles",
         "order": 100,
@@ -989,7 +1082,10 @@
         "preview": [
           {
             "icon": "sun",
-            "name": "Natural Light",
+            "name": {
+              "en": "Natural Light",
+              "de": "Natürliches Licht"
+            },
             "active": true
           }
         ]
@@ -1004,22 +1100,37 @@
         "words": {
           "presets": [
             {
-              "title": "Let a light follow natural light",
-              "sentence": "Let {device} follow natural light",
+              "title": {
+                "en": "Let a light follow natural light",
+                "de": "Ein Licht dem natürlichen Licht folgen lassen"
+              },
+              "sentence": {
+                "en": "Let {device} follow natural light",
+                "de": "{device} dem natürlichen Licht folgen lassen"
+              },
               "config": {
                 "follow": true
               }
             },
             {
-              "title": "Stop a light following natural light",
-              "sentence": "Stop {device} following natural light",
+              "title": {
+                "en": "Stop a light following natural light",
+                "de": "Ein Licht nicht mehr dem natürlichen Licht folgen lassen"
+              },
+              "sentence": {
+                "en": "Stop {device} following natural light",
+                "de": "{device} nicht mehr dem natürlichen Licht folgen lassen"
+              },
               "config": {
                 "follow": false
               }
             }
           ],
           "preview": {
-            "device": "Desk lamp"
+            "device": {
+              "en": "Desk lamp",
+              "de": "Schreibtischlampe"
+            }
           }
         },
         "needs": []
@@ -1027,9 +1138,15 @@
       {
         "id": "naturalLight.pause",
         "words": {
-          "sentence": "Pause natural light on {device}",
+          "sentence": {
+            "en": "Pause natural light on {device}",
+            "de": "Natürliches Licht für {device} pausieren"
+          },
           "preview": {
-            "device": "Desk lamp"
+            "device": {
+              "en": "Desk lamp",
+              "de": "Schreibtischlampe"
+            }
           }
         },
         "needs": []
@@ -1037,9 +1154,15 @@
       {
         "id": "naturalLight.resume",
         "words": {
-          "sentence": "Resume natural light on {device}",
+          "sentence": {
+            "en": "Resume natural light on {device}",
+            "de": "Natürliches Licht für {device} fortsetzen"
+          },
           "preview": {
-            "device": "Desk lamp"
+            "device": {
+              "en": "Desk lamp",
+              "de": "Schreibtischlampe"
+            }
           }
         },
         "needs": []
@@ -1047,9 +1170,15 @@
       {
         "id": "naturalLight.bringRoom",
         "words": {
-          "sentence": "Bring {placeId} to natural light",
+          "sentence": {
+            "en": "Bring {placeId} to natural light",
+            "de": "{placeId} auf natürliches Licht stellen"
+          },
           "preview": {
-            "placeId": "Living room"
+            "placeId": {
+              "en": "Living room",
+              "de": "Wohnzimmer"
+            }
           }
         },
         "needs": []

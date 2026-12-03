@@ -1,8 +1,10 @@
-import { Button, PageSection, Switch } from "@meetsanctum/ui-sdk";
+import { Button, PageSection, Switch, useWords } from "@meetsanctum/ui-sdk";
 import { useState } from "react";
 
+import { naturalLightWords } from "../words";
 import {
   kelvin,
+  percent,
   type LightRow,
   type NaturalLightView,
   type RoomLights,
@@ -19,68 +21,69 @@ import {
 
 const muted = "text-[13px] leading-[18px] font-medium text-muted-foreground";
 
-function status(light: LightRow) {
+type Said = ReturnType<typeof useWords<typeof naturalLightWords.en>>;
+
+function status({ language, words }: Said, light: LightRow): string {
   const { target } = light;
   if (!target) {
-    return "Not following";
+    return words.notFollowing;
   }
   if (target.status === "off") {
-    return "Natural Light is off";
+    return words.isOff;
   }
   if (target.status === "waiting" || target.colorTemperature === null) {
-    return "Waiting for the home’s location";
+    return words.waitingForLocation;
   }
-  const look =
-    target.brightness === null
-      ? kelvin(target.colorTemperature)
-      : `${kelvin(target.colorTemperature)} at ${target.brightness}%`;
+  const colour = kelvin(language, target.colorTemperature);
   if (target.status === "dimmed") {
-    return `Following · ${kelvin(target.colorTemperature)} at your brightness`;
+    return words.followingDimmed(colour);
   }
-  return target.status === "paused"
-    ? "Paused until it’s switched off"
-    : `Following · ${look}`;
+  if (target.status === "paused") {
+    return words.paused;
+  }
+  return target.brightness === null
+    ? words.following(colour)
+    : words.followingAt(colour, percent(language, target.brightness));
 }
 
 /** How many of a room's lights follow, in words. */
-export function roomWords(lights: readonly LightRow[]) {
+export function roomWords(words: Said["words"], lights: readonly LightRow[]) {
   const following = lights.filter((light) => light.target !== null).length;
-  if (following === 0) return "Not following";
+  if (following === 0) return words.noneFollow;
   if (following === lights.length) {
     return lights.length === 1
-      ? "Its light follows"
-      : `All ${lights.length} lights follow`;
+      ? words.itsLightFollows
+      : words.allFollow(lights.length);
   }
-  return `${following} of ${lights.length} lights follow${following === 1 ? "s" : ""}`;
+  return words.someFollow(following, lights.length);
 }
 
 export function LightList(props: { view: NaturalLightView }) {
   const { view } = props;
+  const { language, words } = useWords(naturalLightWords);
   if (!view.loaded) {
     return null;
   }
   if (view.lights.length === 0) {
     return (
-      <PageSection id="natural-light-lights" title="Lights">
-        <p className={`m-0 px-2.5 py-2 ${muted}`}>
-          No lights that change colour temperature yet.
-        </p>
-      </PageSection>
+      <div lang={language} className="flex min-w-0 shrink-0 flex-col">
+        <PageSection id="natural-light-lights" title={words.lights}>
+          <p className={`m-0 px-2.5 py-2 ${muted}`}>{words.noLights}</p>
+        </PageSection>
+      </div>
     );
   }
   if (!view.rooms) {
     return (
-      <PageSection
-        id="natural-light-lights"
-        title="Lights"
-        className="max-w-md"
-      >
-        <Rows lights={view.lights} view={view} />
-      </PageSection>
+      <div lang={language} className="flex max-w-md shrink-0 flex-col">
+        <PageSection id="natural-light-lights" title={words.lights}>
+          <Rows lights={view.lights} view={view} />
+        </PageSection>
+      </div>
     );
   }
   return (
-    <div className="flex max-w-md shrink-0 flex-col gap-5">
+    <div lang={language} className="flex max-w-md shrink-0 flex-col gap-5">
       {view.rooms.map((room) => (
         <Room key={room.id ?? ""} room={room} view={view} />
       ))}
@@ -93,6 +96,7 @@ export function LightList(props: { view: NaturalLightView }) {
 // the room follow, or leaves them all out.
 function Room(props: { room: RoomLights; view: NaturalLightView }) {
   const { room, view } = props;
+  const { words } = useWords(naturalLightWords);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const following = room.lights.some((light) => light.target !== null);
@@ -114,10 +118,10 @@ function Room(props: { room: RoomLights; view: NaturalLightView }) {
     <PageSection
       id={id}
       title={room.name}
-      hint={failed ? "Couldn’t change every light" : roomWords(room.lights)}
+      hint={failed ? words.notEveryChanged : roomWords(words, room.lights)}
       action={
         <Switch
-          aria-label={`Lights in ${room.name} follow natural light`}
+          aria-label={words.roomFollows(room.name)}
           checked={following}
           disabled={busy}
           onCheckedChange={(checked) => void change(checked)}
@@ -145,6 +149,8 @@ function Rows(props: { lights: readonly LightRow[]; view: NaturalLightView }) {
 
 function Row(props: { light: LightRow; view: NaturalLightView }) {
   const { light, view } = props;
+  const said = useWords(naturalLightWords);
+  const { words } = said;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const following = light.target !== null;
@@ -166,7 +172,7 @@ function Row(props: { light: LightRow; view: NaturalLightView }) {
       <span className="flex min-w-0 flex-1 flex-col gap-px leading-tight">
         <span className="truncate text-sm font-medium">{light.name}</span>
         <span className={`truncate ${muted}`}>
-          {failed ? "Couldn’t change this light" : status(light)}
+          {failed ? words.notChanged : status(said, light)}
         </span>
       </span>
       {(light.target?.status === "paused" ||
@@ -177,11 +183,11 @@ function Row(props: { light: LightRow; view: NaturalLightView }) {
           disabled={busy}
           onClick={() => void run(() => view.resume(light))}
         >
-          Resume
+          {words.resume}
         </Button>
       )}
       <Switch
-        aria-label={`${light.name} follows natural light`}
+        aria-label={words.lightFollows(light.name)}
         checked={following}
         disabled={busy}
         onCheckedChange={(checked) =>

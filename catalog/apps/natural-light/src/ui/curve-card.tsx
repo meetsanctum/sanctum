@@ -1,7 +1,8 @@
-import { number, useHomeClock } from "@meetsanctum/ui-sdk";
+import { number, useHomeClock, useWords } from "@meetsanctum/ui-sdk";
 
 import type { Preview } from "../preview.js";
-import { kelvinLabel, timeOfDay } from "./use-natural-light";
+import { naturalLightWords } from "../words";
+import { kelvinLabel, percent, timeOfDay } from "./use-natural-light";
 
 // Today's curve: frosted Carbon glass, its title in Sun, what lights that
 // follow it show now as its headline, sunrise, peak and sunset, and the day
@@ -15,8 +16,10 @@ const height = 96;
 
 export function CurveCard(props: { preview: Preview | null | undefined }) {
   const { preview } = props;
+  const { language, words } = useWords(naturalLightWords);
   return (
     <article
+      lang={language}
       aria-labelledby="natural-light-curve-title"
       className="col-span-5 row-span-3 flex min-w-0 flex-col gap-3 rounded-lg bg-(--glass) p-4 text-(--glass-ink) shadow-[inset_0_0_0_1px_var(--glass-line)] backdrop-blur-[24px]"
     >
@@ -24,13 +27,10 @@ export function CurveCard(props: { preview: Preview | null | undefined }) {
         id="natural-light-curve-title"
         className="m-0 text-[15px] leading-5 font-medium text-(--sun-text)"
       >
-        Today
+        {words.today}
       </h2>
       {preview === null && (
-        <p className={`m-0 ${muted}`}>
-          Natural Light follows the sun once the home’s location is set in
-          Settings.
-        </p>
+        <p className={`m-0 ${muted}`}>{words.startsWithLocation}</p>
       )}
       {preview && <Curve preview={preview} />}
     </article>
@@ -41,25 +41,34 @@ function Curve(props: { preview: Preview }) {
   const { preview } = props;
   const { curve, timeZone } = preview;
   const clock = useHomeClock();
+  const { language, words } = useWords(naturalLightWords);
+  const kelvinOf = (kelvin: number) => `${number(language, kelvin)} K`;
   return (
     <>
       <p className="m-0 flex items-baseline gap-3">
         <span className="text-[40px] leading-none font-light">
-          {kelvinLabel(preview.now.kelvin)}
+          {kelvinLabel(language, preview.now.kelvin)}
         </span>
         <span className="text-[17px] font-light">
-          {preview.now.brightness}%
+          {percent(language, preview.now.brightness)}
         </span>
       </p>
       <p className={`m-0 ${muted}`}>
-        Sunrise {timeOfDay(clock, preview.sunrise, timeZone)} · Peak{" "}
-        {timeOfDay(clock, preview.peak, timeZone)} · Sunset{" "}
-        {timeOfDay(clock, preview.sunset, timeZone)}
+        {words.sunTimes(
+          timeOfDay(clock, preview.sunrise, timeZone),
+          timeOfDay(clock, preview.peak, timeZone),
+          timeOfDay(clock, preview.sunset, timeZone),
+        )}
       </p>
       <div className="relative h-24 w-full">
         <svg
           role="img"
-          aria-label={`From ${number("en", curve.lowKelvin)} K at ${curve.lowBrightness}% at night to ${number("en", curve.highKelvin)} K at ${curve.highBrightness}% at its peak`}
+          aria-label={words.curveFromTo(
+            kelvinOf(curve.lowKelvin),
+            percent(language, curve.lowBrightness),
+            kelvinOf(curve.highKelvin),
+            percent(language, curve.highBrightness),
+          )}
           viewBox={`0 0 ${width} ${height}`}
           preserveAspectRatio="none"
           className="absolute inset-0 size-full overflow-visible"
