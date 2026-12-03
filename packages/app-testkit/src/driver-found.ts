@@ -40,7 +40,6 @@ export function createDriverFound(
       const shown = pickFound(
         {
           ...each,
-          // As the core lists it: what it will be shown as once added.
           type: shownAs ?? each.type,
           driver: app.id,
           asks,

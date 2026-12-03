@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { lampsCore, radio, settled } from "./devices-support.js";
-import { get, post, type TestCore } from "./support.js";
+import { claimed, get, post, testCore, type TestCore } from "./support.js";
 
 // What the household shows a device as: a contact sensor as a door or a
 // window, kept as chosen beside what the device is of itself.
@@ -157,7 +157,9 @@ describe("a contact sensor shown as a door or a window", () => {
   });
 
   it("starts as what its driver says, and then is the household's", async () => {
-    const { core, maya } = await contactCore();
+    const core = await testCore();
+    const maya = await claimed(core);
+    const driver = "sanctum.example";
     const registration = {
       key: "magnet-1",
       name: "Door and window sensor",
@@ -165,7 +167,7 @@ describe("a contact sensor shown as a door or a window", () => {
       shownAs: "door",
       capabilities: [{ id: "contact", kind: "contact" as const }],
     };
-    core.devices.register("test.lamps", registration);
+    core.devices.register(driver, registration);
     const byDriverName = async () =>
       (await get(core, "/api/devices", { token: maya.token }))
         .json()
@@ -182,9 +184,17 @@ describe("a contact sensor shown as a door or a window", () => {
 
     // The household's choice outlives its driver saying it again, or
     // saying another.
+    await post(core, "/api/devices/update", { id, shownAs: "window" }, maya);
+    core.devices.register(driver, registration);
+    expect(await byDriverName()).toMatchObject({
+      id,
+      type: "window",
+      shownAs: "window",
+    });
+
     await post(core, "/api/devices/update", { id, shownAs: null }, maya);
-    core.devices.register("test.lamps", registration);
-    core.devices.register("test.lamps", { ...registration, shownAs: "window" });
+    core.devices.register(driver, registration);
+    core.devices.register(driver, { ...registration, shownAs: "window" });
     expect(await byDriverName()).toMatchObject({
       id,
       type: "contact",

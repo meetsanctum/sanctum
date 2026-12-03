@@ -1,4 +1,4 @@
-import { ActionError } from "@meetsanctum/app-sdk";
+import { ActionError, type DeviceRegistration } from "@meetsanctum/app-sdk";
 import { createDriverCore } from "@meetsanctum/app-testkit";
 import { describe, expect, it, vi } from "vitest";
 
@@ -142,7 +142,14 @@ describe("adding", () => {
 
   it("asks AirPlay's code, then Companion's, and adds the TV once both pass", async () => {
     const box = livingRoom();
-    const { core } = await home(box);
+    const registrations: DeviceRegistration[] = [];
+    const { core } = await homeWith([box], (ctx) => {
+      const register = ctx.devices.register;
+      vi.spyOn(ctx.devices, "register").mockImplementation((input) => {
+        registrations.push(input);
+        return register(input);
+      });
+    });
     const attempt = await core.startAdd(box.key);
     expect(attempt.asks.map((each) => each.id)).toEqual(["airplayCode"]);
     expect(box.showing.has("airplay")).toBe(true);
@@ -161,6 +168,11 @@ describe("adding", () => {
       companionCode: box.code("companion"),
     });
     expect(state.kind).toBe("done");
+    expect(registrations.find((each) => each.key === box.key)).toMatchObject({
+      type: "media-player",
+      shownAs: "tv",
+      capabilities: [{ kind: "media", features: { volume: null } }],
+    });
     // Its volume steps come once the TV says it takes them.
     await core.until(
       () =>

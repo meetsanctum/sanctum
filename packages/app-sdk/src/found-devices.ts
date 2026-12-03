@@ -13,12 +13,8 @@ import {
   type AddRefusal,
   type DeviceQuestion,
 } from "./device-problems.js";
-import {
-  declaredTypes,
-  deviceTypes,
-  shownAsOf,
-  type DeviceType,
-} from "./device-types.js";
+import { isValidShownAs, shownAsField } from "./device-shown-as.js";
+import { declaredTypes } from "./device-types.js";
 import { deviceKey, type DeviceInfo } from "./devices.js";
 import type { Language } from "./languages.js";
 import { picked, type Localized } from "./localized.js";
@@ -51,11 +47,11 @@ export const foundDevice = z
     description: z.string().trim().min(1).max(120).nullable().default(null),
     /** What it is, where the driver knows, by device type. */
     type: z.enum(declaredTypes).nullable().default(null),
-    /** What it will start shown as once added, as its registration says. */
-    shownAs: z
-      .enum(deviceTypes.map((each) => each.id) as [DeviceType, ...DeviceType[]])
-      .nullable()
-      .default(null),
+    /**
+     * The type shown in Add devices. The driver supplies the device's
+     * initial Show as choice separately when it registers the device.
+     */
+    shownAs: shownAsField,
     /** The questions adding it asks, by their ids among driver.questions. */
     asks: z
       .array(z.string().regex(problemId))
@@ -71,11 +67,10 @@ export const foundDevice = z
      */
     refusal: z.string().regex(problemId).nullable().default(null),
   })
-  .refine(
-    ({ type, shownAs }) =>
-      shownAs === null || (type !== null && shownAsOf(type).includes(shownAs)),
-    { path: ["shownAs"], message: "shown as a type its own doesn't list" },
-  );
+  .refine(isValidShownAs, {
+    path: ["shownAs"],
+    message: "shown as a type its own doesn't list",
+  });
 export type FoundReport = z.input<typeof foundDevice>;
 
 /** Every device a driver could add, replacing what it listed before. */
@@ -97,7 +92,7 @@ export type FoundDevice<Text extends Localized = string> = {
   key: string;
   name: string;
   description: string | null;
-  /** What it is, as it will be shown once added. */
+  /** The type shown in Add devices. */
   type: string | null;
   /** What adding it asks, in the words its driver declares. */
   asks: DeviceQuestion<Text>[];

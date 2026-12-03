@@ -55,6 +55,56 @@ describe("the suite's driver devices", () => {
     ]);
   });
 
+  it.each([
+    { shownAs: "tv", type: "tv" },
+    { shownAs: null, type: "media-player" },
+  ] as const)("keep the first Show as choice of $shownAs", async (expected) => {
+    let context!: AppContext;
+    const core = createDriverCore(
+      defineApp({
+        id: "sanctum.example",
+        name: "Devices",
+        version: "0.1.0",
+        core: "^2.0.0",
+        permissions: [{ id: "devices.register", reason: "For the test." }],
+        actions: [],
+        events: [],
+        async start(ctx) {
+          context = ctx;
+        },
+        driver: { command: async () => {} },
+      }),
+    );
+    await core.start();
+    const registration = {
+      key: "player",
+      name: "Player",
+      type: "media-player" as const,
+      capabilities: [{ id: "media", kind: "media" as const }],
+    };
+
+    await context.devices.register({
+      ...registration,
+      shownAs: expected.shownAs,
+    });
+    expect(await context.devices.list()).toMatchObject([expected]);
+
+    await context.devices.register({ ...registration, shownAs: "speaker" });
+    expect(await context.devices.list()).toMatchObject([expected]);
+
+    await context.devices.register({
+      ...registration,
+      type: "unknown",
+      capabilities: [],
+    });
+    expect(await context.devices.list()).toMatchObject([
+      { type: "unknown", shownAs: null },
+    ]);
+
+    await context.devices.register(registration);
+    expect(await context.devices.list()).toMatchObject([expected]);
+  });
+
   it("are refused for a type that doesn't fit them, as the core refuses them", async () => {
     let context!: AppContext;
     const core = createDriverCore(

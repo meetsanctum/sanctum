@@ -1,12 +1,7 @@
 import { z } from "zod";
 
-import {
-  declaredTypes,
-  deviceTypes,
-  fitsType,
-  shownAsOf,
-  type DeviceType,
-} from "./device-types.js";
+import { isValidShownAs, shownAsField } from "./device-shown-as.js";
+import { declaredTypes, fitsType } from "./device-types.js";
 import { capabilityRegistration, deviceKey } from "./devices.js";
 import { protocolVersion } from "./protocol-version.js";
 
@@ -30,10 +25,7 @@ const registration = z.strictObject({
   // its driver knows more than the type says: an Apple TV box as the TV it
   // plays on. It is the household's from then on, to change or clear; the
   // core takes it only when the device first comes in.
-  shownAs: z
-    .enum(deviceTypes.map((each) => each.id) as [DeviceType, ...DeviceType[]])
-    .nullable()
-    .default(null),
+  shownAs: shownAsField,
   // What it can do, as capabilities of the kinds Sanctum has. A device
   // with none is one Sanctum cannot use: it is still the household's, to
   // name, put in a room and remove.
@@ -66,7 +58,7 @@ const registration = z.strictObject({
 function registrationSchema(legacy: boolean) {
   return registration.superRefine(
     ({ type, shownAs, capabilities }, context) => {
-      if (shownAs !== null && !shownAsOf(type).includes(shownAs)) {
+      if (!isValidShownAs({ type, shownAs })) {
         context.addIssue({
           code: "custom",
           path: ["shownAs"],
