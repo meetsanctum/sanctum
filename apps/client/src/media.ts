@@ -61,9 +61,17 @@ export function isPlaying({ state }: Media): boolean {
  * the app playing takes it, if the player says which it does (`takes`).
  */
 export function takesNow(capability: Media, playback: MediaPlayback): boolean {
+  const { state, observed, sync, features } = capability;
+  // While play or pause awaits confirmation, the command list still
+  // describes the reported activity. Let the opposite press through.
+  const reversesPending =
+    sync === "pending" &&
+    state?.activity !== observed?.activity &&
+    ((playback === "play" && state?.activity === "paused") ||
+      (playback === "pause" && state?.activity === "playing"));
   return (
-    capability.features.playback.includes(playback) &&
-    (capability.state?.takes?.includes(playback) ?? true)
+    features.playback.includes(playback) &&
+    (reversesPending || (state?.takes?.includes(playback) ?? true))
   );
 }
 

@@ -380,6 +380,40 @@ describe("Playing", () => {
     expect(button("Pause Living Room TV")!.disabled).toBe(true);
     expect(button("Next")!.disabled).toBe(false);
     expect(seekBar()).toBeNull();
+
+    await render(
+      MediaPlaying,
+      mediaPlayer("tv", "Living Room TV", "office", {
+        on: true,
+        activity: "playing",
+        media: show,
+        takes: ["next", "previous", "seek"],
+      }),
+    );
+    const slider = seekBar()!;
+    expect(slider).not.toBeNull();
+    await act(async () => changeRange(slider, "1033"));
+    expect(sent).toEqual([{ position: 1033 }]);
+  });
+
+  it("disables Play and its Space shortcut when the paused app refuses Play", async () => {
+    await render(
+      MediaPlaying,
+      mediaPlayer("tv", "Living Room TV", "office", {
+        on: true,
+        activity: "paused",
+        media: show,
+        takes: ["pause"],
+      }),
+    );
+
+    expect(button("Play Living Room TV")!.disabled).toBe(true);
+    await act(async () => {
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { key: " ", bubbles: true }),
+      );
+    });
+    expect(sent).toEqual([]);
   });
 
   it("shows a speaker's play alone, since it takes no previous or next", async () => {

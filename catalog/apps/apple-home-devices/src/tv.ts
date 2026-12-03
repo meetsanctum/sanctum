@@ -487,12 +487,12 @@ export function createTv(options: TvOptions) {
     const activity = activityOf(playing.state, item, before);
     const app = activity === "idle" ? null : appOf(playing);
     const media = activity === "idle" ? null : mediaOf(playing, now());
+    const takes = activity === "idle" ? null : takesOf(open);
     if (media) {
       const picture = await pictureFor(open, playing, item);
       if (picture === "wait") return null;
       if (picture) media.artwork = picture;
     }
-    const takes = activity === "idle" ? null : takesOf(open);
     const state: MediaState = {
       ...on,
       activity,
