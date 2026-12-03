@@ -23,6 +23,7 @@ import {
   type Caller,
   type Gate,
 } from "../app-host/gate.js";
+import type { Blobs } from "../blobs/blobs.js";
 import type { CoreDatabase } from "../database.js";
 import type { PlacesModule } from "../places/places.js";
 import { createDeviceLog } from "./activity.js";
@@ -120,6 +121,8 @@ export function createDevices(
     onChange?: (change: DeviceChange) => void;
     // Called after a device's report has committed: it answered.
     onReport?: (id: string) => void;
+    // The pictures' catalog by their source's address (blobs.ts).
+    artwork?: Pick<Blobs, "learn" | "fill" | "waitingFor">;
     // Called before a command goes to a capability's driver, so a remote's
     // hold that has the light moving ends first (holds.ts); it answers
     // nothing while there is nothing to wait for.
@@ -271,6 +274,7 @@ export function createDevices(
     changing,
     rename,
     onReport: options.onReport,
+    artwork: options.artwork,
     now,
   });
   const present = createPresence(db, {

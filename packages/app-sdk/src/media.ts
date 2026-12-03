@@ -16,6 +16,20 @@ const percent = z.number().int().min(0).max(100);
 // Words a player shows, such as a title or an app's name.
 const words = z.string().trim().min(1).max(256);
 const seconds = z.number().min(0).max(1_000_000);
+// The address a source gives a picture of what plays, such as a music
+// service's cover: an https URL, compared as it is written.
+const artworkKey = z
+  .string()
+  .max(512)
+  .regex(/^\S+$/, "no spaces")
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && url.hostname !== "";
+    } catch {
+      return false;
+    }
+  }, "an https URL");
 
 /** What a media player's playback can do, each as its own word. */
 export const mediaPlaybacks = [
@@ -65,6 +79,10 @@ const mediaMetadata = {
     .string()
     .regex(blobHashPattern, "a picture's SHA-256 in hex")
     .optional(),
+  // The picture's address at its source, where the player knows it. Players
+  // that name the same address share one picture: where one hands the core
+  // its picture, the core fills it in for the others (blobs.ts in the core).
+  artworkKey: artworkKey.optional(),
 };
 
 const mediaInfo = z.union([
