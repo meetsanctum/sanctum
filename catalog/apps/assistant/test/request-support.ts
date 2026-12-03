@@ -1,6 +1,5 @@
 import { homeClock } from "@meetsanctum/app-sdk/clock";
 import {
-  modelsUsePermission,
   type AiToolAnswer,
   type AiToolRefusal,
   type AssistantRequestCall,
@@ -117,9 +116,8 @@ export const chosenModel: ModelSourceShown = {
 
 /** The home's model: each answer, in order, and what it was asked. */
 export type FakeModel = {
-  allowed?: boolean;
   source?: ModelSourceShown | null | Error;
-  answers?: (ModelAnswerPiece[] | ModelAnswer | Error)[];
+  answers?: (ModelAnswerPiece[] | Error)[];
   /** Filled with each question, as it was asked. */
   asked?: ModelQuestion[];
 };
@@ -148,7 +146,6 @@ export async function ask(
     room?: { id: string; name: string } | null;
     tools?: Tools;
     aborted?: boolean;
-    signal?: AbortSignal;
     /** No model unless said. */
     model?: FakeModel;
     earlier?: EarlierExchange[];
@@ -172,10 +169,6 @@ export async function ask(
         timeZone: "Europe/Zurich",
         now: () => new Date("2026-12-03T13:05:00Z"),
       }),
-    permissions: {
-      list: async () =>
-        options.model?.allowed === false ? [] : [modelsUsePermission],
-    },
     models: {
       source: async () => {
         const source = options.model?.source;
@@ -194,28 +187,11 @@ export async function ask(
         });
         const next = answers.shift();
         if (!next) throw new Error("The model was asked more than expected");
-        return Array.isArray(next) || next instanceof Error
-          ? modelAnswer(next)
-          : next;
+        return modelAnswer(next);
       },
     },
     ai: {
-      list: async () =>
-        options.aiTools ?? [
-          {
-            name: "lights",
-            description: "Change lights.",
-            input: { type: "object" },
-          },
-          ...["home_overview", "entities", "history", "activity"].map(
-            (name) => ({
-              name,
-              description: "Read data.",
-              input: { type: "object" },
-              readOnly: true,
-            }),
-          ),
-        ],
+      list: async () => options.aiTools ?? [],
       call: async (name: string, input: Record<string, unknown> = {}) => {
         calls.push({ name, input });
         return tools[name]!(input);
@@ -239,7 +215,7 @@ export async function ask(
               : options.room,
         }
       : { from: { kind: "client", name: "Kitchen Tablet" }, room: null }),
-    signal: options.signal ?? controller.signal,
+    signal: controller.signal,
     reply: async (reply: RequestReply) => void replies.push(reply),
   } as AssistantRequestCall;
   await app.requests!(ctx, request);

@@ -1,7 +1,3 @@
-import {
-  requestProposalsFrom,
-  type EarlierExchange,
-} from "@meetsanctum/app-sdk";
 import type {
   ActionDefinition,
   AppContext,
@@ -110,23 +106,13 @@ export function apartApp(
             // An older runner's schema takes no more than it knows: the
             // client's name, by which a speaker is named too, and no earlier
             // exchanges before 22.
-            const { text, language, from } = request;
-            const earlier =
-              manifest.protocol >= requestProposalsFrom
-                ? request.earlier
-                : request.earlier.map(
-                    ({
-                      modelUsed: _model,
-                      lightProposal: _proposal,
-                      ...exchange
-                    }): EarlierExchange => exchange,
-                  );
+            const { text, language, from, earlier } = request;
             const asked = { text, language, clientName: from.name };
             const body: OutboundCallBody =
               manifest.protocol >= roomFrom
                 ? {
                     kind: "request",
-                    request: { ...request, earlier },
+                    request,
                   }
                 : {
                     kind: "request",

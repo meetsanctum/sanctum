@@ -3,7 +3,7 @@
   "name": "Assistant",
   "version": "0.9.0",
   "core": "^2.0.0",
-  "protocol": 34,
+  "protocol": 33,
   "summary": "Controls lights by voice or typed request.",
   "runtime": {
     "memory": 128,
@@ -130,10 +130,10 @@
     },
     {
       "id": "models.use",
-      "reason": "External models get requests, recent chats, room and device names, tool results.",
-      "needed": false,
+      "reason": "To answer what simple commands don't cover.",
+      "needed": true,
       "asked": null,
-      "startsOn": true
+      "startsOn": false
     },
     {
       "id": "devices.read:audio",

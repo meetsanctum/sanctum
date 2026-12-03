@@ -1,6 +1,5 @@
 import type {
   AiToolRefusal,
-  AiToolAnswer,
   Availability,
   RequestContext,
 } from "@meetsanctum/app-sdk";
@@ -31,18 +30,6 @@ export type Overview = {
 // A tool's answer, read: its JSON, or why it refused.
 export type ToolFailure = { ok: false; refusal: AiToolRefusal };
 export type ToolResult = { ok: true; value: unknown } | ToolFailure;
-
-export type LightAnswer = { name: string; result: string; why?: string };
-
-/** Even a refused batch can report commands it already sent. */
-export function lightResults(answer: AiToolAnswer): LightAnswer[] {
-  try {
-    const value = JSON.parse(answer.text) as { lights?: LightAnswer[] } | null;
-    return Array.isArray(value?.lights) ? value.lights : [];
-  } catch {
-    return [];
-  }
-}
 
 export async function callTool(
   ctx: RequestContext,

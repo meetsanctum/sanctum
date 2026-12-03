@@ -53,7 +53,6 @@ export type Replies = {
     reserved?: number,
   ): string;
   nothingChanged: string;
-  someLightsChanged: string;
   putBack: string;
   somePutBack: string;
   nothingPutBack: string;
@@ -83,7 +82,6 @@ export type Replies = {
   done: string;
   /** The model gave no answer. */
   modelDown: string;
-  modelOff: string;
   /** The model ran past the turn's limits. */
   tooLong: string;
   notInARoom: string;
@@ -317,7 +315,6 @@ const en: Replies = {
       reserved,
     ),
   nothingChanged: "Nothing changed.",
-  someLightsChanged: "Some lights changed.",
   putBack: "I've set the lights back to how they were.",
   somePutBack: "Some lights were put back.",
   nothingPutBack: "Nothing was put back.",
@@ -350,8 +347,6 @@ const en: Replies = {
   needsModelTyped: `That needs an AI model. ${enChooseModel}`,
   done: "Done.",
   modelDown: "The AI model isn't answering. Simple commands still work.",
-  modelOff:
-    "AI model access is off for the Assistant. Simple commands still work.",
   tooLong: "That took too long, so I stopped.",
   notInARoom: "I'm not in a room yet. Choose my room in Settings, Devices.",
   whichRoom: "Which room's lights? Say the room too.",
@@ -408,7 +403,7 @@ const deBe = { one: "ist", many: "sind" };
 
 const deNotAllowed = "Das darf ich nicht.";
 const deChooseModel =
-  "Du kannst eins in den Einstellungen unter AI Models wählen.";
+  "Du kannst eins in den Einstellungen unter KI-Modelle wählen.";
 const deCannotPutBack = "Da kann ich nichts zurückstellen.";
 const deTryInAMinute = "Versuch es in einer Minute noch einmal.";
 const deTooMany = (what: string) => `Gerade gab es zu viele ${what}.`;
@@ -547,7 +542,6 @@ const de: Replies = {
       reserved,
     ),
   nothingChanged: "Es hat sich nichts geändert.",
-  someLightsChanged: "Einige Lichter wurden geändert.",
   putBack: "Ich habe das Licht wieder so eingestellt wie vorher.",
   somePutBack: "Einige Lichter wurden zurückgestellt.",
   nothingPutBack: "Nichts wurde zurückgestellt.",
@@ -583,8 +577,6 @@ const de: Replies = {
   done: "Erledigt.",
   modelDown:
     "Das KI-Modell antwortet nicht. Einfache Befehle funktionieren weiterhin.",
-  modelOff:
-    "Der Zugriff des Assistant auf das KI-Modell ist ausgeschaltet. Einfache Befehle funktionieren weiterhin.",
   tooLong: "Das hat zu lange gedauert, darum habe ich aufgehört.",
   notInARoom:
     "Ich bin noch in keinem Raum. Wähle meinen Raum unter Settings, Devices.",

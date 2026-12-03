@@ -41,8 +41,6 @@ export type Exchange = {
   tools: KeptTool[];
   reply: string | null;
   cutOff: boolean;
-  modelUsed?: boolean;
-  lightProposal?: EarlierExchange["lightProposal"];
   toolBytes: number;
   baseBytes: number;
 };
@@ -73,10 +71,6 @@ function shown(exchange: Exchange): EarlierExchange {
     tools: exchange.tools.map(toolShown),
     reply: exchange.reply,
     cutOff: exchange.cutOff,
-    ...(exchange.modelUsed ? { modelUsed: true } : {}),
-    ...(exchange.lightProposal
-      ? { lightProposal: exchange.lightProposal }
-      : {}),
   };
 }
 
@@ -192,14 +186,9 @@ export function createRequestWindows(options: { now?: () => Date } = {}) {
     },
 
     /** Keeps the reply, making room by dropping tool entries if needed. */
-    reply(
-      exchange: Exchange,
-      text: string,
-      lightProposal?: EarlierExchange["lightProposal"],
-    ) {
+    reply(exchange: Exchange, text: string) {
       exchange.reply = text;
-      exchange.lightProposal = lightProposal;
-      exchange.baseBytes = sizeOf(shown({ ...exchange, tools: [] })) + 2;
+      exchange.baseBytes += sizeOf(text) - sizeOf(null);
       while (exchange.baseBytes + exchange.toolBytes > windowLimits.bytes) {
         const tool = exchange.tools.pop();
         if (!tool) break;

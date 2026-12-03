@@ -1,6 +1,5 @@
 import {
   aiAssistantPermission,
-  modelsUsePermission,
   picked,
   registerPermission,
   type AppGoBack,
@@ -323,11 +322,7 @@ export function createAppHost(options: {
     installed,
     ...runChoices,
     onPermission(entry, permission, granted) {
-      if (
-        !granted &&
-        (permission === aiAssistantPermission ||
-          permission === modelsUsePermission)
-      ) {
+      if (!granted && permission === aiAssistantPermission) {
         requests.stopped(entry);
       }
       // A driver that may no longer register devices hands over no runs.
@@ -671,7 +666,7 @@ export function createAppHost(options: {
     hasRequestRoom: requests.hasRoom,
     forgetRequests: requests.forget,
     stopRequests: requests.close,
-    invalidateRequests: requests.invalidate,
+    clearRequestWindows: requests.clearWindows,
 
     /** One of an installed app's actions. */
     action(appId: string, actionId: string) {

@@ -1,6 +1,5 @@
 import {
   ActionError,
-  modelMessageLimits,
   turnLimits,
   type Actor,
   type ModelAnswerPiece,
@@ -12,7 +11,7 @@ import { z } from "zod";
 
 import type { ActivityAuthor, NewActivityEntry } from "../activity/activity.js";
 import type { Watched } from "../app-host/net.js";
-import { ask, ModelError } from "./client.js";
+import { ask, maxToolCalls, ModelError } from "./client.js";
 import type { KeptAnswers } from "./conversation.js";
 import type { Models, SourceInUse } from "./models.js";
 
@@ -42,7 +41,7 @@ export const modelToolLimits = {
 };
 
 const toolName = z.string().regex(modelToolLimits.name);
-const content = z.string().max(modelMessageLimits.content);
+const content = z.string().max(200_000);
 
 const question = z.object({
   messages: z
@@ -60,7 +59,7 @@ const question = z.object({
                 input: z.unknown(),
               }),
             )
-            .max(modelMessageLimits.toolCalls)
+            .max(maxToolCalls)
             .optional(),
         }),
         z.object({
@@ -71,7 +70,7 @@ const question = z.object({
       ]),
     )
     .min(1)
-    .max(modelMessageLimits.count),
+    .max(256),
   tools: z
     .array(
       z.object({

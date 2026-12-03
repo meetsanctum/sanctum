@@ -131,9 +131,6 @@ export function createAssistantCalls(options: {
             modelToolLimits.description,
           ),
           input: tool.inputSchema as Record<string, unknown>,
-          ...(tool.annotations?.readOnlyHint === true
-            ? { readOnly: true }
-            : {}),
         }));
     },
 

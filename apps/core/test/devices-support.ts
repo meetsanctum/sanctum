@@ -4,7 +4,6 @@ import type { WebSocket } from "ws";
 
 import type { AgentCommandLimits } from "../src/agents/limits.js";
 import type { Origin } from "../src/app-host/loader.js";
-import type { ModelFetchers } from "../src/models/endpoints.js";
 import type { AppPackage } from "./runner-apps.js";
 import { loadAppPackage } from "./runner-apps.js";
 import { radio } from "./fixtures/apps/lamps/index.js";
@@ -36,7 +35,6 @@ export async function lampsCore(
     agentCommandLimits?: AgentCommandLimits;
     apps?: readonly AppPackage[];
     screenLanguage?: boolean;
-    modelFetchers?: ModelFetchers;
   } = {},
 ) {
   radio.reset();
@@ -63,7 +61,6 @@ export async function lampsCore(
     holdSettleMs: options.holdSettleMs,
     agentCommandLimits: options.agentCommandLimits,
     screenLanguage: options.screenLanguage,
-    modelFetchers: options.modelFetchers,
   });
   radio.clock = core.now;
   const maya = await claimed(core);
