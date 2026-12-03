@@ -57,6 +57,28 @@ describe("Add devices, adding what drivers found", () => {
     expect(page().textContent).not.toContain("Don't see yours?");
   });
 
+  it("keeps a question's field readable beside Add, which wraps under it where both don't fit", async () => {
+    await show();
+    await way("Devices found");
+
+    const input = page().querySelector<HTMLInputElement>(
+      "input[type=password]",
+    )!;
+    const field = input.parentElement!;
+    const add = named("Add Living room plug")!;
+    // Beside each other in the card's row, the field outgrows Add, and
+    // keeps 8 rem or the card's width; Add on a row alone takes the card's
+    // width and no more.
+    expect(field.parentElement).toBe(add.parentElement);
+    expect(field.style.minWidth).toBe("min(100%, 8rem)");
+    expect([...field.classList]).toEqual(
+      expect.arrayContaining(["grow-1000", "basis-0"]),
+    );
+    expect([...add.classList]).toEqual(
+      expect.arrayContaining(["min-w-0", "shrink", "grow"]),
+    );
+  });
+
   it("shows one its app can't add with Not supported, and doesn't count it", async () => {
     core.adding = {
       ...core.adding,

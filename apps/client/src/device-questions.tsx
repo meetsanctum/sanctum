@@ -71,18 +71,23 @@ export function QuestionField(props: {
       <div className="flex flex-wrap items-end gap-2">
         <div
           className={cn(
+            // Grows far faster than what is beside it, so that takes only
+            // its own width while they share a row.
             props.narrow
-              ? "flex min-w-0 flex-1 flex-col gap-2"
+              ? "flex min-w-0 grow-1000 basis-0 flex-col gap-2"
               : "flex min-w-0 flex-[1_1_220px] flex-col gap-2",
             !!codeLength &&
               "[--code-gap:--spacing(2)] max-sm:[--code-gap:--spacing(1)]",
           )}
           // Keep one readable row if it fits beside Add. Otherwise Add
           // wraps, and the digits use as many rows as the card needs.
+          // A text field keeps room for a few characters the same way.
           style={
-            codeLength && props.narrow && props.beside
+            props.narrow && props.beside
               ? {
-                  minWidth: `min(100%, calc(${codeLength * 5} * var(--spacing) + ${codeLength - 1} * var(--code-gap)))`,
+                  minWidth: codeLength
+                    ? `min(100%, calc(${codeLength * 5} * var(--spacing) + ${codeLength - 1} * var(--code-gap)))`
+                    : "min(100%, 8rem)",
                 }
               : undefined
           }

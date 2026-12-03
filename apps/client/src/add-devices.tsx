@@ -15,7 +15,6 @@ import {
   type LiveFeed,
 } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
-import { ChevronLeft } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -37,7 +36,6 @@ import { canAdd } from "./found-devices";
 import type { InstalledAppsStatus } from "./installed-apps";
 import { Overlay } from "./overlay";
 import { useOverlayHost } from "./overlay-host";
-import { shellWords } from "./shell-words";
 import type { ServiceNotSetUp } from "./system-status";
 
 // Adding devices, for everyone, whatever the radio: an overlay of frosted
@@ -107,7 +105,6 @@ export function AddDevices(props: {
 }) {
   const host = useOverlayHost();
   const { language, words } = useWords(addDevicesWords);
-  const shell = useWords(shellWords).words;
   const [page, setPage] = useState<Page>({ kind: "choose" });
   const scrollArea = useRef<HTMLDivElement>(null);
   const [pairing, setPairing] = useState<PairingInfo>();
@@ -617,19 +614,14 @@ export function AddDevices(props: {
           </p>
         )
       }
-      leading={
-        page.kind !== "choose" && (
-          <Button
-            ref={backButton}
-            variant="outline"
-            lang={language}
-            aria-label={shell.backTo(words.addDevices)}
-            onClick={() => void back()}
-          >
-            <ChevronLeft data-icon="inline-start" aria-hidden="true" />
-            {words.addDevices}
-          </Button>
-        )
+      back={
+        page.kind !== "choose"
+          ? {
+              to: words.addDevices,
+              onBack: () => void back(),
+              ref: backButton,
+            }
+          : undefined
       }
     >
       {/* The page scrolls between the header and the footer, fading out
