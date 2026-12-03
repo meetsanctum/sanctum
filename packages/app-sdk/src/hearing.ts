@@ -55,8 +55,9 @@ export type Hearing = {
    */
   leftOut?: SentenceBlank[];
   /**
-   * Present when smart speakers are ready and open speech recognition is
-   * available to hear words outside the Assistant's known sentences.
+   * Present when smart speakers are ready and Sanctum runs open speech
+   * recognition for them, to hear words outside the Assistant's known
+   * sentences; it may still be starting.
    */
   openSpeech?: true;
 } & (
