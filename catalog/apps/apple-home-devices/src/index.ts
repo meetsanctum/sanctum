@@ -143,9 +143,9 @@ export function createAppleHomeDevicesApp(options: DriverOptions = {}) {
         unreachable:
           "Sanctum can't reach the TV. Check that it's plugged in and on the same network, then add it again.",
         speakerUnreachable:
-          "Couldn't reach the HomePod. Check that it's plugged in and on the same network, then add it again.",
+          "Sanctum can't reach the HomePod. Check that it's plugged in and on the same network, then add it again.",
         speakerAccess:
-          "The HomePod refused the connection. In the Home app, open Home Settings, then Speakers & TV, and allow access to anyone on the same network.",
+          "The HomePod didn't let Sanctum connect. In the Home app, open Home Settings, then Speakers & TV, and allow access to anyone on the same network.",
       },
       problems: {
         pairingLost: {

@@ -113,9 +113,11 @@ export type SpeakerOptions = {
 };
 
 export function createSpeaker(options: SpeakerOptions) {
-  const { ctx, key, name, model, boxes } = options;
+  const { ctx, key, boxes } = options;
   const timings = { ...defaultSpeakerTimings, ...options.timings };
   const now = options.now ?? Date.now;
+
+  const speaker = { name: options.name, model: options.model };
 
   let stopped = false;
   // Whether its registration is this app's, else it registers again.
@@ -256,7 +258,7 @@ export function createSpeaker(options: SpeakerOptions) {
 
   const pictures = createPictures({
     ctx,
-    name: () => name,
+    name: () => speaker.name,
     waitMs: timings.pictureWaitMs,
     now,
     current: () => player.player,
@@ -361,11 +363,17 @@ export function createSpeaker(options: SpeakerOptions) {
 
   async function register() {
     try {
-      await ctx.devices.register(speakerRegistrationOf({ key, name, model }));
+      await ctx.devices.register(
+        speakerRegistrationOf({
+          key,
+          name: speaker.name,
+          model: speaker.model,
+        }),
+      );
       reported = null;
     } catch (error) {
       ctx.log(
-        `Couldn't update ${logText(name)}: ` +
+        `Couldn't update ${logText(speaker.name)}: ` +
           logText(error instanceof Error ? error.message : String(error)),
       );
     }
@@ -389,7 +397,7 @@ export function createSpeaker(options: SpeakerOptions) {
       pictures.named(state.media?.artwork ?? null);
     } catch (error) {
       ctx.log(
-        `Couldn't pass on ${logText(name)}: ` +
+        `Couldn't pass on ${logText(speaker.name)}: ` +
           logText(error instanceof Error ? error.message : String(error)),
       );
     }
@@ -443,19 +451,25 @@ export function createSpeaker(options: SpeakerOptions) {
     }
     const open = player.player;
     if (!open) {
-      throw new ActionError("conflict", `${name} isn't connected`);
+      throw new ActionError("conflict", `${speaker.name} isn't connected`);
     }
     return open;
   }
 
   async function playback(...request: PlayerRequest) {
     const open = await connected();
-    checkPlayback(open, request[0], name);
+    checkPlayback(open, request[0], speaker.name);
     await open.send(...request);
   }
 
   return {
     kind: "speaker" as const,
+    get name() {
+      return speaker.name;
+    },
+    get model() {
+      return speaker.model;
+    },
 
     start(at: PlayerEndpoint | null, opened?: Player) {
       startedAt = now();
@@ -467,6 +481,12 @@ export function createSpeaker(options: SpeakerOptions) {
     /** Registers it again on start where its playback is out of date. */
     outdated() {
       upToDate = false;
+    },
+
+    seen(at: PlayerEndpoint | null, name?: string, model?: string) {
+      if (name) speaker.name = name;
+      if (model) speaker.model = model;
+      player.seen(at);
     },
 
     async command(command: MediaCommand) {
@@ -491,7 +511,7 @@ export function createSpeaker(options: SpeakerOptions) {
           schedule();
           return;
         }
-        checkPlayback(open, playing ? "play" : "pause", name);
+        checkPlayback(open, playing ? "play" : "pause", speaker.name);
         await open.send(playing ? "play" : "pause");
         return;
       }

@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { secretOf } from "../src/driver.js";
 import { FakeBox } from "./fake-boxes.js";
 import { home, homeWith, stateOf, timings } from "./homes.js";
 
@@ -68,10 +67,8 @@ describe("a HomePod", () => {
       volume: 40,
     });
     expect(core.availability.get(box.key)).toBe("online");
-    expect(JSON.parse(core.secrets.get(secretOf(box.key))!)).toEqual({
-      address: box.address,
-      airplayPort: box.airplayPort,
-    });
+    // Nothing of it is kept: it pairs afresh each time.
+    expect(core.secrets.size).toBe(0);
   });
 
   it("is refused where the Home app doesn't let Sanctum connect, and where it can't be reached", async () => {
@@ -91,7 +88,7 @@ describe("a HomePod", () => {
     expect(core.registered.size).toBe(0);
   });
 
-  it("closes the setup session and removes its endpoint when registration fails", async () => {
+  it("closes the setup session when registration fails", async () => {
     const box = kitchen();
     const { core } = await homeWith([box], (ctx) => {
       ctx.devices.register = async () => {
@@ -103,7 +100,6 @@ describe("a HomePod", () => {
     );
     expect(box.playersOpened).toBe(1);
     expect(box.players).toHaveLength(0);
-    expect(core.secrets.has(secretOf(box.key))).toBe(false);
   });
 
   it("plays, pauses, skips and sets its volume", async () => {
@@ -392,35 +388,33 @@ describe("a HomePod", () => {
     await expect(core.startRepair(box.key)).rejects.toThrow();
   });
 
-  it("ignores a new announcement address and reconnects to the confirmed endpoint after restart", async () => {
+  it("connects again after a restart, once it's seen", async () => {
     const { core, box } = await addedSpeaker();
-    const [sighting] = box.sightings();
-    const moved = {
-      ...sighting!,
-      addresses: ["192.168.1.61"],
-      port: box.airplayPort + 1,
-    };
-    await core.discovered({ found: [moved], lost: [] });
-    expect(box.playerEndpoints).toMatchObject([
-      { address: box.address, airplayPort: box.airplayPort },
-    ]);
     await core.stop();
     await core.start();
-    await core.discovered({ found: [moved], lost: [] });
+    await core.discovered({ found: box.sightings(), lost: [] });
     await core.until(() => box.players.length === 1, "player open again");
     await core.until(() => stateOf(core, box)?.volume === 40, "reported");
-    expect(box.playerEndpoints).toMatchObject([
-      { address: box.address, airplayPort: box.airplayPort },
-      { address: box.address, airplayPort: box.airplayPort },
-    ]);
   });
 
-  it("clears stale playback after starting with no confirmed address", async () => {
+  it("follows it to a new address the network announces", async () => {
+    const { core, box } = await addedSpeaker();
+    const [sighting] = box.sightings();
+    await core.discovered({
+      found: [{ ...sighting!, addresses: ["192.168.1.61"] }],
+      lost: [],
+    });
+    await core.until(
+      () => box.playerEndpoints.at(-1)?.address === "192.168.1.61",
+      "player at the new address",
+    );
+  });
+
+  it("clears stale playback after a restart until it's seen", async () => {
     const { core, box } = await addedSpeaker();
     box.play({ title: "Before restart" });
     await core.until(() => stateOf(core, box)?.activity === "playing", "plays");
     await core.stop();
-    core.secrets.delete(secretOf(box.key));
     await core.start();
     await core.until(
       () => core.availability.get(box.key) === "offline",

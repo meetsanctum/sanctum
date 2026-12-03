@@ -26,10 +26,6 @@ If adding says the HomePod didn't let Sanctum connect, open the Home app,
 then **Home Settings**, then **Speakers & TV**, and allow access to anyone
 on the same network.
 
-Sanctum reconnects to the network address it used when you added the
-HomePod. If that address changes, remove the HomePod from Sanctum and add
-it again to confirm the new address.
-
 ## What Sanctum shows
 
 While the HomePod plays something, Sanctum shows what it is, the app it
