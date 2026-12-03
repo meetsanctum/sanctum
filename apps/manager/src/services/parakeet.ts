@@ -26,12 +26,80 @@ export const parakeetMemoryMb = 1_400;
 /** Every core but one. */
 const parakeetCpus = (hostCpus: number) => Math.max(1, hostCpus - 1);
 
-// The server logs each transcript at INFO: its words stay out of the
-// container's log, which Docker keeps on the host.
-const startWyoming = `
-import logging
-import runpy
+// Where the model's archive comes from, and its SHA-256, which the start
+// script checks before it unpacks anything: the archive is then exactly the
+// one this image was tested with, whatever the download served.
+export const parakeetArchive = {
+  url: `https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${parakeetModel}.tar.bz2`,
+  sha256: "1495e91b59d7fc53ddca91f3431758ec99f8fa253fdb0e1e851be0f72b14b0f9",
+};
 
+/** How long a start waits after an archive that isn't the pinned one, so a
+ * bad download isn't fetched again at every restart. */
+const mismatchWaitS = 3_600;
+
+// Fetches the model into the data volume when it isn't there yet, the way
+// the server would but checked against the pinned hash, then starts the
+// server, which finds the model in place. The download goes to a hidden file
+// beside the model and unpacks into a hidden folder that is renamed into
+// place, so an interrupted start leaves nothing the next one mistakes for the
+// model. The server logs each transcript at INFO: its words stay out of the
+// container's log, which Docker keeps on the host.
+export const parakeetStartScript = `
+import hashlib
+import logging
+import os
+import runpy
+import shutil
+import sys
+import tarfile
+import tempfile
+import time
+import urllib.request
+
+def option(name):
+    return sys.argv[sys.argv.index(name) + 1]
+
+def ensure_model():
+    data = option("--data-dir")
+    model = option("--model")
+    if os.path.isdir(os.path.join(data, model)):
+        return
+    for name in os.listdir(data):
+        if name.startswith(".sanctum-"):
+            path = os.path.join(data, name)
+            if os.path.isdir(path):
+                shutil.rmtree(path)
+            else:
+                os.remove(path)
+    url = os.environ["SANCTUM_MODEL_URL"]
+    expected = os.environ["SANCTUM_MODEL_SHA256"]
+    print(f"Downloading {url}", file=sys.stderr, flush=True)
+    digest = hashlib.sha256()
+    with tempfile.TemporaryFile(dir=data, prefix=".sanctum-") as archive:
+        with urllib.request.urlopen(url, timeout=60) as response:
+            while block := response.read(1 << 20):
+                digest.update(block)
+                archive.write(block)
+        found = digest.hexdigest()
+        if found != expected:
+            print(
+                f"The model archive isn't the pinned one: expected SHA-256 {expected}, found {found}",
+                file=sys.stderr,
+                flush=True,
+            )
+            time.sleep(int(os.environ["SANCTUM_MODEL_MISMATCH_WAIT_S"]))
+            sys.exit(1)
+        archive.seek(0)
+        staging = tempfile.mkdtemp(dir=data, prefix=".sanctum-")
+        try:
+            with tarfile.open(fileobj=archive, mode="r:bz2") as tar:
+                tar.extractall(staging)
+            os.rename(os.path.join(staging, model), os.path.join(data, model))
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
+
+ensure_model()
 logging.getLogger("wyoming_faster_whisper.dispatch_handler").setLevel(logging.WARNING)
 runpy.run_module("wyoming_faster_whisper", run_name="__main__", alter_sys=True)
 `;
@@ -40,8 +108,13 @@ export function parakeetSpec(host: { cpus: number }): ServiceSpec {
   const cpus = parakeetCpus(host.cpus);
   return {
     image: parakeetImage,
-    entrypoint: [python, "-c", startWyoming],
-    env: ["TMPDIR=/tmp"],
+    entrypoint: [python, "-c", parakeetStartScript],
+    env: [
+      "TMPDIR=/tmp",
+      `SANCTUM_MODEL_URL=${parakeetArchive.url}`,
+      `SANCTUM_MODEL_SHA256=${parakeetArchive.sha256}`,
+      `SANCTUM_MODEL_MISMATCH_WAIT_S=${mismatchWaitS}`,
+    ],
     cmd: [
       "--uri",
       `tcp://0.0.0.0:${port}`,
