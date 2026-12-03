@@ -488,9 +488,9 @@ export function useDevices(live: LiveFeed) {
     [command],
   );
 
-  // A room's or floor's presses go to the core in turn: it skips lights already
-  // where a press asks, so each waits for the one before it in the same
-  // place to be answered before it goes out.
+  // A room's or a floor's presses go to the core in turn: the core skips
+  // lights already where a press asks, so each waits for the one before it
+  // in the same place to be answered before it goes out.
   const switchingPlaces = useRef(new Map<string, Promise<LightsResult>>());
   const inTurn = useCallback(
     async (place: LightsPlace, request: () => Promise<LightsResult>) => {
@@ -511,8 +511,7 @@ export function useDevices(live: LiveFeed) {
   );
 
   // A place's lights, on or off, through the core, as a workflow's lights
-  // step does. The live connection brings each
-  // light's new state. The core names the lights it could not switch; when
+  // step does. The live connection brings each light's new state. The core names the lights it could not switch; when
   // the whole call fails, each of `lights` it would have switched failed.
   const switchLights = useCallback(
     async (
@@ -582,7 +581,7 @@ export function useDevices(live: LiveFeed) {
   // knows. A colour or a white reaches lights that can show it, even those
   // that are off. A white also turns on fixed-white lights. Appearance
   // requests wait for the core's live state. A brightness of 0 switches
-  // them off. A room's or floor's requests go in turn. The core
+  // them off. A room's or a floor's requests go in turn. The core
   // names the lights it could not set. When the whole call fails, each
   // that it would have set failed.
   const setLights = useCallback(
