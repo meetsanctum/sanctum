@@ -38,6 +38,7 @@ import type { DeviceChange, Devices } from "./devices/devices.js";
 import { viewOf } from "./devices/views.js";
 import { pairingRules } from "./devices/pairing.js";
 import type { Press } from "./devices/presses.js";
+import { entityIn, type IsCard } from "./entities/cards.js";
 import type { EntityChange } from "./entities/entities.js";
 import { pinRules } from "./pins/pins.js";
 
@@ -61,6 +62,9 @@ export function createLiveUpdates(
     languageOf: (principal: Principal) => Language;
     // A device as a client reading another language sees it.
     shownIn: Devices["shownIn"];
+    // Whether an app's entities of a type are its widgets' cards, whose
+    // words each connection reads in its language.
+    isCard: IsCard;
   },
 ) {
   const { languageOf } = options;
@@ -123,17 +127,17 @@ export function createLiveUpdates(
     },
 
     entity({ app, key, before, after }: EntityChange) {
-      connections.publish((principal): LiveEntity | undefined => {
-        return reads(principal) && (before || after)
-          ? {
-              type: "entity",
-              app,
-              key,
-              entity: after,
-              was: before?.type ?? null,
-            }
-          : undefined;
-      });
+      if (!before && !after) return;
+      const message = inLanguages((language): LiveEntity => ({
+        type: "entity",
+        app,
+        key,
+        entity: after && entityIn(after, language, options.isCard),
+        was: before?.type ?? null,
+      }));
+      connections.publish((principal) =>
+        reads(principal) ? message(principal) : undefined,
+      );
     },
 
     // An app's grants changed, and with them whether it runs, as every

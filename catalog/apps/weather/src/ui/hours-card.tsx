@@ -3,13 +3,15 @@ import {
   PageSection,
   useHomeClock,
   usePhone,
+  useWords,
   widgetIconOf,
 } from "@meetsanctum/ui-sdk";
 
 import { condition } from "../conditions";
 import { hourColumns, plotOf } from "../hours";
+import { weatherWords } from "../words";
+import { degrees, hourLabel, weekdayAt } from "./format";
 import { Chance } from "./parts";
-import { degrees, hourLabel, weekdayAt } from "./words";
 
 // The next 24 hours in one card: twelve columns two hours apart, and on a
 // phone eight, three apart. Each has its time, its temperature, its sky and
@@ -27,6 +29,7 @@ export function HoursCard(props: {
 }) {
   const { forecast, unit, now } = props;
   const clock = useHomeClock();
+  const { language, words } = useWords(weatherWords);
   const forecastClock = clock.withTimeZone(forecast.timeZone);
   const isPhone = usePhone();
   const count = isPhone ? 8 : 12;
@@ -41,12 +44,15 @@ export function HoursCard(props: {
   const plot = plotOf(temperatures, plotSize);
   const known = temperatures.filter((each) => each !== null);
   return (
-    <PageSection id="weather-hours" title="Next 24 hours">
+    <PageSection id="weather-hours" title={words.nextHours}>
       <div className="relative mx-2.5 my-1.5 max-sm:mx-1">
         {known.length > 1 && (
           <svg
             role="img"
-            aria-label={`Temperatures over these hours, from ${degrees(Math.min(...known), unit)} to ${degrees(Math.max(...known), unit)}`}
+            aria-label={words.temperaturesOverHours(
+              degrees(language, Math.min(...known), unit),
+              degrees(language, Math.max(...known), unit),
+            )}
             viewBox={`0 0 ${plotSize.column * count} ${plotSize.height}`}
             preserveAspectRatio="none"
             className="absolute inset-x-0 top-5 h-9 w-full"
@@ -76,7 +82,7 @@ export function HoursCard(props: {
           className={`m-0 grid list-none p-0 ${isPhone ? "grid-cols-8" : "grid-cols-12"}`}
         >
           {columns.map((column) => {
-            const { text, icon } = condition(
+            const { sky, icon } = condition(
               column.weatherCode,
               column.isDay ?? true,
             );
@@ -91,17 +97,17 @@ export function HoursCard(props: {
                   className={`text-xs leading-4 whitespace-nowrap ${isMarked ? "font-medium" : "text-muted-foreground"}`}
                 >
                   {column.isNow
-                    ? "Now"
+                    ? words.now
                     : column.startsDay
                       ? weekdayAt(forecastClock, column.time)
                       : hourLabel(forecastClock, column.time)}
                 </span>
                 <span className="mt-[42px] text-[15px] leading-[22px] font-medium">
-                  {degrees(column.temperatureC, unit)}
+                  {degrees(language, column.temperatureC, unit)}
                 </span>
                 <Icon
                   role="img"
-                  aria-label={text}
+                  aria-label={words.conditions[sky]}
                   className="mt-1 size-5"
                   strokeWidth={1.6}
                 />

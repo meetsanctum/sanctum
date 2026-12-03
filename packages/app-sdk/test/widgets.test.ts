@@ -6,7 +6,10 @@ import {
   defineAction,
   defineApp,
   defineWidget,
+  pickManifest,
+  pickWidgetContent,
   toStaticManifest,
+  untranslatedCardWords,
   widgetContent,
   widgetContentProblems,
   type AppDefinition,
@@ -311,6 +314,169 @@ describe("a card", () => {
   });
 });
 
+// A card in English and German, whose button runs an action with an input
+// that only looks like words.
+const german: WidgetContent = {
+  blocks: [
+    {
+      kind: "headline",
+      icon: "cloud-sun",
+      iconLabel: { en: "Partly cloudy", de: "Teilweise bewölkt" },
+      value: { temperature: 8.2 },
+    },
+    {
+      kind: "line",
+      text: { en: "H {high} L {low}", de: "Max. {high} Min. {low}" },
+      values: { high: { temperature: 10 }, low: { en: "cold", de: "kalt" } },
+    },
+    {
+      kind: "facts",
+      items: [
+        {
+          ...fact,
+          icon: "sunrise",
+          label: { en: "Sunrise", de: "Sonnenaufgang" },
+        },
+      ],
+    },
+    {
+      kind: "columns",
+      items: [
+        {
+          ...column,
+          icon: "sun",
+          iconLabel: { en: "Clear", de: "Klar" },
+          detail: { en: "Dry", de: "Trocken" },
+        },
+      ],
+    },
+    {
+      kind: "rows",
+      items: [
+        {
+          text: { en: "Milk", de: "Milch" },
+          value: "2",
+          check: {
+            checked: false,
+            action: "example.tick",
+            input: { item: { en: "milk" } },
+          },
+        },
+      ],
+    },
+    { kind: "note", text: { en: "Nothing new" } },
+    {
+      kind: "action",
+      label: { en: "Add item", de: "Hinzufügen" },
+      page: "main",
+    },
+  ],
+};
+
+describe("a card's words", () => {
+  it("come in each language the app has them in", () => {
+    expect(widgetContent.parse(german)).toEqual(german);
+  });
+
+  it.each<[string, unknown, string]>([
+    [
+      "a line in German without a value it names",
+      blocks({
+        kind: "line",
+        text: { en: "H {high}", de: "Max. {hoch}" },
+        values: { high: { temperature: 10 } },
+      }),
+      "its line in de gives {hoch} no value",
+    ],
+    [
+      "a line in German that leaves a value out",
+      blocks({
+        kind: "line",
+        text: { en: "H {high}", de: "Hoch" },
+        values: { high: { temperature: 10 } },
+      }),
+      "its line in de gives high a value, but does not name it",
+    ],
+    [
+      "a German label too long for a button",
+      blocks({ kind: "action", label: { en: "Add", de: "x".repeat(41) } }),
+      "Too big",
+    ],
+    [
+      "German without English",
+      blocks({ kind: "note", text: { de: "Nichts" } }),
+      "Invalid input",
+    ],
+    [
+      "a language Sanctum doesn't know",
+      blocks({ kind: "note", text: { en: "Nothing", xx: "Rien" } }),
+      "Unrecognized key",
+    ],
+  ])("refuse %s", (_case, content, message) => {
+    const parsed = widgetContent.safeParse(content);
+
+    expect(parsed.success).toBe(false);
+    expect(z.prettifyError(parsed.error!)).toContain(message);
+  });
+
+  it("are trimmed in each language", () => {
+    expect(
+      widgetContent.parse(
+        blocks({ kind: "note", text: { en: " Hi ", de: " Hallo " } }),
+      ),
+    ).toEqual(blocks({ kind: "note", text: { en: "Hi", de: "Hallo" } }));
+  });
+
+  it("reach a client in its language, English where the app has none in it", () => {
+    expect(pickWidgetContent(german, "de")).toEqual({
+      blocks: [
+        {
+          kind: "headline",
+          icon: "cloud-sun",
+          iconLabel: "Teilweise bewölkt",
+          value: { temperature: 8.2 },
+        },
+        {
+          kind: "line",
+          text: "Max. {high} Min. {low}",
+          values: { high: { temperature: 10 }, low: "kalt" },
+        },
+        { kind: "facts", items: [{ ...fact, label: "Sonnenaufgang" }] },
+        {
+          kind: "columns",
+          items: [{ ...column, iconLabel: "Klar", detail: "Trocken" }],
+        },
+        {
+          kind: "rows",
+          items: [
+            {
+              text: "Milch",
+              value: "2",
+              check: {
+                checked: false,
+                action: "example.tick",
+                input: { item: { en: "milk" } },
+              },
+            },
+          ],
+        },
+        { kind: "note", text: "Nothing new" },
+        { kind: "action", label: "Hinzufügen", page: "main" },
+      ],
+    });
+    expect(pickWidgetContent(weather, "de")).toEqual(weather);
+    expect(pickWidgetContent(list, "de")).toEqual(list);
+  });
+
+  it("name each word without German", () => {
+    expect(untranslatedCardWords(german, "de")).toEqual([
+      "blocks[4].items[0].value",
+      "blocks[5].text",
+    ]);
+    expect(untranslatedCardWords(german, "en")).toEqual([]);
+  });
+});
+
 const card = defineWidget({
   id: "lamp.card",
   title: "Lamp",
@@ -353,6 +519,40 @@ describe("a widget", () => {
         },
       },
     ]);
+  });
+
+  it("previews its card in a client's language", () => {
+    const manifest = toStaticManifest(
+      defineApp(
+        lamp({
+          id: "sanctum.example",
+          provides: {
+            widgets: [
+              {
+                ...card,
+                title: { en: "Lamp", de: "Lampe" },
+                preview: blocks({
+                  kind: "note",
+                  text: { en: " Warm white ", de: " Warmweiß " },
+                }) as WidgetContent,
+              },
+            ],
+          },
+        }),
+      ),
+    );
+
+    expect(manifest.provides.widgets[0]?.preview).toEqual(
+      blocks({ kind: "note", text: { en: "Warm white", de: "Warmweiß" } }),
+    );
+    expect(pickManifest(manifest, "de").provides.widgets[0]).toMatchObject({
+      title: "Lampe",
+      preview: blocks({ kind: "note", text: "Warmweiß" }),
+    });
+    expect(pickManifest(manifest, "en").provides.widgets[0]).toMatchObject({
+      title: "Lamp",
+      preview: blocks({ kind: "note", text: "Warm white" }),
+    });
   });
 
   it.each<[string, Record<string, unknown>, string]>([
@@ -407,5 +607,24 @@ describe("a widget", () => {
       state: card.preview,
     });
     expect(unpublish).toHaveBeenCalledWith("desk");
+  });
+
+  it("names its card after its widget in English, which every core takes", async () => {
+    const publish = vi.fn(async () => {});
+    const ctx = createAppContext({
+      appId: "sanctum.example",
+      actor: { kind: "app", id: "sanctum.example" },
+      core: { publish } as unknown as CoreCalls,
+    });
+    const title = { en: "Lamp", de: "Lampe" };
+
+    await ctx.widgets.show({ ...card, title }, "desk", german);
+
+    expect(publish).toHaveBeenCalledWith({
+      type: "lamp.card",
+      key: "desk",
+      name: "Lamp",
+      state: german,
+    });
   });
 });

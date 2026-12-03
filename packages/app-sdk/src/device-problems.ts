@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { DriverAsked } from "./device-asking.js";
 import { deviceKey } from "./devices.js";
+import { mapDriverWords } from "./driver-manifest-words.js";
 import type { StaticManifest } from "./index.js";
 import type { Language } from "./languages.js";
 import {
@@ -462,14 +463,6 @@ export function pickProblem(
   };
 }
 
-const mapValues = <Value, Next>(
-  record: Readonly<Record<string, Value>>,
-  change: (value: Value) => Next,
-): Record<string, Next> =>
-  Object.fromEntries(
-    Object.entries(record).map(([id, value]) => [id, change(value)]),
-  );
-
 /** The driver section a client sees, with its words in one language. */
 export type DriverManifestInfo = Omit<
   NonNullable<StaticManifest["driver"]>,
@@ -489,38 +482,7 @@ export function pickDriverWords(
   driver: NonNullable<StaticManifest["driver"]>,
   language: Language,
 ): DriverManifestInfo {
-  const pick = (words: Localized) => picked(words, language);
-  const { problems, questions, refusals, addHelp, ...rest } = driver;
-  return {
-    ...rest,
-    ...(problems && {
-      problems: mapValues(problems, ({ words, repair }) => {
-        if (!repair) return { words: pick(words) };
-        const { help, ...steps } = repair;
-        return {
-          words: pick(words),
-          repair: { ...steps, ...(help !== undefined && { help: pick(help) }) },
-        };
-      }),
-    }),
-    ...(questions && {
-      questions: mapValues(
-        questions,
-        ({ label, help, placeholder, lasts, refusals, ...kind }) => ({
-          ...kind,
-          label: pick(label),
-          ...(help !== undefined && { help: pick(help) }),
-          ...(placeholder !== undefined && { placeholder: pick(placeholder) }),
-          refusals: pickRefusals(refusals, language),
-          ...(lasts && {
-            lasts: { ...lasts, again: pick(lasts.again) },
-          }),
-        }),
-      ),
-    }),
-    ...(refusals && { refusals: pickRefusals(refusals, language) }),
-    ...(addHelp !== undefined && { addHelp: pick(addHelp) }),
-  };
+  return mapDriverWords(driver, (words) => picked(words, language));
 }
 
 /**

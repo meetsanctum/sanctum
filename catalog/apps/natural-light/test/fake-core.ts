@@ -16,6 +16,7 @@ import {
   type LightFeatures,
   type LightState,
   permissionIds,
+  picked,
 } from "@meetsanctum/app-sdk";
 import { createTestStorage } from "@meetsanctum/app-testkit";
 import { fileURLToPath } from "node:url";
@@ -249,7 +250,7 @@ export function fakeCore(app: AppDefinition, clock: () => Date) {
         }
         state.entities.set(entity.key, {
           type: entity.type,
-          name: entity.name,
+          name: picked(entity.name, "en"),
           state: type.state.parse(entity.state),
         });
       },

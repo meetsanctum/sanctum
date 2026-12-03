@@ -1,10 +1,16 @@
 {
   "id": "sanctum.weather",
-  "name": "Weather",
-  "version": "0.4.1",
-  "core": "^2.0.0",
+  "name": {
+    "en": "Weather",
+    "de": "Wetter"
+  },
+  "version": "0.5.0",
+  "core": "^2.2.0",
   "protocol": 36,
-  "summary": "The forecast and sun times for where your home is.",
+  "summary": {
+    "en": "The forecast and sun times for where your home is.",
+    "de": "Die Vorhersage und die Sonnenzeiten für den Standort deines Zuhauses."
+  },
   "runtime": {
     "memory": 128,
     "data": 256
@@ -14,14 +20,20 @@
   "permissions": [
     {
       "id": "places.location",
-      "reason": "To get the forecast and sun times there.",
+      "reason": {
+        "en": "To get the forecast and sun times there.",
+        "de": "Um dort die Vorhersage und die Sonnenzeiten abzurufen."
+      },
       "needed": true,
       "asked": null,
       "startsOn": false
     },
     {
       "id": "net:api.open-meteo.com",
-      "reason": "Only your home's location and time zone are sent, to get the forecast.",
+      "reason": {
+        "en": "Only your home's location and time zone are sent, to get the forecast.",
+        "de": "Für die Vorhersage werden nur Standort und Zeitzone deines Zuhauses gesendet."
+      },
       "needed": true,
       "asked": null,
       "startsOn": false
@@ -41,7 +53,10 @@
     "entities": [
       {
         "id": "sun",
-        "title": "Sun",
+        "title": {
+          "en": "Sun",
+          "de": "Sonne"
+        },
         "standard": true,
         "state": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -123,7 +138,10 @@
       },
       {
         "id": "weather.forecast",
-        "title": "Forecast",
+        "title": {
+          "en": "Forecast",
+          "de": "Vorhersage"
+        },
         "standard": true,
         "state": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -401,7 +419,10 @@
     "widgets": [
       {
         "id": "weather.card",
-        "title": "Weather",
+        "title": {
+          "en": "Weather",
+          "de": "Wetter"
+        },
         "size": {
           "columns": 4,
           "rows": 4
@@ -417,7 +438,10 @@
             },
             {
               "kind": "line",
-              "text": "Partly cloudy · H {high} L {low} · {rain} rain",
+              "text": {
+                "en": "Partly cloudy · H {high} L {low} · {rain} rain",
+                "de": "Teilweise bewölkt · H {high} T {low} · {rain} Regen"
+              },
               "values": {
                 "high": {
                   "temperature": 21
@@ -435,14 +459,20 @@
               "items": [
                 {
                   "icon": "sunrise",
-                  "label": "Sunrise",
+                  "label": {
+                    "en": "Sunrise",
+                    "de": "Sonnenaufgang"
+                  },
                   "value": {
                     "time": "2026-06-21T03:31:00Z"
                   }
                 },
                 {
                   "icon": "sunset",
-                  "label": "Sunset",
+                  "label": {
+                    "en": "Sunset",
+                    "de": "Sonnenuntergang"
+                  },
                   "value": {
                     "time": "2026-06-21T19:26:00Z"
                   }
@@ -457,7 +487,10 @@
                     "date": "2026-06-22"
                   },
                   "icon": "sun",
-                  "iconLabel": "Clear",
+                  "iconLabel": {
+                    "en": "Clear",
+                    "de": "Klar"
+                  },
                   "value": {
                     "temperature": 24
                   },
@@ -470,7 +503,10 @@
                     "date": "2026-06-23"
                   },
                   "icon": "cloud-sun",
-                  "iconLabel": "Partly cloudy",
+                  "iconLabel": {
+                    "en": "Partly cloudy",
+                    "de": "Teilweise bewölkt"
+                  },
                   "value": {
                     "temperature": 22
                   },
@@ -483,7 +519,10 @@
                     "date": "2026-06-24"
                   },
                   "icon": "cloud-rain",
-                  "iconLabel": "Rain",
+                  "iconLabel": {
+                    "en": "Rain",
+                    "de": "Regen"
+                  },
                   "value": {
                     "temperature": 17
                   },
@@ -496,7 +535,10 @@
                     "date": "2026-06-25"
                   },
                   "icon": "cloud-rain",
-                  "iconLabel": "Rain",
+                  "iconLabel": {
+                    "en": "Rain",
+                    "de": "Regen"
+                  },
                   "value": {
                     "temperature": 19
                   },
@@ -509,7 +551,10 @@
                     "date": "2026-06-26"
                   },
                   "icon": "sun",
-                  "iconLabel": "Clear",
+                  "iconLabel": {
+                    "en": "Clear",
+                    "de": "Klar"
+                  },
                   "value": {
                     "temperature": 23
                   },

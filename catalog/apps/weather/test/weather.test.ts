@@ -2,6 +2,7 @@ import {
   defineApp,
   sunDay,
   toStaticManifest,
+  untranslatedWords,
   type SunTimes,
 } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
@@ -67,7 +68,7 @@ describe("Weather", () => {
 
     expect(state.entities.get(sunKey)).toMatchObject({
       type: "sun",
-      name: "Home",
+      name: { en: "Home", de: "Zuhause" },
       state: { date: "2026-10-29", timeZone: "Europe/Zurich" },
     });
     expect(state.entities.get(forecastKey)).toMatchObject({
@@ -440,9 +441,15 @@ describe("Weather's manifest", () => {
     expect(manifest.provides.widgets).toEqual([
       expect.objectContaining({
         id: "weather.card",
-        title: "Weather",
+        title: { en: "Weather", de: "Wetter" },
         size: { columns: 4, rows: 4 },
       }),
     ]);
+  });
+
+  it("says all of it in German too", () => {
+    const manifest = toStaticManifest(defineApp(app));
+    expect(manifest.name).toEqual({ en: "Weather", de: "Wetter" });
+    expect(untranslatedWords(manifest, "de")).toEqual([]);
   });
 });

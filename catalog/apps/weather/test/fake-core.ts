@@ -5,6 +5,7 @@ import {
   type CoreCalls,
   type CoreEventHandlers,
   type HomeLocation,
+  type Localized,
   type NetRequest,
   type NetResponse,
   permissionIds,
@@ -36,7 +37,10 @@ export function fakeCore(app: AppDefinition) {
       throw new Error("No internet in this test");
     }) as Internet,
     requests: [] as NetRequest[],
-    entities: new Map<string, { type: string; name: string; state: unknown }>(),
+    entities: new Map<
+      string,
+      { type: string; name: Localized; state: unknown }
+    >(),
     logs: [] as string[],
   };
   const absent = async (): Promise<never> => {

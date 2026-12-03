@@ -1,51 +1,56 @@
 import type { WidgetIcon } from "@meetsanctum/app-sdk";
 
-// What a WMO weather code (Open-Meteo's weather_code) means, in words and as
-// one of the icons a widget may show; a clear night shows the moon. Every
-// code from drizzle on is something falling.
+import type { en } from "./words.en.js";
 
-type Condition = { text: string; icon: WidgetIcon };
+// What a WMO weather code (Open-Meteo's weather_code) means: the sky, which
+// the words modules word, and one of the icons a widget may show; a clear
+// night shows the moon. Every code from drizzle on is something falling.
 
-const unknown: Condition = { text: "Unknown", icon: "cloud" };
+/** A sky, by its entry in the words modules' conditions. */
+export type Sky = keyof typeof en.conditions;
+
+type Condition = { sky: Sky; icon: WidgetIcon };
+
+const unknown: Condition = { sky: "unknown", icon: "cloud" };
 
 export function condition(code: number | null, isDay = true): Condition {
   if (code === null) return unknown;
   if (code === 0) {
-    return { text: "Clear", icon: isDay ? "sun" : "moon" };
+    return { sky: "clear", icon: isDay ? "sun" : "moon" };
   }
   if (code === 1 || code === 2) {
     return {
-      text: code === 1 ? "Mostly clear" : "Partly cloudy",
+      sky: code === 1 ? "mostlyClear" : "partlyCloudy",
       icon: isDay ? "cloud-sun" : "cloud-moon",
     };
   }
-  if (code === 3) return { text: "Overcast", icon: "cloud" };
-  if (code === 45 || code === 48) return { text: "Fog", icon: "cloud-fog" };
+  if (code === 3) return { sky: "overcast", icon: "cloud" };
+  if (code === 45 || code === 48) return { sky: "fog", icon: "cloud-fog" };
   if (code >= 51 && code <= 55) {
-    return { text: "Drizzle", icon: "cloud-drizzle" };
+    return { sky: "drizzle", icon: "cloud-drizzle" };
   }
   if (code === 56 || code === 57) {
-    return { text: "Freezing drizzle", icon: "cloud-drizzle" };
+    return { sky: "freezingDrizzle", icon: "cloud-drizzle" };
   }
-  if (code === 61) return { text: "Light rain", icon: "cloud-rain" };
-  if (code === 63) return { text: "Rain", icon: "cloud-rain" };
-  if (code === 65) return { text: "Heavy rain", icon: "cloud-rain" };
+  if (code === 61) return { sky: "lightRain", icon: "cloud-rain" };
+  if (code === 63) return { sky: "rain", icon: "cloud-rain" };
+  if (code === 65) return { sky: "heavyRain", icon: "cloud-rain" };
   if (code === 66 || code === 67) {
-    return { text: "Freezing rain", icon: "cloud-rain" };
+    return { sky: "freezingRain", icon: "cloud-rain" };
   }
-  if (code === 71) return { text: "Light snow", icon: "cloud-snow" };
-  if (code === 73) return { text: "Snow", icon: "cloud-snow" };
-  if (code === 75) return { text: "Heavy snow", icon: "cloud-snow" };
-  if (code === 77) return { text: "Snow grains", icon: "cloud-snow" };
+  if (code === 71) return { sky: "lightSnow", icon: "cloud-snow" };
+  if (code === 73) return { sky: "snow", icon: "cloud-snow" };
+  if (code === 75) return { sky: "heavySnow", icon: "cloud-snow" };
+  if (code === 77) return { sky: "snowGrains", icon: "cloud-snow" };
   if (code >= 80 && code <= 82) {
-    return { text: "Showers", icon: "cloud-rain" };
+    return { sky: "showers", icon: "cloud-rain" };
   }
   if (code === 85 || code === 86) {
-    return { text: "Snow showers", icon: "cloud-snow" };
+    return { sky: "snowShowers", icon: "cloud-snow" };
   }
-  if (code === 95) return { text: "Thunderstorm", icon: "cloud-lightning" };
+  if (code === 95) return { sky: "thunderstorm", icon: "cloud-lightning" };
   if (code === 96 || code === 99) {
-    return { text: "Thunderstorm with hail", icon: "cloud-hail" };
+    return { sky: "thunderstormWithHail", icon: "cloud-hail" };
   }
   return unknown;
 }

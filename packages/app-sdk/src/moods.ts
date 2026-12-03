@@ -37,7 +37,7 @@ export type MoodRun = z.infer<typeof moodRunSchema>;
 
 export const moodType = defineEntityType({
   id: "mood",
-  title: "Mood",
+  title: { en: "Mood", de: "Stimmung" },
   state: moodSchema,
   standard: true,
   run: {

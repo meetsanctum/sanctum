@@ -290,7 +290,7 @@ describe("what an app provides", () => {
         },
         {
           id: "sun",
-          title: "Sun",
+          title: { en: "Sun", de: "Sonne" },
           standard: true,
           state: expect.objectContaining({ type: "object" }),
           assistant: sunType.assistant,

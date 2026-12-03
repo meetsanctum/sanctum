@@ -686,6 +686,7 @@ describe("an app's calls on an AI agent's behalf", () => {
       agents: core.agentsCanUse,
       entityType: () => undefined,
       isTileType: () => false,
+      homeLanguage: () => "en",
       settings: () => ({}),
       net: async () => {
         throw new Error("No internet here");
