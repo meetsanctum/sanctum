@@ -1,7 +1,7 @@
 {
   "id": "sanctum.assistant",
   "name": "Assistant",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "core": "^2.0.0",
   "protocol": 33,
   "summary": "Controls lights by voice or typed request.",
@@ -124,6 +124,13 @@
     {
       "id": "ai.assistant",
       "reason": "To control your lights when you ask.",
+      "needed": true,
+      "asked": null,
+      "startsOn": false
+    },
+    {
+      "id": "models.use",
+      "reason": "To answer what simple commands don't cover.",
       "needed": true,
       "asked": null,
       "startsOn": false

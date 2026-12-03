@@ -71,10 +71,19 @@ export type Replies = {
   /** Several rooms have a mood of that name, and none was said. */
   whichMoodRoom(mood: string): string;
   noTimers: string;
-  /** Spoken words it can't act on yet, said back as it heard them. */
-  heardButCantHelp(heard: string): string;
-  /** Typed words it can't act on yet. */
-  cantHelpYet: string;
+  /**
+   * Spoken words no sentence matches, with no AI model chosen: said back
+   * as it heard them, with where to choose one.
+   */
+  needsModel(heard: string): string;
+  /** Typed words no sentence matches, with no AI model chosen. */
+  needsModelTyped: string;
+  /** The model did just what was asked, and every tool call worked. */
+  done: string;
+  /** The model gave no answer. */
+  modelDown: string;
+  /** The model ran past the turn's limits. */
+  tooLong: string;
   notInARoom: string;
   whichRoom: string;
   whichNamed(kind: "room" | "floor" | "light", name: string): string;
@@ -182,6 +191,7 @@ const enIs = (state: LightsState) =>
 const enVerb = (subject: Subject) => (subject.kind === "light" ? "is" : "are");
 
 const enNotAllowed = "I'm not allowed to do that.";
+const enChooseModel = "You can choose one in Settings, AI Models.";
 const enCannotPutBack = "There's nothing I can put back.";
 const enTryInAMinute = "Try again in a minute.";
 const enTooMany = (what: string) =>
@@ -332,9 +342,12 @@ const en: Replies = {
   whichMoodRoom: (mood) =>
     `Which room? Several have a mood called ${mood}. Say the room too.`,
   noTimers: "I can't set timers yet.",
-  heardButCantHelp: (heard) =>
-    `I heard “${heard}”, but I can't help with that yet.`,
-  cantHelpYet: "I can't help with that yet.",
+  needsModel: (heard) =>
+    `I heard “${heard}”, but that needs an AI model. ${enChooseModel}`,
+  needsModelTyped: `That needs an AI model. ${enChooseModel}`,
+  done: "Done.",
+  modelDown: "The AI model isn't answering. Simple commands still work.",
+  tooLong: "That took too long, so I stopped.",
   notInARoom: "I'm not in a room yet. Choose my room in Settings, Devices.",
   whichRoom: "Which room's lights? Say the room too.",
   whichNamed: (kind, name) => `Which ${kind}? More than one is named ${name}.`,
@@ -389,6 +402,8 @@ const deSaid = (
 const deBe = { one: "ist", many: "sind" };
 
 const deNotAllowed = "Das darf ich nicht.";
+const deChooseModel =
+  "Du kannst eins in den Einstellungen unter KI-Modelle wählen.";
 const deCannotPutBack = "Da kann ich nichts zurückstellen.";
 const deTryInAMinute = "Versuch es in einer Minute noch einmal.";
 const deTooMany = (what: string) => `Gerade gab es zu viele ${what}.`;
@@ -556,9 +571,13 @@ const de: Replies = {
   whichMoodRoom: (mood) =>
     `Welcher Raum? Mehrere haben die Stimmung „${mood}“. Sag den Raum mit dazu.`,
   noTimers: "Ich kann noch keine Timer stellen.",
-  heardButCantHelp: (heard) =>
-    `Ich habe „${heard}“ gehört, aber dabei kann ich noch nicht helfen.`,
-  cantHelpYet: "Dabei kann ich noch nicht helfen.",
+  needsModel: (heard) =>
+    `Ich habe „${heard}“ gehört, aber dafür brauche ich ein KI-Modell. ${deChooseModel}`,
+  needsModelTyped: `Dafür brauche ich ein KI-Modell. ${deChooseModel}`,
+  done: "Erledigt.",
+  modelDown:
+    "Das KI-Modell antwortet nicht. Einfache Befehle funktionieren weiterhin.",
+  tooLong: "Das hat zu lange gedauert, darum habe ich aufgehört.",
   notInARoom:
     "Ich bin noch in keinem Raum. Wähle meinen Raum unter Settings, Devices.",
   whichRoom: "Welcher Raum? Sag den Raum mit dazu.",

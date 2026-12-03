@@ -117,7 +117,8 @@ describe("the Assistant's moods", () => {
       "apps_off",
       { code: "apps_off" },
       {
-        text: "I heard “set the mood to evening”, but I can't help with that yet.",
+        text: "I heard “set the mood to evening”, but that needs an AI model. You can choose one in Settings, AI Models.",
+        problem: true,
       },
     ],
   ])("handles a mood lookup that returns %s", async (_code, refusal, reply) => {
