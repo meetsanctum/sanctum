@@ -21,6 +21,7 @@ import type { Language } from "@meetsanctum/app-sdk";
 import { compare } from "@meetsanctum/app-sdk/words";
 
 import { placeContacts } from "./contact";
+import { oneTilePerDevice } from "./device-tiles";
 import { byFloor, FloorSection, roomsOn } from "./floor-groups";
 import { homeWords } from "./home-words";
 import { floorLightsButton } from "./lights-button";
@@ -330,8 +331,8 @@ function DevicesHeading(props: { id: string; level: 2 | 3; children: string }) {
 
 /**
  * The home's rooms by name, then devices with no room, each with its tiles
- * and those of its devices on Home, in the household's order: a device's
- * own tiles keep theirs.
+ * and its devices on Home in the household's order, each as on the room's
+ * page (oneTilePerDevice): a smart speaker is its player's tile alone.
  */
 export function homePlaces(
   language: Language,
@@ -340,8 +341,11 @@ export function homePlaces(
 ) {
   const compareNames = compare(language);
   const position = new Map((onHome ?? []).map((id, at) => [id, at]));
-  const homeTiles = devices.tiles
-    .filter((tile) => position.has(tile.deviceId))
+  const homeTiles = oneTilePerDevice(
+    devices.tiles.filter((tile) => position.has(tile.deviceId)),
+    devices.devices,
+  )
+    .map((each) => each.tile)
     .sort(
       (a, b) =>
         position.get(a.deviceId)! - position.get(b.deviceId)! ||
