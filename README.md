@@ -225,5 +225,9 @@ The chimes a smart speaker plays when a request worked or failed are the
 success and error cues of [Cuelume](apps/core/sounds/README.md)'s `press`
 theme, under the MIT licence, rendered into files.
 
+The wave that shows a voice draws the curves of
+[siriwave](packages/ui-sdk/src/wave/README.md)'s classic style, under the
+MIT licence.
+
 The [code of conduct](CODE_OF_CONDUCT.md) is the Contributor Covenant 3.0,
 by the Organization for Ethical Source under CC BY-SA 4.0.

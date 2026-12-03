@@ -29,6 +29,7 @@ export * from "./tile-sections";
 export * from "./tiles";
 export * from "./units";
 export * from "./use-app-settings";
+export * from "./wave/wave";
 export * from "./widget-card";
 export * from "./widget-icons";
 export * from "./words";
