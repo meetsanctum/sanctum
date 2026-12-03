@@ -9,9 +9,11 @@ import {
 } from "./boxes.js";
 
 // One added box's Companion connection, kept open while the app runs: it
-// opens once the box is seen, and after a drop it tries again after 15 s,
-// then after doubling waits up to 5 minutes, each spread by up to a third
-// either way so boxes that dropped together don't come back in step. A new
+// opens once the box is seen. A link that drops after being open a while is
+// tried again at once, since a box that drops its connections while asleep
+// takes a new one straight away. Otherwise it tries again after 15 s, then
+// after doubling waits up to 5 minutes, each spread by up to a third either
+// way so boxes that dropped together don't come back in step. A new
 // address is tried at once, keeping the current link until it verifies.
 // Without a connection for 30 s the box is offline. A box that no longer
 // knows Sanctum's keys stops being tried until it's paired again.
@@ -119,19 +121,22 @@ export function createConnection(options: ConnectionOptions) {
     });
   }
 
-  function later() {
+  function later(soon = false) {
     retry = clear(retry);
     if (stopped || lost) return;
-    const base = Math.min(
-      timings.firstRetryMs * 2 ** failures,
-      timings.lastRetryMs,
-    );
-    const spread = 1 + (random() * 2 - 1) / 3;
-    failures += 1;
+    let wait = 0;
+    if (!soon) {
+      const base = Math.min(
+        timings.firstRetryMs * 2 ** failures,
+        timings.lastRetryMs,
+      );
+      wait = base * (1 + (random() * 2 - 1) / 3);
+      failures += 1;
+    }
     retry = setTimeout(() => {
       retry = null;
       void open(verified ?? endpoint);
-    }, base * spread);
+    }, wait);
   }
 
   async function open(at: Endpoint | null) {
@@ -202,6 +207,7 @@ export function createConnection(options: ConnectionOptions) {
     retry = clear(retry);
     offline = clear(offline);
     if (opened.power !== "unknown") assumed = null;
+    const openedAt = performance.now();
     opened.on("change", () => {
       if (link === opened) say();
     });
@@ -209,7 +215,9 @@ export function createConnection(options: ConnectionOptions) {
       if (link !== opened) return;
       link = null;
       if (stopped) return;
-      later();
+      // A link that drops as soon as it opens waits, so a box that keeps
+      // doing so isn't dialled over and over.
+      later(performance.now() - openedAt >= timings.firstRetryMs);
       goingOffline();
     });
     news.online(true);

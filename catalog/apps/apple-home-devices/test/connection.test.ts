@@ -1,11 +1,11 @@
 import { expect, it, vi } from "vitest";
 
 import { PairingLost, type Link } from "../src/boxes.js";
-import { createConnection } from "../src/connection.js";
+import { createConnection, type Timings } from "../src/connection.js";
 import { createSightings } from "../src/sightings.js";
 import { createFakeBoxes, FakeBox } from "./fake-boxes.js";
 
-async function remote() {
+async function remote(timings: Partial<Timings> = { firstRetryMs: 20 }) {
   const box = new FakeBox({ deviceId: "6E:D2:21:38:B4:95", name: "TV" });
   const sightings = createSightings();
   sightings.take({ found: box.sightings(), lost: [] });
@@ -23,7 +23,7 @@ async function remote() {
     key: box.key,
     boxes,
     news,
-    timings: { firstRetryMs: 20 },
+    timings,
     random: () => 0.5,
   });
   return { box, boxes, connection, endpoint, keys, news };
@@ -104,5 +104,45 @@ it("ignores a pending rejection for superseded pairing keys", async () => {
     expect(news.lost).not.toHaveBeenCalled();
   } finally {
     connection.stop();
+  }
+});
+
+it("tries a link that dropped after a while again at once, and one that dropped at once later", async () => {
+  const { box, boxes, connection, endpoint, keys } = await remote({
+    firstRetryMs: 15_000,
+  });
+  const dial = vi.spyOn(boxes, "connect");
+  vi.useFakeTimers({
+    toFake: ["Date", "performance", "setTimeout", "clearTimeout"],
+  });
+  try {
+    connection.seen(endpoint);
+    connection.start(keys);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(connection.connected).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    vi.setSystemTime(Date.now() - 120_000);
+    dial.mockRejectedValueOnce(new Error("Connection refused"));
+    box.dropAll();
+    expect(connection.connected).toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(dial).toHaveBeenCalledTimes(2);
+    expect(connection.connected).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(dial).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(dial).toHaveBeenCalledTimes(3);
+    expect(connection.connected).toBe(true);
+
+    box.dropAll();
+    await vi.advanceTimersByTimeAsync(14_000);
+    expect(connection.connected).toBe(false);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(connection.connected).toBe(true);
+  } finally {
+    connection.stop();
+    vi.useRealTimers();
   }
 });
