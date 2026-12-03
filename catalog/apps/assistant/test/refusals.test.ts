@@ -89,8 +89,8 @@ const samples: {
   },
   limited: {
     refusal: { code: "limited", what: "announcements", seconds: 30 },
-    en: "Too many announcements just now. Try again in 30 seconds.",
-    de: "Zu viele Durchsagen. Versuch es in 30 Sekunden noch einmal.",
+    en: "There have been too many announcements just now. Try again in 30 seconds.",
+    de: "Gerade gab es zu viele Durchsagen. Versuch es in 30 Sekunden noch einmal.",
   },
   turn_ended: {
     refusal: { code: "turn_ended" },

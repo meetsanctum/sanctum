@@ -19,7 +19,7 @@ describe("the Assistant's moods", () => {
       { name: "run", input: { app: "sanctum.moods", key: "office-evening" } },
     ]);
     expect(replies).toEqual([
-      { text: "Evening in Office.", confirmation: true },
+      { text: "Office is now in the Evening mood.", confirmation: true },
     ]);
   });
 
@@ -109,7 +109,7 @@ describe("the Assistant's moods", () => {
       "limited",
       { code: "limited", what: "tool_calls" },
       {
-        text: "Too many requests just now. Try again in a minute.",
+        text: "There have been too many requests just now. Try again in a minute.",
         problem: true,
       },
     ],
@@ -142,7 +142,10 @@ describe("the Assistant's moods", () => {
       },
     });
     expect(replies).toEqual([
-      { text: "Evening in Office. Desk Lamp didn't answer.", problem: true },
+      {
+        text: "Office is now in the Evening mood. Desk Lamp didn't answer.",
+        problem: true,
+      },
     ]);
   });
 
@@ -299,6 +302,11 @@ describe("the Assistant's moods", () => {
           json({ entities: [mood("office-abend", "Abend", "room-office")] }),
       },
     });
-    expect(replies).toEqual([{ text: "Büro: Abend.", confirmation: true }]);
+    expect(replies).toEqual([
+      {
+        text: "Im Raum Büro läuft jetzt die Stimmung „Abend“.",
+        confirmation: true,
+      },
+    ]);
   });
 });
