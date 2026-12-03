@@ -309,7 +309,7 @@ function EditClient(props: {
           editing.action === "rename"
             ? words.notRenamed(editing.client.name)
             : words.notSignedOut(editing.client.name),
-        reason: problemReason(error),
+        reason: problemReason(language, error),
       });
       setWorking(false);
     }

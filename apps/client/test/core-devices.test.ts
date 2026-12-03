@@ -70,7 +70,7 @@ describe("the home's devices", () => {
   it("have a tile for each part it knows, and one of its own for a device it knows nothing of", async () => {
     vi.mocked(coreJson).mockResolvedValue([tap, drain]);
 
-    const tiles = tilesOf(await coreDevices(), undefined);
+    const tiles = tilesOf("en", await coreDevices(), undefined);
 
     expect(tiles.map((tile) => [tile.deviceId, tile.kind])).toEqual([
       ["tap", "switch"],

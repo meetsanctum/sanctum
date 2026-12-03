@@ -6,12 +6,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
-import {
-  CategoryPage,
-  HomeStatus,
-  RoomPage,
-  SidebarPlaces,
-} from "../src/place-pages";
+import { CategoryPage, RoomPage, SidebarPlaces } from "../src/place-pages";
+import { HomeStatus } from "../src/home-status";
 import { useSectionEntities } from "../src/room-sections";
 import { useDevices } from "../src/use-devices";
 import {

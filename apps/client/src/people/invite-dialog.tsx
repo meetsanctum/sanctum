@@ -117,7 +117,7 @@ export function InviteDialog(props: {
           problem:
             code === "not_found"
               ? `${target.person.name} is no longer in People.`
-              : problemReason(error),
+              : problemReason("en", error),
           retry: code !== "not_found",
         });
       }

@@ -1,7 +1,13 @@
-import type { Floor, LightsResult, LightsSwitch } from "@meetsanctum/app-sdk";
-import { icons, SectionButton, type Tile } from "@meetsanctum/ui-sdk";
+import type {
+  Floor,
+  Language,
+  LightsResult,
+  LightsSwitch,
+} from "@meetsanctum/app-sdk";
+import { icons, SectionButton, useWords, type Tile } from "@meetsanctum/ui-sdk";
 import { useEffect, useState } from "react";
 
+import { placeWords } from "./place-words";
 import type { Devices } from "./use-devices";
 
 // A press on all the lights of a place: a floor's button and a room's
@@ -34,8 +40,8 @@ const hasLightsOn = (lights: readonly Tile[]) =>
 export type LightsButtonState = {
   /** Whether any of its lights is on, as their tiles show. */
   isOn: boolean;
-  /** Whose lights they are, in its accessible name: "in Kitchen". */
-  where: string;
+  /** Whose lights they are, named in its accessible name. */
+  place: { kind: "floor" | "room"; name: string };
   /** A floor's only turns its lights off. */
   offOnly?: boolean;
   isDisabled: boolean;
@@ -50,6 +56,8 @@ export type LightsPress = {
   words: string;
   /** Its words with whose lights they are, its accessible name. */
   label: string;
+  /** The language of its words. */
+  language: Language;
   /** How many presses have failed here, so each shows. */
   failures: number;
   press: () => void;
@@ -60,6 +68,7 @@ export type LightsPress = {
  * showing as on from the press until its lights do.
  */
 export function useLightsPress(lights: LightsButtonState): LightsPress {
+  const { language, words: all } = useWords(placeWords);
   const [failures, setFailures] = useState(0);
   const showFailure = () => setFailures((count) => count + 1);
   // The press turning the lights on, and whether the core has answered it:
@@ -83,10 +92,18 @@ export function useLightsPress(lights: LightsButtonState): LightsPress {
   }, [pressing]);
   if (turningOn?.answered && lights.isOn) setTurningOn(undefined);
   const isOn = lights.isOn || turningOn !== undefined;
-  const words = isOn || lights.offOnly ? "Turn off lights" : "Turn on lights";
+  const turnsOff = isOn || lights.offOnly === true;
+  const words = turnsOff ? all.turnOffLights : all.turnOnLights;
+  const { kind, name } = lights.place;
+  const label =
+    kind === "floor"
+      ? all.turnOffLightsOn(name)
+      : turnsOff
+        ? all.turnOffLightsIn(name)
+        : all.turnOnLightsIn(name);
 
   const press = () => {
-    const to = isOn || lights.offOnly ? "off" : "on";
+    const to = turnsOff ? "off" : "on";
     const pressed = {};
     setTurningOn(to === "on" ? { press: pressed, answered: false } : undefined);
     const settle = (keep: boolean) =>
@@ -109,22 +126,27 @@ export function useLightsPress(lights: LightsButtonState): LightsPress {
       },
     );
   };
-  return { isOn, words, label: `${words} ${lights.where}`, failures, press };
+  return { isOn, words, label, language, failures, press };
 }
 
 /** A floor's button for all its lights: a chip, White while any is on. */
 export function LightsButton(props: { lights: LightsButtonState }) {
-  const { isOn, words, label, failures, press } = useLightsPress(props.lights);
+  const { isOn, words, label, language, failures, press } = useLightsPress(
+    props.lights,
+  );
   return (
-    <SectionButton
-      icon={icons.Power}
-      name={words}
-      label={label}
-      lit={isOn}
-      disabled={props.lights.isDisabled}
-      failures={failures}
-      onClick={press}
-    />
+    // Its words' language, around the button, which takes none.
+    <span lang={language} className="contents">
+      <SectionButton
+        icon={icons.Power}
+        name={words}
+        label={label}
+        lit={isOn}
+        disabled={props.lights.isDisabled}
+        failures={failures}
+        onClick={press}
+      />
+    </span>
   );
 }
 
@@ -138,7 +160,7 @@ export function floorLightsButton(
   const isOn = hasLightsOn(lights);
   return {
     isOn,
-    where: `on ${floor.name}`,
+    place: { kind: "floor", name: floor.name },
     offOnly: true,
     isDisabled: !isOn,
     switchLights: (to) =>

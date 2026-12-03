@@ -1,8 +1,7 @@
-import { Button, Problem } from "@meetsanctum/ui-sdk";
+import { Button, Problem, useWords } from "@meetsanctum/ui-sdk";
 import { useEffect, useState } from "react";
 
 import { forgetHost } from "./auth/session";
-import { productName } from "./brand";
 import {
   Dialog,
   DialogClose,
@@ -13,6 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "./components/ui/dialog";
+import { connectionWords } from "./connection-words";
 import type { StoredHost } from "./shell";
 import { Veil } from "./veil";
 
@@ -61,6 +61,7 @@ export function ConnectionVeil(props: {
   onForgotten: () => void;
 }) {
   const { state, host } = props;
+  const { language, words } = useWords(connectionWords);
   const [waited, setWaited] = useState(false);
 
   // Each state counts from its own start, so an update's restarts start the
@@ -80,75 +81,69 @@ export function ConnectionVeil(props: {
   // Every state is the same veil, so it does not fade in again in between.
   if (state === "updating") {
     return (
-      <Veil busy title="Updating">
-        Your home is restarting with the new version. This screen comes back by
-        itself.
+      <Veil busy lang={language} title={words.updating}>
+        {words.updatingLine}
       </Veil>
     );
   }
   if (state === "shuttingDown") {
     return (
-      <Veil busy title="Shutting down">
-        {productName} is shutting down. To start it again, unplug its power and
-        plug it back in.
+      <Veil busy lang={language} title={words.shuttingDown}>
+        {words.shuttingDownLine}
       </Veil>
     );
   }
   if (state === "off") {
     return (
       <Veil
-        title={`${productName} is off`}
+        lang={language}
+        title={words.off}
         action={
           <ChooseAnotherHome host={host} onForgotten={props.onForgotten} />
         }
       >
-        To start it again, unplug its power and plug it back in. This screen
-        comes back by itself.
+        {words.offLine}
       </Veil>
     );
   }
   if (state === "restarting" && !waited) {
     return (
-      <Veil busy title="Restarting">
-        {productName} is starting again. This takes about 2 minutes, and this
-        screen comes back by itself.
+      <Veil busy lang={language} title={words.restarting}>
+        {words.restartingLine}
       </Veil>
     );
   }
   if (props.certificateNotValid) {
     return (
-      <Veil busy title="Your home's certificate isn't valid right now">
-        {host.name} answered with its own certificate, but its dates don't fit
-        this device's clock. Usually {productName}'s clock is wrong after a
-        power cut: this screen comes back by itself once it is set from the
-        internet. Also check this device's date and time.
+      <Veil busy lang={language} title={words.certificate}>
+        {words.certificateLine(host.name)}
       </Veil>
     );
   }
   if (waited) {
+    const [before, wifi, after] = words.stillLooking(host.name);
     return (
       <Veil
         busy
-        title="Your home is not answering"
+        lang={language}
+        title={words.notAnswering}
         action={
           <ChooseAnotherHome host={host} onForgotten={props.onForgotten} />
         }
       >
-        Still looking for {host.name}. Check that this device is on your home{" "}
-        <span className="whitespace-nowrap">Wi-Fi</span>. If your home was set
-        up again, or this device belongs to another home now, choose that one
-        instead.
+        {before}
+        <span className="whitespace-nowrap">{wifi}</span>
+        {after}
       </Veil>
     );
   }
   return state === "away" ? (
-    <Veil busy title="Reconnecting">
-      Your home is not answering right now. This screen comes back by itself
-      once it does.
+    <Veil busy lang={language} title={words.reconnecting}>
+      {words.reconnectingLine}
     </Veil>
   ) : (
-    <Veil busy title="Connecting">
-      Looking for your home.
+    <Veil busy lang={language} title={words.connecting}>
+      {words.connectingLine}
     </Veil>
   );
 }
@@ -166,9 +161,11 @@ export function ChooseAnotherHome(props: {
   variant?: "outline" | "link";
 }) {
   const { host, onForgotten } = props;
+  const { language, words } = useWords(connectionWords);
   const [confirming, setConfirming] = useState(false);
   const [forgetting, setForgetting] = useState(false);
   const [problem, setProblem] = useState<string>();
+  const [before, page, after] = words.forgetLine(host.name);
 
   const forget = async () => {
     setForgetting(true);
@@ -177,7 +174,7 @@ export function ChooseAnotherHome(props: {
       await forgetHost(host);
     } catch {
       // Forgetting it only changes this device's storage.
-      setProblem("This device couldn't save the change. Try again.");
+      setProblem(words.notSaved);
       setForgetting(false);
       return;
     }
@@ -196,30 +193,29 @@ export function ChooseAnotherHome(props: {
     >
       <DialogTrigger asChild>
         <Button
+          lang={language}
           variant={props.variant ?? "outline"}
           size={props.variant === "link" ? "lg" : "default"}
         >
-          Choose another home
+          {words.chooseAnother}
         </Button>
       </DialogTrigger>
-      <DialogContent showCloseButton={false}>
+      <DialogContent lang={language} showCloseButton={false}>
         <DialogHeader>
-          <DialogTitle>Forget this home?</DialogTitle>
+          <DialogTitle>{words.forgetTitle}</DialogTitle>
           <DialogDescription>
-            This device stops looking for {host.name}, and you choose a home
-            again. {host.name} cannot be reached to sign this device out, so the
-            device stays listed in that home's{" "}
-            <span className="whitespace-nowrap">Settings → Linked Devices</span>{" "}
-            until someone signs it out there.
+            {before}
+            <span className="whitespace-nowrap">{page}</span>
+            {after}
           </DialogDescription>
         </DialogHeader>
         {problem && (
-          <Problem title={`${host.name} wasn't forgotten`}>{problem}</Problem>
+          <Problem title={words.notForgotten(host.name)}>{problem}</Problem>
         )}
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="outline" disabled={forgetting}>
-              Cancel
+              {words.cancel}
             </Button>
           </DialogClose>
           <Button
@@ -227,7 +223,7 @@ export function ChooseAnotherHome(props: {
             disabled={forgetting}
             onClick={() => void forget()}
           >
-            Forget
+            {words.forget}
           </Button>
         </DialogFooter>
       </DialogContent>

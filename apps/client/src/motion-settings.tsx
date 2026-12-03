@@ -1,16 +1,21 @@
 import type {
   CapabilityInfo,
   DeviceInfo,
+  Language,
   MotionCommand,
   MotionFeatures,
   MotionSensitivity,
   MotionState,
 } from "@meetsanctum/app-sdk";
-import { Button, SegmentedControl, Switch } from "@meetsanctum/ui-sdk";
+import {
+  Button,
+  SegmentedControl,
+  Switch,
+  useWords,
+} from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import { ChevronDown, CircleAlert, LoaderCircle } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { plural } from "@meetsanctum/app-sdk/words";
 
 import {
   Dialog,
@@ -29,6 +34,7 @@ import {
 } from "./components/ui/dropdown-menu";
 import { CoreError } from "./core-fetch";
 import { deviceProblem } from "./device-parts";
+import { motionWords } from "./motion-words";
 
 // A motion sensor's own settings, from its menu in Settings → Devices: how
 // readily it sees motion, how long after the last movement it says no
@@ -37,7 +43,7 @@ import { deviceProblem } from "./device-parts";
 // its report confirms it. A sensor that sleeps takes it once it wakes, so
 // the change waits under the setting until then; one it didn't take puts the
 // control back on what the sensor says, in red, with Try again. A screen
-// reader hears how each change ended.
+// reader hears how each change ended. Its words are motion-words.*.ts'.
 
 type Motion = Extract<CapabilityInfo, { kind: "motion" }>;
 type Setting = keyof MotionCommand;
@@ -59,27 +65,20 @@ export function hasMotionSettings(features: MotionFeatures) {
   );
 }
 
-const sensitivityLabels: Record<MotionSensitivity, string> = {
-  low: "Low",
-  medium: "Medium",
-  high: "High",
-  very_high: "Very high",
-  max: "Highest",
-};
-
 /** A sensitivity as the household reads it, such as Very high. */
-export const sensitivityLabel = (level: MotionSensitivity) =>
-  sensitivityLabels[level];
+export const sensitivityLabel = (
+  language: Language,
+  level: MotionSensitivity,
+) => motionWords[language].sensitivities[level];
 
 /** How long a sensor waits before it says no motion, such as "2 minutes" or "90 seconds". */
-export function clearAfterWords(seconds: number) {
+export function clearAfterWords(language: Language, seconds: number) {
+  const words = motionWords[language];
   if (seconds >= 3600 && seconds % 3600 === 0) {
-    return plural("en", seconds / 3600, { one: "# hour", other: "# hours" });
+    return words.hours(seconds / 3600);
   }
-  if (seconds >= 60 && seconds % 60 === 0) {
-    return plural("en", seconds / 60, { one: "# minute", other: "# minutes" });
-  }
-  return plural("en", seconds, { one: "# second", other: "# seconds" });
+  if (seconds >= 60 && seconds % 60 === 0) return words.minutes(seconds / 60);
+  return words.seconds(seconds);
 }
 
 // The choices of how long it waits, within the sensor's range.
@@ -99,14 +98,19 @@ export function clearAfterOptions(
 }
 
 // What a screen reader hears once the sensor has a change.
-const takenWords = {
-  sensitivity: (value: MotionSensitivity) =>
-    `Sensitivity set to ${sensitivityLabel(value)}`,
-  clearAfter: (value: number) =>
-    `It says no motion after ${clearAfterWords(value)}`,
-  indicator: (value: boolean) =>
-    value ? "It blinks on motion" : "It no longer blinks on motion",
-};
+function takenWords(language: Language, setting: Setting, asked: Asked) {
+  const words = motionWords[language];
+  switch (setting) {
+    case "sensitivity":
+      return words.sensitivitySet(
+        sensitivityLabel(language, asked.sensitivity!),
+      );
+    case "clearAfter":
+      return words.clearAfterSet(clearAfterWords(language, asked.clearAfter!));
+    case "indicator":
+      return asked.indicator ? words.blinks : words.noLongerBlinks;
+  }
+}
 
 // Where a change sent from here stands, until the sensor has it.
 type Standing =
@@ -136,43 +140,62 @@ function standingOf(
 }
 
 function conflictWords(
+  language: Language,
   setting: Setting,
   asked: Asked,
   observed: Asked,
   sleeps: boolean,
 ) {
-  const then = sleeps ? " Press its button, then try again." : "";
-  switch (setting) {
-    case "sensitivity": {
-      const was = observed.sensitivity;
-      return `It didn't take ${sensitivityLabel(asked.sensitivity!)}${
-        was ? `, so it stays on ${sensitivityLabel(was)}` : ""
-      }.${then}`;
+  const words = motionWords[language];
+  const notTaken = (asked: string, was: string | null) =>
+    was === null ? words.notTaken(asked) : words.notTakenStays(asked, was);
+  const sentence = (() => {
+    switch (setting) {
+      case "sensitivity": {
+        const was = observed.sensitivity;
+        return notTaken(
+          sensitivityLabel(language, asked.sensitivity!),
+          was ? sensitivityLabel(language, was) : null,
+        );
+      }
+      case "clearAfter": {
+        const was = observed.clearAfter;
+        return notTaken(
+          clearAfterWords(language, asked.clearAfter!),
+          was !== undefined ? clearAfterWords(language, was) : null,
+        );
+      }
+      case "indicator":
+        return asked.indicator
+          ? words.didntStartBlinking
+          : words.didntStopBlinking;
     }
-    case "clearAfter": {
-      const was = observed.clearAfter;
-      return `It didn't take ${clearAfterWords(asked.clearAfter!)}${
-        was !== undefined ? `, so it stays on ${clearAfterWords(was)}` : ""
-      }.${then}`;
-    }
-    case "indicator":
-      return `It didn't ${asked.indicator ? "start" : "stop"} blinking on motion.${then}`;
-  }
+  })();
+  // A sensor that sleeps takes it again once its button wakes it.
+  return sleeps ? `${sentence} ${words.pressThenTryAgain}` : sentence;
 }
 
-function sendProblem(error: unknown, appName: string | null, sleeps: boolean) {
+function sendProblem(
+  language: Language,
+  error: unknown,
+  appName: string | null,
+  sleeps: boolean,
+) {
+  const words = motionWords[language];
   if (error instanceof CoreError) {
     if (error.code === "unavailable") {
-      return `${appName ?? "Its app"} isn't running.`;
+      return appName === null
+        ? words.itsAppNotRunning
+        : words.appNotRunning(appName);
     }
-    if (error.code === "invalid_request") return "It can't take that.";
+    if (error.code === "invalid_request") return words.cantTake;
     if (error.code === "app_failed" || error.code === "timeout") {
       return sleeps
-        ? "It didn't answer. Press its button, then try again."
-        : "It didn't answer.";
+        ? `${words.didntAnswer} ${words.pressThenTryAgain}`
+        : words.didntAnswer;
     }
   }
-  return deviceProblem(error);
+  return deviceProblem(language, error);
 }
 
 export function MotionSettings(props: {
@@ -186,6 +209,7 @@ export function MotionSettings(props: {
     command: MotionCommand,
   ) => Promise<void>;
 }) {
+  const { language, words } = useWords(motionWords);
   // What the dialog showed stays while it closes.
   const last = useRef<DeviceInfo>(undefined);
   if (props.device) last.current = props.device;
@@ -240,14 +264,19 @@ export function MotionSettings(props: {
       let text: string | null = null;
       if (standing === "taken") {
         taken.push(setting);
-        const value = asked[setting]!;
-        text = `${(takenWords[setting] as (value: unknown) => string)(value)}.`;
+        text = takenWords(language, setting, asked);
       } else if (standing.kind === "conflict") {
-        text = conflictWords(setting, asked, capability.observed ?? {}, sleeps);
+        text = conflictWords(
+          language,
+          setting,
+          asked,
+          capability.observed ?? {},
+          sleeps,
+        );
       } else if (standing.kind === "problem") {
         text = standing.text;
       } else if (sleeps) {
-        text = waitingWords;
+        text = words.waitingToWake;
       }
       if (text && announced.current[setting] !== text) {
         announced.current[setting] = text;
@@ -280,7 +309,7 @@ export function MotionSettings(props: {
       if (attempts.current[setting] === attempt) {
         setFailed((current) => ({
           ...current,
-          [setting]: sendProblem(error, props.appName, sleeps),
+          [setting]: sendProblem(language, error, props.appName, sleeps),
         }));
       }
     } finally {
@@ -311,9 +340,6 @@ export function MotionSettings(props: {
   }
 
   const features = capability?.features;
-  // By its name alone: what a driver calls a model can be as plain as
-  // "Motion sensor", which reads badly after an article.
-  const description = `${device?.name ?? ""}.`;
   const clearAfter = shown("clearAfter");
   const clearAfterMin = features?.clearAfter?.min ?? 0;
 
@@ -323,7 +349,7 @@ export function MotionSettings(props: {
     return standing.kind === "pending"
       ? {
           kind: "pending" as const,
-          text: sleeps ? waitingWords : "Sending…",
+          text: sleeps ? words.waitingToWake : words.sending,
         }
       : {
           kind: "problem" as const,
@@ -331,6 +357,7 @@ export function MotionSettings(props: {
             standing.kind === "problem"
               ? standing.text
               : conflictWords(
+                  language,
                   setting,
                   asked,
                   capability?.observed ?? {},
@@ -346,17 +373,24 @@ export function MotionSettings(props: {
         if (!next) props.onClose();
       }}
     >
-      <DialogContent showCloseButton={false} className="gap-5.5 sm:max-w-130">
+      <DialogContent
+        lang={language}
+        showCloseButton={false}
+        className="gap-5.5 sm:max-w-130"
+      >
         <DialogHeader className="gap-1">
-          <DialogTitle>Motion settings</DialogTitle>
+          <DialogTitle>{words.settings}</DialogTitle>
           <DialogDescription>
-            {description} Each change is sent to it at once.
+            {/* By its name alone: what a driver calls a model can be as
+                plain as "Motion sensor", which reads badly after an
+                article. */}
+            {words.settingsAbout(device?.name ?? "")}
           </DialogDescription>
         </DialogHeader>
         {features?.sensitivity && (
           <Field
-            label="Sensitivity"
-            hint="Higher notices smaller movements, from further away, and pets too."
+            label={words.sensitivity}
+            hint={words.sensitivityHint}
             standing={lineOf("sensitivity")}
             onRetry={() => retry("sensitivity")}
             control={(ids) => (
@@ -365,7 +399,7 @@ export function MotionSettings(props: {
                 describedBy={ids.hint}
                 options={features.sensitivity!.map((level) => ({
                   value: level,
-                  label: sensitivityLabel(level),
+                  label: sensitivityLabel(language, level),
                 }))}
                 value={shown("sensitivity")}
                 onValueChange={(sensitivity) => void send({ sensitivity })}
@@ -378,12 +412,14 @@ export function MotionSettings(props: {
         )}
         {features?.clearAfter && (
           <Field
-            label="Says no motion after"
-            hint={`How long after the last movement it stops saying Motion now. ${
+            label={words.clearAfter}
+            hint={
               clearAfterMin > clearAfterChoices[0]!
-                ? `It can't say no motion sooner than ${clearAfterWords(clearAfterMin)}.`
-                : "Automations can wait longer."
-            }`}
+                ? words.clearAfterHintAtLeast(
+                    clearAfterWords(language, clearAfterMin),
+                  )
+                : words.clearAfterHint
+            }
             standing={lineOf("clearAfter")}
             onRetry={() => retry("clearAfter")}
             control={(ids) => (
@@ -397,8 +433,8 @@ export function MotionSettings(props: {
                     className="shrink-0"
                   >
                     {clearAfter === undefined
-                      ? "Not known"
-                      : clearAfterWords(clearAfter)}
+                      ? words.notKnown
+                      : clearAfterWords(language, clearAfter)}
                     <ChevronDown data-icon="inline-end" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -416,7 +452,7 @@ export function MotionSettings(props: {
                           key={seconds}
                           value={String(seconds)}
                         >
-                          {clearAfterWords(seconds)}
+                          {clearAfterWords(language, seconds)}
                         </DropdownMenuRadioItem>
                       ),
                     )}
@@ -428,8 +464,8 @@ export function MotionSettings(props: {
         )}
         {features?.indicator && (
           <Field
-            label="Blink on motion"
-            hint="Its light blinks each time it sees motion."
+            label={words.indicator}
+            hint={words.indicatorHint}
             standing={lineOf("indicator")}
             onRetry={() => retry("indicator")}
             control={(ids) => (
@@ -447,15 +483,13 @@ export function MotionSettings(props: {
         </p>
         <DialogFooter>
           <Button variant="outline" onClick={props.onClose}>
-            Done
+            {words.done}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
-
-const waitingWords = "Waiting for it to wake. Press its button to send it now.";
 
 // One setting: its name with its control beside it, or under it for a
 // row of choices, then its hint, or how its change stands in place of it.
@@ -467,6 +501,7 @@ function Field(props: {
   onRetry: () => void;
   control: (ids: { label: string; hint: string; control: string }) => ReactNode;
 }) {
+  const { words } = useWords(motionWords);
   const base = useId();
   const ids = {
     label: `${base}-label`,
@@ -507,7 +542,7 @@ function Field(props: {
               className="-my-1.5"
               onClick={props.onRetry}
             >
-              Try again
+              {words.tryAgain}
             </Button>
           )}
         </div>

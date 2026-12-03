@@ -3,18 +3,22 @@ import type {
   CapabilityInfo,
   DeviceHistory,
   DeviceStatistics,
+  Language,
   LightState,
 } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
 import { lightColour } from "@meetsanctum/ui-sdk";
 import type { BandSpan, StripSpan } from "@meetsanctum/ui-sdk/charts";
 
+import { historyWords } from "./device-history-words";
+
 // What a device's History page shows, from core History: its last day as
 // spans, each what it was from one change to the next, and its last week day
 // by day, from the hourly roll-ups and the spans for the hour not yet rolled
 // up. A motion sensor's and a contact sensor's pages read them as well,
 // motion and being open counting as on, and a media player's, playing
-// counting as on. Its days and times are the home clock's.
+// counting as on. Its days and times are the home clock's, and what it
+// says is in the clock's language, or the one it is given.
 
 export const hourMs = 60 * 60_000;
 export const dayMs = 24 * hourMs;
@@ -188,7 +192,10 @@ export const stripSpan = (span: Span): Span & StripSpan => ({
 
 /** When a span was, such as "09:05–10:40", or to now. */
 export function spanTimes(clock: HomeClock, span: Span, now: number) {
-  return `${clock.timeText(span.from)}–${span.to >= now ? "now" : clock.timeText(span.to)}`;
+  const from = clock.timeText(span.from);
+  return span.to >= now
+    ? historyWords[clock.language].untilNow(from)
+    : `${from}–${clock.timeText(span.to)}`;
 }
 
 /** How long the spans were on and known from `from` until `to`, in seconds. */
@@ -284,27 +291,26 @@ export function daysOf(
   return days;
 }
 
-/** A length of time as it reads: "5 h 20 min", "45 min", "under a minute". */
-export function durationText(seconds: number) {
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 1) return "under a minute";
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  if (hours === 0) return `${rest} min`;
-  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+/** A length of time inside a line: "5 h 20 min", "45 min", "under a minute". */
+export function durationText(language: Language, seconds: number) {
+  return historyWords[language].duration(seconds);
+}
+
+/** About how long, inside a line: "about 40 min", "about 2 h", "under a minute". */
+export function aboutText(language: Language, seconds: number) {
+  return historyWords[language].about(seconds);
 }
 
 /** What a span says in the chart's readout, as a tile does. */
-export function spanText(span: Span | undefined) {
-  if (span?.offline) return "Offline";
-  if (!span?.known) return "Not known";
-  if (!span.on) return "Off";
-  return span.brightness === null ? "On" : `${span.brightness}%`;
+export function spanText(language: Language, span: Span | undefined) {
+  const words = historyWords[language];
+  if (span?.offline) return words.offline;
+  if (!span?.known) return words.notKnown;
+  if (!span.on) return words.span.off;
+  return span.brightness === null
+    ? words.span.on
+    : words.span.level(span.brightness);
 }
-
-/** Text that starts a line, with its first letter in capitals. */
-export const sentence = (text: string) =>
-  text.charAt(0).toUpperCase() + text.slice(1);
 
 /** What the last 24 hours come to: how long it was on, or since when it has been off. */
 export function dayHeadline(
@@ -313,13 +319,14 @@ export function dayHeadline(
   from: number,
   to: number,
 ) {
+  const words = historyWords[clock.language];
   const { on, known } = onWithin(spans, from, to);
-  if (on > 0) return `On for ${durationText(on)}`;
+  if (on > 0) return words.day.onFor(on);
   const first = spans.find((span) => span.known);
-  if (known === 0 || !first) return "Not known yet";
+  if (known === 0 || !first) return words.notKnownYet;
   return first.from > from + 60_000
-    ? `Off since ${clock.timeText(first.from)}`
-    : "Off the whole time";
+    ? words.day.offSince(clock.timeText(first.from))
+    : words.day.offWholeTime;
 }
 
 /**
@@ -332,29 +339,51 @@ export function weekHeadline(
   days: readonly Day[],
   now: number,
 ) {
-  const today = clock.startOfDay(now);
-  const known = days.filter((day) => day.known > 0);
-  if (known.length === 0) return "Not known yet";
-  const ended = known.filter((day) => day.start !== today);
-  const average =
-    ended.reduce((sum, day) => sum + day.on, 0) / Math.max(1, ended.length);
-  if (average > 0) return sentence(`${durationText(average)} a day`);
-  const onToday = known.find((day) => day.start === today)?.on ?? 0;
-  if (onToday > 0) return `On for ${durationText(onToday)} today`;
-  if (known.length === days.length) return "Off all week";
+  const words = historyWords[clock.language].week;
+  return durationWeekHeadline(clock, days, now, {
+    average: words.aDay,
+    today: words.onToday,
+    none: (known, today) => {
+      if (known.length === days.length) return words.offAllWeek;
+      return known[0]!.start === today
+        ? words.offToday
+        : words.offSince(clock.weekdayText(known[0]!.start));
+    },
+  });
+}
+
+/** What a week says while it never was, or never did: all week, today or since a day. */
+export type NoneWords = {
+  allWeek: string;
+  today: string;
+  /** Since a day of the week, as the clock writes it: "since Mon". */
+  since: (day: string) => string;
+};
+
+// The words for a week without any, from the first day anything is known of.
+function noneText(
+  clock: HomeClock,
+  days: readonly Day[],
+  known: readonly Day[],
+  today: number,
+  none: NoneWords,
+) {
+  if (known.length === days.length) return none.allWeek;
   return known[0]!.start === today
-    ? "Off today"
-    : `Off since ${clock.weekdayText(known[0]!.start)}`;
+    ? none.today
+    : none.since(clock.weekdayText(known[0]!.start));
 }
 
 /** The words a sensor's week comes to, for what counts as on. */
 export type WeekWords = {
-  /** About how long a day, from "about 40 min": "About 40 min a day". */
-  aDay: (about: string) => string;
-  /** How long today, until a day has ended: "14 min today". */
-  today: (duration: string) => string;
-  /** While it never was, before "all week", "today" and "since Mon". */
-  none: string;
+  /**
+   * About how long a day, from the average in seconds: "About 40 min a
+   * day" (`aboutText` words the time inside a line).
+   */
+  aDay: (seconds: number) => string;
+  /** How long today, until a day has ended, in seconds: "14 min today". */
+  today: (seconds: number) => string;
+  none: NoneWords;
 };
 
 /**
@@ -369,23 +398,9 @@ export function sensedWeekHeadline(
   words: WeekWords,
 ) {
   return durationWeekHeadline(clock, days, now, {
-    average: (seconds) => {
-      const minutes = Math.round(seconds / 60);
-      return words.aDay(
-        minutes < 1
-          ? "under a minute"
-          : minutes < 60
-            ? `about ${minutes} min`
-            : `about ${Math.round(seconds / 3600)} h`,
-      );
-    },
+    average: words.aDay,
     today: words.today,
-    none: (known, today) => {
-      if (known.length === days.length) return `${words.none} all week`;
-      return known[0]!.start === today
-        ? `${words.none} today`
-        : `${words.none} since ${clock.weekdayText(known[0]!.start)}`;
-    },
+    none: (known, today) => noneText(clock, days, known, today, words.none),
   });
 }
 
@@ -395,31 +410,40 @@ export function durationWeekHeadline(
   days: readonly Day[],
   now: number,
   words: {
+    /** The average a day over the days that have ended, in seconds. */
     average: (seconds: number) => string;
-    today: (duration: string) => string;
+    /** How long today, in seconds. */
+    today: (seconds: number) => string;
     none: (known: readonly Day[], today: number) => string;
   },
 ) {
   const today = clock.startOfDay(now);
   const known = days.filter((day) => day.known > 0);
-  if (known.length === 0) return "Not known yet";
+  if (known.length === 0) return historyWords[clock.language].notKnownYet;
   const ended = known.filter((day) => day.start !== today);
   const average =
     ended.reduce((sum, day) => sum + day.on, 0) / Math.max(1, ended.length);
   if (average > 0) return words.average(average);
   const onToday = known.find((day) => day.start === today)?.on ?? 0;
-  if (onToday > 0) return words.today(durationText(onToday));
+  if (onToday > 0) return words.today(onToday);
   return words.none(known, today);
 }
 
 /** The words a week of counts comes to, for what is counted. */
 export type CountWords = {
-  /** About how often a day, from "about 6 times": "Opened about 6 times a day". */
-  aDay: (about: string) => string;
-  /** How often in all: "Opened once", "Opened 3 times". */
-  times: (count: number) => string;
-  /** While it never did, before "all week", "today" and "since Mon". */
-  none: string;
+  /**
+   * About how often a day, from the rounded average, 1 or more: "Opened
+   * about once a day", "Opened about 6 times a day".
+   */
+  aDay: (count: number) => string;
+  /** How often in all: "Opened 3 times this week", "Opened once since Mon". */
+  times: {
+    thisWeek: (count: number) => string;
+    today: (count: number) => string;
+    /** Since a day of the week, as the clock writes it. */
+    since: (count: number, day: string) => string;
+  };
+  none: NoneWords;
 };
 
 /**
@@ -436,23 +460,16 @@ export function countedWeekHeadline(
 ) {
   const today = clock.startOfDay(now);
   const known = days.filter((day) => day.known > 0 || (day.count ?? 0) > 0);
-  if (known.length === 0) return "Not known yet";
+  if (known.length === 0) return historyWords[clock.language].notKnownYet;
   const count = (some: readonly Day[]) =>
     some.reduce((sum, day) => sum + (day.count ?? 0), 0);
   const total = count(known);
-  const isWholeWeek = known.length === days.length;
-  const since =
-    known[0]!.start === today
-      ? "today"
-      : `since ${clock.weekdayText(known[0]!.start)}`;
-  if (total === 0) {
-    return `${words.none} ${isWholeWeek ? "all week" : since}`;
-  }
+  if (total === 0) return noneText(clock, days, known, today, words.none);
   const ended = known.filter((day) => day.start !== today);
   const average = count(ended) / Math.max(1, ended.length);
-  if (average >= 1) {
-    const rounded = Math.round(average);
-    return words.aDay(rounded === 1 ? "about once" : `about ${rounded} times`);
-  }
-  return `${words.times(total)} ${isWholeWeek ? "this week" : since}`;
+  if (average >= 1) return words.aDay(Math.round(average));
+  if (known.length === days.length) return words.times.thisWeek(total);
+  return known[0]!.start === today
+    ? words.times.today(total)
+    : words.times.since(total, clock.weekdayText(known[0]!.start));
 }

@@ -461,7 +461,7 @@ function Placing(props: {
     if (!saved) setProblem(`${device.name}'s changes weren't saved`);
     return saved;
   };
-  const showAs = showAsOf(device);
+  const showAs = showAsOf("en", device);
 
   return (
     <div className="flex flex-col gap-4">
@@ -599,7 +599,7 @@ function NewRoom(props: {
       if (open.current && moved) close();
     } catch (error) {
       if (open.current)
-        setProblem({ room: wanted, reason: problemReason(error) });
+        setProblem({ room: wanted, reason: problemReason("en", error) });
     } finally {
       if (open.current) setWorking(false);
     }

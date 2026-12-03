@@ -152,7 +152,7 @@ export function PreferencesSection(props: { app: AppInfo; live: LiveFeed }) {
                   value,
                 ),
               }
-            : { name, failed: problemReason(error) },
+            : { name, failed: problemReason(language, error) },
         );
       } finally {
         session.revision += 1;

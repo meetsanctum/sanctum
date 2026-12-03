@@ -6,7 +6,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
-import { HomeStatus, SidebarPlaces } from "../src/place-pages";
+import { HomeStatus } from "../src/home-status";
+import { SidebarPlaces } from "../src/place-pages";
 import { useDevices } from "../src/use-devices";
 import {
   contactSensor,

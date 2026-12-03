@@ -114,6 +114,6 @@ export function switchProblem(
     title: refused
       ? `“${title}” wasn't turned ${setting}`
       : `Couldn't confirm that “${title}” was turned ${setting}`,
-    reason: problemReason(error),
+    reason: problemReason("en", error),
   };
 }

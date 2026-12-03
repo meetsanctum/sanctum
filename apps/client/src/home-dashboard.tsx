@@ -4,6 +4,7 @@ import {
   DeviceTile,
   icons,
   useHomeClock,
+  useWords,
   type Tile,
 } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
@@ -16,14 +17,16 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import type { Language } from "@meetsanctum/app-sdk";
 import { compare } from "@meetsanctum/app-sdk/words";
 
 import { placeContacts } from "./contact";
-import { noRoomName, readingsOf, sensorReadings } from "./device-tiles";
 import { byFloor, FloorSection, roomsOn } from "./floor-groups";
+import { homeWords } from "./home-words";
 import { floorLightsButton } from "./lights-button";
 import { placeMotionText } from "./motion";
-import { PlaceReadings, unitOf } from "./place-pages";
+import { PlaceReadings } from "./place-pages";
+import { readingsOf, sensorReadings, unitOf } from "./readings";
 import {
   roomLightsKey,
   roomLightsTile,
@@ -39,9 +42,8 @@ import {
   type SectionEntities,
 } from "./room-sections";
 import { sameData, sameItems } from "./same-data";
+import { tileWords } from "./tile-words";
 import { useTileHandlers, type Devices } from "./use-devices";
-
-const compareNames = compare("en");
 
 // Home's rooms: after the home's status, each room by name that has
 // something to show, under its name, which opens its page. A room's line
@@ -74,10 +76,11 @@ export function HomeRooms(props: {
   onEdit: () => void;
 }) {
   const { devices, entities } = props;
+  const { language } = useWords(homeWords);
   const { onToggle, onDim } = useTileHandlers(devices);
   const roomLights = useRoomLights(devices);
   const clock = useHomeClock();
-  const places = homePlaces(devices, props.onHome);
+  const places = homePlaces(language, devices, props.onHome);
   const unit = unitOf(devices);
   const now = Date.now();
   // Devices with no room have no line of their own and no sections.
@@ -87,14 +90,17 @@ export function HomeRooms(props: {
     const row = room ? roomRowOf(props.apps, entities, room.id, lights) : null;
     const lightsTile = room
       ? roomLightsTile(
+          language,
           lights,
           room.id,
           devices.failures.get(roomLightsKey(room.id)),
         )
       : undefined;
     const motion = room ? placeMotionText(clock, own, now) : null;
-    const contact = room ? placeContacts(own) : null;
-    const readings = room ? readingsOf(sensorReadings(own), unit) : [];
+    const contact = room ? placeContacts(language, own) : null;
+    const readings = room
+      ? readingsOf(language, sensorReadings(own), unit)
+      : [];
     const hasLine = !!motion || !!contact || readings.length > 0;
     const hasRow = row !== null && !isRowEmpty(row);
     return hasLine || hasRow || onHome.length > 0 || lightsTile
@@ -159,7 +165,8 @@ export function HomeRooms(props: {
   );
 
   return (
-    <>
+    // Its words' language, laid out as if it weren't there.
+    <div lang={language} className="contents">
       {shown.length > 0 &&
         (groups ? (
           <div className="flex shrink-0 flex-col gap-14 pt-2">
@@ -186,7 +193,7 @@ export function HomeRooms(props: {
       {isEmpty && devices.devices.length > 0 && (
         <NothingOnHome name={props.homeName} onEdit={props.onEdit} />
       )}
-    </>
+    </div>
   );
 }
 
@@ -243,6 +250,7 @@ const HomeRoom = memo(function HomeRoom(props: HomeRoomProps) {
   const devicesId = `home-${place.id}-devices`;
   const { room } = place;
   const Heading = props.level === 3 ? "h3" : "h2";
+  const { words } = useWords(homeWords);
   return (
     <RoomSection aria-labelledby={headingId}>
       <Heading id={headingId} className="m-0 text-[15px] leading-5 font-medium">
@@ -273,7 +281,7 @@ const HomeRoom = memo(function HomeRoom(props: HomeRoomProps) {
       {(place.lightsTile || place.onHome.length > 0) && (
         <div className="flex flex-col gap-2">
           <DevicesHeading id={devicesId} level={props.level}>
-            Devices
+            {words.devices}
           </DevicesHeading>
           <div
             role="group"
@@ -326,9 +334,11 @@ function DevicesHeading(props: { id: string; level: 2 | 3; children: string }) {
  * own tiles keep theirs.
  */
 export function homePlaces(
+  language: Language,
   devices: Devices,
   onHome: readonly string[] | undefined,
 ) {
+  const compareNames = compare(language);
   const position = new Map((onHome ?? []).map((id, at) => [id, at]));
   const homeTiles = devices.tiles
     .filter((tile) => position.has(tile.deviceId))
@@ -340,7 +350,7 @@ export function homePlaces(
   const rooms = devices.places?.rooms ?? [];
   return [
     ...rooms.map((room) => ({ id: room.id, name: room.name, room })),
-    { id: "no-room", name: noRoomName, room: null },
+    { id: "no-room", name: tileWords[language].noRoom, room: null },
   ].map((place) => {
     const roomId = place.room?.id ?? null;
     return {
@@ -353,6 +363,7 @@ export function homePlaces(
 
 // While nothing is on Home: how things get there, and Edit Home.
 function NothingOnHome(props: { name: string; onEdit: () => void }) {
+  const { words } = useWords(homeWords);
   return (
     <section
       aria-labelledby="nothing-on-home"
@@ -367,15 +378,14 @@ function NothingOnHome(props: { name: string; onEdit: () => void }) {
             id="nothing-on-home"
             className="m-0 text-[15px] leading-[22px] font-medium"
           >
-            Nothing is on {props.name} yet
+            {words.nothingOn(props.name)}
           </h2>
           <p className="m-0 text-[13px] leading-[18px] font-medium text-(--silver)">
-            Lights come here as they join. To keep a sensor, a remote or a plug
-            here too, open it and choose Add to {props.name}.
+            {words.howToAdd(props.name)}
           </p>
         </div>
         <Button variant="outline" onClick={props.onEdit} className="self-start">
-          Edit {props.name}
+          {words.edit(props.name)}
         </Button>
       </div>
     </section>

@@ -158,7 +158,7 @@ export function AddSanctum(props: {
         title: `Couldn't add ${
           phase.models.find((each) => each.id === model)?.name ?? model
         }`,
-        reason: problemReason(error),
+        reason: problemReason("en", error),
       });
       onBusy(false);
     }

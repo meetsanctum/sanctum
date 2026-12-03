@@ -333,7 +333,7 @@ function EditAgent(props: {
         title: renaming
           ? `${editing.agent.name} wasn't renamed`
           : `${editing.agent.name} wasn't removed`,
-        reason: problemReason(error),
+        reason: problemReason("en", error),
       });
       setWorking(false);
     }

@@ -136,7 +136,7 @@ describe("an app that's off", () => {
   });
 
   it("isn't something that needs attention: someone chose it", () => {
-    expect(appsNotRunning([app()])).toEqual([]);
+    expect(appsNotRunning("en", [app()])).toEqual([]);
   });
 
   it("doesn't call its devices offline in Needs attention, though another's are", () => {
@@ -146,12 +146,12 @@ describe("an app that's off", () => {
     const placed = { ...offline, placeId: "office" };
 
     expect(
-      needingAttention([{ ...placed, driver: "sanctum.zigbee" }], room, [
+      needingAttention("en", [{ ...placed, driver: "sanctum.zigbee" }], room, [
         zigbee,
       ]),
     ).toEqual([]);
     expect(
-      needingAttention([{ ...placed, driver: "sanctum.zigbee" }], room, [
+      needingAttention("en", [{ ...placed, driver: "sanctum.zigbee" }], room, [
         { ...zigbee, state: "running" },
       ]).map(({ reasons }) => reasons),
     ).toEqual([["offline"]]);

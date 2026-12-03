@@ -3,9 +3,10 @@ import type {
   DeviceHistory,
   DeviceInfo,
   DeviceStatistics,
+  Language,
 } from "@meetsanctum/app-sdk";
 import { startOfDay } from "@meetsanctum/app-sdk/clock";
-import { useHomeClock, type SwipePage } from "@meetsanctum/ui-sdk";
+import { useHomeClock, useWords, type SwipePage } from "@meetsanctum/ui-sdk";
 import {
   DayStripChart,
   WeekColumnsChart,
@@ -14,7 +15,6 @@ import {
 import { History } from "lucide-react";
 import { useEffect, useId, useState, type ReactNode } from "react";
 
-import { productName } from "./brand";
 import { coreJson } from "./core-fetch";
 import {
   dayHeadline,
@@ -22,7 +22,6 @@ import {
   daysOf,
   durationText,
   hourMs,
-  sentence,
   spansOf,
   spanText,
   stripSpan,
@@ -30,6 +29,7 @@ import {
   type Day,
   type Live,
 } from "./device-history-data";
+import { historyWords } from "./device-history-words";
 import { useChartClock } from "./use-chart-clock";
 import { everyWhileShown } from "./while-shown";
 
@@ -50,17 +50,19 @@ export const width =
   "w-[min(var(--history-width),calc(100vw-80px-env(safe-area-inset-left)-env(safe-area-inset-right)))]";
 
 /**
- * The History page for a light or a switch, or none. A sensor's detail
- * charts its readings itself (sensor-detail.tsx).
+ * The History page for a light or a switch, or none, its label in the
+ * language given. A sensor's detail charts its readings itself
+ * (sensor-detail.tsx).
  */
 export function historyPage(
+  language: Language,
   device: DeviceInfo,
   capability: CapabilityInfo,
 ): SwipePage | null {
   if (capability.kind !== "light" && capability.kind !== "switch") return null;
   return {
     id: "history",
-    label: "History",
+    label: historyWords[language].history,
     icon: History,
     content: (
       <DeviceHistoryPage
@@ -178,17 +180,13 @@ function DeviceHistoryPage(props: {
   const { capability } = props;
   const { loaded, failed, now, live } = useDayAndWeek(props.device, capability);
   const clock = useHomeClock();
+  const { language, words } = useWords(historyWords);
 
   if (loaded && !loaded.states.kept) {
-    return (
-      <Notice>
-        {productName} doesn't keep this device's history. You can change that in
-        Settings → Devices.
-      </Notice>
-    );
+    return <Notice lang={language}>{words.notKept}</Notice>;
   }
   if (failed && !loaded) {
-    return <Notice>Its history can't be read right now.</Notice>;
+    return <Notice lang={language}>{words.cantRead}</Notice>;
   }
 
   const from = now - dayMs;
@@ -199,11 +197,12 @@ function DeviceHistoryPage(props: {
 
   return (
     <div
+      lang={language}
       data-loading={loaded ? undefined : ""}
       className={`${width} flex flex-col gap-10 transition-opacity [--history-width:520px] data-loading:opacity-0`}
     >
       <Part
-        title="Last 24 hours"
+        title={words.lastDay}
         headline={dayHeadline(clock, spans, from, now)}
       >
         <DayStripChart
@@ -211,19 +210,21 @@ function DeviceHistoryPage(props: {
           from={from}
           to={now}
           levels={dims}
-          text={spanText}
+          text={(span) => spanText(language, span)}
         />
       </Part>
-      <Part title="Last 7 days" headline={weekHeadline(clock, days, now)}>
-        <WeekColumnsChart now={now} {...columnsOf(days)} />
+      <Part title={words.lastWeek} headline={weekHeadline(clock, days, now)}>
+        <WeekColumnsChart now={now} {...columnsOf(language, days)} />
       </Part>
     </div>
   );
 }
 
-export function Notice(props: { children: ReactNode }) {
+/** A line in place of a history, in the language its `lang` names. */
+export function Notice(props: { children: ReactNode; lang?: string }) {
   return (
     <p
+      lang={props.lang}
       className={`${width} m-0 text-center text-[15px] leading-[22px] text-(--silver) [--history-width:400px]`}
     >
       {props.children}
@@ -276,20 +277,16 @@ export type ColumnWords = {
   };
 };
 
-const onWords: ColumnWords = {
-  label: "How long it was on each day",
-  none: "Off",
-  spoken: (duration) => `on for ${duration}`,
-};
-
 /**
  * The week's days as a week's columns take them: each day's time on in
  * hours, or how often it came on where the words count that, and what the
- * words say of a day.
+ * words say of a day, a light's or a switch's unless given, in the
+ * language given.
  */
 export function columnsOf(
+  language: Language,
   days: readonly Day[],
-  words: ColumnWords = onWords,
+  words: ColumnWords = historyWords[language].columns,
 ): Omit<WeekColumnsChartProps<Day & { value: number | null }>, "now"> {
   const { counts } = words;
   return {
@@ -304,10 +301,12 @@ export function columnsOf(
     label: words.label,
     none: words.none,
     text: (day) =>
-      counts ? counts.value(day.count ?? 0) : sentence(durationText(day.on)),
+      counts
+        ? counts.value(day.count ?? 0)
+        : historyWords[language].durationAlone(day.on),
     spoken: (day) =>
       counts
         ? counts.spoken(day.count ?? 0)
-        : words.spoken(durationText(day.on)),
+        : words.spoken(durationText(language, day.on)),
   };
 }

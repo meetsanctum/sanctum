@@ -1,5 +1,6 @@
 import type { CapabilityInfo, DeviceInfo } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
+import { useWords } from "@meetsanctum/ui-sdk";
 
 import { DayAndWeek } from "./day-and-week";
 import { motionText } from "./motion";
@@ -8,6 +9,7 @@ import {
   motionSpanText,
   motionWeekHeadline,
 } from "./motion-history-data";
+import { motionWords } from "./motion-words";
 
 // A motion sensor's Motion page, the first of its detail: its day and its
 // week (day-and-week.tsx), with motion as the White spans and quiet as the
@@ -15,20 +17,22 @@ import {
 
 type Motion = Extract<CapabilityInfo, { kind: "motion" }>;
 
-/** What it says now, as its tile does. */
+/** What it says now, as its tile does, in the clock's language. */
 function nowText(
   clock: HomeClock,
   device: DeviceInfo,
   capability: Motion,
   now: number,
 ) {
-  if (device.availability === "offline") return "Offline";
-  if (!capability.state) return "Waiting for a reading";
+  const words = motionWords[clock.language];
+  if (device.availability === "offline") return words.offline;
+  if (!capability.state) return words.waiting;
   return motionText(clock, capability.state.motion, capability.changedAt, now);
 }
 
 export function MotionPage(props: { device: DeviceInfo; capability: Motion }) {
   const { device, capability } = props;
+  const { language, words } = useWords(motionWords);
   return (
     <DayAndWeek
       device={device}
@@ -37,13 +41,13 @@ export function MotionPage(props: { device: DeviceInfo; capability: Motion }) {
         field: "motion",
         now: (clock, now) => nowText(clock, device, capability, now),
         sentence: motionSentence,
-        band: "Motion over the last 24 hours",
-        span: motionSpanText,
+        band: words.band,
+        span: (span) => motionSpanText(language, span),
         week: motionWeekHeadline,
         columns: {
-          label: "How long there was motion each day",
-          none: "No motion",
-          spoken: (duration) => `${duration} of motion`,
+          label: words.eachDay,
+          none: words.noMotion,
+          spoken: words.ofMotion,
         },
       }}
     />

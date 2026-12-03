@@ -124,9 +124,14 @@ export function Veil(props: {
   busy?: boolean;
   // A way out, at most one primary action.
   action?: ReactNode;
+  // The language its words are in.
+  lang?: string;
 }) {
   return (
-    <VeilGlass className="veil z-20 flex flex-col items-center justify-center gap-5 p-6 text-center">
+    <VeilGlass
+      lang={props.lang}
+      className="veil z-20 flex flex-col items-center justify-center gap-5 p-6 text-center"
+    >
       <WindowDragArea />
       <div role="status" className="flex flex-col items-center gap-2">
         {props.busy && <KnotLoader className="mb-1 size-7 text-white/65" />}

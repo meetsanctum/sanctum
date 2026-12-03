@@ -99,7 +99,7 @@ async function show(
   await act(async () => {
     root.render(
       <HomeTimeZoneProvider timeZone={timeZone} hourCycle={hourCycle}>
-        {mediaHistoryPage(device, player).content}
+        {mediaHistoryPage("en", device, player).content}
       </HomeTimeZoneProvider>,
     );
   });

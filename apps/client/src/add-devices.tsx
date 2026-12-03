@@ -73,7 +73,7 @@ function openProblem(error: unknown, app: string | null) {
   if (error instanceof CoreError && error.status >= 500) {
     return `${productName} couldn't let devices join. Try again in a moment.`;
   }
-  return problemReason(error);
+  return problemReason("en", error);
 }
 
 // What went wrong in Add devices, said under what is on show.
@@ -251,7 +251,7 @@ export function AddDevices(props: {
       if (current === session.current)
         setProblem({
           title: "Looking didn't stop",
-          reason: problemReason(error),
+          reason: problemReason("en", error),
         });
     }
   };
@@ -300,7 +300,7 @@ export function AddDevices(props: {
       if (current === session.current)
         setProblem({
           title: "Looking didn't stop",
-          reason: problemReason(error),
+          reason: problemReason("en", error),
         });
     } finally {
       if (current === session.current) isDismissing.current = false;
@@ -330,7 +330,7 @@ export function AddDevices(props: {
           reason:
             error instanceof CoreError
               ? "Devices can still join until the time is up."
-              : problemReason(error),
+              : problemReason("en", error),
         });
       }
       return false;
@@ -532,7 +532,7 @@ export function AddDevices(props: {
       )
         setProblem({
           title: `${device.name}'s changes weren't saved`,
-          reason: problemReason(error),
+          reason: problemReason("en", error),
         });
       return false;
     } finally {

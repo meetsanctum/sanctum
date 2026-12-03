@@ -16,17 +16,21 @@ import {
   formatTemperatureRange,
   icons,
   useHomeClock,
+  useLanguage,
+  useWords,
 } from "@meetsanctum/ui-sdk";
 import { LineChart, WeekRangeChart } from "@meetsanctum/ui-sdk/charts";
 import { useEffect, useId, useState } from "react";
 
-import { productName } from "./brand";
 import { coreJson } from "./core-fetch";
 import { Notice, Part } from "./device-history";
 import { dayMs } from "./device-history-data";
-import { measureNames } from "./device-tiles";
+import { historyWords } from "./device-history-words";
+import { tileWords } from "./tile-words";
 import { lowBatteryText } from "./maintenance";
+import { maintenanceWords } from "./maintenance-words";
 import { dayLine, weekRange, weekRanges } from "./sensor-history-data";
+import { sensorWords } from "./sensor-words";
 import { useChartClock } from "./use-chart-clock";
 import { everyWhileShown } from "./while-shown";
 
@@ -129,16 +133,18 @@ export function Battery(props: {
   device: Pick<DeviceInfo, "battery" | "batteryLow">;
 }) {
   const { device } = props;
+  const language = useLanguage();
   const isLow = hasLowBattery(device);
   if (device.battery === null && !isLow) return null;
   return (
     <p
+      lang={language}
       className={`m-0 flex items-center gap-1.5 text-[13px] leading-[18px] font-medium ${isLow ? "text-(--danger)" : "text-(--silver)"}`}
     >
       {isLow && <icons.TriangleAlert aria-hidden="true" className="size-3.5" />}
       {isLow
-        ? lowBatteryText("en", lowCharge(device))
-        : `Battery ${device.battery}%`}
+        ? lowBatteryText(language, lowCharge(device))
+        : maintenanceWords[language].tile.batteryAt(device.battery!)}
     </p>
   );
 }
@@ -156,6 +162,8 @@ function SensorReading(props: {
   const [now, setNow] = useState(() => Date.now());
   useChartClock(setNow);
   const clock = useHomeClock();
+  const { language, words } = useWords(sensorWords);
+  const history = historyWords[language];
   const { timeZone } = clock;
   const titleId = useId();
 
@@ -211,10 +219,11 @@ function SensorReading(props: {
   const line = dayLine(loaded?.day ?? null, now, reading);
   const days = weekRanges(clock, loaded?.week ?? null, now, reading);
   const week = weekRange(days);
-  const name = measureNames[sensor.features.measures];
+  const name = tileWords[language].measures[sensor.features.measures];
 
   return (
     <section
+      lang={language}
       aria-labelledby={titleId}
       data-loading={loaded || failed ? undefined : ""}
       className={`${width} flex flex-col gap-1.5 transition-opacity [--history-width:360px] data-loading:opacity-0`}
@@ -229,18 +238,15 @@ function SensorReading(props: {
         {reading === null ? "–" : format.text(reading)}
       </p>
       {loaded && !loaded.day.kept ? (
-        <Notice>
-          {productName} doesn't keep this device's history. You can change that
-          in Settings → Devices.
-        </Notice>
+        <Notice>{history.notKept}</Notice>
       ) : failed && !loaded ? (
-        <Notice>Its history can't be read right now.</Notice>
+        <Notice>{history.cantRead}</Notice>
       ) : (
         <>
           <p className="m-0 mb-2.5 text-[15px] leading-[22px] text-(--silver)">
             {line.min === null || line.max === null
-              ? "Nothing read in the last 24 hours"
-              : `${format.range(line.min, line.max)} in the last 24 hours`}
+              ? words.nothingRead
+              : words.rangeOverDay(format.range(line.min, line.max))}
           </p>
           <LineChart
             runs={line.runs}
@@ -251,9 +257,9 @@ function SensorReading(props: {
           />
           <div className="mt-6">
             <Part
-              title="Last 7 days"
+              title={history.lastWeek}
               headline={
-                week ? format.range(week.min, week.max) : "Not known yet"
+                week ? format.range(week.min, week.max) : history.notKnownYet
               }
             >
               <WeekRangeChart

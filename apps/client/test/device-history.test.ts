@@ -90,8 +90,12 @@ describe("a device's history", () => {
         colour: "#ffffff",
       },
     ]);
-    expect(spans.map(spanText)).toEqual(["Off", "40%", "Offline"]);
-    expect(spanText(undefined)).toBe("Not known");
+    expect(spans.map((span) => spanText("en", span))).toEqual([
+      "Off",
+      "40%",
+      "Offline",
+    ]);
+    expect(spanText("en", undefined)).toBe("Not known");
   });
 
   it("carries what the device is now to the end, where it differs", () => {
@@ -134,10 +138,10 @@ describe("a device's history", () => {
       on: 90 * 60,
       known: 120 * 60,
     });
-    expect(durationText(90 * 60)).toBe("1 h 30 min");
-    expect(durationText(2 * 3600)).toBe("2 h");
-    expect(durationText(45 * 60)).toBe("45 min");
-    expect(durationText(20)).toBe("under a minute");
+    expect(durationText("en", 90 * 60)).toBe("1 h 30 min");
+    expect(durationText("en", 2 * 3600)).toBe("2 h");
+    expect(durationText("en", 45 * 60)).toBe("45 min");
+    expect(durationText("en", 20)).toBe("under a minute");
   });
 
   it("shows Invalid Date when a timestamp cannot be parsed", () => {
@@ -163,7 +167,9 @@ describe("a device's history", () => {
         },
       ],
     );
-    expect(spans.map((span) => [span.from, span.to, spanText(span)])).toEqual([
+    expect(
+      spans.map((span) => [span.from, span.to, spanText("en", span)]),
+    ).toEqual([
       [from, now - 10 * minute, "40%"],
       [now - 10 * minute, now - 5 * minute, "Offline"],
       [now - 5 * minute, now - minute, "40%"],

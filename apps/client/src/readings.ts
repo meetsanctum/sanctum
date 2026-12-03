@@ -1,0 +1,91 @@
+import {
+  sensorMeasures,
+  type Language,
+  type SensorMeasure,
+  type TemperatureUnit,
+} from "@meetsanctum/app-sdk";
+import {
+  formatLightLevelRange,
+  formatTemperatureRange,
+  type Tile,
+} from "@meetsanctum/ui-sdk";
+
+import { tileWords } from "./tile-words";
+import type { Devices } from "./use-devices";
+
+// What sensors read, as a room's page and its line on Home, a sensor's
+// tile, the Environment category and the dashboard's status say it.
+
+/** One measure of some sensors: its value, or its lowest and highest across them. */
+export type Reading = {
+  measure: SensorMeasure;
+  /** Such as "21.5°", "19.5–21.5°" or "48%". */
+  text: string;
+  /** As a screen reader says it, such as "19.5 to 21.5°". */
+  spoken: string;
+};
+
+/**
+ * What the Environment category and the home's status range across the home:
+ * a light level across it says nothing, since one room is dark while
+ * another is bright.
+ */
+export const climateMeasures = ["temperature", "humidity"] as const;
+
+/**
+ * What some sensors read now, measure by measure, as a room's page, a
+ * sensor's tile, the Environment category and the dashboard's status say it.
+ * Humidity is in whole percent, as temperatures are in tenths of a degree;
+ * a light level is in lux.
+ */
+export function readingsOf(
+  language: Language,
+  readings: readonly Tile["readings"][],
+  unit: TemperatureUnit,
+  measures: readonly SensorMeasure[] = sensorMeasures,
+): Reading[] {
+  const words = tileWords[language];
+  return measures.flatMap((measure) => {
+    const values = readings.flatMap((each) => {
+      const value = each?.[measure];
+      return value === undefined ? [] : [value];
+    });
+    if (values.length === 0) return [];
+    const [min, max] = [Math.min(...values), Math.max(...values)];
+    let text: string;
+    if (measure === "temperature") {
+      text = formatTemperatureRange(min, max, unit, { compact: true });
+    } else if (measure === "illuminance") {
+      text = formatLightLevelRange(min, max);
+    } else {
+      text = words.humidity(Math.round(min), Math.round(max));
+    }
+    const [low, high] = text.split("–");
+    const spoken = high === undefined ? text : words.spokenRange(low!, high);
+    return [{ measure, text, spoken }];
+  });
+}
+
+/** What some sensors read now in a line, such as "21.5° · 48%"; empty when they read nothing. */
+export function readingsText(
+  language: Language,
+  readings: readonly Tile["readings"][],
+  unit: TemperatureUnit,
+  measures?: readonly SensorMeasure[],
+) {
+  return readingsOf(language, readings, unit, measures)
+    .map((each) => each.text)
+    .join(" · ");
+}
+
+/** The readings of the sensors among some tiles that answer. */
+export const sensorReadings = (tiles: readonly Tile[]) =>
+  tiles.flatMap((tile) =>
+    tile.kind === "sensor" && tile.readings && !tile.disabled
+      ? [tile.readings]
+      : [],
+  );
+
+/** The unit the home shows temperatures in. */
+export const unitOf = (devices: Pick<Devices, "places">) =>
+  devices.places?.home.temperatureUnit ?? "celsius";

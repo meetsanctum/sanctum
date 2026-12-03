@@ -81,7 +81,7 @@ function startProblem(error: unknown) {
   if (error instanceof CoreError && error.code === "busy") {
     return "Several agents are being added already. Wait a few minutes, then try again.";
   }
-  return problemReason(error);
+  return problemReason("en", error);
 }
 
 export function AddAgent(props: {

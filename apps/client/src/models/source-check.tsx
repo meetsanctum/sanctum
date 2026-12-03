@@ -146,7 +146,7 @@ export function SourceCheck(props: {
       setDone(action === "use" ? "Now your home's AI model" : undefined);
       props.onChanged(info);
     } catch (error) {
-      setFailed({ action, reason: problemReason(error) });
+      setFailed({ action, reason: problemReason("en", error) });
     } finally {
       setActing(false);
     }
@@ -435,7 +435,7 @@ function ChooseModel(props: {
         if (!signal.aborted)
           setProblem({
             title: "Models didn't load",
-            reason: problemReason(error),
+            reason: problemReason("en", error),
           });
       });
     return () => {
@@ -464,7 +464,7 @@ function ChooseModel(props: {
         reason:
           (error as { status?: number }).status === 404
             ? problemText("model", source)
-            : problemReason(error),
+            : problemReason("en", error),
       });
       setWorking(false);
     }

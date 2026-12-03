@@ -128,7 +128,7 @@ describe("an update that waits", () => {
       "Moods 0.11.0 is waiting",
     );
     expect(isStopped(running)).toBe(false);
-    expect(attentionTile([], [], "celsius", [running])).toMatchObject({
+    expect(attentionTile("en", [], [], "celsius", [running])).toMatchObject({
       value: "0.11.0 waits",
       problem: false,
     });
@@ -267,15 +267,15 @@ describe("an update that waits for room", () => {
 describe("in Needs attention", () => {
   it("lists one that waits plainly, though it runs", () => {
     const waits = app();
-    expect(appsNotRunning([waits])).toEqual([waits]);
+    expect(appsNotRunning("en", [waits])).toEqual([waits]);
     expect(isStopped(waits)).toBe(false);
-    expect(appAttentionText(clock, waits)).toBe(
+    expect(appAttentionText("en", clock, waits)).toBe(
       waitingAttentionText(waits, waiting),
     );
-    expect(appAttentionText(clock, waits)).toBe(
+    expect(appAttentionText("en", clock, waits)).toBe(
       "0.11.0 is waiting: it needs to see who lives here",
     );
-    expect(attentionTile([], [], "celsius", [waits])).toMatchObject({
+    expect(attentionTile("en", [], [], "celsius", [waits])).toMatchObject({
       title: "Moods",
       value: "0.11.0 waits",
       problem: false,
@@ -285,14 +285,14 @@ describe("in Needs attention", () => {
   it("lists one stopped for it as a problem", () => {
     const stopped = app("0.11.0", "paused");
     expect(isStopped(stopped)).toBe(true);
-    expect(appAttentionText(clock, stopped)).toBe(
+    expect(appAttentionText("en", clock, stopped)).toBe(
       `Can't run on this ${productName}: allow 0.11.0 to start it again`,
     );
   });
 
   it("says first that the version it has stopped, with Restart", async () => {
     const failed = app("0.10.0", "failed");
-    expect(appAttentionText(clock, failed)).not.toContain("0.11.0");
+    expect(appAttentionText("en", clock, failed)).not.toContain("0.11.0");
     expect(isStopped(failed)).toBe(true);
   });
 

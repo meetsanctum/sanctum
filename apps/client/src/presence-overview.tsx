@@ -2,12 +2,14 @@ import type {
   CapabilityInfo,
   DeviceHistory,
   DeviceInfo,
+  Language,
 } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
 import {
   icons,
   SectionHeading,
   useHomeClock,
+  useWords,
   type Tile,
 } from "@meetsanctum/ui-sdk";
 import { DayBandMarks, DayTimeAxis } from "@meetsanctum/ui-sdk/charts";
@@ -24,6 +26,7 @@ import {
 import { tileKey } from "./device-tiles";
 import { placeMotionText } from "./motion";
 import { motionSentence, roomSpans } from "./motion-history-data";
+import { placeWords } from "./place-words";
 import type { Devices } from "./use-devices";
 import { everyWhileShown } from "./while-shown";
 
@@ -169,11 +172,18 @@ function useLastDay(sensors: readonly Sensor[]) {
  * What a room's row says now: its motion as its line does, or while none
  * of its sensors answers, what they all say ("Offline"), else "No readings".
  */
-function roomStatus(clock: HomeClock, tiles: readonly Tile[], now: number) {
+function roomStatus(
+  language: Language,
+  clock: HomeClock,
+  tiles: readonly Tile[],
+  now: number,
+) {
   const motion = placeMotionText(clock, tiles, now);
   if (motion) return motion;
   const statuses = new Set(tiles.map((tile) => tile.status));
-  return statuses.size === 1 ? [...statuses][0]! : "No readings";
+  return statuses.size === 1
+    ? [...statuses][0]!
+    : placeWords[language].noReadings;
 }
 
 export function PresenceOverview(props: {
@@ -183,6 +193,7 @@ export function PresenceOverview(props: {
   const { devices } = props;
   const headingId = useId();
   const clock = useHomeClock();
+  const { language, words } = useWords(placeWords);
   const rooms = devices.places?.rooms ?? [];
   const placed = new Set(rooms.map((room) => room.id));
   const sensors = devices.devices.flatMap((device) =>
@@ -216,7 +227,7 @@ export function PresenceOverview(props: {
       {
         room,
         spans,
-        status: roomStatus(clock, tiles, now),
+        status: roomStatus(language, clock, tiles, now),
         active: tiles.some((tile) => !tile.disabled && tile.motion?.motion),
       },
     ];
@@ -226,11 +237,12 @@ export function PresenceOverview(props: {
   return (
     <section
       aria-labelledby={headingId}
+      lang={language}
       className="@container/day flex shrink-0 flex-col gap-3"
     >
       <div className="flex flex-col gap-2 @lg/day:flex-row @lg/day:items-end">
         <div className="@lg/day:w-[242px] @lg/day:shrink-0">
-          <SectionHeading id={headingId}>Last 24 hours</SectionHeading>
+          <SectionHeading id={headingId}>{words.lastDay}</SectionHeading>
         </div>
         <div className="px-3.5 @lg/day:flex-1 @lg/day:ps-0">
           <DayTimeAxis
@@ -274,10 +286,15 @@ function RoomRow(props: {
 }) {
   const { spans, from, to } = props;
   const clock = useHomeClock();
+  const { words } = useWords(placeWords);
   return (
     <button
       type="button"
-      aria-label={`${props.name}, ${props.status}. ${motionSentence(clock, spans, from, to)}`}
+      aria-label={words.presenceRow(
+        props.name,
+        props.status,
+        motionSentence(clock, spans, from, to),
+      )}
       onClick={props.onOpen}
       className="flex w-full flex-col gap-2 rounded-lg bg-(--tile) px-3.5 py-3 text-left text-(--tile-ink) frosted outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 @lg/day:flex-row @lg/day:items-center @lg/day:gap-3"
     >

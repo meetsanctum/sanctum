@@ -1,5 +1,5 @@
 import type { DeviceInfo, DeviceType, Places } from "@meetsanctum/app-sdk";
-import { Button } from "@meetsanctum/ui-sdk";
+import { Button, useWords } from "@meetsanctum/ui-sdk";
 import {
   Activity,
   CircleStop,
@@ -29,6 +29,7 @@ import {
   DropdownMenuTrigger,
 } from "./components/ui/dropdown-menu";
 import { whyNot, type CheckResult } from "./device-firmware";
+import { devicePageWords } from "./device-page-words";
 import { showAsOf } from "./device-parts";
 import { hasMotionSettings, motionOf } from "./motion-settings";
 
@@ -66,45 +67,48 @@ export function DeviceMenu(props: {
   onRepair?: () => void;
 }) {
   const { device, result } = props;
+  const { language, words: allWords } = useWords(devicePageWords);
+  const words = allWords.menu;
   const isChecking = result?.kind === "checking" || result?.kind === "probing";
-  const noUpdate = whyNot(device, "update");
-  const noProbe = whyNot(device, "probe");
+  const noUpdate = whyNot(language, device, "update");
+  const noProbe = whyNot(language, device, "probe");
   const state = device.firmware?.state;
   const isRunning = state === "updating" || state === "waiting";
   const motion = motionOf(device);
   const noMotionSettings =
     motion && !hasMotionSettings(motion.features)
-      ? "It has none to change"
+      ? words.noMotionSettings
       : null;
-  const showAs = showAsOf(device);
+  const showAs = showAsOf(language, device);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={`${props.device.name}: more`}
+          lang={language}
+          aria-label={words.moreOf(props.device.name)}
           className="ms-auto"
         >
           <EllipsisVertical />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent lang={language} align="end" className="w-56">
         {device.firmware?.version && (
           <DropdownMenuLabel>
-            Firmware {device.firmware.version}
+            {words.firmware(device.firmware.version)}
           </DropdownMenuLabel>
         )}
         <DropdownMenuItem onSelect={() => props.onEdit("rename")}>
           <Pencil />
-          Rename
+          {words.rename}
         </DropdownMenuItem>
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>
             <DoorOpen />
-            Room
+            {words.room}
           </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="w-44">
+          <DropdownMenuSubContent lang={language} className="w-44">
             <DropdownMenuRadioGroup
               value={props.device.roomId ?? noRoom}
               onValueChange={(value) =>
@@ -117,7 +121,7 @@ export function DeviceMenu(props: {
                 </DropdownMenuRadioItem>
               ))}
               <DropdownMenuRadioItem value={noRoom}>
-                No room
+                {allWords.noRoom}
               </DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
           </DropdownMenuSubContent>
@@ -126,9 +130,9 @@ export function DeviceMenu(props: {
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
               <Shapes />
-              Show as
+              {words.showAs}
             </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="w-44">
+            <DropdownMenuSubContent lang={language} className="w-44">
               <DropdownMenuRadioGroup
                 value={showAs.current}
                 onValueChange={(value) => props.onShowAs(showAs.choice(value))}
@@ -148,7 +152,7 @@ export function DeviceMenu(props: {
             onCheckedChange={(checked) => props.onHome(checked)}
           >
             <House />
-            Show on {props.home.name}
+            {words.showOn(props.home.name)}
           </DropdownMenuCheckboxItem>
         )}
         {props.kept !== undefined && (
@@ -160,13 +164,13 @@ export function DeviceMenu(props: {
             }
           >
             <History />
-            Keep history
+            {words.keepHistory}
           </DropdownMenuCheckboxItem>
         )}
         {motion && (
           <MenuCheck
             icon={SlidersHorizontal}
-            label="Motion settings"
+            label={words.motionSettings}
             why={noMotionSettings}
             disabled={noMotionSettings !== null}
             onSelect={props.onMotion}
@@ -174,14 +178,14 @@ export function DeviceMenu(props: {
         )}
         <MenuCheck
           icon={RefreshCw}
-          label="Check for update"
+          label={words.checkForUpdate}
           why={noUpdate}
           disabled={isChecking || isRunning || noUpdate !== null}
           onSelect={props.onCheck}
         />
         <MenuCheck
           icon={Activity}
-          label="Check connection"
+          label={words.checkConnection}
           why={noProbe}
           disabled={isChecking || noProbe !== null}
           onSelect={props.onProbe}
@@ -189,13 +193,13 @@ export function DeviceMenu(props: {
         {isRunning && (
           <DropdownMenuItem onSelect={props.onStop}>
             <CircleStop />
-            {state === "waiting" ? "Cancel update" : "Stop update"}
+            {state === "waiting" ? words.cancelUpdate : words.stopUpdate}
           </DropdownMenuItem>
         )}
         {device.problem?.repair && props.onRepair && (
           <DropdownMenuItem onSelect={props.onRepair}>
             <Wrench />
-            Repair
+            {words.repair}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem
@@ -203,7 +207,7 @@ export function DeviceMenu(props: {
           onSelect={() => props.onEdit("remove")}
         >
           <Trash2 />
-          Remove
+          {words.remove}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

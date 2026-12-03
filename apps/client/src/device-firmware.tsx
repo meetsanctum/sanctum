@@ -1,7 +1,6 @@
-import type { DeviceInfo, FirmwareInfo } from "@meetsanctum/app-sdk";
-import { Button, Problem } from "@meetsanctum/ui-sdk";
+import type { DeviceInfo, FirmwareInfo, Language } from "@meetsanctum/app-sdk";
+import { Button, Problem, useWords } from "@meetsanctum/ui-sdk";
 import { useEffect, useRef, useState } from "react";
-import { plural } from "@meetsanctum/app-sdk/words";
 
 import {
   Dialog,
@@ -13,6 +12,7 @@ import {
 } from "./components/ui/dialog";
 import { CoreError } from "./core-fetch";
 import { problemReason } from "./device-parts";
+import { firmwareWords } from "./firmware-words";
 
 // A device's firmware and Check connection in Settings → Devices: what the
 // line says of an update and of the checks run from this page, which comes
@@ -45,36 +45,45 @@ const hourMs = 60 * minuteMs;
 // How long the line says a device was updated.
 const updatedShownMs = 24 * hourMs;
 
-/** How long ago something happened, as a line says it. */
-export function ago(at: string, now: number) {
+// How long ago something happened, as a line says it.
+function ago(
+  words: {
+    justNow: string;
+    minutes: (minutes: number) => string;
+    hours: (hours: number) => string;
+  },
+  at: string,
+  now: number,
+) {
   const ms = Math.max(0, now - Date.parse(at));
-  if (ms < minuteMs) return "just now";
-  if (ms < hourMs)
-    return `${plural("en", Math.floor(ms / minuteMs), { one: "# minute", other: "# minutes" })} ago`;
-  return `${plural("en", Math.floor(ms / hourMs), { one: "# hour", other: "# hours" })} ago`;
+  if (ms < minuteMs) return words.justNow;
+  if (ms < hourMs) return words.minutes(Math.floor(ms / minuteMs));
+  return words.hours(Math.floor(ms / hourMs));
 }
 
-/** About how long an update has left. */
-export function timeLeft(seconds: number) {
-  if (seconds < 60) return "less than a minute left";
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 90)
-    return `about ${plural("en", minutes, { one: "# minute", other: "# minutes" })} left`;
-  return `about ${plural("en", Math.round(minutes / 60), { one: "# hour", other: "# hours" })} left`;
+// An update under way: how far it has come and about how long it has left.
+function updatingText(
+  language: Language,
+  progress: number,
+  remainingSeconds: number | null,
+) {
+  const words = firmwareWords[language];
+  const percent = Math.floor(progress);
+  if (remainingSeconds === null) return words.updating(percent);
+  if (remainingSeconds < 60) return words.updatingUnderAMinute(percent);
+  const minutes = Math.round(remainingSeconds / 60);
+  if (minutes < 90) return words.updatingMinutes(percent, minutes);
+  return words.updatingHours(percent, Math.round(minutes / 60));
 }
 
 /** What a line says of a device that didn't answer Check connection. */
-export const noAnswer =
-  "No connection: it didn't answer. Check it's switched on and in range.";
+export const noAnswer = (language: Language) =>
+  firmwareWords[language].noAnswer;
 
-/** How long a device took to answer, such as "0.2 seconds". */
-export function answeredIn(ms: number) {
-  const seconds = Math.max(0.1, Number((ms / 1000).toFixed(1)));
-  return seconds === 1 ? "1 second" : `${seconds} seconds`;
+/** How long a device took to answer, in seconds to a tenth: 0.2. */
+function answeredSeconds(ms: number) {
+  return Math.max(0.1, Number((ms / 1000).toFixed(1)));
 }
-
-const lowerFirst = (text: string) =>
-  text.charAt(0).toLowerCase() + text.slice(1);
 
 /** Another device of the same driver whose update is under way, if any. */
 export function updatingBesides(
@@ -90,10 +99,12 @@ export function updatingBesides(
 }
 
 function updateStatus(
+  language: Language,
   firmware: FirmwareInfo,
   busy: DeviceInfo | undefined,
   now: number,
 ): Status | null {
+  const words = firmwareWords[language];
   switch (firmware.state) {
     case "updating": {
       const progress = firmware.progress ?? 0;
@@ -101,32 +112,19 @@ function updateStatus(
       const isStarting = progress === 0 && firmware.remainingSeconds === null;
       return {
         text: isStarting
-          ? "Updating · starting"
-          : [
-              "Updating",
-              `${Math.floor(progress)}%`,
-              firmware.remainingSeconds === null
-                ? null
-                : timeLeft(firmware.remainingSeconds),
-            ]
-              .filter(Boolean)
-              .join(" · "),
+          ? words.updatingStarting
+          : updatingText(language, progress, firmware.remainingSeconds),
         tone: "plain",
         progress,
       };
     }
     case "waiting":
-      return { text: "Updates when it wakes", tone: "plain" };
+      return { text: words.waiting, tone: "plain" };
     case "failed":
-      return {
-        text: `The update didn't finish: ${lowerFirst(firmware.problem ?? "it stopped partway.")}`,
-        tone: "problem",
-      };
+      return { text: words.failed(firmware.problem ?? null), tone: "problem" };
     case "available":
       return {
-        text: busy
-          ? `Update available once ${busy.name} has finished`
-          : "Update available",
+        text: busy ? words.availableOnce(busy.name) : words.available,
         tone: "plain",
       };
     case "current": {
@@ -136,7 +134,7 @@ function updateStatus(
         now - Date.parse(endedAt) < updatedShownMs &&
         (checkedAt === null || checkedAt <= endedAt);
       return isRecent
-        ? { text: `Updated ${ago(endedAt, now)}`, tone: "done" }
+        ? { text: ago(words.updated, endedAt, now), tone: "done" }
         : null;
     }
     default:
@@ -145,34 +143,37 @@ function updateStatus(
 }
 
 /**
- * What a device's line starts with, if anything: a check under way, then
- * what the last check here found, so every check is answered where
- * it was asked, with an update under way or waiting after it, then what is
- * known of its firmware. The rest of the line follows.
+ * What a device's line starts with, if anything, in the language given: a
+ * check under way, then what the last check here found, so every check is
+ * answered where it was asked, with an update under way or waiting after
+ * it, then what is known of its firmware. The rest of the line follows.
  */
 export function firmwareStatus(
+  language: Language,
   device: DeviceInfo,
   devices: readonly DeviceInfo[],
   result: CheckResult | undefined,
   now: number,
 ): Status | null {
+  const words = firmwareWords[language];
   if (result?.kind === "checking") {
-    return { text: "Checking for an update…", tone: "busy" };
+    return { text: words.checkingUpdate, tone: "busy" };
   }
   if (result?.kind === "probing") {
-    return { text: "Checking connection…", tone: "busy" };
+    return { text: words.checkingConnection, tone: "busy" };
   }
   const firmware = device.firmware;
   const update =
-    firmware && updateStatus(firmware, updatingBesides(device, devices), now);
+    firmware &&
+    updateStatus(language, firmware, updatingBesides(device, devices), now);
   const isRunning =
     firmware?.state === "updating" || firmware?.state === "waiting";
   const found: Status | null =
     result?.kind === "probed"
       ? result.answeredInMs === null
-        ? { text: noAnswer, tone: "problem" }
+        ? { text: words.noAnswer, tone: "problem" }
         : {
-            text: `Connected, answered in ${answeredIn(result.answeredInMs)}`,
+            text: words.connected(answeredSeconds(result.answeredInMs)),
             tone: "plain",
           }
       : null;
@@ -190,7 +191,7 @@ export function firmwareStatus(
     firmware.checkedAt
   ) {
     return {
-      text: `Up to date, checked ${ago(firmware.checkedAt, now)}`,
+      text: ago(words.upToDate, firmware.checkedAt, now),
       tone: "plain",
     };
   }
@@ -199,26 +200,33 @@ export function firmwareStatus(
 
 /** What the row's own button does, if it has one: start an update or try again. */
 export function updateButton(
+  language: Language,
   device: DeviceInfo,
   devices: readonly DeviceInfo[],
 ) {
   const state = device.firmware?.state;
   if (state !== "available" && state !== "failed") return null;
+  const words = firmwareWords[language];
   return {
-    label: state === "failed" ? "Try again" : "Update",
+    label: state === "failed" ? words.tryAgain : words.update,
     disabled: updatingBesides(device, devices) !== undefined,
   };
 }
 
 /** Why a menu's firmware or connection check cannot run for a device, if it cannot. */
-export function whyNot(device: DeviceInfo, check: "update" | "probe") {
+export function whyNot(
+  language: Language,
+  device: DeviceInfo,
+  check: "update" | "probe",
+) {
+  const words = firmwareWords[language];
   if (check === "probe") {
     if (device.probe) return null;
     // A device with no capabilities is neither a remote nor a sensor: all
     // that can be said is that it can't be asked.
     const kinds = device.capabilities.map((each) => each.kind);
     if (kinds.length > 0 && kinds.every((kind) => kind === "button")) {
-      return "It sleeps between presses";
+      return words.sleepsBetweenPresses;
     }
     // Its driver says it sleeps, as one on a battery does, before it has
     // said how full the battery is.
@@ -227,10 +235,10 @@ export function whyNot(device: DeviceInfo, check: "update" | "probe") {
         (kind) => kind === "sensor" || kind === "motion" || kind === "contact",
       ) &&
       device.firmware?.sleeps === true
-      ? "It sleeps between readings"
-      : "It can't be asked how it is";
+      ? words.sleepsBetweenReadings
+      : words.cantBeAsked;
   }
-  return device.firmware?.updatable ? null : "No updates are offered for it";
+  return device.firmware?.updatable ? null : words.noUpdates;
 }
 
 /**
@@ -239,40 +247,41 @@ export function whyNot(device: DeviceInfo, check: "update" | "probe") {
  * put down to the device's power.
  */
 export function firmwareReason(
+  language: Language,
   error: unknown,
   what: "check" | "update" | "stop",
   appName: string | null,
 ) {
+  const words = firmwareWords[language];
   if (error instanceof CoreError) {
-    const app = appName ?? "Its app";
     switch (error.code) {
       case "unavailable":
-        return `${app} isn't running.`;
+        return words.notRunning(appName);
       case "conflict":
-        return what === "update"
-          ? "Check this device's firmware status before trying again."
-          : "It can't be done right now. Try again in a moment.";
+        return what === "update" ? words.checkStatus : words.notNow;
       case "timeout":
-        return `${app} didn't answer in time. Try again in a moment.`;
+        return words.noTimelyAnswer(appName);
       case "app_failed":
-        return `${app} ran into a problem. Try again in a moment.`;
+        return words.appFailed(appName);
     }
   }
-  return problemReason(error);
+  return problemReason(language, error);
 }
 
 export function firmwareProblem(
+  language: Language,
   device: Pick<DeviceInfo, "name">,
   what: "check" | "stop",
   error: unknown,
   appName: string | null,
 ) {
+  const words = firmwareWords[language];
   return {
     title:
       what === "check"
-        ? `${device.name} wasn't checked for an update`
-        : `${device.name}'s update didn't stop`,
-    reason: firmwareReason(error, what, appName),
+        ? words.notChecked(device.name)
+        : words.notStopped(device.name),
+    reason: firmwareReason(language, error, what, appName),
   };
 }
 
@@ -296,6 +305,8 @@ export function UpdateDialog(props: {
   const [working, setWorking] = useState(false);
   const shown = useRef(props.device);
   shown.current = props.device;
+  const { language, words: allWords } = useWords(firmwareWords);
+  const words = allWords.dialog;
 
   useEffect(() => {
     setProblem(undefined);
@@ -311,19 +322,15 @@ export function UpdateDialog(props: {
     device.capabilities.every((each) => each.kind === "button");
   const again =
     firmware?.state === "failed"
-      ? `Last time it didn't finish: ${lowerFirst(firmware.problem ?? "it stopped partway.")}`
+      ? words.lastTime(firmware.problem ?? null)
       : null;
   const paragraphs = sleeps
     ? [
         again,
-        `It sleeps${isRemote ? " between presses" : ""}, so the update starts when it next wakes, which can take a day.${isRemote ? " Pressing one of its buttons wakes it sooner." : ""}`,
-        `Then it takes an hour or more, and ${isRemote ? "its buttons work" : "it works"} as usual meanwhile.`,
+        isRemote ? words.sleepsBetweenPresses : words.sleeps,
+        isRemote ? words.thenButtonsWork : words.thenItWorks,
       ]
-    : [
-        again,
-        `This is slow: it can take an hour or more. ${isLight ? "The light works" : "It works"} as usual meanwhile, then restarts once at the end, so it may ${isLight ? "go off or flash" : "switch off"} for a moment.`,
-        "Keep it switched on. If it loses power, it keeps its current firmware and you can try again.",
-      ];
+    : [again, isLight ? words.slowLight : words.slow, words.keepOn];
 
   const start = async () => {
     if (!device) return;
@@ -335,7 +342,7 @@ export function UpdateDialog(props: {
     } catch (error) {
       if (shown.current?.id !== device.id) return;
       setWorking(false);
-      setProblem(firmwareReason(error, "update", props.appName));
+      setProblem(firmwareReason(language, error, "update", props.appName));
     }
   };
 
@@ -347,6 +354,7 @@ export function UpdateDialog(props: {
       }}
     >
       <DialogContent
+        lang={language}
         showCloseButton={false}
         // No button is the default, so the dialog is read before either.
         onOpenAutoFocus={(event) => {
@@ -357,8 +365,8 @@ export function UpdateDialog(props: {
         <DialogHeader>
           <DialogTitle>
             {again
-              ? `Update ${device?.name} again?`
-              : `Update ${device?.name}?`}
+              ? words.titleAgain(device?.name ?? "")
+              : words.title(device?.name ?? "")}
           </DialogTitle>
           <DialogDescription asChild>
             <div className="flex flex-col gap-2">
@@ -371,16 +379,20 @@ export function UpdateDialog(props: {
           </DialogDescription>
         </DialogHeader>
         {problem && (
-          <Problem title={`${device?.name}'s update didn't start`}>
+          <Problem title={words.notStarted(device?.name ?? "")}>
             {problem}
           </Problem>
         )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={props.onClose}>
-            Cancel
+            {words.cancel}
           </Button>
           <Button type="button" disabled={working} onClick={() => void start()}>
-            {working ? "Starting…" : sleeps ? "Update when it wakes" : "Update"}
+            {working
+              ? words.starting
+              : sleeps
+                ? words.updateWhenItWakes
+                : words.update}
           </Button>
         </DialogFooter>
       </DialogContent>

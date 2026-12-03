@@ -2,8 +2,8 @@ import {
   deviceCategories,
   deviceCategoryTitle,
   type AppInfo,
-  type DeviceCategory,
   type DeviceType,
+  type Language,
 } from "@meetsanctum/app-sdk";
 import {
   contactIcon,
@@ -16,44 +16,40 @@ import {
   type Tile,
   type TileSection,
   useHomeClock,
+  useWords,
 } from "@meetsanctum/ui-sdk";
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
-import { appsNotRunning, attentionTile, needingAttention } from "./attention";
-import { categoryLooks, categoryOrder } from "./category-looks";
+import { categoryLooks } from "./category-looks";
 import {
   contactsOf,
-  contactsStatus,
   contactsSummary,
   contactTypes,
   placeContacts,
 } from "./contact";
 import {
-  climateMeasures,
-  measureNames,
-  noRoomName,
   noRoomSection,
-  readingsOf,
   sectionsByRoom,
   sectionsOfRoom,
-  appWordOf,
-  sensorReadings,
   switchesSummary,
   tilesIn,
-  type DeviceTile,
-  type Reading,
 } from "./device-tiles";
-import { useAppsUpdating } from "./apps-updating";
-import { homeStatusLabel } from "./apps-updating-words";
-import { appsStatusTile } from "./home-apps-status";
-import { useEdgeFade } from "./edge-fade";
 import { byFloor, FloorSection } from "./floor-groups";
+import { categoryStatus, sidebarCategories } from "./home-status";
+import { useKeyedHandlers } from "./keyed-handlers";
 import { floorLightsButton } from "./lights-button";
-import { LightsCard, lightsStatus } from "./lights-card";
-import { batteriesTile } from "./maintenance";
+import { LightsCard } from "./lights-card";
 import { mediaSummary } from "./media";
-import { homeMotion, motionWhere, placeMotionText } from "./motion";
+import { placeMotionText } from "./motion";
+import { placeWords } from "./place-words";
 import { PresenceOverview } from "./presence-overview";
+import {
+  climateMeasures,
+  readingsOf,
+  sensorReadings,
+  unitOf,
+  type Reading,
+} from "./readings";
 import { LightsTileOf, useRoomLights } from "./room-lights";
 import {
   isRowEmpty,
@@ -63,11 +59,10 @@ import {
 } from "./room-sections";
 import { SidebarHeading, SidebarItem } from "./sidebar-item";
 import { SidebarRooms } from "./sidebar-rooms";
-import { statusRow, StatusTileButton, type StatusTile } from "./status-tile";
+import { sidebarWords } from "./sidebar-words";
 import { SummaryCards, type Summary } from "./summary-cards";
-import type { HostProblem, ServiceNotSetUp } from "./system-status";
+import { tileWords } from "./tile-words";
 import { useTileHandlers, type Devices } from "./use-devices";
-import { useKeyedHandlers } from "./keyed-handlers";
 
 // Room and category pages: the shell's, drawn from Places and Devices,
 // complete and fixed. A room's page opens with its name, what its sensors
@@ -100,9 +95,6 @@ const readingIcons: Record<Reading["measure"], LucideIcon> = {
   humidity: icons.Droplet,
   illuminance: icons.Sun,
 };
-
-export const unitOf = (devices: Devices) =>
-  devices.places?.home.temperatureUnit ?? "celsius";
 
 // A room's or a category's page has its name in the top bar, as a
 // dashboard and an app's page do, and on a phone opening the page
@@ -158,11 +150,13 @@ export function PlaceReadings(props: {
   className: string;
 }) {
   const { contact } = props;
+  const { language, words } = useWords(tileWords);
   const Contact = contactIcon(contact?.shownAs, contact?.open === true);
   if (!props.motion && !contact && !props.readings?.length) return null;
   return (
     <p
       data-slot="readings"
+      lang={language}
       className={`m-0 flex flex-wrap gap-x-4 gap-y-1 ${props.className}`}
     >
       {props.readings?.map((each) => {
@@ -173,7 +167,7 @@ export function PlaceReadings(props: {
             className="inline-flex items-center gap-1.5 tabular-nums"
           >
             <Icon aria-hidden="true" className="text-white/65" />
-            <span className="sr-only">{measureNames[each.measure]} </span>
+            <span className="sr-only">{words.measures[each.measure]} </span>
             {each.text}
           </span>
         );
@@ -223,223 +217,6 @@ function Sections(props: {
   );
 }
 
-const sidebarCategories = categoryOrder.map((id) =>
-  deviceCategories.find((each) => each.id === id)!,
-);
-
-// A remote has nothing to say in the home's status.
-const statusCategories = sidebarCategories.filter(
-  (category) => category.id !== "buttons",
-);
-
-type StatusItem =
-  StatusTile | { key: "lights"; tiles: Tile[]; open: () => void };
-
-/**
- * The home's status on the dashboard: Lights' card, with its switch
- * (lights-card.tsx), then a tile for what the sensors read, how many
- * contact sensors are open, where there is motion and how many switches
- * are on, each opening its category. While Sanctum, an app or any device
- * needs attention, a tile opens Settings, where they show first, or Status
- * when only Sanctum does: first, in red, while something is wrong, so a
- * problem is the first thing seen, and otherwise last, in Graphite, where it
- * moves nothing as it comes and goes. Last of all, while a battery is to
- * replace, comes Batteries, in Graphite, which opens Maintenance. While apps
- * update together, as after the system's own update, Apps leads the row,
- * saying how far they've got, and opens System, where Updates lists them.
- */
-export function HomeStatus(props: {
-  devices: Devices;
-  // What needs someone about Sanctum itself (system-status.ts), and its
-  // page.
-  problems?: readonly HostProblem[];
-  // The services the home never set up, whose apps wait for nothing wrong.
-  notSetUp?: readonly ServiceNotSetUp[];
-  apps: readonly AppInfo[];
-  openCategory: (id: DeviceCategory) => void;
-  openAttention: () => void;
-  openStatus?: () => void;
-  openMaintenance: () => void;
-}) {
-  const clock = useHomeClock();
-  const { devices } = props;
-  const updating = useAppsUpdating();
-  const row = useRef<HTMLElement>(null);
-  useEdgeFade(row);
-  const unit = unitOf(devices);
-  const shown = statusCategories.flatMap((category): StatusItem[] => {
-    const { id } = category;
-    const own = tilesIn(category, devices.tiles);
-    if (own.length === 0) return [];
-    const open = () => props.openCategory(id);
-    if (id === "lights") return [{ key: id, tiles: own, open }];
-    const status = categoryStatus(id, own, devices);
-    if (!status) return [];
-    const look = categoryLooks[id];
-    const title = deviceCategoryTitle("en", id);
-    return [
-      {
-        key: id,
-        title,
-        value: status.value,
-        label: `${title}, ${status.spoken}`,
-        icon: look.icon,
-        colour: look.colour,
-        open,
-      },
-    ];
-  });
-  const attention = attentionTile(
-    needingAttention(devices.devices, devices.places?.rooms ?? [], props.apps),
-    props.problems ?? [],
-    unit,
-    appsNotRunning(props.apps, props.notSetUp),
-  );
-  const hasProblem = attention?.problem ?? false;
-  useLayoutEffect(() => {
-    // Reveal the tile when it moves to the front of a scrolled row.
-    if (hasProblem && row.current) row.current.scrollLeft = 0;
-  }, [hasProblem]);
-
-  if (attention) {
-    const tile: StatusItem = {
-      key: "attention",
-      title: attention.title,
-      value: attention.value,
-      label: attention.label,
-      icon: icons.CircleAlert,
-      // Red for a problem, Graphite while there are only rooms to choose.
-      colour: attention.problem ? "var(--danger)" : "var(--graphite-text)",
-      open:
-        attention.opens === "status"
-          ? (props.openStatus ?? props.openAttention)
-          : props.openAttention,
-    };
-    if (attention.problem) shown.unshift(tile);
-    else shown.push(tile);
-  }
-  // Apps updating together, as after the system's own update, first: until
-  // they're done, what the home's devices do waits on them.
-  if (updating) {
-    shown.unshift(
-      appsStatusTile(updating, props.openStatus ?? props.openAttention),
-    );
-  }
-  const batteries = batteriesTile("en", clock, devices.devices, Date.now());
-  if (batteries) {
-    shown.push({
-      key: "batteries",
-      ...batteries,
-      icon: icons.BatteryWarning,
-      colour: "var(--graphite-text)",
-      open: props.openMaintenance,
-    });
-  }
-  if (shown.length === 0) return null;
-  return (
-    <section ref={row} aria-label={homeStatusLabel} className={statusRow}>
-      {shown.map((each) => {
-        if ("tiles" in each) {
-          return (
-            <LightsCard
-              key={each.key}
-              tiles={each.tiles}
-              devices={devices}
-              open={each.open}
-            />
-          );
-        }
-        return <StatusTileButton key={each.key} tile={each} />;
-      })}
-    </section>
-  );
-}
-
-/**
- * Status for Home's category tiles and the sidebar, with words for a screen
- * reader. The sidebar leaves out idle statuses such as "All off" and
- * "Quiet", but keeps hints such as "Offline" and "No readings". It names
- * at most one room with motion so its words fit and change less as people
- * move about. Buttons have nothing to say.
- */
-function categoryStatus(
-  id: DeviceCategory,
-  own: readonly DeviceTile[],
-  devices: Devices,
-  where: "home" | "sidebar" = "home",
-): { value: string; spoken: string } | undefined {
-  const said = (value: string) => ({ value, spoken: value });
-  const atRest = where === "sidebar" ? undefined : said;
-  // None answers while the apps that bring them aren't running: what
-  // they're doing, as "Restarting", rather than "No readings".
-  const appWord = id === "buttons" ? undefined : appWordOf(own);
-  if (appWord) return said(appWord);
-  switch (id) {
-    case "lights": {
-      const { on, offline, value } = lightsStatus(own);
-      if (on > 0 || offline > 0) return said(value);
-      return unknownPowerStatus(own) ?? atRest?.(value);
-    }
-    case "environment": {
-      const [reading] = readingsOf(
-        sensorReadings(own),
-        unitOf(devices),
-        climateMeasures,
-      );
-      return reading
-        ? { value: reading.text, spoken: reading.spoken }
-        : said("No readings");
-    }
-    case "presence": {
-      const motion = homeMotion(own, devices.places);
-      if (!motion.answering) return said("No readings");
-      const value = motionWhere(motion, where === "sidebar" ? 1 : 2);
-      const quiet = motion.rooms.length === 0 && !motion.elsewhere;
-      return quiet ? atRest?.(value) : said(value);
-    }
-    case "security": {
-      const contacts = contactsOf(own);
-      if (!contacts) return said("No readings");
-      const value = contactsStatus(contacts);
-      const allClosed =
-        contacts.open === 0 && contacts.unknown === 0 && contacts.closed > 0;
-      return allClosed ? atRest?.(value) : said(value);
-    }
-    case "switches": {
-      const on = own.filter((tile) => tile.on).length;
-      if (on > 0) return said(`${on} on`);
-      if (where === "home") return said("Off");
-      return offlineStatus(own) ?? unknownPowerStatus(own);
-    }
-    case "media": {
-      const playing = own.filter((tile) => tile.media?.playing).length;
-      if (playing > 0) return said(`${playing} playing`);
-      return where === "home" ? said("Not playing") : offlineStatus(own);
-    }
-    case "buttons":
-      return undefined;
-  }
-}
-
-// What the sidebar says of lights or switches none of which is on while
-// some haven't said whether they are: how many, or nothing.
-function unknownPowerStatus(tiles: readonly DeviceTile[]) {
-  const unknown = tiles.filter((tile) => tile.powerUnknown).length;
-  if (unknown === 0) return undefined;
-  const value = unknown === tiles.length ? "Unknown" : `${unknown} unknown`;
-  return { value, spoken: value };
-}
-
-// What the sidebar says of switches or players none of which is on or
-// playing: how many don't answer, since an offline one may be either, or
-// nothing while all answer.
-function offlineStatus(tiles: readonly Tile[]) {
-  const offline = tiles.filter((tile) => tile.disabled).length;
-  if (offline === 0) return undefined;
-  const value = offline === tiles.length ? "Offline" : `${offline} offline`;
-  return { value, spoken: value };
-}
-
 export function RoomPage(props: {
   roomId: string;
   devices: Devices;
@@ -451,6 +228,7 @@ export function RoomPage(props: {
 }) {
   const { roomId, devices, entities, back } = props;
   const clock = useHomeClock();
+  const { language } = useWords(placeWords);
   const roomLights = useRoomLights(devices);
   const room = devices.places?.rooms.find((each) => each.id === roomId);
   // A room removed meanwhile leaves its page.
@@ -463,18 +241,24 @@ export function RoomPage(props: {
   const lights = own.filter((tile) => tile.kind === "light");
   const row = roomRowOf(props.apps, entities, room.id, lights);
   return (
-    <>
+    // Its words' language, laid out as if it weren't there.
+    <div lang={language} className="contents">
       <PlaceHeader
         title={room.name}
         motion={placeMotionText(clock, own, Date.now())}
-        contact={placeContacts(own)}
-        readings={readingsOf(sensorReadings(own), unitOf(devices))}
+        contact={placeContacts(language, own)}
+        readings={readingsOf(language, sensorReadings(own), unitOf(devices))}
       />
       {!isRowEmpty(row) && (
         <RoomRow row={row} roomName={room.name} press={entities.press} />
       )}
       <Sections
-        sections={sectionsOfRoom(own, devices.devices, lights.length > 0)}
+        sections={sectionsOfRoom(
+          language,
+          own,
+          devices.devices,
+          lights.length > 0,
+        )}
         devices={devices}
         onOpen={props.openDevice}
         firstTile={(section) =>
@@ -489,7 +273,7 @@ export function RoomPage(props: {
           ) : null
         }
       />
-    </>
+    </div>
   );
 }
 
@@ -507,6 +291,7 @@ export function NoRoomPage(props: {
   back: () => void;
 }) {
   const { devices, back } = props;
+  const { language, words } = useWords(tileWords);
   const own = inNoRoom(devices);
   const gone = devices.loaded && own.length === 0;
   useEffect(() => {
@@ -514,27 +299,32 @@ export function NoRoomPage(props: {
   }, [gone, back]);
   if (own.length === 0) return null;
   return (
-    <>
-      <PlaceHeader title={noRoomName} />
+    // Its words' language, laid out as if it weren't there.
+    <div lang={language} className="contents">
+      <PlaceHeader title={words.noRoom} />
       <Sections
-        sections={sectionsOfRoom(own, devices.devices)}
+        sections={sectionsOfRoom(language, own, devices.devices)}
         devices={devices}
         onOpen={props.openDevice}
       />
-    </>
+    </div>
   );
 }
 
 // What Environment's page opens with: a card for each reading the home
 // ranges across its sensors, with how many of them are not known.
 function environmentCards(
+  language: Language,
   tiles: readonly Tile[],
   unit: ReturnType<typeof unitOf>,
 ): Summary[] {
+  const words = placeWords[language];
   return climateMeasures.flatMap((measure) => {
     const own = tiles.filter((tile) => tile.measures?.includes(measure));
     if (own.length === 0) return [];
-    const [reading] = readingsOf(sensorReadings(own), unit, [measure]);
+    const [reading] = readingsOf(language, sensorReadings(own), unit, [
+      measure,
+    ]);
     const known = own.filter(
       (tile) => !tile.disabled && tile.readings?.[measure] !== undefined,
     ).length;
@@ -542,12 +332,12 @@ function environmentCards(
       {
         id: measure,
         icon: readingIcons[measure],
-        title: measureNames[measure],
-        status: reading?.text ?? "No readings",
+        title: tileWords[language].measures[measure],
+        status: reading?.text ?? words.noReadings,
         spoken: reading?.spoken,
         note:
           reading && known < own.length
-            ? `${own.length - known} not known`
+            ? words.notKnown(own.length - known)
             : null,
       },
     ];
@@ -556,11 +346,11 @@ function environmentCards(
 
 // What Security's page opens with: a card for each type of contact sensor
 // the home has, its doors, its windows and those shown as neither.
-function securityCards(tiles: readonly Tile[]): Summary[] {
-  return contactTypes.flatMap(({ type, title }) => {
+function securityCards(language: Language, tiles: readonly Tile[]): Summary[] {
+  return contactTypes(language).flatMap(({ type, title }) => {
     const contacts = contactsOf(tiles, type);
     if (!contacts) return [];
-    const { open, status, note } = contactsSummary(contacts);
+    const { open, status, note } = contactsSummary(language, contacts);
     return [
       {
         id: type,
@@ -581,8 +371,12 @@ const mediaIcons: Partial<Record<DeviceType, icons.LucideIcon>> = {
   "smart-speaker": icons.Speaker,
 };
 
-function mediaCards(tiles: readonly Tile[], devices: Devices): Summary[] {
-  return mediaSummary(tiles, devices.devices).map((each) => ({
+function mediaCards(
+  language: Language,
+  tiles: readonly Tile[],
+  devices: Devices,
+): Summary[] {
+  return mediaSummary(language, tiles, devices.devices).map((each) => ({
     id: each.type,
     icon: mediaIcons[each.type] ?? icons.TvMinimalPlay,
     title: each.title,
@@ -593,8 +387,12 @@ function mediaCards(tiles: readonly Tile[], devices: Devices): Summary[] {
 
 // What Switches' page opens with: a card for its plugs and one for its
 // other switches, how many of them are on.
-function switchCards(tiles: readonly Tile[], devices: Devices): Summary[] {
-  return switchesSummary(tiles, devices.devices).map((each) => ({
+function switchCards(
+  language: Language,
+  tiles: readonly Tile[],
+  devices: Devices,
+): Summary[] {
+  return switchesSummary(language, tiles, devices.devices).map((each) => ({
     id: each.type,
     icon: each.type === "plug" ? icons.Plug : icons.ToggleRight,
     title: each.title,
@@ -612,15 +410,17 @@ export function CategoryPage(props: {
   back: () => void;
 }) {
   const { devices, back } = props;
+  const { language, words } = useWords(placeWords);
   const category = deviceCategories.find((each) => each.id === props.id);
   useEffect(() => {
     if (!category) back();
   }, [category, back]);
   if (!category) return null;
   const own = tilesIn(category, devices.tiles);
-  const title = deviceCategoryTitle("en", category.id);
+  const title = deviceCategoryTitle(language, category.id);
   return (
-    <>
+    // Its words' language, laid out as if it weren't there.
+    <div lang={language} className="contents">
       <PlaceHeader title={title} />
       {category.id === "lights" && own.length > 0 && (
         <div className="flex shrink-0">
@@ -629,9 +429,9 @@ export function CategoryPage(props: {
       )}
       {category.id === "environment" && (
         <SummaryCards
-          label={`${title} summary`}
+          label={words.summary(title)}
           colour={categoryLooks.environment.colour}
-          cards={environmentCards(own, unitOf(devices))}
+          cards={environmentCards(language, own, unitOf(devices))}
         />
       )}
       {category.id === "presence" && (
@@ -639,32 +439,32 @@ export function CategoryPage(props: {
       )}
       {category.id === "security" && (
         <SummaryCards
-          label={`${title} summary`}
+          label={words.summary(title)}
           colour={categoryLooks.security.colour}
-          cards={securityCards(own)}
+          cards={securityCards(language, own)}
         />
       )}
       {category.id === "switches" && (
         <SummaryCards
-          label={`${title} summary`}
+          label={words.summary(title)}
           colour={categoryLooks.switches.colour}
-          cards={switchCards(own, devices)}
+          cards={switchCards(language, own, devices)}
         />
       )}
       {category.id === "media" && (
         <SummaryCards
-          label={`${title} summary`}
+          label={words.summary(title)}
           colour={categoryLooks.media.colour}
-          cards={mediaCards(own, devices)}
+          cards={mediaCards(language, own, devices)}
         />
       )}
       <CategorySections
-        sections={sectionsByRoom(own, devices.places)}
+        sections={sectionsByRoom(language, own, devices.places)}
         devices={devices}
         onOpen={props.openDevice}
         isLights={category.id === "lights"}
       />
-    </>
+    </div>
   );
 }
 
@@ -751,6 +551,7 @@ export function SidebarPlaces(props: {
   ) => void;
 }) {
   const { devices, current, open } = props;
+  const { language, words } = useWords(sidebarWords);
   const shown = sidebarCategories
     .map((category) => ({
       ...category,
@@ -769,14 +570,20 @@ export function SidebarPlaces(props: {
   )(noRoomPage);
   return (
     <>
-      {shown.length > 0 && <SidebarHeading>Categories</SidebarHeading>}
+      {shown.length > 0 && <SidebarHeading>{words.categories}</SidebarHeading>}
       {shown.map((category) => (
         <SidebarItem
           key={category.id}
           icon={categoryLooks[category.id].icon}
           colour={categoryLooks[category.id].colour}
-          name={deviceCategoryTitle("en", category.id)}
-          meta={categoryStatus(category.id, category.tiles, devices, "sidebar")}
+          name={deviceCategoryTitle(language, category.id)}
+          meta={categoryStatus(
+            language,
+            category.id,
+            category.tiles,
+            devices,
+            "sidebar",
+          )}
           current={
             current?.page === "category" && current.params.id === category.id
           }

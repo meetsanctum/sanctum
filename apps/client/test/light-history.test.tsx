@@ -73,7 +73,7 @@ async function show(changes: ReturnType<typeof change>[], width: number) {
   if (capability.kind !== "light") throw new Error("Expected a light");
   const observed = changes.at(-1)!.state;
   await act(async () => {
-    root.render(historyPage(lamp, { ...capability, observed })!.content);
+    root.render(historyPage("en", lamp, { ...capability, observed })!.content);
   });
   return container.querySelector(
     '[aria-label="Brightness over the last 24 hours"]',

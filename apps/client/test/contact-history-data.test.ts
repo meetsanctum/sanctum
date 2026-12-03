@@ -57,7 +57,7 @@ describe("a contact sensor's day", () => {
         [at(12, 30), "online", closed],
       ]),
     );
-    expect(spans.map(contactSpanText)).toEqual([
+    expect(spans.map((span) => contactSpanText("en", span))).toEqual([
       "Closed",
       "Open",
       "Closed",
@@ -443,7 +443,7 @@ describe("a door's week", () => {
   });
 
   it("says a count as its column does", () => {
-    expect(openedTimes(1)).toBe("Opened once");
-    expect(openedTimes(4)).toBe("Opened 4 times");
+    expect(openedTimes("en", 1)).toBe("Opened once");
+    expect(openedTimes("en", 4)).toBe("Opened 4 times");
   });
 });

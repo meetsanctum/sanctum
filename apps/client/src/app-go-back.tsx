@@ -78,7 +78,7 @@ export function GoBack(props: { app: AppInfo; to: AppGoBack | null }) {
     // What it says next arrives as it changes, as any app's does.
     coreJson(path, { method: "POST", json: { id: to.id } }).catch(
       (error: unknown) =>
-        setProblem({ version: to.version, reason: problemReason(error) }),
+        setProblem({ version: to.version, reason: problemReason("en", error) }),
     );
   };
   return (

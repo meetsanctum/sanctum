@@ -137,7 +137,7 @@ describe("what an app's states look like", () => {
   it("shows a permission pause even during the supervisor's quiet period", async () => {
     const paused = app("paused", { since, quiet: true });
     expect(stateShort(paused)).toBe("Paused");
-    expect(appsNotRunning([paused])).toEqual([paused]);
+    expect(appsNotRunning("en", [paused])).toEqual([paused]);
 
     await notice(paused);
     expect(status()?.textContent).toContain("Weather is paused");
@@ -342,7 +342,7 @@ describe("its notice", () => {
 describe("Needs attention", () => {
   it("leaves out one on its way back, or waiting only a little", () => {
     expect(
-      appsNotRunning([
+      appsNotRunning("en", [
         app("running"),
         app("starting", { since }),
         restarting,
@@ -360,16 +360,18 @@ describe("Needs attention", () => {
     });
 
     expect(
-      appsNotRunning([
+      appsNotRunning("en", [
         { ...longer, name: "Zigbee" },
         { ...failed, name: "Weather" },
       ]).map(({ name }) => name),
     ).toEqual(["Weather", "Zigbee"]);
-    expect(appAttentionText(clock, longer)).toMatch(
+    expect(appAttentionText("en", clock, longer)).toMatch(
       /^Waiting for Zigbee2MQTT since .+\. It starts by itself once it can$/,
     );
-    expect(appAttentionSpoken(longer)).toBe("Weather is waiting");
-    expect(attentionTile([], [], "celsius", [longer])?.problem).toBe(false);
+    expect(appAttentionSpoken("en", longer)).toBe("Weather is waiting");
+    expect(attentionTile("en", [], [], "celsius", [longer])?.problem).toBe(
+      false,
+    );
   });
 
   it("leaves out one that only waits for a service the home never set up", () => {
@@ -392,34 +394,40 @@ describe("Needs attention", () => {
     ];
 
     // Nobody plugged an adapter in: nothing is wrong, and nothing asks.
-    expect(appsNotRunning([zigbee], notSetUp)).toEqual([]);
+    expect(appsNotRunning("en", [zigbee], notSetUp)).toEqual([]);
     expect(
-      attentionTile([], [], "celsius", appsNotRunning([zigbee], notSetUp)),
+      attentionTile(
+        "en",
+        [],
+        [],
+        "celsius",
+        appsNotRunning("en", [zigbee], notSetUp),
+      ),
     ).toBeNull();
     // Without that, as when its adapter was pulled out, it is listed.
-    expect(appsNotRunning([zigbee])).toEqual([zigbee]);
+    expect(appsNotRunning("en", [zigbee])).toEqual([zigbee]);
     // One that gave up is listed whatever it would wait for.
     const stopped = { ...failed, id: "sanctum.zigbee", name: "Zigbee" };
-    expect(appsNotRunning([stopped], notSetUp)).toEqual([stopped]);
+    expect(appsNotRunning("en", [stopped], notSetUp)).toEqual([stopped]);
     // And another app's wait is its own.
     const other = app("waiting", { since, attention: true });
-    expect(appsNotRunning([other, zigbee], notSetUp)).toEqual([other]);
+    expect(appsNotRunning("en", [other, zigbee], notSetUp)).toEqual([other]);
     // Using that service does not make a wait of the core's harmless.
     for (const waitingFor of [undefined, "Waiting for its data to come back"]) {
       const restoring = {
         ...zigbee,
         run: { since, attention: true as const, waitingFor },
       };
-      expect(appsNotRunning([restoring], notSetUp)).toEqual([restoring]);
+      expect(appsNotRunning("en", [restoring], notSetUp)).toEqual([restoring]);
     }
   });
 
   it("says one stopped for good is a problem", () => {
-    expect(appAttentionText(clock, failed)).toBe(
+    expect(appAttentionText("en", clock, failed)).toBe(
       "Not running: stopped after 5 failures in 10 minutes",
     );
-    expect(appAttentionSpoken(failed)).toBe("Weather isn't running");
-    expect(attentionTile([], [], "celsius", [failed])).toMatchObject({
+    expect(appAttentionSpoken("en", failed)).toBe("Weather isn't running");
+    expect(attentionTile("en", [], [], "celsius", [failed])).toMatchObject({
       title: "Weather",
       value: "Not running",
       problem: true,

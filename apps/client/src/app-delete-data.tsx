@@ -78,7 +78,7 @@ export function DeleteAppData(props: {
       setProblem(
         code === "unavailable"
           ? `Some may already be gone. ${productName} can't delete the rest right now. Try again in a moment. If it still doesn't work, check for an update.`
-          : `Some may already be gone. ${problemReason(error)}`,
+          : `Some may already be gone. ${problemReason("en", error)}`,
       );
     } finally {
       setPending(false);

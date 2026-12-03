@@ -101,19 +101,19 @@ describe("a room's Lights tile's words", () => {
       "2 of 3 on · 70%",
     ],
   ])("say how many are on and at what level: %#", (lights, status) => {
-    expect(roomLightsTile(lights, "office")?.status).toBe(status);
+    expect(roomLightsTile("en", lights, "office")?.status).toBe(status);
   });
 
   it("is lit in its lights' colour when they share one, and warm white when not", () => {
     const red = tileOf({ key: "a", on: true, colour: "#ff8080" });
     const blue = tileOf({ key: "b", on: true, colour: "#8080ff" });
-    expect(roomLightsTile([red, { ...red, key: "c" }], "office")?.colour).toBe(
-      "#ff8080",
-    );
-    expect(roomLightsTile([red, blue], "office")?.colour).toBe(
+    expect(
+      roomLightsTile("en", [red, { ...red, key: "c" }], "office")?.colour,
+    ).toBe("#ff8080");
+    expect(roomLightsTile("en", [red, blue], "office")?.colour).toBe(
       lightColour({ on: true }),
     );
-    expect(roomLightsTile([], "office")).toBeUndefined();
+    expect(roomLightsTile("en", [], "office")).toBeUndefined();
   });
 });
 
@@ -435,7 +435,7 @@ it("opens from a room's page by its own key, as no device's tile", async () => {
   await act(async () => {
     root.render(<Opener />);
   });
-  const tile = roomLightsTile([tileOf({})], "office")!;
+  const tile = roomLightsTile("en", [tileOf({})], "office")!;
   opened!.openFromRoom(tile);
   expect(opened!.read().key).toBe(roomLightsKey("office"));
 });

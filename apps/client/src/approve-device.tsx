@@ -105,7 +105,7 @@ function troubleOf(
       said ??
       (error instanceof CoreError && error.code === "busy"
         ? `${productName} can’t check this device right now. Try again in a moment.`
-        : problemReason(error)),
+        : problemReason("en", error)),
   };
 }
 

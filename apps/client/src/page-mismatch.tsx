@@ -1,9 +1,9 @@
 import type { AppInfo } from "@meetsanctum/app-sdk";
-import { PageBar } from "@meetsanctum/ui-sdk";
+import { PageBar, useWords } from "@meetsanctum/ui-sdk";
 import { Info } from "lucide-react";
 
 import { NoticeCard } from "./app-state";
-import { productName } from "./brand";
+import { shellWords } from "./shell-words";
 
 // An app's pages come from the home, each in a frame, built against the
 // home's kit and speaking a version of the bridge to the shell. When the
@@ -32,29 +32,32 @@ export function PageDoesntMatch(props: {
   isDevicePage?: boolean;
 }) {
   const { app, mismatch } = props;
-  const keeps = `What ${app.name} adds to the home keeps working.`;
+  const { language, words } = useWords(shellWords);
+  const { mismatch: says } = words;
   return (
     <>
       {!props.isDevicePage && <PageBar title={app.name} />}
-      {mismatch.needs === "sanctum" ? (
-        <NoticeCard
-          Icon={Info}
-          title={`This page needs a newer ${productName}`}
-          line={`Update ${productName} to open it. ${keeps}`}
-        />
-      ) : mismatch.needs === "pages" ? (
-        <NoticeCard
-          Icon={Info}
-          title={`This page needs an update of ${app.name}`}
-          line={`It was made for an older ${productName}. ${keeps}`}
-        />
-      ) : (
-        <NoticeCard
-          Icon={Info}
-          title="To open this page, update this app"
-          line={`It's too old for the pages of ${app.name} ${app.version}. ${keeps}`}
-        />
-      )}
+      <div lang={language} className="contents">
+        {mismatch.needs === "sanctum" ? (
+          <NoticeCard
+            Icon={Info}
+            title={says.needsSanctum}
+            line={says.updateSanctum(app.name)}
+          />
+        ) : mismatch.needs === "pages" ? (
+          <NoticeCard
+            Icon={Info}
+            title={says.needsPages(app.name)}
+            line={says.madeForOlder(app.name)}
+          />
+        ) : (
+          <NoticeCard
+            Icon={Info}
+            title={says.needsClient}
+            line={says.tooOld(app.name, app.version)}
+          />
+        )}
+      </div>
     </>
   );
 }

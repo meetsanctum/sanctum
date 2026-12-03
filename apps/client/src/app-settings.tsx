@@ -61,7 +61,7 @@ function TurnOff(props: { app: AppInfo; deviceCount: number }) {
     coreJson<AppInfo>(`/api/apps/${encodeURIComponent(app.id)}/off`, {
       method: "POST",
       json: { off: true },
-    }).catch((error: unknown) => setProblem(problemReason(error)));
+    }).catch((error: unknown) => setProblem(problemReason("en", error)));
   };
   return (
     <div className="flex shrink-0 flex-col items-start gap-2">

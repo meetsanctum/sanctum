@@ -45,7 +45,7 @@ export function PersonLanguage(props: {
       });
       await props.onSaved();
     } catch (error) {
-      setProblem(problemReason(error));
+      setProblem(problemReason("en", error));
     } finally {
       setSaving(false);
     }

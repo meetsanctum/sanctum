@@ -1,6 +1,12 @@
 import type { DashboardInfo } from "@meetsanctum/app-sdk";
 import { cn } from "cn";
-import { Button, Input, Problem, SegmentedControl } from "@meetsanctum/ui-sdk";
+import {
+  Button,
+  Input,
+  Problem,
+  SegmentedControl,
+  useWords,
+} from "@meetsanctum/ui-sdk";
 import { EllipsisVertical, LayoutDashboard, Pencil } from "lucide-react";
 import {
   useEffect,
@@ -28,6 +34,7 @@ import type { AppView } from "./app-views";
 import { BackButton } from "./components";
 import { SidebarToggle } from "./sidebar";
 import { problemReason } from "./device-parts";
+import { shellWords } from "./shell-words";
 
 // The top bar, at the top of the page: the sidebar's toggle, then on a
 // dashboard its name and at the right end its ⋮ menu, or while Home is
@@ -70,25 +77,26 @@ export function TopBar(props: {
   };
 }) {
   const { appViews } = props;
+  const { language, words } = useWords(shellWords);
   return (
-    <header className="top-bar">
+    <header lang={language} className="top-bar">
       <SidebarToggle
         ref={props.sidebarTrigger}
-        label={props.sidebarDocked ? "Hide the sidebar" : "Show the sidebar"}
+        label={props.sidebarDocked ? words.hideSidebar : words.showSidebar}
         aria-expanded={props.sidebarShown}
         onClick={props.onSidebar}
       />
       {props.dashboard && props.editingHome && (
         <>
           <p className="m-0 min-w-0 truncate ps-2 text-xl leading-7 font-normal text-white">
-            Edit {props.dashboard.name}
+            {words.edit(props.dashboard.name)}
           </p>
           <Button
             variant="outline"
             onClick={props.editingHome.onDone}
             className="ms-auto"
           >
-            Done
+            {words.done}
           </Button>
         </>
       )}
@@ -118,7 +126,7 @@ export function TopBar(props: {
             label={appViews.name}
             options={[
               { value: "app", label: appViews.name },
-              { value: "settings", label: "Settings" },
+              { value: "settings", label: words.settings },
             ]}
             value={appViews.view}
             onValueChange={appViews.onView}
@@ -138,7 +146,7 @@ export function TopBar(props: {
       )}
       {!props.dashboard && appViews?.onDone && (
         <Button variant="outline" onClick={appViews.onDone} className="ms-2">
-          Done
+          {words.done}
         </Button>
       )}
     </header>
@@ -154,6 +162,7 @@ function DashboardMenu(props: {
   onEditHome?: { disabled: boolean; open: () => void };
 }) {
   const isHome = props.dashboard.kind === "home";
+  const { language, words } = useWords(shellWords);
   const [renaming, setRenaming] = useState<DashboardInfo>();
   const trigger = useRef<HTMLButtonElement>(null);
   return (
@@ -164,14 +173,19 @@ function DashboardMenu(props: {
             ref={trigger}
             variant="ghost"
             size="bar"
-            aria-label={`${props.dashboard.name}: more`}
+            aria-label={words.more(props.dashboard.name)}
             // Its icon, not its square, ends at the page's 24 px edge.
             className="ms-auto -me-2.25"
           >
             <EllipsisVertical aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" sideOffset={8} className="w-44">
+        <DropdownMenuContent
+          lang={language}
+          align="end"
+          sideOffset={8}
+          className="w-44"
+        >
           {isHome ? (
             props.onEditHome && (
               <DropdownMenuItem
@@ -179,13 +193,15 @@ function DashboardMenu(props: {
                 onSelect={props.onEditHome.open}
               >
                 <LayoutDashboard />
-                <span className="truncate">Edit {props.dashboard.name}</span>
+                <span className="truncate">
+                  {words.edit(props.dashboard.name)}
+                </span>
               </DropdownMenuItem>
             )
           ) : (
             <DropdownMenuItem onSelect={() => setRenaming(props.dashboard)}>
               <Pencil />
-              Rename
+              {words.rename}
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>
@@ -214,6 +230,7 @@ function RenameDashboard(props: {
   const last = useRef<DashboardInfo>(undefined);
   if (props.dashboard) last.current = props.dashboard;
   const dashboard = last.current;
+  const { language, words } = useWords(shellWords);
   const [name, setName] = useState("");
   const [problem, setProblem] = useState<string>();
   const [working, setWorking] = useState(false);
@@ -243,7 +260,7 @@ function RenameDashboard(props: {
       if (current === attempt.current) props.onClose();
     } catch (error) {
       if (current !== attempt.current) return;
-      setProblem(problemReason(error));
+      setProblem(problemReason(language, error));
       setWorking(false);
     }
   };
@@ -256,6 +273,7 @@ function RenameDashboard(props: {
       }}
     >
       <DialogContent
+        lang={language}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           props.trigger.current?.focus();
@@ -263,13 +281,11 @@ function RenameDashboard(props: {
       >
         <form onSubmit={submit} className="flex flex-col gap-5">
           <DialogHeader>
-            <DialogTitle>Rename this dashboard</DialogTitle>
-            <DialogDescription>
-              The name shows on every device in the home.
-            </DialogDescription>
+            <DialogTitle>{words.renameDashboard}</DialogTitle>
+            <DialogDescription>{words.nameShows}</DialogDescription>
           </DialogHeader>
           <Input
-            aria-label="Name"
+            aria-label={words.name}
             value={name}
             maxLength={60}
             onChange={(event) => setName(event.target.value)}
@@ -277,16 +293,16 @@ function RenameDashboard(props: {
             autoFocus
           />
           {problem && (
-            <Problem title={`${dashboard?.name} wasn't renamed`}>
+            <Problem title={words.notRenamed(dashboard?.name ?? "")}>
               {problem}
             </Problem>
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={props.onClose}>
-              Cancel
+              {words.cancel}
             </Button>
             <Button type="submit" disabled={working || !name.trim()}>
-              Save
+              {words.save}
             </Button>
           </DialogFooter>
         </form>

@@ -104,7 +104,7 @@ export function ClientDrawing(props: {
             : on
               ? words.motionNotOn
               : words.motionNotOff,
-          reason: problemReason(error),
+          reason: problemReason(language, error),
         });
       }
     } finally {

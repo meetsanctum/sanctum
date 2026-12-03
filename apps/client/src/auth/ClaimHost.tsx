@@ -70,7 +70,10 @@ export function ClaimHost(props: {
         username,
         password,
         person: { name: name.trim(), colour },
-        client: { name: await shell.deviceName(), platform: shell.platform },
+        client: {
+          name: await shell.deviceName("en"),
+          platform: shell.platform,
+        },
       });
       signal.throwIfAborted();
       // The home has been set up. Keep its new credentials while they save.

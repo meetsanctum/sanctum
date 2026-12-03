@@ -247,7 +247,7 @@ describe("afterwards", () => {
   });
 
   it("isn't something that needs attention", () => {
-    expect(appsNotRunning([chose])).toEqual([]);
+    expect(appsNotRunning("en", [chose])).toEqual([]);
   });
 
   it("does need attention if it failed and returned", () => {
@@ -257,7 +257,7 @@ describe("afterwards", () => {
       triesAgain: false,
     });
 
-    expect(appsNotRunning([failed])).toEqual([failed]);
+    expect(appsNotRunning("en", [failed])).toEqual([failed]);
     expect(
       wentBackWords(failed, {
         stage: "wentBack",

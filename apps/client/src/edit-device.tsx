@@ -1,8 +1,7 @@
 import type { DeviceInfo, HistoryKept } from "@meetsanctum/app-sdk";
-import { Button, Input, Problem } from "@meetsanctum/ui-sdk";
+import { Button, Input, Problem, useWords } from "@meetsanctum/ui-sdk";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { productName } from "./brand";
 import {
   Dialog,
   DialogContent,
@@ -14,6 +13,7 @@ import {
 
 import { CoreError, coreJson } from "./core-fetch";
 import type { EditAction } from "./device-menu";
+import { devicePageWords } from "./device-page-words";
 import { problemReason, updateDevice } from "./device-parts";
 
 // Renaming a device, no longer keeping its history and removing it, from
@@ -61,6 +61,8 @@ export function EditDevice(props: {
   // Why removing it needs force, once a removal could not take it off.
   const [stuck, setStuck] = useState<"unanswered" | "unavailable">();
   const [working, setWorking] = useState(false);
+  const { language, words: allWords } = useWords(devicePageWords);
+  const words = allWords.edit;
 
   useEffect(() => {
     setName(props.editing?.device.name ?? "");
@@ -70,9 +72,7 @@ export function EditDevice(props: {
   }, [props.editing]);
 
   const device = editing?.device;
-  const network = props.appName
-    ? `the ${props.appName} network`
-    : "its network";
+  const deviceName = device?.name ?? "";
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -107,34 +107,32 @@ export function EditDevice(props: {
         setStuck(error.code === "unavailable" ? "unavailable" : "unanswered");
         return;
       }
-      setProblem(problemReason(error));
+      setProblem(problemReason(language, error));
     }
   };
 
   const title =
     editing?.action === "rename"
-      ? "Rename this device"
+      ? words.renameTitle
       : editing?.action === "forget"
-        ? `Stop keeping ${device?.name}'s history?`
+        ? words.forgetTitle(deviceName)
         : stuck === "unanswered"
-          ? `${device?.name} did not answer`
+          ? words.didNotAnswer(deviceName)
           : stuck === "unavailable"
-            ? `${device?.name} cannot leave ${network}`
-            : `Remove ${device?.name}?`;
+            ? words.cannotLeave(deviceName, props.appName)
+            : words.removeTitle(deviceName);
   const description =
     editing?.action === "rename"
-      ? "Left empty, it is named after its room."
+      ? words.renameAbout
       : editing?.action === "forget"
-        ? `${productName} deletes what it has kept of it, and keeps nothing more until you turn this on again.`
-        : stuck
-          ? `${
-              stuck === "unanswered"
-                ? "It may be switched off or out of range."
-                : `${props.appName ?? "Its app"} is not running.`
-            } Remove it anyway? ${productName} forgets it, but the device may still try to join until it is reset.`
-          : device?.leftAt
-            ? `It isn't paired with ${network} any more, as after a reset, so nothing reaches it. ${productName} forgets it, with its room and name. To keep it instead, reset it and add it again.`
-            : `It leaves ${network} and ${productName} forgets it, with its room and name. To use it again, reset it and add it again.`;
+        ? words.forgetAbout
+        : stuck === "unanswered"
+          ? words.didNotAnswerAbout
+          : stuck === "unavailable"
+            ? words.cannotLeaveAbout(props.appName)
+            : device?.leftAt
+              ? words.leftAbout(props.appName)
+              : words.removeAbout(props.appName);
 
   return (
     <Dialog
@@ -143,7 +141,7 @@ export function EditDevice(props: {
         if (!open) props.onClose();
       }}
     >
-      <DialogContent>
+      <DialogContent lang={language}>
         <form onSubmit={submit} className="flex flex-col gap-5">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
@@ -151,7 +149,7 @@ export function EditDevice(props: {
           </DialogHeader>
           {editing?.action === "rename" && (
             <Input
-              aria-label="Name"
+              aria-label={words.name}
               value={name}
               maxLength={120}
               onChange={(event) => setName(event.target.value)}
@@ -162,10 +160,10 @@ export function EditDevice(props: {
             <Problem
               title={
                 editing?.action === "rename"
-                  ? `${device?.name} wasn't renamed`
+                  ? words.notRenamed(deviceName)
                   : editing?.action === "forget"
-                    ? `${device?.name}'s history wasn't deleted`
-                    : `${device?.name} wasn't removed`
+                    ? words.historyNotDeleted(deviceName)
+                    : words.notRemoved(deviceName)
               }
             >
               {problem}
@@ -173,7 +171,7 @@ export function EditDevice(props: {
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={props.onClose}>
-              Cancel
+              {words.cancel}
             </Button>
             <Button
               type="submit"
@@ -181,16 +179,16 @@ export function EditDevice(props: {
               disabled={working}
             >
               {editing?.action === "rename"
-                ? "Save"
+                ? words.save
                 : editing?.action === "forget"
                   ? working
-                    ? "Deleting…"
-                    : "Delete history"
+                    ? words.deleting
+                    : words.deleteHistory
                   : working
-                    ? "Removing…"
+                    ? words.removing
                     : stuck
-                      ? "Remove anyway"
-                      : "Remove"}
+                      ? words.removeAnyway
+                      : words.remove}
             </Button>
           </DialogFooter>
         </form>

@@ -8,6 +8,7 @@ import {
   Button,
   mainPage,
   Problem,
+  useWords,
   type createLiveFeed,
   type PageParams,
   type Tile,
@@ -28,12 +29,13 @@ import { pageKey } from "./frames/kept-pages";
 import { HomeAppsStatus } from "./home-apps-status";
 import { HomeRooms } from "./home-dashboard";
 import { useHomeDevices } from "./home-devices";
+import { homeWords } from "./home-words";
 import { HomeWidgets, type ShownCard } from "./home-widgets";
 import type { InstalledAppsStatus } from "./installed-apps";
 import { lazyPage } from "./lazy-page";
+import { HomeStatus } from "./home-status";
 import {
   CategoryPage,
-  HomeStatus,
   noRoomPage,
   NoRoomPage,
   placePages,
@@ -122,6 +124,7 @@ type HomePageProps = {
 
 export function HomePage(props: HomePageProps) {
   const { route, routeDepth, dashboard, isEditingHome } = props;
+  const { language, words } = useWords(homeWords);
   const progress = useMemo(
     () => appsUpdatingOf(props.appsProgress, props.installed),
     [props.appsProgress, props.installed],
@@ -129,8 +132,8 @@ export function HomePage(props: HomePageProps) {
   return (
     <Suspense fallback={null}>
       {routeDepth === 0 && dashboard && (
-        <h1 className="sr-only">
-          {isEditingHome ? `Edit ${dashboard.name}` : dashboard.name}
+        <h1 className="sr-only" lang={isEditingHome ? language : undefined}>
+          {isEditingHome ? words.edit(dashboard.name) : dashboard.name}
         </h1>
       )}
       <AppsUpdatingContext.Provider value={progress}>
@@ -206,7 +209,7 @@ function HomePageWithDevices({
   return (
     <>
       {route?.app === automationsApp.id ? (
-        <SystemPageBoundary key={routeKey} name="Automations">
+        <SystemPageBoundary key={routeKey} page="automations">
           <AutomationsPage
             page={route.page}
             params={route.params}
@@ -221,7 +224,7 @@ function HomePageWithDevices({
           />
         </SystemPageBoundary>
       ) : route?.app === settingsApp.id ? (
-        <SystemPageBoundary key={routeKey} name="Settings">
+        <SystemPageBoundary key={routeKey} page="settings">
           <SettingsPage
             onPowerAccepted={(going) => live.publish({ type: "system", going })}
             page={route.page}
@@ -508,7 +511,7 @@ function FramedAppPages({
 
 // Keep the shell available if a system page still fails after a reload.
 class SystemPageBoundary extends Component<
-  { name: string; children: ReactNode },
+  { page: SystemPage; children: ReactNode },
   { failed: boolean }
 > {
   override state = { failed: false };
@@ -519,15 +522,21 @@ class SystemPageBoundary extends Component<
 
   override render() {
     if (!this.state.failed) return this.props.children;
-    return (
-      <div className="flex flex-col items-start gap-2">
-        <Problem title={`${this.props.name} didn't open`}>
-          Something went wrong while showing it. Reload to try again.
-        </Problem>
-        <Button variant="outline" onClick={() => location.reload()}>
-          Reload
-        </Button>
-      </div>
-    );
+    return <SystemPageFailed page={this.props.page} />;
   }
+}
+
+type SystemPage = keyof (typeof homeWords)["en"]["didntOpen"];
+
+// What a system page that failed says in its place, and Reload.
+function SystemPageFailed(props: { page: SystemPage }) {
+  const { language, words } = useWords(homeWords);
+  return (
+    <div lang={language} className="flex flex-col items-start gap-2">
+      <Problem title={words.didntOpen[props.page]}>{words.wentWrong}</Problem>
+      <Button variant="outline" onClick={() => location.reload()}>
+        {words.reload}
+      </Button>
+    </div>
+  );
 }

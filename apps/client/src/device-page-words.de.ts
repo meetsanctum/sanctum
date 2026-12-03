@@ -1,0 +1,113 @@
+import { number, plural, type Words } from "@meetsanctum/app-sdk/words";
+
+import { productName } from "./brand";
+import type { en } from "./device-page-words.en";
+
+// What a device's pages say in German.
+
+// Its network, by its app's name, if known, as what is left ("das
+// Zigbee-Netzwerk") and as what it is paired with ("dem Zigbee-Netzwerk").
+const network = (app: string | null) =>
+  app === null ? "sein Netzwerk" : `das ${app}-Netzwerk`;
+const withNetwork = (app: string | null) =>
+  app === null ? "seinem Netzwerk" : `dem ${app}-Netzwerk`;
+
+export const de: Words<typeof en> = {
+  noRoom: "Kein Raum",
+  offline: "Offline",
+  subtitle: (room, status) => `${room} · ${status}`,
+  offlineSeen: (seen) => `Offline · ${seen}`,
+  updatedJustNow: "Gerade eben aktualisiert",
+  updatedMinutesAgo: (minutes) =>
+    plural("de", minutes, {
+      one: "Vor # Minute aktualisiert",
+      other: "Vor # Minuten aktualisiert",
+    }),
+  updatedHoursAgo: (hours) =>
+    plural("de", hours, {
+      one: "Vor einer Stunde aktualisiert",
+      other: "Vor # Stunden aktualisiert",
+    }),
+  updatedOn: (day) => `Am ${day} aktualisiert`,
+  pages: {
+    playing: "Wiedergabe",
+    remote: "Fernbedienung",
+    volume: "Lautstärke",
+    motion: "Bewegung",
+    readings: "Messwerte",
+    fromApps: "Aus Apps",
+    fromApp: (title, app) => `${title}, aus ${app}`,
+  },
+  onHome: (home) => `Auf ${home}`,
+  addTo: (home) => `Zu ${home} hinzufügen`,
+  removeFrom: (home) => `, von ${home} entfernen`,
+  menu: {
+    moreOf: (name) => `Mehr zu ${name}`,
+    firmware: (version) => `Firmware ${version}`,
+    rename: "Umbenennen",
+    room: "Raum",
+    showAs: "Anzeigen als",
+    showOn: (home) => `Auf ${home} zeigen`,
+    keepHistory: "Verlauf speichern",
+    motionSettings: "Bewegungseinstellungen",
+    noMotionSettings: "Es hat keine, die sich ändern lassen",
+    checkForUpdate: "Nach Update suchen",
+    checkConnection: "Verbindung prüfen",
+    cancelUpdate: "Update abbrechen",
+    stopUpdate: "Update stoppen",
+    repair: "Reparieren",
+    remove: "Entfernen",
+  },
+  edit: {
+    renameTitle: "Dieses Gerät umbenennen",
+    renameAbout: "Bleibt das Feld leer, wird es nach seinem Raum benannt.",
+    forgetTitle: (name) => `Verlauf von ${name} nicht mehr speichern?`,
+    forgetAbout: `${productName} löscht, was es davon gespeichert hat, und speichert nichts mehr, bis du das wieder einschaltest.`,
+    removeTitle: (name) => `${name} entfernen?`,
+    removeAbout: (app) =>
+      `Es verlässt ${network(app)}, und ${productName} vergisst es mit seinem Raum und Namen. Um es wieder zu verwenden, setz es zurück und füg es erneut hinzu.`,
+    leftAbout: (app) =>
+      `Es ist nicht mehr mit ${withNetwork(app)} gekoppelt, wie nach einem Zurücksetzen, deshalb kommt nichts mehr bei ihm an. ${productName} vergisst es mit seinem Raum und Namen. Um es stattdessen zu behalten, setz es zurück und füg es erneut hinzu.`,
+    didNotAnswer: (name) => `${name} hat nicht geantwortet`,
+    didNotAnswerAbout: `Es ist vielleicht ausgeschaltet oder außer Reichweite. Trotzdem entfernen? ${productName} vergisst es, aber das Gerät versucht vielleicht weiter beizutreten, bis es zurückgesetzt wird.`,
+    cannotLeave: (name, app) => `${name} kann ${network(app)} nicht verlassen`,
+    cannotLeaveAbout: (app) =>
+      `${app ?? "Seine App"} läuft nicht. Trotzdem entfernen? ${productName} vergisst es, aber das Gerät versucht vielleicht weiter beizutreten, bis es zurückgesetzt wird.`,
+    name: "Name",
+    notRenamed: (name) => `${name} wurde nicht umbenannt`,
+    historyNotDeleted: (name) => `Der Verlauf von ${name} wurde nicht gelöscht`,
+    notRemoved: (name) => `${name} wurde nicht entfernt`,
+    cancel: "Abbrechen",
+    save: "Sichern",
+    deleteHistory: "Verlauf löschen",
+    deleting: "Wird gelöscht …",
+    remove: "Entfernen",
+    removeAnyway: "Trotzdem entfernen",
+    removing: "Wird entfernt …",
+  },
+  line: {
+    battery: (percent) =>
+      `Batterie ${number("de", percent / 100, { style: "percent" })}`,
+    pressedJustNow: (press) => `${press}, gerade eben`,
+    updateOf: (name) => `Update von ${name}`,
+  },
+  roomOf: (name) => `Raum von ${name}`,
+  newRoom: "Neuer Raum …",
+  problems: {
+    gone: "Es ist nicht mehr da.",
+    coreProblem: `${productName} hatte ein Problem. Versuch es gleich noch einmal.`,
+    noAnswer: `${productName} hat nicht geantwortet. Prüf, ob es eingeschaltet ist, und versuch es dann noch einmal.`,
+    deviceGone: "Dieses Gerät ist nicht mehr da.",
+    coreProblemNow: `${productName} hatte ein Problem. Versuch es noch einmal.`,
+    cantReach: `${productName} ist nicht erreichbar. Versuch es noch einmal.`,
+  },
+  frame: {
+    stopped: (app, page) => `„${page}“ von ${app} funktioniert nicht mehr`,
+    didntOpen: (app, page) => `„${page}“ von ${app} wurde nicht geöffnet`,
+    keepsWorking: (app) =>
+      `Was ${app} zum Zuhause beiträgt, funktioniert weiter.`,
+    tryAgain: "Erneut versuchen",
+    opening: (page) => `„${page}“ wird geöffnet …`,
+    title: (app, page) => `${app}: ${page}`,
+  },
+};

@@ -14,11 +14,12 @@ const clock = homeClock();
 
 describe("a device's line", () => {
   it("names its room, what its driver calls it and whether it is offline", () => {
-    expect(deviceDetail(light("a", "Desk lamp"), [office])).toBe(
+    expect(deviceDetail("en", light("a", "Desk lamp"), [office])).toBe(
       "No room · Hue Essential White and Color Ambiance A60",
     );
     expect(
       deviceDetail(
+        "en",
         light("a", "Hue Essential White and Color Ambiance A60", {
           roomId: "office",
           availability: "offline",
@@ -29,11 +30,13 @@ describe("a device's line", () => {
   });
 
   it("says a battery's charge, and leads with a low one unless an update has news", () => {
-    expect(deviceDetail({ ...remote, battery: 64 }, [office])).toBe(
+    expect(deviceDetail("en", { ...remote, battery: 64 }, [office])).toBe(
       "Office · Wireless mini switch · Battery 64%",
     );
     const low = { ...remote, battery: 8 };
-    expect(deviceDetail(low, [office])).toBe("Office · Wireless mini switch");
+    expect(deviceDetail("en", low, [office])).toBe(
+      "Office · Wireless mini switch",
+    );
     expect(deviceStatus(clock, low, null, now)).toEqual({
       text: "Battery low, 8%: replace it soon",
       tone: "problem",
@@ -42,7 +45,7 @@ describe("a device's line", () => {
     expect(deviceStatus(clock, low, updating, now)).toBe(updating);
     // The device says its battery is low: its charge stays on its line.
     const flagged = { ...remote, battery: 63, batteryLow: true };
-    expect(deviceDetail(flagged, [office])).toBe(
+    expect(deviceDetail("en", flagged, [office])).toBe(
       "Office · Wireless mini switch · Battery 63%",
     );
     expect(deviceStatus(clock, flagged, null, now)).toEqual({
@@ -92,7 +95,9 @@ describe("a device's line", () => {
       leftAt: "2026-10-31T12:00:00.000Z",
       problem: null,
     } satisfies DeviceInfo;
-    expect(deviceDetail(left, [office])).toBe("Office · Wireless mini switch");
+    expect(deviceDetail("en", left, [office])).toBe(
+      "Office · Wireless mini switch",
+    );
     expect(
       deviceStatus(
         clock,
@@ -122,10 +127,10 @@ describe("a device's line", () => {
   });
 
   it("says a remote's press for a moment, by what it is called", () => {
-    expect(deviceDetail(remote, [office], "single")).toBe(
+    expect(deviceDetail("en", remote, [office], "single")).toBe(
       "Office · Wireless mini switch · Single press just now",
     );
-    expect(deviceDetail(remote, [office], "up_hold")).toBe(
+    expect(deviceDetail("en", remote, [office], "up_hold")).toBe(
       "Office · Wireless mini switch · Up hold just now",
     );
   });

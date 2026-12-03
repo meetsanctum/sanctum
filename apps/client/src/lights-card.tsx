@@ -1,9 +1,11 @@
-import { icons, type Tile } from "@meetsanctum/ui-sdk";
+import { deviceCategoryTitle, type Language } from "@meetsanctum/app-sdk";
+import { icons, useWords, type Tile } from "@meetsanctum/ui-sdk";
 import { useEffect, useRef, useState } from "react";
 
-import { plural } from "@meetsanctum/app-sdk/words";
 import { appWordOf } from "./device-tiles";
+import { placeWords } from "./place-words";
 import { statusTileFrame, StatusTileWords } from "./status-tile";
+import { tileWords } from "./tile-words";
 import type { Devices } from "./use-devices";
 
 // The card for all the lights of the home, one component wherever it is:
@@ -33,21 +35,22 @@ const saidForMs = 10_000;
  * does not answer may still be on, so while none that answers is on it says
  * how many do not, not "All off".
  */
-export function lightsStatus(tiles: readonly Tile[]) {
+export function lightsStatus(language: Language, tiles: readonly Tile[]) {
   let on = 0;
   let offline = 0;
   for (const tile of tiles) {
     if (tile.disabled) offline++;
     else if (tile.on) on++;
   }
+  const words = placeWords[language];
   const value =
     on > 0
-      ? `${on} on`
+      ? tileWords[language].onCount(on)
       : offline === tiles.length
-        ? (appWordOf(tiles) ?? "Offline")
+        ? (appWordOf(tiles) ?? tileWords[language].offline)
         : offline > 0
-          ? `${offline} offline`
-          : "All off";
+          ? words.offlineCount(offline)
+          : words.allOff;
   return { on, offline, value };
 }
 
@@ -59,6 +62,7 @@ export function LightsCard(props: {
   open?: () => void;
 }) {
   const { tiles, devices } = props;
+  const { language, words: all } = useWords(placeWords);
   // What the switch last did, for a screen reader: said once the core
   // answers, and gone a little later or when it is pressed again, so it is
   // never read as how things are now. It goes by the clock and not by the
@@ -72,11 +76,9 @@ export function LightsCard(props: {
     const timer = window.setTimeout(() => setDid(undefined), saidForMs);
     return () => window.clearTimeout(timer);
   }, [did]);
-  const { on, value } = lightsStatus(tiles);
-  const label =
-    on > 0
-      ? `Turn off ${plural("en", on, { one: "# light", other: "# lights" })}`
-      : "Turn off lights";
+  const { on, value } = lightsStatus(language, tiles);
+  const label = on > 0 ? all.turnOffCount(on) : all.turnOffLights;
+  const title = deviceCategoryTitle(language, "lights");
   const turnOff = () => {
     const press = ++latestPress.current;
     setDid(undefined);
@@ -87,11 +89,9 @@ export function LightsCard(props: {
     void devices.switchLights({ kind: "home" }, [...tiles], "off").then(
       ({ failed }) =>
         say(
-          failed.length === 0
-            ? "Lights turned off"
-            : `${plural("en", failed.length, { one: "# light", other: "# lights" })} did not turn off`,
+          failed.length === 0 ? all.turnedOff : all.notTurnedOff(failed.length),
         ),
-      () => say("The lights could not be turned off"),
+      () => say(all.couldNotTurnOff),
     );
   };
   // The tile's left segment: the bulb, "Lights" and how many are on.
@@ -101,14 +101,15 @@ export function LightsCard(props: {
     <StatusTileWords
       icon={icons.Lightbulb}
       colour="var(--sun-text)"
-      title="Lights"
+      title={title}
       value={value}
     />
   );
   return (
     <div
       role="group"
-      aria-label="Lights"
+      aria-label={title}
+      lang={language}
       // Its frosted glass is the whole tile's, so a mask on it, as a
       // scrolling row's fade (edge-fade.ts), keeps the blur.
       className={`${statusTileFrame} gap-0.5 overflow-hidden`}

@@ -84,17 +84,17 @@ it("opens each sidebar destination with German selected", async () => {
   const items = () =>
     [
       ...container.querySelectorAll<HTMLButtonElement>("aside nav button"),
-    ].filter((button) => !button.closest("ul[aria-label='Pinned apps']"));
+    ].filter((button) => !button.closest("ul[aria-label='Angeheftete Apps']"));
   const titles = [
-    "Lights",
-    "Switches",
-    "Environment",
-    "Presence",
-    "Security",
-    "Media",
-    "Buttons",
+    "Licht",
+    "Schalter",
+    "Umgebung",
+    "Anwesenheit",
+    "Sicherheit",
+    "Medien",
+    "Taster",
     ...places.rooms.map(({ name }) => name),
-    "No room",
+    "Kein Raum",
     "Home",
   ];
   expect(items()).toHaveLength(titles.length);
@@ -167,7 +167,7 @@ it("names an app's Settings view in German for screen readers", async () => {
   await import("../src/settings");
   await shownInGerman();
   await openFromOverview("Moods");
-  await showAppView("Settings");
+  await showAppView("Einstellungen");
 
   const heading = container.querySelector(".top-bar h1");
   expect(heading?.textContent).toBe("Einstellungen für Moods");
@@ -179,17 +179,21 @@ it("labels the sensor reading's update age on a German screen", async () => {
   await shownInGerman();
   const category = [...container.querySelectorAll("aside nav button")].find(
     (button) =>
-      button.textContent === "Environment" ||
-      button.getAttribute("aria-label")?.startsWith("Environment, "),
+      button.textContent === "Umgebung" ||
+      button.getAttribute("aria-label")?.startsWith("Umgebung, "),
   ) as HTMLButtonElement;
   await act(async () => category.click());
   const tile = container.querySelector<HTMLButtonElement>(
     'main button[aria-label^="climate sensor,"]',
   )!;
   await act(async () => tile.click());
-  expect(container.querySelector('[role="dialog"]')?.textContent).toMatch(
-    /Updated \d+ minutes ago/,
+  const dialog = container.querySelector('[role="dialog"]');
+  expect(dialog?.textContent).toMatch(/Vor \d+ Minuten aktualisiert/);
+  const subtitle = [...(dialog?.querySelectorAll("header span") ?? [])].find(
+    (span) => /aktualisiert/.test(span.textContent ?? ""),
   );
+  expect(subtitle?.getAttribute("lang")).toBe("de");
+  expect(dialog?.textContent).toContain("Zu Home hinzufügen");
 });
 
 it("finds words left empty and values' leftovers", () => {

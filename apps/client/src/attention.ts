@@ -3,6 +3,7 @@ import {
   type AppInfo,
   type AttentionReason,
   type DeviceInfo,
+  type Language,
   type Room,
   type TemperatureUnit,
 } from "@meetsanctum/app-sdk";
@@ -10,7 +11,6 @@ import type { HomeClock } from "@meetsanctum/app-sdk/clock";
 import { compare } from "@meetsanctum/app-sdk/words";
 
 import {
-  givenUpWords,
   isGivenUp,
   isWaitingForUpdateTurn,
   looksRunning,
@@ -21,6 +21,7 @@ import {
 } from "./app-state";
 import { isStoppedFor, waitingAttentionText } from "./app-update-waiting";
 import { isInUpdate } from "./app-status-words";
+import { attentionWords } from "./attention-words";
 import { productName } from "./brand";
 import { roomName } from "./device-parts";
 import {
@@ -30,8 +31,6 @@ import {
   type HostProblem,
   type ServiceNotSetUp,
 } from "./system-status";
-
-const compareNames = compare("en");
 
 // What needs attention: the apps that aren't running and the devices that
 // need someone to do something, the most pressing first, in the words
@@ -66,6 +65,7 @@ export const answerWithinMs = 60_000;
  * it starts, while its devices come back.
  */
 export function needingAttention(
+  language: Language,
   devices: readonly DeviceInfo[],
   rooms: readonly Room[],
   apps: readonly AppInfo[],
@@ -75,6 +75,7 @@ export function needingAttention(
     app.state === "running" &&
     app.run !== undefined &&
     now - Date.parse(app.run.since) < answerWithinMs;
+  const compareNames = compare(language);
   const off = new Set(
     apps
       .filter(
@@ -134,9 +135,11 @@ function worthTelling(app: AppInfo, notSetUp: readonly ServiceNotSetUp[]) {
  * name; without those that only wait for a service the home never set up.
  */
 export function appsNotRunning(
+  language: Language,
   apps: readonly AppInfo[],
   notSetUp: readonly ServiceNotSetUp[] = [],
 ): AppInfo[] {
+  const compareNames = compare(language);
   const rank = (app: AppInfo) => (isStopped(app) ? 0 : 1);
   return apps
     .filter((app) => worthTelling(app, notSetUp))
@@ -159,7 +162,12 @@ export const isStopped = (app: AppInfo) =>
  * a problem; a paused one is not, since someone switched off what it needs, and
  * nor is one waiting, which starts by itself.
  */
-export function appAttentionText(clock: HomeClock, app: AppInfo) {
+export function appAttentionText(
+  language: Language,
+  clock: HomeClock,
+  app: AppInfo,
+) {
+  const words = attentionWords[language].apps;
   // The version it has failing says so first.
   if (app.waiting && !isGivenUp(app)) {
     return waitingAttentionText(app, app.waiting);
@@ -168,70 +176,69 @@ export function appAttentionText(clock: HomeClock, app: AppInfo) {
   if (back) return wentBackWords(app, back);
   switch (app.state) {
     case "stopped":
-      return `Not running: restart ${productName} to start it`;
+      return words.notRunningRestart;
     case "failed":
-      return `Not running: ${givenUpWords.charAt(0).toLowerCase()}${givenUpWords.slice(1)}`;
+      return words.notRunningGivenUp;
     case "waiting":
-      return `${waitingWords(app)} since ${clockTime(clock, app.run?.since)}. It starts by itself once it can`;
+      return words.waitingSince(
+        waitingWords(app),
+        clockTime(clock, app.run?.since),
+      );
     default:
-      return `Paused: ${needsWords(app)}`;
+      return words.paused(needsWords(app));
   }
 }
 
 /** What a screen reader hears of an app that isn't running. */
-export function appAttentionSpoken(app: AppInfo) {
+export function appAttentionSpoken(language: Language, app: AppInfo) {
+  const words = attentionWords[language].spokenApps;
   if (app.waiting && !isGivenUp(app)) {
     return isStoppedFor(app, app.waiting)
-      ? `${app.name} isn't running`
-      : `${app.name} ${app.waiting.version} is waiting`;
+      ? words.notRunning(app.name)
+      : words.versionWaiting(app.name, app.waiting.version);
   }
-  if (wentBackFor(app)) return `${app.name} went back to ${app.version}`;
-  if (isGivenUp(app)) return `${app.name} isn't running`;
+  if (wentBackFor(app)) return words.wentBack(app.name, app.version);
+  if (isGivenUp(app)) return words.notRunning(app.name);
   return app.state === "waiting"
-    ? `${app.name} is waiting`
-    : `${app.name} is paused`;
+    ? words.waiting(app.name)
+    : words.paused(app.name);
 }
 
 // What its driver says is wrong with it, in the words it declares.
-const problemWords = (device: DeviceInfo) =>
-  device.problem?.words ?? "Something is wrong with it";
+const problemWords = (language: Language, device: DeviceInfo) =>
+  device.problem?.words ?? attentionWords[language].somethingWrong;
 
 /** What leads a device's line for a reason: what is wrong and what to do. */
-export function attentionText(reason: AttentionReason, device: DeviceInfo) {
-  switch (reason) {
-    case "left":
-      return "Not paired any more: add it again or remove it";
-    case "problem":
-      return problemWords(device);
-    case "offline":
-      return "Offline: check it's switched on and in range";
-    case "room":
-      return "No room yet: choose one";
-  }
+export function attentionText(
+  language: Language,
+  reason: AttentionReason,
+  device: DeviceInfo,
+) {
+  return reason === "problem"
+    ? problemWords(language, device)
+    : attentionWords[language].lead[reason];
 }
 
 // What a reason says after the one that leads.
-function following(reason: AttentionReason, device: DeviceInfo) {
-  switch (reason) {
-    case "left":
-      return "Not paired any more";
-    case "problem":
-      return problemWords(device);
-    case "offline":
-      return "Offline";
-    case "room":
-      return "No room yet";
-  }
+function following(
+  language: Language,
+  reason: AttentionReason,
+  device: DeviceInfo,
+) {
+  return reason === "problem"
+    ? problemWords(language, device)
+    : attentionWords[language].following[reason];
 }
 
 /** The rest of a row's line: the reasons after the first, its room and what its driver calls it. */
 export function attentionDetail(
+  language: Language,
   device: DeviceInfo,
   reasons: readonly AttentionReason[],
   rooms: readonly Room[],
 ) {
   return [
-    ...reasons.map((reason) => following(reason, device)),
+    ...reasons.map((reason) => following(language, reason, device)),
     roomName(rooms, device.roomId),
     device.driverName !== device.name ? device.driverName : null,
   ]
@@ -240,31 +247,26 @@ export function attentionDetail(
 }
 
 /** A reason in a word or two, for the Attention tile. */
-export function attentionShort(reason: AttentionReason, device: DeviceInfo) {
-  switch (reason) {
-    case "left":
-      return "Not paired";
-    case "problem":
-      return device.problem?.repair ? "Needs repair" : "Not working";
-    case "offline":
-      return "Offline";
-    case "room":
-      return "No room";
-  }
+export function attentionShort(
+  language: Language,
+  reason: AttentionReason,
+  device: DeviceInfo,
+) {
+  const words = attentionWords[language].short;
+  if (reason !== "problem") return words[reason];
+  return device.problem?.repair ? words.repair : words.notWorking;
 }
 
 /** What a screen reader hears of a device that needs attention. */
-export function attentionSpoken(reason: AttentionReason, device: DeviceInfo) {
-  switch (reason) {
-    case "left":
-      return `${device.name} isn't paired any more`;
-    case "problem":
-      return `${device.name}: ${problemWords(device)}`;
-    case "offline":
-      return `${device.name} is offline`;
-    case "room":
-      return `${device.name} has no room`;
-  }
+export function attentionSpoken(
+  language: Language,
+  reason: AttentionReason,
+  device: DeviceInfo,
+) {
+  const words = attentionWords[language].spokenDevices;
+  return reason === "problem"
+    ? words.problem(device.name, problemWords(language, device))
+    : words[reason](device.name);
 }
 
 /**
@@ -273,6 +275,7 @@ export function attentionSpoken(reason: AttentionReason, device: DeviceInfo) {
  * wrong, opening Status or Settings; several by how many, opening Settings.
  */
 export function attentionTile(
+  language: Language,
   needing: readonly Attention[],
   sanctum: readonly HostProblem[] = [],
   unit: TemperatureUnit = "celsius",
@@ -282,17 +285,20 @@ export function attentionTile(
   if (needing.length === 0 && sanctum.length === 0 && apps.length === 0) {
     return null;
   }
+  const words = attentionWords[language].tile;
   const spoken = [
     ...(sanctum.length > 0
       ? [
-          `${productName}: ${sanctum
-            .map((each) => problemTitle("en", each, unit))
-            .join(", ")}`,
+          words.hostProblems(
+            sanctum
+              .map((each) => problemTitle(language, each, unit))
+              .join(", "),
+          ),
         ]
       : []),
-    ...apps.map(appAttentionSpoken),
+    ...apps.map((app) => appAttentionSpoken(language, app)),
     ...needing.map(({ device, reasons }) =>
-      attentionSpoken(reasons[0]!, device),
+      attentionSpoken(language, reasons[0]!, device),
     ),
   ];
   const problem =
@@ -306,11 +312,11 @@ export function attentionTile(
       value:
         app.waiting && !isGivenUp(app)
           ? isStoppedFor(app, app.waiting)
-            ? "Not running"
-            : `${app.waiting.version} waits`
+            ? words.notRunning
+            : words.versionWaits(app.waiting.version)
           : wentBackFor(app)
-            ? `Back on ${app.version}`
-            : (stateShort(app) ?? "Not running"),
+            ? words.backOn(app.version)
+            : (stateShort(app) ?? words.notRunning),
       label: spoken[0]!,
       problem,
       opens: "settings" as const,
@@ -321,8 +327,8 @@ export function attentionTile(
       // One problem by what it is and how; several by their number, so the
       // first does not stand for the rest.
       ...(sanctum.length === 1
-        ? problemTile("en", sanctum[0]!)
-        : { title: productName, value: `${sanctum.length} problems` }),
+        ? problemTile(language, sanctum[0]!)
+        : { title: productName, value: words.problems(sanctum.length) }),
       label: spoken[0]!,
       problem,
       opens: "status" as const,
@@ -332,7 +338,7 @@ export function attentionTile(
     const [{ device, reasons }] = needing as [Attention];
     return {
       title: device.name,
-      value: attentionShort(reasons[0]!, device),
+      value: attentionShort(language, reasons[0]!, device),
       label: spoken[0]!,
       problem,
       opens: "settings" as const,
@@ -344,16 +350,14 @@ export function attentionTile(
     ...(apps.length === 1
       ? [apps[0]!.name]
       : apps.length > 1
-        ? [`${apps.length} apps`]
+        ? [words.apps(apps.length)]
         : []),
-    ...(needing.length > 0
-      ? [needing.length === 1 ? "1 device" : `${needing.length} devices`]
-      : []),
+    ...(needing.length > 0 ? [words.devices(needing.length)] : []),
   ].join(", ");
   return {
-    title: "Attention",
+    title: words.title,
     value: count,
-    label: `Attention, ${count}: ${spoken.join(", ")}`,
+    label: words.label(count, spoken.join(", ")),
     problem,
     opens: "settings" as const,
   };

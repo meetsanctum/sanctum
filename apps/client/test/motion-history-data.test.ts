@@ -65,7 +65,10 @@ describe("a motion sensor's day", () => {
   it("is motion as on, however its settings changed meanwhile", () => {
     const spans = joinedSpans(day);
     expect(
-      spans.map((span) => [(span.from - from) / minute, motionSpanText(span)]),
+      spans.map((span) => [
+        (span.from - from) / minute,
+        motionSpanText("en", span),
+      ]),
     ).toEqual([
       [0, "Quiet"],
       [60, "Motion"],
@@ -134,7 +137,10 @@ describe("a motion sensor's day", () => {
 describe("a room's day", () => {
   const at = (minutes: number) => from + minutes * minute;
   const read = (spans: ReturnType<typeof roomSpans>) =>
-    spans.map((span) => [(span.from - from) / minute, motionSpanText(span)]);
+    spans.map((span) => [
+      (span.from - from) / minute,
+      motionSpanText("en", span),
+    ]);
 
   it("is motion while any of its sensors saw it, and quiet while none did", () => {
     const door = spansOf(

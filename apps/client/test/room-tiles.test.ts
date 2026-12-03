@@ -40,12 +40,14 @@ const sections = (
   devices: DeviceInfo[],
   pressed: ReadonlyMap<string, string> = new Map(),
 ) =>
-  sectionsOfRoom(tilesOf(devices, places, pressed, now), devices).map(
-    (section) => [
-      section.title,
-      section.tiles.map((tile) => [tile.key, tile.name, tile.status]),
-    ],
-  );
+  sectionsOfRoom(
+    "en",
+    tilesOf("en", devices, places, pressed, now),
+    devices,
+  ).map((section) => [
+    section.title,
+    section.tiles.map((tile) => [tile.key, tile.name, tile.status]),
+  ]);
 
 describe("a room's page", () => {
   it("shows a light with a button and a temperature sensor as one light, saying its brightness", () => {
@@ -71,7 +73,8 @@ describe("a room's page", () => {
       ["remote/button", "single"],
     ]);
     const [lights, buttons] = sectionsOfRoom(
-      tilesOf(devices, places, pressed, now),
+      "en",
+      tilesOf("en", devices, places, pressed, now),
       devices,
     );
 
@@ -117,9 +120,11 @@ describe("a room's page", () => {
       { ...contact(false), id: "left" },
       { ...contact(true), id: "right" },
     ]);
-    const [security] = sectionsOfRoom(tilesOf([door], places, new Map(), now), [
-      door,
-    ]);
+    const [security] = sectionsOfRoom(
+      "en",
+      tilesOf("en", [door], places, new Map(), now),
+      [door],
+    );
 
     expect(security?.tiles).toEqual([
       expect.objectContaining({
@@ -161,7 +166,11 @@ describe("a room's page", () => {
       ]),
       type: "sensor" as const,
     };
-    const [environment] = sectionsOfRoom(tilesOf([sensor], places), [sensor]);
+    const [environment] = sectionsOfRoom(
+      "en",
+      tilesOf("en", [sensor], places),
+      [sensor],
+    );
 
     expect(environment).toMatchObject({
       title: "Environment",
@@ -212,7 +221,8 @@ describe("a room's page", () => {
       type: "button",
     };
     const [buttons] = sectionsOfRoom(
-      tilesOf([wall], places, new Map([["wall/button", "single"]]), now),
+      "en",
+      tilesOf("en", [wall], places, new Map([["wall/button", "single"]]), now),
       [wall],
     );
 

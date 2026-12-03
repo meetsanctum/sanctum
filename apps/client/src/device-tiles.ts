@@ -4,19 +4,16 @@ import {
   deviceCategoryTitle,
   deviceTypes,
   maintenanceOf,
-  sensorMeasures,
   type CapabilityInfo,
   type DeviceCategory,
   type DeviceInfo,
   type DeviceType,
+  type Language,
   type Places,
-  type SensorMeasure,
   type TemperatureUnit,
 } from "@meetsanctum/app-sdk";
 import { homeClock, type HomeClock } from "@meetsanctum/app-sdk/clock";
 import {
-  formatLightLevelRange,
-  formatTemperatureRange,
   lightColour,
   pressLabel,
   type Tile,
@@ -38,6 +35,8 @@ import {
   type Media,
 } from "./media";
 import { motionText } from "./motion";
+import { readingsText } from "./readings";
+import { tileWords } from "./tile-words";
 
 // The home's lights, switches, remotes and sensors as tiles: one tile for
 // each light, switch, button, motion sensor, contact sensor or media player
@@ -54,13 +53,10 @@ import { motionText } from "./motion";
 // plays. A remote or sensor on a battery gone quiet says "Not
 // heard from" (maintenance.ts), not what it said days ago.
 
-const quiet = "Not heard from";
+type TileWords = (typeof tileWords)[Language];
 
 export const tileKey = (device: string, capability: string) =>
   `${device}/${capability}`;
-
-/** What the place of the devices in no room is called, wherever it is named. */
-export const noRoomName = "No room";
 
 /** The tiles a category holds: those of the kinds of capability it does. */
 export const tilesIn = <T extends Tile>(
@@ -76,18 +72,20 @@ export const tilesIn = <T extends Tile>(
 // it would only flash; a device that missed the last command says so until
 // it answers; a colour or brightness held for a light that is off waits for
 // it to turn on.
-function statusOf(capability: Switchable, onText: string) {
+function statusOf(words: TileWords, capability: Switchable, onText: string) {
   const on = capability.state?.on === true;
-  const shown = on ? onText : "Off";
+  const shown = on ? onText : words.off;
   switch (capability.sync) {
     case "conflict":
-      return "Not responding";
+      return words.notResponding;
     case "held": {
       const brightness =
         capability.kind === "light"
           ? capability.desired?.brightness
           : undefined;
-      return `Off · ${brightness === undefined ? "new colour" : `${brightness}%`} when on`;
+      return brightness === undefined
+        ? words.heldColour
+        : words.heldLevel(brightness);
     }
     default:
       return shown;
@@ -96,8 +94,8 @@ function statusOf(capability: Switchable, onText: string) {
 
 // What a tile says of a device that doesn't answer: one its network no
 // longer has, as after a reset, is not paired any more.
-const offline = (device: DeviceInfo) =>
-  device.leftAt === null ? "Offline" : "Not paired";
+const offline = (words: TileWords, device: DeviceInfo) =>
+  device.leftAt === null ? words.offline : words.notPaired;
 
 export type DeviceTile = Tile & {
   driverStatus?: AppBrief;
@@ -135,6 +133,7 @@ export const supportsColour = (tile: LightTile) => tile.supportsColour === true;
 export const supportsWhite = (tile: LightTile) => tile.supportsWhite === true;
 
 function tileOf(
+  words: TileWords,
   device: DeviceInfo,
   capability: Switchable,
   several: boolean,
@@ -163,10 +162,10 @@ function tileOf(
     disabled: false,
   };
   if (device.availability === "offline") {
-    return { ...base, status: offline(device), disabled: true };
+    return { ...base, status: offline(words, device), disabled: true };
   }
   if (!capability.state) {
-    return { ...base, status: "Unknown", powerUnknown: true };
+    return { ...base, status: words.unknown, powerUnknown: true };
   }
   const { on } = capability.state;
   if (capability.kind === "light") {
@@ -174,7 +173,11 @@ function tileOf(
     const dims = capability.features.brightness && brightness !== undefined;
     return {
       ...base,
-      status: statusOf(capability, dims ? `${brightness}%` : "On"),
+      status: statusOf(
+        words,
+        capability,
+        dims ? words.level(brightness) : words.on,
+      ),
       on,
       look: on ? "lit" : "off",
       colour: lightColour(capability.state),
@@ -184,7 +187,7 @@ function tileOf(
   }
   return {
     ...base,
-    status: statusOf(capability, "On"),
+    status: statusOf(words, capability, words.on),
     on,
     look: on ? "on" : "off",
   };
@@ -192,6 +195,7 @@ function tileOf(
 
 // A remote's tile: idle, or White with its latest press for a moment.
 function buttonTile(
+  language: Language,
   device: DeviceInfo,
   capabilityId: string,
   several: boolean,
@@ -209,12 +213,12 @@ function buttonTile(
     name: several ? `${device.name} ${capabilityId}` : device.name,
     status:
       device.availability === "offline"
-        ? offline(device)
+        ? offline(tileWords[language], device)
         : pressed
-          ? pressLabel(pressed)
+          ? pressLabel(pressed, language)
           : isQuiet
-            ? quiet
-            : "Idle",
+            ? tileWords[language].quiet
+            : tileWords[language].idle,
     look: pressed ? "on" : "off",
     on: pressed !== undefined,
     dims: false,
@@ -226,6 +230,7 @@ function buttonTile(
 // use: what its driver calls it under its name. It switches nothing, and
 // opens the device's page as any tile does.
 function unknownTile(
+  words: TileWords,
   device: DeviceInfo,
   roomId: string | null,
   isQuiet: boolean,
@@ -239,9 +244,9 @@ function unknownTile(
     name: device.name,
     status:
       device.availability === "offline"
-        ? offline(device)
+        ? offline(words, device)
         : isQuiet
-          ? quiet
+          ? words.quiet
           : device.driverName,
     look: "off",
     on: false,
@@ -260,6 +265,7 @@ const isSensor = (capability: CapabilityInfo): capability is Sensor =>
 // joined waits for its first reading, which can take a while: sensors on a
 // battery say something only every few minutes.
 function sensorTile(
+  language: Language,
   device: DeviceInfo,
   sensors: Sensor[],
   roomId: string | null,
@@ -279,18 +285,19 @@ function sensorTile(
     disabled: false,
     measures: [...new Set(sensors.map((sensor) => sensor.features.measures))],
   };
+  const words = tileWords[language];
   if (device.availability === "offline") {
-    return { ...base, status: offline(device), disabled: true };
+    return { ...base, status: offline(words, device), disabled: true };
   }
-  if (isQuiet) return { ...base, status: quiet };
+  if (isQuiet) return { ...base, status: words.quiet };
   const readings: NonNullable<Tile["readings"]> = {};
   for (const sensor of sensors) {
     readings[sensor.features.measures] ??= sensor.state?.value;
   }
-  const status = readingsText([readings], unit);
+  const status = readingsText(language, [readings], unit);
   return status
     ? { ...base, status, readings }
-    : { ...base, status: "Waiting for a reading" };
+    : { ...base, status: words.waitingForReading };
 }
 
 type Motion = Extract<CapabilityInfo, { kind: "motion" }>;
@@ -301,6 +308,7 @@ const isMotion = (capability: CapabilityInfo): capability is Motion =>
 // A motion sensor's tile: White while it sees motion, as a remote's after a
 // press, otherwise how long it has seen none, by `now`.
 function motionTile(
+  words: TileWords,
   device: DeviceInfo,
   capability: Motion,
   several: boolean,
@@ -323,10 +331,12 @@ function motionTile(
     disabled: false,
   };
   if (device.availability === "offline") {
-    return { ...base, status: offline(device), disabled: true };
+    return { ...base, status: offline(words, device), disabled: true };
   }
-  if (isQuiet) return { ...base, status: quiet };
-  if (!capability.state) return { ...base, status: "Waiting for a reading" };
+  if (isQuiet) return { ...base, status: words.quiet };
+  if (!capability.state) {
+    return { ...base, status: words.waitingForReading };
+  }
   const { motion } = capability.state;
   return {
     ...base,
@@ -340,6 +350,7 @@ function motionTile(
 // A media player's tile: what it is playing, White while it plays, and its
 // round button plays or pauses it where it can now.
 function mediaTile(
+  language: Language,
   device: DeviceInfo,
   capability: Media,
   several: boolean,
@@ -361,7 +372,7 @@ function mediaTile(
   if (device.availability === "offline") {
     return {
       ...base,
-      status: offline(device),
+      status: offline(tileWords[language], device),
       disabled: true,
       media: { playing: false, canPlayPause: false },
     };
@@ -369,7 +380,7 @@ function mediaTile(
   const playing = isPlaying(capability);
   return {
     ...base,
-    status: mediaText(capability),
+    status: mediaText(language, capability),
     on: playing,
     look: playing ? "on" : "off",
     media: { playing, canPlayPause: canPlayPause(capability) },
@@ -386,6 +397,7 @@ const isContact = (capability: CapabilityInfo): capability is Contact =>
 // One that is offline, has gone quiet or has said nothing yet is not
 // known, which its tile never shows as closed.
 function contactTile(
+  words: TileWords,
   device: DeviceInfo,
   capability: Contact,
   several: boolean,
@@ -411,10 +423,12 @@ function contactTile(
     disabled: false,
   };
   if (device.availability === "offline") {
-    return { ...base, status: offline(device), disabled: true };
+    return { ...base, status: offline(words, device), disabled: true };
   }
-  if (isQuiet) return { ...base, status: quiet };
-  if (!capability.state) return { ...base, status: "Waiting for a reading" };
+  if (isQuiet) return { ...base, status: words.quiet };
+  if (!capability.state) {
+    return { ...base, status: words.waitingForReading };
+  }
   const { open } = capability.state;
   return {
     ...base,
@@ -424,79 +438,6 @@ function contactTile(
     contact: { open, changedAt: capability.changedAt },
   };
 }
-
-/** One measure of some sensors: its value, or its lowest and highest across them. */
-export type Reading = {
-  measure: SensorMeasure;
-  /** Such as "21.5°", "19.5–21.5°" or "48%". */
-  text: string;
-  /** As a screen reader says it, such as "19.5 to 21.5°". */
-  spoken: string;
-};
-
-/** What each measure is called, as a screen reader says a reading. */
-export const measureNames: Record<SensorMeasure, string> = {
-  temperature: "Temperature",
-  humidity: "Humidity",
-  illuminance: "Light level",
-};
-
-/**
- * What the Environment category and the home's status range across the home:
- * a light level across it says nothing, since one room is dark while
- * another is bright.
- */
-export const climateMeasures = ["temperature", "humidity"] as const;
-
-/**
- * What some sensors read now, measure by measure, as a room's page, a
- * sensor's tile, the Environment category and the dashboard's status say it.
- * Humidity is in whole percent, as temperatures are in tenths of a degree;
- * a light level is in lux.
- */
-export function readingsOf(
-  readings: readonly Tile["readings"][],
-  unit: TemperatureUnit,
-  measures: readonly SensorMeasure[] = sensorMeasures,
-): Reading[] {
-  return measures.flatMap((measure) => {
-    const values = readings.flatMap((each) => {
-      const value = each?.[measure];
-      return value === undefined ? [] : [value];
-    });
-    if (values.length === 0) return [];
-    const [min, max] = [Math.min(...values), Math.max(...values)];
-    let text: string;
-    if (measure === "temperature") {
-      text = formatTemperatureRange(min, max, unit, { compact: true });
-    } else if (measure === "illuminance") {
-      text = formatLightLevelRange(min, max);
-    } else {
-      const [low, high] = [Math.round(min), Math.round(max)];
-      text = `${low === high ? low : `${low}–${high}`}%`;
-    }
-    return [{ measure, text, spoken: text.replace("–", " to ") }];
-  });
-}
-
-/** What some sensors read now in a line, such as "21.5° · 48%"; empty when they read nothing. */
-export function readingsText(
-  readings: readonly Tile["readings"][],
-  unit: TemperatureUnit,
-  measures?: readonly SensorMeasure[],
-) {
-  return readingsOf(readings, unit, measures)
-    .map((each) => each.text)
-    .join(" · ");
-}
-
-/** The readings of the sensors among some tiles that answer. */
-export const sensorReadings = (tiles: readonly Tile[]) =>
-  tiles.flatMap((tile) =>
-    tile.kind === "sensor" && tile.readings && !tile.disabled
-      ? [tile.readings]
-      : [],
-  );
 
 /**
  * Every light, switch, button, sensor, motion sensor and contact sensor
@@ -508,6 +449,7 @@ export const sensorReadings = (tiles: readonly Tile[]) =>
  * that app's word from `appWords`.
  */
 export function tilesOf(
+  language: Language,
   devices: DeviceInfo[],
   places: Places | undefined,
   pressed: ReadonlyMap<string, string> = new Map(),
@@ -515,6 +457,7 @@ export function tilesOf(
   // What each app that isn't running is doing, by its id (app-status.tsx).
   appWords: ReadonlyMap<string, AppBrief> = new Map(),
 ) {
+  const words = tileWords[language];
   const rooms = new Set((places?.rooms ?? []).map((room) => room.id));
   const unit = places?.home.temperatureUnit ?? "celsius";
   const clock = homeClock({
@@ -544,10 +487,11 @@ export function tilesOf(
     const players = device.capabilities.filter(isMedia);
     const tiles = [
       ...controls.map((capability) =>
-        tileOf(device, capability, controls.length > 1, roomId),
+        tileOf(words, device, capability, controls.length > 1, roomId),
       ),
       ...buttons.map((button) =>
         buttonTile(
+          language,
           device,
           button.id,
           buttons.length > 1,
@@ -559,6 +503,7 @@ export function tilesOf(
       // A motion sensor that measures has both tiles, its motion's first.
       ...motion.map((capability) =>
         motionTile(
+          words,
           device,
           capability,
           motion.length > 1,
@@ -570,6 +515,7 @@ export function tilesOf(
       ),
       ...contacts.map((capability) =>
         contactTile(
+          words,
           device,
           capability,
           contacts.length > 1,
@@ -580,18 +526,18 @@ export function tilesOf(
         ),
       ),
       ...players.map((capability) =>
-        mediaTile(device, capability, players.length > 1, roomId),
+        mediaTile(language, device, capability, players.length > 1, roomId),
       ),
       ...(sensors.length > 0
-        ? [sensorTile(device, sensors, roomId, unit, isQuiet)]
+        ? [sensorTile(language, device, sensors, roomId, unit, isQuiet)]
         : []),
     ];
     // A device none of whose parts has a tile still has one of its own.
     const all =
-      tiles.length > 0 ? tiles : [unknownTile(device, roomId, isQuiet)];
+      tiles.length > 0 ? tiles : [unknownTile(words, device, roomId, isQuiet)];
     return driverStatus
       ? all.map((tile) =>
-          tile.disabled && tile.status === offline(device)
+          tile.disabled && tile.status === offline(words, device)
             ? { ...tile, driverStatus, status: appBriefWord(driverStatus) }
             : tile,
         )
@@ -599,17 +545,22 @@ export function tilesOf(
   });
 }
 
-const compareNames = compare("en");
-const byName = (a: Tile, b: Tile) => compareNames(a.name, b.name);
+// Tiles by name, as the language orders names.
+const byNameIn = (language: Language) => {
+  const compareNames = compare(language);
+  return (a: Tile, b: Tile) => compareNames(a.name, b.name);
+};
 
 /** Tiles in a section for each room, in the order of the home's rooms; those without a room come last. */
 /** The id of the section of tiles in no room, among rooms' sections. */
 export const noRoomSection = "no-room";
 
 export function sectionsByRoom(
+  language: Language,
   tiles: Tile[],
   places: Places | undefined,
 ): TileSection[] {
+  const byName = byNameIn(language);
   return [
     ...(places?.rooms ?? []).map((room) => ({
       id: room.id,
@@ -618,7 +569,7 @@ export function sectionsByRoom(
     })),
     {
       id: noRoomSection,
-      title: noRoomName,
+      title: tileWords[language].noRoom,
       tiles: tiles.filter((tile) => tile.roomId === null),
     },
   ]
@@ -715,11 +666,13 @@ function roomTilesOf(
  * no category holds.
  */
 export function sectionsOfRoom(
+  language: Language,
   tiles: readonly Tile[],
   devices: readonly DeviceInfo[],
   // The group Lights tile can have the section to itself.
   includeLights = false,
 ): TileSection[] {
+  const byName = byNameIn(language);
   const placed = roomTilesOf(tiles, devices);
   const of = (category: DeviceCategory | undefined) =>
     placed
@@ -731,7 +684,7 @@ export function sectionsOfRoom(
     ...deviceCategories
       .map((category) => ({
         id: category.id,
-        title: deviceCategoryTitle("en", category.id),
+        title: deviceCategoryTitle(language, category.id),
         tiles: of(category.id),
       }))
       .filter(
@@ -740,40 +693,50 @@ export function sectionsOfRoom(
           (includeLights && section.id === "lights"),
       ),
     ...(unknown.length > 0
-      ? [{ id: "unknown", title: "Unknown devices", tiles: unknown }]
+      ? [
+          {
+            id: "unknown",
+            title: tileWords[language].unknownDevices,
+            tiles: unknown,
+          },
+        ]
       : []),
   ];
 }
 
 /** A category's or a group's status: "3 on", "Off", or nothing for no tiles. */
-export function onMeta(tiles: readonly Tile[]) {
+export function onMeta(language: Language, tiles: readonly Tile[]) {
+  const words = tileWords[language];
   const on = tiles.filter((tile) => tile.on).length;
-  return on ? `${on} on` : tiles.length ? "Off" : "";
+  return on ? words.onCount(on) : tiles.length ? words.off : "";
 }
 
 // The types a switch is shown as, in the order Switches' summary lists
-// them, each as its summary tile names it. A switch on a device of any
-// other type counts with the switches.
+// them. A switch on a device of any other type counts with the switches.
 const switchSummaryTypes = [
-  { type: "plug", title: "Plugs" },
-  { type: "switch", title: "Switches" },
-] as const satisfies readonly { type: DeviceType; title: string }[];
+  "plug",
+  "switch",
+] as const satisfies readonly DeviceType[];
 
 /**
  * Switches' summary: for each type the home's switches are shown as, how
  * many are on, or "Off" while none is, as Home's status tile says.
  */
 export function switchesSummary(
+  language: Language,
   tiles: readonly Tile[],
   devices: readonly DeviceInfo[],
 ): { type: "plug" | "switch"; title: string; status: string }[] {
   const typeOf = new Map(devices.map((device) => [device.id, device.type]));
-  return switchSummaryTypes.flatMap(({ type, title }) => {
+  return switchSummaryTypes.flatMap((type) => {
+    const title = tileWords[language].switchTypes[type];
     const own = tiles.filter(
       (tile) =>
         tile.kind === "switch" &&
         (typeOf.get(tile.deviceId) === "plug") === (type === "plug"),
     );
-    return own.length > 0 ? [{ type, title, status: onMeta(own) }] : [];
+    return own.length > 0
+      ? [{ type, title, status: onMeta(language, own) }]
+      : [];
   });
 }

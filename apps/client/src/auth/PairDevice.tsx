@@ -112,7 +112,7 @@ export function PairDevice(props: {
           if (!client) {
             client = {
               name:
-                (await shell.deviceName()).trim().slice(0, 60) ||
+                (await shell.deviceName("en")).trim().slice(0, 60) ||
                 "Shared device",
               platform: shell.platform,
             };

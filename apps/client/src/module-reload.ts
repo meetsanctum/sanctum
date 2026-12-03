@@ -8,19 +8,16 @@
 
 const reloadedFrom = "sanctum.reloadedFrom";
 
-// How each engine says a module did not load: Chromium, the desktop app's
-// included, then WebKit, then Firefox.
-const failedImport = [
-  "Failed to fetch dynamically imported module",
-  "Importing a module script failed",
-  "error loading dynamically imported module",
-  "Unable to preload CSS for",
-];
+// How each engine says a module did not load, in its own English whatever
+// the screen's language: Chromium, the desktop app's included, then WebKit,
+// then Firefox, then Vite for a stylesheet.
+const failedImport =
+  /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS for/;
 
 /** Whether an error is a module that did not load. */
 export function isFailedImport(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
-  return failedImport.some((words) => message.includes(words));
+  return failedImport.test(message);
 }
 
 /**

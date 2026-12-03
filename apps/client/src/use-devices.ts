@@ -13,7 +13,7 @@ import {
   type LiveMessage,
   type Places,
 } from "@meetsanctum/app-sdk";
-import type { LiveFeed, Tile } from "@meetsanctum/ui-sdk";
+import { useLanguage, type LiveFeed, type Tile } from "@meetsanctum/ui-sdk";
 import {
   useCallback,
   useEffect,
@@ -108,6 +108,8 @@ function pendingAs(capability: CapabilityInfo, asked: Asked): CapabilityInfo {
 
 /** The devices and places this client may see, with what changes them. */
 export function useDevices(live: LiveFeed) {
+  // The language the tiles' words are in.
+  const language = useLanguage();
   const [devices, setDevices] = useState<DeviceInfo[]>([]);
   const [places, setPlaces] = useState<Places>();
   // Whether the core has answered with the home's devices yet.
@@ -681,14 +683,19 @@ export function useDevices(live: LiveFeed) {
               return each ? pendingAs(capability, each.asked) : capability;
             }),
           }));
-    const next = tilesOf(shown, places, pressed, Date.now(), appWords).map(
-      (tile) => {
-        const failed = failures.get(tile.key);
-        return failed ? { ...tile, failures: failed } : tile;
-      },
-    );
+    const next = tilesOf(
+      language,
+      shown,
+      places,
+      pressed,
+      Date.now(),
+      appWords,
+    ).map((tile) => {
+      const failed = failures.get(tile.key);
+      return failed ? { ...tile, failures: failed } : tile;
+    });
     return keepUnchanged(next, kept.current);
-  }, [devices, places, failures, pressed, asks, minute, appWords]);
+  }, [language, devices, places, failures, pressed, asks, minute, appWords]);
   useLayoutEffect(() => {
     kept.current = new Map(tiles.map((tile) => [tile.key, tile]));
   }, [tiles]);

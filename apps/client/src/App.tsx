@@ -1,3 +1,4 @@
+import { useWords } from "@meetsanctum/ui-sdk";
 import { useCallback, useEffect, useState } from "react";
 
 import { CertificateChanged } from "./auth/CertificateChanged";
@@ -11,6 +12,7 @@ import { WhoUses } from "./auth/WhoUses";
 import { onTokenInvalid } from "./core-fetch";
 import { Home } from "./Home";
 import { getShell, type FoundHost, type StoredHost } from "./shell";
+import { shellWords } from "./shell-words";
 
 // Signing in or pairing again checks a stored host whose certificate changed
 // (`recheck`), and Back returns to that screen. The same home may answer
@@ -50,6 +52,7 @@ function isView(value: unknown): value is View {
 
 export function App() {
   const [view, setView] = useState<View>({ name: "starting" });
+  const { words } = useWords(shellWords);
 
   useEffect(() => {
     const shell = getShell();
@@ -88,18 +91,15 @@ export function App() {
   }, [isStarting]);
 
   // The core reported this device's token invalid: it was removed, and
-  // nothing else unpairs it.
+  // nothing else unpairs it. The notice is worded as it comes.
   useEffect(
     () =>
       onTokenInvalid((token) => {
-        const removed = {
-          name: "choose",
-          notice: "This device was removed.",
-        } as const;
+        const removed = { name: "choose", notice: words.removed } as const;
         void getShell().credentials.forget(token, removed);
         setView(removed);
       }),
-    [],
+    [words],
   );
 
   // A first contact checks the chosen host, before anything is typed; any

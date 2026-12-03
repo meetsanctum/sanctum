@@ -116,7 +116,7 @@ export function systemEntry(
         : null;
       const off =
         stoppedAt !== null
-          ? `It was off from ${clock.timeText(stoppedAt)}, for ${durationText((Date.parse(entry.at) - stoppedAt) / 1000)}`
+          ? `It was off from ${clock.timeText(stoppedAt)}, for ${durationText("en", (Date.parse(entry.at) - stoppedAt) / 1000)}`
           : detail?.unexpected
             ? "It had stopped unexpectedly"
             : `Version ${String(detail?.version ?? "")}`;

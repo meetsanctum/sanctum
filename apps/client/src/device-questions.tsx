@@ -5,9 +5,12 @@ import {
   InputOTP,
   InputOTPGroup,
   InputOTPSlot,
+  useWords,
 } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import type { ReactNode } from "react";
+
+import { repairWords } from "./repair-words";
 
 // A question a device's driver asks, as adding or repairing it does: its
 // label, its field, and under it where to find the answer or, once the
@@ -47,6 +50,7 @@ export function QuestionField(props: {
   remaining?: number | "up";
 }) {
   const { id, question, refused, remaining } = props;
+  const { language, words } = useWords(repairWords);
   const why =
     refused?.question === question.id
       ? question.refusals[refused.refusal]
@@ -55,11 +59,7 @@ export function QuestionField(props: {
   const codeLength = isCode ? question.length : null;
   const isUp = remaining === "up";
   const value = isUp ? "" : props.value;
-  const help = isUp
-    ? "Time to enter this code is up."
-    : why
-      ? null
-      : question.help;
+  const help = isUp ? words.timeUp : why ? null : question.help;
   const showHelp = help || typeof remaining === "number";
   const refusalId = `${id}-refused`;
   const helpId = `${id}-help`;
@@ -142,19 +142,25 @@ export function QuestionField(props: {
       </div>
       {why && <FieldProblem id={refusalId}>{why}</FieldProblem>}
       {showHelp && (
-        <p id={helpId} className="m-0 text-sm text-muted-foreground">
+        <p
+          id={helpId}
+          // The driver's help is in its own words; only "time is up" is ours.
+          lang={isUp ? language : undefined}
+          className="m-0 text-sm text-muted-foreground"
+        >
           {help}
           {typeof remaining === "number" && (
             <>
               {help && " "}
               <span
+                lang={language}
                 className={
                   remaining <= 10
                     ? "whitespace-nowrap text-(--sun-text) tabular-nums"
                     : "whitespace-nowrap tabular-nums"
                 }
               >
-                {remaining} s remaining
+                {words.remaining(remaining)}
               </span>
             </>
           )}

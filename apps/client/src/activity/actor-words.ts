@@ -27,7 +27,7 @@ export function triggerWords(
       const event = trigger.event ?? "sunset";
       const offset = trigger.offsetMinutes ?? 0;
       if (offset === 0) return `at ${event}`;
-      return `${durationText(Math.abs(offset) * 60)} ${offset < 0 ? "before" : "after"} ${event}`;
+      return `${durationText("en", Math.abs(offset) * 60)} ${offset < 0 ? "before" : "after"} ${event}`;
     }
     case "manual":
       return "run by hand";
@@ -38,7 +38,7 @@ export function triggerWords(
     case "noMotion": {
       const place = trigger.place ? ` in ${trigger.place}` : "";
       return trigger.forMinutes
-        ? `no motion${place} for ${durationText(trigger.forMinutes * 60)}`
+        ? `no motion${place} for ${durationText("en", trigger.forMinutes * 60)}`
         : `after no motion${place}`;
     }
     case "device":

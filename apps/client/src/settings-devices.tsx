@@ -201,9 +201,9 @@ export function DevicesSection(props: {
             ? words.notMoved(device.name)
             : words.notShownAs(
                 device.name,
-                shownAsTitle(device, changes.shownAs),
+                shownAsTitle(language, device, changes.shownAs),
               ),
-          problemReason(error),
+          problemReason(language, error),
         );
     } finally {
       if (saveLatest.current.get(kind) === attempt) {
@@ -227,7 +227,7 @@ export function DevicesSection(props: {
     void work
       .catch((error: unknown) => {
         if (saveLatest.current.get(kind) === attempt)
-          failed(device, title, problemReason(error));
+          failed(device, title, problemReason(language, error));
       })
       .finally(() => {
         if (saveLatest.current.get(kind) === attempt) {
@@ -335,7 +335,13 @@ export function DevicesSection(props: {
           : words.upToDate(device.name),
       );
     } catch (error) {
-      const notice = firmwareProblem(device, "check", error, appName(device));
+      const notice = firmwareProblem(
+        language,
+        device,
+        "check",
+        error,
+        appName(device),
+      );
       failed(device, notice.title, notice.reason);
     }
   };
@@ -358,7 +364,7 @@ export function DevicesSection(props: {
       failed(
         device,
         words.connectionNotChecked(device.name),
-        firmwareReason(error, "check", appName(device)),
+        firmwareReason(language, error, "check", appName(device)),
       );
     }
   };
@@ -370,7 +376,13 @@ export function DevicesSection(props: {
       await requestFirmware(device, "stop");
       setAnnouncement(words.updateStopped(device.name));
     } catch (error) {
-      const notice = firmwareProblem(device, "stop", error, appName(device));
+      const notice = firmwareProblem(
+        language,
+        device,
+        "stop",
+        error,
+        appName(device),
+      );
       failed(device, notice.title, notice.reason);
     }
   };
@@ -458,7 +470,7 @@ export function DevicesSection(props: {
           ) : (
             <ul className="m-0 flex list-none flex-col gap-3 p-0">
               {listed.map((device) => {
-                const button = updateButton(device, devices);
+                const button = updateButton(language, device, devices);
                 const hasHistory = device.capabilities.some(
                   (capability) => historyFields[capability.kind].length > 0,
                 );
@@ -475,6 +487,7 @@ export function DevicesSection(props: {
                         clock,
                         device,
                         firmwareStatus(
+                          language,
                           device,
                           devices,
                           results[device.id],
@@ -482,7 +495,12 @@ export function DevicesSection(props: {
                         ),
                         now,
                       )}
-                      detail={deviceDetail(device, rooms, pressed[device.id])}
+                      detail={deviceDetail(
+                        language,
+                        device,
+                        rooms,
+                        pressed[device.id],
+                      )}
                     />
                     {button && (
                       <Button

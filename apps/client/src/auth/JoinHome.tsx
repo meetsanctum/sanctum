@@ -290,7 +290,10 @@ function Welcome(props: {
         code: props.code,
         username,
         password,
-        client: { name: await shell.deviceName(), platform: shell.platform },
+        client: {
+          name: await shell.deviceName("en"),
+          platform: shell.platform,
+        },
       });
       const stored = await rememberSignIn(
         props.host,
