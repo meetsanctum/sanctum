@@ -271,6 +271,18 @@ describe("a picture's address", () => {
     expect(shown(restarted, big)).toBe(hash);
   });
 
+  it("fills a player whose report names a picture the core no longer has", async () => {
+    const { core, big } = await twoPlayers();
+    const hash = core.blobs.put(lamps, "image/png", png(17));
+    plays(core, lamps, "mini", { artworkKey: cover, artwork: hash });
+    plays(core, lamps, "big", {
+      artworkKey: cover,
+      artwork: "0".repeat(64),
+    });
+
+    expect(shown(core, big)).toBe(hash);
+  });
+
   it("fills a player again after a restart when the picture comes back as other bytes", async () => {
     const { core, big } = await twoPlayers();
     const before = core.blobs.put(lamps, "image/png", png(15));

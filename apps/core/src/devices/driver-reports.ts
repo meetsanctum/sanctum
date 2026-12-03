@@ -101,7 +101,8 @@ export function createDriverReports(
     const media = observed.media as Record<string, unknown> | null | undefined;
     const key = media?.artworkKey;
     if (!artwork || !media || typeof key !== "string") return observed;
-    if (typeof media.artwork === "string") {
+    // A picture of its own wins while the core has it.
+    if (typeof media.artwork === "string" && artwork.get(media.artwork)) {
       if (artwork.learn(driver, key, media.artwork)) learned.add(key);
       return observed;
     }
@@ -111,33 +112,41 @@ export function createDriverReports(
       : observed;
   }
 
+  // The media capabilities of a device that name a key and no picture the
+  // core has.
+  function waitingFor(id: string, key: string) {
+    return db
+      .select()
+      .from(deviceCapabilities)
+      .where(
+        and(
+          eq(deviceCapabilities.deviceId, id),
+          eq(deviceCapabilities.kind, "media"),
+        ),
+      )
+      .all()
+      .filter(({ observed }) => {
+        const playing = observed?.media as Record<string, unknown> | undefined;
+        const shown = playing?.artwork;
+        return (
+          playing?.artworkKey === key &&
+          !(typeof shown === "string" && artwork!.get(shown))
+        );
+      });
+  }
+
   // Fills the stored state of the players that wait for a key's picture.
   function fillWaiting(key: string) {
     for (const id of artwork?.keyed(key) ?? []) {
       const driver = reads.address(id)?.driver;
-      if (!driver) continue;
+      if (!driver || waitingFor(id, key).length === 0) {
+        continue;
+      }
       changing(id, () =>
         db.transaction(() => {
-          const media = db
-            .select()
-            .from(deviceCapabilities)
-            .where(
-              and(
-                eq(deviceCapabilities.deviceId, id),
-                eq(deviceCapabilities.kind, "media"),
-              ),
-            )
-            .all();
-          for (const capability of media) {
+          for (const capability of waitingFor(id, key)) {
             const state = capability.observed;
-            const playing = state?.media as Record<string, unknown> | undefined;
-            const shown = playing?.artwork;
-            if (
-              playing?.artworkKey !== key ||
-              (typeof shown === "string" && artwork!.get(shown))
-            ) {
-              continue;
-            }
+            const playing = state!.media as Record<string, unknown>;
             const hash = artwork!.fill(driver, key);
             if (!hash) continue;
             db.update(deviceCapabilities)
