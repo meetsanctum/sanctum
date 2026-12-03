@@ -207,6 +207,17 @@ it("redraws a still wave after its canvas changes size", async () => {
   expect(strokes).toHaveLength(30);
 });
 
+it("sizes the canvas bitmap to the content box at the display density", async () => {
+  const style = document.createElement("style");
+  style.textContent = ".padded-wave { padding: 8px 16px 24px 4px; }";
+  container.append(style);
+  window.devicePixelRatio = 2;
+  await act(async () => root.render(<Wave className="padded-wave" />));
+  const canvas = container.querySelector("canvas")!;
+  expect(canvas.width).toBe(920);
+  expect(canvas.height).toBe(176);
+});
+
 it("refits and redraws a still wave as the display density changes", async () => {
   const queries: EventTarget[] = [];
   const matchMedia = vi.fn(() => {
@@ -236,14 +247,14 @@ it("refits and redraws a still wave as the display density changes", async () =>
   expect(strokes.at(-1)?.width).toBe(1.5);
 });
 
-it("redraws a still wave with Evening colours when its mode changes", async () => {
+it("redraws a still wave when its mode changes or it moves into another mode", async () => {
   document.documentElement.dataset.motion = "reduced";
   container.dataset.mode = "day";
   // Set colours on the canvas itself since jsdom does not inherit custom properties.
   const style = document.createElement("style");
   style.textContent = `
-    [data-mode="day"] canvas { --ink: #222326; --iris-text: #8944ab; --sky-text: #0071a4; }
-    [data-mode="evening"] canvas { --ink: #ffffff; --iris-text: #c468f5; --sky-text: #64d2ff; }
+    [data-mode="day"] > div > canvas { --ink: #222326; --iris-text: #8944ab; --sky-text: #0071a4; }
+    [data-mode="evening"] > div > canvas { --ink: #ffffff; --iris-text: #c468f5; --sky-text: #64d2ff; }
   `;
   container.append(style);
   await act(async () => root.render(<Wave />));
@@ -263,4 +274,16 @@ it("redraws a still wave with Evening colours when its mode changes", async () =
     container.dataset.mode = "evening";
   });
   expect(strokes).toHaveLength(30);
+
+  const canvas = container.querySelector("canvas")!;
+  const wrapper = document.createElement("div");
+  wrapper.dataset.mode = "day";
+  await act(async () => {
+    wrapper.append(canvas.parentElement!);
+    container.append(wrapper);
+  });
+  expect(strokes).toHaveLength(45);
+  expect(new Set(strokes.slice(30).map(({ colour }) => colour))).toEqual(
+    new Set(["#8944ab", "#0071a4", "#222326"]),
+  );
 });

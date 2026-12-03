@@ -131,8 +131,19 @@ function runWave(el: HTMLCanvasElement, voice: () => Voice) {
   // The canvas's pixels follow its size on screen; resizing clears them.
   const fit = () => {
     const density = window.devicePixelRatio || 1;
-    const width = Math.round(el.clientWidth * density);
-    const height = Math.round(el.clientHeight * density);
+    const style = getComputedStyle(el);
+    const horizontalPadding =
+      (parseFloat(style.paddingLeft) || 0) +
+      (parseFloat(style.paddingRight) || 0);
+    const verticalPadding =
+      (parseFloat(style.paddingTop) || 0) +
+      (parseFloat(style.paddingBottom) || 0);
+    const width = Math.round(
+      Math.max(0, el.clientWidth - horizontalPadding) * density,
+    );
+    const height = Math.round(
+      Math.max(0, el.clientHeight - verticalPadding) * density,
+    );
     const changed =
       density !== ratio || width !== el.width || height !== el.height;
     ratio = density;
@@ -169,23 +180,33 @@ function runWave(el: HTMLCanvasElement, voice: () => Voice) {
         });
   seen?.observe(el);
 
-  // Day and Evening are a data-mode on any element above it; Reduce effects
-  // and Reduce motion are on <html>.
+  // The mode can change on an existing ancestor or when the wave moves.
+  // Reduce effects and Reduce motion are set on <html>.
+  const root = document.documentElement;
   const settings = new MutationObserver((records) => {
+    const refreshColours = records.some(
+      ({ attributeName, target, oldValue, addedNodes }) =>
+        target.contains(el) &&
+        ((attributeName === "data-mode" &&
+          target instanceof Element &&
+          target.getAttribute("data-mode") !== oldValue) ||
+          (addedNodes.length > 0 &&
+            Array.from(addedNodes).some((node) => node.contains(el)))),
+    );
+    if (
+      !refreshColours &&
+      !records.some(
+        ({ target, attributeName }) =>
+          target === root &&
+          (attributeName === "data-motion" || attributeName === "data-effects"),
+      )
+    )
+      return;
+
     const previousColours = colours;
     const wasStill = still;
     const hadFringes = fringes;
-    if (
-      records.some(
-        ({ attributeName, target, oldValue }) =>
-          attributeName === "data-mode" &&
-          target instanceof Element &&
-          target.contains(el) &&
-          target.getAttribute("data-mode") !== oldValue,
-      )
-    ) {
-      colours = coloursOf(el);
-    }
+    if (refreshColours) colours = coloursOf(el);
     still = isMotionReduced();
     fringes = !isEffectsReduced();
     if (still !== wasStill) settle();
@@ -200,8 +221,9 @@ function runWave(el: HTMLCanvasElement, voice: () => Voice) {
     )
       draw();
   });
-  settings.observe(document.documentElement, {
+  settings.observe(root, {
     subtree: true,
+    childList: true,
     attributeFilter: ["data-mode", "data-effects", "data-motion"],
     attributeOldValue: true,
   });
