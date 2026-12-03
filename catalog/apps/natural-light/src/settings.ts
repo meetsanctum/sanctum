@@ -1,6 +1,8 @@
+import { settingWords } from "@meetsanctum/app-sdk";
 import { z } from "zod";
 
 import { curveShapes, type CurveSettings } from "./curve.js";
+import { inEachLanguage } from "./words.js";
 
 // Natural Light's settings: whether it is on, and the curve, which Settings
 // → Apps → Natural Light shows and the app's page opens. Switched off, no
@@ -9,53 +11,84 @@ import { curveShapes, type CurveSettings } from "./curve.js";
 // Colour temperature runs from 2,000 to 6,500 K in steps of 100, brightness
 // from 20 to 100 % in steps of 5, and sunrise and sunset offsets up to two
 // hours in steps of 15 minutes. A light shows a colour temperature within
-// its own range.
+// its own range. Their words are in the words modules (words.ts).
 
 const kelvin = z.number().int().min(2000).max(6500).multipleOf(100);
 const brightness = z.number().int().min(20).max(100).multipleOf(5);
 const offset = z.number().int().min(-120).max(120).multipleOf(15);
 
+/**
+ * The curve's values alone, without their settings' words, as today's curve
+ * carries them to the page (preview.ts).
+ */
+export const curveSchema = z.object({
+  shape: z.enum(curveShapes),
+  lowKelvin: kelvin,
+  highKelvin: kelvin,
+  lowBrightness: brightness,
+  highBrightness: brightness,
+  sunriseOffsetMinutes: offset,
+  sunsetOffsetMinutes: offset,
+}) satisfies z.ZodType<CurveSettings>;
+
 export const naturalLightSettings = z.object({
-  on: z.boolean().default(true).meta({
-    title: "Natural Light",
-    description:
-      "Lights that follow it change with the day. Off, each keeps the look it has.",
-  }),
-  shape: z
-    .enum(curveShapes)
-    .default("balanced")
-    .meta({
-      title: "Curve",
-      description:
-        "When the curve peaks: at solar noon, or a third of the way into the day.",
-      options: { balanced: "Balanced", early_riser: "Early riser" },
+  on: z
+    .boolean()
+    .default(true)
+    .meta(
+      settingWords({
+        title: inEachLanguage((words) => words.settings.on),
+        description: inEachLanguage((words) => words.settings.onAbout),
+      }),
+    ),
+  shape: curveSchema.shape.shape.default("balanced").meta(
+    settingWords({
+      title: inEachLanguage((words) => words.settings.shape),
+      description: inEachLanguage((words) => words.settings.shapeAbout),
+      options: {
+        balanced: inEachLanguage((words) => words.settings.balanced),
+        early_riser: inEachLanguage((words) => words.settings.earlyRiser),
+      },
     }),
-  lowKelvin: kelvin.default(2000).meta({
-    title: "Colour temperature at night",
-    description: "In kelvin, from sunset to sunrise. Lower is warmer.",
-  }),
-  highKelvin: kelvin.default(5500).meta({
-    title: "Colour temperature at the peak",
-    description: "In kelvin. Higher is cooler.",
-  }),
-  lowBrightness: brightness.default(80).meta({
-    title: "Brightness at night",
-    description: "In percent, from sunset to sunrise.",
-  }),
-  highBrightness: brightness.default(100).meta({
-    title: "Brightness at the peak",
-    description: "In percent.",
-  }),
-  sunriseOffsetMinutes: offset.default(0).meta({
-    title: "Minutes after sunrise",
-    description:
-      "When the curve starts towards its peak; a negative number starts it before sunrise.",
-  }),
-  sunsetOffsetMinutes: offset.default(0).meta({
-    title: "Minutes after sunset",
-    description:
-      "When the curve is back at night; a negative number ends it before sunset.",
-  }),
+  ),
+  lowKelvin: curveSchema.shape.lowKelvin.default(2000).meta(
+    settingWords({
+      title: inEachLanguage((words) => words.settings.lowKelvin),
+      description: inEachLanguage((words) => words.settings.lowKelvinAbout),
+    }),
+  ),
+  highKelvin: curveSchema.shape.highKelvin.default(5500).meta(
+    settingWords({
+      title: inEachLanguage((words) => words.settings.highKelvin),
+      description: inEachLanguage((words) => words.settings.highKelvinAbout),
+    }),
+  ),
+  lowBrightness: curveSchema.shape.lowBrightness.default(80).meta(
+    settingWords({
+      title: inEachLanguage((words) => words.settings.lowBrightness),
+      description: inEachLanguage((words) => words.settings.lowBrightnessAbout),
+    }),
+  ),
+  highBrightness: curveSchema.shape.highBrightness.default(100).meta(
+    settingWords({
+      title: inEachLanguage((words) => words.settings.highBrightness),
+      description: inEachLanguage(
+        (words) => words.settings.highBrightnessAbout,
+      ),
+    }),
+  ),
+  sunriseOffsetMinutes: curveSchema.shape.sunriseOffsetMinutes.default(0).meta(
+    settingWords({
+      title: inEachLanguage((words) => words.settings.sunriseOffset),
+      description: inEachLanguage((words) => words.settings.sunriseOffsetAbout),
+    }),
+  ),
+  sunsetOffsetMinutes: curveSchema.shape.sunsetOffsetMinutes.default(0).meta(
+    settingWords({
+      title: inEachLanguage((words) => words.settings.sunsetOffset),
+      description: inEachLanguage((words) => words.settings.sunsetOffsetAbout),
+    }),
+  ),
 }) satisfies z.ZodType<CurveSettings>;
 
 /** The curve the household chose, from the app's settings (ctx.settings.get()). */

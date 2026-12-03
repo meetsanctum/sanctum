@@ -16,9 +16,5 @@
   "catalog/apps/moods/src/ui/scheduled-editor.tsx",
   "catalog/apps/moods/src/ui/smart-editor.tsx",
   "catalog/apps/moods/src/ui/which-lights.tsx",
-  "catalog/apps/natural-light/src/ui/curve-card.tsx",
-  "catalog/apps/natural-light/src/ui/index.tsx",
-  "catalog/apps/natural-light/src/ui/light-list.tsx",
-  "catalog/apps/natural-light/src/ui/use-natural-light.ts",
   "catalog/apps/ollama/src/ui/index.tsx"
 ]

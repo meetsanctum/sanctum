@@ -216,7 +216,7 @@ export function createServer(
         entities: options.entities,
         gate,
         language: options.languageOf,
-        isCard: (app, type) => options.apps.isWidget(app, type),
+        shownAs: (app, type) => options.apps.shownAs(app, type),
       });
       registerHistoryRoutes(core, { history: options.history, gate });
       registerActivityRoutes(core, {

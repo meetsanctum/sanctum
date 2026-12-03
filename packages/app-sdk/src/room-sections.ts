@@ -1,7 +1,13 @@
 import { z } from "zod";
 
 import type { ActionDefinition, AppDefinition } from "./index.js";
-import { isLocalized, localizedSchema, type Localized } from "./localized.js";
+import { languageIds, type Language } from "./languages.js";
+import {
+  isLocalized,
+  localizedSchema,
+  picked,
+  type Localized,
+} from "./localized.js";
 
 // Room sections: what an app adds to a room's row, the buttons and tiles
 // under the room's name on its page and on Home that set its lights' look.
@@ -65,7 +71,12 @@ export const roomSectionTile = z.object({
   /** The room it is in. */
   placeId: z.string(),
   icon: z.enum(tileIcons),
-  name: z.string(),
+  /**
+   * In each language the app has it in, such as Natural Light's; the core
+   * gives each client and page its own. A mood's name is the household's,
+   * one string.
+   */
+  name: localizedSchema(z.string()),
   /** Its place among the section's tiles or buttons in the room, from 0. */
   order: z.number().int().min(0),
   /** Whether it is active now, which the shell shows White, and pressed. */
@@ -74,6 +85,14 @@ export const roomSectionTile = z.object({
   input: z.record(z.string(), z.unknown()),
 });
 export type RoomSectionTile = z.infer<typeof roomSectionTile>;
+
+/** A tile with its name in one language, English where it has none in it. */
+export function pickRoomSectionTile<Tile extends RoomSectionTile>(
+  tile: Tile,
+  language: Language,
+): Omit<Tile, "name"> & { name: string } {
+  return { ...tile, name: picked(tile.name, language) };
+}
 
 /**
  * A sample tile, which the app's settings page shows as its section would:
@@ -162,12 +181,29 @@ const memberId = /^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)+$/;
 
 type JsonSchema = {
   type?: unknown;
+  anyOf?: JsonSchema[];
   enum?: unknown[];
   const?: unknown;
   minimum?: number;
   properties?: Record<string, JsonSchema>;
   required?: string[];
+  additionalProperties?: unknown;
+  patternProperties?: Record<string, unknown>;
 };
+
+function fitsTileTranslations(field: JsonSchema): boolean {
+  return (
+    field.type === "object" &&
+    field.required?.includes("en") === true &&
+    field.properties?.en?.type === "string" &&
+    field.additionalProperties === false &&
+    Object.keys(field.patternProperties ?? {}).length === 0 &&
+    Object.entries(field.properties).every(
+      ([language, text]) =>
+        languageIds.some((id) => id === language) && text?.type === "string",
+    )
+  );
+}
 
 // Whether one field of a state's JSON Schema fits the tile shape's.
 const fits: Record<keyof RoomSectionTile, (field: JsonSchema) => boolean> = {
@@ -179,7 +215,13 @@ const fits: Record<keyof RoomSectionTile, (field: JsonSchema) => boolean> = {
       values.every((value) => tileIcons.includes(value as TileIcon))
     );
   },
-  name: (field) => field.type === "string",
+  // One string, or words in supported languages with English required.
+  name: (field) =>
+    field.type === "string" ||
+    (field.anyOf?.some((each) => each.type === "string") === true &&
+      field.anyOf.every(
+        (each) => each.type === "string" || fitsTileTranslations(each),
+      )),
   order: (field) =>
     field.type === "integer" &&
     field.minimum !== undefined &&

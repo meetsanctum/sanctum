@@ -1,10 +1,12 @@
 import {
+  pickRoomSectionTile,
   roomSectionTile,
   type AppInfo,
   type EntityInfo,
   type RoomSectionInfo,
   type RoomSectionKind,
   type RoomSectionTile,
+  type Language,
 } from "@meetsanctum/app-sdk";
 import {
   SectionButton,
@@ -39,14 +41,24 @@ export type SectionEntity = {
   app: string;
   type: string;
   key: string;
-  tile: RoomSectionTile;
+  tile: ReturnType<typeof pickRoomSectionTile<RoomSectionTile>>;
 };
 
-// A tile, if the entity has the tile shape.
-function sectionEntity(entity: EntityInfo): SectionEntity | null {
+// A tile in the screen's language, if the entity has the tile shape.
+function sectionEntity(
+  entity: EntityInfo,
+  language: Language,
+): SectionEntity | null {
   const tile = roomSectionTile.safeParse(entity.state);
   return tile.success
-    ? { app: entity.app, type: entity.type, key: entity.key, tile: tile.data }
+    ? {
+        app: entity.app,
+        type: entity.type,
+        key: entity.key,
+        // A tile read while its app is being replaced can still carry every
+        // language.
+        tile: pickRoomSectionTile(tile.data, language),
+      }
     : null;
 }
 
@@ -84,6 +96,9 @@ export function useSectionEntities(
   apps: readonly AppInfo[],
   failDevices: (keys: string[]) => void,
 ) {
+  // Tiles' names in the screen's language, and tiles of one order by name,
+  // as that language orders names.
+  const language = useLanguage();
   const entities = useAppEntities(
     live,
     apps.flatMap((app) =>
@@ -91,13 +106,11 @@ export function useSectionEntities(
         shownType(app.id, section.entityType),
       ),
     ),
-    sectionEntity,
+    (entity) => sectionEntity(entity, language),
   );
   const [failures, setFailures] = useState<ReadonlyMap<string, number>>(
     () => new Map(),
   );
-  // Tiles of one order go by name, as the screen's language orders names.
-  const language = useLanguage();
 
   // Calls the section's action with the tile's input, through the gate.
   const press = useCallback(

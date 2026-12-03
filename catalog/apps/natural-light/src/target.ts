@@ -1,6 +1,8 @@
 import { defineEntityType } from "@meetsanctum/app-sdk";
 import { z } from "zod";
 
+import { inEachLanguage } from "./words.js";
+
 // What natural light brings to the home: a `naturalLight.target` entity for
 // each light that follows the curve, with the colour temperature and
 // brightness it sets now, or that it is paused, or that natural light is
@@ -37,7 +39,7 @@ export type TargetState = z.infer<typeof targetState>;
 
 export const targetType = defineEntityType({
   id: "naturalLight.target",
-  title: "Light following the sun",
+  title: inEachLanguage((words) => words.targetType),
   state: targetState,
   assistant: {
     starts: "on",
