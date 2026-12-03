@@ -1,7 +1,7 @@
 import type { AppInfo, Language } from "@meetsanctum/app-sdk";
 
+import { givenUpWords } from "./app-state-words.en";
 import {
-  givenUpWords,
   isRebuild,
   isWaitingForUpdateTurn,
   looksRunning,
@@ -120,7 +120,7 @@ export function appStatus(app: AppInfo): AppStatus {
         tone: "wrong",
         word: "Not running",
         brief: "notRunning",
-        reason: `${givenUpWords}. The last time, ${lowerFirst(whyItStopped(app))}.`,
+        reason: `${givenUpWords.standalone}. The last time, ${lowerFirst(whyItStopped(app))}.`,
       };
     case "waiting":
       return {

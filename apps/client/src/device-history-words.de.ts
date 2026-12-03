@@ -6,21 +6,27 @@ import type { en } from "./device-history-words.en";
 
 // What a device's History says in German, and how long something lasted.
 
-// A length of time inside a line: "5 Std. 20 Min.", "unter einer Minute".
-function duration(seconds: number) {
+function durationFigure(seconds: number, precision: "exact" | "approximate") {
   const minutes = Math.round(seconds / 60);
-  if (minutes < 1) return "unter einer Minute";
+  if (minutes < 1) return undefined;
+  if (minutes < 60) return `${minutes} Min.`;
+  if (precision === "approximate") return `${Math.round(seconds / 3600)} Std.`;
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  if (hours === 0) return `${rest} Min.`;
   return rest === 0 ? `${hours} Std.` : `${hours} Std. ${rest} Min.`;
 }
 
+function duration(seconds: number) {
+  return durationFigure(seconds, "exact") ?? "unter einer Minute";
+}
+
+function durationAlone(seconds: number) {
+  return durationFigure(seconds, "exact") ?? "Unter einer Minute";
+}
+
 function about(seconds: number) {
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 1) return "unter einer Minute";
-  if (minutes < 60) return `etwa ${minutes} Min.`;
-  return `etwa ${Math.round(seconds / 3600)} Std.`;
+  const figure = durationFigure(seconds, "approximate");
+  return figure === undefined ? "unter einer Minute" : `etwa ${figure}`;
 }
 
 export const de: Words<typeof en> = {
@@ -33,15 +39,14 @@ export const de: Words<typeof en> = {
   notKnown: "Unbekannt",
   notKnownYet: "Noch unbekannt",
   duration,
-  durationAlone: (seconds) =>
-    Math.round(seconds / 60) < 1 ? "Unter einer Minute" : duration(seconds),
+  durationAlone,
   about,
-  aboutADay: (seconds) =>
-    Math.round(seconds / 60) < 1
+  aboutADay: (seconds) => {
+    const figure = durationFigure(seconds, "approximate");
+    return figure === undefined
       ? "Unter einer Minute pro Tag"
-      : Math.round(seconds / 60) < 60
-        ? `Etwa ${Math.round(seconds / 60)} Min. pro Tag`
-        : `Etwa ${Math.round(seconds / 3600)} Std. pro Tag`,
+      : `Etwa ${figure} pro Tag`;
+  },
   durationToday: (seconds) => `Heute ${duration(seconds)}`,
   untilNow: (from) => `${from}–jetzt`,
   span: {
@@ -55,10 +60,7 @@ export const de: Words<typeof en> = {
     offWholeTime: "Die ganze Zeit aus",
   },
   week: {
-    aDay: (seconds) =>
-      Math.round(seconds / 60) < 1
-        ? "Unter einer Minute pro Tag"
-        : `${duration(seconds)} pro Tag`,
+    aDay: (seconds) => `${durationAlone(seconds)} pro Tag`,
     onToday: (seconds) => `Heute ${duration(seconds)} eingeschaltet`,
     offAllWeek: "Die ganze Woche aus",
     offToday: "Heute aus",

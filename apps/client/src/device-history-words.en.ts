@@ -5,22 +5,29 @@ import { en as titles } from "./settings-title-words.en";
 // the parts every device's history shares, such as how long something
 // lasted. A time or a day in them is the home clock's, in English.
 
-// A length of time inside a line: "5 h 20 min", "45 min", "under a minute".
-function duration(seconds: number) {
+// A length of time in figures. Anything under a rounded minute needs words.
+function durationFigure(seconds: number, precision: "exact" | "approximate") {
   const minutes = Math.round(seconds / 60);
-  if (minutes < 1) return "under a minute";
+  if (minutes < 1) return undefined;
+  if (minutes < 60) return `${minutes} min`;
+  if (precision === "approximate") return `${Math.round(seconds / 3600)} h`;
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  if (hours === 0) return `${rest} min`;
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+}
+
+function duration(seconds: number) {
+  return durationFigure(seconds, "exact") ?? "under a minute";
+}
+
+function durationAlone(seconds: number) {
+  return durationFigure(seconds, "exact") ?? "Under a minute";
 }
 
 // About how long, near enough to read at a glance: "about 40 min".
 function about(seconds: number) {
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 1) return "under a minute";
-  if (minutes < 60) return `about ${minutes} min`;
-  return `about ${Math.round(seconds / 3600)} h`;
+  const figure = durationFigure(seconds, "approximate");
+  return figure === undefined ? "under a minute" : `about ${figure}`;
 }
 
 export const en = {
@@ -37,22 +44,18 @@ export const en = {
   /** A length of time inside a line, in seconds: "5 h 20 min". */
   duration,
   /** A length of time on its own, as a readout or a line's start: "Under a minute". */
-  durationAlone: (seconds: number) =>
-    Math.round(seconds / 60) < 1 ? "Under a minute" : duration(seconds),
+  durationAlone,
   /** About how long, inside a line: "about 40 min". */
   about,
   /** About how long a day, as a week's headline: "About 40 min a day". */
-  aboutADay: (seconds: number) =>
-    Math.round(seconds / 60) < 1
+  aboutADay: (seconds: number) => {
+    const figure = durationFigure(seconds, "approximate");
+    return figure === undefined
       ? "Under a minute a day"
-      : Math.round(seconds / 60) < 60
-        ? `About ${Math.round(seconds / 60)} min a day`
-        : `About ${Math.round(seconds / 3600)} h a day`,
+      : `About ${figure} a day`;
+  },
   /** How long today, as a week's headline: "14 min today". */
-  durationToday: (seconds: number) =>
-    Math.round(seconds / 60) < 1
-      ? "Under a minute today"
-      : `${duration(seconds)} today`,
+  durationToday: (seconds: number) => `${durationAlone(seconds)} today`,
   /** A span's times running on until now: "09:05–now". */
   untilNow: (from: string) => `${from}–now`,
   // What else a span is, as a light's or a switch's strip says it.
@@ -71,10 +74,7 @@ export const en = {
   // What the last 7 days come to.
   week: {
     /** A day's average over the days that have ended: "5 h 20 min a day". */
-    aDay: (seconds: number) =>
-      Math.round(seconds / 60) < 1
-        ? "Under a minute a day"
-        : `${duration(seconds)} a day`,
+    aDay: (seconds: number) => `${durationAlone(seconds)} a day`,
     onToday: (seconds: number) => `On for ${duration(seconds)} today`,
     offAllWeek: "Off all week",
     offToday: "Off today",

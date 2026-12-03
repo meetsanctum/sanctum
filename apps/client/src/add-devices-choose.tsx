@@ -9,13 +9,8 @@ import { Radio, Wifi } from "lucide-react";
 import { useLayoutEffect, useReducer, useRef, type ReactNode } from "react";
 
 import { offerFoundWords } from "./add-devices-offer";
-import {
-  givenUpWords,
-  looksRunning,
-  lowerFirst,
-  startingTitle,
-  waitingTitle,
-} from "./app-state";
+import { givenUpWords } from "./app-state-words.en";
+import { looksRunning, startingTitle, waitingTitle } from "./app-state";
 import {
   appBriefWord,
   appStatus,
@@ -457,7 +452,7 @@ function stateWords(app: AppInfo) {
     case "paused":
       return `${app.name} is paused.`;
     case "failed":
-      return `${app.name} ${lowerFirst(givenUpWords)}.`;
+      return `${app.name} ${givenUpWords.inline}.`;
     case "stopped":
       return `${app.name} isn't running. It starts again when ${productName} restarts.`;
     case "waiting":

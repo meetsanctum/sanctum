@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { givenUpWords } from "./app-state-words.en";
 import { productName } from "./brand";
 import { coreJson } from "./core-fetch";
 
@@ -107,9 +108,6 @@ export function waitingTitle(app: AppInfo, fallback?: string) {
 
 export const startingTitle = (app: AppInfo) =>
   `${app.name} is ${app.state === "restarting" || app.run?.lastFailure ? "restarting" : "starting"}`;
-
-/** Why it stopped for good: how often, and what stopped it the last time. */
-export const givenUpWords = "Stopped after 5 failures in 10 minutes";
 
 /** "Version 0.4.0 didn't start, so it's back on 0.3.0." */
 export function wentBackWords(
@@ -343,7 +341,7 @@ function noticeOf(
       return {
         Icon: TriangleAlert,
         title: `${name} isn't running`,
-        line: `It ${lowerFirst(givenUpWords)}. The last time, ${lowerFirst(whyItStopped(app))}.`,
+        line: `It ${givenUpWords.inline}. The last time, ${lowerFirst(whyItStopped(app))}.`,
       };
     case "paused": {
       const needs = needsWords(app);
