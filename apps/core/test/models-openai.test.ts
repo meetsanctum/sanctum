@@ -220,6 +220,7 @@ describe("OpenAI as a source", () => {
           model: "gpt-5-mini",
           shown: { name: "OpenAI", model: "gpt-5-mini", inHome: false },
           detail: { kind: "openai", model: "gpt-5-mini" },
+          remote: false,
           endpoint: () => endpointOf(reach, sources.fetchers),
         }),
         count: vi.fn(),

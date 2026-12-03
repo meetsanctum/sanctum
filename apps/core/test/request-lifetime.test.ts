@@ -62,6 +62,7 @@ function setUp(
     },
     coreOf: (ctx) => contexts.get(ctx)!,
     turnFor: () => turn,
+    source: () => null,
     track: (_entry, call) => call,
     log,
     ...overrides,
@@ -92,6 +93,53 @@ function setUp(
 }
 
 describe("Assistant request admission and lifetime", () => {
+  it("gives a request only the last minute's exchanges while the model is an online provider's", async () => {
+    let inHome = true;
+    const seen: AssistantRequestCall["earlier"][] = [];
+    const { ask } = setUp(
+      async (_ctx, request) => {
+        seen.push(request.earlier);
+        await request.reply({ text: "Done." });
+      },
+      { source: () => ({ name: "OpenRouter", model: "Haiku", inHome }) },
+    );
+
+    await ask();
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    await ask();
+    inHome = false;
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    await ask();
+    await vi.advanceTimersByTimeAsync(30_000);
+    await ask();
+
+    // A model in the home gets the last 5 minutes; a provider only a
+    // follow-up's.
+    expect(seen.map((earlier) => earlier.length)).toEqual([0, 1, 0, 1]);
+  });
+
+  it("ends a request under way, and forgets it, when something AI agents could use is switched off", async () => {
+    const entered = deferredDelivery();
+    const aborted = vi.fn();
+    const seen: AssistantRequestCall["earlier"][] = [];
+    const { ask, requests } = setUp(async (_ctx, request) => {
+      seen.push(request.earlier);
+      if (seen.length > 1) return;
+      request.signal.addEventListener("abort", aborted, { once: true });
+      entered.resolve();
+      await new Promise(() => {});
+    });
+
+    const answered = ask();
+    await entered.promise;
+    requests.revoke();
+
+    await expect(answered).resolves.toBeNull();
+    expect(aborted).toHaveBeenCalledOnce();
+    await ask();
+    expect(seen[1]).toEqual([]);
+  });
+
   it("settles a stalled request at the deadline and refuses a late reply", async () => {
     const release = deferredDelivery();
     const late = deferredResult<unknown>();

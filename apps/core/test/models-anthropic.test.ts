@@ -315,7 +315,8 @@ describe("a turn with Claude", () => {
     });
   });
 
-  it.each(["source", "model", "key"] as const)(
+  // A turn that switches source stops instead (turns.ts).
+  it.each(["model", "key"] as const)(
     "leaves out thinking when the turn switches %s",
     async (changed) => {
       const sources = fakeSources();
@@ -325,6 +326,7 @@ describe("a turn with Claude", () => {
         model: "claude-sonnet-5-5",
         shown: { name: "Anthropic", model: "Sonnet", inHome: false },
         detail: { kind: "anthropic", model: "Sonnet" },
+        remote: false,
         endpoint: () =>
           endpointOf(
             { kind: "anthropic", key: sources.anthropic.key },
@@ -363,7 +365,6 @@ describe("a turn with Claude", () => {
           name: "lights",
           input: {},
         });
-        if (changed === "source") source.id = "second-source";
         if (changed === "model") source.model = "claude-haiku-5-5";
         if (changed === "key")
           sources.anthropic.key = "sk-ant-api03-new-test-key";

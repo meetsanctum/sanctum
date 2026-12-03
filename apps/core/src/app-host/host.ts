@@ -373,6 +373,7 @@ export function createAppHost(options: {
     contextFor,
     coreOf: contexts.coreOf,
     turnFor: (entry, who) => options.turns.open({ appId: entry.app.id, who }),
+    source: () => options.turns.source(),
     track,
     log,
   });
@@ -667,6 +668,7 @@ export function createAppHost(options: {
     forgetRequests: requests.forget,
     stopRequests: requests.close,
     clearRequestWindows: requests.clearWindows,
+    revokeRequests: requests.revoke,
 
     /** One of an installed app's actions. */
     action(appId: string, actionId: string) {

@@ -289,7 +289,15 @@ export function createTurns(options: {
             waiting: new Set(),
           };
           answers.set(handle, answer);
-          if (!source || closed) {
+          // A turn stays with the source it first asked: what it read and
+          // was told goes nowhere else, such as to a provider the household
+          // switched to mid-turn. Nor does anything go to a model that now
+          // runs on ollama.com.
+          const moved =
+            source !== null &&
+            used.length > 0 &&
+            !used.some((asked) => asked.id === source.id);
+          if (!source || closed || source.remote || moved) {
             stop(answer, "unavailable");
             return handle;
           }

@@ -98,11 +98,16 @@ describe("AI models", () => {
 
   it("finds Ollama on a computer in the home and lists its models", async () => {
     const { core, token, sources } = await home();
-    sources.ollama.models.push({
-      name: "cloud-alias:latest",
-      size: 300,
-      remote_host: "https://ollama.com",
-    });
+    sources.ollama.models.push(
+      {
+        name: "cloud-alias:latest",
+        size: 300,
+        remote_host: "https://ollama.com",
+      },
+      // Cloud models by name, whatever Ollama marks.
+      { name: "gpt-oss:120b-cloud", size: 300 },
+      { name: "gemma4:cloud", size: 300 },
+    );
     const look = await post(
       core,
       "/api/models/look",
@@ -533,7 +538,7 @@ describe("AI models", () => {
     });
   });
 
-  it("does not send a check when a local model has become a remote alias", async () => {
+  it("asks nothing of a local model that has become a remote alias, and says why", async () => {
     const { core, token, sources } = await home();
     await addOfficeMac(core, token);
     const [source] = (await checked(core)).sources;
@@ -543,9 +548,22 @@ describe("AI models", () => {
     await post(core, `/api/models/sources/${source!.id}/check`, {}, { token });
     expect((await checked(core)).sources[0]?.check).toMatchObject({
       outcome: "failed",
-      problem: "model",
+      problem: "remote",
     });
     expect(sources.chats).toHaveLength(1);
+    // Held back until it runs in the home again, and shown as not answering.
+    expect(core.models.inUse()).toMatchObject({
+      remote: true,
+      shown: { downSince: core.now().toISOString() },
+    });
+
+    delete sources.ollama.models.find(
+      (choice) => choice.name === source!.model,
+    )!.remote_host;
+    await post(core, `/api/models/sources/${source!.id}/check`, {}, { token });
+    await checked(core);
+    expect(core.models.inUse()?.remote).toBe(false);
+    expect(core.models.inUse()?.shown.downSince).toBeUndefined();
   });
 
   it("says since when the source in use hasn't answered", async () => {

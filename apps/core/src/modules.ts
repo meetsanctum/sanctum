@@ -579,6 +579,8 @@ export async function createModules(
     supervision: options.supervision,
     now,
   });
+  // A request's earlier exchanges go only to the model that heard them.
+  models.onLeaving(() => apps.clearRequestWindows());
   // What the manager finds on the home's network for the drivers that look
   // for it, which they hear of as it changes.
   const lookFor = options.manager.discovery;

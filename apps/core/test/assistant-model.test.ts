@@ -145,6 +145,43 @@ it("changes the lights the model asks for, and confirms when it says Done", asyn
   });
 });
 
+it("gives a newly chosen model none of what the one before heard", async () => {
+  const { ask, core, maya, sources } = await withModel();
+  answering(sources, [{ text: ["It's cosy now."] }]);
+  expect((await ask("Make it cosy in the Office")).json()).toEqual({
+    reply: "It's cosy now.",
+  });
+
+  const added = await post(
+    core,
+    "/api/models/sources",
+    {
+      kind: "openrouter",
+      key: sources.openRouter.key,
+      model: "openai/gpt-5-mini",
+    },
+    maya,
+  );
+  expect(added.statusCode).toBe(200);
+  const { addedSourceId } = added.json();
+  await vi.waitFor(() =>
+    expect(
+      core.models.info().sources.find(({ id }) => id === addedSourceId)?.check,
+    ).toBeDefined(),
+  );
+  await post(core, `/api/models/sources/${addedSourceId}/use`, {}, maya);
+  sources.chats.length = 0;
+  sources.openRouter.answer = { text: ["Here's one."] };
+
+  expect((await ask("Tell me a joke")).json()).toEqual({
+    reply: "Here's one.",
+  });
+  const asked = JSON.stringify(sources.chats);
+  expect(asked).toContain("Tell me a joke");
+  expect(asked).not.toContain("Make it cosy");
+  expect(asked).not.toContain("It's cosy now.");
+});
+
 it("says a model is needed when the household chose none", async () => {
   const { ask, sources } = await household();
   const asked = await ask("Make it cosy in the Office");

@@ -28,6 +28,7 @@ import { ModelError, type ModelEndpoint } from "./client.js";
 import {
   endpointOf,
   listModels,
+  ollamaModelWhere,
   warmOllama,
   type ModelFetchers,
   type SourceReach,
@@ -63,6 +64,9 @@ export type SourceInUse = {
   detail: ReturnType<typeof named>;
   // Throws a ModelError when its key doesn't open.
   endpoint: () => ModelEndpoint;
+  // Its model now runs on ollama.com through Ollama in the home, as its
+  // last check or watch found: nothing is asked of it.
+  remote: boolean;
 };
 
 const providerNames = {
@@ -116,6 +120,13 @@ export function createModels(
     if (downSince === next) return;
     downSince = next;
     options.onSourceChanged?.();
+  }
+  // Whether the model in use was found running on ollama.com, which leaves
+  // it not answering for the home.
+  let remote = false;
+  function setRemote(next: boolean) {
+    remote = next;
+    if (next && !downSince) setDownSince(now());
   }
 
   let watching: AbortController | undefined;
@@ -313,6 +324,7 @@ export function createModels(
       },
       detail: named(row),
       endpoint: () => endpointOf(reachOf(row), options.fetchers),
+      remote,
     };
   }
 
@@ -398,11 +410,14 @@ export function createModels(
       try {
         const reach = await reachNow(row, signal);
         if (reach.kind === "computer" || reach.kind === "sanctum") {
-          // A tag can be removed or replaced by a remote model after setup.
-          const available = await listModels(reach, options.fetchers, signal);
-          if (!available.some((choice) => choice.id === row.model)) {
-            throw new ModelError("model");
-          }
+          const where = await ollamaModelWhere(
+            reach,
+            options.fetchers,
+            row.model,
+            signal,
+          );
+          if (where === "remote") throw new ModelError("remote");
+          if (where === "gone") throw new ModelError("model");
         }
         signal.throwIfAborted();
         result = await checkSource({
@@ -433,8 +448,11 @@ export function createModels(
         if (result.tokens) count(id, "check", result.tokens);
       });
       if (current.inUse) {
-        if (result.check.outcome !== "failed") setDownSince(undefined);
-        else if (result.check.problem === "unreachable" && !downSince)
+        if (result.check.problem === "remote") setRemote(true);
+        else if (result.check.outcome !== "failed") {
+          remote = false;
+          setDownSince(undefined);
+        } else if (result.check.problem === "unreachable" && !downSince)
           setDownSince(now());
       }
     })()
@@ -522,6 +540,7 @@ export function createModels(
     });
     cancelWatch();
     downSince = undefined;
+    remote = false;
     if (before) left(before.id);
     options.onSourceChanged?.();
     // Reuse a recent provider answer to avoid another billed question. An
@@ -602,7 +621,10 @@ export function createModels(
       });
     });
     if (changesConnection) {
-      if (changed.inUse) downSince = undefined;
+      if (changed.inUse) {
+        downSince = undefined;
+        remote = false;
+      }
       left(id);
       cancelCheck(id);
       startCheck(changed);
@@ -629,6 +651,7 @@ export function createModels(
     if (row.inUse) {
       cancelWatch();
       downSince = undefined;
+      remote = false;
       options.onSourceChanged?.();
     }
     return info();
@@ -644,15 +667,30 @@ export function createModels(
     try {
       const { signal } = controller;
       const reach = await reachNow(row, signal);
-      const models = await listModels(reach, options.fetchers, signal);
+      let where: Awaited<ReturnType<typeof ollamaModelWhere>> | undefined;
+      if (reach.kind === "computer" || reach.kind === "sanctum") {
+        where = await ollamaModelWhere(
+          reach,
+          options.fetchers,
+          row.model,
+          signal,
+        );
+      } else {
+        await listModels(reach, options.fetchers, signal);
+      }
       if (signal.aborted) return;
+      if (where === "remote") {
+        setRemote(true);
+        return;
+      }
+      remote = false;
       setDownSince(undefined);
       const warmup = initialWarm;
       if (
         reach.kind === "sanctum" &&
         warmup?.id === row.id &&
         !warmup.hasStarted &&
-        models.some((model) => model.id === row.model)
+        where === "here"
       ) {
         warmup.hasStarted = true;
         void warm(row, reach, warmup.controller.signal);

@@ -45,6 +45,12 @@ export type SourceReach =
   | { kind: "computer"; address: HomeAddress }
   | { kind: ModelProvider; key: string };
 
+/** Ollama in the home: on Sanctum or on a computer. */
+export type OllamaReach = Extract<
+  SourceReach,
+  { kind: "sanctum" | "computer" }
+>;
+
 export function endpointOf(
   reach: SourceReach,
   fetchers: ModelFetchers,
@@ -151,24 +157,33 @@ const openAiChat = (id: string) =>
   /^(gpt-|o\d|chatgpt-)/.test(id) &&
   !/(audio|realtime|transcribe|tts|image|search|embedding|instruct)/.test(id);
 
-// Ollama's own models, leaving out its cloud models, which would not run in
-// the home.
+// A model Ollama passes on to ollama.com, which would not run in the home:
+// one it marks remote, or one by a cloud model's name, such as
+// gpt-oss:120b-cloud or gemma4:cloud.
+const isRemote = (model: z.infer<typeof ollamaTags>["models"][number]) =>
+  Boolean(model.remote_host || model.remote_model) ||
+  /(^|[:-])cloud$/.test(model.name);
+
+async function ollamaTagsAt(
+  fetcher: typeof fetch,
+  baseUrl: string,
+  signal?: AbortSignal,
+) {
+  const found = ollamaTags.safeParse(
+    await getJson(fetcher, `${baseUrl}/api/tags`, undefined, signal),
+  );
+  if (!found.success) throw new ModelError("answer", "not Ollama's list");
+  return found.data.models;
+}
+
+// Ollama's own models, leaving out its cloud models.
 async function ollamaModels(
   fetcher: typeof fetch,
   baseUrl: string,
   signal?: AbortSignal,
 ): Promise<ModelChoice[]> {
-  const found = ollamaTags.safeParse(
-    await getJson(fetcher, `${baseUrl}/api/tags`, undefined, signal),
-  );
-  if (!found.success) throw new ModelError("answer", "not Ollama's list");
-  return found.data.models
-    .filter(
-      (model) =>
-        !model.remote_host &&
-        !model.remote_model &&
-        !model.name.endsWith("-cloud"),
-    )
+  return (await ollamaTagsAt(fetcher, baseUrl, signal))
+    .filter((model) => !isRemote(model))
     .map((model) => ({
       id: model.name,
       name: ollamaModelName(model.name),
@@ -198,6 +213,33 @@ export async function warmOllama(
   if (!response.ok) throw new ModelError(problemOfStatus(response.status));
 }
 
+// Where Ollama answers, on Sanctum or on a computer in the home.
+function ollamaAt(reach: OllamaReach) {
+  if (reach.kind === "sanctum") return reach.url;
+  if (!isHomeAddress(reach.address.host)) {
+    throw new ModelError("refused", "not an address in the home");
+  }
+  return `http://${addressText(reach.address)}`;
+}
+
+/**
+ * Where a model of Ollama's in the home runs: there, on ollama.com through
+ * it, or nowhere since it's gone. A tag can be removed, or replaced by a
+ * cloud model under the same name, after it was chosen.
+ */
+export async function ollamaModelWhere(
+  reach: OllamaReach,
+  fetchers: ModelFetchers,
+  model: string,
+  signal?: AbortSignal,
+): Promise<"here" | "remote" | "gone"> {
+  const found = (
+    await ollamaTagsAt(fetchers.home, ollamaAt(reach), signal)
+  ).find((each) => each.name === model);
+  if (!found) return "gone";
+  return isRemote(found) ? "remote" : "here";
+}
+
 /** The models a source offers, for the household to choose from. */
 export async function listModels(
   reach: SourceReach,
@@ -206,17 +248,8 @@ export async function listModels(
 ): Promise<ModelChoice[]> {
   switch (reach.kind) {
     case "sanctum":
-      return ollamaModels(fetchers.home, reach.url, signal);
-    case "computer": {
-      if (!isHomeAddress(reach.address.host)) {
-        throw new ModelError("refused", "not an address in the home");
-      }
-      return ollamaModels(
-        fetchers.home,
-        `http://${addressText(reach.address)}`,
-        signal,
-      );
-    }
+    case "computer":
+      return ollamaModels(fetchers.home, ollamaAt(reach), signal);
     case "openrouter": {
       // The key is checked on its own, since the list of models is public.
       await getJson(

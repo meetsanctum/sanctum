@@ -44,7 +44,14 @@ export type ModelCheck = {
 
 /** Why a source gave no answer, in words Settings turns into a sentence. */
 export type ModelProblem =
-  "unreachable" | "timeout" | "key" | "model" | "refused" | "answer";
+  | "unreachable"
+  | "timeout"
+  | "key"
+  | "model"
+  // The model now runs on ollama.com, through Ollama in the home.
+  | "remote"
+  | "refused"
+  | "answer";
 
 export type ModelSourceInfo = {
   id: string;
