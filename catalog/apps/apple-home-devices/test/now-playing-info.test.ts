@@ -271,14 +271,15 @@ describe("a live radio station on a HomePod", () => {
     elapsedTimeTimestamp: 818_016_772.074,
     artworkAvailable: true,
   };
+  const playerPath = {
+    client: { bundleIdentifier: "com.apple.Music", displayName: "Music" },
+    player: { identifier: "MediaRemote-DefaultPlayer" },
+  };
 
   function homePodState(metadata: Record<string, unknown>) {
     const state = new PlayerState();
     state.update(MessageType.SetState, {
-      playerPath: {
-        client: { bundleIdentifier: "com.apple.Music", displayName: "Music" },
-        player: { identifier: "MediaRemote-DefaultPlayer" },
-      },
+      playerPath,
       playbackState: PlaybackState.Playing,
       playbackQueue: {
         location: 0,
@@ -300,6 +301,60 @@ describe("a live radio station on a HomePod", () => {
     expect(media).not.toHaveProperty("position");
     expect(media).not.toHaveProperty("positionAt");
     expect(media).not.toHaveProperty("duration");
+  });
+
+  it("omits the duration even when a live item reports one", () => {
+    const snapshot = homePodState({ ...station, duration: 190 }).snapshot();
+    expect(snapshot.duration).toBe(190);
+    const media = mediaOf(playingOf(snapshot), Date.now());
+    expect(media).toMatchObject({ title: station.title });
+    expect(media).not.toHaveProperty("duration");
+  });
+
+  it("omits timing when the live flag arrives without a queue", () => {
+    const state = new PlayerState();
+    state.update(MessageType.SetState, {
+      playerPath,
+      playbackState: PlaybackState.Playing,
+      nowPlayingInfo: {
+        title: station.title,
+        isAlwaysLive: true,
+        elapsedTime: station.elapsedTime,
+        timestamp: station.elapsedTimeTimestamp,
+        duration: 190,
+      },
+    });
+    expect(mediaOf(playingOf(state.snapshot()), Date.now())).toEqual({
+      title: station.title,
+    });
+  });
+
+  it("uses the latest explicit live flag from direct or queue updates", () => {
+    const state = homePodState(station);
+    state.update(MessageType.SetState, {
+      playerPath,
+      nowPlayingInfo: { isAlwaysLive: false, elapsedTime: 5, duration: 190 },
+    });
+    expect(mediaOf(playingOf(state.snapshot()), Date.now())).toMatchObject({
+      position: 5,
+      duration: 190,
+    });
+
+    state.update(MessageType.UpdateContentItem, {
+      playerPath,
+      contentItems: [
+        { identifier: "station::STREAM", metadata: { elapsedTime: 10 } },
+      ],
+    });
+    expect(state.snapshot().isAlwaysLive).toBe(false);
+
+    state.update(MessageType.UpdateContentItem, {
+      playerPath,
+      contentItems: [
+        { identifier: "station::STREAM", metadata: { isAlwaysLive: true } },
+      ],
+    });
+    expect(state.snapshot().isAlwaysLive).toBe(true);
   });
 
   it("keeps the place of an item that isn't live", () => {

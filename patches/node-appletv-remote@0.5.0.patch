@@ -361,7 +361,7 @@ index 4b828a0f898ea7ec80917ea3b70b91d6b9b53e0d..ae1275699bac616f74c6b5073d1b5541
  export { PairSetup } from './auth/pair-setup.js';
  export { CompanionPairSetup } from './companion/pair-setup.js';
 diff --git a/dist/mrp/player-state.js b/dist/mrp/player-state.js
-index a543c3c5135fbe4fdc2076f09a62bf669e996a5e..4c9274aedfc5f6f4d7825984493137ae2ec4f96e 100644
+index a543c3c5135fbe4fdc2076f09a62bf669e996a5e..187ff55d8f8c856ce73930f94ab7e9755da505f0 100644
 --- a/dist/mrp/player-state.js
 +++ b/dist/mrp/player-state.js
 @@ -20,8 +20,15 @@ function retain(fields, names) {
@@ -372,8 +372,9 @@ index a543c3c5135fbe4fdc2076f09a62bf669e996a5e..4c9274aedfc5f6f4d7825984493137ae
 +const MAX_NOW_PLAYING_INFO_DATA = 64 * 1024;
 +/** At most 512 KiB of packed info across all queues in one PlayerState. */
 +const MAX_PACKED_ITEMS = 8;
- const DIRECT_FIELDS = ['title', 'artist', 'album', 'duration', 'elapsedTime', 'playbackRate', 'repeatMode', 'shuffleMode', 'timestamp', 'uniqueIdentifier'];
+-const DIRECT_FIELDS = ['title', 'artist', 'album', 'duration', 'elapsedTime', 'playbackRate', 'repeatMode', 'shuffleMode', 'timestamp', 'uniqueIdentifier'];
 -const METADATA_FIELDS = ['title', 'duration', 'elapsedTime', 'playbackRate', 'trackArtistName', 'albumArtistName', 'albumName', 'elapsedTimeTimestamp', 'genre', 'contentIdentifier', 'iTunesStoreIdentifier', 'iTunesStoreSubscriptionIdentifier', 'iTunesStoreArtistIdentifier', 'iTunesStoreAlbumIdentifier', 'seriesName', 'mediaType', 'mediaSubType', 'seasonNumber', 'episodeNumber'];
++const DIRECT_FIELDS = ['title', 'artist', 'album', 'duration', 'elapsedTime', 'playbackRate', 'repeatMode', 'shuffleMode', 'timestamp', 'uniqueIdentifier', 'isAlwaysLive'];
 +const SNAPSHOT_FIELDS = ['title', 'duration', 'elapsedTime', 'playbackRate', 'genre', 'contentIdentifier',
 +    'iTunesStoreIdentifier', 'iTunesStoreSubscriptionIdentifier', 'iTunesStoreArtistIdentifier',
 +    'iTunesStoreAlbumIdentifier', 'seriesName', 'mediaType', 'mediaSubType', 'seasonNumber', 'episodeNumber', 'artworkAvailable', 'artworkIdentifier', 'isAlwaysLive'];
@@ -475,7 +476,8 @@ index a543c3c5135fbe4fdc2076f09a62bf669e996a5e..4c9274aedfc5f6f4d7825984493137ae
                      existing.metadata = { ...existing.metadata, ...changes };
                      if (existing === player.items[player.location]) {
 +                        this.#retainPacked(player, item.metadata, active);
-                         for (const field of ['title', 'duration', 'elapsedTime', 'playbackRate']) {
+-                        for (const field of ['title', 'duration', 'elapsedTime', 'playbackRate']) {
++                        for (const field of ['title', 'duration', 'elapsedTime', 'playbackRate', 'isAlwaysLive']) {
                              if (Object.prototype.hasOwnProperty.call(changes, field))
                                  delete player.direct[field];
 diff --git a/dist/now-playing-info.d.ts b/dist/now-playing-info.d.ts

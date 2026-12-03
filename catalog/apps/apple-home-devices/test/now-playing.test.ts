@@ -99,6 +99,20 @@ describe("what plays", () => {
     expect(core.blobs.has(hashOf(box.picture))).toBe(true);
   });
 
+  it("reports artwork for a live item without text metadata", async () => {
+    const box = livingRoom();
+    box.picture = jpeg(1);
+    const { core } = await playing(box);
+    const artwork = hashOf(box.picture);
+    box.play({ live: true, position: 150, artwork: true });
+    await core.until(
+      () => stateOf(core, box)?.media?.artwork === artwork,
+      "artwork",
+    );
+    expect(stateOf(core, box)?.media).toEqual({ artwork });
+    expect(core.blobs.has(artwork)).toBe(true);
+  });
+
   it("tells music and episodes, and leaves out words past the limits", async () => {
     const box = livingRoom();
     const { core } = await playing(box);
