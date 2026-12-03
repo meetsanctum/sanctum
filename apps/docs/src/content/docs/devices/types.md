@@ -74,6 +74,9 @@ device's menu, and choose **Show as**. A TV box in the Living Room shown as a TV
 "Living Room TV"; a speaker shown as a speaker is the "Living Room
 Speaker".
 
+Its driver may start a new one shown as either, where it knows which it is:
+an Apple TV comes in shown as a TV. **Show as** changes it like any other.
+
 A speaker with microphones is a smart speaker, whatever its driver. Its
 name ends in "Speaker" too, as in "Office Speaker".
 

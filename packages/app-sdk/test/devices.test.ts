@@ -253,6 +253,7 @@ describe("registering a device", () => {
       manufacturer: null,
       model: null,
       type: "light",
+      shownAs: null,
       capabilities: [
         {
           id: "light",
@@ -292,6 +293,35 @@ describe("registering a device", () => {
       expect(
         deviceRegistration.safeParse({ ...plug, type }).success,
         String(type),
+      ).toBe(false);
+    }
+  });
+
+  it("may say what a new device starts shown as, one its type lists", () => {
+    const box = {
+      key: "box",
+      name: "Living Room",
+      type: "media-player",
+      capabilities: [
+        {
+          id: "media",
+          kind: "media",
+          features: { playback: ["play", "pause"], volume: null },
+        },
+      ],
+    };
+    expect(deviceRegistration.parse(box).shownAs).toBeNull();
+    expect(deviceRegistration.parse({ ...box, shownAs: "tv" }).shownAs).toBe(
+      "tv",
+    );
+    expect(
+      deviceRegistration.parse({ ...box, shownAs: "speaker" }).shownAs,
+    ).toBe("speaker");
+    // Not one its type doesn't list, nor its own, nor one there is none of.
+    for (const shownAs of ["door", "media-player", "radio", ""]) {
+      expect(
+        deviceRegistration.safeParse({ ...box, shownAs }).success,
+        shownAs,
       ).toBe(false);
     }
   });

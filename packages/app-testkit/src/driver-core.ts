@@ -23,6 +23,7 @@ import {
   pickQuestion,
   shownProblem,
   shownQuestions,
+  shownType,
   type Actor,
   type AppContext,
   type AppDefinition,
@@ -145,6 +146,7 @@ export function createDriverCore(
 
   // One of its devices as the driver reads it: whole, with its key.
   function infoOf(device: Registered): DeviceInfo {
+    const type = shownType(device.type, device.shownAs);
     return {
       id: `device:${device.key}`,
       name: device.name,
@@ -153,8 +155,8 @@ export function createDriverCore(
       model: device.model,
       roomId: null,
       driverName: device.name,
-      type: device.type,
-      shownAs: null,
+      type,
+      shownAs: type === device.shownAs ? type : null,
       availability: availability.get(device.key) ?? "unknown",
       lastSeenAt: null,
       capabilities: device.capabilities.map((each) => {
@@ -276,11 +278,17 @@ export function createDriverCore(
           new Error(`Registration refused: ${z.prettifyError(parsed.error)}`),
         );
       }
-      if (!registered.has(parsed.data.key)) {
-        availability.set(parsed.data.key, "unknown");
+      const registration = parsed.data;
+      const { key } = registration;
+      const existing = registered.get(key);
+      if (!existing) {
+        availability.set(key, "unknown");
       }
-      registered.set(parsed.data.key, parsed.data);
-      return { id: `device:${parsed.data.key}` };
+      registered.set(key, {
+        ...registration,
+        shownAs: existing ? existing.shownAs : registration.shownAs,
+      });
+      return { id: `device:${key}` };
     },
     async report(input) {
       const parsed = deviceReport.safeParse(input);

@@ -101,6 +101,17 @@ describe("found devices", () => {
     ).toEqual(["lamp-8"]);
   });
 
+  it("show each as what it will start shown as", async () => {
+    const { core, maya } = await lampsCore();
+    await radio.sayFound([
+      { key: "box-1", name: "Den", type: "media-player", shownAs: "speaker" },
+    ]);
+    await settled();
+    expect(await foundBy(core, maya)).toMatchObject([
+      { key: "box-1", type: "speaker" },
+    ]);
+  });
+
   it("are only ones whose questions the driver declares, listed once", async () => {
     await lampsCore();
 

@@ -96,6 +96,8 @@ export function registrationOf(box: {
     manufacturer: "Apple",
     model: box.model,
     type: "media-player",
+    // A box plays on a TV, which is what the household sees of it.
+    shownAs: "tv",
     capabilities: [
       {
         id: mediaId,

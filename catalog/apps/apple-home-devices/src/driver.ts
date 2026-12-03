@@ -123,6 +123,7 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
         name: box.name,
         description: modelName(box.model),
         type: "media-player",
+        shownAs: box.kind === "homepod" ? "speaker" : "tv",
         refusal: box.kind === "homepod" ? "homePod" : null,
       });
     }

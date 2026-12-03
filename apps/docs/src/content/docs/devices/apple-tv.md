@@ -7,8 +7,9 @@ sidebar:
 
 The Apple Home Devices app brings Apple TVs into Sanctum as media players.
 Sanctum shows what one plays, plays and pauses it, skips and moves within
-what plays, and turns it on and off. Show it as a TV to see it under TVs in
-the Media category.
+what plays, and turns it on and off. An Apple TV is added shown as a TV,
+under TVs in the Media category; **Show as** in its settings shows it as a
+media player instead.
 
 Any Apple TV from the Apple TV HD on works, on the same network as Sanctum.
 HomePods are listed in **Add devices** too, with **Not supported** in place

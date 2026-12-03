@@ -132,6 +132,9 @@ export function createDriverReports(
                 driver,
                 key: registration.key,
                 ...described,
+                // What its driver says it starts shown as; the household's
+                // choice from then on, so a later registration leaves it.
+                shownAs: registration.shownAs,
                 autoNamed: true,
                 availability: "unknown",
                 createdAt: at,

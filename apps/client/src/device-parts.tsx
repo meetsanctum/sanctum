@@ -76,11 +76,10 @@ export function DeviceIcon(props: {
   // Only the icon, for a round of its own, as on Add devices' cards.
   bare?: boolean;
 }) {
-  // A found device has only its driver's word, which cannot choose a type
-  // reserved for the household.
+  // A found device by what it will be shown as once added.
   const type =
     props.device?.type ??
-    deviceTypes.find((each) => each.id === props.type && !each.chosenOnly)?.id;
+    deviceTypes.find((each) => each.id === props.type)?.id;
   const Icon: LucideIcon =
     type && Object.hasOwn(typeIcons, type)
       ? typeIcons[type as DeviceType]
