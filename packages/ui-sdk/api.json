@@ -1,5 +1,5 @@
 {
-  "version": "0.1.64",
+  "version": "0.1.65",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -3667,8 +3667,10 @@
       "export declare function Wave({ state, level, className }: WaveProps): import(\"react\").JSX.Element;"
     ],
     "widget-card.d.ts": [
-      "import type { AppColor, TemperatureUnit, WidgetContent, WidgetSize, WidgetValue } from \"@meetsanctum/app-sdk\";",
+      "import type { AppColor, Picked, TemperatureUnit, WidgetContent as AppWidgetContent, WidgetSize, WidgetValue as AppWidgetValue } from \"@meetsanctum/app-sdk\";",
       "import type { HomeClock } from \"@meetsanctum/app-sdk/clock\";",
+      "type WidgetContent = Picked<AppWidgetContent>;",
+      "type WidgetValue = Picked<AppWidgetValue>;",
       "type Shown = {",
       "    unit: TemperatureUnit;",
       "    clock: HomeClock;",
