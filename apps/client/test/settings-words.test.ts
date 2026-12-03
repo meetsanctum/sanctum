@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { linkedDevicesWords, seenText } from "../src/linked-devices-words";
 import { platformName } from "../src/platforms";
 import { clientDetail } from "../src/settings-clients";
+import { settingsTitles } from "../src/settings-title-words";
 import { settingsWords } from "../src/settings-words";
 import { appSettingsTitle, settingsPageTitle } from "../src/system-apps";
 
@@ -22,6 +23,12 @@ describe("Settings' words in German", () => {
         "Celsius",
         "Fahrenheit",
         "7 Apps",
+      ]),
+    ).toEqual([]);
+    expect(
+      untranslatedEntries(settingsTitles.en, settingsTitles.de, [
+        "Apps",
+        "System",
       ]),
     ).toEqual([]);
     // Platforms' names, and the name field's.
