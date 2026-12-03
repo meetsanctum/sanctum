@@ -80,7 +80,7 @@ function targetOf(
     if (!request.room) return { reply: words.notInARoom };
     return {
       place: { kind: "room", id: request.room.id },
-      subject: { kind: "place", name: request.room.name },
+      subject: { kind: "room", name: request.room.name },
     };
   }
   const name = matched.names[where];
@@ -95,7 +95,7 @@ function targetOf(
     if (!found) return null;
     return {
       place: { kind: where, id: found.id },
-      subject: { kind: "place", name: found.name },
+      subject: { kind: where, name: found.name },
     };
   }
   if (where === "light") {

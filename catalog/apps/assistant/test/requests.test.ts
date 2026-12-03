@@ -20,7 +20,7 @@ describe("the Assistant's requests", () => {
       },
     ]);
     expect(replies).toEqual([
-      { text: "Office lights off.", confirmation: true },
+      { text: "Office lights are off.", confirmation: true },
     ]);
   });
 
@@ -48,7 +48,7 @@ describe("the Assistant's requests", () => {
           to: "off",
         },
       });
-      expect(replies).toEqual([{ text: "Lights off.", confirmation: true }]);
+      expect(replies).toEqual([{ text: "Lights is off.", confirmation: true }]);
     },
   );
 
@@ -96,7 +96,7 @@ describe("the Assistant's requests", () => {
     );
     expect(calls.map(({ name }) => name)).toEqual(["home_overview", "lights"]);
     expect(replies).toEqual([
-      { text: "Kitchen lights at 50%.", confirmation: true },
+      { text: "Kitchen lights are now at 50%.", confirmation: true },
     ]);
   });
 
@@ -166,7 +166,9 @@ describe("the Assistant's requests", () => {
         to: "off",
       },
     });
-    expect(replies).toEqual([{ text: "Desk Lamp off.", confirmation: true }]);
+    expect(replies).toEqual([
+      { text: "Desk Lamp is off.", confirmation: true },
+    ]);
 
     const ambiguous = {
       calls: [{ name: "home_overview", input: {} }],
@@ -194,7 +196,7 @@ describe("the Assistant's requests", () => {
         })
       ).replies,
     ).toEqual([
-      { text: "Office lights on. Shelf didn't answer.", problem: true },
+      { text: "Office lights are on. Shelf didn't answer.", problem: true },
     ]);
     expect(
       (
@@ -202,7 +204,7 @@ describe("the Assistant's requests", () => {
           tools: answering([lit("Desk Lamp", "skipped", "already")]),
         })
       ).replies,
-    ).toEqual([{ text: "Office lights already on." }]);
+    ).toEqual([{ text: "Office lights are already on." }]);
     expect(
       (
         await ask("lights on", {
@@ -240,7 +242,7 @@ describe("the Assistant's requests", () => {
       ).replies,
     ).toEqual([{ text: "Office lights didn't answer.", problem: true }]);
     expect((await ask("lights on", { tools: answering([]) })).replies).toEqual([
-      { text: "No lights in Office." },
+      { text: "Office has no lights." },
     ]);
   });
 
@@ -255,7 +257,7 @@ describe("the Assistant's requests", () => {
       lit("Test Light", "skipped", "kept_off"),
     ]);
     expect((await ask("turn on the office lights", { tools })).replies).toEqual(
-      [{ text: "Office lights on.", confirmation: true }],
+      [{ text: "Office lights are on.", confirmation: true }],
     );
     expect(
       (
@@ -266,7 +268,7 @@ describe("the Assistant's requests", () => {
           ]),
         })
       ).replies,
-    ).toEqual([{ text: "Office lights already on." }]);
+    ).toEqual([{ text: "Office lights are already on." }]);
     expect(
       (
         await ask("turn on the office lights", {
@@ -285,7 +287,7 @@ describe("the Assistant's requests", () => {
         })
       ).replies,
     ).toEqual([
-      { text: "Office lights on. Shelf didn't answer.", problem: true },
+      { text: "Office lights are on. Shelf didn't answer.", problem: true },
     ]);
   });
 
@@ -303,7 +305,7 @@ describe("the Assistant's requests", () => {
       },
     });
     expect(replies).toEqual([
-      { text: "Office lights at 40%.", confirmation: true },
+      { text: "Office lights are now at 40%.", confirmation: true },
     ]);
   });
 
@@ -311,7 +313,10 @@ describe("the Assistant's requests", () => {
     [
       "turn on all lights",
       [lit("Desk Lamp"), lit("Ceiling Light", "skipped", "kept_off")],
-      { text: "Lights on where room rules allow.", confirmation: true },
+      {
+        text: "The lights are on wherever room rules allow.",
+        confirmation: true,
+      },
     ],
     [
       "turn on all lights",
@@ -319,12 +324,15 @@ describe("the Assistant's requests", () => {
         lit("Desk Lamp", "skipped", "already"),
         lit("Ceiling Light", "skipped", "kept_off"),
       ],
-      { text: "Lights already on where room rules allow." },
+      { text: "The lights are already on wherever room rules allow." },
     ],
     [
       "set all lights to 40%",
       [lit("Desk Lamp"), lit("Ceiling Light", "skipped", "kept_off")],
-      { text: "Lights at 40% where room rules allow.", confirmation: true },
+      {
+        text: "The lights are now at 40% wherever room rules allow.",
+        confirmation: true,
+      },
     ],
     [
       "turn on all lights",
@@ -334,7 +342,7 @@ describe("the Assistant's requests", () => {
         lit("Shelf", "offline"),
       ],
       {
-        text: "Lights on where room rules allow. Shelf didn't answer.",
+        text: "The lights are on wherever room rules allow. Shelf didn't answer.",
         problem: true,
       },
     ],
@@ -364,7 +372,9 @@ describe("the Assistant's requests", () => {
       },
     });
     expect(replies).toEqual([
-      { text: "Licht schon an, wo es die Raumregeln erlauben." },
+      {
+        text: "Das Licht ist schon überall an, wo es die Raumregeln erlauben.",
+      },
     ]);
   });
 
@@ -373,14 +383,14 @@ describe("the Assistant's requests", () => {
       name: "reports a light that cannot change brightness",
       lights: [lit("Shelf", "skipped", "unsupported")],
       reply: {
-        text: "Office lights at 100%. Shelf couldn't be changed.",
+        text: "Office lights are now at 100%. Shelf couldn't be changed.",
         problem: true,
       },
     },
     {
       name: "confirms a brightness change that leaves an off light alone",
       lights: [lit("Shelf", "skipped", "off")],
-      reply: { text: "Office lights at 100%.", confirmation: true },
+      reply: { text: "Office lights are now at 100%.", confirmation: true },
     },
   ])("$name", async ({ lights, reply }) => {
     const { replies } = await ask("set the office lights to 100 percent", {
@@ -512,7 +522,12 @@ describe("the Assistant's requests", () => {
   it("puts back its last change", async () => {
     const { calls, replies } = await ask("put it back");
     expect(calls).toEqual([{ name: "restore", input: {} }]);
-    expect(replies).toEqual([{ text: "Put back.", confirmation: true }]);
+    expect(replies).toEqual([
+      {
+        text: "I've set the lights back to how they were.",
+        confirmation: true,
+      },
+    ]);
     expect(
       (
         await ask("undo", {
@@ -668,7 +683,7 @@ describe("the Assistant's requests", () => {
       to: "off",
     });
     expect(replies).toEqual([
-      { text: "Küche: Licht aus.", confirmation: true },
+      { text: "Das Licht im Raum Küche ist aus.", confirmation: true },
     ]);
     expect(
       (await ask("stell einen Timer", { language: "de" })).replies,

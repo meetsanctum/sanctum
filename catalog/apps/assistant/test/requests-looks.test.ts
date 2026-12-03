@@ -152,17 +152,19 @@ describe("the Assistant's whites and colours", () => {
 
   it("says the white or colour, and names the lights a colour can't reach", async () => {
     expect(await replyTo("make the office white", [lit("Desk Lamp")])).toEqual([
-      { text: "Office lights white.", confirmation: true },
+      { text: "Office lights are now white.", confirmation: true },
     ]);
     expect(await replyTo("make the office bright", [lit("Desk Lamp")])).toEqual(
-      [{ text: "Office lights bright white.", confirmation: true }],
+      [{ text: "Office lights are now bright white.", confirmation: true }],
     );
     expect(
       await replyTo("make the office warm white", [
         lit("Desk Lamp"),
         lit("Shelf", "skipped", "unsupported"),
       ]),
-    ).toEqual([{ text: "Office lights warm white.", confirmation: true }]);
+    ).toEqual([
+      { text: "Office lights are now warm white.", confirmation: true },
+    ]);
     expect(
       await replyTo("make the office blue", [
         lit("Desk Lamp"),
@@ -171,7 +173,7 @@ describe("the Assistant's whites and colours", () => {
       ]),
     ).toEqual([
       {
-        text: "Office lights blue. Shelf and Strip can't show colours.",
+        text: "Office lights are now blue. Shelf and Strip can't show colours.",
         confirmation: true,
       },
     ]);
@@ -204,8 +206,8 @@ describe("the Assistant's whites and colours", () => {
   });
 
   it.each([
-    ["en", "make the office white", "Office lights already white."],
-    ["de", "mach das Licht weiß", "Office: Licht schon weiß."],
+    ["en", "make the office white", "Office lights are already white."],
+    ["de", "mach das Licht weiß", "Das Licht im Raum Office ist schon weiß."],
   ] as const)(
     "says fixed-white lights that are on are already white in %s",
     async (language, request, text) => {
@@ -264,10 +266,14 @@ describe("the Assistant's whites and colours", () => {
   it("answers in German", async () => {
     expect(
       await replyTo("mach das Licht blau", [lit("Desk Lamp")], "de"),
-    ).toEqual([{ text: "Office: Licht blau.", confirmation: true }]);
+    ).toEqual([
+      { text: "Das Licht im Raum Office ist jetzt blau.", confirmation: true },
+    ]);
     expect(
       await replyTo("mach das Licht hell", [lit("Desk Lamp")], "de"),
-    ).toEqual([{ text: "Office: Licht hell.", confirmation: true }]);
+    ).toEqual([
+      { text: "Das Licht im Raum Office ist jetzt hell.", confirmation: true },
+    ]);
     expect(
       await replyTo(
         "mach das Licht magenta",
@@ -276,7 +282,7 @@ describe("the Assistant's whites and colours", () => {
       ),
     ).toEqual([
       {
-        text: "Office: Licht magenta. Shelf kann keine Farben zeigen.",
+        text: "Das Licht im Raum Office ist jetzt magenta. Shelf kann keine Farben zeigen.",
         confirmation: true,
       },
     ]);
