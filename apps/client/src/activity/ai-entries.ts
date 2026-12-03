@@ -7,7 +7,7 @@ import type { HomeClock } from "@meetsanctum/app-sdk/clock";
 import type { Language } from "@meetsanctum/app-sdk/languages";
 import { list } from "@meetsanctum/app-sdk/words";
 
-import { providerNames } from "../models/words";
+import { providerNames } from "../models/sentences";
 import { byWords } from "./actors";
 import type { Words } from "./entries";
 import { logWords } from "./log-words";

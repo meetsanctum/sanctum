@@ -3,11 +3,12 @@ import {
   type AiAreaInfo,
   type AppInfo,
 } from "@meetsanctum/app-sdk";
-import { Button, Problem, type LiveFeed } from "@meetsanctum/ui-sdk";
+import { Button, Problem, useWords, type LiveFeed } from "@meetsanctum/ui-sdk";
 import { ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { AppIcon, plainIcon } from "../app-icon";
+import { appStateWords } from "../app-state-words";
 import { Row, Section, SettingsPageBar } from "../components";
 import {
   Dialog,
@@ -18,6 +19,9 @@ import {
   DialogTitle,
 } from "../components/ui/dialog";
 import { permissionIconOf } from "../permission-icons";
+import { settingsTitles } from "../settings-title-words";
+import { shellWords } from "../shell-words";
+import { agentsWords } from "./agents-words";
 import { switchArea, useAiCanUse } from "./data";
 import {
   CanUseNote,
@@ -28,13 +32,11 @@ import {
 } from "./rows";
 import {
   areaDetail,
-  canUseTitle,
   offersOf,
   onCount,
   tellsWhosHome,
-  toldWhatsOff,
   turnOnWords,
-} from "./words";
+} from "./sentences";
 
 // Settings → AI agents → What AI agents can use: the core's areas, one list
 // for every AI agent, then each app that offers some of what it has, with
@@ -50,6 +52,8 @@ export function CanUsePage(props: {
   onDone: () => void;
   backTo?: string;
 }) {
+  const { language, words } = useWords(agentsWords);
+  const shell = useWords(shellWords).words;
   const {
     canUse,
     acceptChange,
@@ -76,7 +80,15 @@ export function CanUsePage(props: {
     try {
       acceptChange(await switchArea(id, on));
     } catch (error) {
-      setProblem(switchProblem(id, permissionWords("en", id).title, on, error));
+      setProblem(
+        switchProblem(
+          language,
+          id,
+          permissionWords(language, id).title,
+          on,
+          error,
+        ),
+      );
       void refresh();
     } finally {
       setPending(undefined);
@@ -84,13 +96,13 @@ export function CanUsePage(props: {
   };
 
   const row = (area: AiAreaInfo) => {
-    const words = permissionWords("en", area.id);
+    const permission = permissionWords(language, area.id);
     return (
       <CanUseRow
         key={area.id}
-        icon={permissionIconOf[words.icon]}
-        title={words.title}
-        detail={areaDetail[area.id] ?? words.detail}
+        icon={permissionIconOf[permission.icon]}
+        title={permission.title}
+        detail={areaDetail(language, area.id) ?? permission.detail}
         always={area.always}
         on={pending?.id === area.id ? pending.on : area.on}
         disabled={pending !== undefined}
@@ -107,21 +119,22 @@ export function CanUsePage(props: {
   const offering = props.apps.filter(
     (app) => offersOf(canUse, app.id).length > 0,
   );
-  const asked = asking ? { id: asking, ...turnOnWords(asking) } : undefined;
+  const asked = asking
+    ? { id: asking, ...turnOnWords(language, asking) }
+    : undefined;
   return (
-    <>
+    <div lang={language} className="contents">
       <SettingsPageBar
-        title={canUseTitle}
+        title={settingsTitles[language].canUse}
+        titleLang={language}
         backTo={props.backTo}
         onBack={props.onDone}
       />
       {hasFailed && !canUse && (
         <div className="flex flex-col items-start gap-2">
-          <Problem title="What AI agents can use didn't load">
-            {loadProblem}
-          </Problem>
+          <Problem title={words.canUseDidntLoad}>{loadProblem}</Problem>
           <Button variant="outline" onClick={() => void refresh()}>
-            Try again
+            {shell.tryAgain}
           </Button>
         </div>
       )}
@@ -129,8 +142,8 @@ export function CanUsePage(props: {
         <>
           <Section
             id="settings-ai-home"
-            title="Your Home"
-            hint="For every AI agent"
+            title={words.yourHome}
+            hint={words.forEveryAgent}
           >
             <CanUseRows>
               {areas.filter((area) => !tellsWhosHome(area.id)).map(row)}
@@ -141,8 +154,8 @@ export function CanUsePage(props: {
           </Section>
           <Section
             id="settings-ai-whos-home"
-            title="What Tells Who's Home"
-            hint="Asks before each turns on"
+            title={words.whosHome}
+            hint={words.asksFirst}
           >
             <CanUseRows>
               {areas.filter((area) => tellsWhosHome(area.id)).map(row)}
@@ -152,11 +165,11 @@ export function CanUsePage(props: {
                 problem && tellsWhosHome(problem.id) ? problem : undefined
               }
             >
-              {toldWhatsOff}
+              {words.toldWhatsOff}
             </CanUseNote>
           </Section>
           {offering.length > 0 && (
-            <Section id="settings-ai-apps" title="In Your Apps">
+            <Section id="settings-ai-apps" title={words.inYourApps}>
               <ul className="m-0 flex list-none flex-col gap-1 p-0">
                 {offering.map((app) => (
                   <li key={app.id}>
@@ -174,7 +187,7 @@ export function CanUsePage(props: {
                       />
                       <Row
                         title={app.name}
-                        detail={onCount(offersOf(canUse, app.id))}
+                        detail={onCount(language, offersOf(canUse, app.id))}
                       />
                       <ChevronRight
                         aria-hidden="true"
@@ -196,6 +209,7 @@ export function CanUsePage(props: {
       >
         {asked && (
           <DialogContent
+            lang={language}
             showCloseButton={false}
             onCloseAutoFocus={(event) => event.preventDefault()}
           >
@@ -209,7 +223,7 @@ export function CanUsePage(props: {
                 autoFocus
                 onClick={() => setAsking(undefined)}
               >
-                Cancel
+                {shell.cancel}
               </Button>
               <Button
                 onClick={() => {
@@ -217,12 +231,12 @@ export function CanUsePage(props: {
                   void change(asked.id, true);
                 }}
               >
-                Turn on
+                {appStateWords[language].turnOn}
               </Button>
             </DialogFooter>
           </DialogContent>
         )}
       </Dialog>
-    </>
+    </div>
   );
 }

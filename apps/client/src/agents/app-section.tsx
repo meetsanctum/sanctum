@@ -3,10 +3,12 @@ import {
   type AiOfferInfo,
   type AppInfo,
 } from "@meetsanctum/app-sdk";
-import { Button, type LiveFeed } from "@meetsanctum/ui-sdk";
+import { Button, useWords, type LiveFeed } from "@meetsanctum/ui-sdk";
 import { useState } from "react";
 
 import { Section } from "../components";
+import { settingsTitles } from "../settings-title-words";
+import { agentsWords } from "./agents-words";
 import { switchOffer, useAgents, useAiCanUse } from "./data";
 import {
   CanUseNote,
@@ -15,13 +17,7 @@ import {
   switchProblem,
   useSwitchProblem,
 } from "./rows";
-import {
-  canUseTitle,
-  missingWords,
-  offersByGroup,
-  offersOf,
-  toldWhatsOff,
-} from "./words";
+import { missingWords, offersByGroup, offersOf } from "./sentences";
 
 // An app's part of what AI agents can use, on its settings page under its
 // permissions: what AI agents can do in it, then what they can read from
@@ -36,6 +32,7 @@ export function AppCanUseSection(props: {
   // Opens What AI agents can use, where the core's areas are switched.
   onOpenCanUse?: () => void;
 }) {
+  const { language, words } = useWords(agentsWords);
   const { agents } = useAgents(props.live);
   const { canUse, acceptChange, refresh } = useAiCanUse(props.live);
   const [pending, setPending] = useState<{ id: string; on: boolean }>();
@@ -57,7 +54,7 @@ export function AppCanUseSection(props: {
     try {
       acceptChange(await switchOffer(offer.app, offer.id, on));
     } catch (error) {
-      setProblem(switchProblem(offer.id, offer.title, on, error));
+      setProblem(switchProblem(language, offer.id, offer.title, on, error));
       void refresh();
     } finally {
       setPending(undefined);
@@ -73,7 +70,7 @@ export function AppCanUseSection(props: {
         </h3>
         <CanUseRows>
           {items.map((offer) => {
-            const missing = missingWords(offer, offers);
+            const missing = missingWords(language, offer, offers);
             return (
               <CanUseRow
                 key={offer.id}
@@ -88,7 +85,7 @@ export function AppCanUseSection(props: {
                           size="inline"
                           onClick={props.onOpenCanUse}
                         >
-                          Change it in Settings
+                          {words.changeInSettings}
                         </Button>
                       )}
                     </>
@@ -105,10 +102,12 @@ export function AppCanUseSection(props: {
     );
 
   return (
-    <Section id="settings-app-ai" title={canUseTitle}>
-      {group("Actions", actions)}
-      {group("Information", information)}
-      <CanUseNote problem={problem}>{toldWhatsOff}</CanUseNote>
-    </Section>
+    <div lang={language} className="contents">
+      <Section id="settings-app-ai" title={settingsTitles[language].canUse}>
+        {group(words.actions, actions)}
+        {group(words.information, information)}
+        <CanUseNote problem={problem}>{words.toldWhatsOff}</CanUseNote>
+      </Section>
+    </div>
   );
 }

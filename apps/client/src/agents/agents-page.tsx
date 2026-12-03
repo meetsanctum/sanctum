@@ -6,6 +6,7 @@ import {
   Problem,
   type LiveFeed,
   useHomeClock,
+  useWords,
 } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import {
@@ -43,17 +44,18 @@ import {
 } from "../components/ui/dropdown-menu";
 import { coreJson } from "../core-fetch";
 import { problemReason } from "../device-parts";
+import { linkedDevicesWords } from "../linked-devices-words";
+import { settingsTitles } from "../settings-title-words";
+import { shellWords } from "../shell-words";
 import { AddAgent } from "./add-agent";
+import { agentsWords } from "./agents-words";
 import { useAgents, useAiCanUse } from "./data";
 import {
   agentDetail,
-  agentsTitle,
-  assistantAppDetail,
   assistantAppState,
   assistantAppsOf,
-  canUseTitle,
   onCount,
-} from "./words";
+} from "./sentences";
 
 // Settings → AI agents: the AI programs on computers at home that use the
 // home over MCP, each with who added it and when it was last seen, and a
@@ -79,6 +81,8 @@ export function AgentsPage(props: {
   page: ReactNode;
 }) {
   const clock = useHomeClock();
+  const { language, words } = useWords(agentsWords);
+  const { words: titles } = useWords(settingsTitles);
   const { agents, refresh } = useAgents();
   const { canUse, hasFailed, refresh: refreshCanUse } = useAiCanUse(props.live);
   const [editing, setEditing] = useState<Editing>();
@@ -89,28 +93,28 @@ export function AgentsPage(props: {
   const assistants = assistantAppsOf(props.apps);
 
   return (
-    <>
+    <div lang={language} className="contents">
       <Section
         id="settings-agents"
-        title={agentsTitle}
+        title={titles.agents}
+        titleLang={language}
         action={
           <Button
             ref={addButton}
+            lang={language}
             onClick={() => {
               void refreshCanUse({ clear: true });
               setAdding(true);
             }}
           >
-            Add an agent
+            {words.addAgent}
           </Button>
         }
         page={props.page}
       >
         {agents?.length === 0 && (
           <p className="m-0 text-[13px] leading-[18px] font-medium text-muted-foreground">
-            Let an AI program on a computer at home, such as Claude Code or
-            Codex, use your home: turn on lights, run moods and answer
-            questions. You choose what it can use.
+            {words.intro}
           </p>
         )}
         {((agents && agents.length > 0) || assistants.length > 0) && (
@@ -119,7 +123,7 @@ export function AgentsPage(props: {
               <AgentRow
                 key={agent.id}
                 agent={agent}
-                detail={agentDetail(clock, agent, agents)}
+                detail={agentDetail(language, clock, agent, agents)}
                 onEdit={(action, trigger) =>
                   setEditing({ action, agent, trigger })
                 }
@@ -144,8 +148,8 @@ export function AgentsPage(props: {
             onClick={props.onOpenCanUse}
           >
             <Row
-              title={canUseTitle}
-              detail={canUse ? onCount(switchable) : ""}
+              title={titles.canUse}
+              detail={canUse ? onCount(language, switchable) : ""}
             />
             <ChevronRight
               aria-hidden="true"
@@ -169,7 +173,7 @@ export function AgentsPage(props: {
         onCloseAutoFocus={() => addButton.current?.focus()}
         onConnected={update}
       />
-    </>
+    </div>
   );
 }
 
@@ -181,6 +185,8 @@ function AgentRow(props: {
     trigger: HTMLButtonElement | null,
   ) => void;
 }) {
+  const { language, words } = useWords(agentsWords);
+  const shell = useWords(shellWords).words;
   const detailId = useId();
   const menuButton = useRef<HTMLButtonElement>(null);
   return (
@@ -206,26 +212,26 @@ function AgentRow(props: {
             ref={menuButton}
             variant="ghost"
             size="icon-sm"
-            aria-label={`${props.agent.name}: more`}
+            aria-label={shell.more(props.agent.name)}
             aria-describedby={detailId}
             className="ms-auto"
           >
             <EllipsisVertical />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-44">
+        <DropdownMenuContent lang={language} align="end" className="w-44">
           <DropdownMenuItem
             onSelect={() => props.onEdit("rename", menuButton.current)}
           >
             <Pencil />
-            Rename
+            {shell.rename}
           </DropdownMenuItem>
           <DropdownMenuItem
             variant="destructive"
             onSelect={() => props.onEdit("remove", menuButton.current)}
           >
             <Trash2 />
-            Remove
+            {words.remove}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -238,7 +244,8 @@ function AgentRow(props: {
 // Apps. While it isn't working it stays in its place, saying so, its icon
 // greyed out.
 function AssistantAppRow(props: { app: AppInfo; onOpen: () => void }) {
-  const state = assistantAppState(props.app);
+  const { language, words } = useWords(agentsWords);
+  const state = assistantAppState(language, props.app);
   return (
     <li>
       <Button
@@ -262,7 +269,7 @@ function AssistantAppRow(props: { app: AppInfo; onOpen: () => void }) {
             {state && <span className="text-muted-foreground"> ({state})</span>}
           </span>
           <span className="truncate text-[13px] font-medium text-muted-foreground">
-            {assistantAppDetail}
+            {words.assistantApp}
           </span>
         </span>
         <ChevronRight
@@ -286,6 +293,9 @@ function EditAgent(props: {
   const last = useRef<Editing>(undefined);
   if (props.editing) last.current = props.editing;
   const editing = last.current;
+  const { language, words } = useWords(agentsWords);
+  const shell = useWords(shellWords).words;
+  const renameAbout = useWords(linkedDevicesWords).words.renameAbout;
   const [name, setName] = useState("");
   const [problem, setProblem] = useState<{ title: string; reason: string }>();
   const [working, setWorking] = useState(false);
@@ -331,9 +341,9 @@ function EditAgent(props: {
       if (signal.aborted) return;
       setProblem({
         title: renaming
-          ? `${editing.agent.name} wasn't renamed`
-          : `${editing.agent.name} wasn't removed`,
-        reason: problemReason("en", error),
+          ? shell.notRenamed(editing.agent.name)
+          : words.notRemoved(editing.agent.name),
+        reason: problemReason(language, error),
       });
       setWorking(false);
     }
@@ -347,6 +357,7 @@ function EditAgent(props: {
       }}
     >
       <DialogContent
+        lang={language}
         showCloseButton={renaming}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
@@ -359,18 +370,16 @@ function EditAgent(props: {
           <DialogHeader>
             <DialogTitle>
               {renaming
-                ? "Rename this agent"
-                : `Remove ${editing?.agent.name}?`}
+                ? words.renameTitle
+                : words.removeTitle(editing?.agent.name ?? "")}
             </DialogTitle>
             <DialogDescription>
-              {renaming
-                ? "The name shows here and in the activity log."
-                : "It stops working at once, though a command it already sent may still finish. To use it again, add it again."}
+              {renaming ? renameAbout : words.removeAbout}
             </DialogDescription>
           </DialogHeader>
           {renaming && (
             <Input
-              aria-label="Name"
+              aria-label={shell.name}
               value={name}
               maxLength={60}
               onChange={(event) => setName(event.target.value)}
@@ -386,14 +395,14 @@ function EditAgent(props: {
               autoFocus={!renaming}
               onClick={close}
             >
-              Cancel
+              {shell.cancel}
             </Button>
             <Button
               type="submit"
               variant={renaming ? "default" : "destructive"}
               disabled={working || (renaming && !name.trim())}
             >
-              {renaming ? "Save" : "Remove"}
+              {renaming ? shell.save : words.remove}
             </Button>
           </DialogFooter>
         </form>

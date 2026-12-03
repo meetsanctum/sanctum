@@ -155,8 +155,8 @@ it("opens each of Settings' areas with German selected", async () => {
     { row: "Wartung", heading: "Wartung", lang: "de" },
     { row: "Aktivität", heading: "Aktivität", lang: "de" },
     { row: "Apps", heading: "Apps", lang: "de" },
-    { row: "AI Agents", heading: "AI Agents" },
-    { row: "AI Models", heading: "AI Models" },
+    { row: "KI-Agenten", heading: "KI-Agenten", lang: "de" },
+    { row: "KI-Modelle", heading: "KI-Modelle", lang: "de" },
     { row: "Verknüpfte Geräte", heading: "Verknüpfte Geräte", lang: "de" },
     { row: "System", heading: "System", lang: "de" },
   ];

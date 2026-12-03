@@ -1,4 +1,4 @@
-import { Button } from "@meetsanctum/ui-sdk";
+import { Button, useWords } from "@meetsanctum/ui-sdk";
 import {
   Cloud,
   Globe,
@@ -19,11 +19,11 @@ import {
 } from "../components/ui/empty";
 import {
   availablePlaces,
-  placeDetails,
-  placeNames,
+  placeDetail,
   placePrivacy,
   type Place,
-} from "./words";
+} from "./sentences";
+import { modelsWords } from "./words";
 
 // Settings → AI Models before the home has a source: what's missing, then
 // the places it can run as equal choices, each starting Add a source there,
@@ -45,21 +45,19 @@ export function NoModel(props: {
   firstChoiceRef: Ref<HTMLButtonElement>;
   onChoose: (place: Place, opener: HTMLButtonElement) => void;
 }) {
+  const { language, words } = useWords(modelsWords);
   const titleId = useId();
   const shown = availablePlaces(props.supportsSanctum);
   return (
     // The room around the head and the places grows with the card.
-    <div className="@container">
+    <div lang={language} className="@container">
       <Empty className="gap-8 pt-10 pb-6 @xl:gap-10 @xl:pt-14 @xl:pb-12">
         <EmptyHeader className="gap-3">
           <EmptyMedia variant="icon" className="mb-2">
             <Sparkles aria-hidden="true" />
           </EmptyMedia>
-          <EmptyTitle id={titleId}>No AI model yet</EmptyTitle>
-          <EmptyDescription>
-            It's the brain of your home. Choose where it runs. You can add more
-            later.
-          </EmptyDescription>
+          <EmptyTitle id={titleId}>{words.noModelYet}</EmptyTitle>
+          <EmptyDescription>{words.brain}</EmptyDescription>
         </EmptyHeader>
         <div className="@container w-full max-w-192">
           <div
@@ -92,10 +90,10 @@ export function NoModel(props: {
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-pretty @xl:items-center @xl:gap-1">
                       <span className="text-sm leading-[19px] font-medium">
-                        {placeNames[place]}
+                        {words.places[place]}
                       </span>
                       <span className="text-[13px] leading-[18px] font-medium text-muted-foreground">
-                        {placeDetails[place]}
+                        {placeDetail(language, place)}
                       </span>
                       <span className="mt-0.5 text-xs leading-4 font-medium text-muted-foreground @xl:mt-auto @xl:pt-2.5">
                         {/* In the line, so it stays beside the first word however
@@ -104,7 +102,7 @@ export function NoModel(props: {
                           aria-hidden="true"
                           className="mr-1.5 inline size-3.5 align-[-3px]"
                         />
-                        {placePrivacy[place]}
+                        {placePrivacy(language, place)}
                       </span>
                     </span>
                   </span>

@@ -13,7 +13,7 @@ import { afterEach, beforeEach, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
 import { ModelsPage } from "../src/models/models-page";
-import { sourceName } from "../src/models/words";
+import { sourceName } from "../src/models/sentences";
 import {
   SettingsOpenerProvider,
   type SettingsOpener,
@@ -319,7 +319,7 @@ export async function chooseModel(name: string) {
 
 export async function selectMenuItem(action: string, source = mac) {
   const trigger = document.querySelector<HTMLButtonElement>(
-    `button[aria-label="${sourceName(source)}: more"]`,
+    `button[aria-label="${sourceName("en", source)}: more"]`,
   )!;
   await act(async () => {
     trigger.dispatchEvent(

@@ -131,6 +131,7 @@ function isJsxCopy(node: ts.Expression): boolean {
 }
 
 // Whether a literal is an error's or a log's: thrown, made into an Error,
+// an Error class's own message, a refusal answered to an app's page's code,
 // or passed to console or a log function.
 function isDiagnostic(node: ts.Node): boolean {
   for (let at = node.parent; at && !ts.isSourceFile(at); at = at.parent) {
@@ -140,11 +141,30 @@ function isDiagnostic(node: ts.Node): boolean {
     }
     if (
       ts.isCallExpression(at) &&
-      /^(console\.\w+|log|\w+\.log)$/.test(at.expression.getText())
+      /^(console\.\w+|log|\w+\.log|refusal)$/.test(at.expression.getText())
+    ) {
+      return true;
+    }
+    if (
+      ts.isCallExpression(at) &&
+      at.expression.kind === ts.SyntaxKind.SuperKeyword &&
+      isErrorClass(at)
     ) {
       return true;
     }
     if (ts.isBlock(at)) return false;
+  }
+  return false;
+}
+
+// Whether a node sits in a class that extends an Error.
+function isErrorClass(node: ts.Node) {
+  for (let at = node.parent; at; at = at.parent) {
+    if (ts.isClassLike(at)) {
+      return (at.heritageClauses ?? []).some((clause) =>
+        clause.types.some((type) => /Error$/.test(type.expression.getText())),
+      );
+    }
   }
   return false;
 }

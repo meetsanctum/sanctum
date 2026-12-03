@@ -19,10 +19,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "./components/ui/dialog";
-import { canUseTitle } from "./agents/words";
 import { CoreError, coreJson } from "./core-fetch";
 import { problemReason } from "./device-parts";
 import { permissionIconOf } from "./permission-icons";
+import { settingsTitles } from "./settings-title-words";
 import { shellWords } from "./shell-words";
 
 // An app's permissions on its settings page: each in Sanctum's words, with
@@ -183,7 +183,7 @@ export function PermissionsSection(props: {
               className="self-start"
               onClick={props.onOpenCanUse}
             >
-              {canUseTitle}
+              {settingsTitles[language].canUse}
             </Button>
           )}
         {problem && <Problem title={problem.title}>{problem.reason}</Problem>}

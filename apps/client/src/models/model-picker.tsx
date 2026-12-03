@@ -1,5 +1,5 @@
-import type { ModelChoice } from "@meetsanctum/app-sdk";
-import { Button } from "@meetsanctum/ui-sdk";
+import type { Language, ModelChoice } from "@meetsanctum/app-sdk";
+import { Button, useWords } from "@meetsanctum/ui-sdk";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 
@@ -16,7 +16,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "../components/ui/popover";
-import { makerOf, sizeText } from "./words";
+import { makerOf, sizeText } from "./sentences";
+import { modelsWords } from "./words";
 
 // A model to choose from a source's list, which can run to hundreds at a
 // provider: a field that opens a search over them. A provider's names, such
@@ -33,9 +34,11 @@ function entryOf(choice: ModelChoice): Entry {
   return { choice, ...makerOf(choice.name) };
 }
 
-function shownName(entry: Entry) {
+function shownName(language: Language, entry: Entry) {
   const name = entry.maker ? `${entry.name} · ${entry.maker}` : entry.name;
-  return entry.choice.size ? `${name} · ${sizeText(entry.choice.size)}` : name;
+  return entry.choice.size
+    ? `${name} · ${sizeText(language, entry.choice.size)}`
+    : name;
 }
 
 // The part of a name that matches what's typed, in bold.
@@ -54,9 +57,6 @@ function marked(text: string, query: string): ReactNode {
   );
 }
 
-const count = (models: number) =>
-  models === 1 ? "1 model" : `${models} models`;
-
 export function ModelPicker(props: {
   id?: string;
   "aria-label"?: string;
@@ -66,6 +66,7 @@ export function ModelPicker(props: {
   onChange: (id: string) => void;
   disabled?: boolean;
 }) {
+  const { language, words } = useWords(modelsWords);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const chosen = useMemo(() => {
@@ -132,30 +133,29 @@ export function ModelPicker(props: {
               chosen ? "min-w-0 truncate" : "truncate text-muted-foreground"
             }
           >
-            {chosen ? shownName(chosen) : "Choose a model"}
+            {chosen ? shownName(language, chosen) : words.chooseModel}
           </span>
           <ChevronsUpDown aria-hidden="true" className="opacity-60" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        aria-label="Choose a model"
+        lang={language}
+        aria-label={words.chooseModel}
         className="w-(--radix-popover-trigger-width) gap-0 overflow-hidden p-0"
       >
         <Command shouldFilter={false} loop>
           <CommandInput
             value={query}
             onValueChange={setQuery}
-            placeholder={`Search ${count(props.models.length)}`}
-            aria-label="Search models"
+            placeholder={words.search(props.models.length)}
+            aria-label={words.searchModels}
           />
           <CommandList>
             <CommandEmpty className="px-3 text-[13px] leading-[18px] font-medium text-muted-foreground">
-              No models match “{query.trim()}”.
+              {words.noMatch(query.trim())}
               <br />
-              {suggestMaker
-                ? "Check the spelling, or search for the maker."
-                : "Check the spelling."}
+              {suggestMaker ? words.checkSpellingOrMaker : words.checkSpelling}
             </CommandEmpty>
             {[...groups].map(([maker, models]) => (
               <CommandGroup key={maker || "-"} heading={maker || undefined}>
@@ -174,7 +174,7 @@ export function ModelPicker(props: {
                     </span>
                     {entry.choice.size !== undefined && (
                       <span className="text-xs font-medium text-muted-foreground">
-                        {sizeText(entry.choice.size)}
+                        {sizeText(language, entry.choice.size)}
                       </span>
                     )}
                     <Check
@@ -193,8 +193,8 @@ export function ModelPicker(props: {
           {(matches > maxRows || (typed && matches > 0)) && (
             <p className="m-0 px-3 pt-1 pb-2 text-xs font-medium text-muted-foreground">
               {matches > maxRows
-                ? `Showing ${maxRows} of ${count(matches)}. Narrow your search to see more.`
-                : `${matches} of ${count(props.models.length)}`}
+                ? words.showingOf(maxRows, matches)
+                : words.matchesOf(matches, props.models.length)}
             </p>
           )}
         </Command>

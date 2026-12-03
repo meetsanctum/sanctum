@@ -1,9 +1,7 @@
 import type { AppInfo, Language } from "@meetsanctum/app-sdk";
 import type { PageParams } from "@meetsanctum/ui-sdk";
 
-import { agentsTitle, canUseTitle } from "./agents/words";
 import { deviceGroupTitle } from "./device-groups";
-import { modelsTitle } from "./models/words";
 import type { SetupTarget } from "./setup-guide";
 import { settingsTitles } from "./settings-title-words";
 import { sidebarWords } from "./sidebar-words";
@@ -70,13 +68,9 @@ const pageTitles: Record<string, Exclude<keyof Titles, "app">> = {
   [appsSettingsPage]: "apps",
   [clientsSettingsPage]: "linkedDevices",
   [systemSettingsPage]: "system",
-};
-
-// The AI pages, whose titles their own words hold.
-const aiPageTitles: Record<string, string> = {
-  [agentsSettingsPage]: agentsTitle,
-  [canUseSettingsPage]: canUseTitle,
-  [modelsSettingsPage]: modelsTitle,
+  [agentsSettingsPage]: "agents",
+  [canUseSettingsPage]: "canUse",
+  [modelsSettingsPage]: "models",
 };
 
 /** A page of Settings' title, which Back on the page over it names. */
@@ -94,5 +88,5 @@ export function settingsPageTitle(
   if (page === deviceGroupSettingsPage) {
     return deviceGroupTitle(language, params.id) ?? titles.devices;
   }
-  return aiPageTitles[page] ?? titles[pageTitles[page] ?? "settings"];
+  return titles[pageTitles[page] ?? "settings"];
 }

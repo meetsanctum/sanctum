@@ -55,6 +55,12 @@ it("takes as words what a screen shows, not its code, errors or logs", () => {
     'const key = event.key === "Escape";',
     'throw new Error("This page has no lights");',
     'console.warn("Lights didn\'t answer");',
+    "class LightsError extends Error {",
+    "  constructor(code: string) {",
+    "    super(`The lights answered ${code}`);",
+    "  }",
+    "}",
+    'send(refusal(id, "That isn\'t something a page can ask for"));',
   ].join("\n");
   expect(wordsInText("card.tsx", text)).toEqual([
     "Office lights",
