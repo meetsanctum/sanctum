@@ -134,9 +134,11 @@ export function createModels(
   // Changes whenever the active connection leaves, including when its
   // saved source stays selected but its model or key changes.
   let connection = Symbol();
+  let sanctumEndpoint: ModelEndpoint | undefined;
   const leaving = new Set<(sourceId: string) => void>();
   const left = (sourceId: string) => {
     connection = Symbol();
+    sanctumEndpoint = undefined;
     if (initialWarm?.id === sourceId) {
       initialWarm.controller.abort();
       initialWarm = undefined;
@@ -177,7 +179,10 @@ export function createModels(
     const lookup = ++lookups;
     const url = await options.sanctumUrl().catch(() => null);
     signal?.throwIfAborted();
-    if (lookup === lookups) sanctumUrl = url;
+    if (lookup === lookups && url !== sanctumUrl) {
+      sanctumUrl = url;
+      sanctumEndpoint = undefined;
+    }
     return url ? { kind: "sanctum", url } : cachedSanctumReach();
   }
 
@@ -327,11 +332,16 @@ export function createModels(
         ...(downSince ? { downSince: downSince.toISOString() } : {}),
       },
       detail: named(row),
-      endpoint: () =>
-        checkedEndpointOf(reachOf(row), options.fetchers, row.model, () => {
-          if (currentConnection === connection)
-            setAvailability(downSince ?? now(), true);
-        }),
+      endpoint: () => {
+        const makeEndpoint = () =>
+          checkedEndpointOf(reachOf(row), options.fetchers, row.model, () => {
+            if (currentConnection === connection)
+              setAvailability(downSince ?? now(), true);
+          });
+        return row.kind === "sanctum" && currentConnection === connection
+          ? (sanctumEndpoint ??= makeEndpoint())
+          : makeEndpoint();
+      },
       remote,
     };
   }

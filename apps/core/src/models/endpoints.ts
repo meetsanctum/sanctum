@@ -256,7 +256,7 @@ export async function requireLocalOllama(
   if (where === "gone") throw new ModelError("model");
 }
 
-/** Confirm an Ollama tag runs locally before each send, including retries. */
+/** Guard sends to an Ollama model, including retries. */
 export function checkedEndpointOf(
   reach: SourceReach,
   fetchers: ModelFetchers,
@@ -265,17 +265,20 @@ export function checkedEndpointOf(
 ): ModelEndpoint {
   const endpoint = endpointOf(reach, fetchers);
   if (reach.kind !== "computer" && reach.kind !== "sanctum") return endpoint;
+  // The manager disables cloud forwarding on Sanctum, so consecutive sends
+  // can briefly reuse a successful check without risking a cloud request.
+  const localForMs = 5_000;
+  let localUntil = -Infinity;
   return {
     ...endpoint,
     async fetch(input, init) {
-      await requireLocalOllama(
-        reach,
-        fetchers,
-        model,
-        init?.signal ?? undefined,
-        onRemote,
-      );
-      init?.signal?.throwIfAborted();
+      const signal = init?.signal ?? undefined;
+      if (reach.kind === "computer" || performance.now() >= localUntil) {
+        await requireLocalOllama(reach, fetchers, model, signal, onRemote);
+        if (reach.kind === "sanctum")
+          localUntil = performance.now() + localForMs;
+      }
+      signal?.throwIfAborted();
       return endpoint.fetch(input, init);
     },
   };
