@@ -24,9 +24,10 @@ much each app tells differs:
 - YouTube tells the title and the channel, without a picture.
 - Netflix tells only that it plays.
 
-An app doesn't take every control at every moment, and a control it doesn't
-take says it didn't work. Netflix, for one, doesn't say how far along it is,
-so there's no point in it to move to.
+An app doesn't take every control at every moment. A button it doesn't take
+turns red for a moment and shakes when you press it: Netflix, for one, doesn't
+skip to the next or the previous. Netflix doesn't say how far along it is
+either, so there's no point in it to move to.
 
 The volume buttons work where the Apple TV passes the volume on to the TV or
 its speakers over HDMI. Where the TV's remote sets the volume by infrared,

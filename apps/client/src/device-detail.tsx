@@ -294,8 +294,10 @@ export function DeviceDetail(props: {
       capability: player,
       disabled: playerTile.disabled,
       failures: playerTile.failures,
-      onCommand: (command: MediaCommand) =>
-        void devices.command(playerTile, command).catch(() => undefined),
+      onCommand: (command: MediaCommand, onFailure?: () => void) =>
+        void devices
+          .command(playerTile, command, onFailure)
+          .catch(() => undefined),
     };
   const audio = device?.capabilities.find(
     (each) =>

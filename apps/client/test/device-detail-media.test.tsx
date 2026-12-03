@@ -209,7 +209,9 @@ describe("microphone mute in device detail", () => {
       id: "speaker",
       device: withAudio(capability),
     });
-  const alert = () => dialog().querySelector('[role="alert"]')!;
+  // The microphones' own region, beside their button.
+  const alert = () =>
+    microphonesButton()!.parentElement!.querySelector('[role="alert"]')!;
 
   it("mutes microphones beside power on a smart speaker with a Remote, with no page of their own", async () => {
     const device = speaker({ power: true });

@@ -38,6 +38,10 @@ export const de: Words<typeof en> = {
   next: "Weiter",
   play: (name) => `${name} abspielen`,
   pause: (name) => `${name} pausieren`,
+  didntSkipBack: (name) => `${name} ist nicht zurückgesprungen.`,
+  didntSkipForward: (name) => `${name} ist nicht weitergesprungen.`,
+  didntPlay: (name) => `${name} hat die Wiedergabe nicht gestartet.`,
+  didntPause: (name) => `${name} hat nicht pausiert.`,
 
   turnOn: (name) => `${name} einschalten`,
   turnOff: (name) => `${name} ausschalten`,
@@ -46,6 +50,15 @@ export const de: Words<typeof en> = {
   volumeDown: "Leiser",
   level: (level) => number("de", level, { style: "unit", unit: "percent" }),
   mute: (name) => `${name} stummschalten`,
+  didntTurnOn: (name) => `${name} wurde nicht eingeschaltet.`,
+  didntTurnOff: (name) => `${name} wurde nicht ausgeschaltet.`,
+  wasntMuted: (name) => `${name} wurde nicht stummgeschaltet.`,
+  wasntUnmuted: (name) =>
+    `Der Ton von ${name} wurde nicht wieder eingeschaltet.`,
+  volumeNotUp: (name) => `Die Lautstärke von ${name} wurde nicht erhöht.`,
+  volumeNotDown: (name) => `Die Lautstärke von ${name} wurde nicht verringert.`,
+  volumeNotChanged: (name) =>
+    `Die Lautstärke von ${name} wurde nicht geändert.`,
   muteMicrophones: (name) => `Mikrofone von ${name} stummschalten`,
   microphonesNotMuted: (name) =>
     `Die Mikrofone von ${name} wurden nicht stummgeschaltet.`,
