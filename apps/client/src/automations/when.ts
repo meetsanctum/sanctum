@@ -1,4 +1,5 @@
 import type {
+  Language,
   RunStatus,
   WorkflowInfo,
   WorkflowRunInfo,
@@ -8,42 +9,75 @@ import {
   type HomeClock,
 } from "@meetsanctum/app-sdk/clock";
 
-import { productName } from "../brand";
+import { automationsWords } from "./words";
+import type { SaidDay } from "./words.en";
 
 // The words Automations uses for when things run: one word and one icon for
 // each state, the same in the list and the history. Ran, Skipped, Failed,
-// Next, Off, Can't run.
+// Next, Off, Can't run. Days are said in the clock's language.
 
 export type StatusKind =
   "ran" | "skipped" | "failed" | "next" | "off" | "problem";
 
+const daysFrom = (clock: HomeClock, at: Date, now: Date) =>
+  calendarDaysBetween(now.getTime(), at.getTime(), clock.timeZone);
+
+/** A day on the home clock as people say it, first in a sentence and inside one. */
+function saidDay(clock: HomeClock, at: Date, now: Date): SaidDay {
+  const words = automationsWords[clock.language];
+  const days = daysFrom(clock, at, now);
+  const said = (key: "today" | "yesterday" | "tomorrow") => ({
+    first: words.dayFirst[key],
+    inside: words.day[key],
+  });
+  if (days === 0) return said("today");
+  if (days === -1) return said("yesterday");
+  if (days === 1) return said("tomorrow");
+  const weekday = clock.longWeekdayText(at);
+  if (days < 0 && days > -7) {
+    return {
+      first: words.dayFirst.last(weekday),
+      inside: words.day.last(weekday),
+    };
+  }
+  if (days > 0 && days < 7) return { first: weekday, inside: weekday };
+  if (days === 7) {
+    return {
+      first: words.dayFirst.next(weekday),
+      inside: words.day.next(weekday),
+    };
+  }
+  const day = clock.dayText(at);
+  return { first: day, inside: day };
+}
+
 /** A day on the home clock as people say it: today, yesterday, tomorrow, Monday, 28 Oct. */
 export function dayWords(clock: HomeClock, at: Date, now: Date) {
-  const days = calendarDaysBetween(now.getTime(), at.getTime(), clock.timeZone);
-  if (days === 0) return "today";
-  if (days === -1) return "yesterday";
-  if (days === 1) return "tomorrow";
-  if (Math.abs(days) < 7) {
-    return `${days < 0 ? "last " : ""}${clock.longWeekdayText(at)}`;
-  }
-  if (days === 7) return `next ${clock.longWeekdayText(at)}`;
-  return clock.dayText(at);
+  return saidDay(clock, at, now).inside;
 }
 
 /** A run's moment: Today at 07:30, Wednesday at 07:30. */
 export function momentWords(clock: HomeClock, at: Date, now: Date) {
-  const words = dayWords(clock, at, now);
-  return `${capitalise(words)} at ${clock.timeText(at)}`;
+  return automationsWords[clock.language].moment(
+    saidDay(clock, at, now),
+    clock.timeText(at),
+  );
 }
 
-const runStatuses: Record<RunStatus, { kind: StatusKind; text: string }> = {
-  succeeded: { kind: "ran", text: "Ran" },
-  failed: { kind: "failed", text: "Failed" },
-  partial: { kind: "failed", text: "Failed" },
-  skipped: { kind: "skipped", text: "Skipped" },
-  cancelled: { kind: "skipped", text: "Stopped" },
-  running: { kind: "next", text: "Running" },
-  queued: { kind: "next", text: "Waiting to run" },
+const runStatuses: Record<
+  RunStatus,
+  {
+    kind: StatusKind;
+    word: "ran" | "failed" | "skipped" | "stopped" | "running" | "waiting";
+  }
+> = {
+  succeeded: { kind: "ran", word: "ran" },
+  failed: { kind: "failed", word: "failed" },
+  partial: { kind: "failed", word: "failed" },
+  skipped: { kind: "skipped", word: "skipped" },
+  cancelled: { kind: "skipped", word: "stopped" },
+  running: { kind: "next", word: "running" },
+  queued: { kind: "next", word: "waiting" },
 };
 
 /**
@@ -59,33 +93,43 @@ export function listStatus(
   >,
   options: { now: Date; nextId?: string },
 ): { kind: StatusKind | null; text: string; ink?: boolean } | null {
+  const words = automationsWords[clock.language];
   const { now } = options;
   if (workflow.problems.length > 0) return null;
-  if (!workflow.enabled) return { kind: "off", text: "Off" };
+  if (!workflow.enabled) return { kind: "off", text: words.status.off };
   if (workflow.nextRun && options.nextId === workflow.id) {
     return {
       kind: "next",
-      text: `Next at ${clock.timeText(new Date(workflow.nextRun))}`,
+      text: words.nextAtTime(clock.timeText(new Date(workflow.nextRun))),
       ink: true,
     };
   }
   const last = workflow.lastRun;
-  const lastDay = last && dayWords(clock, new Date(last.at), now);
   const outcome = last && runStatuses[last.status];
-  if (outcome?.kind === "next") return outcome;
-  if (outcome && lastDay === "today")
-    return { ...outcome, text: `${outcome.text} today` };
-  if (workflow.nextRun) {
-    const next = dayWords(clock, new Date(workflow.nextRun), now);
+  if (outcome?.word === "running" || outcome?.word === "waiting") {
+    return { kind: outcome.kind, text: words.status[outcome.word] };
+  }
+  const lastAt = last && new Date(last.at);
+  if (outcome && lastAt && daysFrom(clock, lastAt, now) === 0) {
     return {
-      kind: null,
-      text: next === "today" ? "Later today" : capitalise(next),
+      kind: outcome.kind,
+      text: words.statusOn[outcome.word](saidDay(clock, lastAt, now)),
     };
   }
-  if (outcome && lastDay)
+  if (workflow.nextRun) {
+    const next = new Date(workflow.nextRun);
+    return {
+      kind: null,
+      text:
+        daysFrom(clock, next, now) === 0
+          ? words.laterToday
+          : saidDay(clock, next, now).first,
+    };
+  }
+  if (outcome && lastAt)
     return {
       kind: outcome.kind === "ran" ? null : outcome.kind,
-      text: `${outcome.text} ${lastDay}`,
+      text: words.statusOn[outcome.word](saidDay(clock, lastAt, now)),
     };
   return null;
 }
@@ -99,60 +143,55 @@ export function nextOf(workflows: readonly WorkflowInfo[]) {
     .sort((a, b) => a.nextRun!.localeCompare(b.nextRun!))[0];
 }
 
-const reasons: Record<string, string> = {
-  conditions: "Skipped: a condition wasn't met",
-  busy: "Skipped: it was still running",
-  missed: `Skipped: ${productName} wasn't running then`,
-  broken: "Skipped: it couldn't run",
-  unreached: "Skipped: no step was reached",
-  restarted: "Stopped: it started again",
-  changed: "Stopped: it was changed",
-};
-
 /** A run's headline in the history and the kind of its icon. */
 export function runWords(
+  language: Language,
   run: Pick<
     WorkflowRunInfo,
     "status" | "reason" | "steps" | "startedBy" | "startedOn"
   >,
   personName: (id: string) => string | undefined,
 ): { kind: StatusKind; text: string; by?: string } {
+  const words = automationsWords[language];
   const by = run.startedBy
     ? personName(run.startedBy)
     : (run.startedOn ?? undefined);
+  const reason = run.reason ?? "";
+  const because = Object.hasOwn(words.runReasons, reason)
+    ? words.runReasons[reason as keyof typeof words.runReasons]
+    : undefined;
   switch (run.status) {
     case "skipped":
       return {
         kind: "skipped",
-        text: reasons[run.reason ?? ""] ?? "Skipped",
+        text: because ?? words.status.skipped,
       };
     case "cancelled":
-      return { kind: "skipped", text: reasons[run.reason ?? ""] ?? "Stopped" };
+      return {
+        kind: "skipped",
+        text: because ?? words.status.stopped,
+      };
     case "partial": {
       const steps = run.steps.filter((step) => step.kind === "step");
       const failed = steps.filter((step) => step.status === "failed").length;
       return {
         kind: "failed",
-        text: `${failed} of ${steps.length} steps failed`,
+        text: words.stepsFailed(failed, steps.length),
       };
     }
     case "failed":
-      return { kind: "failed", text: "It failed" };
+      return { kind: "failed", text: words.itFailed };
     case "queued":
-      return { kind: "next", text: "Waiting to run" };
+      return { kind: "next", text: words.status.waiting };
     case "running":
-      return { kind: "next", text: "Running" };
+      return { kind: "next", text: words.status.running };
     default:
       return run.startedBy
         ? by
-          ? { kind: "ran", text: "Run by", by }
-          : { kind: "ran", text: "Run by hand" }
+          ? { kind: "ran", text: words.runBy, by }
+          : { kind: "ran", text: words.runByHand }
         : run.startedOn
-          ? { kind: "ran", text: `Run on ${run.startedOn}` }
-          : { kind: "ran", text: "Ran" };
+          ? { kind: "ran", text: words.runOn(run.startedOn) }
+          : { kind: "ran", text: words.status.ran };
   }
-}
-
-function capitalise(text: string) {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }

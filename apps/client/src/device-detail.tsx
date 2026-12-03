@@ -216,7 +216,7 @@ export function DeviceDetail(props: {
         : null;
   const activity =
     device && hasDetail
-      ? activityPage(device, {
+      ? activityPage(language, device, {
           where: "device",
           apps: props.apps.map((app) => app.info),
           rooms: (id) =>

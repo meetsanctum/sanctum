@@ -3,12 +3,13 @@ import {
   capabilityKinds,
   type AppInfo,
   type DeviceInfo,
+  type Language,
   type PieceInfo,
   type PiecePreset,
   type PieceKind,
   type WorkflowNode,
 } from "@meetsanctum/app-sdk";
-import { Button } from "@meetsanctum/ui-sdk";
+import { Button, useWords } from "@meetsanctum/ui-sdk";
 import { Search } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { compare } from "@meetsanctum/app-sdk/words";
@@ -21,20 +22,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../components/ui/dialog";
+import { shellWords } from "../shell-words";
 import type { Home } from "./fields";
 import { PieceIcon } from "./parts";
 import {
   compareGroups,
-  fieldKind,
   fieldsOf,
+  groupTitle,
   matchesCapability,
   plain,
   presetOf,
   sentenceParts,
   type Names,
-} from "./words";
-
-const compareNames = compare("en");
+} from "./sentences";
+import { automationsWords } from "./words";
 
 // Add a trigger, a condition or a step: what it's about first, a room's
 // devices like the sidebar lists them, then the apps' pieces and the core's
@@ -53,25 +54,10 @@ type Entry = {
 };
 type Section = { id: string; title: string; entries: Entry[] };
 
-const titles: Record<PieceKind, { title: string; description: string }> = {
-  trigger: {
-    title: "Add a trigger",
-    description: "What starts it? Pick one; you fill in the rest on its card.",
-  },
-  condition: {
-    title: "Add a condition",
-    description: "It runs only while this is true.",
-  },
-  step: { title: "Add a step", description: "What should it do?" },
-};
-
 /** The field that names a device, and the one naming its part, if any. */
 function deviceFields(piece: PieceInfo) {
   const fields = Object.entries(fieldsOf(piece.config));
-  const device = fields.find(
-    ([, field]) =>
-      fieldKind(field).kind === "names" && field.names === "device",
-  )?.[0];
+  const device = fields.find(([, field]) => field.names === "device")?.[0];
   const part = fields.find(([, field]) => field.partOf === device)?.[0];
   const place = fields.find(([, field]) => field.place === true)?.[0];
   return { device, part, place };
@@ -183,6 +169,7 @@ export function withDevice(
 }
 
 function sectionsFor(
+  language: Language,
   kind: PieceKind,
   pieces: readonly PieceInfo[],
   home: Home,
@@ -200,7 +187,7 @@ function sectionsFor(
   ) => {
     const template = preset?.sentence ?? piece.sentence;
     return template
-      ? plain(sentenceParts(template, piece, config, names))
+      ? plain(sentenceParts(language, template, piece, config, names))
       : (preset?.title ?? piece.title);
   };
   const variants = (piece: PieceInfo) =>
@@ -216,6 +203,7 @@ function sectionsFor(
   });
 
   // A room's devices and lights, in the sidebar's order.
+  const compareNames = compare(language);
   const rooms = [...(home.places?.rooms ?? [])].sort((a, b) =>
     compareNames(a.name, b.name),
   );
@@ -276,13 +264,14 @@ function sectionsFor(
   // Each piece by its group or its app, filled in on its card. A core
   // piece about a device shows once, by its title; its presets are under
   // the rooms.
+  const { groups: titles, more } = automationsWords[language];
   const grouped = new Map<string, Entry[]>();
   for (const piece of ofKind) {
-    const group =
-      piece.group ??
-      (piece.app
+    const group = piece.group
+      ? groupTitle(language, piece.group)
+      : piece.app
         ? (apps.find((app) => app.id === piece.app)?.name ?? piece.app)
-        : "More");
+        : more;
     const { device } = deviceFields(piece);
     const list = device && !piece.app ? [undefined] : variants(piece);
     for (const [index, preset] of list.entries()) {
@@ -299,16 +288,15 @@ function sectionsFor(
       ]);
     }
   }
+  const order = compareGroups(language);
   const groups = [...grouped]
-    .sort(([a], [b]) =>
-      a === "More" ? 1 : b === "More" ? -1 : compareGroups(a, b),
-    )
+    .sort(([a], [b]) => (a === more ? 1 : b === more ? -1 : order(a, b)))
     .map(([title, entries]) => ({ id: `group-${title}`, title, entries }));
   // A trigger is mostly about a time or the sun; a step about a room.
   const first =
     kind === "trigger"
       ? groups.filter((group) =>
-          ["Time", "Sunrise and sunset", "By hand"].includes(group.title),
+          [titles.time, titles.sun, titles.byHand].includes(group.title),
         )
       : [];
   const rest = groups.filter((group) => !first.includes(group));
@@ -326,25 +314,35 @@ export function Chooser(props: {
   onPick(node: NewNode): void;
   onClose(): void;
 }) {
+  const { language, words } = useWords(automationsWords);
+  const shell = useWords(shellWords).words;
   const [query, setQuery] = useState("");
   // Kept while the dialog closes.
   const shown = useRef(props.kind ?? "trigger");
   if (props.kind) shown.current = props.kind;
   const kind = shown.current;
   const sections = useMemo(
-    () => sectionsFor(kind, props.pieces, props.home, props.apps, props.names),
-    [kind, props.pieces, props.home, props.apps, props.names],
+    () =>
+      sectionsFor(
+        language,
+        kind,
+        props.pieces,
+        props.home,
+        props.apps,
+        props.names,
+      ),
+    [language, kind, props.pieces, props.home, props.apps, props.names],
   );
-  const words = query.trim().toLocaleLowerCase();
+  const wanted = query.trim().toLocaleLowerCase();
   const found = sections
     .map((section) => ({
       ...section,
       entries: section.entries.filter(
         (entry) =>
-          !words ||
+          !wanted ||
           `${section.title} ${entry.title} ${entry.sub ?? ""}`
             .toLocaleLowerCase()
-            .includes(words),
+            .includes(wanted),
       ),
     }))
     .filter((section) => section.entries.length > 0);
@@ -360,15 +358,16 @@ export function Chooser(props: {
       }}
     >
       <DialogContent
+        lang={language}
         // Cancel is its way out; a bare × beside a search can't say whether it keeps anything.
         showCloseButton={false}
         className="flex max-h-[min(680px,calc(100dvh-2rem))] flex-col gap-3.5 sm:max-w-132"
       >
         <DialogHeader>
           <DialogTitle className="text-xl leading-7 font-normal">
-            {titles[kind].title}
+            {words.add[kind]}
           </DialogTitle>
-          <DialogDescription>{titles[kind].description}</DialogDescription>
+          <DialogDescription>{words.chooser[kind]}</DialogDescription>
         </DialogHeader>
         <label className="flex h-9 shrink-0 items-center gap-2 rounded-md border border-border px-3 text-[15px]">
           <Search
@@ -379,11 +378,11 @@ export function Chooser(props: {
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder={`Search ${titles[kind].title.replace("Add a ", "")}s`}
+            placeholder={words.search[kind]}
             className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
           />
         </label>
-        {!words && sections.length > 1 && (
+        {!wanted && sections.length > 1 && (
           <div className="flex shrink-0 flex-wrap gap-1.5">
             {sections.map((section) => (
               <Button
@@ -408,7 +407,7 @@ export function Chooser(props: {
         >
           {found.length === 0 && (
             <p className="m-0 text-[15px] text-muted-foreground">
-              Nothing matches “{query.trim()}”.
+              {words.nothingMatches(query.trim())}
             </p>
           )}
           {found.map((section) => (
@@ -457,7 +456,7 @@ export function Chooser(props: {
               setQuery("");
             }}
           >
-            Cancel
+            {shell.cancel}
           </Button>
         </DialogFooter>
       </DialogContent>

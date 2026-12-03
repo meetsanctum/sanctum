@@ -27,7 +27,7 @@ import {
   plain,
   sentenceParts,
   type Names,
-} from "../src/automations/words";
+} from "../src/automations/sentences";
 import { places } from "./automations-fixtures";
 
 // Media players' steps in Automations: which players a step is offered for
@@ -261,11 +261,12 @@ describe("a player's volume", () => {
   const field = fieldsOf(volumeStep.config).volume!;
 
   it("reads in percent", () => {
-    expect(fieldKind(field)).toEqual({ kind: "percent" });
-    expect(formatValue(field, 30, names, "sentence")).toBe("30%");
+    expect(fieldKind("en", field)).toEqual({ kind: "percent" });
+    expect(formatValue("en", field, 30, names, "sentence")).toBe("30%");
     expect(
       plain(
         sentenceParts(
+          "en",
           volumeStep.sentence!,
           volumeStep,
           { device: "office-speaker", capability: "speaker", volume: 20 },

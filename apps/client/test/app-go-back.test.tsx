@@ -5,7 +5,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { activityWords } from "../src/activity/words";
+import { activityWords } from "../src/activity/entries";
 import { GoBack, goingBackWords, useGoBackTo } from "../src/app-go-back";
 import { AppNotice, wentBackWords } from "../src/app-state";
 import { appsNotRunning } from "../src/attention";
@@ -278,6 +278,7 @@ describe("afterwards", () => {
     ["refused", "Couldn't go back to the app's version before"],
   ] as const)("goes in the activity log (%s)", (outcome, title) => {
     const words = activityWords(
+      "en",
       clock,
       entry({ action: "go-back", outcome }),
       "home",

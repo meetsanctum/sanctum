@@ -4,10 +4,12 @@ import type {
   DeviceInfo,
   Places,
 } from "@meetsanctum/app-sdk";
+import type { Language } from "@meetsanctum/app-sdk/languages";
 import {
   Button,
   SegmentedControl,
   useHomeClock,
+  useWords,
   type LiveFeed,
 } from "@meetsanctum/ui-sdk";
 import { X } from "lucide-react";
@@ -16,6 +18,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Section, SettingsPageBar } from "../components";
 import { coreDevices } from "../core-devices";
 import { coreJson } from "../core-fetch";
+import { settingsTitles } from "../settings-title-words";
 import { daysOf, foldCauses, useActivity, type Folded } from "./data";
 import {
   ActivityEnd,
@@ -24,6 +27,7 @@ import {
   FoldedRow,
   type ListContext,
 } from "./list";
+import { logWords } from "./log-words";
 
 // Activity: the home's whole log, a page of Settings with its title in the
 // top bar and Done beside it. It shows everything or one kind, devices,
@@ -32,13 +36,7 @@ import {
 // press, a run or an app's action led to folds under it. Settings shows the
 // newest few in a section of its own, with Show all.
 
-const kindOptions: { value: ActivityKind | "all"; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "devices", label: "Devices" },
-  { value: "automations", label: "Automations" },
-  { value: "setup", label: "Setup" },
-  { value: "system", label: "System" },
-];
+const kinds = ["all", "devices", "automations", "setup", "system"] as const;
 
 // Room names, for "Moved to Office", and device names for the token.
 function usePlacesAndDevices() {
@@ -65,12 +63,13 @@ function roomNames(places: Places | undefined) {
 }
 
 // How far back a list goes, for its end.
-function endWords(kind: ActivityKind | "all") {
+function endWords(language: Language, kind: ActivityKind | "all") {
+  const end = logWords[language].end;
   return kind === "setup" || kind === "system"
-    ? "That's the last year."
+    ? end.year
     : kind === "all"
-      ? "That's the last 30 days of devices and automations, and the last year of setup and the system."
-      : "That's the last 30 days. Setup and the system go back a year: choose Setup or System to see them.";
+      ? end.all
+      : end.kind;
 }
 
 export function ActivityPage(props: {
@@ -86,6 +85,8 @@ export function ActivityPage(props: {
   const [device, setDevice] = useState(props.device);
   const { places, devices } = usePlacesAndDevices();
   const clock = useHomeClock();
+  const { language, words } = useWords(logWords);
+  const title = settingsTitles[language].activity;
   const activity = useActivity(
     { device, kind: kind === "all" ? undefined : kind },
     props.live,
@@ -103,30 +104,35 @@ export function ActivityPage(props: {
       rows.map((row) => [row.entry.id, row]),
     );
     return daysOf(
+      language,
       clock,
       rows.map((row) => row.entry),
     ).map((day) => ({
       ...day,
       rows: day.entries.map((entry) => byEntry.get(entry.id)!),
     }));
-  }, [activity.entries, clock]);
+  }, [activity.entries, clock, language]);
   const deviceName =
     devices.find((each) => each.id === device)?.name ??
     activity.entries.find((entry) => entry.subject?.id === device)?.subject
       ?.name ??
-    "One device";
+    words.oneDevice;
 
   return (
-    <>
+    <div lang={language} className="contents">
       <SettingsPageBar
-        title="Activity"
+        title={title}
+        titleLang={language}
         backTo={props.backTo}
         onBack={props.onDone}
       />
       <div className="flex shrink-0 flex-wrap items-center gap-3">
         <SegmentedControl
-          label="Show"
-          options={kindOptions}
+          label={words.show}
+          options={kinds.map((value) => ({
+            value,
+            label: words.kinds[value],
+          }))}
           value={kind}
           onValueChange={(value) => setKind(value)}
           size="sm"
@@ -138,7 +144,7 @@ export function ActivityPage(props: {
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Show the whole home"
+              aria-label={words.showWholeHome}
               onClick={() => setDevice(undefined)}
             >
               <X aria-hidden="true" />
@@ -147,23 +153,22 @@ export function ActivityPage(props: {
         )}
       </div>
       {activity.state === "loading" ? (
-        <Section id="activity-loading" title="Today">
+        <Section id="activity-loading" title={words.today}>
           <ActivitySkeleton />
         </Section>
       ) : activity.state === "failed" ? (
-        <Section id="activity-problem" title="Activity">
+        <Section id="activity-problem" title={title}>
           <ActivityProblem
-            what="Activity didn't load"
+            what={words.didntLoad}
             reason={activity.problem}
             onRetry={activity.retry}
           />
         </Section>
       ) : days.length === 0 ? (
-        <Section id="activity-empty" title="Activity">
-          <p className="m-0 text-sm font-medium">Nothing here yet</p>
+        <Section id="activity-empty" title={title}>
+          <p className="m-0 text-sm font-medium">{words.nothingYet}</p>
           <p className="m-0 text-[13px] font-medium text-muted-foreground">
-            What people, automations and devices do shows here: a light turned
-            on, a remote pressed, a room added.
+            {words.whatShows}
           </p>
         </Section>
       ) : (
@@ -187,11 +192,11 @@ export function ActivityPage(props: {
             more={activity.more}
             older={activity.older}
             problem={activity.problem}
-            end={endWords(kind)}
+            end={endWords(language, kind)}
             onOlder={activity.loadOlder}
           />
         </>
       )}
-    </>
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 import { homeClock } from "@meetsanctum/app-sdk/clock";
 import { describe, expect, it } from "vitest";
 
-import { activityWords } from "../src/activity/words";
+import { activityWords } from "../src/activity/entries";
 import { productName } from "../src/brand";
 import { entry } from "./activity-fixtures";
 
@@ -47,6 +47,7 @@ describe("Activity for invites", () => {
     (action, outcome, reason, title, problem) => {
       expect(
         activityWords(
+          "en",
           clock,
           entry({
             kind: "system",
@@ -72,6 +73,7 @@ describe("Activity for invites", () => {
 it("describes password recovery from a signed-in device", () => {
   expect(
     activityWords(
+      "en",
       clock,
       entry({
         kind: "system",

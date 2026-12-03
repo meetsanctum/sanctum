@@ -5,7 +5,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { activityWords } from "../src/activity/words";
+import { activityWords } from "../src/activity/entries";
 import { DeleteAppData, deletingWords } from "../src/app-delete-data";
 import { productName } from "../src/brand";
 import { CoreError, coreJson } from "../src/core-fetch";
@@ -190,6 +190,7 @@ describe("deleting a removed app's data", () => {
   it("is in the activity log, by Sanctum once its days are over", () => {
     expect(
       activityWords(
+        "en",
         clock,
         entry({
           kind: "setup",

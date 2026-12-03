@@ -1,4 +1,9 @@
-import type { AppInfo, PieceInfo, WorkflowInfo } from "@meetsanctum/app-sdk";
+import type {
+  AppInfo,
+  Language,
+  PieceInfo,
+  WorkflowInfo,
+} from "@meetsanctum/app-sdk";
 import {
   Button,
   Card,
@@ -7,22 +12,26 @@ import {
   PageSection,
   Problem,
   useHomeClock,
+  useWords,
 } from "@meetsanctum/ui-sdk";
 import { ChevronRight, CircleAlert, Play, Plus } from "lucide-react";
 import { Fragment, useState } from "react";
 
+import { shellWords } from "../shell-words";
 import { blockedBy, blockedLine } from "./blocked";
 import { pieceOf, runProblemOf, type Automations } from "./data";
 import { PieceIcon, Status, TriggerCard } from "./parts";
-import { listStatus, nextOf } from "./when";
 import {
   cardOf,
   compareGroups,
   groupOf,
+  isByHand,
   nodeParts,
   plain,
   type Names,
-} from "./words";
+} from "./sentences";
+import { listStatus, nextOf } from "./when";
+import { automationsWords } from "./words";
 
 // Automations' list: each workflow once, grouped by the type of what starts
 // it, in one column across the page. A row leads with its trigger's card,
@@ -47,27 +56,38 @@ export function byHand(workflow: WorkflowInfo, pieces: readonly PieceInfo[]) {
   const triggers = triggersOf(workflow);
   return (
     triggers.length > 0 &&
-    triggers.every((node) => pieceOf(pieces, node)?.group === "By hand")
+    triggers.every((node) => isByHand(pieceOf(pieces, node)))
   );
 }
 
 /** What it does, in one line: its steps' sentences joined. */
 export function stepsLine(
+  language: Language,
   workflow: WorkflowInfo,
   pieces: readonly PieceInfo[],
   names: Names,
 ) {
-  return workflow.graph.nodes
-    .filter((node) => node.kind === "step")
-    .map((node, index) => {
-      const piece = pieceOf(pieces, node);
-      const text = piece ? plain(nodeParts(piece, node, names)) : node.piece;
-      return index === 0 ? text : text.charAt(0).toLowerCase() + text.slice(1);
-    })
-    .join(", then ");
+  return (
+    workflow.graph.nodes
+      .filter((node) => node.kind === "step")
+      .map((node) => {
+        const piece = pieceOf(pieces, node);
+        return piece
+          ? plain(nodeParts(language, piece, node, names))
+          : node.piece;
+      })
+      .reduce<string | undefined>(
+        (line, step) =>
+          line === undefined
+            ? step
+            : automationsWords[language].andThen(line, step),
+        undefined,
+      ) ?? ""
+  );
 }
 
 function rowsOf(
+  language: Language,
   workflows: readonly WorkflowInfo[],
   pieces: readonly PieceInfo[],
   names: Names,
@@ -76,7 +96,10 @@ function rowsOf(
   for (const workflow of workflows) {
     const first = triggersOf(workflow)[0];
     const piece = first && pieceOf(pieces, first);
-    const group = piece && first ? groupOf(piece, first, names) : "Other";
+    const group =
+      piece && first
+        ? groupOf(language, piece, first, names)
+        : automationsWords[language].groups.other;
     const config = first?.config ?? {};
     const order =
       typeof config.time === "string"
@@ -94,7 +117,8 @@ function rowsOf(
   for (const rows of groups.values()) {
     rows.sort((a, b) => a.order.localeCompare(b.order));
   }
-  return new Map([...groups].sort(([a], [b]) => compareGroups(a, b)));
+  const order = compareGroups(language);
+  return new Map([...groups].sort(([a], [b]) => order(a, b)));
 }
 
 export function AutomationsList(props: {
@@ -105,6 +129,8 @@ export function AutomationsList(props: {
   now?: Date;
 }) {
   const clock = useHomeClock();
+  const { language, words } = useWords(automationsWords);
+  const shell = useWords(shellWords).words;
   const { workflows, pieces, problem, load } = props.automations;
   const [running, setRunning] = useState<string>();
   // The automation whose run couldn't be started or confirmed.
@@ -123,7 +149,7 @@ export function AutomationsList(props: {
     } catch (error) {
       setRunProblem({
         id: workflow.id,
-        ...runProblemOf(workflow.name, error),
+        ...runProblemOf(language, workflow.name, error),
       });
     } finally {
       setRunning(undefined);
@@ -131,11 +157,12 @@ export function AutomationsList(props: {
   };
 
   const bar = (
-    <PageBar title="Automations">
+    <PageBar title={words.automations} titleLang={language}>
       <PageBarButton
+        lang={language}
         primary
         icon={Plus}
-        label="New automation"
+        label={words.newAutomation}
         onClick={() => props.open("edit")}
       />
     </PageBar>
@@ -143,17 +170,17 @@ export function AutomationsList(props: {
 
   if (!workflows || !pieces) {
     return (
-      <>
+      <div lang={language} className="contents">
         {bar}
         {problem ? (
           <Card className="max-w-160 gap-3 px-5 py-4">
-            <Problem title="Automations didn't load">{problem}</Problem>
+            <Problem title={words.notLoaded}>{problem}</Problem>
             <Button
               variant="outline"
               className="self-start"
               onClick={() => void load()}
             >
-              Try again
+              {shell.tryAgain}
             </Button>
           </Card>
         ) : (
@@ -166,10 +193,10 @@ export function AutomationsList(props: {
                 className="h-14 rounded-sm bg-foreground/4"
               />
             ))}
-            <span className="sr-only">Loading automations</span>
+            <span className="sr-only">{words.loading}</span>
           </Card>
         )}
-      </>
+      </div>
     );
   }
 
@@ -180,36 +207,33 @@ export function AutomationsList(props: {
 
   if (workflows.length === 0) {
     return (
-      <>
+      <div lang={language} className="contents">
         {bar}
         {detachedRunProblem}
         <Card className="max-w-160 gap-2.5 px-5.5 pt-5 pb-5.5">
           <p className="m-0 text-[15px] leading-[22px] font-medium">
-            No automations yet
+            {words.noneYet}
           </p>
           <p className="m-0 text-[15px] leading-[22px] text-muted-foreground">
-            An automation does things for you: at a time, at sunrise or sunset,
-            or when a device changes. It can also be one button that does
-            several things at once. Make one with New automation; it reads like
-            these:
+            {words.intro}
           </p>
           <ul className="m-0 mt-1 flex list-none flex-col gap-2 p-0 text-[15px] leading-[22px]">
-            <li>At sunset, turn on the lights in a room</li>
-            <li>At 07:00 on weekdays, run a mood</li>
-            <li>By hand: turn off every light in the home</li>
+            {words.examples.map((example) => (
+              <li key={example}>{example}</li>
+            ))}
           </ul>
         </Card>
-      </>
+      </div>
     );
   }
 
   // An app that isn't running keeps its automations from being next.
   const next = nextOf(
-    workflows.filter((each) => !blockedBy(each, props.apps, pieces)),
+    workflows.filter((each) => !blockedBy(language, each, props.apps, pieces)),
   );
-  const groups = rowsOf(workflows, pieces, props.names);
+  const groups = rowsOf(language, workflows, pieces, props.names);
   return (
-    <>
+    <div lang={language} className="contents">
       {bar}
       {detachedRunProblem}
       <div className="flex flex-col gap-6">
@@ -244,10 +268,10 @@ export function AutomationsList(props: {
       </div>
       {next?.nextRun && (
         <p className="sr-only">
-          Next: {next.name} at {clock.timeText(new Date(next.nextRun))}
+          {words.nextAt(next.name, clock.timeText(new Date(next.nextRun)))}
         </p>
       )}
-    </>
+    </div>
   );
 }
 
@@ -263,15 +287,19 @@ function AutomationRow(props: {
   onRun(): void;
 }) {
   const clock = useHomeClock();
+  const { language, words } = useWords(automationsWords);
   const { workflow, pieces, names } = props;
   const { name } = workflow;
   const triggers = triggersOf(workflow);
   const first = triggers[0];
   const piece = first && pieceOf(pieces, first);
-  const card = piece && first ? cardOf(piece, first, names) : undefined;
+  const card =
+    piece && first ? cardOf(language, piece, first, names) : undefined;
   const problem = workflow.problems[0];
   // What needs changing leads; then an app that keeps it from running.
-  const blocked = problem ? null : blockedBy(workflow, props.apps, pieces);
+  const blocked = problem
+    ? null
+    : blockedBy(language, workflow, props.apps, pieces);
   const status = blocked
     ? null
     : listStatus(clock, workflow, { now: props.now, nextId: props.nextId });
@@ -295,7 +323,7 @@ function AutomationRow(props: {
               names={names}
             />
           }
-          name={card?.name ?? "No trigger"}
+          name={card?.name ?? words.noTrigger}
           specifics={card?.specifics ?? null}
           more={triggers.length - 1}
         />
@@ -312,8 +340,8 @@ function AutomationRow(props: {
               <CircleAlert aria-hidden="true" className="size-3.5 shrink-0" />
               <span className="truncate">
                 {problem
-                  ? "Can't run until it's changed"
-                  : blockedLine(blocked!)}
+                  ? words.cantRunUntilChanged
+                  : blockedLine(language, blocked!)}
               </span>
             </span>
           ) : (
@@ -329,7 +357,7 @@ function AutomationRow(props: {
                 />
               ))}
               <span className="truncate">
-                {stepsLine(workflow, pieces, names)}
+                {stepsLine(language, workflow, pieces, names)}
               </span>
             </span>
           )}
@@ -347,10 +375,10 @@ function AutomationRow(props: {
           size="sm"
           disabled={props.running || workflow.problems.length > 0 || !!blocked}
           onClick={props.onRun}
-          aria-label={`Run ${name}`}
+          aria-label={words.runNamed(name)}
         >
           <Play aria-hidden="true" />
-          {props.running ? "Running…" : "Run"}
+          {props.running ? words.runningNow : words.run}
         </Button>
       )}
       <ChevronRight

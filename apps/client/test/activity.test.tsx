@@ -123,25 +123,25 @@ describe("a live list", () => {
     const now = Date.parse("2026-10-31T12:00:00Z");
     // 00:30 on 31 October in Zurich, 20:30 on the 30th in New York.
     const at = Date.parse("2026-10-30T23:30:00Z");
-    expect(dayHeading(homeClock({ timeZone: "Europe/Zurich" }), at, now)).toBe(
-      "Today",
-    );
     expect(
-      dayHeading(homeClock({ timeZone: "America/New_York" }), at, now),
+      dayHeading("en", homeClock({ timeZone: "Europe/Zurich" }), at, now),
+    ).toBe("Today");
+    expect(
+      dayHeading("en", homeClock({ timeZone: "America/New_York" }), at, now),
     ).toBe("Yesterday");
   });
 
   it("heads each day as people say it", () => {
     const now = Date.parse("2026-10-31T12:00:00");
-    expect(dayHeading(clock, Date.parse("2026-10-31T08:00:00"), now)).toBe(
-      "Today",
-    );
-    expect(dayHeading(clock, Date.parse("2026-10-30T23:00:00"), now)).toBe(
-      "Yesterday",
-    );
-    expect(dayHeading(clock, Date.parse("2026-10-29T10:00:00"), now)).toBe(
-      "Thursday 29 October",
-    );
+    expect(
+      dayHeading("en", clock, Date.parse("2026-10-31T08:00:00"), now),
+    ).toBe("Today");
+    expect(
+      dayHeading("en", clock, Date.parse("2026-10-30T23:00:00"), now),
+    ).toBe("Yesterday");
+    expect(
+      dayHeading("en", clock, Date.parse("2026-10-29T10:00:00"), now),
+    ).toBe("Thursday 29 October");
   });
 });
 

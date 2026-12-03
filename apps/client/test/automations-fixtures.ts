@@ -6,7 +6,7 @@ import type {
   WorkflowRunInfo,
 } from "@meetsanctum/app-sdk";
 
-import type { Names } from "../src/automations/words";
+import type { Names } from "../src/automations/sentences";
 
 // Pieces as GET /api/workflows/pieces gives them, cut down to what
 // Automations reads: their schemas' markers, sentences, cards, presets and

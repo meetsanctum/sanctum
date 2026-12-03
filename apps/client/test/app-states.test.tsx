@@ -442,36 +442,40 @@ describe("automations that use it", () => {
     app: "test.weather",
     graph: { nodes: [] },
     suspended: [],
-  } as unknown as Parameters<typeof blockedBy>[0];
+  } as unknown as Parameters<typeof blockedBy>[1];
 
   it("doesn't call one blocked by a restart nobody would notice", () => {
     expect(
-      blockedBy(workflow, [app("restarting", { since, quiet: true })]),
+      blockedBy("en", workflow, [app("restarting", { since, quiet: true })]),
     ).toBeNull();
   });
 
   it("keeps an automation blocked by a permission pause during the quiet period", () => {
     const paused = app("paused", { since, quiet: true });
-    expect(blockedBy(workflow, [paused])).toEqual({
+    expect(blockedBy("en", workflow, [paused])).toEqual({
       app: paused,
       kind: "paused",
     });
   });
 
   it("says it can't run while the app is on its way back, and that it will", () => {
-    const blocked = blockedBy(workflow, [restarting])!;
+    const blocked = blockedBy("en", workflow, [restarting])!;
 
-    expect(blockedLine(blocked)).toBe("Can't run while Weather isn't running");
-    expect(blockedWords(blocked).detail).toBe(
+    expect(blockedLine("en", blocked)).toBe(
+      "Can't run while Weather isn't running",
+    );
+    expect(blockedWords("en", blocked).detail).toBe(
       "Weather starts again by itself, and this can run once it has.",
     );
   });
 
   it("says where to restart one given up on", () => {
-    const blocked = blockedBy(workflow, [failed])!;
+    const blocked = blockedBy("en", workflow, [failed])!;
 
-    expect(blockedLine(blocked)).toBe("Can't run while Weather isn't running");
-    expect(blockedWords(blocked).detail).toBe(
+    expect(blockedLine("en", blocked)).toBe(
+      "Can't run while Weather isn't running",
+    );
+    expect(blockedWords("en", blocked).detail).toBe(
       "Weather stopped after 5 failures in 10 minutes. Restart it in Weather settings.",
     );
   });

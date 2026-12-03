@@ -1,7 +1,9 @@
 import type { DeviceInfo } from "@meetsanctum/app-sdk";
+import type { Language } from "@meetsanctum/app-sdk/languages";
 import {
   Button,
   useHomeClock,
+  useWords,
   type LiveFeed,
   type SwipePage,
 } from "@meetsanctum/ui-sdk";
@@ -9,14 +11,16 @@ import { List } from "lucide-react";
 import { useId } from "react";
 
 import { width } from "../device-history";
+import { settingsTitles } from "../settings-title-words";
 import { daysOf, useActivity } from "./data";
+import { lastChangeWords } from "./device-entries";
 import {
   ActivityProblem,
   ActivityRow,
   ActivitySkeleton,
   type ListContext,
 } from "./list";
-import { lastChangeWords } from "./words";
+import { logWords } from "./log-words";
 
 // A device's Activity page in its detail, after History: its last change, or
 // a remote's last press, then what happened to it lately, by day, straight
@@ -33,12 +37,14 @@ export type DeviceActivityContext = ListContext & {
 
 /** The Activity page for a device's detail. */
 export function activityPage(
+  language: Language,
   device: DeviceInfo,
   context: DeviceActivityContext,
 ): SwipePage {
   return {
     id: "activity",
-    label: "Activity",
+    label: settingsTitles[language].activity,
+    labelLang: language,
     icon: List,
     content: (
       <DeviceActivity
@@ -63,6 +69,7 @@ function DeviceActivity(props: {
   });
   const headingId = useId();
   const clock = useHomeClock();
+  const { language, words } = useWords(logWords);
   const entries = activity.entries.slice(0, shown);
   const last = entries.find((entry) =>
     isRemote
@@ -75,34 +82,37 @@ function DeviceActivity(props: {
   );
 
   return (
-    <div className={`${width} flex flex-col gap-8 [--history-width:520px]`}>
+    <div
+      lang={language}
+      className={`${width} flex flex-col gap-8 [--history-width:520px]`}
+    >
       <section aria-labelledby={headingId} className="flex flex-col gap-1">
         <h3
           id={headingId}
           className="m-0 text-[13px] leading-[18px] font-medium text-(--silver)"
         >
-          {isRemote ? "Last press" : "Last change"}
+          {isRemote ? words.lastPress : words.lastChange}
         </h3>
         <p className="m-0 text-2xl leading-8 font-light">
           {activity.state === "loading"
             ? " "
             : last
-              ? lastChangeWords(clock, last)
+              ? lastChangeWords(language, clock, last)
               : isRemote
-                ? "Not pressed lately"
-                : "Nothing changed it lately"}
+                ? words.notPressed
+                : words.notChanged}
         </p>
       </section>
       {activity.state === "loading" ? (
         <ActivitySkeleton />
       ) : activity.state === "failed" ? (
         <ActivityProblem
-          what="Its activity didn't load"
+          what={words.itsDidntLoad}
           reason={activity.problem}
           onRetry={activity.retry}
         />
       ) : (
-        daysOf(clock, entries).map((day) => (
+        daysOf(language, clock, entries).map((day) => (
           <section key={day.key} className="flex flex-col gap-2">
             <h3 className="m-0 text-[13px] leading-[18px] font-medium text-(--silver)">
               {day.heading}
@@ -125,7 +135,7 @@ function DeviceActivity(props: {
         className="self-center"
         onClick={() => context.onShowAll(device.id)}
       >
-        Show all in Activity
+        {words.showAll}
       </Button>
     </div>
   );

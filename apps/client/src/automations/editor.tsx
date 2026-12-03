@@ -14,6 +14,7 @@ import {
   PageBar,
   PageSection,
   Problem,
+  useWords,
 } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import {
@@ -48,6 +49,7 @@ import {
   PopoverTrigger,
 } from "../components/ui/popover";
 import { CoreError } from "../core-fetch";
+import { shellWords } from "../shell-words";
 import {
   Chooser,
   deviceCommandFor,
@@ -59,15 +61,16 @@ import { pieceOf, problemOf, type Automations } from "./data";
 import { FieldControl, type Home } from "./fields";
 import { autoName, graphOf, isSimple, needsValue } from "./graph";
 import { PieceIcon, Sentence } from "./parts";
-import { problemText } from "./problem-words";
+import { problemText } from "./problems";
 import {
-  capitalize,
   fieldKind,
   fieldsOf,
   nodeParts,
+  sentenceStart,
   type Names,
   type Part,
-} from "./words";
+} from "./sentences";
+import { automationsWords } from "./words";
 
 // The editor: cards that read as sentences under When, And and Then, each
 // value a token pressed to change it in place, and one primary button that
@@ -82,32 +85,12 @@ type Draft = {
   nodes: WorkflowNode[];
 };
 
-const groups = [
-  {
-    kind: "trigger",
-    title: "When",
-    hint: "what starts it",
-    add: "Add a trigger",
-  },
-  {
-    kind: "condition",
-    title: "And",
-    hint: "only if these are true · optional",
-    add: "Add a condition",
-  },
-  {
-    kind: "step",
-    title: "Then",
-    hint: "what it does, in order",
-    add: "Add a step",
-  },
-] as const;
-
-const runModes: { mode: RunMode; label: string }[] = [
-  { mode: "single", label: "Skip the new run" },
-  { mode: "restart", label: "Stop it and start again" },
-  { mode: "queued", label: "Run it after this one" },
-  { mode: "parallel", label: "Run both at once" },
+const kinds = ["trigger", "condition", "step"] as const;
+const runModes: readonly RunMode[] = [
+  "single",
+  "restart",
+  "queued",
+  "parallel",
 ];
 
 function draftOf(workflow: WorkflowInfo | undefined): Draft {
@@ -169,20 +152,22 @@ export function EditorPage(props: {
   const [deleting, setDeleting] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const [allOptions, setAllOptions] = useState<string>();
+  const { language, words } = useWords(automationsWords);
+  const shell = useWords(shellWords).words;
 
-  if (loading || !pieces) return <PageBar title="Edit automation" />;
+  if (loading || !pieces) {
+    return <PageBar title={words.editAutomation} titleLang={language} />;
+  }
   if (props.id && !workflow) {
     return (
-      <>
-        <PageBar title="Edit automation">
-          <Button variant="outline" onClick={props.back}>
-            Done
+      <div lang={language} className="contents">
+        <PageBar title={words.editAutomation} titleLang={language}>
+          <Button variant="outline" lang={language} onClick={props.back}>
+            {shell.done}
           </Button>
         </PageBar>
-        <p className="m-0 text-[15px]">
-          That automation is gone. It may have been deleted elsewhere.
-        </p>
-      </>
+        <p className="m-0 text-[15px]">{words.gone}</p>
+      </div>
     );
   }
   // One an app keeps, or of a shape this editor doesn't save, reads only.
@@ -197,28 +182,34 @@ export function EditorPage(props: {
   const nodeProblems = (node: WorkflowNode) =>
     problems.filter((each) => each.node === node.id);
   const missing = draft.nodes.filter((node) =>
-    needsValue(pieceOf(pieces, node), node, props.names, nodeProblems(node)),
+    needsValue(
+      language,
+      pieceOf(pieces, node),
+      node,
+      props.names,
+      nodeProblems(node),
+    ),
   ).length;
   const hasTrigger = nodesOf("trigger").length > 0;
   const hasStep = nodesOf("step").length > 0;
   const waitsFor =
     !hasTrigger && !hasStep
-      ? "Add a trigger and a step to save"
+      ? words.addTriggerAndStep
       : !hasTrigger
-        ? "Add a trigger to save"
+        ? words.addTrigger
         : !hasStep
-          ? "Add a step to save"
+          ? words.addStep
           : missing > 0
-            ? `Fill in ${missing === 1 ? "1 card" : `${missing} cards`} to save`
+            ? words.fillIn(missing)
             : undefined;
-  const automatic = autoName(draft.nodes, pieces, props.names);
+  const automatic = autoName(language, draft.nodes, pieces, props.names);
   const dirty =
     edited !== undefined && JSON.stringify(edited) !== JSON.stringify(initial);
 
   const save = async () => {
     setSaving(true);
     setProblem(undefined);
-    const name = draft.name.trim() || automatic || "New automation";
+    const name = draft.name.trim() || automatic || words.newAutomation;
     const graph = graphOf(draft.nodes);
     try {
       if (workflow) {
@@ -239,10 +230,8 @@ export function EditorPage(props: {
       props.back();
     } catch (error) {
       setProblem({
-        title: workflow
-          ? `${workflow.name} wasn't saved`
-          : `Couldn't add ${name}`,
-        reason: problemOf(error),
+        title: workflow ? words.notSaved(workflow.name) : words.notAdded(name),
+        reason: problemOf(language, error),
       });
       // The core's problems mark the cards they are about.
       if (error instanceof CoreError && error.code === "invalid_workflow") {
@@ -288,15 +277,18 @@ export function EditorPage(props: {
     setNodes([...draft.nodes, node]);
   };
 
-  const title = workflow ? "Edit automation" : "New automation";
+  const title = workflow ? words.editAutomation : words.newAutomation;
   const option = draft.nodes.find((node) => node.id === allOptions);
   const optionPiece = option && pieceOf(pieces, option);
 
   return (
-    <>
-      <PageBar title={title}>
+    <div lang={language} className="contents">
+      <PageBar title={title} titleLang={language}>
         {waitsFor && !readOnly && (
-          <span className="flex items-center gap-1.5 text-[13px] leading-[18px] font-medium text-muted-foreground max-sm:hidden">
+          <span
+            lang={language}
+            className="flex items-center gap-1.5 text-[13px] leading-[18px] font-medium text-muted-foreground max-sm:hidden"
+          >
             {missing > 0 && hasTrigger && hasStep && (
               <CircleAlert aria-hidden="true" className="size-3.5" />
             )}
@@ -305,16 +297,18 @@ export function EditorPage(props: {
         )}
         <Button
           variant="outline"
+          lang={language}
           onClick={() => (dirty ? setDiscarding(true) : props.back())}
         >
-          Cancel
+          {shell.cancel}
         </Button>
         <Button
+          lang={language}
           disabled={saving || readOnly || waitsFor !== undefined}
           onClick={() => void save()}
           aria-describedby={waitsFor ? "save-waits" : undefined}
         >
-          {saving ? "Saving…" : "Save"}
+          {saving ? words.saving : shell.save}
         </Button>
       </PageBar>
       <div className="flex max-w-160 flex-col gap-6">
@@ -334,45 +328,43 @@ export function EditorPage(props: {
             <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
             <span className="text-[15px] leading-5">
               {workflow?.app
-                ? `${props.names.app(workflow.app) ?? workflow.app} keeps this automation, so it's changed there.`
-                : "This automation was made another way, so it can be read here but not changed."}
+                ? words.keptThere(props.names.app(workflow.app) ?? workflow.app)
+                : words.madeAnotherWay}
             </span>
           </Card>
         )}
         {problem && <Problem title={problem.title}>{problem.reason}</Problem>}
-        <PageSection id="editor-name" title="Name">
+        <PageSection id="editor-name" title={shell.name}>
           <Input
-            aria-label="Name"
+            aria-label={shell.name}
             value={draft.name}
             disabled={readOnly}
-            placeholder={
-              automatic ?? "Named after what it does, until you name it"
-            }
+            placeholder={automatic ?? words.namedAfter}
             maxLength={120}
             onChange={(event) => change({ name: event.target.value })}
             className="m-1 w-auto bg-background"
           />
         </PageSection>
-        {groups.map((group) => {
-          const list = nodesOf(group.kind);
+        {kinds.map((kind) => {
+          const list = nodesOf(kind);
           const primary =
             !readOnly &&
-            ((group.kind === "trigger" && !hasTrigger) ||
-              (group.kind === "step" && hasTrigger && !hasStep));
+            ((kind === "trigger" && !hasTrigger) ||
+              (kind === "step" && hasTrigger && !hasStep));
           return (
             <PageSection
-              key={group.kind}
-              id={`editor-${group.kind}`}
-              title={group.title}
-              hint={list.length === 0 ? group.hint : undefined}
+              key={kind}
+              id={`editor-${kind}`}
+              title={words.sections[kind]}
+              hint={list.length === 0 ? words.hints[kind] : undefined}
             >
               {list.map((node, index) => {
                 const piece = pieceOf(pieces, node);
                 return (
                   <div key={node.id} className="flex flex-col">
-                    {group.kind === "step" && index > 0 && (
+                    {kind === "step" && index > 0 && (
                       <span className="ps-12.5 text-[13px] leading-4 font-medium text-muted-foreground">
-                        then
+                        {words.then}
                       </span>
                     )}
                     <NodeCard
@@ -402,12 +394,12 @@ export function EditorPage(props: {
                   <Button
                     size="sm"
                     variant={primary ? "default" : "outline"}
-                    onClick={() => setAdding(group.kind)}
+                    onClick={() => setAdding(kind)}
                   >
                     <Plus aria-hidden="true" />
-                    {group.add}
+                    {words.add[kind]}
                   </Button>
-                  {group.kind === "step" && (
+                  {kind === "step" && (
                     // Try would run the draft's steps once without saving;
                     // it is disabled.
                     <>
@@ -418,13 +410,13 @@ export function EditorPage(props: {
                         aria-describedby="try-later"
                       >
                         <Play aria-hidden="true" />
-                        Try the steps
+                        {words.trySteps}
                       </Button>
                       <span
                         id="try-later"
                         className="text-[13px] leading-[18px] font-medium text-muted-foreground"
                       >
-                        Not available in this version
+                        {words.notInThisVersion}
                       </span>
                     </>
                   )}
@@ -433,10 +425,7 @@ export function EditorPage(props: {
             </PageSection>
           );
         })}
-        <PageSection
-          id="editor-run-mode"
-          title="If it starts again while it's still running"
-        >
+        <PageSection id="editor-run-mode" title={words.ifStartsAgain}>
           <DropdownMenu>
             <DropdownMenuTrigger asChild disabled={readOnly}>
               <Button
@@ -444,21 +433,21 @@ export function EditorPage(props: {
                 type="button"
                 className="m-1 justify-between"
               >
-                {runModes.find((each) => each.mode === draft.runMode)?.label}
+                {words.runModes[draft.runMode]}
                 <ChevronDown
                   aria-hidden="true"
                   className="size-4 text-muted-foreground"
                 />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
+            <DropdownMenuContent lang={language} align="start">
               <DropdownMenuRadioGroup
                 value={draft.runMode}
                 onValueChange={(mode) => change({ runMode: mode as RunMode })}
               >
-                {runModes.map((each) => (
-                  <DropdownMenuRadioItem key={each.mode} value={each.mode}>
-                    {each.label}
+                {runModes.map((mode) => (
+                  <DropdownMenuRadioItem key={mode} value={mode}>
+                    {words.runModes[mode]}
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>
@@ -473,7 +462,7 @@ export function EditorPage(props: {
               onClick={() => setDeleting(true)}
             >
               <Trash2 aria-hidden="true" />
-              Delete automation
+              {words.deleteAutomation}
             </Button>
           </div>
         )}
@@ -491,12 +480,10 @@ export function EditorPage(props: {
         open={option !== undefined}
         onOpenChange={(open) => !open && setAllOptions(undefined)}
       >
-        <DialogContent showCloseButton={false}>
+        <DialogContent lang={language} showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle>{optionPiece?.title ?? "All options"}</DialogTitle>
-            <DialogDescription>
-              Every value this card can have, those its sentence leaves out too.
-            </DialogDescription>
+            <DialogTitle>{optionPiece?.title ?? words.allOptions}</DialogTitle>
+            <DialogDescription>{words.allOptionsDetail}</DialogDescription>
           </DialogHeader>
           {option && optionPiece && (
             <div className="flex max-h-[60dvh] flex-col gap-4 overflow-y-auto">
@@ -505,7 +492,7 @@ export function EditorPage(props: {
                 .map(([name, field]) => (
                   <div key={name} className="flex flex-col gap-1.5">
                     <span className="text-[13px] leading-[18px] font-medium text-muted-foreground">
-                      {String(field.title ?? capitalize(name))}
+                      {String(field.title ?? sentenceStart(name))}
                     </span>
                     <FieldControl
                       name={name}
@@ -538,22 +525,21 @@ export function EditorPage(props: {
             </div>
           )}
           <DialogFooter>
-            <Button onClick={() => setAllOptions(undefined)}>Done</Button>
+            <Button onClick={() => setAllOptions(undefined)}>
+              {shell.done}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
       <Dialog open={deleting} onOpenChange={setDeleting}>
-        <DialogContent showCloseButton={false}>
+        <DialogContent lang={language} showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle>Delete {workflow?.name}?</DialogTitle>
-            <DialogDescription>
-              It stops running, and its history goes with it. This can't be
-              undone.
-            </DialogDescription>
+            <DialogTitle>{words.deleteNamed(workflow?.name ?? "")}</DialogTitle>
+            <DialogDescription>{words.deleteDetail}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleting(false)}>
-              Cancel
+              {shell.cancel}
             </Button>
             <Button
               variant="destructive"
@@ -565,36 +551,34 @@ export function EditorPage(props: {
                 } catch (error) {
                   setDeleting(false);
                   setProblem({
-                    title: `${workflow!.name} wasn't deleted`,
-                    reason: problemOf(error),
+                    title: words.notDeleted(workflow!.name),
+                    reason: problemOf(language, error),
                   });
                 }
               }}
             >
-              Delete automation
+              {words.deleteAutomation}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
       <Dialog open={discarding} onOpenChange={setDiscarding}>
-        <DialogContent showCloseButton={false}>
+        <DialogContent lang={language} showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle>Discard your changes?</DialogTitle>
-            <DialogDescription>
-              What you changed here isn't saved yet.
-            </DialogDescription>
+            <DialogTitle>{words.discard}</DialogTitle>
+            <DialogDescription>{words.discardDetail}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDiscarding(false)}>
-              Keep editing
+              {words.keepEditing}
             </Button>
             <Button variant="destructive" onClick={props.back}>
-              Discard changes
+              {words.discardChanges}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }
 
@@ -613,6 +597,8 @@ function NodeCard(props: {
   onRemove(): void;
   onAllOptions(): void;
 }) {
+  const { language, words } = useWords(automationsWords);
+  const shell = useWords(shellWords).words;
   const { node, piece } = props;
   const marked = new Set(
     props.problems.flatMap((each) =>
@@ -620,12 +606,12 @@ function NodeCard(props: {
     ),
   );
   const parts: Part[] = piece
-    ? nodeParts(piece, node, props.names).map((part) =>
+    ? nodeParts(language, piece, node, props.names).map((part) =>
         typeof part !== "string" && marked.has(part.field)
           ? { ...part, missing: true }
           : part,
       )
-    : [`${node.piece} is gone`];
+    : [words.pieceGone(node.piece)];
   const label = parts
     .map((part) => (typeof part === "string" ? part : part.text))
     .join("");
@@ -662,7 +648,7 @@ function NodeCard(props: {
             className="flex items-center gap-1.5 text-[13px] leading-[18px] font-medium"
           >
             <CircleAlert aria-hidden="true" className="size-3.5 shrink-0" />
-            {problemText(problem, props.names)}
+            {problemText(language, problem, props.names)}
           </span>
         ))}
       </span>
@@ -672,31 +658,31 @@ function NodeCard(props: {
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={`${label}: more`}
+              aria-label={shell.more(label)}
             >
               <EllipsisVertical aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent lang={language} align="end">
             {piece && (
               <DropdownMenuItem onSelect={props.onAllOptions}>
-                All options
+                {words.allOptions}
               </DropdownMenuItem>
             )}
             <DropdownMenuItem
               disabled={props.first}
               onSelect={() => props.onMove(-1)}
             >
-              Move up
+              {words.moveUp}
             </DropdownMenuItem>
             <DropdownMenuItem
               disabled={props.last}
               onSelect={() => props.onMove(1)}
             >
-              Move down
+              {words.moveDown}
             </DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onSelect={props.onRemove}>
-              Remove
+              {words.remove}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -714,10 +700,12 @@ function Token(props: {
   onChange(config: Record<string, unknown>): void;
 }) {
   const [open, setOpen] = useState(false);
+  const { language } = useWords(automationsWords);
+  const shell = useWords(shellWords).words;
   const { part, piece, node } = props;
   const field = fieldsOf(piece.config)[part.field] ?? {};
   const set = (value: unknown) => {
-    const kind = fieldKind(field);
+    const kind = fieldKind(language, field);
     props.onChange(changeField(piece, node, props.home, part.field, value));
     // A pick from a list is the answer; the rest stay open to adjust.
     if (
@@ -745,6 +733,7 @@ function Token(props: {
         </button>
       </PopoverTrigger>
       <PopoverContent
+        lang={language}
         align="start"
         className="w-90 max-w-[calc(100vw-2rem)] gap-3 p-3.5"
       >
@@ -762,7 +751,7 @@ function Token(props: {
         />
         <div className="flex justify-end">
           <Button size="sm" variant="outline" onClick={() => setOpen(false)}>
-            Done
+            {shell.done}
           </Button>
         </div>
       </PopoverContent>

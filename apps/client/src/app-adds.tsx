@@ -35,7 +35,7 @@ import { list } from "@meetsanctum/app-sdk/words";
 
 import { appsWords } from "./apps-words";
 import { Sentence } from "./automations/parts";
-import type { Part } from "./automations/words";
+import type { Part } from "./automations/sentences";
 import { categoryOrder } from "./category-looks";
 import { Section } from "./components";
 import { settingsWords } from "./settings-words";

@@ -1,15 +1,15 @@
 import {
   permissionWords,
   type AppInfo,
+  type Language,
   type PieceInfo,
   type WorkflowInfo,
 } from "@meetsanctum/app-sdk";
 import { list } from "@meetsanctum/app-sdk/words";
 
 import { looksRunning, pausedFor } from "../app-state";
-import { en as appState } from "../app-state-words.en";
-import { productName } from "../brand";
-import { problemText } from "./problem-words";
+import { problemText } from "./problems";
+import { automationsWords } from "./words";
 
 // An app that keeps an automation from running: the app that keeps it, or
 // one whose pieces it uses, while that app isn't running, the app that keeps
@@ -24,13 +24,13 @@ export type Blocked =
   | {
       app: AppInfo;
       kind: "needs";
-      /** The permissions its pieces need that are off, in Sanctum's words. */
+      /** The permissions its pieces need that are off, in the language. */
       lacks: string[];
     }
   | {
       app: AppInfo;
       kind: "suspended";
-      /** The permissions it lacks, in Sanctum's words. */
+      /** The permissions it lacks, in the language. */
       lacks: string[];
       /** Why, for what no permission would cover. */
       message: string;
@@ -38,6 +38,7 @@ export type Blocked =
 
 /** What keeps it from running, or null while nothing app's does. */
 export function blockedBy(
+  language: Language,
   workflow: WorkflowInfo,
   apps: readonly AppInfo[],
   pieces: readonly PieceInfo[] = [],
@@ -78,7 +79,7 @@ export function blockedBy(
       return {
         app,
         kind: "needs",
-        lacks: off.map((id) => permissionWords("en", id).title),
+        lacks: off.map((id) => permissionWords(language, id).title),
       };
     }
   }
@@ -92,12 +93,12 @@ export function blockedBy(
       ...new Set(
         workflow.suspended.flatMap((each) =>
           each.code === "not_held"
-            ? [permissionWords("en", each.permission).title]
+            ? [permissionWords(language, each.permission).title]
             : [],
         ),
       ),
     ],
-    message: problemText(first, {
+    message: problemText(language, first, {
       app: (id) => apps.find((app) => app.id === id)?.name,
       device: () => undefined,
     }),
@@ -105,86 +106,75 @@ export function blockedBy(
 }
 
 // "“See your remotes' presses” and “Know when there's motion”".
-function quoted(titles: readonly string[]) {
-  return list(
-    "en",
-    titles.map((title) => `“${title}”`),
-  );
+function quoted(language: Language, titles: readonly string[]) {
+  return list(language, titles.map(automationsWords[language].quoted));
 }
 
 /** The list's line: "Can't run while Moods is paused". */
-export function blockedLine(blocked: Blocked) {
+export function blockedLine(language: Language, blocked: Blocked) {
+  const words = automationsWords[language].blocked;
+  const { name } = blocked.app;
   switch (blocked.kind) {
     case "paused":
-      return `Can't run while ${blocked.app.name} is paused`;
+      return words.paused(name);
     case "off":
-      return `Can't run while ${blocked.app.name} is off`;
+      return words.off(name);
     case "stopped":
     case "failed":
     case "down":
-      return `Can't run while ${blocked.app.name} isn't running`;
+      return words.notRunning(name);
     case "needs":
-      return `Can't run without ${quoted(blocked.lacks)}`;
+      return words.without(quoted(language, blocked.lacks));
     case "suspended":
       return blocked.lacks.length > 0
-        ? `Can't run without ${quoted(blocked.lacks)}`
-        : `Can't run until ${blocked.app.name} changes it`;
+        ? words.without(quoted(language, blocked.lacks))
+        : words.untilChanged(name);
   }
 }
 
 /** What its page says: why it can't run and what to do. */
-export function blockedWords(blocked: Blocked) {
+export function blockedWords(language: Language, blocked: Blocked) {
+  const { blockedTitle: title, blockedDetail: detail } =
+    automationsWords[language];
   const { name } = blocked.app;
   switch (blocked.kind) {
     case "paused": {
       const needs = pausedFor(blocked.app);
       return {
-        title: `It can't run while ${name} is paused`,
-        detail: `${name} needs ${
-          needs
-            ? `“${permissionWords("en", needs.id).title}”`
-            : "a permission that's off"
-        }. Turn it back on in ${name} settings.`,
+        title: title.paused(name),
+        detail: needs
+          ? detail.paused(name, permissionWords(language, needs.id).title)
+          : detail.pausedOff(name),
       };
     }
     case "stopped":
-      return {
-        title: `It can't run while ${name} isn't running`,
-        detail: `${name} starts again when ${productName} restarts.`,
-      };
+      return { title: title.notRunning(name), detail: detail.stopped(name) };
     case "off":
-      return {
-        title: `It can't run while ${name} is off`,
-        detail: `Turn it back on in ${name} settings.`,
-      };
+      return { title: title.off(name), detail: detail.off(name) };
     case "failed":
-      return {
-        title: `It can't run while ${name} isn't running`,
-        detail: `${name} ${appState.givenUpInline}. Restart it in ${name} settings.`,
-      };
+      return { title: title.notRunning(name), detail: detail.failed(name) };
     case "down":
+      return { title: title.notRunning(name), detail: detail.down(name) };
+    case "needs":
       return {
-        title: `It can't run while ${name} isn't running`,
-        detail: `${name} starts again by itself, and this can run once it has.`,
+        title: title.without(quoted(language, blocked.lacks)),
+        detail:
+          blocked.lacks.length === 1
+            ? detail.needsOne(name)
+            : detail.needsMore(name),
       };
-    case "needs": {
-      const one = blocked.lacks.length === 1;
-      return {
-        title: `It can't run without ${quoted(blocked.lacks)}`,
-        detail: `${name} needs ${one ? "it" : "them"} for this automation. Turn ${one ? "it" : "them"} on in ${name} settings.`,
-      };
-    }
     case "suspended":
       return blocked.lacks.length > 0
         ? {
-            title: `It can't run without ${quoted(blocked.lacks)}`,
-            detail: `${name} keeps it, and no longer has ${
-              blocked.lacks.length === 1 ? "that permission" : "them"
-            }. Turn ${blocked.lacks.length === 1 ? "it" : "them"} back on in ${name} settings.`,
+            title: title.without(quoted(language, blocked.lacks)),
+            detail:
+              blocked.lacks.length === 1
+                ? detail.lacksOne(name)
+                : detail.lacksMore(name),
           }
         : {
-            title: "It can't run",
-            detail: `${blocked.message}. Change it in ${name}.`,
+            title: title.cantRun,
+            detail: detail.suspended(blocked.message, name),
           };
   }
 }

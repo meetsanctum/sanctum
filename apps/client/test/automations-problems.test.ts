@@ -1,7 +1,7 @@
 import type { WorkflowProblem } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
-import { problemText } from "../src/automations/problem-words";
+import { problemText } from "../src/automations/problems";
 
 const names = {
   app: (id: string) => ({ "sanctum.moods": "Moods" })[id],
@@ -13,7 +13,7 @@ type WithoutLocation<Problem> = Problem extends WorkflowProblem
   ? Omit<Problem, "node" | "field">
   : never;
 const text = (problem: WithoutLocation<WorkflowProblem>) =>
-  problemText({ node: "n", field: null, ...problem }, names);
+  problemText("en", { node: "n", field: null, ...problem }, names);
 
 describe("a workflow problem's line", () => {
   it("words the core's codes, naming what the home still has", () => {

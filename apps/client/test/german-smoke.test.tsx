@@ -16,6 +16,7 @@ import {
   showAppView,
 } from "./home-shell-harness";
 import { germanProblems, screensInGerman, watchErrors } from "./german-smoke";
+import { pieces } from "./automations-fixtures";
 import { moods } from "./home-shell-fixtures";
 import {
   contactSensor,
@@ -130,7 +131,7 @@ it("opens each of Settings' areas with German selected", async () => {
     { row: "Räume und Etagen", heading: "Räume und Etagen", lang: "de" },
     { row: "Geräte", heading: "Geräte", lang: "de" },
     { row: "Wartung", heading: "Wartung", lang: "de" },
-    { row: "Aktivität", heading: "Activity" },
+    { row: "Aktivität", heading: "Aktivität", lang: "de" },
     { row: "Apps", heading: "Apps", lang: "de" },
     { row: "AI Agents", heading: "AI Agents" },
     { row: "AI Models", heading: "AI Models" },
@@ -349,6 +350,41 @@ it("opens Apps and an app's settings in German", async () => {
     ).toBe(
       "Vorschau der Kacheln von Moods in der Zeile eines Raums: Aurora, eingeschaltet und Night",
     );
+    expect(germanProblems(container)).toEqual([]);
+  } finally {
+    watch.stop();
+  }
+  expect(watch.errors).toEqual([]);
+});
+
+it("opens Automations and a new automation in German", async () => {
+  await import("../src/automations/page");
+  const request = mockCoreJson.getMockImplementation()!;
+  mockCoreJson.mockImplementation(async (path, init) => {
+    if (path === "/api/workflows") return [];
+    if (path === "/api/workflows/pieces") return pieces;
+    if (path === "/api/people") return [];
+    return request(path, init);
+  });
+  await shownInGerman();
+  const watch = watchErrors();
+  try {
+    await openFromOverview("Automationen");
+    await vi.waitFor(() => expect(pageTitle()).toBe("Automationen"));
+    const button = [
+      ...container.querySelectorAll<HTMLButtonElement>("button"),
+    ].find((each) => each.textContent === "Neue Automation");
+    expect(button).toBeDefined();
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain("Noch keine Automationen"),
+    );
+    expect(germanProblems(container)).toEqual([]);
+    await act(async () => button!.click());
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain("Auslöser hinzufügen"),
+    );
+    expect(document.body.textContent).toContain("Wenn");
+    expect(document.body.textContent).toContain("Dann");
     expect(germanProblems(container)).toEqual([]);
   } finally {
     watch.stop();

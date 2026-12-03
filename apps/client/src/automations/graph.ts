@@ -1,4 +1,5 @@
 import type {
+  Language,
   PieceInfo,
   WorkflowGraph,
   WorkflowNode,
@@ -13,7 +14,7 @@ import {
   plain,
   requiredOf,
   type Names,
-} from "./words";
+} from "./sentences";
 
 // How Automations saves a workflow: a simple graph, in which every trigger
 // leads to the first condition, each condition to the next, and the last to
@@ -73,6 +74,7 @@ export function isSimple(graph: WorkflowGraph) {
  * naming what the home no longer has.
  */
 export function needsValue(
+  language: Language,
   piece: PieceInfo | undefined,
   node: WorkflowNode,
   names: Names,
@@ -87,7 +89,7 @@ export function needsValue(
   );
   return (
     unset ||
-    nodeParts(piece, node, names).some(
+    nodeParts(language, piece, node, names).some(
       (part) => typeof part !== "string" && part.missing,
     ) ||
     Object.entries(node.config).some(
@@ -95,13 +97,15 @@ export function needsValue(
         value !== undefined &&
         fields[name] !== undefined &&
         (fields[name]!.names !== undefined || fields[name]!.place === true) &&
-        formatValue(fields[name]!, value, names, "sentence") === undefined,
+        formatValue(language, fields[name]!, value, names, "sentence") ===
+          undefined,
     )
   );
 }
 
 /** The name an automation goes by until someone names it. */
 export function autoName(
+  language: Language,
   nodes: readonly WorkflowNode[],
   pieces: readonly PieceInfo[] | undefined,
   names: Names,
@@ -109,7 +113,7 @@ export function autoName(
   const trigger = nodes.find((node) => node.kind === "trigger");
   const piece = trigger && pieceOf(pieces, trigger);
   if (!trigger || !piece) return undefined;
-  const words = plain(nodeParts(piece, trigger, names))
+  const words = plain(nodeParts(language, piece, trigger, names))
     .split(",")[0]!
     .trim();
   return words.length > 120 ? `${words.slice(0, 119)}…` : words;

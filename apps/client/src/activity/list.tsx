@@ -3,7 +3,7 @@ import type {
   AppIcon as AppIconInfo,
   AppInfo,
 } from "@meetsanctum/app-sdk";
-import { Button, Problem, useHomeClock } from "@meetsanctum/ui-sdk";
+import { Button, Problem, useHomeClock, useWords } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import {
   ArchiveRestore,
@@ -28,9 +28,11 @@ import { AppIcon } from "../app-icon";
 import { problemReason } from "../device-parts";
 import { Avatar } from "../components";
 import { Skeleton } from "../components/ui/skeleton";
-import type { ActivityState, Folded } from "./data";
-import { activityWords, type RoomNames, type Where } from "./words";
+import { shellWords } from "../shell-words";
 import { automationsApp } from "../system-apps";
+import type { ActivityState, Folded } from "./data";
+import { activityWords, type RoomNames, type Where } from "./entries";
+import { logWords } from "./log-words";
 
 // The rows of an activity list: who or what did it by its mark, a person by
 // their avatar, an app by its icon; what happened and who, a problem with an
@@ -121,7 +123,14 @@ export const ActivityRow = memo(function ActivityRow(props: {
 }) {
   const { entry, context } = props;
   const clock = useHomeClock();
-  const words = activityWords(clock, entry, context.where, context.rooms);
+  const { language } = useWords(logWords);
+  const words = activityWords(
+    language,
+    clock,
+    entry,
+    context.where,
+    context.rooms,
+  );
   return (
     <div className="flex min-h-9 min-w-0 items-center gap-3">
       <Mark entry={entry} apps={context.apps} />
@@ -158,6 +167,7 @@ export function FoldedRow(props: { row: Folded; context: ListContext }) {
   const { row, context } = props;
   const [open, setOpen] = useState(false);
   const id = useId();
+  const { words } = useWords(logWords);
   if (row.under.length === 0) {
     return <ActivityRow entry={row.entry} context={context} />;
   }
@@ -172,7 +182,7 @@ export function FoldedRow(props: { row: Folded; context: ListContext }) {
         aria-controls={id}
         onClick={() => setOpen((was) => !was)}
       >
-        {open ? "Hide what it did" : `Show what it did (${row.under.length})`}
+        {open ? words.hideWhatItDid : words.showWhatItDid(row.under.length)}
       </Button>
       {open && (
         <ul id={id} className="m-0 ms-11 flex list-none flex-col gap-3 p-0">
@@ -189,10 +199,11 @@ export function FoldedRow(props: { row: Folded; context: ListContext }) {
 
 /** Three rows' shape at once while the log loads, never a blank page. */
 export function ActivitySkeleton() {
+  const { words } = useWords(logWords);
   return (
     <div
       aria-busy="true"
-      aria-label="Loading activity"
+      aria-label={words.loading}
       className="flex flex-col gap-3"
     >
       {[62, 48, 56].map((width) => (
@@ -216,13 +227,14 @@ export function ActivityProblem(props: {
   reason?: string;
   onRetry: () => void;
 }) {
+  const { language, words } = useWords(shellWords);
   return (
     <div className="flex flex-col items-start gap-2">
       <Problem title={props.what}>
-        {props.reason ?? problemReason("en", undefined)}
+        {props.reason ?? problemReason(language, undefined)}
       </Problem>
       <Button variant="outline" size="sm" onClick={props.onRetry}>
-        Try again
+        {words.tryAgain}
       </Button>
     </div>
   );
@@ -237,10 +249,11 @@ export function ActivityEnd(props: {
   end: string;
   onOlder: () => void;
 }) {
+  const { words } = useWords(logWords);
   if (props.older === "failed") {
     return (
       <ActivityProblem
-        what="Older activity didn't load"
+        what={words.olderDidntLoad}
         reason={props.problem}
         onRetry={props.onOlder}
       />
@@ -254,7 +267,7 @@ export function ActivityEnd(props: {
         disabled={props.older === "loading"}
         onClick={props.onOlder}
       >
-        {props.older === "loading" ? "Loading older activity" : "Show older"}
+        {props.older === "loading" ? words.loadingOlder : words.showOlder}
       </Button>
     );
   }

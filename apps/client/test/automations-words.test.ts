@@ -31,7 +31,7 @@ import {
   plain,
   presetOf,
   sentenceParts,
-} from "../src/automations/words";
+} from "../src/automations/sentences";
 import {
   deviceCondition,
   deviceTrigger,
@@ -56,29 +56,29 @@ const clock = homeClock();
 
 describe("Automations' words", () => {
   it("say days as a sentence and as a card do", () => {
-    expect(formatDays(undefined, "sentence")).toBe("every day");
-    expect(formatDays(["mon", "tue", "wed", "thu", "fri"], "sentence")).toBe(
-      "on weekdays",
-    );
-    expect(formatDays(["sun", "sat"], "card")).toBe("Weekends");
-    expect(formatDays(["fri"], "card")).toBe("Fridays");
-    expect(formatDays(["thu", "mon"], "sentence")).toBe("on Mon, Thu");
+    expect(formatDays("en", undefined, "sentence")).toBe("every day");
+    expect(
+      formatDays("en", ["mon", "tue", "wed", "thu", "fri"], "sentence"),
+    ).toBe("on weekdays");
+    expect(formatDays("en", ["sun", "sat"], "card")).toBe("Weekends");
+    expect(formatDays("en", ["fri"], "card")).toBe("Fridays");
+    expect(formatDays("en", ["thu", "mon"], "sentence")).toBe("on Mon, Thu");
   });
 
   it("say minutes before or after", () => {
-    expect(formatOffset(0, "sentence")).toBe("on the dot");
-    expect(formatOffset(-15, "sentence")).toBe("15 minutes before");
-    expect(formatOffset(-15, "card")).toBe("15 min before");
-    expect(formatOffset(1, "sentence")).toBe("1 minute after");
+    expect(formatOffset("en", 0, "sentence")).toBe("on the dot");
+    expect(formatOffset("en", -15, "sentence")).toBe("15 minutes before");
+    expect(formatOffset("en", -15, "card")).toBe("15 min before");
+    expect(formatOffset("en", 1, "sentence")).toBe("1 minute after");
   });
 
   it("read a node by its preset's sentence, with its values as tokens", () => {
     const node = { config: { event: "sunset", offsetMinutes: -15 } };
     expect(presetOf(sun, node.config)?.title).toBe("At sunset");
-    expect(plain(nodeParts(sun, node, names))).toBe(
+    expect(plain(nodeParts("en", sun, node, names))).toBe(
       "At sunset, 15 minutes before",
     );
-    expect(cardOf(sun, node, names)).toEqual({
+    expect(cardOf("en", sun, node, names)).toEqual({
       name: "Sunset",
       specifics: "15 min before",
     });
@@ -86,6 +86,7 @@ describe("Automations' words", () => {
 
   it("mark a value that names what is gone as missing", () => {
     const parts = nodeParts(
+      "en",
       lights,
       { config: { place: { kind: "room", id: "attic" }, to: "off" } },
       names,
@@ -98,6 +99,7 @@ describe("Automations' words", () => {
     expect(
       plain(
         nodeParts(
+          "en",
           lights,
           { config: { place: { kind: "home" }, to: "on" } },
           names,
@@ -107,6 +109,7 @@ describe("Automations' words", () => {
     expect(
       plain(
         nodeParts(
+          "en",
           lights,
           { config: { place: { kind: "floor", id: "ground" }, to: "off" } },
           names,
@@ -117,18 +120,25 @@ describe("Automations' words", () => {
 
   it("say what is on a floor where they say what is in a room", () => {
     const ground = { place: { kind: "floor", id: "ground" } };
-    expect(plain(nodeParts(motion, { config: ground }, names))).toBe(
+    expect(plain(nodeParts("en", motion, { config: ground }, names))).toBe(
       "Motion on Ground floor",
     );
     expect(
       plain(
-        sentenceParts("In {place}, any light is on", lights, ground, names),
+        sentenceParts(
+          "en",
+          "In {place}, any light is on",
+          lights,
+          ground,
+          names,
+        ),
       ),
     ).toBe("On Ground floor, any light is on");
     // A room keeps "in", and so does a word that only ends in it.
     expect(
       plain(
         nodeParts(
+          "en",
           motion,
           { config: { place: { kind: "room", id: "office" } } },
           names,
@@ -136,7 +146,7 @@ describe("Automations' words", () => {
       ),
     ).toBe("Motion in Office");
     expect(
-      plain(sentenceParts("Turn {place} again", lights, ground, names)),
+      plain(sentenceParts("en", "Turn {place} again", lights, ground, names)),
     ).toBe("Turn Ground floor again");
   });
 
@@ -151,15 +161,16 @@ describe("Automations' words", () => {
       },
       card: { name: "Motion in {place}", specifics: null },
     };
-    expect(plain(nodeParts(piece, { config: {} }, names))).toBe(
+    expect(plain(nodeParts("en", piece, { config: {} }, names))).toBe(
       "Motion on Ground floor",
     );
-    expect(cardOf(piece, { config: {} }, names).name).toBe(
+    expect(cardOf("en", piece, { config: {} }, names).name).toBe(
       "Motion on Ground floor",
     );
     expect(
       plain(
         nodeParts(
+          "en",
           piece,
           { config: { place: { kind: "room", id: "office" } } },
           names,
@@ -172,6 +183,7 @@ describe("Automations' words", () => {
     expect(
       plain(
         nodeParts(
+          "en",
           lights,
           {
             config: {
@@ -190,10 +202,15 @@ describe("Automations' words", () => {
 
   it("read an optional value left out as any, and a press by its label", () => {
     expect(
-      plain(nodeParts(press, { config: { device: "button" } }, names)),
+      plain(nodeParts("en", press, { config: { device: "button" } }, names)),
     ).toBe("Any press on Office button");
     expect(
-      cardOf(press, { config: { device: "button", action: "single" } }, names),
+      cardOf(
+        "en",
+        press,
+        { config: { device: "button", action: "single" } },
+        names,
+      ),
     ).toEqual({
       name: "Office button",
       specifics: "Single press",
@@ -201,26 +218,27 @@ describe("Automations' words", () => {
   });
 
   it("read an app's entity by its name", () => {
-    expect(plain(nodeParts(runMood, { config: { id: "focus" } }, names))).toBe(
-      "Run Focus",
-    );
+    expect(
+      plain(nodeParts("en", runMood, { config: { id: "focus" } }, names)),
+    ).toBe("Run Focus");
   });
 
   it("group triggers by their type: the core's groups, a device's category, an app", () => {
-    expect(groupOf(time, { config: {} }, names)).toBe("Time");
+    expect(groupOf("en", time, { config: {} }, names)).toBe("Time");
     expect(
       groupOf(
+        "en",
         { ...press, group: null },
         { config: { device: "button" } },
         names,
       ),
     ).toBe("Buttons");
     expect(
-      groupOf({ ...runMood, kind: "trigger" }, { config: {} }, names),
+      groupOf("en", { ...runMood, kind: "trigger" }, { config: {} }, names),
     ).toBe("Moods");
     expect(
       ["By hand", "Moods", "Lights", "Time", "Sunrise and sunset"].sort(
-        compareGroups,
+        compareGroups("en"),
       ),
     ).toEqual(["Time", "Sunrise and sunset", "Lights", "Moods", "By hand"]);
   });
@@ -231,16 +249,17 @@ describe("Automations' words for motion and light", () => {
 
   it("say how long as minutes, and on a card as min", () => {
     const node = { config: { place: office, forMinutes: 10 } };
-    expect(plain(nodeParts(noMotion, node, names))).toBe(
+    expect(plain(nodeParts("en", noMotion, node, names))).toBe(
       "No motion in Office for 10 minutes",
     );
-    expect(cardOf(noMotion, node, names)).toEqual({
+    expect(cardOf("en", noMotion, node, names)).toEqual({
       name: "Office",
       specifics: "No motion for 10 min",
     });
     expect(
       plain(
         nodeParts(
+          "en",
           noMotion,
           { config: { place: office, forMinutes: 1 } },
           names,
@@ -248,7 +267,7 @@ describe("Automations' words for motion and light", () => {
       ),
     ).toBe("No motion in Office for 1 minute");
     expect(
-      nodeParts(noMotion, { config: { place: office } }, names),
+      nodeParts("en", noMotion, { config: { place: office } }, names),
     ).toContainEqual({
       field: "forMinutes",
       text: "Choose how long",
@@ -260,6 +279,7 @@ describe("Automations' words for motion and light", () => {
     expect(
       plain(
         nodeParts(
+          "en",
           lightLevel,
           { config: { place: { kind: "home" }, is: "darker", lux: 30 } },
           names,
@@ -269,18 +289,19 @@ describe("Automations' words for motion and light", () => {
     expect(
       plain(
         nodeParts(
+          "en",
           lightLevel,
           { config: { place: office, is: "brighter", lux: 1500 } },
           names,
         ),
       ),
     ).toBe("Office is brighter than 1,500 lx");
-    expect(formatLux(0.5)).toBe("0.5 lx");
+    expect(formatLux("en", 0.5)).toBe("0.5 lx");
   });
 
   it("word the operators that compare a field, below and above too", () => {
     const operator = fieldsOf(deviceCondition.config).operator!;
-    expect(fieldKind(operator)).toEqual({
+    expect(fieldKind("en", operator)).toEqual({
       kind: "choice",
       labels: {
         equals: "is",
@@ -291,14 +312,19 @@ describe("Automations' words for motion and light", () => {
         above: "is above",
       },
     });
-    expect(formatValue(operator, "below", names, "sentence")).toBe("is below");
-    expect(formatValue(operator, "above", names, "card")).toBe("Is above");
+    expect(formatValue("en", operator, "below", names, "sentence")).toBe(
+      "is below",
+    );
+    expect(formatValue("en", operator, "above", names, "card")).toBe(
+      "Is above",
+    );
   });
 
   it("read the motion presets, and fit a device by the field compared", () => {
     expect(
       plain(
         nodeParts(
+          "en",
           deviceTrigger,
           {
             config: {
@@ -372,19 +398,19 @@ describe("Automations' words for motion and light", () => {
         fromKnown: true,
       }),
     ).toEqual(["contact"]);
-    expect(groupOf(deviceTrigger, { config: { kind: "contact" } }, names)).toBe(
-      "Security",
-    );
+    expect(
+      groupOf("en", deviceTrigger, { config: { kind: "contact" } }, names),
+    ).toBe("Security");
   });
 
   it("list motion among the core's named groups, a motion sensor's device trigger too", () => {
-    expect(groupOf(motion, { config: {} }, names)).toBe("Motion");
-    expect(groupOf(deviceTrigger, { config: { kind: "motion" } }, names)).toBe(
-      "Motion",
-    );
-    expect(groupOf(deviceTrigger, { config: { kind: "sensor" } }, names)).toBe(
-      "Environment",
-    );
+    expect(groupOf("en", motion, { config: {} }, names)).toBe("Motion");
+    expect(
+      groupOf("en", deviceTrigger, { config: { kind: "motion" } }, names),
+    ).toBe("Motion");
+    expect(
+      groupOf("en", deviceTrigger, { config: { kind: "sensor" } }, names),
+    ).toBe("Environment");
     expect(
       [
         "By hand",
@@ -393,7 +419,7 @@ describe("Automations' words for motion and light", () => {
         "Motion",
         "Time",
         "Sunrise and sunset",
-      ].sort(compareGroups),
+      ].sort(compareGroups("en")),
     ).toEqual([
       "Time",
       "Sunrise and sunset",
@@ -458,11 +484,11 @@ describe("Automations' graphs", () => {
       piece: "sun",
       config: { event: "sunset" },
     };
-    expect(needsValue(sun, trigger, names)).toBe(false);
+    expect(needsValue("en", sun, trigger, names)).toBe(false);
     expect(
-      needsValue(time, { ...trigger, piece: "time", config: {} }, names),
+      needsValue("en", time, { ...trigger, piece: "time", config: {} }, names),
     ).toBe(true);
-    expect(autoName([trigger], [sun], names)).toBe("At sunset");
+    expect(autoName("en", [trigger], [sun], names)).toBe("At sunset");
   });
 });
 
@@ -548,19 +574,23 @@ describe("Automations' statuses", () => {
       steps: [],
       startedOn: null,
     };
-    expect(runWords({ ...run, startedBy: "maya" }, () => "Maya")).toEqual({
-      kind: "ran",
-      text: "Run by",
-      by: "Maya",
-    });
+    expect(runWords("en", { ...run, startedBy: "maya" }, () => "Maya")).toEqual(
+      {
+        kind: "ran",
+        text: "Run by",
+        by: "Maya",
+      },
+    );
     expect(
       runWords(
+        "en",
         { ...run, startedBy: null, startedOn: "Kitchen tablet" },
         () => undefined,
       ).text,
     ).toBe("Run on Kitchen tablet");
     expect(
       runWords(
+        "en",
         { ...run, status: "skipped", reason: "conditions", startedBy: null },
         () => undefined,
       ).text,
