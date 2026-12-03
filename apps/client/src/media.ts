@@ -3,6 +3,7 @@ import type {
   DeviceInfo,
   DeviceType,
   Language,
+  MediaPlayback,
 } from "@meetsanctum/app-sdk";
 import type { Tile } from "@meetsanctum/ui-sdk";
 
@@ -56,15 +57,45 @@ export function isPlaying({ state }: Media): boolean {
 }
 
 /**
+ * Whether the player takes a step of playback now: where it can, and where
+ * the app playing takes it, if the player says which it does (`takes`).
+ */
+export function takesNow(capability: Media, playback: MediaPlayback): boolean {
+  const { state, observed, sync, features } = capability;
+  // While play or pause awaits confirmation, the command list still
+  // describes the reported activity. Let the opposite press through.
+  const reversesPending =
+    sync === "pending" &&
+    state?.activity !== observed?.activity &&
+    ((playback === "play" && state?.activity === "paused") ||
+      (playback === "pause" && state?.activity === "playing"));
+  return (
+    features.playback.includes(playback) &&
+    (reversesPending || (state?.takes?.includes(playback) ?? true))
+  );
+}
+
+/**
+ * Whether a step the player can do is one the app playing doesn't take
+ * now, so its button is dimmed for that reason.
+ */
+export function refusedNow(capability: Media, playback: MediaPlayback) {
+  return (
+    capability.features.playback.includes(playback) &&
+    !takesNow(capability, playback)
+  );
+}
+
+/**
  * Whether a player's round button can play or pause it now: it pauses what
- * plays and plays what is paused, where the player takes that, and does
- * nothing while it is off or has nothing to play.
+ * plays and plays what is paused, where the player and the app playing take
+ * that, and does nothing while it is off or has nothing to play.
  */
 export function canPlayPause(capability: Media): boolean {
-  const { state, features } = capability;
+  const { state } = capability;
   if (!state || state.on === false) return false;
-  if (state.activity === "playing") return features.playback.includes("pause");
-  if (state.activity === "paused") return features.playback.includes("play");
+  if (state.activity === "playing") return takesNow(capability, "pause");
+  if (state.activity === "paused") return takesNow(capability, "play");
   return false;
 }
 

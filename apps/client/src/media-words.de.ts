@@ -38,6 +38,7 @@ export const de: Words<typeof en> = {
   next: "Weiter",
   play: (name) => `${name} abspielen`,
   pause: (name) => `${name} pausieren`,
+  notTakenNow: (app) => `${app} unterstützt das gerade nicht.`,
   didntSkipBack: (name) => `${name} ist nicht zurückgesprungen.`,
   didntSkipForward: (name) => `${name} ist nicht weitergesprungen.`,
   didntPlay: (name) => `${name} hat die Wiedergabe nicht gestartet.`,

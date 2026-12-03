@@ -1,8 +1,21 @@
+import type { MediaState } from "@meetsanctum/app-sdk";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import { createDevices, type Deliver } from "../src/devices/devices.js";
-import { command, lampsCore, radio, settled } from "./devices-support.js";
-import { deferredDelivery, get, type TestCore } from "./support.js";
+import {
+  command,
+  lampsCore,
+  openLive,
+  radio,
+  settled,
+} from "./devices-support.js";
+import {
+  claimed,
+  deferredDelivery,
+  get,
+  testCore,
+  type TestCore,
+} from "./support.js";
 
 // Media players: what one plays and how loud is a `media` capability. A
 // command that asks for state, as a volume, waits for the player's report;
@@ -81,6 +94,50 @@ describe("a media player", () => {
         },
       ],
     });
+  });
+
+  it("includes and clears playback restrictions in live device updates", async () => {
+    const core = await testCore();
+    const { token } = await claimed(core);
+    const driver = "sanctum.example";
+    const key = "player";
+    const { id } = core.devices.register(driver, {
+      key,
+      name: "Media player",
+      type: "media-player",
+      capabilities: [
+        {
+          id: "media",
+          kind: "media",
+          features: { playback: ["play", "pause"] },
+        },
+      ],
+    });
+    const state: MediaState = { activity: "playing" };
+    const report = (media: MediaState) =>
+      core.devices.report(driver, { key, states: { media } });
+    report(state);
+    const live = await openLive(core, token);
+    onTestFinished(() => live.socket.close());
+
+    const restricted: MediaState = { ...state, takes: ["pause"] };
+    report(restricted);
+    report(state);
+    await settled();
+
+    expect(
+      live.messages.filter(
+        (message) => message.type === "device" && message.id === id,
+      ),
+    ).toEqual(
+      [restricted, state].map((state) => ({
+        type: "device",
+        id,
+        device: expect.objectContaining({
+          capabilities: [expect.objectContaining({ id: "media", state })],
+        }),
+      })),
+    );
   });
 
   it("waits for its report to confirm a volume", async () => {

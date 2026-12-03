@@ -82,6 +82,14 @@ export const mediaState = z.strictObject({
     .nullable()
     .optional(),
   media: mediaInfo.nullable().optional(),
+  // What the app playing takes now, of what the player can do
+  // (`features.playback`), where the player says: an app may take play and
+  // pause but not next or previous. Left out, it takes all of them.
+  takes: z
+    .array(z.enum(mediaPlaybacks))
+    .max(mediaPlaybacks.length)
+    .refine((list) => new Set(list).size === list.length, "each once")
+    .optional(),
   // Where its volume is a level.
   volume: percent.optional(),
   // Where it can be muted.

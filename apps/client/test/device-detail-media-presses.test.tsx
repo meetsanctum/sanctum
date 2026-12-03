@@ -242,15 +242,22 @@ describe("Playing", () => {
   );
 
   it("shows a refused Play when the last report still predates Pause", async () => {
-    view.devices = [tv()];
+    const state: MediaState = { ...playing, takes: ["pause"] };
+    view.devices = [tv(state)];
     await open("tv/player");
     commandAnswers()
-      .mockResolvedValueOnce(pendingPause)
+      .mockResolvedValueOnce({
+        ...pendingPause,
+        observed: state,
+        state: { ...state, activity: "paused" },
+      })
       .mockRejectedValueOnce(new Error("conflict"));
     const toggle = control("Pause TV");
     await act(async () => toggle.click());
 
     expect(control("Play TV")).toBe(toggle);
+    expect(toggle.disabled).toBe(false);
+    expect(toggle.hasAttribute("aria-describedby")).toBe(false);
     await act(async () => toggle.click());
 
     expect(posted().at(-1)).toMatchObject({ command: { activity: "playing" } });

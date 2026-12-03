@@ -1,10 +1,19 @@
+import type { MediaState } from "@meetsanctum/app-sdk";
 import { createHash } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
 import type { Picture } from "../src/boxes.js";
 import type { FakeBox } from "./fake-boxes.js";
-import { added, gym, home, livingRoom, stateOf, timings } from "./homes.js";
+import {
+  added,
+  gym,
+  home,
+  homeWith,
+  livingRoom,
+  stateOf,
+  timings,
+} from "./homes.js";
 
 // What an added Apple TV plays, its picture and playback, through its
 // player connection, against fake boxes.
@@ -163,6 +172,44 @@ describe("what plays", () => {
 });
 
 describe("pictures", () => {
+  it("reports the controls for the item whose artwork it uploads", async () => {
+    const box = livingRoom();
+    box.picture = jpeg(1);
+    const nextApp = { id: "com.example.video", name: "Video" };
+    const { core } = await homeWith([box], (ctx) => {
+      const put = ctx.blobs.put;
+      ctx.blobs.put = async (picture) => {
+        const stored = await put(picture);
+        box.play({ app: nextApp, artwork: false });
+        box.setTakes({ play: "no" });
+        return stored;
+      };
+    });
+    await added(core, box);
+    await core.until(() => box.players.length === 1, "player open");
+    box.setTakes({ pause: "no" });
+    box.play(film);
+    await core.until(
+      () => stateOf(core, box)?.app?.id === nextApp.id,
+      "next app",
+    );
+
+    const withPicture = core.reports.find(
+      ({ states }) => (states.media as MediaState | undefined)?.media?.artwork,
+    )?.states.media;
+    expect(withPicture).toMatchObject({
+      app: film.app,
+      takes: ["play", "stop", "next", "previous", "seek"],
+    });
+    expect(stateOf(core, box)?.takes).toEqual([
+      "pause",
+      "stop",
+      "next",
+      "previous",
+      "seek",
+    ]);
+  });
+
   it("waits a little for a new item's picture, and fetches it once", async () => {
     const box = livingRoom();
     box.picture = jpeg(2);
@@ -341,6 +388,28 @@ describe("playback", () => {
     // Where it hasn't said, it's sent.
     await core.command(box.key, "media", "media", { playback: "next" });
     expect(box.sent).toEqual(["next"]);
+  });
+
+  it("says what the playing app takes now, and again when it changes", async () => {
+    const box = livingRoom();
+    const { core } = await playing(box);
+    box.play({ app: { id: "com.netflix.Netflix", name: "Netflix" } });
+    await core.until(() => stateOf(core, box)?.activity === "playing", "plays");
+    // Taking every command, it says nothing.
+    expect(stateOf(core, box)).not.toHaveProperty("takes");
+
+    box.setTakes({ stop: "no", next: "no", previous: "no", seek: "unknown" });
+    await core.until(
+      () => stateOf(core, box)?.takes !== undefined,
+      "what Netflix takes",
+    );
+    expect(stateOf(core, box)?.takes).toEqual(["play", "pause", "seek"]);
+
+    box.setTakes({});
+    await core.until(
+      () => stateOf(core, box)?.takes === undefined,
+      "takes every command again",
+    );
   });
 });
 

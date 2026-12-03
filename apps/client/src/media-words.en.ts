@@ -46,6 +46,8 @@ export const en = {
   next: "Next",
   play: (name: string) => `Play ${name}`,
   pause: (name: string) => `Pause ${name}`,
+  /** With a button dimmed because the app playing doesn't take it now. */
+  notTakenNow: (app: string) => `${app} doesn't take this now.`,
   // What a screen reader hears of a press on Playing that didn't work.
   didntSkipBack: (name: string) => `${name} didn't skip back.`,
   didntSkipForward: (name: string) => `${name} didn't skip forward.`,

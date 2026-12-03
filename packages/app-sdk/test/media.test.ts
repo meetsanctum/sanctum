@@ -91,6 +91,15 @@ describe("a media player's state", () => {
       }).success,
     ).toBe(false);
   });
+
+  it("says what the app playing takes now, each step once", () => {
+    const takes = (list: unknown) =>
+      media.state.safeParse({ activity: "playing", takes: list }).success;
+    expect(takes(["play", "pause", "seek"])).toBe(true);
+    expect(takes([])).toBe(true);
+    expect(takes(["play", "play"])).toBe(false);
+    expect(takes(["shuffle"])).toBe(false);
+  });
 });
 
 describe("a media player's commands", () => {

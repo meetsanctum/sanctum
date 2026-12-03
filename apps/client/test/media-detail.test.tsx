@@ -343,6 +343,79 @@ describe("Playing", () => {
     expect(button("Turn on Living Room TV")).toBeNull();
   });
 
+  it("dims in place what the app playing doesn't take, and says why", async () => {
+    await render(
+      MediaPlaying,
+      mediaPlayer("tv", "Living Room TV", "office", {
+        on: true,
+        activity: "playing",
+        app: { id: "com.netflix.Netflix", name: "Netflix" },
+        media: { ...show, duration: undefined, position: undefined },
+        takes: ["play", "pause", "seek"],
+      }),
+    );
+    const why = (each: HTMLButtonElement) =>
+      container.querySelector(
+        `#${CSS.escape(each.getAttribute("aria-describedby") ?? "")}`,
+      )?.textContent;
+    for (const label of ["Previous", "Next"]) {
+      expect(button(label)!.disabled).toBe(true);
+      expect(why(button(label)!)).toBe("Netflix doesn't take this now.");
+    }
+    const pause = button("Pause Living Room TV")!;
+    expect(pause.disabled).toBe(false);
+    expect(pause.hasAttribute("aria-describedby")).toBe(false);
+  });
+
+  it("dims play or pause and the seek where the app playing doesn't take them", async () => {
+    await render(
+      MediaPlaying,
+      mediaPlayer("tv", "Living Room TV", "office", {
+        on: true,
+        activity: "playing",
+        media: show,
+        takes: ["next", "previous"],
+      }),
+    );
+    expect(button("Pause Living Room TV")!.disabled).toBe(true);
+    expect(button("Next")!.disabled).toBe(false);
+    expect(seekBar()).toBeNull();
+
+    await render(
+      MediaPlaying,
+      mediaPlayer("tv", "Living Room TV", "office", {
+        on: true,
+        activity: "playing",
+        media: show,
+        takes: ["next", "previous", "seek"],
+      }),
+    );
+    const slider = seekBar()!;
+    expect(slider).not.toBeNull();
+    await act(async () => changeRange(slider, "1033"));
+    expect(sent).toEqual([{ position: 1033 }]);
+  });
+
+  it("disables Play and its Space shortcut when the paused app refuses Play", async () => {
+    await render(
+      MediaPlaying,
+      mediaPlayer("tv", "Living Room TV", "office", {
+        on: true,
+        activity: "paused",
+        media: show,
+        takes: ["pause"],
+      }),
+    );
+
+    expect(button("Play Living Room TV")!.disabled).toBe(true);
+    await act(async () => {
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { key: " ", bubbles: true }),
+      );
+    });
+    expect(sent).toEqual([]);
+  });
+
   it("shows a speaker's play alone, since it takes no previous or next", async () => {
     await render(
       MediaPlaying,

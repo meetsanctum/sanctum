@@ -1,4 +1,4 @@
-import type { DeviceInfo, Language } from "@meetsanctum/app-sdk";
+import type { DeviceInfo, Language, MediaPlayback } from "@meetsanctum/app-sdk";
 import { LevelSlider, useWords } from "@meetsanctum/ui-sdk";
 import {
   createLucideIcon,
@@ -17,6 +17,7 @@ import {
 import {
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   type CSSProperties,
@@ -25,7 +26,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { canPlayPause, isPlaying, type Media } from "./media";
+import { canPlayPause, isPlaying, refusedNow, type Media } from "./media";
 import {
   FailedPressAnnouncement,
   FailingButton,
@@ -163,11 +164,12 @@ function Heading(props: { title: string | null; about: string | null }) {
 
 // Play or pause in the middle, between previous and next where the player
 // skips: spread across a narrow page, and grouped under the bar's middle,
-// larger, on a wide one.
+// larger, on a wide one. What the app playing doesn't take now is dimmed in
+// its place, and a screen reader hears why with it.
 // Each button shows a press of its own that didn't work (`failed`).
 function Transport(props: {
   name: string;
-  playback: Readonly<Media["features"]["playback"]>;
+  capability: Media;
   isPlaying: boolean;
   canControl: boolean;
   canToggle: boolean;
@@ -176,13 +178,24 @@ function Transport(props: {
   onSkip: (step: "previous" | "next") => void;
 }) {
   const { words } = useWords(mediaWords);
+  const { capability } = props;
+  const { playback } = capability.features;
+  const why = useId();
+  // Dimmed because the app playing doesn't take it, not because nothing
+  // plays.
+  const refused = (step: MediaPlayback) =>
+    props.canControl && refusedNow(capability, step);
+  const describedBy = (step: MediaPlayback) =>
+    refused(step) ? why : undefined;
+  const toggleStep = props.isPlaying ? "pause" : "play";
   const skip = (step: "previous" | "next") =>
-    props.playback.includes(step) && (
+    playback.includes(step) && (
       <FailingButton
         variant="ghost"
         size="playback-skip"
         aria-label={step === "previous" ? words.previous : words.next}
-        disabled={!props.canControl}
+        aria-describedby={describedBy(step)}
+        disabled={!props.canControl || refused(step)}
         failures={props.failed[step]}
         onClick={() => props.onSkip(step)}
       >
@@ -194,7 +207,7 @@ function Transport(props: {
       </FailingButton>
     );
   const hasSkipButtons =
-    props.playback.includes("previous") || props.playback.includes("next");
+    playback.includes("previous") || playback.includes("next");
   return (
     <div
       className={`flex items-center px-4 @min-[480px]:justify-center @min-[480px]:gap-14 @min-[480px]:px-0 ${hasSkipButtons ? "justify-between" : "justify-center"}`}
@@ -206,6 +219,7 @@ function Transport(props: {
         aria-label={
           props.isPlaying ? words.pause(props.name) : words.play(props.name)
         }
+        aria-describedby={describedBy(toggleStep)}
         disabled={!props.canToggle}
         failures={props.failed.toggle}
         onClick={props.onToggle}
@@ -217,6 +231,9 @@ function Transport(props: {
         )}
       </FailingButton>
       {skip("next")}
+      <span id={why} hidden>
+        {words.notTakenNow(capability.state?.app?.name ?? props.name)}
+      </span>
     </div>
   );
 }
@@ -360,7 +377,7 @@ export function MediaPlaying(
           <div className="mt-10 @min-[480px]:mt-13 @min-[880px]:landscape:row-start-3 @min-[880px]:landscape:self-start">
             <Transport
               name={props.name}
-              playback={capability.features.playback}
+              capability={capability}
               isPlaying={playing}
               canControl={canControl}
               canToggle={canToggle}
