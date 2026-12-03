@@ -487,8 +487,9 @@ export function useDevices(live: LiveFeed) {
   const { inTurn, waitingFor } = useLightsQueue(places);
 
   // A place's lights, on or off, through the core, as a workflow's lights
-  // step does. The live connection brings each light's new state. The core names the lights it could not switch; when
-  // the whole call fails, each of `lights` it would have switched failed.
+  // step does. The live connection brings each light's new state. The core
+  // names the lights it could not switch; when the whole call fails, each
+  // of `lights` it would have switched failed.
   const switchLights = useCallback(
     async (
       place: LightsPlace,
