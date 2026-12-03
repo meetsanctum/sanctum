@@ -349,7 +349,7 @@ describe("the Assistant with a model", () => {
           model: { answers: [answer(lights), answer("Done.")] },
         })
       ).replies,
-    ).toEqual([{ text: "Done.", problem: true }]);
+    ).toEqual([{ text: "Some of that didn't work.", problem: true }]);
     // Nothing changed: no chime in place of words.
     expect(
       (
@@ -360,7 +360,7 @@ describe("the Assistant with a model", () => {
           model: { answers: [answer(lights), answer("Done.")] },
         })
       ).replies,
-    ).toEqual([{ text: "Done.", problem: true }]);
+    ).toEqual([{ text: "Some of that didn't work.", problem: true }]);
     // Lights already as asked are what was asked.
     expect(
       (

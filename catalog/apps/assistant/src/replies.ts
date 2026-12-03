@@ -84,6 +84,8 @@ export type Replies = {
   modelDown: string;
   /** The model ran past the turn's limits. */
   tooLong: string;
+  /** The model said it was done, but something it tried didn't work. */
+  partlyFailed: string;
   notInARoom: string;
   whichRoom: string;
   whichNamed(kind: "room" | "floor" | "light", name: string): string;
@@ -348,6 +350,7 @@ const en: Replies = {
   done: "Done.",
   modelDown: "The AI model isn't answering. Simple commands still work.",
   tooLong: "That took too long, so I stopped.",
+  partlyFailed: "Some of that didn't work.",
   notInARoom: "I'm not in a room yet. Choose my room in Settings, Devices.",
   whichRoom: "Which room's lights? Say the room too.",
   whichNamed: (kind, name) => `Which ${kind}? More than one is named ${name}.`,
@@ -578,6 +581,7 @@ const de: Replies = {
   modelDown:
     "Das KI-Modell antwortet nicht. Einfache Befehle funktionieren weiterhin.",
   tooLong: "Das hat zu lange gedauert, darum habe ich aufgehört.",
+  partlyFailed: "Einiges davon hat nicht geklappt.",
   notInARoom:
     "Ich bin noch in keinem Raum. Wähle meinen Raum unter Settings, Devices.",
   whichRoom: "Welcher Raum? Sag den Raum mit dazu.",

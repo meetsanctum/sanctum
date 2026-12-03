@@ -89,8 +89,8 @@ async function askedMessage(
 
 /**
  * The last exchanges where it was asked, as the conversation so far. The
- * home's overview is left out: the home is in the instructions already, and
- * its states then are stale now.
+ * home's overview is left out: the home is in a message of its own already,
+ * and its states then are stale now.
  */
 function earlierMessages(earlier: readonly EarlierExchange[]): ModelMessage[] {
   return earlier.flatMap((exchange, index) => {
@@ -319,8 +319,10 @@ export async function askModel(
       if (answered.calls.length === 0) {
         const text = spoken(answered.text);
         if (!text) return modelDown;
-        if (isDone(text) && changed && !failed) {
-          return { text: words.done, confirmation: true };
+        if (isDone(text)) {
+          // "Done." after something didn't work would hide what.
+          if (failed) return { text: words.partlyFailed, problem: true };
+          if (changed) return { text: words.done, confirmation: true };
         }
         return { text, ...(failed ? { problem: true } : {}) };
       }
