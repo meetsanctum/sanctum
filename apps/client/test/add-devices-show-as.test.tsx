@@ -114,6 +114,26 @@ describe("Show as on a card in Add devices", () => {
     ).toHaveLength(0);
   });
 
+  it("saves the shown choice picked again while another choice's save waits", async () => {
+    await addHomePod("en");
+    // The save for TV waits, so the card still shows Speaker.
+    vi.mocked(coreJson).mockImplementationOnce(() => new Promise(() => {}));
+    const pick = async (title: string) => {
+      await enter(named("Office Mini 2: show as, Speaker"));
+      await act(async () =>
+        choices()
+          .find((item) => item.textContent === title)!
+          .click(),
+      );
+    };
+    await pick("TV");
+    await pick("Speaker");
+    expect(coreJson).toHaveBeenLastCalledWith("/api/devices/update", {
+      method: "POST",
+      json: { id: homePod.id, shownAs: "speaker" },
+    });
+  });
+
   it("shows the saved choice on the card and in the reopened menu", async () => {
     await addHomePod("en");
     const tv: DeviceInfo = { ...homePod, type: "tv", shownAs: "tv" };

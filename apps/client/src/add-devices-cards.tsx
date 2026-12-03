@@ -355,6 +355,10 @@ function UnusableCardContent(props: { device: DeviceInfo; work: CardWork }) {
 // would not fit a card, such as "Media player", "TV" and "Speaker".
 function ShowAsChoice(props: { device: DeviceInfo; work: CardWork }) {
   const { language, words } = useWords(addDevicesWords);
+  // The choice last picked while its save waits. The card shows the saved
+  // one until then, so picking that again is a change of mind to save, and
+  // picking what is already asked for, or shown with nothing waiting, isn't.
+  const asked = useRef<string | null>(null);
   const showAs = showAsOf(language, props.device);
   if (!showAs) return null;
   const current =
@@ -384,10 +388,13 @@ function ShowAsChoice(props: { device: DeviceInfo; work: CardWork }) {
           <DropdownMenuRadioGroup
             value={current.id}
             onValueChange={(value) => {
-              if (value === current.id) return;
-              void props.work.onSave(props.device, {
-                shownAs: showAs.choice(value),
-              });
+              if (value === (asked.current ?? current.id)) return;
+              asked.current = value;
+              void props.work
+                .onSave(props.device, { shownAs: showAs.choice(value) })
+                .finally(() => {
+                  if (asked.current === value) asked.current = null;
+                });
             }}
           >
             {showAs.options.map((option) => (
