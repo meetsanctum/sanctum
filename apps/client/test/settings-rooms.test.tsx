@@ -13,7 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CoreError, coreJson } from "../src/core-fetch";
 import { SettingsPage } from "../src/settings";
-import { counted, removalWarning, roomDetail } from "../src/settings-rooms";
+import { counted } from "../src/places-settings-words.en";
+import { removalWarning, roomDetail } from "../src/settings-rooms";
 import { unknownHome } from "./home-fixtures";
 import { problemLines } from "./problem-lines";
 
@@ -79,11 +80,11 @@ describe("a room's line", () => {
       device("plug", "Plug", "kitchen"),
       device("desk", "Desk", "office"),
     ];
-    expect(roomDetail(kitchen, [ground], devices)).toBe(
+    expect(roomDetail("en", kitchen, [ground], devices)).toBe(
       "Ground floor · 2 devices",
     );
-    expect(roomDetail(office, [ground], devices)).toBe("1 device");
-    expect(roomDetail(office, [ground], [])).toBe("No devices");
+    expect(roomDetail("en", office, [ground], devices)).toBe("1 device");
+    expect(roomDetail("en", office, [ground], [])).toBe("No devices");
   });
 });
 
@@ -98,7 +99,7 @@ describe("what removing a room says", () => {
 
   it("names its devices, what apps keep for it and the workflows that use it", () => {
     expect(
-      removalWarning({
+      removalWarning("en", {
         devices: [{ id: "lamp", name: "Kitchen light" }],
         entities: [{ app: "a", type: "mood", title: "Mood", count: 1 }],
         workflows: [{ id: "w", name: "Night" }],
@@ -109,7 +110,7 @@ describe("what removing a room says", () => {
       "The workflow “Night” uses it and will need changing.",
     ]);
     expect(
-      removalWarning({
+      removalWarning("en", {
         devices: [
           { id: "lamp", name: "Kitchen light" },
           { id: "plug", name: "Kettle" },
@@ -128,7 +129,7 @@ describe("what removing a room says", () => {
       "4 moods and 1 awning go with it.",
       "The workflows “Morning” and “Night” use it and will need changing.",
     ]);
-    expect(removalWarning(nothing)).toEqual([]);
+    expect(removalWarning("en", nothing)).toEqual([]);
   });
 });
 

@@ -1,5 +1,10 @@
-import type { AppInfo, TemperatureUnit } from "@meetsanctum/app-sdk";
-import { Button, useHomeClock, useTemperatureUnit } from "@meetsanctum/ui-sdk";
+import type { AppInfo, Language, TemperatureUnit } from "@meetsanctum/app-sdk";
+import {
+  Button,
+  useHomeClock,
+  useTemperatureUnit,
+  useWords,
+} from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import {
   Check,
@@ -15,6 +20,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { productName } from "./brand";
 import { Section, SettingsPageBar } from "./components";
 import { Skeleton } from "./components/ui/skeleton";
+import { statusWords } from "./status-words";
 import {
   connectionText,
   fineDetail,
@@ -86,17 +92,20 @@ export function SummaryLine(props: {
   first?: boolean;
 }) {
   const { status, unit } = props;
+  const { language, words } = useWords(statusWords);
   let content: ReactNode;
   if (props.failed || !status) {
     content = (
       <span className="truncate">
-        {props.failed ? "Can't check right now" : "Checking…"}
+        {props.failed ? words.cantCheck : words.checking}
       </span>
     );
   } else if (!status.host) {
-    content = <span className="truncate">Can't check right now</span>;
+    content = <span className="truncate">{words.cantCheck}</span>;
   } else if (status.problems.length > 0) {
-    const titles = status.problems.map((each) => problemTitle(each, unit));
+    const titles = status.problems.map((each) =>
+      problemTitle(language, each, unit),
+    );
     const more = status.problems.length - 1;
     content = (
       <>
@@ -108,12 +117,12 @@ export function SummaryLine(props: {
           <span className="text-destructive">
             {props.first ? titles[0] : titles.join(" · ")}
           </span>
-          {props.first && more > 0 && ` · and ${more} more`}
+          {props.first && more > 0 && ` · ${words.andMore(more)}`}
         </span>
       </>
     );
   } else {
-    const detail = fineDetail(status.host, unit);
+    const detail = fineDetail(language, status.host, unit);
     content = (
       <>
         <Check
@@ -122,14 +131,17 @@ export function SummaryLine(props: {
           strokeWidth={2.5}
         />
         <span className="truncate">
-          <span className="text-green">Everything's running</span>
+          <span className="text-green">{words.everythingRunning}</span>
           {detail && ` · ${detail}`}
         </span>
       </>
     );
   }
   return (
-    <span className="flex min-w-0 items-center gap-1 text-[13px] font-medium text-muted-foreground">
+    <span
+      lang={language}
+      className="flex min-w-0 items-center gap-1 text-[13px] font-medium text-muted-foreground"
+    >
       {content}
     </span>
   );
@@ -137,14 +149,18 @@ export function SummaryLine(props: {
 
 // What a screen reader hears of the summary, as SummaryLine shows it.
 export function summarySpoken(
+  language: Language,
   status: SystemStatus | undefined,
   unit: TemperatureUnit,
   failed = false,
 ) {
-  if (!failed && !status) return "checking";
-  if (failed || !status?.host) return "can't check right now";
-  if (status.problems.length === 0) return "everything's running";
-  return status.problems.map((each) => problemTitle(each, unit)).join(", ");
+  const { spoken } = statusWords[language];
+  if (!failed && !status) return spoken.checking;
+  if (failed || !status?.host) return spoken.cantCheck;
+  if (status.problems.length === 0) return spoken.running;
+  return status.problems
+    .map((each) => problemTitle(language, each, unit))
+    .join(", ");
 }
 
 /** Sanctum in Needs attention, while anything about it needs someone: its first problem, opening System. */
@@ -153,13 +169,17 @@ export function SanctumAttentionRow(props: {
   onOpen: () => void;
 }) {
   const unit = useTemperatureUnit() ?? "celsius";
+  const { language, words } = useWords(statusWords);
   return (
     <Button
       variant="row"
       size="row"
       type="button"
+      lang={language}
       onClick={props.onOpen}
-      aria-label={`${productName}: ${summarySpoken(props.status, unit)}. Opens System`}
+      aria-label={words.attentionRow(
+        summarySpoken(language, props.status, unit),
+      )}
       className="-mx-2.5 w-[calc(100%+20px)]"
     >
       {plainRound(Gauge)}
@@ -216,11 +236,12 @@ function Verdict(props: {
   space?: Space;
 }) {
   const clock = useHomeClock();
+  const { language, words } = useWords(statusWords);
   const { host, problems = [], notSetUp = [] } = props.status ?? {};
   // A service the home never set up is no problem: it is said plainly,
   // under whatever the verdict is.
   const waiting = notSetUp.map((each) => {
-    const { title, detail } = notSetUpWords(each);
+    const { title, detail } = notSetUpWords(language, each);
     return (
       <VerdictRow
         key={`not set up ${each.service}`}
@@ -239,12 +260,8 @@ function Verdict(props: {
         icon={
           <Clock aria-hidden="true" className="size-5 text-muted-foreground" />
         }
-        title="Can't check right now"
-        detail={
-          props.status
-            ? `${productName}'s updater isn't answering. It's usually back within a minute, and this fills in by itself`
-            : "Couldn't read the status. It checks again by itself"
-        }
+        title={words.cantCheck}
+        detail={props.status ? words.updaterAway : words.couldntRead}
       />
     );
   } else if (problems.length === 0) {
@@ -257,8 +274,8 @@ function Verdict(props: {
             strokeWidth={2.5}
           />
         }
-        title="Everything's running"
-        detail={fineText(host)}
+        title={words.everythingRunning}
+        detail={fineText(language, host)}
         tone="fine"
       />
     );
@@ -270,8 +287,8 @@ function Verdict(props: {
         icon={
           <CircleAlert aria-hidden="true" className="size-5 text-destructive" />
         }
-        title={problemTitle(problem, props.unit)}
-        detail={problemFix(clock, problem, appName)}
+        title={problemTitle(language, problem, props.unit)}
+        detail={problemFix(language, clock, problem, appName)}
         tone="problem"
         action={
           problem.kind === "storage" &&
@@ -298,31 +315,42 @@ function PowerFact(props: {
 }) {
   const { power } = props;
   const clock = useHomeClock();
+  const { language, words } = useWords(statusWords);
   const problem = props.problems.find((each) => each.kind === "power");
   return (
-    <Fact label="Power supply" problem={power.low || !!problem}>
+    <Fact label={words.powerSupply} problem={power.low || !!problem}>
       {power.low
-        ? "Too weak right now"
+        ? words.tooWeakNow
         : problem?.kind === "power"
-          ? `Too weak · last at ${lastAtText(clock, problem.lastLowAt)}`
-          : "Enough power"}
+          ? words.tooWeakLately(lastAtText(language, clock, problem.lastLowAt))
+          : words.enoughPower}
     </Fact>
   );
 }
 
+// The host's name on the network, as it answers to it there.
+const localName = (hostname: string) => `${hostname}.local`;
+
 function NetworkSection(props: { host: HostInfo }) {
   const { network, hostname, clock } = props.host;
+  const { language, words } = useWords(statusWords);
   return (
-    <Section id="status-network" title="Network">
+    <Section id="status-network" title={words.network}>
       <Facts>
-        {network && <Fact label="Connection">{connectionText(network)}</Fact>}
-        {hostname && (
-          <Fact label="Name on the network">{`${hostname}.local`}</Fact>
+        {network && (
+          <Fact label={words.connection}>
+            {connectionText(language, network)}
+          </Fact>
         )}
-        {network?.address && <Fact label="IP address">{network.address}</Fact>}
+        {hostname && (
+          <Fact label={words.nameOnNetwork}>{localName(hostname)}</Fact>
+        )}
+        {network?.address && (
+          <Fact label={words.ipAddress}>{network.address}</Fact>
+        )}
         {clock !== null && (
-          <Fact label="Clock" problem={!clock}>
-            {clock ? "Synchronised" : "Not synchronised"}
+          <Fact label={words.clock} problem={!clock}>
+            {clock ? words.synchronised : words.notSynchronised}
           </Fact>
         )}
       </Facts>
@@ -349,8 +377,9 @@ function SanctumLoading() {
 }
 
 function StorageLoading() {
+  const { words } = useWords(statusWords);
   return (
-    <Section id="status-storage" title="Storage">
+    <Section id="status-storage" title={words.storage}>
       <div aria-busy="true" className="flex flex-col gap-3">
         <Skeleton className="h-4 rounded-xs" />
         <Skeleton className={cn(shape, "w-1/3")} />
@@ -395,6 +424,7 @@ export function SystemPage(props: {
   const update = useSystemUpdate(online);
   const space = useSpace(update.running, update.ended);
   const unit = useTemperatureUnit() ?? "celsius";
+  const { language, words } = useWords(statusWords);
   const host = failed ? null : status?.host;
   const isLoading = !status && !failed;
 
@@ -406,10 +436,12 @@ export function SystemPage(props: {
   useEffect(() => onUpdating(update.running), [onUpdating, update.running]);
   useEffect(() => () => onUpdating(false), [onUpdating]);
 
+  const model = host && modelText(language, host);
+  const os = host && osText(language, host);
   return (
-    <>
+    <div lang={language} className="contents">
       <SettingsPageBar
-        title="System"
+        title={words.title}
         backTo={props.backTo}
         onBack={props.onDone}
       />
@@ -427,19 +459,17 @@ export function SystemPage(props: {
             />
             {host && (
               <Facts>
-                {modelText(host) && (
-                  <Fact label="Model">{modelText(host)}</Fact>
-                )}
-                <Fact label="Processor">{processorText(host.processor)}</Fact>
+                {model && <Fact label={words.model}>{model}</Fact>}
+                <Fact label={words.processor}>
+                  {processorText(language, host.processor)}
+                </Fact>
                 {host.power && (
                   <PowerFact power={host.power} problems={status!.problems} />
                 )}
-                {osText(host) && (
-                  <Fact label="Operating system">{osText(host)}</Fact>
-                )}
+                {os && <Fact label={words.operatingSystem}>{os}</Fact>}
                 {host.uptimeSeconds != null && (
-                  <Fact label="Running for">
-                    {runningFor(host.uptimeSeconds)}
+                  <Fact label={words.runningFor}>
+                    {runningFor(language, host.uptimeSeconds)}
                   </Fact>
                 )}
               </Facts>
@@ -486,6 +516,6 @@ export function SystemPage(props: {
           </>
         )
       )}
-    </>
+    </div>
   );
 }

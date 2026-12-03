@@ -48,9 +48,11 @@ describe("a floor's line and order", () => {
   };
 
   it("names the rooms on it, or says it has none", () => {
-    expect(floorDetail(ground, places)).toBe("Hall and Kitchen");
-    expect(floorDetail(first, places)).toBe("Bedroom");
-    expect(floorDetail({ ...first, id: "attic" }, places)).toBe("No rooms yet");
+    expect(floorDetail("en", ground, places)).toBe("Hall and Kitchen");
+    expect(floorDetail("en", first, places)).toBe("Bedroom");
+    expect(floorDetail("en", { ...first, id: "attic" }, places)).toBe(
+      "No rooms yet",
+    );
   });
 
   it("numbers the floors from 0 in a new order", () => {
@@ -72,7 +74,7 @@ describe("a floor's line and order", () => {
 
   it("says first that its rooms stay and which workflows use it", () => {
     expect(
-      floorRemovalWarning({
+      floorRemovalWarning("en", {
         rooms: [
           { id: "hall", name: "Hall" },
           { id: "kitchen", name: "Kitchen" },
@@ -84,12 +86,12 @@ describe("a floor's line and order", () => {
       "The workflow “Downstairs off” uses it and will need changing.",
     ]);
     expect(
-      floorRemovalWarning({
+      floorRemovalWarning("en", {
         rooms: [{ id: "hall", name: "Hall" }],
         workflows: [],
       }),
     ).toEqual(["Hall stays, on no floor."]);
-    expect(floorRemovalWarning({ rooms: [], workflows: [] })).toEqual([]);
+    expect(floorRemovalWarning("en", { rooms: [], workflows: [] })).toEqual([]);
   });
 });
 

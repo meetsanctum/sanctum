@@ -1,10 +1,12 @@
-import type { AppInfo } from "@meetsanctum/app-sdk";
+import type { AppInfo, Language } from "@meetsanctum/app-sdk";
+import { useWords } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 
 import { AppIcon } from "./app-icon";
 import { productName } from "./brand";
 import { Section } from "./components";
 import { OldVersionsRow, type Space } from "./settings-status-space";
+import { statusWords } from "./status-words";
 import {
   formatBytes,
   formatMemory,
@@ -113,10 +115,16 @@ function PartRow(props: {
   );
 }
 
+type StatusWords = (typeof statusWords)[Language];
+
 const bySize = (a: { bytes: number }, b: { bytes: number }) =>
   b.bytes - a.bytes;
 
-function storageParts(parts: StoragePart[], apps: readonly AppInfo[]): Part[] {
+function storageParts(
+  words: StatusWords,
+  parts: StoragePart[],
+  apps: readonly AppInfo[],
+): Part[] {
   const named: Part[] = [];
   const own: Part[] = [];
   let system: Part | undefined;
@@ -125,7 +133,7 @@ function storageParts(parts: StoragePart[], apps: readonly AppInfo[]): Part[] {
       case "devBuilds":
         named.push({
           key: "devBuilds",
-          name: "Dev builds",
+          name: words.devBuilds,
           bytes: part.bytes,
           colour: "bg-pink",
         });
@@ -143,7 +151,7 @@ function storageParts(parts: StoragePart[], apps: readonly AppInfo[]): Part[] {
       case "home":
         named.push({
           key: "home",
-          name: "Home's data",
+          name: words.homesData,
           bytes: part.bytes,
           colour: "bg-green",
         });
@@ -163,7 +171,7 @@ function storageParts(parts: StoragePart[], apps: readonly AppInfo[]): Part[] {
       case "system":
         system = {
           key: "system",
-          name: "System",
+          name: words.system,
           bytes: part.bytes,
           colour: systemColour,
         };
@@ -176,7 +184,12 @@ function storageParts(parts: StoragePart[], apps: readonly AppInfo[]): Part[] {
   ];
 }
 
-function memoryParts(parts: MemoryPart[], apps: readonly AppInfo[]): Part[] {
+function memoryParts(
+  language: Language,
+  parts: MemoryPart[],
+  apps: readonly AppInfo[],
+): Part[] {
+  const words = statusWords[language];
   const named: Part[] = [];
   const own: Part[] = [];
   let system: Part | undefined;
@@ -200,7 +213,7 @@ function memoryParts(parts: MemoryPart[], apps: readonly AppInfo[]): Part[] {
       case "devBuilds":
         named.push({
           key: "devBuilds",
-          name: "Dev builds",
+          name: words.devBuilds,
           bytes: part.bytes,
           colour: "bg-pink",
         });
@@ -208,7 +221,7 @@ function memoryParts(parts: MemoryPart[], apps: readonly AppInfo[]): Part[] {
       case "service": {
         named.push({
           key: `service:${part.service}`,
-          name: serviceName(part.service),
+          name: serviceName(language, part.service),
           bytes: part.bytes,
           colour: serviceColours[part.service] ?? "bg-yellow",
         });
@@ -229,7 +242,7 @@ function memoryParts(parts: MemoryPart[], apps: readonly AppInfo[]): Part[] {
       case "system":
         system = {
           key: "system",
-          name: "System",
+          name: words.system,
           bytes: part.bytes,
           colour: systemColour,
         };
@@ -251,26 +264,28 @@ export function StorageSection(props: {
   apps: readonly AppInfo[];
   space: Space;
 }) {
+  const { language, words } = useWords(statusWords);
   const { storage } = props.host;
   if (!storage) return null;
-  const parts = storageParts(storage.parts, props.apps);
+  const parts = storageParts(words, storage.parts, props.apps);
   const used = storage.used ?? storage.total - storage.free;
-  const hint = `${formatBytes(used)} of ${formatBytes(storage.total)} used`;
+  const size = (bytes: number) => formatBytes(language, bytes);
+  const hint = words.used(size(used), size(storage.total));
   return (
     <Section
       id="status-storage"
-      title="Storage"
+      title={words.storage}
       hint={hint}
       problem={props.problems.some((each) => each.kind === "storage")}
     >
       <Bar
         parts={parts}
         total={storage.total}
-        label={`Storage, ${hint}: ${spokenParts(parts, formatBytes)}`}
+        label={words.storageBar(hint, spokenParts(parts, size))}
       />
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {parts.map((part) => (
-          <PartRow key={part.key} part={part} size={formatBytes(part.bytes)} />
+          <PartRow key={part.key} part={part} size={size(part.bytes)} />
         ))}
       </ul>
       <OldVersionsRow space={props.space} />
@@ -283,38 +298,49 @@ export function MemorySection(props: {
   problems: HostProblem[];
   apps: readonly AppInfo[];
 }) {
+  const { language, words } = useWords(statusWords);
   const { memory } = props.host;
   if (!memory) return null;
-  const parts = memoryParts(memory.parts, props.apps);
+  const parts = memoryParts(language, memory.parts, props.apps);
   const short = props.problems.some((each) => each.kind === "memory");
-  const hint = `${formatMemory(memory.total - memory.available)} of ${formatMemory(memory.total)} used`;
+  const size = (bytes: number) => formatMemory(language, bytes);
+  const hint = words.used(
+    size(memory.total - memory.available),
+    size(memory.total),
+  );
+  const spoken = spokenParts(parts, size);
   return (
-    <Section id="status-memory" title="Memory" hint={hint} problem={short}>
+    <Section
+      id="status-memory"
+      title={words.memory}
+      hint={hint}
+      problem={short}
+    >
       <Bar
         parts={parts}
         total={memory.total}
-        label={`Memory, ${hint}: ${spokenParts(parts, formatMemory)}${
+        label={
           memory.swapUsed > 0
-            ? `. Swap ${formatMemory(memory.swapUsed)} in use`
-            : ""
-        }`}
+            ? words.memoryBarWithSwap(hint, spoken, size(memory.swapUsed))
+            : words.memoryBar(hint, spoken)
+        }
       />
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {memory.swapUsed > 0 && (
           <PartRow
             part={{
               key: "swap",
-              name: "Swap in use",
+              name: words.swapInUse,
               bytes: memory.swapUsed,
               colour: "",
             }}
-            size={formatMemory(memory.swapUsed)}
+            size={size(memory.swapUsed)}
             outside
             problem={short}
           />
         )}
         {parts.map((part) => (
-          <PartRow key={part.key} part={part} size={formatMemory(part.bytes)} />
+          <PartRow key={part.key} part={part} size={size(part.bytes)} />
         ))}
       </ul>
     </Section>

@@ -14,7 +14,7 @@ import type { Words } from "./words";
 const serviceOf = (detail: ActivityInfo["detail"]) =>
   detail?.service === undefined || detail.service === null
     ? "A service"
-    : serviceName(String(detail.service));
+    : serviceName("en", String(detail.service));
 
 function updateEnd(entry: ActivityInfo): Words {
   const version = String(entry.detail?.version ?? "");
@@ -153,7 +153,7 @@ export function systemEntry(
           entry.outcome !== "ok"
             ? "Couldn't free up space"
             : typeof freed === "number"
-              ? `Freed ${formatBytes(freed)}`
+              ? `Freed ${formatBytes("en", freed)}`
               : "Freed up space",
         detail: byWords(clock, entry),
         problem: entry.outcome !== "ok",

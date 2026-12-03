@@ -39,7 +39,7 @@ import {
   waitForPairingPoll,
 } from "./auth/pairing";
 import { useAuthAttempt } from "./auth/use-auth-attempt";
-import { platformNames } from "./platforms";
+import { platformName } from "./platforms";
 
 // The approval screen, on every client: type the code a shared device shows,
 // and the core checks that device through an exchange only the device
@@ -140,7 +140,8 @@ function pairingErrorText(error: unknown, code?: string) {
 // can't tell what it runs on.
 function suggestedName(request: PairingRequestInfo) {
   const name = request.suggestedName.trim();
-  return name === platformNames[request.platform] || name === "Shared device"
+  return name === platformName("en", request.platform) ||
+    name === "Shared device"
     ? ""
     : name;
 }
@@ -407,10 +408,12 @@ export function ApproveDevice(props: {
               </span>
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="truncate text-sm font-medium">
-                  {named || platformNames[step.request.platform]}
+                  {named || platformName("en", step.request.platform)}
                 </span>
                 <span className="text-[13px] text-muted-foreground tabular-nums">
-                  {named ? `${platformNames[step.request.platform]} · ` : ""}
+                  {named
+                    ? `${platformName("en", step.request.platform)} · `
+                    : ""}
                   Code {formatPairingCode(step.code)}
                 </span>
               </span>

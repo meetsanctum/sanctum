@@ -6,9 +6,11 @@ import {
   type DeviceInfo,
   type DeviceType,
   type FoundDevice,
+  type Language,
 } from "@meetsanctum/app-sdk";
 
 import { categoryOrder } from "./category-looks";
+import { devicesWordsIn } from "./devices-settings-words";
 
 // Settings → Devices lists the home's devices by category, each in the one
 // category of its type, so a motion sensor that measures is under Presence
@@ -22,29 +24,6 @@ export const unknownGroup = "unknown";
 
 /** A group of Settings → Devices: a category's id, or the unknown one. */
 export type DeviceGroup = DeviceCategory | typeof unknownGroup;
-
-export const unknownDevicesTitle = "Unknown Devices";
-
-// What a group's devices are called in a sentence: "No motion sensors any
-// more".
-const nouns: Record<DeviceGroup, string> = {
-  lights: "lights",
-  switches: "switches",
-  environment: "sensors",
-  presence: "motion sensors",
-  security: "contact sensors",
-  media: "media players",
-  buttons: "buttons",
-  [unknownGroup]: "unknown devices",
-};
-
-/** What a group's devices are called in a sentence, or "devices". */
-export function groupNoun(id: string | undefined) {
-  return id && Object.hasOwn(nouns, id) ? nouns[id as DeviceGroup] : "devices";
-}
-
-export const upperFirst = (text: string) =>
-  text.charAt(0).toUpperCase() + text.slice(1);
 
 /** The group a device of a type is listed in. */
 function groupOfType(type: string | null): DeviceGroup {
@@ -62,10 +41,13 @@ export function foundGroupOf(found: Pick<FoundDevice, "type">): DeviceGroup {
 }
 
 /** A group's title, the category's own, or none for an id it isn't. */
-export function deviceGroupTitle(id: string | undefined): string | undefined {
-  if (id === unknownGroup) return unknownDevicesTitle;
+export function deviceGroupTitle(
+  language: Language,
+  id: string | undefined,
+): string | undefined {
+  if (id === unknownGroup) return devicesWordsIn(language).unknownDevices;
   const category = deviceCategories.find((each) => each.id === id);
-  return category && deviceCategoryTitle("en", category.id);
+  return category && deviceCategoryTitle(language, category.id);
 }
 
 /**
@@ -74,6 +56,7 @@ export function deviceGroupTitle(id: string | undefined): string | undefined {
  * the order given.
  */
 export function deviceGroups(
+  language: Language,
   devices: readonly DeviceInfo[],
   found: readonly FoundDevice[] = [],
 ) {
@@ -94,7 +77,9 @@ export function deviceGroups(
   const order = [...categoryOrder, unknownGroup] as const;
   return order.flatMap((id) => {
     const listed = byGroup.get(id);
-    return listed ? [{ id, title: deviceGroupTitle(id)!, ...listed }] : [];
+    return listed
+      ? [{ id, title: deviceGroupTitle(language, id)!, ...listed }]
+      : [];
   });
 }
 
@@ -104,6 +89,7 @@ export function deviceGroups(
  * then how many it has, where it has any.
  */
 export function groupCounts(
+  language: Language,
   devices: readonly DeviceInfo[],
   needsAttention: (device: DeviceInfo) => boolean,
   found = 0,
@@ -118,16 +104,11 @@ export function groupCounts(
     )
       updates += 1;
   }
+  const words = devicesWordsIn(language);
   return {
-    attention: attention
-      ? `${attention} ${attention === 1 ? "needs" : "need"} attention`
-      : null,
-    updates: updates
-      ? `${updates} ${updates === 1 ? "update" : "updates"}`
-      : null,
-    found: found ? `${found} found` : null,
-    count: devices.length
-      ? `${devices.length} ${devices.length === 1 ? "device" : "devices"}`
-      : null,
+    attention: attention ? words.needAttention(attention) : null,
+    updates: updates ? words.updates(updates) : null,
+    found: found ? words.found(found) : null,
+    count: devices.length ? words.deviceCount(devices.length) : null,
   };
 }

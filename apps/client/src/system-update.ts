@@ -1,4 +1,3 @@
-import { productName } from "./brand";
 import { CoreError, coreJson } from "./core-fetch";
 
 // The core's System routes (apps/core/src/system/routes.ts), for every
@@ -6,12 +5,6 @@ import { CoreError, coreJson } from "./core-fetch";
 // to, and the last restore from a backup.
 
 export type Channel = "stable" | "edge" | "dev";
-
-export const channelNames: Record<Channel, string> = {
-  stable: "Stable channel",
-  edge: "Edge channel",
-  dev: "Dev channel",
-};
 
 // Where an update is: downloading the new version, stopping the core to back
 // up its data, starting the new core, checking it, finishing (the manager
@@ -60,16 +53,18 @@ export const systemUpdate = {
     coreJson<void>("/api/system/restore/dismiss", { method: "POST" }),
 };
 
-// What went wrong, in words for the person who asked.
-export function problemText(error: unknown) {
+/** What went wrong, which updates-words.*.ts word for the person who asked. */
+export type UpdateProblem = "busy" | "invalidVersion" | "noAnswer";
+
+export function problemOf(error: unknown): UpdateProblem {
   const code = error instanceof CoreError ? error.code : undefined;
   switch (code) {
     case "busy":
-      return "Another update is already running.";
+      return "busy";
     case "invalid_version":
-      return `${productName} can't update to this version.`;
+      return "invalidVersion";
     default:
-      return `${productName} didn't answer. Check that it's on, then try again.`;
+      return "noAnswer";
   }
 }
 

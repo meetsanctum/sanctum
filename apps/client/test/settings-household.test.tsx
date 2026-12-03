@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { LanguageProvider } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -413,4 +414,28 @@ describe("Settings → Household", () => {
       ]);
     },
   );
+});
+
+describe("Settings → Household in German", () => {
+  it("words the form in German and marks its language", async () => {
+    await act(async () =>
+      root.render(
+        <LanguageProvider language="de">
+          <HouseholdSection />
+        </LanguageProvider>,
+      ),
+    );
+    expect(container.querySelector("h1")?.textContent).toBe("Haushalt");
+    expect(container.querySelector("form")?.lang).toBe("de");
+    expect(input("Breitengrad").value).toBe("");
+    expect(input("Zeitzone").placeholder).toMatch(/^Zum Beispiel /);
+
+    await act(async () => button("Aus diesem Netzwerk vorschlagen").click());
+    expect(input("Breitengrad").value).toBe("47.3769");
+    expect(container.textContent).toContain(
+      "In der Nähe von Zurich, Switzerland. Prüfe es und sichere dann.",
+    );
+    await act(async () => button("Sichern").click());
+    expect(container.textContent).toContain("Gesichert.");
+  });
 });

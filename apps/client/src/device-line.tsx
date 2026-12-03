@@ -65,9 +65,9 @@ export function deviceStatus(
   if (firmware) return firmware;
   const need = maintenanceOf(device, now);
   if (need === "quiet")
-    return { text: quietText(clock, device, now), tone: "problem" };
+    return { text: quietText("en", clock, device, now), tone: "problem" };
   if (need === "battery") {
-    return { text: lowBatteryText(lowCharge(device)), tone: "problem" };
+    return { text: lowBatteryText("en", lowCharge(device)), tone: "problem" };
   }
   return null;
 }

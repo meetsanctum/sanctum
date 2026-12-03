@@ -4,7 +4,13 @@ import type {
   PersonInfo,
   SetClientDrawing,
 } from "@meetsanctum/auth-protocol";
-import { Button, Input, Problem, useHomeClock } from "@meetsanctum/ui-sdk";
+import {
+  Button,
+  Input,
+  Problem,
+  useHomeClock,
+  useWords,
+} from "@meetsanctum/ui-sdk";
 import { EllipsisVertical, Gauge, House, LogOut, Pencil } from "lucide-react";
 import {
   useCallback,
@@ -34,9 +40,11 @@ import {
 } from "./components/ui/dropdown-menu";
 import { coreJson } from "./core-fetch";
 import { problemReason } from "./device-parts";
+import { linkedDevicesWords } from "./linked-devices-words";
 import { firstName, usedText } from "./people/words";
-import { platformNames } from "./platforms";
+import { platformName } from "./platforms";
 import { ClientDrawing, drawnText } from "./settings-client-drawing";
+import { settingsWords } from "./settings-words";
 import { everyWhileShown } from "./while-shown";
 
 // Settings → Linked Devices: every device that shows the home, with its
@@ -47,42 +55,45 @@ import { everyWhileShown } from "./while-shown";
 
 const minute = 60_000;
 
-// When a client was last seen, as people say it. A client that never used
-// its token, such as a shared device whose token was lost on the way, is
-// marked as never seen.
+// When a client was last seen, as people say it, in the clock's language.
+// A client that never used its token, such as a shared device whose token
+// was lost on the way, is marked as never seen.
 export function seenText(
   clock: HomeClock,
   lastSeenAt: string | null,
   now = new Date(),
 ) {
+  const words = linkedDevicesWords[clock.language];
   if (!lastSeenAt) {
-    return "Never seen";
+    return words.neverSeen;
   }
   const ago = now.getTime() - new Date(lastSeenAt).getTime();
   if (ago < 2 * minute) {
-    return "Seen just now";
+    return words.seenJustNow;
   }
   if (ago < 60 * minute) {
-    return `Seen ${Math.floor(ago / minute)} minutes ago`;
+    return words.seenMinutesAgo(Math.floor(ago / minute));
   }
   if (ago < 24 * 60 * minute) {
-    const hours = Math.floor(ago / (60 * minute));
-    return hours === 1 ? "Seen an hour ago" : `Seen ${hours} hours ago`;
+    return words.seenHoursAgo(Math.floor(ago / (60 * minute)));
   }
-  return `Seen on ${clock.dayText(new Date(lastSeenAt))}`;
+  return words.seenOn(clock.dayText(new Date(lastSeenAt)));
 }
 
+// A client's line, in the clock's language: whose it is, its platform, when
+// it was last used and what it draws with.
 export function clientDetail(
   clock: HomeClock,
   client: ClientInfo,
   person: PersonInfo | undefined,
   now?: Date,
 ) {
+  const words = linkedDevicesWords[clock.language];
   return [
-    client.kind === "shared" ? "Shared" : (person?.name ?? "Personal"),
-    platformNames[client.platform],
+    client.kind === "shared" ? words.shared : (person?.name ?? words.personal),
+    platformName(clock.language, client.platform),
     usedText(clock, client, now),
-    drawnText(client),
+    drawnText(clock.language, client),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -99,6 +110,8 @@ export function ClientsSection(props: {
   page?: ReactNode;
 }) {
   const clock = useHomeClock();
+  const { language, words } = useWords(linkedDevicesWords);
+  const { words: settings } = useWords(settingsWords);
   const [clients, setClients] = useState<ClientInfo[]>();
   const [people, setPeople] = useState<PersonInfo[]>([]);
   const [editing, setEditing] = useState<Editing>();
@@ -150,14 +163,14 @@ export function ClientsSection(props: {
   return (
     <Section
       id="settings-clients"
-      title="Linked Devices"
+      title={settings.titles.linkedDevices}
       action={
-        <Button onClick={() => setAdding(true)}>Add a shared device</Button>
+        <Button onClick={() => setAdding(true)}>{words.addShared}</Button>
       }
       page={props.page ?? null}
     >
       {clients && (
-        <ul className="m-0 flex list-none flex-col gap-3 p-0">
+        <ul lang={language} className="m-0 flex list-none flex-col gap-3 p-0">
           {clients.map((client) => {
             const person = people.find(({ id }) => id === client.personId);
             return (
@@ -218,33 +231,35 @@ function ClientMenu(props: {
   person?: string;
   onEdit: (action: Editing["action"]) => void;
 }) {
-  // Whose it is, as its detail line starts: a person, or shared.
-  const whose =
-    props.client.kind === "shared" ? "shared" : (props.person ?? "");
+  const { language, words } = useWords(linkedDevicesWords);
+  const name = props.client.name;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
           size="icon-sm"
+          // Whose it is, as its detail line starts: shared, or a person.
           aria-label={
-            whose
-              ? `${props.client.name}, ${whose}: more`
-              : `${props.client.name}: more`
+            props.client.kind === "shared"
+              ? words.moreOfShared(name)
+              : props.person
+                ? words.moreOfPersons(name, props.person)
+                : words.moreOf(name)
           }
           className="ms-auto"
         >
           <EllipsisVertical />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
+      <DropdownMenuContent lang={language} align="end" className="w-44">
         <DropdownMenuItem onSelect={() => props.onEdit("rename")}>
           <Pencil />
-          Rename
+          {words.rename}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => props.onEdit("drawing")}>
           <Gauge />
-          Effects and motion
+          {words.effectsAndMotion}
         </DropdownMenuItem>
         {/* Signing out of this device is in the account menu. */}
         {!props.client.current && (
@@ -253,7 +268,7 @@ function ClientMenu(props: {
             onSelect={() => props.onEdit("remove")}
           >
             <LogOut />
-            Sign out
+            {words.signOut}
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>
@@ -276,6 +291,7 @@ function EditClient(props: {
   const [problem, setProblem] = useState<{ title: string; reason: string }>();
   const [working, setWorking] = useState(false);
   const { start, cancel } = useAuthAttempt();
+  const { language, words } = useWords(linkedDevicesWords);
 
   useEffect(() => {
     cancel();
@@ -317,8 +333,8 @@ function EditClient(props: {
       setProblem({
         title:
           editing.action === "rename"
-            ? `${editing.client.name} wasn't renamed`
-            : `${editing.client.name} wasn't signed out`,
+            ? words.notRenamed(editing.client.name)
+            : words.notSignedOut(editing.client.name),
         reason: problemReason(error),
       });
       setWorking(false);
@@ -334,25 +350,27 @@ function EditClient(props: {
         if (!open) close();
       }}
     >
-      <DialogContent>
+      <DialogContent lang={language}>
         <form onSubmit={submit} className="flex flex-col gap-5">
           <DialogHeader>
             <DialogTitle>
               {editing?.action === "rename"
-                ? "Rename this device"
-                : `Sign out ${editing?.client.name}?`}
+                ? words.renameTitle
+                : words.signOutTitle(editing?.client.name ?? "")}
             </DialogTitle>
             <DialogDescription>
               {editing?.action === "rename"
-                ? "The name shows here and in the activity log."
+                ? words.renameAbout
                 : shared
-                  ? "Any AI agents added from this device lose access and must be set up again. To use the device again, choose your home on it, then Everyone at home, and approve its new code."
-                  : `${person ? firstName(person.name) : "Its person"} signs in again to use it.`}
+                  ? words.signOutShared
+                  : person
+                    ? words.signsInAgain(firstName(person.name))
+                    : words.itsPersonSignsInAgain}
             </DialogDescription>
           </DialogHeader>
           {editing?.action === "rename" && (
             <Input
-              aria-label="Name"
+              aria-label={words.name}
               value={name}
               maxLength={60}
               onChange={(event) => setName(event.target.value)}
@@ -363,7 +381,7 @@ function EditClient(props: {
           {problem && <Problem title={problem.title}>{problem.reason}</Problem>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={close}>
-              Cancel
+              {words.cancel}
             </Button>
             <Button
               type="submit"
@@ -372,7 +390,7 @@ function EditClient(props: {
                 working || (editing?.action === "rename" && !name.trim())
               }
             >
-              {editing?.action === "rename" ? "Save" : "Sign out"}
+              {editing?.action === "rename" ? words.save : words.signOut}
             </Button>
           </DialogFooter>
         </form>

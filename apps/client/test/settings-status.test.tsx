@@ -518,20 +518,20 @@ describe("the System page", () => {
 
 describe("the words", () => {
   it("sizes storage in decimal units and memory in binary ones, to three places", () => {
-    expect(formatBytes(1_349_000_000)).toBe("1.35 GB");
-    expect(formatBytes(15_072_243_712)).toBe("15.1 GB");
-    expect(formatBytes(52_000)).toBe("52 KB");
-    expect(formatBytes(300)).toBe("under 1 KB");
-    expect(formatMemory(171_470_848)).toBe("164 MB");
-    expect(formatMemory(8_199_577_600)).toBe("7.64 GB");
+    expect(formatBytes("en", 1_349_000_000)).toBe("1.35 GB");
+    expect(formatBytes("en", 15_072_243_712)).toBe("15.1 GB");
+    expect(formatBytes("en", 52_000)).toBe("52 KB");
+    expect(formatBytes("en", 300)).toBe("under 1 KB");
+    expect(formatMemory("en", 171_470_848)).toBe("164 MB");
+    expect(formatMemory("en", 8_199_577_600)).toBe("7.64 GB");
   });
 
   it("says how long it has run, and how good its signal is", () => {
-    expect(runningFor(421_763)).toBe("4 days, 21 hours");
-    expect(runningFor(7_920)).toBe("2 hours, 12 minutes");
-    expect(runningFor(86_400)).toBe("1 day");
-    expect(runningFor(20)).toBe("1 minute");
-    expect([-37, -55, -65, -80].map(signalWord)).toEqual([
+    expect(runningFor("en", 421_763)).toBe("4 days, 21 hours");
+    expect(runningFor("en", 7_920)).toBe("2 hours, 12 minutes");
+    expect(runningFor("en", 86_400)).toBe("1 day");
+    expect(runningFor("en", 20)).toBe("1 minute");
+    expect([-37, -55, -65, -80].map((dbm) => signalWord("en", dbm))).toEqual([
       "excellent",
       "good",
       "fair",
@@ -541,7 +541,7 @@ describe("the words", () => {
 
   it("names only what it could check as fine", () => {
     const { host } = piStatus();
-    expect(fineText({ ...host!, power: null })).toBe(
+    expect(fineText("en", { ...host!, power: null })).toBe(
       "Storage, memory and temperature are fine",
     );
   });
@@ -554,20 +554,24 @@ describe("the words", () => {
       state: "missing",
     };
 
-    expect(problemTitle(missing, "celsius")).toBe("An app's data is missing");
-    expect(problemFix(clock, missing, appName)).toBe(
+    expect(problemTitle("en", missing, "celsius")).toBe(
+      "An app's data is missing",
+    );
+    expect(problemFix("en", clock, missing, appName)).toBe(
       "Moods can't start until its data is back",
     );
-    expect(problemTitle({ ...missing, state: "damaged" }, "celsius")).toBe(
-      "An app's data is damaged",
-    );
+    expect(
+      problemTitle("en", { ...missing, state: "damaged" }, "celsius"),
+    ).toBe("An app's data is damaged");
   });
 
   it("says when memory limits are off and what that means", () => {
     const problem: HostProblem = { kind: "memoryLimits" };
 
-    expect(problemTitle(problem, "celsius")).toBe("Memory limits are off");
-    expect(problemFix(clock, problem, (id) => id)).toBe(
+    expect(problemTitle("en", problem, "celsius")).toBe(
+      "Memory limits are off",
+    );
+    expect(problemFix("en", clock, problem, (id) => id)).toBe(
       "An app can use more memory than it should until they're on in Sanctum's boot settings",
     );
   });
@@ -601,8 +605,8 @@ describe("the words", () => {
     const appName = (id: string) => (id === "sanctum.zigbee" ? "Zigbee" : id);
     const now = new Date("2026-11-02T19:41:00Z");
     const words = (problem: HostProblem) => [
-      problemTitle(problem, "celsius"),
-      problemFix(clock, problem, appName, now),
+      problemTitle("en", problem, "celsius"),
+      problemFix("en", clock, problem, appName, now),
     ];
     const zigbee = (problem: string, state: "failed" | "waiting" = "waiting") =>
       words({
@@ -666,7 +670,7 @@ describe("the dashboard's Attention tile", () => {
 
   it("says each of Sanctum's problems as the thing and its state", () => {
     const said = (problem: HostProblem) => {
-      const { title, value } = problemTile(problem);
+      const { title, value } = problemTile("en", problem);
       return `${title} / ${value}`;
     };
     const service = (state: "failed" | "waiting"): HostProblem => ({

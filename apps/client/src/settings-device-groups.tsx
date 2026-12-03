@@ -1,5 +1,5 @@
 import type { DeviceInfo, FoundDevice } from "@meetsanctum/app-sdk";
-import { useHomeClock } from "@meetsanctum/ui-sdk";
+import { useHomeClock, useWords } from "@meetsanctum/ui-sdk";
 import { CircleAlert, Radio } from "lucide-react";
 import { useEffect, useRef, type RefObject } from "react";
 
@@ -8,6 +8,7 @@ import { AreaGroup, AreaRow } from "./components";
 import { firmwareStatus } from "./device-firmware";
 import { deviceGroups, groupCounts, unknownGroup } from "./device-groups";
 import { deviceStatus } from "./device-line";
+import { devicesSettingsWords } from "./devices-settings-words";
 import { canAdd } from "./found-devices";
 
 // Settings → Devices' first page: a row for each category the home has
@@ -34,9 +35,10 @@ export function DeviceGroupList(props: {
   focusFallback: RefObject<HTMLButtonElement | null>;
 }) {
   const clock = useHomeClock();
+  const { language, words } = useWords(devicesSettingsWords);
   const { now, focusFallback } = props;
   const rows = useRef(new Map<string, HTMLButtonElement>());
-  const groups = deviceGroups(props.devices, props.found);
+  const groups = deviceGroups(language, props.devices, props.found);
 
   useEffect(() => {
     const id = returningFrom;
@@ -52,7 +54,7 @@ export function DeviceGroupList(props: {
   if (groups.length === 0) {
     return (
       <p className="m-0 text-[13px] font-medium text-muted-foreground">
-        No devices yet.
+        {words.noDevices}
       </p>
     );
   }
@@ -61,6 +63,7 @@ export function DeviceGroupList(props: {
     <AreaGroup>
       {groups.map((group) => {
         const counts = groupCounts(
+          language,
           group.devices,
           needsAttention,
           group.found.filter(canAdd).length,

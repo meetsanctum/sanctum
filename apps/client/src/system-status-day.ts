@@ -1,4 +1,5 @@
-import type { TemperatureUnit } from "@meetsanctum/app-sdk";
+import type { Language, TemperatureUnit } from "@meetsanctum/app-sdk";
+import { number } from "@meetsanctum/app-sdk/words";
 import { convertTemperature, formatTemperature } from "@meetsanctum/ui-sdk";
 import type { ChartFormat } from "@meetsanctum/ui-sdk/charts";
 import { useEffect, useRef, useState } from "react";
@@ -6,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { coreJson } from "./core-fetch";
 import { dayMs } from "./device-history-data";
 import type { DayLine, Point } from "./sensor-history-data";
+import { statusWords } from "./status-words";
 import {
   formatMemory,
   hotCelsius,
@@ -137,36 +139,47 @@ export function readingDay(
   };
 }
 
-const percent = (usage: number) => `${Math.round(usage * 100)}%`;
+const percent = (language: Language, usage: number) =>
+  statusWords[language].percent(Math.round(usage * 100));
 
 // What each reads now, heading its chart: "3% now", "57°C now · normal",
 // "627 MB now".
-export const processorNow = (usage: number | null) =>
-  usage === null ? null : `${percent(usage)} now`;
+export const processorNow = (language: Language, usage: number | null) =>
+  usage === null ? null : statusWords[language].now(percent(language, usage));
 
-export function temperatureNow(celsius: number | null, unit: TemperatureUnit) {
+export function temperatureNow(
+  language: Language,
+  celsius: number | null,
+  unit: TemperatureUnit,
+) {
   if (celsius === null) return null;
   const text = formatTemperature(celsius, unit, { whole: true });
-  return `${text} now · ${temperatureWord(celsius)}`;
+  return statusWords[language].nowJudged(
+    text,
+    temperatureWord(language, celsius),
+  );
 }
 
-export const memoryNow = (memory: HostInfo["memory"]) =>
-  memory && `${formatMemory(memory.total - memory.available)} now`;
+export const memoryNow = (language: Language, memory: HostInfo["memory"]) =>
+  memory &&
+  statusWords[language].now(
+    formatMemory(language, memory.total - memory.available),
+  );
 
 // How each chart shows its values, on fixed ranges where the bounds mean
 // something: all of the processor, the temperatures a Pi runs at, with 80 °C
 // where it slows itself down, and all of the memory.
 const gutter = 60;
 
-export const processorChart = {
+export const processorChart = (language: Language) => ({
   format: {
     gutter,
     shown: (usage: number) => usage * 100,
-    text: percent,
-    grid: (shown: number) => `${shown}%`,
+    text: (usage: number) => percent(language, usage),
+    grid: (shown: number) => statusWords[language].percent(shown),
   } satisfies ChartFormat,
   scale: { min: 0, max: 100, lines: [0, 50, 100] },
-};
+});
 
 export function temperatureChart(unit: TemperatureUnit) {
   const shown = (celsius: number) =>
@@ -191,7 +204,7 @@ export function temperatureChart(unit: TemperatureUnit) {
   };
 }
 
-export function memoryChart(total: number) {
+export function memoryChart(language: Language, total: number) {
   const gib = 1024 ** 3;
   const all = total / gib;
   const half = Math.round(all / 2);
@@ -199,9 +212,13 @@ export function memoryChart(total: number) {
     format: {
       gutter,
       shown: (bytes: number) => bytes / gib,
-      text: formatMemory,
+      text: (bytes: number) => formatMemory(language, bytes),
       grid: (shown: number) =>
-        shown === all ? formatMemory(total) : shown === 0 ? "0" : `${shown} GB`,
+        shown === all
+          ? formatMemory(language, total)
+          : shown === 0
+            ? number(language, 0)
+            : `${number(language, shown)} GB`,
     } satisfies ChartFormat,
     scale: {
       min: 0,

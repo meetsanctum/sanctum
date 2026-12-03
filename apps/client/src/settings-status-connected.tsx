@@ -1,12 +1,14 @@
+import type { Language } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
 import type { ClientInfo, PersonInfo } from "@meetsanctum/auth-protocol";
-import { useHomeClock } from "@meetsanctum/ui-sdk";
+import { useHomeClock, useWords } from "@meetsanctum/ui-sdk";
 import { House } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Avatar, Row, Section } from "./components";
 import { coreJson } from "./core-fetch";
-import { platformNames } from "./platforms";
+import { platformName } from "./platforms";
+import { statusWords } from "./status-words";
 import { lastAtText } from "./system-status";
 import { everyWhileShown } from "./while-shown";
 
@@ -15,22 +17,25 @@ import { everyWhileShown } from "./while-shown";
 // then the longest connected. Renaming and signing out stay in Linked Devices.
 
 export function connectedDetail(
+  language: Language,
   clock: HomeClock,
   client: ClientInfo,
   person: PersonInfo | undefined,
   now = new Date(),
 ) {
+  const words = statusWords[language];
   return [
-    client.kind === "shared" ? "Shared" : (person?.name ?? "Personal"),
-    platformNames[client.platform],
+    client.kind === "shared" ? words.shared : (person?.name ?? words.personal),
+    platformName(language, client.platform),
     client.current
-      ? "this device"
-      : `since ${lastAtText(clock, client.connectedSince!, now)}`,
+      ? words.thisDevice
+      : words.since(lastAtText(language, clock, client.connectedSince!, now)),
   ].join(" · ");
 }
 
 export function ConnectedSection() {
   const clock = useHomeClock();
+  const { language, words } = useWords(statusWords);
   const [clients, setClients] = useState<ClientInfo[]>();
   const [people, setPeople] = useState<PersonInfo[]>([]);
 
@@ -68,8 +73,8 @@ export function ConnectedSection() {
   return (
     <Section
       id="status-connected"
-      title="Connected Now"
-      hint={`${connected.length} of ${clients.length} linked ${clients.length === 1 ? "device" : "devices"}`}
+      title={words.connectedNow}
+      hint={words.connectedOf(connected.length, clients.length)}
     >
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {connected.map((client) => {
@@ -88,7 +93,7 @@ export function ConnectedSection() {
               )}
               <Row
                 title={client.name}
-                detail={connectedDetail(clock, client, person)}
+                detail={connectedDetail(language, clock, client, person)}
               />
             </li>
           );

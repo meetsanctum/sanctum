@@ -1,8 +1,9 @@
-import { Button } from "@meetsanctum/ui-sdk";
+import type { Language } from "@meetsanctum/app-sdk";
+import { list } from "@meetsanctum/app-sdk/words";
+import { Button, useWords } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import { Check, CircleAlert, LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
-import { list } from "@meetsanctum/app-sdk/words";
 
 import { productName } from "./brand";
 import {
@@ -15,7 +16,8 @@ import {
   DialogTitle,
 } from "./components/ui/dialog";
 import { CoreError, coreJson } from "./core-fetch";
-import { formatBytes, serviceNames } from "./system-status";
+import { statusWords } from "./status-words";
+import { formatBytes, serviceName } from "./system-status";
 import { everyWhileShown } from "./while-shown";
 
 // Free up space, the Storage card's last row on System: what it would free
@@ -38,72 +40,58 @@ type State =
   | { at: "unknown" }
   | { at: "freeing"; plan: SpacePlan }
   | { at: "freed"; plan: SpacePlan; freed: number | null }
-  | { at: "failed"; plan: SpacePlan; reason: string };
+  | { at: "failed"; plan: SpacePlan; reason: Reason };
+
+// Why it couldn't free up space, as the row says it.
+type Reason = "busy" | "updaterAway" | "noAnswer";
 
 // Sanctum's parts and its services as people know them.
-const groupOf = (service: string) =>
+const groupOf = (language: Language, service: string) =>
   service === "core" || service === "manager"
     ? productName
-    : (serviceNames[service] ?? service);
+    : serviceName(language, service);
 
 /** What goes: "11 dev builds and an old version of Zigbee". */
-export function whatGoes(plan: SpacePlan) {
+export function whatGoes(language: Language, plan: SpacePlan) {
+  const { freeUp } = statusWords[language];
   const versions = new Map<string, Set<string>>();
   for (const image of plan.images) {
-    const group = groupOf(image.service);
+    const group = groupOf(language, image.service);
     const seen = versions.get(group) ?? new Set();
     seen.add(image.version ?? `${image.service}-${seen.size}`);
     versions.set(group, seen);
   }
-  return list("en", [
-    ...(plan.devBuilds === 0
-      ? []
-      : [
-          plan.devBuilds === 1 ? "a dev build" : `${plan.devBuilds} dev builds`,
-        ]),
+  return list(language, [
+    ...(plan.devBuilds === 0 ? [] : [freeUp.devBuilds(plan.devBuilds)]),
     ...[...versions].map(([group, seen]) =>
-      seen.size === 1
-        ? `an old version of ${group}`
-        : `${seen.size} old versions of ${group}`,
+      freeUp.oldVersions(seen.size, group),
     ),
   ]);
 }
 
 /** What stays, in the dialog's words. */
-export function whatStays(plan: SpacePlan) {
+export function whatStays(language: Language, plan: SpacePlan) {
   const { running, before, newest } = plan.keeps;
-  const kept = [
-    `${running}, which is running`,
-    ...(before && before !== running
-      ? [`${before} before it, to go back to`]
-      : []),
-    ...(newest && newest !== running && newest !== before
-      ? [`${newest}, the newest, to update to`]
-      : []),
-  ];
-  // Each says something with a comma, so the last comes after one too.
-  return `Keeps ${
-    kept.length === 1
-      ? kept[0]
-      : `${kept.slice(0, -1).join(", ")}, and ${kept.at(-1)}`
-  }.`;
+  return statusWords[language].freeUp.keeps(
+    running,
+    before && before !== running ? before : null,
+    newest && newest !== running && newest !== before ? newest : null,
+  );
 }
 
+// What's kept once there's nothing left to free.
 const nothingLeft = (plan: SpacePlan) =>
   !plan.keeps.before
-    ? "The rest is kept to go back to"
+    ? "rest"
     : plan.keeps.newest && plan.keeps.newest !== plan.keeps.running
-      ? "Only the version running, the one before and the newest are kept"
-      : "Only this version and the one before are kept";
+      ? "newest"
+      : "before";
 
-function reasonOf(error: unknown) {
+function reasonOf(error: unknown): Reason {
   const code = error instanceof CoreError ? error.code : undefined;
-  if (code === "busy")
-    return "An update or another change is under way. Try again once it has finished";
-  if (code === "manager_unavailable") {
-    return `${productName}'s updater isn't answering. Try again in a minute`;
-  }
-  return `${productName} didn't answer. Try again in a moment`;
+  if (code === "busy") return "busy";
+  if (code === "manager_unavailable") return "updaterAway";
+  return "noAnswer";
 }
 
 /** What Free up space would do, counted on opening and after an update. */
@@ -173,6 +161,7 @@ export const hasSpaceToFree = ({ state }: Space) =>
 /** Free up space as a button, asked first: the row's, and the fix of storage almost full. */
 export function FreeUpButton(props: { space: Space }) {
   const { state, free } = props.space;
+  const { language, words } = useWords(statusWords);
   const [plan, setPlan] = useState<SpacePlan>();
   const canFree = hasSpaceToFree(props.space);
   const canConfirm = canFree && "plan" in state && state.plan === plan;
@@ -189,7 +178,7 @@ export function FreeUpButton(props: { space: Space }) {
         {state.at === "freeing" && (
           <LoaderCircle aria-hidden="true" className="animate-spin" />
         )}
-        Free up space
+        {words.freeUp.button}
       </Button>
       <Dialog
         open={plan !== undefined}
@@ -197,18 +186,22 @@ export function FreeUpButton(props: { space: Space }) {
           if (!open) setPlan(undefined);
         }}
       >
-        <DialogContent showCloseButton={false}>
+        <DialogContent lang={language} showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>
-              Free up about {formatBytes(plan?.bytes ?? 0)}?
+              {words.freeUp.title(formatBytes(language, plan?.bytes ?? 0))}
             </DialogTitle>
             <DialogDescription>
-              {plan && `Removes ${whatGoes(plan)}. ${whatStays(plan)}`}
+              {plan &&
+                words.freeUp.removes(
+                  whatGoes(language, plan),
+                  whatStays(language, plan),
+                )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
+              <Button variant="outline">{words.cancel}</Button>
             </DialogClose>
             <Button
               disabled={!canConfirm}
@@ -218,7 +211,7 @@ export function FreeUpButton(props: { space: Space }) {
                 void free(plan);
               }}
             >
-              Free up space
+              {words.freeUp.button}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -230,6 +223,8 @@ export function FreeUpButton(props: { space: Space }) {
 /** The Storage card's last row. */
 export function OldVersionsRow(props: { space: Space }) {
   const { state } = props.space;
+  const { language, words } = useWords(statusWords);
+  const { freeUp } = words;
   if (state.at === "freed") {
     return (
       <div role="status" className="flex items-start gap-3">
@@ -239,11 +234,11 @@ export function OldVersionsRow(props: { space: Space }) {
         <span className="flex min-w-0 flex-col gap-px">
           <span className="text-sm leading-6 font-medium">
             {state.freed === null
-              ? "Freed up space"
-              : `Freed ${formatBytes(state.freed)}`}
+              ? freeUp.freed
+              : freeUp.freedSize(formatBytes(language, state.freed))}
           </span>
           <span className="text-[13px] font-medium text-muted-foreground">
-            {nothingLeft(state.plan)}
+            {freeUp.kept[nothingLeft(state.plan)]}
           </span>
         </span>
       </div>
@@ -252,16 +247,19 @@ export function OldVersionsRow(props: { space: Space }) {
   const problem = state.at === "failed";
   const line =
     state.at === "counting"
-      ? "Counting what can go…"
+      ? freeUp.counting
       : state.at === "unknown"
-        ? "Can't count them right now"
+        ? freeUp.cantCount
         : state.at === "freeing"
-          ? "Freeing up space…"
+          ? freeUp.freeing
           : problem
-            ? state.reason
+            ? freeUp[state.reason]
             : state.plan.bytes > 0
-              ? `About ${formatBytes(state.plan.bytes)} to free: ${whatGoes(state.plan)}`
-              : `Nothing to free up: ${nothingLeft(state.plan).toLowerCase()}`;
+              ? freeUp.toFree(
+                  formatBytes(language, state.plan.bytes),
+                  whatGoes(language, state.plan),
+                )
+              : freeUp.nothing[nothingLeft(state.plan)];
   return (
     <div
       role={state.at === "freeing" || problem ? "status" : undefined}
@@ -283,7 +281,7 @@ export function OldVersionsRow(props: { space: Space }) {
               problem && "text-destructive",
             )}
           >
-            {problem ? "Couldn't free up space" : "Old versions"}
+            {problem ? freeUp.failed : freeUp.oldVersionsRow}
           </span>
           <span className="text-[13px] font-medium text-muted-foreground">
             {line}

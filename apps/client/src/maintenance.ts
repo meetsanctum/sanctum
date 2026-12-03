@@ -5,30 +5,48 @@ import {
   onBattery,
   type DeviceInfo,
   type FirmwareState,
+  type Language,
 } from "@meetsanctum/app-sdk";
 import {
   calendarDaysBetween,
   type HomeClock,
 } from "@meetsanctum/app-sdk/clock";
+import { compare } from "@meetsanctum/app-sdk/words";
 
-import { compare, plural } from "@meetsanctum/app-sdk/words";
+import { maintenanceWords } from "./maintenance-words";
 
 // Maintenance: what the home's devices need from the household, as Settings,
 // its Maintenance page, the dashboard's Batteries tile and a device's own
-// line and tile say it: a device on a battery gone quiet, a low battery, and
-// firmware to update.
+// line and tile say it (maintenance-words.*.ts, in the language each is
+// given): a device on a battery gone quiet, a low battery, and firmware to
+// update.
 
 /** When a device was last heard from, as "since …" says it: yesterday, a weekday this week, or a date. */
-export function sinceWords(clock: HomeClock, at: string, now: number) {
+export function sinceWords(
+  language: Language,
+  clock: HomeClock,
+  at: string,
+  now: number,
+) {
+  const words = maintenanceWords[language];
   const then = Date.parse(at);
   const days = calendarDaysBetween(then, now, clock.timeZone);
-  if (days <= 1) return "yesterday";
-  return days < 7 ? clock.longWeekdayText(then) : clock.longDayText(then);
+  if (days <= 1) return words.yesterday;
+  return days < 7
+    ? clock.longWeekdayText(then)
+    : words.sinceDate(clock.longDayText(then));
 }
 
 /** What leads a quiet device's line. */
-export function quietText(clock: HomeClock, device: DeviceInfo, now: number) {
-  return `Not heard from since ${sinceWords(clock, device.lastSeenAt!, now)}: try a new battery`;
+export function quietText(
+  language: Language,
+  clock: HomeClock,
+  device: DeviceInfo,
+  now: number,
+) {
+  return maintenanceWords[language].quiet(
+    sinceWords(language, clock, device.lastSeenAt!, now),
+  );
 }
 
 /**
@@ -36,10 +54,9 @@ export function quietText(clock: HomeClock, device: DeviceInfo, now: number) {
  * without it: where the charge sits beside it, and where the device says
  * its battery is low at a charge that isn't, or without one.
  */
-export function lowBatteryText(battery?: number) {
-  return battery === undefined
-    ? "Battery low: replace it soon"
-    : `Battery low, ${battery}%: replace it soon`;
+export function lowBatteryText(language: Language, battery?: number) {
+  const words = maintenanceWords[language];
+  return battery === undefined ? words.lowBattery : words.lowBatteryAt(battery);
 }
 
 const compareNames = compare("en");
@@ -94,17 +111,18 @@ export function updatesOf(devices: readonly DeviceInfo[]) {
 }
 
 /** Settings' row for Maintenance: how many batteries to replace and updates, if any. */
-export function maintenanceHint(devices: readonly DeviceInfo[], now: number) {
+export function maintenanceHint(
+  language: Language,
+  devices: readonly DeviceInfo[],
+  now: number,
+) {
+  const words = maintenanceWords[language];
   const batteries = dueBatteries(devices, now).length;
   const updates = updatesOf(devices).length;
   return (
     [
-      batteries
-        ? plural("en", batteries, { one: "# battery", other: "# batteries" })
-        : null,
-      updates
-        ? plural("en", updates, { one: "# update", other: "# updates" })
-        : null,
+      batteries ? words.batteries(batteries) : null,
+      updates ? words.updates(updates) : null,
     ]
       .filter(Boolean)
       .join(" · ") || undefined
@@ -113,17 +131,21 @@ export function maintenanceHint(devices: readonly DeviceInfo[], now: number) {
 
 /** What the dashboard's Batteries tile says, while a battery is to replace: one device by its name, several by their number. */
 export function batteriesTile(
+  language: Language,
   clock: HomeClock,
   devices: readonly DeviceInfo[],
   now: number,
 ) {
+  const { tile } = maintenanceWords[language];
   const due = dueBatteries(devices, now);
+  const since = (device: DeviceInfo) =>
+    sinceWords(language, clock, device.lastSeenAt!, now);
   const said = (device: DeviceInfo) =>
     maintenanceOf(device, now) === "quiet"
-      ? `${device.name} hasn't been heard from since ${sinceWords(clock, device.lastSeenAt!, now)}`
-      : lowCharge(device) === undefined
-        ? `${device.name}'s battery is low`
-        : `${device.name}'s battery is at ${device.battery}%`;
+      ? tile.quiet(device.name, since(device))
+      : lowCharge(device) === undefined || device.battery === null
+        ? tile.low(device.name)
+        : tile.lowAt(device.name, device.battery);
   const [only] = due;
   if (!only) return null;
   if (due.length === 1) {
@@ -133,19 +155,21 @@ export function batteriesTile(
       title: only.name,
       // Short enough for a 1 × 2 tile, as the activity log says it.
       value: isQuiet
-        ? "Gone quiet"
+        ? tile.goneQuiet
         : charge === undefined
-          ? "Battery low"
-          : `Battery ${charge}%`,
+          ? tile.batteryLow
+          : tile.batteryAt(charge),
       label: isQuiet
-        ? `${said(only)}. Its battery may be empty. Opens Maintenance`
-        : `${only.name}'s battery is low${charge === undefined ? "" : `, ${charge}%`}. Opens Maintenance`,
+        ? tile.quietLabel(only.name, since(only))
+        : charge === undefined
+          ? tile.lowLabel(only.name)
+          : tile.lowAtLabel(only.name, charge),
     };
   }
   return {
-    title: "Batteries",
+    title: tile.batteries,
     // Short enough for a 1 × 2 tile.
-    value: `Replace ${due.length}`,
-    label: `Batteries, replace ${due.length}: ${due.map(said).join(", ")}. Opens Maintenance`,
+    value: tile.replace(due.length),
+    label: tile.severalLabel(due.length, due.map(said).join(", ")),
   };
 }

@@ -1,13 +1,13 @@
 import type { TemperatureUnit } from "@meetsanctum/app-sdk";
-import { useHomeClock } from "@meetsanctum/ui-sdk";
+import { useHomeClock, useWords } from "@meetsanctum/ui-sdk";
 import { LineChart } from "@meetsanctum/ui-sdk/charts";
 import { cn } from "cn";
 import { CircleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { productName } from "./brand";
 import { Row, Section } from "./components";
 import { Skeleton } from "./components/ui/skeleton";
+import { statusWords } from "./status-words";
 import { hotCelsius, type HostInfo, type HostProblem } from "./system-status";
 import {
   memoryChart,
@@ -30,7 +30,6 @@ import {
 const chartHeight = 72;
 // Half of the 5 minutes each kept reading stands for.
 const halfOfFive = 150_000;
-const lastDayTitle = "Last 24 Hours";
 
 function Reading(props: {
   name: string;
@@ -72,16 +71,20 @@ export function LastDaySection(props: {
 }) {
   const { host, unit } = props;
   const clock = useHomeClock();
+  const { language, words } = useWords(statusWords);
   const now = Date.parse(props.checkedAt);
   const { day, failed } = useHostDay(now);
   const heading = {
-    processor: { name: "Processor", now: processorNow(host.processor.usage) },
+    processor: {
+      name: words.processor,
+      now: processorNow(language, host.processor.usage),
+    },
     temperature: {
-      name: "Temperature",
-      now: temperatureNow(host.processor.celsius, unit),
+      name: words.temperatureName,
+      now: temperatureNow(language, host.processor.celsius, unit),
       nowProblem: props.problems.some((each) => each.kind === "heat"),
     },
-    memory: { name: "Memory in use", now: memoryNow(host.memory) },
+    memory: { name: words.memoryInUse, now: memoryNow(language, host.memory) },
   };
   if (!day) {
     const shape = failed ? undefined : (
@@ -92,19 +95,14 @@ export function LastDaySection(props: {
       />
     );
     return (
-      <Section id="status-day" title={lastDayTitle}>
+      <Section id="status-day" title={words.lastDay}>
         <div className={cn("flex flex-col", failed ? "gap-3" : "gap-6")}>
           <Reading {...heading.processor}>{shape}</Reading>
           {host.processor.celsius !== null && (
             <Reading {...heading.temperature}>{shape}</Reading>
           )}
           {host.memory && <Reading {...heading.memory}>{shape}</Reading>}
-          {failed && (
-            <Row
-              title="Not known right now"
-              detail={`Shows again once ${productName}'s updater answers`}
-            />
-          )}
+          {failed && <Row title={words.notKnown} detail={words.showsAgain} />}
         </div>
       </Section>
     );
@@ -134,10 +132,13 @@ export function LastDaySection(props: {
     .flat()
     .filter((point) => point.at < now && point.value >= hotCelsius);
   const temperatureLabel = hot.length
-    ? `Temperature over the last 24 hours. Too hot from ${clock.timeText(hot[0]!.at - halfOfFive)} to ${clock.timeText(hot.at(-1)!.at + halfOfFive)}.`
+    ? words.tooHotFrom(
+        clock.timeText(hot[0]!.at - halfOfFive),
+        clock.timeText(hot.at(-1)!.at + halfOfFive),
+      )
     : undefined;
   const total = host.memory?.total;
-  const memoryScale = total ? memoryChart(total) : null;
+  const memoryScale = total ? memoryChart(language, total) : null;
   // The hours show once, under the last chart.
   const last = memoryScale
     ? "memory"
@@ -146,22 +147,22 @@ export function LastDaySection(props: {
       : "processor";
 
   return (
-    <Section id="status-day" title={lastDayTitle}>
+    <Section id="status-day" title={words.lastDay}>
       <div className="flex flex-col gap-6">
         <Reading {...heading.processor}>
           {usage.runs.length === 0 ? (
             <p className="m-0 text-sm text-muted-foreground">
-              Nothing read yet
+              {words.nothingRead}
             </p>
           ) : (
             <LineChart
               runs={usage.runs}
               now={now}
-              name="Processor in use"
+              name={words.processorInUse}
               height={chartHeight}
               tone="page"
               hours={last === "processor"}
-              {...processorChart}
+              {...processorChart(language)}
             />
           )}
         </Reading>
@@ -170,7 +171,7 @@ export function LastDaySection(props: {
             <LineChart
               runs={celsius.runs}
               now={now}
-              name="Temperature"
+              name={words.temperatureName}
               label={temperatureLabel}
               height={chartHeight}
               tone="page"
@@ -184,7 +185,7 @@ export function LastDaySection(props: {
             <LineChart
               runs={memory.runs}
               now={now}
-              name="Memory in use"
+              name={words.memoryInUse}
               height={chartHeight}
               tone="page"
               {...memoryScale}

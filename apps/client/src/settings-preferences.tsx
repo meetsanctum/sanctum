@@ -10,6 +10,7 @@ import {
   Problem,
   SegmentedControl,
   Switch,
+  useWords,
   type LiveFeed,
 } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
@@ -18,6 +19,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Section } from "./components";
 import { CoreError, coreJson, currentCredential } from "./core-fetch";
 import { problemReason } from "./device-parts";
+import { settingsWords } from "./settings-words";
 
 // Settings → Apps → the app: its preferences, a form generated from its
 // settings schema. They are the household's, so everyone sees and changes
@@ -49,6 +51,7 @@ const createSession = () => ({
 
 export function PreferencesSection(props: { app: AppInfo; live: LiveFeed }) {
   const { app, live } = props;
+  const { language, words } = useWords(settingsWords);
   const problemId = useId();
   const [values, setValues] = useState<AppSettings>();
   const [pending, setPending] = useState<PendingChange[]>([]);
@@ -143,6 +146,7 @@ export function PreferencesSection(props: { app: AppInfo; live: LiveFeed }) {
             ? {
                 name,
                 refused: refusedText(
+                  words,
                   app.name,
                   app.settings?.properties[name],
                   value,
@@ -159,8 +163,8 @@ export function PreferencesSection(props: { app: AppInfo; live: LiveFeed }) {
   };
 
   return (
-    <Section id="settings-preferences" title="Preferences">
-      <div className="flex flex-col gap-4">
+    <Section id="settings-preferences" title={words.preferences.title}>
+      <div lang={language} className="flex flex-col gap-4">
         {properties.map(([name, setting]) => (
           <div key={name} className="flex flex-col gap-2">
             <SettingField
@@ -177,7 +181,7 @@ export function PreferencesSection(props: { app: AppInfo; live: LiveFeed }) {
               <FieldProblem id={problemId}>{problem.refused}</FieldProblem>
             )}
             {problem?.name === name && problem.failed && (
-              <Problem title={`${setting.title} wasn't changed`}>
+              <Problem title={words.preferences.notChanged(setting.title)}>
                 {problem.failed}
               </Problem>
             )}
@@ -191,28 +195,27 @@ export function PreferencesSection(props: { app: AppInfo; live: LiveFeed }) {
 // What to change in a value the app refused: its numeric limits, when
 // declared, or the value itself.
 function refusedText(
+  words: (typeof settingsWords)[keyof typeof settingsWords],
   appName: string,
   setting: SettingSchema | undefined,
   value: SettingValue | null,
 ) {
+  const say = words.preferences;
   const { minimum, maximum, multipleOf } = setting ?? {};
   if (multipleOf !== undefined) {
-    const amount = `a multiple of ${multipleOf}`;
     if (minimum !== undefined && maximum !== undefined)
-      return `Use ${amount} from ${minimum} to ${maximum}.`;
-    if (minimum !== undefined)
-      return `Use ${amount} that is at least ${minimum}.`;
-    if (maximum !== undefined)
-      return `Use ${amount} that is at most ${maximum}.`;
-    return `Use ${amount}.`;
+      return say.multipleBetween(multipleOf, minimum, maximum);
+    if (minimum !== undefined) return say.multipleAtLeast(multipleOf, minimum);
+    if (maximum !== undefined) return say.multipleAtMost(multipleOf, maximum);
+    return say.multiple(multipleOf);
   }
   if (minimum !== undefined && maximum !== undefined)
-    return `Use a number from ${minimum} to ${maximum}.`;
-  if (minimum !== undefined) return `Use ${minimum} or more.`;
-  if (maximum !== undefined) return `Use ${maximum} or less.`;
-  const shown =
-    value === null ? "that" : typeof value === "string" ? `“${value}”` : value;
-  return `${appName} can't use ${shown}. Try a different one.`;
+    return say.between(minimum, maximum);
+  if (minimum !== undefined) return say.atLeast(minimum);
+  if (maximum !== undefined) return say.atMost(maximum);
+  return value === null
+    ? say.cantUseThat(appName)
+    : say.cantUse(appName, value);
 }
 
 function SettingField(props: {

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   container,
   homeData,
+  openFromOverview,
   pageTitle,
   refresh,
   remountHome,
@@ -22,8 +23,8 @@ import {
 } from "./place-pages-fixtures";
 import { remote } from "./settings-devices-fixtures";
 
-// With German selected, Home and the sidebar destinations render without
-// errors, blank labels or stray values such as undefined.
+// With German selected, Home, the sidebar destinations and Settings' areas
+// render without errors, blank labels or stray values such as undefined.
 
 let stop = () => {};
 beforeEach(async () => {
@@ -109,6 +110,39 @@ it("opens each sidebar destination with German selected", async () => {
       watch.stop();
     }
     expect(watch.errors, title).toEqual([]);
+  }
+});
+
+it("opens each of Settings' areas with German selected", async () => {
+  await import("../src/settings");
+  await shownInGerman();
+  const areas = () =>
+    [
+      ...container.querySelectorAll<HTMLButtonElement>(
+        'main nav[aria-label="Einstellungen"] button',
+      ),
+    ].map((button) => button.textContent ?? "");
+  await openFromOverview("Settings");
+  expect(germanProblems(container)).toEqual([]);
+  const names = areas();
+  expect(names.length).toBeGreaterThan(5);
+  for (const [index, name] of names.entries()) {
+    await openFromOverview("Settings");
+    const watch = watchErrors();
+    try {
+      await act(async () => {
+        container
+          .querySelectorAll<HTMLButtonElement>(
+            'main nav[aria-label="Einstellungen"] button',
+          )
+          [index]!.click();
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+      expect(germanProblems(container), name).toEqual([]);
+    } finally {
+      watch.stop();
+    }
+    expect(watch.errors, name).toEqual([]);
   }
 });
 

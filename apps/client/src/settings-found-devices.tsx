@@ -1,8 +1,9 @@
 import type { FoundDevice } from "@meetsanctum/app-sdk";
-import { Button } from "@meetsanctum/ui-sdk";
+import { Button, useWords } from "@meetsanctum/ui-sdk";
 
 import { Section } from "./components";
 import { DeviceIcon } from "./device-parts";
+import { devicesSettingsWords } from "./devices-settings-words";
 import { canAdd, cantAddLabel } from "./found-devices";
 
 // A category's page in Settings → Devices, under its devices: those found
@@ -40,9 +41,10 @@ export function FoundDevicesSection(props: {
   appName: (driver: string) => string | null;
   onAdd: (found: FoundDevice) => void;
 }) {
+  const { words } = useWords(devicesSettingsWords);
   if (props.found.length === 0) return null;
   return (
-    <Section id="settings-found-devices" title="Found on Your Network">
+    <Section id="settings-found-devices" title={words.foundOnNetwork}>
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {props.found.map((found) => {
           // What it is first, so a narrow screen cuts the app, not the model.
@@ -77,12 +79,12 @@ export function FoundDevicesSection(props: {
                   // heard as one.
                   aria-label={
                     found.description
-                      ? `Add ${found.name}, ${found.description}`
-                      : `Add ${found.name}`
+                      ? words.addFoundDescribed(found.name, found.description)
+                      : words.addFound(found.name)
                   }
                   onClick={() => props.onAdd(found)}
                 >
-                  Add
+                  {words.add}
                 </Button>
               ) : (
                 <Button
@@ -92,7 +94,7 @@ export function FoundDevicesSection(props: {
                   aria-disabled="true"
                   aria-label={cantAddLabel(found)}
                 >
-                  Not supported
+                  {words.notSupported}
                 </Button>
               )}
             </li>

@@ -1,4 +1,5 @@
 import type { AppInfo } from "@meetsanctum/app-sdk";
+import { useLanguage } from "@meetsanctum/ui-sdk";
 import { useCallback, useState } from "react";
 
 import type { Route } from "./apps";
@@ -31,6 +32,7 @@ export function useSettingsNavigation(
   show: (routes: Route[]) => void,
   apps: readonly AppInfo[],
 ) {
+  const language = useLanguage();
   const [setupStep, setSetupStep] = useState<SetupTarget>();
   const onStarted = useCallback(() => setSetupStep(undefined), []);
   const route = routes.at(-1);
@@ -63,7 +65,7 @@ export function useSettingsNavigation(
 
   const backTo =
     parent?.app === settingsApp.id
-      ? settingsPageTitle(parent.page, parent.params, apps)
+      ? settingsPageTitle(language, parent.page, parent.params, apps)
       : route?.app === settingsApp.id &&
           (route.page === devicesSettingsPage ||
             route.page === householdSettingsPage)

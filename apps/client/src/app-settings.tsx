@@ -153,7 +153,7 @@ export function AppPage(props: {
   }, [showsAtStart]);
   return (
     <>
-      <PageBar title={appSettingsTitle(app.name)} />
+      <PageBar title={appSettingsTitle("en", app.name)} />
       <div ref={start} className="flex shrink-0 flex-col gap-3">
         <div className="flex items-center gap-3">
           <AppIcon

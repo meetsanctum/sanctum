@@ -178,7 +178,7 @@ export function shortfallWords(
         shortfall.toFree ??
         (shortfall.free > 0 ? shortfall.needs - shortfall.free : undefined);
       const amount =
-        toFree === undefined ? "some storage" : formatBytes(toFree, "up");
+        toFree === undefined ? "some storage" : formatBytes("en", toFree, "up");
       return {
         title: `Not enough storage for ${name}`,
         line: `To add ${name}, free up ${amount}. ${productName} keeps some storage free for updates and for your other apps.`,

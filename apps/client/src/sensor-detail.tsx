@@ -136,7 +136,9 @@ export function Battery(props: {
       className={`m-0 flex items-center gap-1.5 text-[13px] leading-[18px] font-medium ${isLow ? "text-(--danger)" : "text-(--silver)"}`}
     >
       {isLow && <icons.TriangleAlert aria-hidden="true" className="size-3.5" />}
-      {isLow ? lowBatteryText(lowCharge(device)) : `Battery ${device.battery}%`}
+      {isLow
+        ? lowBatteryText("en", lowCharge(device))
+        : `Battery ${device.battery}%`}
     </p>
   );
 }

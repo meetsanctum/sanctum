@@ -23,7 +23,7 @@ import { Avatar, BackButton, Row, Section } from "../components";
 import { CoreError, coreJson } from "../core-fetch";
 import { problemReason } from "../device-parts";
 import { followsLanguages } from "../language";
-import { platformNames } from "../platforms";
+import { platformName } from "../platforms";
 import { ChangePassword } from "./change-password";
 import { Confirm, type Asking } from "./confirm";
 import { InviteDialog, type Inviting } from "./invite-dialog";
@@ -483,7 +483,7 @@ function Devices(props: {
             <li key={client.id} className="flex items-center gap-3">
               <Row
                 title={client.name}
-                detail={`${platformNames[client.platform]} · ${usedText(clock, client)}`}
+                detail={`${platformName("en", client.platform)} · ${usedText(clock, client)}`}
               />
               {/* Signing out of this device is in the account menu. */}
               {!client.current && (

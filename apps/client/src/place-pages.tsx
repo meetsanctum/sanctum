@@ -325,7 +325,7 @@ export function HomeStatus(props: {
       appsStatusTile(updating, props.openStatus ?? props.openAttention),
     );
   }
-  const batteries = batteriesTile(clock, devices.devices, Date.now());
+  const batteries = batteriesTile("en", clock, devices.devices, Date.now());
   if (batteries) {
     shown.push({
       key: "batteries",

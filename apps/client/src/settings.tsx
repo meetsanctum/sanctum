@@ -1,6 +1,11 @@
 import type { AppInfo } from "@meetsanctum/app-sdk";
 import type { Me } from "@meetsanctum/auth-protocol";
-import { PageBar, type LiveFeed, type PageParams } from "@meetsanctum/ui-sdk";
+import {
+  PageBar,
+  useWords,
+  type LiveFeed,
+  type PageParams,
+} from "@meetsanctum/ui-sdk";
 import { useEffect } from "react";
 
 import { ActivityPage } from "./activity/page";
@@ -22,6 +27,7 @@ import { PeoplePage } from "./people/people-page";
 import { PersonPage } from "./people/person-page";
 import { MaintenancePage } from "./settings-maintenance";
 import { SettingsOverview } from "./settings-overview";
+import { settingsWords } from "./settings-words";
 import { RoomsSection } from "./settings-rooms";
 import { SystemPage } from "./settings-status";
 import type { PowerAction } from "./settings-status-power";
@@ -43,7 +49,6 @@ import {
   peopleSettingsPage,
   personSettingsPage,
   roomsSettingsPage,
-  roomsTitle,
   systemSettingsPage,
 } from "./system-apps";
 
@@ -112,6 +117,7 @@ export function SettingsPage(props: {
   onAddDevicesStarted?: () => void;
 }) {
   const { start, onStarted, onAddDevicesStarted, backTo } = props;
+  const { words } = useWords(settingsWords);
   useEffect(() => {
     if (start) onStarted?.();
     onAddDevicesStarted?.();
@@ -205,7 +211,7 @@ export function SettingsPage(props: {
     case roomsSettingsPage:
       return (
         <>
-          <PageBar title={roomsTitle} leading={back} />
+          <PageBar title={words.titles.rooms} leading={back} />
           <RoomsSection live={props.live} adding={start === "add-room"} />
         </>
       );
@@ -309,7 +315,7 @@ export function SettingsPage(props: {
   }
   return (
     <>
-      <PageBar title="Settings" />
+      <PageBar title={words.titles.settings} />
       <NeedsAttentionSection
         devices={props.devices.devices}
         rooms={rooms}

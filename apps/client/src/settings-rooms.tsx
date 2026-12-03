@@ -1,11 +1,18 @@
 import type {
   DeviceInfo,
   Floor,
+  Language,
   Places,
   Room,
   RoomRemoval,
 } from "@meetsanctum/app-sdk";
-import { Button, Input, Problem, type LiveFeed } from "@meetsanctum/ui-sdk";
+import {
+  Button,
+  Input,
+  Problem,
+  useWords,
+  type LiveFeed,
+} from "@meetsanctum/ui-sdk";
 import {
   DoorOpen,
   EllipsisVertical,
@@ -46,6 +53,7 @@ import {
 import { coreDevices } from "./core-devices";
 import { CoreError, coreJson } from "./core-fetch";
 import { problemReason } from "./device-parts";
+import { placesSettingsWords, placesWordsIn } from "./places-settings-words";
 import {
   EditFloor,
   FloorsSection,
@@ -59,7 +67,9 @@ import {
 // each on a floor from its menu. Removing one first says what goes with it,
 // which the core works out.
 
+/** A room's line: its floor, then how many devices are in it. */
 export function roomDetail(
+  language: Language,
   room: Room,
   floors: readonly Floor[],
   devices: readonly DeviceInfo[],
@@ -67,58 +77,41 @@ export function roomDetail(
   const count = devices.filter((device) => device.roomId === room.id).length;
   return [
     floors.find((floor) => floor.id === room.floorId)?.name ?? null,
-    count === 0 ? "No devices" : count === 1 ? "1 device" : `${count} devices`,
+    placesWordsIn(language).roomDevices(count),
   ]
     .filter(Boolean)
     .join(" · ");
 }
 
-// A count of things of an entity type, from its title, such as "4 moods"
-// from Mood. A title that starts with an acronym, such as CO2 sensor, keeps
-// its capitals.
-export function counted(count: number, title: string): string {
-  const noun = /^[A-Z][^A-Z]/.test(title)
-    ? title[0]!.toLowerCase() + title.slice(1)
-    : title;
-  if (count === 1) return `1 ${noun}`;
-  const plural = /[^aeiou]y$/.test(noun)
-    ? `${noun.slice(0, -1)}ies`
-    : /(s|x|z|ch|sh)$/.test(noun)
-      ? `${noun}es`
-      : `${noun}s`;
-  return `${count} ${plural}`;
-}
-
 /** What removing a room takes with it, a sentence each; none when nothing does. */
-export function removalWarning(removal: RoomRemoval): string[] {
+export function removalWarning(
+  language: Language,
+  removal: RoomRemoval,
+): string[] {
+  const words = placesWordsIn(language);
   const lines: string[] = [];
   const [device, ...others] = removal.devices;
   if (device) {
     lines.push(
       others.length === 0
-        ? `${device.name} moves to No room and stays paired.`
-        : `Its ${removal.devices.length} devices move to No room and stay paired.`,
+        ? words.deviceMoves(device.name)
+        : words.devicesMove(removal.devices.length),
     );
   }
   if (removal.entities.length > 0) {
     const total = removal.entities.reduce((sum, each) => sum + each.count, 0);
-    lines.push(
-      `${list(
-        "en",
-        removal.entities.map((each) => counted(each.count, each.title)),
-      )} ${total === 1 ? "goes" : "go"} with it.`,
+    const listed = list(
+      language,
+      removal.entities.map((each) => words.entityCount(each.count, each.title)),
     );
+    lines.push(words.entitiesGo(listed, total));
   }
   if (removal.workflows.length > 0) {
     const names = list(
-      "en",
-      removal.workflows.map((each) => `“${each.name}”`),
+      language,
+      removal.workflows.map((each) => words.quoted(each.name)),
     );
-    lines.push(
-      removal.workflows.length === 1
-        ? `The workflow ${names} uses it and will need changing.`
-        : `The workflows ${names} use it and will need changing.`,
-    );
+    lines.push(words.roomWorkflows(names, removal.workflows.length));
   }
   return lines;
 }
@@ -138,6 +131,7 @@ export function RoomsSection(props: {
     props.adding ? { action: "add" } : undefined,
   );
   const [floorEditing, setFloorEditing] = useState<FloorEditing>();
+  const { language, words } = useWords(placesSettingsWords);
 
   // What changed while a refresh was on its way is newer than its answer,
   // so it is applied on top of it, as Devices does.
@@ -246,7 +240,7 @@ export function RoomsSection(props: {
   };
 
   return (
-    <>
+    <div lang={language} className="contents">
       {places && (
         <FloorsSection
           places={places}
@@ -263,17 +257,17 @@ export function RoomsSection(props: {
       />
       <Section
         id="settings-rooms"
-        title="Rooms"
+        title={words.rooms}
         action={
           <Button size="sm" onClick={() => setEditing({ action: "add" })}>
-            Add room
+            {words.addRoom}
           </Button>
         }
       >
         {places &&
           (places.rooms.length === 0 ? (
             <p className="m-0 text-[13px] font-medium text-muted-foreground">
-              No rooms yet.
+              {words.noRooms}
             </p>
           ) : (
             <ul className="m-0 flex list-none flex-col gap-3 p-0">
@@ -287,7 +281,7 @@ export function RoomsSection(props: {
                   </span>
                   <Row
                     title={room.name}
-                    detail={roomDetail(room, places.floors, devices)}
+                    detail={roomDetail(language, room, places.floors, devices)}
                   />
                   <RoomMenu
                     room={room}
@@ -309,7 +303,7 @@ export function RoomsSection(props: {
           onRemoved={removed}
         />
       </Section>
-    </>
+    </div>
   );
 }
 
@@ -325,29 +319,30 @@ function RoomMenu(props: {
   onFloor: (floorId: string | null) => void;
   onNewFloor: () => void;
 }) {
+  const { language, words } = useWords(placesSettingsWords);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={`${props.room.name}: more`}
+          aria-label={words.more(props.room.name)}
           className="ms-auto"
         >
           <EllipsisVertical />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
+      <DropdownMenuContent lang={language} align="end" className="w-44">
         <DropdownMenuItem onSelect={() => props.onEdit("rename")}>
           <Pencil />
-          Rename
+          {words.rename}
         </DropdownMenuItem>
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>
             <Layers />
-            Floor
+            {words.floor}
           </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="w-44">
+          <DropdownMenuSubContent lang={language} className="w-44">
             <DropdownMenuRadioGroup
               value={props.room.floorId ?? noFloor}
               onValueChange={(value) =>
@@ -360,12 +355,12 @@ function RoomMenu(props: {
                 </DropdownMenuRadioItem>
               ))}
               <DropdownMenuRadioItem value={noFloor}>
-                No floor
+                {words.noFloor}
               </DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
             <DropdownMenuItem onSelect={props.onNewFloor} className="mt-1">
               <Plus />
-              New floor…
+              {words.newFloorItem}
             </DropdownMenuItem>
           </DropdownMenuSubContent>
         </DropdownMenuSub>
@@ -374,7 +369,7 @@ function RoomMenu(props: {
           onSelect={() => props.onEdit("remove")}
         >
           <Trash2 />
-          Remove
+          {words.remove}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -389,6 +384,7 @@ function EditRoom(props: {
   onSaved: () => void;
   onRemoved: (id: string) => void;
 }) {
+  const { language, words } = useWords(placesSettingsWords);
   // What the dialog showed stays while it closes. `current` is what it
   // shows once committed, so an answer for an earlier room is dropped;
   // render writes no refs.
@@ -423,7 +419,7 @@ function EditRoom(props: {
       (error: unknown) => {
         if (current.current === opened)
           setProblem({
-            title: `Couldn't check what goes with ${opened.room.name}`,
+            title: words.checkFailed(opened.room.name),
             reason: problemReason(error),
             // Gone already: there is nothing to check again.
             retry: !(error instanceof CoreError && error.code === "not_found"),
@@ -475,30 +471,30 @@ function EditRoom(props: {
       setProblem({
         title:
           editing.action === "add"
-            ? `Couldn't add ${name.trim()}`
+            ? words.addFailed(name.trim())
             : editing.action === "rename"
-              ? `${editing.room.name} wasn't renamed`
-              : `${editing.room.name} wasn't removed`,
+              ? words.notRenamed(editing.room.name)
+              : words.notRemoved(editing.room.name),
         reason: problemReason(error),
       });
     }
   };
 
-  const warning = removal && removalWarning(removal);
+  const warning = removal && removalWarning(language, removal);
   const title =
     editing?.action === "add"
-      ? "Add a room"
+      ? words.addRoomTitle
       : editing?.action === "rename"
-        ? "Rename this room"
-        : `Remove ${editing?.room.name}?`;
+        ? words.renameRoomTitle
+        : words.removeTitle(editing?.room.name ?? "");
   const description =
     editing?.action === "add"
-      ? "Then put devices in it from their menu in Devices."
+      ? words.addRoomAbout
       : editing?.action === "rename"
-        ? "Devices named after it follow the new name."
+        ? words.renameRoomAbout
         : !removal && !problem
-          ? "Looking at what goes with it…"
-          : "Apps remove any content they keep for this room.";
+          ? words.lookingAtRemoval
+          : words.roomRemovalAbout;
 
   return (
     <Dialog
@@ -507,7 +503,7 @@ function EditRoom(props: {
         if (!open) props.onClose();
       }}
     >
-      <DialogContent>
+      <DialogContent lang={language}>
         <form onSubmit={submit} className="flex flex-col gap-5">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
@@ -524,7 +520,7 @@ function EditRoom(props: {
               )
             : editing && (
                 <Input
-                  aria-label="Name"
+                  aria-label={words.name}
                   value={name}
                   maxLength={60}
                   onChange={(event) => setName(event.target.value)}
@@ -542,12 +538,12 @@ function EditRoom(props: {
                 if (current.current === editing) check(editing);
               }}
             >
-              Try again
+              {words.tryAgain}
             </Button>
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={props.onClose}>
-              Cancel
+              {words.cancel}
             </Button>
             <Button
               type="submit"
@@ -567,12 +563,12 @@ function EditRoom(props: {
               }}
             >
               {editing?.action === "add"
-                ? "Add"
+                ? words.add
                 : editing?.action === "rename"
-                  ? "Save"
+                  ? words.save
                   : working
-                    ? "Removing…"
-                    : "Remove"}
+                    ? words.removing
+                    : words.remove}
             </Button>
           </DialogFooter>
         </form>
