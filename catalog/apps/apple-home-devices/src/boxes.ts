@@ -18,6 +18,8 @@ import {
   type NowPlayingInfo,
 } from "node-appletv-remote";
 
+import { nowPlayingDataOf, type NowPlayingData } from "./now-playing-data.js";
+
 // The one module that speaks to Apple TVs: pairing with a code on the
 // screen, over AirPlay and over Companion, a Companion connection for power
 // and volume, and a player connection, MRP over AirPlay, for what plays. It goes through node-appletv-remote, whose errors are
@@ -398,7 +400,19 @@ function kindOf(info: NowPlayingInfo): Playing["kind"] {
 
 const finite = (value: number) => (Number.isFinite(value) ? value : undefined);
 
-function playingOf(info: NowPlayingInfo): Playing {
+// The library keeps one copy of an item's packed info until the item
+// changes, so each copy is read once.
+const packed = new WeakMap<Uint8Array, NowPlayingData>();
+
+function packedOf(info: NowPlayingInfo): NowPlayingData {
+  const data = info.nowPlayingInfoData;
+  if (!data) return {};
+  let read = packed.get(data);
+  if (!read) packed.set(data, (read = nowPlayingDataOf(data)));
+  return read;
+}
+
+export function playingOf(info: NowPlayingInfo): Playing {
   // The TV app reports Playing at rate 0 after a seek. Other apps can
   // report the same combination when paused, so use the library's state.
   const state = stateOf(
@@ -406,6 +420,8 @@ function playingOf(info: NowPlayingInfo): Playing {
       ? info.reportedPlaybackState
       : info.playbackState,
   );
+  // The TV app leaves MRP's season and episode empty, and packs them.
+  const extra = packedOf(info);
   const at =
     info.hasElapsedTime && info.timestamp > 0
       ? appleEpochMs + info.timestamp * 1000
@@ -418,12 +434,12 @@ function playingOf(info: NowPlayingInfo): Playing {
           name: info.appDisplayName || info.appBundleIdentifier,
         }
       : null,
-    title: info.title,
+    title: info.title || (extra.episodeTitle ?? ""),
     artist: info.artist,
     album: info.album,
     series: info.seriesName,
-    season: info.seasonNumber,
-    episode: info.episodeNumber,
+    season: info.seasonNumber ?? extra.season,
+    episode: info.episodeNumber ?? extra.episode,
     contentId: info.contentIdentifier,
     uniqueId: info.uniqueIdentifier,
     kind: kindOf(info),

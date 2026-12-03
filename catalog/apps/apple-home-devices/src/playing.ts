@@ -93,18 +93,24 @@ export function appOf(playing: Playing): App | null {
 /** What plays, or null where the box says nothing of it. */
 export function mediaOf(playing: Playing, now: number): Media | null {
   const series = words(playing.series);
+  const season = whole(playing.season, 10_000);
+  const episode = whole(playing.episode, 100_000);
+  // A video with a series, or with a season and an episode, is an episode:
+  // the TV app sends no series at all.
+  const isEpisode =
+    series !== undefined || (season !== undefined && episode !== undefined);
   const media: Media = {
     title: words(playing.title),
     artist: words(playing.artist),
     album: words(playing.album),
     series,
-    season: whole(playing.season, 10_000),
-    episode: whole(playing.episode, 100_000),
+    season,
+    episode,
     type:
       playing.kind === "music"
         ? "music"
         : playing.kind === "video"
-          ? series
+          ? isEpisode
             ? "episode"
             : "video"
           : undefined,
