@@ -73,9 +73,11 @@ function aboutWhatPlays(words: Words, capability: Media): string | null {
     media?.season !== undefined && media.episode !== undefined
       ? words.seasonEpisode(media.season, media.episode)
       : null;
+  const episodeIsTitle =
+    episode !== null && episode.toLowerCase() === media?.title?.toLowerCase();
   const parts = [
     media?.series ?? null,
-    episode,
+    episodeIsTitle ? null : episode,
     episode ? null : (media?.artist ?? null),
     episode ? null : (media?.album ?? null),
     state?.app?.name ?? null,
