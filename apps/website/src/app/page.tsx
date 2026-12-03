@@ -128,8 +128,7 @@ export default async function Page() {
             <h1 id="tagline">A smart home for everyone</h1>
             <p className="description">
               {productName} runs your lights, sensors and automations on a small
-              computer in your home, such as a Raspberry Pi. Everyone in the
-              household uses it from the Mac app.
+              computer in your own home.
             </p>
             <p className="stage">
               {productName} is in pre-alpha. Join the waitlist or{" "}
