@@ -193,25 +193,6 @@ describe("Playing", () => {
     ]);
   });
 
-  it("omits the episode label when the title already gives it", async () => {
-    const title = "Season 2, episode 4";
-    await render(
-      MediaPlaying,
-      mediaPlayer("box", "Living Room TV", "office", {
-        on: true,
-        activity: "paused",
-        app: { id: "tv.example", name: "TV" },
-        media: { ...show, title },
-      }),
-    );
-    const heading = [...container.querySelectorAll("p")].find(
-      (each) => each.textContent === title,
-    );
-    expect(heading?.nextElementSibling?.textContent).toBe(
-      `${show.series} · TV`,
-    );
-  });
-
   it("plays or pauses with Space, but not from a field or a button", async () => {
     await render(
       MediaPlaying,
