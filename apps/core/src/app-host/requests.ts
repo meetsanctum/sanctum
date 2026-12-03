@@ -179,7 +179,17 @@ export function createRequests(options: {
   ) {
     const app = entry.app;
     const { signal } = run.steering;
-    const turn = options.turnFor(entry, request.who);
+    const opened = options.turnFor(entry, request.who);
+    // What's said next may answer the model, so the window keeps that it
+    // was asked.
+    const turn: Turn = {
+      ...opened,
+      open(question, watch) {
+        const handle = opened.open(question, watch);
+        exchange.model = true;
+        return handle;
+      },
+    };
     let resolveReply!: (answer: RequestReply | null) => void;
     let rejectReply!: (error: unknown) => void;
     const replied = new Promise<RequestReply | null>((resolve, reject) => {
@@ -331,6 +341,19 @@ export function createRequests(options: {
     answers() {
       const entry = installed.get(assistantAppId);
       return !closed && entry !== undefined && canAnswer(entry);
+    },
+
+    /**
+     * Whether what a client or speaker says next follows the home's AI
+     * model: its last request asked the model, and was answered within the
+     * last minute.
+     */
+    followsModel(key: string) {
+      const entry = installed.get(assistantAppId);
+      return (
+        entry !== undefined &&
+        windows.followsModel(key, entry.runId, windowLimits.withProviderMs)
+      );
     },
 
     /** Whether a request from a client or speaker is within its limits now. */

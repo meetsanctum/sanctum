@@ -38,6 +38,8 @@ export function setup(
     notUnderstood?: string;
     // Before the error chime is told to the speaker.
     beforeErrorChime?: () => Promise<void>;
+    // Whether the model answered the speaker's last request a moment ago.
+    followsModel?: (key: string) => boolean;
   } = {},
 ) {
   const recorded: NewActivityEntry[] = [];
@@ -85,9 +87,12 @@ export function setup(
       capability: "audio",
     },
   };
+  // Whether each run's words may answer the model, as the transcriber got it.
+  const followingModel: boolean[] = [];
   const spoken = createSpokenRequests({
     // Listens to a chunk of sound, then has heard what the test says.
     transcriber: () => async (run) => {
+      followingModel.push(run.followsModel === true);
       for await (const _chunk of run.sound) {
         run.stopListening();
       }
@@ -103,6 +108,7 @@ export function setup(
     requests: {
       answers: () => answers,
       hasRoom: () => room,
+      followsModel: (key) => options.followsModel?.(key) ?? false,
       ask(request) {
         if (options.turnFinished) request.onTurnStarted?.(options.turnFinished);
         const answer = deferredResult<RequestReply | null>();
@@ -192,6 +198,7 @@ export function setup(
     listening,
     recorded,
     asked,
+    followingModel,
     spokenLate,
     replied,
     chimes,

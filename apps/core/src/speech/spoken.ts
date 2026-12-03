@@ -53,6 +53,9 @@ type SpeechRun = {
   stopListening(): void;
   language: SpeechLanguage;
   signal: AbortSignal;
+  // What's said may answer the home's AI model: its words aren't taken
+  // from the Assistant's sentences.
+  followsModel?: boolean;
 };
 
 /**
@@ -127,6 +130,8 @@ export function createSpokenRequests(options: {
   requests: {
     answers(): boolean;
     hasRoom(key: string): boolean;
+    // Whether the model answered the speaker's last request a moment ago.
+    followsModel?(key: string): boolean;
     ask(request: {
       actor: TurnOpener;
       key: string;
@@ -420,6 +425,7 @@ export function createSpokenRequests(options: {
     };
     run.signal.addEventListener("abort", onRunEnd, { once: true });
     let wait: ReturnType<typeof delay> | undefined;
+    const followsModel = options.requests.followsModel?.(key) ?? false;
     try {
       const transcribe = async () =>
         transcriber({
@@ -427,6 +433,7 @@ export function createSpokenRequests(options: {
           stopListening: () => run.stopListening(),
           language: startingLanguage,
           signal,
+          ...(followsModel && { followsModel }),
         });
       const heard = await Promise.race([
         transcribe().then(

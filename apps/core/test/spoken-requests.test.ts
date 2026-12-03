@@ -35,6 +35,22 @@ describe("a smart speaker's request", () => {
     }
   });
 
+  it("tells recognition when what's said may answer the model", async () => {
+    let follows = true;
+    const { wake, asked, until, listening, followingModel } = setup({
+      followsModel: (key) => follows && key === "device:speaker",
+    });
+    for (let wakes = 0; wakes < 2; wakes += 1) {
+      const opened = await wake();
+      if (!opened.accepted) throw new Error(opened.refusal);
+      await until(() => asked.length === followingModel.length);
+      asked.at(-1)?.answer.resolve(null);
+      listening.close(driver, { run: opened.run, end: "played" });
+      follows = false;
+    }
+    expect(followingModel).toEqual([true, false]);
+  });
+
   it("limits microphone runs even when they end before any words are heard", () => {
     const { listening, asked } = setup();
     for (let attempt = 0; attempt < 12; attempt++) {

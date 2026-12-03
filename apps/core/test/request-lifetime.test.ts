@@ -43,13 +43,14 @@ function setUp(
   type Options = Parameters<typeof createRequests>[0];
   const contexts = new WeakMap<RequestContext, ReturnType<Options["coreOf"]>>();
   const recorders = new WeakMap<RequestContext, ToolRecorder>();
+  const turns = new WeakMap<RequestContext, Turn>();
   const log = vi.fn();
   const arrives = vi.fn<Options["arrives"]>().mockResolvedValue(true);
   const requests = createRequests({
     installed: new Map([[assistantAppId, entry]]),
     accepts: () => true,
     arrives,
-    contextFor(_entry, actor, scope, { reply, recordTool }) {
+    contextFor(_entry, actor, scope, { reply, recordTool, turn }) {
       const context = { appId: assistantAppId, actor } as RequestContext;
       contexts.set(context, {
         async replyRequest(answer) {
@@ -58,6 +59,7 @@ function setUp(
         },
       });
       recorders.set(context, recordTool);
+      turns.set(context, turn);
       return context;
     },
     coreOf: (ctx) => contexts.get(ctx)!,
@@ -89,6 +91,7 @@ function setUp(
     log,
     turn,
     record: (ctx: RequestContext) => recorders.get(ctx)!,
+    turnOf: (ctx: RequestContext) => turns.get(ctx)!,
   };
 }
 
@@ -116,6 +119,28 @@ describe("Assistant request admission and lifetime", () => {
     // A model in the home gets the last 5 minutes; a provider only a
     // follow-up's.
     expect(seen.map((earlier) => earlier.length)).toEqual([0, 1, 0, 1]);
+  });
+
+  it("says what's said next follows the model for a minute after it answered", async () => {
+    let asksModel = true;
+    const { ask, requests, turn, turnOf } = setUp(async (ctx, request) => {
+      if (asksModel) turnOf(ctx).open({}, vi.fn());
+      await request.reply({ text: "Should the ceiling light come on too?" });
+    });
+    expect(requests.followsModel("tablet")).toBe(false);
+
+    await ask();
+    expect(turn.open).toHaveBeenCalledOnce();
+    expect(requests.followsModel("tablet")).toBe(true);
+    expect(requests.followsModel("phone")).toBe(false);
+    await vi.advanceTimersByTimeAsync(60_001);
+    expect(requests.followsModel("tablet")).toBe(false);
+
+    await ask();
+    asksModel = false;
+    await ask();
+    // A known command after the model's answer: what follows it doesn't.
+    expect(requests.followsModel("tablet")).toBe(false);
   });
 
   it("ends a request under way, and forgets it, when something AI agents could use is switched off", async () => {

@@ -9,14 +9,16 @@ import {
 // memory only, for the device it came from: never written down, never shown
 // to another device, an action's turn, an AI agent or the activity log. Each
 // exchange is recorded as it happens, so one cut off by a newer request still
-// says what it had done.
+// says what it had done. An exchange's age counts from its reply, so a turn
+// that took a while is still recent to what's said after it.
 
 export const windowLimits = {
   /** How long after a device's last request its window is kept. */
   ms: 5 * 60_000,
   /**
-   * How recent an exchange must be to go with a request while the home's
-   * AI model is an online provider's: only a follow-up's.
+   * How recent an exchange must be for the next request to follow it: one
+   * that goes to an online provider gets earlier exchanges only then, and
+   * one that follows the model's answer is heard as open speech.
    */
   withProviderMs: 60_000,
   /** How many earlier exchanges a request gets. */
@@ -43,6 +45,10 @@ type KeptTool = {
 export type Exchange = {
   asked: string;
   at: Date;
+  // When its reply came, or null while there's none.
+  repliedAt: Date | null;
+  // Whether the home's AI model was asked for it.
+  model: boolean;
   tools: KeptTool[];
   reply: string | null;
   cutOff: boolean;
@@ -81,6 +87,9 @@ function shown(exchange: Exchange): EarlierExchange {
 
 const sizeOf = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 
+const lastAt = (exchange: Exchange) =>
+  (exchange.repliedAt ?? exchange.at).getTime();
+
 export function createRequestWindows(options: { now?: () => Date } = {}) {
   const now = options.now ?? (() => new Date());
   const windows = new Map<string, Window>();
@@ -101,8 +110,8 @@ export function createRequestWindows(options: { now?: () => Date } = {}) {
   return {
     /**
      * Starts a device's exchange for its new request, and answers what came
-     * before it: the last 6, oldest first, within 32 KB, of those no older
-     * than `withinMs`.
+     * before it: the last 6, oldest first, within 32 KB, of those answered
+     * no longer than `withinMs` ago.
      */
     begin(
       device: string,
@@ -118,7 +127,7 @@ export function createRequestWindows(options: { now?: () => Date } = {}) {
       const since = now().getTime() - withinMs;
       const earlier = (window?.exchanges ?? [])
         .slice(-windowLimits.exchanges)
-        .filter((exchange) => exchange.at.getTime() >= since)
+        .filter((exchange) => lastAt(exchange) >= since)
         .map(shown);
       let size = sizeOf(earlier);
       while (earlier.length > 0 && size > windowLimits.bytes) {
@@ -127,6 +136,8 @@ export function createRequestWindows(options: { now?: () => Date } = {}) {
       const exchange: Exchange = {
         asked,
         at: now(),
+        repliedAt: null,
+        model: false,
         tools: [],
         reply: null,
         cutOff: false,
@@ -198,9 +209,22 @@ export function createRequestWindows(options: { now?: () => Date } = {}) {
       };
     },
 
+    /**
+     * Whether a device's last exchange, in the Assistant's run `runId`, asked
+     * the home's AI model and was answered no longer than `withinMs` ago:
+     * what's said next may answer the model's question.
+     */
+    followsModel(device: string, runId: number, withinMs: number) {
+      const window = windows.get(device);
+      const last =
+        window && window.runId === runId ? window.exchanges.at(-1) : undefined;
+      return last?.model === true && lastAt(last) >= now().getTime() - withinMs;
+    },
+
     /** Keeps the reply, making room by dropping tool entries if needed. */
     reply(exchange: Exchange, text: string) {
       exchange.reply = text;
+      exchange.repliedAt = now();
       exchange.baseBytes += sizeOf(text) - sizeOf(null);
       while (exchange.baseBytes + exchange.toolBytes > windowLimits.bytes) {
         const tool = exchange.tools.pop();
