@@ -69,6 +69,10 @@ describe("a device's line", () => {
       text: "Not heard from since Tuesday: try a new battery",
       tone: "problem",
     });
+    expect(deviceStatus(clock.inLanguage("de"), quiet, null, now)).toEqual({
+      text: "Seit Dienstag nicht mehr gemeldet: Probier eine neue Batterie",
+      tone: "problem",
+    });
     // Not for a day yet: its low battery leads.
     expect(
       deviceStatus(

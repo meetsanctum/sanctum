@@ -27,7 +27,7 @@ import { PeoplePage } from "./people/people-page";
 import { PersonPage } from "./people/person-page";
 import { MaintenancePage } from "./settings-maintenance";
 import { SettingsOverview } from "./settings-overview";
-import { settingsWords } from "./settings-words";
+import { settingsTitles } from "./settings-title-words";
 import { RoomsSection } from "./settings-rooms";
 import { SystemPage } from "./settings-status";
 import type { PowerAction } from "./settings-status-power";
@@ -117,7 +117,7 @@ export function SettingsPage(props: {
   onAddDevicesStarted?: () => void;
 }) {
   const { start, onStarted, onAddDevicesStarted, backTo } = props;
-  const { words } = useWords(settingsWords);
+  const { language, words: titles } = useWords(settingsTitles);
   useEffect(() => {
     if (start) onStarted?.();
     onAddDevicesStarted?.();
@@ -211,7 +211,7 @@ export function SettingsPage(props: {
     case roomsSettingsPage:
       return (
         <>
-          <PageBar title={words.titles.rooms} leading={back} />
+          <PageBar title={titles.rooms} titleLang={language} leading={back} />
           <RoomsSection live={props.live} adding={start === "add-room"} />
         </>
       );
@@ -315,7 +315,7 @@ export function SettingsPage(props: {
   }
   return (
     <>
-      <PageBar title={words.titles.settings} />
+      <PageBar title={titles.settings} titleLang={language} />
       <NeedsAttentionSection
         devices={props.devices.devices}
         rooms={rooms}

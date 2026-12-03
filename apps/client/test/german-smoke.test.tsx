@@ -10,6 +10,7 @@ import {
   pageTitle,
   refresh,
   remountHome,
+  showAppView,
 } from "./home-shell-harness";
 import { germanProblems, screensInGerman, watchErrors } from "./german-smoke";
 import {
@@ -48,7 +49,10 @@ async function shownInGerman() {
   homeData.devices = [
     light("lamp", "Lamp", "office", true),
     { ...plug, roomId: "office" },
-    sensor("climate", "office", 21, 48),
+    {
+      ...sensor("climate", "office", 21, 48),
+      lastSeenAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+    },
     motionSensor("hall", "hall", { motion: true, minutesAgo: 2 }),
     contactSensor("front", "Front door", "hall", false),
     mediaPlayer("tv", "TV", "office", null),
@@ -116,34 +120,76 @@ it("opens each sidebar destination with German selected", async () => {
 it("opens each of Settings' areas with German selected", async () => {
   await import("../src/settings");
   await shownInGerman();
-  const areas = () =>
-    [
+  const areas = [
+    { row: "Haushalt", heading: "Haushalt", lang: "de" },
+    { row: "Personen", heading: "People" },
+    { row: "Räume und Etagen", heading: "Räume und Etagen", lang: "de" },
+    { row: "Geräte", heading: "Geräte", lang: "de" },
+    { row: "Wartung", heading: "Wartung", lang: "de" },
+    { row: "Aktivität", heading: "Activity" },
+    { row: "Apps", heading: "Apps", lang: "de" },
+    { row: "AI Agents", heading: "AI Agents" },
+    { row: "AI Models", heading: "AI Models" },
+    { row: "Verknüpfte Geräte", heading: "Verknüpfte Geräte", lang: "de" },
+    { row: "System", heading: "System", lang: "de" },
+  ];
+  for (const { row, heading, lang } of areas) {
+    await openFromOverview("Settings");
+    expect(pageTitle()).toBe("Einstellungen");
+    expect(container.querySelector(".top-bar h1")?.getAttribute("lang")).toBe(
+      "de",
+    );
+    expect(germanProblems(container)).toEqual([]);
+    const rows = [
       ...container.querySelectorAll<HTMLButtonElement>(
         'main nav[aria-label="Einstellungen"] button',
       ),
-    ].map((button) => button.textContent ?? "");
-  await openFromOverview("Settings");
-  expect(germanProblems(container)).toEqual([]);
-  const names = areas();
-  expect(names.length).toBeGreaterThan(5);
-  for (const [index, name] of names.entries()) {
-    await openFromOverview("Settings");
+    ];
+    const button = rows.find((each) => each.textContent?.startsWith(row));
+    expect(button, row).toBeDefined();
     const watch = watchErrors();
     try {
-      await act(async () => {
-        container
-          .querySelectorAll<HTMLButtonElement>(
-            'main nav[aria-label="Einstellungen"] button',
-          )
-          [index]!.click();
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      });
-      expect(germanProblems(container), name).toEqual([]);
+      await act(async () => button!.click());
+      await vi.waitFor(() => expect(pageTitle()).toBe(heading));
+      if (lang)
+        expect(
+          container.querySelector(".top-bar h1")?.getAttribute("lang"),
+        ).toBe(lang);
+      expect(germanProblems(container), row).toEqual([]);
     } finally {
       watch.stop();
     }
-    expect(watch.errors, name).toEqual([]);
+    expect(watch.errors, row).toEqual([]);
   }
+});
+
+it("names an app's Settings view in German for screen readers", async () => {
+  await import("../src/settings");
+  await shownInGerman();
+  await openFromOverview("Moods");
+  await showAppView("Settings");
+
+  const heading = container.querySelector(".top-bar h1");
+  expect(heading?.textContent).toBe("Einstellungen für Moods");
+  expect(heading?.getAttribute("lang")).toBe("de");
+  expect(heading?.classList.contains("sr-only")).toBe(true);
+});
+
+it("labels the sensor reading's update age on a German screen", async () => {
+  await shownInGerman();
+  const category = [...container.querySelectorAll("aside nav button")].find(
+    (button) =>
+      button.textContent === "Environment" ||
+      button.getAttribute("aria-label")?.startsWith("Environment, "),
+  ) as HTMLButtonElement;
+  await act(async () => category.click());
+  const tile = container.querySelector<HTMLButtonElement>(
+    'main button[aria-label^="climate sensor,"]',
+  )!;
+  await act(async () => tile.click());
+  expect(container.querySelector('[role="dialog"]')?.textContent).toMatch(
+    /Updated \d+ minutes ago/,
+  );
 });
 
 it("finds words left empty and values' leftovers", () => {

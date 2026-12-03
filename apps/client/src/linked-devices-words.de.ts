@@ -10,6 +10,14 @@ export const de: Words<typeof en> = {
   addShared: "Gemeinsames Gerät hinzufügen",
   shared: "Gemeinsam",
   personal: "Persönlich",
+  used: {
+    current: "Dieses Gerät",
+    connected: "Jetzt verbunden",
+    never: "Noch nicht verwendet",
+    today: "Heute verwendet",
+    yesterday: "Gestern verwendet",
+    on: (day) => `Am ${day} verwendet`,
+  },
   neverSeen: "Nie gesehen",
   seenJustNow: "Gerade eben gesehen",
   seenMinutesAgo: (minutes) =>
@@ -36,7 +44,7 @@ export const de: Words<typeof en> = {
   renameAbout: "Der Name erscheint hier und im Aktivitätsprotokoll.",
   signOutTitle: (device) => `${device} abmelden?`,
   signOutShared:
-    "KI-Agenten, die auf diesem Gerät hinzugefügt wurden, verlieren den Zugriff und müssen neu eingerichtet werden. Um das Gerät wieder zu verwenden, wähle darauf dein Zuhause, dann „Alle zu Hause“, und bestätige seinen neuen Code.",
+    "KI-Agenten, die auf diesem Gerät hinzugefügt wurden, verlieren den Zugriff und müssen neu eingerichtet werden. Um das Gerät wieder zu verwenden, wähle darauf dein Zuhause, dann „Everyone at home“, und bestätige seinen neuen Code.",
   signsInAgain: (person) =>
     `${person} meldet sich erneut an, um es zu verwenden.`,
   itsPersonSignsInAgain:

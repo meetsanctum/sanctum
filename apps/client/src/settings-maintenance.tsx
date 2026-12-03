@@ -460,6 +460,7 @@ export function MaintenancePage(props: {
     <div lang={language} className="contents">
       <SettingsPageBar
         title={words.title}
+        titleLang={language}
         backTo={props.backTo}
         onBack={props.onDone}
       />

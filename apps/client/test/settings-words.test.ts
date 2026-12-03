@@ -3,9 +3,9 @@ import { untranslatedEntries } from "@meetsanctum/app-sdk/words";
 import type { ClientInfo } from "@meetsanctum/auth-protocol";
 import { describe, expect, it } from "vitest";
 
-import { linkedDevicesWords } from "../src/linked-devices-words";
+import { linkedDevicesWords, seenText } from "../src/linked-devices-words";
 import { platformName } from "../src/platforms";
-import { clientDetail, seenText } from "../src/settings-clients";
+import { clientDetail } from "../src/settings-clients";
 import { settingsWords } from "../src/settings-words";
 import { appSettingsTitle, settingsPageTitle } from "../src/system-apps";
 
@@ -87,9 +87,19 @@ describe("Settings' words in German", () => {
       reduceEffects: true,
       reduceMotion: false,
     };
-    expect(clientDetail(clock, tablet, undefined, now)).toMatch(
-      /^Gemeinsam · Webbrowser · .* · Effekte reduziert$/,
-    );
+    const rows: [Partial<ClientInfo>, string][] = [
+      [{}, "Noch nicht verwendet"],
+      [{ current: true, connectedSince: now.toISOString() }, "Dieses Gerät"],
+      [{ connectedSince: now.toISOString() }, "Jetzt verbunden"],
+      [{ lastSeenAt: "2026-10-28T00:01:00Z" }, "Heute verwendet"],
+      [{ lastSeenAt: "2026-10-27T23:59:00Z" }, "Gestern verwendet"],
+      [{ lastSeenAt: "2026-09-16T11:55:00Z" }, "Am 16. Sept. verwendet"],
+    ];
+    for (const [changes, used] of rows) {
+      expect(
+        clientDetail(clock, { ...tablet, ...changes }, undefined, now),
+      ).toBe(`Gemeinsam · Webbrowser · ${used} · Effekte reduziert`);
+    }
     expect(platformName("de", "web")).toBe("Webbrowser");
     expect(platformName("en", "web")).toBe("Web browser");
   });

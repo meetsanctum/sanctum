@@ -73,6 +73,7 @@ export function Logo(props: { className?: string }) {
 export function Section(props: {
   id: string;
   title: string;
+  titleLang?: string;
   // Its heading's level, such as 3 inside a dialog with its own title.
   level?: 2 | 3;
   hint?: string;
@@ -108,7 +109,11 @@ export function Section(props: {
   if (props.page !== undefined) {
     return (
       <>
-        <PageBar title={props.title} leading={props.page}>
+        <PageBar
+          title={props.title}
+          titleLang={props.titleLang}
+          leading={props.page}
+        >
           {props.action}
         </PageBar>
         {!props.hideBody && (
@@ -174,12 +179,14 @@ export function BackButton(props: {
 
 export function SettingsPageBar(props: {
   title: string;
+  titleLang?: string;
   backTo?: string;
   onBack: () => void;
 }) {
   return (
     <PageBar
       title={props.title}
+      titleLang={props.titleLang}
       leading={
         props.backTo && <BackButton to={props.backTo} onBack={props.onBack} />
       }

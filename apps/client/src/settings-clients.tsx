@@ -40,11 +40,11 @@ import {
 } from "./components/ui/dropdown-menu";
 import { coreJson } from "./core-fetch";
 import { problemReason } from "./device-parts";
-import { linkedDevicesWords } from "./linked-devices-words";
-import { firstName, usedText } from "./people/words";
+import { linkedDevicesWords, usedText } from "./linked-devices-words";
+import { firstName } from "./people/words";
 import { platformName } from "./platforms";
 import { ClientDrawing, drawnText } from "./settings-client-drawing";
-import { settingsWords } from "./settings-words";
+import { settingsTitles } from "./settings-title-words";
 import { everyWhileShown } from "./while-shown";
 
 // Settings → Linked Devices: every device that shows the home, with its
@@ -52,33 +52,6 @@ import { everyWhileShown } from "./while-shown";
 // person's page uses: to the day, never a time, since shared screens show
 // this page too. Every device sees and manages every linked device and adds
 // shared ones. Signing one out ends it at once.
-
-const minute = 60_000;
-
-// When a client was last seen, as people say it, in the clock's language.
-// A client that never used its token, such as a shared device whose token
-// was lost on the way, is marked as never seen.
-export function seenText(
-  clock: HomeClock,
-  lastSeenAt: string | null,
-  now = new Date(),
-) {
-  const words = linkedDevicesWords[clock.language];
-  if (!lastSeenAt) {
-    return words.neverSeen;
-  }
-  const ago = now.getTime() - new Date(lastSeenAt).getTime();
-  if (ago < 2 * minute) {
-    return words.seenJustNow;
-  }
-  if (ago < 60 * minute) {
-    return words.seenMinutesAgo(Math.floor(ago / minute));
-  }
-  if (ago < 24 * 60 * minute) {
-    return words.seenHoursAgo(Math.floor(ago / (60 * minute)));
-  }
-  return words.seenOn(clock.dayText(new Date(lastSeenAt)));
-}
 
 // A client's line, in the clock's language: whose it is, its platform, when
 // it was last used and what it draws with.
@@ -111,7 +84,7 @@ export function ClientsSection(props: {
 }) {
   const clock = useHomeClock();
   const { language, words } = useWords(linkedDevicesWords);
-  const { words: settings } = useWords(settingsWords);
+  const { words: titles } = useWords(settingsTitles);
   const [clients, setClients] = useState<ClientInfo[]>();
   const [people, setPeople] = useState<PersonInfo[]>([]);
   const [editing, setEditing] = useState<Editing>();
@@ -163,7 +136,8 @@ export function ClientsSection(props: {
   return (
     <Section
       id="settings-clients"
-      title={settings.titles.linkedDevices}
+      title={titles.linkedDevices}
+      titleLang={language}
       action={
         <Button onClick={() => setAdding(true)}>{words.addShared}</Button>
       }

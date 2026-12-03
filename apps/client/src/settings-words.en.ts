@@ -3,8 +3,8 @@ import { plural } from "@meetsanctum/app-sdk/words";
 import { productName } from "./brand";
 
 // What Settings says in English on its first page and its general pages:
-// the pages' titles, the overview's rows, Needs Attention, Household, Apps
-// and an app's Preferences. Settings' titles are in Title Case.
+// the overview's rows, Needs Attention, Household, Apps and an app's
+// Preferences.
 
 const rooms = (count: number) =>
   plural("en", count, { one: "# room", other: "# rooms" });
@@ -12,20 +12,6 @@ const floors = (count: number) =>
   plural("en", count, { one: "# floor", other: "# floors" });
 
 export const en = {
-  titles: {
-    settings: "Settings",
-    household: "Household",
-    people: "People",
-    rooms: "Rooms and Floors",
-    devices: "Devices",
-    maintenance: "Maintenance",
-    activity: "Activity",
-    apps: "Apps",
-    linkedDevices: "Linked Devices",
-    system: "System",
-    /** An app's settings page, which Back on a page over it names too: "Weather Settings". */
-    app: (name: string) => `${name} Settings`,
-  },
   /** How the home shows temperatures. */
   units: { celsius: "Celsius", fahrenheit: "Fahrenheit" },
   /** "3 apps", as the Apps row and Add Apps count them. */

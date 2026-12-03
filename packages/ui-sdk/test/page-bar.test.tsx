@@ -178,6 +178,29 @@ it("makes a header of its own outside the shell", async () => {
   expect(slot.childElementCount).toBe(0);
 });
 
+it.each([
+  { width: 800, inShell: true, hidden: false },
+  { width: 390, inShell: true, hidden: false },
+  { width: 800, inShell: true, hidden: true },
+  { width: 800, inShell: false, hidden: false },
+])(
+  "keeps the heading language at $width px with shell=$inShell and hidden=$hidden",
+  async ({ width, inShell, hidden }) => {
+    screenWidth(width);
+    await act(async () => {
+      root.render(
+        <PageBarSlot.Provider value={inShell ? slot : null}>
+          <PageBarTitleHidden.Provider value={hidden}>
+            <PageBar title="Einstellungen" titleLang="de" />
+          </PageBarTitleHidden.Provider>
+        </PageBarSlot.Provider>,
+      );
+    });
+    const location = inShell && (hidden || width >= 640) ? slot : container;
+    expect(location.querySelector("h1")?.lang).toBe("de");
+  },
+);
+
 describe("its actions", () => {
   const actions = (pressed: string[], disabled = false) => [
     { id: "cancel", label: "Cancel", onPress: () => pressed.push("cancel") },

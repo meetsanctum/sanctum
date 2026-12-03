@@ -5,7 +5,7 @@ import { agentsTitle, canUseTitle } from "./agents/words";
 import { deviceGroupTitle } from "./device-groups";
 import { modelsTitle } from "./models/words";
 import type { SetupTarget } from "./setup-guide";
-import { settingsWords } from "./settings-words";
+import { settingsTitles } from "./settings-title-words";
 
 // The system apps the shell brings, Settings and Automations, and the names
 // and titles of Settings' pages: what the rest of the shell needs to open
@@ -45,7 +45,7 @@ export const systemSettingsPage = "system";
 
 // An app's settings page's title, which Back on a page over it names too.
 export function appSettingsTitle(language: Language, name: string) {
-  return settingsWords[language].titles.app(name);
+  return settingsTitles[language].app(name);
 }
 
 /** The page each step of the setup guide opens and starts. */
@@ -55,7 +55,7 @@ export const setupPage: Record<SetupTarget, string> = {
   household: householdSettingsPage,
 };
 
-type Titles = (typeof settingsWords)["en"]["titles"];
+type Titles = (typeof settingsTitles)["en"];
 
 // Settings' pages by their title's entry in Settings' words.
 const pageTitles: Record<string, Exclude<keyof Titles, "app">> = {
@@ -85,7 +85,7 @@ export function settingsPageTitle(
   params: PageParams,
   apps: readonly AppInfo[],
 ) {
-  const titles = settingsWords[language].titles;
+  const titles = settingsTitles[language];
   if (page === appSettingsPage) {
     const app = apps.find((each) => each.id === params.id);
     return app ? titles.app(app.name) : titles.settings;

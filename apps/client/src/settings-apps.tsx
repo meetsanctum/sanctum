@@ -16,6 +16,7 @@ import { AppStatusMark } from "./app-status";
 import { appDetail, appStatus } from "./app-status-words";
 import { useAvailableApps } from "./available-apps";
 import { Row, Section } from "./components";
+import { settingsTitles } from "./settings-title-words";
 import { settingsWords } from "./settings-words";
 
 // Settings → Apps: the apps the home has installed, each with its state as
@@ -33,11 +34,12 @@ export function AppsSection(props: {
   // The way back of Settings' Apps page, which it leads.
   page?: ReactNode;
 }) {
-  const { words } = useWords(settingsWords);
+  const { language, words: titles } = useWords(settingsTitles);
   return (
     <Section
       id="settings-apps"
-      title={words.titles.apps}
+      title={titles.apps}
+      titleLang={language}
       page={props.page ?? null}
     >
       <ul className="m-0 flex list-none flex-col gap-1 p-0">

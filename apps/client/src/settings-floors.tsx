@@ -393,7 +393,8 @@ export function EditFloor(props: {
       .filter((floor) => floor.id !== floorId)
       .map((floor) => floor.name.toLowerCase()),
   );
-  const suggestions = words.suggestedFloorNames.filter(
+  const homeLanguage = props.places?.home.language ?? "en";
+  const suggestions = placesWordsIn(homeLanguage).suggestedFloorNames.filter(
     (each) =>
       !taken.has(each.toLowerCase()) &&
       each.toLowerCase() !== name.trim().toLowerCase(),
@@ -513,6 +514,7 @@ export function EditFloor(props: {
                         {suggestions.map((each) => (
                           <Button
                             key={each}
+                            lang={homeLanguage}
                             type="button"
                             size="sm"
                             variant="outline"

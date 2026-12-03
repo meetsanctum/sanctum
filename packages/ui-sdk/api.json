@@ -1,5 +1,5 @@
 {
-  "version": "0.1.60",
+  "version": "0.1.61",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -3180,6 +3180,7 @@
       "export declare const PageBarSink: import(\"react\").Context<((title: string, actions: readonly PageBarAction[]) => void) | null>;",
       "export declare function PageBar(props: {",
       "    title: string;",
+      "    titleLang?: string;",
       "    actions?: readonly PageBarAction[];",
       "    leading?: ReactNode;",
       "    children?: ReactNode;",

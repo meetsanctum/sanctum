@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
-import type { AppInfo, FloorRemoval, Places } from "@meetsanctum/app-sdk";
+import type {
+  AppInfo,
+  FloorRemoval,
+  Language,
+  Places,
+} from "@meetsanctum/app-sdk";
 import type { Me } from "@meetsanctum/auth-protocol";
-import { createLiveFeed } from "@meetsanctum/ui-sdk";
+import { createLiveFeed, LanguageProvider } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -203,23 +208,25 @@ describe("Settings → Rooms' floors", () => {
     vi.unstubAllGlobals();
   });
 
-  async function show() {
+  async function show(language: Language = "en") {
     await act(async () =>
       root.render(
-        <SettingsPage
-          page="rooms"
-          params={{}}
-          onStarted={() => undefined}
-          open={() => undefined}
-          back={() => undefined}
-          apps={apps}
-          me={me}
-          core={{ state: "online", version: "1.2.3" } as never}
-          live={live}
-          devices={{ devices: [], places: undefined }}
-          home={unknownHome}
-          onUpdating={() => undefined}
-        />,
+        <LanguageProvider language={language}>
+          <SettingsPage
+            page="rooms"
+            params={{}}
+            onStarted={() => undefined}
+            open={() => undefined}
+            back={() => undefined}
+            apps={apps}
+            me={me}
+            core={{ state: "online", version: "1.2.3" } as never}
+            live={live}
+            devices={{ devices: [], places: undefined }}
+            home={unknownHome}
+            onUpdating={() => undefined}
+          />
+        </LanguageProvider>,
       ),
     );
   }
@@ -322,6 +329,21 @@ describe("Settings → Rooms' floors", () => {
     ]);
     expect(dialog()).toBeNull();
     expect(section().textContent).toContain("OutsideHall and Office");
+  });
+
+  it("offers the same household floor names on a German screen", async () => {
+    await show("de");
+    await act(async () => button("Etage hinzufügen").click());
+    expect(dialog()?.lang).toBe("de");
+    const suggestions = dialog()!.querySelectorAll<HTMLButtonElement>(
+      '[role="group"] button',
+    );
+    expect(
+      [...suggestions].map(({ textContent, lang }) => [textContent, lang]),
+    ).toEqual([
+      ["Basement", "en"],
+      ["Outside", "en"],
+    ]);
   });
 
   it("edits a floor's name and the rooms on it", async () => {

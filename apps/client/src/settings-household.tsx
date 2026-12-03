@@ -29,6 +29,7 @@ import {
 import { Section } from "./components";
 import { CoreError, coreJson } from "./core-fetch";
 import { problemReason } from "./device-parts";
+import { settingsTitles } from "./settings-title-words";
 import { settingsWords } from "./settings-words";
 
 // Settings → Household: the home's name and where the home is: its latitude,
@@ -77,11 +78,12 @@ export function HouseholdSection(props: {
   // The way back of Settings' Household page, which it is the whole of.
   page?: ReactNode;
 }) {
-  const { words } = useWords(settingsWords);
+  const { language, words: titles } = useWords(settingsTitles);
   return (
     <Section
       id="settings-household"
-      title={words.titles.household}
+      title={titles.household}
+      titleLang={language}
       page={props.page ?? null}
     >
       <HomeForm />
@@ -153,7 +155,9 @@ function HomeForm() {
   const unitName = useId();
   const [home, setHome] = useState<HomeInfo>();
   const [draft, setDraft] = useState<Draft>();
-  const [note, setNote] = useState<string>();
+  const [note, setNote] = useState<
+    { kind: "saved" } | { kind: "found"; place: string | null }
+  >();
   const [problem, setProblem] = useState<{ title: string; reason: string }>();
   const [working, setWorking] = useState<"saving" | "suggesting">();
 
@@ -239,7 +243,7 @@ function HomeForm() {
           timeZone: found.timeZone,
         };
       });
-      setNote(found.place ? words.foundNear(found.place) : words.found);
+      setNote({ kind: "found", place: found.place });
     } catch {
       setProblem({
         title: words.notFound,
@@ -277,7 +281,7 @@ function HomeForm() {
           ),
         };
       });
-      setNote(words.saved);
+      setNote({ kind: "saved" });
     } catch (error) {
       setProblem({
         title: words.notSaved,
@@ -432,7 +436,11 @@ function HomeForm() {
       ) : (
         note && (
           <p role="status" className="m-0 text-sm">
-            {note}
+            {note.kind === "saved"
+              ? words.saved
+              : note.place
+                ? words.foundNear(note.place)
+                : words.found}
           </p>
         )
       )}

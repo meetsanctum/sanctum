@@ -20,7 +20,7 @@ import { list } from "@meetsanctum/app-sdk/words";
 
 import { isGivenUp } from "../app-state";
 import { productName } from "../brand";
-import { seenText } from "../settings-clients";
+import { seenText } from "../linked-devices-words";
 
 // The words Settings uses for AI agents and what they can use. The core's
 // areas are permissions, so their titles are the permissions' own; a line

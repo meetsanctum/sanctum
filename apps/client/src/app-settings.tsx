@@ -5,7 +5,13 @@ import {
   type Room,
   type WorkflowInfo,
 } from "@meetsanctum/app-sdk";
-import { Button, PageBar, Problem, type LiveFeed } from "@meetsanctum/ui-sdk";
+import {
+  Button,
+  PageBar,
+  Problem,
+  useLanguage,
+  type LiveFeed,
+} from "@meetsanctum/ui-sdk";
 import { useEffect, useRef, useState } from "react";
 
 import { AppCanUseSection } from "./agents/app-section";
@@ -132,6 +138,7 @@ export function AppPage(props: {
   onRemoved: () => void;
 }) {
   const { app } = props;
+  const language = useLanguage();
   const manifest = useAppManifest(app, props.live);
   const { entities, workflows } = useHomeNow(app);
   const goBackTo = useGoBackTo(app);
@@ -153,7 +160,10 @@ export function AppPage(props: {
   }, [showsAtStart]);
   return (
     <>
-      <PageBar title={appSettingsTitle("en", app.name)} />
+      <PageBar
+        title={appSettingsTitle(language, app.name)}
+        titleLang={language}
+      />
       <div ref={start} className="flex shrink-0 flex-col gap-3">
         <div className="flex items-center gap-3">
           <AppIcon

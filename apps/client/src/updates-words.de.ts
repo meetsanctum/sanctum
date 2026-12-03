@@ -6,7 +6,7 @@ import type { en } from "./updates-words.en";
 // What System's Updates card says in German.
 
 const confirmText = (back: string) =>
-  `Dein Zuhause sichert seine Daten und startet dann mit der neuen Version neu. Seine Steuerung ist für ein bis zwei Minuten nicht verfügbar. Startet die neue Version nicht, kehrt dein Zuhause von selbst zu ${back} zurück.`;
+  `${productName} sichert die Daten deines Zuhauses und startet dann mit der neuen Version neu. Die Steuerung ist für ein bis zwei Minuten nicht verfügbar. Startet die neue Version nicht, kehrt ${productName} von selbst zu ${back} zurück.`;
 
 export const de: Words<typeof en> = {
   title: "Updates",
@@ -57,9 +57,9 @@ export const de: Words<typeof en> = {
   upToDate: "Bereits auf dem neuesten Stand",
   rolledBack: "Das Update wurde zurückgenommen",
   wentBackTo: (version, from) =>
-    `${version} ist nicht gestartet, deshalb ist dein Zuhause zu ${from} zurückgekehrt.`,
+    `${version} ist nicht gestartet, deshalb ist ${productName} zu ${from} zurückgekehrt.`,
   wentBack: (version) =>
-    `${version} ist nicht gestartet, deshalb ist dein Zuhause zur vorherigen Version zurückgekehrt.`,
+    `${version} ist nicht gestartet, deshalb ist ${productName} zur vorherigen Version zurückgekehrt.`,
   didntFinish: "Das Update wurde nicht abgeschlossen",
   reason: (error) => `Grund: ${error}`,
   lastUpdate: "Letztes Update",

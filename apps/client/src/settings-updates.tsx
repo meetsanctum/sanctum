@@ -482,7 +482,7 @@ function withVersions(text: string, names: readonly string[]): ReactNode {
     const next = names
       .map((name) => ({ name, at: rest.indexOf(name) }))
       .filter(({ name, at }) => name && at >= 0)
-      .sort((a, b) => a.at - b.at)[0];
+      .sort((a, b) => a.at - b.at || b.name.length - a.name.length)[0];
     if (!next) break;
     if (next.at > 0) parts.push(rest.slice(0, next.at));
     parts.push(

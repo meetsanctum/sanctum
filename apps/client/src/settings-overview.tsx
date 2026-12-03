@@ -32,6 +32,7 @@ import { peopleSummary } from "./people/words";
 import { SummaryLine, summarySpoken } from "./settings-status";
 import type { SystemStatus } from "./system-status";
 import { useMinuteClock } from "./device-firmware";
+import { settingsTitles } from "./settings-title-words";
 import { settingsWords } from "./settings-words";
 
 // Settings' first page: what needs attention, while anything does, then a
@@ -89,7 +90,8 @@ export function SettingsOverview(props: {
 }) {
   const { places } = props;
   const { language, words } = useWords(settingsWords);
-  const { titles, overview } = words;
+  const { words: titles } = useWords(settingsTitles);
+  const { overview } = words;
   const now = useMinuteClock();
   const unit = useTemperatureUnit() ?? "celsius";
   const others = useOtherClients(props.live);

@@ -426,6 +426,7 @@ export function DevicesSection(props: {
       <Section
         id="settings-devices"
         title={groupTitle ?? words.devices}
+        titleLang={language}
         action={
           <Button ref={addButton} onClick={() => setAdding(true)}>
             {words.addDevices}

@@ -13,6 +13,14 @@ export const en = {
   shared: "Shared",
   /** A personal device whose person isn't known. */
   personal: "Personal",
+  used: {
+    current: "This device",
+    connected: "Connected now",
+    never: "Not used yet",
+    today: "Used today",
+    yesterday: "Used yesterday",
+    on: (day: string) => `Used on ${day}`,
+  },
   // When a device was last seen.
   neverSeen: "Never seen",
   seenJustNow: "Seen just now",

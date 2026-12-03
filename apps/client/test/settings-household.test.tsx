@@ -147,6 +147,34 @@ describe("Settings → Household", () => {
     expect(button("Save").disabled).toBe(true);
   });
 
+  it("updates the save confirmation when the screen follows the new language", async () => {
+    const render = (language: "en" | "de") =>
+      act(async () =>
+        root.render(
+          <LanguageProvider language={language}>
+            <HouseholdSection />
+          </LanguageProvider>,
+        ),
+      );
+    await render("en");
+    await act(async () => {
+      const select = container.querySelector<HTMLSelectElement>(
+        'select[id$="-language"]',
+      )!;
+      select.value = "de";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await act(async () => button("Save").click());
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(
+      "Saved.",
+    );
+
+    await render("de");
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(
+      "Gesichert.",
+    );
+  });
+
   it("lets anyone fill the location from the suggestion and save it", async () => {
     await act(async () => root.render(<HouseholdSection />));
     expect(input("Name").value).toBe("Lake house");

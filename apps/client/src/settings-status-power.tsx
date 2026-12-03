@@ -1,4 +1,3 @@
-import type { Language } from "@meetsanctum/app-sdk";
 import { Button, Problem, useWords } from "@meetsanctum/ui-sdk";
 import { useEffect, useState } from "react";
 
@@ -25,12 +24,11 @@ import { statusWords } from "./status-words";
 export type PowerAction = "restart" | "shutdown";
 
 // Why it couldn't, and what to do.
-function reasonOf(language: Language, error: unknown) {
-  const { power } = statusWords[language];
+function reasonOf(error: unknown) {
   const code = error instanceof CoreError ? error.code : undefined;
-  if (code === "busy") return power.busy;
-  if (code === "manager_unavailable") return power.updaterAway;
-  return power.noAnswer;
+  if (code === "busy") return "busy";
+  if (code === "manager_unavailable") return "updaterAway";
+  return "noAnswer";
 }
 
 export function PowerButtons(props: {
@@ -45,7 +43,7 @@ export function PowerButtons(props: {
   const [sent, setSent] = useState<PowerAction>();
   const [problem, setProblem] = useState<{
     action: PowerAction;
-    reason: string;
+    reason: ReturnType<typeof reasonOf>;
   }>();
   // What the dialog showed stays while it closes.
   const [shown, setShown] = useState<PowerAction>("restart");
@@ -68,7 +66,7 @@ export function PowerButtons(props: {
       props.onPowerAccepted?.(action);
       setSent(action);
     } catch (error) {
-      setProblem({ action, reason: reasonOf(language, error) });
+      setProblem({ action, reason: reasonOf(error) });
     } finally {
       setSending(false);
       setAsking(undefined);
@@ -88,7 +86,9 @@ export function PowerButtons(props: {
         </p>
       )}
       {problem && !updating && (
-        <Problem title={asked[problem.action].failed}>{problem.reason}</Problem>
+        <Problem title={asked[problem.action].failed}>
+          {asked[problem.reason]}
+        </Problem>
       )}
       <div className="flex flex-wrap gap-2">
         {(["restart", "shutdown"] as const).map((action) => (
