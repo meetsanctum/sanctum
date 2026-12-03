@@ -287,7 +287,10 @@ export async function createModules(
   });
   // The apps the household removed, whose devices are hidden meanwhile.
   const removedApps = createRemovedApps(db, { now });
+  // Pictures drivers hand over, in memory only (blobs/blobs.ts).
+  const blobs = createBlobs({ now, log });
   const devices = createDevices(db, {
+    artwork: blobs,
     gate,
     places,
     activity,
@@ -472,8 +475,6 @@ export async function createModules(
     activity,
     onProgress: live.appUpdateProgress,
   });
-  // Pictures drivers hand over, in memory only (blobs/blobs.ts).
-  const blobs = createBlobs({ now, log });
   const {
     speech,
     startSpeech,

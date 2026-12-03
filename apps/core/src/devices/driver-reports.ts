@@ -10,6 +10,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import type { RecordActivity } from "../activity/activity.js";
+import type { Blobs } from "../blobs/blobs.js";
 import type { CoreDatabase } from "../database.js";
 import { historySourcesOf } from "../history/sources.js";
 import type { createDeviceLog } from "./activity.js";
@@ -24,6 +25,13 @@ import { observe, reconcile } from "./sync.js";
 // What a driver says of its own devices, by its own keys: one it brings in
 // or updates, and what one of them said. Each goes through `changing`, so
 // whoever follows devices hears of it once it has committed.
+//
+// A media player's report that names its picture's key goes through the
+// pictures' catalog (blobs.ts) on its way in: with a picture it teaches the
+// key, without one it is filled from it. A key that gains a picture fills
+// the players whose stored state names it with no picture, or with one that
+// has gone, as after the core restarts; that isn't them answering, so it
+// leaves when they were last seen, the log and onReport alone.
 
 type CapabilityRow = typeof deviceCapabilities.$inferSelect;
 
@@ -54,7 +62,7 @@ export function createDriverReports(
     record: RecordActivity;
     deviceLog: ReturnType<typeof createDeviceLog>;
     commands: ReturnType<typeof createCommandTracking>;
-    reads: Pick<DeviceReads, "byKey">;
+    reads: Pick<DeviceReads, "byKey" | "address">;
     // One of a device's capabilities, if this build has its kind.
     capabilityRow: (
       deviceId: string,
@@ -66,6 +74,8 @@ export function createDriverReports(
     rename: ReturnType<typeof createNaming>["rename"];
     // Called after a device's report has committed: it answered.
     onReport?: (id: string) => void;
+    // The pictures' catalog by their source's address.
+    artwork?: Pick<Blobs, "learn" | "fill" | "keyed" | "get">;
     now: () => Date;
   },
 ) {
@@ -77,8 +87,84 @@ export function createDriverReports(
     capabilityRow,
     changing,
     rename,
+    artwork,
     now,
   } = options;
+
+  // A media state on its way in: teaches the catalog its key, noting it in
+  // `learned`, or has its picture filled in.
+  function withArtwork(
+    driver: string,
+    observed: Record<string, unknown>,
+    learned: Set<string>,
+  ) {
+    const media = observed.media as Record<string, unknown> | null | undefined;
+    const key = media?.artworkKey;
+    if (!artwork || !media || typeof key !== "string") return observed;
+    // A picture of its own wins while the core has it.
+    if (typeof media.artwork === "string" && artwork.get(media.artwork)) {
+      if (artwork.learn(driver, key, media.artwork)) learned.add(key);
+      return observed;
+    }
+    const hash = artwork.fill(driver, key);
+    return hash
+      ? { ...observed, media: { ...media, artwork: hash } }
+      : observed;
+  }
+
+  // The media capabilities of a device that name a key and no picture the
+  // core has.
+  function waitingFor(id: string, key: string) {
+    return db
+      .select()
+      .from(deviceCapabilities)
+      .where(
+        and(
+          eq(deviceCapabilities.deviceId, id),
+          eq(deviceCapabilities.kind, "media"),
+        ),
+      )
+      .all()
+      .filter(({ observed }) => {
+        const playing = observed?.media as Record<string, unknown> | undefined;
+        const shown = playing?.artwork;
+        return (
+          playing?.artworkKey === key &&
+          !(typeof shown === "string" && artwork!.get(shown))
+        );
+      });
+  }
+
+  // Fills the stored state of the players that wait for a key's picture.
+  function fillWaiting(key: string) {
+    for (const id of artwork?.keyed(key) ?? []) {
+      const driver = reads.address(id)?.driver;
+      if (!driver || waitingFor(id, key).length === 0) {
+        continue;
+      }
+      changing(id, () =>
+        db.transaction(() => {
+          for (const capability of waitingFor(id, key)) {
+            const state = capability.observed;
+            const playing = state!.media as Record<string, unknown>;
+            const hash = artwork!.fill(driver, key);
+            if (!hash) continue;
+            db.update(deviceCapabilities)
+              .set({
+                observed: { ...state, media: { ...playing, artwork: hash } },
+              })
+              .where(
+                and(
+                  eq(deviceCapabilities.deviceId, id),
+                  eq(deviceCapabilities.id, capability.id),
+                ),
+              )
+              .run();
+          }
+        }),
+      );
+    }
+  }
 
   return {
     // A driver brings one of its devices in, or updates it, by its own key.
@@ -196,6 +282,15 @@ export function createDriverReports(
           };
         },
       );
+      const learned = new Set<string>();
+      for (const observation of observations) {
+        if (observation.capability.kind !== "media") continue;
+        observation.observed = withArtwork(
+          driver,
+          observation.observed,
+          learned,
+        );
+      }
       // The shared timestamp is visible without access to microphone state.
       const sharedAnswer =
         availability === "online" ||
@@ -257,6 +352,7 @@ export function createDriverReports(
       if (sharedAnswer || observations.length > 0) {
         options.onReport?.(device.id);
       }
+      for (const key of learned) fillWaiting(key);
     },
   };
 }

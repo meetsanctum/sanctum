@@ -111,6 +111,28 @@ describe("a media player's state", () => {
     expect(live({ live: false })).toBe(false);
   });
 
+  it("names its picture's address at its source as an https URL", () => {
+    const key = (value: unknown) =>
+      media.state.safeParse({
+        activity: "playing",
+        media: { title: "Sunrise", artworkKey: value },
+      }).success;
+    expect(
+      key(
+        "https://is1-ssl.mzstatic.com/image/thumb/Music/v4/ab/cd/cover.png/{w}x{h}{c}.{f}",
+      ),
+    ).toBe(true);
+    expect(key("http://example.com/cover.png")).toBe(false);
+    expect(key("javascript:alert(1)")).toBe(false);
+    expect(key("original")).toBe(false);
+    expect(key(" https://example.com/cover.png")).toBe(false);
+    expect(key("https://example.com/a cover.png")).toBe(false);
+    expect(key(`https://example.com/${"a".repeat(512)}`)).toBe(false);
+    expect(key("https://user:secret@example.com/cover.png")).toBe(false);
+    expect(key("https://example.com/cover.png?token=secret")).toBe(false);
+    expect(key("https://example.com/cover.png#secret")).toBe(false);
+  });
+
   it("says what the app playing takes now, each step once", () => {
     const takes = (list: unknown) =>
       media.state.safeParse({ activity: "playing", takes: list }).success;

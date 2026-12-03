@@ -72,6 +72,8 @@
 // `shownAs`), which a core before would refuse in a registration.
 // 36 lets a media player say that what plays is live (its media's `live`),
 // which a core before would refuse in a report.
-export const protocolVersion = 36;
+// 37 lets a media player name its picture's address at its source (its
+// media's `artworkKey`), which a core before would refuse in a report.
+export const protocolVersion = 37;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;
