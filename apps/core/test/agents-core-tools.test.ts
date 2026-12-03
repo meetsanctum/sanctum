@@ -12,7 +12,7 @@ import { createLimitedLog } from "../src/agents/limits.js";
 import { connect, names } from "./agents-support.js";
 import { command, lampsCore, radio, settled } from "./devices-support.js";
 import type { AppPackage } from "./runner-apps.js";
-import { get, post, type TestCore } from "./support.js";
+import { get, post, testCore, type TestCore } from "./support.js";
 
 // The core's own tools for AI agents: lights, device commands, what apps
 // bring, activity and history. Each is listed while its area is on, answers
@@ -325,8 +325,33 @@ describe("the core's tools for AI agents", () => {
     ).toMatchObject({ anyOf: [{}, {}] });
   });
 
+  it("advertises play, pause, volume and mute as the media commands", async () => {
+    const core = await testCore();
+    core.agentsCanUse.setArea(controlPermission("light"), false, {
+      clientId: "client",
+    });
+    const schema = core.agentTools
+      .list()
+      .find((tool) => tool.name === "device_command")!.inputSchema;
+    const shapes = [
+      ["activity", { type: "string", enum: ["playing", "paused"] }],
+      ["volume", { type: "integer", minimum: 0, maximum: 100 }],
+      ["volumeStep", { type: "string", enum: ["up", "down"] }],
+      ["muted", { type: "boolean" }],
+    ] as const;
+
+    expect(schema.properties!.command).toEqual({
+      anyOf: shapes.map(([property, value]) => ({
+        type: "object",
+        properties: { [property]: value },
+        required: [property],
+        additionalProperties: false,
+      })),
+    });
+  });
+
   it("plays, pauses and sets a media player's volume, and leaves the rest to people", async () => {
-    const { core, client, token } = await household();
+    const { core, client, token, area } = await household();
     await radio.add("box-1", "media", "Living room box");
     await settled();
     const player = (await get(core, "/api/devices", { token }))
@@ -342,17 +367,23 @@ describe("the core's tools for AI agents", () => {
         command,
       });
 
-    for (const command of [
-      { volume: 30 },
-      { volumeStep: "down" },
-      { muted: true },
-      { activity: "paused" },
-    ]) {
+    const shown = () => radio.gadgets.get("box-1")?.state;
+    expect(
+      (await call(client, "home_overview")).content.devices,
+    ).toContainEqual(expect.objectContaining({ id: player }));
+    for (const [command, state] of [
+      [{ volume: 40 }, { volume: 40 }],
+      [{ volumeStep: "down" }, { volume: 35 }],
+      [{ muted: true }, { muted: true }],
+      [{ activity: "playing" }, { activity: "playing" }],
+      [{ activity: "paused" }, { activity: "paused" }],
+    ] as const) {
       expect(await send(command), JSON.stringify(command)).toMatchObject({
         isError: false,
         content: { device: player, kind: "media", change: null },
       });
       await settled();
+      expect(shown()).toMatchObject(state);
     }
     for (const command of [
       { on: false },
@@ -364,12 +395,16 @@ describe("the core's tools for AI agents", () => {
         content: { error: "invalid_input" },
       });
     }
-    // 30, then a step down.
-    expect(radio.gadgets.get("box-1")?.state).toMatchObject({
-      volume: 25,
-      muted: true,
-      activity: "paused",
+    await area(controlPermission("media"), false);
+    expect(
+      (await call(client, "home_overview")).content.devices,
+    ).not.toContainEqual(expect.objectContaining({ id: player }));
+    expect(await names(client)).toContain("device_command");
+    expect(await send({ volume: 20 })).toMatchObject({
+      isError: true,
+      content: { error: "not_found" },
     });
+    expect(shown()).toMatchObject({ volume: 35 });
   });
 
   it("holds an agent's device commands to a limit, those an app sends for it too", async () => {

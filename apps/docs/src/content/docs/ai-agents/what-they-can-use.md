@@ -42,8 +42,8 @@ home in the same words as apps' [permissions](/apps/permissions/).
 - **Control your media players** includes seeing them. An agent can play
   and pause, set the volume or turn it up or down, and mute or unmute a
   speaker or TV; turning one on or off, skipping and seeking stay with
-  people. It starts on also in a home that set this list before Sanctum
-  had it.
+  people. If a home has a saved setting for seeing media players, this
+  switch keeps that setting.
 - **Speak on your smart speakers** lets an agent have Sanctum say something
   out loud on one smart speaker that can announce, such as "Dinner's ready":
   up to 300 characters, in English or German, always in Sanctum's own voice.

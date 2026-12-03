@@ -5,7 +5,6 @@ import {
   capabilityOf,
   controlPermission,
   historyReadPermission,
-  mediaCommand,
   peopleReadPermission,
   standardEntityTypes,
   type ActivityInfo,
@@ -25,6 +24,7 @@ import type {
 import type { ActivityViews } from "../activity/views.js";
 import { ActionCallError } from "../app-host/errors.js";
 import type { AgentCaller } from "../app-host/gate.js";
+import { agentMediaCommand } from "../devices/agent-commands.js";
 import type { CommandChange, Devices } from "../devices/devices.js";
 import {
   lightsPlace,
@@ -114,16 +114,6 @@ const controlKinds = (canUse: AiCanUse) =>
 
 // How far back history reaches for AI agents: as long as each change is kept.
 const historyDays = historyTimes.statesKeptMs / (24 * historyTimes.hourMs);
-
-// What AI agents may tell a media player: play or pause, its volume and
-// mute. Turning it on or off, stopping, skipping and seeking stay with
-// people.
-const agentMediaKeys = new Set(["activity", "volume", "volumeStep", "muted"]);
-const agentMediaCommand = z.union(
-  mediaCommand.options.filter((option) =>
-    Object.keys(option.shape).every((key) => agentMediaKeys.has(key)),
-  ) as unknown as [z.ZodType, z.ZodType, ...z.ZodType[]],
-);
 
 /** The commands AI agents may send a capability of a kind. */
 const agentCommand = (kind: CapabilityKind): z.ZodType =>
@@ -286,9 +276,6 @@ export function createCoreTools(options: CoreToolsOptions) {
         );
       }
       if (!isOn(canUse, area)) throw areasOff([area]);
-      if (!agentCommand(capability.kind).safeParse(command).success) {
-        return invalidInput();
-      }
       const address = { device: device.id, capability: capability.id };
       let accepted: CommandChange | undefined;
       const after = await options.devices.commandFor(
@@ -301,6 +288,7 @@ export function createCoreTools(options: CoreToolsOptions) {
         },
       );
       const { kind } = capability;
+      if (kind === "media") options.changes.recordUnrestorable(agent, "media");
       const change =
         accepted && (kind === "light" || kind === "switch")
           ? options.changes.record(agent, [{ ...address, kind, ...accepted }])
@@ -336,7 +324,7 @@ export function createCoreTools(options: CoreToolsOptions) {
       title: "Put back",
       description: [
         assistant
-          ? "Put back one of your own changes: the `change` a lights or device_command call answered with, or, left out, your last change if you haven't run a mood since."
+          ? "Put back one of your own changes: the `change` a lights or device_command call answered with, or, left out, your last change if you haven't run a mood or commanded a media player since."
           : "Put back one of your own changes: the `change` a lights or device_command call answered with.",
         "Each light or switch that still shows what you set goes back to how it was. One changed since, by a person, a switch or an app, is left as it is and named, with the app where one changed it; one whose command is still on its way is uncertain.",
         "Only your last 5 changes are kept, for an hour. Putting back a change twice answers the same. A mood's run can't be put back this way.",
@@ -363,6 +351,12 @@ export function createCoreTools(options: CoreToolsOptions) {
         return toolError(
           { code: "mood_not_restorable" },
           "I can't undo a mood.",
+        );
+      }
+      if (change === "media") {
+        return toolError(
+          { code: "change_gone", asked: false },
+          "I can't undo a media command.",
         );
       }
       if (!change) {
