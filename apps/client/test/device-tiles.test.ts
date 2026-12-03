@@ -7,15 +7,13 @@ import type {
 } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
+import { sectionsByRoom, sectionsOfRoom, tilesOf } from "../src/device-tiles";
 import {
   climateMeasures,
   readingsOf,
   readingsText,
-  sectionsByRoom,
-  sectionsOfRoom,
   sensorReadings,
-  tilesOf,
-} from "../src/device-tiles";
+} from "../src/readings";
 import {
   climate,
   device,
@@ -28,7 +26,7 @@ import {
 } from "./device-tiles-fixtures";
 
 const roomSections = (devices: DeviceInfo[], home: Places) =>
-  sectionsByRoom(tilesOf(devices, home), home);
+  sectionsByRoom("en", tilesOf("en", devices, home), home);
 
 describe("sectionsByRoom", () => {
   it("puts tiles in their rooms' order, sorted by name, with devices without a room last", () => {
@@ -183,7 +181,7 @@ describe("a remote's tile", () => {
   it("is idle, and shows a press while it lasts, White like a switch that is on", () => {
     const devices = [remote("button", "Office button", "living")];
 
-    expect(tilesOf(devices, places)).toEqual([
+    expect(tilesOf("en", devices, places)).toEqual([
       expect.objectContaining({
         key: "button/button",
         kind: "button",
@@ -194,12 +192,13 @@ describe("a remote's tile", () => {
       }),
     ]);
     expect(
-      tilesOf(devices, places, new Map([["button/button", "double"]])),
+      tilesOf("en", devices, places, new Map([["button/button", "double"]])),
     ).toEqual([
       expect.objectContaining({ status: "Double press", look: "on" }),
     ]);
     expect(
       tilesOf(
+        "en",
         [
           device(
             "b",
@@ -227,7 +226,7 @@ describe("a remote's tile", () => {
         leftAt: "2026-10-31T12:00:00.000Z",
       },
     ];
-    expect(tilesOf([left!], places)).toEqual([
+    expect(tilesOf("en", [left!], places)).toEqual([
       expect.objectContaining({ status: "Not paired", disabled: true }),
     ]);
   });
@@ -241,6 +240,7 @@ describe("a device with several buttons", () => {
     }));
     expect(
       tilesOf(
+        "en",
         [device("wall", "Hall switch", "living", [left!, right!])],
         places,
         new Map([["wall/right", "single"]]),
@@ -260,11 +260,11 @@ describe("sectionsOfRoom", () => {
       device("c", "Kettle", "kitchen", [plug("switch", false)]),
       remote("d", "Living room button", "living"),
     ];
-    const tiles = tilesOf(devices, places).filter(
+    const tiles = tilesOf("en", devices, places).filter(
       (tile) => tile.roomId === "living",
     );
     expect(
-      sectionsOfRoom(tiles, devices).map((section) => [
+      sectionsOfRoom("en", tiles, devices).map((section) => [
         section.title,
         section.tiles.map((tile) => tile.name),
       ]),
@@ -286,7 +286,7 @@ describe("a device with nothing Sanctum can use", () => {
   });
 
   it("has one tile of its own, which says what its driver calls it", () => {
-    expect(tilesOf([purifier("living")], places)).toEqual([
+    expect(tilesOf("en", [purifier("living")], places)).toEqual([
       {
         key: "p/",
         deviceId: "p",
@@ -304,9 +304,10 @@ describe("a device with nothing Sanctum can use", () => {
   });
 
   it("says when it is offline or not paired any more, like any tile", () => {
-    const [offline] = tilesOf([purifier(null, "offline")], places);
+    const [offline] = tilesOf("en", [purifier(null, "offline")], places);
     expect(offline).toMatchObject({ status: "Offline", disabled: true });
     const [left] = tilesOf(
+      "en",
       [{ ...purifier(null, "offline"), leftAt: "2026-10-31T12:00:00Z" }],
       places,
     );
@@ -319,13 +320,13 @@ describe("a device with nothing Sanctum can use", () => {
       device("b", "Floor lamp", "living", [light({ on: false })]),
       remote("d", "Living room button", "living"),
     ];
-    const tiles = tilesOf(devices, places);
+    const tiles = tilesOf("en", devices, places);
     const titles = (sections: { title: string; tiles: { name: string }[] }[]) =>
       sections.map((section) => [
         section.title,
         section.tiles.map((tile) => tile.name),
       ]);
-    expect(titles(sectionsOfRoom(tiles, devices))).toEqual([
+    expect(titles(sectionsOfRoom("en", tiles, devices))).toEqual([
       ["Lights", ["Floor lamp"]],
       ["Buttons", ["Living room button"]],
       ["Unknown devices", ["Unknown device"]],
@@ -333,6 +334,7 @@ describe("a device with nothing Sanctum can use", () => {
     // A room with none has no such section.
     expect(
       sectionsOfRoom(
+        "en",
         tiles.filter((tile) => tile.kind !== "unknown"),
         devices,
       ),
@@ -342,7 +344,11 @@ describe("a device with nothing Sanctum can use", () => {
 
 describe("a sensor's tile", () => {
   it("is one for its device, with what it reads now", () => {
-    const tiles = tilesOf([climate("office", "living", 21.47, 48.4)], places);
+    const tiles = tilesOf(
+      "en",
+      [climate("office", "living", 21.47, 48.4)],
+      places,
+    );
 
     expect(tiles).toEqual([
       expect.objectContaining({
@@ -357,7 +363,7 @@ describe("a sensor's tile", () => {
   });
 
   it("shows temperatures in the home's unit, and only what it reads", () => {
-    const [tile] = tilesOf([climate("office", "living", 21.5, null)], {
+    const [tile] = tilesOf("en", [climate("office", "living", 21.5, null)], {
       ...places,
       home: { ...places.home, temperatureUnit: "fahrenheit" },
     });
@@ -367,6 +373,7 @@ describe("a sensor's tile", () => {
 
   it("waits for its first reading, and says when it is offline", () => {
     const tiles = tilesOf(
+      "en",
       [
         climate("bedroom", "living", null, null),
         climate("hall", "living", 19, 50, "offline"),
@@ -389,6 +396,7 @@ describe("a sensor's tile", () => {
       battery: 6,
     };
     const tiles = tilesOf(
+      "en",
       [
         { ...climate("hall", "living", 19, 50), ...quiet },
         { ...remote("button", "Office button", "living"), ...quiet },
@@ -410,7 +418,11 @@ describe("a sensor's tile", () => {
       climate("office", "living", 21.5, 48),
       device("lamp", "Lamp", "living", [light({ on: false })]),
     ];
-    const sections = sectionsOfRoom(tilesOf(devices, places), devices);
+    const sections = sectionsOfRoom(
+      "en",
+      tilesOf("en", devices, places),
+      devices,
+    );
 
     expect(sections.map((section) => section.title)).toEqual([
       "Lights",
@@ -421,11 +433,12 @@ describe("a sensor's tile", () => {
 
 describe("what sensors read", () => {
   it("is each measure's value, or its lowest and highest across them", () => {
-    expect(readingsText([{ temperature: 21.5, humidity: 48 }], "celsius")).toBe(
-      "21.5° · 48%",
-    );
+    expect(
+      readingsText("en", [{ temperature: 21.5, humidity: 48 }], "celsius"),
+    ).toBe("21.5° · 48%");
     expect(
       readingsOf(
+        "en",
         [
           { temperature: 19.5, humidity: 58 },
           { temperature: 20.2, humidity: 55.4 },
@@ -436,11 +449,12 @@ describe("what sensors read", () => {
       { measure: "temperature", text: "19.5–20.2°", spoken: "19.5 to 20.2°" },
       { measure: "humidity", text: "55–58%", spoken: "55 to 58%" },
     ]);
-    expect(readingsText([], "celsius")).toBe("");
+    expect(readingsText("en", [], "celsius")).toBe("");
   });
 
   it("leaves out sensors that are offline or have read nothing yet", () => {
     const tiles = tilesOf(
+      "en",
       [
         climate("office", "living", 21.5, 48),
         climate("bedroom", "living", null, null),
@@ -458,6 +472,7 @@ describe("what sensors read", () => {
 describe("light level", () => {
   it("joins a sensor's tile in lux, or is all it says", () => {
     const tiles = tilesOf(
+      "en",
       [
         device("office", "Office motion sensor", "living", [
           reading("temperature", 21),
@@ -481,12 +496,12 @@ describe("light level", () => {
       { temperature: 21, humidity: 48, illuminance: 320 },
       { temperature: 19.8, illuminance: 40.4 },
     ];
-    expect(readingsOf(readings, "celsius").at(-1)).toEqual({
+    expect(readingsOf("en", readings, "celsius").at(-1)).toEqual({
       measure: "illuminance",
       text: "40–320 lx",
       spoken: "40 to 320 lx",
     });
-    expect(readingsText(readings, "celsius", climateMeasures)).toBe(
+    expect(readingsText("en", readings, "celsius", climateMeasures)).toBe(
       "19.8–21° · 48%",
     );
   });
@@ -499,6 +514,7 @@ describe("a motion sensor's tile", () => {
 
   it("is White with Motion now while it sees motion, and says for how long it has seen none", () => {
     const tiles = tilesOf(
+      "en",
       [
         device("hall", "Hall motion sensor", "living", [
           motionCapability(true, ago(1)),
@@ -524,6 +540,7 @@ describe("a motion sensor's tile", () => {
   it("says since when on the home's clock, wherever the device is", () => {
     const quiet = (home: Partial<(typeof places)["home"]>) =>
       tilesOf(
+        "en",
         [
           device("hall", "Hall motion sensor", "living", [
             // 13:05 in Zurich, 08:05 in New York.
@@ -542,6 +559,7 @@ describe("a motion sensor's tile", () => {
 
   it("waits for its first report, and says when it is offline", () => {
     const tiles = tilesOf(
+      "en",
       [
         device("hall", "Hall motion sensor", "living", [
           motionCapability(null),
@@ -566,6 +584,7 @@ describe("a motion sensor's tile", () => {
 
   it("says one on a battery gone quiet hasn't been heard from, not how long it has seen no motion", () => {
     const [tile] = tilesOf(
+      "en",
       [
         {
           ...device("hall", "Hall motion sensor", "living", [
@@ -594,7 +613,7 @@ describe("a motion sensor's tile", () => {
       remote("button", "Living room button", "living"),
       climate("air", "living", 21.5, 48),
     ];
-    const tiles = tilesOf(devices, places, new Map(), now);
+    const tiles = tilesOf("en", devices, places, new Map(), now);
 
     expect(tiles.map((tile) => tile.key)).toEqual([
       "office/occupancy",
@@ -603,7 +622,7 @@ describe("a motion sensor's tile", () => {
       "air/temperature",
     ]);
     expect(
-      sectionsOfRoom(tiles, devices).map((section) => [
+      sectionsOfRoom("en", tiles, devices).map((section) => [
         section.title,
         section.tiles.map((tile) => tile.status),
       ]),

@@ -153,7 +153,9 @@ function AppLine(props: { app: AppInfo }) {
         {stopped && (
           <CircleAlert aria-hidden="true" className="size-3.5 shrink-0" />
         )}
-        <span className="truncate">{appAttentionText(clock, props.app)}</span>
+        <span className="truncate">
+          {appAttentionText(clock.language, clock, props.app)}
+        </span>
       </span>
     </span>
   );
@@ -185,7 +187,12 @@ export function NeedsAttentionSection(props: {
   const [repairing, setRepairing] = useState<DeviceInfo>();
   const [announcement, setAnnouncement] = useState("");
 
-  const needing = needingAttention(props.devices, props.rooms, props.apps);
+  const needing = needingAttention(
+    language,
+    props.devices,
+    props.rooms,
+    props.apps,
+  );
   // Keep an in-flight fix too: the live update can precede its response.
   const rows: Row[] = [
     ...needing.map((each) => ({ ...each, done: done[each.device.id] })),
@@ -218,7 +225,7 @@ export function NeedsAttentionSection(props: {
     props.status && props.status.problems.length > 0 && props.onOpenStatus
       ? props.status
       : null;
-  const apps = appsNotRunning(props.apps, props.status?.notSetUp);
+  const apps = appsNotRunning(language, props.apps, props.status?.notSetUp);
   if (rows.length === 0 && !sanctum && apps.length === 0) {
     // The last row's outcome is still heard once the section has gone.
     return announcement ? (
@@ -271,7 +278,7 @@ export function NeedsAttentionSection(props: {
       setAnnouncement(words.isConnected(device.name));
     } catch (error) {
       const title = words.notChecked(device.name);
-      const reason = firmwareReason(error, "check", appName(device));
+      const reason = firmwareReason(language, error, "check", appName(device));
       found(device.id, { kind: "problem", title, reason });
       setAnnouncement(`${title}. ${reason}`);
     }
@@ -302,7 +309,7 @@ export function NeedsAttentionSection(props: {
       );
     } catch (error) {
       const title = words.notMoved(device.name);
-      const reason = problemReason(error);
+      const reason = problemReason(language, error);
       found(device.id, { kind: "problem", title, reason });
       setAnnouncement(`${title}. ${reason}`);
     } finally {
@@ -335,10 +342,10 @@ export function NeedsAttentionSection(props: {
     }
     const lead = row.reasons[0]!;
     if (lead === "offline" && result?.kind === "probed") {
-      return { text: noAnswer, tone: "problem" };
+      return { text: noAnswer(language), tone: "problem" };
     }
     return {
-      text: attentionText(lead, row.device),
+      text: attentionText(language, lead, row.device),
       tone: isProblem(lead) ? "problem" : "plain",
     };
   };
@@ -413,6 +420,7 @@ export function NeedsAttentionSection(props: {
                 device={device}
                 status={statusOf(row)}
                 detail={attentionDetail(
+                  language,
                   device,
                   answers(row) ? row.reasons : row.reasons.slice(1),
                   // A device moved from here says where already.

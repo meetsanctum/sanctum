@@ -1,10 +1,23 @@
-import type { LightCommand, LightsSwitch } from "@meetsanctum/app-sdk";
-import { DeviceTile, icons, lightColour, type Tile } from "@meetsanctum/ui-sdk";
+import {
+  deviceCategoryTitle,
+  type Language,
+  type LightCommand,
+  type LightsSwitch,
+} from "@meetsanctum/app-sdk";
+import {
+  DeviceTile,
+  icons,
+  lightColour,
+  useWords,
+  type Tile,
+} from "@meetsanctum/ui-sdk";
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 
 import { appWordOf, supportsBrightness } from "./device-tiles";
 import { useLightsPress } from "./lights-button";
+import { placeWords } from "./place-words";
 import { sameData } from "./same-data";
+import { tileWords } from "./tile-words";
 import type { Devices } from "./use-devices";
 
 // A room's Lights tile: every light in the room as one, first among the
@@ -31,7 +44,8 @@ export const roomOfLightsKey = (key: string | null) =>
   key?.startsWith(prefix) ? key.slice(prefix.length) : null;
 
 /** What screen readers call a room's Lights tile and its detail. */
-export const roomLightsLabel = (roomName: string) => `Lights in ${roomName}`;
+export const roomLightsLabel = (language: Language, roomName: string) =>
+  placeWords[language].lightsIn(roomName);
 
 // The level of the lights that are on and dim, on average.
 function levelOf(lit: readonly Tile[]) {
@@ -45,23 +59,32 @@ function levelOf(lit: readonly Tile[]) {
 
 // What it says: how many are on, of how many, and at what level.
 function statusOf(
+  language: Language,
   reachable: readonly Tile[],
   lit: readonly Tile[],
   level: number | undefined,
 ) {
-  if (reachable.length === 0) return "Offline";
-  if (lit.length === 0) return "Off";
-  const at = level === undefined ? "" : `${level}%`;
-  if (reachable.length === 1) return at || "On";
-  const on =
-    lit.length === reachable.length
-      ? `${lit.length} on`
-      : `${lit.length} of ${reachable.length} on`;
-  return at ? `${on} · ${at}` : on;
+  const words = placeWords[language];
+  const tile = tileWords[language];
+  if (reachable.length === 0) return tile.offline;
+  if (lit.length === 0) return tile.off;
+  if (reachable.length === 1) {
+    return level === undefined ? tile.on : words.level(level);
+  }
+  const all = lit.length === reachable.length;
+  if (level === undefined) {
+    return all
+      ? words.allOn(lit.length)
+      : words.someOn(lit.length, reachable.length);
+  }
+  return all
+    ? words.allOnAt(lit.length, level)
+    : words.someOnAt(lit.length, reachable.length, level);
 }
 
 /** A room's Lights tile, or none for a room without lights. */
 export function roomLightsTile(
+  language: Language,
   lights: readonly Tile[],
   roomId: string,
   failures?: number,
@@ -78,8 +101,9 @@ export function roomLightsTile(
     capabilityId: "",
     kind: "light",
     roomId,
-    name: "Lights",
-    status: appWordOf(lights) ?? statusOf(reachable, lit, level),
+    name: deviceCategoryTitle(language, "lights"),
+    status:
+      appWordOf(lights, language) ?? statusOf(language, reachable, lit, level),
     on: isOn,
     look: isOn ? "lit" : "off",
     ...(isOn
@@ -188,9 +212,10 @@ export function RoomLightsTile(props: {
 }) {
   const { roomId } = props.tile;
   const { switchRoom } = props.lights;
+  const { language, words } = useWords(tileWords);
   const pressing = useLightsPress({
     isOn: props.tile.on,
-    where: `in ${props.roomName}`,
+    place: { kind: "room", name: props.roomName },
     isDisabled: props.tile.disabled,
     switchLights: (to) => switchRoom(roomId!, to),
   });
@@ -206,7 +231,7 @@ export function RoomLightsTile(props: {
       on: true,
       look: "lit",
       colour: lightColour({ on: true }),
-      status: "On",
+      status: words.on,
     };
   }
   if (pressing.failures > 0) {
@@ -220,7 +245,7 @@ export function RoomLightsTile(props: {
     <DeviceTile
       tile={kept.current}
       icon={icons.Power}
-      label={roomLightsLabel(props.roomName)}
+      label={roomLightsLabel(language, props.roomName)}
       onToggle={onToggle}
       onDim={props.lights.onDim}
       onOpen={props.onOpen}
@@ -237,7 +262,9 @@ export function LightsTileOf(props: {
   onOpen: (tile: Tile) => void;
 }) {
   const { room } = props;
+  const { language } = useWords(placeWords);
   const tile = roomLightsTile(
+    language,
     props.lights,
     room.id,
     props.devices.failures.get(roomLightsKey(room.id)),

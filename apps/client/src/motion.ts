@@ -1,6 +1,8 @@
-import type { Places } from "@meetsanctum/app-sdk";
+import type { Language, Places } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
 import type { Tile } from "@meetsanctum/ui-sdk";
+
+import { motionWords } from "./motion-words";
 
 // What motion sensors say, in words rather than a value: on a sensor's tile,
 // in a room's line under its name and Presence's overview, and where in the
@@ -8,7 +10,8 @@ import type { Tile } from "@meetsanctum/ui-sdk";
 // its motion sensors that answers sees it, and is quiet since the last of
 // them went quiet, as the core's motion pieces read it
 // (apps/core/src/devices/motion.ts). Offline sensors, and those yet to say
-// anything, are left out.
+// anything, are left out. Their words are motion-words.*.ts': those that
+// take a home clock are in its language.
 
 const minute = 60_000;
 const hour = 60 * minute;
@@ -25,17 +28,18 @@ export function motionText(
   changedAt: string | null,
   now: number,
 ) {
-  if (motion) return "Motion now";
+  const words = motionWords[clock.language];
+  if (motion) return words.motionNow;
   const since = changedAt === null ? NaN : Date.parse(changedAt);
-  if (Number.isNaN(since) || now - since < minute) return "Quiet";
+  if (Number.isNaN(since) || now - since < minute) return words.quiet;
   if (now - since < hour) {
-    return `Quiet for ${Math.floor((now - since) / minute)} min`;
+    return words.quietForMinutes(Math.floor((now - since) / minute));
   }
   if (since >= clock.startOfDay(now)) {
-    return `Quiet since ${clock.timeText(since)}`;
+    return words.quietSince(clock.timeText(since));
   }
-  if (since >= clock.startOfDay(now, 1)) return "Quiet since yesterday";
-  return `Quiet since ${clock.dayText(since)}`;
+  if (since >= clock.startOfDay(now, 1)) return words.quietSinceYesterday;
+  return words.quietSince(clock.dayText(since));
 }
 
 /** The motion of the motion sensors among some tiles that answer and have said something. */
@@ -58,7 +62,9 @@ export function placeMotionText(
 ) {
   const sensors = answering(tiles);
   if (sensors.length === 0) return null;
-  if (sensors.some((sensor) => sensor.motion)) return "Motion now";
+  if (sensors.some((sensor) => sensor.motion)) {
+    return motionWords[clock.language].motionNow;
+  }
   const times = sensors.map((sensor) =>
     sensor.changedAt === null ? NaN : Date.parse(sensor.changedAt),
   );
@@ -101,12 +107,19 @@ export function homeMotion(
  * room counts only while no room has any, as "Motion now". The sidebar,
  * narrower, names one room at most and counts from two ("2 rooms").
  */
-export function motionWhere(motion: HomeMotion, roomsNamed: 1 | 2 = 2) {
+export function motionWhere(
+  language: Language,
+  motion: HomeMotion,
+  roomsNamed: 1 | 2 = 2,
+) {
+  const words = motionWords[language];
   const { rooms } = motion;
-  if (rooms.length === 0) return motion.elsewhere ? "Motion now" : "Quiet";
+  if (rooms.length === 0) {
+    return motion.elsewhere ? words.motionNow : words.quiet;
+  }
   if (rooms.length === 1) return rooms[0]!;
   if (rooms.length === 2 && roomsNamed === 2) {
-    return `${rooms[0]} and ${rooms[1]}`;
+    return words.twoRooms(rooms[0]!, rooms[1]!);
   }
-  return `${rooms.length} rooms`;
+  return words.rooms(rooms.length);
 }

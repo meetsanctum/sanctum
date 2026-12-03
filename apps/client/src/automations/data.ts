@@ -39,7 +39,7 @@ export function problemOf(error: unknown) {
       return "That automation is gone. It may have been deleted elsewhere.";
     }
   }
-  return problemReason(error);
+  return problemReason("en", error);
 }
 
 export function runProblemOf(name: string, error: unknown) {

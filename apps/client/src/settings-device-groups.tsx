@@ -48,8 +48,12 @@ export function DeviceGroupList(props: {
 
   // Update blocking only changes the wording, which the counts don't show.
   const needsAttention = (device: DeviceInfo) =>
-    deviceStatus(clock, device, firmwareStatus(device, [], undefined, now), now)
-      ?.tone === "problem";
+    deviceStatus(
+      clock,
+      device,
+      firmwareStatus(language, device, [], undefined, now),
+      now,
+    )?.tone === "problem";
 
   if (groups.length === 0) {
     return (

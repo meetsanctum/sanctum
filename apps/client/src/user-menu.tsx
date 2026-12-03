@@ -1,5 +1,5 @@
 import type { PersonInfo } from "@meetsanctum/auth-protocol";
-import { Button } from "@meetsanctum/ui-sdk";
+import { Button, useWords } from "@meetsanctum/ui-sdk";
 import { LogOut, Settings, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -11,6 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "./components/ui/dropdown-menu";
+import { shellWords } from "./shell-words";
 
 export type Account = {
   person: PersonInfo;
@@ -31,6 +32,7 @@ export function UserMenu(
   },
 ) {
   const { person } = props;
+  const { language, words } = useWords(shellWords);
   const [isOpen, setOpen] = useState(false);
   useEffect(() => {
     if (props.isInert && isOpen) {
@@ -50,7 +52,8 @@ export function UserMenu(
         <Button
           variant="ghost"
           size="avatar"
-          aria-label={`${person.name}'s menu`}
+          lang={language}
+          aria-label={words.menuOf(person.name)}
           title={person.name}
           className="mt-2 self-start"
         >
@@ -58,6 +61,7 @@ export function UserMenu(
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
+        lang={language}
         side="top"
         align="start"
         sideOffset={8}
@@ -66,18 +70,18 @@ export function UserMenu(
         <DropdownMenuGroup>
           <DropdownMenuItem onSelect={props.onProfile}>
             <UserRound />
-            Profile
+            {words.profile}
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={props.onSettings}>
             <Settings />
-            Settings
+            {words.settings}
           </DropdownMenuItem>
         </DropdownMenuGroup>
         {/* Space, not a separator: no dividing lines. */}
         <DropdownMenuGroup className="mt-2">
           <DropdownMenuItem onSelect={props.onSignOut}>
             <LogOut />
-            Sign out
+            {words.signOut}
           </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>

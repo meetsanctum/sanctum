@@ -167,26 +167,28 @@ describe("where there is motion in the home", () => {
 
   it("names a room or two, in the home's order, and counts more", () => {
     const one = homeMotion([seeing("office"), quiet("hall")], places);
-    expect(motionWhere(one)).toBe("Office");
+    expect(motionWhere("en", one)).toBe("Office");
     const two = homeMotion([seeing("hall"), seeing("office")], places);
-    expect(motionWhere(two)).toBe("Office and Hall");
+    expect(motionWhere("en", two)).toBe("Office and Hall");
     // The sidebar names one room at most.
-    expect(motionWhere(one, 1)).toBe("Office");
-    expect(motionWhere(two, 1)).toBe("2 rooms");
+    expect(motionWhere("en", one, 1)).toBe("Office");
+    expect(motionWhere("en", two, 1)).toBe("2 rooms");
     const three = homeMotion(
       [seeing("hall"), seeing("office"), seeing("kitchen")],
       places,
     );
-    expect(motionWhere(three)).toBe("3 rooms");
+    expect(motionWhere("en", three)).toBe("3 rooms");
   });
 
   it("says Quiet, and counts a sensor in no room only while no room has motion", () => {
     const none = homeMotion([quiet("office")], places);
     expect(none.answering).toBe(true);
-    expect(motionWhere(none)).toBe("Quiet");
-    expect(motionWhere(homeMotion([seeing(null)], places))).toBe("Motion now");
+    expect(motionWhere("en", none)).toBe("Quiet");
+    expect(motionWhere("en", homeMotion([seeing(null)], places))).toBe(
+      "Motion now",
+    );
     expect(
-      motionWhere(homeMotion([seeing(null), seeing("hall")], places)),
+      motionWhere("en", homeMotion([seeing(null), seeing("hall")], places)),
     ).toBe("Hall");
   });
 

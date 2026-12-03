@@ -1,8 +1,13 @@
-import type { CapabilityInfo, LightState } from "@meetsanctum/app-sdk";
+import {
+  deviceCategoryTitle,
+  type CapabilityInfo,
+  type LightState,
+} from "@meetsanctum/app-sdk";
 import {
   icons,
   LightControls,
   PowerButton,
+  useWords,
   type SwipePage,
   type Tile,
 } from "@meetsanctum/ui-sdk";
@@ -10,6 +15,7 @@ import { useEffect } from "react";
 
 import { tileKey } from "./device-tiles";
 import { Overlay } from "./overlay";
+import { placeWords } from "./place-words";
 import {
   roomLightsKey,
   roomLightsLabel,
@@ -100,11 +106,13 @@ export function RoomLightsDetail(props: {
 }) {
   const { devices, roomId, onClose } = props;
   const { command } = useRoomLights(devices);
+  const { language, words } = useWords(placeWords);
   const room = devices.places?.rooms.find((each) => each.id === roomId);
   const tiles = devices.tiles.filter(
     (tile) => tile.kind === "light" && tile.roomId === roomId,
   );
   const tile = roomLightsTile(
+    language,
     tiles,
     roomId,
     devices.failures.get(roomLightsKey(roomId)),
@@ -141,7 +149,7 @@ export function RoomLightsDetail(props: {
     if (gone) onClose();
   }, [gone, onClose]);
 
-  const name = roomLightsLabel(room?.name ?? "");
+  const name = roomLightsLabel(language, room?.name ?? "");
   const disabled = tile?.disabled ?? true;
   // A light with a colour or a white turns on and off on that page; one
   // that only dims has nothing but its level, so the room's lights get
@@ -151,7 +159,8 @@ export function RoomLightsDetail(props: {
       ? [
           {
             id: "power",
-            label: "Power",
+            label: words.power,
+            labelLang: language,
             icon: icons.Power,
             muted: disabled,
             content: (
@@ -171,8 +180,11 @@ export function RoomLightsDetail(props: {
       open={props.open && room !== undefined && tile !== undefined}
       onClose={onClose}
       onCovering={props.onCovering}
-      title="Lights"
-      subtitle={room && tile && `${room.name} · ${tile.status}`}
+      title={deviceCategoryTitle(language, "lights")}
+      subtitle={
+        room &&
+        tile && <span lang={language}>{`${room.name} · ${tile.status}`}</span>
+      }
     >
       {room && tile && (
         <LightControls

@@ -1,5 +1,5 @@
 {
-  "version": "0.1.61",
+  "version": "0.1.62",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -3581,11 +3581,12 @@
       "export declare function whiteOf(mireds: number): string;"
     ],
     "units.d.ts": [
-      "import type { TemperatureUnit } from \"@meetsanctum/app-sdk\";",
+      "import type { Language, TemperatureUnit } from \"@meetsanctum/app-sdk\";",
       "type TemperatureOptions = {",
       "    from?: TemperatureUnit;",
       "    compact?: boolean;",
       "    whole?: boolean;",
+      "    language?: Language;",
       "};",
       "export declare function temperatureUnitOf(unit: string): TemperatureUnit | null;",
       "export declare function convertTemperature(value: number, from: TemperatureUnit, to: TemperatureUnit): number;",
@@ -3597,8 +3598,8 @@
       "    unit: string;",
       "};",
       "export declare function formatReading(value: number, unit: string, shown: TemperatureUnit, options?: Pick<TemperatureOptions, \"compact\">): string;",
-      "export declare function formatLightLevel(value: number): string;",
-      "export declare function formatLightLevelRange(min: number, max: number): string;",
+      "export declare function formatLightLevel(value: number, language?: Language): string;",
+      "export declare function formatLightLevelRange(min: number, max: number, language?: Language): string;",
       "export {};"
     ],
     "use-app-settings.d.ts": [

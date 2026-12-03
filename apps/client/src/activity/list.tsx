@@ -219,7 +219,7 @@ export function ActivityProblem(props: {
   return (
     <div className="flex flex-col items-start gap-2">
       <Problem title={props.what}>
-        {props.reason ?? problemReason(undefined)}
+        {props.reason ?? problemReason("en", undefined)}
       </Problem>
       <Button variant="outline" size="sm" onClick={props.onRetry}>
         Try again

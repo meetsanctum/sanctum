@@ -267,7 +267,7 @@ export function BlinkButton(props: { device: DeviceInfo }) {
       timer.current = window.setTimeout(() => setBlinking(false), 2_500);
     } catch (error) {
       setBlinking(false);
-      setProblem(problemReason(error));
+      setProblem(problemReason("en", error));
     }
   };
   return (
@@ -333,7 +333,7 @@ function UnusableCardContent(props: { device: DeviceInfo; work: CardWork }) {
 // What a device is shown as, where its type may be shown as another: the
 // choices side by side under their label, the one in effect chosen.
 function ShowAsChoice(props: { device: DeviceInfo; work: CardWork }) {
-  const showAs = showAsOf(props.device);
+  const showAs = showAsOf("en", props.device);
   if (!showAs) return null;
   return (
     <div className="flex flex-col gap-1 text-start">
@@ -417,7 +417,7 @@ function RoomChoice(props: {
       if (moved) leave();
     } catch (error) {
       if (mine === attempt.current)
-        setProblem({ room: wanted, reason: problemReason(error) });
+        setProblem({ room: wanted, reason: problemReason("en", error) });
     } finally {
       if (mine === attempt.current) setWorking(false);
     }

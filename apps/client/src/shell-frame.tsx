@@ -1,3 +1,4 @@
+import { useWords } from "@meetsanctum/ui-sdk";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import {
   useRef,
@@ -7,6 +8,7 @@ import {
 } from "react";
 
 import { DialogOverlay, DialogPortal } from "./components/ui/dialog";
+import { shellWords } from "./shell-words";
 import type { SidebarLayout } from "./sidebar-state";
 
 // The signed-in screen's frame: the window is a frame the sidebar sits on,
@@ -42,6 +44,7 @@ export function ShellFrame(props: {
   children?: ReactNode;
 }) {
   const { layout } = props;
+  const { language, words } = useWords(shellWords);
   // The floating sidebar's content, where the toggle's focus starts.
   const floating = useRef<HTMLDivElement>(null);
   const sidebarMode = props.isPlace ? "evening" : props.deviceMode;
@@ -78,7 +81,8 @@ export function ShellFrame(props: {
       />
       <div aria-hidden="true" className="frame-top" />
       <aside
-        aria-label="Sidebar"
+        lang={language}
+        aria-label={words.sidebar}
         className="sidebar-column"
         data-mode={sidebarMode}
         data-shown={layout.docked ? "" : undefined}
@@ -109,6 +113,7 @@ export function ShellFrame(props: {
         <DialogPortal>
           <DialogOverlay className="bg-black/20 duration-300 supports-backdrop-filter:backdrop-blur-none [-webkit-app-region:no-drag]" />
           <DialogPrimitive.Content
+            lang={language}
             data-mode={sidebarMode}
             data-instant={layout.isHandingOver ? "" : undefined}
             data-peek={layout.floating === "peek" ? "" : undefined}
@@ -153,7 +158,7 @@ export function ShellFrame(props: {
             className="sidebar-float frosted outline-none duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] data-open:animate-in data-open:slide-in-from-left-[264px] data-closed:animate-out data-closed:slide-out-to-left-[264px] data-instant:data-closed:animate-none motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none"
           >
             <DialogPrimitive.Title className="sr-only">
-              Sidebar
+              {words.sidebar}
             </DialogPrimitive.Title>
             <div ref={floating} className="contents">
               {props.sidebar(true)}

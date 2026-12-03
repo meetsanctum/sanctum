@@ -1,7 +1,8 @@
-import { Button } from "@meetsanctum/ui-sdk";
+import { Button, useWords } from "@meetsanctum/ui-sdk";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
+import { shellWords } from "./shell-words";
 import { VeilGlass, type VeilTint } from "./veil";
 
 // An overlay: the veil's frosted Carbon glass over the whole screen, the top bar too,
@@ -115,6 +116,7 @@ export function Overlay(props: {
   children: ReactNode;
 }) {
   const { onClose } = props;
+  const { language, words } = useWords(shellWords);
   useCovers(props.container, props.open);
   const opener = useRef<HTMLElement | null>(null);
   const glass = useRef<HTMLDivElement>(null);
@@ -206,8 +208,11 @@ export function Overlay(props: {
               </div>
               <div className="flex justify-end">
                 <DialogPrimitive.Close asChild>
-                  <Button variant={props.isDonePrimary ? "default" : "outline"}>
-                    Done
+                  <Button
+                    lang={language}
+                    variant={props.isDonePrimary ? "default" : "outline"}
+                  >
+                    {words.done}
                   </Button>
                 </DialogPrimitive.Close>
               </div>

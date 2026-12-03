@@ -70,7 +70,7 @@ export function useAiCanUse(live: LiveFeed) {
       setCanUse(next);
       setProblem(undefined);
     } catch (error) {
-      if (current === request.current) setProblem(problemReason(error));
+      if (current === request.current) setProblem(problemReason("en", error));
     }
   }, []);
   const acceptChange = (next: AiCanUse) => {

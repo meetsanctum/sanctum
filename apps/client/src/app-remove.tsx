@@ -65,7 +65,7 @@ export function RemoveApp(props: {
     coreJson<AppRemoval>(`${path}/removal`).then(setRemoval, (error: unknown) =>
       setProblem({
         title: `Couldn't check what goes with ${app.name}`,
-        reason: problemReason(error),
+        reason: problemReason("en", error),
       }),
     );
   };
@@ -83,7 +83,7 @@ export function RemoveApp(props: {
         reason:
           error instanceof CoreError && error.code === "conflict"
             ? "It's changing version. Try again once it's done."
-            : problemReason(error),
+            : problemReason("en", error),
       });
     } finally {
       setPending(false);

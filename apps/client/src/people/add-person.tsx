@@ -65,7 +65,7 @@ export function AddPerson(props: {
     } catch (error) {
       setProblem({
         title: `Couldn't add ${trimmed}`,
-        reason: problemReason(error),
+        reason: problemReason("en", error),
       });
       setWorking(false);
     }

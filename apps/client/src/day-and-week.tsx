@@ -1,10 +1,9 @@
 import type { CapabilityInfo, DeviceInfo } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
-import { useHomeClock } from "@meetsanctum/ui-sdk";
+import { useHomeClock, useWords } from "@meetsanctum/ui-sdk";
 import { DayBandChart, WeekColumnsChart } from "@meetsanctum/ui-sdk/charts";
 import { useId } from "react";
 
-import { productName } from "./brand";
 import {
   columnsOf,
   Notice,
@@ -23,6 +22,7 @@ import {
   type Day,
   type Span,
 } from "./device-history-data";
+import { historyWords } from "./device-history-words";
 import { Battery } from "./sensor-detail";
 
 // The first page of a sensor that says one thing or its opposite over
@@ -35,7 +35,8 @@ import { Battery } from "./sensor-detail";
 // The pointer or the arrow keys show a readout of a span or a day, and
 // screen readers get each as a list. Its battery is at the foot, as on a
 // sensor's Readings. Which value of its history it reads and every word it
-// says are the sensor's own (motion-detail.tsx, contact-detail.tsx).
+// says are the sensor's own (motion-detail.tsx, contact-detail.tsx), but
+// for its headings and notices, which every history shares.
 
 /** What such a page reads and says for one kind of sensor, by the home clock. */
 export type DayAndWeekWords = {
@@ -78,6 +79,7 @@ export function DayAndWeek(props: {
   );
   const dayId = useId();
   const clock = useHomeClock();
+  const { language, words: history } = useWords(historyWords);
   const from = now - dayMs;
   const spans = loaded ? spansOf(loaded.states, from, now, live) : [];
   const timed = loaded
@@ -94,6 +96,7 @@ export function DayAndWeek(props: {
 
   return (
     <div
+      lang={language}
       data-loading={loaded || failed ? undefined : ""}
       className={`${width} flex flex-col gap-10 transition-opacity [--history-width:480px] data-loading:opacity-0`}
     >
@@ -102,21 +105,18 @@ export function DayAndWeek(props: {
           id={dayId}
           className="m-0 text-[13px] leading-[18px] font-medium text-(--silver)"
         >
-          Last 24 hours
+          {history.lastDay}
         </h3>
         <p className="m-0 text-2xl leading-8 font-light">
           {words.now(clock, now)}
         </p>
         {loaded && !loaded.states.kept ? (
           <div className="mt-4">
-            <Notice>
-              {productName} doesn't keep this device's history. You can change
-              that in Settings → Devices.
-            </Notice>
+            <Notice>{history.notKept}</Notice>
           </div>
         ) : failed && !loaded ? (
           <div className="mt-4">
-            <Notice>Its history can't be read right now.</Notice>
+            <Notice>{history.cantRead}</Notice>
           </div>
         ) : (
           <>
@@ -136,8 +136,11 @@ export function DayAndWeek(props: {
         )}
       </section>
       {loaded?.states.kept && (
-        <Part title="Last 7 days" headline={words.week(clock, days, now)}>
-          <WeekColumnsChart now={now} {...columnsOf(days, words.columns)} />
+        <Part title={history.lastWeek} headline={words.week(clock, days, now)}>
+          <WeekColumnsChart
+            now={now}
+            {...columnsOf(language, days, words.columns)}
+          />
         </Part>
       )}
       <Battery device={device} />

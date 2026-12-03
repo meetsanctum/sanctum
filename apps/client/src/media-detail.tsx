@@ -1,5 +1,10 @@
-import type { DeviceInfo, MediaCommand } from "@meetsanctum/app-sdk";
-import { Button, LevelSlider, useShowFailed } from "@meetsanctum/ui-sdk";
+import type { DeviceInfo, Language, MediaCommand } from "@meetsanctum/app-sdk";
+import {
+  Button,
+  LevelSlider,
+  useShowFailed,
+  useWords,
+} from "@meetsanctum/ui-sdk";
 import {
   createLucideIcon,
   Mic,
@@ -26,13 +31,18 @@ import {
 } from "react";
 
 import { canPlayPause, isPlaying, type Media } from "./media";
+import { Timeline } from "./media-timeline";
+import { mediaWords } from "./media-words";
+
+type Words = (typeof mediaWords)[Language];
 
 // A media player's pages in its detail, on the veil's glass with no card:
 // Playing, what it plays with its controls; a TV's Remote, its power above
 // its volume's buttons; a speaker's Volume, mute and, on a smart speaker,
 // its microphones' mute above its level. Off or
 // with nothing to play, Playing keeps its layout, dimmed and empty, so it
-// shows what it will hold. Power is on Remote only.
+// shows what it will hold. Power is on Remote only. Its words are
+// media-words.*.ts'.
 
 /** A remote, which Lucide has none for: its body with a button near the top. */
 export const RemoteIcon = createLucideIcon("remote", [
@@ -52,52 +62,14 @@ type Props = {
   onCommand: (command: MediaCommand) => void;
 };
 
-const clock = (seconds: number) => {
-  const whole = Math.max(0, Math.floor(seconds));
-  const hours = Math.floor(whole / 3600);
-  const minutes = Math.floor((whole % 3600) / 60);
-  const rest = String(whole % 60).padStart(2, "0");
-  return hours > 0
-    ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}`
-    : `${minutes}:${rest}`;
-};
-
-// Where it is in what plays, counted on from when the player said so while
-// it plays, each second.
-function usePosition(capability: Media): number | null {
-  // The reported position belongs to the reported activity, even while a
-  // command is still waiting for the player to switch between play and pause.
-  const { observed } = capability;
-  const media = observed?.media;
-  const isAdvancing =
-    observed?.on !== false &&
-    observed?.activity === "playing" &&
-    media?.position !== undefined;
-  const positionAt = media?.positionAt;
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!isAdvancing || !positionAt) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [isAdvancing, positionAt]);
-  if (media?.position === undefined) return null;
-  const since =
-    isAdvancing && positionAt
-      ? Math.max(0, (now - Date.parse(positionAt)) / 1000)
-      : 0;
-  const at = media.position + since;
-  return media.duration === undefined ? at : Math.min(at, media.duration);
-}
-
 // What plays, under its title: a show's season and episode, a song's artist
 // and album, and the app playing it.
-function aboutWhatPlays(capability: Media): string | null {
+function aboutWhatPlays(words: Words, capability: Media): string | null {
   const state = capability.state;
   const media = state?.media;
   const episode =
     media?.season !== undefined && media.episode !== undefined
-      ? `Season ${media.season}, episode ${media.episode}`
+      ? words.seasonEpisode(media.season, media.episode)
       : null;
   const parts = [
     media?.series ?? null,
@@ -187,133 +159,6 @@ function Heading(props: { title: string | null; about: string | null }) {
   );
 }
 
-// Where it is in what plays: a bar, the clock under it hanging below the
-// bar's own line, so what is laid out by the bar lines up with the bar
-// itself. Where the player seeks, the bar is a slider. Both are larger on a
-// wide page.
-function Timeline(
-  props: Pick<Props, "capability" | "failures" | "name" | "onCommand"> & {
-    canControl: boolean;
-  },
-) {
-  const { capability, onCommand } = props;
-  const position = usePosition(capability);
-  const duration = capability.state?.media?.duration;
-  const canSeek =
-    props.canControl &&
-    duration !== undefined &&
-    duration > 0 &&
-    capability.features.playback.includes("seek");
-  const [seeking, setSeeking] = useState<number | null>(null);
-  const seekPointer = useRef<number | null>(null);
-  const seekTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const shownAt = canSeek ? (seeking ?? position) : position;
-  const hasPosition = props.canControl && shownAt !== null;
-
-  useEffect(() => {
-    if (canSeek) return;
-    seekPointer.current = null;
-    clearTimeout(seekTimeout.current);
-    setSeeking(null);
-  }, [canSeek]);
-  useEffect(() => {
-    if (seekPointer.current === null) setSeeking(null);
-  }, [
-    capability.observed?.media?.position,
-    capability.observed?.media?.positionAt,
-    props.failures,
-  ]);
-  useEffect(() => () => clearTimeout(seekTimeout.current), []);
-
-  const seek = (to: number) => {
-    setSeeking(to);
-    clearTimeout(seekTimeout.current);
-    seekTimeout.current = setTimeout(() => setSeeking(null), 3000);
-    onCommand({ position: to });
-  };
-  const cancelSeek = (event: PointerEvent<HTMLDivElement>) => {
-    if (seekPointer.current !== event.pointerId) return;
-    seekPointer.current = null;
-    setSeeking(null);
-  };
-
-  return (
-    <div
-      className={`relative isolate h-1.5 rounded-full bg-white/22 @min-[480px]:h-2 has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50 ${duration === undefined || !props.canControl ? "opacity-45" : ""}`}
-    >
-      {duration !== undefined && hasPosition && (
-        <span
-          aria-hidden="true"
-          className="absolute inset-y-0 left-0 rounded-full bg-white"
-          style={{ width: `${(shownAt / (duration || 1)) * 100}%` }}
-        />
-      )}
-      {canSeek && (
-        <div
-          onPointerDown={(event) => {
-            event.stopPropagation();
-            if (
-              event.button !== 0 ||
-              event.isPrimary === false ||
-              seekPointer.current !== null
-            )
-              return;
-            // Use the visible rail's coordinates in every browser,
-            // including when the drag begins away from the thumb.
-            clearTimeout(seekTimeout.current);
-            seekPointer.current = event.pointerId;
-            event.currentTarget.setPointerCapture?.(event.pointerId);
-            setSeeking(seekAt(event, duration));
-          }}
-          onPointerMove={(event) => {
-            if (seekPointer.current !== event.pointerId) return;
-            setSeeking(seekAt(event, duration));
-          }}
-          onPointerUp={(event) => {
-            if (seekPointer.current !== event.pointerId) return;
-            seekPointer.current = null;
-            seek(seekAt(event, duration));
-          }}
-          onPointerCancel={cancelSeek}
-          onLostPointerCapture={cancelSeek}
-          className="absolute inset-x-0 -top-2 z-10 h-6 w-full cursor-pointer [touch-action:none]"
-        >
-          <input
-            type="range"
-            min={0}
-            max={duration}
-            step={1}
-            value={shownAt ?? 0}
-            aria-label={`Where ${props.name} is`}
-            aria-valuetext={`${clock(shownAt ?? 0)} of ${clock(duration)}`}
-            onChange={(event) => {
-              if (seekPointer.current === null) {
-                seek(event.currentTarget.valueAsNumber);
-              }
-            }}
-            className="pointer-events-none absolute inset-0 size-full opacity-0"
-          />
-        </div>
-      )}
-      {/* The seek hit area sits above the clock where they overlap. */}
-      <div className="absolute inset-x-0 top-full mt-1 flex justify-between text-xs text-white/64 tabular-nums @min-[480px]:mt-2 @min-[480px]:text-sm">
-        <span>{hasPosition ? clock(shownAt) : "–:––"}</span>
-        <span>
-          {duration !== undefined && hasPosition
-            ? `−${clock(duration - shownAt)}`
-            : "–:––"}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function seekAt(event: PointerEvent<HTMLDivElement>, duration: number) {
-  const { left, width } = event.currentTarget.getBoundingClientRect();
-  const position = ((event.clientX - left) / (width || 1)) * duration;
-  return Math.min(duration, Math.max(0, Math.round(position)));
-}
-
 // Play or pause in the middle, between previous and next where the player
 // skips: spread across a narrow page, and grouped under the bar's middle,
 // larger, on a wide one.
@@ -326,12 +171,13 @@ function Transport(props: {
   onToggle: () => void;
   onCommand: (command: MediaCommand) => void;
 }) {
+  const { words } = useWords(mediaWords);
   const skip = (step: "previous" | "next") =>
     props.playback.includes(step) && (
       <Button
         variant="ghost"
         size="playback-skip"
-        aria-label={step === "previous" ? "Previous" : "Next"}
+        aria-label={step === "previous" ? words.previous : words.next}
         disabled={!props.canControl}
         onClick={() => props.onCommand({ playback: step })}
       >
@@ -352,7 +198,9 @@ function Transport(props: {
       <Button
         variant="glass"
         size="playback-toggle"
-        aria-label={`${props.isPlaying ? "Pause" : "Play"} ${props.name}`}
+        aria-label={
+          props.isPlaying ? words.pause(props.name) : words.play(props.name)
+        }
         disabled={!props.canToggle}
         onClick={props.onToggle}
       >
@@ -380,6 +228,7 @@ export function MediaPlaying(
   },
 ) {
   const { capability, onCommand } = props;
+  const { language, words } = useWords(mediaWords);
   const state = capability.state;
   const playing = isPlaying(capability);
   const nothing = !state || state.on === false || state.activity === "idle";
@@ -387,7 +236,7 @@ export function MediaPlaying(
   const canToggle = !props.disabled && canPlayPause(capability);
   const page = useRef<HTMLDivElement>(null);
   const title = nothing ? null : (state?.media?.title ?? null);
-  const about = nothing ? null : aboutWhatPlays(capability);
+  const about = nothing ? null : aboutWhatPlays(words, capability);
   const square =
     state?.media?.type === "music" ||
     (state?.media?.type === undefined &&
@@ -447,6 +296,7 @@ export function MediaPlaying(
   return (
     <div
       ref={page}
+      lang={language}
       className="@container flex w-[min(86vw,1400px)] max-w-full flex-col items-center"
     >
       {/* Side by side on a landscape screen at least 1024 px wide: the
@@ -559,6 +409,7 @@ function VolumeSteps(props: {
   disabled: boolean;
   onStep: (step: "up" | "down") => void;
 }) {
+  const { words } = useWords(mediaWords);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const repeated = useRef(false);
   const pointer = useRef<number | null>(null);
@@ -607,13 +458,13 @@ function VolumeSteps(props: {
   return (
     <div
       role="group"
-      aria-label={`${props.name} volume`}
+      aria-label={words.volumeOf(props.name)}
       className="flex flex-col"
     >
       <Button
         variant="glass"
         size="step"
-        aria-label="Turn the volume up"
+        aria-label={words.volumeUp}
         disabled={props.disabled}
         {...holding("up")}
       >
@@ -622,7 +473,7 @@ function VolumeSteps(props: {
       <Button
         variant="glass"
         size="step"
-        aria-label="Turn the volume down"
+        aria-label={words.volumeDown}
         disabled={props.disabled}
         {...holding("down")}
       >
@@ -640,15 +491,16 @@ function VolumeSteps(props: {
  */
 export function MediaRemote(props: Props & { microphones?: ReactNode }) {
   const { capability, microphones, onCommand } = props;
+  const { language, words } = useWords(mediaWords);
   const on = capability.state?.on === true;
   const { volume } = capability.features;
   return (
-    <div className="mt-4 flex flex-col items-center gap-5">
+    <div lang={language} className="mt-4 flex flex-col items-center gap-5">
       {(capability.features.power || microphones) && (
         <div className="flex gap-5">
           {capability.features.power && (
             <Toggle
-              label={`${on ? "Turn off" : "Turn on"} ${props.name}`}
+              label={on ? words.turnOff(props.name) : words.turnOn(props.name)}
               pressed={on}
               disabled={props.disabled}
               onClick={() => onCommand({ on: !on })}
@@ -679,6 +531,7 @@ export function MicrophonesToggle(props: {
   disabled: boolean;
   onMute: (muted: boolean, onFailure: () => void) => void;
 }) {
+  const { words } = useWords(mediaWords);
   const { muted } = props;
   // What the speaker last reported, for a failure that answers later.
   const reported = useRef(muted);
@@ -693,7 +546,7 @@ export function MicrophonesToggle(props: {
   return (
     <>
       <Toggle
-        label={`Mute ${props.name}'s microphones`}
+        label={words.muteMicrophones(props.name)}
         pressed={muted}
         disabled={props.disabled}
         failures={announcement?.count}
@@ -703,7 +556,9 @@ export function MicrophonesToggle(props: {
             if (reported.current === requested) return;
             setAnnouncement((before) => ({
               count: (before?.count ?? 0) + 1,
-              words: `${props.name}'s microphones weren't ${requested ? "muted" : "unmuted"}.`,
+              words: requested
+                ? words.microphonesNotMuted(props.name)
+                : words.microphonesNotUnmuted(props.name),
             }));
           });
         }}
@@ -727,14 +582,15 @@ export function MicrophonesToggle(props: {
  */
 export function MediaVolume(props: Props & { microphones?: ReactNode }) {
   const { capability, microphones, onCommand } = props;
+  const { language, words } = useWords(mediaWords);
   const muted = capability.state?.muted === true;
   return (
-    <div className="mt-4 flex flex-col items-center gap-5">
+    <div lang={language} className="mt-4 flex flex-col items-center gap-5">
       {(capability.features.mute || microphones) && (
         <div className="flex gap-5">
           {capability.features.mute && (
             <Toggle
-              label={`Mute ${props.name}`}
+              label={words.mute(props.name)}
               pressed={muted}
               disabled={props.disabled}
               onClick={() => onCommand({ muted: !muted })}
@@ -757,10 +613,10 @@ export function MediaVolume(props: Props & { microphones?: ReactNode }) {
           }
         >
           <LevelSlider
-            label={`${props.name} volume`}
+            label={words.volumeOf(props.name)}
             level={capability.state?.volume ?? 0}
             fill="#ffffff"
-            valueText={(level) => `${level}%`}
+            valueText={words.level}
             disabled={props.disabled || capability.features.volume === null}
             failures={props.failures}
             onLevel={(volume) => onCommand({ volume })}

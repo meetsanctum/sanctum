@@ -48,7 +48,7 @@ export function OfferedAppSheet(props: {
         if (!isCurrent) return;
         onProblem({
           title: `${offer.name}'s details didn't load`,
-          reason: problemReason(error),
+          reason: problemReason("en", error),
         });
         onClose();
       });

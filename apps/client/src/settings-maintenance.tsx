@@ -417,7 +417,7 @@ export function MaintenancePage(props: {
         failed.push({
           id: device.id,
           action: "check",
-          ...firmwareProblem(device, "check", error, appName(device)),
+          ...firmwareProblem(language, device, "check", error, appName(device)),
         });
       }
     }
@@ -446,7 +446,7 @@ export function MaintenancePage(props: {
       const failed: UpdateProblem = {
         id: device.id,
         action: "stop",
-        ...firmwareProblem(device, "stop", error, appName(device)),
+        ...firmwareProblem(language, device, "stop", error, appName(device)),
       };
       setProblems((before) => [
         ...before.filter((each) => each.id !== device.id),
@@ -531,15 +531,20 @@ export function MaintenancePage(props: {
               />
             )}
             {updates.map(({ device }) => {
-              const button = updateButton(device, devices);
+              const button = updateButton(language, device, devices);
               return (
                 <li key={device.id} className="flex items-center gap-3">
                   <DeviceIcon device={device} />
                   <DeviceLine
                     device={device}
                     status={
-                      firmwareStatus(device, devices, undefined, now) ??
-                      upToDateStatus(words, device, now)
+                      firmwareStatus(
+                        language,
+                        device,
+                        devices,
+                        undefined,
+                        now,
+                      ) ?? upToDateStatus(words, device, now)
                     }
                     detail={whereLine(words, device, rooms)}
                   />

@@ -3,6 +3,7 @@ import {
   lowCharge,
   type DeviceInfo,
   type DeviceStatistics,
+  type Language,
   type SensorMeasure,
   type TemperatureUnit,
 } from "@meetsanctum/app-sdk";
@@ -11,22 +12,25 @@ import {
   convertTemperature,
   formatLightLevel,
   formatLightLevelRange,
-  formatNumber,
   formatTemperature,
   formatTemperatureRange,
   icons,
   useHomeClock,
+  useLanguage,
+  useWords,
 } from "@meetsanctum/ui-sdk";
 import { LineChart, WeekRangeChart } from "@meetsanctum/ui-sdk/charts";
 import { useEffect, useId, useState } from "react";
 
-import { productName } from "./brand";
 import { coreJson } from "./core-fetch";
 import { Notice, Part } from "./device-history";
 import { dayMs } from "./device-history-data";
-import { measureNames } from "./device-tiles";
+import { historyWords } from "./device-history-words";
+import { tileWords } from "./tile-words";
 import { lowBatteryText } from "./maintenance";
+import { maintenanceWords } from "./maintenance-words";
 import { dayLine, weekRange, weekRanges } from "./sensor-history-data";
+import { sensorWords } from "./sensor-words";
 import { useChartClock } from "./use-chart-clock";
 import { everyWhileShown } from "./while-shown";
 
@@ -54,15 +58,21 @@ type Sensor = Extract<DeviceInfo["capabilities"][number], { kind: "sensor" }>;
  * tenth, humidity in whole percent, a light level in lux; and the gutter
  * its gridlines' values take, on the right.
  */
-function readingFormat(measure: SensorMeasure, unit: TemperatureUnit) {
+function readingFormat(
+  language: Language,
+  measure: SensorMeasure,
+  unit: TemperatureUnit,
+) {
   if (measure === "illuminance") {
+    const text = (value: number) => formatLightLevel(value, language);
     return {
       gutter: 60,
       shown: (value: number) => value,
-      text: formatLightLevel,
-      range: formatLightLevelRange,
+      text,
+      range: (min: number, max: number) =>
+        formatLightLevelRange(min, max, language),
       // A gridline's value: "1,000 lx".
-      grid: formatLightLevel,
+      grid: text,
     };
   }
   if (measure === "temperature") {
@@ -70,23 +80,28 @@ function readingFormat(measure: SensorMeasure, unit: TemperatureUnit) {
       gutter: 36,
       shown: (value: number) => convertTemperature(value, "celsius", unit),
       text: (value: number) =>
-        formatTemperature(value, unit, { compact: true }),
+        formatTemperature(value, unit, { compact: true, language }),
       range: (min: number, max: number) =>
-        formatTemperatureRange(min, max, unit, { compact: true }),
+        formatTemperatureRange(min, max, unit, { compact: true, language }),
       // A gridline's value, already in the unit shown: "22°".
-      grid: (shownValue: number) => `${formatNumber(shownValue)}°`,
+      grid: (shownValue: number) =>
+        formatTemperature(shownValue, unit, {
+          from: unit,
+          compact: true,
+          language,
+        }),
     };
   }
-  const whole = (value: number) => Math.round(value);
+  const { humidity } = tileWords[language];
+  const text = (value: number) =>
+    humidity(Math.round(value), Math.round(value));
   return {
     gutter: 36,
     shown: (value: number) => value,
-    text: (value: number) => `${whole(value)}%`,
+    text,
     range: (min: number, max: number) =>
-      whole(min) === whole(max)
-        ? `${whole(min)}%`
-        : `${whole(min)}–${whole(max)}%`,
-    grid: (shownValue: number) => `${whole(shownValue)}%`,
+      humidity(Math.round(min), Math.round(max)),
+    grid: text,
   };
 }
 
@@ -99,11 +114,12 @@ export function SensorDetail(props: {
   battery?: boolean;
 }) {
   const { device, unit } = props;
+  const language = useLanguage();
   const sensors = device.capabilities.filter(
     (each): each is Sensor => each.kind === "sensor",
   );
   const formats = sensors.map((sensor) =>
-    readingFormat(sensor.features.measures, unit),
+    readingFormat(language, sensor.features.measures, unit),
   );
   // One gutter for every column, so their charts line up.
   const gutter = Math.max(0, ...formats.map((format) => format.gutter));
@@ -129,16 +145,18 @@ export function Battery(props: {
   device: Pick<DeviceInfo, "battery" | "batteryLow">;
 }) {
   const { device } = props;
+  const language = useLanguage();
   const isLow = hasLowBattery(device);
   if (device.battery === null && !isLow) return null;
   return (
     <p
+      lang={language}
       className={`m-0 flex items-center gap-1.5 text-[13px] leading-[18px] font-medium ${isLow ? "text-(--danger)" : "text-(--silver)"}`}
     >
       {isLow && <icons.TriangleAlert aria-hidden="true" className="size-3.5" />}
       {isLow
-        ? lowBatteryText("en", lowCharge(device))
-        : `Battery ${device.battery}%`}
+        ? lowBatteryText(language, lowCharge(device))
+        : maintenanceWords[language].tile.batteryAt(device.battery!)}
     </p>
   );
 }
@@ -156,6 +174,8 @@ function SensorReading(props: {
   const [now, setNow] = useState(() => Date.now());
   useChartClock(setNow);
   const clock = useHomeClock();
+  const { language, words } = useWords(sensorWords);
+  const history = historyWords[language];
   const { timeZone } = clock;
   const titleId = useId();
 
@@ -211,10 +231,11 @@ function SensorReading(props: {
   const line = dayLine(loaded?.day ?? null, now, reading);
   const days = weekRanges(clock, loaded?.week ?? null, now, reading);
   const week = weekRange(days);
-  const name = measureNames[sensor.features.measures];
+  const name = tileWords[language].measures[sensor.features.measures];
 
   return (
     <section
+      lang={language}
       aria-labelledby={titleId}
       data-loading={loaded || failed ? undefined : ""}
       className={`${width} flex flex-col gap-1.5 transition-opacity [--history-width:360px] data-loading:opacity-0`}
@@ -229,18 +250,15 @@ function SensorReading(props: {
         {reading === null ? "–" : format.text(reading)}
       </p>
       {loaded && !loaded.day.kept ? (
-        <Notice>
-          {productName} doesn't keep this device's history. You can change that
-          in Settings → Devices.
-        </Notice>
+        <Notice>{history.notKept}</Notice>
       ) : failed && !loaded ? (
-        <Notice>Its history can't be read right now.</Notice>
+        <Notice>{history.cantRead}</Notice>
       ) : (
         <>
           <p className="m-0 mb-2.5 text-[15px] leading-[22px] text-(--silver)">
             {line.min === null || line.max === null
-              ? "Nothing read in the last 24 hours"
-              : `${format.range(line.min, line.max)} in the last 24 hours`}
+              ? words.nothingRead
+              : words.rangeOverDay(format.range(line.min, line.max))}
           </p>
           <LineChart
             runs={line.runs}
@@ -251,9 +269,9 @@ function SensorReading(props: {
           />
           <div className="mt-6">
             <Part
-              title="Last 7 days"
+              title={history.lastWeek}
               headline={
-                week ? format.range(week.min, week.max) : "Not known yet"
+                week ? format.range(week.min, week.max) : history.notKnownYet
               }
             >
               <WeekRangeChart

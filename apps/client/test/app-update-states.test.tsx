@@ -175,26 +175,28 @@ describe("its notice", () => {
 
 describe("Needs attention", () => {
   it("says the app went back on Home while it continues running", () => {
-    expect(attentionTile([], [], "celsius", [wentBack])).toMatchObject({
+    expect(attentionTile("en", [], [], "celsius", [wentBack])).toMatchObject({
       title: "Weather",
       value: "Back on 0.3.0",
       problem: false,
     });
   });
   it("lists one back on its old version, plainly, since it runs", () => {
-    expect(appsNotRunning([wentBack])).toEqual([wentBack]);
-    expect(appAttentionText(clock, wentBack)).toBe(
+    expect(appsNotRunning("en", [wentBack])).toEqual([wentBack]);
+    expect(appAttentionText("en", clock, wentBack)).toBe(
       "Version 0.4.0 didn't start, so it's back on 0.3.0",
     );
-    expect(appAttentionSpoken(wentBack)).toBe("Weather went back to 0.3.0");
+    expect(appAttentionSpoken("en", wentBack)).toBe(
+      "Weather went back to 0.3.0",
+    );
   });
 
   it("doesn't list one that tries again by itself", () => {
-    expect(appsNotRunning([notReady])).toEqual([]);
+    expect(appsNotRunning("en", [notReady])).toEqual([]);
   });
 
   it("doesn't list one on its way through an update", () => {
-    expect(appsNotRunning([updating, goingBack])).toEqual([]);
+    expect(appsNotRunning("en", [updating, goingBack])).toEqual([]);
   });
 });
 

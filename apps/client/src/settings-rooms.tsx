@@ -420,7 +420,7 @@ function EditRoom(props: {
         if (current.current === opened)
           setProblem({
             title: words.checkFailed(opened.room.name),
-            reason: problemReason(error),
+            reason: problemReason(language, error),
             // Gone already: there is nothing to check again.
             retry: !(error instanceof CoreError && error.code === "not_found"),
           });
@@ -475,7 +475,7 @@ function EditRoom(props: {
             : editing.action === "rename"
               ? words.notRenamed(editing.room.name)
               : words.notRemoved(editing.room.name),
-        reason: problemReason(error),
+        reason: problemReason(language, error),
       });
     }
   };

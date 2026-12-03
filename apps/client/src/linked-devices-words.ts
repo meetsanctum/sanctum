@@ -5,13 +5,12 @@ import {
 } from "@meetsanctum/app-sdk/clock";
 import type { ClientInfo } from "@meetsanctum/auth-protocol";
 
+import { elapsedText } from "./elapsed-text";
 import { de } from "./linked-devices-words.de";
 import { en } from "./linked-devices-words.en";
 
 /** What Settings → Linked Devices says, and platforms' names, by language. */
 export const linkedDevicesWords = { en, de };
-
-const minute = 60_000;
 
 // When a client was last seen, in the language of the surrounding copy.
 // A client that never used its token, such as a shared device whose token
@@ -23,22 +22,19 @@ export function seenText(
   language: Language = clock.language,
 ) {
   const words = linkedDevicesWords[language];
-  if (!lastSeenAt) {
-    return words.neverSeen;
-  }
-  const ago = now.getTime() - new Date(lastSeenAt).getTime();
-  if (ago < 2 * minute) {
-    return words.seenJustNow;
-  }
-  if (ago < 60 * minute) {
-    return words.seenMinutesAgo(Math.floor(ago / minute));
-  }
-  if (ago < 24 * 60 * minute) {
-    return words.seenHoursAgo(Math.floor(ago / (60 * minute)));
-  }
-  const dateClock =
-    clock.language === language ? clock : clock.inLanguage(language);
-  return words.seenOn(dateClock.dayText(new Date(lastSeenAt)));
+  if (!lastSeenAt) return words.neverSeen;
+  return elapsedText(
+    clock,
+    lastSeenAt,
+    now,
+    {
+      justNow: words.seenJustNow,
+      minutesAgo: words.seenMinutesAgo,
+      hoursAgo: words.seenHoursAgo,
+      on: words.seenOn,
+    },
+    language,
+  );
 }
 
 /**

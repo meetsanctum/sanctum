@@ -470,7 +470,7 @@ function EditSource(props: {
           setProblem({
             kind: "failure",
             title: "The check didn't start",
-            reason: problemReason(error),
+            reason: problemReason("en", error),
           });
         });
       return () => controller.abort();
@@ -503,7 +503,7 @@ function EditSource(props: {
           setProblem({
             kind: "failure",
             title: "Models didn't load",
-            reason: problemReason(error),
+            reason: problemReason("en", error),
           });
       });
     return () => controller.abort();
@@ -570,7 +570,7 @@ function EditSource(props: {
               reason:
                 action === "model" && status === 404
                   ? problemText("model", source)
-                  : problemReason(error),
+                  : problemReason("en", error),
             },
       );
       setWorking(false);

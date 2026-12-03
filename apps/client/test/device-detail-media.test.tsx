@@ -140,7 +140,11 @@ it("shows a smart speaker with a button by its playback, and mutes its microphon
       capabilities: [button, ...speaker.capabilities, audio],
     },
   ];
-  const sections = sectionsOfRoom(tilesOf(view.devices, places), view.devices);
+  const sections = sectionsOfRoom(
+    "en",
+    tilesOf("en", view.devices, places),
+    view.devices,
+  );
   expect(sections.map(({ id, tiles }) => [id, tiles[0]?.capabilityId])).toEqual(
     [["media", "player"]],
   );

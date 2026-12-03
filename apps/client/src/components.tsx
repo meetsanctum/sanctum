@@ -5,7 +5,8 @@ import { productName } from "./brand";
 import { knotPath } from "./knot";
 import { AvatarFallback, Avatar as AvatarRoot } from "./components/ui/avatar";
 import { getShell } from "./shell";
-import { Button, PageBar, usePhone } from "@meetsanctum/ui-sdk";
+import { shellWords } from "./shell-words";
+import { Button, PageBar, usePhone, useWords } from "@meetsanctum/ui-sdk";
 import { ChevronLeft, ChevronRight, User, type LucideIcon } from "lucide-react";
 
 // Small pieces the screens share.
@@ -162,17 +163,19 @@ export function BackButton(props: {
   disabled?: boolean;
 }) {
   const isPhone = usePhone();
+  const { language, words } = useWords(shellWords);
   return (
     <Button
+      lang={language}
       variant={isPhone ? "ghost" : "outline"}
       size={isPhone ? "bar" : "back"}
-      aria-label={props.to ? `Back to ${props.to}` : "Back"}
+      aria-label={props.to ? words.backTo(props.to) : words.back}
       disabled={props.disabled}
       onClick={props.onBack}
       className="me-2"
     >
       <ChevronLeft data-icon="inline-start" aria-hidden="true" />
-      {!isPhone && (props.to ?? "Back")}
+      {!isPhone && (props.to ?? words.back)}
     </Button>
   );
 }
@@ -183,6 +186,7 @@ export function SettingsPageBar(props: {
   backTo?: string;
   onBack: () => void;
 }) {
+  const { language, words } = useWords(shellWords);
   return (
     <PageBar
       title={props.title}
@@ -192,8 +196,8 @@ export function SettingsPageBar(props: {
       }
     >
       {!props.backTo && (
-        <Button variant="outline" onClick={props.onBack}>
-          Done
+        <Button lang={language} variant="outline" onClick={props.onBack}>
+          {words.done}
         </Button>
       )}
     </PageBar>

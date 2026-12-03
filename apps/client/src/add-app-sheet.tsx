@@ -233,7 +233,7 @@ export function addProblemOf(error: unknown, app: AvailableApp) {
     default:
       return {
         title: `Couldn't add ${app.name}`,
-        reason: problemReason(error),
+        reason: problemReason("en", error),
       };
   }
 }
@@ -337,7 +337,10 @@ export function AddAppSheet(props: {
       await onClose();
       return true;
     } catch (error) {
-      setProblem({ title: "This didn't close", reason: problemReason(error) });
+      setProblem({
+        title: "This didn't close",
+        reason: problemReason("en", error),
+      });
       return false;
     } finally {
       setPending(undefined);

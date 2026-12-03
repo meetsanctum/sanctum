@@ -12,16 +12,17 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CoreError, coreJson } from "../src/core-fetch";
-import {
-  answeredIn,
-  firmwareStatus,
-  timeLeft,
-  updateButton,
-  whyNot,
-} from "../src/device-firmware";
+import { firmwareStatus, updateButton, whyNot } from "../src/device-firmware";
 import { SettingsPage } from "../src/settings";
 import { unknownHome } from "./home-fixtures";
 import { problemLines } from "./problem-lines";
+
+// A device's line in English.
+const status = (
+  ...args: Parameters<typeof firmwareStatus> extends [unknown, ...infer Rest]
+    ? Rest
+    : never
+) => firmwareStatus("en", ...args);
 
 // Firmware updates and Check connection in Settings → Devices: what a
 // device's line says, the dialog that asks before an update, and the checks in
@@ -136,7 +137,7 @@ describe("a device's line", () => {
   });
 
   it("starts with an update's state", () => {
-    expect(firmwareStatus(available, [available], undefined, now)).toEqual({
+    expect(status(available, [available], undefined, now)).toEqual({
       text: "Update available",
       tone: "plain",
     });
@@ -147,13 +148,13 @@ describe("a device's line", () => {
         remainingSeconds: 3000,
       }),
     });
-    expect(firmwareStatus(updating, [updating], undefined, now)).toEqual({
+    expect(status(updating, [updating], undefined, now)).toEqual({
       text: "Updating · 34% · about 50 minutes left",
       tone: "plain",
       progress: 34.6,
     });
     expect(
-      firmwareStatus(
+      status(
         light("a", "A", { firmware: firmware({ state: "updating" }) }),
         [],
         undefined,
@@ -161,7 +162,7 @@ describe("a device's line", () => {
       ),
     ).toMatchObject({ text: "Updating · starting", progress: 0 });
     expect(
-      firmwareStatus(
+      status(
         light("a", "A", { firmware: firmware({ state: "waiting" }) }),
         [],
         undefined,
@@ -169,7 +170,7 @@ describe("a device's line", () => {
       ),
     ).toMatchObject({ text: "Updates when it wakes" });
     expect(
-      firmwareStatus(
+      status(
         light("a", "A", {
           firmware: firmware({
             state: "failed",
@@ -191,15 +192,15 @@ describe("a device's line", () => {
       firmware: firmware({ state: "updating", progress: 10 }),
     });
     expect(
-      firmwareStatus(available, [available, updating], undefined, now),
+      status(available, [available, updating], undefined, now),
     ).toMatchObject({
       text: "Update available once Desk lamp has finished",
     });
-    expect(updateButton(available, [available, updating])).toEqual({
+    expect(updateButton("en", available, [available, updating])).toEqual({
       label: "Update",
       disabled: true,
     });
-    expect(updateButton(available, [available])).toEqual({
+    expect(updateButton("en", available, [available])).toEqual({
       label: "Update",
       disabled: false,
     });
@@ -215,14 +216,14 @@ describe("a device's line", () => {
           checkedAt: endedAt,
         }),
       });
+    expect(status(updated("2026-10-30T11:59:40Z"), [], undefined, now)).toEqual(
+      { text: "Updated just now", tone: "done" },
+    );
     expect(
-      firmwareStatus(updated("2026-10-30T11:59:40Z"), [], undefined, now),
-    ).toEqual({ text: "Updated just now", tone: "done" });
-    expect(
-      firmwareStatus(updated("2026-10-30T09:00:00Z"), [], undefined, now)?.text,
+      status(updated("2026-10-30T09:00:00Z"), [], undefined, now)?.text,
     ).toBe("Updated 3 hours ago");
     expect(
-      firmwareStatus(updated("2026-10-29T09:00:00Z"), [], undefined, now),
+      status(updated("2026-10-29T09:00:00Z"), [], undefined, now),
     ).toBeNull();
   });
 
@@ -233,19 +234,20 @@ describe("a device's line", () => {
         checkedAt: "2026-10-30T11:59:59Z",
       }),
     });
-    expect(
-      firmwareStatus(current, [], { kind: "checking" }, now),
-    ).toMatchObject({ text: "Checking for an update…", tone: "busy" });
-    expect(firmwareStatus(current, [], { kind: "checked" }, now)).toEqual({
+    expect(status(current, [], { kind: "checking" }, now)).toMatchObject({
+      text: "Checking for an update…",
+      tone: "busy",
+    });
+    expect(status(current, [], { kind: "checked" }, now)).toEqual({
       text: "Up to date, checked just now",
       tone: "plain",
     });
-    expect(firmwareStatus(current, [], undefined, now)).toBeNull();
+    expect(status(current, [], undefined, now)).toBeNull();
     expect(
-      firmwareStatus(current, [], { kind: "probed", answeredInMs: 180 }, now),
+      status(current, [], { kind: "probed", answeredInMs: 180 }, now),
     ).toEqual({ text: "Connected, answered in 0.2 seconds", tone: "plain" });
     expect(
-      firmwareStatus(current, [], { kind: "probed", answeredInMs: null }, now),
+      status(current, [], { kind: "probed", answeredInMs: null }, now),
     ).toEqual({
       text: "No connection: it didn't answer. Check it's switched on and in range.",
       tone: "problem",
@@ -261,7 +263,7 @@ describe("a device's line", () => {
       }),
     });
     expect(
-      firmwareStatus(updating, [], { kind: "probed", answeredInMs: 200 }, now),
+      status(updating, [], { kind: "probed", answeredInMs: 200 }, now),
     ).toEqual({
       text: "Connected, answered in 0.2 seconds",
       tone: "plain",
@@ -271,18 +273,35 @@ describe("a device's line", () => {
   });
 
   it("puts the words in order", () => {
-    expect(timeLeft(20)).toBe("less than a minute left");
-    expect(timeLeft(60)).toBe("about 1 minute left");
-    expect(timeLeft(80 * 60)).toBe("about 80 minutes left");
-    expect(timeLeft(3 * 3600)).toBe("about 3 hours left");
-    expect(answeredIn(40)).toBe("0.1 seconds");
-    expect(answeredIn(1000)).toBe("1 second");
-    expect(answeredIn(2345)).toBe("2.3 seconds");
+    const left = (remainingSeconds: number) =>
+      status(
+        light("a", "A", {
+          firmware: firmware({
+            state: "updating",
+            progress: 10,
+            remainingSeconds,
+          }),
+        }),
+        [],
+        undefined,
+        now,
+      )?.text;
+    expect(left(20)).toBe("Updating · 10% · less than a minute left");
+    expect(left(60)).toBe("Updating · 10% · about 1 minute left");
+    expect(left(80 * 60)).toBe("Updating · 10% · about 80 minutes left");
+    expect(left(3 * 3600)).toBe("Updating · 10% · about 3 hours left");
+    const answered = (answeredInMs: number) =>
+      status(light("a", "A"), [], { kind: "probed", answeredInMs }, now)?.text;
+    expect(answered(40)).toBe("Connected, answered in 0.1 seconds");
+    expect(answered(1000)).toBe("Connected, answered in 1 second");
+    expect(answered(2345)).toBe("Connected, answered in 2.3 seconds");
   });
 
   it("says why a check cannot run", () => {
-    expect(whyNot(button, "update")).toBe("No updates are offered for it");
-    expect(whyNot(button, "probe")).toBe("It sleeps between presses");
+    expect(whyNot("en", button, "update")).toBe(
+      "No updates are offered for it",
+    );
+    expect(whyNot("en", button, "probe")).toBe("It sleeps between presses");
     // A sensor on a battery, before it has said how full it is.
     const sensor = {
       ...button,
@@ -301,13 +320,15 @@ describe("a device's line", () => {
         },
       ],
     };
-    expect(whyNot(sensor, "probe")).toBe("It sleeps between readings");
+    expect(whyNot("en", sensor, "probe")).toBe("It sleeps between readings");
     // A device with nothing Sanctum can use is neither: it can't be asked.
     const unknown = { ...button, type: "unknown" as const, capabilities: [] };
-    expect(whyNot(unknown, "probe")).toBe("It can't be asked how it is");
-    expect(whyNot(unknown, "update")).toBe("No updates are offered for it");
-    expect(whyNot(available, "update")).toBeNull();
-    expect(whyNot(available, "probe")).toBeNull();
+    expect(whyNot("en", unknown, "probe")).toBe("It can't be asked how it is");
+    expect(whyNot("en", unknown, "update")).toBe(
+      "No updates are offered for it",
+    );
+    expect(whyNot("en", available, "update")).toBeNull();
+    expect(whyNot("en", available, "probe")).toBeNull();
   });
 });
 

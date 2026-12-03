@@ -96,7 +96,7 @@ function settingWords(settings: MotionCommand, name: string | null) {
     };
   }
   if (settings.sensitivity !== undefined) {
-    const level = sensitivityLabel(settings.sensitivity);
+    const level = sensitivityLabel("en", settings.sensitivity);
     return {
       done: said(
         `'s sensitivity set to ${level}`,
@@ -106,7 +106,7 @@ function settingWords(settings: MotionCommand, name: string | null) {
     };
   }
   if (settings.clearAfter !== undefined) {
-    const after = `says no motion after ${clearAfterWords(settings.clearAfter)}`;
+    const after = `says no motion after ${clearAfterWords("en", settings.clearAfter)}`;
     return {
       done: said(` ${after}`, after),
       verb: "change when it says no motion",

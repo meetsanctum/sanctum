@@ -113,7 +113,7 @@ export function ReviewUpdate(props: {
       setProblem(
         error instanceof CoreError && error.code === "conflict"
           ? "It changed meanwhile, as when it was allowed on another device. Close this and look again."
-          : problemReason(error),
+          : problemReason("en", error),
       );
     } finally {
       setPending(false);

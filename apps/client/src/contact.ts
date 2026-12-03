@@ -1,5 +1,8 @@
+import type { Language } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
 import type { ContactShownAs, Tile } from "@meetsanctum/ui-sdk";
+
+import { contactWords } from "./contact-words";
 
 // What contact sensors say, in words: on a sensor's tile, in a room's line
 // under its name, in the home's status and on Security's summary cards,
@@ -8,7 +11,8 @@ import type { ContactShownAs, Tile } from "@meetsanctum/ui-sdk";
 // open, closed or not known: one that is offline, has gone quiet on its
 // battery or has said nothing yet is not known, and is never counted as
 // closed. So "All closed" needs a closed reading from every sensor, and
-// open ones are counted even while others are not known.
+// open ones are counted even while others are not known. Their words are
+// contact-words.*.ts': those that take a home clock are in its language.
 
 const minute = 60_000;
 const hour = 60 * minute;
@@ -24,17 +28,18 @@ export function contactText(
   changedAt: string | null,
   now: number,
 ) {
-  if (!open) return "Closed";
+  const words = contactWords[clock.language];
+  if (!open) return words.closed;
   const since = changedAt === null ? NaN : Date.parse(changedAt);
-  if (Number.isNaN(since) || now - since < minute) return "Open";
+  if (Number.isNaN(since) || now - since < minute) return words.open;
   if (now - since < hour) {
-    return `Open for ${Math.floor((now - since) / minute)} min`;
+    return words.openForMinutes(Math.floor((now - since) / minute));
   }
   if (since >= clock.startOfDay(now)) {
-    return `Open since ${clock.timeText(since)}`;
+    return words.openSince(clock.timeText(since));
   }
-  if (since >= clock.startOfDay(now, 1)) return "Open since yesterday";
-  return `Open since ${clock.dayText(since)}`;
+  if (since >= clock.startOfDay(now, 1)) return words.openSinceYesterday;
+  return words.openSince(clock.dayText(since));
 }
 
 /**
@@ -48,16 +53,17 @@ export function contactNowText(
   now: number,
 ) {
   if (open) return contactText(clock, true, changedAt, now);
+  const words = contactWords[clock.language];
   const since = changedAt === null ? NaN : Date.parse(changedAt);
-  if (Number.isNaN(since) || now - since < minute) return "Closed";
+  if (Number.isNaN(since) || now - since < minute) return words.closed;
   if (now - since < hour) {
-    return `Closed for ${Math.floor((now - since) / minute)} min`;
+    return words.closedForMinutes(Math.floor((now - since) / minute));
   }
   if (since >= clock.startOfDay(now)) {
-    return `Closed since ${clock.timeText(since)}`;
+    return words.closedSince(clock.timeText(since));
   }
-  if (since >= clock.startOfDay(now, 1)) return "Closed since yesterday";
-  return `Closed since ${clock.dayText(since)}`;
+  if (since >= clock.startOfDay(now, 1)) return words.closedSinceYesterday;
+  return words.closedSince(clock.dayText(since));
 }
 
 /** How some contact sensors are: how many are open, closed and not known. */
@@ -66,38 +72,19 @@ export type Contacts = { open: number; closed: number; unknown: number };
 /** What a contact sensor counts among: the doors, the windows, or the sensors shown as neither. */
 export type ContactType = ContactShownAs | "contact";
 
+const types: readonly ContactType[] = ["door", "window", "contact"];
+
 /**
- * Each type in the order its card and its words come: what its card and a
- * sensor's detail page are called, and what one and several are called in
- * a room's line.
+ * Each type in the order its card and its words come, in a language: what
+ * its card and a sensor's detail page are called, and what a room's line
+ * says while one or several of it are open.
  */
-export const contactTypes: readonly {
-  type: ContactType;
-  title: string;
-  page: string;
-  one: string;
-  several: string;
-}[] = [
-  { type: "door", title: "Doors", page: "Door", one: "Door", several: "doors" },
-  {
-    type: "window",
-    title: "Windows",
-    page: "Window",
-    one: "Window",
-    several: "windows",
-  },
-  {
-    type: "contact",
-    title: "Contact Sensors",
-    page: "Contact",
-    one: "Contact sensor",
-    several: "contact sensors",
-  },
-];
+export const contactTypes = (language: Language) =>
+  types.map((type) => ({ type, ...contactWords[language].types[type] }));
 
 /** What a contact sensor's detail page is called, by what it is shown as. */
-export const contactPageName = (shownAs?: ContactShownAs) =>
-  contactTypes.find((each) => each.type === (shownAs ?? "contact"))!.page;
+export const contactPageName = (language: Language, shownAs?: ContactShownAs) =>
+  contactWords[language].types[shownAs ?? "contact"].page;
 
 const typeOf = (tile: Tile): ContactType => tile.shownAs ?? "contact";
 
@@ -127,9 +114,10 @@ export function contactsOf(
 
 // What they say while none is open: nothing read, all closed, or how many
 // are, while others are not known.
-function closedText(contacts: Contacts, all: string) {
-  if (contacts.closed === 0) return "No readings";
-  return contacts.unknown === 0 ? all : `${contacts.closed} closed`;
+function closedText(language: Language, contacts: Contacts, all: string) {
+  const words = contactWords[language];
+  if (contacts.closed === 0) return words.noReadings;
+  return contacts.unknown === 0 ? all : words.countClosed(contacts.closed);
 }
 
 /**
@@ -137,18 +125,17 @@ function closedText(contacts: Contacts, all: string) {
  * closed", "2 closed" while others are not known, or "No readings". It
  * names none: a status tile has no room for a name.
  */
-export function contactsStatus(contacts: Contacts) {
+export function contactsStatus(language: Language, contacts: Contacts) {
+  const words = contactWords[language];
   return contacts.open > 0
-    ? `${contacts.open} open`
-    : closedText(contacts, "All closed");
+    ? words.countOpen(contacts.open)
+    : closedText(language, contacts, words.allClosed);
 }
 
 // The one type some contact sensors' tiles are all of, or none for a mix.
-function oneType(tiles: readonly Tile[]) {
+function oneType(tiles: readonly Tile[]): ContactType | null {
   const types = new Set(tiles.map(typeOf));
-  return types.size === 1
-    ? contactTypes.find((each) => each.type === typeOf(tiles[0]!))!
-    : null;
+  return types.size === 1 ? typeOf(tiles[0]!) : null;
 }
 
 /**
@@ -159,7 +146,8 @@ function oneType(tiles: readonly Tile[]) {
  * while nothing is, every sensor there, is one; and what it counts is said
  * before it for a screen reader unless its words name it.
  */
-export function placeContacts(tiles: readonly Tile[]) {
+export function placeContacts(language: Language, tiles: readonly Tile[]) {
+  const words = contactWords[language];
   const sensors = tiles.filter((tile) => tile.kind === "contact");
   const contacts = contactsOf(tiles);
   if (!contacts) return null;
@@ -168,20 +156,24 @@ export function placeContacts(tiles: readonly Tile[]) {
     sensors.filter((tile) => !tile.disabled && tile.contact?.open),
   );
   const all = oneType(sensors);
-  const named = open && opened !== null && opened.type !== "contact";
-  const type = (open ? opened : all)?.type ?? "contact";
+  const named = open && opened !== null && opened !== "contact";
+  const type = (open ? opened : all) ?? "contact";
   return {
     open,
     isUnknown: !open && contacts.closed === 0,
     text: named
       ? contacts.open === 1
-        ? `${opened.one} open`
-        : `${contacts.open} ${opened.several} open`
+        ? words.types[opened].oneOpen
+        : words.types[opened].severalOpen(contacts.open)
       : open
-        ? `${contacts.open} open`
-        : closedText(contacts, contacts.closed === 1 ? "Closed" : "All closed"),
+        ? words.countOpen(contacts.open)
+        : closedText(
+            language,
+            contacts,
+            contacts.closed === 1 ? words.closed : words.allClosed,
+          ),
     ...(type !== "contact" && { shownAs: type }),
-    label: named ? null : (all ?? contactTypes.at(-1)!).title,
+    label: named ? null : words.types[all ?? "contact"].title,
   };
 }
 
@@ -192,14 +184,14 @@ export function placeContacts(tiles: readonly Tile[]) {
  * other is known, since a count must not hide a sensor nobody can vouch
  * for; and whether any is open.
  */
-export function contactsSummary(contacts: Contacts) {
+export function contactsSummary(language: Language, contacts: Contacts) {
   const known = contacts.open + contacts.closed;
   return {
     open: contacts.open > 0,
-    status: contactsStatus(contacts),
+    status: contactsStatus(language, contacts),
     note:
       contacts.unknown > 0 && known > 0
-        ? `${contacts.unknown} not known`
+        ? contactWords[language].countNotKnown(contacts.unknown)
         : null,
   };
 }

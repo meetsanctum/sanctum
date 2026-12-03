@@ -3,16 +3,18 @@ import {
   lowCharge,
   maintenanceOf,
   type DeviceInfo,
+  type Language,
   type Places,
 } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
-import { pressLabel } from "@meetsanctum/ui-sdk";
+import { pressLabel, useWords } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import { Check, CircleAlert, LoaderCircle } from "lucide-react";
 
 import { attentionText } from "./attention";
 import { Progress } from "./components/ui/progress";
 import type { Status } from "./device-firmware";
+import { devicePageWords } from "./device-page-words";
 import { roomName } from "./device-parts";
 import { lowBatteryText, quietText } from "./maintenance";
 
@@ -23,23 +25,28 @@ import { lowBatteryText, quietText } from "./maintenance";
 // How long a press stays on a remote's line.
 export const pressShownMs = 4_000;
 
+// What follows a device's status on its line, in the language given: its
+// room, its driver's name for it, its battery, whether it is offline and a
+// press just now, each set off with a middle dot.
 export function deviceDetail(
+  language: Language,
   device: DeviceInfo,
   rooms: Places["rooms"],
   // The action it was pressed with just now, if any.
   pressed?: string,
 ): string {
+  const words = devicePageWords[language];
   return [
-    roomName(rooms, device.roomId) ?? "No room",
+    roomName(rooms, device.roomId) ?? words.noRoom,
     device.driverName !== device.name ? device.driverName : null,
     device.battery !== null && device.battery >= lowBattery
-      ? `Battery ${device.battery}%`
+      ? words.line.battery(device.battery)
       : null,
     // One that left its network says so first instead.
     device.availability === "offline" && device.leftAt === null
-      ? "Offline"
+      ? words.offline
       : null,
-    pressed ? `${pressLabel(pressed)} just now` : null,
+    pressed ? words.line.pressedJustNow(pressLabel(pressed, language)) : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -57,10 +64,16 @@ export function deviceStatus(
   now: number,
 ): Status | null {
   if (device.leftAt !== null) {
-    return { text: attentionText("left", device), tone: "problem" };
+    return {
+      text: attentionText(clock.language, "left", device),
+      tone: "problem",
+    };
   }
   if (device.problem) {
-    return { text: attentionText("problem", device), tone: "problem" };
+    return {
+      text: attentionText(clock.language, "problem", device),
+      tone: "problem",
+    };
   }
   if (firmware) return firmware;
   const need = maintenanceOf(device, now);
@@ -88,6 +101,7 @@ export function DeviceLine(props: {
   detail: string;
 }) {
   const { status } = props;
+  const { language, words } = useWords(devicePageWords);
   const Icon =
     status?.tone === "busy"
       ? LoaderCircle
@@ -126,7 +140,8 @@ export function DeviceLine(props: {
       {status?.progress !== undefined && (
         <Progress
           value={status.progress}
-          aria-label={`${props.device.name}'s update`}
+          lang={language}
+          aria-label={words.line.updateOf(props.device.name)}
           className="mt-1.5 max-w-105"
         />
       )}

@@ -3,8 +3,9 @@ import type {
   DeviceAsking,
   DeviceInfo,
   DeviceQuestion,
+  Language,
 } from "@meetsanctum/app-sdk";
-import { Button, Problem } from "@meetsanctum/ui-sdk";
+import { Button, Problem, useWords } from "@meetsanctum/ui-sdk";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import {
@@ -33,6 +34,7 @@ import {
 } from "./device-asking";
 import { problemReason } from "./device-parts";
 import { QuestionField, refusalWords, type Refused } from "./device-questions";
+import { repairWords } from "./repair-words";
 
 // Repair: what a device's driver asks to set it right, in the words it
 // declares. The answers go to the core once, in the body of one request, and
@@ -47,22 +49,27 @@ type RepairResult =
 
 const cancelPath = "/api/devices/repair/cancel";
 
-function repairProblem(error: unknown, appName: string | null) {
+function repairProblem(
+  language: Language,
+  error: unknown,
+  appName: string | null,
+) {
+  const words = repairWords[language];
   if (error instanceof CoreError) {
     switch (error.code) {
       case "unavailable":
-        return `${appName ?? "Its app"} isn't running, so it can't repair it now.`;
+        return words.notRunning(appName);
       case "timeout":
-        return `${appName ?? "Its app"} didn't answer in time. Try again in a moment.`;
+        return words.noTimelyAnswer(appName);
       case "conflict":
-        return "It doesn't need repairing any more.";
+        return words.notNeeded;
       case "app_failed":
-        return `${appName ?? "Its app"} ran into a problem. Try again in a moment.`;
+        return words.appFailed(appName);
       case "limited":
-        return "Too many devices are being added or repaired at once. Try again in a few minutes.";
+        return words.tooMany;
     }
   }
-  return problemReason(error);
+  return problemReason(language, error);
 }
 
 export function RepairDevice(props: {
@@ -75,6 +82,7 @@ export function RepairDevice(props: {
   onRepaired: (device: DeviceInfo) => void;
 }) {
   const ids = useId();
+  const { language, words } = useWords(repairWords);
   // What the dialog showed stays while it closes.
   const last = useRef<DeviceInfo>(undefined);
   const opening = props.device;
@@ -195,7 +203,7 @@ export function RepairDevice(props: {
       setDoing(null);
       endAttempt();
       setAsking(null);
-      setFailure(repairProblem(error, props.appName));
+      setFailure(repairProblem(language, error, props.appName));
     }
   };
 
@@ -249,10 +257,10 @@ export function RepairDevice(props: {
         if (!open) cancel();
       }}
     >
-      <DialogContent>
+      <DialogContent lang={language}>
         <form onSubmit={submit} className="flex flex-col gap-5">
           <DialogHeader>
-            <DialogTitle>Repair {device?.name}</DialogTitle>
+            <DialogTitle>{words.title(device?.name ?? "")}</DialogTitle>
             <DialogDescription>
               {repair?.help ?? device?.problem?.words}
             </DialogDescription>
@@ -284,29 +292,29 @@ export function RepairDevice(props: {
             ))
           )}
           {failure && (
-            <Problem title={`${device?.name} wasn't repaired`}>
+            <Problem title={words.notRepaired(device?.name ?? "")}>
               {failure}
             </Problem>
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={cancel}>
-              Cancel
+              {words.cancel}
             </Button>
             <Button
               type="submit"
               disabled={doing !== null || (!lastsUp && !complete)}
             >
               {doing === "repairing"
-                ? "Repairing…"
+                ? words.repairing
                 : doing === "checking"
-                  ? "Checking…"
+                  ? words.checking
                   : doing === "asking"
-                    ? "Asking…"
+                    ? words.asking
                     : asking
                       ? lastsUp && lasting?.lasts
                         ? lasting.lasts.again
-                        : "Continue"
-                      : "Repair"}
+                        : words.continue
+                      : words.repair}
             </Button>
           </DialogFooter>
         </form>

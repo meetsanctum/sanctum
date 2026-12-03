@@ -2,12 +2,15 @@ import type {
   CapabilityInfo,
   DeviceInfo,
   DeviceType,
+  Language,
 } from "@meetsanctum/app-sdk";
 import type { Tile } from "@meetsanctum/ui-sdk";
 
+import { mediaWords } from "./media-words";
+
 // What media players say, in words: on a player's tile, in its detail and
 // in Media's summary. A player says what is playing by its title, or by the
-// app playing it where it gives no title.
+// app playing it where it gives no title. Its words are media-words.*.ts'.
 
 export type Media = Extract<CapabilityInfo, { kind: "media" }>;
 type MediaState = NonNullable<Media["state"]>;
@@ -27,22 +30,25 @@ function whatsPlaying(state: MediaState): string | null {
  * which shows what plays, says only what it is doing (`what: false`).
  */
 export function mediaText(
+  language: Language,
   capability: Media,
   options: { what?: boolean } = {},
 ): string {
+  const words = mediaWords[language];
   const { state } = capability;
-  if (capability.sync === "conflict") return "Not responding";
-  if (!state) return "Not playing";
-  if (state.on === false) return "Off";
+  if (capability.sync === "conflict") return words.notResponding;
+  if (!state) return words.notPlaying;
+  if (state.on === false) return words.off;
   const what = options.what === false ? null : whatsPlaying(state);
-  const doing = {
-    playing: "Playing",
-    paused: "Paused",
-    loading: "Loading",
-    idle: null,
-  }[state.activity];
-  if (doing) return what ? `${doing} · ${what}` : doing;
-  return state.app ? `On · ${state.app.name}` : "Not playing";
+  switch (state.activity) {
+    case "playing":
+      return what ? words.playingWhat(what) : words.playing;
+    case "paused":
+      return what ? words.pausedWhat(what) : words.paused;
+    case "loading":
+      return what ? words.loadingWhat(what) : words.loading;
+  }
+  return state.app ? words.onWith(state.app.name) : words.notPlaying;
 }
 
 export function isPlaying({ state }: Media): boolean {
@@ -67,24 +73,26 @@ export const playPauseCommand = (tile: Tile) =>
   ({ activity: tile.media?.playing ? "paused" : "playing" }) as const;
 
 // The types a media player is shown as, in the order Media's summary lists
-// them, each as its summary tile names them.
-const summaryTypes: readonly { type: DeviceType; title: string }[] = [
-  { type: "tv", title: "TVs" },
-  { type: "speaker", title: "Speakers" },
-  { type: "smart-speaker", title: "Smart Speakers" },
-  { type: "media-player", title: "Media Players" },
-];
+// them.
+const summaryTypes = [
+  "tv",
+  "speaker",
+  "smart-speaker",
+  "media-player",
+] as const satisfies readonly DeviceType[];
 
 /**
  * Media's summary: for each type the home's players are shown as, how many
  * are playing, or "Not playing" while none is.
  */
 export function mediaSummary(
+  language: Language,
   tiles: readonly Tile[],
   devices: readonly DeviceInfo[],
 ): { type: DeviceType; title: string; status: string }[] {
+  const words = mediaWords[language];
   const typeOf = new Map(devices.map((device) => [device.id, device.type]));
-  const mediaTypes = new Set(summaryTypes.map(({ type }) => type));
+  const mediaTypes = new Set<DeviceType>(summaryTypes);
   const counts = new Map<DeviceType, { playing: number }>();
   for (const tile of tiles) {
     if (tile.kind !== "media") continue;
@@ -95,11 +103,11 @@ export function mediaSummary(
     if (tile.media?.playing) count.playing += 1;
     counts.set(type, count);
   }
-  return summaryTypes.flatMap(({ type, title }) => {
+  return summaryTypes.flatMap((type) => {
     const count = counts.get(type);
     if (!count) return [];
     const { playing } = count;
-    const status = playing > 0 ? `${playing} playing` : "Not playing";
-    return [{ type, title, status }];
+    const status = playing > 0 ? words.countPlaying(playing) : words.notPlaying;
+    return [{ type, title: words.types[type], status }];
   });
 }

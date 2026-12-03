@@ -1,5 +1,5 @@
 import type { DeviceInfo } from "@meetsanctum/app-sdk";
-import { icons, type Tile } from "@meetsanctum/ui-sdk";
+import { icons, useWords, type Tile } from "@meetsanctum/ui-sdk";
 import {
   useLayoutEffect,
   useRef,
@@ -12,9 +12,8 @@ import { compare } from "@meetsanctum/app-sdk/words";
 
 import type { OnHome } from "./dashboards";
 import { homePlaces } from "./home-dashboard";
+import { homeWords } from "./home-words";
 import type { Devices } from "./use-devices";
-
-const compareNames = compare("en");
 
 // Edit Home, from Home's ⋮ menu: each room by name, then devices with no
 // room, with its devices on Home in their order and under them those that
@@ -42,6 +41,8 @@ type EditDevice = { device: DeviceInfo; tile: Tile | undefined };
 
 export function EditHome(props: { devices: Devices; home: OnHome }) {
   const { devices, home } = props;
+  const { language, words } = useWords(homeWords);
+  const compareNames = compare(language);
   // The device a drag moves and its room's order so far, until it ends.
   const [moving, setMoving] = useState<{ id: string; ids: string[] } | null>(
     null,
@@ -70,24 +71,27 @@ export function EditHome(props: { devices: Devices; home: OnHome }) {
     device.roomId !== null && rooms.has(device.roomId) ? device.roomId : null;
   const firstTile = (id: string) =>
     devices.tiles.find((tile) => tile.deviceId === id);
-  const places = homePlaces(devices, home.devices).flatMap((place) => {
-    const shownOnHome = (home.devices ?? []).flatMap((id): EditDevice[] => {
-      const device = byId.get(id);
-      return device && roomOf(device) === (place.room?.id ?? null)
-        ? [{ device, tile: firstTile(id) }]
+  const places = homePlaces(language, devices, home.devices).flatMap(
+    (place) => {
+      const shownOnHome = (home.devices ?? []).flatMap((id): EditDevice[] => {
+        const device = byId.get(id);
+        return device && roomOf(device) === (place.room?.id ?? null)
+          ? [{ device, tile: firstTile(id) }]
+          : [];
+      });
+      const others = devices.devices
+        .filter(
+          (device) =>
+            roomOf(device) === (place.room?.id ?? null) &&
+            !onHome.has(device.id),
+        )
+        .sort((a, b) => compareNames(a.name, b.name))
+        .map((device) => ({ device, tile: firstTile(device.id) }));
+      return shownOnHome.length + others.length > 0
+        ? [{ ...place, shownOnHome, others }]
         : [];
-    });
-    const others = devices.devices
-      .filter(
-        (device) =>
-          roomOf(device) === (place.room?.id ?? null) && !onHome.has(device.id),
-      )
-      .sort((a, b) => compareNames(a.name, b.name))
-      .map((device) => ({ device, tile: firstTile(device.id) }));
-    return shownOnHome.length + others.length > 0
-      ? [{ ...place, shownOnHome, others }]
-      : [];
-  });
+    },
+  );
 
   const order = (ids: string[], before: string[]) => {
     if (ids.join() === before.join()) return;
@@ -102,7 +106,7 @@ export function EditHome(props: { devices: Devices; home: OnHome }) {
     ids.splice(to, 0, ...ids.splice(from, 1));
     refocus.current = id;
     setAnnouncement(
-      `${byId.get(id)?.name ?? "The device"}, ${to + 1} of ${ids.length}`,
+      words.moved(byId.get(id)?.name ?? words.theDevice, to + 1, ids.length),
     );
     order(ids, before);
   };
@@ -180,14 +184,13 @@ export function EditHome(props: { devices: Devices; home: OnHome }) {
   });
 
   return (
-    <>
+    // Its words' language, laid out as if it weren't there.
+    <div lang={language} className="contents">
       <p
         id="edit-home-hint"
         className="m-0 max-w-[640px] shrink-0 text-[13px] leading-[18px] font-medium"
       >
-        Choose what each room shows on {home.name} after its moods, and in which
-        order: drag a tile, or move it with the arrow keys. Changes are saved as
-        you make them.
+        {words.editHint(home.name)}
       </p>
       {places.map((place) => {
         const headingId = `edit-${place.id}`;
@@ -214,7 +217,7 @@ export function EditHome(props: { devices: Devices; home: OnHome }) {
             {shown.length > 0 ? (
               <div
                 role="group"
-                aria-label={`${place.name} on ${home.name}`}
+                aria-label={words.placeOnHome(place.name, home.name)}
                 className="tile-grid auto-rows-(--cell)"
               >
                 {shown.map(({ device, tile }) => (
@@ -254,20 +257,21 @@ export function EditHome(props: { devices: Devices; home: OnHome }) {
               </div>
             ) : (
               <p className="m-0 text-[13px] leading-[18px] font-medium">
-                Nothing {place.room ? `in ${place.name}` : "here"} is on{" "}
-                {home.name}.
+                {place.room
+                  ? words.nothingInRoomOnHome(place.name, home.name)
+                  : words.nothingHereOnHome(home.name)}
               </p>
             )}
             {place.others.length > 0 && (
               <>
                 {shown.length > 0 && (
                   <p className="m-0 mt-1 text-[13px] leading-[18px] font-medium">
-                    Not on {home.name}
+                    {words.notOnHome(home.name)}
                   </p>
                 )}
                 <div
                   role="group"
-                  aria-label={`${place.name}, not on ${home.name}`}
+                  aria-label={words.placeNotOnHome(place.name, home.name)}
                   className="tile-grid auto-rows-(--cell)"
                 >
                   {place.others.map(({ device, tile }) => (
@@ -291,7 +295,7 @@ export function EditHome(props: { devices: Devices; home: OnHome }) {
       <p role="status" className="sr-only">
         {announcement}
       </p>
-    </>
+    </div>
   );
 }
 
@@ -315,6 +319,7 @@ function EditTile(props: {
   onPointerCancel?: (event: PointerEvent<HTMLDivElement>) => void;
 }) {
   const { device, tile } = props;
+  const { words } = useWords(homeWords);
   const look = props.onHome ? (tile?.look ?? "off") : "off";
   const level =
     look === "lit" && tile?.dims && tile.on ? tile.brightness : undefined;
@@ -346,8 +351,8 @@ function EditTile(props: {
         type="button"
         aria-label={
           props.onHome
-            ? `Remove ${device.name} from ${props.homeName}`
-            : `Add ${device.name} to ${props.homeName}`
+            ? words.removeFrom(device.name, props.homeName)
+            : words.addTo(device.name, props.homeName)
         }
         onClick={props.onChange}
         className="relative me-2.5 grid size-10 shrink-0 place-items-center rounded-full bg-(--tile-chip) outline-none hover:ring-2 hover:ring-current/35 focus-visible:ring-3 focus-visible:ring-ring/50 group-data-[look=lit]:bg-white/55 group-data-[look=on]:bg-(--tile-on-ink)/8"
@@ -372,7 +377,7 @@ function EditTile(props: {
         <button
           ref={props.gripRef}
           type="button"
-          aria-label={`Move ${device.name}`}
+          aria-label={words.move(device.name)}
           aria-describedby="edit-home-hint"
           onKeyDown={props.onKeyDown}
           className="relative -me-1.5 grid h-10 w-6 shrink-0 cursor-grab place-items-center rounded-xs opacity-65 outline-none focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50"

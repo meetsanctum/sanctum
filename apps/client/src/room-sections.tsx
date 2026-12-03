@@ -10,6 +10,8 @@ import {
   SectionButton,
   SectionTile,
   tileIconOf,
+  useLanguage,
+  useWords,
   type LiveFeed,
 } from "@meetsanctum/ui-sdk";
 import { useCallback, useMemo, useState } from "react";
@@ -20,8 +22,7 @@ import { isShown, looksRunning } from "./app-state";
 import { appTileWord } from "./app-status-words";
 import { coreJson } from "./core-fetch";
 import { tileKey } from "./device-tiles";
-
-const compareNames = compare("en");
+import { placeWords } from "./place-words";
 
 // Apps' room sections: the shell draws each from the app's entities of the
 // section's type in the room, in the room's row (RoomRow): buttons as chips
@@ -95,6 +96,8 @@ export function useSectionEntities(
   const [failures, setFailures] = useState<ReadonlyMap<string, number>>(
     () => new Map(),
   );
+  // Tiles of one order go by name, as the screen's language orders names.
+  const language = useLanguage();
 
   // Calls the section's action with the tile's input, through the gate.
   const press = useCallback(
@@ -117,8 +120,9 @@ export function useSectionEntities(
 
   // A room's tiles of one app's section, in their order.
   const tilesIn = useCallback(
-    (app: string, section: RoomSectionInfo, roomId: string) =>
-      [...entities.values()]
+    (app: string, section: RoomSectionInfo, roomId: string) => {
+      const compareNames = compare(language);
+      return [...entities.values()]
         .filter(
           (entity) =>
             entity.app === app &&
@@ -129,8 +133,9 @@ export function useSectionEntities(
           (a, b) =>
             a.tile.order - b.tile.order ||
             compareNames(a.tile.name, b.tile.name),
-        ),
-    [entities],
+        );
+    },
+    [entities, language],
   );
 
   const failuresOf = useCallback(
@@ -253,6 +258,7 @@ export function RoomRow(props: {
   press: SectionEntities["press"];
 }) {
   const { row, roomName, press } = props;
+  const { language, words } = useWords(placeWords);
   const dark = row.isDark;
   const active = [...row.buttons, ...row.tiles].filter(
     ({ entity }) => entity.tile.active,
@@ -260,11 +266,12 @@ export function RoomRow(props: {
   const lit = active.find(({ app }) => looksRunning(app)) ?? active[0];
   const entryOf = ({ app, section, entity, failures }: RowEntry) => {
     const notRunning = appTileWord(app);
-    const label = `${entity.tile.name} in ${roomName}`;
     const shared = {
       icon: tileIconOf[entity.tile.icon],
       name: entity.tile.name,
-      label: notRunning ? `${label}, ${notRunning.toLowerCase()}` : label,
+      label: notRunning
+        ? words.lookInWhile(entity.tile.name, roomName, notRunning)
+        : words.lookIn(entity.tile.name, roomName),
       active: lit?.entity === entity,
       disabled: notRunning !== null || dark,
       failures,
@@ -281,7 +288,8 @@ export function RoomRow(props: {
   return (
     <div
       role="group"
-      aria-label={`Looks in ${roomName}`}
+      aria-label={words.looksIn(roomName)}
+      lang={language}
       className="flex flex-col gap-3"
     >
       {row.buttons.length > 0 && (

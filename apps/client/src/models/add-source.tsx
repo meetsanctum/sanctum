@@ -185,7 +185,7 @@ export function AddSource(props: {
             kind === "computer"
               ? "Couldn't check the address"
               : "Couldn't check the key",
-          reason: problemReason(error),
+          reason: problemReason("en", error),
         });
     } finally {
       if (!signal.aborted) setLooking(false);
@@ -238,7 +238,7 @@ export function AddSource(props: {
         title: `Couldn't add ${
           step === "computer" ? computer.trim() : providerNames[provider]
         }`,
-        reason: problemReason(error),
+        reason: problemReason("en", error),
       });
       setAdding(false);
     }

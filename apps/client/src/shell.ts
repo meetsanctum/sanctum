@@ -1,5 +1,7 @@
 import type { ClientKind, Platform } from "@meetsanctum/auth-protocol";
 
+import { webBrowserName } from "./shell-words.en";
+
 // What the native shell around the client provides: discovery of hosts on
 // the home network, secure storage for the client token, the check of every
 // connection's certificate, a place for the client's preferences and the
@@ -43,6 +45,7 @@ export type TrustFailure = "changed" | "invalid";
 
 export type Shell = {
   platform: Platform;
+  // The device's name, or where the shell has none, one in `language`.
   deviceName(): Promise<string>;
   // None where the shell cannot browse the network.
   discovery: {
@@ -119,7 +122,7 @@ const preferencePrefix = "sanctum.preference.";
 function browserShell(): Shell {
   return {
     platform: "web",
-    deviceName: async () => "Web browser",
+    deviceName: async () => webBrowserName,
     discovery: null,
     credentials: {
       isSecure: async () => false,

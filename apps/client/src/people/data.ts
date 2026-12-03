@@ -54,7 +54,7 @@ export function usePeople(live: LiveFeed, includeClients = false) {
     } catch (error) {
       if (id >= lastApplied.current) {
         lastApplied.current = id;
-        setProblem(problemReason(error));
+        setProblem(problemReason("en", error));
       }
     }
   }, [includeClients]);

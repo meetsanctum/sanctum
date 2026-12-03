@@ -159,7 +159,7 @@ function Harness() {
   return (
     <>
       <DeviceSections
-        sections={sectionsByRoom(shown.tiles, shown.places)}
+        sections={sectionsByRoom("en", shown.tiles, shown.places)}
         onToggle={(tile) => void shown.toggle(tile).catch(() => undefined)}
         onDim={(tile, brightness) =>
           void shown.dim(tile, brightness).catch(() => undefined)

@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 import type { DashboardInfo } from "@meetsanctum/app-sdk";
+import { useWords } from "@meetsanctum/ui-sdk";
 
 import type { Route } from "./apps";
 import { appOnShow, appsPage, type ListedApp } from "./apps-page";
@@ -8,6 +9,7 @@ import { useKeyedHandlers } from "./keyed-handlers";
 import { placePages, SidebarPlaces } from "./place-pages";
 import { SidebarContent } from "./sidebar";
 import { SidebarPins } from "./sidebar-pins";
+import { sidebarWords } from "./sidebar-words";
 import type { SidebarLayout } from "./sidebar-state";
 import { useHomeDevices } from "./home-devices";
 import type { Account } from "./user-menu";
@@ -33,6 +35,7 @@ export function HomeSidebar(props: {
   account?: Account;
 }) {
   const { layout, routes, go } = props;
+  const { words } = useWords(sidebarWords);
   const route = routes.at(-1);
   const onShow = appOnShow(routes);
   const pinned = props.pins?.flatMap((id) => {
@@ -59,9 +62,7 @@ export function HomeSidebar(props: {
       toggle={
         props.isFloating
           ? {
-              label: layout.canDock
-                ? "Keep the sidebar shown"
-                : "Hide the sidebar",
+              label: layout.canDock ? words.keepShown : words.hide,
               onClick: layout.keepShown,
             }
           : undefined

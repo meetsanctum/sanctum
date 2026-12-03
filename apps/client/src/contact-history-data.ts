@@ -1,19 +1,23 @@
+import type { Language } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
 
+import { contactWords } from "./contact-words";
 import {
   comingsOn,
   countedWeekHeadline,
-  durationText,
   joinedSpans,
   onWithin,
   sensedWeekHeadline,
   type Day,
   type Span,
 } from "./device-history-data";
+import { historyWords } from "./device-history-words";
+import { sensorWords } from "./sensor-words";
 
 // What a contact sensor's page says, from the spans and days core History
 // gives (device-history-data.ts): open as on, closed as off, and nothing
-// known while it was offline or before it said anything.
+// known while it was offline or before it said anything. What takes a home
+// clock says it in the clock's language.
 
 /**
  * The line under the headline, which says what the band shows on its own:
@@ -28,36 +32,39 @@ export function contactSentence(
   from: number,
   now: number,
 ) {
+  const words = contactWords[clock.language];
   const { on, known } = onWithin(spans, from, now);
   const whole = (now - from) / 1000;
   const joined = joinedSpans(spans);
   const last = [...joined].reverse().find((span) => span.on);
   if (!last) {
-    if (known === 0) return "Nothing read in the last 24 hours";
-    return known >= whole
-      ? "Not opened in the last 24 hours"
-      : "Not seen open in the last 24 hours";
+    if (known === 0) return sensorWords[clock.language].nothingRead;
+    return known >= whole ? words.notOpenedInDay : words.notSeenOpenInDay;
   }
   const isOpenNow = last === joined.at(-1) && last.to >= now;
-  if (on >= whole && isOpenNow) return "Open the whole time";
+  if (on >= whole && isOpenNow) return words.openWholeTime;
   const openings = comingsOn(joined);
-  const total = `${durationText(on)} in all`;
   if (openings.length === 0) {
     return isOpenNow
-      ? `Open ${total}`
-      : `Open ${total}, until ${clock.timeText(last.to)}`;
+      ? words.openInAll(on)
+      : words.openInAllUntil(on, clock.timeText(last.to));
   }
-  const counted = `Opened ${openings.length === 1 ? "once" : `${openings.length} times`}, ${total}`;
   return isOpenNow
-    ? `${counted}, this time since ${clock.timeText(last.from)}`
-    : `${counted}, the last at ${clock.timeText(openings.at(-1)!.from)}`;
+    ? words.openedNow(openings.length, on, clock.timeText(last.from))
+    : words.openedLast(
+        openings.length,
+        on,
+        clock.timeText(openings.at(-1)!.from),
+      );
 }
 
 /** What a span is, as the band's readout and a screen reader say it. */
-export function contactSpanText(span: Span) {
-  if (span.offline) return "Offline";
-  if (!span.known) return "Not known";
-  return span.on ? "Open" : "Closed";
+export function contactSpanText(language: Language, span: Span) {
+  const history = historyWords[language];
+  if (span.offline) return history.offline;
+  if (!span.known) return history.notKnown;
+  const words = contactWords[language];
+  return span.on ? words.open : words.closed;
 }
 
 /**
@@ -70,9 +77,10 @@ export function contactWeekHeadline(
   days: readonly Day[],
   now: number,
 ) {
+  const words = contactWords[clock.language];
   return sensedWeekHeadline(clock, days, now, {
-    aDay: (about) => `Open ${about} a day`,
-    today: (duration) => `Open for ${duration} today`,
+    aDay: words.openADay,
+    today: words.openToday,
     none: neverOpened(clock, days, now),
   });
 }
@@ -90,12 +98,13 @@ function neverOpened(clock: HomeClock, days: readonly Day[], now: number) {
           day.known >=
           (Math.min(clock.startOfDay(day.start, -1), now) - day.start) / 1000,
       );
-  return isKnownThroughout ? "Not opened" : "Not seen open";
+  const words = contactWords[clock.language];
+  return isKnownThroughout ? words.notOpenedWeek : words.notSeenOpenWeek;
 }
 
 /** How often it opened, as a column's readout and a headline say it. */
-export const openedTimes = (count: number) =>
-  count === 1 ? "Opened once" : `Opened ${count} times`;
+export const openedTimes = (language: Language, count: number) =>
+  contactWords[language].openedTimes(count);
 
 /**
  * What a door's last 7 days come to: about how often it opened a day, over
@@ -107,9 +116,10 @@ export function doorWeekHeadline(
   days: readonly Day[],
   now: number,
 ) {
+  const words = contactWords[clock.language];
   return countedWeekHeadline(clock, days, now, {
-    aDay: (about) => `Opened ${about} a day`,
-    times: openedTimes,
+    aDay: words.openedADay,
+    times: words.openedTimesIn,
     none: neverOpened(clock, days, now),
   });
 }

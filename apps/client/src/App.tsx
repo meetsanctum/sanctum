@@ -17,7 +17,7 @@ import { getShell, type FoundHost, type StoredHost } from "./shell";
 // from another host (`found`), as after a restore onto new hardware.
 type View =
   | { name: "starting" }
-  | { name: "choose"; notice?: string }
+  | { name: "choose"; notice?: "removed" }
   | { name: "claim"; host: FoundHost }
   | { name: "who"; host: FoundHost }
   | { name: "sign-in"; host: FoundHost; recheck?: StoredHost }
@@ -92,10 +92,7 @@ export function App() {
   useEffect(
     () =>
       onTokenInvalid((token) => {
-        const removed = {
-          name: "choose",
-          notice: "This device was removed.",
-        } as const;
+        const removed = { name: "choose", notice: "removed" } as const;
         void getShell().credentials.forget(token, removed);
         setView(removed);
       }),

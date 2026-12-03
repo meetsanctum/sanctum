@@ -1,9 +1,10 @@
 import type { AppIcon as AppIconInfo } from "@meetsanctum/app-sdk";
-import { Button } from "@meetsanctum/ui-sdk";
+import { Button, useWords } from "@meetsanctum/ui-sdk";
 import { LayoutGrid, Pin } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 
 import { AppIcon } from "./app-icon";
+import { sidebarWords } from "./sidebar-words";
 
 /** An app pinned at the top of the sidebar, as its tile shows it. */
 export type PinnedApp = {
@@ -34,11 +35,12 @@ export function SidebarPins(props: {
   openApps: () => void;
   pinApps: () => void;
 }) {
+  const { words } = useWords(sidebarWords);
   const apps = props.apps ?? [];
   const columns = apps.length === 0 ? 4 : Math.min(apps.length + 1, 4);
   return (
     <ul
-      aria-label="Pinned apps"
+      aria-label={words.pinnedApps}
       // A quarter of the row, less the gaps between four tiles.
       style={
         {
@@ -60,8 +62,8 @@ export function SidebarPins(props: {
           <Button
             variant="placeholder"
             size="tile"
-            aria-label="Pin apps"
-            title="Pin apps"
+            aria-label={words.pinApps}
+            title={words.pinApps}
             onClick={props.pinApps}
           >
             <Pin aria-hidden="true" className="size-5" />
@@ -70,7 +72,7 @@ export function SidebarPins(props: {
       )}
       <li className={props.apps ? "min-w-0" : "col-start-4 min-w-0"}>
         <PinTile
-          name="Apps"
+          name={words.apps}
           current={props.appsCurrent}
           onOpen={props.openApps}
         >

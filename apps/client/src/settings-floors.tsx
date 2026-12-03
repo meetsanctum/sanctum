@@ -346,7 +346,7 @@ export function EditFloor(props: {
         if (current.current === opened)
           setProblem({
             title: words.checkFailed(opened.floor.name),
-            reason: problemReason(error),
+            reason: problemReason(language, error),
             // Gone already: there is nothing to check again.
             retry: !(error instanceof CoreError && error.code === "not_found"),
           });
@@ -454,7 +454,7 @@ export function EditFloor(props: {
       setWorking(false);
       setProblem({
         title: failureTitle,
-        reason: problemReason(error),
+        reason: problemReason(language, error),
       });
     }
   };

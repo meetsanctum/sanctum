@@ -27,7 +27,7 @@ const door: DeviceInfo = {
 
 describe("what a device may be shown as", () => {
   it("is its own type first, then the types it lists, by their titles", () => {
-    expect(showAsOf(sensor)).toMatchObject({
+    expect(showAsOf("en", sensor)).toMatchObject({
       current: "contact",
       options: [
         { id: "contact", title: "Contact sensor" },
@@ -36,7 +36,7 @@ describe("what a device may be shown as", () => {
       ],
     });
     // The same for one shown as a door, with the door in effect.
-    expect(showAsOf(door)).toMatchObject({
+    expect(showAsOf("en", door)).toMatchObject({
       current: "door",
       options: [
         { id: "contact", title: "Contact sensor" },
@@ -47,7 +47,7 @@ describe("what a device may be shown as", () => {
   });
 
   it("saves no choice for the device's own type", () => {
-    const showAs = showAsOf(door)!;
+    const showAs = showAsOf("en", door)!;
     expect(showAs.choice("window")).toBe("window");
     expect(showAs.choice("door")).toBe("door");
     expect(showAs.choice("contact")).toBeNull();
@@ -55,7 +55,7 @@ describe("what a device may be shown as", () => {
   });
 
   it("is nothing for a device that can only be shown as what it is", () => {
-    expect(showAsOf(lamp)).toBeNull();
+    expect(showAsOf("en", lamp)).toBeNull();
   });
 });
 

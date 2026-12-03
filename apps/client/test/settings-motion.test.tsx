@@ -148,10 +148,10 @@ const lamp: DeviceInfo = {
 
 describe("a motion sensor's settings' words", () => {
   it("say how long it waits, and offer the usual lengths within its range", () => {
-    expect(clearAfterWords(10)).toBe("10 seconds");
-    expect(clearAfterWords(60)).toBe("1 minute");
-    expect(clearAfterWords(90)).toBe("90 seconds");
-    expect(clearAfterWords(1800)).toBe("30 minutes");
+    expect(clearAfterWords("en", 10)).toBe("10 seconds");
+    expect(clearAfterWords("en", 60)).toBe("1 minute");
+    expect(clearAfterWords("en", 90)).toBe("90 seconds");
+    expect(clearAfterWords("en", 1800)).toBe("30 minutes");
     expect(clearAfterOptions({ min: 0, max: 65_535 }, 60)).toEqual([
       10, 30, 60, 120, 300, 600, 900, 1800,
     ]);
@@ -170,7 +170,7 @@ describe("a motion sensor's settings' words", () => {
         indicator: false,
       }),
     ).toBe(false);
-    expect(whyNot(sensor(), "probe")).toBe("It sleeps between readings");
+    expect(whyNot("en", sensor(), "probe")).toBe("It sleeps between readings");
   });
 });
 

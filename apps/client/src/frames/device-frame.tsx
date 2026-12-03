@@ -1,14 +1,15 @@
 import type { DeviceInfo } from "@meetsanctum/app-sdk";
-import { Button } from "@meetsanctum/ui-sdk";
+import { Button, useWords } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import { CircleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { NoticeCard } from "../app-state";
 import type { HostedApp } from "../apps";
+import { devicePageWords } from "../device-page-words";
 import { KnotLoader } from "../knot-loader";
 import { PageDoesntMatch } from "../page-mismatch";
-import { possessive, useFrame, type FrameHousehold } from "./use-frame";
+import { useFrame, type FrameHousehold } from "./use-frame";
 
 // An app's page for a device, in the device's detail, in a frame of its own
 // (use-frame.ts). It lies over the detail in Evening, transparent, as tall
@@ -30,6 +31,8 @@ export function DeviceFrame(props: {
   const { app, household } = props;
   const { name } = app.info;
   const [height, setHeight] = useState<number>();
+  const { language, words: allWords } = useWords(devicePageWords);
+  const words = allWords.frame;
   const latest = useRef(props);
   useEffect(() => {
     latest.current = props;
@@ -65,33 +68,41 @@ export function DeviceFrame(props: {
   return (
     <>
       {failed ? (
-        <NoticeCard
-          Icon={CircleAlert}
-          isWrong
-          title={
-            phase === "stopped"
-              ? `${possessive(name)} ${props.title} stopped working`
-              : `${possessive(name)} ${props.title} didn't open`
-          }
-          line={`What ${name} adds to the home keeps working.`}
-          action={
-            <Button variant="outline" onClick={shown.tryAgain}>
-              Try again
-            </Button>
-          }
-        />
+        <div lang={language} className="contents">
+          <NoticeCard
+            Icon={CircleAlert}
+            isWrong
+            title={
+              phase === "stopped"
+                ? words.stopped(name, props.title)
+                : words.didntOpen(name, props.title)
+            }
+            line={words.keepsWorking(name)}
+            action={
+              <Button variant="outline" onClick={shown.tryAgain}>
+                {words.tryAgain}
+              </Button>
+            }
+          />
+        </div>
       ) : (
         shown.showsLoader && (
-          <div role="status" className="flex items-center gap-3">
+          <div
+            role="status"
+            lang={language}
+            className="flex items-center gap-3"
+          >
             <KnotLoader className="size-7 shrink-0 text-(--secondary)" />
-            <p className="m-0 text-muted-foreground">Opening {props.title}…</p>
+            <p className="m-0 text-muted-foreground">
+              {words.opening(props.title)}
+            </p>
           </div>
         )
       )}
       <iframe
         key={shown.frameKey}
         {...shown.frameProps}
-        title={`${name}: ${props.title}`}
+        title={words.title(name, props.title)}
         style={{ height: phase === "ready" ? height : 0 }}
         // 4 px past the column on every side, which the page keeps clear
         // (kit.css), so rings outside a control's edge show whole.

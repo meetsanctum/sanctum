@@ -139,7 +139,7 @@ export function PersonPage(props: {
         error instanceof CoreError &&
         (error.code === "invite_changed" || error.code === "not_found")
           ? "This code is no longer active. Close this to see the current details."
-          : problemReason(error),
+          : problemReason("en", error),
     });
   };
 
@@ -258,7 +258,7 @@ export function PersonPage(props: {
                 });
                 await done();
               },
-              problem: problemReason,
+              problem: (error) => problemReason("en", error),
             })
           }
         />
@@ -298,7 +298,7 @@ export function PersonPage(props: {
 function lastSignInProblem(person: PersonInfo, error: unknown) {
   return error instanceof CoreError && error.code === "last_login"
     ? `${person.name} is the only person who signs in, so this sign-in stays.`
-    : problemReason(error);
+    : problemReason("en", error);
 }
 
 function NameAndColour(props: {
@@ -338,7 +338,7 @@ function NameAndColour(props: {
             : changes.name
               ? `${person.name} wasn't renamed`
               : `${person.name}'s colour wasn't changed`,
-        reason: problemReason(error),
+        reason: problemReason("en", error),
       });
     } finally {
       props.onWorkingChange(false);

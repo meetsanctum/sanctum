@@ -1,9 +1,11 @@
+import { useWords } from "@meetsanctum/ui-sdk";
 import { CircleCheck, House, Plus, Wifi } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { productName } from "../brand";
 import { coreBaseUrl } from "../core-url";
 import { getShell, type FoundHost } from "../shell";
+import { shellWords } from "../shell-words";
 import { hostStatus } from "./device";
 import { Sheet, SheetRow, SheetRowsLoading, SheetStatus } from "./sheet";
 
@@ -84,16 +86,18 @@ const checks = [
 ];
 
 export function ChooseHost(props: {
-  notice?: string;
+  notice?: "removed";
   onChoose: (host: FoundHost) => void;
 }) {
   const { hosts, searched } = useHosts();
-  const notice = props.notice && (
+  const { language, words } = useWords(shellWords);
+  const notice = props.notice === "removed" && (
     <p
       role="status"
+      lang={language}
       className="-mt-2 mb-0 text-center text-[15px] leading-[21px] text-balance"
     >
-      {props.notice}
+      {words.removed}
     </p>
   );
 

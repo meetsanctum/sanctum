@@ -68,7 +68,7 @@ const tvDay = () =>
 describe("a media player's day", () => {
   it("is playing as on, and on without playing where it has power", () => {
     const spans = joinedSpans(tvDay());
-    expect(spans.map(mediaSpanText)).toEqual([
+    expect(spans.map((span) => mediaSpanText("en", span))).toEqual([
       "Off",
       "On",
       "Playing",
@@ -100,7 +100,7 @@ describe("a media player's day", () => {
       ]),
     );
     expect(spans).toHaveLength(1);
-    expect(mediaSpanText(spans[0]!)).toBe("On");
+    expect(mediaSpanText("en", spans[0]!)).toBe("On");
   });
 
   it("says Not playing of a player without power, and nothing while offline", () => {
@@ -111,7 +111,7 @@ describe("a media player's day", () => {
         [at(9), "offline", null],
       ]),
     );
-    expect(spans.map(mediaSpanText)).toEqual([
+    expect(spans.map((span) => mediaSpanText("en", span))).toEqual([
       "Not playing",
       "Playing",
       "Offline",
@@ -341,9 +341,9 @@ describe("a media player's week", () => {
   });
 
   it("rounds about how long to 5 minutes from 10 minutes", () => {
-    expect(aboutDuration(20)).toBe("under a minute");
-    expect(aboutDuration(7 * 60)).toBe("7 min");
-    expect(aboutDuration(146 * 60)).toBe("2 h 25 min");
-    expect(aboutDuration(58 * 60)).toBe("1 h");
+    expect(aboutDuration("en", 20)).toBe("under a minute");
+    expect(aboutDuration("en", 7 * 60)).toBe("7 min");
+    expect(aboutDuration("en", 146 * 60)).toBe("2 h 25 min");
+    expect(aboutDuration("en", 58 * 60)).toBe("1 h");
   });
 });

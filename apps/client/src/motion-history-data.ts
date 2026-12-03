@@ -1,18 +1,21 @@
+import type { Language } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
 
 import {
-  durationText,
   joinedSpans,
   onWithin,
   sensedWeekHeadline,
-  sentence,
   type Day,
   type Span,
 } from "./device-history-data";
+import { historyWords } from "./device-history-words";
+import { motionWords } from "./motion-words";
+import { sensorWords } from "./sensor-words";
 
 // What a motion sensor's Motion page says, from the spans and days core
 // History gives (device-history-data.ts): motion as on, quiet as off, and
-// nothing known while it was offline or before it said anything.
+// nothing known while it was offline or before it said anything. What takes
+// a home clock says it in the clock's language.
 
 /**
  * The line under the headline, which says what the band shows on its own:
@@ -25,15 +28,15 @@ export function motionSentence(
   from: number,
   now: number,
 ) {
+  const words = motionWords[clock.language];
   const { on, known } = onWithin(spans, from, now);
-  if (known === 0) return "Nothing read in the last 24 hours";
-  if (on === 0) return "No motion in the last 24 hours";
-  const total = `${sentence(durationText(on))} of motion`;
+  if (known === 0) return sensorWords[clock.language].nothingRead;
+  if (on === 0) return words.noMotionInDay;
   const joined = joinedSpans(spans);
   const last = [...joined].reverse().find((span) => span.on)!;
   return last === joined.at(-1) && last.to >= now
-    ? `${total}, this time since ${clock.timeText(last.from)}`
-    : `${total}, the last at ${clock.timeText(last.to)}`;
+    ? words.motionSince(on, clock.timeText(last.from))
+    : words.motionLast(on, clock.timeText(last.to));
 }
 
 /**
@@ -79,10 +82,12 @@ export function roomSpans(
 }
 
 /** What a span is, as the band's readout and a screen reader say it. */
-export function motionSpanText(span: Span) {
-  if (span.offline) return "Offline";
-  if (!span.known) return "Not known";
-  return span.on ? "Motion" : "Quiet";
+export function motionSpanText(language: Language, span: Span) {
+  const history = historyWords[language];
+  if (span.offline) return history.offline;
+  if (!span.known) return history.notKnown;
+  const words = motionWords[language];
+  return span.on ? words.motion : words.quiet;
 }
 
 /**
@@ -95,9 +100,10 @@ export function motionWeekHeadline(
   days: readonly Day[],
   now: number,
 ) {
+  const history = historyWords[clock.language];
   return sensedWeekHeadline(clock, days, now, {
-    aDay: (about) => sentence(`${about} a day`),
-    today: (duration) => sentence(`${duration} today`),
-    none: "No motion",
+    aDay: history.aboutADay,
+    today: history.durationToday,
+    none: motionWords[clock.language].noMotionWeek,
   });
 }

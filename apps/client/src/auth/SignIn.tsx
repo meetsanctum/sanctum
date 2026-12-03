@@ -82,7 +82,10 @@ export function SignIn(props: {
         ...checked,
         username,
         password,
-        client: { name: await shell.deviceName(), platform: shell.platform },
+        client: {
+          name: await shell.deviceName(),
+          platform: shell.platform,
+        },
       });
       const stored = await rememberSignIn(
         props.host,

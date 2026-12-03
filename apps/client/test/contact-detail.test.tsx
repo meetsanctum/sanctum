@@ -74,7 +74,7 @@ describe("what a contact sensor's detail says now", () => {
         availability: "offline",
         leftAt,
       };
-      const tile = tilesOf([device], places, new Map(), now)[0]!;
+      const tile = tilesOf("en", [device], places, new Map(), now)[0]!;
       expect(says(device)).toBe(tile.status);
     },
   );

@@ -1,4 +1,4 @@
-import type { TemperatureUnit } from "@meetsanctum/app-sdk";
+import type { Language, TemperatureUnit } from "@meetsanctum/app-sdk";
 import { number } from "@meetsanctum/app-sdk/words";
 
 // Temperatures and other readings as the household reads them. Standard
@@ -15,6 +15,8 @@ type TemperatureOptions = {
   compact?: boolean;
   /** Whole degrees, as a forecast shows them, rather than tenths. */
   whole?: boolean;
+  /** The language of the reading, English unless said. */
+  language?: Language;
 };
 
 /** The temperature unit a reading's own unit names, such as "°C" or "F"; null for any other. */
@@ -43,7 +45,15 @@ export function formatNumber(value: number) {
 }
 
 function degrees(value: number, options: TemperatureOptions) {
-  return options.whole ? String(Math.round(value) || 0) : formatNumber(value);
+  const rounded = options.whole
+    ? String(Math.round(value) || 0)
+    : formatNumber(value);
+  const language = options.language ?? "en";
+  if (language === "en") return rounded;
+  return number(language, Number(rounded), {
+    useGrouping: false,
+    minimumFractionDigits: rounded.includes(".") ? 1 : 0,
+  });
 }
 
 function symbol(unit: TemperatureUnit, compact = false) {
@@ -69,12 +79,14 @@ export function formatTemperatureRange(
   options: TemperatureOptions = {},
 ) {
   const from = options.from ?? "celsius";
-  const [low, high] = [
-    convertTemperature(min, from, shown),
-    convertTemperature(max, from, shown),
-  ]
-    .map((value) => degrees(value, options))
-    .sort((a, b) => Number(a) - Number(b));
+  const low = degrees(
+    convertTemperature(Math.min(min, max), from, shown),
+    options,
+  );
+  const high = degrees(
+    convertTemperature(Math.max(min, max), from, shown),
+    options,
+  );
   return `${low === high ? low : `${low}–${high}`}${symbol(shown, options.compact)}`;
 }
 
@@ -110,19 +122,24 @@ export function formatReading(
 
 // A light level's number: whole lux under 100 and two figures from 100, so
 // it reads as steadily as a room's light changes.
-function lux(value: number) {
+function lux(value: number, language: Language) {
   const level = Math.max(0, value);
   const shown = level < 99.5 ? Math.round(level) : Number(level.toPrecision(2));
-  return number("en", shown);
+  return number(language, shown);
 }
 
 /** A light level, in lux, as readings show it: "4 lx", "320 lx", "1,100 lx". */
-export function formatLightLevel(value: number) {
-  return `${lux(value)} lx`;
+export function formatLightLevel(value: number, language: Language = "en") {
+  return `${lux(value, language)} lx`;
 }
 
 /** The lowest and highest of some light levels, such as "40–320 lx", or one when they read the same. */
-export function formatLightLevelRange(min: number, max: number) {
-  const [low, high] = [lux(Math.min(min, max)), lux(Math.max(min, max))];
+export function formatLightLevelRange(
+  min: number,
+  max: number,
+  language: Language = "en",
+) {
+  const low = lux(Math.min(min, max), language);
+  const high = lux(Math.max(min, max), language);
   return `${low === high ? low : `${low}–${high}`} lx`;
 }

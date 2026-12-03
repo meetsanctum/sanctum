@@ -21,12 +21,13 @@ const show = {
   episode: 4,
 };
 const playerOf = (device: DeviceInfo) => device.capabilities[0] as Media;
-const tiles = (devices: DeviceInfo[]) => tilesOf(devices, places, new Map());
+const tiles = (devices: DeviceInfo[]) =>
+  tilesOf("en", devices, places, new Map());
 
 describe("a media player's words", () => {
   it("say what it does and what plays, by its title or else its app", () => {
     const says = (state: Media["state"]) =>
-      mediaText(playerOf(mediaPlayer("box", "Box", "office", state)));
+      mediaText("en", playerOf(mediaPlayer("box", "Box", "office", state)));
     expect(says({ on: true, activity: "playing", media: show })).toBe(
       "Playing · The Long Way Round",
     );
@@ -43,7 +44,7 @@ describe("a media player's words", () => {
 
   it("say On with the app that is open while nothing plays, and Off or Not playing otherwise", () => {
     const says = (state: Media["state"]) =>
-      mediaText(playerOf(mediaPlayer("box", "Box", "office", state)));
+      mediaText("en", playerOf(mediaPlayer("box", "Box", "office", state)));
     expect(
       says({ on: true, activity: "idle", app: { id: "a", name: "Netflix" } }),
     ).toBe("On · Netflix");
@@ -62,7 +63,7 @@ describe("a media player's words", () => {
         media: show,
       }),
     );
-    expect(mediaText(player, { what: false })).toBe("Playing");
+    expect(mediaText("en", player, { what: false })).toBe("Playing");
   });
 
   it("say Not responding when it missed the last command", () => {
@@ -70,9 +71,9 @@ describe("a media player's words", () => {
       on: true,
       activity: "playing",
     });
-    expect(mediaText({ ...playerOf(device), sync: "conflict" } as Media)).toBe(
-      "Not responding",
-    );
+    expect(
+      mediaText("en", { ...playerOf(device), sync: "conflict" } as Media),
+    ).toBe("Not responding");
   });
 });
 
@@ -132,7 +133,7 @@ describe("a media player's tile", () => {
     const media = deviceCategories.find((each) => each.id === "media")!;
     expect(tilesIn(media, shown).map((tile) => tile.name)).toEqual(["Box"]);
     expect(
-      sectionsOfRoom(shown, devices).map((section) => section.title),
+      sectionsOfRoom("en", shown, devices).map((section) => section.title),
     ).toEqual(["Media"]);
   });
 
@@ -149,7 +150,7 @@ describe("a media player's tile", () => {
     device.capabilities.push(
       ...light("light", "Light", "office", false).capabilities,
     );
-    const sections = sectionsOfRoom(tiles([device]), [device]);
+    const sections = sectionsOfRoom("en", tiles([device]), [device]);
     expect(
       sections.find((section) => section.id === "media")?.tiles,
     ).toMatchObject([
@@ -191,7 +192,7 @@ describe("Media's summary", () => {
       mediaPlayer("other", "Other", "attic", { on: true, activity: "paused" }),
     ];
     expect(
-      mediaSummary(tiles(devices), devices).map(({ title, status }) => [
+      mediaSummary("en", tiles(devices), devices).map(({ title, status }) => [
         title,
         status,
       ]),
@@ -208,7 +209,7 @@ describe("Media's summary", () => {
     device.capabilities.push(
       ...light("light", "Light", "office", false).capabilities,
     );
-    expect(mediaSummary(tiles([device]), [device])).toEqual([
+    expect(mediaSummary("en", tiles([device]), [device])).toEqual([
       { type: "media-player", title: "Media Players", status: "1 playing" },
     ]);
   });

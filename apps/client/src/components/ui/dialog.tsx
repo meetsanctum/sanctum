@@ -2,8 +2,10 @@ import * as React from "react";
 import { cn } from "cn";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
-import { Button } from "@meetsanctum/ui-sdk";
+import { Button, useWords } from "@meetsanctum/ui-sdk";
 import { XIcon } from "lucide-react";
+
+import { shellWords } from "../../shell-words";
 
 function Dialog({
   ...props
@@ -55,6 +57,7 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
 }) {
+  const { language, words } = useWords(shellWords);
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -70,12 +73,13 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button
+              lang={language}
               variant="ghost"
               className="absolute top-4 right-4"
               size="icon-sm"
             >
               <XIcon />
-              <span className="sr-only">Close</span>
+              <span className="sr-only">{words.close}</span>
             </Button>
           </DialogPrimitive.Close>
         )}
@@ -102,6 +106,7 @@ function DialogFooter({
 }: React.ComponentProps<"div"> & {
   showCloseButton?: boolean;
 }) {
+  const { language, words } = useWords(shellWords);
   return (
     <div
       data-slot="dialog-footer"
@@ -114,7 +119,9 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">Close</Button>
+          <Button lang={language} variant="outline">
+            {words.close}
+          </Button>
         </DialogPrimitive.Close>
       )}
     </div>

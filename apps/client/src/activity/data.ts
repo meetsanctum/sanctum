@@ -261,7 +261,7 @@ export function useActivity(
       })
       .catch((error: unknown) => {
         if (load === current.current && !isRefresh) {
-          setProblem(problemReason(error));
+          setProblem(problemReason("en", error));
           setState("failed");
         }
       });
@@ -296,7 +296,7 @@ export function useActivity(
       .catch((error: unknown) => {
         if (load === current.current) {
           isLoadingOlder.current = false;
-          setProblem(problemReason(error));
+          setProblem(problemReason("en", error));
           setOlder("failed");
         }
       });

@@ -62,7 +62,7 @@ function addProblem(error: unknown, appName: string | null) {
         return `${appName ?? "Its app"} ran into a problem. Try again in a moment.`;
     }
   }
-  return problemReason(error);
+  return problemReason("en", error);
 }
 
 // Trying again can't help a device that's gone or an app that isn't running.
@@ -259,7 +259,7 @@ export function useFoundAdding(
       if (what === "stopping") {
         // Keep the attempt so Cancel can check its outcome again.
         setFailure({
-          reason: problemReason(error),
+          reason: problemReason("en", error),
           stopping: true,
           retry: null,
         });

@@ -30,7 +30,7 @@ const now = new Date(2026, 9, 31, 15, 0).getTime();
 const ago = (ms: number) => new Date(now - ms).toISOString();
 
 const tiles = (devices: DeviceInfo[]) =>
-  tilesOf(devices, places, new Map(), now);
+  tilesOf("en", devices, places, new Map(), now);
 
 describe("a contact sensor's words", () => {
   it("say Closed, or for how long it has been open", () => {
@@ -174,7 +174,7 @@ describe("a contact sensor's tile", () => {
       ["Buttons", []],
     ]);
     expect(
-      sectionsOfRoom(shown, devices).map((section) => [
+      sectionsOfRoom("en", shown, devices).map((section) => [
         section.title,
         section.tiles.map((tile) => tile.status),
       ]),
@@ -191,13 +191,13 @@ describe("some contact sensors", () => {
   });
   // What the home's status says of them, then a room's line.
   const said = (devices: DeviceInfo[]) => [
-    contactsStatus(contactsOf(tiles(devices))!),
-    placeContacts(tiles(devices))?.text,
+    contactsStatus("en", contactsOf(tiles(devices))!),
+    placeContacts("en", tiles(devices))?.text,
   ];
 
   it("are nothing where there is none", () => {
     expect(contactsOf(tiles([sensor("desk", "office", 21, 48)]))).toBeNull();
-    expect(placeContacts(tiles([]))).toBeNull();
+    expect(placeContacts("en", tiles([]))).toBeNull();
   });
 
   it("count those open, even while others are not known", () => {
@@ -208,8 +208,10 @@ describe("some contact sensors", () => {
     expect(
       said([door("front", true), door("back", true), offline("side")]),
     ).toEqual(["2 open", "2 open"]);
-    expect(placeContacts(tiles([door("front", true)]))?.open).toBe(true);
-    expect(placeContacts(tiles([door("front", false)]))?.open).toBe(false);
+    expect(placeContacts("en", tiles([door("front", true)]))?.open).toBe(true);
+    expect(placeContacts("en", tiles([door("front", false)]))?.open).toBe(
+      false,
+    );
   });
 
   it("are all closed only when each has said so", () => {
@@ -226,7 +228,7 @@ describe("some contact sensors", () => {
 
   it("say on their card how many are not known, while any other is known", () => {
     const summary = (devices: DeviceInfo[]) =>
-      contactsSummary(contactsOf(tiles(devices))!);
+      contactsSummary("en", contactsOf(tiles(devices))!);
 
     expect(summary([door("front", true), door("back", false)])).toEqual({
       open: true,
@@ -271,7 +273,7 @@ describe("contact sensors shown as doors and windows", () => {
     open: boolean | null,
   ): DeviceInfo => ({ ...sensor(id, open), type: as, shownAs: as });
   const line = (devices: DeviceInfo[]) => {
-    const { text, shownAs, label } = placeContacts(tiles(devices))!;
+    const { text, shownAs, label } = placeContacts("en", tiles(devices))!;
     return [text, shownAs, label];
   };
 
@@ -285,9 +287,9 @@ describe("contact sensors shown as doors and windows", () => {
   });
 
   it("name their detail's page for what they are shown as", () => {
-    expect(contactPageName("door")).toBe("Door");
-    expect(contactPageName("window")).toBe("Window");
-    expect(contactPageName()).toBe("Contact");
+    expect(contactPageName("en", "door")).toBe("Door");
+    expect(contactPageName("en", "window")).toBe("Window");
+    expect(contactPageName("en")).toBe("Contact");
   });
 
   it("are counted apart, each type by itself", () => {

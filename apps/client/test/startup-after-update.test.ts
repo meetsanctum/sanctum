@@ -75,6 +75,7 @@ const offlineLight = (id: string, name: string) =>
 describe("devices while their app restarts", () => {
   it("say what their app is doing rather than Offline", () => {
     const tiles = tilesOf(
+      "en",
       [offlineLight("ceiling", "Ceiling")],
       places,
       new Map(),
@@ -83,11 +84,12 @@ describe("devices while their app restarts", () => {
     );
     expect(tiles.map((tile) => tile.status)).toEqual(["Restarting"]);
     expect(appWordOf(tiles)).toBe("Restarting");
-    expect(lightsStatus(tiles).value).toBe("Restarting");
+    expect(lightsStatus("en", tiles).value).toBe("Restarting");
   });
 
   it("don't answer before the core calls them offline, and say so", () => {
     const tiles = tilesOf(
+      "en",
       [
         device(
           "ceiling",
@@ -105,7 +107,7 @@ describe("devices while their app restarts", () => {
     expect(tiles.map((tile) => [tile.status, tile.disabled, tile.on])).toEqual([
       ["Restarting", true, false],
     ]);
-    expect(lightsStatus(tiles).value).toBe("Restarting");
+    expect(lightsStatus("en", tiles).value).toBe("Restarting");
   });
 
   it("go on as they were while their app is down only moments", () => {
@@ -122,6 +124,7 @@ describe("devices while their app restarts", () => {
 
   it("keeps the pairing status while its driver restarts", () => {
     const [tile] = tilesOf(
+      "en",
       [{ ...offlineLight("ceiling", "Ceiling"), leftAt: since }],
       places,
       new Map(),
@@ -141,12 +144,12 @@ describe("devices while their app restarts", () => {
         attention: true as const,
       },
     };
-    expect(appsNotRunning([waiting])).toEqual([waiting]);
+    expect(appsNotRunning("en", [waiting])).toEqual([waiting]);
   });
 
   it("lists a paused app even when its update is queued", () => {
     const paused = { ...zigbeeWaits, state: "paused" } as const;
-    expect(appsNotRunning([paused])).toEqual([paused]);
+    expect(appsNotRunning("en", [paused])).toEqual([paused]);
   });
 
   it("stay Offline when their app runs, or someone turned it off", () => {
@@ -156,18 +159,20 @@ describe("devices while their app restarts", () => {
     ]);
     expect(words.size).toBe(0);
     const tiles = tilesOf(
+      "en",
       [offlineLight("ceiling", "Ceiling")],
       places,
       new Map(),
       Date.now(),
       words,
     );
-    expect(lightsStatus(tiles).value).toBe("Offline");
+    expect(lightsStatus("en", tiles).value).toBe("Offline");
     expect(appWordOf(tiles)).toBeUndefined();
   });
 
   it("let a category say Updating over Restarting where their apps differ", () => {
     const tiles = tilesOf(
+      "en",
       [
         offlineLight("ceiling", "Ceiling"),
         { ...offlineLight("lamp", "Lamp"), driver: "sanctum.esphome" },
@@ -180,15 +185,29 @@ describe("devices while their app restarts", () => {
     expect(appWordOf(tiles)).toBe("Updating");
   });
 
+  it("shows a driver update in German on the device tile and Lights summary", () => {
+    const tiles = tilesOf(
+      "de",
+      [{ ...offlineLight("lamp", "Lamp"), driver: esphomeWaits.id }],
+      places,
+      new Map(),
+      Date.now(),
+      appWordsOf([esphomeWaits]),
+    );
+    expect(tiles[0]?.status).toBe("Wird aktualisiert");
+    expect(lightsStatus("de", tiles).value).toBe("Wird aktualisiert");
+  });
+
   it("give a driver that just started a minute for its devices to answer", () => {
     const rooms = [{ id: "living", name: "Living room", floorId: null }];
     const started = Date.parse(since);
     const offline = [offlineLight("ceiling", "Ceiling")];
     expect(
-      needingAttention(offline, rooms, [zigbeeRuns], started + 15_000),
+      needingAttention("en", offline, rooms, [zigbeeRuns], started + 15_000),
     ).toEqual([]);
     expect(
       needingAttention(
+        "en",
         offline,
         rooms,
         [zigbeeRuns],
@@ -204,9 +223,11 @@ describe("devices while their app restarts", () => {
       run: { ...zigbeeWaits.run!, attention: true as const },
     };
     expect(
-      needingAttention([offlineLight("ceiling", "Ceiling")], rooms, [waited]),
+      needingAttention("en", [offlineLight("ceiling", "Ceiling")], rooms, [
+        waited,
+      ]),
     ).toEqual([]);
-    expect(appsNotRunning([waited])).toEqual([]);
+    expect(appsNotRunning("en", [waited])).toEqual([]);
   });
 });
 

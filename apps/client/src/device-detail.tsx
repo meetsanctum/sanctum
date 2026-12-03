@@ -14,6 +14,7 @@ import {
   usePhone,
   type LiveFeed,
   useHomeClock,
+  useWords,
 } from "@meetsanctum/ui-sdk";
 import {
   Blocks,
@@ -46,12 +47,8 @@ import { ContactPage } from "./contact-detail";
 import type { OnHome } from "./dashboards";
 import { useMinuteClock } from "./device-firmware";
 import { historyPage } from "./device-history";
-import {
-  isSwitchable,
-  noRoomName,
-  primaryKindOf,
-  tileKey,
-} from "./device-tiles";
+import { devicePageWords, updatedText } from "./device-page-words";
+import { isSwitchable, primaryKindOf, tileKey } from "./device-tiles";
 import { MotionPage } from "./motion-detail";
 import { Overlay } from "./overlay";
 import { SensorDetail } from "./sensor-detail";
@@ -156,6 +153,7 @@ export function DeviceDetail(props: {
   onOpenStatus: () => void;
 }) {
   const clock = useHomeClock();
+  const { language, words } = useWords(devicePageWords);
   const { devices, onClose } = props;
   const now = new Date(useMinuteClock());
   const tile = devices.tiles.find((each) => each.key === props.tileKey);
@@ -212,9 +210,9 @@ export function DeviceDetail(props: {
       : undefined;
   const history =
     device && control && !openedPlayer
-      ? historyPage(device, control)
+      ? historyPage(language, device, control)
       : device && player
-        ? mediaHistoryPage(device, player)
+        ? mediaHistoryPage(language, device, player)
         : null;
   const activity =
     device && hasDetail
@@ -239,16 +237,13 @@ export function DeviceDetail(props: {
   const room = devices.places?.rooms.find((each) => each.id === tile?.roomId);
   const status =
     device?.availability === "offline"
-      ? `Offline · ${seenText(clock, device.lastSeenAt, now, "en")}`
+      ? words.offlineSeen(seenText(clock, device.lastSeenAt, now, language))
       : openedPlayer
-        ? mediaText(openedPlayer, { what: false })
+        ? mediaText(language, openedPlayer, { what: false })
         : controlTile
           ? controlTile.status
           : (motion || contact || hasReadings) && device?.lastSeenAt
-            ? seenText(clock, device.lastSeenAt, now, "en").replace(
-                /^Seen/,
-                "Updated",
-              )
+            ? updatedText(clock, device.lastSeenAt, now)
             : tile?.status;
   // The pages apps add, as one page of the detail.
   const fromApps =
@@ -258,8 +253,9 @@ export function DeviceDetail(props: {
             id: "apps",
             label:
               pages.length === 1
-                ? `${pages[0]!.title}, from ${pages[0]!.app.info.name}`
-                : "From apps",
+                ? words.pages.fromApp(pages[0]!.title, pages[0]!.app.info.name)
+                : words.pages.fromApps,
+            labelLang: language,
             icon: Blocks,
             content: (
               <AppPages
@@ -336,7 +332,8 @@ export function DeviceDetail(props: {
           ? [
               {
                 id: "playing",
-                label: "Playing",
+                label: words.pages.playing,
+                labelLang: language,
                 icon: Play,
                 content: (
                   <MediaPlaying
@@ -355,7 +352,8 @@ export function DeviceDetail(props: {
                 ? [
                     {
                       id: "remote",
-                      label: "Remote",
+                      label: words.pages.remote,
+                      labelLang: language,
                       icon: RemoteIcon,
                       content: (
                         <MediaRemote
@@ -368,7 +366,8 @@ export function DeviceDetail(props: {
                 : [
                     {
                       id: "volume",
-                      label: "Volume",
+                      label: words.pages.volume,
+                      labelLang: language,
                       icon: Volume2,
                       content: (
                         <MediaVolume
@@ -385,7 +384,8 @@ export function DeviceDetail(props: {
           ? [
               {
                 id: "motion",
-                label: "Motion",
+                label: words.pages.motion,
+                labelLang: language,
                 icon: Footprints,
                 content: (
                   <MotionPage
@@ -402,7 +402,8 @@ export function DeviceDetail(props: {
               {
                 id: "contact",
                 // Named for what the household shows it as.
-                label: contactPageName(contactShownAs),
+                label: contactPageName(language, contactShownAs),
+                labelLang: language,
                 icon: contactIcon(contactShownAs, false),
                 content: (
                   <ContactPage
@@ -418,7 +419,8 @@ export function DeviceDetail(props: {
           ? [
               {
                 id: "readings",
-                label: "Readings",
+                label: words.pages.readings,
+                labelLang: language,
                 // The light level's sun for a sensor that reads only it, as
                 // its tile has.
                 icon: device.capabilities.every(
@@ -489,7 +491,13 @@ export function DeviceDetail(props: {
       onCovering={props.onCovering}
       title={name}
       tint={tint}
-      subtitle={tile && `${room?.name ?? noRoomName} · ${status}`}
+      subtitle={
+        tile && (
+          <span lang={language}>
+            {words.subtitle(room?.name ?? words.noRoom, status ?? "")}
+          </span>
+        )
+      }
       leading={
         device &&
         props.home.devices && (
@@ -618,8 +626,10 @@ function OnHomeButton(props: {
 }) {
   const { device, home, on } = props;
   const isPhone = usePhone();
+  const { language, words } = useWords(devicePageWords);
   return (
     <Button
+      lang={language}
       variant="outline"
       size={isPhone ? "bar" : "default"}
       data-on={on ? "" : undefined}
@@ -632,9 +642,9 @@ function OnHomeButton(props: {
     >
       {on ? <FilledHouse /> : <House aria-hidden="true" />}
       <span className={isPhone ? "sr-only" : "truncate"}>
-        {on ? `On ${home.name}` : `Add to ${home.name}`}
+        {on ? words.onHome(home.name) : words.addTo(home.name)}
       </span>
-      {on && <span className="sr-only">, remove from {home.name}</span>}
+      {on && <span className="sr-only">{words.removeFrom(home.name)}</span>}
     </Button>
   );
 }

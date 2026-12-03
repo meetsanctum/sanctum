@@ -671,7 +671,7 @@ describe("the dashboard's Attention tile", () => {
   };
 
   it("names what is wrong above and how below, and opens System, while only Sanctum needs someone", () => {
-    expect(attentionTile([], [power])).toEqual({
+    expect(attentionTile("en", [], [power])).toEqual({
       title: "Power",
       value: "Too weak",
       label: "Sanctum: Power supply too weak",
@@ -715,7 +715,7 @@ describe("the dashboard's Attention tile", () => {
   });
 
   it("counts Sanctum's problems where there are several, so the first does not stand for the rest", () => {
-    expect(attentionTile([], [power, { kind: "clock" }])).toEqual({
+    expect(attentionTile("en", [], [power, { kind: "clock" }])).toEqual({
       title: "Sanctum",
       value: "2 problems",
       label: "Sanctum: Power supply too weak, Clock not synchronised",
@@ -731,10 +731,10 @@ describe("the dashboard's Attention tile", () => {
       availability: "offline",
       roomId: "office",
       leftAt: null,
-    } as unknown as Parameters<typeof attentionTile>[0][number]["device"];
+    } as unknown as Parameters<typeof attentionTile>[1][number]["device"];
 
     expect(
-      attentionTile([{ device, reasons: ["offline"] }], [power]),
+      attentionTile("en", [{ device, reasons: ["offline"] }], [power]),
     ).toMatchObject({
       title: "Attention",
       value: "Sanctum, 1 device",
@@ -761,7 +761,7 @@ describe("the dashboard's Attention tile", () => {
   } as unknown as AppInfo;
 
   it("names an app that isn't running, red only once it stopped", () => {
-    expect(attentionTile([], [], "celsius", [moods])).toEqual({
+    expect(attentionTile("en", [], [], "celsius", [moods])).toEqual({
       title: "Moods",
       value: "Paused",
       label: "Moods is paused",
@@ -769,17 +769,19 @@ describe("the dashboard's Attention tile", () => {
       opens: "settings",
     });
     expect(
-      attentionTile([], [], "celsius", [{ ...moods, state: "stopped" }]),
+      attentionTile("en", [], [], "celsius", [{ ...moods, state: "stopped" }]),
     ).toMatchObject({ value: "Not running", problem: true });
   });
 
   it("counts apps with Sanctum and the devices", () => {
     const weather = { ...moods, id: "sanctum.weather", name: "Weather" };
-    expect(attentionTile([], [power], "celsius", [moods])).toMatchObject({
+    expect(attentionTile("en", [], [power], "celsius", [moods])).toMatchObject({
       title: "Attention",
       value: "Sanctum, Moods",
     });
-    expect(attentionTile([], [], "celsius", [moods, weather])).toMatchObject({
+    expect(
+      attentionTile("en", [], [], "celsius", [moods, weather]),
+    ).toMatchObject({
       title: "Attention",
       value: "2 apps",
       label: "Attention, 2 apps: Moods is paused, Weather is paused",

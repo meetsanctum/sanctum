@@ -1,10 +1,11 @@
 import type { Places } from "@meetsanctum/app-sdk";
-import { Button, icons } from "@meetsanctum/ui-sdk";
+import { Button, icons, useWords } from "@meetsanctum/ui-sdk";
 import { useEffect, useState } from "react";
 
-import { noRoomName } from "./device-tiles";
 import { getShell } from "./shell";
 import { SidebarHeading, SidebarItem } from "./sidebar-item";
+import { sidebarWords } from "./sidebar-words";
+import { tileWords } from "./tile-words";
 import { useKeyedHandlers } from "./keyed-handlers";
 
 // The sidebar's rooms, under its Rooms heading. Once the home has floors,
@@ -88,6 +89,8 @@ export function SidebarRooms(props: {
   openNoRoom: () => void;
 }) {
   const { folded, toggle } = useFolded();
+  const { words } = useWords(sidebarWords);
+  const { words: tile } = useWords(tileWords);
   const rooms = props.places?.rooms ?? [];
   const openRoom = useKeyedHandlers(
     props.openRoom,
@@ -107,7 +110,7 @@ export function SidebarRooms(props: {
   );
   return (
     <>
-      <SidebarHeading>Rooms</SidebarHeading>
+      <SidebarHeading>{words.rooms}</SidebarHeading>
       {floors.map((floor) => {
         const onIt = rooms.filter((room) => room.floorId === floor.id);
         const isFolded = folded.has(floor.id);
@@ -155,7 +158,7 @@ export function SidebarRooms(props: {
       {props.hasNoRoom && (
         <SidebarItem
           icon={icons.SquareDashed}
-          name={noRoomName}
+          name={tile.noRoom}
           current={props.isNoRoomCurrent}
           onSelect={props.openNoRoom}
         />

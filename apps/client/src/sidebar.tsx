@@ -1,9 +1,10 @@
-import { Button } from "@meetsanctum/ui-sdk";
+import { Button, useWords } from "@meetsanctum/ui-sdk";
 import { House, PanelLeft } from "lucide-react";
 import type { ComponentProps, ReactNode, Ref } from "react";
 
 import { getShell } from "./shell";
 import { SidebarHeading, SidebarItem } from "./sidebar-item";
+import { sidebarWords } from "./sidebar-words";
 import { UserMenu, type Account } from "./user-menu";
 
 /** A dashboard as the sidebar lists it: Home with its house, the others with their background as a swatch. */
@@ -55,6 +56,7 @@ export function SidebarContent(props: {
   onMenuOpenChange?: (open: boolean) => void;
   navRef?: Ref<HTMLElement>;
 }) {
+  const { language, words } = useWords(sidebarWords);
   return (
     <>
       {(props.toggle || getShell().platform === "macos") && (
@@ -70,11 +72,12 @@ export function SidebarContent(props: {
       )}
       <nav
         ref={props.navRef}
-        aria-label="Pinned apps, dashboards, categories and rooms"
+        aria-label={words.navigation}
+        lang={language}
         className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto [scrollbar-width:none]"
       >
         {props.pins}
-        <SidebarHeading>Dashboards</SidebarHeading>
+        <SidebarHeading>{words.dashboards}</SidebarHeading>
         {props.dashboards.map((dashboard) => (
           <SidebarItem
             key={dashboard.id}

@@ -4,9 +4,15 @@ import {
   showAsChoices,
   type DeviceInfo,
   type DeviceType,
+  type Language,
   type Room,
 } from "@meetsanctum/app-sdk";
-import { Button, ContactClosed, WindowClosed } from "@meetsanctum/ui-sdk";
+import {
+  Button,
+  ContactClosed,
+  useWords,
+  WindowClosed,
+} from "@meetsanctum/ui-sdk";
 import {
   ChevronDown,
   CircleDot,
@@ -23,7 +29,6 @@ import {
 } from "lucide-react";
 import type { Ref } from "react";
 
-import { productName } from "./brand";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,6 +39,7 @@ import {
 } from "./components/ui/dropdown-menu";
 import { coreDevice } from "./core-devices";
 import { CoreError } from "./core-fetch";
+import { devicePageWords } from "./device-page-words";
 
 // What Settings → Devices and adding devices share: a device's icon, the
 // room it is in, and saving what the household decides about it.
@@ -113,41 +119,47 @@ export function updateDevice(
   });
 }
 
-export function deviceProblem(error: unknown) {
+/** Why something done to a device didn't go through, in the language given. */
+export function deviceProblem(language: Language, error: unknown) {
+  const words = devicePageWords[language].problems;
   if (error instanceof CoreError) {
     switch (error.code) {
       case "not_found":
-        return "That device is not there any more.";
+        return words.deviceGone;
     }
-    return `${productName} ran into a problem. Try again.`;
+    return words.coreProblemNow;
   }
-  return `Can't reach ${productName}. Try again.`;
+  return words.cantReach;
 }
 
 /**
- * A problem's second line: why an action failed, where that is known, and
- * what to do about it.
+ * A problem's second line, in the language given: why an action failed,
+ * where that is known, and what to do about it.
  */
-export function problemReason(error: unknown) {
+export function problemReason(language: Language, error: unknown) {
+  const words = devicePageWords[language].problems;
   if (error instanceof CoreError) {
     switch (error.code) {
       case "not_found":
-        return "It isn't there any more.";
+        return words.gone;
     }
-    return `${productName} ran into a problem. Try again in a moment.`;
+    return words.coreProblem;
   }
-  return `${productName} didn't answer. Check that it's on, then try again.`;
+  return words.noAnswer;
 }
 
 /**
- * What the household may show a device as, by its types' titles with its
- * own first, and which is in effect; nothing for a device that can only be
- * shown as what it is.
+ * What the household may show a device as, by its types' titles in the
+ * language given with its own first, and which is in effect; nothing for a
+ * device that can only be shown as what it is.
  */
-export function showAsOf(device: Pick<DeviceInfo, "type" | "shownAs">) {
+export function showAsOf(
+  language: Language,
+  device: Pick<DeviceInfo, "type" | "shownAs">,
+) {
   const [own, ...others] = showAsChoices(device.type, device.shownAs);
   if (!own) return null;
-  const title = (id: DeviceType) => deviceWords("en", id).title;
+  const title = (id: DeviceType) => deviceWords(language, id).title;
   return {
     current: device.type,
     options: [own, ...others].map((id) => ({ id, title: title(id) })),
@@ -157,12 +169,14 @@ export function showAsOf(device: Pick<DeviceInfo, "type" | "shownAs">) {
   };
 }
 
-// The type a device was to be shown as, by its title: its own for none.
+// The type a device was to be shown as, by its title in the language
+// given: its own for none.
 export function shownAsTitle(
+  language: Language,
   device: Pick<DeviceInfo, "type" | "shownAs">,
   shownAs: DeviceType | null,
 ) {
-  const options = showAsOf(device)?.options ?? [];
+  const options = showAsOf(language, device)?.options ?? [];
   return (
     options.find((option) => option.id === shownAs)?.title ??
     options[0]?.title ??
@@ -185,6 +199,7 @@ export function RoomPicker(props: {
   onNewRoom?: () => void;
 }) {
   const current = roomName(props.rooms, props.device.roomId);
+  const { language, words } = useWords(devicePageWords);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -193,16 +208,17 @@ export function RoomPicker(props: {
           variant="outline"
           size="sm"
           disabled={props.disabled}
-          aria-label={`${props.device.name}: room`}
+          lang={language}
+          aria-label={words.roomOf(props.device.name)}
           className="max-w-40 shrink-0"
         >
           <span className="truncate">
-            {current ?? props.unset ?? "No room"}
+            {current ?? props.unset ?? words.noRoom}
           </span>
           <ChevronDown data-icon="inline-end" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
+      <DropdownMenuContent lang={language} align="end" className="w-48">
         <DropdownMenuRadioGroup
           value={props.device.roomId ?? noRoom}
           onValueChange={(value) =>
@@ -214,11 +230,13 @@ export function RoomPicker(props: {
               {room.name}
             </DropdownMenuRadioItem>
           ))}
-          <DropdownMenuRadioItem value={noRoom}>No room</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value={noRoom}>
+            {words.noRoom}
+          </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
         {props.onNewRoom && (
           <DropdownMenuItem onSelect={props.onNewRoom}>
-            New room…
+            {words.newRoom}
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>
