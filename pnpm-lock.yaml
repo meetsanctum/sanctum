@@ -373,8 +373,8 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/app-sdk
       '@meetsanctum/apple-home-connect':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.1.1
+        version: 0.1.1
       node-appletv-remote:
         specifier: 0.5.0
         version: 0.5.0(patch_hash=381b4845fc86e7cfcb48a71c5538c641e8b9c12efc1785515824461f2fc680ab)
@@ -2203,8 +2203,8 @@ packages:
     resolution: {integrity: sha512-9QOtNffcOF/c1seMCDnjckb3R9WHcG34tky+FHpNKKCW0wc/scYLwMtO+ptyGUfMW0/b/n4qRiALlaFHc9Oj7Q==}
     engines: {node: '>= 10.0.0'}
 
-  '@meetsanctum/apple-home-connect@0.1.0':
-    resolution: {integrity: sha512-ZfdhFxlUbiKM/DTkRXEnr/7/+OvvWbKzUX9Pb+tCHZb416y6AlH8la1A24MVU1jVjdJoTHBDxsRopHSF4DNcaw==}
+  '@meetsanctum/apple-home-connect@0.1.1':
+    resolution: {integrity: sha512-CrueYJv6HvWG0URiUe1Rt4KU44GyWfgF9uZ33NVI+P4cLIQ5L3ZyY91rPweGbCD44xcorUU7aqcLV3+fGpTjeQ==}
     engines: {node: '>=24'}
 
   '@modelcontextprotocol/client@2.4.0':
@@ -9090,7 +9090,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@meetsanctum/apple-home-connect@0.1.0':
+  '@meetsanctum/apple-home-connect@0.1.1':
     dependencies:
       bplist-creator: 0.1.1
       fast-srp-hap: 2.0.4
