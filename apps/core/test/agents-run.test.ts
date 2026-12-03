@@ -388,7 +388,10 @@ it("answers a mood request when no entity offers are on", async () => {
   );
 
   expect(asked.statusCode).toBe(200);
-  expect(asked.json()).toEqual({ reply: "I can't help with that yet." });
+  // No mood's name is known, and the home has no AI model to ask.
+  expect(asked.json()).toEqual({
+    reply: "That needs an AI model. You can choose one in Settings, AI Models.",
+  });
 });
 
 it("blocks implicit undo only for the device that ran the mood", () => {
