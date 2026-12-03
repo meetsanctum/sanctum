@@ -46,6 +46,11 @@ export const en = {
   next: "Next",
   play: (name: string) => `Play ${name}`,
   pause: (name: string) => `Pause ${name}`,
+  // What a screen reader hears of a press on Playing that didn't work.
+  didntSkipBack: (name: string) => `${name} didn't skip back.`,
+  didntSkipForward: (name: string) => `${name} didn't skip forward.`,
+  didntPlay: (name: string) => `${name} didn't play.`,
+  didntPause: (name: string) => `${name} didn't pause.`,
 
   // Remote and Volume.
   turnOn: (name: string) => `Turn on ${name}`,
@@ -58,6 +63,15 @@ export const en = {
   level: (level: number) =>
     number("en", level, { style: "unit", unit: "percent" }),
   mute: (name: string) => `Mute ${name}`,
+  // What a screen reader hears of a press on Remote or Volume that didn't
+  // work.
+  didntTurnOn: (name: string) => `${name} didn't turn on.`,
+  didntTurnOff: (name: string) => `${name} didn't turn off.`,
+  wasntMuted: (name: string) => `${name} wasn't muted.`,
+  wasntUnmuted: (name: string) => `${name} wasn't unmuted.`,
+  volumeNotUp: (name: string) => `${name}'s volume wasn't turned up.`,
+  volumeNotDown: (name: string) => `${name}'s volume wasn't turned down.`,
+  volumeNotChanged: (name: string) => `${name}'s volume wasn't changed.`,
   muteMicrophones: (name: string) => `Mute ${name}'s microphones`,
   // What a screen reader hears of a microphones' mute that didn't work.
   microphonesNotMuted: (name: string) => `${name}'s microphones weren't muted.`,
