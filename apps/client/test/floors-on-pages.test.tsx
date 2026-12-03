@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
-import type { DeviceInfo, Places } from "@meetsanctum/app-sdk";
+import type {
+  DeviceInfo,
+  LightFeatures,
+  LightsResult,
+  Places,
+} from "@meetsanctum/app-sdk";
 import { deviceTypeOf } from "@meetsanctum/app-sdk";
+import { number } from "@meetsanctum/app-sdk/words";
 import { createLiveFeed } from "@meetsanctum/ui-sdk";
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,17 +16,20 @@ import { coreJson } from "../src/core-fetch";
 import { useDashboards } from "../src/dashboards";
 import { byFloor } from "../src/floor-groups";
 import { HomeRooms } from "../src/home-dashboard";
+import { PlaceLightsDetail } from "../src/place-lights-detail";
 import { CategoryPage } from "../src/place-pages";
+import { placeOfLightsKey } from "../src/room-lights";
 import { useSectionEntities } from "../src/room-sections";
 import { getShell } from "../src/shell";
 import { SidebarRooms } from "../src/sidebar-rooms";
 import { useDevices } from "../src/use-devices";
+import { deferred } from "./deferred";
 
 vi.mock("../src/core-fetch", () => ({ coreJson: vi.fn() }));
 
 // Floors on Home, Lights' page and the sidebar: rooms under their floors in
-// the household's order, then those on none; a floor's lights button,
-// which turns them off while any is on; and floors folding in the sidebar, which
+// the household's order, then those on none; a floor's name, which opens
+// the detail of all its lights; and floors folding in the sidebar, which
 // each device remembers.
 
 const places: Places = {
@@ -50,12 +59,17 @@ const light = (
   name: string,
   roomId: string | null,
   on = false,
+  features: LightFeatures = {
+    brightness: true,
+    colorTemperature: null,
+    color: false,
+  },
 ): DeviceInfo => {
   const capabilities = [
     {
       id: "light",
       kind: "light",
-      features: { brightness: true, colorTemperature: null, color: false },
+      features,
       state: { on, brightness: 40 },
       observed: { on, brightness: 40 },
       desired: null,
@@ -99,35 +113,62 @@ let root: Root;
 let container: HTMLDivElement;
 let live: ReturnType<typeof createLiveFeed>;
 
+// What a page opened, its detail shown as the shell shows a place's lights.
+function Opened(props: {
+  opened: string | null;
+  devices: ReturnType<typeof useDevices>;
+  close: () => void;
+}) {
+  const place = placeOfLightsKey(props.opened);
+  return place ? (
+    <PlaceLightsDetail
+      container={container}
+      place={place}
+      open
+      onClose={props.close}
+      onCovering={() => {}}
+      devices={props.devices}
+    />
+  ) : null;
+}
+
 function HomeHarness() {
   const shown = useDevices(live);
   const entities = useSectionEntities(live, [], shown.fail);
   const { home } = useDashboards(live);
+  const [opened, setOpened] = useState<string | null>(null);
   return (
-    <HomeRooms
-      devices={shown}
-      onHome={home.devices}
-      homeName={home.name}
-      apps={[]}
-      entities={entities}
-      openRoom={() => {}}
-      openNoRoom={() => {}}
-      openDevice={() => {}}
-      onEdit={() => {}}
-    />
+    <>
+      <HomeRooms
+        devices={shown}
+        onHome={home.devices}
+        homeName={home.name}
+        apps={[]}
+        entities={entities}
+        openRoom={() => {}}
+        openNoRoom={() => {}}
+        openDevice={(tile) => setOpened(tile.key)}
+        onEdit={() => {}}
+      />
+      <Opened opened={opened} devices={shown} close={() => setOpened(null)} />
+    </>
   );
 }
 
 function LightsHarness() {
   const shown = useDevices(live);
+  const [opened, setOpened] = useState<string | null>(null);
   return (
-    <CategoryPage
-      id="lights"
-      devices={shown}
-      openDevice={() => {}}
-      openRoom={() => {}}
-      back={() => {}}
-    />
+    <>
+      <CategoryPage
+        id="lights"
+        devices={shown}
+        openDevice={(tile) => setOpened(tile.key)}
+        openRoom={() => {}}
+        back={() => {}}
+      />
+      <Opened opened={opened} devices={shown} close={() => setOpened(null)} />
+    </>
   );
 }
 
@@ -141,10 +182,59 @@ const outline = () =>
   [...container.querySelectorAll("h2, h3, h4")].map(
     (each) => `${each.tagName.toLowerCase()} ${each.textContent}`,
   );
-const button = (label: string) =>
-  [...container.querySelectorAll("button")].find(
-    (each) => each.getAttribute("aria-label") === label,
+const button = (label: string, within: ParentNode = container) =>
+  [...within.querySelectorAll("button")].find(
+    (each) => (each.getAttribute("aria-label") ?? each.textContent) === label,
   );
+const dialog = () => container.querySelector('[role="dialog"]');
+const posted = () =>
+  vi
+    .mocked(coreJson)
+    .mock.calls.filter(([path]) => path === "/api/devices/lights")
+    .map(([, init]) => init?.json);
+// A floor's heading's button, and what it tells a screen reader besides.
+const floorButton = (id: string) =>
+  container.querySelector<HTMLButtonElement>(`#${id} > button`);
+const description = (element: Element) =>
+  element
+    .getAttribute("aria-describedby")
+    ?.split(" ")
+    .map((id) => container.querySelector(`[id="${id}"]`)?.textContent)
+    .join(" ");
+
+async function click(element: HTMLElement | null | undefined) {
+  if (!element) throw new Error("Nothing to click");
+  await act(async () => element.click());
+}
+
+const brightness = () =>
+  dialog()!.querySelector<HTMLInputElement>('input[type="range"]')!;
+
+async function setBrightness(value: string) {
+  const slider = brightness();
+  const setValue = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    "value",
+  )!.set!;
+  await act(async () => {
+    setValue.call(slider, value);
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+    slider.dispatchEvent(new Event("change", { bubbles: true }));
+    slider.dispatchEvent(new FocusEvent("blur"));
+  });
+}
+
+async function openPower() {
+  // The pages not on show draw once the first has painted.
+  await act(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => setTimeout(resolve)),
+      ),
+  );
+  await click(button("Power", dialog()!));
+}
+
 // A lights card (lights-card.tsx) by its name, and what it says.
 const lightsCard = (label: string) =>
   container.querySelector<HTMLElement>(`[role=group][aria-label="${label}"]`);
@@ -231,8 +321,8 @@ describe("Home with floors", () => {
     const findSection = (id: string) =>
       container.querySelector(`section[aria-labelledby="${id}"]`)!;
     const ground = findSection("home-floor-ground");
-    // The heading's line, over the floor's lights button.
-    const groundHeading = ground.firstElementChild!.firstElementChild!;
+    // The heading's line, over the floor's rooms.
+    const groundHeading = ground.firstElementChild!;
     expect(
       groundHeading.firstElementChild?.matches(
         'svg.lucide-layers[aria-hidden="true"]',
@@ -240,47 +330,133 @@ describe("Home with floors", () => {
     ).toBe(true);
     expect(groundHeading.classList).not.toContain("sm:ps-6.5");
     const other = findSection("home-floor-other-rooms");
-    const otherHeading = other.firstElementChild!.firstElementChild!;
+    const otherHeading = other.firstElementChild!;
     expect(otherHeading.querySelector("svg.lucide-layers")).toBeNull();
     expect(otherHeading.classList).toContain("sm:ps-6.5");
     expect(ground.lastElementChild?.classList).toContain("sm:ps-6.5");
     expect(other.lastElementChild?.classList).toContain("sm:ps-6.5");
   });
 
-  it("has a floor's lights button under its name, which turns them off", async () => {
+  it("makes a floor's name the button that opens its lights, with nothing more on its line", async () => {
     await show(<HomeHarness />);
-    const off = button("Turn off lights on Ground floor")!;
-    // The power symbol and its words, White while any is on.
-    expect(off.textContent).toBe("Turn off lights");
-    expect(off.querySelector("svg.lucide-power")).not.toBeNull();
-    expect(off.dataset.on).toBe("");
-    // Under the heading's line, before the floor's rooms.
-    const heading = container.querySelector("#home-floor-ground")!;
-    expect(heading.parentElement?.nextElementSibling?.contains(off)).toBe(true);
-    // All off upstairs: its button stays, disabled, since a floor's lights
-    // come on room by room.
-    const first = button("Turn off lights on First floor")!;
-    expect(first.disabled).toBe(true);
-    expect(first.dataset.on).toBeUndefined();
+    const ground = floorButton("home-floor-ground")!;
+    // The floor's name, in the heading's type, and no chip or chevron.
+    expect(ground.textContent).toBe("Ground floor");
+    expect(ground.dataset.size).toBe("heading");
+    expect(ground.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(ground.querySelector("svg")).toBeNull();
+    expect(description(ground)).toBe("Lights, 2 on · 40%");
+    // All off upstairs: it still opens, since the detail can turn them on.
+    expect(description(floorButton("home-floor-first")!)).toBe("Lights, Off");
     // The rooms on no floor have none.
+    expect(floorButton("home-floor-other-rooms")).toBeNull();
     expect(
       [...container.querySelectorAll("button")].filter((each) =>
         each.getAttribute("aria-label")?.startsWith("Turn off lights on "),
       ),
-    ).toHaveLength(2);
+    ).toEqual([]);
 
-    await act(async () => off.click());
-    expect(
-      vi
-        .mocked(coreJson)
-        .mock.calls.filter(([path]) => path === "/api/devices/lights")
-        .map(([, init]) => init?.json),
-    ).toEqual([{ place: { kind: "floor", id: "ground" }, to: "off" }]);
+    await click(ground);
+    expect(dialog()?.querySelector("h2")?.textContent).toBe("Lights");
+    expect(dialog()?.textContent).toContain("Ground floor · 2 on · 40%");
+    expect(posted()).toEqual([]);
+  });
+
+  it("dims and switches every light on the floor from its detail", async () => {
+    await show(<HomeHarness />);
+    await click(floorButton("home-floor-ground"));
+    await setBrightness("70");
+    await openPower();
+    await click(button("Lights on Ground floor", dialog()!));
+    expect(posted()).toEqual([
+      { place: { kind: "floor", id: "ground" }, set: { brightness: 70 } },
+      { place: { kind: "floor", id: "ground" }, to: "off" },
+    ]);
+  });
+
+  it("turns a floor's lights on from its detail while all are off", async () => {
+    await show(<HomeHarness />);
+    await click(floorButton("home-floor-first"));
+    expect(dialog()?.textContent).toContain("First floor · Off");
+    await openPower();
+    await click(button("Lights on First floor", dialog()!));
+    expect(posted()).toEqual([
+      { place: { kind: "floor", id: "first" }, to: "on" },
+    ]);
+  });
+
+  it("waits for a floor's off request before sending its next on request", async () => {
+    await show(<HomeHarness />);
+    await click(floorButton("home-floor-ground"));
+    await openPower();
+
+    const off = deferred<LightsResult>();
+    vi.mocked(coreJson).mockReturnValueOnce(off.promise);
+    await click(button("Lights on Ground floor", dialog()!));
+    expect(dialog()?.textContent).toContain("Ground floor · Off");
+    await click(button("Lights on Ground floor", dialog()!));
+    expect(posted()).toEqual([
+      { place: { kind: "floor", id: "ground" }, to: "off" },
+    ]);
+
+    await act(async () => off.resolve({ on: false, switched: 2, failed: [] }));
+    expect(posted()).toEqual([
+      { place: { kind: "floor", id: "ground" }, to: "off" },
+      { place: { kind: "floor", id: "ground" }, to: "on" },
+    ]);
+  });
+
+  it("sets colour and white for a floor with different lights across rooms", async () => {
+    await show(<HomeHarness />);
+    const pendant = light("pendant", "Pendant", "kitchen", true, {
+      brightness: true,
+      colorTemperature: { min: 153, max: 500 },
+      color: true,
+    });
+    await act(async () =>
+      live.publish({ type: "device", id: pendant.id, device: pendant }),
+    );
+    await click(floorButton("home-floor-ground"));
+
+    const picker = dialog()!.querySelector('[role="tabpanel"]')!;
+    await click(button("Colour", picker));
+    await click(button("Blue", dialog()!));
+    await click(button("White", picker));
+    await click(button(`${number("en", 2000)} K`, dialog()!));
+    expect(posted()).toEqual([
+      {
+        place: { kind: "floor", id: "ground" },
+        set: { hue: 220, saturation: 100 },
+      },
+      {
+        place: { kind: "floor", id: "ground" },
+        set: { colorTemperature: 500 },
+      },
+    ]);
+  });
+
+  it("drops the brightness preview when a dark floor's command fails", async () => {
+    await show(<HomeHarness />);
+    await click(floorButton("home-floor-first"));
+    expect(brightness().value).toBe("0");
+    let reject!: (error: Error) => void;
+    const setting = new Promise<LightsResult>((_resolve, fail) => {
+      reject = fail;
+    });
+    vi.mocked(coreJson).mockReturnValueOnce(setting);
+    await setBrightness("70");
+    expect(posted()).toEqual([
+      { place: { kind: "floor", id: "first" }, set: { brightness: 70 } },
+    ]);
+    expect(brightness().value).toBe("70");
+
+    await act(async () => reject(new Error("Unavailable")));
+    expect(brightness().value).toBe("0");
   });
 });
 
 describe("Lights' page with floors", () => {
-  it("heads its rooms by floor, each floor with its lights button and each room with its Lights tile", async () => {
+  it("heads its rooms by floor, each floor's name opening its lights and each room with its Lights tile", async () => {
     await show(<LightsHarness />);
     expect(outline()).toEqual([
       "h2 First floor",
@@ -294,8 +470,15 @@ describe("Lights' page with floors", () => {
     ]);
     // The home's card, segmented, its switch on the right.
     expect(said(lightsCard("Lights")!)).toEqual(["Lights", "2 on"]);
-    expect(button("Turn off lights on Ground floor")?.disabled).toBe(false);
-    expect(button("Turn off lights on First floor")?.disabled).toBe(true);
+    expect(description(floorButton("category-floor-ground")!)).toBe(
+      "Lights, 2 on · 40%",
+    );
+    expect(description(floorButton("category-floor-first")!)).toBe(
+      "Lights, Off",
+    );
+    expect(floorButton("category-floor-other-rooms")).toBeNull();
+    await click(floorButton("category-floor-ground"));
+    expect(dialog()?.textContent).toContain("Ground floor · 2 on · 40%");
     expect(button("Lights in Kitchen")?.getAttribute("aria-pressed")).toBe(
       "true",
     );

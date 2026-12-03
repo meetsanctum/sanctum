@@ -4,6 +4,7 @@ import type {
   AvailableApp,
   HardwareOffer,
   LiveMessage,
+  Places,
 } from "@meetsanctum/app-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -65,9 +66,19 @@ const host: StoredHost = {
 };
 const setControls = vi.fn(async (_visible: boolean, _by?: number) => {});
 const door = contactSensor("door", "Hallway door", "office", false);
+const windowSensor = contactSensor("window", "Office window", "office", false);
+const openContact = contactSensor("window", "Office window", "office", true)
+  .capabilities[0]!;
 const devices = [
   lamp,
   { ...door, capabilities: [...door.capabilities, motionCapability(false)] },
+  {
+    ...windowSensor,
+    capabilities: [
+      ...windowSensor.capabilities,
+      { ...openContact, id: "upper" },
+    ],
+  },
 ];
 let root: Root;
 let container: HTMLDivElement;
@@ -123,7 +134,7 @@ beforeEach(async () => {
           name: "Home",
           kind: "home",
           background: "mocha",
-          devices: [lamp.id],
+          devices: [lamp.id, windowSensor.id],
         },
       ];
     if (path === "/api/devices") return devices;
@@ -184,6 +195,14 @@ it("opens a room's contact tile on the device's first page", async () => {
   expect(selected?.getAttribute("aria-label")).toBe("Motion");
 });
 
+it("opens the contact whose state the grouped Home tile shows", async () => {
+  await press("Office window, Open");
+
+  expect(dialog()?.querySelector("h2")?.textContent).toBe("Office window");
+  expect(dialog()?.textContent).toContain("Open");
+  expect(dialog()?.textContent).not.toContain("Closed");
+});
+
 it("opens the room's shared light controls from its Lights tile", async () => {
   await press("Office");
   await press("Lights in Office, 40%");
@@ -193,6 +212,35 @@ it("opens the room's shared light controls from its Lights tile", async () => {
   expect(
     dialog()?.querySelector('[role="tab"][aria-label="Brightness"]'),
   ).not.toBeNull();
+});
+
+it("opens a floor's lights and closes them when its last room moves away", async () => {
+  const withFloor: Places = {
+    ...places,
+    floors: [{ id: "ground", name: "Ground floor", level: 0 }],
+    rooms: places.rooms.map((room) => ({ ...room, floorId: "ground" })),
+  };
+  const showPlaces = (places: Places) =>
+    act(async () => socket.push({ type: "places", places }));
+  const openFloor = () =>
+    act(async () =>
+      container
+        .querySelector<HTMLButtonElement>("#home-floor-ground > button")!
+        .click(),
+    );
+  await showPlaces(withFloor);
+  await openFloor();
+
+  expect(dialog()?.querySelector("h2")?.textContent).toBe("Lights");
+  expect(dialog()?.textContent).toContain("Ground floor · 40%");
+
+  await showPlaces({ ...withFloor, rooms: places.rooms });
+  expect(dialog()).toBeNull();
+  await showPlaces(withFloor);
+  expect(dialog()).toBeNull();
+
+  await openFloor();
+  expect(dialog()?.textContent).toContain("Ground floor · 40%");
 });
 
 it("updates the name in an open device detail", async () => {

@@ -17,26 +17,31 @@ import { tileKey } from "./device-tiles";
 import { Overlay } from "./overlay";
 import { placeWords } from "./place-words";
 import {
-  roomLightsKey,
-  roomLightsLabel,
+  floorLightsTile,
+  lightsKeyOf,
+  lightsLabelOf,
+  lightsOf,
   roomLightsTile,
   useRoomLights,
+  type LightsGroup,
 } from "./room-lights";
 import type { Devices } from "./use-devices";
 
-// A room's Lights tile's detail: a light's detail for all the room's lights
-// at once, opened from the tile as a light's is from its own. Its header
-// says "Lights" and the room with how many are on, beside Done. Its pages
-// show Colour and White according to what the reachable lights support,
-// with disabled controls for the room's lights when they are all offline.
-// Brightness follows the lit lights while any are on and the reachable
-// lights when the room is off. A room whose lights only dim has the power
-// button as a page of its own after Brightness. It shows the average level
-// and first reported colour and white of the lights that are on. It sets
-// them through the room's Lights tile. Colour and White also reach lights
-// that are off. Brightness adjusts lit lights or brings up a dark room. It
-// has no history or activity of its own, which each light's detail keeps.
-// A room removed meanwhile, or left without lights, closes it.
+// A place's lights' detail: a light's detail for all of a room's lights at
+// once, opened from its Lights tile as a light's is from its own, or for all
+// of a floor's, opened from the floor's heading (floor-groups.tsx). Its
+// header says "Lights" and the place with how many are on, beside Done. Its
+// pages show Colour and White according to what the reachable lights
+// support, with disabled controls for the place's lights when they are all
+// offline. Brightness follows the lit lights while any are on and the
+// reachable lights when the place is off. A place whose lights only dim has
+// the power button as a page of its own after Brightness. It shows the
+// average level and first reported colour and white of the lights that are
+// on. It sets them through the core for the place, as a room's Lights tile
+// does. Colour and White also reach lights that are off. Brightness adjusts
+// lit lights or brings up a dark place, each room by its rule. It has no
+// history or activity of its own, which each light's detail keeps. A place
+// removed meanwhile, or left without lights, closes it.
 
 type Light = Extract<CapabilityInfo, { kind: "light" }>;
 
@@ -96,38 +101,40 @@ function stateOf(lights: readonly Light[], tile: Tile | undefined) {
   } satisfies LightState;
 }
 
-export function RoomLightsDetail(props: {
+export function PlaceLightsDetail(props: {
   container: HTMLElement | null;
-  roomId: string;
+  place: LightsGroup;
   open: boolean;
   onClose: () => void;
   onCovering: (covering: boolean) => void;
   devices: Devices;
 }) {
-  const { devices, roomId, onClose } = props;
+  const { devices, place, onClose } = props;
   const { command } = useRoomLights(devices);
   const { language, words } = useWords(placeWords);
-  const room = devices.places?.rooms.find((each) => each.id === roomId);
-  const tiles = devices.tiles.filter(
-    (tile) => tile.kind === "light" && tile.roomId === roomId,
-  );
-  const tile = roomLightsTile(
+  const found = (
+    place.kind === "room" ? devices.places?.rooms : devices.places?.floors
+  )?.find((each) => each.id === place.id);
+  const tiles = lightsOf(devices, place);
+  const tile = (place.kind === "room" ? roomLightsTile : floorLightsTile)(
     language,
     tiles,
-    roomId,
-    devices.failures.get(roomLightsKey(roomId)),
+    place.id,
+    devices.failures.get(lightsKeyOf(place)),
   );
   // The lights a colour or a white reaches: every one a command can, or,
   // while all are offline, every one, so their controls show disabled.
-  const reachable = new Map(
-    tiles
-      .filter((each) => tile?.disabled || !each.disabled)
-      .map((each) => [each.key, each]),
-  );
+  const reachable = new Map<string, Tile>();
+  const deviceIds = new Set<string>();
+  for (const each of tiles) {
+    if (!tile?.disabled && each.disabled) continue;
+    reachable.set(each.key, each);
+    deviceIds.add(each.deviceId);
+  }
   const lights: Light[] = [];
   const lit: Light[] = [];
   for (const device of devices.devices) {
-    if (device.roomId !== roomId) continue;
+    if (!deviceIds.has(device.id)) continue;
     for (const capability of device.capabilities) {
       if (capability.kind !== "light") continue;
       const lightTile = reachable.get(tileKey(device.id, capability.id));
@@ -143,16 +150,16 @@ export function RoomLightsDetail(props: {
       : (tile?.dims ?? false),
   };
   const state = stateOf(tile?.on ? lit : lights, tile);
-  // A room removed meanwhile, or without lights now, closes its detail.
-  const gone = props.open && devices.places !== undefined && (!room || !tile);
+  // A place removed meanwhile, or without lights now, closes its detail.
+  const gone = props.open && devices.places !== undefined && (!found || !tile);
   useEffect(() => {
     if (gone) onClose();
   }, [gone, onClose]);
 
-  const name = roomLightsLabel(language, room?.name ?? "");
+  const name = lightsLabelOf(language, place.kind, found?.name ?? "");
   const disabled = tile?.disabled ?? true;
   // A light with a colour or a white turns on and off on that page; one
-  // that only dims has nothing but its level, so the room's lights get
+  // that only dims has nothing but its level, so the place's lights get
   // their power button as a page of its own.
   const power: SwipePage[] =
     features.brightness && !features.color && !features.colorTemperature
@@ -168,7 +175,7 @@ export function RoomLightsDetail(props: {
                 name={name}
                 on={state.on}
                 disabled={disabled}
-                onToggle={() => command(roomId, { on: !state.on })}
+                onToggle={() => command(place, { on: !state.on })}
               />
             ),
           },
@@ -177,25 +184,25 @@ export function RoomLightsDetail(props: {
   return (
     <Overlay
       container={props.container}
-      open={props.open && room !== undefined && tile !== undefined}
+      open={props.open && found !== undefined && tile !== undefined}
       onClose={onClose}
       onCovering={props.onCovering}
       title={deviceCategoryTitle(language, "lights")}
       subtitle={
-        room &&
-        tile && <span lang={language}>{`${room.name} · ${tile.status}`}</span>
+        found &&
+        tile && <span lang={language}>{`${found.name} · ${tile.status}`}</span>
       }
     >
-      {room && tile && (
+      {found && tile && (
         <LightControls
-          key={roomLightsKey(roomId)}
+          key={lightsKeyOf(place)}
           name={name}
           features={features}
           state={state}
           mixedAppearance
           disabled={disabled}
           failures={tile.failures}
-          onCommand={(asked) => command(roomId, asked)}
+          onCommand={(asked) => command(place, asked)}
           pages={power}
         />
       )}

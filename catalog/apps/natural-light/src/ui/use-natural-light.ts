@@ -1,24 +1,30 @@
-import type { DeviceInfo, EntityInfo, Places } from "@meetsanctum/app-sdk";
+import type {
+  DeviceInfo,
+  EntityInfo,
+  Language,
+  Places,
+} from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
 import {
   compare,
   number,
   useAppClient,
   useAppSettings,
+  useWords,
 } from "@meetsanctum/ui-sdk";
 import { useCallback, useEffect, useState } from "react";
 
 import type { Preview } from "../preview.js";
 import type { TargetState } from "../target.js";
-
-const compareNames = compare("en");
+import { naturalLightWords } from "../words";
 
 // What natural light's page shows: the lights that take a colour
 // temperature, by room once it may read the home's rooms, where each that
 // follows the curve stands (its own naturalLight.target entities), whether
 // natural light is on, and today's curve. Devices, entities and rooms are
 // read once and then followed live; the curve is read again every minute,
-// and at once when its settings change.
+// and at once when its settings change. Lights go by name as the screen's
+// language orders names.
 
 export type LightRow = {
   device: string;
@@ -55,6 +61,7 @@ const keyOf = (device: string, capability: string) => `${device}/${capability}`;
 
 export function useNaturalLight(): NaturalLightView {
   const client = useAppClient();
+  const { language, words } = useWords(naturalLightWords);
   const [devices, setDevices] = useState<DeviceInfo[]>();
   const [entities, setEntities] = useState<EntityInfo[]>();
   const [preview, setPreview] = useState<Preview | null>();
@@ -186,8 +193,8 @@ export function useNaturalLight(): NaturalLightView {
           : [];
       }),
     )
-    .sort((a, b) => compareNames(a.name, b.name));
-  const rooms = places ? roomsOf(places, lights) : null;
+    .sort((a, b) => compare(language)(a.name, b.name));
+  const rooms = places ? roomsOf(places, lights, words.noRoom) : null;
 
   const follow = useCallback(
     async (light: LightRow, follow: boolean) => {
@@ -233,11 +240,15 @@ export function useNaturalLight(): NaturalLightView {
 }
 
 /**
- * The lights by room, in the home's order, then those in no room; a room
- * with none is left out. A light whose room the home no longer has counts
- * as in no room.
+ * The lights by room, in the home's order, then those in no room, under
+ * `noRoom`; a room with none is left out. A light whose room the home no
+ * longer has counts as in no room.
  */
-function roomsOf(places: Places, lights: readonly LightRow[]): RoomLights[] {
+function roomsOf(
+  places: Places,
+  lights: readonly LightRow[],
+  noRoom: string,
+): RoomLights[] {
   const known = new Set(places.rooms.map((room) => room.id));
   const groups: RoomLights[] = places.rooms.map((room) => ({
     id: room.id,
@@ -246,7 +257,7 @@ function roomsOf(places: Places, lights: readonly LightRow[]): RoomLights[] {
   }));
   groups.push({
     id: null,
-    name: "No room",
+    name: noRoom,
     lights: lights.filter(
       (light) => light.roomId === null || !known.has(light.roomId),
     ),
@@ -259,12 +270,17 @@ function roomsOf(places: Places, lights: readonly LightRow[]): RoomLights[] {
  * what one mired is worth around 4,000 K, so a light and the curve it
  * follows read alike.
  */
-export function kelvinLabel(kelvin: number) {
-  return `${number("en", Math.round(kelvin / 50) * 50)} K`;
+export function kelvinLabel(language: Language, kelvin: number) {
+  return `${number(language, Math.round(kelvin / 50) * 50)} K`;
 }
 
 /** A colour temperature in mireds, as people read it. */
-export const kelvin = (mired: number) => kelvinLabel(1_000_000 / mired);
+export const kelvin = (language: Language, mired: number) =>
+  kelvinLabel(language, 1_000_000 / mired);
+
+/** A whole percentage, such as 92% or, in German, 92 %. */
+export const percent = (language: Language, value: number) =>
+  number(language, value / 100, { style: "percent" });
 
 /**
  * A time of day as the home writes it, 07:04 or 7:04 AM, in the time zone

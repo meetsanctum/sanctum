@@ -41,8 +41,8 @@ import { prepare } from "./sync.js";
 import type { View } from "./views.js";
 
 // The lights of a room, a floor, a zone or the whole home together: a
-// room's Lights tile, which also sets their brightness or colour together,
-// a floor's button and Lights' card, and the lights condition and step of
+// room's Lights tile and a room's or a floor's detail, which also set their
+// brightness or colour, Lights' card, and the lights condition and step of
 // workflows, so they work with no lighting app. Toggling turns them all
 // off while any is on, and on otherwise. A light that is offline is left
 // alone and does not count, and "all off" means none is on: a light that

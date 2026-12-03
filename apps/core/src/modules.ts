@@ -255,7 +255,7 @@ export async function createModules(
     languageOf,
     shownIn: (device, language, problem) =>
       devices.shownIn(device, language, problem),
-    isCard: (app, type) => apps.isWidget(app, type),
+    shownAs: (app, type) => apps.shownAs(app, type),
   });
   const places = createPlaces(db, {
     record: activity.for("places"),

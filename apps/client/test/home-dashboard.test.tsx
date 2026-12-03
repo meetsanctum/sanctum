@@ -359,6 +359,42 @@ describe("Home", () => {
     ).toEqual(["Attic", "Devices"]);
   });
 
+  it("shows a smart speaker with a button as one tile, its player's, here and in Edit Home", async () => {
+    devices.push({
+      ...device("speaker", "Office Speaker", "office", [
+        capability("button", "button", { actions: ["press"], holds: [] }, {}),
+        capability(
+          "media",
+          "player",
+          {
+            power: false,
+            playback: ["play", "pause", "stop"],
+            volume: "level",
+            mute: true,
+          },
+          { activity: "idle", volume: 40, muted: false },
+        ),
+      ]),
+      type: "smart-speaker",
+    });
+    onHome.push("speaker");
+    await show();
+
+    const office = container.querySelector(
+      'section[aria-labelledby="home-office"]',
+    )!;
+    const grid = office.querySelector("[role=group][aria-labelledby]")!;
+    const tiles = [...grid.children].map((each) => each.textContent);
+    expect(tiles.filter((each) => each?.includes("Office Speaker"))).toEqual([
+      expect.stringContaining("Not playing"),
+    ]);
+    expect(grid.textContent).not.toContain("Idle");
+
+    await show(true);
+    expect(container.textContent).toContain("Not playing");
+    expect(container.textContent).not.toContain("Idle");
+  });
+
   it("lays each room out in full first, then skips it while off screen", async () => {
     await show();
     const rooms = () => [

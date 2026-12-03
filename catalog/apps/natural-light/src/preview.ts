@@ -8,7 +8,7 @@ import {
   shifted,
   type CurveSettings,
 } from "./curve.js";
-import { naturalLightSettings } from "./settings.js";
+import { curveSchema } from "./settings.js";
 import type { HomeSun } from "./sun.js";
 
 // Today's curve as the app's page draws it: points every 15 minutes from an
@@ -21,7 +21,7 @@ export const preview = z.object({
   date: z.string(),
   timeZone: z.string(),
   // The curve alone, without whether natural light is on.
-  curve: naturalLightSettings.omit({ on: true }),
+  curve: curveSchema,
   /** What lights that follow it are set to now. */
   now: z.object({ at: instant, kelvin: z.number(), brightness: z.number() }),
   /** Sunrise and sunset with the curve's offsets. */

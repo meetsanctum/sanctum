@@ -626,10 +626,21 @@ export function createAppHost(options: {
         : null;
     },
 
-    /** Whether an installed app's entities of a type are one of its widgets' cards. */
-    isWidget(appId: string, typeId: string) {
-      const widgets = installed.get(appId)?.manifest.provides.widgets ?? [];
-      return widgets.some((widget) => widget.id === typeId);
+    /**
+     * What an installed app's entities of a type are shown as: one of its
+     * widgets' cards, its room section's tiles, or neither.
+     */
+    shownAs(appId: string, typeId: string): "card" | "tile" | null {
+      const provides = installed.get(appId)?.manifest.provides;
+      if (!provides) return null;
+      if (provides.widgets.some((widget) => widget.id === typeId)) {
+        return "card";
+      }
+      return provides.roomSections.some(
+        (section) => section.entityType === typeId,
+      )
+        ? "tile"
+        : null;
     },
 
     // What an installed app holds, which the workflows it keeps act with.

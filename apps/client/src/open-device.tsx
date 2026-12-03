@@ -10,8 +10,8 @@ import {
 import { DeviceDetail } from "./device-detail";
 import { useHomeDevices } from "./home-devices";
 import { tileKey } from "./device-tiles";
-import { roomOfLightsKey } from "./room-lights";
-import { RoomLightsDetail } from "./room-lights-detail";
+import { PlaceLightsDetail } from "./place-lights-detail";
+import { placeOfLightsKey } from "./room-lights";
 
 type Opened = {
   /** The tile whose detail is open, kept while it closes. */
@@ -21,8 +21,15 @@ type Opened = {
   openFirstPage: boolean;
 };
 
-// Which device's detail is open, or which room's Lights tile's
-// (room-lights-detail.tsx), kept apart from Home's own state: opening or
+// Grouped tiles keep their key even when they show a different capability.
+// A room's or a floor's Lights stand for no device and open by their own key.
+const detailKey = (tile: Tile) =>
+  placeOfLightsKey(tile.key)
+    ? tile.key
+    : tileKey(tile.deviceId, tile.capabilityId);
+
+// Which device's detail is open, or which room's or floor's lights'
+// (place-lights-detail.tsx), kept apart from Home's own state: opening or
 // closing a detail then draws only the detail, not the whole shell under it.
 function createOpenDevice() {
   let opened: Opened = { key: null, open: false, openFirstPage: false };
@@ -32,17 +39,10 @@ function createOpenDevice() {
     for (const listener of listeners) listener();
   };
   const openFromRoom = (tile: Tile) =>
-    set({
-      // A room's Lights tile stands for no device.
-      key: roomOfLightsKey(tile.key)
-        ? tile.key
-        : tileKey(tile.deviceId, tile.capabilityId),
-      open: true,
-      openFirstPage: true,
-    });
+    set({ key: detailKey(tile), open: true, openFirstPage: true });
   return {
     open: (tile: Tile) =>
-      set({ key: tile.key, open: true, openFirstPage: false }),
+      set({ key: detailKey(tile), open: true, openFirstPage: false }),
     openFromRoom,
     openFromApp(tile: Tile) {
       if (!opened.open) openFromRoom(tile);
@@ -105,11 +105,11 @@ function ShownDetail(
   props: Omit<ComponentProps<typeof DeviceDetail>, "devices">,
 ) {
   const devices = useHomeDevices();
-  const roomId = roomOfLightsKey(props.tileKey);
-  return roomId ? (
-    <RoomLightsDetail
+  const place = placeOfLightsKey(props.tileKey);
+  return place ? (
+    <PlaceLightsDetail
       container={props.container}
-      roomId={roomId}
+      place={place}
       open={props.open}
       onClose={props.onClose}
       onCovering={props.onCovering}

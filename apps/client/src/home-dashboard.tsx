@@ -13,6 +13,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -21,13 +22,16 @@ import type { Language } from "@meetsanctum/app-sdk";
 import { compare } from "@meetsanctum/app-sdk/words";
 
 import { placeContacts } from "./contact";
-import { byFloor, FloorSection, roomsOn } from "./floor-groups";
+import { oneTilePerDevice } from "./device-tiles";
+import { byFloor, FloorSection } from "./floor-groups";
 import { homeWords } from "./home-words";
-import { floorLightsButton } from "./lights-button";
 import { placeMotionText } from "./motion";
 import { PlaceReadings } from "./place-pages";
 import { readingsOf, sensorReadings, unitOf } from "./readings";
 import {
+  floorLightsKey,
+  floorLightsTile,
+  lightsOf,
   roomLightsKey,
   roomLightsTile,
   RoomLightsTile,
@@ -55,10 +59,9 @@ import { useTileHandlers, type Devices } from "./use-devices";
 // does. A room's page stays complete and fixed; Home shows only what was put
 // on it, so a sensor needs no tile here for its readings. A room with
 // nothing to show is in the sidebar only. Once the home has floors, its
-// rooms are under them (floor-groups.tsx), a floor with lights with its
-// button that turns them off. Space groups them: a
-// room's parts sit 12 px apart, rooms 32 px and floors 56 px, so each is
-// closer to its own than to the next.
+// rooms are under them (floor-groups.tsx), and a floor's name opens the
+// detail of all its lights. A room's parts sit 12 px apart, rooms 32 px and
+// floors 56 px, so each is closer to its own than to the next.
 
 /** The rooms on Home, and while nothing is on it, how to put something there. */
 export function HomeRooms(props: {
@@ -80,7 +83,8 @@ export function HomeRooms(props: {
   const { onToggle, onDim } = useTileHandlers(devices);
   const roomLights = useRoomLights(devices);
   const clock = useHomeClock();
-  const places = homePlaces(language, devices, props.onHome);
+  const homeTiles = useHomeTiles(language, devices, props.onHome);
+  const places = homePlaces(language, devices, homeTiles);
   const unit = unitOf(devices);
   const now = Date.now();
   // Devices with no room have no line of their own and no sections.
@@ -127,12 +131,15 @@ export function HomeRooms(props: {
     shown,
     (place) => place.room?.id ?? null,
   );
-  const homeLights = devices.tiles.filter((tile) => tile.kind === "light");
+  // A floor's lights as one, which its heading opens.
   const floorLights = (floor: Floor) => {
-    const rooms = roomsOn(devices.places, floor);
-    return homeLights.filter(
-      (tile) => tile.roomId !== null && rooms.has(tile.roomId),
+    const tile = floorLightsTile(
+      language,
+      lightsOf(devices, { kind: "floor", id: floor.id }),
+      floor.id,
+      devices.failures.get(floorLightsKey(floor.id)),
     );
+    return tile ? { tile, onOpen: props.openDevice } : undefined;
   };
 
   // The same functions each time, calling the latest the page gave, so a
@@ -175,11 +182,7 @@ export function HomeRooms(props: {
                 key={floor?.id ?? "other-rooms"}
                 floor={floor}
                 id={`home-floor-${floor?.id ?? "other-rooms"}`}
-                lights={
-                  floor
-                    ? floorLightsButton(floorLights(floor), floor, devices)
-                    : undefined
-                }
+                lights={floor ? floorLights(floor) : undefined}
               >
                 {items.map((place) => roomSection(place, 3))}
               </FloorSection>
@@ -328,30 +331,48 @@ function DevicesHeading(props: { id: string; level: 2 | 3; children: string }) {
   );
 }
 
-/**
- * The home's rooms by name, then devices with no room, each with its tiles
- * and those of its devices on Home, in the household's order: a device's
- * own tiles keep theirs.
- */
-export function homePlaces(
+// Keep the previously displayed tile when grouping yields the same data.
+// Its source tile may have a different name or represent a different part.
+function useHomeTiles(
   language: Language,
-  devices: Devices,
+  { tiles, devices }: Devices,
   onHome: readonly string[] | undefined,
 ) {
-  const compareNames = compare(language);
-  const position = new Map((onHome ?? []).map((id, at) => [id, at]));
-  const homeTiles = devices.tiles
-    .filter((tile) => position.has(tile.deviceId))
-    .sort(
-      (a, b) =>
-        position.get(a.deviceId)! - position.get(b.deviceId)! ||
-        compareNames(a.name, b.name),
-    );
-  const rooms = devices.places?.rooms ?? [];
+  const kept = useRef(new Map<string, Tile>());
+  const homeTiles = useMemo(() => {
+    const position = new Map((onHome ?? []).map((id, at) => [id, at]));
+    const compareNames = compare(language);
+    return oneTilePerDevice(
+      tiles.filter((tile) => position.has(tile.deviceId)),
+      devices,
+    )
+      .map(({ tile }) => {
+        const before = kept.current.get(tile.key);
+        return before && sameData(before, tile) ? before : tile;
+      })
+      .sort(
+        (a, b) =>
+          position.get(a.deviceId)! - position.get(b.deviceId)! ||
+          compareNames(a.name, b.name),
+      );
+  }, [language, tiles, devices, onHome]);
+  useLayoutEffect(() => {
+    kept.current = new Map(homeTiles.map((tile) => [tile.key, tile]));
+  }, [homeTiles]);
+  return homeTiles;
+}
+
+/** The home's rooms, followed by a place for devices without a room. */
+export function homeRoomList(language: Language, rooms: readonly Room[] = []) {
   return [
     ...rooms.map((room) => ({ id: room.id, name: room.name, room })),
     { id: "no-room", name: tileWords[language].noRoom, room: null },
-  ].map((place) => {
+  ];
+}
+
+/** Each place's own tiles and its devices on Home in the household's order. */
+function homePlaces(language: Language, devices: Devices, homeTiles: Tile[]) {
+  return homeRoomList(language, devices.places?.rooms).map((place) => {
     const roomId = place.room?.id ?? null;
     return {
       ...place,

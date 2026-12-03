@@ -2,6 +2,7 @@ import {
   ActionError,
   defineEntityType,
   isActionError,
+  localizedSchema,
   turnOnType,
   type AppContext,
   type CapabilityInfo,
@@ -27,6 +28,7 @@ import {
 } from "./lights.js";
 import { followedLights, roomButtons } from "./schema.js";
 import { targetKey } from "./target.js";
+import { inEachLanguage } from "./words.js";
 
 // Natural Light's button is the first tile of the room's row, before its
 // moods, on its page and on Home. The shell draws its sun icon and name from a
@@ -52,7 +54,8 @@ import { targetKey } from "./target.js";
 export const roomState = z.object({
   placeId: z.string(),
   icon: z.enum(["sun"]),
-  name: z.string(),
+  // In each language: the core gives each screen its own.
+  name: localizedSchema(z.string()),
   order: z.number().int().min(0),
   active: z.boolean(),
   input: z.object({ placeId: z.string() }),
@@ -61,7 +64,7 @@ export type RoomState = z.infer<typeof roomState>;
 
 export const roomType = defineEntityType({
   id: "naturalLight.room",
-  title: "Natural Light in a room",
+  title: inEachLanguage((words) => words.roomType),
   state: roomState,
 });
 
@@ -121,7 +124,7 @@ export function roomStateOf(
   return {
     placeId,
     icon: "sun",
-    name: "Natural Light",
+    name: inEachLanguage((words) => words.name),
     order: 0,
     active,
     input: { placeId },
@@ -264,7 +267,7 @@ async function publishNow(
       await ctx.entities.publish({
         type: turnOnType.id,
         key: turnOnKey(placeId),
-        name: "Natural Light",
+        name: inEachLanguage((words) => words.name),
         state: turnOn,
       });
       await db
@@ -280,7 +283,7 @@ async function publishButton(ctx: AppContext, state: RoomState) {
   await ctx.entities.publish({
     type: roomType.id,
     key: roomKey(state.placeId),
-    name: "Natural Light",
+    name: inEachLanguage((words) => words.name),
     state,
   });
   await ctx.storage.db

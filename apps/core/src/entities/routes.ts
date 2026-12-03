@@ -6,7 +6,7 @@ import type { Gate } from "../app-host/gate.js";
 import { entitiesForPage } from "../app-host/page-requests.js";
 import { parseRequest } from "../auth/callers.js";
 import type { Principal } from "../auth/clients.js";
-import { entityIn, type IsCard } from "./cards.js";
+import { entityIn, type ShownAs } from "./cards.js";
 import type { Entities } from "./entities.js";
 
 // Entities' client route: what the installed apps bring to the home, for
@@ -29,7 +29,7 @@ export function registerEntityRoutes(
     gate: Gate;
     // The language a client reads apps' words in.
     language: (principal: Principal) => Language;
-    isCard: IsCard;
+    shownAs: ShownAs;
   },
 ) {
   const { entities, gate } = options;
@@ -40,6 +40,8 @@ export function registerEntityRoutes(
     return entitiesForPage(
       request,
       entities.list(parseRequest(query, request.query)),
-    ).map((entity) => entityIn(entity, language, options.isCard));
+    ).map((entity) =>
+      entityIn(entity, language, options.shownAs(entity.app, entity.type)),
+    );
   });
 }
