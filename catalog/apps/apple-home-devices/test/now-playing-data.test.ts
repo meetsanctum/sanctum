@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { nowPlayingDataOf } from "../src/now-playing-data.js";
-import { episodeTitle, numbersInAList, tvAppEpisode } from "./packed-info.js";
+import {
+  episodeTitle,
+  numbersInAList,
+  repeatedEpisodeDetails,
+  tvAppEpisode,
+} from "./packed-info.js";
 
 // A keyed archive whose dictionary holds itself under the season's key.
 const archiveHoldingItself = Buffer.from(
@@ -65,6 +70,28 @@ describe("an item's packed now-playing info", () => {
       season: 1,
       episode: 1,
       episodeTitle,
+    });
+  });
+
+  it.each([
+    ["eight-byte", Buffer.from("130020000000000001", "hex")],
+    ["sixteen-byte", Buffer.from("1400000000000000008000000000000000", "hex")],
+  ])(
+    "reads episode details beside an unrepresentable %s integer",
+    (_, value) => {
+      expect(nowPlayingDataOf(withMainContentStartTime(value))).toEqual({
+        season: 1,
+        episode: 1,
+        episodeTitle,
+      });
+    },
+  );
+
+  it("takes the first usable value for each episode detail", () => {
+    expect(nowPlayingDataOf(repeatedEpisodeDetails)).toEqual({
+      season: 0,
+      episode: 12,
+      episodeTitle: "Episode title",
     });
   });
 

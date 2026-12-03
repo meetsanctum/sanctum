@@ -8,6 +8,8 @@
 // archive uses. Anything else makes the whole of it unreadable, which says
 // nothing.
 
+import { episodeOf, seasonOf } from "./playing.js";
+
 /** What the item's packed info adds, where it says. */
 export type NowPlayingData = {
   season?: number;
@@ -123,12 +125,15 @@ function readPlist(bytes: Uint8Array, charge: Charge): Value {
       case 0x1: {
         const size = 1 << info;
         within(at + 1, size);
-        // Eight bytes are signed; nothing here needs more than a safe integer.
-        value =
-          size === 8
-            ? Number(view.getBigInt64(at + 1))
-            : unsigned(bytes, at + 1, size);
-        check(Number.isSafeInteger(value));
+        // Integers beyond JavaScript's safe range add no episode details.
+        if (size === 16) {
+          value = null;
+        } else if (size === 8) {
+          const signed = Number(view.getBigInt64(at + 1));
+          value = Number.isSafeInteger(signed) ? signed : null;
+        } else {
+          value = unsigned(bytes, at + 1, size);
+        }
         break;
       }
       case 0x2:
@@ -270,17 +275,28 @@ function unarchive(plist: Value, charge: Charge): Value {
   return resolve(root);
 }
 
-/** The first value under each wanted key, in any dictionary within. */
-function findAll(root: Value, wanted: string[]) {
-  const found = new Map<string, Value>();
+/** The first usable value for each episode detail, in any dictionary within. */
+function findEpisodeData(root: Value): NowPlayingData {
+  let season: number | undefined;
+  let episode: number | undefined;
+  let episodeTitle: string | undefined;
   const seen = new Set<object>();
   const visit = (value: Value) => {
-    if (found.size === wanted.length) return;
+    if (
+      season !== undefined &&
+      episode !== undefined &&
+      episodeTitle !== undefined
+    ) {
+      return;
+    }
     if (value instanceof Map) {
       if (seen.has(value)) return;
       seen.add(value);
-      for (const key of wanted) {
-        if (!found.has(key) && value.has(key)) found.set(key, value.get(key)!);
+      season ??= seasonOf(numberOf(value.get(seasonId)));
+      episode ??= episodeOf(numberOf(value.get(episodeId)));
+      if (episodeTitle === undefined) {
+        const title = value.get(episodeTitleId);
+        if (typeof title === "string") episodeTitle = title.trim() || undefined;
       }
       for (const each of value.values()) visit(each);
     } else if (Array.isArray(value)) {
@@ -290,7 +306,11 @@ function findAll(root: Value, wanted: string[]) {
     }
   };
   visit(root);
-  return found;
+  return {
+    ...(season !== undefined && { season }),
+    ...(episode !== undefined && { episode }),
+    ...(episodeTitle !== undefined && { episodeTitle }),
+  };
 }
 
 /** A season or episode number, which AVKit sends as text. */
@@ -311,23 +331,12 @@ export function nowPlayingDataOf(bytes: Uint8Array): NowPlayingData {
     remaining -= work;
     check(remaining >= 0);
   };
-  let found: Map<string, Value>;
   try {
     const root = unarchive(readPlist(bytes, charge), charge);
-    found = findAll(root, [seasonId, episodeId, episodeTitleId]);
+    return findEpisodeData(root);
   } catch (error) {
     // A RangeError is a nesting too deep for the stack.
     if (error instanceof Malformed || error instanceof RangeError) return {};
     throw error;
   }
-  const title = found.get(episodeTitleId);
-  const data: NowPlayingData = {
-    season: numberOf(found.get(seasonId)),
-    episode: numberOf(found.get(episodeId)),
-    episodeTitle:
-      typeof title === "string" && title.trim() ? title.trim() : undefined,
-  };
-  return Object.fromEntries(
-    Object.entries(data).filter(([, value]) => value !== undefined),
-  ) as NowPlayingData;
 }
