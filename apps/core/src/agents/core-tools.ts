@@ -5,6 +5,7 @@ import {
   capabilityOf,
   controlPermission,
   historyReadPermission,
+  mediaCommand,
   peopleReadPermission,
   standardEntityTypes,
   type ActivityInfo,
@@ -113,6 +114,20 @@ const controlKinds = (canUse: AiCanUse) =>
 
 // How far back history reaches for AI agents: as long as each change is kept.
 const historyDays = historyTimes.statesKeptMs / (24 * historyTimes.hourMs);
+
+// What AI agents may tell a media player: play or pause, its volume and
+// mute. Turning it on or off, stopping, skipping and seeking stay with
+// people.
+const agentMediaKeys = new Set(["activity", "volume", "volumeStep", "muted"]);
+const agentMediaCommand = z.union(
+  mediaCommand.options.filter((option) =>
+    Object.keys(option.shape).every((key) => agentMediaKeys.has(key)),
+  ) as unknown as [z.ZodType, z.ZodType, ...z.ZodType[]],
+);
+
+/** The commands AI agents may send a capability of a kind. */
+const agentCommand = (kind: CapabilityKind): z.ZodType =>
+  kind === "media" ? agentMediaCommand : capabilityOf(kind).command;
 
 const deviceCommandAreas = capabilityKinds
   .map(controlPermission)
@@ -223,9 +238,7 @@ export function createCoreTools(options: CoreToolsOptions) {
   const deviceCommand: CoreTool = {
     tool(canUse) {
       const kinds = controlKinds(canUse);
-      const commands = kinds.map(
-        (kind) => capabilityOf(kind).command as z.ZodType,
-      );
+      const commands = kinds.map(agentCommand);
       const schema = commandInput.extend({
         command:
           commands.length > 1
@@ -273,6 +286,9 @@ export function createCoreTools(options: CoreToolsOptions) {
         );
       }
       if (!isOn(canUse, area)) throw areasOff([area]);
+      if (!agentCommand(capability.kind).safeParse(command).success) {
+        return invalidInput();
+      }
       const address = { device: device.id, capability: capability.id };
       let accepted: CommandChange | undefined;
       const after = await options.devices.commandFor(

@@ -146,8 +146,11 @@ export function assistantOfferOf(raw: unknown): AssistantOffer | null {
     : null;
 }
 
-/** The kinds of device AI agents may control: never a sensor's own settings. */
-const aiControlKinds: readonly CapabilityKind[] = ["light", "switch"];
+/**
+ * The kinds of device AI agents may control: never a sensor's own settings.
+ * Of a media player, only what the core's device_command tool allows.
+ */
+const aiControlKinds: readonly CapabilityKind[] = ["light", "switch", "media"];
 
 /**
  * The core's areas AI agents can use, by the permission each is. Control
@@ -159,6 +162,7 @@ export const aiAreas: readonly string[] = [
   controlPermission("light"),
   readPermission("switch"),
   controlPermission("switch"),
+  controlPermission("media"),
   ...capabilityKinds
     .filter((kind) => !aiControlKinds.includes(kind))
     .map(readPermission),
@@ -174,6 +178,7 @@ export const aiAlwaysOn: readonly string[] = [placesReadPermission];
 /** The areas on before the household says otherwise. */
 export const aiAreasOnAtFirst: readonly string[] = [
   controlPermission("light"),
+  controlPermission("media"),
   readPermission("switch"),
   announcePermission,
 ];

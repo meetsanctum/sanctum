@@ -12,7 +12,7 @@ import { createLimitedLog } from "../src/agents/limits.js";
 import { connect, names } from "./agents-support.js";
 import { command, lampsCore, radio, settled } from "./devices-support.js";
 import type { AppPackage } from "./runner-apps.js";
-import { post, type TestCore } from "./support.js";
+import { get, post, type TestCore } from "./support.js";
 
 // The core's own tools for AI agents: lights, device commands, what apps
 // bring, activity and history. Each is listed while its area is on, answers
@@ -154,7 +154,8 @@ describe("the core's tools for AI agents", () => {
   it("lists each while its area is on", async () => {
     const { client, area } = await household();
 
-    // Lights start on, and with them device commands; the rest start off.
+    // Lights and media players start on, and with them device commands;
+    // the rest start off.
     expect(await names(client)).toEqual([
       "home_overview",
       "lights",
@@ -165,6 +166,7 @@ describe("the core's tools for AI agents", () => {
     ]);
 
     await area(controlPermission("light"), false);
+    await area(controlPermission("media"), false);
     await area("activity.read", true);
     await area("history.read", true);
     expect(await names(client)).toEqual([
@@ -309,6 +311,7 @@ describe("the core's tools for AI agents", () => {
         (tool) => tool.name === "device_command",
       )!.inputSchema;
 
+    await area(controlPermission("media"), false);
     expect(await schemaOf()).toMatchObject({
       type: "object",
       required: ["device", "capability", "command"],
@@ -320,6 +323,53 @@ describe("the core's tools for AI agents", () => {
     expect(
       (await schemaOf()).properties!.command as { anyOf: unknown[] },
     ).toMatchObject({ anyOf: [{}, {}] });
+  });
+
+  it("plays, pauses and sets a media player's volume, and leaves the rest to people", async () => {
+    const { core, client, token } = await household();
+    await radio.add("box-1", "media", "Living room box");
+    await settled();
+    const player = (await get(core, "/api/devices", { token }))
+      .json()
+      .find(
+        (device: { driverName: string }) =>
+          device.driverName === "Living room box",
+      ).id as string;
+    const send = (command: Record<string, unknown>) =>
+      call(client, "device_command", {
+        device: player,
+        capability: "media",
+        command,
+      });
+
+    for (const command of [
+      { volume: 30 },
+      { volumeStep: "down" },
+      { muted: true },
+      { activity: "paused" },
+    ]) {
+      expect(await send(command), JSON.stringify(command)).toMatchObject({
+        isError: false,
+        content: { device: player, kind: "media", change: null },
+      });
+      await settled();
+    }
+    for (const command of [
+      { on: false },
+      { playback: "next" },
+      { position: 60 },
+    ]) {
+      expect(await send(command), JSON.stringify(command)).toMatchObject({
+        isError: true,
+        content: { error: "invalid_input" },
+      });
+    }
+    // 30, then a step down.
+    expect(radio.gadgets.get("box-1")?.state).toMatchObject({
+      volume: 25,
+      muted: true,
+      activity: "paused",
+    });
   });
 
   it("holds an agent's device commands to a limit, those an app sends for it too", async () => {

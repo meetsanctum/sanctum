@@ -124,7 +124,19 @@ describe("the core's areas", () => {
     expect(aiAreas).not.toContain("devices.read:light");
     expect(
       aiAreas.filter((area) => area.startsWith("devices.control:")),
-    ).toEqual(["devices.control:light", "devices.control:switch"]);
+    ).toEqual([
+      "devices.control:light",
+      "devices.control:switch",
+      "devices.control:media",
+    ]);
+  });
+
+  it("let AI agents control media players from the start, with no area to see them by", () => {
+    expect(aiAreasOnAtFirst).toContain("devices.control:media");
+    expect(aiAreas).not.toContain("devices.read:media");
+    expect(permissionWords("en", "devices.control:media").title).toBe(
+      "Control your media players",
+    );
   });
 
   it("let AI agents speak on smart speakers from the start, never mute them", () => {

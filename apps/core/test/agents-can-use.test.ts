@@ -136,7 +136,29 @@ function run(core: TestCore, principal: Principal, actionId: string) {
 }
 
 describe("what AI agents can use", () => {
-  it("starts with the lights, switches to see and speaking on smart speakers, and each app's defaults", async () => {
+  it("turns media players on in a home that answered before they had an area", async () => {
+    const { core, maya } = await household();
+    await post(
+      core,
+      "/api/agents/can-use/area",
+      { id: "devices.control:light", on: false },
+      maya,
+    );
+    // The home from before: its answers, and no row for media players.
+    core.db.$client
+      .prepare("delete from agent_areas where area = ?")
+      .run("devices.control:media");
+
+    const store = createAgentsCanUse(core.db, {
+      record: core.activity.for("agents"),
+      apps: () => [],
+    });
+
+    expect(store.areaOn("devices.control:media")).toBe(true);
+    expect(store.areaOn("devices.control:light")).toBe(false);
+  });
+
+  it("starts with the lights, switches to see, media players and speaking on smart speakers, and each app's defaults", async () => {
     const { core, maya } = await household();
 
     const list = await canUse(core, maya.token);
@@ -145,6 +167,7 @@ describe("what AI agents can use", () => {
       { id: "places.read", on: true, always: true },
       { id: "devices.control:light", on: true, always: false },
       { id: "devices.read:switch", on: true, always: false },
+      { id: "devices.control:media", on: true, always: false },
       { id: "devices.announce", on: true, always: false },
     ]);
     expect(list.areas.map((area) => area.id)).toEqual(
