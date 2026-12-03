@@ -2,9 +2,16 @@ import type {
   DeviceInfo,
   DeviceType,
   JoinedDevice,
+  Language,
   Room,
 } from "@meetsanctum/app-sdk";
-import { Button, Input, Problem, SegmentedControl } from "@meetsanctum/ui-sdk";
+import {
+  Button,
+  Input,
+  Problem,
+  SegmentedControl,
+  useWords,
+} from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import { Check, CircleAlert } from "lucide-react";
 import {
@@ -19,7 +26,7 @@ import {
   type Ref,
 } from "react";
 
-import { productName } from "./brand";
+import { addDevicesWords } from "./add-devices-words";
 import { coreJson } from "./core-fetch";
 import {
   DeviceIcon,
@@ -28,6 +35,7 @@ import {
   showAsOf,
 } from "./device-parts";
 import { KnotLoader } from "./knot-loader";
+import { shellWords } from "./shell-words";
 
 // The cards of Add devices, one for each device found, joining or added:
 // what it is, and once it is ready its name, what it is shown as and its
@@ -65,21 +73,26 @@ export type CardWork = {
  * has nothing Sanctum can use says so: it is the household's to name and
  * place all the same.
  */
-export function stageText(joined: JoinedDevice, device?: DeviceInfo) {
+export function stageText(
+  language: Language,
+  joined: JoinedDevice,
+  device?: DeviceInfo,
+) {
+  const { stage } = addDevicesWords[language];
   switch (joined.stage) {
     case "joined":
-      return "Joining…";
+      return stage.joining;
     case "interviewing":
-      return "Setting up…";
+      return stage.settingUp;
     case "ready":
       if (device && device.capabilities.length === 0) {
-        return `${productName} can't use this device`;
+        return stage.cantUse;
       }
-      return joined.known ? "Joined again" : "Ready";
+      return joined.known ? stage.joinedAgain : stage.ready;
     case "unsupported":
-      return `${productName} can't use this device`;
+      return stage.cantUse;
     case "failed":
-      return "Device failed to join";
+      return stage.failed;
   }
 }
 
@@ -251,6 +264,7 @@ export function ReadyCardContent(props: {
 // which one it is. It says so while the device blinks, and under it why
 // where it couldn't, with Blink as the way to try again.
 export function BlinkButton(props: { device: DeviceInfo }) {
+  const { language, words } = useWords(addDevicesWords);
   const [blinking, setBlinking] = useState(false);
   const [problem, setProblem] = useState<string>();
   const timer = useRef<number>(undefined);
@@ -267,7 +281,7 @@ export function BlinkButton(props: { device: DeviceInfo }) {
       timer.current = window.setTimeout(() => setBlinking(false), 2_500);
     } catch (error) {
       setBlinking(false);
-      setProblem(problemReason("en", error));
+      setProblem(problemReason(language, error));
     }
   };
   return (
@@ -277,14 +291,14 @@ export function BlinkButton(props: { device: DeviceInfo }) {
         variant="outline"
         size="sm"
         disabled={blinking}
-        aria-label={`Blink ${props.device.name}`}
+        aria-label={words.blinkNamed(props.device.name)}
         onClick={() => void blink()}
       >
-        {blinking ? "Blinking…" : "Blink"}
+        {blinking ? words.blinking : words.blink}
       </Button>
       {problem && (
         <Problem
-          title={`${props.device.name} didn't blink`}
+          title={words.didntBlink(props.device.name)}
           className="mt-1 basis-full"
         >
           {problem}
@@ -297,6 +311,7 @@ export function BlinkButton(props: { device: DeviceInfo }) {
 // A device Sanctum can't use: named and placed all the same, or removed.
 function UnusableCardContent(props: { device: DeviceInfo; work: CardWork }) {
   const { device, work } = props;
+  const { words } = useWords(addDevicesWords);
   return (
     <>
       <CardRound>
@@ -306,9 +321,7 @@ function UnusableCardContent(props: { device: DeviceInfo; work: CardWork }) {
         device={device}
         onSave={(name) => void work.onSave(device, { name })}
       />
-      <CardLine className="mt-2">
-        {`${productName} can't use this device. Keep it in a room, or remove it.`}
-      </CardLine>
+      <CardLine className="mt-2">{words.cantUseKeep}</CardLine>
       <CardFoot className="flex-col flex-nowrap items-stretch gap-2">
         <ShowAsChoice device={device} work={work} />
         <RoomChoice
@@ -318,10 +331,10 @@ function UnusableCardContent(props: { device: DeviceInfo; work: CardWork }) {
             <Button
               variant="outline"
               size="sm"
-              aria-label={`Remove ${device.name}`}
+              aria-label={words.removeNamed(device.name)}
               onClick={() => work.onRemove(device)}
             >
-              Remove
+              {words.remove}
             </Button>
           }
         />
@@ -333,14 +346,17 @@ function UnusableCardContent(props: { device: DeviceInfo; work: CardWork }) {
 // What a device is shown as, where its type may be shown as another: the
 // choices side by side under their label, the one in effect chosen.
 function ShowAsChoice(props: { device: DeviceInfo; work: CardWork }) {
-  const showAs = showAsOf("en", props.device);
+  const { language, words } = useWords(addDevicesWords);
+  const showAs = showAsOf(language, props.device);
   if (!showAs) return null;
   return (
     <div className="flex flex-col gap-1 text-start">
-      <span className="text-xs font-medium text-(--silver)">Show as</span>
+      <span className="text-xs font-medium text-(--silver)">
+        {words.showAs}
+      </span>
       <SegmentedControl
         fill
-        label={`${props.device.name}: show as`}
+        label={words.showAsOf(props.device.name)}
         options={showAs.options.map((option) => ({
           value: option.id,
           label: option.title,
@@ -367,6 +383,8 @@ function RoomChoice(props: {
   beside?: ReactNode;
 }) {
   const { device, work } = props;
+  const { language, words } = useWords(addDevicesWords);
+  const shell = useWords(shellWords).words;
   const id = useId();
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
@@ -417,7 +435,7 @@ function RoomChoice(props: {
       if (moved) leave();
     } catch (error) {
       if (mine === attempt.current)
-        setProblem({ room: wanted, reason: problemReason("en", error) });
+        setProblem({ room: wanted, reason: problemReason(language, error) });
     } finally {
       if (mine === attempt.current) setWorking(false);
     }
@@ -437,7 +455,7 @@ function RoomChoice(props: {
         className="flex flex-col gap-1 text-start"
       >
         <label htmlFor={id} className="text-xs font-medium text-(--silver)">
-          New room
+          {words.newRoom}
         </label>
         <Input
           id={id}
@@ -449,7 +467,7 @@ function RoomChoice(props: {
         />
         <div className="mt-1 flex flex-wrap justify-end gap-1.5">
           <Button type="button" variant="ghost" size="sm" onClick={leave}>
-            Cancel
+            {shell.cancel}
           </Button>
           <Button
             type="submit"
@@ -457,11 +475,11 @@ function RoomChoice(props: {
             size="sm"
             disabled={working || !name.trim()}
           >
-            {working ? "Adding…" : "Add room"}
+            {working ? words.adding : words.addRoom}
           </Button>
         </div>
         {problem && (
-          <Problem title={`Couldn't add ${problem.room}`} className="mt-1">
+          <Problem title={words.couldntAdd(problem.room)} className="mt-1">
             {problem.reason}
           </Problem>
         )}
@@ -493,9 +511,10 @@ export function JoinedCard(props: {
   waitMs?: number;
 }) {
   const { joined, device, index, waitMs } = props;
+  const { language, words } = useWords(addDevicesWords);
   const isReady = joined.stage === "ready" && device !== undefined;
   const isUsable = isReady && device.capabilities.length > 0;
-  const words = stageText(joined, device);
+  const stage = stageText(language, joined, device);
   const hasFailed = joined.stage === "failed";
   const isWorking =
     joined.stage === "joined" || joined.stage === "interviewing";
@@ -509,8 +528,8 @@ export function JoinedCard(props: {
       {isUsable ? (
         <ReadyCardContent
           device={device}
-          line={joined.known ? "Joined again" : joined.description}
-          done={words}
+          line={joined.known ? words.stage.joinedAgain : joined.description}
+          done={stage}
           isNew={!joined.known}
           work={props.work}
         />
@@ -521,8 +540,8 @@ export function JoinedCard(props: {
           <CardRound tone="error">
             <CircleAlert />
           </CardRound>
-          <span className="mt-3.5 text-[15.5px] font-semibold">{words}</span>
-          <CardLine>Reset it, then start again.</CardLine>
+          <span className="mt-3.5 text-[15.5px] font-semibold">{stage}</span>
+          <CardLine>{words.resetAndStartAgain}</CardLine>
         </>
       ) : (
         <>
@@ -535,9 +554,9 @@ export function JoinedCard(props: {
           </CardRound>
           {/* A device the home has goes by its name while it joins again. */}
           <span className="mt-3.5 text-[15.5px] font-semibold">
-            {device?.name ?? joined.description ?? "New device"}
+            {device?.name ?? joined.description ?? words.newDevice}
           </span>
-          <CardLine>{isWorking ? words : `${words}.`}</CardLine>
+          <CardLine>{isWorking ? stage : `${stage}.`}</CardLine>
         </>
       )}
     </DeviceCard>
@@ -552,6 +571,7 @@ function NameField(props: {
   onSave: (name: string | null) => void;
 }) {
   const { device } = props;
+  const { words } = useWords(addDevicesWords);
   const [draft, setDraft] = useState(device.name);
   const [typing, setTyping] = useState(false);
   useEffect(() => {
@@ -560,7 +580,7 @@ function NameField(props: {
 
   return (
     <Input
-      aria-label={`Name for ${device.driverName}`}
+      aria-label={words.nameFor(device.driverName)}
       value={draft}
       maxLength={120}
       onFocus={() => setTyping(true)}

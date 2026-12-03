@@ -9,7 +9,7 @@ import {
   Button,
   PageBar,
   Problem,
-  useLanguage,
+  useWords,
   type LiveFeed,
 } from "@meetsanctum/ui-sdk";
 import { useEffect, useRef, useState } from "react";
@@ -18,6 +18,7 @@ import { AppCanUseSection } from "./agents/app-section";
 import { AppAdds } from "./app-adds";
 import { GoBack, useGoBackTo } from "./app-go-back";
 import { AppIcon, plainIcon } from "./app-icon";
+import { appsWords } from "./apps-words";
 import { useAppManifest } from "./app-manifest";
 import { RemoveApp } from "./app-remove";
 import { PermissionsSection } from "./app-permissions";
@@ -33,10 +34,11 @@ import {
   DialogTitle,
 } from "./components/ui/dialog";
 import { coreJson } from "./core-fetch";
-import { AppStatusMark } from "./app-status";
-import { appStatus } from "./app-status-words";
+import { appStateWords } from "./app-state-words";
+import { AppStatusMark, appStatus } from "./app-status";
 import { problemReason } from "./device-parts";
 import { PreferencesSection } from "./settings-preferences";
+import { shellWords } from "./shell-words";
 import { appSettingsTitle } from "./system-apps";
 
 // Settings → Apps → the app: the same page for every app, drawn by the shell
@@ -53,6 +55,8 @@ import { appSettingsTitle } from "./system-apps";
 // focused. Turning it back on asks nothing, since that only brings things back.
 function TurnOff(props: { app: AppInfo; deviceCount: number }) {
   const { app } = props;
+  const { language, words } = useWords(appsWords);
+  const shell = useWords(shellWords).words;
   const [isAsking, setIsAsking] = useState(false);
   const [problem, setProblem] = useState<string>();
   const turnOff = () => {
@@ -61,22 +65,22 @@ function TurnOff(props: { app: AppInfo; deviceCount: number }) {
     coreJson<AppInfo>(`/api/apps/${encodeURIComponent(app.id)}/off`, {
       method: "POST",
       json: { off: true },
-    }).catch((error: unknown) => setProblem(problemReason("en", error)));
+    }).catch((error: unknown) => setProblem(problemReason(language, error)));
   };
   return (
-    <div className="flex shrink-0 flex-col items-start gap-2">
+    <div lang={language} className="flex shrink-0 flex-col items-start gap-2">
       <Button variant="outline" onClick={() => setIsAsking(true)}>
-        Turn off {app.name}
+        {words.turnOffApp(app.name)}
       </Button>
       {problem && (
-        <Problem title={`${app.name} wasn't turned off`}>{problem}</Problem>
+        <Problem title={words.notTurnedOff(app.name)}>{problem}</Problem>
       )}
       <Dialog open={isAsking} onOpenChange={setIsAsking}>
-        <DialogContent showCloseButton={false}>
+        <DialogContent lang={language} showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle>Turn off {app.name}?</DialogTitle>
+            <DialogTitle>{words.turnOffQuestion(app.name)}</DialogTitle>
             <DialogDescription>
-              {turningOffWords(app, props.deviceCount)}
+              {turningOffWords(language, app, props.deviceCount)}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -85,9 +89,9 @@ function TurnOff(props: { app: AppInfo; deviceCount: number }) {
               autoFocus
               onClick={() => setIsAsking(false)}
             >
-              Cancel
+              {shell.cancel}
             </Button>
-            <Button onClick={turnOff}>Turn off</Button>
+            <Button onClick={turnOff}>{words.turnOff}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -138,11 +142,11 @@ export function AppPage(props: {
   onRemoved: () => void;
 }) {
   const { app } = props;
-  const language = useLanguage();
+  const { language, words } = useWords(appStateWords);
   const manifest = useAppManifest(app, props.live);
   const { entities, workflows } = useHomeNow(app);
   const goBackTo = useGoBackTo(app);
-  const state = appStatus(app);
+  const state = appStatus(language, app);
   const deviceCount = props.devices.filter(
     (device) => device.driver === app.id,
   ).length;
@@ -172,7 +176,9 @@ export function AppPage(props: {
             className="size-12 [&_svg]:size-7"
           />
           <span className="flex min-w-0 flex-col gap-px leading-tight">
-            <span className="text-sm font-medium">Version {app.version}</span>
+            <span lang={language} className="text-sm font-medium">
+              {words.version(app.version)}
+            </span>
             <span className="flex items-center gap-1.5 text-[13px] leading-[18px] font-medium text-muted-foreground">
               <AppStatusMark tone={state.tone} />
               {state.reason ? `${state.word} · ${state.reason}` : state.word}

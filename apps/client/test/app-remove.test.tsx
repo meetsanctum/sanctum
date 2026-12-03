@@ -128,7 +128,7 @@ describe("removing an app", () => {
 
   it("says only what applies", () => {
     expect(
-      removalWords(example, {
+      removalWords("en", example, {
         devices: 0,
         workflows: [{ id: "w1", name: "Morning" }],
         widgets: 1,

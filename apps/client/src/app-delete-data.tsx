@@ -1,8 +1,8 @@
-import type { AvailableApp } from "@meetsanctum/app-sdk";
-import { Button, Problem } from "@meetsanctum/ui-sdk";
+import type { AvailableApp, Language } from "@meetsanctum/app-sdk";
+import { Button, Problem, useWords } from "@meetsanctum/ui-sdk";
 import { useState } from "react";
 
-import { productName } from "./brand";
+import { appsWords } from "./apps-words";
 import {
   Dialog,
   DialogContent,
@@ -13,8 +13,8 @@ import {
   DialogTrigger,
 } from "./components/ui/dialog";
 import { CoreError, coreJson } from "./core-fetch";
-import { possessive } from "./frames/use-frame";
 import { problemReason } from "./device-parts";
+import { shellWords } from "./shell-words";
 
 // Deleting a removed app's data at once, rather than once its 30 days are
 // over, from its row under Add apps. Nothing brings it back, so it asks first,
@@ -23,26 +23,20 @@ import { problemReason } from "./device-parts";
 // way may have deleted some already, so its words say so.
 
 /** What deleting it takes, in a sentence or two. */
-export function deletingWords(app: AvailableApp) {
-  const words = app.adds.devices
-    ? "Its devices, their history and its settings are deleted, so adding it back means adding every device again."
-    : "Its settings and what it saved are deleted, so adding it back starts it afresh.";
+export function deletingWords(language: Language, app: AvailableApp) {
+  const words = appsWords[language].deleteData;
   // A service's data goes only when no other app uses it, which this sheet
   // can't tell: a driver's network, as Zigbee2MQTT holds it, or Ollama's
   // models.
-  const notices = [words];
+  const notices = [app.adds.devices ? words.devices : words.settings];
   if (
     app.adds.devices &&
     app.requests.some((request) => request.id === "services:zigbee2mqtt")
   ) {
-    notices.push(
-      `Unless another app uses its network, that's erased too, so every ${app.name} device has to be paired again.`,
-    );
+    notices.push(words.network(app.name));
   }
   if (app.requests.some((request) => request.id === "services:ollama")) {
-    notices.push(
-      "Unless another app uses Ollama, its downloaded models are deleted too.",
-    );
+    notices.push(words.ollama);
   }
   return notices.join(" ");
 }
@@ -53,10 +47,12 @@ export function DeleteAppData(props: {
   onDeleted: () => void;
 }) {
   const { app } = props;
+  const { language, words: all } = useWords(appsWords);
+  const words = all.deleteData;
+  const shell = useWords(shellWords).words;
   const [isAsking, setIsAsking] = useState(false);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string>();
-  const failed = `${possessive(app.name)} data wasn't all deleted`;
 
   const remove = async () => {
     setPending(true);
@@ -77,8 +73,8 @@ export function DeleteAppData(props: {
       }
       setProblem(
         code === "unavailable"
-          ? `Some may already be gone. ${productName} can't delete the rest right now. Try again in a moment. If it still doesn't work, check for an update.`
-          : `Some may already be gone. ${problemReason("en", error)}`,
+          ? words.cantNow
+          : words.someGone(problemReason(language, error)),
       );
     } finally {
       setPending(false);
@@ -86,7 +82,7 @@ export function DeleteAppData(props: {
   };
 
   return (
-    <div className="flex flex-col items-start gap-2">
+    <div lang={language} className="flex flex-col items-start gap-2">
       <Dialog
         open={isAsking}
         onOpenChange={(open) => {
@@ -100,13 +96,15 @@ export function DeleteAppData(props: {
       >
         <DialogTrigger asChild>
           <Button variant="destructive" size="sm">
-            Delete {app.name}'s data now
+            {words.now(app.name)}
           </Button>
         </DialogTrigger>
-        <DialogContent showCloseButton={false}>
+        <DialogContent lang={language} showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle>Delete {app.name}'s data?</DialogTitle>
-            <DialogDescription>{deletingWords(app)}</DialogDescription>
+            <DialogTitle>{words.question(app.name)}</DialogTitle>
+            <DialogDescription>
+              {deletingWords(language, app)}
+            </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button
@@ -115,19 +113,21 @@ export function DeleteAppData(props: {
               disabled={pending}
               onClick={() => setIsAsking(false)}
             >
-              Cancel
+              {shell.cancel}
             </Button>
             <Button
               variant="destructive"
               disabled={pending}
               onClick={() => void remove()}
             >
-              {pending ? "Deleting…" : "Delete"}
+              {pending ? words.deleting : words.delete}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      {problem && <Problem title={failed}>{problem}</Problem>}
+      {problem && (
+        <Problem title={words.notAllDeleted(app.name)}>{problem}</Problem>
+      )}
     </div>
   );
 }

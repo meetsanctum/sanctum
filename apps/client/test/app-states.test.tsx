@@ -109,7 +109,9 @@ describe("what an app's states look like", () => {
     expect(looksRunning(app("running"))).toBe(true);
     expect(looksRunning(app("restarting", { since, quiet: true }))).toBe(true);
     expect(looksRunning(app("waiting", { since, quiet: true }))).toBe(true);
-    expect(stateShort(app("restarting", { since, quiet: true }))).toBeNull();
+    expect(
+      stateShort("en", app("restarting", { since, quiet: true })),
+    ).toBeNull();
   });
 
   it("goes on as it was on its first way up, which nothing has interrupted", () => {
@@ -117,26 +119,26 @@ describe("what an app's states look like", () => {
       true,
     );
     expect(
-      stateShort(app("starting", { since, isFirstStart: true })),
+      stateShort("en", app("starting", { since, isFirstStart: true })),
     ).toBeNull();
   });
 
   it("says Not running once it has been down a while", () => {
-    expect(stateShort(restarting)).toBe("Not running");
-    expect(stateShort(waiting)).toBe("Not running");
-    expect(stateShort(failed)).toBe("Not running");
-    expect(stateShort(app("starting", { since, failures: 1 }))).toBe(
+    expect(stateShort("en", restarting)).toBe("Not running");
+    expect(stateShort("en", waiting)).toBe("Not running");
+    expect(stateShort("en", failed)).toBe("Not running");
+    expect(stateShort("en", app("starting", { since, failures: 1 }))).toBe(
       "Not running",
     );
   });
 
   it("keeps Paused for one that's paused", () => {
-    expect(stateShort(app("paused"))).toBe("Paused");
+    expect(stateShort("en", app("paused"))).toBe("Paused");
   });
 
   it("shows a permission pause even during the supervisor's quiet period", async () => {
     const paused = app("paused", { since, quiet: true });
-    expect(stateShort(paused)).toBe("Paused");
+    expect(stateShort("en", paused)).toBe("Paused");
     expect(appsNotRunning("en", [paused])).toEqual([paused]);
 
     await notice(paused);
@@ -152,7 +154,7 @@ describe("what an app's states look like", () => {
 
   it("keeps a manual restart visible after its failure count is cleared", async () => {
     const starting = app("starting", { since, lastFailure: "out_of_memory" });
-    expect(stateShort(starting)).toBe("Not running");
+    expect(stateShort("en", starting)).toBe("Not running");
 
     await notice(starting);
     expect(status()?.textContent).toContain("Weather is restarting");
@@ -161,7 +163,7 @@ describe("what an app's states look like", () => {
 
   it("shows a resumed start once its quiet period ends, even without any failures", async () => {
     const starting = app("starting", { since });
-    expect(stateShort(starting)).toBe("Not running");
+    expect(stateShort("en", starting)).toBe("Not running");
 
     await notice(starting);
     expect(status()?.textContent).toContain("Weather is starting");
@@ -193,8 +195,8 @@ describe("what an app's states look like", () => {
 
 describe("its words", () => {
   it("says what it waits for, in its words, or for Sanctum itself", () => {
-    expect(waitingWords(waiting)).toBe("Waiting for the internet");
-    expect(waitingWords(app("waiting", { since }))).toBe(
+    expect(waitingWords("en", waiting)).toBe("Waiting for the internet");
+    expect(waitingWords("en", app("waiting", { since }))).toBe(
       `Waiting for ${productName}`,
     );
   });

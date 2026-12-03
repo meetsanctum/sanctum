@@ -1,17 +1,11 @@
 import { number, plural } from "@meetsanctum/app-sdk/words";
+import { en as repair } from "./repair-words.en";
 
 // What a device's firmware and its checks say in English, in Settings →
 // Devices, Maintenance and Needs attention: what a device's line says of an
 // update and a check, its menu's reasons a check can't run, why a firmware
 // action didn't go through, and the dialog that asks before an update
 // starts. A name in them is a device's or an app's.
-
-// A driver's reason inside an English line, after a colon, as English
-// starts the rest of a sentence: "it stopped partway."
-const reason = (problem: string | null) =>
-  problem === null
-    ? "it stopped partway."
-    : String(problem).charAt(0).toLowerCase() + String(problem).slice(1);
 
 export const en = {
   // An update under way, with its progress in percent.
@@ -32,7 +26,7 @@ export const en = {
   waiting: "Updates when it wakes",
   /** An update that failed, with its driver's reason, if it gave one. */
   failed: (problem: string | null) =>
-    `The update didn't finish: ${reason(problem)}`,
+    `The update didn't finish. ${problem ?? "It stopped partway."}`,
   available: "Update available",
   /** While another device of its driver updates, by that one's name. */
   availableOnce: (name: string) => `Update available once ${name} has finished`,
@@ -46,7 +40,7 @@ export const en = {
       }),
     hours: (hours: number) =>
       plural("en", hours, {
-        one: "Updated # hour ago",
+        one: "Updated an hour ago",
         other: "Updated # hours ago",
       }),
   },
@@ -60,7 +54,7 @@ export const en = {
       }),
     hours: (hours: number) =>
       plural("en", hours, {
-        one: "Up to date, checked # hour ago",
+        one: "Up to date, checked an hour ago",
         other: "Up to date, checked # hours ago",
       }),
   },
@@ -85,10 +79,8 @@ export const en = {
   notRunning: (app: string | null) => `${app ?? "Its app"} isn't running.`,
   checkStatus: "Check this device's firmware status before trying again.",
   notNow: "It can't be done right now. Try again in a moment.",
-  noTimelyAnswer: (app: string | null) =>
-    `${app ?? "Its app"} didn't answer in time. Try again in a moment.`,
-  appFailed: (app: string | null) =>
-    `${app ?? "Its app"} ran into a problem. Try again in a moment.`,
+  noTimelyAnswer: repair.noTimelyAnswer,
+  appFailed: repair.appFailed,
   notChecked: (name: string) => `${name} wasn't checked for an update`,
   notStopped: (name: string) => `${name}'s update didn't stop`,
   // The dialog that asks before an update starts.
@@ -97,7 +89,7 @@ export const en = {
     titleAgain: (name: string) => `Update ${name} again?`,
     /** After an update that failed, with its driver's reason, if it gave one. */
     lastTime: (problem: string | null) =>
-      `Last time it didn't finish: ${reason(problem)}`,
+      `Last time it didn't finish. ${problem ?? "It stopped partway."}`,
     sleeps:
       "It sleeps, so the update starts when it next wakes, which can take a day.",
     sleepsBetweenPresses:

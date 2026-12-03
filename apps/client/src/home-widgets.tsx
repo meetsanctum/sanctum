@@ -5,11 +5,11 @@ import {
   type WidgetContent,
   type WidgetInfo,
 } from "@meetsanctum/app-sdk";
-import { WidgetCard, type LiveFeed } from "@meetsanctum/ui-sdk";
+import { useLanguage, WidgetCard, type LiveFeed } from "@meetsanctum/ui-sdk";
 
 import { entityKey, shownType, useAppEntities } from "./app-entities";
 import { isShown } from "./app-state";
-import { appTileWord } from "./app-status-words";
+import { appTileWord } from "./app-status";
 import { coreJson } from "./core-fetch";
 
 // Apps' widgets on Home: the shell draws each card from what its app shows,
@@ -55,6 +55,7 @@ export function HomeWidgets(props: {
   /** Opens one of an app's pages, for a button that opens one. */
   open: (app: string, page: string) => void;
 }) {
+  const language = useLanguage();
   const shown = props.apps.filter(isShown).flatMap((app) =>
     app.provides.widgets.flatMap((widget: WidgetInfo) =>
       [...props.cards.values()]
@@ -65,7 +66,7 @@ export function HomeWidgets(props: {
   );
   if (shown.length === 0) return null;
   return (
-    <div className="tile-grid shrink-0 auto-rows-(--cell)">
+    <div lang={language} className="tile-grid shrink-0 auto-rows-(--cell)">
       {shown.map(({ app, widget, card }) => (
         <WidgetCard
           key={entityKey(card.app, card.key)}
@@ -73,7 +74,7 @@ export function HomeWidgets(props: {
           color={app.icon?.color ?? null}
           size={widget.size}
           content={card.content}
-          unavailable={appTileWord(app) ?? undefined}
+          unavailable={appTileWord(language, app) ?? undefined}
           run={(action, input) =>
             coreJson<unknown>(
               `/api/apps/${encodeURIComponent(app.id)}/actions/${encodeURIComponent(action)}`,

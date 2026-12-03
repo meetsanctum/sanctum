@@ -1,14 +1,16 @@
-import type { Places } from "@meetsanctum/app-sdk";
+import type { Language, Places } from "@meetsanctum/app-sdk";
+import { list, number } from "@meetsanctum/app-sdk/words";
 import {
   Button,
   icons,
+  useWords,
   type LiveFeed,
   type LucideIcon,
 } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import { useEffect, useState } from "react";
-import { list } from "@meetsanctum/app-sdk/words";
 
+import { addDevicesWords } from "./add-devices-words";
 import { coreJson } from "./core-fetch";
 import { knotPath } from "./knot";
 import type { Devices } from "./use-devices";
@@ -70,26 +72,43 @@ function useHomeCoordinates(live: LiveFeed) {
 }
 
 /** Up to three names, then how many more: "Kitchen, Office, Hall and 2 more". */
-export function someNames(names: string[]) {
+export function someNames(language: Language, names: string[]) {
   return list(
-    "en",
+    language,
     names.length <= 3
       ? names
-      : [...names.slice(0, 3), `${names.length - 3} more`],
+      : [
+          ...names.slice(0, 3),
+          addDevicesWords[language].setup.more(names.length - 3),
+        ],
   );
 }
 
 /** Coordinates as a place is written: "46.95° N, 7.45° E". */
-export function placeOf({ latitude, longitude }: Coordinates) {
-  const degrees = (value: number) => `${Math.abs(value).toFixed(2)}°`;
-  return `${degrees(latitude)} ${latitude < 0 ? "S" : "N"}, ${degrees(longitude)} ${longitude < 0 ? "W" : "E"}`;
+export function placeOf(
+  language: Language,
+  { latitude, longitude }: Coordinates,
+) {
+  const degrees = (value: number) =>
+    `${number(language, Math.abs(value), {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}°`;
+  return addDevicesWords[language].setup.coordinates(
+    degrees(latitude),
+    latitude >= 0,
+    degrees(longitude),
+    longitude >= 0,
+  );
 }
 
 function stepsOf(
+  language: Language,
   places: Places,
   hasDevices: boolean,
   coordinates: Coordinates | null | undefined,
 ): Step[] {
+  const words = addDevicesWords[language];
   const rooms = places.rooms.map((room) => room.name);
   const steps: Step[] = [];
   // Where the home is comes first, the quickest step; it is left out while
@@ -98,13 +117,13 @@ function stepsOf(
     steps.push({
       id: "location",
       icon: icons.MapPin,
-      title: "Set where the home is",
+      title: words.setup.location,
       line: coordinates
-        ? placeOf(coordinates)
-        : "For the weather, and lights that follow daylight",
+        ? placeOf(language, coordinates)
+        : words.setup.locationWhy,
       isDone: coordinates !== null,
-      action: coordinates ? "Change" : "Set location",
-      label: coordinates ? "Change where the home is" : undefined,
+      action: coordinates ? words.setup.change : words.setup.setLocation,
+      label: coordinates ? words.setup.changeLocation : undefined,
       target: "household",
     });
   }
@@ -112,23 +131,21 @@ function stepsOf(
     {
       id: "rooms",
       icon: icons.DoorOpen,
-      title: "Add your rooms",
+      title: words.setup.rooms,
       line:
-        rooms.length > 0
-          ? someNames(rooms)
-          : "So each device is named after the room it’s in",
+        rooms.length > 0 ? someNames(language, rooms) : words.setup.roomsWhy,
       isDone: rooms.length > 0,
-      action: rooms.length > 0 ? "Add more" : "Add rooms",
-      label: rooms.length > 0 ? "Add more rooms" : undefined,
+      action: rooms.length > 0 ? words.setup.addMore : words.setup.addRooms,
+      label: rooms.length > 0 ? words.setup.addMoreRooms : undefined,
       target: "add-room",
     },
     {
       id: "devices",
       icon: icons.Lightbulb,
-      title: "Add lights, switches and remotes",
-      line: "Set each to pairing mode, as its instructions say",
+      title: words.setup.devices,
+      line: words.setup.devicesHow,
       isDone: hasDevices,
-      action: "Add devices",
+      action: words.addDevices,
       target: "add-devices",
     },
   );
@@ -141,6 +158,7 @@ function StepRow(props: {
   open: (target: SetupTarget) => void;
 }) {
   const { step, open } = props;
+  const { words } = useWords(addDevicesWords);
   const Icon = step.isDone ? icons.Check : step.icon;
   return (
     <li className="grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-x-3.5 rounded-md py-3 ps-3 pe-3.5 max-[520px]:grid-cols-[40px_minmax(0,1fr)] max-[520px]:items-start">
@@ -159,7 +177,7 @@ function StepRow(props: {
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="truncate text-[15px] leading-[22px] font-medium">
           {step.title}
-          {step.isDone && <span className="sr-only">, done</span>}
+          {step.isDone && <span className="sr-only">{words.setup.done}</span>}
         </span>
         <span className="truncate text-[13px] leading-[18px] font-medium text-(--glass-secondary) max-[520px]:whitespace-normal">
           {step.line}
@@ -197,10 +215,6 @@ function Steps(props: { steps: Step[]; open: (target: SetupTarget) => void }) {
 const glass =
   "rounded-lg bg-(--glass) p-1.5 text-(--glass-ink) shadow-[inset_0_0_0_1px_var(--glass-line)] frosted";
 
-// How many steps the guide shows, in words: two while it is not known whether
-// the home has a location.
-const counted = ["No", "One", "Two", "Three"];
-
 /** The welcome and the steps, the dashboard's content while the home has no devices. */
 export function SetupGuide(props: {
   devices: Devices;
@@ -211,11 +225,13 @@ export function SetupGuide(props: {
   open: (target: SetupTarget) => void;
 }) {
   const coordinates = useHomeCoordinates(props.live);
+  const { language, words } = useWords(addDevicesWords);
   const { places } = props.devices;
   if (!places) return null;
-  const steps = stepsOf(places, false, coordinates);
+  const steps = stepsOf(language, places, false, coordinates);
   return (
     <section
+      lang={language}
       aria-labelledby="setup-title"
       className="mx-auto my-auto flex w-full max-w-[560px] shrink-0 flex-col items-center gap-8 py-6 text-white"
     >
@@ -225,17 +241,20 @@ export function SetupGuide(props: {
         </svg>
         <div className="flex flex-col gap-1">
           <p className="m-0 text-[20px] leading-[26px] font-light text-white/80 max-[520px]:text-[17px] max-[520px]:leading-[22px]">
-            {props.person ? `Welcome, ${props.person}` : "Welcome"}
+            {props.person
+              ? words.setup.welcomeNamed(props.person)
+              : words.setup.welcome}
           </p>
           <h1
             id="setup-title"
             className="m-0 text-[44px] leading-[50px] font-light tracking-[-0.02em] max-[520px]:text-[34px] max-[520px]:leading-[40px]"
           >
-            Set up your home
+            {words.setup.title}
           </h1>
         </div>
         <p className="m-0 max-w-[460px] text-[17px] leading-[27px] text-white/75 max-[520px]:text-[15px] max-[520px]:leading-[22px]">
-          {`${counted[steps.length]} steps, in any order. Lights, switches and remotes then show here, room by room.`}
+          {/* Two steps while it is not known whether the home has a location. */}
+          {words.setup.intro(steps.length)}
         </p>
       </div>
       <div className={cn(glass, "w-full")}>
@@ -252,14 +271,16 @@ export function SetupLeft(props: {
   open: (target: SetupTarget) => void;
 }) {
   const coordinates = useHomeCoordinates(props.live);
+  const { language, words } = useWords(addDevicesWords);
   const { places } = props.devices;
   if (!places) return null;
-  const left = stepsOf(places, true, coordinates).filter(
+  const left = stepsOf(language, places, true, coordinates).filter(
     (step) => !step.isDone,
   );
   if (left.length === 0) return null;
   return (
     <section
+      lang={language}
       aria-labelledby="setup-left-title"
       className={cn(glass, "w-full max-w-[596px] shrink-0")}
     >
@@ -267,7 +288,7 @@ export function SetupLeft(props: {
         id="setup-left-title"
         className="m-0 px-3 pt-2 pb-0.5 text-[15px] leading-[22px] font-medium"
       >
-        Finish setting up
+        {words.setup.finish}
       </h2>
       <Steps steps={left} open={props.open} />
     </section>

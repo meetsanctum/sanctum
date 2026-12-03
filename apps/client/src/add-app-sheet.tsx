@@ -4,15 +4,23 @@ import {
   type AppInfo,
   type AppShortfall,
   type AvailableApp,
+  type Language,
   type PermissionInfo,
 } from "@meetsanctum/app-sdk";
-import { Button, Problem, type PageParams } from "@meetsanctum/ui-sdk";
+import { number } from "@meetsanctum/app-sdk/words";
+import {
+  Button,
+  Problem,
+  useLanguage,
+  useWords,
+  type PageParams,
+} from "@meetsanctum/ui-sdk";
 import { HardDrive, MemoryStick, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 
 import { AppIcon, plainIcon } from "./app-icon";
 import { permissionDetail } from "./app-permissions";
-import { productName } from "./brand";
+import { appsWords } from "./apps-words";
 import {
   Dialog,
   DialogContent,
@@ -25,6 +33,8 @@ import { problemReason } from "./device-parts";
 import { permissionIconOf } from "./permission-icons";
 import { useSettingsOpener } from "./settings-opener";
 import { appsSettingsPage, systemSettingsPage } from "./system-apps";
+import { shellWords } from "./shell-words";
+import { statusWords } from "./status-words";
 import { formatBytes } from "./system-status";
 
 // The sheet that adds an app the home could add, before any of its code
@@ -42,37 +52,44 @@ import { formatBytes } from "./system-status";
 const mebibyte = 1024 * 1024;
 
 // "60 MB", "1.5 GB".
-export function sizeWords(bytes: number) {
+export function sizeWords(language: Language, bytes: number) {
   const megabytes = bytes / mebibyte;
   if (megabytes >= 1024) {
-    return `${Math.round((megabytes / 1024) * 10) / 10} GB`;
+    return `${number(language, Math.round((megabytes / 1024) * 10) / 10)} GB`;
   }
-  return `${Math.max(0, Math.floor(megabytes))} MB`;
+  const whole = Math.max(0, Math.floor(megabytes));
+  return `${number(language, whole, { useGrouping: false })} MB`;
 }
 
 /**
  * The memory it may use, in words: its own container's cap, or about what
  * it takes with the services it starts, whose allowances aren't all caps.
  */
-export function memoryWords(app: AvailableApp) {
+export function memoryWords(language: Language, app: AvailableApp) {
+  const words = appsWords[language].add;
   const { servicesMemory } = app;
-  if (servicesMemory === null) return "Not known now";
+  if (servicesMemory === null) return words.notKnown;
   if (servicesMemory === undefined) {
-    return `Up to ${sizeWords(app.memory * mebibyte)}`;
+    return words.upTo(sizeWords(language, app.memory * mebibyte));
   }
-  return `About ${sizeWords((app.memory + servicesMemory) * mebibyte)}`;
+  return words.about(
+    sizeWords(language, (app.memory + servicesMemory) * mebibyte),
+  );
 }
 
 /** What it keeps on Sanctum, its services' where they keep more. */
-export function storageWords(app: AvailableApp) {
+export function storageWords(language: Language, app: AvailableApp) {
   const kept = app.requests
     .filter((request) => request.needed || request.startsOn)
     .map((request) => serviceOf(request.id))
     .map((name) =>
-      name === undefined ? null : serviceStorageWords("en", name),
+      name === undefined ? null : serviceStorageWords(language, name),
     )
     .find((words) => words !== null);
-  return kept ?? `Up to ${sizeWords(app.data * mebibyte)}`;
+  return (
+    kept ??
+    appsWords[language].add.upTo(sizeWords(language, app.data * mebibyte))
+  );
 }
 
 const serviceOf = (permission: string) =>
@@ -82,17 +99,18 @@ const serviceOf = (permission: string) =>
 
 /** Its memory and storage, side by side, the same on every sheet. */
 export function AppSize(props: { app: AvailableApp }) {
+  const { language, words } = useWords(statusWords);
   return (
     <>
       <SizeBadge
         icon={MemoryStick}
-        label="Memory"
-        value={memoryWords(props.app)}
+        label={words.tiles.memory}
+        value={memoryWords(language, props.app)}
       />
       <SizeBadge
         icon={HardDrive}
-        label="Storage"
-        value={storageWords(props.app)}
+        label={words.tiles.storage}
+        value={storageWords(language, props.app)}
       />
     </>
   );
@@ -121,38 +139,39 @@ function SizeBadge(props: { icon: LucideIcon; label: string; value: string }) {
 /** The page of Settings where what keeps it from being added is fixed. */
 export type ShortfallFix = { label: string; page: string; params?: PageParams };
 
-const updateFix: ShortfallFix = {
-  label: `Update ${productName}`,
-  page: systemSettingsPage,
-  params: { card: "updates" },
-};
-
 /**
  * What keeps it from being added as a title, what would help, and the
  * button to where that's done.
  */
 export function shortfallWords(
+  language: Language,
   shortfall: AppShortfall,
   name: string,
   apps: readonly AppInfo[],
 ): { title: string; line: string; fix?: ShortfallFix } {
+  const words = appsWords[language].add;
+  const updateFix: ShortfallFix = {
+    label: words.updateSanctum,
+    page: systemSettingsPage,
+    params: { card: "updates" },
+  };
   switch (shortfall.kind) {
     case "sanctum":
       return {
-        title: `${name} needs a newer ${productName}`,
-        line: `Update ${productName}, then add ${name}.`,
+        title: words.needsNewer(name),
+        line: words.updateThenAdd(name),
         fix: updateFix,
       };
     case "pages":
       return shortfall.needs === "sanctum"
         ? {
-            title: `${name} needs a newer ${productName}`,
-            line: `Update ${productName}, then add ${name}.`,
+            title: words.needsNewer(name),
+            line: words.updateThenAdd(name),
             fix: updateFix,
           }
         : {
-            title: `${name} is out of date`,
-            line: `A newer ${name} comes with an update of ${productName}. Update ${productName}, then add ${name}.`,
+            title: words.outOfDate(name),
+            line: words.newerWithUpdate(name),
             fix: updateFix,
           };
     case "memory": {
@@ -162,13 +181,13 @@ export function shortfallWords(
       );
       return canTurnOff
         ? {
-            title: `Not enough memory for ${name}`,
-            line: `To add ${name}, turn off an app you don't use. Your other apps take the memory ${name} needs.`,
-            fix: { label: "Show apps", page: appsSettingsPage },
+            title: words.notEnoughMemory(name),
+            line: words.turnOffAnApp(name),
+            fix: { label: words.showApps, page: appsSettingsPage },
           }
         : {
-            title: `Not enough memory for ${name}`,
-            line: `${name} needs more memory than ${productName} can give it.`,
+            title: words.notEnoughMemory(name),
+            line: words.moreMemoryThan(name),
           };
     }
     case "space": {
@@ -177,13 +196,14 @@ export function shortfallWords(
       const toFree =
         shortfall.toFree ??
         (shortfall.free > 0 ? shortfall.needs - shortfall.free : undefined);
-      const amount =
-        toFree === undefined ? "some storage" : formatBytes("en", toFree, "up");
       return {
-        title: `Not enough storage for ${name}`,
-        line: `To add ${name}, free up ${amount}. ${productName} keeps some storage free for updates and for your other apps.`,
+        title: words.notEnoughStorage(name),
+        line:
+          toFree === undefined
+            ? words.freeUpSome(name)
+            : words.freeUp(name, formatBytes(language, toFree, "up")),
         fix: {
-          label: "Free up space",
+          label: words.freeUpSpace,
           page: systemSettingsPage,
           params: { card: "storage" },
         },
@@ -211,29 +231,30 @@ export function useShortfallFix(
 }
 
 /** Why an app wasn't added, or, added, didn't start. */
-export function addProblemOf(error: unknown, app: AvailableApp) {
+export function addProblemOf(
+  language: Language,
+  error: unknown,
+  app: AvailableApp,
+) {
+  const words = appsWords[language].add;
   const code = error instanceof CoreError ? error.code : null;
   switch (code) {
     case "conflict":
       return {
-        title: `Couldn't add ${app.name}`,
-        reason:
-          "It changed meanwhile, as when it was added on another device. Close this and look again.",
+        title: words.couldntAdd(app.name),
+        reason: words.changedMeanwhile,
       };
     case "unavailable":
-      return {
-        title: `Couldn't add ${app.name}`,
-        reason: `${productName} can't add it now. Close this and look again.`,
-      };
+      return { title: words.couldntAdd(app.name), reason: words.cantAddNow };
     case "app_failed":
       return {
-        title: `${app.name} didn't start`,
-        reason: `It's added, but ${productName} couldn't start it. It tries again when it restarts.`,
+        title: words.didntStart(app.name),
+        reason: words.addedNotStarted,
       };
     default:
       return {
-        title: `Couldn't add ${app.name}`,
-        reason: problemReason("en", error),
+        title: words.couldntAdd(app.name),
+        reason: problemReason(language, error),
       };
   }
 }
@@ -246,9 +267,14 @@ export function Asks(props: {
   requests: readonly PermissionInfo[];
   compact?: boolean;
 }) {
+  const language = useLanguage();
   const seen = new Set<string>();
   const rows = props.requests
-    .map(({ id, reason }) => ({ id, reason, words: permissionWords("en", id) }))
+    .map(({ id, reason }) => ({
+      id,
+      reason,
+      words: permissionWords(language, id),
+    }))
     .filter(({ words, reason }) => {
       if (!props.compact) return true;
       const key = JSON.stringify([words.title, words.detail, reason]);
@@ -300,6 +326,9 @@ export function AddAppSheet(props: {
   onCloseAutoFocus?: (event: Event) => void;
 }) {
   const { app } = props;
+  const { language, words: all } = useWords(appsWords);
+  const words = all.add;
+  const shell = useWords(shellWords).words;
   const [pending, setPending] = useState<"add" | "close">();
   const [problem, setProblem] = useState<{ title: string; reason: string }>();
   const needed = app?.requests.filter((request) => request.needed) ?? [];
@@ -307,7 +336,8 @@ export function AddAppSheet(props: {
     app?.requests.filter((request) => !request.needed && request.startsOn) ??
     [];
   const [short] = app?.shortfalls ?? [];
-  const blocked = short && app && shortfallWords(short, app.name, props.apps);
+  const blocked =
+    short && app && shortfallWords(language, short, app.name, props.apps);
   const fix = blocked?.fix;
 
   const add = async () => {
@@ -322,7 +352,7 @@ export function AddAppSheet(props: {
       });
       props.onAdded(added);
     } catch (error) {
-      setProblem(addProblemOf(error, app));
+      setProblem(addProblemOf(language, error, app));
     } finally {
       setPending(undefined);
     }
@@ -338,8 +368,8 @@ export function AddAppSheet(props: {
       return true;
     } catch (error) {
       setProblem({
-        title: "This didn't close",
-        reason: problemReason("en", error),
+        title: words.didntClose,
+        reason: problemReason(language, error),
       });
       return false;
     } finally {
@@ -361,6 +391,7 @@ export function AddAppSheet(props: {
           showCloseButton={false}
           className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
           onCloseAutoFocus={props.onCloseAutoFocus}
+          lang={language}
         >
           <DialogHeader className="gap-3">
             <AppIcon
@@ -374,7 +405,7 @@ export function AddAppSheet(props: {
               </p>
             )}
             <DialogTitle>
-              {blocked ? blocked.title : `Add ${app.name}?`}
+              {blocked ? blocked.title : words.question(app.name)}
             </DialogTitle>
             {blocked ? (
               <DialogDescription className="rounded-md bg-muted px-3 py-2.5 text-foreground">
@@ -385,17 +416,13 @@ export function AddAppSheet(props: {
                 <div className="flex flex-col gap-3">
                   {needed.length > 0 && (
                     <>
-                      <p className="m-0">It needs these to work:</p>
+                      <p className="m-0">{words.needs}</p>
                       <Asks requests={needed} compact />
                     </>
                   )}
                   {startsOn.length > 0 && (
                     <>
-                      <p className="m-0">
-                        It starts with{" "}
-                        {startsOn.length === 1 ? "this" : "these"} too, which
-                        you can switch off in its settings:
-                      </p>
+                      <p className="m-0">{words.startsWith(startsOn.length)}</p>
                       <Asks requests={startsOn} compact />
                     </>
                   )}
@@ -415,7 +442,7 @@ export function AddAppSheet(props: {
               disabled={pending !== undefined}
               onClick={() => void close()}
             >
-              Cancel
+              {shell.cancel}
             </Button>
             {fix && toFix ? (
               <Button
@@ -431,7 +458,7 @@ export function AddAppSheet(props: {
                 disabled={pending !== undefined || blocked !== undefined}
                 onClick={() => void add()}
               >
-                {pending === "add" ? "Adding…" : "Add"}
+                {pending === "add" ? words.adding : words.add}
               </Button>
             )}
           </div>

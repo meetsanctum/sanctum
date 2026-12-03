@@ -21,7 +21,7 @@ import {
   wentBackWords,
 } from "./app-state";
 import { isStoppedFor, waitingAttentionText } from "./app-update-waiting";
-import { appBriefWord, isInUpdate } from "./app-status-words";
+import { appBriefWord, isInUpdate } from "./app-status";
 import { attentionWords } from "./attention-words";
 import { productName } from "./brand";
 import { roomName } from "./device-parts";
@@ -171,10 +171,10 @@ export function appAttentionText(
   const words = attentionWords[language].apps;
   // The version it has failing says so first.
   if (app.waiting && !isGivenUp(app)) {
-    return waitingAttentionText(app, app.waiting);
+    return waitingAttentionText(language, app, app.waiting);
   }
   const back = wentBackFor(app);
-  if (back) return wentBackWords(app, back);
+  if (back) return wentBackWords(language, app, back);
   switch (app.state) {
     case "stopped":
       return words.notRunningRestart;
@@ -182,7 +182,7 @@ export function appAttentionText(
       return words.notRunningGivenUp;
     case "waiting":
       return words.waitingSince(
-        waitingWords(app),
+        waitingWords(language, app),
         clockTime(clock, app.run?.since),
       );
     default: {
@@ -322,8 +322,8 @@ export function attentionTile(
           : wentBackFor(app)
             ? words.backOn(app.version)
             : app.state === "paused"
-              ? appBriefWord("paused", language)
-              : (stateShort(app) ?? words.notRunning),
+              ? appBriefWord(language, "paused")
+              : (stateShort(language, app) ?? words.notRunning),
       label: spoken[0]!,
       problem,
       opens: "settings" as const,

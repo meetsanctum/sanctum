@@ -258,11 +258,11 @@ describe("how an app is running", () => {
 
 describe("the words for its figures", () => {
   it("says a processor's share plainly", () => {
-    expect(processorWords(null)).toBe("—");
-    expect(processorWords(0)).toBe("Under 1%");
-    expect(processorWords(0.9)).toBe("Under 1%");
-    expect(processorWords(1)).toBe("1%");
-    expect(processorWords(49.6)).toBe("50%");
+    expect(processorWords("en", null)).toBe("—");
+    expect(processorWords("en", 0)).toBe("Under 1%");
+    expect(processorWords("en", 0.9)).toBe("Under 1%");
+    expect(processorWords("en", 1)).toBe("1%");
+    expect(processorWords("en", 49.6)).toBe("50%");
   });
 
   it("says what a restart touches until there's been one", () => {

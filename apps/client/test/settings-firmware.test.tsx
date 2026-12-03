@@ -182,7 +182,7 @@ describe("a device's line", () => {
         now,
       ),
     ).toEqual({
-      text: "The update didn't finish: it stopped answering.",
+      text: "The update didn't finish. It stopped answering.",
       tone: "problem",
     });
   });
@@ -601,7 +601,7 @@ describe("Settings → Devices' firmware", () => {
       );
 
       expect(lineOf("Office light")).toContain(
-        "The update didn't finish: it stopped answering.",
+        "The update didn't finish. It stopped answering.",
       );
       expect(buttonNamed("Try again")).toBeDefined();
     },
@@ -652,7 +652,7 @@ describe("Settings → Devices' firmware", () => {
     await act(async () => finish(started));
 
     expect(lineOf("Office light")).toContain(
-      "The update didn't finish: it stopped answering.",
+      "The update didn't finish. It stopped answering.",
     );
     expect(buttonNamed("Try again")).toBeDefined();
   });

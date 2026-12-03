@@ -2,15 +2,16 @@ import {
   permissionWords,
   type AppInfo,
   type AppWaitingUpdate,
+  type Language,
 } from "@meetsanctum/app-sdk";
-import { Button, Problem } from "@meetsanctum/ui-sdk";
+import { Button, Problem, useWords } from "@meetsanctum/ui-sdk";
 import { CircleAlert, Info } from "lucide-react";
 import { useState } from "react";
 import { list } from "@meetsanctum/app-sdk/words";
 
 import { Asks } from "./add-app-sheet";
 import { NoticeCard } from "./app-state";
-import { productName } from "./brand";
+import { appStateWords } from "./app-state-words";
 import {
   Dialog,
   DialogContent,
@@ -21,8 +22,8 @@ import {
   DialogTrigger,
 } from "./components/ui/dialog";
 import { CoreError, coreJson } from "./core-fetch";
-import { possessive } from "./frames/use-frame";
 import { problemReason } from "./device-parts";
+import { updatesWords } from "./updates-words";
 
 // A newer version of an app that needs a permission the household hasn't
 // granted waits for someone to allow it, the app on the version it has. Its
@@ -43,46 +44,59 @@ export const isStoppedFor = (app: AppInfo, waiting: AppWaitingUpdate) =>
   app.build === waiting.build;
 
 // "see your lights and control your switches"
-function needsList(waiting: AppWaitingUpdate) {
-  const titles = waiting.needs.map((request) => {
-    const title = permissionWords("en", request.id).title;
-    return title.charAt(0).toLowerCase() + title.slice(1);
-  });
-  return list("en", titles);
+function needsList(language: Language, waiting: AppWaitingUpdate) {
+  const words = appStateWords[language];
+  return list(
+    language,
+    waiting.needs.map((request) =>
+      words.needed(permissionWords(language, request.id).title),
+    ),
+  );
 }
 
 /** What its notice says, and Needs attention's line. */
-export function waitingNoticeWords(app: AppInfo, waiting: AppWaitingUpdate) {
+export function waitingNoticeWords(
+  language: Language,
+  app: AppInfo,
+  waiting: AppWaitingUpdate,
+) {
+  const words = appStateWords[language];
   if (waitsForRoom(waiting)) {
     return {
-      title: `${app.name} ${waiting.version} is waiting`,
-      line: `It needs ${waiting.moreMemoryMb} MB more memory. Turning off an app you don't use makes room.`,
+      title: words.versionWaits(app.name, waiting.version),
+      line: words.needsMemory(waiting.moreMemoryMb!),
     };
   }
+  const needs = needsList(language, waiting);
   if (isStoppedFor(app, waiting)) {
     return {
-      title: `${app.name} can't run on this ${productName}`,
+      title: words.cantRun(app.name),
       // Allowing it doesn't turn on one someone turned off.
       line:
         app.state === "off"
-          ? `Allow ${waiting.version} so it can run. It needs to ${needsList(waiting)}.`
-          : `Allow ${waiting.version} to start it again. It needs to ${needsList(waiting)}.`,
+          ? words.allowSoItRuns(waiting.version, needs)
+          : words.allowToStart(waiting.version, needs),
     };
   }
   return {
-    title: `${app.name} ${waiting.version} is waiting`,
-    line: `It needs to ${needsList(waiting)}. ${app.name} stays on ${app.version} until someone allows it.`,
+    title: words.versionWaits(app.name, waiting.version),
+    line: words.staysUntilAllowed(needs, app.name, app.version),
   };
 }
 
 /** Needs attention's line for one that waits. */
-export function waitingAttentionText(app: AppInfo, waiting: AppWaitingUpdate) {
+export function waitingAttentionText(
+  language: Language,
+  app: AppInfo,
+  waiting: AppWaitingUpdate,
+) {
+  const words = appStateWords[language];
   if (waitsForRoom(waiting)) {
-    return `${waiting.version} is waiting: it needs ${waiting.moreMemoryMb} MB more memory`;
+    return words.waitsForMemory(waiting.version, waiting.moreMemoryMb!);
   }
   return isStoppedFor(app, waiting)
-    ? `Can't run on this ${productName}: allow ${waiting.version} to start it again`
-    : `${waiting.version} is waiting: it needs to ${needsList(waiting)}`;
+    ? words.cantRunAllow(waiting.version)
+    : words.waitsFor(waiting.version, needsList(language, waiting));
 }
 
 /** Review, and the sheet it opens: what the version that waits newly needs. */
@@ -93,11 +107,12 @@ export function ReviewUpdate(props: {
   variant?: "default" | "outline";
 }) {
   const { app, waiting } = props;
+  const { language, words } = useWords(appStateWords);
   const [isAsking, setIsAsking] = useState(false);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string>();
   const stopped = isStoppedFor(app, waiting);
-  const many = waiting.needs.length > 1;
+  const count = waiting.needs.length;
 
   const allow = async () => {
     setPending(true);
@@ -112,8 +127,8 @@ export function ReviewUpdate(props: {
     } catch (error) {
       setProblem(
         error instanceof CoreError && error.code === "conflict"
-          ? "It changed meanwhile, as when it was allowed on another device. Close this and look again."
-          : problemReason("en", error),
+          ? words.changedMeanwhile
+          : problemReason(language, error),
       );
     } finally {
       setPending(false);
@@ -131,38 +146,37 @@ export function ReviewUpdate(props: {
     >
       <DialogTrigger asChild>
         <Button
+          lang={language}
           variant={props.variant ?? "default"}
           {...(props.size ? { size: props.size } : {})}
         >
-          Review
+          {words.review}
         </Button>
       </DialogTrigger>
       {/* A long list scrolls within the screen, Update with it. */}
       <DialogContent
+        lang={language}
         showCloseButton={false}
         className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
       >
         <DialogHeader>
           <DialogTitle>
             {stopped
-              ? `Start ${app.name} ${waiting.version}?`
-              : `Update ${app.name} to ${waiting.version}?`}
+              ? words.startVersion(app.name, waiting.version)
+              : words.updateTo(app.name, waiting.version)}
           </DialogTitle>
           <DialogDescription>
-            {stopped
-              ? `It needs ${many ? "these" : "this"} to work:`
-              : `The new version also needs ${many ? "these" : "this"} to work:`}
+            {stopped ? words.needsToWork(count) : words.alsoNeedsToWork(count)}
           </DialogDescription>
         </DialogHeader>
         <Asks requests={waiting.needs} />
         <p className="m-0 text-sm text-muted-foreground">
-          {stopped ? "" : "Everything it may do now stays as it is. "}
-          Turning {many ? "these" : "this"} off later pauses {app.name}.
+          {stopped
+            ? words.pausesLater(count, app.name)
+            : words.staysAndPausesLater(count, app.name)}
         </p>
         {problem && (
-          <Problem title={`${possessive(app.name)} update wasn't allowed`}>
-            {problem}
-          </Problem>
+          <Problem title={words.notAllowed(app.name)}>{problem}</Problem>
         )}
         <DialogFooter>
           <Button
@@ -171,10 +185,10 @@ export function ReviewUpdate(props: {
             disabled={pending}
             onClick={() => setIsAsking(false)}
           >
-            Not now
+            {words.notNow}
           </Button>
           <Button disabled={pending} onClick={() => void allow()}>
-            {stopped ? "Allow" : "Update"}
+            {stopped ? words.allow : updatesWords[language].update}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -185,11 +199,13 @@ export function ReviewUpdate(props: {
 /** In its settings: the version that waits, with Review. */
 export function UpdateWaiting(props: { app: AppInfo }) {
   const { app } = props;
+  const { language } = useWords(appStateWords);
   const waiting = app.waiting;
   if (!waiting) return null;
-  const { title, line } = waitingNoticeWords(app, waiting);
+  const { title, line } = waitingNoticeWords(language, app, waiting);
   return (
     <NoticeCard
+      lang={language}
       Icon={isStoppedFor(app, waiting) ? CircleAlert : Info}
       isWrong={isStoppedFor(app, waiting)}
       title={title}

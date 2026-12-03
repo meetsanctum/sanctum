@@ -300,10 +300,10 @@ describe("a room's row", () => {
 
   it("dims a paused chip and gives the highlight to the running app", async () => {
     await show("room", [moods, { ...glow, state: "paused" }]);
-    const paused = named("Glow in Office, paused");
+    const paused = named("Glow in Office: Paused");
     const mood = named("Relax in Office");
     expect(paused?.disabled).toBe(true);
-    expect(paused?.title).toBe("Glow in Office, paused");
+    expect(paused?.title).toBe("Glow in Office: Paused");
     expect(paused?.getAttribute("aria-pressed")).toBe("false");
     expect(mood?.disabled).toBe(false);
     expect(mood?.getAttribute("aria-pressed")).toBe("true");

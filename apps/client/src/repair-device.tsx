@@ -143,9 +143,11 @@ export function RepairDevice(props: {
       attempt.current = null;
       setAsking(null);
       setAnswers({});
-      setFailure(endedWords("repairing", "time", props.appName) ?? undefined);
+      setFailure(
+        endedWords(language, "repairing", "time", props.appName) ?? undefined,
+      );
     }
-  }, [asking, now, props.appName]);
+  }, [asking, now, props.appName, language]);
 
   const answerTo = (id: string) =>
     Object.hasOwn(answers, id) ? answers[id]! : "";
@@ -183,7 +185,12 @@ export function RepairDevice(props: {
       setAsking(null);
       if (isEnded(result)) {
         setAnswers({});
-        const words = endedWords("repairing", result.ended, props.appName);
+        const words = endedWords(
+          language,
+          "repairing",
+          result.ended,
+          props.appName,
+        );
         if (words) setFailure(words);
         return;
       }

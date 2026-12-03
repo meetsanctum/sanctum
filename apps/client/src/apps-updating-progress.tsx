@@ -1,13 +1,9 @@
+import { useWords } from "@meetsanctum/ui-sdk";
+
 import { AppIcon, plainIcon } from "./app-icon";
-import { AppStatusMark } from "./app-status";
-import { appStatus } from "./app-status-words";
+import { appStateWords } from "./app-state-words";
+import { AppStatusMark, appStatus } from "./app-status";
 import { useAppsUpdating } from "./apps-updating";
-import {
-  finishingLine,
-  finishingTitle,
-  progressLabel,
-  updatingCount,
-} from "./apps-updating-words";
 import { Row } from "./components";
 import { Progress } from "./components/ui/progress";
 
@@ -16,34 +12,35 @@ import { Progress } from "./components/ui/progress";
 // with its state as Apps' list says it. Home's Apps tile opens it.
 
 export function AppsUpdatingProgress() {
+  const { language, words } = useWords(appStateWords);
   const updating = useAppsUpdating();
   if (!updating) return null;
   const { apps, at, total } = updating;
   const done = at - 1;
   return (
-    <div role="status" className="flex flex-col gap-3">
+    <div role="status" lang={language} className="flex flex-col gap-3">
       <div className="flex flex-col gap-px">
-        <p className="m-0 text-sm font-medium">{finishingTitle}</p>
+        <p className="m-0 text-sm font-medium">{words.finishingTitle}</p>
         <p className="m-0 text-[13px] font-medium text-muted-foreground">
-          {finishingLine}
+          {words.finishingLine}
         </p>
       </div>
       <div className="flex flex-col gap-1.5">
         <Progress
           value={(done / total) * 100}
-          aria-label={progressLabel}
-          aria-valuetext={updatingCount(at, total)}
+          aria-label={words.apps}
+          aria-valuetext={words.updatingCount(at, total)}
         />
         <p
           aria-hidden="true"
           className="m-0 text-[13px] font-medium text-muted-foreground tabular-nums"
         >
-          {updatingCount(at, total)}
+          {words.updatingCount(at, total)}
         </p>
       </div>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {apps.map((app) => {
-          const status = appStatus(app);
+          const status = appStatus(language, app);
           return (
             <li key={app.id} className="flex items-center gap-3">
               <AppIcon

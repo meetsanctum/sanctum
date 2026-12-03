@@ -67,7 +67,7 @@ export function AddSanctum(props: {
   const offered = phase.kind === "add" ? phase.app : undefined;
   const [short] = offered?.shortfalls ?? [];
   const blocked =
-    short && offered && shortfallWords(short, offered.name, props.apps);
+    short && offered && shortfallWords("en", short, offered.name, props.apps);
   const fix = blocked?.fix;
   const toFix = useShortfallFix(fix, () => {
     props.onClose();
@@ -135,7 +135,7 @@ export function AddSanctum(props: {
       props.onAppAdded(added);
       setPhase({ kind: "noModel" });
     } catch (error) {
-      setProblem(addProblemOf(error, app));
+      setProblem(addProblemOf("en", error, app));
     } finally {
       onBusy(false);
     }

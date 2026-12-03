@@ -274,17 +274,17 @@ describe("the steps left", () => {
 
 describe("words", () => {
   it("name up to three rooms, then how many more", () => {
-    expect(someNames(["Kitchen"])).toBe("Kitchen");
-    expect(someNames(["Kitchen", "Office", "Hall"])).toBe(
+    expect(someNames("en", ["Kitchen"])).toBe("Kitchen");
+    expect(someNames("en", ["Kitchen", "Office", "Hall"])).toBe(
       "Kitchen, Office and Hall",
     );
-    expect(someNames(["Kitchen", "Office", "Hall", "Bath", "Attic"])).toBe(
-      "Kitchen, Office, Hall and 2 more",
-    );
+    expect(
+      someNames("en", ["Kitchen", "Office", "Hall", "Bath", "Attic"]),
+    ).toBe("Kitchen, Office, Hall and 2 more");
   });
 
   it("write coordinates as a place is written", () => {
-    expect(placeOf({ latitude: -33.8688, longitude: -151.2093 })).toBe(
+    expect(placeOf("en", { latitude: -33.8688, longitude: -151.2093 })).toBe(
       "33.87° S, 151.21° W",
     );
   });

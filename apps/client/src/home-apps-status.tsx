@@ -1,8 +1,8 @@
 import type { Language } from "@meetsanctum/app-sdk";
 import { icons, useLanguage } from "@meetsanctum/ui-sdk";
 
+import { appStateWords } from "./app-state-words";
 import { useAppsUpdating, type AppsUpdating } from "./apps-updating";
-import { appsUpdatingWords } from "./apps-updating-words";
 import { statusRow, StatusTileButton, type StatusTile } from "./status-tile";
 
 export function appsStatusTile(
@@ -10,12 +10,12 @@ export function appsStatusTile(
   updating: AppsUpdating,
   open: () => void,
 ): StatusTile {
-  const words = appsUpdatingWords[language];
+  const words = appStateWords[language];
   return {
     key: "apps-updating",
-    title: words.progressLabel,
+    title: words.apps,
     value: words.updatingCount(updating.at, updating.total),
-    label: words.appsStatusLabel(updating.at, updating.total),
+    label: words.appsUpdating(updating.at, updating.total),
     icon: icons.LayoutGrid,
     colour: "var(--graphite-text)",
     open,
@@ -28,7 +28,7 @@ export function HomeAppsStatus({ open }: { open: () => void }) {
   if (!updating) return null;
   return (
     <section
-      aria-label={appsUpdatingWords[language].homeStatusLabel}
+      aria-label={appStateWords[language].homeStatus}
       className={statusRow}
       lang={language}
     >

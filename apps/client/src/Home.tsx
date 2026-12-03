@@ -34,7 +34,7 @@ import {
 } from "./app-views";
 import { appBackdrop } from "./default-app-page";
 import { useDrawing } from "./drawing";
-import { appWordsOf } from "./app-status-words";
+import { appWordsOf } from "./app-status";
 import { useAppUpdateProgress } from "./apps-updating";
 import { useInstalledApps } from "./installed-apps";
 import { followHost, forgetHost, moveHost } from "./auth/session";
@@ -185,8 +185,8 @@ function HomeScreen(
   // doing, as "Restarting", rather than "Offline".
   const { showAppWords } = devicesSummary;
   useEffect(() => {
-    showAppWords(appWordsOf(installed));
-  }, [installed, showAppWords]);
+    showAppWords(appWordsOf(screenLanguage, installed));
+  }, [installed, screenLanguage, showAppWords]);
   // A restart or shutdown someone asked for, which the veil says.
   const going = useGoing(live, core.state);
   // How the machine Sanctum runs on is doing, for the dashboard's Attention
@@ -497,6 +497,7 @@ function HomeScreen(
 
   // What Apps lists, and what may be pinned.
   const listed = listedApps(
+    screenLanguage,
     [
       { ...settingsApp, onOpen: settings.openSettings },
       { ...automationsApp, onOpen: openAutomations },

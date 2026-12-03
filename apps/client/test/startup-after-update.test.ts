@@ -2,7 +2,7 @@ import type { AppInfo, AppRun, AppState } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
 import { awayWays, awayWords } from "../src/add-devices-choose";
-import { appTileWord, appWordsOf } from "../src/app-status-words";
+import { appTileWord, appWordsOf } from "../src/app-status";
 import {
   answerWithinMs,
   appsNotRunning,
@@ -80,10 +80,10 @@ describe("devices while their app restarts", () => {
       places,
       new Map(),
       Date.now(),
-      appWordsOf([zigbeeWaits]),
+      appWordsOf("en", [zigbeeWaits]),
     );
     expect(tiles.map((tile) => tile.status)).toEqual(["Restarting"]);
-    expect(appWordOf(tiles)).toBe("Restarting");
+    expect(appWordOf("en", tiles)).toBe("Restarting");
     expect(lightsStatus("en", tiles).value).toBe("Restarting");
   });
 
@@ -102,7 +102,7 @@ describe("devices while their app restarts", () => {
       places,
       new Map(),
       Date.now(),
-      appWordsOf([zigbeeWaits]),
+      appWordsOf("en", [zigbeeWaits]),
     );
     expect(tiles.map((tile) => [tile.status, tile.disabled, tile.on])).toEqual([
       ["Restarting", true, false],
@@ -118,8 +118,8 @@ describe("devices while their app restarts", () => {
       { since, quiet: true },
       { adds: { joins: true } },
     );
-    expect(appWordsOf([quiet]).size).toBe(0);
-    expect(appTileWord(quiet)).toBeNull();
+    expect(appWordsOf("en", [quiet]).size).toBe(0);
+    expect(appTileWord("en", quiet)).toBeNull();
   });
 
   it("keeps the pairing status while its driver restarts", () => {
@@ -129,7 +129,7 @@ describe("devices while their app restarts", () => {
       places,
       new Map(),
       Date.now(),
-      appWordsOf([zigbeeWaits]),
+      appWordsOf("en", [zigbeeWaits]),
     );
     expect(tile?.status).toBe("Not paired");
   });
@@ -153,7 +153,7 @@ describe("devices while their app restarts", () => {
   });
 
   it("stay Offline when their app runs, or someone turned it off", () => {
-    const words = appWordsOf([
+    const words = appWordsOf("en", [
       zigbeeRuns,
       { ...zigbeeRuns, id: "sanctum.example", state: "off" },
     ]);
@@ -167,7 +167,7 @@ describe("devices while their app restarts", () => {
       words,
     );
     expect(lightsStatus("en", tiles).value).toBe("Offline");
-    expect(appWordOf(tiles)).toBeUndefined();
+    expect(appWordOf("en", tiles)).toBeUndefined();
   });
 
   it("let a category say Updating over Restarting where their apps differ", () => {
@@ -180,9 +180,9 @@ describe("devices while their app restarts", () => {
       places,
       new Map(),
       Date.now(),
-      appWordsOf([zigbeeWaits, esphomeWaits]),
+      appWordsOf("en", [zigbeeWaits, esphomeWaits]),
     );
-    expect(appWordOf(tiles)).toBe("Updating");
+    expect(appWordOf("en", tiles)).toBe("Updating");
   });
 
   it("shows a driver update in German on the device tile and Lights summary", () => {
@@ -192,7 +192,7 @@ describe("devices while their app restarts", () => {
       places,
       new Map(),
       Date.now(),
-      appWordsOf([esphomeWaits]),
+      appWordsOf("en", [esphomeWaits]),
     );
     expect(tiles[0]?.status).toBe("Wird aktualisiert");
     expect(lightsStatus("de", tiles).value).toBe("Wird aktualisiert");
@@ -238,9 +238,9 @@ describe("apps' tiles and cards while their apps come back", () => {
       waitingFor: turn,
       update: restarting,
     });
-    expect(appTileWord(moods)).toBe("Restarting");
+    expect(appTileWord("en", moods)).toBe("Restarting");
     expect(
-      appTileWord({
+      appTileWord("en", {
         ...moods,
         state: "starting",
         run: { since, update: restarting },
@@ -250,18 +250,18 @@ describe("apps' tiles and cards while their apps come back", () => {
 
   it("say Not running for one that needs someone, and nothing while it runs", () => {
     expect(
-      appTileWord(app("sanctum.moods", "Moods", "failed", { since })),
+      appTileWord("en", app("sanctum.moods", "Moods", "failed", { since })),
     ).toBe("Not running");
     expect(
-      appTileWord(app("sanctum.moods", "Moods", "running", { since })),
+      appTileWord("en", app("sanctum.moods", "Moods", "running", { since })),
     ).toBeNull();
-    expect(appTileWord(app("sanctum.moods", "Moods", "off"))).toBe("Off");
+    expect(appTileWord("en", app("sanctum.moods", "Moods", "off"))).toBe("Off");
   });
 });
 
 describe("Add devices while its apps come back", () => {
   it("keeps their ways, dimmed, and says what they wait for", () => {
-    const away = awayWays([zigbeeWaits, esphomeWaits], [], [], []);
+    const away = awayWays("en", [zigbeeWaits, esphomeWaits], [], [], []);
     const ways = [away.found!, ...away.joins];
     expect(ways).toEqual([
       { kind: "away", finds: true, name: "Devices found", word: "Updating" },
@@ -273,13 +273,14 @@ describe("Add devices while its apps come back", () => {
         word: "Restarting",
       },
     ]);
-    expect(awayWords(ways, away)).toBe(
+    expect(awayWords("en", ways, away)).toBe(
       "Apps are restarting after the update. These are back once ESPHome and Zigbee are running.",
     );
   });
 
   it("says only what's found waits once a radio is back", () => {
     const away = awayWays(
+      "en",
       [zigbeeRuns, esphomeWaits],
       ["sanctum.zigbee"],
       [],
@@ -290,7 +291,7 @@ describe("Add devices while its apps come back", () => {
       { kind: "join", driver: "sanctum.zigbee", name: "Zigbee" } as const,
     ];
     expect(away.joins).toEqual([]);
-    expect(awayWords(ways, away)).toBe(
+    expect(awayWords("en", ways, away)).toBe(
       "Found devices show once ESPHome is running.",
     );
   });
@@ -303,20 +304,21 @@ describe("Add devices while its apps come back", () => {
       { since },
       { adds: { joins: true } },
     );
-    const away = awayWays([failed], [], [], []);
+    const away = awayWays("en", [failed], [], [], []);
     expect(away.joins).toEqual([]);
     expect(away.found).toBeUndefined();
   });
 
   it("names only the dimmed radio when discovery is available", () => {
     const away = awayWays(
+      "en",
       [zigbeeWaits, esphomeWaits],
       [],
       ["sanctum.example"],
       [],
     );
     const found = { kind: "found", count: 0, listed: 0 } as const;
-    expect(awayWords([found, ...away.joins], away)).toBe(
+    expect(awayWords("en", [found, ...away.joins], away)).toBe(
       "The dimmed choices are back once Zigbee is running.",
     );
   });

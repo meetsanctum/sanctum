@@ -203,7 +203,7 @@ describe("its background", () => {
 describe("Apps", () => {
   it("opens every installed app at its main page, its own or the default", () => {
     const show = vi.fn();
-    const [listed] = listedApps([], [example], show);
+    const [listed] = listedApps("en", [], [example], show);
     listed!.onOpen();
     expect(show).toHaveBeenCalledWith([
       { app: "sanctum.example", page: "main", params: {} },

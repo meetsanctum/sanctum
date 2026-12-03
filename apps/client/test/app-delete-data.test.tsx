@@ -71,11 +71,11 @@ afterEach(async () => {
 
 describe("deleting a removed app's data", () => {
   it("says what goes, and what adding it back then means", () => {
-    expect(deletingWords(example)).toBe(
+    expect(deletingWords("en", example)).toBe(
       "Its devices, their history and its settings are deleted, so adding it back means adding every device again.",
     );
     expect(
-      deletingWords({
+      deletingWords("en", {
         ...example,
         requests: [
           {
@@ -91,7 +91,10 @@ describe("deleting a removed app's data", () => {
       "Unless another app uses its network, that's erased too, so every Example device has to be paired again.",
     );
     expect(
-      deletingWords({ ...example, adds: { ...example.adds, devices: false } }),
+      deletingWords("en", {
+        ...example,
+        adds: { ...example.adds, devices: false },
+      }),
     ).toBe(
       "Its settings and what it saved are deleted, so adding it back starts it afresh.",
     );
@@ -109,11 +112,11 @@ describe("deleting a removed app's data", () => {
     ];
     const warning =
       "Unless another app uses Ollama, its downloaded models are deleted too.";
-    expect(deletingWords({ ...example, requests })).toBe(
+    expect(deletingWords("en", { ...example, requests })).toBe(
       `Its devices, their history and its settings are deleted, so adding it back means adding every device again. ${warning}`,
     );
     expect(
-      deletingWords({
+      deletingWords("en", {
         ...example,
         adds: { ...example.adds, devices: false },
         requests,

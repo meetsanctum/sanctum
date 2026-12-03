@@ -21,11 +21,7 @@ import {
 } from "@meetsanctum/ui-sdk";
 import { compare } from "@meetsanctum/app-sdk/words";
 
-import {
-  appBriefWord,
-  leadingAppWord,
-  type AppBrief,
-} from "./app-status-words";
+import { appBriefWord, leadingAppWord, type AppBrief } from "./app-status";
 import { contactText } from "./contact";
 import {
   canPlayPause,
@@ -106,14 +102,11 @@ export type DeviceTile = Tile & {
 // them aren't running: those apps' word, the furthest along first where they
 // differ, as "Updating" over "Restarting". Nothing while any answers, or any
 // is simply offline.
-export function appWordOf(
-  tiles: readonly DeviceTile[],
-  language: Language = "en",
-) {
+export function appWordOf(language: Language, tiles: readonly DeviceTile[]) {
   if (tiles.length === 0 || !tiles.every((tile) => tile.disabled)) return;
   return leadingAppWord(
-    tiles.map((tile) => tile.driverStatus),
     language,
+    tiles.map((tile) => tile.driverStatus),
   );
 }
 
@@ -548,7 +541,7 @@ export function tilesOf(
             ? {
                 ...tile,
                 driverStatus,
-                status: appBriefWord(driverStatus, language),
+                status: appBriefWord(language, driverStatus),
               }
             : tile,
         )

@@ -125,7 +125,7 @@ const press = (name: string) => act(async () => button(name)!.click());
 describe("an app that's off", () => {
   it("doesn't look like it runs, and says Off", () => {
     expect(looksRunning(app())).toBe(false);
-    expect(stateShort(app())).toBe("Off");
+    expect(stateShort("en", app())).toBe("Off");
   });
 
   it("leaves what the home shows, while one that fails stays, saying so", () => {
@@ -238,7 +238,7 @@ describe("what it asks before turning off", () => {
       "It stops running until you turn it back on. Its data stays.",
     ],
   ])("names %s", (_what, shown, devices, words) => {
-    expect(turningOffWords(shown, devices)).toBe(words);
+    expect(turningOffWords("en", shown, devices)).toBe(words);
   });
 });
 

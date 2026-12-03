@@ -1,8 +1,9 @@
 import type { AppGoBack, AppInfo } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
-import { Button, Problem, useHomeClock } from "@meetsanctum/ui-sdk";
+import { Button, Problem, useHomeClock, useWords } from "@meetsanctum/ui-sdk";
 import { useEffect, useState } from "react";
 
+import { appsWords } from "./apps-words";
 import {
   Dialog,
   DialogContent,
@@ -13,6 +14,7 @@ import {
 } from "./components/ui/dialog";
 import { coreJson } from "./core-fetch";
 import { problemReason } from "./device-parts";
+import { shellWords } from "./shell-words";
 
 // Going back from an app's last update, at the end of its settings. It loses
 // what the app has saved since, so it asks first, saying so; Cancel is
@@ -23,9 +25,16 @@ import { problemReason } from "./device-parts";
 export const dayWords = (clock: HomeClock, at: string) =>
   clock.longDayText(new Date(at));
 
-/** What going back asks about: what's lost, what stays and how long it lasts. */
+/**
+ * What going back asks about: what's lost, what stays and how long it lasts,
+ * in the clock's language.
+ */
 export function goingBackWords(clock: HomeClock, app: AppInfo, to: AppGoBack) {
-  return `Its data returns to how it was before the update on ${dayWords(clock, to.since)}, so anything it has saved since is lost, and automations that use it may need changing. Settings you've chosen stay where ${to.version} can use them. It stays on ${to.version} until a version newer than ${app.version} arrives.`;
+  return appsWords[clock.language].goBack.text(
+    dayWords(clock, to.since),
+    to.version,
+    app.version,
+  );
 }
 
 export const canGoBack = (app: AppInfo) => {
@@ -67,6 +76,9 @@ export function useGoBackTo(app: AppInfo) {
 
 export function GoBack(props: { app: AppInfo; to: AppGoBack | null }) {
   const clock = useHomeClock();
+  const { language, words: all } = useWords(appsWords);
+  const words = all.goBack;
+  const shell = useWords(shellWords).words;
   const { app, to } = props;
   const [isAsking, setIsAsking] = useState(false);
   const [problem, setProblem] = useState<{ version: string; reason: string }>();
@@ -78,25 +90,26 @@ export function GoBack(props: { app: AppInfo; to: AppGoBack | null }) {
     // What it says next arrives as it changes, as any app's does.
     coreJson(path, { method: "POST", json: { id: to.id } }).catch(
       (error: unknown) =>
-        setProblem({ version: to.version, reason: problemReason("en", error) }),
+        setProblem({
+          version: to.version,
+          reason: problemReason(language, error),
+        }),
     );
   };
   return (
-    <div className="flex shrink-0 flex-col items-start gap-2">
+    <div lang={language} className="flex shrink-0 flex-col items-start gap-2">
       <Button variant="outline" onClick={() => setIsAsking(true)}>
-        Go back to {to.version}
+        {words.to(to.version)}
       </Button>
       {problem && (
-        <Problem title={`${app.name} didn't go back to ${problem.version}`}>
+        <Problem title={words.didntGoBack(app.name, problem.version)}>
           {problem.reason}
         </Problem>
       )}
       <Dialog open={isAsking} onOpenChange={setIsAsking}>
-        <DialogContent showCloseButton={false}>
+        <DialogContent lang={language} showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle>
-              Go back to {app.name} {to.version}?
-            </DialogTitle>
+            <DialogTitle>{words.question(app.name, to.version)}</DialogTitle>
             <DialogDescription>
               {goingBackWords(clock, app, to)}
             </DialogDescription>
@@ -107,9 +120,9 @@ export function GoBack(props: { app: AppInfo; to: AppGoBack | null }) {
               autoFocus
               onClick={() => setIsAsking(false)}
             >
-              Cancel
+              {shell.cancel}
             </Button>
-            <Button onClick={goBack}>Go back</Button>
+            <Button onClick={goBack}>{words.goBack}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

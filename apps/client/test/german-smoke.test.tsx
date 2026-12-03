@@ -277,6 +277,33 @@ it("names Home's status region and app update progress in German", async () => {
   expect(tile?.textContent).toContain("Aktualisierung 1 von 2");
 });
 
+it("opens Apps and an app's settings in German", async () => {
+  await import("../src/settings");
+  await shownInGerman();
+  const watch = watchErrors();
+  try {
+    await act(async () => {
+      container
+        .querySelector<HTMLButtonElement>('aside button[aria-label="Apps"]')!
+        .click();
+    });
+    expect(
+      container.querySelector("main input")?.getAttribute("placeholder"),
+    ).toBe("Apps durchsuchen");
+    expect(germanProblems(container)).toEqual([]);
+
+    await openFromOverview("Moods");
+    await showAppView("Einstellungen");
+    const page = container.querySelector("main")?.textContent;
+    expect(page).toContain("Moods ausschalten");
+    expect(page).toContain("Moods entfernen");
+    expect(germanProblems(container)).toEqual([]);
+  } finally {
+    watch.stop();
+  }
+  expect(watch.errors).toEqual([]);
+});
+
 it("finds words left empty and values' leftovers", () => {
   const page = document.createElement("main");
   page.innerHTML = [

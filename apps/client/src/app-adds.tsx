@@ -15,6 +15,7 @@ import {
   SectionButton,
   SectionTile,
   tileIconOf,
+  useWords,
   WidgetCard,
 } from "@meetsanctum/ui-sdk";
 import {
@@ -29,10 +30,13 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { list } from "@meetsanctum/app-sdk/words";
+
+import { appsWords } from "./apps-words";
 import { Sentence } from "./automations/parts";
 import type { Part } from "./automations/words";
 import { Section } from "./components";
-import { plural, list } from "@meetsanctum/app-sdk/words";
+import { settingsWords } from "./settings-words";
 
 // What an app adds to the home, on its settings page: a driver's devices,
 // its widgets and room section, each drawn by the shell from the manifest's
@@ -51,41 +55,8 @@ export type HomeNow = {
   workflows: readonly WorkflowInfo[];
 };
 
-const counts = [
-  "no",
-  "one",
-  "two",
-  "three",
-  "four",
-  "five",
-  "six",
-  "seven",
-  "eight",
-];
-
-// What people call devices of each kind, as the sidebar's categories do.
-const kindNouns: Record<CapabilityKind, [string, string]> = {
-  light: ["light", "lights"],
-  switch: ["switch", "switches"],
-  button: ["remote", "remotes"],
-  sensor: ["sensor", "sensors"],
-  motion: ["motion sensor", "motion sensors"],
-  contact: ["contact sensor", "contact sensors"],
-  media: ["media player", "media players"],
-  audio: ["smart speaker", "smart speakers"],
-};
-
-// "Weather's", and "Moods'" for a name that ends in s.
-function possessive(name: string) {
-  return name.endsWith("s") ? `${name}'` : `${name}'s`;
-}
-
-function sizeWords(size: { columns: number; rows: number }) {
-  const [columns, rows] = [counts[size.columns], counts[size.rows]];
-  return size.columns === size.rows
-    ? `${columns} cells square`
-    : `${columns} cells wide, ${rows} high`;
-}
+// The kinds of devices it names, in the order the sidebar lists them.
+const kindOrder = Object.keys(appsWords.en.adds.kinds) as CapabilityKind[];
 
 function Line(props: { icon: LucideIcon; title: ReactNode; detail: string }) {
   const Icon = props.icon;
@@ -154,6 +125,9 @@ export function AppAdds(props: {
   background: string;
 }) {
   const { app, manifest, now } = props;
+  const { language, words: all } = useWords(appsWords);
+  const words = all.adds;
+  const settings = useWords(settingsWords).words;
   const { provides } = manifest;
   const own = now.devices.filter((device) => device.driver === app.id);
   // A kind this build has no words for is left out, and so is a page
@@ -162,30 +136,32 @@ export function AppAdds(props: {
   const devicePages = app.provides.devicePages
     .map((page) => ({
       ...page,
-      kinds: page.kinds.filter((kind) => Object.hasOwn(kindNouns, kind)),
+      kinds: page.kinds.filter((kind) => kindOrder.includes(kind)),
     }))
     .filter((page) => page.devices === "own" || page.kinds.length > 0);
   return (
-    <>
+    <div lang={language} className="contents">
       {manifest.driver && (
-        <Section id="settings-app-devices" title="Devices It Brings">
+        <Section id="settings-app-devices" title={words.devicesItBrings}>
           <Line
             icon={SquarePlus}
             title={
               own.length === 0
-                ? "None yet"
-                : plural("en", own.length, {
-                    one: "# device",
-                    other: "# devices",
-                  })
+                ? settings.overview.noneYet
+                : settings.devices(own.length)
             }
             detail={
               own.length === 0
-                ? "Add them in Settings → Devices"
+                ? words.addThem
                 : list(
-                    "en",
-                    capabilityKinds(own).map((kind) => kindNouns[kind][1]),
-                  ).replace(/^./, (first) => first.toUpperCase())
+                    language,
+                    // The first in the list starts the line.
+                    capabilityKinds(own).map((kind, at) =>
+                      at === 0
+                        ? words.kinds[kind].first
+                        : words.kinds[kind].other,
+                    ),
+                  )
             }
           />
         </Section>
@@ -193,8 +169,8 @@ export function AppAdds(props: {
       {provides.widgets.length > 0 && (
         <Section
           id="settings-app-widgets"
-          title={provides.widgets.length === 1 ? "Widget" : "Widgets"}
-          hint="Drawn from its sample"
+          title={provides.widgets.length === 1 ? words.widget : words.widgets}
+          hint={words.drawnFromSample}
         >
           {provides.widgets.map((widget) => {
             const shown = now.entities.some(
@@ -205,11 +181,11 @@ export function AppAdds(props: {
                 <Line
                   icon={LayoutDashboard}
                   title={widget.title}
-                  detail={`${shown ? "On Home, after the rooms" : `On Home once ${app.name} shows it`} · ${sizeWords(widget.size)}`}
+                  detail={`${shown ? words.onHome : words.onHomeOnce(app.name)} · ${words.cells(widget.size.columns, widget.size.rows)}`}
                 />
                 <HomeSlice
                   background={props.background}
-                  label={`A preview of the ${widget.title} card, with sample content`}
+                  label={words.widgetPreview(widget.title)}
                 >
                   <div className="tile-grid auto-rows-(--cell)">
                     <WidgetCard
@@ -238,32 +214,39 @@ export function AppAdds(props: {
         const room = rooms[0] ?? now.rooms[0];
         const tiles = section.preview ?? [];
         const isButtonSection = section.kind === "buttons";
-        const samples = tiles.map((tile) =>
-          tile.active ? `${tile.name}, which is on` : tile.name,
+        const samples = list(
+          language,
+          tiles.map((tile) =>
+            tile.active ? words.sampleOn(tile.name) : tile.name,
+          ),
         );
         return (
           <Section
             key={section.id}
             id="settings-app-section"
-            title="Room Section"
-            hint="Drawn from its samples"
+            title={words.roomSection}
+            hint={words.drawnFromSamples}
           >
             <Line
               icon={LayoutGrid}
               title={section.title}
               detail={
                 rooms.length === 0
-                  ? "In no room yet"
-                  : `In ${plural("en", rooms.length, { one: "# room", other: "# rooms" })}, in each room's row`
+                  ? words.inNoRoom
+                  : words.inRooms(rooms.length)
               }
             />
             {tiles.length > 0 && (
               <HomeSlice
                 background={props.background}
-                label={`A preview of ${possessive(app.name)} ${isButtonSection ? "buttons" : "tiles"} in a room's row: ${list("en", samples)}`}
+                label={
+                  isButtonSection
+                    ? words.buttonsPreview(app.name, samples)
+                    : words.tilesPreview(app.name, samples)
+                }
               >
                 <span className="inline-flex items-center gap-0.5 text-[15px] leading-5 font-medium text-white">
-                  {room?.name ?? "Living room"}
+                  {room?.name ?? words.livingRoom}
                   <ChevronRight
                     aria-hidden="true"
                     className="size-4 text-white/65"
@@ -284,7 +267,7 @@ export function AppAdds(props: {
         );
       })}
       {devicePages.length > 0 && (
-        <Section id="settings-app-device-pages" title="Device Pages">
+        <Section id="settings-app-device-pages" title={words.devicePages}>
           {devicePages.map((page) => {
             if (page.devices === "own") {
               return (
@@ -292,11 +275,7 @@ export function AppAdds(props: {
                   key={page.id}
                   icon={FileText}
                   title={page.title}
-                  detail={
-                    own.length === 0
-                      ? "In the detail of the devices it brings"
-                      : `In the detail of the ${own.length === 1 ? "device" : `${own.length} devices`} it brings`
-                  }
+                  detail={words.inOwnDetail(own.length)}
                 />
               );
             }
@@ -304,8 +283,12 @@ export function AppAdds(props: {
             const devices = now.devices.filter((device) =>
               device.capabilities.some((each) => kinds.has(each.kind)),
             );
-            const nouns = page.kinds.map(
-              (kind) => kindNouns[kind][devices.length === 1 ? 0 : 1],
+            const nouns = list(
+              language,
+              page.kinds.map(
+                (kind) =>
+                  words.kinds[kind][devices.length === 1 ? "one" : "other"],
+              ),
             );
             return (
               <Line
@@ -314,11 +297,8 @@ export function AppAdds(props: {
                 title={page.title}
                 detail={
                   devices.length === 0
-                    ? `In the detail of ${list(
-                        "en",
-                        page.kinds.map((kind) => kindNouns[kind][1]),
-                      )}`
-                    : `In the detail of your ${devices.length === 1 ? "" : `${devices.length} `}${list("en", nouns)}`
+                    ? words.inKindsDetail(nouns)
+                    : words.inYourDetail(devices.length, nouns)
                 }
               />
             );
@@ -327,7 +307,7 @@ export function AppAdds(props: {
       )}
       <PiecesSection app={app} manifest={manifest} now={now} />
       <SharesSection app={app} manifest={manifest} now={now} />
-    </>
+    </div>
   );
 }
 
@@ -336,9 +316,7 @@ function capabilityKinds(devices: readonly DeviceInfo[]): CapabilityKind[] {
   const kinds = new Set(
     devices.flatMap((device) => device.capabilities.map((each) => each.kind)),
   );
-  return (Object.keys(kindNouns) as CapabilityKind[]).filter((kind) =>
-    kinds.has(kind),
-  );
+  return kindOrder.filter((kind) => kinds.has(kind));
 }
 
 // A sentence with its sample values in place of its {field} tokens.
@@ -367,18 +345,13 @@ function sentencesOf(words: PieceWords | null, title: string) {
   return presets.length > 0 ? presets : [title];
 }
 
-const pieceKindWords = {
-  triggers: "Trigger",
-  conditions: "Condition",
-  steps: "Step",
-} as const;
-
 function PiecesSection(props: {
   app: AppInfo;
   manifest: ManifestInfo;
   now: HomeNow;
 }) {
   const { app, manifest, now } = props;
+  const words = useWords(appsWords).words.adds;
   const actionTitle = (id: string) =>
     manifest.actions.find((action) => action.id === id)?.title ?? id;
   const pieces = (["triggers", "conditions", "steps"] as const).flatMap(
@@ -394,8 +367,8 @@ function PiecesSection(props: {
   return (
     <Section
       id="settings-app-pieces"
-      title="Workflow Pieces"
-      hint="With sample values"
+      title={words.workflowPieces}
+      hint={words.withSampleValues}
     >
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {pieces.map((piece) => {
@@ -421,11 +394,7 @@ function PiecesSection(props: {
                     </span>
                   ),
                 )}
-                detail={`${pieceKindWords[piece.kind]} · ${
-                  used === 0
-                    ? "Used by no automation yet"
-                    : `Used by ${plural("en", used, { one: "# automation", other: "# automations" })}`
-                }`}
+                detail={`${words.pieceKinds[piece.kind]} · ${words.usedBy(used)}`}
               />
             </li>
           );
@@ -441,13 +410,15 @@ function SharesSection(props: {
   now: HomeNow;
 }) {
   const { app, manifest, now } = props;
+  const { language, words: all } = useWords(appsWords);
+  const words = all.adds;
   const shared = manifest.provides.entities.filter((type) => type.standard);
   if (shared.length === 0) return null;
   return (
     <Section
       id="settings-app-shares"
-      title="Information It Shares"
-      hint="Other apps read it with your permission"
+      title={words.shares}
+      hint={words.sharesHint}
     >
       {shared.map((type) => {
         const readers = now.apps.filter(
@@ -462,11 +433,13 @@ function SharesSection(props: {
             title={type.title}
             detail={
               readers.length === 0
-                ? "Read by no other app yet"
-                : `Read by ${list(
-                    "en",
-                    readers.map((reader) => reader.name),
-                  )}`
+                ? words.readByNone
+                : words.readBy(
+                    list(
+                      language,
+                      readers.map((reader) => reader.name),
+                    ),
+                  )
             }
           />
         );

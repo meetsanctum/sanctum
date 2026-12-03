@@ -23,7 +23,7 @@ import {
   useState,
 } from "react";
 
-import type { AppBrief } from "./app-status-words";
+import type { AppBrief } from "./app-status";
 import { coreDevices } from "./core-devices";
 import { coreJson } from "./core-fetch";
 import { sameData } from "./same-data";

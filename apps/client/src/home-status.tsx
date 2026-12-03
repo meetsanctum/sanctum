@@ -9,7 +9,7 @@ import { icons, useHomeClock, useWords, type Tile } from "@meetsanctum/ui-sdk";
 import { useLayoutEffect, useRef } from "react";
 
 import { useAppsUpdating } from "./apps-updating";
-import { appsUpdatingWords } from "./apps-updating-words";
+import { appStateWords } from "./app-state-words";
 import { appsNotRunning, attentionTile, needingAttention } from "./attention";
 import { categoryLooks, categoryOrder } from "./category-looks";
 import { contactsOf, contactsStatus } from "./contact";
@@ -162,7 +162,7 @@ export function HomeStatus(props: {
   return (
     <section
       ref={row}
-      aria-label={appsUpdatingWords[language].homeStatusLabel}
+      aria-label={appStateWords[language].homeStatus}
       lang={language}
       className={statusRow}
     >
@@ -202,7 +202,7 @@ export function categoryStatus(
   const atRest = where === "sidebar" ? undefined : said;
   // None answers while the apps that bring them aren't running: what
   // they're doing, as "Restarting", rather than "No readings".
-  const appWord = id === "buttons" ? undefined : appWordOf(own, language);
+  const appWord = id === "buttons" ? undefined : appWordOf(language, own);
   if (appWord) return said(appWord);
   switch (id) {
     case "lights": {

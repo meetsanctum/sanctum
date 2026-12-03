@@ -4,10 +4,11 @@ import type {
   HardwareOffer,
   LiveMessage,
 } from "@meetsanctum/app-sdk";
-import type { LiveFeed } from "@meetsanctum/ui-sdk";
+import { useWords, type LiveFeed } from "@meetsanctum/ui-sdk";
 import { useEffect, useState } from "react";
 
 import { AddAppSheet } from "./add-app-sheet";
+import { addDevicesWords } from "./add-devices-words";
 import { CoreError, coreJson } from "./core-fetch";
 
 // A Zigbee stick plugged in while the home has no app for it brings up that
@@ -98,6 +99,7 @@ function OfferedApp(props: {
   onAdded: (app: AppInfo) => void;
 }) {
   const { offer } = props;
+  const { words } = useWords(addDevicesWords);
   const appId = offer.app;
   const [app, setApp] = useState<AvailableApp>();
 
@@ -134,11 +136,7 @@ function OfferedApp(props: {
       apps={props.apps}
       offerId={offer.id}
       onAdding={props.onAdding}
-      lead={
-        offer.sticks.length > 1
-          ? "Zigbee sticks were plugged in"
-          : "A Zigbee stick was plugged in"
-      }
+      lead={words.sticksPluggedIn(offer.sticks.length)}
       onAdded={(added) => {
         setApp(undefined);
         props.onDone();

@@ -1,10 +1,15 @@
-import type { AppIcon as AppIconInfo, AppInfo } from "@meetsanctum/app-sdk";
+import type {
+  AppIcon as AppIconInfo,
+  AppInfo,
+  Language,
+} from "@meetsanctum/app-sdk";
 import {
   Button,
   Input,
   mainPage,
   PageBar,
   PageBarButton,
+  useWords,
 } from "@meetsanctum/ui-sdk";
 import { Minus, Pin, Plus, Search } from "lucide-react";
 import { useState } from "react";
@@ -12,9 +17,10 @@ import { compare } from "@meetsanctum/app-sdk/words";
 
 import { AppIcon, plainIcon } from "./app-icon";
 import type { Route } from "./apps";
+import { appsWords } from "./apps-words";
+import { shellWords } from "./shell-words";
+import { sidebarWords } from "./sidebar-words";
 import { appSettingsPage, settingsApp } from "./system-apps";
-
-const compareNames = compare("en");
 
 /** Where Apps is on show, as a route's app. */
 export const appsPage = "sanctum.apps";
@@ -35,6 +41,7 @@ export type ListedApp = {
  * Settings.
  */
 export function listedApps(
+  language: Language,
   shells: ListedApp[],
   installed: readonly AppInfo[],
   show: (routes: Route[]) => void,
@@ -47,7 +54,7 @@ export function listedApps(
       icon: info.icon ?? plainIcon,
       onOpen: () => show([{ app: info.id, page: mainPage, params: {} }]),
     })),
-  ].sort((a, b) => compareNames(a.name, b.name));
+  ].sort((a, b) => compare(language)(a.name, b.name));
 }
 
 /**
@@ -76,6 +83,10 @@ export function AppsPage(props: {
   pins: string[] | undefined;
   onPins: (apps: string[]) => void;
 }) {
+  const { language, words: all } = useWords(appsWords);
+  const words = all.page;
+  const shell = useWords(shellWords).words;
+  const sidebar = useWords(sidebarWords).words;
   const [isPinning, setPinning] = useState(false);
   const [query, setQuery] = useState("");
   const pins = props.pins ?? [];
@@ -97,45 +108,58 @@ export function AppsPage(props: {
 
   return (
     <>
-      <PageBar title={isPinning ? "Pin apps" : "Apps"}>
+      <PageBar
+        title={isPinning ? sidebar.pinApps : sidebar.apps}
+        titleLang={language}
+      >
         {isPinning ? (
-          <Button variant="outline" onClick={() => setPinning(false)}>
-            Done
+          <Button
+            variant="outline"
+            lang={language}
+            onClick={() => setPinning(false)}
+          >
+            {shell.done}
           </Button>
         ) : (
           <PageBarButton
             icon={Pin}
-            label="Pin apps"
+            label={sidebar.pinApps}
+            lang={language}
             disabled={!props.pins}
             onClick={() => setPinning(true)}
           />
         )}
       </PageBar>
       {isPinning ? (
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">
+        <div
+          lang={language}
+          className="mx-auto flex w-full max-w-3xl flex-col gap-8"
+        >
           <p className="m-0 text-[15px] leading-[22px] text-muted-foreground">
-            Pinned apps sit at the top of the sidebar, four to a row and in this
-            order, on every device in the home. Press an app to pin or unpin it.
+            {words.pinHint}
           </p>
           <AppGroup
-            title="Pinned"
-            empty="Nothing is pinned yet."
+            title={words.pinned}
+            empty={words.nothingPinned}
             apps={pinned}
-            label={(app) => `Unpin ${app.name}`}
+            label={(app) => words.unpin(app.name)}
             badge="unpin"
             onPress={toggle}
           />
           <AppGroup
-            title="Not pinned"
-            empty="Every app is pinned."
+            title={words.notPinned}
+            empty={words.allPinned}
             apps={others}
-            label={(app) => `Pin ${app.name}`}
+            label={(app) => words.pin(app.name)}
             badge="pin"
             onPress={toggle}
           />
         </div>
       ) : (
-        <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-8">
+        <div
+          lang={language}
+          className="mx-auto flex w-full max-w-3xl flex-col items-center gap-8"
+        >
           <div className="relative w-full max-w-[420px]">
             <Search
               aria-hidden="true"
@@ -143,8 +167,8 @@ export function AppsPage(props: {
             />
             <Input
               type="search"
-              aria-label="Search apps"
-              placeholder="Search apps"
+              aria-label={words.search}
+              placeholder={words.search}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               className="h-10 pl-9 text-[15px] md:text-[15px]"
@@ -158,7 +182,7 @@ export function AppsPage(props: {
             />
           ) : (
             <p className="m-0 text-[15px] leading-[22px] text-muted-foreground">
-              No apps match “{query.trim()}”.
+              {words.noMatch(query.trim())}
             </p>
           )}
           {props.starting && !search && (
@@ -166,7 +190,7 @@ export function AppsPage(props: {
               role="status"
               className="m-0 text-[15px] leading-[22px] text-muted-foreground"
             >
-              Your apps are still starting. They'll show here in a moment.
+              {words.starting}
             </p>
           )}
         </div>
