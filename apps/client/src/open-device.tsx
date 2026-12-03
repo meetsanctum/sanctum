@@ -21,6 +21,13 @@ type Opened = {
   openFirstPage: boolean;
 };
 
+// Grouped tiles keep their key even when they show a different capability.
+// A room's Lights tile stands for no device and opens by its own key.
+const detailKey = (tile: Tile) =>
+  roomOfLightsKey(tile.key)
+    ? tile.key
+    : tileKey(tile.deviceId, tile.capabilityId);
+
 // Which device's detail is open, or which room's Lights tile's
 // (room-lights-detail.tsx), kept apart from Home's own state: opening or
 // closing a detail then draws only the detail, not the whole shell under it.
@@ -32,17 +39,10 @@ function createOpenDevice() {
     for (const listener of listeners) listener();
   };
   const openFromRoom = (tile: Tile) =>
-    set({
-      // A room's Lights tile stands for no device.
-      key: roomOfLightsKey(tile.key)
-        ? tile.key
-        : tileKey(tile.deviceId, tile.capabilityId),
-      open: true,
-      openFirstPage: true,
-    });
+    set({ key: detailKey(tile), open: true, openFirstPage: true });
   return {
     open: (tile: Tile) =>
-      set({ key: tile.key, open: true, openFirstPage: false }),
+      set({ key: detailKey(tile), open: true, openFirstPage: false }),
     openFromRoom,
     openFromApp(tile: Tile) {
       if (!opened.open) openFromRoom(tile);

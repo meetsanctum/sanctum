@@ -12,7 +12,7 @@ import { compare } from "@meetsanctum/app-sdk/words";
 
 import type { OnHome } from "./dashboards";
 import { oneTilePerDevice } from "./device-tiles";
-import { homePlaces } from "./home-dashboard";
+import { homeRoomList } from "./home-dashboard";
 import { homeWords } from "./home-words";
 import type { Devices } from "./use-devices";
 
@@ -74,7 +74,7 @@ export function EditHome(props: { devices: Devices; home: OnHome }) {
   const asOnHome = oneTilePerDevice(devices.tiles, devices.devices);
   const firstTile = (id: string) =>
     asOnHome.find((each) => each.tile.deviceId === id)?.tile;
-  const places = homePlaces(language, devices, home.devices).flatMap(
+  const places = homeRoomList(language, devices.places?.rooms).flatMap(
     (place) => {
       const shownOnHome = (home.devices ?? []).flatMap((id): EditDevice[] => {
         const device = byId.get(id);

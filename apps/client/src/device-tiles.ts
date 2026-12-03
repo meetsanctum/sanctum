@@ -32,7 +32,6 @@ import {
 } from "./media";
 import { motionText } from "./motion";
 import { readingsText } from "./readings";
-import { sameData } from "./same-data";
 import { tileWords } from "./tile-words";
 
 // The home's lights, switches, remotes and sensors as tiles: one tile for
@@ -98,6 +97,7 @@ const offline = (words: TileWords, device: DeviceInfo) =>
 export type DeviceTile = Tile & {
   driverStatus?: AppBrief;
   powerUnknown?: true;
+  commandConflict?: true;
 };
 
 // What a set of tiles says when none answers because the apps that bring
@@ -169,17 +169,21 @@ function tileOf(
     return { ...base, status: words.unknown, powerUnknown: true };
   }
   const { on } = capability.state;
+  const reported = {
+    ...base,
+    on,
+    ...(capability.sync === "conflict" && { commandConflict: true as const }),
+  };
   if (capability.kind === "light") {
     const { brightness } = capability.state;
     const dims = capability.features.brightness && brightness !== undefined;
     return {
-      ...base,
+      ...reported,
       status: statusOf(
         words,
         capability,
         dims ? words.level(brightness) : words.on,
       ),
-      on,
       look: on ? "lit" : "off",
       colour: lightColour(capability.state),
       dims,
@@ -187,9 +191,8 @@ function tileOf(
     };
   }
   return {
-    ...base,
+    ...reported,
     status: statusOf(words, capability, words.on),
-    on,
     look: on ? "on" : "off",
   };
 }
@@ -613,16 +616,11 @@ type PerDeviceTile = { tile: Tile; category: DeviceCategory | undefined };
  * flashes only a remote's: a light with a button goes on showing whether it
  * is on.
  */
-// A joined tile that says what the tile it was made from says is that tile,
-// so Home, which redraws only what changed, keeps the unchanged ones.
-const asBefore = (made: Tile, from: Tile) =>
-  sameData(made, from) ? from : made;
-
 export function oneTilePerDevice(
-  tiles: readonly Tile[],
+  tiles: readonly DeviceTile[],
   devices: readonly DeviceInfo[],
 ): PerDeviceTile[] {
-  const byDevice = new Map<string, Tile[]>();
+  const byDevice = new Map<string, DeviceTile[]>();
   const devicesById = new Map(devices.map((device) => [device.id, device]));
   for (const tile of tiles) {
     const own = byDevice.get(tile.deviceId);
@@ -638,7 +636,7 @@ export function oneTilePerDevice(
     if (first.kind === "media") {
       return [
         {
-          tile: asBefore({ ...first, name: device?.name ?? first.name }, first),
+          tile: { ...first, name: device?.name ?? first.name },
           category: "media",
         },
         ...controls.map((tile) => ({
@@ -653,19 +651,13 @@ export function oneTilePerDevice(
       : (ofKind.find((tile) => tile.on) ?? first);
     const control = isControlTile(active) ? active : controls[0];
     const one: Tile = control
-      ? asBefore(
-          {
-            ...control,
-            status: active.status,
-            look: active.kind === "button" && active.on ? "on" : control.look,
-          },
-          control,
-        )
+      ? {
+          ...control,
+          status: control.commandConflict ? control.status : active.status,
+          look: active.kind === "button" && active.on ? "on" : control.look,
+        }
       : // A device with several motions or contacts goes by its own name.
-        asBefore(
-          { ...active, key: first.key, name: device?.name ?? active.name },
-          active,
-        );
+        { ...active, key: first.key, name: device?.name ?? active.name };
     return [
       { tile: one, category: deviceCategoryOf(active.kind)?.id },
       ...controls
