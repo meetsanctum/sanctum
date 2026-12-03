@@ -181,5 +181,5 @@ export function agentDetail(
       ? ` by ${agent.addedBy.name}`
       : ` from ${agent.addedBy.name}`
     : "";
-  return `Added${by} on ${when} · ${seenText(clock, agent.lastSeenAt, now)}`;
+  return `Added${by} on ${when} · ${seenText(clock, agent.lastSeenAt, now, "en")}`;
 }

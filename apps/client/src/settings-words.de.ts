@@ -83,9 +83,9 @@ export const de: Words<typeof en> = {
     timeZone: "Zeitzone",
     forExample: (zone) => `Zum Beispiel ${zone}`,
     needsTimeZone:
-      "Gib auch die Zeitzone an: Weather und Natural Light brauchen sie zusammen mit Breiten- und Längengrad.",
+      "Gib auch die Zeitzone an: Weather und natürliches Licht brauchen sie zusammen mit Breiten- und Längengrad.",
     where:
-      "Weather und Natural Light richten sich danach, wo das Zuhause ist. Die Höhe in Metern über dem Meeresspiegel ist optional: Sie macht Sonnenauf- und -untergang ein paar Minuten genauer. Lass Breiten- und Längengrad leer, um sie für euch zu behalten: Die Zeitzone stellt trotzdem die Uhr des Zuhauses.",
+      "Weather und natürliches Licht richten sich danach, wo das Zuhause ist. Die Höhe in Metern über dem Meeresspiegel ist optional: Sie macht Sonnenauf- und -untergang ein paar Minuten genauer. Lass Breiten- und Längengrad leer, um sie für euch zu behalten: Die Zeitzone stellt trotzdem die Uhr des Zuhauses.",
     temperatureUnit: "Temperatureinheit",
     temperatureUnitHint:
       "Wie das Zuhause Temperaturen zeigt: in Räumen, bei Sensoren und in Weather.",

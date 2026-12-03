@@ -41,13 +41,17 @@ export function seenText(
   return words.seenOn(dateClock.dayText(new Date(lastSeenAt)));
 }
 
-/** When a device was last used, to the day: never a time of day. */
+/**
+ * When a device was last used, to the day: never a time of day, in the
+ * language of the surrounding copy.
+ */
 export function usedText(
   clock: HomeClock,
   client: ClientInfo,
   now = new Date(),
+  language: Language = clock.language,
 ) {
-  const words = linkedDevicesWords[clock.language].used;
+  const words = linkedDevicesWords[language].used;
   if (client.current) return words.current;
   if (client.connectedSince) return words.connected;
   if (!client.lastSeenAt) return words.never;
@@ -59,5 +63,7 @@ export function usedText(
   );
   if (days <= 0) return words.today;
   if (days === 1) return words.yesterday;
-  return words.on(clock.dayText(seen));
+  const dateClock =
+    clock.language === language ? clock : clock.inLanguage(language);
+  return words.on(dateClock.dayText(seen));
 }

@@ -484,7 +484,7 @@ function Devices(props: {
             <li key={client.id} className="flex items-center gap-3">
               <Row
                 title={client.name}
-                detail={`${platformName("en", client.platform)} · ${usedText(clock, client)}`}
+                detail={`${platformName("en", client.platform)} · ${usedText(clock, client, undefined, "en")}`}
               />
               {/* Signing out of this device is in the account menu. */}
               {!client.current && (
