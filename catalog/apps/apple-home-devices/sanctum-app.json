@@ -1,9 +1,9 @@
 {
   "id": "sanctum.apple-home-devices",
   "name": "Apple Home Devices",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "core": "^2.0.0",
-  "protocol": 33,
+  "protocol": 34,
   "summary": "Brings your Apple TVs into your home.",
   "runtime": {
     "memory": 128,

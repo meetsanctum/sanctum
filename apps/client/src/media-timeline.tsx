@@ -2,7 +2,7 @@ import type { MediaCommand } from "@meetsanctum/app-sdk";
 import { useWords } from "@meetsanctum/ui-sdk";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 
-import type { Media } from "./media";
+import { takesNow, type Media } from "./media";
 import { mediaWords } from "./media-words";
 
 // A media player's timeline on its Playing page (media-detail.tsx): where
@@ -66,7 +66,7 @@ export function Timeline(props: {
     props.canControl &&
     duration !== undefined &&
     duration > 0 &&
-    capability.features.playback.includes("seek");
+    takesNow(capability, "seek");
   const [seeking, setSeeking] = useState<number | null>(null);
   const seekPointer = useRef<number | null>(null);
   const seekTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);

@@ -109,6 +109,9 @@ describe("a media player's tile", () => {
     expect(
       can({ on: true, activity: "playing" }, { playback: ["play", "stop"] }),
     ).toBe(false);
+    // Nor where the app playing doesn't take it now.
+    expect(can({ on: true, activity: "playing", takes: ["play"] })).toBe(false);
+    expect(can({ on: true, activity: "playing", takes: ["pause"] })).toBe(true);
     const [offline] = tiles([
       {
         ...mediaPlayer("box", "Box", "office", {

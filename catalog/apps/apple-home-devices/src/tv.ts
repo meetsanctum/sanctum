@@ -492,10 +492,24 @@ export function createTv(options: TvOptions) {
       if (picture === "wait") return null;
       if (picture) media.artwork = picture;
     }
-    const state: MediaState = { ...on, activity, app, media };
+    const takes = activity === "idle" ? null : takesOf(open);
+    const state: MediaState = {
+      ...on,
+      activity,
+      app,
+      media,
+      ...(takes ? { takes } : {}),
+    };
     before = { item, activity };
     held = state;
     return state;
+  }
+
+  // What the app playing takes now, where it doesn't take every command:
+  // one the box hasn't said of counts as taken, as check() lets it through.
+  function takesOf(open: Player) {
+    const takes = mediaPlaybacks.filter((each) => open.can(each) !== "no");
+    return takes.length < mediaPlaybacks.length ? takes : null;
   }
 
   // A command that comes as the player opens, as just after a wake, waits

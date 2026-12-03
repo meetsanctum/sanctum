@@ -342,6 +342,28 @@ describe("playback", () => {
     await core.command(box.key, "media", "media", { playback: "next" });
     expect(box.sent).toEqual(["next"]);
   });
+
+  it("says what the playing app takes now, and again when it changes", async () => {
+    const box = livingRoom();
+    const { core } = await playing(box);
+    box.play({ app: { id: "com.netflix.Netflix", name: "Netflix" } });
+    await core.until(() => stateOf(core, box)?.activity === "playing", "plays");
+    // Taking every command, it says nothing.
+    expect(stateOf(core, box)).not.toHaveProperty("takes");
+
+    box.setTakes({ stop: "no", next: "no", previous: "no", seek: "unknown" });
+    await core.until(
+      () => stateOf(core, box)?.takes !== undefined,
+      "what Netflix takes",
+    );
+    expect(stateOf(core, box)?.takes).toEqual(["play", "pause", "seek"]);
+
+    box.setTakes({});
+    await core.until(
+      () => stateOf(core, box)?.takes === undefined,
+      "takes every command again",
+    );
+  });
 });
 
 describe("sleep and wake", () => {

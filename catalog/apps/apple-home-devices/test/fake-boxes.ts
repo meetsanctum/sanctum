@@ -176,6 +176,15 @@ export class FakeBox {
     for (const player of [...this.players]) player.drop(reason);
   }
 
+  /** Says what the app that plays takes now, as its media controls change. */
+  setTakes(takes: Partial<Record<PlayerCommand, "yes" | "no" | "unknown">>) {
+    this.takes.clear();
+    for (const [command, said] of Object.entries(takes)) {
+      this.takes.set(command as PlayerCommand, said);
+    }
+    for (const player of [...this.players]) player.changed();
+  }
+
   setVolume(volume: BoxVolume) {
     this.volume = volume;
     for (const link of this.links) link.changed();
