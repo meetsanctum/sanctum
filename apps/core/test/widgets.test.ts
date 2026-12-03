@@ -311,6 +311,7 @@ const inGerman = {
 };
 const bilingual = defineApp({
   ...example,
+  id: "sanctum.example",
   actions: [
     defineAction({
       ...show,
@@ -336,7 +337,7 @@ async function bilingualHome(screenLanguage = true) {
   const showCard = () =>
     post(
       core,
-      "/api/apps/test.example/actions/example.show",
+      `/api/apps/${bilingual.id}/actions/example.show`,
       { key: "weekly" },
       maya,
     );
@@ -347,7 +348,7 @@ const cards = async (core: TestCore, token: string, page = false) =>
   (
     await get(core, "/api/entities?type=example.board", {
       token,
-      ...(page ? { headers: { "x-sanctum-app": "test.example" } } : {}),
+      ...(page ? { headers: { "x-sanctum-app": bilingual.id } } : {}),
     })
   ).json<{ name: string; state: unknown }[]>();
 
@@ -367,12 +368,14 @@ describe("a widget's card in several languages", () => {
     expect((await showCard()).statusCode).toBe(200);
     await settled();
 
-    expect(await cards(core, maya.token)).toMatchObject([{ state: inGerman }]);
+    expect(await cards(core, maya.token)).toMatchObject([
+      { name: "Board", state: inGerman },
+    ]);
     expect(await cards(core, maya.token, true)).toMatchObject([
-      { state: inGerman },
+      { name: "Board", state: inGerman },
     ]);
     expect(await cards(core, shared.token)).toMatchObject([
-      { state: inEnglish },
+      { name: "Board", state: inEnglish },
     ]);
     const live = (messages: { type: string; [field: string]: unknown }[]) =>
       messages
@@ -380,9 +383,10 @@ describe("a widget's card in several languages", () => {
         .map((each) => (each.entity as { state: unknown }).state);
     expect(live(hers.messages)).toEqual([inGerman]);
     expect(live(kitchen.messages)).toEqual([inEnglish]);
-    expect(core.entities.get("test.example", "weekly")?.state).toEqual(
-      groceries,
-    );
+    expect(core.entities.get(bilingual.id, "weekly")).toMatchObject({
+      name: "Board",
+      state: groceries,
+    });
     hers.socket.close();
     kitchen.socket.close();
   });

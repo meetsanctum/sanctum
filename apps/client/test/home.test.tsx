@@ -511,7 +511,11 @@ describe("apps' widgets", () => {
         type: "entity",
         app: "sanctum.weather",
         key: "home",
-        entity: card({ blocks: [{ kind: "note", text: "Rain soon." }] }),
+        entity: card({
+          blocks: [
+            { kind: "line", text: { en: "Rain soon.", de: "Bald Regen." } },
+          ],
+        }),
         was: "weather.card",
       }),
     );

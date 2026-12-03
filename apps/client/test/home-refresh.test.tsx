@@ -7,14 +7,16 @@ import { setCredential } from "../src/core-fetch";
 import { setCoreBaseUrl } from "../src/core-url";
 import { followEffects } from "../src/effects";
 import { followLanguage } from "../src/language";
-import { host } from "./home-shell-fixtures";
+import { host, weather } from "./home-shell-fixtures";
 import {
   container,
+  homeData,
   mockCoreJson,
   pushLiveState,
   refresh,
   remountHome,
 } from "./home-shell-harness";
+import { light } from "./settings-devices-fixtures";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -54,6 +56,37 @@ it("follows the language the core says once connected, reading everything again 
     container
       .querySelector("output[data-language]")
       ?.getAttribute("data-language");
+  const cardOnHome = () =>
+    container.querySelector("main article[aria-labelledby]");
+  homeData.devices = [light("lamp", "Lamp")];
+  homeData.installed = [
+    {
+      ...weather,
+      provides: {
+        ...weather.provides,
+        widgets: [
+          {
+            id: "weather.card",
+            title: "Weather",
+            size: { columns: 4, rows: 4 },
+          },
+        ],
+      },
+    },
+  ];
+  const serveCard = (text: string) => {
+    homeData.entities = [
+      {
+        app: weather.id,
+        key: "home",
+        type: "weather.card",
+        name: "Weather",
+        state: { blocks: [{ kind: "note", text }] },
+        updatedAt: "2026-11-03T09:00:00.000Z",
+      },
+    ];
+  };
+  serveCard("Rain soon.");
   try {
     const live =
       await vi.importActual<typeof import("../src/live")>("../src/live");
@@ -61,15 +94,23 @@ it("follows the language the core says once connected, reading everything again 
     vi.mocked(connectLive).mockImplementationOnce(live.connectLive);
     await remountHome(<Selection />);
     await act(async () => receive({ type: "ready" }));
+    await act(async () => receive({ type: "language", language: "en" }));
+    const card = cardOnHome();
+    expect(card?.textContent).toContain("Rain soon.");
+
+    serveCard("Bald Regen.");
     await act(async () => receive({ type: "language", language: "de" }));
     expect(selected()).toBe("de");
     expect(html.lang).toBe("en");
+    expect(cardOnHome()).toBe(card);
+    expect(card?.textContent).toContain("Bald Regen.");
 
     // The same language again reads nothing.
     mockCoreJson.mockClear();
     await act(async () => receive({ type: "language", language: "de" }));
     expect(requests("/api/apps")).toBe(0);
 
+    serveCard("Rain soon.");
     await act(async () => receive({ type: "language", language: "en" }));
     expect(selected()).toBe("en");
     expect(requests("/api/apps")).toBe(1);

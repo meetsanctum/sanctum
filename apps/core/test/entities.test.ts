@@ -122,6 +122,71 @@ function action(
 }
 
 describe("entities", () => {
+  it("keeps card-shaped state unchanged for an ordinary entity on HTTP and live reads", async () => {
+    const stateSchema = z.object({
+      blocks: z.array(
+        z.object({
+          kind: z.literal("note"),
+          text: z.object({ en: z.string(), de: z.string() }),
+        }),
+      ),
+    });
+    const report = defineEntityType({
+      id: "sky.report",
+      title: "Report",
+      state: stateSchema,
+    });
+    const example = defineApp({
+      ...sky,
+      id: "sanctum.example",
+      provides: { entities: [report] },
+    });
+    const core = await testCore({
+      screenLanguage: true,
+      apps: [{ app: example, origin: "official" }],
+    });
+    const maya = await claimed(core);
+    expect(
+      (
+        await post(
+          core,
+          "/api/people/update",
+          {
+            id: maya.person.id,
+            language: "de",
+          },
+          maya,
+        )
+      ).statusCode,
+    ).toBe(200);
+    const live = await openLive(core, maya.token);
+    const state = {
+      blocks: [{ kind: "note", text: { en: "Clear", de: "Klar" } }],
+    };
+    const entity = { type: report.id, key: "home", name: "Report", state };
+
+    try {
+      await expect
+        .poll(() => live.messages)
+        .toContainEqual({
+          type: "language",
+          language: "de",
+        });
+      expect(
+        (await action(core, maya.token, example.id, publish.id, entity))
+          .statusCode,
+      ).toBe(200);
+      expect(
+        (await get(core, "/api/entities?type=sky.report", maya)).json(),
+      ).toMatchObject([entity]);
+      await expect
+        .poll(() => live.messages.find((message) => message.type === "entity"))
+        .toMatchObject({ entity });
+    } finally {
+      live.socket.close();
+    }
+  });
+
   it("are what an app publishes, kept by the core as its catalog", async () => {
     const { core, maya } = await home();
 

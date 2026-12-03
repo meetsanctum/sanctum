@@ -19,6 +19,7 @@ import {
 
 import { Button } from "./components/ui/button";
 import { useHomeClock } from "./home-clock";
+import { percent } from "./percent";
 import { showFailed } from "./show-failed";
 import { useTemperatureUnit } from "./temperature-unit";
 import { formatLightLevel, formatNumber, formatTemperature } from "./units";
@@ -59,7 +60,9 @@ export function formatWidgetValue(value: WidgetValue, shown: Shown) {
     const noon = Date.parse(`${value.date}T12:00:00Z`);
     return value.as === "day" ? day.dayText(noon) : day.weekdayText(noon);
   }
-  if ("percent" in value) return `${Math.round(value.percent)}%`;
+  if ("percent" in value) {
+    return percent(shown.clock.language, Math.round(value.percent) || 0);
+  }
   return value.unit === "lux"
     ? formatLightLevel(value.number)
     : formatNumber(value.number);

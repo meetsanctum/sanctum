@@ -1,31 +1,30 @@
 // @vitest-environment jsdom
-import {
-  picked,
-  type AppInfo,
-  type EntityInfo,
-  type Forecast,
-  type Language,
-  type LiveMessage,
-  type SunTimes,
-  type TemperatureUnit,
+import type {
+  EntityInfo,
+  Forecast,
+  Language,
+  SunTimes,
 } from "@meetsanctum/app-sdk";
-import { homeClock, type HourCycle } from "@meetsanctum/app-sdk/clock";
-import {
-  AppScope,
-  HomeTimeZoneProvider,
-  LanguageProvider,
-  TemperatureUnitProvider,
-  type AppClient,
-  type LiveListener,
-} from "@meetsanctum/ui-sdk";
+import { homeClock } from "@meetsanctum/app-sdk/clock";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { weatherCard } from "../../src/card";
 import ui from "../../src/ui/index";
 import { updatedWords } from "../../src/ui/format";
-import { forecast, hourAt, morning } from "../sample";
+import { forecast, hourAt } from "../sample";
+import {
+  container,
+  entity,
+  fakeClient,
+  forecastEntity,
+  section,
+  show,
+  shown,
+  sun,
+  sunEntity,
+  texts,
+  time,
+} from "./page-support";
 
 // Weather's page: the weather now, the next 24 hours, the next ten days,
 // today's measures and the sun, for a home without a location, one whose
@@ -33,173 +32,6 @@ import { forecast, hourAt, morning } from "../sample";
 // while Open-Meteo could not be reached. Times use the household's 24-hour
 // or 12-hour clock in the zone recorded with the data.
 
-const sun: SunTimes = {
-  date: "2026-10-29",
-  timeZone: "Europe/Zurich",
-  days: [
-    {
-      date: "2026-10-28",
-      sunrise: "2026-10-28T06:04:00.000Z",
-      sunset: "2026-10-28T16:17:40.000Z",
-      solarNoon: "2026-10-28T11:10:50.000Z",
-    },
-    {
-      date: "2026-10-29",
-      sunrise: "2026-10-29T06:05:30.452Z",
-      sunset: "2026-10-29T16:16:02.464Z",
-      solarNoon: "2026-10-29T11:10:46.458Z",
-    },
-    {
-      date: "2026-10-30",
-      sunrise: "2026-10-30T06:07:00.862Z",
-      sunset: "2026-10-30T16:14:26.000Z",
-      solarNoon: "2026-10-30T11:10:43.000Z",
-    },
-  ],
-};
-const entity = (
-  key: string,
-  type: string,
-  state: unknown,
-  name = "Home",
-): EntityInfo => ({
-  app: "sanctum.weather",
-  key,
-  type,
-  name,
-  state,
-  updatedAt: "2026-10-29T08:58:00.000Z",
-});
-
-function fakeClient(entities: EntityInfo[]) {
-  const listeners = new Set<LiveListener>();
-  const app: AppInfo = {
-    id: "sanctum.weather",
-    name: "Weather",
-    version: "0.2.0",
-    icon: { glyph: "cloud-sun", color: "sky" },
-    pages: ["main"],
-    permissions: ["places.location", "net:api.open-meteo.com"],
-    requests: [],
-    state: "running",
-    settings: null,
-    provides: {
-      entities: [],
-      widgets: [
-        {
-          id: weatherCard.id,
-          title: picked(weatherCard.title, "en"),
-          size: weatherCard.size,
-        },
-      ],
-      roomSections: [],
-      devicePages: [],
-    },
-  };
-  const client: AppClient = {
-    app,
-    call: vi.fn(),
-    places: vi.fn(),
-    devices: vi.fn(),
-    command: vi.fn(),
-    entities: vi.fn(async () => entities),
-    settings: vi.fn(async () => ({})),
-    hearing: vi.fn(),
-    capturePresses: vi.fn(),
-    ask: vi.fn(async () => true),
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
-  const push = (message: LiveMessage) => {
-    for (const listener of listeners) listener.message?.(message);
-  };
-  return {
-    client,
-    push,
-    refresh: () => {
-      for (const listener of listeners) listener.refresh?.();
-    },
-  };
-}
-
-let root: Root;
-let container: HTMLDivElement;
-
-beforeEach(() => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  // The device is in Los Angeles, so a time still written in its zone fails.
-  vi.stubEnv("TZ", "America/Los_Angeles");
-  // Ten in the morning in Zurich, two minutes after the forecast was fetched.
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(morning);
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-});
-afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-});
-
-const sunEntity = entity("sun", "sun", sun);
-const forecastEntity = (state: Forecast = forecast) =>
-  entity("forecast", "weather.forecast", state);
-const shown = [sunEntity, forecastEntity()];
-
-// Its page as the shell shows it, in the unit and the time zone the home
-// shows, or before the shell knows the unit, and in the screen's language.
-async function show(
-  client: AppClient,
-  unit: TemperatureUnit | "unknown" = "celsius",
-  hourCycle: HourCycle = "24h",
-  timeZone = "Europe/Zurich",
-  language: Language = "en",
-) {
-  const Main = ui.pages.main!;
-  await act(async () => {
-    root.render(
-      <LanguageProvider language={language}>
-        <TemperatureUnitProvider unit={unit === "unknown" ? undefined : unit}>
-          <HomeTimeZoneProvider timeZone={timeZone} hourCycle={hourCycle}>
-            <AppScope client={client}>
-              <Main
-                params={{}}
-                open={() => {}}
-                back={() => {}}
-                openSettings={() => {}}
-                openDevice={() => {}}
-                openHousehold={() => {}}
-                openAiModels={() => {}}
-                addDevices={() => {}}
-              />
-            </AppScope>
-          </HomeTimeZoneProvider>
-        </TemperatureUnitProvider>
-      </LanguageProvider>,
-    );
-  });
-  return container.textContent ?? "";
-}
-
-// A section of the page, by its heading.
-const section = (title: string) => {
-  const heading = [...container.querySelectorAll("h2")].find(
-    (each) => each.textContent === title,
-  );
-  return heading?.closest("section") ?? null;
-};
-const texts = (within: Element | null, selector: string) =>
-  [...(within?.querySelectorAll(selector) ?? [])].map(
-    (each) => each.textContent,
-  );
-// A time as the home writes it with 24 hours, such as 07:05 or 16:00.
-const time = (hour: number, minute = "00") =>
-  `${String(hour).padStart(2, "0")}:${minute}`;
 // Friday, the day after the forecast's.
 const friday = "Fri";
 // An hour above its column, such as 16:00.
@@ -759,105 +591,5 @@ describe("Weather's page", () => {
     expect(ui.id).toBe("sanctum.weather");
     expect(Object.keys(ui)).toEqual(["id", "version", "pages"]);
     expect(Object.keys(ui.pages)).toEqual(["main"]);
-  });
-});
-
-describe("Weather's page in German", () => {
-  const german = (entities: EntityInfo[]) =>
-    show(fakeClient(entities).client, "celsius", "24h", "Europe/Zurich", "de");
-
-  it("says where to set the location before the home has one", async () => {
-    const text = await german([]);
-
-    expect(text).toBe(
-      "WetterWetter startet, sobald du den Standort deines Zuhauses in den Einstellungen festgelegt hast.",
-    );
-    expect(container.querySelector("p")?.getAttribute("lang")).toBe("de");
-  });
-
-  it("words the weather now, the hours, the days and today's measures", async () => {
-    const text = await german(shown);
-
-    expect(texts(container, "h1")).toEqual(["Wetter"]);
-    expect(texts(container, "h2")).toEqual([
-      "Jetzt",
-      "Nächste 24 Stunden",
-      "Nächste 10 Tage",
-      "Heute",
-      "Sonne",
-    ]);
-    expect(texts(section("Jetzt"), "p")).toEqual([
-      "11°",
-      "Regen",
-      "Gefühlt 10° · Höchstwert 14° · Tiefstwert 6°",
-      `Regen bis ${time(16)}, danach trocken.`,
-    ]);
-    const columns = [
-      ...(section("Nächste 24 Stunden")?.querySelectorAll("ol > li") ?? []),
-    ];
-    expect(columns[0]?.textContent).toBe(
-      "Jetzt11°80\u00a0% Wahrscheinlichkeit für Regen oder Schnee",
-    );
-    // Midnight in Zurich starts Friday, as German writes it.
-    expect(columns[7]?.querySelector("span")?.textContent).toBe("Fr");
-    expect(
-      section("Nächste 24 Stunden")
-        ?.querySelector("svg:has(polyline)")
-        ?.getAttribute("aria-label"),
-    ).toBe("Temperaturen in diesen Stunden, von 4° bis 12°");
-    const days = section("Nächste 10 Tage");
-    expect(texts(days, "ul > li")[0]).toBe(
-      "Heute80\u00a0% Wahrscheinlichkeit für Regen oder SchneeTiefstwert 6°Höchstwert 14°",
-    );
-    expect(
-      [...(days?.querySelectorAll("ul > li svg") ?? [])].map((each) =>
-        each.getAttribute("aria-label"),
-      ),
-    ).toEqual(["Regen", "Teilweise bewölkt", "Klar", "Leichter Regen"]);
-    const today = section("Heute");
-    expect(texts(today, "h3")).toEqual([
-      "Regen",
-      "Wind",
-      "UV-Index",
-      "Luftfeuchtigkeit",
-    ]);
-    expect(
-      [...(today?.querySelectorAll("h3") ?? [])].map((each) =>
-        texts(each.parentElement, "p"),
-      ),
-    ).toEqual([
-      ["6,5mm", `Bis ${time(16)}`],
-      ["14km/h", "W, Böen 22"],
-      ["1", "Den ganzen Tag niedrig"],
-      ["74\u00a0%", "Taupunkt 7°"],
-    ]);
-    const sun = section("Sonne");
-    expect(sun?.textContent).toBe(
-      `Sonne10 Std. 11 Min. TageslichtSonnenaufgang ${time(7, "05")}Sonnenuntergang ${time(17, "16")}`,
-    );
-    expect(
-      sun?.querySelector('svg[role="img"]')?.getAttribute("aria-label"),
-    ).toBe(
-      "Die Sonne ist aufgegangen und hat 29\u00a0% ihres Wegs bis zum Sonnenuntergang zurückgelegt",
-    );
-    expect(text).toMatch(
-      new RegExp(
-        `Aktualisiert um ${time(9, "58")} · Vorhersage von Open-Meteo$`,
-      ),
-    );
-    expect(text).not.toMatch(/[A-Z][a-z]+ (the|of|until|rain)\b/);
-  });
-
-  it("says when the sun neither rises nor sets, and that no forecast has come", async () => {
-    const polarSun: SunTimes = {
-      ...sun,
-      days: sun.days.map((day) => ({ ...day, sunrise: null, sunset: null })),
-    };
-    const text = await german([entity("sun", "sun", polarSun)]);
-
-    expect(text).toContain("Noch keine Vorhersage.");
-    expect(section("Sonne")?.textContent).toBe(
-      "SonneDie Sonne geht heute weder auf noch unter.",
-    );
   });
 });

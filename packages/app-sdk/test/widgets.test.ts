@@ -525,6 +525,7 @@ describe("a widget", () => {
     const manifest = toStaticManifest(
       defineApp(
         lamp({
+          id: "sanctum.example",
           provides: {
             widgets: [
               {
@@ -611,8 +612,8 @@ describe("a widget", () => {
   it("names its card in each language of its title, for the core to pick", async () => {
     const publish = vi.fn(async () => {});
     const ctx = createAppContext({
-      appId: "sanctum.lamp",
-      actor: { kind: "app", id: "sanctum.lamp" },
+      appId: "sanctum.example",
+      actor: { kind: "app", id: "sanctum.example" },
       core: { publish } as unknown as CoreCalls,
     });
     const title = { en: "Lamp", de: "Lampe" };

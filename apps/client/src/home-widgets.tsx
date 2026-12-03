@@ -1,7 +1,9 @@
 import {
+  pickWidgetContent,
   widgetContent,
   type AppInfo,
   type EntityInfo,
+  type Language,
   type Picked,
   type WidgetContent,
   type WidgetInfo,
@@ -27,27 +29,28 @@ export type ShownCard = {
   content: Picked<WidgetContent>;
 };
 
-function shownCard(entity: EntityInfo): ShownCard | null {
+function shownCard(entity: EntityInfo, language: Language): ShownCard | null {
   const content = widgetContent.safeParse(entity.state);
   return content.success
     ? {
         app: entity.app,
         widget: entity.type,
         key: entity.key,
-        // The core picks a card's words in the language this client reads.
-        content: content.data as Picked<WidgetContent>,
+        // A card read while its app is being replaced can still carry every language.
+        content: pickWidgetContent(content.data, language),
       }
     : null;
 }
 
 /** Every installed app's cards, read and followed as room sections' tiles are. */
 export function useWidgetCards(live: LiveFeed, apps: readonly AppInfo[]) {
+  const language = useLanguage();
   return useAppEntities(
     live,
     apps.flatMap((app) =>
       app.provides.widgets.map((widget) => shownType(app.id, widget.id)),
     ),
-    shownCard,
+    (entity) => shownCard(entity, language),
   );
 }
 

@@ -383,6 +383,10 @@ describe("an app's untranslated words", () => {
               title: "Dim",
               input: z.object({
                 level: z.number().meta(fieldTitle("Level")),
+                colour: choice({
+                  warm: "warm",
+                  cool: { en: "cool", de: "kühl" },
+                }).meta(fieldTitle({ en: "Colour", de: "Farbe" })),
               }),
               run: async () => ({}),
             }),
@@ -396,6 +400,7 @@ describe("an app's untranslated words", () => {
       "settings.voice.description",
       "actions[lamp.dim].title",
       "actions[lamp.dim].input/properties/level/title",
+      "actions[lamp.dim].input/properties/colour/labels/warm",
       "provides.widgets[lamp.card].title",
       "provides.widgets[lamp.card].preview.blocks[1].label",
       "provides.triggers[lamp.litUp].words.card.specifics",

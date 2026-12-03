@@ -1,5 +1,6 @@
 import { connect, type Socket } from "node:net";
 
+import type { EntityPublication } from "./entities.js";
 import {
   ActionError,
   actionErrorCodes,
@@ -171,6 +172,15 @@ export function runSession(options: {
     const on = connection;
     lastRequest += 1;
     const id = lastRequest;
+    if (method === "publish") {
+      const entity = params[0] as EntityPublication;
+      // Older cores read a string name and ignore the translations beside it.
+      if (typeof entity.name !== "string") {
+        params = [
+          { ...entity, name: entity.name.en, translatedName: entity.name },
+        ];
+      }
+    }
     // One that would not fit fails its caller, and the connection goes on.
     const line = encodeMessage({ type: "request", id, call, method, params });
     if (underWay >= maxCallsUnderWay) {
