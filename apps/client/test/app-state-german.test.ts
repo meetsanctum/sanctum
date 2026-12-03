@@ -69,7 +69,7 @@ describe("an app's state in German", () => {
 
   it("says what turning it off takes away", () => {
     expect(turningOffWords("de", app("running"), 2)).toBe(
-      "Ihre Karte verschwindet von Home, und ihre Kacheln „Stimmungen“ verschwinden aus allen Räumen, und ihre 2 Geräte gehen offline, und Fernbedienungen und Automationen können sie nicht nutzen, bis du sie wieder einschaltest. Ihre Daten bleiben erhalten.",
+      "Ihre Karte verschwindet von „Zuhause“, und ihre Kacheln „Stimmungen“ verschwinden aus allen Räumen, und ihre 2 Geräte gehen offline, und Fernbedienungen und Automationen können sie nicht nutzen, bis du sie wieder einschaltest. Ihre Daten bleiben erhalten.",
     );
   });
 
