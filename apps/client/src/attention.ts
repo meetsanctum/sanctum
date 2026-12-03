@@ -1,5 +1,6 @@
 import {
   attentionOf,
+  permissionWords,
   type AppInfo,
   type AttentionReason,
   type DeviceInfo,
@@ -14,13 +15,13 @@ import {
   isGivenUp,
   isWaitingForUpdateTurn,
   looksRunning,
-  needsWords,
+  pausedFor,
   stateShort,
   waitingWords,
   wentBackWords,
 } from "./app-state";
 import { isStoppedFor, waitingAttentionText } from "./app-update-waiting";
-import { isInUpdate } from "./app-status-words";
+import { appBriefWord, isInUpdate } from "./app-status-words";
 import { attentionWords } from "./attention-words";
 import { productName } from "./brand";
 import { roomName } from "./device-parts";
@@ -184,8 +185,12 @@ export function appAttentionText(
         waitingWords(app),
         clockTime(clock, app.run?.since),
       );
-    default:
-      return words.paused(needsWords(app));
+    default: {
+      const permission = pausedFor(app);
+      return words.paused(
+        permission ? permissionWords(language, permission.id).title : undefined,
+      );
+    }
   }
 }
 
@@ -316,7 +321,9 @@ export function attentionTile(
             : words.versionWaits(app.waiting.version)
           : wentBackFor(app)
             ? words.backOn(app.version)
-            : (stateShort(app) ?? words.notRunning),
+            : app.state === "paused"
+              ? appBriefWord("paused", language)
+              : (stateShort(app) ?? words.notRunning),
       label: spoken[0]!,
       problem,
       opens: "settings" as const,

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { DeviceStatistics } from "@meetsanctum/app-sdk";
 import { useLanguage } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -6,8 +7,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   container,
   homeData,
+  mockCoreJson,
   openFromOverview,
   pageTitle,
+  pushLive,
   refresh,
   remountHome,
   showAppView,
@@ -175,8 +178,40 @@ it("names an app's Settings view in German for screen readers", async () => {
   expect(heading?.classList.contains("sr-only")).toBe(true);
 });
 
-it("labels the sensor reading's update age on a German screen", async () => {
+it("shows the sensor's update age and recorded history in German", async () => {
   await shownInGerman();
+  const request = mockCoreJson.getMockImplementation()!;
+  mockCoreJson.mockImplementation(async (path, init) => {
+    const [route, search] = path.split("?");
+    if (route !== "/api/history/statistics") return request(path, init);
+    const query = new URLSearchParams(search);
+    const period = query.get("period") === "5m" ? "5m" : "hour";
+    const seconds = period === "5m" ? 300 : 3600;
+    const to = query.get("to")!;
+    const end = Math.floor(Date.parse(to) / (seconds * 1000)) * seconds * 1000;
+    const capability = query.get("capability")!;
+    const [min, max] = capability === "temperature" ? [19.5, 21.5] : [45, 52];
+    return {
+      device: query.get("device")!,
+      capability,
+      kind: "sensor",
+      period,
+      from: query.get("from")!,
+      to,
+      kept: true,
+      fields: {
+        value: [
+          {
+            start: new Date(end - seconds * 1000).toISOString(),
+            mean: (min + max) / 2,
+            min,
+            max,
+            seconds,
+          },
+        ],
+      },
+    } satisfies DeviceStatistics;
+  });
   const category = [...container.querySelectorAll("aside nav button")].find(
     (button) =>
       button.textContent === "Umgebung" ||
@@ -194,6 +229,52 @@ it("labels the sensor reading's update age on a German screen", async () => {
   );
   expect(subtitle?.getAttribute("lang")).toBe("de");
   expect(dialog?.textContent).toContain("Zu Home hinzufügen");
+  expect(dialog?.textContent).toContain("19,5–21,5° in den letzten 24 Stunden");
+  expect(dialog?.textContent).toContain(
+    "45–52\u00a0% in den letzten 24 Stunden",
+  );
+  const weekHeadings = [...(dialog?.querySelectorAll("h3") ?? [])].filter(
+    (heading) => heading.textContent === "Letzte 7 Tage",
+  );
+  expect(weekHeadings).toHaveLength(2);
+});
+
+it("marks the German playback and history tabs with their language", async () => {
+  await shownInGerman();
+  const category = [
+    ...container.querySelectorAll<HTMLButtonElement>("aside nav button"),
+  ].find(
+    (button) =>
+      button.textContent === "Medien" ||
+      button.getAttribute("aria-label")?.startsWith("Medien, "),
+  )!;
+  await act(async () => category.click());
+  const tile = container.querySelector<HTMLButtonElement>(
+    'main button[aria-label^="TV,"]',
+  )!;
+  await act(async () => tile.click());
+  for (const name of ["Wiedergabe", "Verlauf"]) {
+    const tab = container.querySelector(`[role="tab"][aria-label="${name}"]`);
+    expect(tab?.getAttribute("lang"), name).toBe("de");
+  }
+});
+
+it("names Home's status region and app update progress in German", async () => {
+  await shownInGerman();
+  await act(async () =>
+    pushLive({
+      type: "apps.updating",
+      progress: { apps: ["sanctum.moods", "sanctum.example"], done: 0 },
+    }),
+  );
+  const status = container.querySelector(
+    'section[aria-label="Status des Zuhauses"]',
+  );
+  expect(status?.getAttribute("lang")).toBe("de");
+  const tile = status?.querySelector(
+    'button[aria-label="Apps, Aktualisierung 1 von 2"]',
+  );
+  expect(tile?.textContent).toContain("Aktualisierung 1 von 2");
 });
 
 it("finds words left empty and values' leftovers", () => {

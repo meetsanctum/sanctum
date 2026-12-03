@@ -185,6 +185,19 @@ describe("devices while their app restarts", () => {
     expect(appWordOf(tiles)).toBe("Updating");
   });
 
+  it("shows a driver update in German on the device tile and Lights summary", () => {
+    const tiles = tilesOf(
+      "de",
+      [{ ...offlineLight("lamp", "Lamp"), driver: esphomeWaits.id }],
+      places,
+      new Map(),
+      Date.now(),
+      appWordsOf([esphomeWaits]),
+    );
+    expect(tiles[0]?.status).toBe("Wird aktualisiert");
+    expect(lightsStatus("de", tiles).value).toBe("Wird aktualisiert");
+  });
+
   it("give a driver that just started a minute for its devices to answer", () => {
     const rooms = [{ id: "living", name: "Living room", floorId: null }];
     const started = Date.parse(since);

@@ -160,6 +160,7 @@ export function RoomLightsDetail(props: {
           {
             id: "power",
             label: words.power,
+            labelLang: language,
             icon: icons.Power,
             muted: disabled,
             content: (

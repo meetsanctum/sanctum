@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { SignedIn } from "@meetsanctum/auth-protocol";
+import { LanguageProvider } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,7 +9,7 @@ import { App } from "../src/App";
 import { ChooseHost } from "../src/auth/ChooseHost";
 import { checkHost, claimHost, signIn, SignInError } from "../src/auth/device";
 import { SignIn } from "../src/auth/SignIn";
-import { setCredential } from "../src/core-fetch";
+import { forgetToken, setCredential } from "../src/core-fetch";
 import { setCoreBaseUrl } from "../src/core-url";
 import {
   getShell,
@@ -187,7 +188,7 @@ describe("choosing a home", () => {
   it("keeps the device removal notice when discovery finds no homes", async () => {
     const notice = "This device was removed.";
     await act(async () =>
-      root.render(<ChooseHost notice={notice} onChoose={() => {}} />),
+      root.render(<ChooseHost notice="removed" onChoose={() => {}} />),
     );
     expect(container.textContent).toContain(notice);
 
@@ -195,6 +196,28 @@ describe("choosing a home", () => {
 
     expect(title()).toBe("No home found yet");
     expect(container.textContent).toContain(notice);
+  });
+
+  it("announces a removed device in German when its token is invalidated", async () => {
+    const token = "removed-token";
+    await act(async () => {
+      root.render(
+        <LanguageProvider language="de">
+          <App />
+        </LanguageProvider>,
+      );
+    });
+    setCredential({
+      url: office.url,
+      token,
+      pin: null,
+      hostId: office.id,
+      homeId: office.homeId!,
+    });
+    await act(async () => forgetToken(token));
+    expect(
+      container.querySelector('[role="status"][lang="de"]')?.textContent,
+    ).toBe("Dieses Gerät wurde entfernt.");
   });
 });
 

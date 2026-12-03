@@ -50,6 +50,7 @@ export function mediaHistoryPage(
   return {
     id: "history",
     label: historyWords[language].history,
+    labelLang: language,
     icon: History,
     content: (
       <MediaHistoryPage

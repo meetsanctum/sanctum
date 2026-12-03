@@ -1,4 +1,4 @@
-import type { AppInfo } from "@meetsanctum/app-sdk";
+import type { AppInfo, Language } from "@meetsanctum/app-sdk";
 
 import {
   givenUpWords,
@@ -177,7 +177,7 @@ export function appWordsOf(apps: readonly AppInfo[]) {
   return words;
 }
 
-const appBriefWords = {
+const en = {
   updating: "Updating",
   goingBack: "Going back",
   restarting: "Restarting",
@@ -190,8 +190,24 @@ const appBriefWords = {
   off: "Off",
 } as const;
 
-export type AppBrief = keyof typeof appBriefWords;
-export const appBriefWord = (brief: AppBrief) => appBriefWords[brief];
+export type AppBrief = keyof typeof en;
+
+const de: Record<AppBrief, string> = {
+  updating: "Wird aktualisiert",
+  goingBack: "Kehrt zur vorherigen Version zurück",
+  restarting: "Wird neu gestartet",
+  starting: "Startet",
+  adding: "Wird hinzugefügt",
+  waiting: "Wartet",
+  paused: "Pausiert",
+  notRunning: "Läuft nicht",
+  running: "Läuft",
+  off: "Aus",
+};
+
+const appBriefWords = { en, de };
+export const appBriefWord = (brief: AppBrief, language: Language = "en") =>
+  appBriefWords[language][brief];
 
 const appBriefOrder: readonly AppBrief[] = [
   "updating",
@@ -205,14 +221,17 @@ const appBriefOrder: readonly AppBrief[] = [
 ];
 
 /** The leading status when every tile or choice is waiting for its app. */
-export function leadingAppWord(statuses: readonly (AppBrief | undefined)[]) {
+export function leadingAppWord(
+  statuses: readonly (AppBrief | undefined)[],
+  language: Language = "en",
+) {
   const distinct = new Set(statuses);
   if (
     ![...distinct].every((status) => status && appBriefOrder.includes(status))
   )
     return;
   const first = appBriefOrder.find((status) => distinct.has(status));
-  return first && appBriefWord(first);
+  return first && appBriefWord(first, language);
 }
 
 /** The word under an app's name on Apps' list: why, else its version. */

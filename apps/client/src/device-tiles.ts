@@ -106,9 +106,15 @@ export type DeviceTile = Tile & {
 // them aren't running: those apps' word, the furthest along first where they
 // differ, as "Updating" over "Restarting". Nothing while any answers, or any
 // is simply offline.
-export function appWordOf(tiles: readonly DeviceTile[]) {
+export function appWordOf(
+  tiles: readonly DeviceTile[],
+  language: Language = "en",
+) {
   if (tiles.length === 0 || !tiles.every((tile) => tile.disabled)) return;
-  return leadingAppWord(tiles.map((tile) => tile.driverStatus));
+  return leadingAppWord(
+    tiles.map((tile) => tile.driverStatus),
+    language,
+  );
 }
 
 // A capability a tile switches: a light or a switch.
@@ -461,6 +467,7 @@ export function tilesOf(
   const rooms = new Set((places?.rooms ?? []).map((room) => room.id));
   const unit = places?.home.temperatureUnit ?? "celsius";
   const clock = homeClock({
+    language,
     timeZone: places?.home.timeZone,
     hourCycle: places?.home.hourCycle,
   });
@@ -538,7 +545,11 @@ export function tilesOf(
     return driverStatus
       ? all.map((tile) =>
           tile.disabled && tile.status === offline(words, device)
-            ? { ...tile, driverStatus, status: appBriefWord(driverStatus) }
+            ? {
+                ...tile,
+                driverStatus,
+                status: appBriefWord(driverStatus, language),
+              }
             : tile,
         )
       : all;

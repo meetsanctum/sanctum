@@ -255,6 +255,7 @@ export function DeviceDetail(props: {
               pages.length === 1
                 ? words.pages.fromApp(pages[0]!.title, pages[0]!.app.info.name)
                 : words.pages.fromApps,
+            labelLang: language,
             icon: Blocks,
             content: (
               <AppPages
@@ -332,6 +333,7 @@ export function DeviceDetail(props: {
               {
                 id: "playing",
                 label: words.pages.playing,
+                labelLang: language,
                 icon: Play,
                 content: (
                   <MediaPlaying
@@ -351,6 +353,7 @@ export function DeviceDetail(props: {
                     {
                       id: "remote",
                       label: words.pages.remote,
+                      labelLang: language,
                       icon: RemoteIcon,
                       content: (
                         <MediaRemote
@@ -364,6 +367,7 @@ export function DeviceDetail(props: {
                     {
                       id: "volume",
                       label: words.pages.volume,
+                      labelLang: language,
                       icon: Volume2,
                       content: (
                         <MediaVolume
@@ -381,6 +385,7 @@ export function DeviceDetail(props: {
               {
                 id: "motion",
                 label: words.pages.motion,
+                labelLang: language,
                 icon: Footprints,
                 content: (
                   <MotionPage
@@ -398,6 +403,7 @@ export function DeviceDetail(props: {
                 id: "contact",
                 // Named for what the household shows it as.
                 label: contactPageName(language, contactShownAs),
+                labelLang: language,
                 icon: contactIcon(contactShownAs, false),
                 content: (
                   <ContactPage
@@ -414,6 +420,7 @@ export function DeviceDetail(props: {
               {
                 id: "readings",
                 label: words.pages.readings,
+                labelLang: language,
                 // The light level's sun for a sensor that reads only it, as
                 // its tile has.
                 icon: device.capabilities.every(

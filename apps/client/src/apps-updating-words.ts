@@ -1,3 +1,5 @@
+import { number, type Words } from "@meetsanctum/app-sdk/words";
+
 // What Home's Apps tile and System's Updates say while apps update together,
 // as after the system's own update.
 
@@ -13,6 +15,22 @@ export const finishingLine =
 /** What the progress bar is a bar of, for a screen reader. */
 export const progressLabel = "Apps";
 
-export const homeStatusLabel = "Home status";
-export const appsStatusLabel = (at: number, total: number) =>
-  `Apps, updating ${at} of ${total}`;
+const en = {
+  homeStatusLabel: "Home status",
+  progressLabel,
+  updatingCount,
+  appsStatusLabel: (at: number, total: number) =>
+    `Apps, updating ${at} of ${total}`,
+};
+
+const updatingCountDe = (at: number, total: number) =>
+  `Aktualisierung ${number("de", at)} von ${number("de", total)}`;
+
+const de: Words<typeof en> = {
+  homeStatusLabel: "Status des Zuhauses",
+  progressLabel: "Apps",
+  updatingCount: updatingCountDe,
+  appsStatusLabel: (at, total) => `Apps, ${updatingCountDe(at, total)}`,
+};
+
+export const appsUpdatingWords = { en, de };

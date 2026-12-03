@@ -291,7 +291,7 @@ function Welcome(props: {
         username,
         password,
         client: {
-          name: await shell.deviceName("en"),
+          name: await shell.deviceName(),
           platform: shell.platform,
         },
       });

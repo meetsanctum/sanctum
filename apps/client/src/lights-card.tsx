@@ -47,7 +47,7 @@ export function lightsStatus(language: Language, tiles: readonly Tile[]) {
     on > 0
       ? tileWords[language].onCount(on)
       : offline === tiles.length
-        ? (appWordOf(tiles) ?? tileWords[language].offline)
+        ? (appWordOf(tiles, language) ?? tileWords[language].offline)
         : offline > 0
           ? words.offlineCount(offline)
           : words.allOff;

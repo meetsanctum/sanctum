@@ -71,7 +71,7 @@ export function ClaimHost(props: {
         password,
         person: { name: name.trim(), colour },
         client: {
-          name: await shell.deviceName("en"),
+          name: await shell.deviceName(),
           platform: shell.platform,
         },
       });

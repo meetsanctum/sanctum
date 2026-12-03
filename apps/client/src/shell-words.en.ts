@@ -1,6 +1,9 @@
 import { productName } from "./brand";
 import { en as titles } from "./settings-title-words.en";
 
+/** The name a web browser gives itself as it signs in. */
+export const webBrowserName = "Web browser";
+
 // What the shell around pages says in English: the top bar and a
 // dashboard's menu, the user menu, the sidebar's name, the buttons of
 // overlays, dialogs and pages' bars, and the notices that take the place
@@ -36,8 +39,6 @@ export const en = {
   signOut: "Sign out",
   /** On the list of homes, once the home removed this device. */
   removed: "This device was removed.",
-  /** The name a web browser gives itself as it signs in. */
-  webBrowser: "Web browser",
   // An app's page that doesn't match the home or this client.
   mismatch: {
     /** The page needs a newer home. */

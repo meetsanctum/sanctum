@@ -8,8 +8,7 @@ import { de as titles } from "./settings-title-words.de";
 
 export const de: Words<typeof en> = {
   updating: "Wird aktualisiert",
-  updatingLine:
-    "Dein Zuhause startet mit der neuen Version neu. Dieser Bildschirm kommt von selbst zurück.",
+  updatingLine: `${productName} startet mit der neuen Version neu. Dieser Bildschirm kommt von selbst zurück.`,
   shuttingDown: "Wird ausgeschaltet",
   shuttingDownLine: `${productName} wird ausgeschaltet. Um es wieder zu starten, trenne es vom Strom und schließe es wieder an.`,
   off: `${productName} ist aus`,

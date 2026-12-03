@@ -3,6 +3,7 @@ import {
   lowCharge,
   type DeviceInfo,
   type DeviceStatistics,
+  type Language,
   type SensorMeasure,
   type TemperatureUnit,
 } from "@meetsanctum/app-sdk";
@@ -11,7 +12,6 @@ import {
   convertTemperature,
   formatLightLevel,
   formatLightLevelRange,
-  formatNumber,
   formatTemperature,
   formatTemperatureRange,
   icons,
@@ -58,15 +58,21 @@ type Sensor = Extract<DeviceInfo["capabilities"][number], { kind: "sensor" }>;
  * tenth, humidity in whole percent, a light level in lux; and the gutter
  * its gridlines' values take, on the right.
  */
-function readingFormat(measure: SensorMeasure, unit: TemperatureUnit) {
+function readingFormat(
+  language: Language,
+  measure: SensorMeasure,
+  unit: TemperatureUnit,
+) {
   if (measure === "illuminance") {
+    const text = (value: number) => formatLightLevel(value, language);
     return {
       gutter: 60,
       shown: (value: number) => value,
-      text: formatLightLevel,
-      range: formatLightLevelRange,
+      text,
+      range: (min: number, max: number) =>
+        formatLightLevelRange(min, max, language),
       // A gridline's value: "1,000 lx".
-      grid: formatLightLevel,
+      grid: text,
     };
   }
   if (measure === "temperature") {
@@ -74,23 +80,28 @@ function readingFormat(measure: SensorMeasure, unit: TemperatureUnit) {
       gutter: 36,
       shown: (value: number) => convertTemperature(value, "celsius", unit),
       text: (value: number) =>
-        formatTemperature(value, unit, { compact: true }),
+        formatTemperature(value, unit, { compact: true, language }),
       range: (min: number, max: number) =>
-        formatTemperatureRange(min, max, unit, { compact: true }),
+        formatTemperatureRange(min, max, unit, { compact: true, language }),
       // A gridline's value, already in the unit shown: "22°".
-      grid: (shownValue: number) => `${formatNumber(shownValue)}°`,
+      grid: (shownValue: number) =>
+        formatTemperature(shownValue, unit, {
+          from: unit,
+          compact: true,
+          language,
+        }),
     };
   }
-  const whole = (value: number) => Math.round(value);
+  const { humidity } = tileWords[language];
+  const text = (value: number) =>
+    humidity(Math.round(value), Math.round(value));
   return {
     gutter: 36,
     shown: (value: number) => value,
-    text: (value: number) => `${whole(value)}%`,
+    text,
     range: (min: number, max: number) =>
-      whole(min) === whole(max)
-        ? `${whole(min)}%`
-        : `${whole(min)}–${whole(max)}%`,
-    grid: (shownValue: number) => `${whole(shownValue)}%`,
+      humidity(Math.round(min), Math.round(max)),
+    grid: text,
   };
 }
 
@@ -103,11 +114,12 @@ export function SensorDetail(props: {
   battery?: boolean;
 }) {
   const { device, unit } = props;
+  const language = useLanguage();
   const sensors = device.capabilities.filter(
     (each): each is Sensor => each.kind === "sensor",
   );
   const formats = sensors.map((sensor) =>
-    readingFormat(sensor.features.measures, unit),
+    readingFormat(language, sensor.features.measures, unit),
   );
   // One gutter for every column, so their charts line up.
   const gutter = Math.max(0, ...formats.map((format) => format.gutter));

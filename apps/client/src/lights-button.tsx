@@ -42,8 +42,6 @@ export type LightsButtonState = {
   isOn: boolean;
   /** Whose lights they are, named in its accessible name. */
   place: { kind: "floor" | "room"; name: string };
-  /** A floor's only turns its lights off. */
-  offOnly?: boolean;
   isDisabled: boolean;
   switchLights: (to: Exclude<LightsSwitch, "toggle">) => Promise<LightsResult>;
 };
@@ -92,9 +90,9 @@ export function useLightsPress(lights: LightsButtonState): LightsPress {
   }, [pressing]);
   if (turningOn?.answered && lights.isOn) setTurningOn(undefined);
   const isOn = lights.isOn || turningOn !== undefined;
-  const turnsOff = isOn || lights.offOnly === true;
-  const words = turnsOff ? all.turnOffLights : all.turnOnLights;
   const { kind, name } = lights.place;
+  const turnsOff = isOn || kind === "floor";
+  const words = turnsOff ? all.turnOffLights : all.turnOnLights;
   const label =
     kind === "floor"
       ? all.turnOffLightsOn(name)
@@ -161,7 +159,6 @@ export function floorLightsButton(
   return {
     isOn,
     place: { kind: "floor", name: floor.name },
-    offOnly: true,
     isDisabled: !isOn,
     switchLights: (to) =>
       devices.switchLights({ kind: "floor", id: floor.id }, lights, to),

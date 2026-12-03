@@ -9,7 +9,7 @@ import { icons, useHomeClock, useWords, type Tile } from "@meetsanctum/ui-sdk";
 import { useLayoutEffect, useRef } from "react";
 
 import { useAppsUpdating } from "./apps-updating";
-import { homeStatusLabel } from "./apps-updating-words";
+import { appsUpdatingWords } from "./apps-updating-words";
 import { appsNotRunning, attentionTile, needingAttention } from "./attention";
 import { categoryLooks, categoryOrder } from "./category-looks";
 import { contactsOf, contactsStatus } from "./contact";
@@ -141,7 +141,11 @@ export function HomeStatus(props: {
   // they're done, what the home's devices do waits on them.
   if (updating) {
     shown.unshift(
-      appsStatusTile(updating, props.openStatus ?? props.openAttention),
+      appsStatusTile(
+        language,
+        updating,
+        props.openStatus ?? props.openAttention,
+      ),
     );
   }
   const batteries = batteriesTile(language, clock, devices.devices, Date.now());
@@ -158,7 +162,7 @@ export function HomeStatus(props: {
   return (
     <section
       ref={row}
-      aria-label={homeStatusLabel}
+      aria-label={appsUpdatingWords[language].homeStatusLabel}
       lang={language}
       className={statusRow}
     >
@@ -198,7 +202,7 @@ export function categoryStatus(
   const atRest = where === "sidebar" ? undefined : said;
   // None answers while the apps that bring them aren't running: what
   // they're doing, as "Restarting", rather than "No readings".
-  const appWord = id === "buttons" ? undefined : appWordOf(own);
+  const appWord = id === "buttons" ? undefined : appWordOf(own, language);
   if (appWord) return said(appWord);
   switch (id) {
     case "lights": {

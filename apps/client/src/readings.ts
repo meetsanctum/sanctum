@@ -54,9 +54,12 @@ export function readingsOf(
     const [min, max] = [Math.min(...values), Math.max(...values)];
     let text: string;
     if (measure === "temperature") {
-      text = formatTemperatureRange(min, max, unit, { compact: true });
+      text = formatTemperatureRange(min, max, unit, {
+        compact: true,
+        language,
+      });
     } else if (measure === "illuminance") {
-      text = formatLightLevelRange(min, max);
+      text = formatLightLevelRange(min, max, language);
     } else {
       text = words.humidity(Math.round(min), Math.round(max));
     }

@@ -14,7 +14,15 @@ import { readingsOf } from "../src/readings";
 import { useSectionEntities } from "../src/room-sections";
 import { tileWords } from "../src/tile-words";
 import { useDevices } from "../src/use-devices";
-import { lamp, loose, places, plug, sensor } from "./place-pages-fixtures";
+import {
+  contactSensor,
+  lamp,
+  loose,
+  motionSensor,
+  places,
+  plug,
+  sensor,
+} from "./place-pages-fixtures";
 
 vi.mock("../src/core-fetch", () => ({ coreJson: vi.fn() }));
 
@@ -46,9 +54,33 @@ describe("the places' and tiles' words", () => {
       "Aus",
     ]);
     expect(
-      readingsOf("de", [{ humidity: 45 }, { humidity: 52 }], "celsius"),
+      readingsOf(
+        "de",
+        [
+          { temperature: 21.5, humidity: 45, illuminance: 1064 },
+          { humidity: 52 },
+        ],
+        "celsius",
+      ),
     ).toEqual([
+      { measure: "temperature", text: "21,5°", spoken: "21,5°" },
       { measure: "humidity", text: "45–52 %", spoken: "45 bis 52 %" },
+      { measure: "illuminance", text: "1.100 lx", spoken: "1.100 lx" },
+    ]);
+  });
+
+  it("shows motion and contact statuses in the screen's language", () => {
+    const tiles = tilesOf(
+      "de",
+      [
+        motionSensor("motion", "office", { motion: true, minutesAgo: 0 }),
+        contactSensor("door", "Door", "office", false),
+      ],
+      places,
+    );
+    expect(tiles.map((tile) => tile.status)).toEqual([
+      "Bewegung erkannt",
+      "Geschlossen",
     ]);
   });
 });

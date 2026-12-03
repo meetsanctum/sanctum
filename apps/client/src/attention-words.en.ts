@@ -19,7 +19,10 @@ export const en = {
     waitingSince: (waiting: string, time: string) =>
       `${waiting} since ${time}. It starts by itself once it can`,
     /** What it needs: "Paused: it needs “Network”". */
-    paused: (needs: string) => `Paused: ${needs}`,
+    paused: (permission: string | undefined) =>
+      permission
+        ? `Paused: it needs “${permission}”`
+        : "Paused: it needs a permission that's off",
   },
   // An app, as a screen reader hears it.
   spokenApps: {

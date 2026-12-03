@@ -28,7 +28,6 @@ export const de: Words<typeof en> = {
   profile: "Profil",
   signOut: "Abmelden",
   removed: "Dieses Gerät wurde entfernt.",
-  webBrowser: "Webbrowser",
   mismatch: {
     needsSanctum: `Diese Seite braucht ein neueres ${productName}`,
     updateSanctum: (app) =>

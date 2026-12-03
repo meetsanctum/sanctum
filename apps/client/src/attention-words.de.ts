@@ -11,7 +11,10 @@ export const de: Words<typeof en> = {
     notRunningGivenUp: "Läuft nicht: nach 5 Fehlern in 10 Minuten gestoppt",
     waitingSince: (waiting, time) =>
       `${waiting} seit ${time}. Sie startet von selbst, sobald sie kann`,
-    paused: (needs) => `Pausiert: ${needs}`,
+    paused: (permission) =>
+      permission
+        ? `Pausiert: Die App braucht die Berechtigung „${permission}“`
+        : "Pausiert: Eine erforderliche Berechtigung ist ausgeschaltet",
   },
   spokenApps: {
     notRunning: (app) => `${app} läuft nicht`,
