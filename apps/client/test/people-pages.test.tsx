@@ -6,7 +6,8 @@ import type {
   Me,
   PersonInfo,
 } from "@meetsanctum/auth-protocol";
-import { createLiveFeed } from "@meetsanctum/ui-sdk";
+import type { Language } from "@meetsanctum/app-sdk";
+import { createLiveFeed, LanguageProvider } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -359,8 +360,16 @@ describe("a person's page", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it("shows the last sign-in refusal in the open confirmation", async () => {
-    await show("maya");
+  it("keeps the open confirmation and last sign-in refusal in the screen language", async () => {
+    const render = (language: Language) =>
+      act(async () =>
+        root.render(
+          <LanguageProvider language={language}>
+            <PersonPage live={live} personId="maya" back={() => {}} />
+          </LanguageProvider>,
+        ),
+      );
+    await render("en");
     await act(async () => button("Remove sign-in")!.click());
     removeLoginError = new CoreError(409, "last_login");
     await confirm("Remove sign-in");
@@ -368,6 +377,21 @@ describe("a person's page", () => {
       "Maya Keller's sign-in wasn't removed",
       "Maya Keller is the only person who signs in, so this sign-in stays.",
     ]);
+
+    vi.mocked(coreJson).mockClear();
+    await render("de");
+    expect(dialog().lang).toBe("de");
+    expect(dialog().querySelector("h2")?.textContent).toBe(
+      "Anmeldung von Maya Keller entfernen?",
+    );
+    expect(dialog().textContent).toContain("Maya bleibt unter „Personen“.");
+    expect(dialog().textContent).toContain("Abbrechen");
+    expect(dialog().textContent).toContain("Anmeldung entfernen");
+    expect(problemLines(dialog().querySelector('[role="alert"]'))).toEqual([
+      "Die Anmeldung von Maya Keller wurde nicht entfernt",
+      "Maya Keller ist die einzige Person, die sich anmeldet, deshalb bleibt diese Anmeldung.",
+    ]);
+    expect(coreJson).not.toHaveBeenCalled();
   });
 
   it("offers to retry the read when removing a sign-in succeeds but refreshing fails", async () => {

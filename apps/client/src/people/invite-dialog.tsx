@@ -3,14 +3,14 @@ import {
   type InviteInfo,
   type PersonInfo,
 } from "@meetsanctum/auth-protocol";
-import { Button, Problem, useHomeClock } from "@meetsanctum/ui-sdk";
+import { Button, Problem, useHomeClock, useWords } from "@meetsanctum/ui-sdk";
 import { useEffect, useRef, useState } from "react";
 
 import { PairingCode } from "../auth/pairing-code";
 import { Busy } from "../auth/sheet";
 import { useAuthAttempt } from "../auth/use-auth-attempt";
 import { useCopyCode } from "../auth/use-copy-code";
-import { productName } from "../brand";
+import { authWords } from "../auth/words";
 import {
   Dialog,
   DialogContent,
@@ -21,9 +21,11 @@ import {
 } from "../components/ui/dialog";
 import { CoreError } from "../core-fetch";
 import { problemReason } from "../device-parts";
+import { shellWords } from "../shell-words";
 import { makeInvite } from "./invites";
+import { peopleWords } from "./people-words";
 import { printRecoveryCode } from "./print-recovery";
-import { firstName, untilText } from "./words";
+import { firstName, untilText } from "./sentences";
 
 // Inviting a person to sign in, making a code for a new password, or your
 // own recovery code: this device makes the code and shows it once, in the
@@ -66,6 +68,11 @@ export function InviteDialog(props: {
   onRefresh: () => void;
 }) {
   const clock = useHomeClock();
+  const { language, words: people } = useWords(peopleWords);
+  const { words: shell } = useWords(shellWords);
+  const { words: auth } = useWords(authWords);
+  const words = people.inviting;
+  const steps = people.steps;
   // What it said stays while it closes.
   const last = useRef<Inviting>(undefined);
   if (props.inviting) last.current = props.inviting;
@@ -106,8 +113,8 @@ export function InviteDialog(props: {
           name: "failed",
           problem:
             code === "invite_changed"
-              ? "The active code has changed. Close this to see the current details."
-              : `${target.person.name}’s sign-in has changed. Close this to see the current details.`,
+              ? words.activeCodeChanged
+              : words.signInChanged(target.person.name),
           retry: false,
         });
         props.onRefresh();
@@ -116,8 +123,8 @@ export function InviteDialog(props: {
           name: "failed",
           problem:
             code === "not_found"
-              ? `${target.person.name} is no longer in People.`
-              : problemReason("en", error),
+              ? words.noLongerInPeople(target.person.name)
+              : problemReason(language, error),
           retry: code !== "not_found",
         });
       }
@@ -163,6 +170,7 @@ export function InviteDialog(props: {
       }}
     >
       <DialogContent
+        lang={language}
         className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
         showCloseButton={!making}
         onEscapeKeyDown={(event) => {
@@ -175,19 +183,15 @@ export function InviteDialog(props: {
         {stage.name === "ask" ? (
           <>
             <DialogHeader>
-              <DialogTitle>Will {person.name} sign in?</DialogTitle>
-              <DialogDescription>
-                Signing in lets {name} use {productName} on their own Mac, with
-                a password only {name} knows. Anyone can use the home’s shared
-                devices without signing in.
-              </DialogDescription>
+              <DialogTitle>{words.willSignIn(person.name)}</DialogTitle>
+              <DialogDescription>{words.signingInLets(name)}</DialogDescription>
             </DialogHeader>
             <DialogFooter>
               <Button variant="outline" onClick={close}>
-                Not now
+                {words.notNow}
               </Button>
               <Button onClick={() => void make(inviting)}>
-                Invite to sign in
+                {people.inviteToSignIn}
               </Button>
             </DialogFooter>
           </>
@@ -195,20 +199,17 @@ export function InviteDialog(props: {
           <>
             <DialogHeader>
               <DialogTitle>
-                {recovery
-                  ? "Replace your recovery code?"
-                  : `Replace ${name}’s invite code?`}
+                {recovery ? words.replaceRecovery : words.replaceInvite(name)}
               </DialogTitle>
-              <DialogDescription>
-                The previous code will stop working as soon as the new one is
-                made.
-              </DialogDescription>
+              <DialogDescription>{words.previousStops}</DialogDescription>
             </DialogHeader>
             <DialogFooter>
               <Button variant="outline" autoFocus onClick={close}>
-                Cancel
+                {shell.cancel}
               </Button>
-              <Button onClick={() => void make(inviting)}>Make new code</Button>
+              <Button onClick={() => void make(inviting)}>
+                {words.makeNewCode}
+              </Button>
             </DialogFooter>
           </>
         ) : (
@@ -217,35 +218,35 @@ export function InviteDialog(props: {
               <DialogTitle>
                 {recovery
                   ? replacing
-                    ? "Your new recovery code"
-                    : "Your recovery code"
+                    ? words.newRecoveryCode
+                    : words.yourRecoveryCode
                   : reset
-                    ? `Reset ${person.name}’s password`
-                    : `Invite ${person.name} to sign in`}
+                    ? words.resetTitle(person.name)
+                    : words.inviteTitle(person.name)}
               </DialogTitle>
               <DialogDescription>
                 {recovery
                   ? stage.name === "shown"
                     ? [
-                        replacing ? "Your earlier code no longer works." : "",
-                        "If you forget your password, this code lets you choose a new one.",
-                        "It works once, even with no device signed in as you.",
-                        "You can’t see it again after you close this.",
+                        replacing ? words.earlierCodeEnded : "",
+                        words.recoveryLets,
+                        words.worksOnceWithout,
+                        words.cantSeeAgain,
                       ]
                         .filter(Boolean)
                         .join(" ")
-                    : "A recovery code lets you choose a new password if you forget it."
+                    : words.recoveryAbout
                   : stage.name === "shown"
                     ? [
-                        reset
-                          ? `Give ${name} this code to choose a new password. ${name}’s current password works until then.`
-                          : `Give ${name} this code.`,
-                        `It works once, until ${untilText(clock, stage.endsAt)}.`,
-                        "You can’t see it again after you close this.",
+                        reset ? words.giveReset(name) : words.give(name),
+                        words.worksOnceUntil(
+                          untilText(language, clock, stage.endsAt),
+                        ),
+                        words.cantSeeAgain,
                       ].join(" ")
                     : reset
-                      ? `A code lets ${name} choose a new password.`
-                      : `A code lets ${name} join from the ${productName} Mac app.`}
+                      ? words.resetLets(name)
+                      : words.joinLets(name)}
               </DialogDescription>
             </DialogHeader>
             {stage.name === "making" && (
@@ -253,15 +254,13 @@ export function InviteDialog(props: {
                 role="status"
                 className="m-0 flex items-center gap-2 text-sm text-muted-foreground"
               >
-                <Busy>Making a code…</Busy>
+                <Busy>{auth.makingCode}</Busy>
               </p>
             )}
             {stage.name === "failed" && (
               <Problem
                 title={
-                  reset
-                    ? "Couldn't make a password code"
-                    : "Couldn't make an invite code"
+                  reset ? words.passwordCodeFailed : words.inviteCodeFailed
                 }
               >
                 {stage.problem}
@@ -280,30 +279,19 @@ export function InviteDialog(props: {
                         : "sr-only"
                     }
                   >
-                    <span className="sr-only">The code is </span>
+                    <span className="sr-only">{auth.codeIs}</span>
                     <span ref={clipboard.codeText}>{formatted}</span>
                   </p>
                 </div>
                 {recovery ? (
                   <p className="m-0 text-sm text-muted-foreground">
-                    Save it in a password manager, or print it and keep it with
-                    your important papers.
+                    {auth.saveIt}
                   </p>
                 ) : (
                   <ol className="m-0 flex list-decimal flex-col gap-2 ps-5 text-sm">
-                    <li>
-                      On {name}’s Mac, open {productName} and choose your home.
-                    </li>
-                    <li>
-                      {reset
-                        ? "Choose Just me, then Forgot your password?"
-                        : "Choose Just me, then I have an invite code."}
-                    </li>
-                    <li>
-                      {reset
-                        ? "Enter this code, then choose a new password."
-                        : "Enter this code, then choose a username and password."}
-                    </li>
+                    <li>{steps.open(name)}</li>
+                    <li>{reset ? steps.forgot : steps.invited}</li>
+                    <li>{reset ? steps.newPassword : steps.join}</li>
                   </ol>
                 )}
                 <p
@@ -326,11 +314,11 @@ export function InviteDialog(props: {
                       variant={stage.retry ? "outline" : "default"}
                       onClick={close}
                     >
-                      {stage.retry ? "Cancel" : "Done"}
+                      {stage.retry ? shell.cancel : shell.done}
                     </Button>
                     {stage.retry && (
                       <Button onClick={() => void make(inviting)}>
-                        Try again
+                        {shell.tryAgain}
                       </Button>
                     )}
                   </>
@@ -343,7 +331,9 @@ export function InviteDialog(props: {
                           void clipboard.copy(formatted, stage.signal);
                       }}
                     >
-                      {clipboard.status === "copied" ? "Copied" : "Copy code"}
+                      {clipboard.status === "copied"
+                        ? auth.copied
+                        : auth.copyCode}
                     </Button>
                     {recovery && stage.name === "shown" && (
                       <Button
@@ -358,10 +348,10 @@ export function InviteDialog(props: {
                           })
                         }
                       >
-                        Print
+                        {auth.print}
                       </Button>
                     )}
-                    <Button onClick={close}>Done</Button>
+                    <Button onClick={close}>{shell.done}</Button>
                   </>
                 )}
               </DialogFooter>

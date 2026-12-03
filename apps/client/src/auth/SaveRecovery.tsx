@@ -1,5 +1,5 @@
 import { formatInviteCode } from "@meetsanctum/auth-protocol";
-import { Button, useHomeClock } from "@meetsanctum/ui-sdk";
+import { Button, useHomeClock, useWords } from "@meetsanctum/ui-sdk";
 import { Copy, KeyRound, Printer } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -9,6 +9,7 @@ import { PairingCode } from "./pairing-code";
 import { Sheet, SheetActions, SheetStatus } from "./sheet";
 import { useAuthAttempt } from "./use-auth-attempt";
 import { useCopyCode } from "./use-copy-code";
+import { authWords } from "./words";
 
 // Right after setting up a home, the first person saves a recovery code: if
 // they forget their password, it lets them choose a new one, even when no
@@ -24,6 +25,7 @@ export function SaveRecovery(props: {
   username: string;
   onContinue: () => void;
 }) {
+  const { words } = useWords(authWords);
   const clock = useHomeClock();
   const attempt = useAuthAttempt();
   const [made, setMade] = useState<Made>();
@@ -50,15 +52,14 @@ export function SaveRecovery(props: {
   return (
     <Sheet
       glyph={KeyRound}
-      title="Save a recovery code"
-      subtitle="If you forget your password, this code lets you choose a new one. It works once."
+      title={words.saveRecovery}
+      subtitle={words.recoveryAbout}
     >
       <div className="flex flex-col gap-5">
-        {!made && !failed && <SheetStatus>Making a code…</SheetStatus>}
+        {!made && !failed && <SheetStatus>{words.makingCode}</SheetStatus>}
         {failed && (
           <p className="m-0 text-center text-[15px] leading-[21px] text-balance">
-            The code couldn’t be made. You can make one on your page in Settings
-            → People.
+            {words.codeNotMade}
           </p>
         )}
         {made && (
@@ -74,13 +75,12 @@ export function SaveRecovery(props: {
                     : "sr-only"
                 }
               >
-                <span className="sr-only">The code is </span>
+                <span className="sr-only">{words.codeIs}</span>
                 <span ref={clipboard.codeText}>{formatted}</span>
               </p>
             </div>
             <p className="m-0 text-center text-[15px] leading-[21px] text-balance">
-              Save it in a password manager, or print it and keep it with your
-              important papers.
+              {words.saveIt}
             </p>
             <div className="flex justify-center gap-2">
               <Button
@@ -88,7 +88,7 @@ export function SaveRecovery(props: {
                 onClick={() => void clipboard.copy(formatted, made.signal)}
               >
                 <Copy data-icon="inline-start" aria-hidden="true" />
-                {clipboard.status === "copied" ? "Copied" : "Copy code"}
+                {clipboard.status === "copied" ? words.copied : words.copyCode}
               </Button>
               <Button
                 variant="outline"
@@ -103,7 +103,7 @@ export function SaveRecovery(props: {
                 }
               >
                 <Printer data-icon="inline-start" aria-hidden="true" />
-                Print
+                {words.print}
               </Button>
             </div>
             <p
@@ -128,10 +128,10 @@ export function SaveRecovery(props: {
               props.onContinue();
             }}
           >
-            Continue
+            {words.continue}
           </Button>
           <p className="m-0 text-center text-[13px] leading-[18px] text-balance text-muted-foreground">
-            You can make a new code any time on your page in Settings → People.
+            {words.makeAnother}
           </p>
         </SheetActions>
       </div>

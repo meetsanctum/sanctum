@@ -1,49 +1,52 @@
+import type { Language } from "@meetsanctum/app-sdk";
 import {
   isUsername,
   normaliseUsername,
   passwordProblem,
 } from "@meetsanctum/auth-protocol";
 
-import { productName } from "../brand";
 import { CoreError } from "../core-fetch";
 import { SignInError } from "./device";
+import { authWords } from "./words";
 
-// What to tell a person when claiming or signing in did not work.
-export function problemText(error: unknown): string {
+// What to tell a person, in the language given, when claiming or signing in
+// did not work.
+export function problemText(language: Language, error: unknown): string {
+  const words = authWords[language].problems;
   if (error instanceof SignInError) {
     switch (error.code) {
       case "wrong_username_or_password":
-        return "That username and password don’t match. Check both and try again.";
+        return words.wrongPassword;
       case "unconfirmed":
-        return "This home could not prove it is yours. Nothing was saved.";
+        return words.unconfirmed;
       case "another_host":
-        return "A different home answers where this one was found. Choose your home again.";
+        return words.anotherHost;
       case "unchecked":
-        return "This app can't check this home's security certificate.";
+        return words.unchecked;
     }
   }
   if (error instanceof CoreError) {
     switch (error.code) {
       case "sign_in_failed":
       case "expired":
-        return "That took too long. Try again.";
+        return words.tookTooLong;
       case "channel_mismatch":
-        return `Something on this network may be listening in, so ${productName} refused. Check that you are on your home Wi-Fi.`;
+        return words.listening;
       case "too_many_attempts":
-        return "Too many attempts from this device. Try again in 15 minutes.";
+        return words.tooMany;
       case "busy":
       case "host_starting":
-        return `${productName} is busy. Try again in a moment.`;
+        return words.busy;
       case "claimed":
-        return "This home has just been set up. Sign in instead.";
+        return words.claimed;
       case "pairing_outdated":
-        return "Update this app to pair it with this home.";
+        return words.pairingOutdated;
       case "invalid_request":
-        return "Check the details and try again.";
+        return words.checkDetails;
     }
-    return `${productName} ran into a problem. Try again.`;
+    return words.coreProblem;
   }
-  return `Can't reach ${productName}. Check that this device is on your home Wi-Fi.`;
+  return words.cantReach;
 }
 
 export type CredentialProblem = {
@@ -53,32 +56,35 @@ export type CredentialProblem = {
 
 // A new username and password, as Set up and Welcome take them.
 export function credentialProblem(
+  language: Language,
   username: string,
   password: string,
 ): CredentialProblem | undefined {
   if (!isUsername(normaliseUsername(username))) {
     return {
       field: "username",
-      text: "Use 3 to 30 letters, digits, dots or underscores.",
+      text: authWords[language].problems.username,
     };
   }
-  return newPasswordProblem(password);
+  return newPasswordProblem(language, password);
 }
 
 // A new password, as Set up, Welcome and Change password take it: once,
 // with a way to show it, so it is checked by reading it rather than typed
 // twice.
 export function newPasswordProblem(
+  language: Language,
   password: string,
 ): (CredentialProblem & { field: "password" }) | undefined {
   const tooWeak = passwordProblem(password);
   if (tooWeak) {
+    const words = authWords[language].problems;
     return {
       field: "password",
       text:
         tooWeak === "too_short"
-          ? "Use at least 8 characters."
-          : "That password is too long.",
+          ? words.passwordTooShort
+          : words.passwordTooLong,
     };
   }
 }

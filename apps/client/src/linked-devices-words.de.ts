@@ -1,5 +1,6 @@
 import { plural, type Words } from "@meetsanctum/app-sdk/words";
 
+import { de as auth } from "./auth/words.de";
 import { productName } from "./brand";
 import type { en } from "./linked-devices-words.en";
 
@@ -43,8 +44,7 @@ export const de: Words<typeof en> = {
   renameTitle: "Dieses Gerät umbenennen",
   renameAbout: "Der Name erscheint hier und im Aktivitätsprotokoll.",
   signOutTitle: (device) => `${device} abmelden?`,
-  signOutShared:
-    "KI-Agenten, die auf diesem Gerät hinzugefügt wurden, verlieren den Zugriff und müssen neu eingerichtet werden. Um das Gerät wieder zu verwenden, wähle darauf dein Zuhause, dann „Everyone at home“, und bestätige seinen neuen Code.",
+  signOutShared: `KI-Agenten, die auf diesem Gerät hinzugefügt wurden, verlieren den Zugriff und müssen neu eingerichtet werden. Um das Gerät wieder zu verwenden, wähle darauf dein Zuhause, dann „${auth.everyone}“, und bestätige seinen neuen Code.`,
   signsInAgain: (person) =>
     `${person} meldet sich erneut an, um es zu verwenden.`,
   itsPersonSignsInAgain:

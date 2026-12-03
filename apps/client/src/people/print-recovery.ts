@@ -1,12 +1,14 @@
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
+import { date } from "@meetsanctum/app-sdk/words";
 
-import { productName } from "../brand";
+import { authWords } from "../auth/words";
+import { peopleWords } from "./people-words";
 
 // Printing a recovery code: one page with the person, their username, the
 // code, when it was made and how to use it, printed from a frame of its own
 // so nothing else on the screen comes with it. It says that anyone holding
 // the page can choose a new password for them, and nothing on it is a
-// password.
+// password. It is in the clock's language, which is the screen's.
 
 const escape = (text: string) =>
   text.replace(
@@ -24,23 +26,27 @@ export function recoverySheet(input: {
   code: string;
   madeAt: string;
 }) {
+  const { language } = input.clock;
+  const words = peopleWords[language];
   // With its year: the page is kept for years, beside newer ones.
-  const made = new Date(input.madeAt).toLocaleDateString("en-GB", {
+  const made = date(language, new Date(input.madeAt), {
     timeZone: input.clock.timeZone,
     day: "numeric",
     month: "long",
     year: "numeric",
   });
   const rows = [
-    ["Person", input.person],
-    ["Username", input.username],
-    ["Made", made],
+    [words.printed.person, input.person],
+    [authWords[language].username, input.username],
+    [words.printed.made, made],
   ]
     .filter(([, value]) => value)
-    .map(([term, value]) => `<dt>${term}</dt><dd>${escape(value!)}</dd>`)
+    .map(
+      ([term, value]) => `<dt>${escape(term!)}</dt><dd>${escape(value!)}</dd>`,
+    )
     .join("");
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Recovery code</title>
+<html lang="${language}"><head><meta charset="utf-8"><title>${escape(words.recoveryCode)}</title>
 <style>
 @page { margin: 20mm; }
 body { margin: 0; font: 15px/21px Inter, system-ui, sans-serif; color: #222326; }
@@ -55,17 +61,17 @@ ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 
 p { margin: 0; color: #45474b; }
 </style></head>
 <body><main>
-<h1>${escape(productName)} recovery code</h1>
+<h1>${escape(words.printed.title)}</h1>
 <dl>${rows}</dl>
 <div class="code">${escape(input.code).split("-").join("-<wbr>")}</div>
-<h2>If you forget your password</h2>
+<h2>${escape(words.printed.ifYouForget)}</h2>
 <ol>
-<li>Open ${escape(productName)} on your Mac and choose your home.</li>
-<li>Choose Just me, then Forgot your password?</li>
-<li>Enter this code, then choose a new password.</li>
+<li>${escape(words.steps.openYours)}</li>
+<li>${escape(words.steps.forgot)}</li>
+<li>${escape(words.steps.newPassword)}</li>
 </ol>
-<p>The code works once. Making a new code on your page in Settings → People ends this one. Restoring a backup also invalidates this code.</p>
-<p>Keep this page with your important papers. Anyone with it can choose a new password for you.</p>
+<p>${escape(words.printed.worksOnce)}</p>
+<p>${escape(words.printed.keep)}</p>
 </main></body></html>`;
 }
 

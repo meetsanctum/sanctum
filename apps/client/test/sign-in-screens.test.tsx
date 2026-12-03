@@ -489,39 +489,62 @@ describe("who uses this device", () => {
     expect(title()).toBe("Choose your home");
   });
 
-  it("links both fields to a credentials error and clears it on retry", async () => {
-    vi.mocked(checkHost).mockResolvedValue({
-      homeId: office.homeId!,
-      pin: null,
-    });
-    vi.mocked(signIn)
-      .mockRejectedValueOnce(new SignInError("wrong_username_or_password"))
-      .mockImplementationOnce(() => new Promise(() => {}));
-    await click("Just me");
-    const username = await fill("Username", "taylor");
-    const password = await fill("Password", "wrong-password");
+  it.each([
+    {
+      language: "en",
+      usernameLabel: "Username",
+      passwordLabel: "Password",
+      submit: "Sign in",
+      message: "That username and password don’t match.",
+    },
+    {
+      language: "de",
+      usernameLabel: "Benutzername",
+      passwordLabel: "Passwort",
+      submit: "Anmelden",
+      message:
+        "Benutzername und Passwort passen nicht zusammen. Prüfe beide und versuch es noch einmal.",
+    },
+  ] as const)(
+    "links both fields to a credentials error and clears it on retry ($language)",
+    async ({ language, usernameLabel, passwordLabel, submit, message }) => {
+      vi.mocked(checkHost).mockResolvedValue({
+        homeId: office.homeId!,
+        pin: null,
+      });
+      vi.mocked(signIn)
+        .mockRejectedValueOnce(new SignInError("wrong_username_or_password"))
+        .mockImplementationOnce(() => new Promise(() => {}));
+      await act(async () =>
+        root.render(
+          <LanguageProvider language={language}>
+            <SignIn host={office} onBack={() => {}} onSignedIn={() => {}} />
+          </LanguageProvider>,
+        ),
+      );
+      const username = await fill(usernameLabel, "taylor");
+      const password = await fill(passwordLabel, "wrong-password");
 
-    await click("Sign in");
+      await click(submit);
 
-    const alert = container.querySelector('[role="alert"]')!;
-    expect(alert.textContent).toContain(
-      "That username and password don’t match.",
-    );
-    expect(alert.id).not.toBe("");
-    for (const input of [username, password]) {
-      expect(input.getAttribute("aria-invalid")).toBe("true");
-      expect(input.getAttribute("aria-describedby")).toBe(alert.id);
-    }
+      const alert = container.querySelector('[role="alert"]')!;
+      expect(alert.textContent).toContain(message);
+      expect(alert.id).not.toBe("");
+      for (const input of [username, password]) {
+        expect(input.getAttribute("aria-invalid")).toBe("true");
+        expect(input.getAttribute("aria-describedby")).toBe(alert.id);
+      }
 
-    await click("Sign in");
+      await click(submit);
 
-    expect(signIn).toHaveBeenCalledTimes(2);
-    expect(container.querySelector('[role="alert"]')).toBeNull();
-    for (const input of [username, password]) {
-      expect(input.hasAttribute("aria-invalid")).toBe(false);
-      expect(input.hasAttribute("aria-describedby")).toBe(false);
-    }
-  });
+      expect(signIn).toHaveBeenCalledTimes(2);
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+      for (const input of [username, password]) {
+        expect(input.hasAttribute("aria-invalid")).toBe(false);
+        expect(input.hasAttribute("aria-describedby")).toBe(false);
+      }
+    },
+  );
 
   it("pairs a device everyone at home uses, with no password field", async () => {
     await click("Everyone at home");

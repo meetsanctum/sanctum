@@ -28,7 +28,7 @@ import { useModels } from "./models/data";
 import { modelsTitle, sourceName } from "./models/words";
 import { coreJson } from "./core-fetch";
 import { maintenanceHint } from "./maintenance";
-import { peopleSummary } from "./people/words";
+import { peopleSummary } from "./people/sentences";
 import { SummaryLine, summarySpoken } from "./settings-status";
 import type { SystemStatus } from "./system-status";
 import { useMinuteClock } from "./device-firmware";
@@ -135,7 +135,12 @@ export function SettingsOverview(props: {
               ].join(" · ")
             : "",
         )}
-        {row("people", Users, titles.people, peopleSummary(names ?? []))}
+        {row(
+          "people",
+          Users,
+          titles.people,
+          peopleSummary(language, names ?? []),
+        )}
         {row(
           "rooms",
           Layers,

@@ -65,9 +65,9 @@ function appSources(dir: string): Set<string> {
   return screen;
 }
 
-/** A words module: words.ts, a feature's *-words.ts, or auth's messages.ts. */
+/** A words module: words.ts or a feature's *-words.ts, in any language. */
 export const isWordsModule = (path: string) =>
-  /(^|\/)([\w-]+-)?(words|messages)(\.[a-z]{2})?\.tsx?$/.test(path);
+  /(^|\/)([\w-]+-)?words(\.[a-z]{2})?\.tsx?$/.test(path);
 
 /** Every source file of the screens, words modules left out. */
 export function screenSources(): string[] {

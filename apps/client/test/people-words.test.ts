@@ -16,7 +16,7 @@ import {
   signInLine,
   signsOutText,
   untilText,
-} from "../src/people/words";
+} from "../src/people/sentences";
 
 // Settings → People: how each person stands with signing in, and how the
 // list, a person's page and its alerts say it.
@@ -125,11 +125,11 @@ describe("signing in", () => {
 
   it("reads in the list without usernames", () => {
     const line = (id: string) =>
-      signInLine(clock, signInOf(household, id), now);
+      signInLine("en", clock, signInOf(household, id), now);
     expect(line("alex")).toBe("Signs in");
     expect(line("sam")).toBe("Invite works until tomorrow at 21:40");
     expect(line("ida")).toBe("Invite ended");
-    expect(signInLine(clock, { state: "none" })).toBe("Doesn't sign in");
+    expect(signInLine("en", clock, { state: "none" })).toBe("Doesn't sign in");
   });
 
   it("keeps the home's last sign-in", () => {
@@ -165,21 +165,26 @@ describe("a person's devices", () => {
   });
 
   it("are named in the alerts that sign them out", () => {
-    expect(signsOutText(devicesOf(household.clients, "maya"))).toBe(
+    expect(signsOutText("en", devicesOf(household.clients, "maya"))).toBe(
       "Maya's iPhone signs out now. This device signs out now.",
     );
     expect(
-      signsOutText([client({}), client({ id: "air", name: "MacBook Air" })]),
+      signsOutText("en", [
+        client({}),
+        client({ id: "air", name: "MacBook Air" }),
+      ]),
     ).toBe("Maya's iPhone and MacBook Air sign out now.");
-    expect(signsOutText([])).toBe("");
+    expect(signsOutText("en", [])).toBe("");
   });
 });
 
 describe("the household's names", () => {
   it("are listed up to three, then counted", () => {
-    expect(peopleSummary(["Alex"])).toBe("Alex");
-    expect(peopleSummary(["Alex", "Maya", "Sam"])).toBe("Alex, Maya and Sam");
-    expect(peopleSummary(["Alex", "Maya", "Sam", "Ida"])).toBe(
+    expect(peopleSummary("en", ["Alex"])).toBe("Alex");
+    expect(peopleSummary("en", ["Alex", "Maya", "Sam"])).toBe(
+      "Alex, Maya and Sam",
+    );
+    expect(peopleSummary("en", ["Alex", "Maya", "Sam", "Ida"])).toBe(
       "Alex and 3 more",
     );
   });
@@ -190,10 +195,10 @@ describe("the household's names", () => {
   });
 
   it("say when something ends by the home's day", () => {
-    expect(untilText(clock, "2026-11-27T20:40:00Z", now)).toBe(
+    expect(untilText("en", clock, "2026-11-27T20:40:00Z", now)).toBe(
       "today at 21:40",
     );
-    expect(untilText(clock, "2026-11-30T08:00:00Z", now)).toBe(
+    expect(untilText("en", clock, "2026-11-30T08:00:00Z", now)).toBe(
       "on 30 Nov at 09:00",
     );
   });
@@ -210,15 +215,16 @@ describe("removing a person", () => {
       lastSeenAt: null,
     });
     const maya = household.people[1]!;
-    expect(agentsGoText([agent("a", "Claude", "maya")], maya)).toBe(
+    expect(agentsGoText("en", [agent("a", "Claude", "maya")], maya)).toBe(
       "Maya’s AI agent Claude is removed.",
     );
     expect(
       agentsGoText(
+        "en",
         [agent("a", "Claude", "maya"), agent("b", "Codex", "maya")],
         maya,
       ),
     ).toBe("Maya’s AI agents Claude and Codex are removed.");
-    expect(agentsGoText([agent("a", "Claude", "alex")], maya)).toBeNull();
+    expect(agentsGoText("en", [agent("a", "Claude", "alex")], maya)).toBeNull();
   });
 });
