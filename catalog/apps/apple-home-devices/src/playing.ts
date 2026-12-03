@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import {
   ActionError,
+  mediaArtworkKey,
   mediaPlaybacks,
   type MediaActivity,
   type MediaState,
@@ -85,6 +86,26 @@ export function artworkOf(playing: Playing, item = itemOf(playing)) {
 }
 
 /**
+ * The cover's address on Apple's public image server, which is the same on
+ * every box that plays the same item, so a box that can't hand over its
+ * picture shows the one another box did. The core keeps and shows the
+ * address with the state, so any other address the box gives, which could
+ * carry a secret in its path, or a bare id, gives none.
+ */
+const appleCover = /^https:\/\/is\d+-ssl\.mzstatic\.com\/image\/thumb\//;
+
+function artworkKeyOf({ artworkId }: Playing) {
+  // Even where this box has no picture to give, the address names the cover.
+  if (
+    artworkId &&
+    appleCover.test(artworkId) &&
+    mediaArtworkKey.safeParse(artworkId).success
+  ) {
+    return artworkId;
+  }
+}
+
+/**
  * What it's doing: the box's own state. Seeking keeps what the same item
  * was doing; stopped is idle, since a stopped film won't resume.
  */
@@ -139,6 +160,7 @@ export function mediaOf(playing: Playing, now: number): Media | null {
             ? "episode"
             : "video"
           : undefined,
+    artworkKey: artworkKeyOf(playing),
   } satisfies Media;
   // A live stream's position counts the stream across its songs: what
   // plays has no place or length of its own, and says it's live instead.

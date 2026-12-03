@@ -264,6 +264,25 @@ describe("a HomePod", () => {
     expect(stateOf(core, box)?.media).not.toHaveProperty("live");
   });
 
+  it.each([
+    { artwork: true, requests: 1 },
+    { artwork: false, requests: 0 },
+  ])(
+    "names the cover's address without a picture when artwork availability is $artwork",
+    async ({ artwork, requests }) => {
+      const { core, box } = await addedSpeaker();
+      const cover =
+        "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/f3/da/6f/f3da6f88-067f-4299-8476-f28e7a11797d/715187894525.png/{w}x{h}{c}.{f}";
+      box.play({ title: "Sunrise", artwork, artworkId: cover });
+      await core.until(
+        () => stateOf(core, box)?.media?.artworkKey === cover,
+        "the cover's address",
+      );
+      expect(stateOf(core, box)?.media).not.toHaveProperty("artwork");
+      expect(box.pictures).toBe(requests);
+    },
+  );
+
   it("reports a new track at the artwork deadline despite other updates", async () => {
     vi.useFakeTimers();
     const { core, box } = await addedSpeaker();

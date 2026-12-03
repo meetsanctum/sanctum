@@ -64,6 +64,9 @@ const film = {
   artwork: true,
 };
 
+const cover =
+  "https://is1-ssl.mzstatic.com/image/thumb/Video126/v4/ab/cd/ef/abcdef01-2345-6789-abcd-ef0123456789/cover.jpg/{w}x{h}{c}.{f}";
+
 async function playing(box: FakeBox) {
   const made = await home(box);
   await added(made.core, box);
@@ -74,6 +77,42 @@ async function playing(box: FakeBox) {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("what plays", () => {
+  it("names the cover's address beside its picture", async () => {
+    const box = livingRoom();
+    box.picture = jpeg(2);
+    const { core } = await playing(box);
+    box.play({ ...film, title: "With a cover", artworkId: cover });
+    await core.until(
+      () => stateOf(core, box)?.media?.artwork !== undefined,
+      "the cover",
+    );
+    expect(stateOf(core, box)?.media).toMatchObject({
+      title: "With a cover",
+      artworkKey: cover,
+      artwork: hashOf(box.picture),
+    });
+  });
+
+  it.each([
+    ["a bare ID", "original"],
+    ["a query string", `${cover}?token=private`],
+    [
+      "another host",
+      cover.replace("is1-ssl.mzstatic.com", "images.example.com"),
+    ],
+    ["a private path", cover.replace("/image/thumb/", "/private/token/")],
+  ])("reports playback without an artwork key for %s", async (_, artworkId) => {
+    const box = livingRoom();
+    box.picture = jpeg(2);
+    const { core } = await playing(box);
+    box.play({ ...film, artworkId });
+    await core.until(
+      () => stateOf(core, box)?.media?.title === film.title,
+      "the playing item",
+    );
+    expect(stateOf(core, box)?.media).not.toHaveProperty("artworkKey");
+  });
+
   it("reports the item, its app and where it is", async () => {
     const box = livingRoom();
     box.picture = jpeg(1);
