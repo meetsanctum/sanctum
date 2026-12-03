@@ -12,7 +12,7 @@ import {
 } from "@meetsanctum/app-sdk";
 
 import { ManagerRefusal, type ManagerClient } from "../manager.js";
-import type { Transcriber } from "./spoken.js";
+import type { TranscriptTranscriber } from "./spoken.js";
 import {
   describeLanguages,
   MissingSpeechLesson,
@@ -444,7 +444,7 @@ export function createLearning(options: {
     },
 
     /** What hears a run's words, once speech recognition has a lesson. */
-    transcriber(): Transcriber | null {
+    transcriber(): TranscriptTranscriber | null {
       if (!learned || recovering || managerFailed) return null;
       const { language } = learned;
       return async (run) => {

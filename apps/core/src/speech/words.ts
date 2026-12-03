@@ -40,11 +40,12 @@ export type Lesson = {
 export class MissingSpeechLesson extends SpeechError {}
 
 export type SpeechTranscript = { text: string; language?: SpeechLanguage };
+export type SpeechEndpoint = { host: string; port: number } | { path: string };
 
 // One connection to a speech-to-text service: events out, and the next
 // event back within a time. Open speech (open-speech.ts) uses it too.
 export function openSpeechConnection(
-  endpoint: { host: string; port: number },
+  endpoint: SpeechEndpoint,
   signal?: AbortSignal,
 ) {
   const cancelled = new SpeechError("Speech recognition was cancelled");

@@ -45,8 +45,15 @@ it("starts the Parakeet service and transcribes speech without logging it", asyn
     `test-parakeet-${randomBytes(4).toString("hex")}`,
   );
   const { sanctumNetworkName } = await import("../src/core-container.js");
-  const { parakeetData, parakeetModel, parakeetSpec, parakeetUrl } =
-    await import("../src/services/parakeet.js");
+  const {
+    parakeetData,
+    parakeetImage,
+    parakeetModel,
+    parakeetSocketDir,
+    parakeetSocketVolume,
+    parakeetSpec,
+    parakeetUrl,
+  } = await import("../src/services/parakeet.js");
   const { reconcileServiceContainer, serviceContainerName } =
     await import("../src/services/containers.js");
   const name = serviceContainerName("parakeet");
@@ -77,9 +84,17 @@ it("starts the Parakeet service and transcribes speech without logging it", asyn
     const { stdout } = await execFile(
       "docker",
       [
-        "exec",
-        name,
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "-v",
+        `${parakeetSocketVolume}:${parakeetSocketDir}:ro`,
+        "-v",
+        `${parakeetData}:/data:ro`,
+        "--entrypoint",
         "/usr/src/.venv/bin/python3",
+        parakeetImage,
         "-c",
         transcribe,
         parakeetUrl,
@@ -97,6 +112,7 @@ it("starts the Parakeet service and transcribes speech without logging it", asyn
     await removeIfPresent(() => container.remove({ force: true }));
     await Promise.all([
       removeIfPresent(() => docker.getVolume(parakeetData).remove()),
+      removeIfPresent(() => docker.getVolume(parakeetSocketVolume).remove()),
       removeIfPresent(() => docker.getNetwork(sanctumNetworkName).remove()),
     ]);
   }

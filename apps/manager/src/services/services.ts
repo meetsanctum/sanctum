@@ -109,15 +109,29 @@ function isRunning(container: ContainerInfo) {
   return container.State.Running && !container.State.Restarting;
 }
 
-function isUnhealthy(container: ContainerInfo) {
-  return isRunning(container) && container.State.Health?.Status === "unhealthy";
+function isUnresponsive(
+  container: ContainerInfo,
+  definition: ServiceDefinition,
+) {
+  const health = container.State.Health;
+  return (
+    definition.readyWhenHealthy &&
+    isRunning(container) &&
+    health?.Status === "unhealthy" &&
+    (!definition.setupHealthOutput ||
+      health.Log?.at(-1)?.Output.trim() !== definition.setupHealthOutput)
+  );
 }
 
-function observe(container: ContainerInfo, needsHealthCheck?: true): Observed {
+function observe(
+  container: ContainerInfo,
+  definition: ServiceDefinition,
+): Observed {
   const running = isRunning(container);
-  const unhealthy = needsHealthCheck && isUnhealthy(container);
+  const unhealthy = isUnresponsive(container, definition);
   const ready =
-    !needsHealthCheck || container.State.Health?.Status === "healthy";
+    !definition.readyWhenHealthy ||
+    container.State.Health?.Status === "healthy";
   return {
     state: !running || unhealthy ? "failed" : ready ? "running" : "starting",
     ...(!running && {
@@ -180,6 +194,10 @@ export function createServices(options: {
   // What each service was last seen as.
   const observed = {
     get: (name: string) => seen.get(name),
+    clear(name: string) {
+      endpointChecks.delete(name);
+      seen.delete(name);
+    },
     set(name: string, next: Observed) {
       const before = seen.get(name);
       endpointChecks.delete(name);
@@ -254,7 +272,8 @@ export function createServices(options: {
     };
   }
 
-  async function checkEndpoint(name: string) {
+  async function checkEndpoint(definition: ServiceDefinition) {
+    const { name } = definition;
     const before = observed.get(name);
     const now = performance.now();
     let check = endpointChecks.get(name);
@@ -262,13 +281,16 @@ export function createServices(options: {
       check = {
         until: now + endpointCheckMs,
         result: inspectService(docker, name).then((container) =>
-          container ? observe(container, true) : { state: "starting" },
+          container ? observe(container, definition) : { state: "starting" },
         ),
       };
       endpointChecks.set(name, check);
     }
     try {
-      const result = await check.result;
+      let result = await check.result;
+      if (before?.state === "starting" && result.state === "starting") {
+        result = { ...before, ...result };
+      }
       // A reconcile may have changed the service while this check was pending.
       return status(name, observed.get(name) === before ? result : undefined);
     } catch (error) {
@@ -408,8 +430,8 @@ export function createServices(options: {
         }),
       });
     }
-    if (definition.readyWhenHealthy && isUnhealthy(container)) {
-      observed.set(name, observe(container, true));
+    if (isUnresponsive(container, definition)) {
+      observed.set(name, observe(container, definition));
       log(`Restarting ${name}: it stopped answering`);
       await docker.getContainer(container.Id).restart();
       const restarted = await inspectService(docker, name);
@@ -430,7 +452,7 @@ export function createServices(options: {
       );
     }
     if (!isMissingImage) await imageChanges.ran(name, wanted.image);
-    observed.set(name, observe(container, definition.readyWhenHealthy));
+    observed.set(name, observe(container, definition));
   }
 
   return {
@@ -440,9 +462,12 @@ export function createServices(options: {
       const definition = findService(name);
       if (!definition) return undefined;
       let service = status(name);
-      if (definition.readyWhenHealthy && service.state === "running") {
-        // Docker may have restarted it since the last reconcile.
-        service = await checkEndpoint(name);
+      if (
+        definition.readyWhenHealthy &&
+        (service.state === "starting" || service.state === "running")
+      ) {
+        // Docker can finish starting or restart between reconciles.
+        service = await checkEndpoint(definition);
       }
       const token =
         service.url && definition.token && store.current().tokens?.[name];
@@ -554,7 +579,12 @@ export function createServices(options: {
           }
           throw error;
         }
-        waitingForMemory.delete(name);
+        if (
+          waitingForMemory.delete(name) &&
+          observed.get(name)?.problem === noMemoryProblem
+        ) {
+          observed.clear(name);
+        }
       });
       void options.onChange?.();
       return { service: status(name) };

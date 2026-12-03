@@ -16,7 +16,7 @@ import { z } from "zod";
 import { base, running, useCleanUps } from "./app-apart-support.js";
 import { fakeManager } from "./manager-support.js";
 import { fakePiper, fakeSpeechToPhrase } from "./speech-support.js";
-import { claimed, post, testCore } from "./support.js";
+import { claimed, deferredDelivery, post, testCore } from "./support.js";
 
 // Speech recognition in a running core: once the Assistant, with its
 // sentences, runs and a smart speaker listens, the core wants
@@ -114,7 +114,15 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
   });
 
   let known = "turn off the office lamp";
-  const stp = await fakeSpeechToPhrase({ transcript: () => known });
+  const firstLesson = deferredDelivery();
+  const acknowledgeLesson = deferredDelivery();
+  const stp = await fakeSpeechToPhrase({
+    transcript: () => known,
+    beforeTrain() {
+      firstLesson.resolve();
+      return acknowledgeLesson.promise;
+    },
+  });
   const parakeet = await fakeSpeechToPhrase({
     transcript: "what's the weather tomorrow",
     voiceAfter: null,
@@ -144,9 +152,10 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
         speedMbps: null,
       },
     });
-    manager.wantServiceForCore = vi.fn(async (name: string) => {
+    const wantServiceForCore = vi.fn(async (name: string) => {
       wanted.add(name);
     });
+    manager.wantServiceForCore = wantServiceForCore;
     manager.releaseServiceForCore = vi.fn(async (name: string) => {
       wanted.delete(name);
     });
@@ -163,6 +172,12 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     const home = await claimed(core);
     await running(core, assistantAppId);
     await running(core, "sanctum.example");
+
+    await firstLesson.promise;
+    expect(wantServiceForCore.mock.calls.map(([name]) => name)).not.toContain(
+      "parakeet",
+    );
+    acknowledgeLesson.resolve();
 
     // The names come as they register; a change retrains a minute later.
     await vi.waitFor(
@@ -332,6 +347,7 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     await expectCancelled(offRun);
     await vi.waitFor(() => expect(wanted.has("parakeet")).toBe(false));
   } finally {
+    acknowledgeLesson.resolve();
     stp.server.close();
     parakeet.server.close();
     piper.server.close();

@@ -56,17 +56,36 @@ const sha256 = (bytes: Buffer) =>
 
 const dataDir = () => mkdtemp(join(tmpdir(), "sanctum-parakeet-data-"));
 
-async function start(url: string, expected: string, data?: string) {
+async function start(
+  url: string,
+  expected: string,
+  bytes: number,
+  {
+    data,
+    unpackedSpace = 4_096,
+  }: { data?: string; unpackedSpace?: number } = {},
+) {
   data ??= await dataDir();
   const run = await execFile(
     "python3",
-    ["-I", "-c", parakeetStartScript, "--data-dir", data, "--model", model],
+    [
+      "-I",
+      "-S",
+      "-c",
+      parakeetStartScript,
+      "--data-dir",
+      data,
+      "--model",
+      model,
+    ],
     {
       cwd: data,
       env: {
         PATH: process.env.PATH,
         SANCTUM_MODEL_URL: url,
         SANCTUM_MODEL_SHA256: expected,
+        SANCTUM_MODEL_ARCHIVE_BYTES: String(bytes),
+        SANCTUM_MODEL_UNPACKED_SPACE_BYTES: String(unpackedSpace),
         SANCTUM_MODEL_MISMATCH_WAIT_S: "0",
       },
       timeout: 30_000,
@@ -90,7 +109,7 @@ it("unpacks nothing from an archive that isn't the pinned one", async () => {
   const { url } = await serve(archive);
   const expected = "0".repeat(64);
 
-  const { code, stderr, data } = await start(url, expected);
+  const { code, stderr, data } = await start(url, expected, archive.length);
 
   expect(code).toBe(1);
   expect(stderr).toContain(
@@ -99,11 +118,39 @@ it("unpacks nothing from an archive that isn't the pinned one", async () => {
   expect(await readdir(data)).toEqual([]);
 });
 
+it("rejects an oversized download before unpacking", async () => {
+  const archive = await modelArchive();
+  const { url } = await serve(archive);
+  const bytes = archive.length - 1;
+
+  const { code, stderr, data } = await start(url, sha256(archive), bytes);
+
+  expect(code).toBe(1);
+  expect(stderr).toContain(`The model archive exceeds ${bytes} bytes`);
+  expect(await readdir(data)).toEqual([]);
+});
+
+it("waits for enough disk space before fetching the archive", async () => {
+  const { url, requests } = await serve(Buffer.from("not an archive"));
+  const { code, stderr, data } = await start(url, "0".repeat(64), 1, {
+    unpackedSpace: Number.MAX_SAFE_INTEGER,
+  });
+
+  expect(code).toBe(1);
+  expect(stderr).toContain("Not enough disk space to download and unpack");
+  expect(requests).toEqual([]);
+  expect(await readdir(data)).toEqual([]);
+});
+
 it("unpacks the pinned archive into place, then starts the server", async () => {
   const archive = await modelArchive();
   const { url } = await serve(archive);
 
-  const { code, stderr, data } = await start(url, sha256(archive));
+  const { code, stderr, data } = await start(
+    url,
+    sha256(archive),
+    archive.length,
+  );
 
   expect(await readdir(data)).toEqual([model]);
   expect(await readFile(join(data, model, "tokens.txt"), "utf8")).toBe(
@@ -119,7 +166,7 @@ it("leaves a model already in place alone", async () => {
   const data = await dataDir();
   await mkdir(join(data, model));
 
-  const { stderr } = await start(url, "0".repeat(64), data);
+  const { stderr } = await start(url, "0".repeat(64), 1, { data });
 
   expect(requests).toEqual([]);
   expect(stderr).toContain("No module named wyoming_faster_whisper");

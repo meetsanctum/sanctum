@@ -1,3 +1,9 @@
+import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
+import { createServer, type Socket } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { maxListenChunkBytes } from "@meetsanctum/app-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -9,8 +15,10 @@ import {
   withOpenSpeech,
   type OpenSpeech,
 } from "../src/speech/open-speech.js";
-import type { Transcriber } from "../src/speech/spoken.js";
+import type { TranscriptTranscriber } from "../src/speech/spoken.js";
+import { createReader } from "../src/speech/wyoming.js";
 import { fakeSpeechToPhrase, speechSound } from "./speech-support.js";
+import { deferredDelivery } from "./support.js";
 
 // Open speech: Parakeet hears the sound of a run Speech-to-Phrase heard
 // speech in but knew no sentence of, so nobody says it again.
@@ -94,7 +102,9 @@ describe("withOpenSpeech", () => {
 
   // Speech-to-Phrase as a transcriber that reads all of a run's sound.
   const known =
-    (heard: Awaited<ReturnType<Transcriber>>): Transcriber =>
+    (
+      heard: Awaited<ReturnType<TranscriptTranscriber>>,
+    ): TranscriptTranscriber =>
     async ({ sound }) => {
       for await (const _ of sound);
       return heard;
@@ -144,7 +154,7 @@ describe("withOpenSpeech", () => {
     expect(hear).not.toHaveBeenCalled();
     // Parakeet made nothing out either: Speech-to-Phrase's empty words.
     await expect(
-      withOpenSpeech(known(""), { hear }, () => {})(run()),
+      withOpenSpeech(known({ text: "" }), { hear }, () => {})(run()),
     ).resolves.toEqual({ text: "" });
     expect(hear).toHaveBeenCalledOnce();
   });
@@ -182,9 +192,11 @@ describe("createOpenSpeech", () => {
         url,
         token: null,
       })),
-      wantServiceForCore: vi.fn(async (name: string) => {
-        calls.push(`want ${name}`);
-      }),
+      wantServiceForCore: vi.fn(
+        async (name: string, _options: { signal?: AbortSignal }) => {
+          calls.push(`want ${name}`);
+        },
+      ),
       releaseServiceForCore: vi.fn(async (name: string) => {
         calls.push(`release ${name}`);
       }),
@@ -214,7 +226,47 @@ describe("createOpenSpeech", () => {
     await vi.waitFor(() =>
       expect(calls).toEqual(["want parakeet", "release parakeet"]),
     );
-    openSpeech.stop();
+    await openSpeech.stop();
+  });
+
+  it("waits for a pending start before releasing the service", async () => {
+    const { openSpeech, manager } = setup();
+    const start = deferredDelivery();
+    manager.wantServiceForCore.mockReturnValueOnce(start.promise);
+
+    openSpeech.follow({ wanted: true, hears: true });
+    const signal = manager.wantServiceForCore.mock.calls[0]?.[1].signal;
+    expect(signal?.aborted).toBe(false);
+    openSpeech.follow({ wanted: false, hears: false });
+    expect(signal?.aborted).toBe(true);
+    await Promise.resolve();
+    expect(manager.releaseServiceForCore).not.toHaveBeenCalled();
+
+    start.resolve();
+    await vi.waitFor(() =>
+      expect(manager.releaseServiceForCore).toHaveBeenCalledOnce(),
+    );
+    await openSpeech.stop();
+  });
+
+  it("waits for a pending manager write at shutdown", async () => {
+    const { openSpeech, manager } = setup();
+    const start = deferredDelivery();
+    manager.wantServiceForCore.mockReturnValueOnce(start.promise);
+    openSpeech.follow({ wanted: true, hears: true });
+
+    const settled = vi.fn();
+    const stopping = openSpeech.stop().then(settled);
+    expect(manager.wantServiceForCore.mock.calls[0]?.[1].signal?.aborted).toBe(
+      true,
+    );
+    await Promise.resolve();
+    expect(settled).not.toHaveBeenCalled();
+
+    start.resolve();
+    await stopping;
+    expect(settled).toHaveBeenCalledOnce();
+    expect(manager.releaseServiceForCore).not.toHaveBeenCalled();
   });
 
   it("hears through the service once it runs", async () => {
@@ -227,7 +279,47 @@ describe("createOpenSpeech", () => {
     await expect(openSpeech.hear({ ...kept, signal })).resolves.toBe(
       "wie wird das Wetter morgen",
     );
-    openSpeech.stop();
+    await openSpeech.stop();
+  });
+
+  it("closes the Parakeet socket when cancelled while waiting for words", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "wyoming-"));
+    const path = join(folder, "asr.sock");
+    const stopped = deferredDelivery();
+    const closed = deferredDelivery();
+    let client: Socket | undefined;
+    const server = createServer((socket) => {
+      client = socket;
+      socket.once("close", closed.resolve);
+      const reader = createReader();
+      socket.on("data", (bytes: Buffer) => {
+        reader.push(bytes);
+        for (let event = reader.next(); event; event = reader.next()) {
+          if (event.type === "audio-stop") stopped.resolve();
+        }
+      });
+    });
+    const abort = new AbortController();
+    const { openSpeech } = setup(`unix://${path}`);
+    try {
+      await once(server.listen(path), "listening");
+      openSpeech.follow({ wanted: true, hears: true });
+      const words = openSpeech.hear({
+        language: "en",
+        sound: [chunk(1)],
+        signal: abort.signal,
+      });
+      await Promise.race([stopped.promise, words]);
+      abort.abort();
+      await expect(words).rejects.toThrow("was cancelled");
+      await closed.promise;
+    } finally {
+      abort.abort();
+      client?.destroy();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await openSpeech.stop();
+      await rm(folder, { recursive: true, force: true });
+    }
   });
 
   it("logs failed service lookups and stays quiet while there is no address", async () => {
@@ -253,7 +345,7 @@ describe("createOpenSpeech", () => {
     expect(logs).toEqual([
       "speech: open speech recognition failed (Manager timed out)",
     ]);
-    openSpeech.stop();
+    await openSpeech.stop();
   });
 
   it("releases quietly when the manager does not know Parakeet", async () => {
@@ -271,7 +363,7 @@ describe("createOpenSpeech", () => {
       { signal: expect.any(AbortSignal) },
     );
     expect(logs).toEqual([]);
-    openSpeech.stop();
+    await openSpeech.stop();
   });
 
   it("retries if the manager has yet to upgrade and cancels when released", async () => {
@@ -298,7 +390,7 @@ describe("createOpenSpeech", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(manager.wantServiceForCore).toHaveBeenCalledTimes(3);
     expect(manager.releaseServiceForCore).toHaveBeenCalledTimes(2);
-    openSpeech.stop();
+    await openSpeech.stop();
   });
 
   it("asks again each minute while the host has no room, saying so once", async () => {
@@ -328,6 +420,6 @@ describe("createOpenSpeech", () => {
     openSpeech.follow({ wanted: false, hears: false });
     await vi.advanceTimersByTimeAsync(1);
     expect(manager.releaseServiceForCore).toHaveBeenCalledOnce();
-    openSpeech.stop();
+    await openSpeech.stop();
   });
 });

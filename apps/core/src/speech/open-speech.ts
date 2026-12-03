@@ -5,8 +5,8 @@ import {
 } from "@meetsanctum/app-sdk";
 
 import { ManagerRefusal, type ManagerClient } from "../manager.js";
-import type { Transcriber } from "./spoken.js";
-import { openSpeechConnection, type SpeechTranscript } from "./words.js";
+import type { TranscriptTranscriber } from "./spoken.js";
+import { openSpeechConnection, type SpeechEndpoint } from "./words.js";
 import { SpeechError, wyomingEndpoint } from "./wyoming.js";
 
 // Open speech: what someone says to a smart speaker that Speech-to-Phrase
@@ -38,13 +38,13 @@ type Manager = Pick<
  * Hears sound that has already come: sends it all, then `audio-stop`, and
  * returns the words, empty when it made none out.
  */
-export async function transcribeRecorded(options: {
-  host: string;
-  port: number;
-  language: SpeechLanguage;
-  sound: readonly Buffer[];
-  signal: AbortSignal;
-}): Promise<string> {
+export async function transcribeRecorded(
+  options: SpeechEndpoint & {
+    language: SpeechLanguage;
+    sound: readonly Buffer[];
+    signal: AbortSignal;
+  },
+): Promise<string> {
   const connection = openSpeechConnection(options, options.signal);
   const format = { rate: listenRate, width: 2, channels: 1 };
   try {
@@ -82,6 +82,7 @@ export function createOpenSpeech(options: {
   let running = false;
   let desired: boolean | null = null;
   let changing: AbortController | null = null;
+  let applying = Promise.resolve();
   let retry: NodeJS.Timeout | undefined;
   let retryStatus: number | undefined;
 
@@ -118,7 +119,7 @@ export function createOpenSpeech(options: {
           }
           if (willRetry) {
             retryStatus = status;
-            retry = setTimeout(() => void apply(), retryAfterMs).unref();
+            retry = setTimeout(applyChanges, retryAfterMs).unref();
           }
         }
       } finally {
@@ -128,13 +129,17 @@ export function createOpenSpeech(options: {
     }
   }
 
+  function applyChanges() {
+    applying = apply();
+  }
+
   function want(next: boolean) {
     if (!running || next === desired) return;
     desired = next;
     retryStatus = undefined;
     clearTimeout(retry);
     if (changing) changing.abort();
-    else void apply();
+    else applyChanges();
   }
 
   const openSpeech = {
@@ -164,7 +169,11 @@ export function createOpenSpeech(options: {
       );
       run.signal.throwIfAborted();
       if (!found?.url) return null;
-      const at = wyomingEndpoint(found.url);
+      const url = URL.parse(found.url);
+      const at =
+        url?.protocol === "unix:" && !url.host && url.pathname.startsWith("/")
+          ? { path: url.pathname }
+          : wyomingEndpoint(found.url);
       if (!at)
         throw new SpeechError("Open speech recognition has an invalid address");
       return transcribeRecorded({ ...at, ...run });
@@ -176,6 +185,7 @@ export function createOpenSpeech(options: {
       retryStatus = undefined;
       clearTimeout(retry);
       changing?.abort();
+      return applying;
     },
   };
   return openSpeech;
@@ -215,16 +225,14 @@ async function* keeping(sound: AsyncIterable<Buffer>, kept: Buffer[]) {
  * Speech-to-Phrase's empty transcript.
  */
 export function withOpenSpeech(
-  known: Transcriber,
+  known: TranscriptTranscriber,
   open: Pick<OpenSpeech, "hear">,
   log: (message: string) => void,
-): Transcriber {
+): TranscriptTranscriber {
   return async (run) => {
     const kept: Buffer[] = [];
-    const heard = await known({ ...run, sound: keeping(run.sound, kept) });
-    const transcript: SpeechTranscript | null =
-      typeof heard === "string" ? { text: heard } : heard;
-    if (!transcript || transcript.text.trim() !== "") return heard;
+    const transcript = await known({ ...run, sound: keeping(run.sound, kept) });
+    if (!transcript || transcript.text.trim() !== "") return transcript;
     const language = transcript.language ?? run.language;
     try {
       const text = await open.hear({

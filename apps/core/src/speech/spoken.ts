@@ -48,17 +48,25 @@ export const spokenPhrases = {
   },
 } as const satisfies Record<string, Record<SpeechLanguage, string>>;
 
+type SpeechRun = {
+  sound: AsyncIterable<Buffer>;
+  stopListening(): void;
+  language: SpeechLanguage;
+  signal: AbortSignal;
+};
+
 /**
  * Hears a run's words and stops listening once speech ends: null when nothing
  * was said, empty text for speech it doesn't know. A plain string uses the
  * language supplied when the run started.
  */
-export type Transcriber = (run: {
-  sound: AsyncIterable<Buffer>;
-  stopListening(): void;
-  language: SpeechLanguage;
-  signal: AbortSignal;
-}) => Promise<SpeechTranscript | string | null>;
+export type Transcriber = (
+  run: SpeechRun,
+) => Promise<SpeechTranscript | string | null>;
+
+export type TranscriptTranscriber = (
+  run: SpeechRun,
+) => Promise<SpeechTranscript | null>;
 
 /** A smart speaker as a request names it. */
 export type Speaker = {

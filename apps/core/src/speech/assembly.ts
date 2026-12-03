@@ -194,8 +194,7 @@ export function assembleSpeakerAudio(
     },
     async stopSpeech() {
       learning?.stop();
-      openSpeech?.stop();
-      await speech.stopSpeech();
+      await Promise.all([openSpeech?.stop(), speech.stopSpeech()]);
     },
   };
 }

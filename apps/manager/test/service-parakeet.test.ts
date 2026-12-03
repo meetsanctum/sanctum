@@ -9,6 +9,7 @@ import { createOperations } from "../src/operations.js";
 import {
   parakeetData,
   parakeetImage,
+  parakeetSetupProbe,
   parakeetSpec,
   parakeetUrl,
 } from "../src/services/parakeet.js";
@@ -22,7 +23,7 @@ import { FakeDocker } from "./fake-docker.js";
 import { hostDev } from "./host-dev.js";
 
 // Parakeet, which the core wants for itself to hear open speech: no app asks
-// for it, and the core reaches it on the `sanctum` network.
+// for it, and the core reaches it on a dedicated Unix socket.
 
 const name = "parakeet";
 const containerName = "sanctum-parakeet";
@@ -89,7 +90,7 @@ describe("Parakeet", () => {
       dataNeedsNoCopy: true,
       dataVolumes: [parakeetData],
     });
-    expect(parakeetUrl).toBe("tcp://sanctum-parakeet:10300");
+    expect(parakeetUrl).toBe("unix:///run/sanctum-parakeet/wyoming.sock");
     expect(findService(name)?.token).toBeUndefined();
   });
 
@@ -98,7 +99,7 @@ describe("Parakeet", () => {
       image: "rhasspy/wyoming-whisper:3.9.1",
       cmd: [
         "--uri",
-        "tcp://0.0.0.0:10300",
+        parakeetUrl,
         "--data-dir",
         "/data",
         "--stt-library",
@@ -108,7 +109,10 @@ describe("Parakeet", () => {
         "--cpu-threads",
         "3",
       ],
-      volumes: [{ name: "sanctum-parakeet-data", target: "/data" }],
+      volumes: [
+        { name: "sanctum-parakeet-data", target: "/data" },
+        { name: "sanctum-parakeet-socket", target: "/run/sanctum-parakeet" },
+      ],
       cpus: 3,
     });
     expect(parakeetSpec({ cpus: 1 })).toMatchObject({ cpus: 1 });
@@ -132,13 +136,16 @@ describe("Parakeet", () => {
       Test: [
         "CMD",
         "/usr/src/.venv/bin/python3",
-        "-m",
-        "wyoming_faster_whisper.health_check",
+        "-c",
+        expect.stringContaining("wyoming_faster_whisper.health_check"),
+        "--uri",
+        parakeetUrl,
       ],
       StartInterval: 1_000_000_000,
     });
     expect(container.options.HostConfig?.Binds).toEqual([
       "sanctum-parakeet-data:/data",
+      "sanctum-parakeet-socket:/run/sanctum-parakeet",
     ]);
     expect(await services.endpoint(name)).toMatchObject({
       core: true,
@@ -150,6 +157,42 @@ describe("Parakeet", () => {
     await services.reconcile();
     expect(docker.container(containerName)).toBeUndefined();
     expect(docker.volumes.has("sanctum-parakeet-data")).toBe(true);
+  });
+
+  it("lets model setup finish even when Docker marks it unhealthy", async () => {
+    const { docker, services } = await setupHost();
+    await services.wantForCore(name);
+    await services.reconcile();
+    const container = docker.container(containerName)!;
+    container.health = "unhealthy";
+    container.healthOutput = `${parakeetSetupProbe}\n`;
+
+    await services.reconcile();
+    expect(await services.endpoint(name)).toMatchObject({ state: "starting" });
+    expect(await services.endpoint(name)).not.toHaveProperty("url");
+    expect(docker.events).not.toContain(`restart ${containerName}`);
+
+    // Once setup finishes, an unresponsive server is restarted as usual.
+    container.healthOutput = "unhealthy: connection refused";
+    await services.reconcile();
+    expect(docker.events).toContain(`restart ${containerName}`);
+  });
+
+  it("gives the core the endpoint as soon as Docker reports it healthy", async () => {
+    const { docker, services } = await setupHost();
+    await services.wantForCore(name);
+    await services.reconcile();
+    const container = docker.container(containerName)!;
+    container.health = "starting";
+    await services.reconcile();
+    expect(services.status(name)).toMatchObject({ state: "starting" });
+
+    container.health = "healthy";
+    expect(await services.endpoint(name)).toMatchObject({
+      core: true,
+      state: "running",
+      url: parakeetUrl,
+    });
   });
 
   it("waits, saying so once, while the apps leave too little memory", async () => {
@@ -214,7 +257,14 @@ describe("Parakeet", () => {
       server.inject({ method: "PUT", url: `/api/services/${name}/core` });
     expect((await ask()).statusCode).toBe(409);
     held.length = 0;
-    expect((await ask()).statusCode).toBe(200);
+    const admitted = await ask();
+    expect(admitted.statusCode).toBe(200);
+    expect(admitted.json().service).toEqual({
+      name,
+      apps: [],
+      core: true,
+      state: "starting",
+    });
     await services.reconcile();
     expect(docker.container(containerName)?.running).toBe(true);
     expect(audit).toEqual([`service.wait ${noMemoryProblem}`, "service.start"]);
