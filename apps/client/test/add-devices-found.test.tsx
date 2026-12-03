@@ -57,6 +57,32 @@ describe("Add devices, adding what drivers found", () => {
     expect(page().textContent).not.toContain("Don't see yours?");
   });
 
+  it("allows the question and Add to wrap within the card", async () => {
+    await show();
+    await way("Devices found");
+
+    const input = page().querySelector<HTMLInputElement>(
+      "input[type=password]",
+    )!;
+    const field = input.parentElement!;
+    const add = named("Add Living room plug")!;
+    // Beside each other in the card's row, the field outgrows Add, and
+    // keeps 8 rem or the card's width; Add on a row alone takes the card's
+    // width and no more.
+    expect(field.parentElement).toBe(add.parentElement);
+    expect(field.parentElement!.classList.contains("flex-wrap")).toBe(true);
+    expect([...field.classList]).toEqual(
+      expect.arrayContaining([
+        "grow-1000",
+        "basis-0",
+        "min-w-[min(100%,--spacing(32))]",
+      ]),
+    );
+    expect([...add.classList]).toEqual(
+      expect.arrayContaining(["min-w-0", "shrink", "grow"]),
+    );
+  });
+
   it("shows one its app can't add with Not supported, and doesn't count it", async () => {
     core.adding = {
       ...core.adding,
