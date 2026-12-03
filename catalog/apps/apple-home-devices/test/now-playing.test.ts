@@ -593,14 +593,21 @@ describe("drops and restarts", () => {
     await core.until(() => playback()?.length === 6, "playback words");
   });
 
-  it("says the pairing is lost where the TV no longer knows AirPlay's keys", async () => {
+  it("reports and clears an AirPlay-only pairing problem", async () => {
     const box = livingRoom();
     const { core } = await playing(box);
-    box.known.get("airplay")!.clear();
+    const companion = box.links[0];
+    const known = box.known.get("airplay")!;
+    const keys = [...known];
+    known.clear();
     box.endSessions();
     await core.until(
       () => core.problems.get(box.key)?.id === "pairingLost",
       "pairing lost",
     );
+    for (const key of keys) known.add(key);
+    await core.until(() => box.players.length === 1, "player reopened");
+    await core.until(() => !core.problems.has(box.key), "pairing restored");
+    expect(box.links).toEqual([companion]);
   });
 });

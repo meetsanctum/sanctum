@@ -61,6 +61,8 @@ network.
 If Sanctum's pairing is removed on the TV, or the TV is reset, Sanctum says
 the TV is no longer paired with it, under **Needs Attention** in Settings.
 Press **Repair**: the TV shows the same two codes as when it was added.
+Sanctum keeps trying the TV in the meantime, so if the TV takes the pairing
+again, the problem clears by itself.
 
 ## Removing it
 

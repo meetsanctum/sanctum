@@ -356,8 +356,7 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
         repair,
         async (keys, pairedAt) => {
           await ctx.secrets.set(secretOf(repair.key), JSON.stringify(keys));
-          box.rekey(keys, pairedAt);
-          await ctx.devices.problem({ key: repair.key, problem: null });
+          await box.rekey(keys, pairedAt);
         },
       );
       // Repairing asks nothing that ends it with a refusal of adding.
