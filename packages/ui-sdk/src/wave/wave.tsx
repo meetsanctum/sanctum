@@ -52,7 +52,9 @@ export function Wave({ state = "listening", level = 0, className }: WaveProps) {
     <canvas
       ref={canvas}
       aria-hidden="true"
-      className={cn("block h-30 w-120 max-w-full", className)}
+      className={cn("block aspect-[2/1] h-30 w-120 max-w-full", className)}
+      // Keep the canvas's default intrinsic size when the bitmap is resized.
+      style={{ contain: "size", containIntrinsicSize: "300px 150px" }}
     />
   );
 }
@@ -76,9 +78,11 @@ function coloursOf(el: Element): WaveColours {
  */
 function runWave(el: HTMLCanvasElement, voice: () => Voice) {
   const ctx = el.getContext("2d");
+  if (!ctx) return;
   let colours = coloursOf(el);
   let still = isMotionReduced();
   let fringes = !isEffectsReduced();
+  let ratio = window.devicePixelRatio || 1;
   let amplitude = STILL_AMPLITUDE;
   let phase = 0;
   let last = 0;
@@ -86,11 +90,11 @@ function runWave(el: HTMLCanvasElement, voice: () => Voice) {
   let shown = true;
 
   const draw = () => {
-    if (!ctx || el.width === 0 || el.height === 0) return;
+    if (el.width === 0 || el.height === 0) return;
     drawWave(ctx, {
       width: el.width,
       height: el.height,
-      ratio: window.devicePixelRatio || 1,
+      ratio,
       amplitude: still ? STILL_AMPLITUDE : amplitude,
       phase,
       colours,
@@ -116,10 +120,7 @@ function runWave(el: HTMLCanvasElement, voice: () => Voice) {
 
   // Moving and on screen, it draws each frame; otherwise it rests.
   const settle = () => {
-    if (still) {
-      pause();
-      draw();
-    } else if (!shown) pause();
+    if (still || !shown) pause();
     else if (!id) {
       last = 0;
       id = requestAnimationFrame(frame);
@@ -128,22 +129,35 @@ function runWave(el: HTMLCanvasElement, voice: () => Voice) {
 
   // The canvas's pixels follow its size on screen; resizing clears them.
   const fit = () => {
-    const ratio = window.devicePixelRatio || 1;
-    const width = Math.round(el.clientWidth * ratio);
-    const height = Math.round(el.clientHeight * ratio);
-    if (width === el.width && height === el.height) return false;
-    el.width = width;
-    el.height = height;
-    return true;
+    const density = window.devicePixelRatio || 1;
+    const width = Math.round(el.clientWidth * density);
+    const height = Math.round(el.clientHeight * density);
+    const changed =
+      density !== ratio || width !== el.width || height !== el.height;
+    ratio = density;
+    if (width !== el.width) el.width = width;
+    if (height !== el.height) el.height = height;
+    return changed;
+  };
+
+  const refit = () => {
+    if (fit() && still) draw();
   };
 
   const sized =
-    typeof ResizeObserver === "undefined"
-      ? null
-      : new ResizeObserver(() => {
-          if (fit() && still) draw();
-        });
+    typeof ResizeObserver === "undefined" ? null : new ResizeObserver(refit);
   sized?.observe(el);
+
+  // A display's density can change without changing the canvas's CSS size.
+  let resolution: MediaQueryList | undefined;
+  const watchDensity = () => {
+    resolution = window.matchMedia?.(`(resolution: ${ratio}dppx)`);
+    resolution?.addEventListener("change", densityChanged, { once: true });
+  };
+  const densityChanged = () => {
+    refit();
+    watchDensity();
+  };
 
   const seen =
     typeof IntersectionObserver === "undefined"
@@ -156,23 +170,50 @@ function runWave(el: HTMLCanvasElement, voice: () => Voice) {
 
   // Day and Evening are a data-mode on any element above it; Reduce effects
   // and Reduce motion are on <html>.
-  const settings = new MutationObserver(() => {
-    colours = coloursOf(el);
+  const settings = new MutationObserver((records) => {
+    const previousColours = colours;
+    const wasStill = still;
+    const hadFringes = fringes;
+    if (
+      records.some(
+        ({ attributeName, target, oldValue }) =>
+          attributeName === "data-mode" &&
+          target instanceof Element &&
+          target.contains(el) &&
+          target.getAttribute("data-mode") !== oldValue,
+      )
+    ) {
+      colours = coloursOf(el);
+    }
     still = isMotionReduced();
     fringes = !isEffectsReduced();
-    settle();
+    if (still !== wasStill) settle();
+    if (
+      still &&
+      (!wasStill ||
+        fringes !== hadFringes ||
+        colours.ink !== previousColours.ink ||
+        (fringes &&
+          (colours.iris !== previousColours.iris ||
+            colours.sky !== previousColours.sky)))
+    )
+      draw();
   });
   settings.observe(document.documentElement, {
     subtree: true,
     attributeFilter: ["data-mode", "data-effects", "data-motion"],
+    attributeOldValue: true,
   });
 
   fit();
+  watchDensity();
+  if (still) draw();
   settle();
 
   return () => {
     pause();
     sized?.disconnect();
+    resolution?.removeEventListener("change", densityChanged);
     seen?.disconnect();
     settings.disconnect();
   };

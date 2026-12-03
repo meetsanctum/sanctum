@@ -188,6 +188,10 @@ export async function buildKit(
     charts: `${virtual}charts`,
   };
   for (const file of files) input[`icons/${file}`] = `${virtual}icon:${file}`;
+  const waveLicence = readFileSync(
+    join(sdkRoot, "src/wave/LICENSE-siriwave"),
+    "utf8",
+  ).trimEnd();
 
   const result = await build({
     configFile: false,
@@ -216,6 +220,10 @@ export async function buildKit(
         preserveEntrySignatures: "strict",
         output: {
           format: "es",
+          postBanner: (chunk) =>
+            chunk.name === "ui-sdk"
+              ? `/*!\nsiriwave 2.4.0\n${waveLicence}\n*/`
+              : "",
           entryFileNames: "[name].js",
           chunkFileNames: "chunks/[name]-[hash].js",
           assetFileNames: (asset) =>

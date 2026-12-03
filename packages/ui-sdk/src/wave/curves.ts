@@ -27,16 +27,20 @@
 // line keep a frame near 1.7 ms on a Shelly wall display.
 
 /** The five curves, faintest first; the last is the main line. */
-export const CURVES = [
+export const CURVES: readonly Readonly<{
+  attenuation: number;
+  opacity: number;
+  width: number;
+}>[] = [
   { attenuation: -2, opacity: 0.1, width: 1 },
   { attenuation: -6, opacity: 0.2, width: 1 },
   { attenuation: 4, opacity: 0.4, width: 1 },
   { attenuation: 2, opacity: 0.6, width: 1 },
   { attenuation: 1, opacity: 1, width: 1.5 },
-] as const;
+];
 
 /** How far each fringe sits from the ink, in CSS pixels: up left, down right. */
-export const FRINGE = { x: 1.5, y: 1 } as const;
+const FRINGE = { x: 1.5, y: 1 };
 
 /** Waves across the width, and how far each turns in a 60 Hz frame. */
 const FREQUENCY = 6;
@@ -45,7 +49,7 @@ const FRAME_MS = 1000 / 60;
 /** Each step across is half siriwave's, which looks the same at this size. */
 const STEP = 0.04;
 /** The swing the wave holds when it stands still, siriwave's resting height. */
-export const STILL_AMPLITUDE = 0.6;
+export const STILL_AMPLITUDE: number = 0.6;
 
 export type WaveState = "listening" | "speaking";
 
