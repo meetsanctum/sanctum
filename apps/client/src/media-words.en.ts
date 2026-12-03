@@ -42,6 +42,8 @@ export const en = {
   whereIs: (name: string) => `Where ${name} is`,
   /** "1:05 of 42:10". */
   positionOf: (at: string, length: string) => `${at} of ${length}`,
+  /** What plays is a live stream, such as a radio station, under its bar. */
+  live: "Live",
   previous: "Previous",
   next: "Next",
   play: (name: string) => `Play ${name}`,

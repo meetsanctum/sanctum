@@ -246,6 +246,7 @@ describe("a HomePod", () => {
       "the next song",
     );
     expect(stateOf(core, box)?.activity).toBe("playing");
+    expect(stateOf(core, box)?.media?.live).toBe(true);
     expect(stateOf(core, box)?.media).not.toHaveProperty("position");
     expect(stateOf(core, box)?.media).not.toHaveProperty("duration");
     // An album's song after the station has its own place again.
@@ -260,6 +261,7 @@ describe("a HomePod", () => {
       "the album's song",
     );
     expect(stateOf(core, box)?.media?.position).toBe(0);
+    expect(stateOf(core, box)?.media).not.toHaveProperty("live");
   });
 
   it("reports a new track at the artwork deadline despite other updates", async () => {

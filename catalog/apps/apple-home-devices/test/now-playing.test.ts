@@ -109,7 +109,7 @@ describe("what plays", () => {
       () => stateOf(core, box)?.media?.artwork === artwork,
       "artwork",
     );
-    expect(stateOf(core, box)?.media).toEqual({ artwork });
+    expect(stateOf(core, box)?.media).toEqual({ live: true, artwork });
     expect(core.blobs.has(artwork)).toBe(true);
   });
 

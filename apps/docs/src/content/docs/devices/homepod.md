@@ -34,8 +34,8 @@ shows the volume as a level from 0 to 100, the same one the Home app sets.
 
 A live radio station, such as one of Apple Music's, has no length, and
 the HomePod counts its time from when the station started, not from when
-the song did. So Sanctum shows the station's song without how far along it
-is.
+the song did. So Sanctum shows **Live** under the bar in place of how far
+along the song is.
 
 HomePods playing together, as when the same music goes to several of them
 from an iPhone, pause, play and skip together. Each keeps its own volume.

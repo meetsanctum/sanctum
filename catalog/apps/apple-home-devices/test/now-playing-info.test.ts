@@ -297,6 +297,7 @@ describe("a live radio station on a HomePod", () => {
       title: "If I Didn't Know You",
       artist: "The Red Clay Strays",
       album: "If I Didn't Know You - Single",
+      live: true,
     });
     expect(media).not.toHaveProperty("position");
     expect(media).not.toHaveProperty("positionAt");
@@ -326,6 +327,7 @@ describe("a live radio station on a HomePod", () => {
     });
     expect(mediaOf(playingOf(state.snapshot()), Date.now())).toEqual({
       title: station.title,
+      live: true,
     });
   });
 
