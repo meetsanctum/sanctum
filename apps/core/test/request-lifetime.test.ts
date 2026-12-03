@@ -35,8 +35,8 @@ function setUp(
     supervision: { phase: "running" },
   } as unknown as InstalledApp;
   const turn = {
-    open: vi.fn(),
-    read: vi.fn(),
+    open: vi.fn<Turn["open"]>().mockReturnValue("answer"),
+    read: vi.fn<Turn["read"]>(),
     cancel: vi.fn(),
     end: vi.fn(),
   } satisfies Turn;
@@ -69,10 +69,11 @@ function setUp(
     log,
     ...overrides,
   });
-  const ask = (clientId = "tablet", check = () => {}) =>
+  const ask = (clientId = "tablet", check = () => {}, heardAt?: number) =>
     requests.ask({
       actor: { kind: "client", id: clientId },
       key: clientId,
+      heardAt,
       who: { clientId },
       asked: {
         text: "Hello",
@@ -124,9 +125,17 @@ describe("Assistant request admission and lifetime", () => {
   it("says what's said next follows the model for a minute after it answered", async () => {
     let asksModel = true;
     const { ask, requests, turn, turnOf } = setUp(async (ctx, request) => {
-      if (asksModel) turnOf(ctx).open({}, vi.fn());
+      if (asksModel) {
+        const model = turnOf(ctx);
+        const handle = model.open({}, vi.fn());
+        await model.read(handle, 0);
+      }
       await request.reply({ text: "Should the ceiling light come on too?" });
     });
+    turn.read.mockResolvedValue([
+      { type: "text", text: "Should the ceiling light come on too?" },
+      { type: "end", stop: "done", tokens: { read: 1, written: 1 } },
+    ]);
     expect(requests.followsModel("tablet")).toBe(false);
 
     await ask();
@@ -141,6 +150,71 @@ describe("Assistant request admission and lifetime", () => {
     await ask();
     // A known command after the model's answer: what follows it doesn't.
     expect(requests.followsModel("tablet")).toBe(false);
+  });
+
+  it("does not enter follow-up recognition during a model request or after an outage reply", async () => {
+    const entered = deferredDelivery();
+    const release = deferredDelivery();
+    const { ask, requests, turn, turnOf } = setUp(async (ctx, request) => {
+      const model = turnOf(ctx);
+      const handle = model.open({}, vi.fn());
+      await model.read(handle, 0);
+      await request.reply({
+        text: "The model isn't answering.",
+        problem: true,
+      });
+    });
+    turn.read.mockImplementation(async () => {
+      entered.resolve();
+      await release.promise;
+      return [
+        { type: "text", text: "The forecast is" },
+        { type: "end", stop: "unavailable", tokens: { read: 0, written: 0 } },
+      ];
+    });
+
+    const reply = ask();
+    await entered.promise;
+    expect(requests.followsModel("tablet")).toBe(false);
+    release.resolve();
+    await expect(reply).resolves.toMatchObject({ problem: true });
+    expect(requests.followsModel("tablet")).toBe(false);
+  });
+
+  it("keeps the online conversation recent at the wake even after slow recognition", async () => {
+    const seen: AssistantRequestCall["earlier"][] = [];
+    const { ask, requests, turn, turnOf } = setUp(
+      async (ctx, request) => {
+        seen.push(request.earlier);
+        const model = turnOf(ctx);
+        const handle = model.open({}, vi.fn());
+        await model.read(handle, 0);
+        await request.reply({ text: "Should the ceiling light come on too?" });
+      },
+      { source: () => ({ name: "OpenRouter", model: "Haiku", inHome: false }) },
+    );
+    turn.read.mockResolvedValue([
+      { type: "text", text: "Should the ceiling light come on too?" },
+      { type: "end", stop: "done", tokens: { read: 1, written: 1 } },
+    ]);
+
+    await ask();
+    await vi.advanceTimersByTimeAsync(59_000);
+    const wake = Date.now();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(requests.followsModel("tablet", wake)).toBe(true);
+    expect(requests.followsModel("tablet")).toBe(false);
+    await ask("tablet", undefined, wake);
+    expect(seen[1]).toEqual([
+      expect.objectContaining({
+        reply: "Should the ceiling light come on too?",
+      }),
+    ]);
+
+    const nextWake = Date.now();
+    requests.revoke();
+    await ask("tablet", undefined, nextWake);
+    expect(seen[2]).toEqual([]);
   });
 
   it("ends a request under way, and forgets it, when something AI agents could use is switched off", async () => {

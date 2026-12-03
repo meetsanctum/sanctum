@@ -131,10 +131,11 @@ export function createSpokenRequests(options: {
     answers(): boolean;
     hasRoom(key: string): boolean;
     // Whether the model answered the speaker's last request a moment ago.
-    followsModel?(key: string): boolean;
+    followsModel?(key: string, heardAt: number): boolean;
     ask(request: {
       actor: TurnOpener;
       key: string;
+      heardAt: number;
       who: ActivityAuthor;
       asked: AssistantRequestInput;
       check?: () => void;
@@ -425,7 +426,8 @@ export function createSpokenRequests(options: {
     };
     run.signal.addEventListener("abort", onRunEnd, { once: true });
     let wait: ReturnType<typeof delay> | undefined;
-    const followsModel = options.requests.followsModel?.(key) ?? false;
+    const heardAt = run.moments.heard;
+    const followsModel = options.requests.followsModel?.(key, heardAt) ?? false;
     try {
       const transcribe = async () =>
         transcriber({
@@ -500,6 +502,7 @@ export function createSpokenRequests(options: {
         const reply = await options.requests.ask({
           actor: { kind: "device", id: key },
           key,
+          heardAt,
           who: { actor: `speaker:${key}`, clientName: speaker.name },
           asked: {
             text: words,

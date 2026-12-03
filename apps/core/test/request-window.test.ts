@@ -177,9 +177,9 @@ describe("a device's request window", () => {
     expect(follows()).toBe(false);
 
     const asking = windows.begin("speaker", 1, "Make it cosy").exchange;
-    asking.model = true;
+    expect(follows()).toBe(false);
     vi.advanceTimersByTime(40_000);
-    windows.reply(asking, "Should I turn on the ceiling light too?");
+    windows.reply(asking, "Should I turn on the ceiling light too?", true);
     vi.advanceTimersByTime(windowLimits.withProviderMs);
     expect(follows()).toBe(true);
     expect(windows.followsModel("speaker", 2, 60_000)).toBe(false);
