@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { expect, it } from "vitest";
 
 // Reduce motion reaches every part through data-motion on <html>: the
@@ -56,41 +57,91 @@ function parts(token: string) {
   return [...found, current];
 }
 
-function stillUnderReduceMotion(token: string, source: string) {
-  const variants = parts(token).slice(0, -1);
-  if (variants.includes("motion-safe")) return true;
-  const lists = (source.match(/"[^"\n]*"|`[^`]*`/g) ?? [])
-    .map((literal) => literal.slice(1, -1).split(/\s+/))
-    .filter((classes) => classes.includes(token));
-  return lists.some((classes) =>
-    classes.some((other) => {
-      const split = parts(other);
-      const otherVariants = split.slice(0, -1);
-      return (
-        split.at(-1) === "animate-none" &&
-        otherVariants.includes("motion-reduce") &&
-        otherVariants.every(
-          (variant) =>
-            variant === "motion-reduce" || variants.includes(variant),
-        )
-      );
-    }),
-  );
+function classLists(path: string, source: string): string[][] {
+  const lists: string[] = [];
+  if (path.endsWith(".css")) {
+    for (const [, classes] of source.matchAll(/@apply\s+([^;{}]+)/g)) {
+      lists.push(classes!);
+    }
+  } else {
+    const visit = (node: ts.Node) => {
+      if (ts.isStringLiteralLike(node)) {
+        lists.push(node.text);
+      } else if (ts.isTemplateExpression(node)) {
+        lists.push(
+          [
+            node.head.text,
+            ...node.templateSpans.map((span) => span.literal.text),
+          ].join("${…}"),
+        );
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(ts.createSourceFile(path, source, ts.ScriptTarget.Latest));
+  }
+  return lists.map((list) => list.trim().split(/\s+/));
 }
 
-it("enters and leaves with a zoom, slide or spin only under motion-safe", () => {
+function stillUnderReduceMotion(token: string, classes: string[]) {
+  const variants = parts(token).slice(0, -1);
+  if (variants.includes("motion-safe")) return true;
+  return classes.some((other) => {
+    const split = parts(other);
+    const otherVariants = split.slice(0, -1);
+    return (
+      split.at(-1) === "animate-none" &&
+      otherVariants.includes("motion-reduce") &&
+      otherVariants.every(
+        (variant) => variant === "motion-reduce" || variants.includes(variant),
+      )
+    );
+  });
+}
+
+it("guards each zoom, slide or spin under Reduce motion", () => {
   let checked = 0;
   const found = sources().flatMap((path) => {
     const source = readFileSync(join(root, path), "utf8");
-    return source
-      .split(/[\s"'`]+/)
-      .filter((token) => moving.test(parts(token).at(-1) ?? ""))
-      .filter((token) => {
-        checked += 1;
-        return !stillUnderReduceMotion(token, source);
-      })
-      .map((token) => `${path}: ${token}`);
+    return classLists(path, source).flatMap((classes) =>
+      classes
+        .filter((token) => moving.test(parts(token).at(-1) ?? ""))
+        .filter((token) => {
+          checked += 1;
+          return !stillUnderReduceMotion(token, classes);
+        })
+        .map((token) => `${path}: ${token}`),
+    );
   });
   expect(checked).toBeGreaterThan(0);
   expect(found).toEqual([]);
 });
+
+it.each(["dropdown-menu-content", "dropdown-menu-sub-content"])(
+  "%s always fades and moves only with Reduce motion off",
+  (slot) => {
+    const source = readFileSync(
+      join(root, "apps/client/src/components/ui/dropdown-menu.tsx"),
+      "utf8",
+    );
+    const [, className = ""] =
+      source.match(
+        new RegExp(`data-slot="${slot}"[^>]*?className=\\{cn\\(\\s*"([^"]*)"`),
+      ) ?? [];
+    const animations = className.split(/\s+/).filter((token) => {
+      const utility = parts(token).at(-1) ?? "";
+      return moving.test(utility) || /^(animate|fade)-/.test(utility);
+    });
+    expect(animations.sort()).toEqual([
+      "data-closed:animate-out",
+      "data-closed:fade-out-0",
+      "data-open:animate-in",
+      "data-open:fade-in-0",
+      "motion-safe:data-[side=bottom]:slide-in-from-top-2",
+      "motion-safe:data-[side=left]:slide-in-from-right-2",
+      "motion-safe:data-[side=right]:slide-in-from-left-2",
+      "motion-safe:data-[side=top]:slide-in-from-bottom-2",
+      "motion-safe:data-closed:zoom-out-95",
+      "motion-safe:data-open:zoom-in-95",
+    ]);
+  },
+);
