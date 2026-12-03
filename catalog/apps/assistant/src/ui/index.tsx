@@ -477,8 +477,9 @@ function MainPage(page: PageProps) {
 }
 
 // Setup, opened from the page whenever someone wants it: the language it
-// hears, which Household sets, a first command to try and, with a model,
-// something only the model answers. Done goes back to the page.
+// hears, which Household sets, a first command to try and, with a model
+// and speakers that hear more than its sentences, something only the model
+// answers. Done goes back to the page.
 function SetupPage(page: PageProps) {
   const assistant = useAssistant();
   const { hearing, speakers, roomName, model } = assistant;
@@ -519,7 +520,7 @@ function SetupPage(page: PageProps) {
                 : "Say your speaker's wake word first."}{" "}
               {modelWords.firstTryHelp}
             </p>
-            {assistant.modelState === "ready" && (
+            {assistant.modelState === "ready" && hearing?.openSpeech && (
               <>
                 <p
                   className="m-0 text-xl leading-7 font-semibold"

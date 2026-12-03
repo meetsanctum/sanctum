@@ -222,6 +222,7 @@ it("learns the language Household sets at once, and asks and replies in it", asy
           language: "en",
           speechLanguage: "en",
           activeLanguage: "en",
+          openSpeech: true,
         }),
       { timeout: 5_000 },
     );
@@ -290,6 +291,7 @@ it("learns the language Household sets at once, and asks and replies in it", asy
         language: "de",
         speechLanguage: "de",
         activeLanguage: "de",
+        openSpeech: true,
       }),
     );
     await vi.waitFor(() => expect(home.said).toContainEqual(germanFallback));
@@ -301,6 +303,7 @@ it("learns the language Household sets at once, and asks and replies in it", asy
           language: "de",
           speechLanguage: "de",
           activeLanguage: "de",
+          openSpeech: true,
         },
       }),
     );
@@ -427,6 +430,7 @@ it("keeps the home language and uses English when its speech model is missing", 
           language: "de",
           speechLanguage: "en",
           activeLanguage: "en",
+          openSpeech: true,
         }),
       { timeout: 5_000 },
     );
