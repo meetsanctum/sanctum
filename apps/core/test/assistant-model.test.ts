@@ -85,7 +85,7 @@ it("changes the lights the model asks for, and confirms when it says Done", asyn
     role: string;
     content: string;
   }[];
-  const result = messages.findLast(({ role }) => role === "tool");
+  const result = messages.filter(({ role }) => role === "tool").at(-1);
   expect(JSON.parse(result!.content)).toMatchObject({
     lights: [
       expect.objectContaining({
