@@ -2,8 +2,7 @@ import { number, plural } from "@meetsanctum/app-sdk/words";
 
 // What room and category pages say in English, and what of them Home and
 // the sidebar show: the home's status, the categories' summaries, the
-// lights' card, a floor's and a room's button for all its lights, a room's
-// Lights tile, Presence's overview and a room's row of looks. A name in
+// lights' card, a room's Lights tile and a floor's lights, Presence's overview and a room's row of looks. A name in
 // them is a room's, a floor's, a look's or a category's.
 
 const percent = (value: number) =>
@@ -31,18 +30,12 @@ export const en = {
   // The home's lights, on their card and their buttons.
   allOff: "All off",
   turnOffLights: "Turn off lights",
-  turnOnLights: "Turn on lights",
   /** The card's switch while some are on: "Turn off 2 lights". */
   turnOffCount: (count: number) =>
     plural("en", count, {
       one: "Turn off # light",
       other: "Turn off # lights",
     }),
-  /** A floor's button, for a screen reader. */
-  turnOffLightsOn: (floor: string) => `Turn off lights on ${floor}`,
-  /** A room's Lights tile's round icon, for a screen reader. */
-  turnOffLightsIn: (room: string) => `Turn off lights in ${room}`,
-  turnOnLightsIn: (room: string) => `Turn on lights in ${room}`,
   // What the card's switch did, said to a screen reader.
   turnedOff: "Lights turned off",
   notTurnedOff: (count: number) =>
@@ -55,6 +48,8 @@ export const en = {
   // A room's Lights tile and its detail.
   /** What screen readers call the tile and its detail. */
   lightsIn: (room: string) => `Lights in ${room}`,
+  /** What screen readers call a floor's lights' detail. */
+  lightsOn: (floor: string) => `Lights on ${floor}`,
   /** The level of one light that is on: "60%". */
   level: (level: number) => percent(level),
   /** How many are on, all that answer: "3 on". */

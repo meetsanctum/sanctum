@@ -3,6 +3,7 @@ import {
   deviceCategoryTitle,
   type AppInfo,
   type DeviceType,
+  type Floor,
   type Language,
 } from "@meetsanctum/app-sdk";
 import {
@@ -37,7 +38,6 @@ import {
 import { byFloor, FloorSection } from "./floor-groups";
 import { categoryStatus, sidebarCategories } from "./home-status";
 import { useKeyedHandlers } from "./keyed-handlers";
-import { floorLightsButton } from "./lights-button";
 import { LightsCard } from "./lights-card";
 import { mediaSummary } from "./media";
 import { placeMotionText } from "./motion";
@@ -50,7 +50,13 @@ import {
   unitOf,
   type Reading,
 } from "./readings";
-import { LightsTileOf, useRoomLights } from "./room-lights";
+import {
+  floorLightsKey,
+  floorLightsTile,
+  lightsOf,
+  LightsTileOf,
+  useRoomLights,
+} from "./room-lights";
 import {
   isRowEmpty,
   RoomRow,
@@ -471,7 +477,7 @@ export function CategoryPage(props: {
 // A category's rooms, under their floors once the home has floors
 // (floor-groups.tsx), so a room is where it is on Home. On Lights' page each
 // room's Lights tile comes first among its lights (room-lights.tsx), and
-// each floor has its button that turns them off (lights-button.tsx).
+// each floor's heading opens the detail of all its lights (floor-groups.tsx).
 function CategorySections(props: {
   sections: TileSection[];
   devices: Devices;
@@ -479,7 +485,18 @@ function CategorySections(props: {
   isLights: boolean;
 }) {
   const { devices, isLights } = props;
+  const { language } = useWords(placeWords);
   const roomLights = useRoomLights(devices);
+  // A floor's lights as one, which its heading opens.
+  const floorLights = (floor: Floor) => {
+    const tile = floorLightsTile(
+      language,
+      lightsOf(devices, { kind: "floor", id: floor.id }),
+      floor.id,
+      devices.failures.get(floorLightsKey(floor.id)),
+    );
+    return tile ? { tile, onOpen: props.onOpen } : undefined;
+  };
   const firstTile = isLights
     ? (section: TileSection) =>
         // The lights in no room are not together, so have no Lights tile.
@@ -513,15 +530,7 @@ function CategorySections(props: {
           key={floor?.id ?? "other-rooms"}
           floor={floor}
           id={`category-floor-${floor?.id ?? "other-rooms"}`}
-          lights={
-            isLights && floor
-              ? floorLightsButton(
-                  items.flatMap((section) => section.tiles),
-                  floor,
-                  devices,
-                )
-              : undefined
-          }
+          lights={isLights && floor ? floorLights(floor) : undefined}
         >
           <Sections
             sections={items}

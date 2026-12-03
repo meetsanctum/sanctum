@@ -21,13 +21,15 @@ import type { Language } from "@meetsanctum/app-sdk";
 import { compare } from "@meetsanctum/app-sdk/words";
 
 import { placeContacts } from "./contact";
-import { byFloor, FloorSection, roomsOn } from "./floor-groups";
+import { byFloor, FloorSection } from "./floor-groups";
 import { homeWords } from "./home-words";
-import { floorLightsButton } from "./lights-button";
 import { placeMotionText } from "./motion";
 import { PlaceReadings } from "./place-pages";
 import { readingsOf, sensorReadings, unitOf } from "./readings";
 import {
+  floorLightsKey,
+  floorLightsTile,
+  lightsOf,
   roomLightsKey,
   roomLightsTile,
   RoomLightsTile,
@@ -127,12 +129,15 @@ export function HomeRooms(props: {
     shown,
     (place) => place.room?.id ?? null,
   );
-  const homeLights = devices.tiles.filter((tile) => tile.kind === "light");
+  // A floor's lights as one, which its heading opens.
   const floorLights = (floor: Floor) => {
-    const rooms = roomsOn(devices.places, floor);
-    return homeLights.filter(
-      (tile) => tile.roomId !== null && rooms.has(tile.roomId),
+    const tile = floorLightsTile(
+      language,
+      lightsOf(devices, { kind: "floor", id: floor.id }),
+      floor.id,
+      devices.failures.get(floorLightsKey(floor.id)),
     );
+    return tile ? { tile, onOpen: props.openDevice } : undefined;
   };
 
   // The same functions each time, calling the latest the page gave, so a
@@ -175,11 +180,7 @@ export function HomeRooms(props: {
                 key={floor?.id ?? "other-rooms"}
                 floor={floor}
                 id={`home-floor-${floor?.id ?? "other-rooms"}`}
-                lights={
-                  floor
-                    ? floorLightsButton(floorLights(floor), floor, devices)
-                    : undefined
-                }
+                lights={floor ? floorLights(floor) : undefined}
               >
                 {items.map((place) => roomSection(place, 3))}
               </FloorSection>
