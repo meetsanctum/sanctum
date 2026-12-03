@@ -678,36 +678,6 @@ describe("a lost pairing", () => {
     expect(box.players).toHaveLength(1);
   });
 
-  it("retries a failed pairing clear while both links stay connected", async () => {
-    const box = livingRoom();
-    let rejectClear = false;
-    const refused = vi.fn(() => Promise.reject(new Error("Core unavailable")));
-    const { core } = await homeWith([box], (ctx) => {
-      const report = ctx.devices.problem;
-      vi.spyOn(ctx.devices, "problem").mockImplementation((input) => {
-        if (rejectClear && input.problem === null) {
-          rejectClear = false;
-          return refused();
-        }
-        return report(input);
-      });
-    });
-    await added(core, box);
-    await core.until(() => box.players.length === 1, "player open");
-    const player = box.players[0];
-    const restore = remembering(box);
-    box.known.get("companion")!.clear();
-    box.dropAll();
-    await core.until(() => core.problems.has(box.key), "lost");
-
-    rejectClear = true;
-    restore();
-    await core.until(() => !core.problems.has(box.key), "cleared on retry");
-    expect(refused).toHaveBeenCalledOnce();
-    expect(box.links).toHaveLength(1);
-    expect(box.players).toEqual([player]);
-  });
-
   it("pairs again with both codes on Repair", async () => {
     const box = livingRoom();
     const { core } = await home(box);
