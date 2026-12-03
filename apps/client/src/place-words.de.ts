@@ -22,15 +22,11 @@ export const de: Words<typeof en> = {
 
   allOff: "Alle aus",
   turnOffLights: "Licht ausschalten",
-  turnOnLights: "Licht einschalten",
   turnOffCount: (count) =>
     plural("de", count, {
       one: "# Licht ausschalten",
       other: "# Lichter ausschalten",
     }),
-  turnOffLightsOn: (floor) => `Licht auf Etage ${floor} ausschalten`,
-  turnOffLightsIn: (room) => `Licht in ${room} ausschalten`,
-  turnOnLightsIn: (room) => `Licht in ${room} einschalten`,
   turnedOff: "Licht ausgeschaltet",
   notTurnedOff: (count) =>
     plural("de", count, {
@@ -40,6 +36,7 @@ export const de: Words<typeof en> = {
   couldNotTurnOff: "Das Licht konnte nicht ausgeschaltet werden",
 
   lightsIn: (room) => `Licht in ${room}`,
+  lightsOn: (floor) => `Licht auf Etage ${floor}`,
   level: (level) => percent(level),
   allOn: (on) => `${on} an`,
   someOn: (on, of) => `${on} von ${of} an`,

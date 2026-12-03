@@ -12,13 +12,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
 import { useOpenDevice, type OpenDevice } from "../src/open-device";
+import { PlaceLightsDetail } from "../src/place-lights-detail";
 import { RoomPage } from "../src/place-pages";
 import {
+  placeOfLightsKey,
   roomLightsKey,
   roomLightsTile,
-  roomOfLightsKey,
 } from "../src/room-lights";
-import { RoomLightsDetail } from "../src/room-lights-detail";
 import { useSectionEntities } from "../src/room-sections";
 import { useDevices } from "../src/use-devices";
 import { motionCapability } from "./device-tiles-fixtures";
@@ -126,7 +126,7 @@ function Harness() {
   const shown = useDevices(live);
   const entities = useSectionEntities(live, [], shown.fail);
   const [opened, setOpened] = useState<string | null>(null);
-  const roomId = roomOfLightsKey(opened);
+  const place = placeOfLightsKey(opened);
   return (
     <>
       <RoomPage
@@ -137,10 +137,10 @@ function Harness() {
         openDevice={(tile) => setOpened(tile.key)}
         back={() => {}}
       />
-      {roomId && (
-        <RoomLightsDetail
+      {place && (
+        <PlaceLightsDetail
           container={container}
-          roomId={roomId}
+          place={place}
           open
           onClose={() => setOpened(null)}
           onCovering={() => {}}

@@ -38,6 +38,7 @@ import {
   type DeviceTile,
 } from "./device-tiles";
 import { playPauseCommand } from "./media";
+import { useLightsQueue } from "./use-lights-queue";
 
 // The home's devices and places as the shell shows them, for the sidebar,
 // the dashboard and room and category pages alike: read whenever the shell
@@ -483,34 +484,12 @@ export function useDevices(live: LiveFeed) {
     [command],
   );
 
-  // A room's presses go to the core in turn: the core skips lights already
-  // where a press asks, so each waits for the one before it in the same
-  // room to be answered before it goes out.
-  const switchingRooms = useRef(new Map<string, Promise<LightsResult>>());
-  const inTurn = useCallback(
-    async (place: LightsPlace, request: () => Promise<LightsResult>) => {
-      const previous =
-        place.kind === "room"
-          ? switchingRooms.current.get(place.id)
-          : undefined;
-      const result = previous ? previous.then(request, request) : request();
-      if (place.kind !== "room") return result;
-      switchingRooms.current.set(place.id, result);
-      try {
-        return await result;
-      } finally {
-        if (switchingRooms.current.get(place.id) === result) {
-          switchingRooms.current.delete(place.id);
-        }
-      }
-    },
-    [],
-  );
+  const { inTurn, waitingFor } = useLightsQueue(places);
 
-  // Every light in a room, a zone or the home, on or off, through the core,
-  // as a workflow's lights step does. The live connection brings each
-  // light's new state. The core names the lights it could not switch; when
-  // the whole call fails, each of `lights` it would have switched failed.
+  // A place's lights, on or off, through the core, as a workflow's lights
+  // step does. The live connection brings each light's new state. The core
+  // names the lights it could not switch; when the whole call fails, each
+  // of `lights` it would have switched failed.
   const switchLights = useCallback(
     async (
       place: LightsPlace,
@@ -522,8 +501,6 @@ export function useDevices(live: LiveFeed) {
       const keys = reachable.map((tile) => tile.key);
       const on =
         to === "toggle" ? !reachable.some((tile) => tile.on) : to === "on";
-      const isQueued =
-        place.kind === "room" && switchingRooms.current.has(place.id);
       // A room's turn-on rule can leave individual lights off. Only the
       // core knows which ones it will turn on, so they wait for its live
       // state, and what an earlier command from here asked of them goes.
@@ -531,7 +508,7 @@ export function useDevices(live: LiveFeed) {
       const answered = on
         ? ask(keys, null)
         : ask(
-            isQueued
+            waitingFor(place).length > 0
               ? keys
               : reachable.filter((tile) => tile.on).map((tile) => tile.key),
             { on },
@@ -568,7 +545,7 @@ export function useDevices(live: LiveFeed) {
       };
       return inTurn(place, request);
     },
-    [send, followLights, forget, failOnce, ask, inTurn],
+    [send, followLights, forget, failOnce, ask, inTurn, waitingFor],
   );
 
   // Every light in a room or another place set together, as a room's Lights
@@ -579,7 +556,7 @@ export function useDevices(live: LiveFeed) {
   // knows. A colour or a white reaches lights that can show it, even those
   // that are off. A white also turns on fixed-white lights. Appearance
   // requests wait for the core's live state. A brightness of 0 switches
-  // them off. Requests go in turn with the room's other presses. The core
+  // them off. A room's or a floor's requests go in turn. The core
   // names the lights it could not set. When the whole call fails, each
   // that it would have set failed.
   const setLights = useCallback(

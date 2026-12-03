@@ -23,13 +23,15 @@ import { compare } from "@meetsanctum/app-sdk/words";
 
 import { placeContacts } from "./contact";
 import { oneTilePerDevice } from "./device-tiles";
-import { byFloor, FloorSection, roomsOn } from "./floor-groups";
+import { byFloor, FloorSection } from "./floor-groups";
 import { homeWords } from "./home-words";
-import { floorLightsButton } from "./lights-button";
 import { placeMotionText } from "./motion";
 import { PlaceReadings } from "./place-pages";
 import { readingsOf, sensorReadings, unitOf } from "./readings";
 import {
+  floorLightsKey,
+  floorLightsTile,
+  lightsOf,
   roomLightsKey,
   roomLightsTile,
   RoomLightsTile,
@@ -57,10 +59,9 @@ import { useTileHandlers, type Devices } from "./use-devices";
 // does. A room's page stays complete and fixed; Home shows only what was put
 // on it, so a sensor needs no tile here for its readings. A room with
 // nothing to show is in the sidebar only. Once the home has floors, its
-// rooms are under them (floor-groups.tsx), a floor with lights with its
-// button that turns them off. Space groups them: a
-// room's parts sit 12 px apart, rooms 32 px and floors 56 px, so each is
-// closer to its own than to the next.
+// rooms are under them (floor-groups.tsx), and a floor's name opens the
+// detail of all its lights. A room's parts sit 12 px apart, rooms 32 px and
+// floors 56 px, so each is closer to its own than to the next.
 
 /** The rooms on Home, and while nothing is on it, how to put something there. */
 export function HomeRooms(props: {
@@ -130,12 +131,15 @@ export function HomeRooms(props: {
     shown,
     (place) => place.room?.id ?? null,
   );
-  const homeLights = devices.tiles.filter((tile) => tile.kind === "light");
+  // A floor's lights as one, which its heading opens.
   const floorLights = (floor: Floor) => {
-    const rooms = roomsOn(devices.places, floor);
-    return homeLights.filter(
-      (tile) => tile.roomId !== null && rooms.has(tile.roomId),
+    const tile = floorLightsTile(
+      language,
+      lightsOf(devices, { kind: "floor", id: floor.id }),
+      floor.id,
+      devices.failures.get(floorLightsKey(floor.id)),
     );
+    return tile ? { tile, onOpen: props.openDevice } : undefined;
   };
 
   // The same functions each time, calling the latest the page gave, so a
@@ -178,11 +182,7 @@ export function HomeRooms(props: {
                 key={floor?.id ?? "other-rooms"}
                 floor={floor}
                 id={`home-floor-${floor?.id ?? "other-rooms"}`}
-                lights={
-                  floor
-                    ? floorLightsButton(floorLights(floor), floor, devices)
-                    : undefined
-                }
+                lights={floor ? floorLights(floor) : undefined}
               >
                 {items.map((place) => roomSection(place, 3))}
               </FloorSection>

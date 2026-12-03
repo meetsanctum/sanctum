@@ -155,6 +155,10 @@ const buttonVariants = cva(
         // Words within a line, in its type.
         inline:
           "-mx-1 -my-0.5 h-auto min-h-6 gap-0.5 rounded-xs px-1 py-0.5 text-[length:inherit] leading-[inherit]",
+        // A heading that opens something, such as a floor's lights: words
+        // within a line in its type and its weight, wrapping as it does.
+        heading:
+          "-mx-1 -my-0.5 h-auto min-h-6 gap-0.5 rounded-xs px-1 py-0.5 text-start text-[length:inherit] leading-[inherit] font-[inherit] whitespace-normal",
         // A person's avatar, round as avatars are.
         avatar: "size-10 rounded-full",
         // A round control on a device's glass, such as a TV's power: 48 px.
