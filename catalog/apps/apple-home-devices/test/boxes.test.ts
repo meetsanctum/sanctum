@@ -1,16 +1,23 @@
+import { once } from "node:events";
+import { createServer, Socket } from "node:net";
+
 import { maxBlobBytes } from "@meetsanctum/app-sdk";
 import {
   AirPlayConnection,
   AppleTV,
+  CompanionConnection,
   CompanionPairSetup,
   encodeFrame,
   FrameType,
   PlaybackState,
+  PowerState,
   opackEncode,
 } from "node-appletv-remote";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  checkEveryMs,
+  clientDeviceIdOf,
   CodeExpired,
   createBoxes,
   errorOf,
@@ -22,7 +29,10 @@ import {
 import { kindOf, modelName } from "../src/models.js";
 import { FakeBox } from "./fake-boxes.js";
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 // The library's errors, which are plain messages, as the app's own, in the
 // words node-appletv-remote 0.5.0 uses and those seen from the TVs.
@@ -124,6 +134,118 @@ describe("Companion connection", () => {
     );
 
     await expect(connect()).rejects.toBeInstanceOf(Unreachable);
+  });
+
+  it("gives the box an id of Sanctum's own, the same for the same pairing", async () => {
+    const dial = vi
+      .spyOn(AppleTV.prototype, "connectCompanion")
+      .mockResolvedValue(undefined);
+    vi.spyOn(AppleTV.prototype, "subscribePowerState").mockImplementation(
+      () => {},
+    );
+    vi.spyOn(AppleTV.prototype, "fetchPowerState").mockResolvedValue(
+      PowerState.Off,
+    );
+    const { endpoint, keys } = await remote("companion");
+    const link = await createBoxes().connect(endpoint, keys);
+    link.close();
+
+    const id = dial.mock.calls[0]![2]?.clientDeviceId;
+    expect(id).toBe(clientDeviceIdOf(keys));
+    expect(id).toMatch(/^[0-9A-F]{2}(:[0-9A-F]{2}){5}$/);
+    expect(id).not.toBe(endpoint.deviceId);
+    // Locally administered and unicast, as no maker's address is.
+    expect(parseInt(id!.slice(0, 2), 16) & 0x03).toBe(0x02);
+    expect(clientDeviceIdOf(keys)).toBe(id);
+    expect(clientDeviceIdOf({ ...keys, clientId: "another" })).not.toBe(id);
+  });
+
+  it("closes after two unanswered checks, and takes an error reply as an answer", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(AppleTV.prototype, "connectCompanion").mockResolvedValue(
+      undefined,
+    );
+    vi.spyOn(AppleTV.prototype, "subscribePowerState").mockImplementation(
+      () => {},
+    );
+    const timeout = new Error("Companion request timeout: FetchAttentionState");
+    const ask = vi
+      .spyOn(AppleTV.prototype, "fetchPowerState")
+      .mockResolvedValueOnce(PowerState.Off)
+      .mockRejectedValueOnce(timeout)
+      .mockRejectedValueOnce(new Error("No request handler"))
+      .mockRejectedValueOnce(timeout)
+      .mockRejectedValueOnce(timeout);
+    const link = await connect();
+    const closed = vi.fn();
+    link.on("close", closed);
+
+    await vi.advanceTimersByTimeAsync(checkEveryMs * 3);
+    expect(ask).toHaveBeenCalledTimes(4);
+    expect(closed).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(checkEveryMs);
+    expect(closed).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(checkEveryMs * 2);
+    expect(ask).toHaveBeenCalledTimes(5);
+  });
+});
+
+describe("node-appletv-remote's Companion, as patched", () => {
+  it("names the client by the id it's given", async () => {
+    vi.spyOn(CompanionConnection.prototype, "connect").mockResolvedValue(
+      undefined,
+    );
+    const request = vi
+      .spyOn(CompanionConnection.prototype, "sendRequest")
+      .mockResolvedValue(new Map());
+    vi.spyOn(CompanionConnection.prototype, "sendMessage").mockImplementation(
+      () => {},
+    );
+    const { endpoint, keys } = await remote("companion");
+    const tv = new AppleTV({ ...endpoint, port: endpoint.airplayPort });
+    const credentials = {
+      clientId: keys.clientId,
+      clientLTSK: Buffer.from(keys.clientLTSK, "hex"),
+      clientLTPK: Buffer.from(keys.clientLTPK, "hex"),
+      serverLTPK: Buffer.from(keys.serverLTPK, "hex"),
+      serverId: keys.serverId,
+    };
+    try {
+      await tv.connectCompanion(credentials, 49153, {
+        clientDeviceId: "02:AB:CD:EF:01:23",
+      });
+    } finally {
+      await tv.close();
+    }
+
+    const info = request.mock.calls.find(([id]) => id === "_systemInfo")?.[1];
+    expect(info?.get("_i")).toBe("02abcdef0123");
+    expect(info?.get("_pubID")).toBe("02:AB:CD:EF:01:23");
+  });
+
+  it("probes an idle connection, so a TV that dropped it answers with a reset", async () => {
+    const keepAlive = vi.spyOn(Socket.prototype, "setKeepAlive");
+    const server = createServer();
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const { port } = server.address() as { port: number };
+    const connection = new CompanionConnection("127.0.0.1", port, {
+      clientId: "",
+      clientLTSK: Buffer.alloc(0),
+      clientLTPK: Buffer.alloc(0),
+      serverLTPK: Buffer.alloc(0),
+      serverId: "",
+    });
+    try {
+      await (
+        connection as unknown as { openSocket(): Promise<void> }
+      ).openSocket();
+      expect(keepAlive).toHaveBeenCalledWith(true, 10_000);
+    } finally {
+      connection.close();
+      server.close();
+    }
   });
 });
 

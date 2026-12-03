@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
 
 import { maxBlobBytes } from "@meetsanctum/app-sdk";
@@ -178,6 +179,31 @@ export class PlayerSleeping extends Error {
 // What the box calls itself on the pairings it lists.
 const pairingName = "Sanctum";
 
+/**
+ * The id Sanctum gives a box's Companion sessions, as a MAC address. The box
+ * sends a client's events only to its newest session with an id, so sessions
+ * that share one, as the library's default of the box's own id makes every
+ * client's, take each other's events and leave the older ones deaf. This one
+ * comes from the pairing's client id: no other client has it, and it stays
+ * the same across restarts.
+ */
+export function clientDeviceIdOf(keys: Keys) {
+  const id = createHash("sha256").update(keys.clientId).digest();
+  // A locally administered, unicast address.
+  id[0] = (id[0]! & 0xfc) | 0x02;
+  return [...id.subarray(0, 6)]
+    .map((byte) => byte.toString(16).padStart(2, "0").toUpperCase())
+    .join(":");
+}
+
+// How often an open link asks the box something, and how many questions in
+// a row it may leave unanswered before the link closes. A box that drops its
+// connections answers the next question, or the socket's keepalive probe,
+// with a reset; one that's gone from the network sends nothing, and TCP's
+// keepalive takes minutes to give up on it.
+export const checkEveryMs = 60_000;
+const missesToClose = 2;
+
 // HAP's TLV error 2, Authentication: a wrong code in pair-setup's M4, and
 // keys the box doesn't know in pair-verify's M4, AirPlay's or Companion's,
 // both of which Repair pairs again. A box whose identity was reset also
@@ -267,6 +293,8 @@ class CompanionLink extends EventEmitter implements Link {
   volume: BoxVolume = "unknown";
   controls: number | null = null;
   private closed = false;
+  private check: NodeJS.Timeout | null = null;
+  private misses = 0;
 
   constructor(private readonly tv: AppleTV) {
     super();
@@ -302,11 +330,29 @@ class CompanionLink extends EventEmitter implements Link {
     if (this.closed) throw new Unreachable("Companion closed during setup");
     if (power) this.power = powerOf(power);
     this.volume = volumeOf(this.tv);
+    this.check = setInterval(() => void this.ask(), checkEveryMs);
+  }
+
+  // Its answer also brings power up to date where the box tells it.
+  private async ask() {
+    try {
+      await this.tv.fetchPowerState();
+      this.misses = 0;
+    } catch (error) {
+      if (this.closed) return;
+      // An error reply, such as tvOS 26's "No request handler", is an answer.
+      const unanswered =
+        error instanceof Error && /request timeout/i.test(error.message);
+      this.misses = unanswered ? this.misses + 1 : 0;
+      if (this.misses >= missesToClose) this.end();
+    }
   }
 
   private end() {
     if (this.closed) return;
     this.closed = true;
+    if (this.check) clearInterval(this.check);
+    this.check = null;
     void this.tv.close();
     this.emit("close");
   }
@@ -554,7 +600,9 @@ export function createBoxes(): Boxes {
         const tv = tvOf(box);
         const link = new CompanionLink(tv);
         try {
-          await tv.connectCompanion(bytes(keys), box.companionPort);
+          await tv.connectCompanion(bytes(keys), box.companionPort, {
+            clientDeviceId: clientDeviceIdOf(keys),
+          });
           await link.start();
         } catch (error) {
           void tv.close();

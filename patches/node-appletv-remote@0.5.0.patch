@@ -1,8 +1,58 @@
+diff --git a/dist/appletv.d.ts b/dist/appletv.d.ts
+index e3cbd71d514355fe8a2f10fabe406589a52fabce..2195cd676f7f3aa066ad5ab5c3cae9bf0d6b0d34 100644
+--- a/dist/appletv.d.ts
++++ b/dist/appletv.d.ts
+@@ -38,6 +38,11 @@ export declare enum TextInputActionType {
+ export type FeatureAvailability = 'supported' | 'unavailable' | 'unsupported' | 'unknown';
+ /** Public method names; capabilities without runtime advertisements remain unknown. */
+ export type Feature = 'play' | 'pause' | 'stop' | 'next' | 'previous' | 'setPosition' | 'setShuffle' | 'setRepeat' | 'skipForward' | 'skipBackward' | 'setVolume' | 'volumeUp' | 'volumeDown' | 'up' | 'down' | 'left' | 'right' | 'select' | 'menu' | 'home' | 'playPause' | 'wake' | 'suspend' | 'setText' | 'appList' | 'launchApp' | 'accountList' | 'switchAccount' | 'getState' | 'requestArtwork';
++/** Options for AppleTV.connectCompanion(). */
++export interface CompanionConnectOptions {
++    /** The id this client gives the TV in `_systemInfo`, as a MAC address; the TV's own id where none is given. */
++    clientDeviceId?: string;
++}
+ /** Options for AppleTV.connect(). */
+ export interface ConnectOptions {
+     /**
+@@ -218,7 +223,7 @@ export declare class AppleTV extends EventEmitter {
+      * A rejected `_tiStart` only emits `companionError` and leaves `textFocusState` unknown.
+      * @throws If no Companion port was given or discovered, or the TV rejects `_systemInfo`.
+      */
+-    connectCompanion(credentials: HAPCredentials, companionPort?: number): Promise<void>;
++    connectCompanion(credentials: HAPCredentials, companionPort?: number, options?: CompanionConnectOptions): Promise<void>;
+     /** Send a raw Companion request and resolve with the device's reply. */
+     sendCompanionRequest(identifier: string, content: OpackDict, timeoutMs?: number): Promise<OpackDict>;
+     /** Send a raw Companion message without waiting for a reply. */
 diff --git a/dist/appletv.js b/dist/appletv.js
-index 15d6a35..523e78a 100644
+index 15d6a354b3114b0bf4663b988a05797537f8aaef..2c983c557352dbf3720d5147d59da89e271ce1a2 100644
 --- a/dist/appletv.js
 +++ b/dist/appletv.js
-@@ -793,7 +793,7 @@ export class AppleTV extends EventEmitter {
+@@ -398,7 +398,7 @@ export class AppleTV extends EventEmitter {
+      * A rejected `_tiStart` only emits `companionError` and leaves `textFocusState` unknown.
+      * @throws If no Companion port was given or discovered, or the TV rejects `_systemInfo`.
+      */
+-    async connectCompanion(credentials, companionPort) {
++    async connectCompanion(credentials, companionPort, options) {
+         if (this.companionConnection)
+             throw new Error('Companion already connected');
+         const port = companionPort ?? this.companionPort;
+@@ -428,10 +428,13 @@ export class AppleTV extends EventEmitter {
+         });
+         try {
+             await connection.connect();
++            // The TV sends a client's events to its newest session with this id, so clients that share one, such as
++            // the TV's own id, take each other's events. Each client gives its own where it can.
++            const clientDeviceId = options?.clientDeviceId ?? this.deviceId;
+             // Without _systemInfo the TV answers app, account and power requests with "No request handler".
+             await connection.sendRequest('_systemInfo', new Map([
+-                ['_bf', 0], ['_cf', 512], ['_clFl', 128], ['_i', this.deviceId.replaceAll(':', '').toLowerCase()],
+-                ['_idsID', credentials.clientId], ['_pubID', this.deviceId], ['_sf', 256], ['_sv', '170.18'],
++                ['_bf', 0], ['_cf', 512], ['_clFl', 128], ['_i', clientDeviceId.replaceAll(':', '').toLowerCase()],
++                ['_idsID', credentials.clientId], ['_pubID', clientDeviceId], ['_sf', 256], ['_sv', '170.18'],
+                 ['model', this.model], ['name', this.name],
+             ]));
+             connection.sendMessage('_interest', new Map([['_regEvents', ['_iMC']]]));
+@@ -793,7 +796,7 @@ export class AppleTV extends EventEmitter {
                  return artworkData;
              }
              if (artworkData instanceof Uint8Array) {
@@ -11,8 +61,21 @@ index 15d6a35..523e78a 100644
              }
          }
          return null;
+diff --git a/dist/companion/connection.js b/dist/companion/connection.js
+index c7bfb6a17646990cba3fd2b12c740a819c8c3ea0..f9109f70aba53249fec73957f4296af653e2ddaa 100644
+--- a/dist/companion/connection.js
++++ b/dist/companion/connection.js
+@@ -84,6 +84,8 @@ export class CompanionConnection extends EventEmitter {
+             throw new Error('Companion closed during setup');
+         }
+         this.socket = socket;
++        // A TV that drops the connection while asleep tells nothing; it answers the first probe after with a reset.
++        socket.setKeepAlive(true, 10_000);
+         socket.on('error', err => { if (this.socket === socket)
+             this.fail(err); });
+         socket.on('close', () => { if (this.socket === socket)
 diff --git a/dist/companion/pair-setup.js b/dist/companion/pair-setup.js
-index 2a4027e..ffa811b 100644
+index 2a4027ece806814233d067ae25356875030ed4bf..ffa811b8e67a2fa66cca66c953b455524d08f223 100644
 --- a/dist/companion/pair-setup.js
 +++ b/dist/companion/pair-setup.js
 @@ -261,6 +261,9 @@ export class CompanionPairSetup {
@@ -26,7 +89,7 @@ index 2a4027e..ffa811b 100644
              if (resolver) {
                  resolver(frame);
 diff --git a/dist/connection.js b/dist/connection.js
-index 10cbcd2..8ade121 100644
+index 10cbcd27f436dcb7b43506b56fe571c576cf064e..8ade1212e902d38a5a586040a81dc6fb889ef882 100644
 --- a/dist/connection.js
 +++ b/dist/connection.js
 @@ -15,6 +15,12 @@ import { TlvTag, tlvEncode, tlvDecode } from './util/tlv.js';
@@ -87,8 +150,21 @@ index 10cbcd2..8ade121 100644
          // Derive data channel encryption keys via HKDF
          // Salt = "DataStream-Salt" + seed as decimal string
          const saltStr = `DataStream-Salt${seed}`;
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index 4b828a0f898ea7ec80917ea3b70b91d6b9b53e0d..ae1275699bac616f74c6b5073d1b55413dc67bfc 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -4,7 +4,7 @@
+  */
+ export { scan } from './discovery.js';
+ export { AppleTV, Key, TextInputActionType, ShuffleState, RepeatState, PowerState, KeyboardFocusState, TouchAction, INPUT_ACTIONS } from './appletv.js';
+-export type { KeyboardInfo, TextInputEvent, CompanionEvent, App, UserAccount, ConnectOptions, Feature, FeatureAvailability, InputAction, OutputDevice } from './appletv.js';
++export type { KeyboardInfo, TextInputEvent, CompanionEvent, App, UserAccount, CompanionConnectOptions, ConnectOptions, Feature, FeatureAvailability, InputAction, OutputDevice } from './appletv.js';
+ export { CompanionConnection } from './companion/connection.js';
+ export { PairSetup } from './auth/pair-setup.js';
+ export { CompanionPairSetup } from './companion/pair-setup.js';
 diff --git a/dist/mrp/player-state.js b/dist/mrp/player-state.js
-index a543c3c..a7a495d 100644
+index a543c3c5135fbe4fdc2076f09a62bf669e996a5e..a7a495d303a0647fcba6bd3edf028c53928f84b0 100644
 --- a/dist/mrp/player-state.js
 +++ b/dist/mrp/player-state.js
 @@ -21,7 +21,7 @@ function retain(fields, names) {
@@ -110,7 +186,7 @@ index a543c3c..a7a495d 100644
                      normalized[field] = metadata[field];
              }
 diff --git a/dist/now-playing-info.d.ts b/dist/now-playing-info.d.ts
-index b882478..bbf528b 100644
+index b8824784d7abf0f84d629a9651f42d53b344f949..bbf528b7c5a679e05abeab5263d1fb2e242d285b 100644
 --- a/dist/now-playing-info.d.ts
 +++ b/dist/now-playing-info.d.ts
 @@ -50,6 +50,9 @@ export declare class NowPlayingInfo {
@@ -133,7 +209,7 @@ index b882478..bbf528b 100644
      readonly appDisplayName: string;
      readonly appBundleIdentifier: string;
 diff --git a/dist/now-playing-info.js b/dist/now-playing-info.js
-index 2285461..e55b0f7 100644
+index 22854610a6977cb69e0ee9aced9c437816e50a2f..e55b0f7b0f18f818dedff0343d2c8024fd35bbbc 100644
 --- a/dist/now-playing-info.js
 +++ b/dist/now-playing-info.js
 @@ -86,6 +86,8 @@ export class NowPlayingInfo {
