@@ -189,7 +189,15 @@ export function createTurns(options: {
       for await (const piece of pieces) {
         if (answer.ended) break;
         if (piece.type === "end") {
-          models.count(source.id, appId, piece.tokens);
+          models.count(
+            {
+              sourceId: source.id,
+              model: source.model,
+              modelName: source.shown.model,
+            },
+            appId,
+            piece.tokens,
+          );
           counted(piece.tokens.read + piece.tokens.written);
           push(answer, {
             ...piece,

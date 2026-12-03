@@ -5,9 +5,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { coreJson } from "../core-fetch";
 import { everyWhileShown } from "../while-shown";
 
-// The installed desktop client can connect to a core that only sends totals.
+// Older cores can send daily usage by source only, or no daily usage.
 export type ModelsResponse = Omit<ModelsInfo, "usage"> & {
-  usage?: ModelsInfo["usage"];
+  usage?: Omit<ModelsInfo["usage"], "models"> & {
+    models?: ModelsInfo["usage"]["models"];
+  };
 };
 
 // Older cores return the list without identifying the addition.

@@ -14,11 +14,24 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { createClients } from "../src/auth/clients.js";
 import { hashToken } from "../src/auth/tokens.js";
 import { migrationsFolder, openCoreDatabase } from "../src/database.js";
+import { modelTokens } from "../src/models/schema.js";
 import { people } from "../src/people/schema.js";
 
 async function tempDir() {
   const folder = await mkdtemp(join(tmpdir(), "sanctum-core-"));
   onTestFinished(() => rm(folder, { recursive: true, force: true }));
+  return folder;
+}
+
+async function migrationsBefore(index: number) {
+  const folder = join(await tempDir(), "migrations");
+  await cp(migrationsFolder, folder, { recursive: true });
+  const journalPath = join(folder, "meta", "_journal.json");
+  const journal = JSON.parse(await readFile(journalPath, "utf8")) as {
+    entries: { idx: number }[];
+  };
+  journal.entries = journal.entries.filter((entry) => entry.idx < index);
+  await writeFile(journalPath, JSON.stringify(journal));
   return folder;
 }
 
@@ -79,17 +92,8 @@ describe("the core's database", () => {
 
   it("keeps existing personal and shared clients signed in when adding agents", async () => {
     const dataDir = await tempDir();
-    const previousMigrations = join(await tempDir(), "migrations");
-    await cp(migrationsFolder, previousMigrations, { recursive: true });
-    const journalPath = join(previousMigrations, "meta", "_journal.json");
-    const journal = JSON.parse(await readFile(journalPath, "utf8")) as {
-      entries: { idx: number }[];
-    };
-    journal.entries = journal.entries.filter((entry) => entry.idx < 45);
-    await writeFile(journalPath, JSON.stringify(journal));
-
     const before = openCoreDatabase(dataDir, {
-      migrationsFolder: previousMigrations,
+      migrationsFolder: await migrationsBefore(45),
     });
     // Seed the earlier schema through SQLite since it has no agent columns.
     before.db.$client.exec(`
@@ -118,6 +122,32 @@ describe("the core's database", () => {
       tokens.map((token) => clients.authenticate(token)?.client.kind),
     ).toEqual(["personal", "shared"]);
     expect(after.db.$client.pragma("foreign_keys", { simple: true })).toBe(1);
+  });
+
+  it("keeps saved token counts when adding per-model usage", async () => {
+    const dataDir = await tempDir();
+    const before = openCoreDatabase(dataDir, {
+      migrationsFolder: await migrationsBefore(64),
+    });
+    before.db.$client.exec(`
+      INSERT INTO model_tokens (day, source_id, used_by, tokens)
+        VALUES ('2026-11-23', 'office', 'sanctum.example', 7);
+    `);
+    before.close();
+
+    const after = openCoreDatabase(dataDir);
+    onTestFinished(after.close);
+    expect(after.db.select().from(modelTokens).all()).toEqual([
+      {
+        day: "2026-11-23",
+        sourceId: "office",
+        usedBy: "sanctum.example",
+        tokens: 7,
+        model: "",
+        modelName: "",
+        lastUsedAt: null,
+      },
+    ]);
   });
 
   it("refuses a database a newer build has migrated", async () => {

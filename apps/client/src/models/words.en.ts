@@ -241,7 +241,9 @@ export const en = {
   tokensChart: "Tokens used",
   shown: { models: "Models", apps: "Apps" },
   aSource: "A source",
-  otherSourcesLine: "Other sources",
+  /** A source's model before its models were kept, in its line's name. */
+  earlierModel: "Earlier model",
+  otherModelsLine: "Other models",
   checksInSettings: "Checks in Settings",
   otherApps: "Other apps",
   tokensInMonth: (tokens: number) =>

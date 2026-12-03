@@ -36,18 +36,27 @@ export const modelSources = sqliteTable("model_sources", {
 });
 
 /**
- * The tokens a source read and wrote on a day of the home's, for what asked:
- * an app by its id, or `check` for Settings' checks.
+ * The tokens a source's model read and wrote on a day of the home's, for
+ * what asked: an app by its id, or `check` for Settings' checks. A source
+ * can change its model, so the model is kept with its tokens, by its id and
+ * by its name as it was then. Tokens counted before models were kept have
+ * an empty model.
  */
 export const modelTokens = sqliteTable(
   "model_tokens",
   {
     day: text("day").notNull(),
     sourceId: text("source_id").notNull(),
+    model: text("model").notNull().default(""),
+    modelName: text("model_name").notNull().default(""),
     usedBy: text("used_by").notNull(),
     tokens: integer("tokens").notNull(),
+    // Milliseconds since the epoch. Older rows have only the day.
+    lastUsedAt: integer("last_used_at"),
   },
   (table) => [
-    primaryKey({ columns: [table.day, table.sourceId, table.usedBy] }),
+    primaryKey({
+      columns: [table.day, table.sourceId, table.model, table.usedBy],
+    }),
   ],
 );
