@@ -1,5 +1,3 @@
-import { setTimeout as delay } from "node:timers/promises";
-
 import {
   listenRate,
   maxListenChunkBytes,
@@ -28,8 +26,6 @@ export const openSpeechService = "parakeet";
 
 /** How long it may take once it has the sound. */
 const answerMs = 15_000;
-/** How often it checks for an endpoint after the manager accepts the service. */
-const readyCheckMs = 2_000;
 /** How long it waits before asking again after a temporary refusal. */
 const retryAfterMs = 60_000;
 
@@ -86,6 +82,9 @@ export function createOpenSpeech(options: {
 }) {
   const { manager, log } = options;
   let running = false;
+  // Whether it hears: from when the manager takes it on for the core, as
+  // what a run finds in between says, until it's released. Only what the
+  // manager answers anyway sets it; nothing asks it for this alone.
   let hears = false;
   function setHears(next: boolean) {
     if (hears === next) return;
@@ -97,21 +96,6 @@ export function createOpenSpeech(options: {
   let applying = Promise.resolve();
   let retry: NodeJS.Timeout | undefined;
   let retryStatus: number | undefined;
-
-  // The manager accepts the service before its image and model are ready.
-  async function waitUntilReady(signal: AbortSignal) {
-    while (!signal.aborted && !hears) {
-      const found = await manager
-        .serviceConnection(openSpeechService, signal)
-        .catch(() => null);
-      signal.throwIfAborted();
-      if (found?.url && wyomingEndpoint(found.url)) {
-        setHears(true);
-        return;
-      }
-      await delay(readyCheckMs, undefined, { signal, ref: false });
-    }
-  }
 
   // One manager write at a time; the newest want wins.
   async function apply() {
@@ -128,7 +112,7 @@ export function createOpenSpeech(options: {
             log("speech: open speech recognition starts, with room for it now");
           }
           retryStatus = undefined;
-          await waitUntilReady(change.signal);
+          if (!change.signal.aborted && desired === true) setHears(true);
         } else {
           await manager.releaseServiceForCore(openSpeechService, {
             signal: change.signal,
@@ -200,10 +184,12 @@ export function createOpenSpeech(options: {
         run.signal,
       );
       run.signal.throwIfAborted();
-      if (desired !== true) return null;
-      const at = found?.url ? wyomingEndpoint(found.url) : null;
-      setHears(at !== null);
+      if (desired === true) {
+        if (found?.url) setHears(true);
+        else if (found?.state === "failed") setHears(false);
+      }
       if (!found?.url) return null;
+      const at = wyomingEndpoint(found.url);
       if (!at)
         throw new SpeechError("Open speech recognition has an invalid address");
       return transcribeRecorded({ ...at, ...run });

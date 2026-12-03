@@ -212,31 +212,22 @@ describe("createOpenSpeech", () => {
     return { openSpeech, manager, calls, logs, onChange };
   }
 
-  it("hears from when its endpoint is ready until it's released", async () => {
-    const { openSpeech, manager, onChange } = setup(endpoint);
-    manager.serviceConnection.mockResolvedValueOnce({
-      state: "starting",
-      url: null,
-      token: null,
-    });
-    try {
-      openSpeech.follow({ wanted: true, hears: true });
-      await vi.waitFor(() =>
-        expect(manager.serviceConnection).toHaveBeenCalledOnce(),
-      );
-      expect(openSpeech.hears()).toBe(false);
-      expect(onChange).not.toHaveBeenCalled();
-      await vi.waitFor(() => expect(openSpeech.hears()).toBe(true), {
-        timeout: 3_000,
-      });
-      expect(onChange).toHaveBeenCalledOnce();
+  it("hears from when the manager takes it on until it's released", async () => {
+    const { openSpeech, manager, onChange } = setup();
+    const start = deferredDelivery();
+    manager.wantServiceForCore.mockReturnValueOnce(start.promise);
+    openSpeech.follow({ wanted: true, hears: true });
+    expect(openSpeech.hears()).toBe(false);
+    start.resolve();
+    await vi.waitFor(() => expect(openSpeech.hears()).toBe(true));
+    expect(onChange).toHaveBeenCalledOnce();
+    // It asks the manager nothing more for it.
+    expect(manager.serviceConnection).not.toHaveBeenCalled();
 
-      openSpeech.follow({ wanted: false, hears: false });
-      expect(openSpeech.hears()).toBe(false);
-      expect(onChange).toHaveBeenCalledTimes(2);
-    } finally {
-      await openSpeech.stop();
-    }
+    openSpeech.follow({ wanted: false, hears: false });
+    expect(openSpeech.hears()).toBe(false);
+    expect(onChange).toHaveBeenCalledTimes(2);
+    await openSpeech.stop();
   });
 
   it("doesn't hear while the host has no room for it", async () => {
@@ -324,37 +315,6 @@ describe("createOpenSpeech", () => {
     expect(onChange).not.toHaveBeenCalled();
     await openSpeech.stop();
   });
-
-  it.each(["release", "shutdown"])(
-    "cancels a pending endpoint check on %s",
-    async (when) => {
-      const { openSpeech, manager, onChange } = setup(endpoint);
-      const checked = deferredDelivery();
-      const ready = deferredDelivery();
-      manager.serviceConnection.mockImplementationOnce(async () => {
-        checked.resolve();
-        await ready.promise;
-        return { state: "running", url: endpoint, token: null };
-      });
-      openSpeech.follow({ wanted: true, hears: true });
-      await checked.promise;
-      const signal = manager.serviceConnection.mock.calls[0]?.[1];
-      const stopping = when === "shutdown" ? openSpeech.stop() : undefined;
-      if (!stopping) openSpeech.follow({ wanted: false, hears: false });
-      expect(signal?.aborted).toBe(true);
-
-      ready.resolve();
-      if (stopping) await stopping;
-      else {
-        await vi.waitFor(() =>
-          expect(manager.releaseServiceForCore).toHaveBeenCalledOnce(),
-        );
-      }
-      expect(openSpeech.hears()).toBe(false);
-      expect(onChange).not.toHaveBeenCalled();
-      await openSpeech.stop();
-    },
-  );
 
   it("waits for a pending manager write at shutdown", async () => {
     const { openSpeech, manager } = setup();
