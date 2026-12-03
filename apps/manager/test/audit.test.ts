@@ -139,6 +139,19 @@ describe("a service's change", () => {
     expect(serviceChange("mosquitto", running, running)).toBeNull();
     expect(serviceChange("zigbee2mqtt", waiting, waiting)).toBeNull();
   });
+
+  it("records Zigbee stopping after its coordinator was unplugged", () => {
+    expect(
+      serviceChange(
+        "zigbee2mqtt",
+        {
+          state: "waiting",
+          problem: "The Zigbee coordinator is not plugged in",
+        },
+        { state: "off" },
+      ),
+    ).toMatchObject({ action: "service.stop", outcome: "ok" });
+  });
 });
 
 describe("GET /api/audit", () => {

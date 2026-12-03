@@ -215,6 +215,12 @@ Sanctum publishes a standalone speech-to-text image of
 Foundation under the Apache License 2.0. Its English and German models, by
 NVIDIA under CC BY 4.0, download the first time a language is used.
 
+For speech Speech-to-Phrase doesn't know, the manager runs the Open Home
+Foundation's [Wyoming Whisper](https://github.com/rhasspy/wyoming-faster-whisper)
+image, under the MIT licence, with NVIDIA's
+[Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
+model under CC BY 4.0, which downloads the first time it starts.
+
 The chimes a smart speaker plays when a request worked or failed are the
 success and error cues of [Cuelume](apps/core/sounds/README.md)'s `press`
 theme, under the MIT licence, rendered into files.

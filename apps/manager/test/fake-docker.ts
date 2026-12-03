@@ -36,6 +36,7 @@ type FakeContainer = {
   startedAt?: Date;
   restartCount: number;
   health?: "starting" | "healthy" | "unhealthy";
+  healthOutput?: string;
   networks: Record<string, { EndpointID?: string }>;
   // Docker keeps a container locked while its archive is being read.
   archiveBeingRead?: Readable;
@@ -391,7 +392,12 @@ export class FakeDocker implements DockerClientLike {
             ExitCode: container.exitCode ?? 0,
             OOMKilled: container.oomKilled ?? false,
             ...(container.options.Healthcheck && {
-              Health: { Status: container.health ?? "healthy" },
+              Health: {
+                Status: container.health ?? "healthy",
+                ...(container.healthOutput !== undefined && {
+                  Log: [{ Output: container.healthOutput }],
+                }),
+              },
             }),
           },
           Config: {

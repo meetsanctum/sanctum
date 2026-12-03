@@ -114,6 +114,7 @@ describe("services", () => {
       { name: "ollama", apps: [], state: "off" },
       { name: "piper", apps: [], state: "off" },
       { name: "speech-to-phrase", apps: [], state: "off" },
+      { name: "parakeet", apps: [], state: "off" },
     ]);
   });
 
@@ -163,6 +164,7 @@ describe("services", () => {
       { name: "ollama", apps: [], state: "off" },
       { name: "piper", apps: [], state: "off" },
       { name: "speech-to-phrase", apps: [], state: "off" },
+      { name: "parakeet", apps: [], state: "off" },
     ]);
     for (const name of ["sanctum-mosquitto", "sanctum-zigbee2mqtt"]) {
       const container = docker.container(name);
@@ -573,6 +575,7 @@ describe("services", () => {
     expect(docker.images.size).toBe(0);
     expect(docker.volumes.has("sanctum-zigbee2mqtt-data")).toBe(true);
     expect(services.list().map((service) => service.state)).toEqual([
+      "off",
       "off",
       "off",
       "off",

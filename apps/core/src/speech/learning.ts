@@ -12,7 +12,7 @@ import {
 } from "@meetsanctum/app-sdk";
 
 import { ManagerRefusal, type ManagerClient } from "../manager.js";
-import type { Transcriber } from "./spoken.js";
+import type { TranscriptTranscriber } from "./spoken.js";
 import {
   describeLanguages,
   MissingSpeechLesson,
@@ -20,6 +20,7 @@ import {
   transcribe,
   type Lesson,
 } from "./words.js";
+import { wyomingEndpoint } from "./wyoming.js";
 
 // What speech recognition knows: the core wants Speech-to-Phrase while the
 // Assistant has sentences in the home's language and a smart speaker
@@ -55,13 +56,6 @@ type LessonProgress = {
   problem?: HearingFailure;
   phase?: "downloading" | "learning";
 };
-
-function endpointOf(url: string) {
-  const parsed = URL.parse(url);
-  const port = Number(parsed?.port);
-  if (parsed?.protocol !== "tcp:" || !parsed.hostname || !port) return null;
-  return { host: parsed.hostname, port };
-}
 
 function lessonWithNames(
   language: SpeechLanguage,
@@ -235,7 +229,7 @@ export function createLearning(options: {
     const found = await options.manager
       .serviceConnection(wordsService, signal)
       .catch(() => null);
-    const endpoint = found?.url ? endpointOf(found.url) : null;
+    const endpoint = found?.url ? wyomingEndpoint(found.url) : null;
     return {
       at: endpoint && found?.token ? { ...endpoint, token: found.token } : null,
       state: found?.state,
@@ -454,7 +448,7 @@ export function createLearning(options: {
     },
 
     /** What hears a run's words, once speech recognition has a lesson. */
-    transcriber(): Transcriber | null {
+    transcriber(): TranscriptTranscriber | null {
       if (!learned || recovering || managerFailed) return null;
       const { language } = learned;
       return async (run) => {

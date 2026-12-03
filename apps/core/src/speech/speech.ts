@@ -12,7 +12,7 @@ import { speakerNetwork, type Announcements } from "./announcements.js";
 import { withChime } from "./chimes.js";
 import { listeningRunMs } from "./listening.js";
 import { createVoices, type KeptPhrase } from "./voices.js";
-import type { SpeechAudio } from "./wyoming.js";
+import { wyomingEndpoint, type SpeechAudio } from "./wyoming.js";
 
 // What Sanctum says out loud, in each language's one voice from the catalog
 // (app-sdk's languages.ts). Piper,
@@ -60,15 +60,6 @@ type Manager = {
     network: { address: string | null; cidr?: string } | null;
   }>;
 };
-
-/** Where a Wyoming service listens, from its `tcp://host:port`. */
-function endpointOf(url: string) {
-  const parsed = URL.parse(url);
-  if (!parsed) return null;
-  const port = Number(parsed.port);
-  if (parsed.protocol !== "tcp:" || !parsed.hostname || !port) return null;
-  return { host: parsed.hostname, port };
-}
 
 export function createSpeech(options: {
   announcements: Announcements;
@@ -132,7 +123,7 @@ export function createSpeech(options: {
     const url = await options.manager
       .serviceUrl(speechService)
       .catch(() => null);
-    return url ? endpointOf(url) : null;
+    return url ? wyomingEndpoint(url) : null;
   }
 
   // The home's voice, loaded as Piper starts, and the phrases kept in it.

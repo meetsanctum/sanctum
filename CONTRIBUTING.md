@@ -15,6 +15,7 @@ coding agents alike.
 - Node.js 24 or newer and pnpm 10 (`corepack enable` picks the version in
   `package.json`).
 - Docker, for the development stack and the container tests.
+- Python 3.8 or newer and a `tar` with bzip2 support, for the test suite.
 - For a host of your own: a Raspberry Pi 4 or another 64-bit Linux machine
   with Docker, and a Zigbee USB stick that Zigbee2MQTT supports.
 

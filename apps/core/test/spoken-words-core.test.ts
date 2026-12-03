@@ -16,12 +16,14 @@ import { z } from "zod";
 import { base, running, useCleanUps } from "./app-apart-support.js";
 import { fakeManager } from "./manager-support.js";
 import { fakePiper, fakeSpeechToPhrase } from "./speech-support.js";
-import { claimed, post, testCore } from "./support.js";
+import { claimed, deferredDelivery, post, testCore } from "./support.js";
 
 // Speech recognition in a running core: once the Assistant, with its
 // sentences, runs and a smart speaker listens, the core wants
 // Speech-to-Phrase and Piper, teaches Speech-to-Phrase the Assistant's
 // sentences with the home's names, and hears a speaker's run with it.
+// Once it has learned them, the core wants Parakeet too, for speech
+// Speech-to-Phrase knows no sentence of.
 
 useCleanUps();
 
@@ -111,8 +113,20 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     driver: { command: async () => undefined },
   });
 
+  let known = "turn off the office lamp";
+  const firstLesson = deferredDelivery();
+  const acknowledgeLesson = deferredDelivery();
   const stp = await fakeSpeechToPhrase({
-    transcript: "turn off the office lamp",
+    transcript: () => known,
+    beforeTrain() {
+      firstLesson.resolve();
+      return acknowledgeLesson.promise;
+    },
+  });
+  const parakeet = await fakeSpeechToPhrase({
+    transcript: "what's the weather tomorrow",
+    voiceAfter: null,
+    endAfter: null,
   });
   const piper = await fakePiper([]);
   try {
@@ -124,7 +138,9 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     manager.serviceConnection = async (name) =>
       name === "speech-to-phrase" && wanted.has(name)
         ? { state: "running", url: stp.url, token: "secret" }
-        : { state: "starting", url: null, token: null };
+        : name === "parakeet" && wanted.has(name)
+          ? { state: "running", url: parakeet.url, token: null }
+          : { state: "starting", url: null, token: null };
     manager.hostStatus = async () => ({
       ...hostStatus,
       network: {
@@ -136,9 +152,10 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
         speedMbps: null,
       },
     });
-    manager.wantServiceForCore = vi.fn(async (name: string) => {
+    const wantServiceForCore = vi.fn(async (name: string) => {
       wanted.add(name);
     });
+    manager.wantServiceForCore = wantServiceForCore;
     manager.releaseServiceForCore = vi.fn(async (name: string) => {
       wanted.delete(name);
     });
@@ -155,6 +172,12 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     const home = await claimed(core);
     await running(core, assistantAppId);
     await running(core, "sanctum.example");
+
+    await firstLesson.promise;
+    expect(wantServiceForCore.mock.calls.map(([name]) => name)).not.toContain(
+      "parakeet",
+    );
+    acknowledgeLesson.resolve();
 
     // The names come as they register; a change retrains a minute later.
     await vi.waitFor(
@@ -174,7 +197,11 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
         }),
       { timeout: 5_000 },
     );
-    expect(wanted).toEqual(new Set(["speech-to-phrase", "piper"]));
+    await vi.waitFor(() =>
+      expect(wanted).toEqual(
+        new Set(["speech-to-phrase", "piper", "parakeet"]),
+      ),
+    );
 
     const wake = () =>
       driverCtx!.audio.listen("speaker", { wakeWord: "Okay Nabu" });
@@ -197,6 +224,32 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     expect(asked).toEqual(["turn off the office lamp"]);
     expect(steps.at(-1)).toMatchObject({ step: "reply", text: "Done" });
     await run.close("played");
+
+    // Speech it knows no sentence of: Parakeet hears the same sound.
+    known = "";
+    const open = await wake();
+    if (!open.accepted) throw new Error("Speaker run refused");
+    const recording = [1, 2, 3].map((value) => Buffer.alloc(3_200, value));
+    for (const chunk of recording) open.send(chunk);
+    const openSteps: ListenStep[] = [];
+    for await (const step of open.steps()) {
+      openSteps.push(step);
+      if (step.step === "reply") break;
+    }
+    expect(openSteps.slice(0, 2)).toEqual([
+      { step: "stopped" },
+      { step: "heard", text: "what's the weather tomorrow" },
+    ]);
+    expect(asked.at(-1)).toBe("what's the weather tomorrow");
+    expect(
+      Buffer.concat(
+        parakeet.heard
+          .filter((event) => event.type === "audio-chunk")
+          .map((event) => event.payload),
+      ),
+    ).toEqual(Buffer.concat(recording));
+    await open.close("played");
+    known = "turn off the office lamp";
 
     const room = await post(
       core,
@@ -292,8 +345,11 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     );
     expect(off.statusCode).toBe(200);
     await expectCancelled(offRun);
+    await vi.waitFor(() => expect(wanted.has("parakeet")).toBe(false));
   } finally {
+    acknowledgeLesson.resolve();
     stp.server.close();
+    parakeet.server.close();
     piper.server.close();
   }
 });
