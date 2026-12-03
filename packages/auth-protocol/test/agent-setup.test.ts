@@ -32,7 +32,7 @@ describe("an AI agent's setup code", () => {
 
   it("goes in the command that runs the connector at a pinned version", () => {
     expect(agentSetupCommand("sanctum:abc")).toBe(
-      "npx -y @meetsanctum/mcp@0.1.0 connect sanctum:abc",
+      "npx -y @meetsanctum/mcp@0.1.1 connect sanctum:abc",
     );
   });
 

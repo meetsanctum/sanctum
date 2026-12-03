@@ -234,7 +234,7 @@ describe("the words for AI agents", () => {
 
   it("puts the pinned connector's command in the prompt", () => {
     expect(promptText("sanctum:abc")).toBe(
-      "Connect to my Sanctum home. Run `npx -y @meetsanctum/mcp@0.1.0 connect sanctum:abc` and do what it says.",
+      "Connect to my Sanctum home. Run `npx -y @meetsanctum/mcp@0.1.1 connect sanctum:abc` and do what it says.",
     );
   });
 });
@@ -522,7 +522,7 @@ describe("Settings → AI agents", () => {
       await act(async () => button("Set it up by hand").click());
 
       expect(dialog()!.textContent).toContain(
-        "npx -y @meetsanctum/mcp@0.1.0 connect sanctum:abc",
+        "npx -y @meetsanctum/mcp@0.1.1 connect sanctum:abc",
       );
       expect(dialog()!.textContent).not.toContain("Connect to my");
       await act(async () => button("Back").click());

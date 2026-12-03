@@ -5,9 +5,8 @@ name: MCP Connector
 # it on npmjs.com with two-factor authentication, so nothing reaches anyone's
 # computer without a person's say.
 #
-# npm trusts the staging job through OIDC and attaches provenance. The
-# mcp-connector-release environment holds a stage-only token for the first
-# release.
+# npm trusts the staging job through OIDC, as the package's trusted publisher,
+# and attaches provenance: no npm token is kept anywhere.
 on:
   push:
     tags: ["mcp-v*.*.*"]
@@ -89,5 +88,3 @@ jobs:
       - name: Stage it on npm
         working-directory: ${{ runner.temp }}/connector/package
         run: npm stage publish --access public --provenance --ignore-scripts
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
