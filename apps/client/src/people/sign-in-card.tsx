@@ -1,11 +1,13 @@
 import type { InviteInfo, PersonInfo } from "@meetsanctum/auth-protocol";
-import { Button, useHomeClock } from "@meetsanctum/ui-sdk";
+import { Button, useHomeClock, useWords } from "@meetsanctum/ui-sdk";
 import { Check } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 
+import { authWords } from "../auth/words";
 import { Row, Section } from "../components";
 import type { SignIn } from "./data";
-import { madeText, untilText } from "./words";
+import { peopleWords } from "./people-words";
+import { madeText, untilText } from "./sentences";
 
 // A person's Sign-In card: one thing per row, what it is on the left and
 // its value or its actions on the right, as each device's row is. Someone
@@ -53,6 +55,8 @@ export function SignInCard(props: {
   onCancelCode: (code: InviteInfo, trigger: HTMLButtonElement) => void;
 }) {
   const clock = useHomeClock();
+  const { language, words } = useWords(peopleWords);
+  const { words: auth } = useWords(authWords);
   const { signIn, person } = props;
   const small = (
     label: string,
@@ -76,53 +80,55 @@ export function SignInCard(props: {
       const reset = signIn.reset;
       rows = (
         <>
-          <CardRow title="Username">
+          <CardRow title={auth.username}>
             <span className="text-sm text-muted-foreground">
               {signIn.username}
             </span>
           </CardRow>
           <CardRow
-            title="Password"
+            title={auth.password}
             detail={
               props.own && props.changed ? (
                 <span role="status" className="flex items-center gap-1.5">
                   <Check aria-hidden="true" className="size-3.5 shrink-0" />
-                  Changed just now
+                  {words.changedJustNow}
                 </span>
               ) : undefined
             }
           >
             {props.own
               ? small(
-                  "Change password",
+                  words.changePassword,
                   () => props.onChangePassword(),
                   props.changeTrigger,
                 )
               : !reset &&
-                small("Reset password", () => props.onInvite("reset"))}
+                small(words.resetPassword, () => props.onInvite("reset"))}
           </CardRow>
           {props.own && (
             <CardRow
-              title="Recovery code"
+              title={words.recoveryCode}
               detail={
                 signIn.recovery
-                  ? madeText(clock, signIn.recovery.createdAt)
-                  : "Lets you back in if you forget your password"
+                  ? madeText(language, clock, signIn.recovery.createdAt)
+                  : words.recoveryLetsBackIn
               }
               wrapDetail
             >
-              {small(signIn.recovery ? "Make a new code" : "Make a code", () =>
+              {small(signIn.recovery ? words.makeNewCode : words.makeCode, () =>
                 props.onInvite("recovery"),
               )}
             </CardRow>
           )}
           {reset && (
             <CardRow
-              title="Password code"
-              detail={`Works until ${untilText(clock, reset.endsAt)}`}
+              title={words.passwordCode}
+              detail={words.worksUntil(
+                untilText(language, clock, reset.endsAt),
+              )}
               wrapDetail
             >
-              {small("Cancel code", (trigger) =>
+              {small(words.cancelCode, (trigger) =>
                 props.onCancelCode(reset, trigger),
               )}
             </CardRow>
@@ -134,12 +140,14 @@ export function SignInCard(props: {
     case "invited":
       rows = (
         <CardRow
-          title="Invite"
-          detail={`Works until ${untilText(clock, signIn.invite.endsAt)}`}
+          title={words.invite}
+          detail={words.worksUntil(
+            untilText(language, clock, signIn.invite.endsAt),
+          )}
           wrapDetail
         >
-          {small("New invite code", () => props.onInvite("invite"))}
-          {small("Cancel invite", (trigger) =>
+          {small(words.newInviteCode, () => props.onInvite("invite"))}
+          {small(words.cancelInvite, (trigger) =>
             props.onCancelCode(signIn.invite, trigger),
           )}
         </CardRow>
@@ -148,33 +156,33 @@ export function SignInCard(props: {
     case "invite-ended":
       rows = (
         <CardRow
-          title="Invite"
+          title={words.invite}
           detail={
             signIn.ended === "cancelled"
-              ? "The code was cancelled."
-              : "The code ran out."
+              ? words.codeCancelled
+              : words.codeRanOut
           }
         >
-          {small("New invite code", () => props.onInvite("invite"))}
+          {small(words.newInviteCode, () => props.onInvite("invite"))}
         </CardRow>
       );
       break;
     case "none":
       rows = (
-        <CardRow title="Doesn't sign in">
+        <CardRow title={words.doesntSignIn}>
           <Button
             size="sm"
             disabled={props.stale}
             onClick={() => props.onInvite("invite")}
           >
-            Invite to sign in
+            {words.inviteToSignIn}
           </Button>
         </CardRow>
       );
       break;
   }
   return (
-    <Section id={`${person.id}-sign-in`} title="Sign-In">
+    <Section id={`${person.id}-sign-in`} title={words.signIn}>
       <div className="flex flex-col gap-3">{rows}</div>
     </Section>
   );

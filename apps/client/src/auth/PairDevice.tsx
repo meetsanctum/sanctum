@@ -6,16 +6,17 @@ import {
   type PairPolled,
   type PairRequested,
 } from "@meetsanctum/auth-protocol";
-import { Button, Problem } from "@meetsanctum/ui-sdk";
+import type { Language } from "@meetsanctum/app-sdk";
+import { Button, Problem, useWords } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import { useEffect, useState } from "react";
 
-import { productName } from "../brand";
 import { CoreError } from "../core-fetch";
 import { getShell, type FoundHost, type StoredHost } from "../shell";
 import { ChooseAnotherHome } from "../connection-veil";
+import { linkedDevicesWords } from "../linked-devices-words";
 import { checkHost, SignInError, type CheckedHost } from "./device";
-import { problemText } from "./messages";
+import { problemText } from "./problems";
 import {
   confirmsPairing,
   pollPairing,
@@ -28,6 +29,8 @@ import {
 import { PairingCode } from "./pairing-code";
 import { rememberSignIn } from "./session";
 import { Sheet, SheetActions, SheetStatus } from "./sheet";
+import { authWords } from "./words";
+import { sharedDeviceName } from "./words.en";
 
 const pollMs = 2_000;
 const retryMaxMs = 15_000;
@@ -62,9 +65,11 @@ export function PairDevice(props: {
   onForgotten?: () => void;
 }) {
   const { host, onPaired } = props;
+  const { language, words } = useWords(authWords);
+  const linkedDevices = useWords(linkedDevicesWords).words;
   const [shown, setShown] = useState<{ code: string; homeId: string }>();
   // Why pairing isn't moving on, while it keeps trying by itself.
-  const [problem, setProblem] = useState<PairingTrouble>();
+  const [cause, setCause] = useState<PairingCause>();
   // Another home answers at the address (SignIn.tsx).
   const [isAnotherHome, setIsAnotherHome] = useState(false);
   // Enough codes didn't match: nothing more is answered until someone here
@@ -113,7 +118,7 @@ export function PairDevice(props: {
             client = {
               name:
                 (await shell.deviceName()).trim().slice(0, 60) ||
-                "Shared device",
+                sharedDeviceName,
               platform: shell.platform,
             };
             signal.throwIfAborted();
@@ -199,7 +204,7 @@ export function PairDevice(props: {
               continue;
             }
           }
-          setProblem(undefined);
+          setCause(undefined);
           setIsAnotherHome(false);
           delay = pollMs;
           if (paired) {
@@ -237,18 +242,7 @@ export function PairDevice(props: {
             // device: its code is dropped.
             newCode();
           }
-          setProblem(
-            paired
-              ? {
-                  title: "This device's sign-in isn't saved yet",
-                  reason: "This device couldn't store it. It keeps trying.",
-                }
-              : !client
-                ? {
-                    reason: "It couldn't read its own name. It keeps trying.",
-                  }
-                : pairingTrouble(error),
-          );
+          setCause(paired ? "unsaved" : !client ? "unnamed" : { error });
           setIsAnotherHome(
             error instanceof SignInError && error.code === "another_host",
           );
@@ -265,10 +259,11 @@ export function PairDevice(props: {
 
   const formattedCode =
     shown && !stopped ? formatPairingCode(shown.code) : undefined;
+  const problem = cause && pairingTrouble(language, cause);
 
   return (
     <Sheet
-      title={`Add this device to ${host.name}`}
+      title={words.addThisDevice(host.name)}
       back={{ onBack: props.onBack }}
     >
       <span className="sr-only" aria-live="polite" aria-atomic="true">
@@ -276,9 +271,7 @@ export function PairDevice(props: {
       </span>
       {stopped ? (
         <div className="flex flex-col items-center gap-4 py-4">
-          <Problem title="This device stopped showing a code">
-            A wrong code was entered too many times. Show a new code to add it.
-          </Problem>
+          <Problem title={words.stoppedShowing}>{words.wrongTooOften}</Problem>
           <Button
             variant="default"
             size="lg"
@@ -291,7 +284,7 @@ export function PairDevice(props: {
               setRound((current) => current + 1);
             }}
           >
-            Show a new code
+            {words.showNewCode}
           </Button>
         </div>
       ) : (
@@ -305,20 +298,16 @@ export function PairDevice(props: {
         )}
       >
         {[
-          <>
-            On another device in your home, open{" "}
-            <span className="inline-block max-w-full">
-              <strong className="font-semibold">
-                Settings → Linked Devices
-              </strong>
-              .
-            </span>
-          </>,
-          <>
-            Choose{" "}
-            <strong className="font-semibold">Add a shared device</strong>.
-          </>,
-          <>Type this code, then approve this device.</>,
+          <Named
+            sentence={words.steps.open}
+            name={words.steps.linkedDevices}
+            together
+          />,
+          <Named
+            sentence={words.steps.choose}
+            name={linkedDevices.addShared}
+          />,
+          words.steps.typeCode,
         ].map((step, index) => (
           <li
             key={index}
@@ -338,18 +327,13 @@ export function PairDevice(props: {
         (problem ? (
           <Problem
             title={
-              problem.title ??
-              (shown
-                ? "No answer about approval yet"
-                : "This device has no code yet")
+              problem.title ?? (shown ? words.noAnswerYet : words.noCodeYet)
             }
           >
             {problem.reason}
           </Problem>
         ) : (
-          <SheetStatus>
-            {shown ? "Waiting for approval…" : "Getting a code…"}
-          </SheetStatus>
+          <SheetStatus>{shown ? words.waiting : words.gettingCode}</SheetStatus>
         ))}
       {props.recheck && props.onForgotten && isAnotherHome && (
         <SheetActions>
@@ -364,48 +348,76 @@ export function PairDevice(props: {
   );
 }
 
+// A step's sentence with the place or button it names in bold; together
+// keeps the name on one line with what follows it.
+function Named(props: {
+  sentence: (name: string) => string;
+  name: string;
+  together?: boolean;
+}) {
+  const [before, after] = props.sentence("\0").split("\0");
+  const name = <strong className="font-semibold">{props.name}</strong>;
+  return (
+    <>
+      {before}
+      {props.together ? (
+        <span className="inline-block max-w-full">
+          {name}
+          {after}
+        </span>
+      ) : (
+        <>
+          {name}
+          {after}
+        </>
+      )}
+    </>
+  );
+}
+
+// Why pairing isn't moving on: this device's sign-in not stored yet, its
+// own name not read, or what went wrong.
+type PairingCause = "unsaved" | "unnamed" | { error: unknown };
+
 // Without a title, it says what it's waiting for: a code or approval.
 type PairingTrouble = { title?: string; reason: string };
 
 // Why pairing isn't moving on, said as what isn't happening yet and that it
 // keeps trying, except where it can't go on by itself.
-function pairingTrouble(error: unknown): PairingTrouble {
+function pairingTrouble(
+  language: Language,
+  cause: PairingCause,
+): PairingTrouble {
+  const words = authWords[language].pairing;
+  if (cause === "unsaved") {
+    return { title: words.notSaved, reason: words.couldntStore };
+  }
+  if (cause === "unnamed") return { reason: words.noName };
+  const { error } = cause;
   if (error instanceof SignInError) {
     switch (error.code) {
       case "another_host":
-        return {
-          title: "A different home answered",
-          reason: "Choose your home again.",
-        };
+        return { title: words.anotherHome, reason: words.chooseAgain };
       case "unchecked":
-        return { reason: problemText(error) };
+        return { reason: problemText(language, error) };
       case "unconfirmed":
-        return {
-          title: "This home couldn't prove it's yours",
-          reason: "This device shows a new code.",
-        };
+        return { title: words.unproven, reason: words.showsNewCode };
     }
   }
   if (error instanceof CoreError) {
     switch (error.code) {
       case "pairing_outdated":
         return {
-          title: `This app can't pair with ${productName}`,
-          reason: "Update this app to pair it with this home.",
+          title: words.outdated,
+          reason: authWords[language].problems.pairingOutdated,
         };
       case "busy":
       case "host_starting":
-        return {
-          reason: `${productName} is busy. It keeps trying.`,
-        };
+        return { reason: words.busy };
       case "channel_mismatch":
-        return { reason: problemText(error) };
+        return { reason: problemText(language, error) };
     }
-    return {
-      reason: `${productName} ran into a problem. It keeps trying.`,
-    };
+    return { reason: words.coreProblem };
   }
-  return {
-    reason: `${productName} didn't answer. Check that this device is on your home Wi-Fi. It keeps trying.`,
-  };
+  return { reason: words.noAnswer };
 }

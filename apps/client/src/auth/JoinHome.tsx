@@ -11,7 +11,9 @@ import {
   InputOTPGroup,
   InputOTPSeparator,
   InputOTPSlot,
+  useWords,
 } from "@meetsanctum/ui-sdk";
+import type { Language } from "@meetsanctum/app-sdk";
 import { ArrowUpRight } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 
@@ -29,11 +31,12 @@ import {
   credentialProblem,
   problemText,
   type CredentialProblem,
-} from "./messages";
+} from "./problems";
 import { rememberSignIn } from "./session";
 import { Busy, Sheet, SheetActions, SheetField, SheetStatus } from "./sheet";
 import { StorageNotice, useSecureStorage } from "./SignIn";
 import { useAuthAttempt } from "./use-auth-attempt";
+import { authWords } from "./words";
 
 // Joining a home with an invite code someone at home made: the code first,
 // checked as its last character lands, then Welcome, where the person
@@ -70,6 +73,7 @@ export function JoinHome(props: {
   onBack: () => void;
   onJoined: (host: StoredHost) => void;
 }) {
+  const { words } = useWords(authWords);
   const [step, setStep] = useState<Step>({ name: "code" });
   const [notice, setNotice] = useState<string>();
   if (step.name === "welcome") {
@@ -80,7 +84,7 @@ export function JoinHome(props: {
         checkedHost={step.checkedHost}
         onBack={() => setStep({ name: "code" })}
         onExpired={() => {
-          setNotice("That took too long. Enter the code again.");
+          setNotice(words.codeProblems.tookTooLong);
           setStep({ name: "code" });
         }}
         onJoined={props.onJoined}
@@ -101,21 +105,20 @@ export function JoinHome(props: {
   );
 }
 
-function codeProblemText(error: unknown) {
+function codeProblemText(language: Language, error: unknown) {
+  const words = authWords[language].codeProblems;
   if (error instanceof JoinError) {
-    return error.code === "outdated"
-      ? "Update this app to join this home."
-      : "This code doesn’t work. Check each character, or try again in a few minutes.";
+    return error.code === "outdated" ? words.outdated : words.doesntWork;
   }
   if (error instanceof CoreError) {
     if (error.code === "invite_ended") {
-      return "This code has ended. Ask someone at home for a new one.";
+      return words.ended;
     }
     if (error.code === "too_many_attempts") {
-      return "Too many codes were tried. Try again in 15 minutes.";
+      return words.tooMany;
     }
   }
-  return problemText(error);
+  return problemText(language, error);
 }
 
 function EnterCode(props: {
@@ -125,6 +128,7 @@ function EnterCode(props: {
   onBack: () => void;
   onChecked: (code: CheckedCode, checkedHost: CheckedHost) => void;
 }) {
+  const { language, words } = useWords(authWords);
   const [code, setCode] = useState("");
   const [problem, setProblem] = useState<string | undefined>(props.notice);
   const [working, setWorking] = useState(false);
@@ -154,7 +158,7 @@ function EnterCode(props: {
       props.onChecked(checked, checkedHost);
     } catch (error) {
       if (signal.aborted) return;
-      setProblem(codeProblemText(error));
+      setProblem(codeProblemText(language, error));
       setWorking(false);
       // The characters stay, selected, so a typo is fixed in place.
       requestAnimationFrame(() => {
@@ -166,12 +170,10 @@ function EnterCode(props: {
 
   return (
     <Sheet
-      title={props.forgot ? "Forgot your password?" : `Join ${props.host.name}`}
-      subtitle={
-        props.forgot
-          ? "Enter your recovery code, or a password code someone at home made for you."
-          : "Enter the invite code someone at home gave you."
+      title={
+        props.forgot ? words.forgotPassword : words.joinHome(props.host.name)
       }
+      subtitle={props.forgot ? words.enterRecovery : words.enterInvite}
       back={{
         onBack: () => {
           attempt.cancel();
@@ -190,7 +192,7 @@ function EnterCode(props: {
           <InputOTP
             ref={input}
             aria-label={
-              props.forgot ? "Recovery code or password code" : "Invite code"
+              props.forgot ? words.recoveryOrPasswordCode : words.inviteCode
             }
             aria-describedby={problem ? `${hintId} ${problemId}` : hintId}
             aria-invalid={problem ? true : undefined}
@@ -227,22 +229,21 @@ function EnterCode(props: {
             id={hintId}
             className="m-0 text-center text-[13px] leading-[18px] text-muted-foreground"
           >
-            The code has 8 letters and digits, such as K7QX-M4PD.
+            {words.codeHint}
           </p>
         </div>
-        {working && <SheetStatus>Checking the code…</SheetStatus>}
+        {working && <SheetStatus>{words.checkingCode}</SheetStatus>}
         {problem && <FieldProblem id={problemId}>{problem}</FieldProblem>}
         {props.forgot && (
           <div className="flex flex-col items-center gap-1 pt-2 text-center">
             <p className="m-0 text-[13px] leading-[18px] text-balance text-muted-foreground">
-              No code? Someone at home can make you one on your page in Settings
-              → People.
+              {words.noCode}
             </p>
             {/* For no one else at home: a code made on Sanctum itself. The
                 docs open in the browser. */}
             <Button asChild variant="link" size="sm">
               <a href={forgottenPasswordDocs} target="_blank" rel="noreferrer">
-                How to make a password code
+                {words.howToMakeCode}
                 <ArrowUpRight data-icon="inline-end" aria-hidden="true" />
               </a>
             </Button>
@@ -261,6 +262,7 @@ function Welcome(props: {
   onExpired: () => void;
   onJoined: (host: StoredHost) => void;
 }) {
+  const { language, words } = useWords(authWords);
   const { person, username: current } = props.code.checked;
   const [username, setUsername] = useState(
     current ?? suggestedUsername(person.name),
@@ -277,7 +279,7 @@ function Welcome(props: {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (working) return;
-    const invalid = credentialProblem(username, password);
+    const invalid = credentialProblem(language, username, password);
     setProblem(invalid);
     if (invalid) return;
     setWorking(true);
@@ -309,7 +311,7 @@ function Welcome(props: {
       if (error instanceof CoreError && error.code === "username_taken") {
         setProblem({
           field: "username",
-          text: "That username is taken. Try another.",
+          text: words.codeProblems.usernameTaken,
         });
         return;
       }
@@ -319,11 +321,11 @@ function Welcome(props: {
       }
       if (error instanceof CoreError && error.code === "invite_ended") {
         setProblem({
-          text: "This code has ended. Ask someone at home for a new one.",
+          text: words.codeProblems.ended,
         });
         return;
       }
-      setProblem({ text: problemText(error) });
+      setProblem({ text: problemText(language, error) });
     }
   };
 
@@ -336,11 +338,9 @@ function Welcome(props: {
   const back = current !== null;
   return (
     <Sheet
-      title={back ? `Welcome back, ${person.name}` : `Welcome, ${person.name}`}
+      title={back ? words.welcomeBack(person.name) : words.welcome(person.name)}
       subtitle={
-        back
-          ? "Choose a new password. It never leaves this device."
-          : `Choose how you’ll sign in to ${props.host.name}. Your password never leaves this device.`
+        back ? words.chooseNewPassword : words.chooseSignIn(props.host.name)
       }
       back={{
         disabled: working,
@@ -355,25 +355,25 @@ function Welcome(props: {
           <Avatar name={person.name} colour={person.colour} size="lg" />
         </div>
         <SheetField
-          label="Username"
+          label={words.username}
           value={username}
           onChange={(event) => setUsername(event.target.value)}
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
-          hint="3 to 30 letters, digits, dots or underscores."
+          hint={words.usernameHint}
           problemId={about("username")}
           required
         />
         {problemLine("username")}
         <SheetField
-          label={back ? "New password" : "Password"}
+          label={back ? words.newPassword : words.password}
           type="password"
           revealable
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           autoComplete="new-password"
-          hint="At least 8 characters."
+          hint={words.passwordHint}
           problemId={about("password")}
           required
           autoFocus
@@ -390,15 +390,15 @@ function Welcome(props: {
             disabled={working}
           >
             {working ? (
-              <Busy>{back ? "Signing in…" : "Joining…"}</Busy>
+              <Busy>{back ? words.signingIn : words.joining}</Busy>
             ) : back ? (
-              "Sign in"
+              words.signIn
             ) : (
-              "Join"
+              words.join
             )}
           </Button>
           <p className="m-0 text-center text-[13px] leading-[18px] text-muted-foreground">
-            You’ll see {props.host.name}’s dashboard next.
+            {words.dashboardNext(props.host.name)}
           </p>
         </SheetActions>
       </form>

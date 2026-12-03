@@ -6,7 +6,7 @@ import type {
   LoginInfo,
   PersonInfo,
 } from "@meetsanctum/auth-protocol";
-import type { LiveFeed } from "@meetsanctum/ui-sdk";
+import { useLanguage, type LiveFeed } from "@meetsanctum/ui-sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { coreJson } from "../core-fetch";
@@ -25,6 +25,7 @@ export type PeopleData = {
 };
 
 export function usePeople(live: LiveFeed, includeClients = false) {
+  const language = useLanguage();
   const [data, setData] = useState<
     PeopleData & { clients: ClientInfo[]; agents: AgentInfo[] }
   >();
@@ -54,10 +55,10 @@ export function usePeople(live: LiveFeed, includeClients = false) {
     } catch (error) {
       if (id >= lastApplied.current) {
         lastApplied.current = id;
-        setProblem(problemReason("en", error));
+        setProblem(problemReason(language, error));
       }
     }
-  }, [includeClients]);
+  }, [includeClients, language]);
 
   useEffect(() => {
     const update = () => void refresh();

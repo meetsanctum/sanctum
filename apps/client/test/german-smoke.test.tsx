@@ -134,7 +134,7 @@ it("opens each of Settings' areas with German selected", async () => {
   await shownInGerman();
   const areas = [
     { row: "Haushalt", heading: "Haushalt", lang: "de" },
-    { row: "Personen", heading: "People" },
+    { row: "Personen", heading: "Personen", lang: "de" },
     { row: "Räume und Etagen", heading: "Räume und Etagen", lang: "de" },
     { row: "Geräte", heading: "Geräte", lang: "de" },
     { row: "Wartung", heading: "Wartung", lang: "de" },

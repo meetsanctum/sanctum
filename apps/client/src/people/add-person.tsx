@@ -2,7 +2,7 @@ import type {
   AddPerson as AddPersonInput,
   PersonInfo,
 } from "@meetsanctum/auth-protocol";
-import { Button, Input, Problem } from "@meetsanctum/ui-sdk";
+import { Button, Input, Problem, useWords } from "@meetsanctum/ui-sdk";
 import { useId, useState, type FormEvent, type RefObject } from "react";
 
 import { ColourPicker, leastUsedColour } from "../colour-picker";
@@ -17,6 +17,8 @@ import {
 } from "../components/ui/dialog";
 import { coreJson } from "../core-fetch";
 import { problemReason } from "../device-parts";
+import { shellWords } from "../shell-words";
+import { peopleWords } from "./people-words";
 
 // Adding a person to the household: their name and colour, the avatar
 // showing them as they are typed. Whether they sign in is their page's to
@@ -31,6 +33,8 @@ export function AddPerson(props: {
   onAdded: (person: PersonInfo) => void;
 }) {
   const ids = useId();
+  const { language, words } = useWords(peopleWords);
+  const { words: shell } = useWords(shellWords);
   const [name, setName] = useState("");
   const [colour, setColour] = useState(() => leastUsedColour(props.taken));
   const [problem, setProblem] = useState<{ title: string; reason: string }>();
@@ -64,8 +68,8 @@ export function AddPerson(props: {
       props.onAdded(added);
     } catch (error) {
       setProblem({
-        title: `Couldn't add ${trimmed}`,
-        reason: problemReason("en", error),
+        title: words.notAdded(trimmed),
+        reason: problemReason(language, error),
       });
       setWorking(false);
     }
@@ -79,6 +83,7 @@ export function AddPerson(props: {
       }}
     >
       <DialogContent
+        lang={language}
         onCloseAutoFocus={(event) => {
           if (!props.trigger.current) return;
           event.preventDefault();
@@ -87,11 +92,8 @@ export function AddPerson(props: {
       >
         <form onSubmit={submit} className="flex flex-col gap-5">
           <DialogHeader>
-            <DialogTitle>Add a person</DialogTitle>
-            <DialogDescription>
-              Someone who lives here. Their name and colour show who did what at
-              home.
-            </DialogDescription>
+            <DialogTitle>{words.addPerson}</DialogTitle>
+            <DialogDescription>{words.addAbout}</DialogDescription>
           </DialogHeader>
           <div className="flex items-end gap-4">
             <span className="mb-0.5">
@@ -102,7 +104,7 @@ export function AddPerson(props: {
                 htmlFor={`${ids}-name`}
                 className="text-[13px] leading-[18px] font-medium text-muted-foreground"
               >
-                Name
+                {shell.name}
               </label>
               <Input
                 id={`${ids}-name`}
@@ -116,7 +118,7 @@ export function AddPerson(props: {
             </div>
           </div>
           <ColourPicker
-            legend="Colour"
+            legend={words.colour}
             name={`${ids}-colour`}
             value={colour}
             onChange={setColour}
@@ -130,10 +132,10 @@ export function AddPerson(props: {
               disabled={working}
               onClick={() => props.onOpenChange(false)}
             >
-              Cancel
+              {shell.cancel}
             </Button>
             <Button type="submit" disabled={working || !name.trim()}>
-              {working ? "Adding…" : "Add"}
+              {working ? words.adding : words.add}
             </Button>
           </DialogFooter>
         </form>

@@ -1,12 +1,18 @@
 import { languageIds, languages, type Language } from "@meetsanctum/app-sdk";
 import type { ChangePerson, PersonInfo } from "@meetsanctum/auth-protocol";
-import { NativeSelect, NativeSelectOption, Problem } from "@meetsanctum/ui-sdk";
+import {
+  NativeSelect,
+  NativeSelectOption,
+  Problem,
+  useWords,
+} from "@meetsanctum/ui-sdk";
 import { useId, useState } from "react";
 
 import { Section } from "../components";
 import { coreJson } from "../core-fetch";
 import { problemReason } from "../device-parts";
-import { languageWords as words } from "./words";
+import { peopleWords } from "./people-words";
+import { firstName } from "./sentences";
 
 // A person's Language card: the language the devices they sign in on show,
 // or the home's until they pick another, which follows it as it changes.
@@ -28,6 +34,8 @@ export function PersonLanguage(props: {
   onSaved: () => Promise<void>;
 }) {
   const ids = useId();
+  const { language: screen, words: people } = useWords(peopleWords);
+  const words = people.language;
   const { person } = props;
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -45,7 +53,7 @@ export function PersonLanguage(props: {
       });
       await props.onSaved();
     } catch (error) {
-      setProblem(problemReason("en", error));
+      setProblem(problemReason(screen, error));
     } finally {
       setSaving(false);
     }
@@ -63,9 +71,9 @@ export function PersonLanguage(props: {
           onChange={(event) => void choose(event.currentTarget.value)}
         >
           <NativeSelectOption value={home}>
-            {words.sameAsHome(
-              props.homeLanguage && languages[props.homeLanguage].name,
-            )}
+            {props.homeLanguage
+              ? words.sameAsHomeIn(languages[props.homeLanguage].name)
+              : words.sameAsHome}
           </NativeSelectOption>
           {languageIds.map((language) => (
             <NativeSelectOption key={language} value={language} lang={language}>
@@ -74,9 +82,11 @@ export function PersonLanguage(props: {
           ))}
         </NativeSelect>
         <span id={`${ids}-where`} className={label}>
-          {words.where(person)}
+          {words.where(firstName(person.name))}
         </span>
-        {problem && <Problem title={words.failed(person)}>{problem}</Problem>}
+        {problem && (
+          <Problem title={words.notChanged(person.name)}>{problem}</Problem>
+        )}
       </div>
     </Section>
   );

@@ -1,4 +1,4 @@
-import { Button, FieldProblem } from "@meetsanctum/ui-sdk";
+import { Button, FieldProblem, useWords } from "@meetsanctum/ui-sdk";
 import { useId, useRef, useState, type FormEvent } from "react";
 
 import { ColourPicker, identityColours } from "../colour-picker";
@@ -9,12 +9,13 @@ import {
   credentialProblem,
   problemText,
   type CredentialProblem,
-} from "./messages";
+} from "./problems";
 import { SaveRecovery } from "./SaveRecovery";
 import { rememberSignIn, selectHost } from "./session";
 import { Busy, Sheet, SheetActions, SheetField } from "./sheet";
 import { StorageNotice, useSecureStorage } from "./SignIn";
 import { useAuthAttempt } from "./use-auth-attempt";
+import { authWords } from "./words";
 
 // Setting up a new host: the first person joins its household, in two
 // steps. The first takes how they sign in, the second their name and
@@ -27,6 +28,7 @@ export function ClaimHost(props: {
   onBack: () => void;
   onClaimed: (host: StoredHost) => void;
 }) {
+  const { language, words } = useWords(authWords);
   const [step, setStep] = useState<1 | 2>(1);
   const [name, setName] = useState("");
   const [colour, setColour] = useState<string>(identityColours[0].value);
@@ -48,7 +50,7 @@ export function ClaimHost(props: {
 
   const next = (event: FormEvent) => {
     event.preventDefault();
-    const invalid = credentialProblem(username, password);
+    const invalid = credentialProblem(language, username, password);
     setProblem(invalid);
     if (!invalid) setStep(2);
   };
@@ -92,7 +94,7 @@ export function ClaimHost(props: {
     } catch (error) {
       if (signal.aborted) return;
       saving.current = false;
-      setProblem({ text: problemText(error) });
+      setProblem({ text: problemText(language, error) });
       setPending(undefined);
     }
   };
@@ -118,31 +120,31 @@ export function ClaimHost(props: {
       <Sheet
         key="sign-in"
         step={{ at: 1, of: 2 }}
-        title="Set up your home"
-        subtitle="You’re the first person in this home. Your password never leaves this device."
-        back={{ to: "Homes", onBack: props.onBack }}
+        title={words.setUpHome}
+        subtitle={words.firstPerson}
+        back={{ to: words.homes, onBack: props.onBack }}
       >
         <form className="flex flex-col gap-5" onSubmit={next}>
           <SheetField
-            label="Username"
+            label={words.username}
             value={username}
             onChange={(event) => setUsername(event.target.value)}
             autoComplete="username"
             autoCapitalize="none"
             spellCheck={false}
-            hint="3 to 30 letters, digits, dots or underscores."
+            hint={words.usernameHint}
             problemId={about("username")}
             required
           />
           {problemLine("username")}
           <SheetField
-            label="Password"
+            label={words.password}
             type="password"
             revealable
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             autoComplete="new-password"
-            hint="At least 8 characters."
+            hint={words.passwordHint}
             problemId={about("password")}
             required
           />
@@ -154,7 +156,7 @@ export function ClaimHost(props: {
               type="submit"
               className="mt-3 w-full"
             >
-              Continue
+              {words.continue}
             </Button>
           </SheetActions>
         </form>
@@ -166,8 +168,8 @@ export function ClaimHost(props: {
     <Sheet
       key="person"
       step={{ at: 2, of: 2 }}
-      title="Your name and colour"
-      subtitle="People at home know you by your name and colour."
+      title={words.nameAndColour}
+      subtitle={words.knownBy}
       back={{
         disabled: pending === "save",
         onBack: () => {
@@ -184,7 +186,7 @@ export function ClaimHost(props: {
           <Avatar name={name} colour={colour} size="xl" />
         </div>
         <SheetField
-          label="Your name"
+          label={words.yourName}
           value={name}
           onChange={(event) => setName(event.target.value)}
           autoComplete="name"
@@ -194,7 +196,7 @@ export function ClaimHost(props: {
           ref={focusVisibleName}
         />
         <ColourPicker
-          legend="Your colour"
+          legend={words.yourColour}
           name="colour"
           value={colour}
           onChange={setColour}
@@ -211,7 +213,7 @@ export function ClaimHost(props: {
             className="mt-3 w-full"
             disabled={working}
           >
-            {working ? <Busy>Setting up…</Busy> : "Set up"}
+            {working ? <Busy>{words.settingUp}</Busy> : words.setUp}
           </Button>
         </SheetActions>
       </form>

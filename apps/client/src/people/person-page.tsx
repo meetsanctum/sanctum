@@ -13,6 +13,7 @@ import {
   PageBar,
   Problem,
   useHomeClock,
+  useWords,
   type LiveFeed,
 } from "@meetsanctum/ui-sdk";
 import type { Language } from "@meetsanctum/app-sdk";
@@ -23,8 +24,10 @@ import { Avatar, BackButton, Row, Section } from "../components";
 import { CoreError, coreJson } from "../core-fetch";
 import { problemReason } from "../device-parts";
 import { followsLanguages } from "../language";
-import { usedText } from "../linked-devices-words";
+import { linkedDevicesWords, usedText } from "../linked-devices-words";
 import { platformName } from "../platforms";
+import { settingsTitles } from "../settings-title-words";
+import { shellWords } from "../shell-words";
 import { ChangePassword } from "./change-password";
 import { Confirm, type Asking } from "./confirm";
 import { InviteDialog, type Inviting } from "./invite-dialog";
@@ -32,7 +35,8 @@ import { PersonLanguage } from "./person-language";
 import { cancelInvite } from "./invites";
 import { SignInCard } from "./sign-in-card";
 import { devicesOf, holdsLastSignIn, signInOf, usePeople } from "./data";
-import { agentsGoText, firstName, signsOutText } from "./words";
+import { peopleWords } from "./people-words";
+import { agentsGoText, firstName, signsOutText } from "./sentences";
 
 // A person's page in Settings → People: their name and colour, the language
 // their own devices show where screens follow languages, how they sign in,
@@ -58,6 +62,9 @@ export function PersonPage(props: {
   backTo?: string;
 }) {
   const { data, failed, problem, refresh } = usePeople(props.live, true);
+  const { language, words } = useWords(peopleWords);
+  const { words: shell } = useWords(shellWords);
+  const { words: linked } = useWords(linkedDevicesWords);
   const [asking, setAsking] = useState<Asking>();
   const [inviting, setInviting] = useState<Inviting>();
   const [saving, setSaving] = useState(false);
@@ -89,18 +96,16 @@ export function PersonPage(props: {
     />
   );
   const loadError = failed && (
-    <div className="flex shrink-0 flex-col items-start gap-2">
+    <div lang={language} className="flex shrink-0 flex-col items-start gap-2">
       <Problem
         title={
-          person
-            ? `${person.name}'s details may be out of date`
-            : "This person's details didn't load"
+          person ? words.mayBeOutOfDate(person.name) : words.personNotLoaded
         }
       >
         {problem}
       </Problem>
       <Button variant="outline" onClick={() => void refresh()}>
-        Try again
+        {shell.tryAgain}
       </Button>
     </div>
   );
@@ -123,10 +128,12 @@ export function PersonPage(props: {
   const askCancelCode = (code: InviteInfo, trigger: HTMLButtonElement) => {
     const reset = code.kind === "reset";
     setAsking({
-      title: reset ? "Cancel password code?" : "Cancel invite?",
-      description: `The ${reset ? "password" : "invite"} code stops working.`,
-      confirm: reset ? "Cancel code" : "Cancel invite",
-      failed: `${person.name}'s ${reset ? "password code" : "invite"} wasn't cancelled`,
+      title: reset ? words.cancelPasswordCodeTitle : words.cancelInviteTitle,
+      description: reset ? words.passwordCodeStops : words.inviteCodeStops,
+      confirm: reset ? words.cancelCode : words.cancelInvite,
+      failed: reset
+        ? words.passwordCodeNotCancelled(person.name)
+        : words.inviteNotCancelled(person.name),
       trigger,
       run: async () => {
         try {
@@ -138,8 +145,8 @@ export function PersonPage(props: {
       problem: (error) =>
         error instanceof CoreError &&
         (error.code === "invite_changed" || error.code === "not_found")
-          ? "This code is no longer active. Close this to see the current details."
-          : problemReason("en", error),
+          ? words.codeNoLongerActive
+          : problemReason(language, error),
     });
   };
 
@@ -155,29 +162,29 @@ export function PersonPage(props: {
     const removePerson = kind === "person";
     const codeEnds =
       signIn.state === "signs-in" && signIn.reset
-        ? "The password code stops working."
+        ? words.passwordCodeStops
         : signIn.state === "invited" && removePerson
-          ? "The invite code stops working."
+          ? words.inviteCodeStops
           : null;
     setAsking({
       title: removePerson
-        ? `Remove ${target.name}?`
-        : `Remove ${target.name}’s sign-in?`,
+        ? words.removePersonTitle(target.name)
+        : words.removeSignInTitle(target.name),
       description: [
         removePerson
-          ? signIn.state === "signs-in" && `${name}’s sign-in ends.`
-          : `${name} stays in People.`,
-        signsOutText(devices),
+          ? signIn.state === "signs-in" && words.signInEnds(name)
+          : words.staysInPeople(name),
+        signsOutText(language, devices),
         codeEnds,
-        removePerson && agentsGoText(snapshot.agents, target),
-        removePerson && `To add ${name} again, use Add a person.`,
+        removePerson && agentsGoText(language, snapshot.agents, target),
+        removePerson && words.addAgain(name),
       ]
         .filter(Boolean)
         .join(" "),
-      confirm: removePerson ? "Remove" : "Remove sign-in",
+      confirm: removePerson ? words.remove : words.removeSignIn,
       failed: removePerson
-        ? `${target.name} wasn't removed`
-        : `${target.name}'s sign-in wasn't removed`,
+        ? words.personNotRemoved(target.name)
+        : words.signInNotRemoved(target.name),
       trigger,
       run: async () => {
         if (removePerson) {
@@ -193,12 +200,12 @@ export function PersonPage(props: {
         }
         await done();
       },
-      problem: (error) => lastSignInProblem(target, error),
+      problem: (error) => lastSignInProblem(language, target, error),
     });
   }
 
   return (
-    <>
+    <div lang={language} className="contents">
       {bar}
       {loadError}
       <NameAndColour
@@ -246,10 +253,10 @@ export function PersonPage(props: {
           stale={failed}
           onSignOut={(client, trigger) =>
             setAsking({
-              title: `Sign out ${client.name}?`,
-              description: `${firstName(person.name)} signs in again to use it.`,
-              confirm: "Sign out",
-              failed: `${client.name} wasn't signed out`,
+              title: linked.signOutTitle(client.name),
+              description: linked.signsInAgain(firstName(person.name)),
+              confirm: linked.signOut,
+              failed: linked.notSignedOut(client.name),
               trigger,
               run: async () => {
                 await coreJson("/api/auth/clients/revoke", {
@@ -258,7 +265,7 @@ export function PersonPage(props: {
                 });
                 await done();
               },
-              problem: (error) => problemReason("en", error),
+              problem: (error) => problemReason(language, error),
             })
           }
         />
@@ -291,14 +298,18 @@ export function PersonPage(props: {
         onClose={() => setInviting(undefined)}
         onRefresh={() => void refresh()}
       />
-    </>
+    </div>
   );
 }
 
-function lastSignInProblem(person: PersonInfo, error: unknown) {
+function lastSignInProblem(
+  language: Language,
+  person: PersonInfo,
+  error: unknown,
+) {
   return error instanceof CoreError && error.code === "last_login"
-    ? `${person.name} is the only person who signs in, so this sign-in stays.`
-    : problemReason("en", error);
+    ? peopleWords[language].onlySignIn(person.name)
+    : problemReason(language, error);
 }
 
 function NameAndColour(props: {
@@ -308,6 +319,8 @@ function NameAndColour(props: {
   onSaved: () => Promise<void>;
 }) {
   const ids = useId();
+  const { language, words } = useWords(peopleWords);
+  const { words: shell } = useWords(shellWords);
   const { person, working } = props;
   const [name, setName] = useState(person.name);
   const [colour, setColour] = useState(person.colour);
@@ -334,11 +347,11 @@ function NameAndColour(props: {
       setProblem({
         title:
           changes.name && changes.colour
-            ? `${person.name}'s changes weren't saved`
+            ? words.changesNotSaved(person.name)
             : changes.name
-              ? `${person.name} wasn't renamed`
-              : `${person.name}'s colour wasn't changed`,
-        reason: problemReason("en", error),
+              ? words.notRenamed(person.name)
+              : words.colourNotChanged(person.name),
+        reason: problemReason(language, error),
       });
     } finally {
       props.onWorkingChange(false);
@@ -346,7 +359,7 @@ function NameAndColour(props: {
   };
 
   return (
-    <Section id={`${ids}-name-and-colour`} title="Name and Colour">
+    <Section id={`${ids}-name-and-colour`} title={words.nameAndColour}>
       <form onSubmit={save} className="flex flex-col gap-4">
         <div className="flex items-end gap-4">
           <span className="mb-0.5">
@@ -354,7 +367,7 @@ function NameAndColour(props: {
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <label htmlFor={`${ids}-name`} className={label}>
-              Name
+              {shell.name}
             </label>
             <Input
               id={`${ids}-name`}
@@ -372,7 +385,7 @@ function NameAndColour(props: {
           </div>
         </div>
         <ColourPicker
-          legend="Colour"
+          legend={words.colour}
           name={`${ids}-colour`}
           value={colour}
           onChange={(value) => {
@@ -388,7 +401,7 @@ function NameAndColour(props: {
           className="self-start"
           disabled={working || !trimmed || unchanged}
         >
-          Save
+          {shell.save}
         </Button>
       </form>
     </Section>
@@ -407,12 +420,11 @@ function Removals(props: {
   stale: boolean;
   onRemove: (kind: "sign-in" | "person", trigger: HTMLButtonElement) => void;
 }) {
+  const { words } = useWords(peopleWords);
   const { person, own, isLast } = props;
   const name = firstName(person.name);
   const noteId = `${person.id}-last`;
-  const signOut = own
-    ? "Your devices sign out at once."
-    : `${name}’s devices sign out at once.`;
+  const signOut = own ? words.yourDevicesSignOut : words.devicesSignOut(name);
   const removal = (
     kind: "sign-in" | "person",
     action: string,
@@ -439,11 +451,9 @@ function Removals(props: {
       {props.signsIn &&
         removal(
           "sign-in",
-          "Remove sign-in",
+          words.removeSignIn,
           [
-            own
-              ? "You stay in People but can’t sign in."
-              : `${name} stays in People but can’t sign in.`,
+            own ? words.youStayButCantSignIn : words.staysButCantSignIn(name),
             props.hasDevices && signOut,
           ]
             .filter(Boolean)
@@ -451,14 +461,18 @@ function Removals(props: {
         )}
       {removal(
         "person",
-        `Remove ${person.name}`,
+        words.removePerson(person.name),
         props.hasDevices
-          ? `${own ? "You leave" : `${name} leaves`} People, and ${own ? "your" : `${name}’s`} devices sign out at once.`
-          : `${own ? "You leave" : `${name} leaves`} People.`,
+          ? own
+            ? words.youLeaveAndSignOut
+            : words.leavesAndSignOut(name)
+          : own
+            ? words.youLeave
+            : words.leaves(name),
       )}
       {isLast && (
         <p id={noteId} className={`m-0 ${label}`}>
-          {person.name} is the only person who signs in, so this sign-in stays.
+          {words.onlySignIn(person.name)}
         </p>
       )}
     </div>
@@ -471,12 +485,15 @@ function Devices(props: {
   stale: boolean;
   onSignOut: (client: ClientInfo, trigger: HTMLButtonElement) => void;
 }) {
-  const clock = useHomeClock().inLanguage("en");
+  const clock = useHomeClock();
+  const { language, words } = useWords(peopleWords);
+  const { words: titles } = useWords(settingsTitles);
+  const { words: linked } = useWords(linkedDevicesWords);
   return (
-    <Section id={`${props.person.id}-devices`} title="Linked Devices">
+    <Section id={`${props.person.id}-devices`} title={titles.linkedDevices}>
       {props.devices.length === 0 ? (
         <p className={`m-0 ${label}`}>
-          No device is signed in as {firstName(props.person.name)}.
+          {words.noDevice(firstName(props.person.name))}
         </p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
@@ -484,7 +501,10 @@ function Devices(props: {
             <li key={client.id} className="flex items-center gap-3">
               <Row
                 title={client.name}
-                detail={`${platformName("en", client.platform)} · ${usedText(clock, client, undefined, "en")}`}
+                detail={words.deviceLine(
+                  platformName(language, client.platform),
+                  usedText(clock, client, undefined, language),
+                )}
               />
               {/* Signing out of this device is in the account menu. */}
               {!client.current && (
@@ -492,13 +512,13 @@ function Devices(props: {
                   variant="outline"
                   size="sm"
                   className="ms-auto"
-                  aria-label={`Sign out ${client.name}`}
+                  aria-label={words.signOutDevice(client.name)}
                   disabled={props.stale}
                   onClick={(event) =>
                     props.onSignOut(client, event.currentTarget)
                   }
                 >
-                  Sign out
+                  {linked.signOut}
                 </Button>
               )}
             </li>

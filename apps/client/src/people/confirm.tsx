@@ -1,4 +1,4 @@
-import { Button, Problem } from "@meetsanctum/ui-sdk";
+import { Button, Problem, useWords } from "@meetsanctum/ui-sdk";
 import { useRef, useState } from "react";
 
 import {
@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../components/ui/dialog";
+import { shellWords } from "../shell-words";
 
 // An alert before something on a person's page that can't be taken back:
 // it names what ends, focus starts on Cancel, and Return never presses the
@@ -39,6 +40,7 @@ export function Confirm(props: {
   const asking = last.current;
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState<string>();
+  const { language, words } = useWords(shellWords);
   const [shown, setShown] = useState(props.asking);
   if (shown !== props.asking) {
     setShown(props.asking);
@@ -67,6 +69,7 @@ export function Confirm(props: {
       }}
     >
       <DialogContent
+        lang={language}
         showCloseButton={false}
         className="max-h-[calc(100vh-2rem)] grid-rows-[minmax(0,1fr)_auto] supports-[height:100dvh]:max-h-[calc(100dvh-2rem)]"
         onCloseAutoFocus={(event) => {
@@ -89,7 +92,7 @@ export function Confirm(props: {
             disabled={working}
             onClick={props.onClose}
           >
-            Cancel
+            {words.cancel}
           </Button>
           <Button
             variant="destructive"

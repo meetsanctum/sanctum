@@ -1,6 +1,7 @@
 import type { Platform } from "@meetsanctum/auth-protocol";
 import { plural } from "@meetsanctum/app-sdk/words";
 
+import { en as auth } from "./auth/words.en";
 import { productName } from "./brand";
 
 // What Settings → Linked Devices says in English: each device's line, its
@@ -52,8 +53,7 @@ export const en = {
   renameTitle: "Rename this device",
   renameAbout: "The name shows here and in the activity log.",
   signOutTitle: (device: string) => `Sign out ${device}?`,
-  signOutShared:
-    "Any AI agents added from this device lose access and must be set up again. To use the device again, choose your home on it, then Everyone at home, and approve its new code.",
+  signOutShared: `Any AI agents added from this device lose access and must be set up again. To use the device again, choose your home on it, then ${auth.everyone}, and approve its new code.`,
   /** A personal device's person, by their first name. */
   signsInAgain: (person: string) => `${person} signs in again to use it.`,
   itsPersonSignsInAgain: "Its person signs in again to use it.",

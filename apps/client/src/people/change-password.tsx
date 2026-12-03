@@ -1,4 +1,5 @@
-import { Button, FieldProblem } from "@meetsanctum/ui-sdk";
+import type { Language } from "@meetsanctum/app-sdk";
+import { Button, FieldProblem, useWords } from "@meetsanctum/ui-sdk";
 import {
   useId,
   useRef,
@@ -8,7 +9,7 @@ import {
   type RefObject,
 } from "react";
 
-import { problemText, newPasswordProblem } from "../auth/messages";
+import { newPasswordProblem, problemText } from "../auth/problems";
 import {
   changePassword,
   choosePassword,
@@ -16,7 +17,7 @@ import {
 } from "../auth/password";
 import { Busy, SheetField } from "../auth/sheet";
 import { useAuthAttempt } from "../auth/use-auth-attempt";
-import { productName } from "../brand";
+import { authWords } from "../auth/words";
 import {
   Dialog,
   DialogContent,
@@ -26,6 +27,8 @@ import {
   DialogTitle,
 } from "../components/ui/dialog";
 import { CoreError } from "../core-fetch";
+import { shellWords } from "../shell-words";
+import { peopleWords } from "./people-words";
 
 // Changing your own password, from your own page on your own device: the
 // current one, then the new one once, with a way to show it. The current
@@ -39,33 +42,31 @@ import { CoreError } from "../core-fetch";
 type Field = "current" | "password";
 type Problem = { field?: Field; text: string };
 
-function changeProblem(error: unknown): Problem {
+function changeProblem(language: Language, error: unknown): Problem {
+  const words = peopleWords[language].changing;
+  const problems = authWords[language].problems;
   if (
     (error instanceof PasswordChangeError && error.code === "wrong_password") ||
     (error instanceof CoreError && error.code === "sign_in_failed")
   ) {
     return {
       field: "current",
-      text: "That password doesn’t match. Check it and try again.",
+      text: words.wrongPassword,
     };
   }
   if (error instanceof PasswordChangeError) {
     if (error.code === "unconfirmed") {
-      return {
-        text: "Couldn’t confirm the password change. Check whether your new password works before trying again.",
-      };
+      return { text: words.unconfirmed };
     }
     if (error.code === "unchecked") {
-      return {
-        text: "This app can't check this home's security certificate.",
-      };
+      return { text: problems.unchecked };
     }
-    return { text: `${productName} ran into a problem. Try again.` };
+    return { text: problems.coreProblem };
   }
   if (error instanceof DOMException && error.name === "TimeoutError") {
-    return { text: "That took too long. Try again." };
+    return { text: problems.tookTooLong };
   }
-  return { text: problemText(error) };
+  return { text: problemText(language, error) };
 }
 
 export function ChangePassword(props: {
@@ -77,6 +78,10 @@ export function ChangePassword(props: {
   onChanged: () => void;
 }) {
   const ids = useId();
+  const { language, words: people } = useWords(peopleWords);
+  const { words: shell } = useWords(shellWords);
+  const { words: auth } = useWords(authWords);
+  const words = people.changing;
   const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState<Problem>();
@@ -116,7 +121,7 @@ export function ChangePassword(props: {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (working) return;
-    const invalid = newPasswordProblem(password);
+    const invalid = newPasswordProblem(language, password);
     setProblem(invalid);
     if (invalid) return;
     setWorking(true);
@@ -132,7 +137,7 @@ export function ChangePassword(props: {
     } catch (error) {
       if (signal.aborted) return;
       setWorking(false);
-      const next = changeProblem(error);
+      const next = changeProblem(language, error);
       setProblem(next);
       // The current password stays, selected, so a typo is fixed in place.
       if (next.field === "current") {
@@ -203,6 +208,7 @@ export function ChangePassword(props: {
       }}
     >
       <DialogContent
+        lang={language}
         className="max-h-[calc(100vh-2rem)] overflow-y-auto supports-[height:100dvh]:max-h-[calc(100dvh-2rem)]"
         showCloseButton={!working}
         onEscapeKeyDown={(event) => {
@@ -220,12 +226,10 @@ export function ChangePassword(props: {
         <form onSubmit={submit} className="flex flex-col gap-5">
           <DialogHeader>
             <DialogTitle>
-              {forgot ? "Choose a new password" : "Change your password"}
+              {forgot ? words.forgotTitle : words.title}
             </DialogTitle>
             <DialogDescription>
-              {forgot
-                ? "This device is signed in as you, so you don’t need your old password. Your new one never leaves this device. Your other devices stay signed in."
-                : "Your password never leaves this device. Your other devices stay signed in. To sign one out, use Sign out under Linked Devices."}
+              {forgot ? words.forgotAbout : words.about}
             </DialogDescription>
           </DialogHeader>
           <input
@@ -237,7 +241,7 @@ export function ChangePassword(props: {
           />
           <div className="flex flex-col gap-4">
             {!forgot &&
-              field("current", "Current password", current, setCurrent, {
+              field("current", words.current, current, setCurrent, {
                 autoComplete: "current-password",
                 autoFocus: true,
                 after: (
@@ -249,12 +253,12 @@ export function ChangePassword(props: {
                     disabled={working}
                     onClick={forget}
                   >
-                    Forgot your password?
+                    {auth.forgotPassword}
                   </Button>
                 ),
               })}
-            {field("password", "New password", password, setPassword, {
-              hint: "At least 8 characters.",
+            {field("password", auth.newPassword, password, setPassword, {
+              hint: auth.passwordHint,
               autoComplete: "new-password",
               revealable: true,
             })}
@@ -267,10 +271,10 @@ export function ChangePassword(props: {
               disabled={working}
               onClick={close}
             >
-              Cancel
+              {shell.cancel}
             </Button>
             <Button type="submit" disabled={working}>
-              {working ? <Busy>Changing…</Busy> : "Change password"}
+              {working ? <Busy>{words.working}</Busy> : people.changePassword}
             </Button>
           </DialogFooter>
         </form>

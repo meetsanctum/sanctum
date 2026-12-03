@@ -1,4 +1,4 @@
-import { Button, Input } from "@meetsanctum/ui-sdk";
+import { Button, Input, useWords } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import { ChevronRight, Eye, EyeOff, type LucideIcon } from "lucide-react";
 import {
@@ -16,6 +16,7 @@ import { BackButton, Logo } from "../components";
 import { Skeleton } from "../components/ui/skeleton";
 import { KnotLoader } from "../knot-loader";
 import { getShell } from "../shell";
+import { authWords } from "./words";
 
 // The screens before the dashboard share one sheet: a single column of
 // frosted Carbon glass over the Graphite backdrop. Above it is the screen's
@@ -43,6 +44,7 @@ export function Sheet(props: {
   children: ReactNode;
 }) {
   const Glyph = props.glyph;
+  const { language, words } = useWords(authWords);
   const title = useRef<HTMLHeadingElement>(null);
   const stepId = useId();
   const back = props.back;
@@ -89,6 +91,7 @@ export function Sheet(props: {
 
   return (
     <div
+      lang={language}
       data-mode="evening"
       data-platform={getShell().platform}
       className="sheet-screen"
@@ -120,7 +123,7 @@ export function Sheet(props: {
                 id={stepId}
                 className="m-0 mb-0.5 text-[13px] leading-[18px] font-medium text-muted-foreground"
               >
-                Step {props.step.at} of {props.step.of}
+                {words.step(props.step.at, props.step.of)}
               </p>
             )}
             <h1
@@ -172,6 +175,7 @@ export function SheetField(
 ) {
   const { label, hint, problemId, compact, revealable, children, ...input } =
     props;
+  const { words } = useWords(authWords);
   const id = useId();
   const hintId = `${id}-hint`;
   const [shown, setShown] = useState(false);
@@ -208,7 +212,7 @@ export function SheetField(
             variant="ghost"
             size={compact ? "icon-sm" : "bar"}
             type="button"
-            aria-label="Show password"
+            aria-label={words.showPassword}
             aria-pressed={shown}
             aria-controls={id}
             onClick={() => setShown((was) => !was)}

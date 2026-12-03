@@ -8,6 +8,7 @@ import {
   type PairingRequestInfo,
   type Platform,
 } from "@meetsanctum/auth-protocol";
+import type { Language } from "@meetsanctum/app-sdk";
 import {
   Button,
   FieldProblem,
@@ -17,6 +18,7 @@ import {
   InputOTPSeparator,
   InputOTPSlot,
   Problem,
+  useWords,
 } from "@meetsanctum/ui-sdk";
 import { Globe, Monitor, Tablet } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -29,7 +31,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "./components/ui/dialog";
-import { productName } from "./brand";
 import { CoreError } from "./core-fetch";
 import { problemReason } from "./device-parts";
 import {
@@ -39,7 +40,11 @@ import {
   waitForPairingPoll,
 } from "./auth/pairing";
 import { useAuthAttempt } from "./auth/use-auth-attempt";
+import { authWords } from "./auth/words";
+import { sharedDeviceName } from "./auth/words.en";
+import { linkedDevicesWords } from "./linked-devices-words";
 import { platformName } from "./platforms";
+import { shellWords } from "./shell-words";
 
 // The approval screen, on every client: type the code a shared device shows,
 // and the core checks that device through an exchange only the device
@@ -68,10 +73,6 @@ const codeSlots = Array.from(
 );
 const codeMidpoint = pairingCodeLength / 2;
 const lookAlikeCharacter = /[01ILOU]/;
-const lookAlikeNote =
-  "Codes don’t use 0, 1, I, L, O or U. Check the code on the device.";
-const invalidPasteNote =
-  "That isn’t a code. Codes have 8 letters and digits, such as K7QX-M4PD.";
 
 class ExchangeFailed extends Error {
   constructor(readonly reason: PairExchangeFailure | "timeout") {
@@ -84,12 +85,14 @@ class ExchangeFailed extends Error {
 type Trouble = { field: string } | { title: string; reason: string };
 
 function troubleOf(
+  language: Language,
   error: unknown,
   step: "code" | "details",
   code: string | undefined,
   name: string,
 ): Trouble {
-  const said = pairingErrorText(error, code);
+  const words = authWords[language].approve;
+  const said = pairingErrorText(language, error, code);
   // On the name's step only the name is a field; what the code says there
   // is why the device wasn't approved.
   const isName = error instanceof CoreError && error.code === "invalid_request";
@@ -99,49 +102,51 @@ function troubleOf(
     return { field: said };
   }
   return {
-    title:
-      step === "code" ? "Couldn't find the device" : `${name} wasn't approved`,
+    title: step === "code" ? words.notFound : words.notApproved(name),
     reason:
       said ??
       (error instanceof CoreError && error.code === "busy"
-        ? `${productName} can’t check this device right now. Try again in a moment.`
-        : problemReason("en", error)),
+        ? words.cantCheckNow
+        : problemReason(language, error)),
   };
 }
 
-function pairingErrorText(error: unknown, code?: string) {
+function pairingErrorText(language: Language, error: unknown, code?: string) {
+  const words = authWords[language].approve;
   if (error instanceof ExchangeFailed) {
     switch (error.reason) {
       case "wrong_code":
-        return "That code doesn’t match the one on the device. Check it and try again.";
+        return words.wrongCode;
       case "no_answer":
       case "timeout":
-        return "The device didn’t answer. Check that it still shows this code, then try again.";
+        return words.noAnswer;
       case "unchecked":
-        return `${productName} couldn’t check this device, so it can’t join. Enter the new code it shows.`;
+        return words.unchecked;
       case "channel_mismatch":
-        return `This device isn’t connected to ${productName} directly, so it can’t join. Something on your network may be in between.`;
+        return words.notDirect;
     }
   }
   if (error instanceof CoreError) {
     switch (error.code) {
       case "not_found":
-        return `No device is showing ${code ? formatPairingCode(code) : "this code"}. Its code changes every 10 minutes, so check the one it shows now.`;
+        return words.noDeviceShowing(
+          code ? formatPairingCode(code) : undefined,
+        );
       case "too_many_attempts":
-        return "Too many codes were tried for this device. Enter the new code it shows.";
+        return words.tooMany;
       case "invalid_request":
-        return "Check the name.";
+        return words.checkName;
     }
   }
   return undefined;
 }
 
 // The name a device suggests, unless it only names its kind: a browser
-// can't tell what it runs on.
+// can't tell what it runs on. A device suggests its name in English.
 function suggestedName(request: PairingRequestInfo) {
   const name = request.suggestedName.trim();
   return name === platformName("en", request.platform) ||
-    name === "Shared device"
+    name === sharedDeviceName
     ? ""
     : name;
 }
@@ -161,6 +166,10 @@ export function ApproveDevice(props: {
   onOpenChange: (open: boolean) => void;
   onApproved: () => void;
 }) {
+  const { language, words: auth } = useWords(authWords);
+  const words = auth.approve;
+  const shell = useWords(shellWords).words;
+  const linkedDevices = useWords(linkedDevicesWords).words;
   const [step, setStep] = useState<Step>({ name: "code" });
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -199,7 +208,8 @@ export function ApproveDevice(props: {
     try {
       await action(signal);
     } catch (error) {
-      if (!signal.aborted) setProblem(troubleOf(error, on, typed, name.trim()));
+      if (!signal.aborted)
+        setProblem(troubleOf(language, error, on, typed, name.trim()));
     } finally {
       if (!signal.aborted) setWorking(false);
     }
@@ -282,7 +292,7 @@ export function ApproveDevice(props: {
 
   const named = step.name === "details" && suggestedName(step.request);
   const codeNote =
-    pasteNote ?? (lookAlike && !problem ? lookAlikeNote : undefined);
+    pasteNote ?? (lookAlike && !problem ? words.lookAlike : undefined);
 
   return (
     <Dialog
@@ -292,7 +302,7 @@ export function ApproveDevice(props: {
         props.onOpenChange(open);
       }}
     >
-      <DialogContent>
+      <DialogContent lang={language}>
         {step.name === "code" && (
           <form
             onSubmit={(event: FormEvent) => {
@@ -302,14 +312,11 @@ export function ApproveDevice(props: {
             className="flex flex-col gap-5"
           >
             <DialogHeader>
-              <DialogTitle>Add a shared device</DialogTitle>
-              <DialogDescription>
-                On the wall display or tablet, choose your home, then “Everyone
-                at home”. Enter the code it shows.
-              </DialogDescription>
+              <DialogTitle>{linkedDevices.addShared}</DialogTitle>
+              <DialogDescription>{words.about}</DialogDescription>
             </DialogHeader>
             <InputOTP
-              aria-label="Code shown on the device"
+              aria-label={words.codeShown}
               aria-invalid={problem && "field" in problem ? true : undefined}
               maxLength={pairingCodeLength}
               value={code}
@@ -352,8 +359,8 @@ export function ApproveDevice(props: {
                       invalidCharacters.every((char) =>
                         lookAlikeCharacter.test(char),
                       )
-                      ? lookAlikeNote
-                      : invalidPasteNote,
+                      ? words.lookAlike
+                      : words.notACode,
                   );
                 }
               }}
@@ -388,7 +395,7 @@ export function ApproveDevice(props: {
                 type="submit"
                 disabled={working || code.length < pairingCodeLength}
               >
-                {working ? "Finding the device…" : "Find the device"}
+                {working ? words.finding : words.find}
               </Button>
             </DialogFooter>
           </form>
@@ -396,11 +403,8 @@ export function ApproveDevice(props: {
         {step.name === "details" && (
           <form onSubmit={approve} className="flex flex-col gap-5">
             <DialogHeader>
-              <DialogTitle>Approve this device?</DialogTitle>
-              <DialogDescription>
-                Anyone who uses it can see and control everything in the home,
-                without signing in.
-              </DialogDescription>
+              <DialogTitle>{words.title}</DialogTitle>
+              <DialogDescription>{words.seesEverything}</DialogDescription>
             </DialogHeader>
             <div className="flex items-center gap-3 rounded-md bg-foreground/6 p-3">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-foreground/8 text-muted-foreground">
@@ -408,25 +412,27 @@ export function ApproveDevice(props: {
               </span>
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="truncate text-sm font-medium">
-                  {named || platformName("en", step.request.platform)}
+                  {named || platformName(language, step.request.platform)}
                 </span>
                 <span className="text-[13px] text-muted-foreground tabular-nums">
                   {named
-                    ? `${platformName("en", step.request.platform)} · `
-                    : ""}
-                  Code {formatPairingCode(step.code)}
+                    ? words.platformAndCode(
+                        platformName(language, step.request.platform),
+                        formatPairingCode(step.code),
+                      )
+                    : words.code(formatPairingCode(step.code))}
                 </span>
               </span>
             </div>
             <label className="flex flex-col gap-2">
               <span className="text-[13px] font-medium text-muted-foreground">
-                Name
+                {shell.name}
               </span>
               <Input
                 value={name}
                 maxLength={60}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="Living Room Display"
+                placeholder={words.namePlaceholder}
                 required
                 autoFocus
               />
@@ -443,10 +449,10 @@ export function ApproveDevice(props: {
                   setStep({ name: "code" });
                 }}
               >
-                Back
+                {shell.back}
               </Button>
               <Button type="submit" disabled={working || !name.trim()}>
-                {working ? "Approving…" : "Approve"}
+                {working ? words.approving : words.approve}
               </Button>
             </DialogFooter>
           </form>
@@ -454,13 +460,13 @@ export function ApproveDevice(props: {
         {step.name === "done" && (
           <div className="flex flex-col gap-5">
             <DialogHeader>
-              <DialogTitle>{step.deviceName} is approved</DialogTitle>
-              <DialogDescription>
-                It shows the home’s dashboard in a few seconds.
-              </DialogDescription>
+              <DialogTitle>{words.approved(step.deviceName)}</DialogTitle>
+              <DialogDescription>{words.showsSoon}</DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <Button onClick={() => props.onOpenChange(false)}>Done</Button>
+              <Button onClick={() => props.onOpenChange(false)}>
+                {shell.done}
+              </Button>
             </DialogFooter>
           </div>
         )}
