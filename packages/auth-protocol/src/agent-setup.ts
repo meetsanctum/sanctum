@@ -22,7 +22,7 @@ export const agentConnectorProtocols = { oldest: 1, newest: 1 } as const;
  */
 export const agentConnector = {
   name: "@meetsanctum/mcp",
-  version: "0.1.0",
+  version: "0.1.1",
 } as const;
 
 /** The command a setup's prompt runs, which Set it up by hand shows too. */

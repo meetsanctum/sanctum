@@ -33,7 +33,7 @@ nothing in Sanctum is open to them.
 3. Choose **Continue**. Sanctum shows a prompt to paste into the agent, such
    as:
 
-   > Connect to my Sanctum home. Run `npx -y @meetsanctum/mcp@0.1.0 connect
+   > Connect to my Sanctum home. Run `npx -y @meetsanctum/mcp@0.1.1 connect
 sanctum:…` and do what it says.
 
    The prompt contains a one-time setup code that expires after 10 minutes.
