@@ -108,6 +108,7 @@ Sanctum can't take.
   report the address alone, whichever driver brings them. The driver's own
   picture comes first; another driver's counts against its 16 MB and 128
   pictures, and none is filled in once it would have to let its own go.
+  Apple Home Devices players only take pictures from their own driver.
   Report the address exactly as the source gives it. Leave it out where the
   source gives no `https` address, or one with a name, password, query or
   fragment: the address is kept and shown with the player's state.

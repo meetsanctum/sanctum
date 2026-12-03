@@ -283,13 +283,16 @@ export function createBlobs(options: {
      * The picture for a key, for a player of the app's that names the key
      * and no picture: the app's own first, else another app's that fits in
      * the app's caps without letting any of its own go, which the app then
-     * holds too. Null where there is none.
+     * holds too. Apple Home Devices only takes pictures from its own
+     * driver. Null where there is none.
      */
     fill(app: string, key: string): string | null {
       const entries = catalog.get(key);
       if (!entries) return null;
       const own = entries.get(app);
       if (own) return own.hash;
+      // Public Apple cover addresses are easy for another driver to copy.
+      if (app === "sanctum.apple-home-devices") return null;
       for (const { hash } of entries.values()) {
         const blob = kept.get(hash)!;
         try {

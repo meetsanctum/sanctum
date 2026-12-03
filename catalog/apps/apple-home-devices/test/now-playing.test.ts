@@ -64,6 +64,9 @@ const film = {
   artwork: true,
 };
 
+const cover =
+  "https://is1-ssl.mzstatic.com/image/thumb/Video/v4/ab/cd/ef/cover.jpg/{w}x{h}{c}.{f}";
+
 async function playing(box: FakeBox) {
   const made = await home(box);
   await added(made.core, box);
@@ -74,12 +77,10 @@ async function playing(box: FakeBox) {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("what plays", () => {
-  it("names the cover's address beside its picture, and leaves out one that isn't an https URL", async () => {
+  it("names the cover's address beside its picture", async () => {
     const box = livingRoom();
     box.picture = jpeg(2);
     const { core } = await playing(box);
-    const cover =
-      "https://is1-ssl.mzstatic.com/image/thumb/Video/v4/ab/cd/ef/cover.jpg/{w}x{h}{c}.{f}";
     box.play({ ...film, title: "With a cover", artworkId: cover });
     await core.until(
       () => stateOf(core, box)?.media?.artwork !== undefined,
@@ -90,11 +91,24 @@ describe("what plays", () => {
       artworkKey: cover,
       artwork: hashOf(box.picture),
     });
+  });
 
-    box.play({ ...film, title: "A bare id", artworkId: "original" });
+  it.each([
+    ["a bare ID", "original"],
+    ["a query string", `${cover}?token=private`],
+    [
+      "another host",
+      cover.replace("is1-ssl.mzstatic.com", "images.example.com"),
+    ],
+    ["a private path", cover.replace("/image/thumb/", "/private/token/")],
+  ])("reports playback without an artwork key for %s", async (_, artworkId) => {
+    const box = livingRoom();
+    box.picture = jpeg(2);
+    const { core } = await playing(box);
+    box.play({ ...film, artworkId });
     await core.until(
-      () => stateOf(core, box)?.media?.title === "A bare id",
-      "the next item",
+      () => stateOf(core, box)?.media?.title === film.title,
+      "the playing item",
     );
     expect(stateOf(core, box)?.media).not.toHaveProperty("artworkKey");
   });

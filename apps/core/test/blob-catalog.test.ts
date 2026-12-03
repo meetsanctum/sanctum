@@ -242,6 +242,36 @@ describe("a picture's address", () => {
     expect(shown(core, big)).toBe(ours);
   });
 
+  it("fills Apple Home Devices players only from their own driver", async () => {
+    const core = await testCore();
+    const apple = "sanctum.apple-home-devices";
+    const appleCover =
+      "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/f3/da/6f/cover.png/{w}x{h}{c}.{f}";
+    const waiting = player(core, apple, "waiting");
+    const reporting = player(core, apple, "reporting");
+    player(core, apple, "source");
+    player(core, other, "speaker");
+    plays(core, apple, "waiting", { artworkKey: appleCover });
+
+    const otherPicture = core.blobs.put(other, "image/png", png(1));
+    plays(core, other, "speaker", {
+      artworkKey: appleCover,
+      artwork: otherPicture,
+    });
+    plays(core, apple, "reporting", { artworkKey: appleCover });
+
+    expect(shown(core, waiting)).toBeUndefined();
+    expect(shown(core, reporting)).toBeUndefined();
+
+    const applePicture = core.blobs.put(apple, "image/png", png(2));
+    plays(core, apple, "source", {
+      artworkKey: appleCover,
+      artwork: applePicture,
+    });
+    expect(shown(core, waiting)).toBe(applePicture);
+    expect(shown(core, reporting)).toBe(applePicture);
+  });
+
   it("goes with the driver that handed the picture over", async () => {
     const { core, mini, big } = await twoPlayers();
     const hash = core.blobs.put(lamps, "image/png", png(10));
