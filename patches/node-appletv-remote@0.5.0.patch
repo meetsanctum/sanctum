@@ -122,11 +122,27 @@ index 2a4027ece806814233d067ae25356875030ed4bf..ffa811b8e67a2fa66cca66c953b45552
              const resolver = this.pendingFrameResolvers.shift();
              if (resolver) {
                  resolver(frame);
+diff --git a/dist/connection.d.ts b/dist/connection.d.ts
+index 070f60c61d3e26beaadd3d935308898bcf50478d..ffc57987ed216b59b4d6c880e79420968bcd76ee 100644
+--- a/dist/connection.d.ts
++++ b/dist/connection.d.ts
+@@ -83,6 +83,7 @@ export declare class AirPlayConnection extends MRPConnection {
+      * @throws on a missing M2 field, bad server signature, or an M4 error code.
+      */
+     private pairVerifyOnSocket;
++    private transientPairSetupOnSocket;
+     /**
+      * Send a plain HTTP POST on the control socket; `onRawData` resolves it with the response
+      * body. Only one request may be in flight. The response status code is not checked.
 diff --git a/dist/connection.js b/dist/connection.js
-index 10cbcd27f436dcb7b43506b56fe571c576cf064e..8ade1212e902d38a5a586040a81dc6fb889ef882 100644
+index 10cbcd27f436dcb7b43506b56fe571c576cf064e..a97726e3e382c449bff450a3008f12e3874145b0 100644
 --- a/dist/connection.js
 +++ b/dist/connection.js
-@@ -15,6 +15,12 @@ import { TlvTag, tlvEncode, tlvDecode } from './util/tlv.js';
+@@ -12,9 +12,16 @@ import { HAPSession } from './util/hap-session.js';
+ import { CONNECT_TIMEOUT_MS } from './util/http.js';
+ import { hkdfSha512, encryptChaCha20, decryptChaCha20, x25519PublicKeyFromRaw, ed25519PublicKeyFromRaw, ed25519PrivateKeyFromSeed } from './util/crypto.js';
+ import { TlvTag, tlvEncode, tlvDecode } from './util/tlv.js';
++import { SRPClient } from './auth/srp.js';
  import { buildDataStreamFrame, buildDataStreamReply, parseDataStreamFrame } from './util/data-stream.js';
  /** `clientTypeUUID` that asks the receiver for an MRP data stream (stream type 130). */
  const DATA_CHANNEL_TYPE_UUID = '1910A70F-DBC0-4242-AF95-115DB30604E1';
@@ -139,7 +155,7 @@ index 10cbcd27f436dcb7b43506b56fe571c576cf064e..8ade1212e902d38a5a586040a81dc6fb
  /**
   * Bracket an IPv6 literal for a URL authority or Host header; IPv4 and names pass through.
   * In URIs the zone separator is percent-encoded (`fe80::1%25en0`); Host headers keep it raw.
-@@ -86,7 +92,7 @@ export function connectSocket(host, port, timeoutMs = CONNECT_TIMEOUT_MS, signal
+@@ -86,7 +93,7 @@ export function connectSocket(host, port, timeoutMs = CONNECT_TIMEOUT_MS, signal
          }
          sock.setNoDelay(true);
          sock.setTimeout(timeoutMs, () => sock.destroy(new Error(`Connect to ${host}:${port} timed out`)));
@@ -148,7 +164,7 @@ index 10cbcd27f436dcb7b43506b56fe571c576cf064e..8ade1212e902d38a5a586040a81dc6fb
              cleanup();
              if (signal?.aborted) {
                  abort();
-@@ -198,7 +204,7 @@ export class AirPlayConnection extends MRPConnection {
+@@ -198,7 +205,7 @@ export class AirPlayConnection extends MRPConnection {
      }
      /** Write a progress line to stderr. */
      log(msg) {
@@ -157,7 +173,69 @@ index 10cbcd27f436dcb7b43506b56fe571c576cf064e..8ade1212e902d38a5a586040a81dc6fb
      }
      // --- Pair-verify directly on the RTSP socket ---
      /**
-@@ -439,7 +445,8 @@ export class AirPlayConnection extends MRPConnection {
+@@ -208,6 +215,8 @@ export class AirPlayConnection extends MRPConnection {
+      * @throws on a missing M2 field, bad server signature, or an M4 error code.
+      */
+     async pairVerifyOnSocket() {
++        if (this.credentials.transient)
++            return this.transientPairSetupOnSocket();
+         const { publicKey, privateKey } = generateKeyPairSync('x25519');
+         const ephemeralPublicKeyRaw = Buffer.from(publicKey.export({ type: 'spki', format: 'der' }).subarray(-32));
+         // M1: Send ephemeral public key
+@@ -279,6 +288,43 @@ export class AirPlayConnection extends MRPConnection {
+         const inputKey = await hkdfSha512(Buffer.from(sharedSecret), 'Control-Salt', 'Control-Read-Encryption-Key', 32);
+         return { outputKey, inputKey, sharedSecret: Buffer.from(sharedSecret) };
+     }
++    /**
++     * Transient pair-setup (HomePods): HAP pair-setup M1–M4 with the fixed code
++     * 3939 and no long-term keys, on the control socket. SRP's session key takes
++     * the place of pair-verify's shared secret for every key derived after it.
++     * @throws on an M2 or M4 error, or a server proof that doesn't match.
++     */
++    async transientPairSetupOnSocket() {
++        await this.httpPostOnSocket('/pair-pin-start', Buffer.alloc(0));
++        const m2 = tlvDecode(await this.httpPostOnSocket('/pair-setup', tlvEncode({
++            [TlvTag.Method]: Buffer.from([0x00]),
++            [TlvTag.SeqNo]: Buffer.from([0x01]),
++            [TlvTag.Flags]: Buffer.from([0x10]),
++        })));
++        if (!m2[TlvTag.Salt] || !m2[TlvTag.PublicKey]) {
++            const error = m2[TlvTag.Error];
++            throw new Error(`Transient pair-setup M2 error: ${error ? error[0] : 'none'}`);
++        }
++        const srp = new SRPClient();
++        srp.init(m2[TlvTag.Salt], '3939');
++        srp.setServerPublicKey(m2[TlvTag.PublicKey]);
++        if (this.closed)
++            throw new Error('Connection closed during setup');
++        const m4 = tlvDecode(await this.httpPostOnSocket('/pair-setup', tlvEncode({
++            [TlvTag.SeqNo]: Buffer.from([0x03]),
++            [TlvTag.PublicKey]: srp.getPublicKey(),
++            [TlvTag.Proof]: srp.computeProof(),
++        })));
++        if (!m4[TlvTag.Proof]) {
++            const error = m4[TlvTag.Error];
++            throw new Error(`Transient pair-setup M4 error: ${error ? error[0] : 'none'}`);
++        }
++        srp.verifyServerProof(m4[TlvTag.Proof]);
++        const sharedSecret = Buffer.from(srp.getSharedSecret());
++        const outputKey = await hkdfSha512(sharedSecret, 'Control-Salt', 'Control-Write-Encryption-Key', 32);
++        const inputKey = await hkdfSha512(sharedSecret, 'Control-Salt', 'Control-Read-Encryption-Key', 32);
++        return { outputKey, inputKey, sharedSecret };
++    }
+     /**
+      * Send a plain HTTP POST on the control socket; `onRawData` resolves it with the response
+      * body. Only one request may be in flight. The response status code is not checked.
+@@ -290,7 +336,7 @@ export class AirPlayConnection extends MRPConnection {
+                 `Host: ${hostForURL(this.host, false)}:${this.port}`,
+                 'User-Agent: AirPlay/320.20',
+                 'Connection: keep-alive',
+-                'X-Apple-HKP: 3',
++                `X-Apple-HKP: ${this.credentials.transient ? 4 : 3}`,
+                 'Content-Type: application/octet-stream',
+                 `Content-Length: ${body.length}`,
+                 '',
+@@ -439,7 +485,8 @@ export class AirPlayConnection extends MRPConnection {
                  // ignore parse errors
              }
          }
@@ -167,7 +245,7 @@ index 10cbcd27f436dcb7b43506b56fe571c576cf064e..8ade1212e902d38a5a586040a81dc6fb
              // Create HAP session for event channel with Events-Salt keys.
              // Keys are reversed because the event channel originates from the receiver.
              const eventOutputKey = await hkdfSha512(this.sharedSecret, 'Events-Salt', 'Events-Read-Encryption-Key', 32);
-@@ -489,7 +496,7 @@ export class AirPlayConnection extends MRPConnection {
+@@ -489,7 +536,7 @@ export class AirPlayConnection extends MRPConnection {
                  const parsed = parseBuffer(response.body);
                  const respObj = parsed[0];
                  const streams = respObj?.streams;
@@ -176,7 +254,7 @@ index 10cbcd27f436dcb7b43506b56fe571c576cf064e..8ade1212e902d38a5a586040a81dc6fb
                      dataPort = streams[0].dataPort;
                  }
              }
-@@ -497,6 +504,7 @@ export class AirPlayConnection extends MRPConnection {
+@@ -497,6 +544,7 @@ export class AirPlayConnection extends MRPConnection {
                  // ignore parse errors
              }
          }
@@ -184,6 +262,41 @@ index 10cbcd27f436dcb7b43506b56fe571c576cf064e..8ade1212e902d38a5a586040a81dc6fb
          // Derive data channel encryption keys via HKDF
          // Salt = "DataStream-Salt" + seed as decimal string
          const saltStr = `DataStream-Salt${seed}`;
+diff --git a/dist/credentials.d.ts b/dist/credentials.d.ts
+index 03240f1a2bd678d82b6852588d1d63cfecbafb97..f7dbdbef2b1bc484f3bc275a53471065c60c6b1a 100644
+--- a/dist/credentials.d.ts
++++ b/dist/credentials.d.ts
+@@ -14,6 +14,10 @@ export declare class Credentials implements HAPCredentials {
+     serverId: string;
+     /** Credentials from Companion pairing; stored under the `companion` key when serialized. */
+     companionCredentials?: HAPCredentials;
++    /** Pair afresh on every connection, without a code or keys, as HomePods take: see transient(). */
++    transient: boolean;
++    /** Credentials for transient pairing: a code-less pair-setup on every AirPlay connection, nothing kept. */
++    static transient(): Credentials;
+     constructor(creds: HAPCredentials, companionCredentials?: HAPCredentials);
+     /** Encode as JSON with keys hex-encoded; the inverse of deserialize(). */
+     serialize(): string;
+diff --git a/dist/credentials.js b/dist/credentials.js
+index 6e44878a779ef80d7f1dcbeb19fe90dff9d161b4..5c43e3578c2cd90b06b557222dde7e914eb59aa5 100644
+--- a/dist/credentials.js
++++ b/dist/credentials.js
+@@ -15,6 +15,15 @@ export class Credentials {
+     serverId;
+     /** Credentials from Companion pairing; stored under the `companion` key when serialized. */
+     companionCredentials;
++    /** Pair afresh on every connection, without a code or keys, as HomePods take: see transient(). */
++    transient = false;
++    /** Credentials for transient pairing: a code-less pair-setup on every AirPlay connection, nothing kept. */
++    static transient() {
++        const empty = Buffer.alloc(0);
++        const credentials = new Credentials({ clientId: '', clientLTSK: empty, clientLTPK: empty, serverLTPK: empty, serverId: '' });
++        credentials.transient = true;
++        return credentials;
++    }
+     constructor(creds, companionCredentials) {
+         this.clientId = creds.clientId;
+         this.clientLTSK = creds.clientLTSK;
 diff --git a/dist/index.d.ts b/dist/index.d.ts
 index 4b828a0f898ea7ec80917ea3b70b91d6b9b53e0d..ae1275699bac616f74c6b5073d1b55413dc67bfc 100644
 --- a/dist/index.d.ts
