@@ -1,10 +1,10 @@
-import { Button } from "@meetsanctum/ui-sdk";
+import { Button, useWords } from "@meetsanctum/ui-sdk";
 import { ShieldAlert } from "lucide-react";
 
-import { productName } from "../brand";
 import { ChooseAnotherHome } from "../connection-veil";
 import type { StoredHost } from "../shell";
 import { Sheet, SheetActions } from "./sheet";
+import { authWords } from "./words";
 
 // The host answered with a certificate from another CA. The shell refused
 // the connection before anything was sent, and this device cannot tell a
@@ -20,23 +20,19 @@ export function CertificateChanged(props: {
   // set up again or chosen anew.
   onForgotten: () => void;
 }) {
+  const { words } = useWords(authWords);
   const personal = props.host.kind === "personal";
   return (
     <Sheet
       glyph={ShieldAlert}
       warning
-      title={`Check that this is ${props.host.name}`}
-      subtitle="This home’s security certificate changed, so this device stopped before sending anything."
+      title={words.checkThisIs(props.host.name)}
+      subtitle={words.certificateChanged}
     >
       <div className="flex flex-col gap-2 text-center text-sm leading-5 text-muted-foreground">
+        <p className="m-0">{words.expectedAfterMove}</p>
         <p className="m-0">
-          That’s expected after {productName} moves to new hardware. It can also
-          mean another device is pretending to be your home.
-        </p>
-        <p className="m-0">
-          {personal
-            ? "Signing in again checks that it’s your home. Your password never leaves this device."
-            : "Approving a new code from another device checks that it’s your home."}
+          {personal ? words.signInChecks : words.approveChecks}
         </p>
       </div>
       <SheetActions>
@@ -47,7 +43,7 @@ export function CertificateChanged(props: {
           className="w-full"
           onClick={props.onCheck}
         >
-          {personal ? "Sign in again" : "Show a new code"}
+          {personal ? words.signInAgain : words.showNewCode}
         </Button>
         <div className="flex flex-wrap justify-center gap-x-2">
           <Button
@@ -56,7 +52,7 @@ export function CertificateChanged(props: {
             size="lg"
             onClick={props.onRetry}
           >
-            Check again
+            {words.checkAgain}
           </Button>
           <ChooseAnotherHome
             host={props.host}

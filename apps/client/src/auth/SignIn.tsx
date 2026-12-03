@@ -1,14 +1,15 @@
-import { Button, FieldProblem } from "@meetsanctum/ui-sdk";
+import { Button, FieldProblem, useWords } from "@meetsanctum/ui-sdk";
 import { TriangleAlert } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
 
 import { ChooseAnotherHome } from "../connection-veil";
 import { getShell, type FoundHost, type StoredHost } from "../shell";
 import { checkHost, signIn, SignInError } from "./device";
-import { problemText } from "./messages";
+import { problemText } from "./problems";
 import { rememberSignIn } from "./session";
 import { Busy, Sheet, SheetActions, SheetField, SheetNote } from "./sheet";
 import { useAuthAttempt } from "./use-auth-attempt";
+import { authWords } from "./words";
 
 // Whether the shell stores the token securely; undefined while asking.
 export function useSecureStorage() {
@@ -24,13 +25,11 @@ export function useSecureStorage() {
 // region that is there from the start; it takes no room until it has
 // something to say.
 export function StorageNotice(props: { secure: boolean | undefined }) {
+  const { words } = useWords(authWords);
   return (
     <div role="status" className="contents">
       {props.secure === false && (
-        <SheetNote icon={TriangleAlert}>
-          This device can’t store your sign-in securely, so it’s saved
-          unencrypted.
-        </SheetNote>
+        <SheetNote icon={TriangleAlert}>{words.savedUnencrypted}</SheetNote>
       )}
     </div>
   );
@@ -52,6 +51,7 @@ export function SignIn(props: {
   // A recovery code or a password code, for a forgotten password.
   onForgot?: () => void;
 }) {
+  const { language, words } = useWords(authWords);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState<string>();
@@ -97,7 +97,7 @@ export function SignIn(props: {
       props.onSignedIn(stored);
     } catch (error) {
       if (signal.aborted) return;
-      setProblem(problemText(error));
+      setProblem(problemText(language, error));
       setFieldsWrong(
         error instanceof SignInError &&
           error.code === "wrong_username_or_password",
@@ -111,7 +111,7 @@ export function SignIn(props: {
 
   return (
     <Sheet
-      title={`Sign in to ${props.host.name}`}
+      title={words.signInTo(props.host.name)}
       back={{
         onBack: () => {
           attempt.cancel();
@@ -121,7 +121,7 @@ export function SignIn(props: {
     >
       <form className="flex flex-col gap-5" onSubmit={submit}>
         <SheetField
-          label="Username"
+          label={words.username}
           value={username}
           onChange={(event) => setUsername(event.target.value)}
           autoComplete="username"
@@ -131,7 +131,7 @@ export function SignIn(props: {
           required
         />
         <SheetField
-          label="Password"
+          label={words.password}
           type="password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
@@ -150,7 +150,7 @@ export function SignIn(props: {
                 props.onForgot?.();
               }}
             >
-              Forgot your password?
+              {words.forgotPassword}
             </Button>
           )}
         </SheetField>
@@ -164,7 +164,7 @@ export function SignIn(props: {
             className="mt-3 w-full"
             disabled={working}
           >
-            {working ? <Busy>Signing in…</Busy> : "Sign in"}
+            {working ? <Busy>{words.signingIn}</Busy> : words.signIn}
           </Button>
           {props.onJoin && (
             <Button
@@ -176,7 +176,7 @@ export function SignIn(props: {
                 props.onJoin?.();
               }}
             >
-              I have an invite code
+              {words.haveInvite}
             </Button>
           )}
           {props.recheck && props.onForgotten && isAnotherHome && (

@@ -1,7 +1,9 @@
+import { useWords } from "@meetsanctum/ui-sdk";
 import { User, Users } from "lucide-react";
 
 import type { FoundHost } from "../shell";
 import { Sheet, SheetRow } from "./sheet";
+import { authWords } from "./words";
 
 // How this device joins a home: as someone's own, signed in with their
 // username and password or joined with an invite code, or as a shared device such as a wall display,
@@ -13,26 +15,27 @@ export function WhoUses(props: {
   onPersonal: () => void;
   onShared: () => void;
 }) {
+  const { words } = useWords(authWords);
   return (
     <Sheet
-      title="Who uses this device?"
-      subtitle={`This device joins ${props.host.name}.`}
-      back={{ to: "Homes", onBack: props.onBack }}
+      title={words.whoUses}
+      subtitle={words.joins(props.host.name)}
+      back={{ to: words.homes, onBack: props.onBack }}
     >
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         <li>
           <SheetRow
             icon={User}
-            name="Just me"
-            detail="Sign in, or join with an invite code."
+            name={words.justMe}
+            detail={words.justMeAbout}
             onClick={props.onPersonal}
           />
         </li>
         <li>
           <SheetRow
             icon={Users}
-            name="Everyone at home"
-            detail="A shared device, such as a wall display or a kitchen tablet. Someone approves it from another device."
+            name={words.everyone}
+            detail={words.everyoneAbout}
             onClick={props.onShared}
           />
         </li>

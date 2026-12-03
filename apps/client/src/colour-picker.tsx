@@ -1,5 +1,7 @@
+import { useWords } from "@meetsanctum/ui-sdk";
 import { useId, type CSSProperties } from "react";
 
+import { colourPickerWords } from "./colour-picker-words";
 import { RadioGroup, RadioGroupItem } from "./components/ui/radio-group";
 
 // A person's identity colour, from the avatar set: a radio group of
@@ -8,10 +10,10 @@ import { RadioGroup, RadioGroupItem } from "./components/ui/radio-group";
 // names: the sheet's Carbon, a card's or a dialog's fill.
 
 export const identityColours = [
-  { name: "Sage", value: "#c5cdac" },
-  { name: "Blue", value: "#b9defc" },
-  { name: "Peach", value: "#fcd2b3" },
-  { name: "Lavender", value: "#dbcaf5" },
+  { name: "sage", value: "#c5cdac" },
+  { name: "blue", value: "#b9defc" },
+  { name: "peach", value: "#fcd2b3" },
+  { name: "lavender", value: "#dbcaf5" },
 ] as const;
 
 /** The colour fewest of these people have, the first such one of the set. */
@@ -34,6 +36,7 @@ export function ColourPicker(props: {
   surface: string;
 }) {
   const title = useId();
+  const { words } = useWords(colourPickerWords);
   return (
     <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
       <legend
@@ -55,7 +58,7 @@ export function ColourPicker(props: {
           <RadioGroupItem
             key={option.value}
             value={option.value}
-            aria-label={option.name}
+            aria-label={words[option.name]}
             variant="swatch"
           >
             <span

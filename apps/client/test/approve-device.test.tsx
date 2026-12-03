@@ -3,6 +3,7 @@ import type {
   PairExchangeFailure,
   PairExchangeStatus,
 } from "@meetsanctum/auth-protocol";
+import { LanguageProvider } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -73,14 +74,16 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-async function open(isOpen = true) {
+async function open(isOpen = true, pseudo = false) {
   await act(async () =>
     root.render(
-      <ApproveDevice
-        open={isOpen}
-        onOpenChange={(next) => void open(next)}
-        onApproved={() => {}}
-      />,
+      <LanguageProvider language="en" pseudo={pseudo}>
+        <ApproveDevice
+          open={isOpen}
+          onOpenChange={(next) => void open(next, pseudo)}
+          onApproved={() => {}}
+        />
+      </LanguageProvider>,
     ),
   );
 }
@@ -188,6 +191,13 @@ describe("adding a shared device", () => {
     expect(name.value).toBe("");
     expect(name.placeholder).toBe("Living Room Display");
     expect(button("Approve").disabled).toBe(true);
+  });
+
+  it("shows the exact pairing code with pseudo-language enabled", async () => {
+    await open(true, true);
+    await find("K7QX-M4PD");
+
+    expect(dialog().textContent).toContain("[Çôďé··] K7QX-M4PD");
   });
 
   it("names the device that wasn't approved after its request expires", async () => {

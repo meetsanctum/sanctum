@@ -8,6 +8,7 @@ import { getShell, type FoundHost } from "../shell";
 import { shellWords } from "../shell-words";
 import { hostStatus } from "./device";
 import { Sheet, SheetRow, SheetRowsLoading, SheetStatus } from "./sheet";
+import { authWords } from "./words";
 
 // The hosts on the home network. Nobody types an address: the shell browses
 // for them, and a plain browser in development uses the core it was pointed
@@ -63,7 +64,11 @@ function useHosts() {
 
 // The address shows where two new homes, or two set-up homes with the same
 // name, need to be told apart.
-function detailOf(host: FoundHost, hosts: readonly FoundHost[]) {
+function detailOf(
+  words: { readyToSetUp: string; readyToSetUpAt: (address: string) => string },
+  host: FoundHost,
+  hosts: readonly FoundHost[],
+) {
   const namesake = hosts.some(
     (other) =>
       other !== host &&
@@ -72,45 +77,36 @@ function detailOf(host: FoundHost, hosts: readonly FoundHost[]) {
   );
   const address = namesake ? new URL(host.url).hostname : undefined;
   if (!host.claimed) {
-    return address ? `Ready to set up · ${address}` : "Ready to set up";
+    return address ? words.readyToSetUpAt(address) : words.readyToSetUp;
   }
   return address;
 }
-
-// What to check while nothing answers: things people can see and change,
-// not in any order.
-const checks = [
-  "This device is on your home Wi‑Fi, not a guest network.",
-  `${productName} is switched on and connected to the same network.`,
-  "Your router lets devices see each other. Some routers call blocking this “client isolation”.",
-];
 
 export function ChooseHost(props: {
   notice?: "removed";
   onChoose: (host: FoundHost) => void;
 }) {
   const { hosts, searched } = useHosts();
-  const { language, words } = useWords(shellWords);
+  const shell = useWords(shellWords);
+  const { words } = useWords(authWords);
   const notice = props.notice === "removed" && (
     <p
       role="status"
-      lang={language}
+      lang={shell.language}
       className="-mt-2 mb-0 text-center text-[15px] leading-[21px] text-balance"
     >
-      {words.removed}
+      {shell.words.removed}
     </p>
   );
 
   if (hosts.length === 0 && searched) {
     return (
-      <Sheet
-        glyph={Wifi}
-        title="No home found yet"
-        subtitle="It shows up here as soon as this device finds it. In the meantime, check these."
-      >
+      <Sheet glyph={Wifi} title={words.noHomeYet} subtitle={words.showsUpSoon}>
         {notice}
+        {/* What to check while nothing answers: things people can see and
+            change, not in any order. */}
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
-          {checks.map((check) => (
+          {Object.values(words.checks).map((check) => (
             <li
               key={check}
               className="flex items-start gap-3 text-[15px] leading-[21px]"
@@ -124,17 +120,13 @@ export function ChooseHost(props: {
             </li>
           ))}
         </ul>
-        <SheetStatus>Still looking…</SheetStatus>
+        <SheetStatus>{words.stillLooking}</SheetStatus>
       </Sheet>
     );
   }
 
   return (
-    <Sheet
-      glyph={House}
-      title="Choose your home"
-      subtitle="Homes on this network."
-    >
+    <Sheet glyph={House} title={words.chooseHome} subtitle={words.homesHere}>
       {notice}
       {hosts.length > 0 ? (
         <>
@@ -143,22 +135,21 @@ export function ChooseHost(props: {
               <li key={host.id}>
                 <SheetRow
                   icon={host.claimed ? House : Plus}
-                  name={host.claimed ? host.name : "New home"}
-                  detail={detailOf(host, hosts)}
+                  name={host.claimed ? host.name : words.newHome}
+                  detail={detailOf(words, host, hosts)}
                   onClick={() => props.onChoose(host)}
                 />
               </li>
             ))}
           </ul>
           <p className="m-0 text-center text-[13px] leading-[18px] text-balance text-muted-foreground">
-            Don’t see your home? Check that this device is on your home Wi‑Fi,
-            not a guest network.
+            {words.notSeen}
           </p>
         </>
       ) : (
         <>
           <SheetRowsLoading />
-          <SheetStatus>Looking for homes…</SheetStatus>
+          <SheetStatus>{words.lookingForHomes}</SheetStatus>
         </>
       )}
     </Sheet>

@@ -68,7 +68,7 @@ it("knows a words module by its name", () => {
   expect(isWordsModule("apps/client/src/people/words.ts")).toBe(true);
   expect(isWordsModule("catalog/apps/moods/src/ui/press-words.ts")).toBe(true);
   expect(isWordsModule("apps/client/src/apps/words.de.ts")).toBe(true);
-  expect(isWordsModule("apps/client/src/auth/messages.ts")).toBe(true);
+  expect(isWordsModule("apps/client/src/auth/problems.ts")).toBe(false);
   expect(isWordsModule("apps/client/src/lights-card.tsx")).toBe(false);
 });
 

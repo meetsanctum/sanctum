@@ -41,7 +41,7 @@ import {
 import { coreJson } from "./core-fetch";
 import { problemReason } from "./device-parts";
 import { linkedDevicesWords, usedText } from "./linked-devices-words";
-import { firstName } from "./people/words";
+import { firstName } from "./people/sentences";
 import { platformName } from "./platforms";
 import { ClientDrawing, drawnText } from "./settings-client-drawing";
 import { settingsTitles } from "./settings-title-words";
