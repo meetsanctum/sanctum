@@ -250,12 +250,17 @@ describe("room sections", () => {
     const kitchen = await openLive(core, shared.token);
     const named = { ...spot, name: { en: "Desk", de: "Schreibtisch" } };
 
-    core.entities.publish(example.id, {
-      type: spotType.id,
-      key: "desk",
-      name: "Desk",
-      state: named,
-    });
+    // Through the app, so the core's tile check takes it too.
+    expect(
+      (
+        await post(
+          core,
+          `/api/apps/${example.id}/actions/nook.publish`,
+          { key: "desk", state: named },
+          maya,
+        )
+      ).statusCode,
+    ).toBe(200);
     await settled();
 
     const states = async (token: string) =>
