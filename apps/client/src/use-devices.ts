@@ -1,4 +1,5 @@
 import {
+  media as mediaCapability,
   onBattery,
   type AudioCommand,
   type CapabilityInfo,
@@ -236,14 +237,21 @@ export function useDevices(live: LiveFeed) {
     },
     [failOnce],
   );
-  const send = useCallback((keys: string[], onFailure?: Sent["onFailure"]) => {
-    const at = Date.now();
-    return keys.map((key): [string, Sent] => {
-      const command = { at, pending: false, failed: false, onFailure };
-      sent.current.set(key, command);
-      return [key, command];
-    });
-  }, []);
+  const send = useCallback(
+    (
+      keys: string[],
+      onFailure?: Sent["onFailure"],
+      followConfirmation = true,
+    ) => {
+      const at = Date.now();
+      return keys.map((key): [string, Sent] => {
+        const command = { at, pending: false, failed: false, onFailure };
+        if (followConfirmation) sent.current.set(key, command);
+        return [key, command];
+      });
+    },
+    [],
+  );
   // Delivery can finish before a light confirms, and a conflict can arrive
   // before the HTTP response. Use both to tell whether the whole group failed.
   const followLights = useCallback(
@@ -399,7 +407,12 @@ export function useDevices(live: LiveFeed) {
       }
       const pending = { deviceId, capabilityId };
       pendingCommands.current.add(pending);
-      const commands = send([key], onFailure);
+      // A media command with no target is done on delivery. Its response
+      // can still carry the pending state of an earlier press.
+      const followConfirmation =
+        kind !== "media" ||
+        Object.keys(mediaCapability.desired(asked as MediaCommand)).length > 0;
+      const commands = send([key], onFailure, followConfirmation);
       const light = asked as LightCommand;
       const isDirect = kind === "media" || kind === "audio";
       const sending =
@@ -420,9 +433,8 @@ export function useDevices(live: LiveFeed) {
             },
           },
         );
-        // The answer comes once the core has taken the command, so the state
-        // in it is this command's: still pending, or already confirmed or
-        // held, which ends it even if pending never showed here.
+        // For a command that asks for state, the answer tells whether the
+        // command is still waiting for a report or has finished.
         const [, command] = commands[0]!;
         if (sent.current.get(key) === command) {
           if (capability.sync === "pending") command.pending = true;

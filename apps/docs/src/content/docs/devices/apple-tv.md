@@ -25,9 +25,9 @@ much each app tells differs:
 - Netflix tells only that it plays.
 
 An app doesn't take every control at every moment. A button it doesn't take
-turns red for a moment and shakes when you press it: Netflix, for one, doesn't
-skip to the next or the previous. Netflix doesn't say how far along it is
-either, so there's no point in it to move to.
+turns red for a moment when you press it. It also shakes when **Reduce motion**
+is off. Netflix, for one, doesn't skip to the next or the previous. Netflix
+doesn't say how far along it is either, so there's no point in it to move to.
 
 The volume buttons work where the Apple TV passes the volume on to the TV or
 its speakers over HDMI. Where the TV's remote sets the volume by infrared,

@@ -425,14 +425,25 @@ function Toggle(props: {
 
 // The volume's + over its −, one shape the size of the volume's level, for
 // a player that can only step it. Holding either repeats it.
+type VolumeStep = "up" | "down";
+
 function VolumeSteps(props: {
   name: string;
   disabled: boolean;
-  /** Steps of each that didn't work. */
-  failed?: Readonly<Partial<Record<"up" | "down", number>>>;
-  onStep: (step: "up" | "down") => void;
+  failed: Pick<
+    ReturnType<typeof useFailedPresses<VolumeStep>>,
+    "counts" | "press"
+  >;
 }) {
   const { words } = useWords(mediaWords);
+  const onStep = (volumeStep: VolumeStep) =>
+    props.failed.press(
+      volumeStep,
+      { volumeStep },
+      volumeStep === "up"
+        ? words.volumeNotUp(props.name)
+        : words.volumeNotDown(props.name),
+    );
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const repeated = useRef(false);
   const pointer = useRef<number | null>(null);
@@ -442,7 +453,7 @@ function VolumeSteps(props: {
     pointer.current = null;
   };
   useEffect(() => stop, []);
-  const holding = (step: "up" | "down") => ({
+  const holding = (step: VolumeStep) => ({
     onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
       // A hold is the button's own, never the pages' swipe.
       event.stopPropagation();
@@ -462,7 +473,7 @@ function VolumeSteps(props: {
             return;
           }
           repeated.current = true;
-          props.onStep(step);
+          onStep(step);
           again(300);
         }, wait);
       };
@@ -472,7 +483,7 @@ function VolumeSteps(props: {
     onPointerLeave: endHold,
     onPointerCancel: endHold,
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
-      if (event.detail === 0 || !repeated.current) props.onStep(step);
+      if (event.detail === 0 || !repeated.current) onStep(step);
     },
   });
   const endHold = (event: PointerEvent<HTMLButtonElement>) => {
@@ -489,7 +500,7 @@ function VolumeSteps(props: {
         size="step"
         aria-label={words.volumeUp}
         disabled={props.disabled}
-        failures={props.failed?.up}
+        failures={props.failed.counts.up}
         {...holding("up")}
       >
         <Plus aria-hidden="true" />
@@ -499,7 +510,7 @@ function VolumeSteps(props: {
         size="step"
         aria-label={words.volumeDown}
         disabled={props.disabled}
-        failures={props.failed?.down}
+        failures={props.failed.counts.down}
         {...holding("down")}
       >
         <Minus aria-hidden="true" />
@@ -519,10 +530,7 @@ export function MediaRemote(props: Props & { microphones?: ReactNode }) {
   const { language, words } = useWords(mediaWords);
   const on = capability.state?.on === true;
   const { volume } = capability.features;
-  const failed = useFailedPresses<"power" | "up" | "down">(
-    capability,
-    onCommand,
-  );
+  const failed = useFailedPresses<"power" | VolumeStep>(capability, onCommand);
   return (
     <div lang={language} className="mt-4 flex flex-col items-center gap-5">
       {(capability.features.power || microphones) && (
@@ -555,16 +563,7 @@ export function MediaRemote(props: Props & { microphones?: ReactNode }) {
         disabled={
           props.disabled || capability.state?.on === false || volume === null
         }
-        failed={failed.counts}
-        onStep={(volumeStep) =>
-          failed.press(
-            volumeStep,
-            { volumeStep },
-            volumeStep === "up"
-              ? words.volumeNotUp(props.name)
-              : words.volumeNotDown(props.name),
-          )
-        }
+        failed={failed}
       />
       <FailedPressAnnouncement said={failed.said} />
     </div>
@@ -587,7 +586,6 @@ export function MicrophonesToggle(props: {
   useEffect(() => {
     reported.current = muted;
   }, [muted]);
-  // Each failure is a new element, so the same words are announced again.
   const [announcement, setAnnouncement] = useState<{
     count: number;
     words: string;
@@ -614,11 +612,7 @@ export function MicrophonesToggle(props: {
       >
         {muted ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
       </Toggle>
-      <span role="alert" className="sr-only">
-        {announcement && (
-          <span key={announcement.count}>{announcement.words}</span>
-        )}
-      </span>
+      <FailedPressAnnouncement said={announcement} />
     </>
   );
 }
@@ -633,7 +627,7 @@ export function MediaVolume(props: Props & { microphones?: ReactNode }) {
   const { capability, microphones, onCommand } = props;
   const { language, words } = useWords(mediaWords);
   const muted = capability.state?.muted === true;
-  const failed = useFailedPresses<"mute" | "volume" | "up" | "down">(
+  const failed = useFailedPresses<"mute" | "volume" | VolumeStep>(
     capability,
     onCommand,
   );
@@ -696,16 +690,7 @@ export function MediaVolume(props: Props & { microphones?: ReactNode }) {
         <VolumeSteps
           name={props.name}
           disabled={props.disabled}
-          failed={failed.counts}
-          onStep={(volumeStep) =>
-            failed.press(
-              volumeStep,
-              { volumeStep },
-              volumeStep === "up"
-                ? words.volumeNotUp(props.name)
-                : words.volumeNotDown(props.name),
-            )
-          }
+          failed={failed}
         />
       )}
       <FailedPressAnnouncement said={failed.said} />

@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
-import type { DeviceInfo, MediaState } from "@meetsanctum/app-sdk";
+import type {
+  CapabilityInfo,
+  DeviceInfo,
+  MediaState,
+} from "@meetsanctum/app-sdk";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
+import { isMedia, type Media } from "../src/media";
 import { deviceDetailFixture } from "./device-detail-fixture";
 import { mediaPlayer } from "./place-pages-fixtures";
 
@@ -27,6 +32,14 @@ const playing: MediaState = {
 };
 const tv = (state: MediaState = playing) =>
   mediaPlayer("tv", "TV", "office", state);
+const playingPart = tv().capabilities.find(isMedia)!;
+const pendingPause: Media = {
+  ...playingPart,
+  state: { ...playing, activity: "paused" },
+  desired: { activity: "paused" },
+  sync: "pending",
+};
+const pauseConflict: Media = { ...playingPart, sync: "conflict" };
 const speaker = mediaPlayer(
   "speaker",
   "Speaker",
@@ -75,15 +88,31 @@ const failedOn = (button: HTMLButtonElement) => [
   button,
 ];
 
+function commandAnswers() {
+  const command = vi.fn<() => Promise<CapabilityInfo>>();
+  const base = vi.mocked(coreJson).getMockImplementation()!;
+  vi.mocked(coreJson).mockImplementation((path, init) =>
+    path === "/api/devices/command" ? command() : base(path, init),
+  );
+  return command;
+}
+
 // The core refuses every command from here on, as it does a playback step
 // the playing app doesn't take.
 function refuseCommands(answer?: Promise<never>) {
-  const base = vi.mocked(coreJson).getMockImplementation()!;
-  vi.mocked(coreJson).mockImplementation((path, init) =>
-    path === "/api/devices/command"
-      ? (answer ?? Promise.reject(new Error("conflict")))
-      : base(path, init),
+  const command = commandAnswers();
+  if (answer) command.mockReturnValue(answer);
+  else command.mockRejectedValue(new Error("conflict"));
+}
+
+function deferRefusal() {
+  let reject!: (error: Error) => void;
+  refuseCommands(
+    new Promise((_, fail) => {
+      reject = fail;
+    }),
   );
+  return () => reject(new Error("conflict"));
 }
 
 const publish = (device: DeviceInfo) =>
@@ -129,6 +158,26 @@ describe("Playing", () => {
     expect(animate).toHaveBeenCalledTimes(4);
   });
 
+  it("announces both skips refused in the same update", async () => {
+    view.devices = [tv()];
+    await open("tv/player");
+    refuseCommands();
+    const next = control("Next");
+    const previous = control("Previous");
+    await act(async () => {
+      next.click();
+      previous.click();
+    });
+
+    expect(shown()).toHaveLength(4);
+    expect(shown()).toEqual(
+      expect.arrayContaining([...failedOn(next), ...failedOn(previous)]),
+    );
+    expect(heard(pageOf(next))).toBe(
+      "TV didn't skip forward. TV didn't skip back.",
+    );
+  });
+
   it.each([
     ["pause", "Pause TV", playing, "TV didn't pause."],
     ["play", "Play TV", { ...playing, activity: "paused" }, "TV didn't play."],
@@ -149,19 +198,64 @@ describe("Playing", () => {
   it("shows nothing when the player reports the pause before the refusal", async () => {
     view.devices = [tv()];
     await open("tv/player");
-    let reject!: (error: Error) => void;
-    refuseCommands(
-      new Promise((_, fail) => {
-        reject = fail;
-      }),
-    );
+    const refuse = deferRefusal();
     const toggle = control("Pause TV");
     await act(async () => toggle.click());
     await publish(tv({ ...playing, activity: "paused" }));
-    await act(async () => reject(new Error("conflict")));
+    await act(async () => refuse());
 
     expect(animate).not.toHaveBeenCalled();
     expect(heard(dialog())).toBe("");
+  });
+
+  it.each([false, true])(
+    "shows an unconfirmed pause on its button (with a skip: %s)",
+    async (skip) => {
+      view.devices = [tv()];
+      await open("tv/player");
+      commandAnswers().mockResolvedValue(pendingPause);
+      const toggle = control("Pause TV");
+      await act(async () => toggle.click());
+
+      expect(control("Play TV")).toBe(toggle);
+      expect(shown()).toEqual([]);
+      expect(heard(pageOf(toggle))).toBe("");
+      if (skip) {
+        await act(async () => control("Next").click());
+        expect(posted().at(-1)).toMatchObject({
+          command: { playback: "next" },
+        });
+      }
+
+      const conflict = { ...tv(), capabilities: [pauseConflict] };
+      await publish(conflict);
+      expect(control("Pause TV")).toBe(toggle);
+      expect(shown()).toEqual(failedOn(toggle));
+      expect(heard(pageOf(toggle))).toBe("TV didn't pause.");
+
+      const alert = pageOf(toggle).querySelector('[role="alert"]')!;
+      const message = alert.firstElementChild;
+      await publish(conflict);
+      expect(shown()).toEqual(failedOn(toggle));
+      expect(alert.firstElementChild).toBe(message);
+    },
+  );
+
+  it("shows a refused Play when the last report still predates Pause", async () => {
+    view.devices = [tv()];
+    await open("tv/player");
+    commandAnswers()
+      .mockResolvedValueOnce(pendingPause)
+      .mockRejectedValueOnce(new Error("conflict"));
+    const toggle = control("Pause TV");
+    await act(async () => toggle.click());
+
+    expect(control("Play TV")).toBe(toggle);
+    await act(async () => toggle.click());
+
+    expect(posted().at(-1)).toMatchObject({ command: { activity: "playing" } });
+    expect(shown()).toEqual(failedOn(toggle));
+    expect(heard(pageOf(toggle))).toBe("TV didn't play.");
   });
 });
 
@@ -201,5 +295,32 @@ describe("Remote and Volume", () => {
 
     expect(shown()).toEqual(failedOn(mute));
     expect(heard(pageOf(mute))).toBe("Speaker wasn't muted.");
+  });
+
+  it("restores the volume slider when its preview is refused", async () => {
+    view.devices = [speaker];
+    await open("speaker/player");
+    await select("Volume");
+    const refuse = deferRefusal();
+    const slider = dialog().querySelector<HTMLInputElement>(
+      'input[type="range"][aria-label="Speaker volume"]',
+    )!;
+    expect(slider.value).toBe("40");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(slider, "70");
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    expect(posted()).toEqual([
+      { device: "speaker", capability: "player", command: { volume: 70 } },
+    ]);
+    expect(slider.value).toBe("70");
+    await act(async () => refuse());
+
+    expect(slider.value).toBe("40");
+    expect(heard(pageOf(slider))).toBe("Speaker's volume wasn't changed.");
   });
 });

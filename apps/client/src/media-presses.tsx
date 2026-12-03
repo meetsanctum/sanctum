@@ -2,7 +2,7 @@ import type { MediaCommand } from "@meetsanctum/app-sdk";
 import { Button, useShowFailed } from "@meetsanctum/ui-sdk";
 import {
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -25,7 +25,7 @@ export type SendCommand = (
 
 /**
  * The presses of a page's buttons that didn't work, counted per button, and
- * what a screen reader last heard of one. `press` sends a command that
+ * what a screen reader last heard. `press` sends a command that
  * shows on `which` if it fails, unless `done` says the player has reported
  * it done since.
  */
@@ -37,28 +37,45 @@ export function useFailedPresses<Which extends string>(
     counts: Partial<Record<Which, number>>;
     said?: { count: number; words: string };
   }>({ counts: {} });
-  // What the player last reported, for a failure that comes later.
+  // The report and announcement from the last render that reached the page.
   const latest = useRef(capability);
-  useEffect(() => {
+  const announcedThrough = useRef(0);
+  useLayoutEffect(() => {
     latest.current = capability;
-  }, [capability]);
+    announcedThrough.current = failed.said?.count ?? 0;
+  }, [capability, failed.said]);
   const press = useCallback(
     (
       which: Which,
       command: MediaCommand,
       words: string,
       done?: (observed: Media["observed"]) => boolean,
-    ) =>
+    ) => {
+      // A reversal can already match the report from before the first press.
+      const matchedAtPress = done?.(latest.current.observed);
       onCommand(command, () => {
-        if (done?.(latest.current.observed)) return;
-        setFailed((before) => ({
-          counts: {
-            ...before.counts,
-            [which]: (before.counts[which] ?? 0) + 1,
-          },
-          said: { count: (before.said?.count ?? 0) + 1, words },
-        }));
-      }),
+        if (!matchedAtPress && done?.(latest.current.observed)) return;
+        const announced = announcedThrough.current;
+        setFailed((before) => {
+          const previous = before.said;
+          return {
+            counts: {
+              ...before.counts,
+              [which]: (before.counts[which] ?? 0) + 1,
+            },
+            // Refusals batched into one render share an alert so that the
+            // second doesn't cut off the first.
+            said: {
+              count: (previous?.count ?? 0) + 1,
+              words:
+                previous && previous.count > announced
+                  ? `${previous.words} ${words}`
+                  : words,
+            },
+          };
+        });
+      });
+    },
     [onCommand],
   );
   return { counts: failed.counts, said: failed.said, press };
@@ -81,7 +98,9 @@ export function FailingButton({
   failures,
   children,
   ...props
-}: Omit<ComponentProps<typeof Button>, "className"> & { failures?: number }) {
+}: Omit<ComponentProps<typeof Button>, "asChild" | "className"> & {
+  failures?: number;
+}) {
   const { surface, wash } = useShowFailed(failures);
   return (
     <Button ref={surface} {...props} className="relative">
