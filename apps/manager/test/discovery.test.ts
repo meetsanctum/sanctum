@@ -41,10 +41,6 @@ describe("an address handed to an app", () => {
 class PretendBrowser extends EventEmitter implements ServiceBrowser {
   services: FoundService[] = [];
   stopped = false;
-  asked = 0;
-  update() {
-    this.asked += 1;
-  }
   stop() {
     this.stopped = true;
   }
