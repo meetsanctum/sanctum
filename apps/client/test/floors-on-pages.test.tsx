@@ -6,6 +6,7 @@ import type {
   Places,
 } from "@meetsanctum/app-sdk";
 import { deviceTypeOf } from "@meetsanctum/app-sdk";
+import { number } from "@meetsanctum/app-sdk/words";
 import { createLiveFeed } from "@meetsanctum/ui-sdk";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -421,7 +422,7 @@ describe("Home with floors", () => {
     await click(button("Colour", picker));
     await click(button("Blue", dialog()!));
     await click(button("White", picker));
-    await click(button("2,000 K", dialog()!));
+    await click(button(`${number("en", 2000)} K`, dialog()!));
     expect(posted()).toEqual([
       {
         place: { kind: "floor", id: "ground" },

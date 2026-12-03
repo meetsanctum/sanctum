@@ -38,6 +38,7 @@ import {
   type DeviceTile,
 } from "./device-tiles";
 import { playPauseCommand } from "./media";
+import { useLightsQueue } from "./use-lights-queue";
 
 // The home's devices and places as the shell shows them, for the sidebar,
 // the dashboard and room and category pages alike: read whenever the shell
@@ -106,11 +107,6 @@ function pendingAs(capability: CapabilityInfo, asked: Asked): CapabilityInfo {
     sync: "pending",
   } as CapabilityInfo;
 }
-
-const lightQueueKey = (place: LightsPlace) =>
-  place.kind === "room" || place.kind === "floor"
-    ? `${place.kind}:${place.id}`
-    : undefined;
 
 /** The devices and places this client may see, with what changes them. */
 export function useDevices(live: LiveFeed) {
@@ -488,27 +484,7 @@ export function useDevices(live: LiveFeed) {
     [command],
   );
 
-  // A room's or a floor's presses go to the core in turn: the core skips
-  // lights already where a press asks, so each waits for the one before it
-  // in the same place to be answered before it goes out.
-  const switchingPlaces = useRef(new Map<string, Promise<LightsResult>>());
-  const inTurn = useCallback(
-    async (place: LightsPlace, request: () => Promise<LightsResult>) => {
-      const key = lightQueueKey(place);
-      if (key === undefined) return request();
-      const previous = switchingPlaces.current.get(key);
-      const result = previous ? previous.then(request, request) : request();
-      switchingPlaces.current.set(key, result);
-      try {
-        return await result;
-      } finally {
-        if (switchingPlaces.current.get(key) === result) {
-          switchingPlaces.current.delete(key);
-        }
-      }
-    },
-    [],
-  );
+  const { inTurn, waitingFor } = useLightsQueue(places);
 
   // A place's lights, on or off, through the core, as a workflow's lights
   // step does. The live connection brings each light's new state. The core names the lights it could not switch; when
@@ -524,8 +500,6 @@ export function useDevices(live: LiveFeed) {
       const keys = reachable.map((tile) => tile.key);
       const on =
         to === "toggle" ? !reachable.some((tile) => tile.on) : to === "on";
-      const key = lightQueueKey(place);
-      const isQueued = key !== undefined && switchingPlaces.current.has(key);
       // A room's turn-on rule can leave individual lights off. Only the
       // core knows which ones it will turn on, so they wait for its live
       // state, and what an earlier command from here asked of them goes.
@@ -533,7 +507,7 @@ export function useDevices(live: LiveFeed) {
       const answered = on
         ? ask(keys, null)
         : ask(
-            isQueued
+            waitingFor(place).length > 0
               ? keys
               : reachable.filter((tile) => tile.on).map((tile) => tile.key),
             { on },
@@ -570,7 +544,7 @@ export function useDevices(live: LiveFeed) {
       };
       return inTurn(place, request);
     },
-    [send, followLights, forget, failOnce, ask, inTurn],
+    [send, followLights, forget, failOnce, ask, inTurn, waitingFor],
   );
 
   // Every light in a room or another place set together, as a room's Lights
