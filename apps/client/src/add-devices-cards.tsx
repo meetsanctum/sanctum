@@ -42,11 +42,14 @@ import { shellWords } from "./shell-words";
 // what it is, and once it is ready its name, what it is shown as and its
 // room, set right on the card. A card says how a device got on by its look:
 // neutral while it waits or joins, green with a check once it is added or
-// ready, red where it did not finish joining. Cards in a row are as tall as
-// the tallest, and grow with their words rather than cut them off. A device
-// added or ready for the first time while someone watches is greeted once: a
-// warm light sweeps across its card, and a light's round glows as a bulb
-// switching on.
+// ready, red where it did not finish joining. Cards in a row grow with their
+// content and match the tallest. The Show as button shortens its label with
+// an ellipsis when space runs out. A device added or ready for the first time
+// while someone watches is greeted once: a warm light sweeps across its
+// card, and a light's round glows as a bulb switching on.
+
+export const deviceCardGrid =
+  "m-0 grid w-full list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 sm:gap-4 md:grid-cols-4";
 
 /** What a card saves of its device. */
 export type DeviceChanges = {
@@ -138,8 +141,6 @@ export function DeviceCard(props: {
           "--card-wait": `${props.waitMs ?? 0}ms`,
         } as CSSProperties
       }
-      // 14 px at the sides leaves a card in a phone's two columns room for
-      // its widest button, as "Lautsprecher" for Show as.
       className={cn(
         "relative flex min-h-55 flex-col items-center rounded-lg bg-linear-to-b px-3.5 pt-4.5 pb-4 text-center shadow-[0_16px_40px_rgb(0_0_0/0.24)] reduce-effects:shadow-none",
         "animate-in fill-mode-both fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:animation-duration-500 motion-safe:[animation-delay:calc(var(--card-stagger)+var(--card-wait))] motion-reduce:[animation-delay:var(--card-stagger)]",
@@ -358,7 +359,9 @@ function ShowAsChoice(props: { device: DeviceInfo; work: CardWork }) {
     showAs.options.find((option) => option.id === showAs.current) ??
     showAs.options[0]!;
   return (
-    <div className="flex flex-col items-center gap-1">
+    // Let the button use 6 px of the card's side padding on each side so
+    // labels like "Lautsprecher" fit in two columns on a narrow phone.
+    <div className="-mx-1.5 flex flex-col items-center gap-1">
       <span aria-hidden="true" className="text-xs font-medium text-(--silver)">
         {words.showAs}
       </span>
@@ -378,11 +381,12 @@ function ShowAsChoice(props: { device: DeviceInfo; work: CardWork }) {
         <DropdownMenuContent lang={language} align="center" className="w-44">
           <DropdownMenuRadioGroup
             value={current.id}
-            onValueChange={(value) =>
+            onValueChange={(value) => {
+              if (value === current.id) return;
               void props.work.onSave(props.device, {
                 shownAs: showAs.choice(value),
-              })
-            }
+              });
+            }}
           >
             {showAs.options.map((option) => (
               <DropdownMenuRadioItem key={option.id} value={option.id}>
