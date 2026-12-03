@@ -40,7 +40,7 @@ it("keeps the verified player until a new address connects", async () => {
     link.seen(rejected);
     await vi.waitFor(() => expect(news.log).toHaveBeenCalledOnce());
     expect(link.player).toBe(original);
-    expect(news.lost).not.toHaveBeenCalled();
+    expect(news.lost).not.toHaveBeenCalledWith(true);
 
     box.endSessions();
     await vi.waitFor(() => expect(link.player).not.toBeNull());

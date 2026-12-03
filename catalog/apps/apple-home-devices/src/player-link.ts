@@ -17,6 +17,8 @@ import { logText } from "./connection.js";
 // to 5 minutes, each spread by up to a third. Wanted after a wake, it tries
 // every few seconds for 30 s while the box comes up. One open runs at a
 // time. Its failures never make a TV offline: that is Companion's to say.
+// A box that refuses the keys has lost its pairing, and is still tried at
+// the same waits, since a refusal is neither signed nor encrypted.
 //
 // A HomePod's link has no keys: each open pairs afresh without a code, so
 // its pairing is never lost.
@@ -41,8 +43,8 @@ export type PlayerNews = {
   changed(): void;
   /** The box ended its session as it went to sleep. */
   slept(): void;
-  /** The box no longer knows AirPlay's keys. */
-  lost(): void;
+  /** Whether the box refused AirPlay's keys, after each try that settles it. */
+  lost(lost: boolean): void;
   log(message: string): void;
 };
 
@@ -74,7 +76,6 @@ export function createPlayerLink(options: PlayerLinkOptions) {
   let opening = false;
   let generation = 0;
   let stopped = true;
-  let lost = false;
   // Whether it is kept open: false while the box sleeps.
   let wanted = false;
   // Until when a wake tries every few seconds.
@@ -91,7 +92,7 @@ export function createPlayerLink(options: PlayerLinkOptions) {
 
   function later(soon = false) {
     clear();
-    if (stopped || lost || !wanted) return;
+    if (stopped || !wanted || (!keys && !transient)) return;
     let wait: number;
     if (now() < wakeUntil) {
       wait = timings.wakeRetryMs;
@@ -114,7 +115,6 @@ export function createPlayerLink(options: PlayerLinkOptions) {
   async function open(at: PlayerEndpoint | null) {
     if (
       stopped ||
-      lost ||
       !wanted ||
       opening ||
       !at ||
@@ -126,7 +126,7 @@ export function createPlayerLink(options: PlayerLinkOptions) {
     opening = true;
     const attempt = generation;
     const withKeys = keys;
-    const current = () => !stopped && !lost && wanted && attempt === generation;
+    const current = () => !stopped && wanted && attempt === generation;
     let opened: Player | undefined;
     let pairingRejected = false;
     let slept = false;
@@ -165,11 +165,7 @@ export function createPlayerLink(options: PlayerLinkOptions) {
     }
     if (!opened) {
       if (player) return;
-      if (pairingRejected) {
-        lost = true;
-        news.lost();
-        return;
-      }
+      if (pairingRejected) news.lost(true);
       if (slept) news.slept();
       if (!wanted) return;
       failed = true;
@@ -187,6 +183,7 @@ export function createPlayerLink(options: PlayerLinkOptions) {
     failures = 0;
     failed = false;
     clear();
+    news.lost(false);
     opened.on("change", () => {
       if (player === opened) news.changed();
     });
@@ -232,7 +229,6 @@ export function createPlayerLink(options: PlayerLinkOptions) {
       if (at) endpoint = at;
       verified = at;
       generation += 1;
-      lost = keys === null && !transient;
       wanted = true;
       if (opened && !opened.isClosed) use(opened);
       else void open(verified ?? endpoint);
@@ -255,7 +251,6 @@ export function createPlayerLink(options: PlayerLinkOptions) {
       endpoint = at;
       verified = at;
       generation += 1;
-      lost = false;
       failures = 0;
       drop();
       clear();
@@ -267,7 +262,7 @@ export function createPlayerLink(options: PlayerLinkOptions) {
      * keep trying every few seconds for a while if `waking`.
      */
     want({ afterMs = 0, waking = false } = {}) {
-      if (stopped || lost) return;
+      if (stopped || (!keys && !transient)) return;
       const was = wanted;
       wanted = true;
       if (waking) wakeUntil = now() + afterMs + timings.wakeTriesMs;

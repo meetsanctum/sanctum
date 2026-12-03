@@ -176,6 +176,11 @@ export function createTv(options: TvOptions) {
   let controlsWake: NodeJS.Timeout | null = null;
   let timer: NodeJS.Timeout | null = null;
   let updates = Promise.resolve();
+  // Which of its links last had its keys refused, and whether a lost
+  // pairing was last said, or nothing since the app started or a repair,
+  // so the first link to settle clears one kept from before.
+  const refused = { companion: false, player: false };
+  let saidLost: boolean | null = null;
 
   const waking = () => now() - wokeAt < timings.wakeMs;
   // As it goes to sleep, its controls change and it still says it's on for
@@ -259,6 +264,17 @@ export function createTv(options: TvOptions) {
     }
   }
 
+  // Either link refusing its keys is a lost pairing, until both take them.
+  function pairing(link: keyof typeof refused, lost: boolean) {
+    refused[link] = lost;
+    const either = refused.companion || refused.player;
+    if (either === saidLost) return;
+    saidLost = either;
+    void ctx.devices
+      .problem({ key, problem: either ? "pairingLost" : null })
+      .catch(() => {});
+  }
+
   const connection = createConnection({
     key,
     boxes,
@@ -288,11 +304,7 @@ export function createTv(options: TvOptions) {
         if (power !== wasOn) powerChanged();
         schedule();
       },
-      lost() {
-        void ctx.devices
-          .problem({ key, problem: "pairingLost" })
-          .catch(() => {});
-      },
+      lost: (lost) => pairing("companion", lost),
       log: (message) => ctx.log(message),
     },
   });
@@ -330,11 +342,7 @@ export function createTv(options: TvOptions) {
         }
         schedule();
       },
-      lost() {
-        void ctx.devices
-          .problem({ key, problem: "pairingLost" })
-          .catch(() => {});
-      },
+      lost: (lost) => pairing("player", lost),
       log: (message) => ctx.log(message),
     },
   });
@@ -493,6 +501,8 @@ export function createTv(options: TvOptions) {
     },
 
     rekey(keys: BoxKeys, at: Endpoint) {
+      refused.companion = refused.player = false;
+      saidLost = null;
       connection.rekey(keys.companion, at);
       player.rekey(keys.airplay, at);
     },

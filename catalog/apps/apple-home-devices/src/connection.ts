@@ -15,8 +15,10 @@ import {
 // after doubling waits up to 5 minutes, each spread by up to a third either
 // way so boxes that dropped together don't come back in step. A new
 // address is tried at once, keeping the current link until it verifies.
-// Without a connection for 30 s the box is offline. A box that no longer
-// knows Sanctum's keys stops being tried until it's paired again.
+// Without a connection for 30 s the box is offline. A box that refuses
+// Sanctum's keys is said to have lost its pairing and is still tried at the
+// same waits: a refusal is neither signed nor encrypted, so it proves
+// nothing, and a box that takes the keys again is right without a repair.
 //
 // Power comes from the box where it tells it (tvOS 27 answers; tvOS 26
 // doesn't). Where it doesn't, the box is taken to be what Sanctum last
@@ -49,8 +51,8 @@ export type BoxNews = {
     volume: BoxVolume;
     controls: number | null;
   }): void;
-  /** It no longer knows Sanctum's keys. */
-  lost(): void;
+  /** Whether it refused Sanctum's keys, after each try that settles it. */
+  lost(lost: boolean): void;
   log(message: string): void;
 };
 
@@ -89,7 +91,6 @@ export function createConnection(options: ConnectionOptions) {
   let connecting = false;
   let generation = 0;
   let stopped = true;
-  let lost = false;
   let failures = 0;
   let retry: NodeJS.Timeout | null = null;
   let offline: NodeJS.Timeout | null = null;
@@ -123,7 +124,7 @@ export function createConnection(options: ConnectionOptions) {
 
   function later(soon = false) {
     retry = clear(retry);
-    if (stopped || lost) return;
+    if (stopped || !keys) return;
     let wait = 0;
     if (!soon) {
       const base = Math.min(
@@ -142,7 +143,6 @@ export function createConnection(options: ConnectionOptions) {
   async function open(at: Endpoint | null) {
     if (
       stopped ||
-      lost ||
       connecting ||
       !at ||
       !keys ||
@@ -153,7 +153,7 @@ export function createConnection(options: ConnectionOptions) {
     connecting = true;
     const attempt = generation;
     const withKeys = keys;
-    const current = () => !stopped && !lost && attempt === generation;
+    const current = () => !stopped && attempt === generation;
     let opened: Link | undefined;
     let pairingRejected = false;
     // If the first address fails, try the other one before reporting a
@@ -192,12 +192,8 @@ export function createConnection(options: ConnectionOptions) {
     }
     if (!opened) {
       if (link) return;
-      if (pairingRejected) {
-        lost = true;
-        news.lost();
-      } else {
-        later();
-      }
+      if (pairingRejected) news.lost(true);
+      later();
       return;
     }
     const was = link;
@@ -207,6 +203,7 @@ export function createConnection(options: ConnectionOptions) {
     retry = clear(retry);
     offline = clear(offline);
     if (opened.power !== "unknown") assumed = null;
+    news.lost(false);
     const openedAt = performance.now();
     opened.on("change", () => {
       if (link === opened) say();
@@ -235,7 +232,6 @@ export function createConnection(options: ConnectionOptions) {
       keys = withKeys;
       verified = pairedAt;
       generation += 1;
-      lost = keys === null;
       goingOffline();
       void open(verified ?? endpoint);
     },
@@ -258,7 +254,6 @@ export function createConnection(options: ConnectionOptions) {
       endpoint = pairedAt;
       verified = pairedAt;
       generation += 1;
-      lost = false;
       failures = 0;
       retry = clear(retry);
       if (link) {

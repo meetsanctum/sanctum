@@ -54,7 +54,7 @@ it("keeps the verified link and retries its address if a new one rejects the pai
     box.dropAll();
     await vi.waitFor(() => expect(connection.connected).toBe(true));
     expect(dial).toHaveBeenLastCalledWith(endpoint, keys);
-    expect(news.lost).not.toHaveBeenCalled();
+    expect(news.lost).not.toHaveBeenCalledWith(true);
   } finally {
     connection.stop();
   }
@@ -101,7 +101,7 @@ it("ignores a pending rejection for superseded pairing keys", async () => {
 
     await vi.waitFor(() => expect(connection.connected).toBe(true));
     expect(dial).toHaveBeenLastCalledWith(endpoint, replacement);
-    expect(news.lost).not.toHaveBeenCalled();
+    expect(news.lost).not.toHaveBeenCalledWith(true);
   } finally {
     connection.stop();
   }

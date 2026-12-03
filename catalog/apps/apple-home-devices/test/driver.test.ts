@@ -586,11 +586,23 @@ describe("connected", () => {
 });
 
 describe("a lost pairing", () => {
-  it("says so, stops trying, and pairs again with both codes on Repair", async () => {
+  /** Puts back the keys the TV knows now, after it forgets them. */
+  function remembering(box: FakeBox) {
+    const known = [...box.known].map(
+      ([protocol, ids]) => [protocol, [...ids]] as const,
+    );
+    return () => {
+      for (const [protocol, ids] of known) {
+        for (const id of ids) box.known.get(protocol)!.add(id);
+      }
+    };
+  }
+
+  it("says so, keeps trying at the usual waits, and clears it once the TV takes its keys again", async () => {
     const box = livingRoom();
     const { core } = await home(box);
     await added(core, box);
-    const kept = core.secrets.get(`box:${box.key}`);
+    const restore = remembering(box);
     const before = box.connects;
     box.forget();
     expect(core.problems.has(box.key)).toBe(false);
@@ -598,10 +610,55 @@ describe("a lost pairing", () => {
       () => core.problems.get(box.key)?.id === "pairingLost",
       "lost",
     );
-    const tries = box.connects;
-    expect(tries).toBe(before + 1);
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    expect(box.connects).toBe(tries);
+    // A refusal proves nothing, so the TV is tried again at the usual waits.
+    await core.until(() => box.connects >= before + 3, "tried again");
+
+    restore();
+    await core.until(() => !core.problems.has(box.key), "kept");
+    await core.until(() => box.links.length === 1, "connected again");
+  });
+
+  it("stays lost while the player still refuses its keys", async () => {
+    const box = livingRoom();
+    const { core } = await home(box);
+    await added(core, box);
+    await core.until(() => box.players.length === 1, "player open");
+    const companion = [...box.known.get("companion")!];
+    box.forget();
+    box.endSessions();
+    await core.until(() => core.problems.has(box.key), "lost");
+    for (const id of companion) box.known.get("companion")!.add(id);
+    await core.until(() => box.links.length === 1, "Companion again");
+    const tries = box.playerAttempts;
+    await core.until(() => box.playerAttempts > tries, "player tried again");
+    expect(core.problems.get(box.key)?.id).toBe("pairingLost");
+  });
+
+  it("clears a lost pairing kept from before once the TV takes its keys", async () => {
+    const box = livingRoom();
+    const { core } = await home(box);
+    await added(core, box);
+    const restore = remembering(box);
+    box.forget();
+    await core.until(() => core.problems.has(box.key), "lost");
+    await core.stop();
+    restore();
+    await core.start();
+    expect(core.problems.has(box.key)).toBe(true);
+    await core.discovered({ found: box.sightings(), lost: [] });
+    await core.until(() => !core.problems.has(box.key), "kept");
+  });
+
+  it("pairs again with both codes on Repair", async () => {
+    const box = livingRoom();
+    const { core } = await home(box);
+    await added(core, box);
+    const kept = core.secrets.get(`box:${box.key}`);
+    box.forget();
+    await core.until(
+      () => core.problems.get(box.key)?.id === "pairingLost",
+      "lost",
+    );
 
     const repair = await core.startRepair(box.key);
     expect(repair.asks.map((each) => each.id)).toEqual(["airplayCode"]);
@@ -613,6 +670,10 @@ describe("a lost pairing", () => {
     expect(core.problems.has(box.key)).toBe(false);
     expect(core.secrets.get(`box:${box.key}`)).not.toBe(kept);
     await core.until(() => box.links.length === 1, "connected again");
+
+    // A refusal of the new keys is said again.
+    box.forget();
+    await core.until(() => core.problems.has(box.key), "lost again");
   });
 
   it("keeps the old keys when Repair is cancelled", async () => {
