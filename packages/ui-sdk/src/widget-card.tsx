@@ -1,10 +1,11 @@
 import type {
   AppColor,
+  Picked,
   TemperatureUnit,
-  WidgetBlock,
-  WidgetContent,
+  WidgetBlock as AppWidgetBlock,
+  WidgetContent as AppWidgetContent,
   WidgetSize,
-  WidgetValue,
+  WidgetValue as AppWidgetValue,
 } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
 import { Check } from "lucide-react";
@@ -30,6 +31,11 @@ import { widgetIconOf } from "./widget-icons";
 // clock (its zone and its 24 or 12 hours) and in this device's language, so
 // no app writes a unit, a time or a weekday itself. While it can't be used, as when its app isn't running, it
 // says so beside its title and what it shows dims.
+
+// A card as the core hands it over, its words in this device's language.
+type WidgetContent = Picked<AppWidgetContent>;
+type WidgetBlock = Picked<AppWidgetBlock>;
+type WidgetValue = Picked<AppWidgetValue>;
 
 /** How the shell writes a card's values. */
 type Shown = { unit: TemperatureUnit; clock: HomeClock };

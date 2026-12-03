@@ -20,15 +20,5 @@
   "catalog/apps/natural-light/src/ui/index.tsx",
   "catalog/apps/natural-light/src/ui/light-list.tsx",
   "catalog/apps/natural-light/src/ui/use-natural-light.ts",
-  "catalog/apps/ollama/src/ui/index.tsx",
-  "catalog/apps/weather/src/conditions.ts",
-  "catalog/apps/weather/src/measures.ts",
-  "catalog/apps/weather/src/summary.ts",
-  "catalog/apps/weather/src/ui/days-card.tsx",
-  "catalog/apps/weather/src/ui/hours-card.tsx",
-  "catalog/apps/weather/src/ui/index.tsx",
-  "catalog/apps/weather/src/ui/now-block.tsx",
-  "catalog/apps/weather/src/ui/parts.tsx",
-  "catalog/apps/weather/src/ui/sun-card.tsx",
-  "catalog/apps/weather/src/ui/today-cards.tsx"
+  "catalog/apps/ollama/src/ui/index.tsx"
 ]

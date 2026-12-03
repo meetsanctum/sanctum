@@ -2,6 +2,7 @@ import {
   PageBar,
   defineAppUi,
   useHomeClock,
+  useWords,
   type PageProps,
 } from "@meetsanctum/ui-sdk";
 
@@ -11,7 +12,8 @@ import { NowBlock } from "./now-block";
 import { SunCard } from "./sun-card";
 import { TodayCards } from "./today-cards";
 import { useWeather } from "./use-weather";
-import { updatedWords } from "./words";
+import { updatedWords } from "./format";
+import { weatherWords } from "../words";
 import { version } from "../../sanctum-app.json";
 
 // Weather's UI, in a frame the core serves: its one page. Where there is the
@@ -21,9 +23,9 @@ import { version } from "../../sanctum-app.json";
 // follow one another in one column, with when it was fetched last. Nothing
 // on it can be pressed, and it has no settings of its own: the unit is the
 // home's, in Settings → Household. Weather is the household's, so every
-// client shows the same.
+// client shows the same, in the screen's language.
 
-const words = "m-0 max-w-md text-[15px] leading-[22px] text-muted-foreground";
+const note = "m-0 max-w-md text-[15px] leading-[22px] text-muted-foreground";
 
 // The page's width decides the columns, since the sidebar beside it may be
 // docked or not: two from 60rem, and the ten days beside today's measures
@@ -40,23 +42,27 @@ function MainPage(_props: PageProps) {
   const weather = useWeather();
   const { forecast, sun, unit, now } = weather;
   const clock = useHomeClock();
+  const { language, words } = useWords(weatherWords);
   return (
     <>
-      <PageBar title="Weather" />
+      <PageBar title={words.name} titleLang={language} />
       {weather.loaded && !sun && !forecast && (
         // Weather publishes nothing before the home has a location.
-        <p className={words}>
-          Weather starts once the home’s location is set in Settings.
+        <p lang={language} className={note}>
+          {words.startsWithLocation}
         </p>
       )}
       {weather.loaded && sun && !forecast && (
-        <div className="flex max-w-md flex-col gap-6">
-          <p className={words}>No forecast yet.</p>
+        <div lang={language} className="flex max-w-md flex-col gap-6">
+          <p className={note}>{words.noForecast}</p>
           <SunCard sun={sun} now={now} />
         </div>
       )}
       {weather.loaded && forecast && (
-        <div className="@container flex shrink-0 grow flex-col tabular-nums">
+        <div
+          lang={language}
+          className="@container flex shrink-0 grow flex-col tabular-nums"
+        >
           <div className={page}>
             <NowBlock forecast={forecast} unit={unit} now={now} />
             <div className={rest}>
@@ -70,8 +76,14 @@ function MainPage(_props: PageProps) {
               </div>
             </div>
             <p className="m-0 text-[13px] leading-[18px] font-medium text-muted-foreground @[60rem]:col-start-1 @[60rem]:row-start-2">
-              {updatedWords(clock, forecast.updatedAt, forecast.timeZone, now)}{" "}
-              · Forecast by Open-Meteo
+              {updatedWords(
+                language,
+                clock,
+                forecast.updatedAt,
+                forecast.timeZone,
+                now,
+              )}{" "}
+              · {words.byOpenMeteo}
             </p>
           </div>
         </div>

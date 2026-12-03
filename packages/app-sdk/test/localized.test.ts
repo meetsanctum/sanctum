@@ -7,6 +7,7 @@ import {
   defineApp,
   defineEvent,
   defineTrigger,
+  defineWidget,
   fieldTitle,
   isLocalized,
   picked,
@@ -17,6 +18,7 @@ import {
   schemaWordsProblems,
   settingWords,
   toStaticManifest,
+  untranslatedWords,
   type AppDefinition,
 } from "../src/index.js";
 
@@ -349,5 +351,55 @@ describe("words in several languages", () => {
         active: false,
       }).name,
     ).toEqual({ en: "Evening", de: "Abend" });
+  });
+});
+
+describe("an app's untranslated words", () => {
+  it("are named by where they are, a plain string being English only", () => {
+    const card = defineWidget({
+      id: "lamp.card",
+      title: "Lamp",
+      size: { columns: 4, rows: 2 },
+      preview: {
+        blocks: [
+          { kind: "note", text: { en: "Warm white", de: "Warmweiß" } },
+          {
+            kind: "action",
+            label: "Glow",
+            action: "lamp.glow",
+            input: { device: "desk" },
+          },
+        ],
+      },
+    });
+    const manifest = toStaticManifest(
+      defineApp(
+        lamp({
+          actions: [
+            glow,
+            defineAction({
+              ...glow,
+              id: "lamp.dim",
+              title: "Dim",
+              input: z.object({
+                level: z.number().meta(fieldTitle("Level")),
+              }),
+              run: async () => ({}),
+            }),
+          ],
+          provides: { triggers: [litUp], widgets: [card] },
+        }),
+      ),
+    );
+
+    expect(untranslatedWords(manifest, "de")).toEqual([
+      "settings.voice.description",
+      "actions[lamp.dim].title",
+      "actions[lamp.dim].input/properties/level/title",
+      "provides.widgets[lamp.card].title",
+      "provides.widgets[lamp.card].preview.blocks[1].label",
+      "provides.triggers[lamp.litUp].words.card.specifics",
+    ]);
+    expect(untranslatedWords(manifest, "en")).toEqual([]);
   });
 });

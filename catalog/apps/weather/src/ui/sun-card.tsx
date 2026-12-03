@@ -1,9 +1,10 @@
 import type { SunTimes } from "@meetsanctum/app-sdk";
-import { PageSection, useHomeClock } from "@meetsanctum/ui-sdk";
+import { PageSection, useHomeClock, useWords } from "@meetsanctum/ui-sdk";
 
 import { sunToday } from "../days";
-import { arcPoint, daylightWords, sunArc, sunPath } from "../sun-path";
-import { timeAt } from "./words";
+import { arcPoint, sunArc, sunPath } from "../sun-path";
+import { weatherWords } from "../words";
+import { percent, timeAt } from "./format";
 
 // The sun's day in one card: a dashed arc from sunrise to sunset over the
 // horizon, with a dot where the sun is, filled while it is up and hollow at
@@ -15,6 +16,7 @@ const label = "text-[13px] leading-[18px] font-medium";
 export function SunCard(props: { sun: SunTimes; now: Date }) {
   const { sun, now } = props;
   const clock = useHomeClock();
+  const { language, words } = useWords(weatherWords);
   const today = sunToday(clock, sun, now);
   if (!today) return null;
   const path = sunPath(today, now);
@@ -23,11 +25,11 @@ export function SunCard(props: { sun: SunTimes; now: Date }) {
     const time = (instant: string | null | undefined) =>
       instant ? timeAt(clock, instant, sun.timeZone) : "–";
     return (
-      <PageSection id="weather-sun" title="Sun">
+      <PageSection id="weather-sun" title={words.sun}>
         <p className="m-0 px-2 py-1.5 text-[15px] leading-[22px]">
           {today.sunrise || today.sunset
-            ? `Sunrise ${time(today.sunrise)} · Sunset ${time(today.sunset)}`
-            : "The sun neither rises nor sets today."}
+            ? words.sunriseAndSunset(time(today.sunrise), time(today.sunset))
+            : words.noSunriseOrSunset}
         </p>
       </PageSection>
     );
@@ -35,17 +37,17 @@ export function SunCard(props: { sun: SunTimes; now: Date }) {
   const { start, control, end, horizon, width, height } = sunArc;
   const dot = arcPoint(path.progress);
   const where = path.isUp
-    ? `The sun is up, ${Math.round(path.progress * 100)}% of the way from sunrise to sunset`
+    ? words.sunIsUp(percent(language, path.progress * 100))
     : path.progress === 0
-      ? "The sun has not risen yet"
-      : "The sun has set";
+      ? words.sunHasNotRisen
+      : words.sunHasSet;
   return (
     <PageSection
       id="weather-sun"
-      title="Sun"
+      title={words.sun}
       action={
         <span className={`${label} text-muted-foreground`}>
-          {daylightWords(path.daylightMinutes)} of daylight
+          {words.daylight(path.daylightMinutes)}
         </span>
       }
     >
@@ -80,11 +82,11 @@ export function SunCard(props: { sun: SunTimes; now: Date }) {
         </svg>
         <div className={`flex justify-between whitespace-nowrap ${label}`}>
           <span>
-            <span className="text-muted-foreground">Sunrise</span>{" "}
+            <span className="text-muted-foreground">{words.sunrise}</span>{" "}
             {timeAt(clock, path.sunrise, sun.timeZone)}
           </span>
           <span>
-            <span className="text-muted-foreground">Sunset</span>{" "}
+            <span className="text-muted-foreground">{words.sunset}</span>{" "}
             {timeAt(clock, path.sunset, sun.timeZone)}
           </span>
         </div>

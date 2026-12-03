@@ -10,6 +10,7 @@ import {
   type RequestContext,
   type RequestReply,
   type HostResources,
+  type Language,
   type ModelSourceShown,
 } from "@meetsanctum/app-sdk";
 import type { AppStorage } from "@meetsanctum/app-sdk/storage";
@@ -74,6 +75,8 @@ function message(error: unknown) {
 }
 
 export function createAppContexts(options: {
+  // The language of the home's screens, which apps' entities are named in.
+  language: () => Language;
   people: Pick<People, "list">;
   places: Pick<PlacesModule, "list" | "location" | "clock" | "setLanguage">;
   devices: Devices;
@@ -262,6 +265,7 @@ export function createAppContexts(options: {
         entry.manifest.provides.roomSections.some(
           (section) => section.entityType === typeId,
         ),
+      homeLanguage: options.language,
       settings: () => settingsOf(entry),
       net: options.net,
       watch: (permission) => entry.requests.watch(permission),

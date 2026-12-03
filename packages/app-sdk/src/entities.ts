@@ -60,7 +60,11 @@ export type EntityPublication = {
   /** One of the types the app declares under provides. */
   type: string;
   key: string;
-  name: string;
+  /**
+   * In each language the app has it in. The core keeps it in the home's
+   * language as it is published, as it does the home's own names.
+   */
+  name: Localized;
   state: unknown;
 };
 

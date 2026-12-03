@@ -2,6 +2,7 @@ import {
   widgetContent,
   type AppInfo,
   type EntityInfo,
+  type Picked,
   type WidgetContent,
   type WidgetInfo,
 } from "@meetsanctum/app-sdk";
@@ -23,7 +24,7 @@ export type ShownCard = {
   app: string;
   widget: string;
   key: string;
-  content: WidgetContent;
+  content: Picked<WidgetContent>;
 };
 
 function shownCard(entity: EntityInfo): ShownCard | null {
@@ -33,7 +34,8 @@ function shownCard(entity: EntityInfo): ShownCard | null {
         app: entity.app,
         widget: entity.type,
         key: entity.key,
-        content: content.data,
+        // The core picks a card's words in the language this client reads.
+        content: content.data as Picked<WidgetContent>,
       }
     : null;
 }

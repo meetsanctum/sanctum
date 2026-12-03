@@ -9,10 +9,12 @@ import {
   controlPermission,
   coreEventNames,
   entityReadPermission,
+  localizedSchema,
   modelsUsePermission,
   peopleReadPermission,
   placesLocationPermission,
   placesReadPermission,
+  picked,
   readPermission,
   registerPermission,
   roomSectionTile,
@@ -27,6 +29,7 @@ import {
   type CoreEventName,
   type DeviceInfo,
   type HostResources,
+  type Language,
   type ModelSourceShown,
   type ServiceConnection,
 } from "@meetsanctum/app-sdk";
@@ -146,7 +149,7 @@ function followRefusal(name: CoreEventName, permissions: readonly string[]) {
 const publication = z.object({
   type: z.string().min(1).max(128),
   key: z.string().min(1).max(128),
-  name: z.string().trim().min(1).max(120),
+  name: localizedSchema(z.string().trim().min(1).max(120)),
   state: z.unknown(),
 });
 
@@ -196,6 +199,8 @@ export function createCoreCalls(options: {
   // Whether one of the app's room sections shows the type's entities, so
   // each must have the tile shape too.
   isTileType: (typeId: string) => boolean;
+  // The language of the home's screens, which an entity's name is kept in.
+  homeLanguage: () => Language;
   // The app's own settings, with its schema's defaults.
   settings: () => AppSettings;
   net: NetFetch;
@@ -514,7 +519,9 @@ export function createCoreCalls(options: {
     // An entity's state must fit the type the app declares, and a room
     // section's tile shape when one shows the type; a widget's card must
     // run and open only what is the app's. One that does not is the app's
-    // mistake and fails it.
+    // mistake and fails it. Its name is kept in the home's language, as the
+    // home's own names are; a widget's card keeps every language, which
+    // each reader gets its own of (entities/cards.ts).
     async publish(input) {
       open();
       const entity = publication.safeParse(input);
@@ -539,7 +546,11 @@ export function createCoreCalls(options: {
           );
         }
       }
-      options.entities.publish(appId, { ...entity.data, state: state.data });
+      options.entities.publish(appId, {
+        ...entity.data,
+        name: picked(entity.data.name, options.homeLanguage()),
+        state: state.data,
+      });
       options.claims?.()?.entities.add(entity.data.key);
     },
 

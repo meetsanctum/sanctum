@@ -8,7 +8,15 @@ import {
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { claimed, get, post, testCore } from "./support.js";
+import { openLive, settled } from "./devices-support.js";
+import {
+  claimed,
+  get,
+  post,
+  sharedClient,
+  testCore,
+  type TestCore,
+} from "./support.js";
 
 // Widgets: an app shows its widgets' cards as entities of each widget's type,
 // which the core checks against the card's shape, and against what the app may
@@ -256,5 +264,143 @@ describe("a widget", () => {
     expect(next.entities.get(example.id, "button") !== null).toBe(
       changes.actions === undefined,
     );
+  });
+});
+
+// The same board in English and German, whose card's words come in both.
+const tafel = defineWidget({ ...board, title: { en: "Board", de: "Tafel" } });
+const groceries = {
+  blocks: [
+    { kind: "headline", value: { en: "1 item", de: "1 Artikel" } },
+    {
+      kind: "line",
+      text: { en: "{count} to buy", de: "{count} zu kaufen" },
+      values: { count: { number: 1 } },
+    },
+    { kind: "note", text: "Fresh" },
+    {
+      kind: "action",
+      label: { en: "Add item", de: "Hinzufügen" },
+      page: "main",
+    },
+  ],
+};
+const inEnglish = {
+  blocks: [
+    { kind: "headline", value: "1 item" },
+    {
+      kind: "line",
+      text: "{count} to buy",
+      values: { count: { number: 1 } },
+    },
+    { kind: "note", text: "Fresh" },
+    { kind: "action", label: "Add item", page: "main" },
+  ],
+};
+const inGerman = {
+  blocks: [
+    { kind: "headline", value: "1 Artikel" },
+    {
+      kind: "line",
+      text: "{count} zu kaufen",
+      values: { count: { number: 1 } },
+    },
+    { kind: "note", text: "Fresh" },
+    { kind: "action", label: "Hinzufügen", page: "main" },
+  ],
+};
+const bilingual = defineApp({
+  ...example,
+  actions: [
+    defineAction({
+      ...show,
+      input: z.object({ key: z.string() }),
+      async run(ctx, input) {
+        await ctx.widgets.show(tafel, input.key, groceries as never);
+        return {};
+      },
+    }),
+    hide,
+    tick,
+    wipe,
+  ],
+  provides: { widgets: [tafel] },
+});
+
+async function bilingualHome(screenLanguage = true) {
+  const core = await testCore({
+    screenLanguage,
+    apps: [{ app: bilingual, origin: "official" }],
+  });
+  const maya = await claimed(core);
+  const showCard = () =>
+    post(
+      core,
+      "/api/apps/test.example/actions/example.show",
+      { key: "weekly" },
+      maya,
+    );
+  return { core, maya, showCard };
+}
+
+const cards = async (core: TestCore, token: string, page = false) =>
+  (
+    await get(core, "/api/entities?type=example.board", {
+      token,
+      ...(page ? { headers: { "x-sanctum-app": "test.example" } } : {}),
+    })
+  ).json<{ name: string; state: unknown }[]>();
+
+describe("a widget's card in several languages", () => {
+  it("reaches each client and its pages in its language, and is kept in every one", async () => {
+    const { core, maya, showCard } = await bilingualHome();
+    await post(
+      core,
+      "/api/people/update",
+      { id: maya.person.id, language: "de" },
+      maya,
+    );
+    const shared = sharedClient(core);
+    const hers = await openLive(core, maya.token);
+    const kitchen = await openLive(core, shared.token);
+
+    expect((await showCard()).statusCode).toBe(200);
+    await settled();
+
+    expect(await cards(core, maya.token)).toMatchObject([{ state: inGerman }]);
+    expect(await cards(core, maya.token, true)).toMatchObject([
+      { state: inGerman },
+    ]);
+    expect(await cards(core, shared.token)).toMatchObject([
+      { state: inEnglish },
+    ]);
+    const live = (messages: { type: string; [field: string]: unknown }[]) =>
+      messages
+        .filter((each) => each.type === "entity")
+        .map((each) => (each.entity as { state: unknown }).state);
+    expect(live(hers.messages)).toEqual([inGerman]);
+    expect(live(kitchen.messages)).toEqual([inEnglish]);
+    expect(core.entities.get("test.example", "weekly")?.state).toEqual(
+      groceries,
+    );
+    hers.socket.close();
+    kitchen.socket.close();
+  });
+
+  it("is named in the home's language as the app shows it, English while screens don't follow it", async () => {
+    for (const screenLanguage of [true, false]) {
+      const { core, maya, showCard } = await bilingualHome(screenLanguage);
+      await showCard();
+      expect(await cards(core, maya.token)).toMatchObject([{ name: "Board" }]);
+
+      await post(core, "/api/places/home/update", { language: "de" }, maya);
+      await showCard();
+
+      const name = screenLanguage ? "Tafel" : "Board";
+      expect(await cards(core, maya.token)).toMatchObject([{ name }]);
+      expect(await cards(core, sharedClient(core).token)).toMatchObject([
+        { name },
+      ]);
+    }
   });
 });

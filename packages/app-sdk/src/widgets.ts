@@ -2,7 +2,16 @@ import { z } from "zod";
 
 import type { EntityTypeDefinition } from "./entities.js";
 import type { AppDefinition } from "./index.js";
-import { isLocalized, type Localized } from "./localized.js";
+import type { Language } from "./languages.js";
+import {
+  hasLanguage,
+  isLocalized,
+  localizedSchema,
+  picked,
+  translationsOf,
+  type Localized,
+  type Picked,
+} from "./localized.js";
 import { tileIcons } from "./room-sections.js";
 
 // Widgets: cards for dashboards that the shell draws with its own
@@ -10,7 +19,8 @@ import { tileIcons } from "./room-sections.js";
 // fixed list, with typed values the shell writes in the household's units,
 // clock and language. The app works out what the card says, such as which
 // day is today, and publishes it again when that changes; no app code runs
-// to draw it.
+// to draw it. Its words come in each language the app has them in; the core
+// picks one for each client and page that reads the card.
 
 /**
  * The icons a widget may show, as Lucide names them: a section tile's, and
@@ -39,20 +49,19 @@ export const widgetTextMaxLength = 120;
 
 const singleLine = /^[^\r\n\u2028\u2029]*$/;
 
-// The app's own words: one line, in sentence case.
-const words = z
-  .string()
-  .trim()
-  .min(1)
-  .max(widgetTextMaxLength)
-  .regex(singleLine, "use a single line");
+// The app's own words: one line, in sentence case, in each language.
+const words = localizedSchema(
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(widgetTextMaxLength)
+    .regex(singleLine, "use a single line"),
+);
 // What a screen reader says for an icon, or the label of a button.
-const label = z
-  .string()
-  .trim()
-  .min(1)
-  .max(40)
-  .regex(singleLine, "use a single line");
+const label = localizedSchema(
+  z.string().trim().min(1).max(40).regex(singleLine, "use a single line"),
+);
 const icon = z.enum(widgetIcons);
 
 /**
@@ -196,31 +205,149 @@ export const widgetContent = z
         path: ["blocks"],
       });
     }
+    // Each language the line is in names the same values.
     card.blocks.forEach((block, index) => {
       if (block.kind !== "line") return;
-      const tokens = tokensOf(block.text);
       const values = Object.keys(block.values ?? {});
-      for (const token of tokens) {
-        if (!values.includes(token)) {
-          context.addIssue({
-            code: "custom",
-            message: `its line gives {${token}} no value`,
-            path: ["blocks", index, "values"],
-          });
+      for (const [language, text] of translationsOf(block.text)) {
+        const line = language === "en" ? "its line" : `its line in ${language}`;
+        const tokens = tokensOf(text);
+        for (const token of tokens) {
+          if (!values.includes(token)) {
+            context.addIssue({
+              code: "custom",
+              message: `${line} gives {${token}} no value`,
+              path: ["blocks", index, "values"],
+            });
+          }
         }
-      }
-      for (const name of values) {
-        if (!tokens.has(name)) {
-          context.addIssue({
-            code: "custom",
-            message: `its line gives ${name} a value, but does not name it`,
-            path: ["blocks", index, "values"],
-          });
+        for (const name of values) {
+          if (!tokens.has(name)) {
+            context.addIssue({
+              code: "custom",
+              message: `${line} gives ${name} a value, but does not name it`,
+              path: ["blocks", index, "values"],
+            });
+          }
         }
       }
     });
   });
 export type WidgetContent = z.infer<typeof widgetContent>;
+
+// Each of a card's words, mapped in place: the app's own words and labels,
+// and each value that is words rather than typed. A check's or a button's
+// input is the app's action's, so it stays as it is.
+function mapCardWords(
+  content: WidgetContent,
+  map: (words: Localized, path: string) => string,
+): Picked<WidgetContent> {
+  const value = (each: WidgetValue, path: string): Picked<WidgetValue> =>
+    typeof each === "string" || "en" in each
+      ? map(each, path)
+      : (each as Picked<WidgetValue>);
+  // A value a block may leave out, by its key.
+  const optional = <Key extends string>(
+    key: Key,
+    each: WidgetValue | undefined,
+    at: string,
+  ) =>
+    each === undefined
+      ? {}
+      : ({ [key]: value(each, `${at}.${key}`) } as Record<
+          Key,
+          Picked<WidgetValue>
+        >);
+  const blocks = content.blocks.map((block, index): Picked<WidgetBlock> => {
+    const at = `blocks[${index}]`;
+    switch (block.kind) {
+      case "headline": {
+        const { value: shown, iconLabel, ...rest } = block;
+        return {
+          ...rest,
+          value: value(shown, `${at}.value`),
+          ...(iconLabel !== undefined && {
+            iconLabel: map(iconLabel, `${at}.iconLabel`),
+          }),
+        };
+      }
+      case "line": {
+        const { text, values, ...rest } = block;
+        return {
+          ...rest,
+          text: map(text, `${at}.text`),
+          ...(values && {
+            values: Object.fromEntries(
+              Object.entries(values).map(([name, each]) => [
+                name,
+                value(each, `${at}.values.${name}`),
+              ]),
+            ),
+          }),
+        };
+      }
+      case "facts":
+        return {
+          ...block,
+          items: block.items.map((item, each) => ({
+            ...item,
+            label: map(item.label, `${at}.items[${each}].label`),
+            value: value(item.value, `${at}.items[${each}].value`),
+          })),
+        };
+      case "columns":
+        return {
+          ...block,
+          items: block.items.map(({ detail, ...item }, each) => ({
+            ...item,
+            label: value(item.label, `${at}.items[${each}].label`),
+            iconLabel: map(item.iconLabel, `${at}.items[${each}].iconLabel`),
+            value: value(item.value, `${at}.items[${each}].value`),
+            ...optional("detail", detail, `${at}.items[${each}]`),
+          })),
+        };
+      case "rows":
+        return {
+          ...block,
+          items: block.items.map(({ detail, value: shown, ...item }, each) => ({
+            ...item,
+            text: value(item.text, `${at}.items[${each}].text`),
+            ...optional("detail", detail, `${at}.items[${each}]`),
+            ...optional("value", shown, `${at}.items[${each}]`),
+          })),
+        };
+      case "note":
+        return { ...block, text: map(block.text, `${at}.text`) };
+      case "action":
+        return { ...block, label: map(block.label, `${at}.label`) };
+    }
+  });
+  return { ...content, blocks };
+}
+
+/**
+ * A card with its words in one language, English where the app has none in
+ * it: what a client or an app's page reads.
+ */
+export function pickWidgetContent(
+  content: WidgetContent,
+  language: Language,
+): Picked<WidgetContent> {
+  return mapCardWords(content, (words) => picked(words, language));
+}
+
+/** Where a card's words have no text in a language, such as blocks[1].text. */
+export function untranslatedCardWords(
+  content: WidgetContent,
+  language: Language,
+): string[] {
+  const missing: string[] = [];
+  mapCardWords(content, (words, path) => {
+    if (!hasLanguage(words, language)) missing.push(path);
+    return "";
+  });
+  return missing;
+}
 
 /** How much of a dashboard's grid a widget takes, in cells. */
 export const widgetSize = z.strictObject({

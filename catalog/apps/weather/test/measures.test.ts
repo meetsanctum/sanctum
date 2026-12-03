@@ -8,6 +8,7 @@ import {
   windFrom,
   windLine,
 } from "../src/measures.js";
+import { weatherWords } from "../src/words.js";
 import { forecast } from "./sample.js";
 
 // Today's measures on Weather's page.
@@ -50,43 +51,59 @@ describe("what falls today", () => {
 
     expect(
       fallLine(
+        "en",
         rain,
-        { kind: "wet-until", words: "Rain", until, hasBreaks: false },
+        { kind: "wet-until", sky: "rain", until, hasBreaks: false },
         time,
       ),
     ).toBe("Until 15:00");
     expect(
-      fallLine(rain, { kind: "wet", words: "Rain", hasBreaks: true }, time),
+      fallLine("en", rain, { kind: "wet", sky: "rain", hasBreaks: true }, time),
     ).toBe("Rest of the day");
     expect(
-      fallLine(rain, { kind: "dry-until", words: "Rain", until }, time),
+      fallLine("en", rain, { kind: "dry-until", sky: "rain", until }, time),
     ).toBe("From 15:00");
-    expect(fallLine(rain, { kind: "dry", words: "Overcast" }, time)).toBe(
+    expect(fallLine("en", rain, { kind: "dry", sky: "overcast" }, time)).toBe(
       "No more today",
     );
     expect(
       fallLine(
+        "en",
         { kind: "rain", amount: 0 },
-        { kind: "dry", words: "Clear" },
+        { kind: "dry", sky: "clear" },
         time,
       ),
     ).toBe("None today");
     // Dry hours ahead don't say that none fell before them.
     expect(
       fallLine(
+        "en",
         { kind: "rain", amount: null },
-        { kind: "dry", words: "Clear" },
+        { kind: "dry", sky: "clear" },
         time,
       ),
     ).toBe("");
-    expect(fallLine(rain, null, time)).toBe("");
+    expect(fallLine("en", rain, null, time)).toBe("");
+    expect(
+      fallLine(
+        "de",
+        rain,
+        { kind: "wet-until", sky: "rain", until, hasBreaks: false },
+        time,
+      ),
+    ).toBe("Bis 15:00");
+    expect(fallLine("de", rain, { kind: "dry", sky: "overcast" }, time)).toBe(
+      "Heute nichts mehr",
+    );
   });
 });
 
 describe("the wind", () => {
   it("comes from one of eight directions", () => {
     expect(
-      [0, 22, 23, 90, 135, 180, 225, 268, 315, 338, 360].map(windFrom),
+      [0, 22, 23, 90, 135, 180, 225, 268, 315, 338, 360].map(
+        (degrees) => weatherWords.en.directions[windFrom(degrees)],
+      ),
     ).toEqual([
       "North",
       "North",
@@ -103,41 +120,56 @@ describe("the wind", () => {
   });
 
   it("says where from and its gusts, with what is known", () => {
-    expect(windLine({ windDirection: 268, windGustsKmh: 22.3 })).toBe(
+    expect(windLine("en", { windDirection: 268, windGustsKmh: 22.3 })).toBe(
       "W, gusts 22",
     );
-    expect(windLine({ windDirection: 225, windGustsKmh: 22.3 })).toBe(
+    expect(windLine("en", { windDirection: 225, windGustsKmh: 22.3 })).toBe(
       "SW, gusts 22",
     );
-    expect(windLine({ windDirection: 268, windGustsKmh: null })).toBe("West");
-    expect(windLine({ windDirection: null, windGustsKmh: 22.3 })).toBe(
+    expect(windLine("en", { windDirection: 268, windGustsKmh: null })).toBe(
+      "West",
+    );
+    expect(windLine("en", { windDirection: null, windGustsKmh: 22.3 })).toBe(
       "Gusts 22",
     );
-    expect(windLine({ windDirection: null, windGustsKmh: null })).toBe("");
+    expect(windLine("en", { windDirection: null, windGustsKmh: null })).toBe(
+      "",
+    );
+    expect(windLine("de", { windDirection: 135, windGustsKmh: 22.3 })).toBe(
+      "SO, Böen 22",
+    );
+    expect(windLine("de", { windDirection: 45, windGustsKmh: null })).toBe(
+      "Nordost",
+    );
+    expect(windLine("de", { windDirection: null, windGustsKmh: 22.3 })).toBe(
+      "Böen 22",
+    );
   });
 });
 
 describe("the UV index", () => {
   it("has a word for how strong it is", () => {
     expect([0, 2.4, 2.5, 5, 6, 7.4, 8, 10, 11, 14].map(uvLevel)).toEqual([
-      "Low",
-      "Low",
-      "Moderate",
-      "Moderate",
-      "High",
-      "High",
-      "Very high",
-      "Very high",
-      "Extreme",
-      "Extreme",
+      "low",
+      "low",
+      "moderate",
+      "moderate",
+      "high",
+      "high",
+      "veryHigh",
+      "veryHigh",
+      "extreme",
+      "extreme",
     ]);
   });
 
   it("says how high it gets today", () => {
-    expect(uvLine(1.4)).toBe("Low all day");
-    expect(uvLine(6.2)).toBe("Up to high");
-    expect(uvLine(9)).toBe("Up to very high");
-    expect(uvLine(null)).toBe("");
-    expect(uvLine(undefined)).toBe("");
+    expect(uvLine("en", 1.4)).toBe("Low all day");
+    expect(uvLine("en", 6.2)).toBe("Up to high");
+    expect(uvLine("en", 9)).toBe("Up to very high");
+    expect(uvLine("en", null)).toBe("");
+    expect(uvLine("en", undefined)).toBe("");
+    expect(uvLine("de", 1.4)).toBe("Den ganzen Tag niedrig");
+    expect(uvLine("de", 9)).toBe("Bis sehr hoch");
   });
 });

@@ -16,18 +16,23 @@ const later = (hours: number) => new Date(morning.getTime() + hours * hour);
 const time = (instant: string) => instant.slice(11, 16);
 const sentence = (forecast: Forecast, now: Date) => {
   const summary = daySummary(clock, forecast, now);
-  return summary && summarySentence(summary, time);
+  return summary && summarySentence("en", summary, time);
+};
+const german = (forecast: Forecast, now: Date) => {
+  const summary = daySummary(clock, forecast, now);
+  return summary && summarySentence("de", summary, time);
 };
 
 describe("the day's summary", () => {
   it("says until when it falls, when it falls now", () => {
     expect(daySummary(clock, forecast, morning)).toEqual({
       kind: "wet-until",
-      words: "Rain",
+      sky: "rain",
       until: "2026-10-29T15:00:00.000Z",
       hasBreaks: false,
     });
     expect(sentence(forecast, morning)).toBe("Rain until 15:00, then dry.");
+    expect(german(forecast, morning)).toBe("Regen bis 15:00, danach trocken.");
   });
 
   it("says it falls for the rest of the day when it doesn't stop", () => {
@@ -37,6 +42,7 @@ describe("the day's summary", () => {
     };
 
     expect(sentence(snowing, morning)).toBe("Snow for the rest of the day.");
+    expect(german(snowing, morning)).toBe("Schneefall für den Rest des Tages.");
   });
 
   it("says on and off, to the last of it, when it pauses and falls again", () => {
@@ -50,12 +56,15 @@ describe("the day's summary", () => {
 
     expect(daySummary(clock, rainAgain, morning)).toEqual({
       kind: "wet-until",
-      words: "Rain",
+      sky: "rain",
       until: "2026-10-29T20:00:00.000Z",
       hasBreaks: true,
     });
     expect(sentence(rainAgain, morning)).toBe(
       "Rain on and off until 20:00, then dry.",
+    );
+    expect(german(rainAgain, morning)).toBe(
+      "Regen mit Unterbrechungen bis 20:00, danach trocken.",
     );
     // A shower in the day's last hour, after a dry evening.
     const rainAtNight = withHours((each) => ({
@@ -64,6 +73,9 @@ describe("the day's summary", () => {
     }));
     expect(sentence(rainAtNight, morning)).toBe(
       "Rain on and off for the rest of the day.",
+    );
+    expect(german(rainAtNight, morning)).toBe(
+      "Regen mit Unterbrechungen für den Rest des Tages.",
     );
   });
 
@@ -77,6 +89,9 @@ describe("the day's summary", () => {
 
     expect(sentence(showersLater, morning)).toBe(
       "Dry until 13:00, then showers.",
+    );
+    expect(german(showersLater, morning)).toBe(
+      "Trocken bis 13:00, danach Schauer.",
     );
   });
 
@@ -94,6 +109,9 @@ describe("the day's summary", () => {
     expect(sentence(clearing, morning)).toBe(
       "Clear and dry for the rest of the day.",
     );
+    expect(german(clearing, morning)).toBe(
+      "Klar und trocken für den Rest des Tages.",
+    );
   });
 
   it("goes by the weather now for the hour it is, as the page does", () => {
@@ -104,6 +122,7 @@ describe("the day's summary", () => {
     };
 
     expect(sentence(dryNow, morning)).toBe("Dry until 10:00, then rain.");
+    expect(german(dryNow, morning)).toBe("Trocken bis 10:00, danach Regen.");
   });
 
   it("looks no further than the home's midnight", () => {

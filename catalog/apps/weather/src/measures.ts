@@ -1,6 +1,8 @@
-import type { ForecastDay } from "@meetsanctum/app-sdk";
+import type { ForecastDay, Language } from "@meetsanctum/app-sdk";
 
 import type { DaySummary } from "./summary.js";
+import type { en } from "./words.en.js";
+import { weatherWords } from "./words.js";
 
 // Today's measures on Weather's page: what falls, the wind, the UV index and
 // the humidity, each a number with one short line under it.
@@ -30,78 +32,90 @@ export function fallOf(day: ForecastDay | undefined): Fall {
 }
 
 /**
- * The line under what falls: until when, or from when, by the day's
- * summary, and whether any has fallen where no more comes. Empty where the
- * forecast has no hours to tell, or no total to say whether any fell.
+ * The line under what falls, in a language: until when, or from when, by
+ * the day's summary, and whether any has fallen where no more comes. Empty
+ * where the forecast has no hours to tell, or no total to say whether any
+ * fell.
  */
 export function fallLine(
+  language: Language,
   fall: Fall,
   summary: DaySummary | null,
   time: (instant: string) => string,
 ) {
+  const words = weatherWords[language];
   if (!summary) return "";
-  if (summary.kind === "wet-until") return `Until ${time(summary.until)}`;
-  if (summary.kind === "wet") return "Rest of the day";
-  if (summary.kind === "dry-until") return `From ${time(summary.until)}`;
+  if (summary.kind === "wet-until") {
+    return words.fallsUntilTime(time(summary.until));
+  }
+  if (summary.kind === "wet") return words.fallsAllDay;
+  if (summary.kind === "dry-until") {
+    return words.fallsFromTime(time(summary.until));
+  }
   if (fall.amount === null) return "";
-  return fall.amount > 0 ? "No more today" : "None today";
+  return fall.amount > 0 ? words.noMoreToday : words.noneToday;
 }
 
-const compass = [
-  "North",
-  "North-east",
-  "East",
-  "South-east",
-  "South",
-  "South-west",
-  "West",
-  "North-west",
-] as const;
+/** One of eight directions, by its entry in the words modules. */
+export type Direction = keyof typeof en.directions;
 
-/** Where the wind comes from, as one of eight directions, such as West for 270°. */
+const compass: readonly Direction[] = [
+  "north",
+  "northEast",
+  "east",
+  "southEast",
+  "south",
+  "southWest",
+  "west",
+  "northWest",
+];
+
+/** Where the wind comes from, as one of eight directions, such as west for 270°. */
 export function windFrom(degrees: number) {
   return compass[Math.round((((degrees % 360) + 360) % 360) / 45) % 8]!;
 }
 
-// A direction as a compass writes it: the capital of each of its words,
-// such as SW for South-west.
-const point = (from: string) =>
-  from
-    .split("-")
-    .map((word) => word.charAt(0).toUpperCase())
-    .join("");
-
 /**
- * The line under the wind's speed, with what is known of where it comes
- * from and its gusts. Beside the gusts the direction is a compass point,
- * such as "SW, gusts 22", since a small card has no room for both in words.
+ * The line under the wind's speed, in a language, with what is known of
+ * where it comes from and its gusts. Beside the gusts the direction is a
+ * compass point, such as "SW, gusts 22", since a small card has no room for
+ * both in words.
  */
-export function windLine(wind: {
-  windDirection: number | null;
-  windGustsKmh: number | null;
-}) {
+export function windLine(
+  language: Language,
+  wind: {
+    windDirection: number | null;
+    windGustsKmh: number | null;
+  },
+) {
+  const words = weatherWords[language];
   const from =
     wind.windDirection === null ? null : windFrom(wind.windDirection);
   const gusts =
     wind.windGustsKmh === null ? null : Math.round(wind.windGustsKmh);
-  if (from && gusts !== null) return `${point(from)}, gusts ${gusts}`;
-  if (from) return from;
-  return gusts === null ? "" : `Gusts ${gusts}`;
+  if (from && gusts !== null) {
+    return words.pointAndGusts(words.points[from], gusts);
+  }
+  if (from) return words.directions[from];
+  return gusts === null ? "" : words.gusts(gusts);
 }
 
-/** The World Health Organization's word for a UV index. */
-export function uvLevel(index: number) {
+/** How strong a UV index is, by the World Health Organization's levels. */
+export type UvLevel = "low" | keyof typeof en.uvUpTo;
+
+export function uvLevel(index: number): UvLevel {
   const whole = Math.round(index);
-  if (whole <= 2) return "Low";
-  if (whole <= 5) return "Moderate";
-  if (whole <= 7) return "High";
-  if (whole <= 10) return "Very high";
-  return "Extreme";
+  if (whole <= 2) return "low";
+  if (whole <= 5) return "moderate";
+  if (whole <= 7) return "high";
+  if (whole <= 10) return "veryHigh";
+  return "extreme";
 }
 
-/** The line under the UV index, from the day's highest: "Low all day", or how high it gets, such as "Up to very high". */
-export function uvLine(max: number | null | undefined) {
+/** The line under the UV index, in a language, from the day's highest: "Low all day", or how high it gets, such as "Up to very high". */
+export function uvLine(language: Language, max: number | null | undefined) {
   if (max === null || max === undefined) return "";
+  const words = weatherWords[language];
   const level = uvLevel(max);
-  return level === "Low" ? "Low all day" : `Up to ${level.toLowerCase()}`;
+  return level === "low" ? words.uvLowAllDay : words.uvUpTo[level];
 }

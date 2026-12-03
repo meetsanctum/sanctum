@@ -1,3 +1,8 @@
+import { useWords } from "@meetsanctum/ui-sdk";
+
+import { weatherWords } from "../words";
+import { percent } from "./format";
+
 // Small parts Weather's page uses in more than one section.
 
 /**
@@ -17,13 +22,14 @@ export function Heading(props: { id: string; children: string }) {
 
 /** The chance of rain or snow as a percentage in Weather's colour; nothing below a fifth, in a slot that keeps its place. */
 export function Chance(props: { percent: number | null; className: string }) {
+  const { language, words } = useWords(weatherWords);
   const isShown = props.percent !== null && props.percent >= 20;
   return (
     <span className={`font-medium text-cyan ${props.className}`}>
       {isShown && (
         <>
-          {Math.round(props.percent!)}%
-          <span className="sr-only"> chance of rain or snow</span>
+          {percent(language, props.percent!)}
+          <span className="sr-only"> {words.chanceOfRainOrSnow}</span>
         </>
       )}
     </span>

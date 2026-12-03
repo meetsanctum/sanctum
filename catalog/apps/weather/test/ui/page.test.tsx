@@ -4,6 +4,7 @@ import {
   type AppInfo,
   type EntityInfo,
   type Forecast,
+  type Language,
   type LiveMessage,
   type SunTimes,
   type TemperatureUnit,
@@ -12,6 +13,7 @@ import { homeClock, type HourCycle } from "@meetsanctum/app-sdk/clock";
 import {
   AppScope,
   HomeTimeZoneProvider,
+  LanguageProvider,
   TemperatureUnitProvider,
   type AppClient,
   type LiveListener,
@@ -22,7 +24,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { weatherCard } from "../../src/card";
 import ui from "../../src/ui/index";
-import { updatedWords } from "../../src/ui/words";
+import { updatedWords } from "../../src/ui/format";
 import { forecast, hourAt, morning } from "../sample";
 
 // Weather's page: the weather now, the next 24 hours, the next ten days,
@@ -150,32 +152,35 @@ const forecastEntity = (state: Forecast = forecast) =>
 const shown = [sunEntity, forecastEntity()];
 
 // Its page as the shell shows it, in the unit and the time zone the home
-// shows, or before the shell knows the unit.
+// shows, or before the shell knows the unit, and in the screen's language.
 async function show(
   client: AppClient,
   unit: TemperatureUnit | "unknown" = "celsius",
   hourCycle: HourCycle = "24h",
   timeZone = "Europe/Zurich",
+  language: Language = "en",
 ) {
   const Main = ui.pages.main!;
   await act(async () => {
     root.render(
-      <TemperatureUnitProvider unit={unit === "unknown" ? undefined : unit}>
-        <HomeTimeZoneProvider timeZone={timeZone} hourCycle={hourCycle}>
-          <AppScope client={client}>
-            <Main
-              params={{}}
-              open={() => {}}
-              back={() => {}}
-              openSettings={() => {}}
-              openDevice={() => {}}
-              openHousehold={() => {}}
-              openAiModels={() => {}}
-              addDevices={() => {}}
-            />
-          </AppScope>
-        </HomeTimeZoneProvider>
-      </TemperatureUnitProvider>,
+      <LanguageProvider language={language}>
+        <TemperatureUnitProvider unit={unit === "unknown" ? undefined : unit}>
+          <HomeTimeZoneProvider timeZone={timeZone} hourCycle={hourCycle}>
+            <AppScope client={client}>
+              <Main
+                params={{}}
+                open={() => {}}
+                back={() => {}}
+                openSettings={() => {}}
+                openDevice={() => {}}
+                openHousehold={() => {}}
+                openAiModels={() => {}}
+                addDevices={() => {}}
+              />
+            </AppScope>
+          </HomeTimeZoneProvider>
+        </TemperatureUnitProvider>
+      </LanguageProvider>,
     );
   });
   return container.textContent ?? "";
@@ -207,14 +212,16 @@ describe("Weather's page", () => {
       hourCycle: "12h",
       language: "de",
     });
-    expect(
+    const updated = (language: Language) =>
       updatedWords(
+        language,
         clock,
         "2026-03-24T07:00:00Z",
         "Europe/Zurich",
         new Date("2026-03-25T12:00:00Z"),
-      ),
-    ).toBe("Updated 24 Mar, 8:00 AM");
+      );
+    expect(updated("en")).toBe("Updated 24 Mar, 8:00 AM");
+    expect(updated("de")).toBe("Aktualisiert am 24. März um 8:00 AM");
   });
   it("says where to set the location before the home has one", async () => {
     const text = await show(fakeClient([]).client);
@@ -752,5 +759,105 @@ describe("Weather's page", () => {
     expect(ui.id).toBe("sanctum.weather");
     expect(Object.keys(ui)).toEqual(["id", "version", "pages"]);
     expect(Object.keys(ui.pages)).toEqual(["main"]);
+  });
+});
+
+describe("Weather's page in German", () => {
+  const german = (entities: EntityInfo[]) =>
+    show(fakeClient(entities).client, "celsius", "24h", "Europe/Zurich", "de");
+
+  it("says where to set the location before the home has one", async () => {
+    const text = await german([]);
+
+    expect(text).toBe(
+      "WetterWetter startet, sobald du den Standort deines Zuhauses in den Einstellungen festgelegt hast.",
+    );
+    expect(container.querySelector("p")?.getAttribute("lang")).toBe("de");
+  });
+
+  it("words the weather now, the hours, the days and today's measures", async () => {
+    const text = await german(shown);
+
+    expect(texts(container, "h1")).toEqual(["Wetter"]);
+    expect(texts(container, "h2")).toEqual([
+      "Jetzt",
+      "Nächste 24 Stunden",
+      "Nächste 10 Tage",
+      "Heute",
+      "Sonne",
+    ]);
+    expect(texts(section("Jetzt"), "p")).toEqual([
+      "11°",
+      "Regen",
+      "Gefühlt 10° · Höchstwert 14° · Tiefstwert 6°",
+      `Regen bis ${time(16)}, danach trocken.`,
+    ]);
+    const columns = [
+      ...(section("Nächste 24 Stunden")?.querySelectorAll("ol > li") ?? []),
+    ];
+    expect(columns[0]?.textContent).toBe(
+      "Jetzt11°80\u00a0% Wahrscheinlichkeit für Regen oder Schnee",
+    );
+    // Midnight in Zurich starts Friday, as German writes it.
+    expect(columns[7]?.querySelector("span")?.textContent).toBe("Fr");
+    expect(
+      section("Nächste 24 Stunden")
+        ?.querySelector("svg:has(polyline)")
+        ?.getAttribute("aria-label"),
+    ).toBe("Temperaturen in diesen Stunden, von 4° bis 12°");
+    const days = section("Nächste 10 Tage");
+    expect(texts(days, "ul > li")[0]).toBe(
+      "Heute80\u00a0% Wahrscheinlichkeit für Regen oder SchneeTiefstwert 6°Höchstwert 14°",
+    );
+    expect(
+      [...(days?.querySelectorAll("ul > li svg") ?? [])].map((each) =>
+        each.getAttribute("aria-label"),
+      ),
+    ).toEqual(["Regen", "Teilweise bewölkt", "Klar", "Leichter Regen"]);
+    const today = section("Heute");
+    expect(texts(today, "h3")).toEqual([
+      "Regen",
+      "Wind",
+      "UV-Index",
+      "Luftfeuchtigkeit",
+    ]);
+    expect(
+      [...(today?.querySelectorAll("h3") ?? [])].map((each) =>
+        texts(each.parentElement, "p"),
+      ),
+    ).toEqual([
+      ["6,5mm", `Bis ${time(16)}`],
+      ["14km/h", "W, Böen 22"],
+      ["1", "Den ganzen Tag niedrig"],
+      ["74\u00a0%", "Taupunkt 7°"],
+    ]);
+    const sun = section("Sonne");
+    expect(sun?.textContent).toBe(
+      `Sonne10 Std. 11 Min. TageslichtSonnenaufgang ${time(7, "05")}Sonnenuntergang ${time(17, "16")}`,
+    );
+    expect(
+      sun?.querySelector('svg[role="img"]')?.getAttribute("aria-label"),
+    ).toBe(
+      "Die Sonne ist aufgegangen und hat 29\u00a0% ihres Wegs bis zum Sonnenuntergang zurückgelegt",
+    );
+    expect(text).toMatch(
+      new RegExp(
+        `Aktualisiert um ${time(9, "58")} · Vorhersage von Open-Meteo$`,
+      ),
+    );
+    expect(text).not.toMatch(/[A-Z][a-z]+ (the|of|until|rain)\b/);
+  });
+
+  it("says when the sun neither rises nor sets, and that no forecast has come", async () => {
+    const polarSun: SunTimes = {
+      ...sun,
+      days: sun.days.map((day) => ({ ...day, sunrise: null, sunset: null })),
+    };
+    const text = await german([entity("sun", "sun", polarSun)]);
+
+    expect(text).toContain("Noch keine Vorhersage.");
+    expect(section("Sonne")?.textContent).toBe(
+      "SonneDie Sonne geht heute weder auf noch unter.",
+    );
   });
 });

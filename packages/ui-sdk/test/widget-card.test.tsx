@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import type { TemperatureUnit, WidgetContent } from "@meetsanctum/app-sdk";
+import type {
+  Picked,
+  TemperatureUnit,
+  WidgetContent,
+} from "@meetsanctum/app-sdk";
 import { homeClock } from "@meetsanctum/app-sdk/clock";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -66,7 +70,7 @@ describe("a card's values", () => {
   });
 });
 
-const list: WidgetContent = {
+const list: Picked<WidgetContent> = {
   blocks: [
     { kind: "headline", value: "2 items" },
     {
@@ -117,7 +121,7 @@ afterEach(() => {
 });
 
 async function render(
-  content: WidgetContent | null,
+  content: Picked<WidgetContent> | null,
   handlers: {
     run?: RunWidgetAction;
     open?: (page: string) => void;

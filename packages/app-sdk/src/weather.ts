@@ -51,7 +51,7 @@ export function sunDay(sun: SunTimes, date = sun.date): SunDay | undefined {
 
 export const sunType = defineEntityType({
   id: "sun",
-  title: "Sun",
+  title: { en: "Sun", de: "Sonne" },
   state: sunTimesSchema,
   standard: true,
   // Sunrise and sunset tell roughly where the home is.
@@ -128,7 +128,7 @@ export type Forecast = z.infer<typeof forecastSchema>;
 
 export const forecastType = defineEntityType({
   id: "weather.forecast",
-  title: "Forecast",
+  title: { en: "Forecast", de: "Vorhersage" },
   state: forecastSchema,
   standard: true,
   assistant: {

@@ -32,11 +32,6 @@ export function sunPath(
   };
 }
 
-/** A length of daylight as people read it, such as "9 h 17 min". */
-export function daylightWords(minutes: number) {
-  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
-}
-
 /**
  * The arc the page draws, in its drawing's own units, 260 wide and 70
  * high: a curve from sunrise at the left of the horizon, over its control

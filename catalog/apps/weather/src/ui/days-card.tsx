@@ -1,10 +1,16 @@
 import type { Forecast, TemperatureUnit } from "@meetsanctum/app-sdk";
-import { PageSection, useHomeClock, widgetIconOf } from "@meetsanctum/ui-sdk";
+import {
+  PageSection,
+  useHomeClock,
+  useWords,
+  widgetIconOf,
+} from "@meetsanctum/ui-sdk";
 
 import { condition } from "../conditions";
 import { dateIn, daysFromToday, temperatureSpans } from "../days";
+import { weatherWords } from "../words";
+import { degrees, weekdayOf } from "./format";
 import { Chance } from "./parts";
-import { degrees, weekdayOf } from "./words";
 
 // The next ten days in one card, a row each: the day, its sky, its chance
 // of rain, and its low and high either side of a bar that runs from one to
@@ -18,15 +24,16 @@ export function DaysCard(props: {
 }) {
   const { forecast, unit, now } = props;
   const clock = useHomeClock();
+  const { language, words } = useWords(weatherWords);
   const days = daysFromToday(clock, forecast, now).slice(0, 10);
   const today = dateIn(clock, forecast.timeZone, now);
   const spans = temperatureSpans(days);
   if (days.length === 0) return null;
   return (
-    <PageSection id="weather-days" title="Next 10 days">
+    <PageSection id="weather-days" title={words.nextDays}>
       <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
         {days.map((day, index) => {
-          const { text, icon } = condition(day.weatherCode);
+          const { sky, icon } = condition(day.weatherCode);
           const Icon = widgetIconOf[icon];
           const span = spans[index];
           return (
@@ -37,11 +44,11 @@ export function DaysCard(props: {
               className="flex h-[42px] items-center gap-2 rounded-sm px-2.5 text-[15px] leading-[22px] whitespace-nowrap max-sm:h-[46px]"
             >
               <span className="w-[58px] shrink-0">
-                {day.date === today ? "Today" : weekdayOf(clock, day.date)}
+                {day.date === today ? words.today : weekdayOf(clock, day.date)}
               </span>
               <Icon
                 role="img"
-                aria-label={text}
+                aria-label={words.conditions[sky]}
                 className="size-5 shrink-0"
                 strokeWidth={1.6}
               />
@@ -50,8 +57,8 @@ export function DaysCard(props: {
                 className="w-8 shrink-0 text-right text-xs"
               />
               <span className="min-w-[30px] shrink-0 text-right text-muted-foreground">
-                <span className="sr-only">Low </span>
-                {degrees(day.temperatureMinC, unit)}
+                <span className="sr-only">{words.low} </span>
+                {degrees(language, day.temperatureMinC, unit)}
               </span>
               <span
                 aria-hidden="true"
@@ -68,8 +75,8 @@ export function DaysCard(props: {
                 )}
               </span>
               <span className="min-w-[30px] shrink-0 text-right font-medium">
-                <span className="sr-only">High </span>
-                {degrees(day.temperatureMaxC, unit)}
+                <span className="sr-only">{words.high} </span>
+                {degrees(language, day.temperatureMaxC, unit)}
               </span>
             </li>
           );
