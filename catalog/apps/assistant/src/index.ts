@@ -57,7 +57,8 @@ export const app = defineApp({
   // 0.8.1: answers in whole sentences.
   // 0.9.0: anything else goes to the home's AI model.
   // 0.10.0: its page shows the AI model and opens AI Models.
-  version: "0.10.0",
+  // 0.10.1: the model acts on a wish for a look, without asking first.
+  version: "0.10.1",
   core: "^2.0.0",
   summary: "Controls lights by voice or typed request.",
   icon: { glyph: "message-circle-more", color: "iris" },
