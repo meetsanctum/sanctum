@@ -203,7 +203,7 @@ describe("Needs attention", () => {
 describe("its words", () => {
   it("say which version and which it's on", () => {
     expect(
-      wentBackWords(wentBack, {
+      wentBackWords("en", wentBack, {
         stage: "wentBack",
         from: "0.4.0",
         triesAgain: false,

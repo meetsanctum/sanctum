@@ -154,25 +154,27 @@ describe("adding devices' words", () => {
   });
 
   it("say how far a device has come", () => {
-    expect(stageText(joined("joined"))).toBe("Joining…");
-    expect(stageText(joined("interviewing"))).toBe("Setting up…");
-    expect(stageText(joined("ready"))).toBe("Ready");
-    expect(stageText(joined("ready", true))).toBe("Joined again");
-    expect(stageText(joined("unsupported"))).toBe(
+    expect(stageText("en", joined("joined"))).toBe("Joining…");
+    expect(stageText("en", joined("interviewing"))).toBe("Setting up…");
+    expect(stageText("en", joined("ready"))).toBe("Ready");
+    expect(stageText("en", joined("ready", true))).toBe("Joined again");
+    expect(stageText("en", joined("unsupported"))).toBe(
       "Sanctum can't use this device",
     );
   });
 
   it("say that a device which joined has nothing Sanctum can use", () => {
     const purifier = { ...remote, type: "unknown" as const, capabilities: [] };
-    expect(stageText(joined("ready"), purifier)).toBe(
+    expect(stageText("en", joined("ready"), purifier)).toBe(
       "Sanctum can't use this device",
     );
-    expect(stageText(joined("ready", true), purifier)).toBe(
+    expect(stageText("en", joined("ready", true), purifier)).toBe(
       "Sanctum can't use this device",
     );
     // One it can use is ready as before.
-    expect(stageText(joined("ready"), remote)).toBe("Ready");
-    expect(stageText(joined("interviewing"), purifier)).toBe("Setting up…");
+    expect(stageText("en", joined("ready"), remote)).toBe("Ready");
+    expect(stageText("en", joined("interviewing"), purifier)).toBe(
+      "Setting up…",
+    );
   });
 });

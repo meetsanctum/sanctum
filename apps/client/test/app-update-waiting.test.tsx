@@ -108,14 +108,14 @@ const dialog = () => document.body.querySelector('[role="dialog"]');
 
 describe("an update that waits", () => {
   it("says which version waits, what it needs, and that the app stays on its own", () => {
-    expect(waitingNoticeWords(app(), waiting)).toEqual({
+    expect(waitingNoticeWords("en", app(), waiting)).toEqual({
       title: "Moods 0.11.0 is waiting",
       line: "It needs to see who lives here. Moods stays on 0.10.0 until someone allows it.",
     });
   });
 
   it("says the app can't run when it's stopped on the version that waits", () => {
-    expect(waitingNoticeWords(app("0.11.0", "paused"), waiting)).toEqual({
+    expect(waitingNoticeWords("en", app("0.11.0", "paused"), waiting)).toEqual({
       title: `Moods can't run on this ${productName}`,
       line: "Allow 0.11.0 to start it again. It needs to see who lives here.",
     });
@@ -124,7 +124,7 @@ describe("an update that waits", () => {
   it("keeps a running build plain when the waiting build has the same version", () => {
     const running = app("0.11.0");
 
-    expect(waitingNoticeWords(running, waiting).title).toBe(
+    expect(waitingNoticeWords("en", running, waiting).title).toBe(
       "Moods 0.11.0 is waiting",
     );
     expect(isStopped(running)).toBe(false);
@@ -135,7 +135,7 @@ describe("an update that waits", () => {
   });
 
   it("doesn't say allowing starts one someone turned off", () => {
-    expect(waitingNoticeWords(app("0.11.0", "off"), waiting).line).toBe(
+    expect(waitingNoticeWords("en", app("0.11.0", "off"), waiting).line).toBe(
       "Allow 0.11.0 so it can run. It needs to see who lives here.",
     );
   });
@@ -227,11 +227,11 @@ describe("an update that waits for room", () => {
   };
 
   it("says how much more memory it needs and what makes room", () => {
-    expect(waitingNoticeWords(app(), forRoom)).toEqual({
+    expect(waitingNoticeWords("en", app(), forRoom)).toEqual({
       title: "Moods 0.11.0 is waiting",
       line: "It needs 64 MB more memory. Turning off an app you don't use makes room.",
     });
-    expect(waitingAttentionText(app(), forRoom)).toBe(
+    expect(waitingAttentionText("en", app(), forRoom)).toBe(
       "0.11.0 is waiting: it needs 64 MB more memory",
     );
   });
@@ -270,7 +270,7 @@ describe("in Needs attention", () => {
     expect(appsNotRunning("en", [waits])).toEqual([waits]);
     expect(isStopped(waits)).toBe(false);
     expect(appAttentionText("en", clock, waits)).toBe(
-      waitingAttentionText(waits, waiting),
+      waitingAttentionText("en", waits, waiting),
     );
     expect(appAttentionText("en", clock, waits)).toBe(
       "0.11.0 is waiting: it needs to see who lives here",

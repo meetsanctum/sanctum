@@ -103,7 +103,7 @@ export function roomLightsTile(
     roomId,
     name: deviceCategoryTitle(language, "lights"),
     status:
-      appWordOf(lights, language) ?? statusOf(language, reachable, lit, level),
+      appWordOf(language, lights) ?? statusOf(language, reachable, lit, level),
     on: isOn,
     look: isOn ? "lit" : "off",
     ...(isOn

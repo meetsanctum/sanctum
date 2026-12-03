@@ -1,5 +1,6 @@
 import { plural, type Words } from "@meetsanctum/app-sdk/words";
 
+import { stoppedAfterFailures } from "./app-state-words.de";
 import type { en } from "./attention-words.en";
 import { productName } from "./brand";
 
@@ -8,7 +9,7 @@ import { productName } from "./brand";
 export const de: Words<typeof en> = {
   apps: {
     notRunningRestart: `Läuft nicht: Starte ${productName} neu, um sie zu starten`,
-    notRunningGivenUp: "Läuft nicht: nach 5 Fehlern in 10 Minuten gestoppt",
+    notRunningGivenUp: `Läuft nicht: ${stoppedAfterFailures}`,
     waitingSince: (waiting, time) =>
       `${waiting} seit ${time}. Sie startet von selbst, sobald sie kann`,
     paused: (permission) =>

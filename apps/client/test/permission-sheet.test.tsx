@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import type { AppInfo } from "@meetsanctum/app-sdk";
+import type { AppInfo, Language } from "@meetsanctum/app-sdk";
+import { LanguageProvider } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -54,6 +55,7 @@ const moods: AppInfo = {
 let root: Root;
 let container: HTMLDivElement;
 let app: AppInfo;
+let language: Language;
 let ask: (app: string, permissions: readonly string[]) => Promise<boolean>;
 const changed: AppInfo[] = [];
 
@@ -66,7 +68,14 @@ function Harness() {
   return sheet.sheet;
 }
 
-const render = () => act(async () => root.render(<Harness />));
+const render = () =>
+  act(async () =>
+    root.render(
+      <LanguageProvider language={language}>
+        <Harness />
+      </LanguageProvider>,
+    ),
+  );
 const dialog = () => document.querySelector('[role="dialog"]');
 const press = async (name: string) => {
   const button = [
@@ -84,6 +93,7 @@ const granted = () =>
 beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   app = moods;
+  language = "en";
   changed.length = 0;
   vi.mocked(coreJson).mockReset();
   vi.mocked(coreJson).mockImplementation(async (_path, init) => {
@@ -188,49 +198,71 @@ describe("the sheet that asks for a permission", () => {
     expect(dialog()).toBeNull();
   });
 
-  it("says what went wrong when Allow fails, and asks only for what is still off when tried again", async () => {
-    vi.mocked(coreJson).mockImplementation(async (_path, init) => {
-      const { permission } = init!.json as { permission: string };
-      if (permission === "workflows.manage" && granted().length === 2) {
-        throw new CoreError(409, "conflict", null);
-      }
-      return { ...app, permissions: [...app.permissions, permission] };
-    });
-    let answer: boolean | undefined;
-    await act(async () => {
-      void ask("sanctum.moods", [
-        "devices.read:button",
-        "workflows.manage",
-      ]).then((granted) => (answer = granted));
-    });
+  it.each([
+    {
+      screenLanguage: "en",
+      allow: "Allow",
+      retry: "Try again",
+      title: "“Keep its own workflows” wasn't turned on",
+      reason:
+        "Another change to Moods is still under way. Try again in a moment.",
+      remaining: "Allow Moods to keep its own workflows?",
+      next: "Allow Moods to know when there's motion?",
+    },
+    {
+      screenLanguage: "de",
+      allow: "Erlauben",
+      retry: "Erneut versuchen",
+      title: "„Eigene Automationen verwalten“ wurde nicht eingeschaltet",
+      reason:
+        "Eine andere Änderung an Moods läuft noch. Versuch es gleich noch einmal.",
+      remaining: "„Eigene Automationen verwalten“ für Moods erlauben?",
+      next: "„Wissen, wann sich etwas bewegt“ für Moods erlauben?",
+    },
+  ] as const)(
+    "explains a partial grant failure and retries only what is still off in $screenLanguage",
+    async (words) => {
+      language = words.screenLanguage;
+      await render();
+      vi.mocked(coreJson).mockImplementation(async (_path, init) => {
+        const { permission } = init!.json as { permission: string };
+        if (permission === "workflows.manage" && granted().length === 2) {
+          throw new CoreError(409, "conflict", null);
+        }
+        return { ...app, permissions: [...app.permissions, permission] };
+      });
+      let answer: boolean | undefined;
+      await act(async () => {
+        void ask("sanctum.moods", [
+          "devices.read:button",
+          "workflows.manage",
+        ]).then((granted) => (answer = granted));
+      });
 
-    await press("Allow");
-    expect(problemLines(dialog()?.querySelector('[role="alert"]'))).toEqual([
-      "“Keep its own workflows” wasn't turned on",
-      "Another change to Moods is still under way. Try again in a moment.",
-    ]);
-    // What was turned on stays on, and the sheet asks for the rest.
-    expect(dialog()?.querySelector("h2")?.textContent).toBe(
-      "Allow Moods to keep its own workflows?",
-    );
-    expect(answer).toBeUndefined();
-    // Another ask meanwhile waits, and leaves this sheet as it is.
-    await act(async () => {
-      void ask("sanctum.moods", ["devices.read:motion"]);
-    });
-    expect(dialog()?.querySelector('[role="alert"]')).not.toBeNull();
+      await press(words.allow);
+      expect(problemLines(dialog()?.querySelector('[role="alert"]'))).toEqual([
+        words.title,
+        words.reason,
+      ]);
+      // What was turned on stays on, and the sheet asks for the rest.
+      expect(dialog()?.querySelector("h2")?.textContent).toBe(words.remaining);
+      expect(answer).toBeUndefined();
+      // Another ask meanwhile waits, and leaves this sheet as it is.
+      await act(async () => {
+        void ask("sanctum.moods", ["devices.read:motion"]);
+      });
+      expect(dialog()?.querySelector('[role="alert"]')).not.toBeNull();
 
-    await press("Try again");
-    expect(granted()).toEqual([
-      { permission: "devices.read:button", granted: true },
-      { permission: "workflows.manage", granted: true },
-      { permission: "workflows.manage", granted: true },
-    ]);
-    expect(answer).toBe(true);
-    expect(dialog()?.querySelector("h2")?.textContent).toBe(
-      "Allow Moods to know when there's motion?",
-    );
-  });
+      await press(words.retry);
+      expect(granted()).toEqual([
+        { permission: "devices.read:button", granted: true },
+        { permission: "workflows.manage", granted: true },
+        { permission: "workflows.manage", granted: true },
+      ]);
+      expect(answer).toBe(true);
+      expect(dialog()?.querySelector("h2")?.textContent).toBe(words.next);
+    },
+  );
 
   it("answers Not now for an app that has gone, so the asks behind it are shown", async () => {
     const answers: boolean[] = [];

@@ -14,4 +14,5 @@ export const de: Words<typeof en> = {
   pinnedApps: "Angeheftete Apps",
   pinApps: "Apps anheften",
   apps: "Apps",
+  automations: "Automationen",
 };

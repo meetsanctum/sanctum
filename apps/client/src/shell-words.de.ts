@@ -12,6 +12,7 @@ export const de: Words<typeof en> = {
   cancel: "Abbrechen",
   save: "Sichern",
   back: "Zurück",
+  tryAgain: "Erneut versuchen",
   backTo: (page) => `Zurück zu „${page}“`,
   sidebar: "Seitenleiste",
   hideSidebar: "Seitenleiste ausblenden",

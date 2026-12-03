@@ -81,9 +81,8 @@ export const en = {
   lookIn: (look: string, room: string) => `${look} in ${room}`,
   /**
    * A look whose app isn't running, with the app's word as its tile shows
-   * it, "Paused", which English says lower case after the comma: "Relax in
-   * Office, paused".
+   * it: "Relax in Office: Paused".
    */
   lookInWhile: (look: string, room: string, state: string) =>
-    `${look} in ${room}, ${String(state).toLowerCase()}`,
+    `${look} in ${room}: ${state}`,
 };

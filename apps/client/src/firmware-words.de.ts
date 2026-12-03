@@ -1,6 +1,7 @@
 import { number, plural, type Words } from "@meetsanctum/app-sdk/words";
 
 import type { en } from "./firmware-words.en";
+import { de as repair } from "./repair-words.de";
 
 // What a device's firmware and its checks say in German.
 
@@ -38,7 +39,7 @@ export const de: Words<typeof en> = {
       }),
     hours: (hours) =>
       plural("de", hours, {
-        one: "Vor # Stunde aktualisiert",
+        one: "Vor einer Stunde aktualisiert",
         other: "Vor # Stunden aktualisiert",
       }),
   },
@@ -51,7 +52,7 @@ export const de: Words<typeof en> = {
       }),
     hours: (hours) =>
       plural("de", hours, {
-        one: "Aktuell, vor # Stunde geprüft",
+        one: "Aktuell, vor einer Stunde geprüft",
         other: "Aktuell, vor # Stunden geprüft",
       }),
   },
@@ -74,10 +75,8 @@ export const de: Words<typeof en> = {
   checkStatus:
     "Prüf den Firmware-Status dieses Geräts, bevor du es erneut versuchst.",
   notNow: "Das geht gerade nicht. Versuch es gleich noch einmal.",
-  noTimelyAnswer: (app) =>
-    `${app ?? "Seine App"} hat nicht rechtzeitig geantwortet. Versuch es gleich noch einmal.`,
-  appFailed: (app) =>
-    `${app ?? "Seine App"} hatte ein Problem. Versuch es gleich noch einmal.`,
+  noTimelyAnswer: repair.noTimelyAnswer,
+  appFailed: repair.appFailed,
   notChecked: (name) => `${name} wurde nicht auf Updates geprüft`,
   notStopped: (name) => `Das Update von ${name} wurde nicht gestoppt`,
   dialog: {

@@ -3,6 +3,7 @@ import type {
   DeviceInfo,
   DeviceOffer,
   FoundDevice,
+  Language,
   PairingInfo,
   Room,
 } from "@meetsanctum/app-sdk";
@@ -10,6 +11,7 @@ import {
   Button,
   Problem,
   ScrollArea,
+  useWords,
   type LiveFeed,
 } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
@@ -23,16 +25,11 @@ import {
 } from "react";
 
 import type { CardWork, DeviceChanges } from "./add-devices-cards";
-import {
-  useAwayWays,
-  awayWords,
-  ChoosePage,
-  type Way,
-} from "./add-devices-choose";
+import { ChoosePage, useWays, type Way } from "./add-devices-choose";
 import { FoundPage, foundKey } from "./add-devices-found";
 import { JoiningPage, type JoiningState } from "./add-devices-joining";
 import { OfferedAppSheet } from "./add-devices-offer";
-import { productName } from "./brand";
+import { addDevicesWords } from "./add-devices-words";
 import { CoreError, coreJson } from "./core-fetch";
 import { problemReason, updateDevice } from "./device-parts";
 import { EditDevice, type Editing } from "./edit-device";
@@ -40,11 +37,8 @@ import { canAdd } from "./found-devices";
 import type { InstalledAppsStatus } from "./installed-apps";
 import { Overlay } from "./overlay";
 import { useOverlayHost } from "./overlay-host";
-import {
-  addDevicesHint,
-  isWaitingForSetUp,
-  type ServiceNotSetUp,
-} from "./system-status";
+import { shellWords } from "./shell-words";
+import type { ServiceNotSetUp } from "./system-status";
 
 // Adding devices, for everyone, whatever the radio: an overlay of frosted
 // glass over the whole window that first asks what you are adding. The
@@ -66,14 +60,14 @@ const joinSeconds = 240;
 
 // Why looking couldn't start, under "Couldn't start looking" with its Try
 // again.
-function openProblem(error: unknown, app: string | null) {
+function openProblem(language: Language, error: unknown, app: string | null) {
   if (error instanceof CoreError && error.code === "unavailable") {
-    return `${app ?? "Its app"} isn't running, so its devices can't join now.`;
+    return addDevicesWords[language].cantJoinNow(app);
   }
   if (error instanceof CoreError && error.status >= 500) {
-    return `${productName} couldn't let devices join. Try again in a moment.`;
+    return addDevicesWords[language].couldntLetJoin;
   }
-  return problemReason("en", error);
+  return problemReason(language, error);
 }
 
 // What went wrong in Add devices, said under what is on show.
@@ -112,6 +106,8 @@ export function AddDevices(props: {
   onOpenApps?: () => void;
 }) {
   const host = useOverlayHost();
+  const { language, words } = useWords(addDevicesWords);
+  const shell = useWords(shellWords).words;
   const [page, setPage] = useState<Page>({ kind: "choose" });
   const scrollArea = useRef<HTMLDivElement>(null);
   const [pairing, setPairing] = useState<PairingInfo>();
@@ -250,8 +246,8 @@ export function AddDevices(props: {
     } catch (error) {
       if (current === session.current)
         setProblem({
-          title: "Looking didn't stop",
-          reason: problemReason("en", error),
+          title: words.lookingDidntStop,
+          reason: problemReason(language, error),
         });
     }
   };
@@ -299,8 +295,8 @@ export function AddDevices(props: {
     } catch (error) {
       if (current === session.current)
         setProblem({
-          title: "Looking didn't stop",
-          reason: problemReason("en", error),
+          title: words.lookingDidntStop,
+          reason: problemReason(language, error),
         });
     } finally {
       if (current === session.current) isDismissing.current = false;
@@ -326,11 +322,11 @@ export function AddDevices(props: {
       if (current === session.current) {
         setStopFailed(true);
         setProblem({
-          title: "Looking didn't stop",
+          title: words.lookingDidntStop,
           reason:
             error instanceof CoreError
-              ? "Devices can still join until the time is up."
-              : problemReason("en", error),
+              ? words.stillJoining
+              : problemReason(language, error),
         });
       }
       return false;
@@ -465,12 +461,6 @@ export function AddDevices(props: {
   const appName = (id: string) =>
     props.apps.find((app) => app.id === id)?.name ?? null;
 
-  // The ways the home has: what drivers find, while any does or something
-  // was found; each radio that lets devices join; and a radio whose app
-  // waits for what was never set up.
-  const drivers = pairing?.drivers ?? props.adding?.drivers ?? [];
-  const finders = pairing?.finders ?? props.adding?.finders ?? [];
-  const ways: Way[] = [];
   // What can be added is counted; one its app can't add is only shown.
   const isMissingAfterStop = (key: string) =>
     addStates.get(key) === "stopped" &&
@@ -478,39 +468,18 @@ export function AddDevices(props: {
   const addable = shown.filter(
     (each) => canAdd(each) && !isMissingAfterStop(foundKey(each)),
   ).length;
-  if (finders.length > 0 || shown.length > 0) {
-    ways.push({ kind: "found", count: addable, listed: shown.length });
-  }
-  for (const driver of drivers) {
-    ways.push({
-      kind: "join",
-      driver,
-      name: appName(driver) ?? "New devices",
-    });
-  }
-  for (const offer of pairing?.offers ?? props.adding?.offers ?? []) {
-    ways.push({ kind: "offer", offer });
-  }
-  const fix = addDevicesHint("en", props.apps, props.notSetUp);
-  const waiting = props.apps.find(
-    (app) =>
-      !drivers.includes(app.id) && isWaitingForSetUp(app, props.notSetUp ?? []),
-  );
-  if (fix && waiting) {
-    ways.push({ kind: "notSetUp", name: waiting.name, fix });
-  }
-  const away = useAwayWays(
+  const { ways, line: awayLine } = useWays(
+    language,
     props.open,
     props.apps,
-    drivers,
-    finders,
+    {
+      drivers: pairing?.drivers ?? props.adding?.drivers ?? [],
+      finders: pairing?.finders ?? props.adding?.finders ?? [],
+      offers: pairing?.offers ?? props.adding?.offers ?? [],
+    },
     props.notSetUp ?? [],
+    { count: addable, listed: shown.length },
   );
-  if (away.found && !ways.some((way) => way.kind === "found")) {
-    ways.unshift(away.found);
-  }
-  ways.push(...away.joins);
-  const awayLine = awayWords(ways, away);
 
   const save = async (
     device: DeviceInfo,
@@ -531,8 +500,8 @@ export function AddDevices(props: {
         saveAttempts.current.get(device.id) === attempt
       )
         setProblem({
-          title: `${device.name}'s changes weren't saved`,
-          reason: problemReason("en", error),
+          title: words.notSaved(device.name),
+          reason: problemReason(language, error),
         });
       return false;
     } finally {
@@ -596,21 +565,21 @@ export function AddDevices(props: {
 
   const title =
     page.kind === "found"
-      ? "Devices found"
+      ? words.devicesFound
       : page.kind === "join"
         ? page.name
-        : "Add devices";
+        : words.addDevices;
   // What is going on, for a screen reader, without the seconds ticking.
   const status =
     page.kind !== "join"
       ? ""
       : joining.kind === "open"
-        ? "Looking for devices"
+        ? words.looking
         : joining.kind === "closed"
           ? joining.why === "stopped"
-            ? "Stopped looking"
+            ? words.stoppedLooking
             : joining.why === "time"
-              ? "Time's up"
+              ? words.timesUp
               : ""
           : "";
 
@@ -629,20 +598,22 @@ export function AddDevices(props: {
       onCovering={host.onCovering}
       isDonePrimary={isDonePrimary}
       title={title}
+      titleLang={language}
       subtitle={
-        page.kind === "found"
-          ? addable > 0
-            ? `${addable} found`
-            : shown.length > 0
-              ? undefined
-              : "None found"
-          : undefined
+        page.kind === "found" && (addable > 0 || shown.length === 0) ? (
+          <span lang={language}>
+            {addable > 0 ? words.found(addable) : words.noneFound}
+          </span>
+        ) : undefined
       }
       footer={
         page.kind === "found" &&
         shown.length > 0 && (
-          <p className="m-0 text-center text-sm text-(--silver)">
-            Don't see yours? Check it's switched on and connected to your Wi‑Fi.
+          <p
+            lang={language}
+            className="m-0 text-center text-sm text-(--silver)"
+          >
+            {words.dontSeeYours}
           </p>
         )
       }
@@ -651,11 +622,12 @@ export function AddDevices(props: {
           <Button
             ref={backButton}
             variant="outline"
-            aria-label="Back to Add devices"
+            lang={language}
+            aria-label={shell.backTo(words.addDevices)}
             onClick={() => void back()}
           >
             <ChevronLeft data-icon="inline-start" aria-hidden="true" />
-            Add devices
+            {words.addDevices}
           </Button>
         )
       }
@@ -665,6 +637,7 @@ export function AddDevices(props: {
       <ScrollArea ref={scrollArea} type="scroll" className={pageScroll}>
         <div
           data-slot="overlay-content"
+          lang={language}
           className="mx-auto flex w-full max-w-245 min-w-0 flex-1 flex-col gap-6 ps-[calc(24px+env(safe-area-inset-left))] pe-[calc(24px+env(safe-area-inset-right))] pt-4 pb-[calc(32px+env(safe-area-inset-bottom))]"
         >
           {page.kind === "choose" && (
@@ -718,7 +691,7 @@ export function AddDevices(props: {
               seconds={joinSeconds}
               failure={
                 openError
-                  ? openProblem(openError.error, appName(page.driver))
+                  ? openProblem(language, openError.error, appName(page.driver))
                   : null
               }
               onStop={() => void stop()}
@@ -740,7 +713,7 @@ export function AddDevices(props: {
                 variant="outline"
                 onClick={() => props.onOpenChange(false)}
               >
-                Close anyway
+                {words.closeAnyway}
               </Button>
             </div>
           )}

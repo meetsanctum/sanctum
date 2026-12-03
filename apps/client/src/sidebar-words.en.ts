@@ -15,4 +15,5 @@ export const en = {
   /** The pins' placeholder, which opens Apps to pin some. */
   pinApps: "Pin apps",
   apps: "Apps",
+  automations: "Automations",
 };

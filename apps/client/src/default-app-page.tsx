@@ -1,9 +1,11 @@
 import { appColors, type AppInfo } from "@meetsanctum/app-sdk";
-import { Button, type LiveFeed } from "@meetsanctum/ui-sdk";
+import { Button, useWords, type LiveFeed } from "@meetsanctum/ui-sdk";
 
 import { AppIcon, plainIcon } from "./app-icon";
 import { useAppManifest } from "./app-manifest";
 import { AppNotice } from "./app-state";
+import { appStateWords } from "./app-state-words";
+import { appsWords } from "./apps-words";
 
 // The page the shell draws for an app that brings no page of its own, such
 // as a driver: full bleed in the app's colours, its name at the bottom left
@@ -57,21 +59,26 @@ export function DefaultAppPage(props: {
   openStatus: () => void;
 }) {
   const { app } = props;
+  const { language, words } = useWords(appsWords);
+  const version = useWords(appStateWords).words.version;
   const manifest = useAppManifest(app, props.live);
   const summary =
     typeof manifest?.summary === "string" ? manifest.summary.trim() : "";
   const isDriver = !!manifest?.driver;
   return (
-    <div className="flex grow flex-col-reverse justify-between gap-8 sm:flex-row sm:items-end sm:p-10">
+    <div
+      lang={language}
+      className="flex grow flex-col-reverse justify-between gap-8 sm:flex-row sm:items-end sm:p-10"
+    >
       <div className="flex flex-col items-start gap-1">
         <h1 className="m-0 text-[34px] leading-10 font-medium tracking-[-0.01em] sm:text-[44px] sm:leading-[52px]">
           {app.name}
         </h1>
         {/* In the ink, not the secondary grey: the app's first colour is
             dark enough for white at 4.5:1, not for grey. */}
-        <p className="m-0 text-[15px] leading-5">Version {app.version}</p>
+        <p className="m-0 text-[15px] leading-5">{version(app.version)}</p>
         <Button variant="outline" className="mt-3" disabled>
-          Look for updates
+          {words.lookForUpdates}
         </Button>
       </div>
       <div className="flex w-full flex-col gap-3 sm:w-96 sm:self-center">
@@ -91,13 +98,13 @@ export function DefaultAppPage(props: {
                 className="size-11 [&_svg]:size-6"
               />
               <h2 className="m-0 text-[15px] leading-5 font-medium">
-                What it does
+                {words.whatItDoes}
               </h2>
             </div>
             {summary && <p className="m-0 text-[17px] leading-6">{summary}</p>}
             {isDriver && (
               <Button className="self-start" onClick={props.openDevices}>
-                Show devices
+                {words.showDevices}
               </Button>
             )}
           </section>

@@ -1,10 +1,11 @@
 import { permissionWords, type AppInfo } from "@meetsanctum/app-sdk";
-import { Button, Problem } from "@meetsanctum/ui-sdk";
+import { Button, Problem, useWords } from "@meetsanctum/ui-sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { list } from "@meetsanctum/app-sdk/words";
 
 import { AppIcon, plainIcon } from "./app-icon";
 import { permissionDetail, problemOf } from "./app-permissions";
+import { appsWords } from "./apps-words";
 import {
   Dialog,
   DialogContent,
@@ -15,6 +16,7 @@ import {
 } from "./components/ui/dialog";
 import { coreJson } from "./core-fetch";
 import { permissionIconOf } from "./permission-icons";
+import { shellWords } from "./shell-words";
 
 // The shell's sheet that asks for an app's optional permissions where its
 // page is about to use them, and for a workflow piece as the editor adds it:
@@ -30,14 +32,6 @@ type Asking = {
   permissions: readonly string[];
   resolve: (granted: boolean) => void;
 };
-
-// "see your remotes' presses and keep its own automations".
-function asWords(titles: readonly string[]) {
-  return list(
-    "en",
-    titles.map((title) => title.charAt(0).toLowerCase() + title.slice(1)),
-  );
-}
 
 /** Asking for apps' permissions: `ask` for the bridge, and the sheet to draw. */
 export function usePermissionSheet(
@@ -92,6 +86,9 @@ function PermissionSheet(props: {
   onDone: (granted: boolean) => void;
 }) {
   const { app, onDone } = props;
+  const { language, words: all } = useWords(appsWords);
+  const words = all.permissions;
+  const shell = useWords(shellWords).words;
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<ReturnType<typeof problemOf>>();
   // What is still off: one granted meanwhile, or by an Allow that failed
@@ -117,7 +114,15 @@ function PermissionSheet(props: {
       onDone(true);
     } catch (error) {
       const failed = off.find((id) => !current.permissions.includes(id))!;
-      setProblem(problemOf(error, app, permissionWords("en", failed), true));
+      setProblem(
+        problemOf(
+          language,
+          error,
+          app,
+          permissionWords(language, failed),
+          true,
+        ),
+      );
     } finally {
       setPending(false);
     }
@@ -128,8 +133,8 @@ function PermissionSheet(props: {
   useEffect(() => {
     if (allOn) onDone(true);
   }, [allOn, onDone]);
-  const words = off.map((id) => {
-    const permission = permissionWords("en", id);
+  const asks = off.map((id) => {
+    const permission = permissionWords(language, id);
     return { id, ...permission, detail: permissionDetail(permission) };
   });
   const reasonOf = (id: string) =>
@@ -142,7 +147,7 @@ function PermissionSheet(props: {
       }}
     >
       {app && off.length > 0 && (
-        <DialogContent showCloseButton={false}>
+        <DialogContent lang={language} showCloseButton={false}>
           <DialogHeader className="gap-3">
             <AppIcon
               appId={app.id}
@@ -151,17 +156,23 @@ function PermissionSheet(props: {
             />
             {/* Several permissions make a long question, on two lines. */}
             <DialogTitle className="leading-[22px] text-balance">
-              Allow {app.name} to {asWords(words.map((each) => each.title))}?
+              {words.allow(
+                app.name,
+                list(
+                  language,
+                  asks.map((each) => words.inQuestion(each.title)),
+                ),
+              )}
             </DialogTitle>
-            {words.length === 1 ? (
+            {asks.length === 1 ? (
               <DialogDescription>
-                {words[0]!.detail && `${words[0]!.detail}. `}
-                {reasonOf(words[0]!.id)}
+                {asks[0]!.detail && `${asks[0]!.detail}. `}
+                {reasonOf(asks[0]!.id)}
               </DialogDescription>
             ) : (
               <DialogDescription asChild>
                 <ul className="m-0 flex list-none flex-col gap-3 p-0">
-                  {words.map((each) => {
+                  {asks.map((each) => {
                     const Icon = permissionIconOf[each.icon];
                     return (
                       <li key={each.id} className="flex items-start gap-3">
@@ -187,8 +198,7 @@ function PermissionSheet(props: {
               </DialogDescription>
             )}
             <p className="m-0 text-[13px] leading-[18px] font-medium text-muted-foreground">
-              You can switch {words.length === 1 ? "it" : "them"} off again in{" "}
-              {app.name} settings.
+              {words.switchOffAgain(app.name, asks.length)}
             </p>
           </DialogHeader>
           {problem && <Problem title={problem.title}>{problem.reason}</Problem>}
@@ -198,10 +208,10 @@ function PermissionSheet(props: {
               disabled={pending}
               onClick={() => onDone(false)}
             >
-              Not now
+              {words.notNow}
             </Button>
             <Button disabled={pending} onClick={() => void allow()}>
-              {problem ? "Try again" : "Allow"}
+              {problem ? shell.tryAgain : words.allowButton}
             </Button>
           </DialogFooter>
         </DialogContent>

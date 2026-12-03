@@ -1,5 +1,5 @@
 import type { DeviceInfo, FoundDevice } from "@meetsanctum/app-sdk";
-import { Button, Problem, type LiveFeed } from "@meetsanctum/ui-sdk";
+import { Button, Problem, useWords, type LiveFeed } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import {
   useEffect,
@@ -18,10 +18,12 @@ import {
   TypeIcon,
   type CardWork,
 } from "./add-devices-cards";
+import { addDevicesWords } from "./add-devices-words";
 import { AskingFields, isComplete } from "./device-asking";
 import { QuestionField } from "./device-questions";
 import { useFoundAdding } from "./found-adding";
 import { canAdd, cantAddLabel } from "./found-devices";
+import { shellWords } from "./shell-words";
 
 // Add devices' page of what drivers found, as on the home's network: a card
 // for each, with Add, which asks in place what its driver needs, such as its
@@ -47,6 +49,7 @@ export function FoundPage(props: {
   onAdded: (key: string, device: DeviceInfo) => void;
   work: CardWork;
 }) {
+  const { words } = useWords(addDevicesWords);
   const isEmpty = props.shown.length === 0;
   return (
     // With nothing found, what it says sits in the middle of the window, as
@@ -56,12 +59,11 @@ export function FoundPage(props: {
     >
       {isEmpty ? (
         <p className="m-0 text-center text-sm text-(--silver)">
-          Nothing found yet. Check your device is switched on and connected to
-          your Wi‑Fi.
+          {words.nothingFoundYet}
         </p>
       ) : (
         <ul
-          aria-label="Devices found"
+          aria-label={words.devicesFound}
           className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-4 sm:gap-4"
         >
           {props.shown.map((each, index) => {
@@ -76,7 +78,7 @@ export function FoundPage(props: {
                 <ReadyCardContent
                   device={device}
                   line={each.description}
-                  done="Added"
+                  done={words.added}
                   isNew
                   work={props.work}
                 />
@@ -119,6 +121,8 @@ function FoundCard(props: {
   onAdded: (device: DeviceInfo) => void;
 }) {
   const ids = useId();
+  const { words } = useWords(addDevicesWords);
+  const shell = useWords(shellWords).words;
   const { found } = props;
   const {
     answers,
@@ -165,7 +169,7 @@ function FoundCard(props: {
     send();
   };
 
-  const label = `Add ${found.name}`;
+  const label = words.addNamed(found.name);
   const start = (
     <Button
       type={asks ? "submit" : "button"}
@@ -174,7 +178,7 @@ function FoundCard(props: {
       aria-label={label}
       onClick={asks ? undefined : add}
     >
-      {doing === "adding" ? "Adding…" : "Add"}
+      {doing === "adding" ? words.adding : words.add}
     </Button>
   );
   return (
@@ -211,7 +215,7 @@ function FoundCard(props: {
               disabled={doing === "stopping"}
               onClick={cancel}
             >
-              {doing === "stopping" ? "Stopping…" : "Cancel"}
+              {doing === "stopping" ? words.stopping : shell.cancel}
             </Button>
             <Button
               type="submit"
@@ -223,12 +227,12 @@ function FoundCard(props: {
               }
             >
               {doing === "checking"
-                ? "Checking…"
+                ? words.checking
                 : doing === "asking"
-                  ? "Asking…"
+                  ? words.asking
                   : lastsUp && lasting?.lasts
                     ? lasting.lasts.again
-                    : "Continue"}
+                    : words.continue}
             </Button>
           </div>
         </form>
@@ -257,8 +261,8 @@ function FoundCard(props: {
         <Problem
           title={
             failure.stopping
-              ? `Couldn't stop adding ${found.name}`
-              : `Couldn't add ${found.name}`
+              ? words.couldntStopAdding(found.name)
+              : words.couldntAdd(found.name)
           }
           className="mt-2"
         >
@@ -273,6 +277,7 @@ function FoundCard(props: {
 // be, dimmed but readable, and a screen reader hears its app's reason.
 function CantAddCard(props: { found: FoundDevice; index: number }) {
   const { found } = props;
+  const { words } = useWords(addDevicesWords);
   return (
     <DeviceCard index={props.index}>
       <CardRound>
@@ -288,7 +293,7 @@ function CantAddCard(props: { found: FoundDevice; index: number }) {
           aria-disabled="true"
           aria-label={cantAddLabel(found)}
         >
-          Not supported
+          {words.notSupported}
         </Button>
       </CardFoot>
     </DeviceCard>

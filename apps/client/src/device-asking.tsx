@@ -3,10 +3,12 @@ import type {
   AttemptEnded,
   DeviceAsking,
   DeviceQuestion,
+  Language,
 } from "@meetsanctum/app-sdk";
-import { FieldProblem } from "@meetsanctum/ui-sdk";
+import { FieldProblem, useWords } from "@meetsanctum/ui-sdk";
 import { useEffect, useState } from "react";
 
+import { addDevicesWords } from "./add-devices-words";
 import { coreFetch } from "./core-fetch";
 import { QuestionField, refusalWords } from "./device-questions";
 
@@ -69,27 +71,24 @@ export const isEnded = (result: object): result is AttemptEnded =>
 
 /** Why adding or repairing stopped, or nothing where someone cancelled it. */
 export function endedWords(
+  language: Language,
   what: "adding" | "repairing",
   end: AttemptEnd,
   appName: string | null,
 ): string | null {
-  const doing = what === "adding" ? "Adding" : "Repairing";
-  const again = what === "adding" ? "Add it again" : "Try again";
+  const { ended } = addDevicesWords[language];
   switch (end) {
     case "cancelled":
       return null;
     case "time":
-      return `${doing} stopped after 3 minutes. ${again} when you're ready.`;
     case "replaced":
-      return `${doing} was started again on another screen.`;
     case "wrong":
-      return `Too many wrong answers. ${again} when you're ready.`;
+      return ended[what][end];
     case "stopped":
-      return `${appName ?? "Its app"} stopped, so ${what} stopped. ${again}.`;
+      return ended[what].stopped(appName);
     case "removed":
-      return "It was removed.";
     case "settled":
-      return "It doesn't need repairing any more.";
+      return ended[end];
   }
 }
 
@@ -171,6 +170,7 @@ export function AskingFields(props: {
   onChange: (question: string, value: string) => void;
 }) {
   const { asking, now } = props;
+  const { language, words } = useWords(addDevicesWords);
   const lasting = lastingOf(asking);
   const isUp = isLastsUp(asking, now);
   const seconds =
@@ -206,11 +206,11 @@ export function AskingFields(props: {
           onChange={(value) => props.onChange(question.id, value)}
         />
       ))}
-      <p role="status" className="sr-only">
+      <p role="status" lang={language} className="sr-only">
         {isUp
-          ? "Time to enter this code is up."
+          ? words.timeUp
           : seconds !== null && seconds <= 10
-            ? "10 seconds remaining."
+            ? words.tenSecondsLeft
             : ""}
       </p>
     </>

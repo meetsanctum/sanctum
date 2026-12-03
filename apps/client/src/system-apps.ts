@@ -6,6 +6,7 @@ import { deviceGroupTitle } from "./device-groups";
 import { modelsTitle } from "./models/words";
 import type { SetupTarget } from "./setup-guide";
 import { settingsTitles } from "./settings-title-words";
+import { sidebarWords } from "./sidebar-words";
 
 // The system apps the shell brings, Settings and Automations, and the names
 // and titles of Settings' pages: what the rest of the shell needs to open
@@ -14,13 +15,13 @@ import { settingsTitles } from "./settings-title-words";
 
 export const settingsApp = {
   id: "sanctum.settings",
-  name: "Settings",
+  name: (language: Language) => settingsTitles[language].settings,
   icon: { glyph: "settings", color: "graphite" },
 } as const;
 
 export const automationsApp = {
   id: "sanctum.automations",
-  name: "Automations",
+  name: (language: Language) => sidebarWords[language].automations,
   icon: { glyph: "sparkles", color: "blossom" },
 } as const;
 

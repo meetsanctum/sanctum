@@ -15,6 +15,7 @@ export const en = {
   cancel: "Cancel",
   save: "Save",
   back: "Back",
+  tryAgain: "Try again",
   /** A page's way back, named for the page it returns to: "Back to Devices". */
   backTo: (page: string) => `Back to ${page}`,
   sidebar: "Sidebar",

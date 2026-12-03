@@ -10,6 +10,7 @@ import {
   Input,
   Problem,
   SegmentedControl,
+  useWords,
   type LiveFeed,
 } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
@@ -24,6 +25,7 @@ import {
 } from "react";
 
 import { BlinkButton } from "./add-devices-cards";
+import { addDevicesWords } from "./add-devices-words";
 import {
   Dialog,
   DialogContent,
@@ -38,6 +40,7 @@ import { problemReason, RoomPicker, showAsOf } from "./device-parts";
 import { QuestionField } from "./device-questions";
 import { useFoundAdding } from "./found-adding";
 import { canAdd } from "./found-devices";
+import { shellWords } from "./shell-words";
 
 // Adding a device found on the home's network from Settings → Devices: one
 // dialog from Add to Done, opened by the press itself, so nothing opens on
@@ -106,6 +109,8 @@ function AddFlow(props: {
   onCloseFocus: () => void;
 }) {
   const ids = useId();
+  const { language, words } = useWords(addDevicesWords);
+  const shell = useWords(shellWords).words;
   const { found, work } = props;
   const app = work.app(found.driver);
   const appName = app?.name ?? null;
@@ -176,26 +181,29 @@ function AddFlow(props: {
   furthest.current = Math.max(furthest.current, reachedNow);
   const reached = device ? total : Math.min(furthest.current, total - 1);
 
-  const groupTitle = device
-    ? deviceGroupTitle("en", deviceGroupOf(device))
-    : null;
-  const title = device ? `Added to ${groupTitle}` : `Add ${found.name}`;
+  const groupTitle =
+    device && deviceGroupTitle(language, deviceGroupOf(device));
+  const title = device
+    ? groupTitle
+      ? words.addedTo(groupTitle)
+      : words.added
+    : words.addNamed(found.name);
   // While its app asks, the line says why, in that app's words.
   const description = device
-    ? "Name it and choose its room."
+    ? words.nameAndPlace
     : failure
       ? null
       : asking || asksFirst
         ? help
-        : "This takes a few seconds.";
+        : words.takesSeconds;
   const stillStopped = failure?.driverStopped && app && app.state !== "running";
   // Its app's run ended: whether it's back says what to do, and the title
   // already says adding didn't happen.
   const stoppedWords =
     failure?.driverStopped && app
       ? stillStopped
-        ? `${appName} stopped.`
-        : `${appName} restarted.`
+        ? words.appStopped(app.name)
+        : words.appRestarted(app.name)
       : null;
   const content = useRef<HTMLDivElement>(null);
   const outside = failure?.outside === true;
@@ -246,17 +254,17 @@ function AddFlow(props: {
 
   const lastsUp = adding.lastsUp;
   const primary = device
-    ? { label: "Done", disabled: false }
+    ? { label: shell.done, disabled: false }
     : asking && !failure?.stopping
       ? {
           label:
             doing === "checking"
-              ? "Checking…"
+              ? words.checking
               : doing === "asking"
-                ? "Asking…"
+                ? words.asking
                 : lastsUp && adding.lasting?.lasts
                   ? adding.lasting.lasts.again
-                  : "Continue",
+                  : words.continue,
           disabled:
             doing !== null ||
             (!lastsUp && !isComplete(asking.asks, adding.answers)),
@@ -264,14 +272,14 @@ function AddFlow(props: {
       : failure
         ? retry
           ? {
-              label: retry === "add" ? "Add again" : "Try again",
+              label: retry === "add" ? words.addAgain : shell.tryAgain,
               disabled: retryDisabled,
             }
           : opensApp
-            ? { label: `Open ${appName}`, disabled: false }
+            ? { label: words.openApp(appName!), disabled: false }
             : null
         : {
-            label: doing === "adding" ? "Adding…" : "Add",
+            label: doing === "adding" ? words.adding : words.add,
             disabled: asksFirst && !adding.complete,
             busy: doing !== null,
           };
@@ -279,6 +287,7 @@ function AddFlow(props: {
   const dialog = (
     <DialogContent
       ref={content}
+      lang={language}
       showCloseButton={!!device}
       aria-describedby={`${ids}-step ${ids}-description`}
       onEscapeKeyDown={(event) => {
@@ -351,8 +360,8 @@ function AddFlow(props: {
           <Problem
             title={
               failure.stopping
-                ? `Couldn't stop adding ${found.name}`
-                : `Couldn't add ${found.name}`
+                ? words.couldntStopAdding(found.name)
+                : words.couldntAdd(found.name)
             }
           >
             {stoppedWords ?? failure.reason}
@@ -366,7 +375,7 @@ function AddFlow(props: {
               disabled={doing === "stopping"}
               onClick={() => void close()}
             >
-              {doing === "stopping" ? "Stopping…" : "Cancel"}
+              {doing === "stopping" ? words.stopping : shell.cancel}
             </Button>
           )}
           {primary && (
@@ -403,6 +412,7 @@ function AddFlow(props: {
 // change in place, never moving. A screen reader hears the step with the
 // dialog's description instead.
 function StepSegments(props: { total: number; reached: number; id: string }) {
+  const { words } = useWords(addDevicesWords);
   return (
     <>
       <div
@@ -422,7 +432,7 @@ function StepSegments(props: { total: number; reached: number; id: string }) {
         ))}
       </div>
       <span id={props.id} className="sr-only">
-        {`Step ${props.reached} of ${props.total}`}
+        {words.step(props.reached, props.total)}
       </span>
     </>
   );
@@ -440,6 +450,7 @@ function Placing(props: {
   setNamingRoom: (naming: boolean) => void;
 }) {
   const { device, work, namingRoom, setNamingRoom } = props;
+  const { language, words } = useWords(addDevicesWords);
   const ids = useId();
   const [madeRooms, setMadeRooms] = useState<Room[]>([]);
   const [problem, setProblem] = useState<string>();
@@ -458,10 +469,10 @@ function Placing(props: {
   const save = async (changes: Parameters<AddFoundWork["onSave"]>[1]) => {
     setProblem(undefined);
     const saved = await work.onSave(device, changes);
-    if (!saved) setProblem(`${device.name}'s changes weren't saved`);
+    if (!saved) setProblem(words.notSaved(device.name));
     return saved;
   };
-  const showAs = showAsOf("en", device);
+  const showAs = showAsOf(language, device);
 
   return (
     <div className="flex flex-col gap-4">
@@ -476,11 +487,11 @@ function Placing(props: {
       {showAs && (
         <div className="flex flex-col gap-1.5">
           <span className="text-[13px] font-medium" id={`${ids}-show-as`}>
-            Show as
+            {words.showAs}
           </span>
           <SegmentedControl
             fill
-            label={`${device.name}: show as`}
+            label={words.showAsOf(device.name)}
             options={showAs.options.map((option) => ({
               value: option.id,
               label: option.title,
@@ -494,7 +505,7 @@ function Placing(props: {
         </div>
       )}
       <div className="flex flex-col gap-1.5">
-        <span className="text-[13px] font-medium">Room</span>
+        <span className="text-[13px] font-medium">{words.room}</span>
         {namingRoom ? (
           <NewRoom
             onClose={() => setNamingRoom(false)}
@@ -518,7 +529,7 @@ function Placing(props: {
           </div>
         )}
       </div>
-      {problem && <Problem title={problem}>Try again in a moment.</Problem>}
+      {problem && <Problem title={problem}>{words.tryInAMoment}</Problem>}
     </div>
   );
 }
@@ -530,11 +541,12 @@ function NameField(props: {
   onSave: (name: string | null) => void;
 }) {
   const { device } = props;
+  const shell = useWords(shellWords).words;
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={props.id} className="text-[13px] font-medium">
-        Name
+        {shell.name}
       </label>
       <Input
         id={props.id}
@@ -569,6 +581,8 @@ function NewRoom(props: {
   onMove: (roomId: string) => Promise<boolean>;
 }) {
   const id = useId();
+  const { language, words } = useWords(addDevicesWords);
+  const shell = useWords(shellWords).words;
   const field = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [working, setWorking] = useState(false);
@@ -599,7 +613,7 @@ function NewRoom(props: {
       if (open.current && moved) close();
     } catch (error) {
       if (open.current)
-        setProblem({ room: wanted, reason: problemReason("en", error) });
+        setProblem({ room: wanted, reason: problemReason(language, error) });
     } finally {
       if (open.current) setWorking(false);
     }
@@ -607,13 +621,13 @@ function NewRoom(props: {
   return (
     <div className="flex flex-col gap-2">
       <label htmlFor={id} className="sr-only">
-        New room
+        {words.newRoom}
       </label>
       <Input
         id={id}
         ref={field}
         value={name}
-        placeholder="New room"
+        placeholder={words.newRoom}
         maxLength={60}
         onChange={(event) => setName(event.target.value)}
         onKeyDown={(event) => {
@@ -625,7 +639,7 @@ function NewRoom(props: {
       />
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" size="sm" onClick={close}>
-          Cancel
+          {shell.cancel}
         </Button>
         <Button
           type="button"
@@ -634,11 +648,11 @@ function NewRoom(props: {
           disabled={working || !name.trim()}
           onClick={() => void add()}
         >
-          {working ? "Adding…" : "Add room"}
+          {working ? words.adding : words.addRoom}
         </Button>
       </div>
       {problem && (
-        <Problem title={`Couldn't add ${problem.room}`}>
+        <Problem title={words.couldntAdd(problem.room)}>
           {problem.reason}
         </Problem>
       )}

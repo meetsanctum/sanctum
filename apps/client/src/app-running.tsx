@@ -1,12 +1,14 @@
-import { useHomeClock } from "@meetsanctum/ui-sdk";
+import { useHomeClock, useWords } from "@meetsanctum/ui-sdk";
 import type {
   AppFailure,
   AppGoBack,
   AppInfo,
   AppRunning,
+  Language,
   ManifestInfo,
 } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
+import { number } from "@meetsanctum/app-sdk/words";
 import { cn } from "cn";
 import {
   Cpu,
@@ -19,10 +21,12 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 
 import { canGoBack, dayWords } from "./app-go-back";
-import { failureWords, lowerFirst } from "./app-state";
+import { appStateWords } from "./app-state-words";
+import { appsWords } from "./apps-words";
 import { clockTime } from "./attention";
 import { Section } from "./components";
 import { coreJson } from "./core-fetch";
+import { statusWords } from "./status-words";
 import { formatBytes } from "./system-status";
 import { everyWhileShown } from "./while-shown";
 
@@ -70,35 +74,40 @@ function useRunning(app: AppInfo) {
 }
 
 /** "Under 1%", "12%": a percentage of one core. */
-export function processorWords(share: number | null) {
+export function processorWords(language: Language, share: number | null) {
   if (share === null) return noFigure;
-  return share < 1 ? "Under 1%" : `${Math.round(share)}%`;
+  return share < 1
+    ? appsWords[language].running.underOnePercent
+    : number(language, Math.round(share) / 100, { style: "percent" });
 }
 
 function lastRestartWords(
   clock: HomeClock,
   last: { at: string; failure: AppFailure },
 ) {
-  const isToday = clock.date(new Date(last.at)) === clock.date();
-  const when = isToday
-    ? `at ${clockTime(clock, last.at)}`
-    : `on ${dayWords(clock, last.at)} at ${clockTime(clock, last.at)}`;
-  return `Last ${when}: ${lowerFirst(failureWords[last.failure])}`;
+  const words = appsWords[clock.language].running;
+  const failure = appStateWords[clock.language].failuresInline[last.failure];
+  const time = clockTime(clock, last.at);
+  return clock.date(new Date(last.at)) === clock.date()
+    ? words.lastToday(time, failure)
+    : words.lastOn(dayWords(clock, last.at), time, failure);
 }
 
-/** What the home remembers: failures don't outlive Sanctum's own restart. */
+/**
+ * What the home remembers, in the clock's language: failures don't outlive
+ * Sanctum's own restart.
+ */
 export function restartsWords(
   clock: HomeClock,
   name: string,
   restarts: AppRunning["restarts"] | undefined,
 ) {
+  const words = appsWords[clock.language].running;
   return {
-    figure: restarts?.recent
-      ? `${restarts.recent} in 10 minutes`
-      : "None lately",
+    figure: restarts?.recent ? words.recent(restarts.recent) : words.noneLately,
     line: restarts?.last
       ? lastRestartWords(clock, restarts.last)
-      : `Only ${name} restarts, never the rest of your home`,
+      : words.onlyItRestarts(name),
   };
 }
 
@@ -146,6 +155,9 @@ export function AppRunningSection(props: {
   lastUpdate: AppGoBack | null;
 }) {
   const clock = useHomeClock();
+  const { language, words: all } = useWords(appsWords);
+  const words = all.running;
+  const memoryTitle = useWords(statusWords).words.tiles.memory;
   const { app, manifest, lastUpdate } = props;
   const running = useRunning(app);
   const limitMb = manifest.runtime.memory;
@@ -153,58 +165,63 @@ export function AppRunningSection(props: {
   const share = memory === null ? 0 : memory / (limitMb * mebibyte);
   const restarts = restartsWords(clock, app.name, running?.restarts);
   return (
-    <Section id="app-running" title="How It's Running">
-      <ul className="m-0 flex list-none flex-col gap-3 p-0">
-        <RunningRow
-          icon={Gauge}
-          title="Memory"
-          line={`Up to ${limitMb} MB. It restarts if it needs more.`}
-          figure={
-            memory === null ? noFigure : `${Math.round(memory / mebibyte)} MB`
-          }
-        >
-          <span
-            aria-hidden="true"
-            data-testid="memory-bar"
-            className="mt-2 block h-2 max-w-80 overflow-hidden rounded-xs bg-foreground/8"
+    <div lang={language} className="contents">
+      <Section id="app-running" title={words.title}>
+        <ul className="m-0 flex list-none flex-col gap-3 p-0">
+          <RunningRow
+            icon={Gauge}
+            title={memoryTitle}
+            line={words.memoryLimit(limitMb)}
+            figure={
+              memory === null ? noFigure : `${Math.round(memory / mebibyte)} MB`
+            }
           >
             <span
-              className="block h-full bg-foreground/60"
-              style={{ width: `${Math.min(share, 1) * 100}%` }}
-            />
-          </span>
-        </RunningRow>
-        <RunningRow
-          icon={Cpu}
-          title="Processor"
-          line="Up to half of one core"
-          figure={processorWords(running?.processor ?? null)}
-        />
-        <RunningRow
-          icon={RotateCw}
-          title="Restarts"
-          line={restarts.line}
-          figure={restarts.figure}
-          problem={app.state === "failed"}
-        />
-        <RunningRow
-          icon={Database}
-          title="Its data"
-          line={`Its own space, up to ${manifest.runtime.data} MB`}
-          figure={
-            running?.dataBytes == null
-              ? noFigure
-              : formatBytes("en", running.dataBytes)
-          }
-        />
-        {lastUpdate && canGoBack(app) && (
+              aria-hidden="true"
+              data-testid="memory-bar"
+              className="mt-2 block h-2 max-w-80 overflow-hidden rounded-xs bg-foreground/8"
+            >
+              <span
+                className="block h-full bg-foreground/60"
+                style={{ width: `${Math.min(share, 1) * 100}%` }}
+              />
+            </span>
+          </RunningRow>
           <RunningRow
-            icon={Undo2}
-            title="Its last update"
-            line={`From ${lastUpdate.version} on ${dayWords(clock, lastUpdate.since)}. Its data from before then is kept until its next update.`}
+            icon={Cpu}
+            title={words.processor}
+            line={words.halfCore}
+            figure={processorWords(language, running?.processor ?? null)}
           />
-        )}
-      </ul>
-    </Section>
+          <RunningRow
+            icon={RotateCw}
+            title={words.restarts}
+            line={restarts.line}
+            figure={restarts.figure}
+            problem={app.state === "failed"}
+          />
+          <RunningRow
+            icon={Database}
+            title={words.data}
+            line={words.dataLimit(manifest.runtime.data)}
+            figure={
+              running?.dataBytes == null
+                ? noFigure
+                : formatBytes(language, running.dataBytes)
+            }
+          />
+          {lastUpdate && canGoBack(app) && (
+            <RunningRow
+              icon={Undo2}
+              title={words.lastUpdate}
+              line={words.lastUpdateFrom(
+                lastUpdate.version,
+                dayWords(clock, lastUpdate.since),
+              )}
+            />
+          )}
+        </ul>
+      </Section>
+    </div>
   );
 }

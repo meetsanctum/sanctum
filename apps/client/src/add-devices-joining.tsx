@@ -1,5 +1,10 @@
 import type { DeviceInfo, JoinedDevice } from "@meetsanctum/app-sdk";
-import { Button, isMotionReduced, Problem } from "@meetsanctum/ui-sdk";
+import {
+  Button,
+  isMotionReduced,
+  Problem,
+  useWords,
+} from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import { CircleAlert } from "lucide-react";
 import {
@@ -12,9 +17,10 @@ import {
 
 import { JoinedCard, type CardWork } from "./add-devices-cards";
 import { foundKey } from "./add-devices-found";
+import { addDevicesWords } from "./add-devices-words";
 import { KnotLoader } from "./knot-loader";
 import { knotPath } from "./knot";
-import { plural } from "@meetsanctum/app-sdk/words";
+import { shellWords } from "./shell-words";
 
 // Add devices' page of one radio, such as Zigbee, which lets new devices
 // join while it is open. Until one joins, the page is calm and centred: the
@@ -28,12 +34,6 @@ import { plural } from "@meetsanctum/app-sdk/words";
 export function countdown(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
-
-/** How long a radio lets devices join, in words: "4 minutes". */
-const lasting = (seconds: number) => {
-  const minutes = Math.round(seconds / 60);
-  return plural("en", minutes, { one: "# minute", other: "# minutes" });
-};
 
 export type JoiningState =
   // Asking the radio to let devices join.
@@ -59,22 +59,23 @@ export function JoiningPage(props: {
   work: CardWork;
 }) {
   const { state, joined } = props;
+  const { words } = useWords(addDevicesWords);
+  const shell = useWords(shellWords).words;
   const hasJoined = joined.length > 0;
   const isLooking = state.kind !== "closed";
   // Calm and centred until a device joins; then at the top over the cards.
   const isWaiting = isLooking && !hasJoined;
-  const kind = props.name ? `${props.name} devices` : "New devices";
   // The line under the heading while it waits, and once it has stopped
   // with nothing to show.
   const isFailed = !isLooking && state.why === "failed";
   const activeFailure = state.kind === "open" ? props.failure : null;
   const line =
     isWaiting && !activeFailure
-      ? `${kind} can join for ${lasting(props.seconds)}. When the time is up, you can start again.`
+      ? words.canJoin(props.name, props.seconds)
       : isFailed
         ? props.failure
         : !isLooking
-          ? `${kind} can't join right now. Start again to give them another ${lasting(props.seconds)}.`
+          ? words.cantJoin(props.name, props.seconds)
           : null;
   const gone = useGoneLine(line);
   const at = useMoveUp(isWaiting, line);
@@ -82,22 +83,22 @@ export function JoiningPage(props: {
 
   const heading =
     state.kind === "opening" ? (
-      "Getting ready…"
+      words.gettingReady
     ) : state.kind === "open" ? (
       <>
         <span className="tabular-nums">{countdown(state.secondsLeft)}</span>
         <span aria-hidden="true" className="mx-2.5 font-medium text-(--pewter)">
           •
         </span>
-        <span className="sr-only"> left. </span>
-        Looking for devices…
+        <span className="sr-only">{words.left}</span>
+        {words.lookingNow}
       </>
     ) : state.why === "stopped" ? (
-      "Stopped looking"
+      words.stoppedLooking
     ) : state.why === "failed" ? (
-      "Couldn't start looking"
+      words.couldntStartLooking
     ) : (
-      "Time's up"
+      words.timesUp
     );
 
   return (
@@ -170,7 +171,7 @@ export function JoiningPage(props: {
           );
         })}
         {activeFailure && (
-          <Problem title="Couldn't start looking" className="mt-2 max-w-105">
+          <Problem title={words.couldntStartLooking} className="mt-2 max-w-105">
             {activeFailure}
           </Problem>
         )}
@@ -184,7 +185,7 @@ export function JoiningPage(props: {
               disabled={state.kind === "opening"}
               onClick={props.onStop}
             >
-              Stop looking
+              {words.stopLooking}
             </Button>
           )}
           {(!isLooking || activeFailure) && (
@@ -192,14 +193,14 @@ export function JoiningPage(props: {
               variant={props.isDonePrimary ? "outline" : "default"}
               onClick={props.onStartAgain}
             >
-              {props.failure ? "Try again" : "Start again"}
+              {props.failure ? shell.tryAgain : words.startAgain}
             </Button>
           )}
         </span>
       </div>
       {hasJoined && (
         <ul
-          aria-label="Devices that joined"
+          aria-label={words.devicesThatJoined}
           className="m-0 grid w-full list-none grid-cols-2 gap-3 p-0 sm:grid-cols-4 sm:gap-4"
         >
           {joined.map((each) => {

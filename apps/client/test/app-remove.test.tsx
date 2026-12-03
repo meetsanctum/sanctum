@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { homeClock } from "@meetsanctum/app-sdk/clock";
 import type { AppInfo, AppRemoval } from "@meetsanctum/app-sdk";
+import { LanguageProvider } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -61,7 +62,11 @@ beforeEach(async () => {
     throw new Error(`unexpected ${path}`);
   });
   await act(async () =>
-    root.render(<RemoveApp app={example} onRemoved={onRemoved} />),
+    root.render(
+      <LanguageProvider language="en">
+        <RemoveApp app={example} onRemoved={onRemoved} />
+      </LanguageProvider>,
+    ),
   );
 });
 
@@ -123,12 +128,23 @@ describe("removing an app", () => {
       "Example wasn't removed",
       "It's changing version. Try again once it's done.",
     ]);
+    await act(async () =>
+      root.render(
+        <LanguageProvider language="de">
+          <RemoveApp app={example} onRemoved={onRemoved} />
+        </LanguageProvider>,
+      ),
+    );
+    expect(problemLines(container.querySelector('[role="alert"]'))).toEqual([
+      "Example wurde nicht entfernt",
+      "Sie wechselt gerade die Version. Versuch es noch einmal, wenn das abgeschlossen ist.",
+    ]);
     expect(onRemoved).not.toHaveBeenCalled();
   });
 
   it("says only what applies", () => {
     expect(
-      removalWords(example, {
+      removalWords("en", example, {
         devices: 0,
         workflows: [{ id: "w1", name: "Morning" }],
         widgets: 1,

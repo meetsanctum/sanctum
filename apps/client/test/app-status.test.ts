@@ -1,7 +1,7 @@
 import type { AppInfo, AppRun, AppState } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
-import { appDetail, appStatus } from "../src/app-status-words";
+import { appDetail, appStatus } from "../src/app-status";
 import { productName } from "../src/brand";
 
 // An app's state as Apps' list and its own page say it, and the word a
@@ -33,6 +33,7 @@ describe("an app's status", () => {
     const update = { stage: "updating", from: "0.10.0", to: "0.10.0" } as const;
     expect(
       appStatus(
+        "en",
         app("waiting", {
           since,
           waitingFor: turn,
@@ -45,7 +46,7 @@ describe("an app's status", () => {
       brief: "restarting",
       reason: "Restart queued",
     });
-    expect(appStatus(app("starting", { since, update }))).toEqual({
+    expect(appStatus("en", app("starting", { since, update }))).toEqual({
       tone: "underWay",
       word: "Restarting",
       brief: "restarting",
@@ -60,13 +61,13 @@ describe("an app's status", () => {
       { since, waitingFor: turn, update: { ...update, queued: true } },
       "0.5.1",
     );
-    expect(appStatus(waiting)).toMatchObject({
+    expect(appStatus("en", waiting)).toMatchObject({
       word: "Waiting",
       brief: "updating",
       reason: "Update to 0.5.1 queued",
     });
     expect(
-      appStatus(app("starting", { since, update }, "0.5.1")),
+      appStatus("en", app("starting", { since, update }, "0.5.1")),
     ).toMatchObject({
       tone: "underWay",
       word: "Updating",
@@ -77,7 +78,7 @@ describe("an app's status", () => {
   it("shows the target version when the current version is unknown", () => {
     const update = { stage: "updating", to: "0.5.1" } as const;
     expect(
-      appStatus(app("starting", { since, update }, "0.5.1")),
+      appStatus("en", app("starting", { since, update }, "0.5.1")),
     ).toMatchObject({
       word: "Updating",
       reason: "To 0.5.1",
@@ -87,6 +88,7 @@ describe("an app's status", () => {
   it("says why it isn't running, with a dot for each", () => {
     expect(
       appStatus(
+        "en",
         app("failed", { since, failures: 5, lastFailure: "out_of_memory" }),
       ),
     ).toEqual({
@@ -96,12 +98,13 @@ describe("an app's status", () => {
       reason:
         "Stopped after 5 failures in 10 minutes. The last time, it ran out of memory.",
     });
-    expect(appStatus(app("stopped", { since }))).toMatchObject({
+    expect(appStatus("en", app("stopped", { since }))).toMatchObject({
       tone: "wrong",
       reason: `It didn't stop cleanly, so it starts again when ${productName} restarts`,
     });
     expect(
       appStatus(
+        "en",
         app("waiting", { since, waitingFor: "Waiting for Zigbee2MQTT" }),
       ),
     ).toMatchObject({
@@ -109,8 +112,8 @@ describe("an app's status", () => {
       word: "Waiting",
       reason: "Waiting for Zigbee2MQTT",
     });
-    expect(appStatus(app("paused")).reason).toMatch(/^Needs “/);
-    expect(appStatus(app("off"))).toEqual({
+    expect(appStatus("en", app("paused")).reason).toMatch(/^Needs “/);
+    expect(appStatus("en", app("off"))).toEqual({
       tone: "quiet",
       word: "Off",
       brief: "off",
@@ -118,24 +121,26 @@ describe("an app's status", () => {
   });
 
   it("counts its restarts from the second", () => {
-    expect(appStatus(app("restarting", { since, failures: 1 }))).toEqual({
+    expect(appStatus("en", app("restarting", { since, failures: 1 }))).toEqual({
       tone: "underWay",
       word: "Restarting",
       brief: "restarting",
     });
-    expect(appStatus(app("restarting", { since, failures: 3 })).reason).toBe(
-      "Third time in 10 minutes",
-    );
+    expect(
+      appStatus("en", app("restarting", { since, failures: 3 })).reason,
+    ).toBe("Third time in 10 minutes");
   });
 
   it("shows its version under its name while it simply runs", () => {
-    expect(appStatus(app("running", { since }))).toEqual({
+    expect(appStatus("en", app("running", { since }))).toEqual({
       tone: "running",
       word: "Running",
       brief: "running",
     });
-    expect(appDetail(app("running", { since }))).toBe("Version 0.10.0");
-    expect(appDetail(app("off"))).toBe("Version 0.10.0");
-    expect(appDetail(app("stopped", { since }))).toMatch(/^It didn't stop/);
+    expect(appDetail("en", app("running", { since }))).toBe("Version 0.10.0");
+    expect(appDetail("en", app("off"))).toBe("Version 0.10.0");
+    expect(appDetail("en", app("stopped", { since }))).toMatch(
+      /^It didn't stop/,
+    );
   });
 });

@@ -4,10 +4,12 @@ import type {
   DeviceQuestion,
   FoundDevice,
   AttemptEnd,
+  Language,
 } from "@meetsanctum/app-sdk";
-import type { LiveFeed } from "@meetsanctum/ui-sdk";
+import { useLanguage, type LiveFeed } from "@meetsanctum/ui-sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { addDevicesWords } from "./add-devices-words";
 import { CoreError, coreJson } from "./core-fetch";
 import {
   answersFor,
@@ -49,20 +51,25 @@ export type AddFailure = {
   outside?: true;
 };
 
-function addProblem(error: unknown, appName: string | null) {
+function addProblem(
+  language: Language,
+  error: unknown,
+  appName: string | null,
+) {
+  const words = addDevicesWords[language];
   if (error instanceof CoreError) {
     switch (error.code) {
       case "unavailable":
-        return `${appName ?? "Its app"} isn't running, so it can't add it now.`;
+        return words.cantAddNow(appName);
       case "timeout":
-        return `${appName ?? "Its app"} didn't answer in time. Try again in a moment.`;
+        return words.noTimelyAnswer(appName);
       case "not_found":
-        return "It's no longer on your network.";
+        return words.goneFromNetwork;
       case "app_failed":
-        return `${appName ?? "Its app"} ran into a problem. Try again in a moment.`;
+        return words.appFailed(appName);
     }
   }
-  return problemReason("en", error);
+  return problemReason(language, error);
 }
 
 // Trying again can't help a device that's gone or an app that isn't running.
@@ -82,6 +89,7 @@ export function useFoundAdding(
   // stopped or restarted, so it shows at once rather than at the next press.
   live?: LiveFeed,
 ) {
+  const language = useLanguage();
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [refused, setRefused] = useState<Refused>();
   const [failure, setFailure] = useState<AddFailure>();
@@ -129,10 +137,10 @@ export function useFoundAdding(
       clearAttempt();
       setAsking(null);
       setAnswers({});
-      const reason = endedWords("adding", "time", appName);
+      const reason = endedWords(language, "adding", "time", appName);
       setFailure(reason ? { reason, retry: "add" } : undefined);
     }
-  }, [asking, doing, failure?.stopping, now, appName, clearAttempt]);
+  }, [asking, doing, failure?.stopping, now, appName, clearAttempt, language]);
 
   const answerTo = (id: string) =>
     Object.hasOwn(answers, id) ? answers[id]! : "";
@@ -168,7 +176,7 @@ export function useFoundAdding(
         setFailure(reason ? { reason, retry: "add" } : undefined);
       }
     } else if (isEnded(result)) {
-      const reason = endedWords("adding", result.ended, appName);
+      const reason = endedWords(language, "adding", result.ended, appName);
       setFailure(
         reason
           ? {
@@ -259,7 +267,7 @@ export function useFoundAdding(
       if (what === "stopping") {
         // Keep the attempt so Cancel can check its outcome again.
         setFailure({
-          reason: problemReason("en", error),
+          reason: problemReason(language, error),
           stopping: true,
           retry: null,
         });
@@ -274,7 +282,7 @@ export function useFoundAdding(
       clearAttempt();
       setAsking(null);
       setFailure({
-        reason: addProblem(error, appName),
+        reason: addProblem(language, error, appName),
         retry: retryAfter(error),
         ...(error instanceof CoreError && error.code === "unavailable"
           ? { notRunning: true as const }

@@ -1,25 +1,30 @@
 import {
   type AppInfo,
   type DeviceOffer,
+  type Language,
   registerPermission,
 } from "@meetsanctum/app-sdk";
-import { Button, buttonVariants } from "@meetsanctum/ui-sdk";
+import { list } from "@meetsanctum/app-sdk/words";
+import { Button, buttonVariants, useWords } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import { Radio, Wifi } from "lucide-react";
 import { useLayoutEffect, useReducer, useRef, type ReactNode } from "react";
 
-import { offerFoundWords } from "./add-devices-offer";
-import { givenUpWords } from "./app-state-words.en";
+import { addDevicesWords } from "./add-devices-words";
+import { appStateWords } from "./app-state-words";
 import { looksRunning, startingTitle, waitingTitle } from "./app-state";
 import {
   appBriefWord,
   appStatus,
   isInUpdate,
   leadingAppWord,
-} from "./app-status-words";
-import { productName } from "./brand";
+} from "./app-status";
 import type { InstalledAppsStatus } from "./installed-apps";
-import { isWaitingForSetUp, type ServiceNotSetUp } from "./system-status";
+import {
+  addDevicesHint,
+  isWaitingForSetUp,
+  type ServiceNotSetUp,
+} from "./system-status";
 
 // Add devices' first page: what are you adding? A card for each way the home
 // can add devices, side by side: the devices drivers found, with how many,
@@ -59,30 +64,31 @@ export function ChoosePage(props: {
   // Opens Apps, where an app that adds devices is added or started.
   onOpenApps?: () => void;
 }) {
+  const { language, words } = useWords(addDevicesWords);
   if (props.ways.length === 0) {
     // Until the home's apps are known it can't say which, so it says
     // nothing rather than that there are none.
     if (props.appsStatus === "loading") return null;
-    const words =
+    const none =
       props.appsStatus === "failed"
         ? {
-            title: "This home's apps didn't load",
-            line: "Open Apps to see which are running.",
+            title: words.appsDidntLoad,
+            line: words.openAppsToSee,
             needsSomeone: true,
           }
-        : noWayWords(props.apps);
+        : noWayWords(language, props.apps);
     return (
       <div className="flex flex-col items-center gap-8 pt-[max(2rem,8vh)] text-center">
         <div role="status" className="flex flex-col items-center gap-3">
-          <h3 className={heading}>{words.title}</h3>
-          {words.line && (
+          <h3 className={heading}>{none.title}</h3>
+          {none.line && (
             <p className="m-0 max-w-120 text-base text-(--silver)">
-              {words.line}
+              {none.line}
             </p>
           )}
         </div>
-        {words.needsSomeone && props.onOpenApps && (
-          <Button onClick={props.onOpenApps}>Open Apps</Button>
+        {none.needsSomeone && props.onOpenApps && (
+          <Button onClick={props.onOpenApps}>{words.openApps}</Button>
         )}
       </div>
     );
@@ -90,7 +96,7 @@ export function ChoosePage(props: {
   return (
     <div className="flex flex-col items-center gap-9 pt-[max(2rem,8vh)]">
       <div className="flex flex-col items-center gap-3 text-center">
-        <h3 className={heading}>What are you adding?</h3>
+        <h3 className={heading}>{words.whatAreYouAdding}</h3>
         <p
           role="status"
           id="add-devices-away"
@@ -127,6 +133,7 @@ function WayCard(props: {
   onChoose: (way: Way, button: HTMLButtonElement) => void;
 }) {
   const { way } = props;
+  const { words } = useWords(addDevicesWords);
   // One on its way back stays where a keyboard and a screen reader find it,
   // with what it waits for; one never set up can't be pressed at all.
   const isAway = way.kind === "away";
@@ -134,12 +141,12 @@ function WayCard(props: {
   const badge =
     way.kind === "found"
       ? way.count > 0
-        ? `${way.count} found`
+        ? words.found(way.count)
         : way.listed > 0
           ? null
-          : "None found"
+          : words.noneFound
       : way.kind === "notSetUp"
-        ? "Not set up"
+        ? words.notSetUp
         : null;
   return (
     <Button
@@ -169,18 +176,18 @@ function WayCard(props: {
         )}
       >
         {way.kind === "found"
-          ? "Devices found"
+          ? words.devicesFound
           : way.kind === "offer"
             ? way.offer.name
             : way.name}
       </span>
       <span className="mt-1.5 max-w-48 text-sm leading-5 text-(--silver)">
         {way.kind === "found" || (way.kind === "away" && way.finds)
-          ? "Already on your Wi‑Fi"
+          ? words.onYourWifi
           : way.kind === "join" || way.kind === "away"
-            ? "Lights, sensors and remotes"
+            ? words.lightsSensorsRemotes
             : way.kind === "offer"
-              ? offerFoundWords(way.offer)
+              ? words.offer.found(way.offer.name, way.offer.found)
               : way.fix}
       </span>
       <span className="mt-auto flex w-full flex-col items-center gap-3.5 pt-4">
@@ -212,7 +219,9 @@ function WayCard(props: {
               isOff && "opacity-40",
             )}
           >
-            {way.kind === "offer" ? `Add ${way.offer.name}` : "Start"}
+            {way.kind === "offer"
+              ? words.addNamed(way.offer.name)
+              : words.start}
           </span>
         )}
       </span>
@@ -240,51 +249,53 @@ function Round(props: { dim: boolean; children: ReactNode }) {
  * it, which for one off, paused or given up on is someone, in Apps; or that
  * the home has none.
  */
-export function noWayWords(apps: readonly AppInfo[]): {
+export function noWayWords(
+  language: Language,
+  apps: readonly AppInfo[],
+): {
   title: string;
   line?: string;
   needsSomeone: boolean;
 } {
+  const words = addDevicesWords[language];
   const adders = apps.filter((app) =>
     app.requests.some((request) => request.id === registerPermission),
   );
   if (adders.length === 0) {
     return {
-      title: "No app in this home adds devices yet",
-      line: "Add one in Apps, such as Zigbee or ESPHome.",
+      title: words.noAdders,
+      line: words.addAnAdder,
       needsSomeone: true,
     };
   }
   const notRunning = adders.filter((app) => !looksRunning(app));
   if (notRunning.length === 0) {
     // Each is running and offers no way yet: nothing to name or start.
-    return { title: "Nothing can add devices right now", needsSomeone: false };
+    return { title: words.nothingCanAdd, needsSomeone: false };
   }
   const stuck = notRunning.filter(startsInApps);
   const rest = notRunning.filter((app) => !startsInApps(app));
-  const words = [...stuck, ...rest].map(stateWords);
+  const sentences = [...stuck, ...rest].map((app) => stateWords(language, app));
   if (stuck.length > 0) {
-    const them =
+    // Named where only some of those not running need starting.
+    const names =
       stuck.length === notRunning.length
-        ? stuck.length === 1
-          ? "it"
-          : "them"
-        : listed(stuck.map((app) => app.name));
-    words.push(
+        ? null
+        : list(
+            language,
+            stuck.map((app) => app.name),
+          );
+    sentences.push(
       stuck.every((app) => app.state === "off")
-        ? `Turn ${them} on in Apps.`
-        : `Start ${them} again in Apps.`,
+        ? words.turnOnInApps(names, stuck.length)
+        : words.startAgainInApps(names, stuck.length),
     );
   } else if (rest.every((app) => app.state !== "stopped")) {
-    words.push(
-      rest.length === 1
-        ? "It shows here once it's running."
-        : "They show here once they're running.",
-    );
+    sentences.push(words.showsOnceRunning(rest.length));
   }
   return {
-    title: "No app that adds devices is running",
-    line: words.join(" "),
+    title: words.noAdderRunning,
+    line: sentences.join(" "),
     needsSomeone: stuck.length > 0,
   };
 }
@@ -308,6 +319,7 @@ function isAway(app: AppInfo, notSetUp: readonly ServiceNotSetUp[]) {
  * and none that finds runs, and each radio by its app's name.
  */
 export function awayWays(
+  language: Language,
   apps: readonly AppInfo[],
   drivers: readonly string[],
   finders: readonly string[],
@@ -329,7 +341,9 @@ export function awayWays(
       finds: false,
       driver: app.id,
       name: app.name,
-      word: waitingForPairing ? "Waiting" : appBriefWord(appStatus(app).brief),
+      word: waitingForPairing
+        ? appBriefWord(language, "waiting")
+        : appBriefWord(language, appStatus(language, app).brief),
     };
     return [{ app, way }];
   });
@@ -339,10 +353,12 @@ export function awayWays(
         ? ({
             kind: "away",
             finds: true,
-            name: "Devices found",
+            name: addDevicesWords[language].devicesFound,
             word:
-              leadingAppWord(finding.map((app) => appStatus(app).brief)) ??
-              "Waiting",
+              leadingAppWord(
+                language,
+                finding.map((app) => appStatus(language, app).brief),
+              ) ?? appBriefWord(language, "waiting"),
           } as const)
         : undefined,
     finding,
@@ -354,6 +370,7 @@ export function awayWays(
 const radioGraceMs = 1_000;
 
 export function useAwayWays(
+  language: Language,
   open: boolean,
   apps: readonly AppInfo[],
   drivers: readonly string[],
@@ -366,6 +383,7 @@ export function useAwayWays(
   );
   const [, refresh] = useReducer((revision: number) => revision + 1, 0);
   const away = awayWays(
+    language,
     apps,
     drivers,
     finders,
@@ -407,32 +425,88 @@ export function useAwayWays(
 }
 
 /**
+ * The ways the home has, in order: what drivers find, while any does or
+ * something was found; each radio that lets devices join; each app offered
+ * for what was found; a radio whose app waits for what was never set up; and
+ * those of drivers on their way back by themselves, dimmed. With the line
+ * that says what the dimmed ones wait for.
+ */
+export function useWays(
+  language: Language,
+  open: boolean,
+  apps: readonly AppInfo[],
+  pairing: {
+    drivers: readonly string[];
+    finders: readonly string[];
+    offers: readonly DeviceOffer[];
+  },
+  notSetUp: readonly ServiceNotSetUp[],
+  // How many found can be added, of all those listed.
+  found: { count: number; listed: number },
+) {
+  const { drivers, finders } = pairing;
+  const ways: Way[] = [];
+  if (finders.length > 0 || found.listed > 0) {
+    ways.push({ kind: "found", ...found });
+  }
+  for (const driver of drivers) {
+    ways.push({
+      kind: "join",
+      driver,
+      name:
+        apps.find((app) => app.id === driver)?.name ??
+        addDevicesWords[language].newDevices,
+    });
+  }
+  for (const offer of pairing.offers) ways.push({ kind: "offer", offer });
+  const fix = addDevicesHint(language, apps, notSetUp);
+  const waiting = apps.find(
+    (app) => !drivers.includes(app.id) && isWaitingForSetUp(app, notSetUp),
+  );
+  if (fix && waiting) {
+    ways.push({ kind: "notSetUp", name: waiting.name, fix });
+  }
+  const away = useAwayWays(language, open, apps, drivers, finders, notSetUp);
+  if (away.found && !ways.some((way) => way.kind === "found")) {
+    ways.unshift(away.found);
+  }
+  ways.push(...away.joins);
+  return { ways, line: awayWords(language, ways, away) };
+}
+
+/**
  * What the dimmed ways wait for: every way, the apps they wait for, and
  * that the update brought it about where it did; or only what's found.
  */
 export function awayWords(
+  language: Language,
   ways: readonly Way[],
   away: ReturnType<typeof awayWays>,
 ) {
+  const words = addDevicesWords[language];
   if (away.joining.some((app) => app.state === "running")) {
-    return "Waiting for radios to be ready.";
+    return words.radiosGettingReady;
   }
-  const running = (apps: readonly AppInfo[]) =>
-    `${listed(apps.map((app) => app.name))} ${apps.length === 1 ? "is" : "are"} running`;
+  const names = (apps: readonly AppInfo[]) =>
+    list(
+      language,
+      apps.map((app) => app.name),
+    );
   const showsFinding = away.found !== undefined && ways.includes(away.found);
   const apps = showsFinding
     ? [...new Set([...away.finding, ...away.joining])]
     : away.joining;
   if (apps.length === 0) return undefined;
   if (ways.every((way) => way.kind === "away")) {
-    const updating = apps.some(isInUpdate)
-      ? "Apps are restarting after the update. "
-      : "";
-    return `${updating}These are back once ${running(apps)}.`;
+    return words.backOnceRunning(
+      names(apps),
+      apps.length,
+      apps.some(isInUpdate),
+    );
   }
   if (showsFinding && away.joins.length === 0)
-    return `Found devices show once ${running(away.finding)}.`;
-  return `The dimmed choices are back once ${running(apps)}.`;
+    return words.foundOnceRunning(names(away.finding), away.finding.length);
+  return words.dimmedOnceRunning(names(apps), apps.length);
 }
 
 // Off, paused or given up on after failing: it runs again once someone
@@ -440,24 +514,20 @@ export function awayWords(
 const startsInApps = (app: AppInfo) =>
   app.state === "off" || app.state === "paused" || app.state === "failed";
 
-const listed = (names: readonly string[]) =>
-  names.length === 1
-    ? names[0]!
-    : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-
-function stateWords(app: AppInfo) {
+function stateWords(language: Language, app: AppInfo) {
+  const words = addDevicesWords[language];
   switch (app.state) {
     case "off":
-      return `${app.name} is off.`;
+      return words.isOff(app.name);
     case "paused":
-      return `${app.name} is paused.`;
+      return words.isPaused(app.name);
     case "failed":
-      return `${app.name} ${givenUpWords.inline}.`;
+      return words.gaveUp(app.name, appStateWords[language].givenUpInline);
     case "stopped":
-      return `${app.name} isn't running. It starts again when ${productName} restarts.`;
+      return words.stoppedUntilRestart(app.name);
     case "waiting":
-      return `${waitingTitle(app, `${app.name} is starting`)}.`;
+      return `${waitingTitle(language, app)}.`;
     default:
-      return `${startingTitle(app)}.`;
+      return `${startingTitle(language, app)}.`;
   }
 }

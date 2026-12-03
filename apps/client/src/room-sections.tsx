@@ -19,7 +19,7 @@ import { compare } from "@meetsanctum/app-sdk/words";
 
 import { entityKey, shownType, useAppEntities } from "./app-entities";
 import { isShown, looksRunning } from "./app-state";
-import { appTileWord } from "./app-status-words";
+import { appTileWord } from "./app-status";
 import { coreJson } from "./core-fetch";
 import { tileKey } from "./device-tiles";
 import { placeWords } from "./place-words";
@@ -265,7 +265,7 @@ export function RoomRow(props: {
   );
   const lit = active.find(({ app }) => looksRunning(app)) ?? active[0];
   const entryOf = ({ app, section, entity, failures }: RowEntry) => {
-    const notRunning = appTileWord(app);
+    const notRunning = appTileWord(language, app);
     const shared = {
       icon: tileIconOf[entity.tile.icon],
       name: entity.tile.name,

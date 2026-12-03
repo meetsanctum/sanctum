@@ -259,7 +259,7 @@ describe("afterwards", () => {
 
     expect(appsNotRunning("en", [failed])).toEqual([failed]);
     expect(
-      wentBackWords(failed, {
+      wentBackWords("en", failed, {
         stage: "wentBack",
         from: "0.8.0",
         triesAgain: false,

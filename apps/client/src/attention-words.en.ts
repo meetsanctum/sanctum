@@ -1,6 +1,6 @@
 import { plural } from "@meetsanctum/app-sdk/words";
 
-import { givenUpWords } from "./app-state-words.en";
+import { en as appState } from "./app-state-words.en";
 import { productName } from "./brand";
 
 // What needs attention says in English, in Settings' Needs Attention and on
@@ -12,7 +12,7 @@ export const en = {
   // An app's line: what is wrong and what to do.
   apps: {
     notRunningRestart: `Not running: restart ${productName} to start it`,
-    notRunningGivenUp: `Not running: ${givenUpWords.inline}`,
+    notRunningGivenUp: `Not running: ${appState.givenUpInline}`,
     /**
      * What it waits for, and since when on the home clock: "Waiting for
      * Zigbee since 18:40. It starts by itself once it can".

@@ -1,6 +1,7 @@
 import {
   Button,
   PageBar,
+  useWords,
   type FrameContext,
   type PageParams,
 } from "@meetsanctum/ui-sdk";
@@ -10,6 +11,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { AppIcon, plainIcon } from "../app-icon";
 import type { HostedApp } from "../apps";
+import { appsWords } from "../apps-words";
 import {
   Empty,
   EmptyDescription,
@@ -18,10 +20,12 @@ import {
   EmptyTitle,
 } from "../components/ui/empty";
 import { Skeleton } from "../components/ui/skeleton";
+import { devicePageWords } from "../device-page-words";
 import { KnotLoader } from "../knot-loader";
 import { PageDoesntMatch } from "../page-mismatch";
+import { shellWords } from "../shell-words";
 import type { FrameEvent } from "./bridge";
-import { possessive, useFrame, type FrameHousehold } from "./use-frame";
+import { useFrame, type FrameHousehold } from "./use-frame";
 
 // An app's page in a frame of its own (use-frame.ts). Until the page says
 // it's ready the top bar shows the app's name and the page stays in its
@@ -193,8 +197,13 @@ export function AppFrame(props: {
 // out once. Past 5 s a line under them says it's taking longer than usual;
 // in a short window the cards give up height so the line stays in view.
 function Opening(props: { name: string; isSlow: boolean }) {
+  const { language, words } = useWords(appsWords);
+  const frame = useWords(devicePageWords).words.frame;
   return (
-    <div className="pointer-events-none absolute inset-0 flex flex-col gap-3 overflow-hidden">
+    <div
+      lang={language}
+      className="pointer-events-none absolute inset-0 flex flex-col gap-3 overflow-hidden"
+    >
       <Skeleton className="h-3.5 w-28 shrink-0" />
       <Skeleton className="h-54 min-h-0 rounded-lg" />
       <Skeleton className="mt-5 h-3.5 w-21 shrink-0" />
@@ -213,8 +222,8 @@ function Opening(props: { name: string; isSlow: boolean }) {
         )}
         <p className="m-0 text-muted-foreground">
           {props.isSlow
-            ? `Opening ${props.name} is taking longer than usual.`
-            : `Opening ${props.name}…`}
+            ? words.frame.slow(props.name)
+            : frame.opening(props.name)}
         </p>
       </div>
     </div>
@@ -231,8 +240,11 @@ function DidntOpen(props: {
   tryAgain: () => void;
 }) {
   const { name } = props.app;
+  const { language, words } = useWords(appsWords);
+  const frame = useWords(devicePageWords).words.frame;
+  const shell = useWords(shellWords).words;
   return (
-    <Empty role="alert">
+    <Empty role="alert" lang={language}>
       <EmptyHeader>
         <EmptyMedia className="relative">
           <AppIcon
@@ -254,15 +266,13 @@ function DidntOpen(props: {
         </EmptyMedia>
         <EmptyTitle>
           {props.hasStopped
-            ? `${possessive(name)} page stopped working`
-            : `${possessive(name)} page didn't open`}
+            ? words.frame.stopped(name)
+            : words.frame.didntOpen(name)}
         </EmptyTitle>
-        <EmptyDescription>
-          What {name} adds to the home keeps working.
-        </EmptyDescription>
+        <EmptyDescription>{frame.keepsWorking(name)}</EmptyDescription>
       </EmptyHeader>
       <Button size="lg" onClick={props.tryAgain}>
-        Try again
+        {shell.tryAgain}
       </Button>
     </Empty>
   );

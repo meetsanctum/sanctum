@@ -12,8 +12,7 @@ import { AddAppSheet } from "./add-app-sheet";
 import { DeleteAppData } from "./app-delete-data";
 import { dayWords } from "./app-go-back";
 import { AppIcon, plainIcon } from "./app-icon";
-import { AppStatusMark } from "./app-status";
-import { appDetail, appStatus } from "./app-status-words";
+import { AppStatusMark, appDetail, appStatus } from "./app-status";
 import { useAvailableApps } from "./available-apps";
 import { Row, Section } from "./components";
 import { settingsTitles } from "./settings-title-words";
@@ -42,9 +41,9 @@ export function AppsSection(props: {
       titleLang={language}
       page={props.page ?? null}
     >
-      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+      <ul lang={language} className="m-0 flex list-none flex-col gap-1 p-0">
         {props.apps.map((app) => {
-          const status = appStatus(app);
+          const status = appStatus(language, app);
           return (
             <li key={app.id}>
               <Button
@@ -61,7 +60,7 @@ export function AppsSection(props: {
                 />
                 <Row
                   title={app.name}
-                  detail={appDetail(app, status)}
+                  detail={appDetail(language, app, status)}
                   wrapDetail
                 />
                 <span className="ms-auto flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-muted-foreground">

@@ -34,7 +34,7 @@ import {
 } from "./app-views";
 import { appBackdrop } from "./default-app-page";
 import { useDrawing } from "./drawing";
-import { appWordsOf } from "./app-status-words";
+import { appWordsOf } from "./app-status";
 import { useAppUpdateProgress } from "./apps-updating";
 import { useInstalledApps } from "./installed-apps";
 import { followHost, forgetHost, moveHost } from "./auth/session";
@@ -497,9 +497,18 @@ function HomeScreen(
 
   // What Apps lists, and what may be pinned.
   const listed = listedApps(
+    screenLanguage,
     [
-      { ...settingsApp, onOpen: settings.openSettings },
-      { ...automationsApp, onOpen: openAutomations },
+      {
+        ...settingsApp,
+        name: settingsApp.name(screenLanguage),
+        onOpen: settings.openSettings,
+      },
+      {
+        ...automationsApp,
+        name: automationsApp.name(screenLanguage),
+        onOpen: openAutomations,
+      },
     ],
     installed,
     setRoutes,

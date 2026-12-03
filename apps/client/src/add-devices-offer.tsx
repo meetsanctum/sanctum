@@ -1,7 +1,9 @@
 import type { AppInfo, AvailableApp, DeviceOffer } from "@meetsanctum/app-sdk";
+import { useWords } from "@meetsanctum/ui-sdk";
 import { useEffect, useState } from "react";
 
 import { AddAppSheet } from "./add-app-sheet";
+import { addDevicesWords } from "./add-devices-words";
 import { coreJson } from "./core-fetch";
 import { problemReason } from "./device-parts";
 
@@ -10,16 +12,6 @@ import { problemReason } from "./device-parts";
 // says how many were found, and pressing it opens the app's add sheet, read
 // then, since it needs the local network and so asks rather than adding
 // itself. Added, it finds them, and they're added from Devices found.
-
-/** "2 ESPHome devices found", on its card. */
-export const offerFoundWords = ({ name, found }: DeviceOffer) =>
-  `${found} ${name} ${found === 1 ? "device" : "devices"} found`;
-
-/** "2 ESPHome devices were found", above the sheet's title. */
-const leadWords = ({ name, found }: DeviceOffer) =>
-  found === 1
-    ? `${/^[AEIOU]/i.test(name) ? "An" : "A"} ${name} device was found`
-    : `${found} ${name} devices were found`;
 
 export function OfferedAppSheet(props: {
   offer: DeviceOffer;
@@ -31,6 +23,7 @@ export function OfferedAppSheet(props: {
   onProblem: (problem: { title: string; reason: string }) => void;
 }) {
   const { offer, onClose, onProblem } = props;
+  const { language, words } = useWords(addDevicesWords);
   const appId = offer.app;
   const [app, setApp] = useState<AvailableApp>();
 
@@ -47,21 +40,21 @@ export function OfferedAppSheet(props: {
       .catch((error: unknown) => {
         if (!isCurrent) return;
         onProblem({
-          title: `${offer.name}'s details didn't load`,
-          reason: problemReason("en", error),
+          title: words.offer.detailsDidntLoad(offer.name),
+          reason: problemReason(language, error),
         });
         onClose();
       });
     return () => {
       isCurrent = false;
     };
-  }, [appId, offer.name, onClose, onProblem]);
+  }, [appId, offer.name, onClose, onProblem, language, words]);
 
   return (
     <AddAppSheet
       app={app}
       apps={props.apps}
-      lead={leadWords(offer)}
+      lead={words.offer.lead(offer.name, offer.found)}
       onAdded={props.onAdded}
       onClose={onClose}
       onCloseAutoFocus={(event) => {

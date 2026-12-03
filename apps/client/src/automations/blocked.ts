@@ -7,6 +7,7 @@ import {
 import { list } from "@meetsanctum/app-sdk/words";
 
 import { looksRunning, pausedFor } from "../app-state";
+import { en as appState } from "../app-state-words.en";
 import { productName } from "../brand";
 import { problemText } from "./problem-words";
 
@@ -159,7 +160,7 @@ export function blockedWords(blocked: Blocked) {
     case "failed":
       return {
         title: `It can't run while ${name} isn't running`,
-        detail: `${name} stopped after 5 failures in 10 minutes. Restart it in ${name} settings.`,
+        detail: `${name} ${appState.givenUpInline}. Restart it in ${name} settings.`,
       };
     case "down":
       return {

@@ -39,6 +39,7 @@ describe("the places' and tiles' words", () => {
         "7, 8",
         "7, 8. 9",
         "7 in 8",
+        "7 in 8: 9",
       ]),
     ).toEqual([]);
     expect(

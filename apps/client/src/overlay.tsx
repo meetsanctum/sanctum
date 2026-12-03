@@ -1,3 +1,4 @@
+import type { Language } from "@meetsanctum/app-sdk";
 import { Button, useWords } from "@meetsanctum/ui-sdk";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
@@ -103,6 +104,7 @@ export function Overlay(props: {
   /** Says it has come over the window, or has gone, its fade out ended. */
   onCovering: (covering: boolean) => void;
   title: string;
+  titleLang?: Language;
   /** The line under the title, in Silver. */
   subtitle?: ReactNode;
   /** Uses the primary button style when closing is the main action. */
@@ -197,7 +199,10 @@ export function Overlay(props: {
             <header className="overlay-header grid shrink-0 grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-3 ps-[calc(24px+env(safe-area-inset-left))] pe-[calc(24px+env(safe-area-inset-right))] pt-[calc(13px+env(safe-area-inset-top))] pb-4 max-sm:pt-[calc(10px+env(safe-area-inset-top))]">
               <div className="flex justify-start">{props.leading}</div>
               <div className="flex min-w-0 flex-col items-center gap-0.5 text-center">
-                <DialogPrimitive.Title className="m-0 max-w-full truncate text-xl leading-7 font-normal">
+                <DialogPrimitive.Title
+                  lang={props.titleLang}
+                  className="m-0 max-w-full truncate text-xl leading-7 font-normal"
+                >
                   {props.title}
                 </DialogPrimitive.Title>
                 {props.subtitle && (
