@@ -785,7 +785,7 @@ describe("the catalog's apps, from their packages", () => {
     );
 
     expect(moods.statusCode).toBe(200);
-    expect(asked.json()).toEqual({ reply: "No lights in Den." });
+    expect(asked.json()).toEqual({ reply: "Den has no lights." });
     expect(refused.statusCode).toBe(400);
     expect(settings.statusCode).toBe(400);
     expect(

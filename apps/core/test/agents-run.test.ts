@@ -348,9 +348,13 @@ it("runs a named mood through the Assistant without leaving the previous light c
     return response.json().reply;
   }
 
-  expect(await ask("Turn on the Kitchen lights")).toBe("Kitchen lights on.");
+  expect(await ask("Turn on the Kitchen lights")).toBe(
+    "Kitchen lights are on.",
+  );
   expect(radio.gadgets.get("lamp-2")?.state).toMatchObject({ on: true });
-  expect(await ask("Set the Office to Relax")).toBe("Relax in Office.");
+  expect(await ask("Set the Office to Relax")).toBe(
+    "Office is now in the Relax mood.",
+  );
   expect(radio.gadgets.get("lamp-1")?.state).toMatchObject({
     on: true,
     brightness: 40,
@@ -360,8 +364,12 @@ it("runs a named mood through the Assistant without leaving the previous light c
   expect(radio.received).toHaveLength(sent);
   expect(radio.gadgets.get("lamp-2")?.state).toMatchObject({ on: true });
 
-  expect(await ask("Turn off the Kitchen lights")).toBe("Kitchen lights off.");
-  expect(await ask("Put it back")).toBe("Put back.");
+  expect(await ask("Turn off the Kitchen lights")).toBe(
+    "Kitchen lights are off.",
+  );
+  expect(await ask("Put it back")).toBe(
+    "I've set the lights back to how they were.",
+  );
   expect(radio.gadgets.get("lamp-2")?.state).toMatchObject({ on: true });
 });
 
