@@ -1,6 +1,6 @@
 import type { AiCanUse } from "@meetsanctum/app-sdk";
 import type { AgentInfo } from "@meetsanctum/auth-protocol";
-import type { LiveFeed } from "@meetsanctum/ui-sdk";
+import { useLanguage, type LiveFeed } from "@meetsanctum/ui-sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { coreJson } from "../core-fetch";
@@ -52,15 +52,16 @@ export function useAgents(live?: LiveFeed) {
 
 /** What AI agents can use, once the core has said, and the answer to a change. */
 export function useAiCanUse(live: LiveFeed) {
+  const language = useLanguage();
   const [canUse, setCanUse] = useState<AiCanUse>();
-  // Why the last read failed, until one succeeds.
-  const [problem, setProblem] = useState<string>();
+  // What made the last read fail, until one succeeds.
+  const [failure, setFailure] = useState<{ error: unknown }>();
   const request = useRef(0);
   const refresh = useCallback(async ({ clear = false } = {}) => {
     const current = ++request.current;
     if (clear) {
       setCanUse(undefined);
-      setProblem(undefined);
+      setFailure(undefined);
     }
     try {
       const next = await coreJson<AiCanUse>("/api/agents/can-use", {
@@ -68,16 +69,16 @@ export function useAiCanUse(live: LiveFeed) {
       });
       if (current !== request.current) return;
       setCanUse(next);
-      setProblem(undefined);
+      setFailure(undefined);
     } catch (error) {
-      if (current === request.current) setProblem(problemReason("en", error));
+      if (current === request.current) setFailure({ error });
     }
   }, []);
   const acceptChange = (next: AiCanUse) => {
     // An earlier read can still be in flight when a change comes back.
     request.current++;
     setCanUse(next);
-    setProblem(undefined);
+    setFailure(undefined);
   };
   useEffect(() => {
     void refresh();
@@ -90,8 +91,8 @@ export function useAiCanUse(live: LiveFeed) {
   return {
     canUse,
     acceptChange,
-    hasFailed: problem !== undefined,
-    problem,
+    hasFailed: failure !== undefined,
+    problem: failure && problemReason(language, failure.error),
     refresh,
   };
 }

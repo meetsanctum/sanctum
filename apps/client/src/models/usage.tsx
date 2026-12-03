@@ -1,14 +1,21 @@
-import type { AppInfo, ModelsInfo } from "@meetsanctum/app-sdk";
+import {
+  modelsUsePermission,
+  permissionWords,
+  type AppInfo,
+  type Language,
+  type ModelsInfo,
+} from "@meetsanctum/app-sdk";
 import { dayText } from "@meetsanctum/app-sdk/clock";
 import { number } from "@meetsanctum/app-sdk/words";
-import { Button, SegmentedControl } from "@meetsanctum/ui-sdk";
+import { Button, SegmentedControl, useWords } from "@meetsanctum/ui-sdk";
 import { LineChart, type DaysLineChartProps } from "@meetsanctum/ui-sdk/charts";
 import { useId, useState } from "react";
 
 import { AppIcon } from "../app-icon";
 import { Row, Section } from "../components";
 import type { ModelsResponse } from "./data";
-import { sourceName } from "./words";
+import { sourceName } from "./sentences";
+import { modelsWords } from "./words";
 
 // Settings → AI models' Tokens used: the last 30 days as a line for each
 // model or each app, as Show chooses, with each one's total under it, and
@@ -16,11 +23,6 @@ import { sourceName } from "./words";
 // read a day's tokens. A home that hasn't used any says so instead.
 
 type Shown = "models" | "apps";
-
-const shownOptions: { value: Shown; label: string }[] = [
-  { value: "models", label: "Models" },
-  { value: "apps", label: "Apps" },
-];
 
 type Series = { key: string; name: string; values: number[] };
 
@@ -51,7 +53,6 @@ function withOthers(
 
 const sum = (tokens: readonly (number | null)[]) =>
   tokens.reduce<number>((total, each) => total + (each ?? 0), 0);
-const count = (value: number) => number("en", value);
 
 // The top of the scale: 1, 2 or 5 times a power of ten, at least the most.
 function niceTop(most: number) {
@@ -60,24 +61,28 @@ function niceTop(most: number) {
   return [1, 2, 5, 10].map((step) => step * power).find((top) => top >= most)!;
 }
 
-function scaleText(value: number) {
+function scaleText(language: Language, value: number) {
   if (value >= 1000) {
-    return `${(value / 1000).toFixed(value % 1000 === 0 ? 0 : 1)}k`;
+    const digits = value % 1000 === 0 ? 0 : 1;
+    return `${number(language, value / 1000, {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+      useGrouping: false,
+    })}k`;
   }
-  return String(value);
+  return number(language, value);
 }
 
 // A day of the home's, 2026-11-03, as the chart takes it: its midnight in
 // UTC, which says it whatever the device's own time zone.
 const startOf = (day: string) => Date.parse(`${day}T00:00:00Z`);
 
-const dateText = (start: number) => dayText(start, "UTC");
-
 function Chart(props: {
   series: DaysLineChartProps["series"];
   days: string[];
   label: string;
 }) {
+  const { language, words } = useWords(modelsWords);
   const { series } = props;
   const top = niceTop(
     Math.max(
@@ -89,34 +94,34 @@ function Chart(props: {
       mode="days"
       days={props.days.map(startOf)}
       series={series}
-      format={format}
+      format={{
+        gutter: 40,
+        shown: (value: number) => value,
+        text: (value: number) => number(language, value),
+        grid: (value) => scaleText(language, value),
+      }}
       scale={{ min: 0, max: top, lines: [0, top / 2, top] }}
-      name="Tokens used"
+      name={words.tokensChart}
       label={props.label}
       height={128}
-      date={dateText}
+      date={(start: number) => dayText(start, "UTC", language)}
       tone="page"
     />
   );
 }
 
-const format = {
-  gutter: 40,
-  shown: (value: number) => value,
-  text: count,
-  grid: scaleText,
-};
-
 export function TokensUsed(props: {
   info: ModelsResponse;
   installed: readonly AppInfo[];
 }) {
+  const { language, words } = useWords(modelsWords);
+  const count = (value: number) => number(language, value);
   const { info } = props;
   const { usage } = info;
   const [shown, setShown] = useState<Shown>("models");
   const showId = useId();
   const names = new Map(
-    info.sources.map((each) => [each.id, sourceName(each)]),
+    info.sources.map((each) => [each.id, sourceName(language, each)]),
   );
   const appNames = new Map(
     [...info.apps, ...props.installed].map((app) => [app.id, app.name]),
@@ -124,10 +129,10 @@ export function TokensUsed(props: {
   const bySource = withOthers(
     (usage?.sources ?? []).map((each) => ({
       key: each.id,
-      name: names.get(each.id) ?? "A source",
+      name: names.get(each.id) ?? words.aSource,
       values: each.tokens,
     })),
-    "Other sources",
+    words.otherSourcesLine,
   );
   const byApp = withOthers(
     [
@@ -140,13 +145,13 @@ export function TokensUsed(props: {
         ? [
             {
               key: "checks",
-              name: "Checks in Settings",
+              name: words.checksInSettings,
               values: usage.checks,
             },
           ]
         : []),
     ],
-    "Other apps",
+    words.otherApps,
   );
   const total = sum(bySource.flatMap((each) => each.values));
   const series = shown === "models" ? bySource : byApp;
@@ -154,10 +159,8 @@ export function TokensUsed(props: {
   return (
     <Section
       id="settings-models-tokens"
-      title="Tokens Used"
-      hint={
-        total > 0 ? `${count(total)} tokens in the last 30 days` : undefined
-      }
+      title={words.tokensUsed}
+      hint={total > 0 ? words.tokensInMonth(total) : undefined}
       action={
         total > 0 && (
           <div className="flex items-center gap-2">
@@ -165,11 +168,14 @@ export function TokensUsed(props: {
               id={showId}
               className="text-[13px] font-medium text-muted-foreground"
             >
-              Show
+              {words.show}
             </span>
             <SegmentedControl
               labelledBy={showId}
-              options={shownOptions}
+              options={[
+                { value: "models", label: words.shown.models },
+                { value: "apps", label: words.shown.apps },
+              ]}
               value={shown}
               onValueChange={(value) => setShown(value)}
               size="sm"
@@ -183,16 +189,18 @@ export function TokensUsed(props: {
           {info.sources.map((source) => (
             <li key={source.id}>
               <Row
-                title={sourceName(source)}
-                detail={`Today ${count(source.tokens.today)} · last 30 days ${count(source.tokens.month)}`}
+                title={sourceName(language, source)}
+                detail={words.todayAndMonth(
+                  source.tokens.today,
+                  source.tokens.month,
+                )}
               />
             </li>
           ))}
         </ul>
       ) : total === 0 ? (
         <p className="m-0 text-[13px] leading-[18px] font-medium text-muted-foreground">
-          None in the last 30 days. Tokens show here once an app asks your
-          home's AI model something, or Settings checks a source.
+          {words.noTokens}
         </p>
       ) : (
         <>
@@ -200,7 +208,7 @@ export function TokensUsed(props: {
             key={shown}
             series={series}
             days={usage.days}
-            label={`Tokens used each day of the last 30, by ${shown === "models" ? "model" : "app"}. The arrow keys read each day.`}
+            label={words.chartLabel[shown]}
           />
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {series.map((each, at) => (
@@ -222,24 +230,27 @@ export function TokensUsed(props: {
         </>
       )}
       <p className="m-0 text-[13px] leading-[18px] font-medium text-muted-foreground">
-        What a provider charges, and any limit on it, is set with that provider.
+        {words.providerCharges}
       </p>
     </Section>
   );
 }
+
+const permissionTitle = (language: Language) =>
+  permissionWords(language, modelsUsePermission).title;
 
 export function AppsUsing(props: {
   apps: ModelsInfo["apps"];
   installed: readonly AppInfo[];
   onOpenApp?: (appId: string) => void;
 }) {
+  const { language, words } = useWords(modelsWords);
   const { apps } = props;
   return (
-    <Section id="settings-models-apps" title="Apps That Use It">
+    <Section id="settings-models-apps" title={words.appsThatUseIt}>
       {apps.length === 0 ? (
         <p className="m-0 text-[13px] leading-[18px] font-medium text-muted-foreground">
-          No app uses your home's AI model yet. Apps that need it ask for
-          permission when you add them.
+          {words.noAppUses}
         </p>
       ) : (
         <>
@@ -263,8 +274,8 @@ export function AppsUsing(props: {
                     </span>
                     <span className="text-[13px] leading-[18px] font-medium text-muted-foreground">
                       {app.tokens.month > 0
-                        ? "Uses your home's AI model"
-                        : "Hasn't asked in the last 30 days"}
+                        ? words.usesModel
+                        : words.hasntAsked}
                     </span>
                   </span>
                   {props.onOpenApp &&
@@ -275,7 +286,7 @@ export function AppsUsing(props: {
                         size="sm"
                         onClick={() => props.onOpenApp?.(app.id)}
                       >
-                        Open
+                        {words.open}
                       </Button>
                     )}
                 </li>
@@ -283,8 +294,7 @@ export function AppsUsing(props: {
             })}
           </ul>
           <p className="m-0 text-[13px] leading-[18px] font-medium text-muted-foreground">
-            An app uses your home's AI model with the permission Use your home's
-            AI model, which you can turn off in its settings.
+            {words.withPermission(permissionTitle(language))}
           </p>
         </>
       )}

@@ -13,21 +13,18 @@ import {
   type AiCanUse,
   type AiOfferInfo,
   type AppInfo,
+  type Language,
 } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
 import type { AgentInfo } from "@meetsanctum/auth-protocol";
 import { list } from "@meetsanctum/app-sdk/words";
 
 import { isGivenUp } from "../app-state";
-import { productName } from "../brand";
 import { seenText } from "../linked-devices-words";
+import { agentsWords } from "./agents-words";
 
-// The words Settings uses for AI agents and what they can use. The core's
-// areas are permissions, so their titles are the permissions' own; a line
-// under each says what it covers.
-
-export const agentsTitle = "AI Agents";
-export const canUseTitle = "What AI Agents Can Use";
+// What Settings says of AI agents that depends on the agents, their apps
+// and the core's areas, in the screen's language.
 
 /**
  * The apps that act as the household's AI assistant: those that hold
@@ -44,66 +41,66 @@ export function assistantAppsOf(apps: readonly AppInfo[]) {
   );
 }
 
-/** Under an assistant app's name: whose app it is. */
-export const assistantAppDetail = `${productName} app`;
-
 /** After an assistant app's name, while it isn't working. */
-export function assistantAppState(app: AppInfo) {
-  if (app.state === "paused") return "paused";
-  if (app.state === "off") return "off";
-  if (isGivenUp(app)) return "not running";
+export function assistantAppState(language: Language, app: AppInfo) {
+  const states = agentsWords[language].appStates;
+  if (app.state === "paused") return states.paused;
+  if (app.state === "off") return states.off;
+  if (isGivenUp(app)) return states.notRunning;
   return null;
 }
 
-/** What each of the core's areas covers, under its title. */
-export const areaDetail: Record<string, string> = {
-  [placesReadPermission]: "AI agents need them to do anything by room",
-  [controlPermission("light")]: "Seeing them too",
-  [readPermission("switch")]: "Plugs too",
-  [controlPermission("switch")]: "Plugs too, and what's plugged into them",
-  [controlPermission("media")]: "Play, pause, volume and mute, seeing them too",
-  [readPermission("sensor")]: "Such as temperature and humidity",
-  [readPermission("motion")]: "Tells who's home right now",
-  [readPermission("contact")]: "Tells who's home right now",
-  [readPermission("button")]: "Tells who's home right now",
-  [activityReadPermission]:
-    "The activity log, with names only if See who lives here is on",
-  [historyReadPermission]: "Up to 10 days back",
-  [announcePermission]: `In ${productName}'s voice, never on a muted speaker`,
-  [peopleReadPermission]: "Names, in the activity log too",
+type AreaKey = keyof (typeof agentsWords)["en"]["areas"];
+
+// Each of the core's areas' line under its title.
+const areaKeys: Record<string, AreaKey> = {
+  [placesReadPermission]: "places",
+  [controlPermission("light")]: "lights",
+  [readPermission("switch")]: "seeSwitches",
+  [controlPermission("switch")]: "switches",
+  [controlPermission("media")]: "media",
+  [readPermission("sensor")]: "sensors",
+  [readPermission("motion")]: "tellsWhosHome",
+  [readPermission("contact")]: "tellsWhosHome",
+  [readPermission("button")]: "tellsWhosHome",
+  [activityReadPermission]: "activity",
+  [historyReadPermission]: "history",
+  [announcePermission]: "announce",
+  [peopleReadPermission]: "people",
 };
+
+/** What one of the core's areas covers, under its title, where it says. */
+export function areaDetail(language: Language, area: string) {
+  const key = areaKeys[area];
+  const detail = key && agentsWords[language].areas[key];
+  return typeof detail === "function"
+    ? detail(permissionWords(language, peopleReadPermission).title)
+    : detail;
+}
 
 /**
  * The areas that tell when someone is home, or who: each asks before it
  * turns on, since an AI agent may pass on what it reads.
  */
-const whosHomeReasons: Record<string, string> = {
-  [readPermission("motion")]: "Motion can show when someone is home.",
-  [readPermission("contact")]: "A door opening can show when someone is home.",
-  [readPermission("button")]: "A remote's press can show when someone is home.",
-  [activityReadPermission]:
-    "What happened at home can show when someone was there.",
-  [historyReadPermission]:
-    "What your devices reported can show when someone was home.",
-  [peopleReadPermission]:
-    "It gives AI agents the names of the people who live here.",
-};
+const whosHomeKeys: Record<string, keyof (typeof agentsWords)["en"]["turnOn"]> =
+  {
+    [readPermission("motion")]: "motion",
+    [readPermission("contact")]: "contact",
+    [readPermission("button")]: "button",
+    [activityReadPermission]: "activity",
+    [historyReadPermission]: "history",
+    [peopleReadPermission]: "people",
+  };
 
 export const tellsWhosHome = (area: string) =>
-  Object.hasOwn(whosHomeReasons, area);
+  Object.hasOwn(whosHomeKeys, area);
 
 /** The question before an area that tells who's home turns on. */
-export function turnOnWords(area: string) {
-  const title = permissionWords("en", area).title;
-  return {
-    title: `Let AI agents ${title[0]!.toLowerCase()}${title.slice(1)}?`,
-    description: `${whosHomeReasons[area]} AI agents may share what they read with the company that runs them.`,
-  };
+export function turnOnWords(language: Language, area: string) {
+  const words = agentsWords[language];
+  const { title, why } = words.turnOn[whosHomeKeys[area]!];
+  return { title, description: `${why} ${words.mayShare}` };
 }
-
-/** Said under each list of what AI agents can use. */
-export const toldWhatsOff =
-  "AI agents are told what's switched off here, so they can say so.";
 
 /**
  * Why an offer can't be used while it's on, or none: what it needs that's
@@ -111,6 +108,7 @@ export const toldWhatsOff =
  * any of that is an area, which is switched on What AI agents can use.
  */
 export function missingWords(
+  language: Language,
   offer: AiOfferInfo,
   offers: readonly AiOfferInfo[],
 ) {
@@ -121,14 +119,20 @@ export function missingWords(
     );
     const isArea = !own && aiAreas.includes(id);
     return {
-      title: own?.title ?? permissionWords("en", id).title,
+      title: own?.title ?? permissionWords(language, id).title,
       isArea,
       isOff: isArea || own?.on === false,
     };
   });
-  const titles = needs.map((need) => need.title);
+  const titles = list(
+    language,
+    needs.map((need) => need.title),
+  );
+  const words = agentsWords[language];
   return {
-    text: `Needs ${list("en", titles)}, which ${titles.length === 1 ? "is" : "are"} ${needs.every((need) => need.isOff) ? "off for AI agents" : "unavailable to AI agents"}`,
+    text: needs.every((need) => need.isOff)
+      ? words.needsOff(titles, needs.length)
+      : words.needsUnavailable(titles, needs.length),
     area: needs.some((need) => need.isArea),
   };
 }
@@ -148,8 +152,14 @@ export function offersByGroup(offers: readonly AiOfferInfo[]) {
   return { actions, information };
 }
 
-export const onCount = (items: readonly { on: boolean }[]) =>
-  `${items.filter((item) => item.on).length} of ${items.length} on`;
+export const onCount = (
+  language: Language,
+  items: readonly { on: boolean }[],
+) =>
+  agentsWords[language].onCount(
+    items.filter((item) => item.on).length,
+    items.length,
+  );
 
 /**
  * Who added an agent and when, then when it was last seen. Where two
@@ -157,11 +167,13 @@ export const onCount = (items: readonly { on: boolean }[]) =>
  * adding one again can leave the earlier one working.
  */
 export function agentDetail(
+  language: Language,
   clock: HomeClock,
   agent: AgentInfo,
   agents: readonly AgentInfo[],
   now?: Date,
 ) {
+  const words = agentsWords[language];
   const added = new Date(agent.createdAt);
   const twins = agents.filter(
     (other) => other.id !== agent.id && other.name === agent.name,
@@ -175,12 +187,13 @@ export function agentDetail(
     );
   });
   const when = twins.length
-    ? `${date} at ${sharesMinute ? clock.secondsText(added) : time}`
+    ? words.dayAt(date, sharesMinute ? clock.secondsText(added) : time)
     : date;
-  const by = agent.addedBy.name
-    ? agent.addedBy.kind === "person"
-      ? ` by ${agent.addedBy.name}`
-      : ` from ${agent.addedBy.name}`
-    : "";
-  return `Added${by} on ${when} · ${seenText(clock, agent.lastSeenAt, now, "en")}`;
+  const by = agent.addedBy.name;
+  const addedText = !by
+    ? words.added(when)
+    : agent.addedBy.kind === "person"
+      ? words.addedBy(by, when)
+      : words.addedFrom(by, when);
+  return `${addedText} · ${seenText(clock, agent.lastSeenAt, now, language)}`;
 }

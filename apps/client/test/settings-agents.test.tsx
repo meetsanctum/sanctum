@@ -15,7 +15,11 @@ import { AgentsPage } from "../src/agents/agents-page";
 import { promptText } from "../src/agents/add-agent";
 import { AppCanUseSection } from "../src/agents/app-section";
 import { CanUsePage } from "../src/agents/can-use-page";
-import { agentDetail, missingWords, turnOnWords } from "../src/agents/words";
+import {
+  agentDetail,
+  missingWords,
+  turnOnWords,
+} from "../src/agents/sentences";
 import { CoreError, coreJson } from "../src/core-fetch";
 import { assistant, canUseWith, example } from "./settings-agents-fixtures";
 import { problemLines } from "./problem-lines";
@@ -157,14 +161,15 @@ async function wait(ms: number) {
 describe("the words for AI agents", () => {
   it("says who added an agent, when, and when it was last seen", () => {
     const added = day(codex.createdAt);
-    expect(agentDetail(clock, codex, [codex], now)).toBe(
+    expect(agentDetail("en", clock, codex, [codex], now)).toBe(
       `Added by Maya on ${added} · Seen just now`,
     );
-    expect(agentDetail(clock, kitchen, [kitchen], now)).toBe(
+    expect(agentDetail("en", clock, kitchen, [kitchen], now)).toBe(
       `Added from Kitchen tablet on ${added} · Seen 25 minutes ago`,
     );
     expect(
       agentDetail(
+        "en",
         clock,
         { ...codex, addedBy: { ...codex.addedBy, name: null } },
         [],
@@ -175,27 +180,28 @@ describe("the words for AI agents", () => {
 
   it("tells two agents of the same name apart by when each was added", () => {
     const again = { ...codex, id: "again", createdAt: "2026-11-22T11:40:00Z" };
-    expect(agentDetail(clock, codex, [codex, again], now)).toBe(
+    expect(agentDetail("en", clock, codex, [codex, again], now)).toBe(
       `Added by Maya on ${day(codex.createdAt)} at ${time(codex.createdAt)} · Seen just now`,
     );
   });
 
   it("shows the seconds for agents added with the same name in the same minute", () => {
     const again = { ...codex, id: "again", createdAt: "2026-11-20T09:15:20Z" };
-    expect(agentDetail(clock, codex, [codex, again], now)).not.toEqual(
-      agentDetail(clock, again, [codex, again], now),
+    expect(agentDetail("en", clock, codex, [codex, again], now)).not.toEqual(
+      agentDetail("en", clock, again, [codex, again], now),
     );
   });
 
   it("says what an item needs that's off", () => {
     const [, create] = canUseWith().offers;
-    expect(missingWords(create!, canUseWith().offers)).toEqual({
+    expect(missingWords("en", create!, canUseWith().offers)).toEqual({
       text: "Needs Control your switches, which is off for AI agents",
       area: true,
     });
     const off = canUseWith({ "example.scene": false }).offers;
     expect(
       missingWords(
+        "en",
         { ...create!, missing: ["example.scene", "devices.control:switch"] },
         off,
       ),
@@ -205,6 +211,7 @@ describe("the words for AI agents", () => {
     });
     expect(
       missingWords(
+        "en",
         { ...create!, missing: ["example.scene"] },
         canUseWith().offers,
       )?.area,
@@ -215,6 +222,7 @@ describe("the words for AI agents", () => {
     const [, create] = canUseWith().offers;
     expect(
       missingWords(
+        "en",
         { ...create!, missing: ["example.scene"] },
         canUseWith().offers,
       ),
@@ -225,7 +233,7 @@ describe("the words for AI agents", () => {
   });
 
   it("asks before letting AI agents read what tells who's home", () => {
-    expect(turnOnWords("devices.read:motion")).toEqual({
+    expect(turnOnWords("en", "devices.read:motion")).toEqual({
       title: "Let AI agents know when there's motion?",
       description:
         "Motion can show when someone is home. AI agents may share what they read with the company that runs them.",
@@ -233,7 +241,7 @@ describe("the words for AI agents", () => {
   });
 
   it("puts the pinned connector's command in the prompt", () => {
-    expect(promptText("sanctum:abc")).toBe(
+    expect(promptText("en", "sanctum:abc")).toBe(
       "Connect to my Sanctum home. Run `npx -y @meetsanctum/mcp@0.1.1 connect sanctum:abc` and do what it says.",
     );
   });
@@ -495,7 +503,7 @@ describe("Settings → AI agents", () => {
       await act(async () => button("Continue").click());
 
       expect(posted).toEqual([["/api/auth/agents/setup", { name: "Codex" }]]);
-      expect(dialog()!.textContent).toContain(promptText("sanctum:abc"));
+      expect(dialog()!.textContent).toContain(promptText("en", "sanctum:abc"));
       expect(dialog()!.textContent).toContain("Waiting for Codex to connect");
       expect(button("Copy prompt")).toBeTruthy();
 
@@ -539,7 +547,7 @@ describe("Settings → AI agents", () => {
         clipboard: { writeText },
       });
       await act(async () => button("Copy prompt").click());
-      expect(writeText).toHaveBeenCalledWith(promptText("sanctum:abc"));
+      expect(writeText).toHaveBeenCalledWith(promptText("en", "sanctum:abc"));
       await act(async () => button("Set it up by hand").click());
       await act(async () => copy.resolve());
       expect(button("Copy command")).toBeTruthy();

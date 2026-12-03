@@ -1,7 +1,7 @@
 import { homeClock } from "@meetsanctum/app-sdk/clock";
 import { describe, expect, it } from "vitest";
 
-import { checkLine, sourceDetail, sourceName } from "../src/models/words";
+import { checkLine, sourceDetail, sourceName } from "../src/models/sentences";
 import { mac, now, router } from "./settings-models-fixtures";
 
 // The device's own zone, which the expectations here are worked out in.
@@ -9,23 +9,23 @@ const clock = homeClock();
 
 describe("the words for AI models", () => {
   it("names a source by its model and where it runs", () => {
-    expect(sourceName(mac)).toBe("Qwen3 8B on Office Mac");
-    expect(sourceName(router)).toBe("OpenAI: GPT-5 Mini with OpenRouter");
+    expect(sourceName("en", mac)).toBe("Qwen3 8B on Office Mac");
+    expect(sourceName("en", router)).toBe("OpenAI: GPT-5 Mini with OpenRouter");
     const sanctum = { ...mac, kind: "sanctum" as const, computer: undefined };
-    expect(sourceName(sanctum)).toBe("Qwen3 8B on Sanctum");
-    expect(sourceDetail(sanctum)).toBe("Ollama");
-    expect(sourceDetail(mac)).toBe("Ollama at 192.168.1.40:11434");
-    expect(sourceDetail(router)).toBe("Key ending in 4f2a");
+    expect(sourceName("en", sanctum)).toBe("Qwen3 8B on Sanctum");
+    expect(sourceDetail("en", sanctum)).toBe("Ollama");
+    expect(sourceDetail("en", mac)).toBe("Ollama at 192.168.1.40:11434");
+    expect(sourceDetail("en", router)).toBe("Key ending in 4f2a");
   });
 
   it("says how the last check went", () => {
     // A check that went well leaves the row quiet.
-    expect(checkLine(clock, mac)).toBeUndefined();
-    expect(checkLine(clock, router)?.text).toBe(
+    expect(checkLine("en", clock, mac)).toBeUndefined();
+    expect(checkLine("en", clock, router)?.text).toBe(
       "Answered, but may not use your home's AI tools well or act on your devices",
     );
     expect(
-      checkLine(clock, {
+      checkLine("en", clock, {
         ...mac,
         check: {
           at: now.toISOString(),
@@ -38,21 +38,24 @@ describe("the words for AI models", () => {
       tone: "problem",
     });
     expect(
-      checkLine(clock, { ...mac, downSince: "2026-11-23T11:02:00Z" })?.text,
+      checkLine("en", clock, { ...mac, downSince: "2026-11-23T11:02:00Z" })
+        ?.text,
     ).toContain("Check that Office Mac is awake and Ollama is running there.");
     expect(
-      checkLine(clock, {
+      checkLine("en", clock, {
         ...router,
         downSince: "2026-11-23T11:02:00Z",
         check: { at: now.toISOString(), outcome: "failed", problem: "key" },
       })?.text,
     ).toContain("OpenRouter didn't take that key.");
-    expect(checkLine(clock, { ...mac, checking: true })?.tone).toBe("plain");
+    expect(checkLine("en", clock, { ...mac, checking: true })?.tone).toBe(
+      "plain",
+    );
   });
 
   it("shows the selected model's current cloud status", () => {
     expect(
-      checkLine(clock, {
+      checkLine("en", clock, {
         ...mac,
         remote: true,
         downSince: "2026-11-23T11:02:00Z",
@@ -70,10 +73,10 @@ describe("the words for AI models", () => {
       } as const,
     };
     expect(
-      checkLine(clock, { ...savedFailure, remote: false }),
+      checkLine("en", clock, { ...savedFailure, remote: false }),
     ).toBeUndefined();
-    expect(checkLine(clock, { ...savedFailure, inUse: false })?.text).toContain(
-      "now runs on ollama.com",
-    );
+    expect(
+      checkLine("en", clock, { ...savedFailure, inUse: false })?.text,
+    ).toContain("now runs on ollama.com");
   });
 });

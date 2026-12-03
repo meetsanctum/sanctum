@@ -2,9 +2,10 @@ import type {
   AppInfo,
   AvailableApp,
   ModelChoice,
+  ModelProblem,
   ModelSourceLook,
 } from "@meetsanctum/app-sdk";
-import { Button, Problem } from "@meetsanctum/ui-sdk";
+import { Button, Problem, useWords } from "@meetsanctum/ui-sdk";
 import { Check } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
@@ -16,7 +17,6 @@ import {
   useShortfallFix,
 } from "../add-app-sheet";
 import { AppIcon } from "../app-icon";
-import { productName } from "../brand";
 import {
   DialogDescription,
   DialogFooter,
@@ -25,8 +25,10 @@ import {
 } from "../components/ui/dialog";
 import { coreJson } from "../core-fetch";
 import { problemReason } from "../device-parts";
+import { shellWords } from "../shell-words";
 import type { AddSourceResponse } from "./data";
-import { problemText, sizeText } from "./words";
+import { problemText, sizeText } from "./sentences";
+import { modelsWords } from "./words";
 
 // Adding Ollama on Sanctum as a source, in the Add sheet: the Ollama app
 // added here when the home hasn't it, with what it needs; while it has no
@@ -39,7 +41,7 @@ type Phase =
   | { kind: "looking" }
   | { kind: "add"; app: AvailableApp | undefined }
   | { kind: "noModel" }
-  | { kind: "unavailable"; problem: string }
+  | { kind: "unavailable"; problem: ModelProblem }
   | { kind: "choose"; models: ModelChoice[] };
 
 const help = "m-0 text-[13px] leading-[18px] text-muted-foreground";
@@ -59,6 +61,8 @@ export function AddSanctum(props: {
   busy: boolean;
   onBusy: (busy: boolean) => void;
 }) {
+  const { language, words } = useWords(modelsWords);
+  const { words: shell } = useWords(shellWords);
   const hasOllama = props.apps.some((app) => app.id === ollamaAppId);
   const [phase, setPhase] = useState<Phase>({ kind: "looking" });
   const [model, setModel] = useState("");
@@ -67,7 +71,9 @@ export function AddSanctum(props: {
   const offered = phase.kind === "add" ? phase.app : undefined;
   const [short] = offered?.shortfalls ?? [];
   const blocked =
-    short && offered && shortfallWords("en", short, offered.name, props.apps);
+    short &&
+    offered &&
+    shortfallWords(language, short, offered.name, props.apps);
   const fix = blocked?.fix;
   const toFix = useShortfallFix(fix, () => {
     props.onClose();
@@ -106,9 +112,7 @@ export function AddSanctum(props: {
       if (!answer?.found) {
         setPhase({
           kind: "unavailable",
-          problem: problemText(answer?.problem ?? "unreachable", {
-            kind: "sanctum",
-          }),
+          problem: answer?.problem ?? "unreachable",
         });
       } else if (answer.models.length > 0) {
         setPhase({ kind: "choose", models: answer.models });
@@ -135,7 +139,7 @@ export function AddSanctum(props: {
       props.onAppAdded(added);
       setPhase({ kind: "noModel" });
     } catch (error) {
-      setProblem(addProblemOf("en", error, app));
+      setProblem(addProblemOf(language, error, app));
     } finally {
       onBusy(false);
     }
@@ -155,16 +159,16 @@ export function AddSanctum(props: {
       );
     } catch (error) {
       setProblem({
-        title: `Couldn't add ${
-          phase.models.find((each) => each.id === model)?.name ?? model
-        }`,
-        reason: problemReason("en", error),
+        title: words.couldntAdd(
+          phase.models.find((each) => each.id === model)?.name ?? model,
+        ),
+        reason: problemReason(language, error),
       });
       onBusy(false);
     }
   };
 
-  const title = <DialogTitle>On {productName}</DialogTitle>;
+  const title = <DialogTitle>{words.places.sanctum}</DialogTitle>;
   const problemLine = problem && (
     <Problem title={problem.title}>{problem.reason}</Problem>
   );
@@ -175,16 +179,16 @@ export function AddSanctum(props: {
       disabled={busy}
       onClick={props.onBack}
     >
-      Back
+      {shell.back}
     </Button>
   );
 
   if (phase.kind === "looking") {
     return (
-      <div className="flex flex-col gap-5">
+      <div lang={language} className="flex flex-col gap-5">
         <DialogHeader>
           {title}
-          <DialogDescription>Looking for Ollama</DialogDescription>
+          <DialogDescription>{words.lookingForOllama}</DialogDescription>
         </DialogHeader>
         <DialogFooter>{back}</DialogFooter>
       </div>
@@ -194,12 +198,11 @@ export function AddSanctum(props: {
   if (phase.kind === "add") {
     const { app } = phase;
     return (
-      <div className="flex flex-col gap-5">
+      <div lang={language} className="flex flex-col gap-5">
         <DialogHeader>
           {blocked ? <DialogTitle>{blocked.title}</DialogTitle> : title}
           <DialogDescription>
-            {blocked?.line ??
-              "Add the Ollama app, then download a model on its page."}
+            {blocked?.line ?? words.addOllamaFirst}
           </DialogDescription>
         </DialogHeader>
         {app ? (
@@ -225,9 +228,7 @@ export function AddSanctum(props: {
             )}
           </>
         ) : (
-          <p className={help}>
-            {productName} can't add Ollama now. Close this and look again.
-          </p>
+          <p className={help}>{words.cantAddOllama}</p>
         )}
         {problemLine}
         {app && (
@@ -247,7 +248,7 @@ export function AddSanctum(props: {
               disabled={!app || !!blocked || busy}
               onClick={() => void addOllama()}
             >
-              Add Ollama
+              {words.addOllama}
             </Button>
           )}
         </DialogFooter>
@@ -258,31 +259,31 @@ export function AddSanctum(props: {
   if (phase.kind === "noModel" || phase.kind === "unavailable") {
     const isUnavailable = phase.kind === "unavailable";
     return (
-      <div className="flex flex-col gap-5">
+      <div lang={language} className="flex flex-col gap-5">
         <DialogHeader>
           {title}
           <DialogDescription>
-            {isUnavailable
-              ? `Ollama is added to ${productName}.`
-              : "Go to the Ollama app to download a model."}
+            {isUnavailable ? words.ollamaIsAdded : words.goToOllama}
           </DialogDescription>
         </DialogHeader>
         {isUnavailable ? (
-          <Problem title="Ollama's models didn't load">{phase.problem}</Problem>
+          <Problem title={words.ollamaDidntLoad}>
+            {problemText(language, phase.problem, { kind: "sanctum" })}
+          </Problem>
         ) : (
           <p
             role="status"
             className="m-0 flex items-center gap-2 text-sm font-medium"
           >
             <Check aria-hidden="true" className="size-4 text-(--leaf-text)" />
-            Ollama is added to {productName}
+            {words.ollamaAdded}
           </p>
         )}
         <DialogFooter>
           {back}
           {props.onOpenOllama && (
             <Button type="button" onClick={props.onOpenOllama} disabled={busy}>
-              Open Ollama
+              {words.openOllama}
             </Button>
           )}
         </DialogFooter>
@@ -291,13 +292,13 @@ export function AddSanctum(props: {
   }
 
   return (
-    <form className="flex flex-col gap-5" onSubmit={addSource}>
+    <form lang={language} className="flex flex-col gap-5" onSubmit={addSource}>
       <DialogHeader>
         {title}
-        <DialogDescription>Choose a model.</DialogDescription>
+        <DialogDescription>{words.chooseAModel}</DialogDescription>
       </DialogHeader>
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-        <legend className="sr-only">Model</legend>
+        <legend className="sr-only">{words.model}</legend>
         {phase.models.map((each) => (
           <label key={each.id} className={choice}>
             <input
@@ -311,7 +312,9 @@ export function AddSanctum(props: {
             <span className="flex flex-col gap-0.5 leading-tight">
               <span className="text-sm font-medium">{each.name}</span>
               <span className="text-[13px] leading-[18px] font-medium text-muted-foreground">
-                {each.size ? `${each.id} · ${sizeText(each.size)}` : each.id}
+                {each.size
+                  ? `${each.id} · ${sizeText(language, each.size)}`
+                  : each.id}
               </span>
             </span>
           </label>
@@ -319,7 +322,7 @@ export function AddSanctum(props: {
       </fieldset>
       {props.onOpenOllama && (
         <p className={help}>
-          For another model, download it on{" "}
+          {words.downloadOn.before}
           <Button
             type="button"
             variant="link"
@@ -327,16 +330,16 @@ export function AddSanctum(props: {
             onClick={props.onOpenOllama}
             disabled={busy}
           >
-            Ollama's page
+            {words.downloadOn.link}
           </Button>
-          .
+          {words.downloadOn.after}
         </p>
       )}
       {problemLine}
       <DialogFooter>
         {back}
         <Button type="submit" disabled={busy || !model}>
-          Add and check
+          {words.addAndCheck}
         </Button>
       </DialogFooter>
     </form>
