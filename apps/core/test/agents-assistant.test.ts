@@ -319,6 +319,49 @@ describe("an assistant app's tools", () => {
     );
   });
 
+  it("does not implicitly undo a light change after a media command", async () => {
+    const { core, maya, lamp } = await household();
+    await radio.add("box-1", "media");
+    const player = core.devices
+      .list()
+      .find(({ driverName }) => driverName === "box-1")!;
+    const [switched] = await used(core, maya.token, [
+      {
+        name: "device_command",
+        input: { device: lamp, capability: "light", command: { on: true } },
+      },
+    ]);
+    expect(switched).toMatchObject({
+      isError: false,
+      json: { change: expect.any(String) },
+    });
+    const { change } = switched!.json as { change: string };
+    await settled();
+
+    const [volume, implicit] = await used(core, maya.token, [
+      {
+        name: "device_command",
+        input: {
+          device: player.id,
+          capability: "media",
+          command: { volumeStep: "down" },
+        },
+      },
+      { name: "restore", input: {} },
+    ]);
+    expect(volume).toMatchObject({ isError: false });
+    expect(implicit).toMatchObject({
+      isError: true,
+      text: "I can't undo a media command.",
+    });
+    expect(radio.gadgets.get("lamp-1")?.state).toMatchObject({ on: true });
+
+    expect(
+      await used(core, maya.token, [{ name: "restore", input: { change } }]),
+    ).toMatchObject([{ isError: false }]);
+    expect(radio.gadgets.get("lamp-1")?.state).toMatchObject({ on: false });
+  });
+
   it("hold to the household's switches, and never reach its own", async () => {
     const { core, maya, plug } = await household();
 

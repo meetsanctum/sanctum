@@ -61,6 +61,7 @@ export const areaDetail: Record<string, string> = {
   [controlPermission("light")]: "Seeing them too",
   [readPermission("switch")]: "Plugs too",
   [controlPermission("switch")]: "Plugs too, and what's plugged into them",
+  [controlPermission("media")]: "Play, pause, volume and mute, seeing them too",
   [readPermission("sensor")]: "Such as temperature and humidity",
   [readPermission("motion")]: "Tells who's home right now",
   [readPermission("contact")]: "Tells who's home right now",

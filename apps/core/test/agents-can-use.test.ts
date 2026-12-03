@@ -1,7 +1,9 @@
 import {
+  controlPermission,
   defineAction,
   defineApp,
   defineEntityType,
+  readPermission,
   registerPermission,
   toStaticManifest,
   type AiCanUse,
@@ -136,7 +138,35 @@ function run(core: TestCore, principal: Principal, actionId: string) {
 }
 
 describe("what AI agents can use", () => {
-  it("starts with the lights, switches to see and speaking on smart speakers, and each app's defaults", async () => {
+  it("turns media players on in a home that answered before they had an area", async () => {
+    const { core, maya } = await household();
+    await post(
+      core,
+      "/api/agents/can-use/area",
+      { id: "devices.control:light", on: false },
+      maya,
+    );
+    // The home from before: its answers, seeing media players off as it
+    // started, and no row for controlling them.
+    core.db.$client
+      .prepare("delete from agent_areas where area = ?")
+      .run("devices.control:media");
+    core.db.$client
+      .prepare(
+        'insert into agent_areas (area, "on", updated_at) values (?, 0, 0)',
+      )
+      .run(readPermission("media"));
+
+    const store = createAgentsCanUse(core.db, {
+      record: core.activity.for("agents"),
+      apps: () => [],
+    });
+
+    expect(store.areaOn("devices.control:media")).toBe(true);
+    expect(store.areaOn("devices.control:light")).toBe(false);
+  });
+
+  it("starts with the lights, switches to see, media players and speaking on smart speakers, and each app's defaults", async () => {
     const { core, maya } = await household();
 
     const list = await canUse(core, maya.token);
@@ -145,6 +175,7 @@ describe("what AI agents can use", () => {
       { id: "places.read", on: true, always: true },
       { id: "devices.control:light", on: true, always: false },
       { id: "devices.read:switch", on: true, always: false },
+      { id: "devices.control:media", on: true, always: false },
       { id: "devices.announce", on: true, always: false },
     ]);
     expect(list.areas.map((area) => area.id)).toEqual(
@@ -483,8 +514,8 @@ describe("an AI agent's device command", () => {
 });
 
 describe("answers kept for an app's offers", () => {
-  const offers = (tier: "read" | "write") =>
-    contractOf(
+  const offers = (tier: "read" | "write", needs: string[] = []) => {
+    const manifest =
       // The manifest as the core reads it from a package.
       JSON.parse(
         JSON.stringify(
@@ -510,8 +541,14 @@ describe("answers kept for an app's offers", () => {
             }),
           ),
         ),
-      ) as StaticManifest,
-    ).offers;
+      ) as StaticManifest;
+    manifest.actions[0]!.assistant = {
+      starts: "on",
+      description: "Look around.",
+      needs,
+    };
+    return contractOf(manifest).offers;
+  };
 
   async function store() {
     const core = await testCore();
@@ -528,6 +565,25 @@ describe("answers kept for an app's offers", () => {
       store.canUse("sanctum.example", "example.look", "action");
     return { store, install, isOn };
   }
+
+  it("uses the media control switch for an offer that needs to see media players", async () => {
+    const { store: canUse, install, isOn } = await store();
+    const media = controlPermission("media");
+    install(offers("read", [readPermission("media")]), false);
+
+    expect(isOn()).toBe(true);
+    expect(canUse.list().offers[0]).toMatchObject({
+      needs: [media],
+      missing: [],
+    });
+
+    canUse.setArea(media, false, { clientId: "client" });
+    expect(isOn()).toBe(false);
+    expect(canUse.list().offers[0]).toMatchObject({
+      needs: [media],
+      missing: [media],
+    });
+  });
 
   it("allows offers that share a prerequisite and denies cycles", async () => {
     const { store: canUse, install, isOn } = await store();

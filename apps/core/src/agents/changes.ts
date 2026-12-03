@@ -34,9 +34,14 @@ export function createAgentChanges(options: {
 }) {
   const now = options.now ?? (() => new Date());
   type Scope = Pick<AgentCaller, "id" | "requestClientId">;
+  type Unrestorable = "mood" | "media";
   const byScope = new Map<
     string,
-    { agent: string; changes: AgentChange[]; moodAt?: Date }
+    {
+      agent: string;
+      changes: AgentChange[];
+      unrestorable?: { kind: Unrestorable; at: Date };
+    }
   >();
   const keyOf = ({ id, requestClientId }: Scope) =>
     JSON.stringify([id, requestClientId]);
@@ -45,11 +50,13 @@ export function createAgentChanges(options: {
   function prune() {
     const oldest = now().getTime() - changesKept.ms;
     for (const [key, scope] of byScope) {
-      const { agent, changes, moodAt } = scope;
+      const { agent, changes, unrestorable } = scope;
       const kept = changes.filter((change) => change.at.getTime() > oldest);
-      if (moodAt && moodAt.getTime() <= oldest) delete scope.moodAt;
+      if (unrestorable && unrestorable.at.getTime() <= oldest) {
+        delete scope.unrestorable;
+      }
       if (
-        (kept.length === 0 && !scope.moodAt) ||
+        (kept.length === 0 && !scope.unrestorable) ||
         !options.isActiveAgent(agent)
       ) {
         byScope.delete(key);
@@ -74,23 +81,23 @@ export function createAgentChanges(options: {
       return change.id;
     },
 
-    /** Stops a request from implicitly undoing a change before a mood. */
-    recordMood(agent: Scope) {
+    /** Stops implicit undo from reaching past an action it cannot restore. */
+    recordUnrestorable(agent: Scope, kind: Unrestorable) {
       prune();
       if (!options.isActiveAgent(agent.id)) return;
       const key = keyOf(agent);
       byScope.set(key, {
         agent: agent.id,
         changes: byScope.get(key)?.changes ?? [],
-        moodAt: now(),
+        unrestorable: { kind, at: now() },
       });
     },
 
-    /** The agent's last change that's still kept, or a mood run. */
-    last(agent: Scope): AgentChange | "mood" | undefined {
+    /** The agent's last action, if it is still kept. */
+    last(agent: Scope): AgentChange | Unrestorable | undefined {
       prune();
       const scope = byScope.get(keyOf(agent));
-      return scope?.moodAt ? "mood" : scope?.changes.at(-1);
+      return scope?.unrestorable?.kind ?? scope?.changes.at(-1);
     },
 
     /** One of the agent's own changes that's still kept. */

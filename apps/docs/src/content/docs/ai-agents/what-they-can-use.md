@@ -24,6 +24,7 @@ home in the same words as apps' [permissions](/apps/permissions/).
 | Control your lights                                           | On                       |
 | See your switches                                             | On                       |
 | Control your switches                                         | Off                      |
+| Control your media players                                    | On                       |
 | Speak on your smart speakers                                  | On                       |
 | See what your sensors read                                    | Off                      |
 | See your remotes' presses                                     | Off, and asks to turn on |
@@ -38,6 +39,11 @@ home in the same words as apps' [permissions](/apps/permissions/).
 - **Control your lights** includes seeing them. **See your switches**
   includes plugs, and **Control your switches** also lets an agent see
   and turn switches and plugs on or off.
+- **Control your media players** includes seeing them. An agent can play
+  and pause, set the volume or turn it up or down, and mute or unmute a
+  speaker or TV; turning one on or off, skipping and seeking stay with
+  people. It starts on also in a home that set this list before Sanctum
+  had it.
 - **Speak on your smart speakers** lets an agent have Sanctum say something
   out loud on one smart speaker that can announce, such as "Dinner's ready":
   up to 300 characters, in English or German, always in Sanctum's own voice.

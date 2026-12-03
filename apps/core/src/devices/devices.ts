@@ -26,6 +26,7 @@ import {
 import type { CoreDatabase } from "../database.js";
 import type { PlacesModule } from "../places/places.js";
 import { createDeviceLog } from "./activity.js";
+import { agentMediaCommand } from "./agent-commands.js";
 import { createAnnouncementDelivery } from "./announce.js";
 import { ownDeviceType } from "./classification.js";
 import { createCommandTracking } from "./commands.js";
@@ -349,7 +350,11 @@ export function createDevices(
     };
     refuseWhileStopping();
     const definition = capabilityOf(capability.kind);
-    const parsed = definition.command.safeParse(command);
+    const schema =
+      actor.kind === "assistant-run" && capability.kind === "media"
+        ? agentMediaCommand
+        : definition.command;
+    const parsed = schema.safeParse(command);
     if (
       !parsed.success ||
       !definition.supports(capability.features, parsed.data)

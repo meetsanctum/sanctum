@@ -54,7 +54,7 @@ type AgentToolsOptions = {
   canUse: () => AiCanUse;
   /** The core's own tools (core-tools.ts). */
   core: CoreTools;
-  changes: Pick<AgentChanges, "recordMood">;
+  changes: Pick<AgentChanges, "recordUnrestorable">;
   readableDeviceKinds: () => ReadonlySet<CapabilityKind>;
   places: () => Places;
   devices: Pick<Devices, "list">;
@@ -392,7 +392,7 @@ export function createAgentTools(options: AgentToolsOptions) {
     const ran = (entity.state as { input?: unknown }).input;
     // A mood can change lights before its runner answers or times out.
     if (type.id === moodType.id && agent.requestClientId !== undefined) {
-      options.changes.recordMood(agent);
+      options.changes.recordUnrestorable(agent, "mood");
     }
     return callOffer(agent, canUse, offer, ran, (result) => ({
       type: type.id,

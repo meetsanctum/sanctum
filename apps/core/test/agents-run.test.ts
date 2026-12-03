@@ -394,31 +394,34 @@ it("answers a mood request when no entity offers are on", async () => {
   });
 });
 
-it("blocks implicit undo only for the device that ran the mood", () => {
-  const changes = createAgentChanges({ isActiveAgent: () => true });
-  const tablet = { id: assistant.id, requestClientId: "tablet" };
-  const phone = { id: assistant.id, requestClientId: "phone" };
-  const light = {
-    device: "lamp",
-    capability: "light",
-    kind: "light" as const,
-    at: new Date(),
-    before: { on: false },
-    asked: { on: true },
-  };
-  const tabletChange = changes.record(tablet, [light]);
-  const phoneChange = changes.record(phone, [light]);
+it.each(["mood", "media"] as const)(
+  "blocks implicit undo for %s only on the device that asked",
+  (kind) => {
+    const changes = createAgentChanges({ isActiveAgent: () => true });
+    const tablet = { id: assistant.id, requestClientId: "tablet" };
+    const phone = { id: assistant.id, requestClientId: "phone" };
+    const light = {
+      device: "lamp",
+      capability: "light",
+      kind: "light" as const,
+      at: new Date(),
+      before: { on: false },
+      asked: { on: true },
+    };
+    const tabletChange = changes.record(tablet, [light]);
+    const phoneChange = changes.record(phone, [light]);
 
-  changes.recordMood(tablet);
-  expect(changes.last(tablet)).toBe("mood");
-  expect(changes.last(phone)).toMatchObject({ id: phoneChange });
-  expect(changes.find(tablet, tabletChange!)).toMatchObject({
-    changed: [light],
-  });
+    changes.recordUnrestorable(tablet, kind);
+    expect(changes.last(tablet)).toBe(kind);
+    expect(changes.last(phone)).toMatchObject({ id: phoneChange });
+    expect(changes.find(tablet, tabletChange!)).toMatchObject({
+      changed: [light],
+    });
 
-  const next = changes.record(tablet, [light]);
-  expect(changes.last(tablet)).toMatchObject({ id: next });
-});
+    const next = changes.record(tablet, [light]);
+    expect(changes.last(tablet)).toMatchObject({ id: next });
+  },
+);
 
 it("lets a mood stop an implicit undo only for the hour changes are kept", () => {
   let at = new Date("2026-11-27T12:00:00Z");
@@ -437,7 +440,7 @@ it("lets a mood stop an implicit undo only for the hour changes are kept", () =>
   };
   changes.record(tablet, [light]);
   at = new Date("2026-11-27T12:30:00Z");
-  changes.recordMood(tablet);
+  changes.recordUnrestorable(tablet, "mood");
   expect(changes.last(tablet)).toBe("mood");
 
   // An hour after the mood, nothing of it or before it is kept.

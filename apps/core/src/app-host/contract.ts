@@ -8,6 +8,7 @@ import {
   appManifestSchema,
   assistantAppId,
   capabilityKinds,
+  controlPermission,
   notUnderstoodIssues,
   sentenceIssues,
   assistantOfferOf,
@@ -15,6 +16,7 @@ import {
   isLocalized,
   pieceWordsProblems,
   pickSchemaWords,
+  readPermission,
   roomSectionKinds,
   schemaWordsProblems,
   sameSchema,
@@ -345,11 +347,17 @@ export type AppContract = {
 // everyday tiers is no offer, since an AI agent may never run it.
 function offersOf(manifest: StaticManifest) {
   const offers = new Map<string, DeclaredOffer>();
+  const mediaRead = readPermission("media");
+  const mediaControl = controlPermission("media");
   const add = (offer: DeclaredOffer) => {
     if (offers.has(offer.id)) {
       throw new Error(`It offers AI agents two things as ${offer.id}`);
     }
-    offers.set(offer.id, offer);
+    // Kept manifests may name the viewing switch that media control includes.
+    offers.set(offer.id, {
+      ...offer,
+      needs: offer.needs.map((id) => (id === mediaRead ? mediaControl : id)),
+    });
   };
   for (const action of manifest.actions) {
     const offer = assistantOfferOf(action.assistant);
