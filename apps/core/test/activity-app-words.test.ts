@@ -139,7 +139,8 @@ describe("an app's words in the activity log", () => {
     const kept = core.activity
       .recent()
       .find((each) => each.action === "lamps.nudge")!;
-    expect(kept.detail).toEqual({ name: "Light", deviceAction: true });
+    // The device's name as it was, in the home's language.
+    expect(kept.detail).toEqual({ name: "Licht", deviceAction: true });
   });
 
   it("are shown in English while screens stay English", async () => {

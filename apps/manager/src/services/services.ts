@@ -287,12 +287,14 @@ export function createServices(options: {
       endpointChecks.set(name, check);
     }
     try {
-      let result = await check.result;
-      if (before?.state === "starting" && result.state === "starting") {
-        result = { ...before, ...result };
-      }
+      const result = await check.result;
       // A reconcile may have changed the service while this check was pending.
-      return status(name, observed.get(name) === before ? result : undefined);
+      if (observed.get(name) !== before) return status(name);
+      // Reconciliation handles startup failures. A lookup can see readiness sooner.
+      if (before?.state === "starting" && result.state !== "running") {
+        return status(name, before);
+      }
+      return status(name, result);
     } catch (error) {
       if (endpointChecks.get(name) === check) endpointChecks.delete(name);
       throw error;
@@ -462,11 +464,14 @@ export function createServices(options: {
       const definition = findService(name);
       if (!definition) return undefined;
       let service = status(name);
+      // An image here means the manager has seen the starting container.
+      const startingContainer =
+        service.state === "starting" && service.image !== undefined;
       if (
         definition.readyWhenHealthy &&
-        (service.state === "starting" || service.state === "running")
+        (service.state === "running" || startingContainer)
       ) {
-        // Docker can finish starting or restart between reconciles.
+        // Docker may have marked it healthy or restarted it since the last reconcile.
         service = await checkEndpoint(definition);
       }
       const token =

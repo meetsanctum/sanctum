@@ -19,13 +19,17 @@ of part:
 | Media       | `media`       | Media parts   | How many TVs, speakers and others are playing  |
 | Buttons     | `buttons`     | Button parts  | Nothing more                                   |
 
-The sidebar lists them in this order, under Categories, and only those with
-at least one part in them. Beside the name, categories with a status tile
-on Home show the same status, such as "2 on" or "19.5–21.5°".
-Buttons shows only its name. Presence names one room with motion or shows
-a count such as "2 rooms" when several rooms have motion. A category's
-page groups its parts by room. Parts from unassigned devices in the
-category appear under **No room**.
+The sidebar lists categories in this order under Categories, while they
+have at least one part. Beside the name it shows the category's status,
+such as "2 on" or "19.5–21.5°", or a problem, such as "Offline" or "No
+readings". A category at rest shows only its name: Home's status tiles say
+"All off", "Quiet", "All closed" or "Not playing", but the sidebar leaves
+them out. Buttons always shows only its name. Presence names one room
+with motion or shows a count such as "2 rooms" when several rooms have
+motion.
+
+A category's page groups its parts by room. Parts from unassigned devices
+in the category appear under **No room**.
 
 ## A device shows in every category it fits
 

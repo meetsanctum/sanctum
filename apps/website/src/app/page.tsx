@@ -1,14 +1,54 @@
 import appWindow from "@meetsanctum/brand/app-home-window.webp";
 import heroPhoto from "@meetsanctum/brand/photos/living-room-plant.jpg";
+import tourAddDevices from "@meetsanctum/brand/tour-add-devices.webp";
+import tourApps from "@meetsanctum/brand/tour-apps.webp";
+import tourLights from "@meetsanctum/brand/tour-lights.webp";
+import tourMedia from "@meetsanctum/brand/tour-media.webp";
+import tourMoods from "@meetsanctum/brand/tour-moods.webp";
+import tourNaturalLight from "@meetsanctum/brand/tour-natural-light.webp";
 
 import { productName } from "../../../client/src/brand";
 import { docsUrl, repositoryUrl, siteUrl, xUrl } from "../site";
 import { CopyPrompt } from "./copy-prompt";
 import { DocsIcon, GitHubIcon, MenuIcon, XIcon } from "./icons";
 import { Knot } from "./knot";
+import { Tour, type Stop } from "./tour";
 import { WaitlistForm } from "./waitlist-form";
 
 const installGuide = `${docsUrl}/install/`;
+
+const tourStops = [
+  {
+    id: "lights",
+    image: tourLights,
+    alt: `A light's page in the ${productName} Mac app: eight colours in a ring around the light's current one`,
+  },
+  {
+    id: "media",
+    image: tourMedia,
+    alt: `A TV playing music in the ${productName} Mac app, the page tinted with the colours of the album's cover`,
+  },
+  {
+    id: "apps",
+    image: tourApps,
+    alt: `The apps in a home in the ${productName} Mac app, among them Moods, Natural Light, Weather and Zigbee`,
+  },
+  {
+    id: "add-devices",
+    image: tourAddDevices,
+    alt: `Adding devices in the ${productName} Mac app: devices found on the Wi-Fi, or Zigbee`,
+  },
+  {
+    id: "moods",
+    image: tourMoods,
+    alt: `A room's moods in the ${productName} Mac app, with its schedule over the day`,
+  },
+  {
+    id: "natural-light",
+    image: tourNaturalLight,
+    alt: `Natural Light in the ${productName} Mac app: today's curve of colour and brightness, and the lights that follow it`,
+  },
+] satisfies readonly [Stop, ...Stop[]];
 
 export default async function Page() {
   const stars = await starCount();
@@ -87,13 +127,12 @@ export default async function Page() {
           <div className="pitch">
             <h1 id="tagline">A smart home for everyone</h1>
             <p className="description">
-              {productName}'s goal is to make it super easy and intuitive to
-              make your home smart. It runs your lights, sensors and
-              automations.
+              {productName} runs your lights, sensors and automations on a small
+              computer in your own home.
             </p>
             <p className="stage">
               {productName} is in pre-alpha. Join the waitlist or{" "}
-              <a href={xUrl}>follow on X</a> for updates on the project.
+              <a href={xUrl}>follow on X</a> for updates.
             </p>
             <WaitlistForm />
           </div>
@@ -150,6 +189,10 @@ export default async function Page() {
               <span>Free &amp; open source</span>
             </li>
           </ul>
+        </section>
+
+        <section className="tour-section">
+          <Tour stops={tourStops} label={`Shots of the ${productName} app`} />
         </section>
 
         <section
@@ -216,7 +259,7 @@ export default async function Page() {
                   <span className="what">
                     <strong>A Zigbee USB stick</strong>
                     <span>
-                      We currently recommend: Nabu Casa ZBT-2 or ConBee III
+                      The Nabu Casa ZBT-2 and ConBee III work right away
                     </span>
                   </span>
                 </li>
@@ -277,8 +320,8 @@ export default async function Page() {
             <div className="card">
               <h3>Set it up with your AI agent</h3>
               <p>
-                The easiest way for now. An AI agent that can run commands on
-                your computer can guide you through the setup and do most of the
+                The easiest way. An AI agent that can run commands on your
+                computer can guide you through the setup and do most of the
                 typing. A few steps stay with you, like writing the memory card
                 and plugging things in. Give it this:
               </p>
@@ -339,15 +382,15 @@ export default async function Page() {
                   <span className="count">Step 4</span>
                   <h4>Plug in the Zigbee stick</h4>
                   <p>
-                    Plug one stick into the Pi. It starts working by itself
-                    within a minute.
+                    Plug one stick into the Pi. Once your home is set up,{" "}
+                    {productName} offers to add Zigbee for it.
                   </p>
                 </li>
                 <li>
                   <span className="count">Step 5</span>
                   <h4>Build the Mac app</h4>
                   <p>
-                    The app has no download for now, so your Mac builds it. It
+                    There's no download of the app, so your Mac builds it. It
                     needs Git, Node.js 24 and pnpm 10. In a new Terminal window
                     on the Mac:
                   </p>
@@ -364,9 +407,11 @@ export default async function Page() {
                   <h4>Set up your home</h4>
                   <p>
                     Open {productName} and let it find devices on your network
-                    when your Mac asks. It lists your new home: choose Set up,
-                    enter your name, a username and a password, and add your
-                    first light.
+                    when your Mac asks. Choose New home, and enter your name, a
+                    colour, a username and a password. Save the recovery code it
+                    shows. Then add your rooms. When {productName} offers to add
+                    Zigbee, choose Add, go back to Home and add your first
+                    light.
                   </p>
                 </li>
               </ol>
@@ -378,10 +423,9 @@ export default async function Page() {
             <div>
               <h3>Easier ways are on the way</h3>
               <p className="closing">
-                Getting {productName} running is still a little complicated. A
-                simpler setup is being worked on.{" "}
-                <a href="#waitlist">Join the waitlist</a> and you'll hear when
-                it is ready.
+                A simpler setup is being worked on.{" "}
+                <a href="#waitlist">Join the waitlist</a> to hear when it's
+                ready.
               </p>
             </div>
           </div>
@@ -433,7 +477,7 @@ function Stars({ count }: { count: string }) {
 
 const buildTheApp = `git clone ${repositoryUrl}.git
 cd sanctum
-git checkout "$(git describe --tags --abbrev=0 origin/main)"
+git checkout "$(git describe --tags --abbrev=0 --match 'v*' origin/main)"
 pnpm install
 pnpm --filter @meetsanctum/desktop package
 open apps/desktop/release`;

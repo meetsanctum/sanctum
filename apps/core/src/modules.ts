@@ -265,8 +265,6 @@ export async function createModules(
       eventBus.publish({ name: "location.changed", ...change }),
     onTimeZoneChange: (at, previousZone) =>
       workflows.followTimeZone(at, previousZone),
-    // Speech recognition learns the new language, and its voice loads.
-    onLanguageChange: () => languageChanged(),
     // A room's devices move to No room as it goes, which Devices tells once
     // the removal has committed.
     onRoomRemoving: (roomId) => devices.prepareRoomRemoval(roomId),
@@ -277,6 +275,7 @@ export async function createModules(
   const dashboards = createDashboards(db, {
     record: activity.for("dashboards"),
     onChange: live.dashboards,
+    language: screenLanguage,
     now,
   });
   const pins = createPins(db, { onChange: live.pins });
@@ -699,6 +698,7 @@ export async function createModules(
     devices,
     history,
     holds,
+    languageChanged,
     learning,
     listening,
     live,

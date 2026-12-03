@@ -33,12 +33,14 @@ export function speechToPhraseSpec(token: string): ServiceSpec {
     env: [`SANCTUM_TRAIN_TOKEN=${token}`],
     volumes: [{ name: speechToPhraseData, target: "/data" }],
     // Healthy once it answers a describe, after restoring its saved grammar.
+    // Docker probes every second during startup to mark it healthy sooner.
     healthcheck: {
       Test: [
         "CMD-SHELL",
         `echo '{"type": "describe"}' | nc -w 1 localhost ${port} | grep -q '"asr"'`,
       ],
       StartPeriod: 120_000_000_000,
+      StartInterval: 1_000_000_000,
     },
   };
 }

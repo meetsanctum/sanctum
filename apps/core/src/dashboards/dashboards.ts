@@ -4,6 +4,7 @@ import {
   type DashboardInfo,
   type DashboardKind,
   type DeviceInfo,
+  type Language,
 } from "@meetsanctum/app-sdk";
 import {
   and,
@@ -62,11 +63,16 @@ export const homeOrder = z.object({
 });
 
 // What a home starts with.
-const firstDashboard = {
-  name: "Home",
-  background: "mocha",
-  kind: "home",
-} as const;
+const firstDashboard = { background: "mocha", kind: "home" } as const;
+
+// Home's name in each language. Nobody can rename Home, so it is in the
+// home's language when it is made and again when that changes; a Home that
+// was a home's first dashboard before Home keeps the name it was given.
+const homeNames = {
+  en: "Home",
+  de: "Zuhause",
+} as const satisfies Record<Language, string>;
+const givenByCore = new Set<string>(Object.values(homeNames));
 
 // Far more than a sidebar lists comfortably; it keeps any one client from
 // filling the database.
@@ -108,10 +114,14 @@ export function createDashboards(
     record: RecordActivity;
     // Called after a change has committed, so live clients can follow.
     onChange?: (dashboards: DashboardInfo[]) => void;
+    // The language Home is named in: the home's while screens follow it,
+    // English unless given.
+    language?: () => Language;
     now?: () => Date;
   },
 ) {
   const { record } = options;
+  const language = options.language ?? (() => "en" as const);
   const now = options.now ?? (() => new Date());
 
   // After every other device on Home.
@@ -121,6 +131,23 @@ export function createDashboards(
       .from(homeDevices)
       .get()!;
     return (last ?? -1) + 1;
+  }
+
+  // Names Home in the home's language, unless it has a name the core
+  // didn't give it; whether it did.
+  function syncHomeName() {
+    const row = db
+      .select({ id: dashboards.id, name: dashboards.name })
+      .from(dashboards)
+      .where(eq(dashboards.kind, "home"))
+      .get();
+    const name = homeNames[language()];
+    if (!row || row.name === name || !givenByCore.has(row.name)) return false;
+    db.update(dashboards)
+      .set({ name, updatedAt: now() })
+      .where(eq(dashboards.id, row.id))
+      .run();
+    return true;
   }
 
   // A home without Home gets it: on the first start of its database, or of
@@ -140,6 +167,7 @@ export function createDashboards(
         .where(eq(dashboards.kind, "home"))
         .get()
     ) {
+      syncHomeName();
       return;
     }
     const first = db
@@ -154,6 +182,7 @@ export function createDashboards(
         .values({
           id: randomUUID(),
           ...firstDashboard,
+          name: homeNames[language()],
           position: 0,
           createdAt: at,
           updatedAt: at,
@@ -488,6 +517,13 @@ export function createDashboards(
             .run().changes > 0;
       }
       if (changed) options.onChange?.(list());
+    },
+
+    // Names Home in the home's language once that changes, unless it has a
+    // name the core didn't give it. It isn't recorded: the language's own
+    // entry says what changed.
+    languageChanged() {
+      if (syncHomeName()) options.onChange?.(list());
     },
   };
 }

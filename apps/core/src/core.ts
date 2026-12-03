@@ -307,6 +307,10 @@ export function createCore(
           if (onTrial()) modules.workflows.hold();
         },
       ],
+      [
+        "refresh automatic device names",
+        () => modules!.devices.renameAll({ notify: false }),
+      ],
       // Seed the pictures' index before drivers can put pictures on startup.
       [
         "start the sweep of drivers' pictures",

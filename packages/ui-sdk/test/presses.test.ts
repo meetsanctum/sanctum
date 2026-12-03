@@ -56,6 +56,17 @@ describe("a remote's presses by button", () => {
     expect(pressTitle("up_hold", groups)).toBe("Up button, hold");
   });
 
+  it("uses the caller's label for a press without a phrase", () => {
+    expect(
+      pressTitle("up_hold", [
+        {
+          button: "Up button",
+          presses: [{ action: "up_hold", label: "Hold to dim" }],
+        },
+      ]),
+    ).toBe("Up button, hold to dim");
+  });
+
   it("keep a smart speaker's double, triple and long presses on its one button", () => {
     const groups = pressGroups(["double_press", "triple_press", "long_press"]);
 

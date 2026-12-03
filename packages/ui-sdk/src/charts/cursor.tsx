@@ -6,6 +6,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
+  type ReactNode,
 } from "react";
 
 // The one cursor every chart has. A mouse's hover shows a readout while it
@@ -170,7 +171,7 @@ export function useCursor<Key>(points: CursorPoints<Key>) {
  * or a tap moves it: not as the pin's value changes with a reload or the
  * minute, which nobody asked for, and never for a hover.
  */
-export function SpokenPin(props: { pin: unknown; text: string }) {
+export function SpokenPin(props: { pin: unknown; text: ReactNode }) {
   const [said, setSaid] = useState({ pin: props.pin, text: props.text });
   if (!Object.is(said.pin, props.pin)) {
     setSaid({ pin: props.pin, text: props.text });

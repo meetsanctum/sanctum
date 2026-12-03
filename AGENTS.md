@@ -26,15 +26,17 @@ setup, the commands and the layout; these notes are the rules.
 - `packages/auth-protocol` — what the core's Auth and the clients share: its
   routes' shapes, the sign-in binding, username and password rules, AI
   agents' setup codes, and the host CA's pin check (`./host-chain`, Node).
+- `packages/app-testkit` — a fake core for apps' tests, and the conformance
+  checks driver apps pass.
 - `packages/mcp` — `@meetsanctum/mcp`, the connector an AI agent on a
   computer at home runs: it adds the agent with a setup's code and serves
   MCP on stdio, passing calls on to the core's `/api/mcp` over pinned HTTPS.
 - `packages/typescript-config` — shared TypeScript settings.
 - `catalog/apps/*` — Sanctum apps, driver apps included, one workspace
-  package each: `apple-home-devices`, `esphome`, `moods`, `natural-light`,
-  `ollama`, `weather` and `zigbee`. An app's UI, where it has one, is its
-  package's `./ui` export, built into pages the core serves, which the client
-  shows in frames.
+  package each: `apple-home-devices`, `assistant`, `esphome`, `moods`,
+  `natural-light`, `ollama`, `weather` and `zigbee`. An app's UI, where it
+  has one, is its package's `./ui` export, built into pages the core serves,
+  which the client shows in frames.
 - `assets/brand` — `@meetsanctum/brand`, the brand's files under their own
   licence: the logo, the app icons, the desktop app's icon and the brand's
   photos.
@@ -79,6 +81,8 @@ This repository is public. It describes what is built, in the present tense:
   descriptions describe what exists. Example apps in tests are
   `sanctum.example`.
 - Copyright lines read "Copyright © 2026 Sanctum"; files name no person.
+- Pull request descriptions follow `.github/pull_request_template.md`: What
+  changes, How, Checked.
 
 ## Licences
 
@@ -102,6 +106,9 @@ What is under which licence, and what neither covers, is in
 - Preserve unrelated local changes. Do not revert or rewrite files you did not
   touch for the current task.
 - Prefer the repo's existing patterns over new abstractions.
+- Workflows pin each action to a full commit SHA, with its version in a
+  comment (`actions/checkout@<sha> # v5.1.0`): a tag can be moved to other
+  code. Dependabot keeps the pins current.
 - Use `rg` for searching.
 - Avoid cosmetic refactors. Moving code means moving ownership, not adding
   re-export wrappers.
@@ -162,10 +169,12 @@ What is under which licence, and what neither covers, is in
   Light") and the types summary tiles count ("Contact Sensors"), and in
   Settings' titles: its areas' and pages' names and the headings over its
   cards ("AI Models", "Needs Attention"), where "and", articles and short
-  prepositions inside a title stay small ("Rooms and Floors"); no dividing
-  lines; corners from the `--radius` scale, nothing pill-shaped but a
-  count's badge ("3 found") and the short segments that show how far a
-  dialog of steps has come.
+  prepositions inside a title stay small ("Rooms and Floors"). In German a
+  name starts with a capital and otherwise only nouns have one, as
+  `packages/app-sdk/src/glossary.md` says ("Über den Wolken Licht"); no
+  dividing lines; corners from the `--radius` scale, nothing pill-shaped
+  but a count's badge ("3 found") and the short segments that show how far
+  a dialog of steps has come.
 - Widget titles in the app's colour, but room sections' headings neutral like
   the shell's own; one primary action per widget or card at most, and an
   overlay's Back and Done are outlined, except that Done is the primary

@@ -173,7 +173,10 @@ describe("adding that asks", () => {
       answers: { secondCode: "0042" },
     });
 
-    expect(done.json().added).toMatchObject({ driverName: "tv-1" });
+    expect(done.json().added).toMatchObject({
+      driverName: "tv-1",
+      name: "Unbekanntes Gerät",
+    });
     expect(screens.calls).toEqual([
       "add tv-1",
       "add tv-1 firstCode",

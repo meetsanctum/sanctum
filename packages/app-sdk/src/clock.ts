@@ -1,4 +1,5 @@
 import { dateFormatter, formatDate, invalidDate } from "./date-format.js";
+import { languages, type Language } from "./languages.js";
 
 // The home clock works out dates and times in the home's time zone. Places
 // keeps the household's zone and hour preference. Workflows use the zone to
@@ -358,61 +359,72 @@ export function hourText(
   return hour === invalidDate ? hour : `${hour}:00`;
 }
 
-/** A day's name, such as Mon. */
-export const weekdayText = (at: Date | number, timeZone: string) =>
-  written(
-    `weekday|${timeZone}`,
-    "en-GB",
-    {
-      timeZone,
-      weekday: "short",
-    },
+// Days and dates are written in the screen's language: Mon 3 Nov in
+// English, Mo., 3. Nov. in German. Times are the household's 24 or 12 hours
+// in any language.
+function dayWords(
+  name: string,
+  options: Intl.DateTimeFormatOptions,
+  at: Date | number,
+  timeZone: string,
+  language: Language,
+) {
+  return written(
+    `${name}|${language}|${timeZone}`,
+    languages[language].locale,
+    { timeZone, ...options },
     at,
   );
+}
+
+/** A day's name, such as Mon. */
+export const weekdayText = (
+  at: Date | number,
+  timeZone: string,
+  language: Language = "en",
+) => dayWords("weekday", { weekday: "short" }, at, timeZone, language);
 
 /** A day's whole name, such as Monday. */
-export const longWeekdayText = (at: Date | number, timeZone: string) =>
-  written(
-    `longWeekday|${timeZone}`,
-    "en-GB",
-    { timeZone, weekday: "long" },
-    at,
-  );
+export const longWeekdayText = (
+  at: Date | number,
+  timeZone: string,
+  language: Language = "en",
+) => dayWords("longWeekday", { weekday: "long" }, at, timeZone, language);
 
 /** A date without its day, its month in full, such as 3 November. */
-export const longDayText = (at: Date | number, timeZone: string) =>
-  written(
-    `longDay|${timeZone}`,
-    "en-GB",
-    { timeZone, day: "numeric", month: "long" },
+export const longDayText = (
+  at: Date | number,
+  timeZone: string,
+  language: Language = "en",
+) =>
+  dayWords(
+    "longDay",
+    { day: "numeric", month: "long" },
     at,
+    timeZone,
+    language,
   );
 
 /** A date without its day, such as 3 Nov. */
-export const dayText = (at: Date | number, timeZone: string) =>
-  written(
-    `day|${timeZone}`,
-    "en-GB",
-    {
-      timeZone,
-      day: "numeric",
-      month: "short",
-    },
-    at,
-  );
+export const dayText = (
+  at: Date | number,
+  timeZone: string,
+  language: Language = "en",
+) =>
+  dayWords("day", { day: "numeric", month: "short" }, at, timeZone, language);
 
 /** A day and its date, such as Mon 3 Nov. */
-export const dateText = (at: Date | number, timeZone: string) =>
-  written(
-    `date|${timeZone}`,
-    "en-GB",
-    {
-      timeZone,
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-    },
+export const dateText = (
+  at: Date | number,
+  timeZone: string,
+  language: Language = "en",
+) =>
+  dayWords(
+    "date",
+    { weekday: "short", day: "numeric", month: "short" },
     at,
+    timeZone,
+    language,
   );
 
 /** The home clock: every way of working out days and times above, bound to the home's zone and its hours. */
@@ -420,12 +432,16 @@ export type HomeClock = {
   /** The home's time zone, such as Europe/Zurich. */
   readonly timeZone: string;
   readonly hourCycle: HourCycle;
+  /** The language its days and dates are written in. */
+  readonly language: Language;
   now(): Date;
   /**
    * The same hours and time in another zone, for data stamped with the zone
    * it was fetched in, such as a forecast's days.
    */
   withTimeZone(timeZone: string): HomeClock;
+  /** The same clock with its days and dates in another language. */
+  inLanguage(language: Language): HomeClock;
   /** What the home's wall clock reads, now unless said. */
   parts(at?: Date | number): LocalParts;
   /** The home's date, today unless said, such as 2026-10-29. */
@@ -465,6 +481,8 @@ export function homeClock(
   options: {
     timeZone?: string | null;
     hourCycle?: HourCycle;
+    /** English unless said. */
+    language?: Language;
     now?: () => Date;
   } = {},
 ): HomeClock {
@@ -473,12 +491,17 @@ export function homeClock(
       ? options.timeZone
       : hostTimeZone();
   const hourCycle = options.hourCycle ?? "24h";
+  const language = options.language ?? "en";
   const now = options.now ?? (() => new Date());
   return {
     timeZone,
     hourCycle,
+    language,
     now,
-    withTimeZone: (zone) => homeClock({ timeZone: zone, hourCycle, now }),
+    withTimeZone: (zone) =>
+      homeClock({ timeZone: zone, hourCycle, language, now }),
+    inLanguage: (other) =>
+      homeClock({ timeZone, hourCycle, language: other, now }),
     parts: (at = now()) => localParts(at, timeZone),
     date: (at = now()) => localDate(timeZone, at),
     startOfDay: (at = now().getTime(), daysBack = 0) =>
@@ -495,10 +518,10 @@ export function homeClock(
     hourText: (at) => hourText(at, timeZone, hourCycle),
     secondsText: (at) => secondsText(at, timeZone, hourCycle),
     wallTimeText: (time) => wallTimeText(time, hourCycle),
-    weekdayText: (at) => weekdayText(at, timeZone),
-    longWeekdayText: (at) => longWeekdayText(at, timeZone),
-    dayText: (at) => dayText(at, timeZone),
-    longDayText: (at) => longDayText(at, timeZone),
-    dateText: (at) => dateText(at, timeZone),
+    weekdayText: (at) => weekdayText(at, timeZone, language),
+    longWeekdayText: (at) => longWeekdayText(at, timeZone, language),
+    dayText: (at) => dayText(at, timeZone, language),
+    longDayText: (at) => longDayText(at, timeZone, language),
+    dateText: (at) => dateText(at, timeZone, language),
   };
 }

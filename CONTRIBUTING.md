@@ -1,8 +1,10 @@
 # Contributing to Sanctum
 
-Thanks for your interest in Sanctum. Bug reports and ideas are welcome in
+Thanks for your interest in Sanctum. Bug reports and feature requests are welcome in
 [Issues](https://github.com/meetsanctum/sanctum/issues). Sanctum doesn't take
-outside pull requests at the moment.
+outside pull requests at the moment. Report a security problem privately, as
+[SECURITY.md](SECURITY.md) says. Everyone taking part follows the
+[code of conduct](CODE_OF_CONDUCT.md).
 
 This guide is for running Sanctum from source and finding your way around the
 code. [AGENTS.md](AGENTS.md) holds the rules the code follows, for people and
@@ -161,6 +163,7 @@ apps/docs                  the documentation site, built by Starlight
 packages/app-sdk           defineApp, defineAction, defineEvent, schemas
 packages/ui-sdk            what apps' pages import: components, the app client
 packages/auth-protocol     Auth's routes, sign-in binding and rules
+packages/app-testkit       a fake core for apps' tests, and driver apps' conformance checks
 packages/mcp               @meetsanctum/mcp, the connector AI agents reach a home through
 packages/typescript-config shared TypeScript settings
 catalog/apps/*             Sanctum's apps, driver apps included

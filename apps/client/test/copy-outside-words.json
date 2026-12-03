@@ -176,18 +176,5 @@
   "catalog/apps/weather/src/ui/now-block.tsx",
   "catalog/apps/weather/src/ui/parts.tsx",
   "catalog/apps/weather/src/ui/sun-card.tsx",
-  "catalog/apps/weather/src/ui/today-cards.tsx",
-  "packages/ui-sdk/src/charts/axis.tsx",
-  "packages/ui-sdk/src/charts/band.tsx",
-  "packages/ui-sdk/src/charts/days-line.tsx",
-  "packages/ui-sdk/src/charts/line.tsx",
-  "packages/ui-sdk/src/charts/strip.tsx",
-  "packages/ui-sdk/src/charts/week-columns.tsx",
-  "packages/ui-sdk/src/charts/week-ranges.tsx",
-  "packages/ui-sdk/src/charts/week.tsx",
-  "packages/ui-sdk/src/device-tile.tsx",
-  "packages/ui-sdk/src/frame/runtime.tsx",
-  "packages/ui-sdk/src/light-controls.tsx",
-  "packages/ui-sdk/src/light-picker.tsx",
-  "packages/ui-sdk/src/presses.ts"
+  "catalog/apps/weather/src/ui/today-cards.tsx"
 ]

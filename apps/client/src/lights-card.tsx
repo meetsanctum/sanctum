@@ -48,7 +48,7 @@ export function lightsStatus(tiles: readonly Tile[]) {
         : offline > 0
           ? `${offline} offline`
           : "All off";
-  return { on, value };
+  return { on, offline, value };
 }
 
 export function LightsCard(props: {

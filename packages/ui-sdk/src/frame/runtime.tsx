@@ -349,7 +349,7 @@ function Framed(props: {
       return fail({
         type: "failed",
         reason: "files",
-        message: `No page ${shown.page}`,
+        message: `page not found: ${shown.page}`,
       });
     }
     // Said once for each page shown, once it has painted (painted.ts).

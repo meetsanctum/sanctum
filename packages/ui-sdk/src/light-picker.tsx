@@ -24,8 +24,8 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
-import { number } from "@meetsanctum/app-sdk/words";
-
+import { useWords } from "./language";
+import { lightWords } from "./light-words";
 import { isMotionReduced } from "./reduce-motion";
 import { whiteOf } from "./tiles";
 import { usePreview } from "./use-preview";
@@ -85,9 +85,6 @@ const nearest = <T,>(values: readonly T[], gap: (value: T) => number) =>
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
 const kelvin = (mireds: number) => Math.round(1_000_000 / mireds / 100) * 100;
-// Made once: toLocaleString makes a formatter on each call, and the picker
-// writes a temperature for each of its whites.
-const kelvinText = (mireds: number) => `${number("en", kelvin(mireds))} K`;
 
 export function LightPicker(props: {
   name: string;
@@ -101,6 +98,7 @@ export function LightPicker(props: {
   onCommand: (command: LightCommand) => void;
 }) {
   const { name, features, state, onCommand } = props;
+  const { language, words } = useWords(lightWords);
   const disabled = props.disabled ?? false;
   const range = features.colorTemperature;
   const canColour = features.color;
@@ -194,7 +192,7 @@ export function LightPicker(props: {
           key={label}
           at={around(index, lightColours.length, ring)}
           colour={swatch({ hue, saturation: 100 })}
-          label={label}
+          label={words.colours[label]}
           selected={selected === hue}
           disabled={disabled}
           onClick={() => {
@@ -208,7 +206,7 @@ export function LightPicker(props: {
       <Middle
         key="middle"
         colour={swatch(colour)}
-        label="Shades"
+        label={words.shades}
         disabled={disabled}
         onClick={() => open("shades")}
       />,
@@ -223,7 +221,7 @@ export function LightPicker(props: {
           key={saturation}
           at={around(shadeSlots[index]!, 8, ring)}
           colour={swatch({ hue: colour.hue, saturation })}
-          label={`${saturation}% saturation`}
+          label={words.saturation(saturation)}
           selected={selected === saturation}
           disabled={disabled}
           onClick={() => pick({ hue: colour.hue, saturation })}
@@ -235,7 +233,7 @@ export function LightPicker(props: {
         key="back"
         at={around(0, 8, ring)}
         icon={ArrowLeft}
-        label="Back to colours"
+        label={words.backToColours}
         disabled={disabled}
         onClick={() => open("ring")}
       />,
@@ -243,14 +241,14 @@ export function LightPicker(props: {
         key="done"
         at={around(4, 8, ring)}
         icon={Check}
-        label="Done with shades"
+        label={words.doneWithShades}
         disabled={disabled}
         onClick={() => open("ring")}
       />,
       <Middle
         key="middle"
         colour={swatch(colour)}
-        label="Colour wheel"
+        label={words.colourWheel}
         disabled={disabled}
         onClick={() => open("wheel")}
       />,
@@ -265,7 +263,7 @@ export function LightPicker(props: {
           key={preset}
           at={around(index, presets.length, ring)}
           colour={whiteOf(preset)}
-          label={kelvinText(preset)}
+          label={words.kelvin(kelvin(preset))}
           selected={selected === preset}
           disabled={disabled}
           onClick={() => pick({ colorTemperature: preset })}
@@ -276,7 +274,7 @@ export function LightPicker(props: {
       <Middle
         key="middle"
         colour={whiteOf(mireds)}
-        label="White wheel"
+        label={words.whiteWheel}
         whiteSwatch
         disabled={disabled}
         onClick={() => open("wheel")}
@@ -289,7 +287,7 @@ export function LightPicker(props: {
         key="back"
         at={around(11, 12, outside)}
         icon={ArrowLeft}
-        label={white ? "Back to whites" : "Back to shades"}
+        label={white ? words.backToWhites : words.backToShades}
         disabled={disabled}
         onClick={() => open(white ? "ring" : "shades")}
       />,
@@ -297,7 +295,7 @@ export function LightPicker(props: {
         key="done"
         at={around(1, 12, outside)}
         icon={Check}
-        label="Done with the wheel"
+        label={words.doneWithWheel}
         disabled={disabled}
         onClick={() => open("ring")}
       />,
@@ -307,7 +305,7 @@ export function LightPicker(props: {
   // A wheel's Back and Done reach 44 px above the picker, so it keeps that
   // room above itself whatever it shows.
   return (
-    <div className="flex flex-col items-center gap-11 pt-11">
+    <div lang={language} className="flex flex-col items-center gap-11 pt-11">
       <div
         ref={picker}
         style={
@@ -340,7 +338,7 @@ export function LightPicker(props: {
         {canColour && (
           <Mode
             icon={Palette}
-            label="Colour"
+            label={words.colour}
             pressed={appearance === "color"}
             disabled={disabled}
             onClick={() => {
@@ -352,7 +350,7 @@ export function LightPicker(props: {
         {range && (
           <Mode
             icon={Thermometer}
-            label="White"
+            label={words.white}
             pressed={appearance === "temperature"}
             disabled={disabled}
             onClick={() => {
@@ -363,8 +361,8 @@ export function LightPicker(props: {
         )}
         <Mode
           icon={on ? Lightbulb : LightbulbOff}
-          label={on ? "On" : "Off"}
-          ariaLabel={`Turn ${state.on ? "off" : "on"}`}
+          label={on ? words.on : words.off}
+          ariaLabel={state.on ? words.turnOff : words.turnOn}
           pressed={on}
           disabled={disabled}
           onClick={() => onCommand({ on: !state.on })}
@@ -487,6 +485,7 @@ function Wheel(props: {
   onPick: (picked: Colour | { mireds: number }) => void;
 }) {
   const { white, disabled, onPick } = props;
+  const { words } = useWords(lightWords);
   const preview = usePreview<Colour | { mireds: number }>(
     `${props.colour.hue}/${props.colour.saturation}/${props.mireds}`,
     props.failures,
@@ -633,8 +632,8 @@ function Wheel(props: {
           max={Math.floor(1_000_000 / white.min)}
           step={100}
           value={Math.round(1_000_000 / shownMireds)}
-          aria-label={`${props.name} white`}
-          aria-valuetext={kelvinText(shownMireds)}
+          aria-label={words.whiteOf(props.name)}
+          aria-valuetext={words.kelvin(kelvin(shownMireds))}
           disabled={disabled}
           onChange={(event) =>
             step({
@@ -657,7 +656,7 @@ function Wheel(props: {
             max={359}
             step={5}
             value={shownColour.hue}
-            aria-label={`${props.name} hue`}
+            aria-label={words.hueOf(props.name)}
             aria-valuetext={`${shownColour.hue}°`}
             disabled={disabled}
             onChange={(event) =>
@@ -676,8 +675,8 @@ function Wheel(props: {
             max={100}
             step={5}
             value={shownColour.saturation}
-            aria-label={`${props.name} saturation`}
-            aria-valuetext={`${shownColour.saturation}%`}
+            aria-label={words.saturationOf(props.name)}
+            aria-valuetext={words.level(shownColour.saturation)}
             disabled={disabled}
             onChange={(event) =>
               step({ ...shownColour, saturation: Number(event.target.value) })

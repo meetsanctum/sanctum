@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
-import { HomeStatus } from "../src/place-pages";
+import { HomeStatus, SidebarPlaces } from "../src/place-pages";
 import { useDevices } from "../src/use-devices";
 import {
   contactSensor,
@@ -15,9 +15,11 @@ import {
   lamp,
   light,
   loose,
+  mediaPlayer,
   moods,
   places,
   plug,
+  plugOn,
   sensor,
 } from "./place-pages-fixtures";
 
@@ -77,25 +79,32 @@ describe("the home's status", () => {
   const openAttention = vi.fn();
   const openMaintenance = vi.fn();
 
-  type AttentionInputs = Partial<
+  type StatusInputs = Partial<
     Pick<ComponentProps<typeof HomeStatus>, "apps" | "problems">
-  >;
+  > & { withSidebar?: boolean };
 
-  function Status({ apps = [], problems }: AttentionInputs) {
+  function Status({ apps = [], problems, withSidebar }: StatusInputs) {
     const shown = useDevices(live);
     return (
-      <HomeStatus
-        devices={shown}
-        apps={apps}
-        problems={problems}
-        openCategory={openCategory}
-        openAttention={openAttention}
-        openMaintenance={openMaintenance}
-      />
+      <>
+        <HomeStatus
+          devices={shown}
+          apps={apps}
+          problems={problems}
+          openCategory={openCategory}
+          openAttention={openAttention}
+          openMaintenance={openMaintenance}
+        />
+        {withSidebar && (
+          <nav>
+            <SidebarPlaces devices={shown} current={null} open={() => {}} />
+          </nav>
+        )}
+      </>
     );
   }
 
-  async function showStatus(inputs: AttentionInputs = {}) {
+  async function showStatus(inputs: StatusInputs = {}) {
     await act(async () => {
       root.render(<Status {...inputs} />);
     });
@@ -110,6 +119,10 @@ describe("the home's status", () => {
   const tiles = () => [...statusRow().children] as HTMLElement[];
   const shown = (each: Element) =>
     copyWithoutScreenReaderText(each).textContent;
+  const sidebarItem = (name: string) =>
+    [...container.querySelectorAll("nav button")].find((each) =>
+      each.textContent?.startsWith(name),
+    );
 
   it("says what the sensors read and how many lights and switches are on, each opening its category", async () => {
     openCategory.mockReset();
@@ -134,6 +147,82 @@ describe("the home's status", () => {
     await click(tiles()[1] as HTMLElement);
     expect(openCategory).toHaveBeenCalledWith("environment");
   });
+
+  it("shows idle Media and Switches on Home and playback in the sidebar", async () => {
+    const player = mediaPlayer("box", "Box", "office", { activity: "idle" });
+    devices = [plugOn(false), player];
+    await showStatus({ withSidebar: true });
+
+    expect(tiles().map((each) => each.getAttribute("aria-label"))).toEqual([
+      "Switches, Off",
+      "Media, Not playing",
+    ]);
+    expect(sidebarItem("Media")?.textContent).toBe("Media");
+    expect(sidebarItem("Media")?.getAttribute("aria-label")).toBeNull();
+
+    devices = [
+      plugOn(false),
+      mediaPlayer("box", "Box", "office", { activity: "playing" }),
+    ];
+    await showStatus({ withSidebar: true });
+    expect(sidebarItem("Media")?.getAttribute("aria-label")).toBe(
+      "Media, 1 playing",
+    );
+  });
+
+  it("keeps hints for offline switches and players in the sidebar", async () => {
+    devices = [
+      plugOn(false),
+      { ...plug, id: "other-plug", availability: "offline" },
+      {
+        ...mediaPlayer("box", "Box", "office", { activity: "idle" }),
+        availability: "offline",
+      },
+    ];
+    await showStatus({ withSidebar: true });
+    expect(sidebarItem("Switches")?.getAttribute("aria-label")).toBe(
+      "Switches, 1 offline",
+    );
+    expect(sidebarItem("Media")?.getAttribute("aria-label")).toBe(
+      "Media, Offline",
+    );
+  });
+
+  it.each([
+    {
+      category: "Lights",
+      unread: light("hall-light", "Ceiling", "hall", null),
+      off: hallLight,
+      homeStatus: "All off",
+    },
+    {
+      category: "Switches",
+      unread: plugOn(null),
+      off: plugOn(false),
+      homeStatus: "Off",
+    },
+  ])(
+    "reports unread power for $category in the sidebar",
+    async ({ category, unread, off, homeStatus }) => {
+      devices = [unread];
+      await showStatus({ withSidebar: true });
+      expect(sidebarItem(category)?.getAttribute("aria-label")).toBe(
+        `${category}, Unknown`,
+      );
+      expect(shown(tiles()[0]!)).toBe(`${category}${homeStatus}`);
+
+      devices = [unread, { ...off, id: "other" }];
+      await showStatus({ withSidebar: true });
+      expect(sidebarItem(category)?.getAttribute("aria-label")).toBe(
+        `${category}, 1 unknown`,
+      );
+
+      devices = [off];
+      await showStatus({ withSidebar: true });
+      expect(sidebarItem(category)?.textContent).toBe(category);
+      expect(sidebarItem(category)?.getAttribute("aria-label")).toBeNull();
+    },
+  );
 
   it("redraws the Environment status and skips unchanged Lights contents", async () => {
     const thermometer = sensor("desk", "office", 21.5, 48);

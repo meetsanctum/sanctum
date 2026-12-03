@@ -125,6 +125,8 @@ describe("Speech-to-Phrase", () => {
     expect(String(container.options.Healthcheck?.Test)).toContain(
       "nc -w 1 localhost 10300",
     );
+    // Asked every second while it starts, so hearing resumes sooner.
+    expect(container.options.Healthcheck?.StartInterval).toBe(1_000_000_000);
     expect(container.options.Env).toContain(`SANCTUM_TRAIN_TOKEN=${token}`);
     expect(container.options.HostConfig?.Binds).toEqual([
       "sanctum-speech-to-phrase-data:/data",
@@ -278,6 +280,33 @@ describe("Speech-to-Phrase", () => {
     });
   });
 
+  it("still reports a starting service while Docker restarts its container", async () => {
+    const { docker, services } = await home();
+    docker.onStart = (container) => {
+      if (container === containerName)
+        docker.container(container)!.health = "starting";
+    };
+    await services.wantForCore(name);
+    await services.reconcile();
+
+    const starting = services.status(name);
+    expect(starting).toMatchObject({
+      state: "starting",
+      image: speechToPhraseImage,
+    });
+    const container = docker.getContainer(containerName);
+    const inspected = await container.inspect();
+    vi.spyOn(docker, "getContainer").mockReturnValueOnce({
+      ...container,
+      inspect: async () => ({
+        ...inspected,
+        State: { ...inspected.State, Restarting: true, Status: "restarting" },
+      }),
+    });
+
+    expect(await services.endpoint(name)).toEqual(starting);
+  });
+
   it("returns the endpoint and token only from the individual lookup when healthy", async () => {
     vi.useFakeTimers({ toFake: ["performance"] });
     const { docker, server, services } = await home();
@@ -300,8 +329,14 @@ describe("Speech-to-Phrase", () => {
     expect(starting.json().service).not.toHaveProperty("token");
 
     docker.container(containerName)!.health = "healthy";
-    await services.reconcile();
     const getContainer = vi.spyOn(docker, "getContainer");
+    vi.advanceTimersByTime(1_999);
+    const stillStarting = await server.inject(`/api/services/${name}`);
+    expect(stillStarting.json()).toEqual(starting.json());
+    expect(getContainer).not.toHaveBeenCalled();
+
+    // The individual lookup sees the healthy container between reconciles.
+    vi.advanceTimersByTime(1);
     const status = await server.inject(`/api/services/${name}`);
     expect(status.json().service).toMatchObject({
       state: "running",
@@ -312,6 +347,8 @@ describe("Speech-to-Phrase", () => {
     expect(repeated.json()).toEqual(status.json());
     expect(getContainer).toHaveBeenCalledExactlyOnceWith(containerName);
 
+    await services.reconcile();
+    getContainer.mockClear();
     const list = await server.inject("/api/services");
     const listed = list
       .json()
@@ -326,6 +363,6 @@ describe("Speech-to-Phrase", () => {
     expect(restarted.json().service).toMatchObject({ state: "starting" });
     expect(restarted.json().service).not.toHaveProperty("url");
     expect(restarted.json().service).not.toHaveProperty("token");
-    expect(getContainer).toHaveBeenCalledTimes(2);
+    expect(getContainer).toHaveBeenCalledExactlyOnceWith(containerName);
   });
 });

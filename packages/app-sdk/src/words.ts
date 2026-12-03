@@ -108,3 +108,47 @@ export type Words<T> = T extends string
     : T extends object
       ? { readonly [K in keyof T]: Words<T[K]> }
       : T;
+
+/**
+ * A language's entries left blank or the same as English, ignoring case,
+ * which types can't see: each string, and what each function writes for
+ * sample values, by its path ("charts.today", "overDay()"). Words that are
+ * the same in both languages ("Sensor", "Orange") are listed in
+ * `sameInBoth`. Each words module's tests check their languages with it.
+ */
+export function untranslatedEntries(
+  en: unknown,
+  other: unknown,
+  sameInBoth: Iterable<string> = [],
+): string[] {
+  const same = new Set(sameInBoth);
+  function problems(en: unknown, other: unknown, path: string): string[] {
+    if (typeof other === "string") {
+      if (!other.trim()) return [`${path}: blank`];
+      return typeof en === "string" &&
+        en.toLowerCase() === other.toLowerCase() &&
+        !same.has(other)
+        ? [`${path}: “${other}”`]
+        : [];
+    }
+    if (typeof other === "function") {
+      const source = typeof en === "function" ? en : undefined;
+      const samples = Array.from(
+        { length: (source ?? other).length },
+        (_, at) => 7 + at,
+      );
+      return problems(source?.(...samples), other(...samples), `${path}()`);
+    }
+    if (typeof other === "object" && other !== null) {
+      return Object.entries(other).flatMap(([key, entry]) =>
+        problems(
+          (en as Record<string, unknown> | null)?.[key],
+          entry,
+          path ? `${path}.${key}` : key,
+        ),
+      );
+    }
+    return [];
+  }
+  return problems(en, other, "");
+}
