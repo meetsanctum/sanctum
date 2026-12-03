@@ -241,9 +241,7 @@ describe("the printed page", () => {
     const page = new DOMParser().parseFromString(sheet, "text/html");
     expect(page.querySelector(".code")?.textContent).toBe(formattedCode);
     expect(sheet).toContain("27 November 2026");
-    expect(page.body.textContent).toContain(
-      "Choose “Just me” (“Nur ich”), then “Forgot your password?” (“Passwort vergessen?”).",
-    );
+    expect(sheet).toContain("Choose Just me, then Forgot your password?");
     expect(sheet).toContain(
       "Anyone with it can choose a new password for you.",
     );

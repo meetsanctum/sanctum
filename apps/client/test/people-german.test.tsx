@@ -83,7 +83,7 @@ it("prints the recovery code in German", () => {
   expect(page.title).toBe("Wiederherstellungscode");
   expect(page.body.textContent).toContain("27. November 2026");
   expect(page.body.textContent).toContain(
-    "Wähle „Nur ich“ („Just me“), dann „Passwort vergessen?“ („Forgot your password?“).",
+    "Wähle „Nur ich“, dann „Passwort vergessen?“.",
   );
 });
 

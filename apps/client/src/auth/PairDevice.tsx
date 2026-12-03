@@ -66,7 +66,7 @@ export function PairDevice(props: {
 }) {
   const { host, onPaired } = props;
   const { language, words } = useWords(authWords);
-  const otherLanguage = language === "de" ? "en" : "de";
+  const linkedDevices = useWords(linkedDevicesWords).words;
   const [shown, setShown] = useState<{ code: string; homeId: string }>();
   // Why pairing isn't moving on, while it keeps trying by itself.
   const [cause, setCause] = useState<PairingCause>();
@@ -300,16 +300,12 @@ export function PairDevice(props: {
         {[
           <Named
             sentence={words.steps.open}
-            name={authWords[language].steps.linkedDevices}
-            alternate={authWords[otherLanguage].steps.linkedDevices}
-            alternateLanguage={otherLanguage}
+            name={words.steps.linkedDevices}
             together
           />,
           <Named
             sentence={words.steps.choose}
-            name={linkedDevicesWords[language].addShared}
-            alternate={linkedDevicesWords[otherLanguage].addShared}
-            alternateLanguage={otherLanguage}
+            name={linkedDevices.addShared}
           />,
           words.steps.typeCode,
         ].map((step, index) => (
@@ -352,21 +348,15 @@ export function PairDevice(props: {
   );
 }
 
-// The other device can use either language. Keep its actual labels in bold.
+// A step's sentence with the place or button it names in bold; together
+// keeps the name on one line with what follows it.
 function Named(props: {
   sentence: (name: string) => string;
   name: string;
-  alternate: string;
-  alternateLanguage: Language;
   together?: boolean;
 }) {
   const [before, after] = props.sentence("\0").split("\0");
-  const name = (
-    <strong className="font-semibold">
-      {props.name} (
-      <span lang={props.alternateLanguage}>{props.alternate}</span>)
-    </strong>
-  );
+  const name = <strong className="font-semibold">{props.name}</strong>;
   return (
     <>
       {before}

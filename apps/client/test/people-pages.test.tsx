@@ -632,7 +632,7 @@ describe("inviting someone to sign in", () => {
       "On Sam’s Mac, open Sanctum and choose your home.",
     );
     expect(dialog().textContent).toContain(
-      "Choose “Just me” (“Nur ich”), then “I have an invite code” (“Ich habe einen Einladungscode”).",
+      "Choose Just me, then I have an invite code.",
     );
     await confirm("Done");
     await act(nextTick);

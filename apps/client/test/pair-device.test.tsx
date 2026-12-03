@@ -6,8 +6,6 @@ import {
   pairingProtocol,
   type HostView,
 } from "@meetsanctum/auth-protocol";
-import type { Language } from "@meetsanctum/app-sdk";
-import { LanguageProvider } from "@meetsanctum/ui-sdk";
 import * as opaque from "@serenity-kit/opaque";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -160,14 +158,9 @@ afterEach(async () => {
 async function render(
   onPaired = vi.fn<(host: StoredHost) => void>(),
   at: FoundHost = host,
-  language: Language = "en",
 ) {
   await act(async () => {
-    root.render(
-      <LanguageProvider language={language}>
-        <PairDevice host={at} onBack={() => {}} onPaired={onPaired} />
-      </LanguageProvider>,
-    );
+    root.render(<PairDevice host={at} onBack={() => {}} onPaired={onPaired} />);
   });
   await settle();
   return onPaired;
@@ -279,8 +272,8 @@ describe("a shared device's pairing screen", () => {
         step.textContent?.replace(/^\d/, ""),
       ),
     ).toEqual([
-      "On another device in your home, open Settings → Linked Devices (Einstellungen → Verknüpfte Geräte).",
-      "Choose Add a shared device (Gemeinsames Gerät hinzufügen).",
+      "On another device in your home, open Settings → Linked Devices.",
+      "Choose Add a shared device.",
       "Type this code, then approve this device.",
     ]);
     expect(requests).toEqual([
@@ -294,20 +287,6 @@ describe("a shared device's pairing screen", () => {
         },
       }),
     ]);
-  });
-
-  it("names the German and English controls in the German pairing steps", async () => {
-    await render(undefined, host, "de");
-    const steps = container.querySelectorAll('ol[role="list"] > li');
-    expect(steps[0]?.querySelector("strong")?.textContent).toBe(
-      "Einstellungen → Verknüpfte Geräte (Settings → Linked Devices)",
-    );
-    expect(steps[1]?.querySelector("strong")?.textContent).toBe(
-      "Gemeinsames Gerät hinzufügen (Add a shared device)",
-    );
-    expect(steps[1]?.querySelector('[lang="en"]')?.textContent).toBe(
-      "Add a shared device",
-    );
   });
 
   it("asks for an app update and stops retrying when pairing is incompatible", async () => {
