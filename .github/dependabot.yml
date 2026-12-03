@@ -1,4 +1,4 @@
-# Keeps the workflows' actions current, in one pull request a week. npm
+# Keeps the workflows' pinned actions current, in one pull request a week. npm
 # packages get security updates only, which the repository's settings turn on.
 version: 2
 updates:
