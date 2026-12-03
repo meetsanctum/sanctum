@@ -181,8 +181,12 @@ function AddFlow(props: {
   furthest.current = Math.max(furthest.current, reachedNow);
   const reached = device ? total : Math.min(furthest.current, total - 1);
 
+  const groupTitle =
+    device && deviceGroupTitle(language, deviceGroupOf(device));
   const title = device
-    ? words.addedTo(deviceGroupTitle(language, deviceGroupOf(device)) ?? "")
+    ? groupTitle
+      ? words.addedTo(groupTitle)
+      : words.added
     : words.addNamed(found.name);
   // While its app asks, the line says why, in that app's words.
   const description = device
