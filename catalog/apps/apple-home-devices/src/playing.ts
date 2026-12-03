@@ -1,8 +1,13 @@
 import { createHash } from "node:crypto";
 
-import type { MediaActivity, MediaState } from "@meetsanctum/app-sdk";
+import {
+  ActionError,
+  mediaPlaybacks,
+  type MediaActivity,
+  type MediaState,
+} from "@meetsanctum/app-sdk";
 
-import type { Playing } from "./boxes.js";
+import type { Player, PlayerCommand, Playing } from "./boxes.js";
 
 // What a box says it plays, as the media kind takes it. Each field is
 // checked against the kind's limits first: one field out of range would
@@ -35,6 +40,23 @@ const whole = (value: number | undefined, most: number) =>
 
 export const seasonOf = (value: number | undefined) => whole(value, 10_000);
 export const episodeOf = (value: number | undefined) => whole(value, 100_000);
+
+// Commands whose availability is unknown are advertised and allowed.
+export function takesOf(open: Player) {
+  const takes = mediaPlaybacks.filter((command) => open.can(command) !== "no");
+  return takes.length < mediaPlaybacks.length ? takes : null;
+}
+
+export function checkPlayback(
+  open: Player,
+  command: PlayerCommand,
+  name: string,
+) {
+  if (open.can(command) === "no") {
+    const app = open.playing.app?.name ?? "The app on " + name;
+    throw new ActionError("conflict", `${app} doesn't take that now`);
+  }
+}
 
 /** The item that plays, for telling one from the next. */
 export function itemOf(playing: Playing) {

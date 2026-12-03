@@ -38,6 +38,7 @@ export type FakeBoxOptions = {
   model?: string;
   host?: string;
   address?: string;
+  airplayPort?: number;
 };
 
 let codes = 1000;
@@ -48,6 +49,7 @@ export class FakeBox {
   readonly model: string;
   readonly host: string;
   readonly address: string;
+  readonly airplayPort: number;
   /** The code on screen for each protocol's open pairing. */
   readonly showing = new Map<Protocol, string>();
   /** How many of its pairings are open now. */
@@ -71,6 +73,7 @@ export class FakeBox {
   readonly endpoints: Endpoint[] = [];
   /** Its players, open now, and how many were opened in all. */
   readonly players: FakePlayer[] = [];
+  readonly playerEndpoints: PlayerEndpoint[] = [];
   playersOpened = 0;
   /** Whether its player can be reached, apart from Companion. */
   playerReachable = true;
@@ -94,6 +97,7 @@ export class FakeBox {
     this.model = options.model ?? "AppleTV14,1";
     this.host = options.host ?? `${options.name.replace(/\W/g, "-")}.local`;
     this.address = options.address ?? "192.168.1.40";
+    this.airplayPort = options.airplayPort ?? 7000;
     this.level = this.isHomePod ? 40 : null;
   }
 
@@ -109,26 +113,29 @@ export class FakeBox {
     return this.endpoints.length;
   }
 
-  /** What it announces, AirPlay and Companion. */
+  /** What it announces: AirPlay, and Companion for TVs. */
   sightings(): Sighting[] {
-    return [
+    const found: Sighting[] = [
       {
         service: "_airplay._tcp",
         name: this.name,
         host: this.host,
         addresses: [this.address],
-        port: 7000,
+        port: this.airplayPort,
         txt: { deviceid: this.deviceId, model: this.model, features: "0x1" },
       },
-      {
+    ];
+    if (!this.isHomePod) {
+      found.push({
         service: "_companion-link._tcp",
         name: this.name,
         host: this.host,
         addresses: [this.address],
         port: 49153,
         txt: { rpMd: this.model },
-      },
-    ];
+      });
+    }
+    return found;
   }
 
   /** Its code on screen for a protocol, as the person reads it off the TV. */
@@ -325,6 +332,10 @@ export class FakePlayer extends EventEmitter implements Player {
     super();
   }
 
+  get isClosed() {
+    return this.closed;
+  }
+
   get power(): BoxPower {
     return this.box.on ? "on" : "off";
   }
@@ -408,6 +419,7 @@ export function createFakeBoxes(...list: FakeBox[]) {
     },
     async play(endpoint, keys: Keys | null) {
       const box = boxOf(endpoint);
+      box.playerEndpoints.push(endpoint);
       box.playerAttempts += 1;
       if (box.playerHold) await box.playerHold;
       if (!box.reachable || !box.playerReachable) {

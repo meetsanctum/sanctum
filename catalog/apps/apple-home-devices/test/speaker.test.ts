@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { secretOf } from "../src/driver.js";
 import { FakeBox } from "./fake-boxes.js";
-import { home, stateOf, timings } from "./homes.js";
+import { home, homeWith, stateOf, timings } from "./homes.js";
 
 // HomePods: added without a code, shown as speakers, with what plays, its
 // playback and its volume as a level, from the one player connection a
@@ -13,10 +14,15 @@ function kitchen() {
     name: "Kitchen",
     model: "AudioAccessory5,1",
     address: "192.168.1.60",
+    airplayPort: 49500,
   });
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 async function addedSpeaker() {
   const box = kitchen();
@@ -31,6 +37,10 @@ describe("a HomePod", () => {
   it("is added without a code, shown as a speaker that plays and has a volume level", async () => {
     const { core, box } = await addedSpeaker();
     expect(box.open).toBe(0);
+    expect(box.playersOpened).toBe(1);
+    expect(box.playerEndpoints).toMatchObject([
+      { address: box.address, airplayPort: box.airplayPort },
+    ]);
     expect(core.registered.get(box.key)).toMatchObject({
       name: "Kitchen",
       manufacturer: "Apple",
@@ -58,8 +68,10 @@ describe("a HomePod", () => {
       volume: 40,
     });
     expect(core.availability.get(box.key)).toBe("online");
-    // Nothing of it is kept: it pairs afresh each time.
-    expect(core.secrets.size).toBe(0);
+    expect(JSON.parse(core.secrets.get(secretOf(box.key))!)).toEqual({
+      address: box.address,
+      airplayPort: box.airplayPort,
+    });
   });
 
   it("is refused where the Home app doesn't let Sanctum connect, and where it can't be reached", async () => {
@@ -79,6 +91,21 @@ describe("a HomePod", () => {
     expect(core.registered.size).toBe(0);
   });
 
+  it("closes the setup session and removes its endpoint when registration fails", async () => {
+    const box = kitchen();
+    const { core } = await homeWith([box], (ctx) => {
+      ctx.devices.register = async () => {
+        throw new Error("Registration refused");
+      };
+    });
+    await expect(core.startAdd(box.key)).rejects.toThrow(
+      "Registration refused",
+    );
+    expect(box.playersOpened).toBe(1);
+    expect(box.players).toHaveLength(0);
+    expect(core.secrets.has(secretOf(box.key))).toBe(false);
+  });
+
   it("plays, pauses, skips and sets its volume", async () => {
     const { core, box } = await addedSpeaker();
     box.play({
@@ -92,6 +119,22 @@ describe("a HomePod", () => {
     await core.command(box.key, "media", "media", { volume: 70 });
     await core.until(() => stateOf(core, box)?.volume === 70, "louder");
     expect(box.sent).toEqual(["pause", "next", "volume 70"]);
+  });
+
+  it("reports the current rounded volume again when asked to set it", async () => {
+    const { core, box } = await addedSpeaker();
+    box.level = 40.2;
+    await core.until(() => stateOf(core, box)?.volume === 40, "volume");
+    const from = core.reports.length;
+    await core.command(box.key, "media", "media", { volume: 40 });
+    await core.until(
+      () =>
+        core.reports
+          .slice(from)
+          .some((report) => report.states.media?.volume === 40),
+      "fresh volume",
+    );
+    expect(box.sent).toEqual([]);
   });
 
   it("refuses turning it on or off, and volume steps", async () => {
@@ -155,6 +198,63 @@ describe("a HomePod", () => {
     expect(stateOf(core, box)?.media?.position).toBe(0);
   });
 
+  it("keeps timing with a new timestamp when consecutive tracks have the same length", async () => {
+    const { core, box } = await addedSpeaker();
+    const at = Date.now() - 1_000;
+    box.play({ title: "First", duration: 180, position: 0, positionAt: at });
+    await core.until(
+      () => stateOf(core, box)?.media?.title === "First",
+      "first track",
+    );
+    box.play({
+      title: "Second",
+      duration: 180,
+      position: 0,
+      positionAt: at + 1_000,
+    });
+    await core.until(
+      () => stateOf(core, box)?.media?.title === "Second",
+      "second track",
+    );
+    expect(stateOf(core, box)?.media).toMatchObject({
+      duration: 180,
+      position: 0,
+    });
+  });
+
+  it("reports a new track at the artwork deadline despite other updates", async () => {
+    vi.useFakeTimers();
+    const { core, box } = await addedSpeaker();
+    box.play({ title: "First", artwork: false });
+    await vi.advanceTimersByTimeAsync(timings.gatherMs);
+    expect(stateOf(core, box)?.media?.title).toBe("First");
+    let finishPicture!: () => void;
+    box.pictureHold = new Promise<void>((resolve) => {
+      finishPicture = resolve;
+    });
+    try {
+      box.play({ title: "Second", state: "paused", artwork: true });
+      await vi.advanceTimersByTimeAsync(timings.gatherMs);
+      expect(box.pictures).toBe(1);
+      await vi.advanceTimersByTimeAsync(10);
+      await box.players[0]!.setVolume(65);
+      await vi.advanceTimersByTimeAsync(timings.pictureWaitMs - 10);
+      expect(stateOf(core, box)?.media?.title).toBe("First");
+      await vi.advanceTimersByTimeAsync(timings.gatherMs);
+      expect(stateOf(core, box)).toMatchObject({
+        activity: "playing",
+        media: { title: "Second" },
+        volume: 65,
+      });
+      await vi.advanceTimersByTimeAsync(
+        timings.trackChangeMs - timings.pictureWaitMs,
+      );
+      expect(stateOf(core, box)?.activity).toBe("paused");
+    } finally {
+      finishPicture();
+    }
+  });
+
   it("is paused once a new track's pause lasts", async () => {
     const { core, box } = await addedSpeaker();
     box.play({ title: "Go Easy", duration: 200, position: 10 });
@@ -213,6 +313,67 @@ describe("a HomePod", () => {
     );
   });
 
+  it("uses the new position when seeking while paused", async () => {
+    const { core, box } = await addedSpeaker();
+    const started = Date.now() - 20_000;
+    const song = { title: "Go Easy", duration: 200 };
+    box.play({ ...song, position: 10, positionAt: started });
+    await core.until(() => stateOf(core, box)?.activity === "playing", "plays");
+    box.play({ ...song, position: 10, positionAt: started, state: "paused" });
+    await core.until(() => stateOf(core, box)?.activity === "paused", "paused");
+    await core.command(box.key, "media", "media", { position: 90 });
+    box.play({
+      ...song,
+      position: 90,
+      positionAt: Date.now(),
+      state: "paused",
+    });
+    await core.until(() => stateOf(core, box)?.media?.position === 90, "seek");
+    expect(stateOf(core, box)?.activity).toBe("paused");
+  });
+
+  it("retries a failed availability report without reopening the player", async () => {
+    const box = kitchen();
+    let reports = 0;
+    const { core } = await homeWith([box], (ctx) => {
+      const report = ctx.devices.report;
+      ctx.devices.report = async (input) => {
+        if (input.availability === "online" && ++reports === 1)
+          throw new Error("Report failed");
+        return report(input);
+      };
+    });
+    expect((await core.startAdd(box.key)).state).toEqual({ kind: "done" });
+    await core.until(() => stateOf(core, box)?.volume === 40, "volume");
+    await core.until(
+      () => core.availability.get(box.key) === "online",
+      "online",
+    );
+    expect(reports).toBe(2);
+    expect(box.playersOpened).toBe(1);
+  });
+
+  it("keeps the last track until the disconnect hold expires", async () => {
+    vi.useFakeTimers();
+    const { core, box } = await addedSpeaker();
+    box.play({ title: "Current track" });
+    await vi.advanceTimersByTimeAsync(timings.gatherMs);
+    expect(stateOf(core, box)?.activity).toBe("playing");
+    box.reachable = false;
+    box.endSessions();
+    await vi.advanceTimersByTimeAsync(timings.holdMs - 1);
+    expect(stateOf(core, box)).toMatchObject({
+      activity: "playing",
+      media: { title: "Current track" },
+    });
+    await vi.advanceTimersByTimeAsync(1 + timings.gatherMs);
+    expect(stateOf(core, box)).toEqual({
+      activity: "idle",
+      app: null,
+      media: null,
+    });
+  });
+
   it("goes offline while it can't be reached, and comes back by itself", async () => {
     const { core, box } = await addedSpeaker();
     box.reachable = false;
@@ -231,12 +392,42 @@ describe("a HomePod", () => {
     await expect(core.startRepair(box.key)).rejects.toThrow();
   });
 
-  it("connects again after a restart, once it's seen", async () => {
+  it("ignores a new announcement address and reconnects to the confirmed endpoint after restart", async () => {
     const { core, box } = await addedSpeaker();
+    const [sighting] = box.sightings();
+    const moved = {
+      ...sighting!,
+      addresses: ["192.168.1.61"],
+      port: box.airplayPort + 1,
+    };
+    await core.discovered({ found: [moved], lost: [] });
+    expect(box.playerEndpoints).toMatchObject([
+      { address: box.address, airplayPort: box.airplayPort },
+    ]);
     await core.stop();
     await core.start();
-    await core.discovered({ found: box.sightings(), lost: [] });
+    await core.discovered({ found: [moved], lost: [] });
     await core.until(() => box.players.length === 1, "player open again");
     await core.until(() => stateOf(core, box)?.volume === 40, "reported");
+    expect(box.playerEndpoints).toMatchObject([
+      { address: box.address, airplayPort: box.airplayPort },
+      { address: box.address, airplayPort: box.airplayPort },
+    ]);
+  });
+
+  it("clears stale playback after starting with no confirmed address", async () => {
+    const { core, box } = await addedSpeaker();
+    box.play({ title: "Before restart" });
+    await core.until(() => stateOf(core, box)?.activity === "playing", "plays");
+    await core.stop();
+    core.secrets.delete(secretOf(box.key));
+    await core.start();
+    await core.until(
+      () => core.availability.get(box.key) === "offline",
+      "offline",
+    );
+    await core.until(() => stateOf(core, box)?.activity === "idle", "idle");
+    expect(stateOf(core, box)?.media).toBeNull();
+    expect(box.playerAttempts).toBe(1);
   });
 });

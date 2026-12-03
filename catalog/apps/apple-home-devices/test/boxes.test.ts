@@ -13,6 +13,7 @@ import {
   PowerState,
   opackEncode,
 } from "node-appletv-remote";
+import { MRPMessage } from "node-appletv-remote/dist/mrp/messages.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -51,7 +52,7 @@ describe("errorOf", () => {
     ["HTTP 403 from /pair-pin-start", NotAllowed],
     // A HomePod whose speaker access doesn't take Sanctum.
     ["Transient pair-setup M2 error: 2", NotAllowed],
-    ["Transient pair-setup M4 error: none", NotAllowed],
+    ["Transient pair-setup M4 error: 2", NotAllowed],
     ["Companion PS timeout waiting for response frame", Unreachable],
   ])("reads %j", (message, kind) => {
     expect(errorOf(new Error(message))).toBeInstanceOf(kind);
@@ -64,8 +65,12 @@ describe("errorOf", () => {
     expect(errorOf(error)).toBeInstanceOf(Unreachable);
   });
 
-  it("leaves an error it doesn't know as it is", () => {
-    const error = new Error("M4 missing Proof (error=6)");
+  it.each([
+    "M4 missing Proof (error=6)",
+    "Transient pair-setup M4 error: none",
+    "Transient pair-setup M2 error: 3",
+  ])("leaves an unrecognized error as it is: %s", (message) => {
+    const error = new Error(message);
     expect(errorOf(error)).toBe(error);
   });
 
@@ -390,6 +395,52 @@ describe("AirPlay player", () => {
     const player = await open();
     try {
       expect(player.playing.state).toBe("unknown");
+    } finally {
+      player.close();
+    }
+  });
+
+  it("reads the initial volume, reports changes, and sends an absolute volume command", async () => {
+    let transport!: AirPlayConnection;
+    vi.spyOn(AirPlayConnection.prototype, "connect").mockImplementation(
+      async function (this: AirPlayConnection) {
+        transport = this;
+        this.emit("mrp-message", {
+          type: 15, // DeviceInfo
+          ".deviceInfoMessage": { deviceUID: "speaker" },
+        });
+      },
+    );
+    vi.spyOn(AppleTV.prototype, "getState").mockImplementation(async function (
+      this: AppleTV,
+    ) {
+      this.volume = 41.2;
+      throw idle();
+    });
+    const send = vi
+      .spyOn(AirPlayConnection.prototype, "sendMRPMessage")
+      .mockResolvedValue(undefined);
+    const { endpoint } = await remote("airplay");
+    const player = await createBoxes().play(
+      { ...endpoint, model: "AudioAccessory5,1" },
+      null,
+    );
+    try {
+      expect(player.volume).toBe(41.2);
+      const changed = vi.fn();
+      player.on("change", changed);
+      transport.emit("mrp-message", {
+        type: 52, // VolumeDidChange
+        ".volumeDidChangeMessage": { outputDeviceUID: "speaker", volume: 0.5 },
+      });
+      expect(changed).toHaveBeenCalledOnce();
+      expect(player.volume).toBe(50);
+
+      await player.setVolume(75);
+      expect(send).toHaveBeenCalledOnce();
+      expect(await MRPMessage.decode(send.mock.calls[0]![0])).toMatchObject({
+        ".setVolumeMessage": { outputDeviceUID: "speaker", volume: 0.75 },
+      });
     } finally {
       player.close();
     }

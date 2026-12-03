@@ -177,6 +177,10 @@ export function createPlayerLink(options: PlayerLinkOptions) {
       later();
       return;
     }
+    use(opened);
+  }
+
+  function use(opened: Player) {
     const was = player;
     player = opened;
     was?.close();
@@ -218,7 +222,11 @@ export function createPlayerLink(options: PlayerLinkOptions) {
     },
 
     /** Starts with these keys, wanted until the box says it sleeps. */
-    start(withKeys: Keys | null, at: PlayerEndpoint | null = null) {
+    start(
+      withKeys: Keys | null,
+      at: PlayerEndpoint | null = null,
+      opened?: Player,
+    ) {
       stopped = false;
       keys = withKeys;
       if (at) endpoint = at;
@@ -226,7 +234,8 @@ export function createPlayerLink(options: PlayerLinkOptions) {
       generation += 1;
       lost = keys === null && !transient;
       wanted = true;
-      void open(verified ?? endpoint);
+      if (opened && !opened.isClosed) use(opened);
+      else void open(verified ?? endpoint);
     },
 
     seen(at: PlayerEndpoint | null) {

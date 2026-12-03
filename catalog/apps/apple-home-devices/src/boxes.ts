@@ -132,6 +132,7 @@ export type Picture = {
 
 /** A connection to one box's player: what plays, and playback. */
 export interface Player {
+  readonly isClosed: boolean;
   /** Whether it's on, as the box tells each session. */
   readonly power: BoxPower;
   readonly playing: Playing;
@@ -238,7 +239,8 @@ const expiredMessage = /PIN expired/;
 // /pair-pin-start refused: the box's AirPlay access setting allows no
 // pairing from here.
 // A HomePod refusing transient pairing in its M2 or M4.
-const refusedMessage = /^HTTP (401|403|470) |^Transient pair-setup M[24] error/;
+const refusedMessage =
+  /^HTTP (401|403|470) |^Transient pair-setup M[24] error: 2$/;
 const unreachableCodes = new Set([
   "ECONNREFUSED",
   "ECONNRESET",
@@ -561,6 +563,10 @@ class MrpPlayer extends EventEmitter implements Player {
 
   get sleeping() {
     return this.closed === "sleep";
+  }
+
+  get isClosed() {
+    return this.closed !== null;
   }
 
   can(command: PlayerCommand) {

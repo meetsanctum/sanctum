@@ -11,7 +11,6 @@ import {
 import type {
   Boxes,
   Player,
-  PlayerCommand,
   PlayerEndpoint,
   PlayerRequest,
   Playing,
@@ -23,7 +22,14 @@ import {
   type PlayerLink,
   type PlayerTimings,
 } from "./player-link.js";
-import { activityOf, appOf, itemOf, mediaOf } from "./playing.js";
+import {
+  activityOf,
+  appOf,
+  checkPlayback,
+  itemOf,
+  mediaOf,
+  takesOf,
+} from "./playing.js";
 import { mediaId } from "./tv.js";
 
 // One added HomePod: its player connection, which it pairs afresh without a
@@ -36,10 +42,9 @@ import { mediaId } from "./tv.js";
 // through a short Paused before it plays: a pause within a few seconds of a
 // new item while playing is taken as playing until that while is over. Its
 // words come half updated at first, with the last track's place and length,
-// which are left out until it says its own. And a paused item keeps the position from when it last
-// started playing, so its position is counted on from that to when the pause
-// was heard; played again, it goes on from there until the HomePod says
-// where it is.
+// which are left out until it says its own. If a paused item still reports
+// the last playing position, count on from that to when the pause was heard.
+// Then keep that position until the HomePod reports a fresh one.
 
 export type SpeakerTimings = PlayerTimings & {
   /** How long without the player before the HomePod is offline. */
@@ -108,18 +113,19 @@ export type SpeakerOptions = {
 };
 
 export function createSpeaker(options: SpeakerOptions) {
-  const { ctx, key, boxes } = options;
+  const { ctx, key, name, model, boxes } = options;
   const timings = { ...defaultSpeakerTimings, ...options.timings };
   const now = options.now ?? Date.now;
-
-  const speaker = { name: options.name, model: options.model };
 
   let stopped = false;
   // Whether its registration is this app's, else it registers again.
   let upToDate = true;
   let startedAt = now();
   let settled = false;
-  let online: boolean | null = null;
+  let desiredOnline: boolean | null = null;
+  let reportedOnline: boolean | null = null;
+  let availabilityReport: Promise<void> | null = null;
+  let availabilityRetry: NodeJS.Timeout | null = null;
   let offline: NodeJS.Timeout | null = null;
   let held: MediaState | null = null;
   let droppedAt: number | null = null;
@@ -128,7 +134,7 @@ export function createSpeaker(options: SpeakerOptions) {
   let before: { item: string; activity: MediaActivity } | null = null;
   // The item it plays, when it became the one, and where it was while it
   // played, for the smoothings above.
-  type Times = { position?: number; duration?: number };
+  type Times = Pick<Playing, "position" | "positionAt" | "duration">;
   let current: {
     item: string;
     since: number;
@@ -137,10 +143,15 @@ export function createSpeaker(options: SpeakerOptions) {
     times: Times | null;
   } | null = null;
   let lastPlayed: { item: string; position: number; at: number } | null = null;
-  let paused: { item: string; at: number; position: number } | null = null;
+  let paused: {
+    item: string;
+    at: number;
+    position: number;
+    sampleAt: number;
+  } | null = null;
   let resumedAt: number | null = null;
   let gather: NodeJS.Timeout | null = null;
-  let timer: NodeJS.Timeout | null = null;
+  let wake: { timer: NodeJS.Timeout; at: number } | null = null;
   let updates = Promise.resolve();
 
   function schedule() {
@@ -152,22 +163,54 @@ export function createSpeaker(options: SpeakerOptions) {
   }
 
   function wakeAt(at: number) {
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(
+    // Keep the earliest deadline. Its report schedules any later ones.
+    if (stopped || (wake && wake.at <= at)) return;
+    if (wake) clearTimeout(wake.timer);
+    const timer = setTimeout(
       () => {
-        timer = null;
+        wake = null;
         schedule();
       },
       Math.max(0, at - now()),
     );
+    wake = { timer, at };
   }
 
   function say(on: boolean) {
-    if (on === online) return;
-    online = on;
-    void ctx.devices
-      .report({ key, availability: on ? "online" : "offline" })
-      .catch(() => {});
+    if (on === desiredOnline) return;
+    desiredOnline = on;
+    if (availabilityRetry) clearTimeout(availabilityRetry);
+    availabilityRetry = null;
+    sendAvailability();
+  }
+
+  function sendAvailability() {
+    const on = desiredOnline;
+    if (stopped || availabilityReport || on === null || on === reportedOnline)
+      return;
+    availabilityReport = Promise.resolve()
+      .then(async () => {
+        try {
+          await ctx.devices.report({
+            key,
+            availability: on ? "online" : "offline",
+          });
+          reportedOnline = on;
+        } catch {
+          // A failed response can also mean the core received the report.
+          reportedOnline = null;
+          if (!stopped && desiredOnline === on) {
+            availabilityRetry = setTimeout(() => {
+              availabilityRetry = null;
+              sendAvailability();
+            }, timings.offlineMs);
+          }
+        }
+      })
+      .finally(() => {
+        availabilityReport = null;
+        if (!availabilityRetry) sendAvailability();
+      });
   }
 
   // Offline once the player has been down this long.
@@ -201,7 +244,6 @@ export function createSpeaker(options: SpeakerOptions) {
           goingOffline();
           if (held && droppedAt === null) {
             droppedAt = now();
-            wakeAt(droppedAt + timings.holdMs);
           }
         }
         schedule();
@@ -214,7 +256,7 @@ export function createSpeaker(options: SpeakerOptions) {
 
   const pictures = createPictures({
     ctx,
-    name: () => speaker.name,
+    name: () => name,
     waitMs: timings.pictureWaitMs,
     now,
     current: () => player.player,
@@ -236,10 +278,15 @@ export function createSpeaker(options: SpeakerOptions) {
         times: null,
       };
     }
-    const times = { position: said.position, duration: said.duration };
+    const times = {
+      position: said.position,
+      positionAt: said.positionAt,
+      duration: said.duration,
+    };
     if (
       times.position !== undefined &&
       current.before?.position === times.position &&
+      current.before.positionAt === times.positionAt &&
       current.before.duration === times.duration
     ) {
       const { position: _p, positionAt: _at, duration: _d, ...rest } = said;
@@ -285,11 +332,24 @@ export function createSpeaker(options: SpeakerOptions) {
     }
     current.playing = false;
     if (lastPlayed?.item !== item) return playing;
-    if (paused?.item !== item) {
+    const sampleAt = paused?.item === item ? paused.sampleAt : lastPlayed.at;
+    if (
+      playing.position !== undefined &&
+      playing.positionAt !== undefined &&
+      playing.positionAt > sampleAt
+    ) {
+      paused = {
+        item,
+        at: playing.positionAt,
+        position: playing.position,
+        sampleAt: playing.positionAt,
+      };
+    } else if (paused?.item !== item) {
       const position = lastPlayed.position + (at - lastPlayed.at) / 1000;
       paused = {
         item,
         at,
+        sampleAt,
         position:
           playing.duration === undefined
             ? position
@@ -301,17 +361,11 @@ export function createSpeaker(options: SpeakerOptions) {
 
   async function register() {
     try {
-      await ctx.devices.register(
-        speakerRegistrationOf({
-          key,
-          name: speaker.name,
-          model: speaker.model,
-        }),
-      );
+      await ctx.devices.register(speakerRegistrationOf({ key, name, model }));
       reported = null;
     } catch (error) {
       ctx.log(
-        `Couldn't update ${logText(speaker.name)}: ` +
+        `Couldn't update ${logText(name)}: ` +
           logText(error instanceof Error ? error.message : String(error)),
       );
     }
@@ -335,7 +389,7 @@ export function createSpeaker(options: SpeakerOptions) {
       pictures.named(state.media?.artwork ?? null);
     } catch (error) {
       ctx.log(
-        `Couldn't pass on ${logText(speaker.name)}: ` +
+        `Couldn't pass on ${logText(name)}: ` +
           logText(error instanceof Error ? error.message : String(error)),
       );
     }
@@ -343,7 +397,9 @@ export function createSpeaker(options: SpeakerOptions) {
 
   async function compose(open: Player | null): Promise<MediaState | null> {
     if (!open) {
-      if (held && droppedAt !== null && now() - droppedAt < timings.holdMs) {
+      const holdUntil = droppedAt === null ? null : droppedAt + timings.holdMs;
+      if (held && holdUntil !== null && now() < holdUntil) {
+        wakeAt(holdUntil);
         return held;
       }
       const settleAt = startedAt + timings.settleMs;
@@ -380,11 +436,6 @@ export function createSpeaker(options: SpeakerOptions) {
     return state;
   }
 
-  function takesOf(open: Player) {
-    const takes = mediaPlaybacks.filter((each) => open.can(each) !== "no");
-    return takes.length < mediaPlaybacks.length ? takes : null;
-  }
-
   async function connected() {
     const until = now() + timings.commandWaitMs;
     while (!player.player && !stopped && now() < until) {
@@ -392,37 +443,25 @@ export function createSpeaker(options: SpeakerOptions) {
     }
     const open = player.player;
     if (!open) {
-      throw new ActionError("conflict", `${speaker.name} isn't connected`);
+      throw new ActionError("conflict", `${name} isn't connected`);
     }
     return open;
   }
 
-  function check(open: Player, command: PlayerCommand) {
-    if (open.can(command) === "no") {
-      const app = open.playing.app?.name ?? "The app on " + speaker.name;
-      throw new ActionError("conflict", `${app} doesn't take that now`);
-    }
-  }
-
   async function playback(...request: PlayerRequest) {
     const open = await connected();
-    check(open, request[0]);
+    checkPlayback(open, request[0], name);
     await open.send(...request);
   }
 
   return {
     kind: "speaker" as const,
-    get name() {
-      return speaker.name;
-    },
-    get model() {
-      return speaker.model;
-    },
 
-    start(at: PlayerEndpoint | null = null) {
+    start(at: PlayerEndpoint | null, opened?: Player) {
       startedAt = now();
       goingOffline();
-      player.start(null, at);
+      player.start(null, at, opened);
+      schedule();
     },
 
     /** Registers it again on start where its playback is out of date. */
@@ -430,15 +469,17 @@ export function createSpeaker(options: SpeakerOptions) {
       upToDate = false;
     },
 
-    seen(at: PlayerEndpoint | null, name?: string, model?: string) {
-      if (name) speaker.name = name;
-      if (model) speaker.model = model;
-      player.seen(at);
-    },
-
     async command(command: MediaCommand) {
       if ("volume" in command) {
         const open = await connected();
+        if (
+          open.volume !== null &&
+          Math.round(open.volume) === command.volume
+        ) {
+          reportAgain = true;
+          schedule();
+          return;
+        }
         await open.setVolume(command.volume);
         return;
       }
@@ -450,7 +491,7 @@ export function createSpeaker(options: SpeakerOptions) {
           schedule();
           return;
         }
-        check(open, playing ? "play" : "pause");
+        checkPlayback(open, playing ? "play" : "pause", name);
         await open.send(playing ? "play" : "pause");
         return;
       }
@@ -462,10 +503,11 @@ export function createSpeaker(options: SpeakerOptions) {
     async stop() {
       stopped = true;
       if (gather) clearTimeout(gather);
-      if (timer) clearTimeout(timer);
+      if (wake) clearTimeout(wake.timer);
       if (offline) clearTimeout(offline);
+      if (availabilityRetry) clearTimeout(availabilityRetry);
       player.stop();
-      await updates;
+      await Promise.all([updates, availabilityReport]);
     },
   };
 }

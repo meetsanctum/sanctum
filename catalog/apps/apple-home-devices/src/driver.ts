@@ -17,6 +17,7 @@ import {
   NotAllowed,
   Unreachable,
   type Boxes,
+  type Player,
   type PlayerEndpoint,
 } from "./boxes.js";
 import { logText } from "./connection.js";
@@ -46,9 +47,9 @@ import {
 // The Apple Home Devices driver. It keeps no list of its boxes: they are the
 // core's record of what it added, read with the key each was added by (the
 // box's AirPlay device id), and each Apple TV's keys from pairing are a
-// secret of its own. A HomePod has none: it pairs afresh on every
-// connection. Where each box is comes from what the home's network
-// announces.
+// secret of its own. A HomePod pairs afresh on every connection, so it
+// keeps the address and port confirmed during Add. Only Apple TVs can
+// use their pairing keys to verify an endpoint announced later.
 
 export type DriverOptions = {
   boxes?: Boxes;
@@ -58,7 +59,7 @@ export type DriverOptions = {
   pairing?: PairingOptions;
 };
 
-/** The secret that keeps one box's keys. */
+/** The secret that keeps a box's pairing keys or its confirmed endpoint. */
 export const secretOf = (key: string) => `box:${key}`;
 
 const isKeys = (value: unknown): value is BoxKeys => {
@@ -131,10 +132,38 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
     return speaker;
   }
 
-  const speakerAt = (key: string): PlayerEndpoint | null => {
-    const seen = sightings.boxes().get(key);
-    return seen?.kind === "homepod" ? seen : null;
-  };
+  async function speakerAt(device: {
+    key: string;
+    name: string;
+    model: string;
+  }): Promise<PlayerEndpoint | null> {
+    const kept = await ctx.secrets.get(secretOf(device.key));
+    if (!kept) return null;
+    try {
+      const { address, airplayPort } = JSON.parse(
+        kept,
+      ) as Partial<PlayerEndpoint>;
+      if (
+        typeof address === "string" &&
+        address.length > 0 &&
+        typeof airplayPort === "number" &&
+        Number.isInteger(airplayPort) &&
+        airplayPort > 0 &&
+        airplayPort <= 65535
+      ) {
+        return {
+          deviceId: device.key.toUpperCase(),
+          name: device.name,
+          model: device.model,
+          address,
+          airplayPort,
+        };
+      }
+    } catch {
+      // Ignore invalid stored endpoints.
+    }
+    return null;
+  }
 
   async function forget(key: string) {
     const tv = owned.get(key);
@@ -174,8 +203,9 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
     key: string,
     box: Box & { kind: "homepod" },
   ): Promise<DriverAddResult> {
+    let opened: Player;
     try {
-      (await boxes.play(box, null)).close();
+      opened = await boxes.play(box, null);
     } catch (error) {
       if (error instanceof NotAllowed) {
         return { refused: { refusal: "speakerAccess" } };
@@ -186,8 +216,39 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
       throw error;
     }
     const device = { key, name: box.name, model: modelName(box.model) };
-    await ctx.devices.register(speakerRegistrationOf(device));
-    ownSpeaker(device).start(box);
+    const secret = secretOf(key);
+    try {
+      await ctx.secrets.set(
+        secret,
+        JSON.stringify({ address: box.address, airplayPort: box.airplayPort }),
+      );
+      try {
+        await ctx.devices.register(speakerRegistrationOf(device));
+      } catch (error) {
+        // A lost response may still have registered the speaker.
+        const devices = await ctx.devices.list().catch(() => null);
+        if (
+          !devices?.some(
+            (each) => each.driver === ctx.appId && each.key === key,
+          )
+        ) {
+          if (devices) {
+            await ctx.secrets.delete(secret).catch((failure: unknown) => {
+              logFailure(
+                "Couldn't remove the unused speaker endpoint",
+                failure,
+              );
+            });
+          }
+          throw error;
+        }
+      }
+      if (stopped) throw new Error("The driver stopped during setup");
+      ownSpeaker(device).start(box, opened);
+    } catch (error) {
+      opened.close();
+      throw error;
+    }
     await listFound();
   }
 
@@ -215,11 +276,14 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
             capability.kind === "media" && capability.id === mediaId,
         );
         if (isHomePodName(device.model ?? "")) {
-          const speaker = ownSpeaker({
+          const description = {
             key: device.key,
             name: device.driverName ?? device.name,
             model: device.model!,
-          });
+          };
+          const at = await speakerAt(description);
+          if (stopped || removed.has(device.key)) continue;
+          const speaker = ownSpeaker(description);
           if (
             media?.kind !== "media" ||
             media.features.volume !== "level" ||
@@ -227,7 +291,7 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
           ) {
             speaker.outdated();
           }
-          speaker.start(speakerAt(device.key));
+          speaker.start(at);
           continue;
         }
         const keys = await keysOf(device.key);
@@ -272,12 +336,7 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
       for (const key of changed) {
         const box = owned.get(key);
         const seen = now.get(key);
-        if (!box) continue;
-        if (box.kind === "speaker") {
-          if (seen?.kind === "homepod") {
-            box.seen(seen, seen.name, modelName(seen.model));
-          }
-        } else if (seen?.kind === "tv") {
+        if (box?.kind === "tv" && seen?.kind === "tv") {
           box.seen(seen, seen.name, modelName(seen.model));
         }
       }
@@ -370,9 +429,8 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
       pairings.cancel(key, attempt);
     },
 
-    // Sanctum can't take its pairing off the box, so removing one drops
-    // its connection and keys here; the box lists the pairing until it's
-    // removed in tvOS.
+    // Removing a device drops its connections and stored pairing keys or
+    // endpoint. An Apple TV lists its pairing until it's removed in tvOS.
     async remove({ key }: DriverRemoval) {
       await forget(key);
       await ctx.secrets.delete(secretOf(key));

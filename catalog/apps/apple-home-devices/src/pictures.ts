@@ -104,9 +104,11 @@ export function createPictures(options: PicturesOptions) {
       if (playing.artwork === true && fetching === art) {
         if (waitingFor?.art !== art) {
           waitingFor = { art, until: now() + options.waitMs };
-          options.wakeAt(waitingFor.until);
         }
-        if (now() < waitingFor.until) return "wait" as const;
+        if (now() < waitingFor.until) {
+          options.wakeAt(waitingFor.until);
+          return "wait" as const;
+        }
       }
       return undefined;
     },

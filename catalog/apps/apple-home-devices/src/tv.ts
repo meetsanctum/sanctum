@@ -14,7 +14,6 @@ import type {
   Boxes,
   Endpoint,
   Player,
-  PlayerCommand,
   PlayerRequest,
 } from "./boxes.js";
 import { createConnection, logText, type Timings } from "./connection.js";
@@ -25,7 +24,14 @@ import {
   type PlayerTimings,
 } from "./player-link.js";
 import { createPictures } from "./pictures.js";
-import { activityOf, appOf, itemOf, mediaOf } from "./playing.js";
+import {
+  activityOf,
+  appOf,
+  checkPlayback,
+  itemOf,
+  mediaOf,
+  takesOf,
+} from "./playing.js";
 
 // One added Apple TV: its Companion connection for power and volume steps,
 // its player connection for what plays and playback, and the one state the
@@ -435,13 +441,6 @@ export function createTv(options: TvOptions) {
     return state;
   }
 
-  // What the app playing takes now, where it doesn't take every command:
-  // one the box hasn't said of counts as taken, as check() lets it through.
-  function takesOf(open: Player) {
-    const takes = mediaPlaybacks.filter((each) => open.can(each) !== "no");
-    return takes.length < mediaPlaybacks.length ? takes : null;
-  }
-
   // A command that comes as the player opens, as just after a wake, waits
   // for it a little.
   async function connected() {
@@ -456,16 +455,9 @@ export function createTv(options: TvOptions) {
     return open;
   }
 
-  function check(open: Player, command: PlayerCommand) {
-    if (open.can(command) === "no") {
-      const app = open.playing.app?.name ?? "The app on " + tv.name;
-      throw new ActionError("conflict", `${app} doesn't take that now`);
-    }
-  }
-
   async function playback(...request: PlayerRequest) {
     const open = await connected();
-    check(open, request[0]);
+    checkPlayback(open, request[0], tv.name);
     await open.send(...request);
   }
 
@@ -536,7 +528,7 @@ export function createTv(options: TvOptions) {
           schedule();
           return;
         }
-        check(open, playing ? "play" : "pause");
+        checkPlayback(open, playing ? "play" : "pause", tv.name);
         await open.send(playing ? "play" : "pause");
         return;
       }
