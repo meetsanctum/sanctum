@@ -304,8 +304,11 @@ describe("a live radio station on a HomePod", () => {
 
   it("keeps the place of an item that isn't live", () => {
     const playing = playingOf(
-      homePodState({ ...station, isAlwaysLive: false, duration: 190 })
-        .snapshot(),
+      homePodState({
+        ...station,
+        isAlwaysLive: false,
+        duration: 190,
+      }).snapshot(),
     );
     expect(playing.live).toBe(false);
     expect(mediaOf(playing, Date.now())).toMatchObject({
