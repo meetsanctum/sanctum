@@ -8,14 +8,16 @@ import { plural } from "@meetsanctum/app-sdk/words";
 import { deColourNames, type Look } from "./sentences.js";
 import { agentsPage } from "./tools.js";
 
-// What the Assistant answers, in each language: short, since a smart speaker
-// says it, and naming what changed by the home's own names. The names keep
-// the household's spelling and take no article, as a room's name may not
-// fit one ("Lena's Room").
+// What the Assistant answers, in each language: whole sentences a smart
+// speaker can say and a listener follows by ear, naming what changed by the
+// home's own names. The names keep the household's spelling and take no
+// article, as a room's name may not fit one ("Lena's Room"); German says
+// "im Raum" or "auf der Etage" before one, since the noun carries the
+// article a typed name can't.
 
 /** What a reply is about: a room's or floor's lights, one light or all. */
 export type Subject =
-  | { kind: "place"; name: string }
+  | { kind: "room" | "floor"; name: string }
   | { kind: "light"; name: string }
   | { kind: "home" };
 
@@ -167,13 +169,23 @@ const enState = (state: LightsState) => {
 const enSubject = (subject: Subject) =>
   subject.kind === "home"
     ? "All lights"
-    : subject.kind === "place"
-      ? `${subject.name} lights`
-      : subject.name;
+    : subject.kind === "light"
+      ? subject.name
+      : `${subject.name} lights`;
+
+// "Office lights are now at 50%": on and off need no "now".
+const enIs = (state: LightsState) =>
+  state.is === "on" || state.is === "off"
+    ? enState(state)
+    : `now ${enState(state)}`;
+
+const enVerb = (subject: Subject) => (subject.kind === "light" ? "is" : "are");
 
 const enNotAllowed = "I'm not allowed to do that.";
 const enCannotPutBack = "There's nothing I can put back.";
 const enTryInAMinute = "Try again in a minute.";
+const enTooMany = (what: string) =>
+  `There have been too many ${what} just now.`;
 
 // Settings' pages keep their English names.
 function enSwitchOn(refusal: SwitchRefusal, appName?: string): string {
@@ -217,13 +229,13 @@ function enRefused(refusal: AiToolRefusal): string {
     case "limited":
       switch (refusal.what) {
         case "device_commands":
-          return `Too many device commands just now. ${enTryInAMinute}`;
+          return `${enTooMany("device commands")} ${enTryInAMinute}`;
         case "tool_calls":
-          return `Too many requests just now. ${enTryInAMinute}`;
+          return `${enTooMany("requests")} ${enTryInAMinute}`;
         case "announcements":
           return refusal.seconds === undefined
-            ? `Too many announcements just now. ${enTryInAMinute}`
-            : `Too many announcements just now. Try again in ${plural("en", refusal.seconds, { one: "# second", other: "# seconds" })}.`;
+            ? `${enTooMany("announcements")} ${enTryInAMinute}`
+            : `${enTooMany("announcements")} Try again in ${plural("en", refusal.seconds, { one: "# second", other: "# seconds" })}.`;
       }
       break;
     case "turn_ended":
@@ -258,24 +270,24 @@ function enRefused(refusal: AiToolRefusal): string {
 }
 
 const en: Replies = {
-  changed: (subject, state) => `${enSubject(subject)} ${enState(state)}.`,
+  changed: (subject, state) =>
+    `${enSubject(subject)} ${enVerb(subject)} ${enIs(state)}.`,
   already: (subject, state) =>
-    `${enSubject(subject)} already ${enState(state)}.`,
+    `${enSubject(subject)} ${enVerb(subject)} already ${enState(state)}.`,
   roomRules: (state, already) =>
-    `Lights ${already ? "already " : ""}${enState(state)} where room rules allow.`,
-  allOff: (subject) =>
-    `${enSubject(subject)} ${subject.kind === "light" ? "is" : "are"} off.`,
+    `The lights are ${already ? `already ${enState(state)}` : enIs(state)} wherever room rules allow.`,
+  allOff: (subject) => `${enSubject(subject)} ${enVerb(subject)} off.`,
   noLights: (subject) =>
     subject.kind === "home"
       ? "There are no lights."
-      : `No lights in ${subject.name}.`,
+      : `${subject.name} has no lights.`,
   notAnswering: (subject) => `${enSubject(subject)} didn't answer.`,
   noColour: (subject) =>
     subject.kind === "home"
       ? "No light can show colours."
-      : subject.kind === "place"
-        ? `No light in ${subject.name} can show colours.`
-        : `${subject.name} can't show colours.`,
+      : subject.kind === "light"
+        ? `${subject.name} can't show colours.`
+        : `No light ${subject.kind === "floor" ? "on" : "in"} ${subject.name} can show colours.`,
   cannotShowColour: (names) =>
     colourWarning(
       names,
@@ -293,7 +305,7 @@ const en: Replies = {
       reserved,
     ),
   nothingChanged: "Nothing changed.",
-  putBack: "Put back.",
+  putBack: "I've set the lights back to how they were.",
   somePutBack: "Some lights were put back.",
   nothingPutBack: "Nothing was put back.",
   restoreIssues: {
@@ -306,7 +318,7 @@ const en: Replies = {
   changedSince: (by, lights) =>
     `I can't undo that: ${by ?? "someone else"} has changed ${lights === 1 ? "that light" : "the lights"} since, and I only undo my own changes.`,
   cannotPutBack: enCannotPutBack,
-  moodSet: (mood, room) => `${mood} in ${room}.`,
+  moodSet: (mood, room) => `${room} is now in the ${mood} mood.`,
   noSuchMood: (mood, room) =>
     room
       ? `${room} has no mood called ${mood}.`
@@ -344,17 +356,42 @@ const deState = (state: LightsState) => {
   return look.bright ? "hell" : deWhites[look.white];
 };
 
-// "Küche: Licht an", since a room's article in German goes by its name.
-const deSaid = (subject: Subject, words: string) =>
+// "Das Licht im Raum Office ist jetzt auf 50 %": on and off need no
+// "jetzt".
+const deIs = (state: LightsState) =>
+  state.is === "on" || state.is === "off"
+    ? deState(state)
+    : `jetzt ${deState(state)}`;
+
+// "im Raum Office", "auf der Etage Erdgeschoss": the noun's article fits any
+// name, which a name's own may not.
+const deWhere = (subject: { kind: "room" | "floor"; name: string }) =>
+  subject.kind === "room"
+    ? `im Raum ${subject.name}`
+    : `auf der Etage ${subject.name}`;
+
+const capitalized = (words: string) =>
+  `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+
+// One light's name, all lights, or "das Licht" of a room or floor, with the
+// verb that fits it, its plural for all lights and its singular otherwise.
+const deSaid = (
+  subject: Subject,
+  verb: { one: string; many: string },
+  words: string,
+) =>
   subject.kind === "home"
-    ? `Alle Lichter ${words}.`
-    : subject.kind === "place"
-      ? `${subject.name}: Licht ${words}.`
-      : `${subject.name} ${words}.`;
+    ? `Alle Lichter ${verb.many} ${words}.`
+    : subject.kind === "light"
+      ? `${subject.name} ${verb.one} ${words}.`
+      : `Das Licht ${deWhere(subject)} ${verb.one} ${words}.`;
+
+const deBe = { one: "ist", many: "sind" };
 
 const deNotAllowed = "Das darf ich nicht.";
 const deCannotPutBack = "Da kann ich nichts zurückstellen.";
 const deTryInAMinute = "Versuch es in einer Minute noch einmal.";
+const deTooMany = (what: string) => `Gerade gab es zu viele ${what}.`;
 
 // Settings' pages keep their English names in German too.
 function deSwitchOn(refusal: SwitchRefusal, appName?: string): string {
@@ -399,13 +436,13 @@ function deRefused(refusal: AiToolRefusal): string {
     case "limited":
       switch (refusal.what) {
         case "device_commands":
-          return `Zu viele Gerätebefehle. ${deTryInAMinute}`;
+          return `${deTooMany("Gerätebefehle")} ${deTryInAMinute}`;
         case "tool_calls":
-          return `Zu viele Anfragen. ${deTryInAMinute}`;
+          return `${deTooMany("Anfragen")} ${deTryInAMinute}`;
         case "announcements":
           return refusal.seconds === undefined
-            ? `Zu viele Durchsagen. ${deTryInAMinute}`
-            : `Zu viele Durchsagen. Versuch es in ${plural("de", refusal.seconds, { one: "# Sekunde", other: "# Sekunden" })} noch einmal.`;
+            ? `${deTooMany("Durchsagen")} ${deTryInAMinute}`
+            : `${deTooMany("Durchsagen")} Versuch es in ${plural("de", refusal.seconds, { one: "# Sekunde", other: "# Sekunden" })} noch einmal.`;
       }
       break;
     case "turn_ended":
@@ -440,27 +477,31 @@ function deRefused(refusal: AiToolRefusal): string {
 }
 
 const de: Replies = {
-  changed: (subject, state) => deSaid(subject, deState(state)),
-  already: (subject, state) => deSaid(subject, `schon ${deState(state)}`),
-  roomRules: (state, already) =>
-    `Licht ${already ? "schon " : ""}${deState(state)}, wo es die Raumregeln erlauben.`,
-  allOff: (subject) =>
-    deSaid(subject, subject.kind === "home" ? "sind aus" : "ist aus"),
+  changed: (subject, state) => deSaid(subject, deBe, deIs(state)),
+  already: (subject, state) => deSaid(subject, deBe, `schon ${deState(state)}`),
+  roomRules: (state, already) => {
+    const where = already
+      ? `schon überall ${deState(state)}`
+      : state.is === "on" || state.is === "off"
+        ? `überall ${deState(state)}`
+        : `jetzt überall ${deState(state)}`;
+    return `Das Licht ist ${where}, wo es die Raumregeln erlauben.`;
+  },
+  allOff: (subject) => deSaid(subject, deBe, "aus"),
   noLights: (subject) =>
     subject.kind === "home"
       ? "Es gibt kein Licht."
-      : `${subject.name}: kein Licht.`,
+      : subject.kind === "light"
+        ? `${subject.name} hat kein Licht.`
+        : `${capitalized(deWhere(subject))} gibt es kein Licht.`,
   notAnswering: (subject) =>
-    deSaid(
-      subject,
-      subject.kind === "home" ? "antworten nicht" : "antwortet nicht",
-    ),
+    deSaid(subject, { one: "antwortet", many: "antworten" }, "nicht"),
   noColour: (subject) =>
     subject.kind === "home"
       ? "Kein Licht kann Farben zeigen."
-      : subject.kind === "place"
-        ? `${subject.name}: Kein Licht kann Farben zeigen.`
-        : `${subject.name} kann keine Farben zeigen.`,
+      : subject.kind === "light"
+        ? `${subject.name} kann keine Farben zeigen.`
+        : `${capitalized(deWhere(subject))} kann kein Licht Farben zeigen.`,
   cannotShowColour: (names) =>
     colourWarning(
       names,
@@ -485,8 +526,8 @@ const de: Replies = {
           : " konnte nicht geändert werden.",
       reserved,
     ),
-  nothingChanged: "Nichts geändert.",
-  putBack: "Zurückgestellt.",
+  nothingChanged: "Es hat sich nichts geändert.",
+  putBack: "Ich habe das Licht wieder so eingestellt wie vorher.",
   somePutBack: "Einige Lichter wurden zurückgestellt.",
   nothingPutBack: "Nichts wurde zurückgestellt.",
   restoreIssues: {
@@ -500,16 +541,17 @@ const de: Replies = {
   changedSince: (by, lights) =>
     `Das kann ich nicht rückgängig machen: ${by ?? "Jemand anderes"} hat ${lights === 1 ? "diese Lampe" : "das Licht"} inzwischen geändert, und ich mache nur meine eigenen Änderungen rückgängig.`,
   cannotPutBack: deCannotPutBack,
-  moodSet: (mood, room) => `${room}: ${mood}.`,
+  moodSet: (mood, room) =>
+    `Im Raum ${room} läuft jetzt die Stimmung „${mood}“.`,
   noSuchMood: (mood, room) =>
     room
-      ? `${room}: keine Stimmung „${mood}“.`
+      ? `Im Raum ${room} gibt es keine Stimmung „${mood}“.`
       : `Es gibt keine Stimmung „${mood}“.`,
   cannotRunMood: (refusal, appName) =>
     `Ich darf diese Stimmung nicht starten. ${deSwitchOn(refusal, appName)}`,
   duplicateMood: (mood, room) =>
     room
-      ? `${room}: Mehrere Stimmungen heißen „${mood}“.`
+      ? `Im Raum ${room} heißen mehrere Stimmungen „${mood}“.`
       : `Mehrere Stimmungen im selben Raum heißen „${mood}“.`,
   whichMoodRoom: (mood) =>
     `Welcher Raum? Mehrere haben die Stimmung „${mood}“. Sag den Raum mit dazu.`,
