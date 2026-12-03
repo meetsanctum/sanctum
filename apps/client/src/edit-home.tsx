@@ -11,7 +11,8 @@ import {
 import { compare } from "@meetsanctum/app-sdk/words";
 
 import type { OnHome } from "./dashboards";
-import { homePlaces } from "./home-dashboard";
+import { oneTilePerDevice } from "./device-tiles";
+import { homeRoomList } from "./home-dashboard";
 import { homeWords } from "./home-words";
 import type { Devices } from "./use-devices";
 
@@ -69,9 +70,11 @@ export function EditHome(props: { devices: Devices; home: OnHome }) {
   // A device in a room the home no longer has is in none, as its tiles are.
   const roomOf = (device: DeviceInfo) =>
     device.roomId !== null && rooms.has(device.roomId) ? device.roomId : null;
+  // Each device as Home shows it: a speaker as its player, not its button.
+  const asOnHome = oneTilePerDevice(devices.tiles, devices.devices);
   const firstTile = (id: string) =>
-    devices.tiles.find((tile) => tile.deviceId === id);
-  const places = homePlaces(language, devices, home.devices).flatMap(
+    asOnHome.find((each) => each.tile.deviceId === id)?.tile;
+  const places = homeRoomList(language, devices.places?.rooms).flatMap(
     (place) => {
       const shownOnHome = (home.devices ?? []).flatMap((id): EditDevice[] => {
         const device = byId.get(id);

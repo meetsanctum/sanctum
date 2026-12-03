@@ -38,7 +38,8 @@ import { tileWords } from "./tile-words";
 // each light, switch, button, motion sensor, contact sensor or media player
 // a device has,
 // and one for each device with sensors, grouped in sections by room or by
-// category; a room's page joins a device's into one (roomTilesOf). Each
+// category; a room's page and Home join a device's into one
+// (oneTilePerDevice). Each
 // tile shows what the core shows: a command waiting for the device as it
 // will be, a colour held for a light that is off, a device that did not
 // answer, and one that is offline or not paired any more. A remote's
@@ -96,6 +97,7 @@ const offline = (words: TileWords, device: DeviceInfo) =>
 export type DeviceTile = Tile & {
   driverStatus?: AppBrief;
   powerUnknown?: true;
+  commandConflict?: true;
 };
 
 // What a set of tiles says when none answers because the apps that bring
@@ -167,17 +169,21 @@ function tileOf(
     return { ...base, status: words.unknown, powerUnknown: true };
   }
   const { on } = capability.state;
+  const reported = {
+    ...base,
+    on,
+    ...(capability.sync === "conflict" && { commandConflict: true as const }),
+  };
   if (capability.kind === "light") {
     const { brightness } = capability.state;
     const dims = capability.features.brightness && brightness !== undefined;
     return {
-      ...base,
+      ...reported,
       status: statusOf(
         words,
         capability,
         dims ? words.level(brightness) : words.on,
       ),
-      on,
       look: on ? "lit" : "off",
       colour: lightColour(capability.state),
       dims,
@@ -185,9 +191,8 @@ function tileOf(
     };
   }
   return {
-    ...base,
+    ...reported,
     status: statusOf(words, capability, words.on),
-    on,
     look: on ? "on" : "off",
   };
 }
@@ -593,12 +598,13 @@ export const primaryKindOf = (type: DeviceType) =>
 const isControlTile = (tile: Tile) =>
   tile.kind === "light" || tile.kind === "switch";
 
-/** A tile of a room's page, and the category whose section it is in: none for a device Sanctum cannot use. */
-type RoomTile = { tile: Tile; category: DeviceCategory | undefined };
+/** A device's tile, and the category whose section it is in on a room's page: none for a device Sanctum cannot use. */
+type PerDeviceTile = { tile: Tile; category: DeviceCategory | undefined };
 
 /**
- * The devices among some tiles as a room's page shows them: one tile for
- * all a device does, built from its tiles. It says the device's main state,
+ * The devices among some tiles as a room's page and Home show them: one
+ * tile for all a device does, built from its tiles, so a smart speaker's
+ * button has no tile beside its player's. It says the device's main state,
  * from its type, and sits in its type's category: a motion sensor that
  * measures says whether it sees motion, under Presence. It switches and
  * dims the device's light or switch of its type's kind, a light's first
@@ -610,11 +616,11 @@ type RoomTile = { tile: Tile; category: DeviceCategory | undefined };
  * flashes only a remote's: a light with a button goes on showing whether it
  * is on.
  */
-function roomTilesOf(
-  tiles: readonly Tile[],
+export function oneTilePerDevice(
+  tiles: readonly DeviceTile[],
   devices: readonly DeviceInfo[],
-): RoomTile[] {
-  const byDevice = new Map<string, Tile[]>();
+): PerDeviceTile[] {
+  const byDevice = new Map<string, DeviceTile[]>();
   const devicesById = new Map(devices.map((device) => [device.id, device]));
   for (const tile of tiles) {
     const own = byDevice.get(tile.deviceId);
@@ -647,7 +653,7 @@ function roomTilesOf(
     const one: Tile = control
       ? {
           ...control,
-          status: active.status,
+          status: control.commandConflict ? control.status : active.status,
           look: active.kind === "button" && active.on ? "on" : control.look,
         }
       : // A device with several motions or contacts goes by its own name.
@@ -665,7 +671,8 @@ function roomTilesOf(
 }
 
 /**
- * A room's devices as its page shows them, a tile for each (roomTilesOf):
+ * A room's devices as its page shows them, a tile for each
+ * (oneTilePerDevice):
  * a section for each category, then the devices Sanctum cannot use, which
  * no category holds.
  */
@@ -677,7 +684,7 @@ export function sectionsOfRoom(
   includeLights = false,
 ): TileSection[] {
   const byName = byNameIn(language);
-  const placed = roomTilesOf(tiles, devices);
+  const placed = oneTilePerDevice(tiles, devices);
   const of = (category: DeviceCategory | undefined) =>
     placed
       .filter((each) => each.category === category)

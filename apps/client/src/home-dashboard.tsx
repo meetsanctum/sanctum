@@ -13,6 +13,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -21,6 +22,7 @@ import type { Language } from "@meetsanctum/app-sdk";
 import { compare } from "@meetsanctum/app-sdk/words";
 
 import { placeContacts } from "./contact";
+import { oneTilePerDevice } from "./device-tiles";
 import { byFloor, FloorSection } from "./floor-groups";
 import { homeWords } from "./home-words";
 import { placeMotionText } from "./motion";
@@ -81,7 +83,8 @@ export function HomeRooms(props: {
   const { onToggle, onDim } = useTileHandlers(devices);
   const roomLights = useRoomLights(devices);
   const clock = useHomeClock();
-  const places = homePlaces(language, devices, props.onHome);
+  const homeTiles = useHomeTiles(language, devices, props.onHome);
+  const places = homePlaces(language, devices, homeTiles);
   const unit = unitOf(devices);
   const now = Date.now();
   // Devices with no room have no line of their own and no sections.
@@ -328,30 +331,48 @@ function DevicesHeading(props: { id: string; level: 2 | 3; children: string }) {
   );
 }
 
-/**
- * The home's rooms by name, then devices with no room, each with its tiles
- * and those of its devices on Home, in the household's order: a device's
- * own tiles keep theirs.
- */
-export function homePlaces(
+// Keep the previously displayed tile when grouping yields the same data.
+// Its source tile may have a different name or represent a different part.
+function useHomeTiles(
   language: Language,
-  devices: Devices,
+  { tiles, devices }: Devices,
   onHome: readonly string[] | undefined,
 ) {
-  const compareNames = compare(language);
-  const position = new Map((onHome ?? []).map((id, at) => [id, at]));
-  const homeTiles = devices.tiles
-    .filter((tile) => position.has(tile.deviceId))
-    .sort(
-      (a, b) =>
-        position.get(a.deviceId)! - position.get(b.deviceId)! ||
-        compareNames(a.name, b.name),
-    );
-  const rooms = devices.places?.rooms ?? [];
+  const kept = useRef(new Map<string, Tile>());
+  const homeTiles = useMemo(() => {
+    const position = new Map((onHome ?? []).map((id, at) => [id, at]));
+    const compareNames = compare(language);
+    return oneTilePerDevice(
+      tiles.filter((tile) => position.has(tile.deviceId)),
+      devices,
+    )
+      .map(({ tile }) => {
+        const before = kept.current.get(tile.key);
+        return before && sameData(before, tile) ? before : tile;
+      })
+      .sort(
+        (a, b) =>
+          position.get(a.deviceId)! - position.get(b.deviceId)! ||
+          compareNames(a.name, b.name),
+      );
+  }, [language, tiles, devices, onHome]);
+  useLayoutEffect(() => {
+    kept.current = new Map(homeTiles.map((tile) => [tile.key, tile]));
+  }, [homeTiles]);
+  return homeTiles;
+}
+
+/** The home's rooms, followed by a place for devices without a room. */
+export function homeRoomList(language: Language, rooms: readonly Room[] = []) {
   return [
     ...rooms.map((room) => ({ id: room.id, name: room.name, room })),
     { id: "no-room", name: tileWords[language].noRoom, room: null },
-  ].map((place) => {
+  ];
+}
+
+/** Each place's own tiles and its devices on Home in the household's order. */
+function homePlaces(language: Language, devices: Devices, homeTiles: Tile[]) {
+  return homeRoomList(language, devices.places?.rooms).map((place) => {
     const roomId = place.room?.id ?? null;
     return {
       ...place,

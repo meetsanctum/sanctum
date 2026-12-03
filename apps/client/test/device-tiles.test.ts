@@ -7,7 +7,12 @@ import type {
 } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
-import { sectionsByRoom, sectionsOfRoom, tilesOf } from "../src/device-tiles";
+import {
+  oneTilePerDevice,
+  sectionsByRoom,
+  sectionsOfRoom,
+  tilesOf,
+} from "../src/device-tiles";
 import {
   climateMeasures,
   readingsOf,
@@ -386,6 +391,28 @@ describe("a sensor's tile", () => {
       ["Offline", true],
     ]);
     expect(tiles[1]?.readings).toBeUndefined();
+  });
+
+  it("shows a switch's failure on the grouped tile until it responds", () => {
+    const fan = plug("fan", false);
+    const temperature = reading("temperature", 21.5);
+    for (const [sync, status] of [
+      ["conflict", "Not responding"],
+      ["synced", "21.5°"],
+    ] as const) {
+      const sensor: DeviceInfo = {
+        ...device("sensor", "Temperature sensor", "living", [
+          temperature,
+          { ...fan, sync },
+        ]),
+        type: "sensor",
+      };
+      const grouped = oneTilePerDevice(tilesOf("en", [sensor], places), [
+        sensor,
+      ]);
+      expect(grouped).toHaveLength(1);
+      expect(grouped[0]?.tile).toMatchObject({ status, capabilityId: "fan" });
+    }
   });
 
   it("says a sensor and a remote on a battery gone quiet haven't been heard from, not what they read days ago", () => {
