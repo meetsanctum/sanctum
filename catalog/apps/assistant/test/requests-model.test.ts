@@ -48,6 +48,18 @@ describe("the Assistant with a model", () => {
       "user",
     ]);
     expect(messages[0]!.content).toContain('only the English word "Done."');
+    // It acts on a wish for a look, speaks as the household does, and keeps
+    // the home's names and what's switched off to what matters.
+    for (const rule of [
+      "without asking first whether you should",
+      "set the room as a whole",
+      '"du" in German',
+      "never translated",
+      'a mood is a "Stimmung"',
+      "only when it kept you from doing what was asked",
+    ]) {
+      expect(messages[0]!.content).toContain(rule);
+    }
     // The home by names and ids, without states.
     const home = JSON.parse(messages[1]!.content.split("\n").at(-1)!);
     expect(home.rooms).toEqual([
