@@ -34,7 +34,7 @@ export function NowBlock(props: {
       <p className="m-0 mt-2.5 text-[132px] leading-[120px] font-light tracking-[-0.035em] whitespace-nowrap max-sm:mt-1.5 max-sm:text-[112px] max-sm:leading-[104px]">
         {degrees(language, current.temperatureC, unit)}
       </p>
-      <p className="m-0 mt-3 flex items-center gap-2.5 text-2xl leading-8 whitespace-nowrap max-sm:mt-2.5">
+      <p className="m-0 mt-3 flex items-center gap-2.5 text-2xl leading-8 max-sm:mt-2.5">
         <Icon
           aria-hidden="true"
           className="size-7 shrink-0"
