@@ -13,6 +13,7 @@ import {
   PowerState,
   opackEncode,
 } from "node-appletv-remote";
+import { MRPMessage } from "node-appletv-remote/dist/mrp/messages.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -26,7 +27,7 @@ import {
   Unreachable,
   WrongCode,
 } from "../src/boxes.js";
-import { kindOf, modelName } from "../src/models.js";
+import { isHomePodName, kindOf, modelName } from "../src/models.js";
 import { FakeBox } from "./fake-boxes.js";
 
 afterEach(() => {
@@ -49,6 +50,9 @@ describe("errorOf", () => {
     ],
     ["HTTP 470 from /pair-pin-start", NotAllowed],
     ["HTTP 403 from /pair-pin-start", NotAllowed],
+    // A HomePod whose speaker access doesn't take Sanctum.
+    ["Transient pair-setup M2 error: 2", NotAllowed],
+    ["Transient pair-setup M4 error: 2", NotAllowed],
     ["Companion PS timeout waiting for response frame", Unreachable],
   ])("reads %j", (message, kind) => {
     expect(errorOf(new Error(message))).toBeInstanceOf(kind);
@@ -61,8 +65,12 @@ describe("errorOf", () => {
     expect(errorOf(error)).toBeInstanceOf(Unreachable);
   });
 
-  it("leaves an error it doesn't know as it is", () => {
-    const error = new Error("M4 missing Proof (error=6)");
+  it.each([
+    "M4 missing Proof (error=6)",
+    "Transient pair-setup M4 error: none",
+    "Transient pair-setup M2 error: 3",
+  ])("leaves an unrecognized error as it is: %s", (message) => {
+    const error = new Error(message);
     expect(errorOf(error)).toBe(error);
   });
 
@@ -392,6 +400,52 @@ describe("AirPlay player", () => {
     }
   });
 
+  it("reads the initial volume, reports changes, and sends an absolute volume command", async () => {
+    let transport!: AirPlayConnection;
+    vi.spyOn(AirPlayConnection.prototype, "connect").mockImplementation(
+      async function (this: AirPlayConnection) {
+        transport = this;
+        this.emit("mrp-message", {
+          type: 15, // DeviceInfo
+          ".deviceInfoMessage": { deviceUID: "speaker" },
+        });
+      },
+    );
+    vi.spyOn(AppleTV.prototype, "getState").mockImplementation(async function (
+      this: AppleTV,
+    ) {
+      this.volume = 41.2;
+      throw idle();
+    });
+    const send = vi
+      .spyOn(AirPlayConnection.prototype, "sendMRPMessage")
+      .mockResolvedValue(undefined);
+    const { endpoint } = await remote("airplay");
+    const player = await createBoxes().play(
+      { ...endpoint, model: "AudioAccessory5,1" },
+      null,
+    );
+    try {
+      expect(player.volume).toBe(41.2);
+      const changed = vi.fn();
+      player.on("change", changed);
+      transport.emit("mrp-message", {
+        type: 52, // VolumeDidChange
+        ".volumeDidChangeMessage": { outputDeviceUID: "speaker", volume: 0.5 },
+      });
+      expect(changed).toHaveBeenCalledOnce();
+      expect(player.volume).toBe(50);
+
+      await player.setVolume(75);
+      expect(send).toHaveBeenCalledOnce();
+      expect(await MRPMessage.decode(send.mock.calls[0]![0])).toMatchObject({
+        ".setVolumeMessage": { outputDeviceUID: "speaker", volume: 0.75 },
+      });
+    } finally {
+      player.close();
+    }
+  });
+
   it.each([
     ["com.apple.TVWatchList", "playing"],
     ["com.plexapp.plex", "paused"],
@@ -598,5 +652,10 @@ describe("models", () => {
     expect(modelName("AppleTV6,2")).toBe("Apple TV 4K");
     expect(modelName("AppleTV99,1")).toBe("Apple TV");
     expect(modelName("AudioAccessory6,1")).toBe("HomePod (2nd generation)");
+    expect(modelName("AudioAccessory11,1")).toBe(
+      "HomePod mini (2nd generation)",
+    );
+    expect(isHomePodName(modelName("AudioAccessory11,1"))).toBe(true);
+    expect(isHomePodName(modelName("AppleTV14,1"))).toBe(false);
   });
 });

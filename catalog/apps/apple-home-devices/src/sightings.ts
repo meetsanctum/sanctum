@@ -5,7 +5,7 @@ import {
   type Sighting,
 } from "@meetsanctum/app-sdk";
 
-import type { Endpoint } from "./boxes.js";
+import type { Endpoint, PlayerEndpoint } from "./boxes.js";
 import { kindOf, type BoxKind } from "./models.js";
 
 // The boxes on the home's network, from what they announce. Each announces
@@ -17,10 +17,9 @@ import { kindOf, type BoxKind } from "./models.js";
 export const airplayService = "_airplay._tcp";
 export const companionService = "_companion-link._tcp";
 
-/** A box as its announcements describe it. Only TVs have pairing endpoints. */
+/** A box as its announcements describe it: a HomePod by AirPlay alone. */
 export type Box =
-  | (Endpoint & { kind: "tv" })
-  | (Pick<Endpoint, "deviceId" | "name" | "model"> & { kind: "homepod" });
+  (Endpoint & { kind: "tv" }) | (PlayerEndpoint & { kind: "homepod" });
 
 type AirPlay = {
   deviceId: string;
@@ -158,7 +157,16 @@ export function createSightings() {
         const { deviceId, name, model, kind } = each;
         const key = keyOf(deviceId);
         if (kind === "homepod") {
-          if (!boxes.has(key)) boxes.set(key, { deviceId, name, model, kind });
+          if (!boxes.has(key)) {
+            boxes.set(key, {
+              deviceId,
+              name,
+              model,
+              kind,
+              address: each.address,
+              airplayPort: each.port,
+            });
+          }
           continue;
         }
         const last = lastCompanion.get(each.host);

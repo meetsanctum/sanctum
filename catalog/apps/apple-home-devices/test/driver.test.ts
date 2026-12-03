@@ -31,7 +31,7 @@ describe("finding", () => {
     expect(core.found.map((each) => each.key)).toEqual([box.key]);
   });
 
-  it("lists Apple TVs and HomePods by their name and model, not Macs, and a HomePod as one it can't add", async () => {
+  it("lists Apple TVs and HomePods by their name and model, not Macs", async () => {
     const mac = new FakeBox({
       deviceId: "11:22:33:44:55:66",
       name: "Studio",
@@ -72,8 +72,8 @@ describe("finding", () => {
         description: "HomePod mini",
         type: "speaker",
         asks: [],
-        // It's listed, but has no screen to show a code on.
-        refusal: "homePod",
+        // Added without a code.
+        refusal: null,
       },
     ]);
   });
@@ -321,18 +321,6 @@ describe("adding", () => {
     const state = await attempt.elapse(180_000);
     expect(state).toEqual({ kind: "ended", why: "time" });
     expect(box.open).toBe(0);
-  });
-
-  it("refuses a HomePod, which shows no code, at once", async () => {
-    const kitchen = new FakeBox({
-      deviceId: "22:33:44:55:66:77",
-      name: "Kitchen",
-      model: "AudioAccessory5,1",
-    });
-    const { core } = await home(kitchen);
-    const attempt = await core.startAdd(kitchen.key);
-    expect(attempt.state).toEqual({ kind: "refused", refusal: "homePod" });
-    expect(kitchen.open).toBe(0);
   });
 
   it("refuses a TV that allows no pairing, and one it can't reach", async () => {

@@ -17,16 +17,18 @@ import {
   type Pairing,
   type Picture,
   type Player,
+  type PlayerEndpoint,
   type PlayerClose,
   type PlayerCommand,
   type PlayerRequest,
   type Playing,
 } from "../src/boxes.js";
 
-// Apple TVs for the tests, standing in for node-appletv-remote: each shows a
-// code for every pairing it opens, knows the keys it handed out, and keeps
-// the connections made to it, Companion's and its players, which a test can
-// drop, sleep or wake, and play something on.
+// Apple TVs and HomePods for the tests, standing in for node-appletv-remote:
+// a TV shows a code for every pairing it opens, knows the keys it handed out,
+// and keeps the connections made to it, Companion's and its players, which a
+// test can drop, sleep or wake, and play something on. A HomePod takes a
+// player without keys, where its speaker access allows it.
 
 type Protocol = "airplay" | "companion";
 
@@ -36,6 +38,7 @@ export type FakeBoxOptions = {
   model?: string;
   host?: string;
   address?: string;
+  airplayPort?: number;
 };
 
 let codes = 1000;
@@ -46,6 +49,7 @@ export class FakeBox {
   readonly model: string;
   readonly host: string;
   readonly address: string;
+  readonly airplayPort: number;
   /** The code on screen for each protocol's open pairing. */
   readonly showing = new Map<Protocol, string>();
   /** How many of its pairings are open now. */
@@ -64,9 +68,12 @@ export class FakeBox {
   tellsPower = true;
   on = true;
   volume: BoxVolume = "available";
+  /** Its volume as a level, as a HomePod's player says it. */
+  level: number | null;
   readonly endpoints: Endpoint[] = [];
   /** Its players, open now, and how many were opened in all. */
   readonly players: FakePlayer[] = [];
+  readonly playerEndpoints: PlayerEndpoint[] = [];
   playersOpened = 0;
   /** Whether its player can be reached, apart from Companion. */
   playerReachable = true;
@@ -90,6 +97,12 @@ export class FakeBox {
     this.model = options.model ?? "AppleTV14,1";
     this.host = options.host ?? `${options.name.replace(/\W/g, "-")}.local`;
     this.address = options.address ?? "192.168.1.40";
+    this.airplayPort = options.airplayPort ?? 7000;
+    this.level = this.isHomePod ? 40 : null;
+  }
+
+  get isHomePod() {
+    return this.model.startsWith("AudioAccessory");
   }
 
   get key() {
@@ -100,26 +113,29 @@ export class FakeBox {
     return this.endpoints.length;
   }
 
-  /** What it announces, AirPlay and Companion. */
+  /** What it announces: AirPlay, and Companion for TVs. */
   sightings(): Sighting[] {
-    return [
+    const found: Sighting[] = [
       {
         service: "_airplay._tcp",
         name: this.name,
         host: this.host,
         addresses: [this.address],
-        port: 7000,
+        port: this.airplayPort,
         txt: { deviceid: this.deviceId, model: this.model, features: "0x1" },
       },
-      {
+    ];
+    if (!this.isHomePod) {
+      found.push({
         service: "_companion-link._tcp",
         name: this.name,
         host: this.host,
         addresses: [this.address],
         port: 49153,
         txt: { rpMd: this.model },
-      },
-    ];
+      });
+    }
+    return found;
   }
 
   /** Its code on screen for a protocol, as the person reads it off the TV. */
@@ -316,12 +332,20 @@ export class FakePlayer extends EventEmitter implements Player {
     super();
   }
 
+  get isClosed() {
+    return this.closed;
+  }
+
   get power(): BoxPower {
     return this.box.on ? "on" : "off";
   }
 
   get playing() {
     return this.box.playing;
+  }
+
+  get volume() {
+    return this.box.level;
   }
 
   changed() {
@@ -347,6 +371,13 @@ export class FakePlayer extends EventEmitter implements Player {
     if (state) this.box.play({ ...this.box.playing, state });
   }
 
+  async setVolume(level: number) {
+    if (this.closed) throw new Error("closed");
+    this.box.sent.push(`volume ${level}`);
+    this.box.level = level;
+    for (const player of [...this.box.players]) player.changed();
+  }
+
   async picture() {
     this.box.pictures += 1;
     const picture = this.box.picture;
@@ -362,7 +393,7 @@ export class FakePlayer extends EventEmitter implements Player {
 /** The fake boxes on the network, as the app's Boxes. */
 export function createFakeBoxes(...list: FakeBox[]) {
   const all = new Map(list.map((box) => [box.deviceId, box]));
-  const boxOf = (endpoint: Endpoint) => {
+  const boxOf = (endpoint: PlayerEndpoint) => {
     const box = all.get(endpoint.deviceId);
     if (!box) throw new Unreachable("connect EHOSTUNREACH");
     return box;
@@ -386,14 +417,20 @@ export function createFakeBoxes(...list: FakeBox[]) {
       box.links.push(link);
       return link;
     },
-    async play(endpoint, keys: Keys) {
+    async play(endpoint, keys: Keys | null) {
       const box = boxOf(endpoint);
+      box.playerEndpoints.push(endpoint);
       box.playerAttempts += 1;
       if (box.playerHold) await box.playerHold;
       if (!box.reachable || !box.playerReachable) {
         throw new Unreachable("connect ETIMEDOUT");
       }
-      if (!box.known.get("airplay")!.has(keys.clientId)) {
+      if (keys === null) {
+        if (!box.isHomePod) throw new Error("An Apple TV needs keys");
+        if (!box.allowsPairing) {
+          throw new NotAllowed("Transient pair-setup M2 error: 2");
+        }
+      } else if (!box.known.get("airplay")!.has(keys.clientId)) {
         throw new PairingLost("The player no longer knows these keys");
       }
       const player = new FakePlayer(box);

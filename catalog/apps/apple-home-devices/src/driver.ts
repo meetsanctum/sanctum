@@ -12,15 +12,28 @@ import {
   type FoundReport,
 } from "@meetsanctum/app-sdk";
 
-import { createBoxes, type Boxes } from "./boxes.js";
+import {
+  createBoxes,
+  NotAllowed,
+  Unreachable,
+  type Boxes,
+  type Player,
+  type PlayerEndpoint,
+} from "./boxes.js";
 import { logText } from "./connection.js";
-import { modelName } from "./models.js";
+import { isHomePodName, modelName } from "./models.js";
 import {
   createPairings,
   type BoxKeys,
   type PairingOptions,
 } from "./pairing.js";
 import { createSightings, type Box } from "./sightings.js";
+import {
+  createSpeaker,
+  speakerRegistrationOf,
+  type Speaker,
+  type SpeakerTimings,
+} from "./speaker.js";
 import {
   createTv,
   isCurrent,
@@ -33,12 +46,14 @@ import {
 
 // The Apple Home Devices driver. It keeps no list of its boxes: they are the
 // core's record of what it added, read with the key each was added by (the
-// box's AirPlay device id), and each box's keys from pairing are a secret of
-// its own. Where each box is comes from what the home's network announces.
+// box's AirPlay device id), and each Apple TV's keys from pairing are a
+// secret of its own. A HomePod has none: it pairs afresh on every
+// connection. Where each box is comes from what the home's network
+// announces.
 
 export type DriverOptions = {
   boxes?: Boxes;
-  timings?: Partial<TvTimings>;
+  timings?: Partial<TvTimings & SpeakerTimings>;
   random?: () => number;
   now?: () => number;
   pairing?: PairingOptions;
@@ -62,7 +77,7 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
   const boxes = options.boxes ?? createBoxes();
   const sightings = createSightings();
   const pairings = createPairings(boxes, options.pairing);
-  const owned = new Map<string, Tv>();
+  const owned = new Map<string, Tv | Speaker>();
   let stopped = false;
 
   async function keysOf(key: string): Promise<BoxKeys | null> {
@@ -104,15 +119,31 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
     return tv;
   }
 
+  function ownSpeaker(device: { key: string; name: string; model: string }) {
+    const speaker = createSpeaker({
+      ctx,
+      ...device,
+      boxes,
+      timings: options.timings,
+      random: options.random,
+      now: options.now,
+    });
+    owned.set(device.key, speaker);
+    return speaker;
+  }
+
+  const speakerAt = (key: string): PlayerEndpoint | null => {
+    const seen = sightings.boxes().get(key);
+    return seen?.kind === "homepod" ? seen : null;
+  };
+
   async function forget(key: string) {
     const tv = owned.get(key);
     owned.delete(key);
     await tv?.stop();
   }
 
-  // Every box Add devices lists: those seen that the home hasn't added. A
-  // HomePod is listed as one it can't add, as it has no screen to show a
-  // code on.
+  // Every box Add devices lists: those seen that the home hasn't added.
   async function listFound() {
     if (stopped) return;
     const found: FoundReport[] = [];
@@ -124,7 +155,6 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
         description: modelName(box.model),
         type: "media-player",
         shownAs: box.kind === "homepod" ? "speaker" : "tv",
-        refusal: box.kind === "homepod" ? "homePod" : null,
       });
     }
     await ctx.devices.found(found.slice(0, 64)).catch((error: unknown) => {
@@ -137,6 +167,37 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
     if (!box)
       throw new ActionError("not_found", "It isn't on the home's network");
     return box;
+  }
+
+  // A HomePod pairs without a code, so adding it is connecting once: the
+  // Home app's speaker access may refuse it.
+  async function addSpeaker(
+    key: string,
+    box: Box & { kind: "homepod" },
+  ): Promise<DriverAddResult> {
+    let opened: Player;
+    try {
+      opened = await boxes.play(box, null);
+    } catch (error) {
+      if (error instanceof NotAllowed) {
+        return { refused: { refusal: "speakerAccess" } };
+      }
+      if (error instanceof Unreachable) {
+        return { refused: { refusal: "speakerUnreachable" } };
+      }
+      throw error;
+    }
+    const device = { key, name: box.name, model: modelName(box.model) };
+    try {
+      await ctx.devices.register(speakerRegistrationOf(device));
+      if (stopped) throw new Error("The driver stopped during setup");
+      // The session that proved it lets Sanctum in is the speaker's first.
+      ownSpeaker(device).start(box, opened);
+    } catch (error) {
+      opened.close();
+      throw error;
+    }
+    await listFound();
   }
 
   return {
@@ -158,11 +219,27 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
       const kept = mine.filter((device) => !removed.has(device.key));
       await ctx.devices.present({ keys: kept.map((device) => device.key) });
       for (const device of kept) {
-        const keys = await keysOf(device.key);
         const media = device.capabilities.find(
           (capability) =>
             capability.kind === "media" && capability.id === mediaId,
         );
+        if (isHomePodName(device.model ?? "")) {
+          const speaker = ownSpeaker({
+            key: device.key,
+            name: device.driverName ?? device.name,
+            model: device.model!,
+          });
+          if (
+            media?.kind !== "media" ||
+            media.features.volume !== "level" ||
+            !isCurrent(media.features)
+          ) {
+            speaker.outdated();
+          }
+          speaker.start(speakerAt(device.key));
+          continue;
+        }
+        const keys = await keysOf(device.key);
         const box = own({
           key: device.key,
           name: device.driverName ?? device.name,
@@ -205,7 +282,11 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
         const box = owned.get(key);
         const seen = now.get(key);
         if (!box) continue;
-        if (seen?.kind === "tv") {
+        if (box.kind === "speaker") {
+          if (seen?.kind === "homepod") {
+            box.seen(seen, seen.name, modelName(seen.model));
+          }
+        } else if (seen?.kind === "tv") {
           box.seen(seen, seen.name, modelName(seen.model));
         }
       }
@@ -215,7 +296,7 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
     async add(add: DriverAdd): Promise<DriverAddResult> {
       if (owned.has(add.key)) return;
       const box = boxOf(add.key);
-      if (box.kind === "homepod") return { refused: { refusal: "homePod" } };
+      if (box.kind === "homepod") return addSpeaker(add.key, box);
       return pairings.step(add.key, box, add, async (keys, pairedAt) => {
         const secret = secretOf(add.key);
         const device = {
@@ -256,6 +337,12 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
     async repair(repair: DriverRepair): Promise<DriverRepairResult> {
       const box = owned.get(repair.key);
       if (!box) throw new ActionError("not_found", `No device ${repair.key}`);
+      if (box.kind === "speaker") {
+        throw new ActionError(
+          "not_found",
+          "A HomePod has no pairing to repair",
+        );
+      }
       const seen = boxOf(repair.key);
       if (seen.kind !== "tv") {
         throw new ActionError(

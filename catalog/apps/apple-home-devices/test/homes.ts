@@ -21,6 +21,7 @@ export const timings = {
   settleMs: 100,
   pictureWaitMs: 50,
   gatherMs: 5,
+  trackChangeMs: 60,
 };
 
 export type Home = {

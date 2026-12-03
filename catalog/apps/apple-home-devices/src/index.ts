@@ -10,15 +10,16 @@ import { createDriver, type Driver, type DriverOptions } from "./driver.js";
 import { airplayCode, companionCode } from "./pairing.js";
 import { airplayService, companionService } from "./sightings.js";
 
-// The Apple Home Devices driver app: brings Apple TVs into the core's
-// Devices as media players, showing what they play and taking playback,
-// power and volume. It finds them by what they announce, AirPlay and
-// Companion, and adds one with the two codes the TV shows, one after the
-// other: AirPlay's, then Companion's, which the TV keeps for about 35
-// seconds. It keeps a Companion connection to each for power and volume
-// steps, and while the TV is awake a player connection, MRP over AirPlay,
-// for what plays. HomePods are listed, but can't be added, since they have
-// no screen to show a code on.
+// The Apple Home Devices driver app: brings Apple TVs and HomePods into the
+// core's Devices as media players, shown as TVs and speakers, showing what
+// they play and taking playback, and power and volume. It finds them by what
+// they announce, AirPlay and Companion. It adds an Apple TV with the two
+// codes the TV shows, one after the other: AirPlay's, then Companion's,
+// which the TV keeps for about 35 seconds. It keeps a Companion connection
+// to each TV for power and volume steps, and while the TV is awake a player
+// connection, MRP over AirPlay, for what plays. A HomePod has no screen for
+// a code: it pairs afresh without one on its player connection, the only
+// one it has, which also carries its volume.
 
 export type { DriverOptions } from "./driver.js";
 
@@ -45,16 +46,16 @@ export function createAppleHomeDevicesApp(options: DriverOptions = {}) {
   return defineApp({
     id: "sanctum.apple-home-devices",
     name: "Apple Home Devices",
-    version: "0.2.6",
+    version: "0.3.0",
     core: "^2.0.0",
-    summary: "Brings your Apple TVs into your home.",
+    summary: "Brings your Apple TVs and HomePods into your home.",
     icon: { glyph: "tv", color: "graphite" },
     // Amber, as Apple's Home app.
     backdrop: { from: "#B45309", to: "#FFB340" },
     permissions: [
       {
         id: "devices.register",
-        reason: "To add your Apple TVs and show what they play.",
+        reason: "To add your Apple TVs and HomePods and show what they play.",
         needed: true,
       },
       {
@@ -70,13 +71,13 @@ export function createAppleHomeDevicesApp(options: DriverOptions = {}) {
       {
         id: lanPermission(airplayPort),
         reason:
-          "To pair with your Apple TVs, control them and see what they play.",
+          "To pair with your Apple TVs and HomePods, control them and see what they play.",
         needed: true,
       },
       {
         id: lanRangePermission(lanRangePorts.from, lanRangePorts.to),
         reason:
-          "To pair with your Apple TVs, control them and see what they play.",
+          "To pair with your Apple TVs and HomePods, control them and see what they play.",
         needed: true,
       },
     ],
@@ -141,8 +142,10 @@ export function createAppleHomeDevicesApp(options: DriverOptions = {}) {
           "The TV didn't let Sanctum pair. On the TV, open Settings, then AirPlay and HomeKit, and allow access to everyone on the same network.",
         unreachable:
           "Sanctum can't reach the TV. Check that it's plugged in and on the same network, then add it again.",
-        homePod:
-          "HomePods can't be added because they don't have a screen to show a pairing code.",
+        speakerUnreachable:
+          "Sanctum can't reach the HomePod. Check that it's plugged in and on the same network, then add it again.",
+        speakerAccess:
+          "The HomePod didn't let Sanctum connect. In the Home app, open Home Settings, then Speakers & TV, and allow access to anyone on the same network.",
       },
       problems: {
         pairingLost: {

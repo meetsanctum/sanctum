@@ -2,9 +2,9 @@ import {
   PairingLost,
   PlayerSleeping,
   type Boxes,
-  type Endpoint,
   type Keys,
   type Player,
+  type PlayerEndpoint,
 } from "./boxes.js";
 import { logText } from "./connection.js";
 
@@ -16,7 +16,10 @@ import { logText } from "./connection.js";
 // While wanted, a drop is tried again at once, then after 15 s, doubling up
 // to 5 minutes, each spread by up to a third. Wanted after a wake, it tries
 // every few seconds for 30 s while the box comes up. One open runs at a
-// time. Its failures never make the box offline: that is Companion's to say.
+// time. Its failures never make a TV offline: that is Companion's to say.
+//
+// A HomePod's link has no keys: each open pairs afresh without a code, so
+// its pairing is never lost.
 
 export type PlayerTimings = {
   firstRetryMs: number;
@@ -45,6 +48,8 @@ export type PlayerNews = {
 
 export type PlayerLinkOptions = {
   key: string;
+  /** Opens without keys, as a HomePod does. */
+  transient?: boolean;
   boxes: Boxes;
   news: PlayerNews;
   timings?: Partial<PlayerTimings>;
@@ -52,7 +57,7 @@ export type PlayerLinkOptions = {
   now?: () => number;
 };
 
-const sameAddress = (a: Endpoint | null, b: Endpoint | null) =>
+const sameAddress = (a: PlayerEndpoint | null, b: PlayerEndpoint | null) =>
   a?.address === b?.address && a?.airplayPort === b?.airplayPort;
 
 export function createPlayerLink(options: PlayerLinkOptions) {
@@ -60,9 +65,10 @@ export function createPlayerLink(options: PlayerLinkOptions) {
   const timings = { ...defaultPlayerTimings, ...options.timings };
   const random = options.random ?? Math.random;
   const now = options.now ?? Date.now;
+  const transient = options.transient ?? false;
 
-  let endpoint: Endpoint | null = null;
-  let verified: Endpoint | null = null;
+  let endpoint: PlayerEndpoint | null = null;
+  let verified: PlayerEndpoint | null = null;
   let keys: Keys | null = null;
   let player: Player | null = null;
   let opening = false;
@@ -105,14 +111,14 @@ export function createPlayerLink(options: PlayerLinkOptions) {
     }, wait);
   }
 
-  async function open(at: Endpoint | null) {
+  async function open(at: PlayerEndpoint | null) {
     if (
       stopped ||
       lost ||
       !wanted ||
       opening ||
       !at ||
-      !keys ||
+      (!keys && !transient) ||
       (player && sameAddress(at, verified))
     ) {
       return;
@@ -171,6 +177,10 @@ export function createPlayerLink(options: PlayerLinkOptions) {
       later();
       return;
     }
+    use(opened);
+  }
+
+  function use(opened: Player) {
     const was = player;
     player = opened;
     was?.close();
@@ -212,18 +222,23 @@ export function createPlayerLink(options: PlayerLinkOptions) {
     },
 
     /** Starts with these keys, wanted until the box says it sleeps. */
-    start(withKeys: Keys | null, at: Endpoint | null = null) {
+    start(
+      withKeys: Keys | null,
+      at: PlayerEndpoint | null = null,
+      opened?: Player,
+    ) {
       stopped = false;
       keys = withKeys;
       if (at) endpoint = at;
       verified = at;
       generation += 1;
-      lost = keys === null;
+      lost = keys === null && !transient;
       wanted = true;
-      void open(verified ?? endpoint);
+      if (opened && !opened.isClosed) use(opened);
+      else void open(verified ?? endpoint);
     },
 
-    seen(at: Endpoint | null) {
+    seen(at: PlayerEndpoint | null) {
       if (!at) return;
       const moved = !sameAddress(at, endpoint);
       endpoint = at;
@@ -235,7 +250,7 @@ export function createPlayerLink(options: PlayerLinkOptions) {
     },
 
     /** Takes new keys, as after a repair. */
-    rekey(withKeys: Keys, at: Endpoint) {
+    rekey(withKeys: Keys, at: PlayerEndpoint) {
       keys = withKeys;
       endpoint = at;
       verified = at;

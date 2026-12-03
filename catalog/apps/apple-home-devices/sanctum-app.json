@@ -1,10 +1,10 @@
 {
   "id": "sanctum.apple-home-devices",
   "name": "Apple Home Devices",
-  "version": "0.2.6",
+  "version": "0.3.0",
   "core": "^2.0.0",
   "protocol": 35,
-  "summary": "Brings your Apple TVs into your home.",
+  "summary": "Brings your Apple TVs and HomePods into your home.",
   "runtime": {
     "memory": 128,
     "data": 256
@@ -61,7 +61,8 @@
     "refusals": {
       "notAllowed": "The TV didn't let Sanctum pair. On the TV, open Settings, then AirPlay and HomeKit, and allow access to everyone on the same network.",
       "unreachable": "Sanctum can't reach the TV. Check that it's plugged in and on the same network, then add it again.",
-      "homePod": "HomePods can't be added because they don't have a screen to show a pairing code."
+      "speakerUnreachable": "Sanctum can't reach the HomePod. Check that it's plugged in and on the same network, then add it again.",
+      "speakerAccess": "The HomePod didn't let Sanctum connect. In the Home app, open Home Settings, then Speakers & TV, and allow access to anyone on the same network."
     },
     "addLater": [
       "airplayCode",
@@ -72,7 +73,7 @@
   "permissions": [
     {
       "id": "devices.register",
-      "reason": "To add your Apple TVs and show what they play.",
+      "reason": "To add your Apple TVs and HomePods and show what they play.",
       "needed": true,
       "asked": null,
       "startsOn": false
@@ -93,14 +94,14 @@
     },
     {
       "id": "lan:tcp:7000",
-      "reason": "To pair with your Apple TVs, control them and see what they play.",
+      "reason": "To pair with your Apple TVs and HomePods, control them and see what they play.",
       "needed": true,
       "asked": null,
       "startsOn": false
     },
     {
       "id": "lan:tcp:49152-65535",
-      "reason": "To pair with your Apple TVs, control them and see what they play.",
+      "reason": "To pair with your Apple TVs and HomePods, control them and see what they play.",
       "needed": true,
       "asked": null,
       "startsOn": false
