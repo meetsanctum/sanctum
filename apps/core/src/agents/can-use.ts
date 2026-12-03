@@ -58,24 +58,14 @@ export function createAgentsCanUse(
 ) {
   const now = options.now ?? (() => new Date());
 
-  const mediaControl = controlPermission("media");
-  const mediaRead = db
-    .select({ on: agentAreas.on })
-    .from(agentAreas)
-    .where(eq(agentAreas.area, readPermission("media")))
-    .get();
   // Each area gets its answer the first time the core knows of it.
-  // The combined media switch keeps the answer to the viewing switch.
   db.insert(agentAreas)
     .values(
       aiAreas
         .filter((area) => !aiAlwaysOn.includes(area))
         .map((area) => ({
           area,
-          on:
-            area === mediaControl && mediaRead
-              ? mediaRead.on
-              : aiAreasOnAtFirst.includes(area),
+          on: aiAreasOnAtFirst.includes(area),
           updatedAt: now(),
         })),
     )

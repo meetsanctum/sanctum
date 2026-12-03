@@ -138,37 +138,33 @@ function run(core: TestCore, principal: Principal, actionId: string) {
 }
 
 describe("what AI agents can use", () => {
-  it.each([undefined, false, true])(
-    "keeps the saved media viewing setting (%s) when adding media control",
-    async (saved) => {
-      const core = await testCore();
-      const maya = await claimed(core);
-      await post(
-        core,
-        "/api/agents/can-use/area",
-        { id: "devices.control:light", on: false },
-        maya,
-      );
-      core.db.$client
-        .prepare("delete from agent_areas where area = ?")
-        .run("devices.control:media");
-      if (saved !== undefined) {
-        core.db.$client
-          .prepare(
-            'insert into agent_areas (area, "on", updated_at) values (?, ?, ?)',
-          )
-          .run(readPermission("media"), Number(saved), 0);
-      }
+  it("turns media players on in a home that answered before they had an area", async () => {
+    const { core, maya } = await household();
+    await post(
+      core,
+      "/api/agents/can-use/area",
+      { id: "devices.control:light", on: false },
+      maya,
+    );
+    // The home from before: its answers, seeing media players off as it
+    // started, and no row for controlling them.
+    core.db.$client
+      .prepare("delete from agent_areas where area = ?")
+      .run("devices.control:media");
+    core.db.$client
+      .prepare(
+        'insert into agent_areas (area, "on", updated_at) values (?, 0, 0)',
+      )
+      .run(readPermission("media"));
 
-      const store = createAgentsCanUse(core.db, {
-        record: core.activity.for("agents"),
-        apps: () => [],
-      });
+    const store = createAgentsCanUse(core.db, {
+      record: core.activity.for("agents"),
+      apps: () => [],
+    });
 
-      expect(store.areaOn("devices.control:media")).toBe(saved ?? true);
-      expect(store.areaOn("devices.control:light")).toBe(false);
-    },
-  );
+    expect(store.areaOn("devices.control:media")).toBe(true);
+    expect(store.areaOn("devices.control:light")).toBe(false);
+  });
 
   it("starts with the lights, switches to see, media players and speaking on smart speakers, and each app's defaults", async () => {
     const { core, maya } = await household();
