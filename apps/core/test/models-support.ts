@@ -25,6 +25,11 @@ export type FakeAnswer = {
   stopReason?: string | null;
   // Releases the rest of Claude's events after the first text delta.
   afterFirstText?: Promise<void>;
+  // Ollama's and OpenRouter's: how many of the next chats end with an error
+  // in the stream before any answer, as OpenRouter's do when the provider
+  // it chose fails, and the code each error has.
+  fails?: number;
+  errorCode?: number | string;
 };
 
 export type FakeSources = {
@@ -78,6 +83,25 @@ function hanging(
 }
 
 function events(answer: FakeAnswer, signal?: AbortSignal | null) {
+  const chunks: string[] = [];
+  if (answer.fails) {
+    answer.fails -= 1;
+    chunks.push(
+      JSON.stringify({
+        error: {
+          code: answer.errorCode ?? 502,
+          message: "Provider returned error: What time is it?",
+        },
+      }),
+      "[DONE]",
+    );
+  } else {
+    chunks.push(...answerChunks(answer));
+  }
+  return streamOf(chunks, answer.delayMs, signal);
+}
+
+function answerChunks(answer: FakeAnswer) {
   const chunks: string[] = [];
   for (const text of answer.text ?? ["It's ", "noon."]) {
     chunks.push(JSON.stringify({ choices: [{ delta: { content: text } }] }));
@@ -133,13 +157,21 @@ function events(answer: FakeAnswer, signal?: AbortSignal | null) {
     }),
     "[DONE]",
   );
+  return chunks;
+}
+
+function streamOf(
+  chunks: string[],
+  delayMs: number | undefined,
+  signal?: AbortSignal | null,
+) {
   // Split across reads mid-line, as a network does.
   const text = chunks.map((chunk) => `data: ${chunk}\n\n`).join("");
   const parts = [text.slice(0, 17), text.slice(17, 60), text.slice(60)];
   return new ReadableStream<Uint8Array>({
     async start(controller) {
-      if (answer.delayMs) {
-        await new Promise((resolve) => setTimeout(resolve, answer.delayMs));
+      if (delayMs) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
       }
       if (signal?.aborted) {
         controller.error(signal.reason);

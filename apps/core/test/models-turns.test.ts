@@ -453,6 +453,56 @@ describe("an app's turn with the home's AI model", () => {
     ]);
   });
 
+  it("asks once more when the source fails before it answers", async () => {
+    const { core, maya, sources } = await home();
+    await withOfficeMac(core, maya.token);
+    sources.ollama.answer = { text: ["It's ", "noon."], fails: 1 };
+    const before = sources.chats.length;
+
+    const asked = await post(
+      core,
+      "/api/apps/sanctum.example/actions/example.ask",
+      {},
+      maya,
+    );
+
+    expect(asked.json<Asked>().answers[0]?.got).toEqual([
+      { type: "text", text: "It's " },
+      { type: "text", text: "noon." },
+      { type: "end", stop: "done", tokens: { read: 40, written: 6 } },
+    ]);
+    expect(sources.chats.length - before).toBe(2);
+    expect(core.logs).toContain(
+      "models: an answer for sanctum.example failed (the source sent error 502), so it asks once more",
+    );
+    expect(turns(core)).toMatchObject([{ outcome: "ok" }]);
+  });
+
+  it("ends an answer unavailable when the source fails again, saying why but not what was asked", async () => {
+    const { core, maya, sources } = await home();
+    await withOfficeMac(core, maya.token);
+    sources.ollama.answer = { fails: 3, errorCode: "server_error" };
+    const before = sources.chats.length;
+
+    const asked = await post(
+      core,
+      "/api/apps/sanctum.example/actions/example.ask",
+      {},
+      maya,
+    );
+
+    expect(asked.json<Asked>().answers[0]?.got).toEqual([
+      { type: "end", stop: "unavailable", tokens: { read: 0, written: 0 } },
+    ]);
+    expect(sources.chats.length - before).toBe(2);
+    const failed = core.logs.filter((line) => line.startsWith("models: "));
+    expect(failed).toEqual([
+      "models: an answer for sanctum.example failed (the source sent error server_error), so it asks once more",
+      "models: an answer for sanctum.example failed (answer: the source sent error server_error)",
+    ]);
+    expect(failed.join("\n")).not.toContain("What time is it?");
+  });
+
   it.each([
     { reason: "empty", answer: { text: [] } },
     { reason: "oversized", answer: { text: ["x".repeat(maxResponseBytes)] } },

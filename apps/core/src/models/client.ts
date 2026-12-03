@@ -109,7 +109,24 @@ export function problemOfError(error: unknown, signal?: AbortSignal) {
     // What a failed connection throws.
     if (cause instanceof TypeError) return new ModelError("unreachable");
   }
-  return new ModelError("answer", "the source's answer made no sense");
+  // A source can send an error in the middle of its answer, as OpenRouter
+  // does when the provider it chose fails: only its code is kept, as its
+  // message could carry what was asked.
+  const code = codeOf(error);
+  return new ModelError(
+    "answer",
+    code === undefined
+      ? "the source's answer made no sense"
+      : `the source sent error ${code}`,
+  );
+}
+
+function codeOf(error: unknown) {
+  if (typeof error !== "object" || error === null) return undefined;
+  const code = (error as { code?: unknown }).code;
+  if (typeof code === "number" && Number.isSafeInteger(code)) return code;
+  if (typeof code === "string" && /^[\w.-]{1,40}$/.test(code)) return code;
+  return undefined;
 }
 
 // Providers enforce their token limits. Bound the bytes the core reads too:
@@ -242,7 +259,10 @@ function stopOf(
     case "content-filter":
       return "unavailable";
     default:
-      throw new ModelError("answer", "the source didn't complete the answer");
+      throw new ModelError(
+        "answer",
+        `the source didn't complete the answer (${reason})`,
+      );
   }
 }
 

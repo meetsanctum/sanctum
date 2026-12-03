@@ -26,6 +26,17 @@ import type { Models, SourceInUse } from "./models.js";
 // answer, 8 answers a turn, and the turn's own time. Nothing said is kept:
 // the activity log has one entry a turn, with its tokens and time.
 
+/** How many times an answer is asked for, when the source fails at once. */
+const answerAttempts = 2;
+
+/**
+ * Whether a source's failure may pass: it broke off or couldn't be reached.
+ * A refusal, a wrong key or model, or a source that took too long is asked
+ * no more.
+ */
+const passing = (error: ModelError) =>
+  error.problem === "answer" || error.problem === "unreachable";
+
 /** How long a read waits for a piece, when there's none yet. */
 const readWaitMs = 2_000;
 /** The byte limit for one read's JSON array of pieces. */
@@ -165,69 +176,100 @@ export function createTurns(options: {
         return;
       }
       const endpoint = source.endpoint();
-      const pieces = ask(
-        endpoint,
-        {
-          model: source.model,
-          messages: asked.messages,
-          // In the same order every time, so a source reuses the start of
-          // the prompt.
-          tools: [...(asked.tools ?? [])].sort((a, b) =>
-            a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
-          ),
-          maxTokens: asked.maxTokens ?? turnLimits.maxTokens,
-        },
-        {
-          signal: answer.controller.signal,
-          firstPieceMs: source.shown.inHome
-            ? turnLimits.firstPieceInHomeMs
-            : turnLimits.firstPieceWithProviderMs,
-          kept,
-        },
-      );
-      let hasPiece = false;
-      for await (const piece of pieces) {
-        if (answer.ended) break;
-        if (piece.type === "end") {
-          models.count(
+      // A source that fails before it answers anything is asked once more:
+      // a provider's passing failure shouldn't lose what someone asked.
+      for (let attempt = 1; ; attempt += 1) {
+        let hasPiece = false;
+        try {
+          const pieces = ask(
+            endpoint,
             {
-              sourceId: source.id,
               model: source.model,
-              modelName: source.shown.model,
+              messages: asked.messages,
+              // In the same order every time, so a source reuses the start of
+              // the prompt.
+              tools: [...(asked.tools ?? [])].sort((a, b) =>
+                a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+              ),
+              maxTokens: asked.maxTokens ?? turnLimits.maxTokens,
             },
-            appId,
-            piece.tokens,
+            {
+              signal: answer.controller.signal,
+              firstPieceMs: source.shown.inHome
+                ? turnLimits.firstPieceInHomeMs
+                : turnLimits.firstPieceWithProviderMs,
+              kept,
+            },
           );
-          counted(piece.tokens.read + piece.tokens.written);
-          push(answer, {
-            ...piece,
-            stop:
-              hasPiece || piece.stop === "limit" ? piece.stop : "unavailable",
-          });
-        } else if (Buffer.byteLength(JSON.stringify(piece)) + 2 <= readBytes) {
-          hasPiece = true;
-          push(answer, piece);
-        } else if (piece.type === "text") {
-          hasPiece = true;
-          let start = 0;
-          while (start < piece.text.length) {
-            let end = start + textUnits;
-            // Don't split a Unicode code point across pieces.
-            const next = piece.text.charCodeAt(end);
-            if (next >= 0xdc00 && next <= 0xdfff) end += 1;
-            push(answer, { type: "text", text: piece.text.slice(start, end) });
-            start = end;
+          for await (const piece of pieces) {
+            if (answer.ended) break;
+            if (piece.type === "end") {
+              models.count(
+                {
+                  sourceId: source.id,
+                  model: source.model,
+                  modelName: source.shown.model,
+                },
+                appId,
+                piece.tokens,
+              );
+              counted(piece.tokens.read + piece.tokens.written);
+              push(answer, {
+                ...piece,
+                stop:
+                  hasPiece || piece.stop === "limit"
+                    ? piece.stop
+                    : "unavailable",
+              });
+            } else if (
+              Buffer.byteLength(JSON.stringify(piece)) + 2 <=
+              readBytes
+            ) {
+              hasPiece = true;
+              push(answer, piece);
+            } else if (piece.type === "text") {
+              hasPiece = true;
+              let start = 0;
+              while (start < piece.text.length) {
+                let end = start + textUnits;
+                // Don't split a Unicode code point across pieces.
+                const next = piece.text.charCodeAt(end);
+                if (next >= 0xdc00 && next <= 0xdfff) end += 1;
+                push(answer, {
+                  type: "text",
+                  text: piece.text.slice(start, end),
+                });
+                start = end;
+              }
+            } else {
+              // A tool call is delivered whole, so it must fit in one read.
+              stop(answer, "unavailable");
+              break;
+            }
           }
-        } else {
-          // A tool call is delivered whole, so it must fit in one read.
-          stop(answer, "unavailable");
           break;
+        } catch (error) {
+          if (
+            attempt < answerAttempts &&
+            !hasPiece &&
+            !answer.ended &&
+            error instanceof ModelError &&
+            passing(error)
+          ) {
+            options.log(
+              `models: an answer for ${appId} failed (${error.message}), so it asks once more`,
+            );
+            continue;
+          }
+          throw error;
         }
       }
     } catch (error) {
-      if (!answer.ended && !(error instanceof ModelError)) {
+      if (!answer.ended) {
+        // What went wrong, never what was asked: a ModelError's message is
+        // the core's own.
         options.log(
-          `models: an answer for ${appId} failed (${error instanceof Error ? error.message : String(error)})`,
+          `models: an answer for ${appId} failed (${error instanceof ModelError ? `${error.problem}: ${error.message}` : error instanceof Error ? error.message : String(error)})`,
         );
       }
     } finally {
