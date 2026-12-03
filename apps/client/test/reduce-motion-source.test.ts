@@ -116,32 +116,39 @@ it("guards each zoom, slide or spin under Reduce motion", () => {
   expect(found).toEqual([]);
 });
 
-it.each(["dropdown-menu-content", "dropdown-menu-sub-content"])(
-  "%s always fades and moves only with Reduce motion off",
-  (slot) => {
+// The shell's overlays follow one rule: each fades in and out with Reduce
+// motion on or off, and moves as well only with it off.
+it.each([
+  ["dropdown-menu", "dropdown-menu-content"],
+  ["dropdown-menu", "dropdown-menu-sub-content"],
+  ["popover", "popover-content"],
+  ["dialog", "dialog-content"],
+])(
+  "%s's %s always fades and moves only with Reduce motion off",
+  (file, slot) => {
     const source = readFileSync(
-      join(root, "apps/client/src/components/ui/dropdown-menu.tsx"),
+      join(root, `apps/client/src/components/ui/${file}.tsx`),
       "utf8",
     );
     const [, className = ""] =
       source.match(
         new RegExp(`data-slot="${slot}"[^>]*?className=\\{cn\\(\\s*"([^"]*)"`),
       ) ?? [];
-    const animations = className.split(/\s+/).filter((token) => {
-      const utility = parts(token).at(-1) ?? "";
-      return moving.test(utility) || /^(animate|fade)-/.test(utility);
-    });
-    expect(animations.sort()).toEqual([
-      "data-closed:animate-out",
-      "data-closed:fade-out-0",
-      "data-open:animate-in",
-      "data-open:fade-in-0",
-      "motion-safe:data-[side=bottom]:slide-in-from-top-2",
-      "motion-safe:data-[side=left]:slide-in-from-right-2",
-      "motion-safe:data-[side=right]:slide-in-from-left-2",
-      "motion-safe:data-[side=top]:slide-in-from-bottom-2",
-      "motion-safe:data-closed:zoom-out-95",
-      "motion-safe:data-open:zoom-in-95",
-    ]);
+    const classes = className.split(/\s+/);
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        "data-open:animate-in",
+        "data-open:fade-in-0",
+        "data-closed:animate-out",
+        "data-closed:fade-out-0",
+      ]),
+    );
+    const movers = classes.filter((token) =>
+      moving.test(parts(token).at(-1) ?? ""),
+    );
+    expect(movers.length).toBeGreaterThan(0);
+    expect(
+      movers.filter((token) => !parts(token).includes("motion-safe")),
+    ).toEqual([]);
   },
 );
