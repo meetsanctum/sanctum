@@ -30,10 +30,17 @@ export const anthropic: ModelSourceInfo = {
   tokens: { today: 0, month: 0 },
 };
 
-// Thirty days of tokens, the same each day, for each source and app.
+// Thirty days of tokens, the same each day, for each source's model now and
+// app, then for earlier models.
 export function usageOf(
   bySource: Record<string, number>,
   byApp: Record<string, number> = {},
+  earlier: {
+    id: string;
+    model: string;
+    modelName: string;
+    tokens: number;
+  }[] = [],
 ): ModelsInfo["usage"] {
   const days = Array.from({ length: 30 }, (_, at) => {
     const day = new Date(now);
@@ -43,10 +50,17 @@ export function usageOf(
   const each = (tokens: number) => days.map(() => tokens);
   return {
     days,
-    sources: Object.entries(bySource).map(([id, tokens]) => ({
-      id,
-      tokens: each(tokens),
-    })),
+    sources: [
+      ...Object.entries(bySource).map(([id, tokens]) => {
+        const source = [mac, router, anthropic].find((one) => one.id === id)!;
+        const { model, modelName } = source;
+        return { id, model, modelName, tokens: each(tokens) };
+      }),
+      ...earlier.map(({ tokens, ...model }) => ({
+        ...model,
+        tokens: each(tokens),
+      })),
+    ],
     apps: Object.entries(byApp).map(([id, tokens]) => ({
       id,
       tokens: each(tokens),

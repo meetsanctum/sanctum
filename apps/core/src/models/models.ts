@@ -76,6 +76,13 @@ const providerNames = {
   anthropic: "Anthropic",
   openai: "OpenAI",
 } as const;
+/** The source and model whose tokens are counted. */
+export type CountedModel = {
+  sourceId: string;
+  model: string;
+  modelName: string;
+};
+
 type RunningCheck = { controller: AbortController; run: Promise<void> };
 
 // Why a source's list didn't come: a list is small, so one that takes too
@@ -248,15 +255,30 @@ export function createModels(
     });
   }
 
-  /** The tokens each day of the last 30, by source, by what asked. */
+  /**
+   * The tokens each day of the last 30, by source and model, by what asked.
+   * Each source's model now comes first, then the models it had before, the
+   * most recently used first.
+   */
   function usage(
-    sourceIds: readonly string[],
+    sourceRows: readonly SourceRow[],
     appIds: readonly string[],
   ): ModelUsage {
     const days = lastDays();
     const positions = new Map(days.map((day, index) => [day, index]));
     const emptySeries = () => days.map(() => 0);
-    const sources = new Map(sourceIds.map((id) => [id, emptySeries()]));
+    type ModelSeries = { modelName: string; tokens: number[]; last: number };
+    const sources = new Map(
+      sourceRows.map((row) => [
+        row.id,
+        new Map<string, ModelSeries>([
+          [
+            row.model,
+            { modelName: row.modelName, tokens: emptySeries(), last: 0 },
+          ],
+        ]),
+      ]),
+    );
     const apps = new Map(appIds.map((id) => [id, emptySeries()]));
     const checks = emptySeries();
     const counted = db
@@ -265,12 +287,23 @@ export function createModels(
       .where(
         and(gte(modelTokens.day, days[0]!), lte(modelTokens.day, days.at(-1)!)),
       )
+      .orderBy(modelTokens.day)
       .all();
     for (const row of counted) {
-      const source = sources.get(row.sourceId);
+      const models = sources.get(row.sourceId);
       const day = positions.get(row.day);
-      if (!source || day === undefined) continue;
-      source[day]! += row.tokens;
+      if (!models || day === undefined) continue;
+      let model = models.get(row.model);
+      if (!model) {
+        model = { modelName: row.modelName, tokens: emptySeries(), last: 0 };
+        models.set(row.model, model);
+      }
+      model.tokens[day]! += row.tokens;
+      model.last = day;
+      // An earlier model goes by the name it had when it was last used.
+      if (row.modelName && row.model !== models.keys().next().value) {
+        model.modelName = row.modelName;
+      }
       if (row.usedBy === "check") {
         checks[day]! += row.tokens;
       } else {
@@ -282,7 +315,16 @@ export function createModels(
     }
     return {
       days,
-      sources: Array.from(sources, ([id, tokens]) => ({ id, tokens })),
+      sources: Array.from(sources, ([id, models]) => {
+        const [current, ...before] = models;
+        before.sort(([, a], [, b]) => b.last - a.last);
+        return [current!, ...before].map(([model, { modelName, tokens }]) => ({
+          id,
+          model,
+          modelName,
+          tokens,
+        }));
+      }).flat(),
       apps: Array.from(apps, ([id, tokens]) => ({ id, tokens })),
       checks,
     };
@@ -294,13 +336,18 @@ export function createModels(
       .appsUsing()
       .sort((a, b) => compareNames(a.name, b.name));
     const daily = usage(
-      sources.map(({ id }) => id),
+      sources,
       apps.map(({ id }) => id),
     );
     const appTokens = new Map(daily.apps.map(({ id, tokens }) => [id, tokens]));
     return {
-      sources: sources.map((row, index) =>
-        infoOf(row, daily.sources[index]!.tokens),
+      sources: sources.map((row) =>
+        infoOf(
+          row,
+          daily.sources.find(
+            (each) => each.id === row.id && each.model === row.model,
+          )!.tokens,
+        ),
       ),
       apps: apps.map(({ id, name }) => ({
         id,
@@ -346,15 +393,30 @@ export function createModels(
     };
   }
 
-  /** Counts the tokens a source read and wrote, for what asked. */
-  function count(sourceId: string, usedBy: string, tokens: ModelTokens) {
+  /** Counts the tokens a source's model read and wrote, for what asked. */
+  function count(asked: CountedModel, usedBy: string, tokens: ModelTokens) {
     const total = tokens.read + tokens.written;
     if (total <= 0) return;
     db.insert(modelTokens)
-      .values({ day: dayOf(now()), sourceId, usedBy, tokens: total })
+      .values({
+        day: dayOf(now()),
+        sourceId: asked.sourceId,
+        model: asked.model,
+        modelName: asked.modelName,
+        usedBy,
+        tokens: total,
+      })
       .onConflictDoUpdate({
-        target: [modelTokens.day, modelTokens.sourceId, modelTokens.usedBy],
-        set: { tokens: sql`${modelTokens.tokens} + ${total}` },
+        target: [
+          modelTokens.day,
+          modelTokens.sourceId,
+          modelTokens.model,
+          modelTokens.usedBy,
+        ],
+        set: {
+          tokens: sql`${modelTokens.tokens} + ${total}`,
+          modelName: asked.modelName,
+        },
       })
       .run();
   }
@@ -456,7 +518,13 @@ export function createModels(
           .set({ check: result.check })
           .where(eq(modelSources.id, id))
           .run();
-        if (result.tokens) count(id, "check", result.tokens);
+        if (result.tokens) {
+          count(
+            { sourceId: id, model: row.model, modelName: row.modelName },
+            "check",
+            result.tokens,
+          );
+        }
       });
       if (current.inUse) {
         if (result.check.problem === "remote")

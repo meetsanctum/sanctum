@@ -74,7 +74,10 @@ export type ModelSourceInfo = {
   downSince?: string;
   /** Whether the selected Ollama model was found running on ollama.com. */
   remote?: boolean;
-  /** Tokens read and written, today and the last 30 days with today. */
+  /**
+   * Tokens its model now read and wrote, today and the last 30 days with
+   * today.
+   */
   tokens: { today: number; month: number };
 };
 
@@ -87,12 +90,17 @@ export type ModelAppInfo = {
 
 /**
  * The tokens used each day of the last 30, oldest first and today last, by
- * source, by app, and by Settings' checks.
+ * source and model, by app, and by Settings' checks.
  */
 export type ModelUsage = {
   /** Each day, as YYYY-MM-DD in the home's time zone. */
   days: string[];
-  sources: { id: string; tokens: number[] }[];
+  /**
+   * A source's model now first, then each model it had before that used
+   * tokens in these days, the most recently used first. `model` and
+   * `modelName` are empty for tokens counted before models were kept.
+   */
+  sources: { id: string; model: string; modelName: string; tokens: number[] }[];
   apps: { id: string; tokens: number[] }[];
   checks: number[];
 };

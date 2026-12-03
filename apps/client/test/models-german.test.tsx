@@ -142,7 +142,14 @@ it("reads daily tokens with the arrow keys and labels the axis in German", async
         apps: [],
         usage: {
           days: ["2026-11-22", "2026-11-23"],
-          sources: [{ id: mac.id, tokens: [1250, 3200] }],
+          sources: [
+            {
+              id: mac.id,
+              model: mac.model,
+              modelName: mac.modelName,
+              tokens: [1250, 3200],
+            },
+          ],
           apps: [],
           checks: [0, 0],
         },

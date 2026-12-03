@@ -18,7 +18,8 @@ import { sourceName } from "./sentences";
 import { modelsWords } from "./words";
 
 // Settings → AI models' Tokens used: the last 30 days as a line for each
-// model or each app, as Show chooses, with each one's total under it, and
+// source's model, earlier models apart from the one it has now, or for each
+// app, as Show chooses, with each one's total under it, and
 // the apps that may use the home's AI model. Hover, a tap or the arrow keys
 // read a day's tokens. A home that hasn't used any says so instead.
 
@@ -120,19 +121,25 @@ export function TokensUsed(props: {
   const { usage } = info;
   const [shown, setShown] = useState<Shown>("models");
   const showId = useId();
-  const names = new Map(
-    info.sources.map((each) => [each.id, sourceName(language, each)]),
-  );
+  const sources = new Map(info.sources.map((each) => [each.id, each]));
   const appNames = new Map(
     [...info.apps, ...props.installed].map((app) => [app.id, app.name]),
   );
   const bySource = withOthers(
-    (usage?.sources ?? []).map((each) => ({
-      key: each.id,
-      name: names.get(each.id) ?? words.aSource,
-      values: each.tokens,
-    })),
-    words.otherSourcesLine,
+    (usage?.sources ?? []).map((each) => {
+      const source = sources.get(each.id);
+      return {
+        key: `${each.id} ${each.model}`,
+        name: source
+          ? sourceName(language, {
+              ...source,
+              modelName: each.modelName || words.earlierModel,
+            })
+          : words.aSource,
+        values: each.tokens,
+      };
+    }),
+    words.otherModelsLine,
   );
   const byApp = withOthers(
     [

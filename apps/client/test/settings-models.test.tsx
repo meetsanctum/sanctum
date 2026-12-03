@@ -3,7 +3,7 @@ import type { AppInfo } from "@meetsanctum/app-sdk";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { mac } from "./settings-models-fixtures";
+import { mac, router } from "./settings-models-fixtures";
 import {
   button,
   click,
@@ -91,6 +91,31 @@ describe("Settings → AI models", () => {
       )!,
     );
     expect(sums()).toEqual(["Beispiel3,000", "Former1,500", "Other apps900"]);
+  });
+
+  it("shows a source's earlier models on lines of their own", async () => {
+    page.sources = [router];
+    page.usage = usageOf({ router: 0 }, {}, [
+      {
+        id: "router",
+        model: "thinking-machines/inkling",
+        modelName: "Thinking Machines: Inkling",
+        tokens: 100,
+      },
+      { id: "router", model: "", modelName: "", tokens: 1 },
+    ]);
+    await show();
+    expect(
+      [
+        ...page.container.querySelectorAll(
+          '[aria-labelledby="settings-models-tokens"] ul:not(.sr-only) > li',
+        ),
+      ].map((each) => each.textContent),
+    ).toEqual([
+      "OpenAI: GPT-5 Mini with OpenRouter0",
+      "Thinking Machines: Inkling with OpenRouter3,000",
+      "Earlier model with OpenRouter30",
+    ]);
   });
 
   it("keeps the totals and source choices that an older core supports", async () => {
