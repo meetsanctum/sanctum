@@ -35,9 +35,9 @@ export const en = {
   countPlaying: (count: number) => `${count} playing`,
 
   // Playing.
-  /** A show's place, under its title: "Season 2, episode 5". */
+  /** A show's place, under its title: "Season 2, Episode 5". */
   seasonEpisode: (season: number, episode: number) =>
-    `Season ${season}, episode ${episode}`,
+    `Season ${season}, Episode ${episode}`,
   /** Its timeline's slider, for a screen reader: "Where Living Room TV is". */
   whereIs: (name: string) => `Where ${name} is`,
   /** "1:05 of 42:10". */

@@ -179,7 +179,7 @@ describe("Playing", () => {
     );
     const text = container.textContent ?? "";
     expect(text).toContain("The Long Way Round");
-    expect(text).toContain("Season 2, episode 4 · TV");
+    expect(text).toContain("Season 2, Episode 4 · TV");
     expect(text).toContain("17:12");
     expect(text).toContain("−27:48");
 
