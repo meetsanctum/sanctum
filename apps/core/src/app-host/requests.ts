@@ -149,6 +149,13 @@ export function createRequests(options: {
     run.steering.abort(reason);
   }
 
+  function discardRuns(head: Run | undefined) {
+    for (let run = head; run; run = run.previous) {
+      run.discarded = true;
+      endRun(run, new ActionCallError("turn_ended"));
+    }
+  }
+
   // A newer request gives the older one's tools up to 2 s to settle.
   function toolsSettled(run: Run) {
     return (run.settling ??= (async () => {
@@ -303,24 +310,12 @@ export function createRequests(options: {
     },
 
     /**
-     * The home's AI model changed: every window goes, so no later request
-     * carries what one model heard to another.
-     */
-    clearWindows,
-
-    /**
-     * Something AI agents could use was switched off: requests under way
-     * end and every window goes, so nothing read through it reaches the
-     * model again.
+     * The model changed or access to AI tools shrank: end requests under
+     * way and drop every window.
      */
     revoke() {
       clearWindows();
-      for (const head of runs.values()) {
-        for (let run: Run | undefined = head; run; run = run.previous) {
-          run.discarded = true;
-          endRun(run, new ActionCallError("turn_ended"));
-        }
-      }
+      for (const head of runs.values()) discardRuns(head);
     },
 
     /**
@@ -328,10 +323,7 @@ export function createRequests(options: {
      * goes.
      */
     forget(key: string) {
-      for (let run = runs.get(key); run; run = run.previous) {
-        run.discarded = true;
-        endRun(run, new ActionCallError("turn_ended"));
-      }
+      discardRuns(runs.get(key));
       windows.drop(key);
     },
 

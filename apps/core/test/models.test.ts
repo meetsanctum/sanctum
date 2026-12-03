@@ -1,4 +1,8 @@
-import type { ModelSourceLook, ModelsInfo } from "@meetsanctum/app-sdk";
+import {
+  assistantAppId,
+  type ModelSourceLook,
+  type ModelsInfo,
+} from "@meetsanctum/app-sdk";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
@@ -564,6 +568,53 @@ describe("AI models", () => {
     await checked(core);
     expect(core.models.inUse()?.remote).toBe(false);
     expect(core.models.inUse()?.shown.downSince).toBeUndefined();
+  });
+
+  it("detects a cloud alias and its return to local Ollama in the background", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const { core, token, sources } = await home();
+      expect((await addOfficeMac(core, token)).statusCode).toBe(200);
+      const [source] = (await checked(core)).sources;
+      const model = sources.ollama.models.find(
+        ({ name }) => name === source!.model,
+      )!;
+      model.remote_host = "https://ollama.com";
+      sources.chats.length = 0;
+
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(core.models.info().sources[0]).toMatchObject({
+        remote: true,
+        check: source!.check,
+        downSince: expect.any(String),
+      });
+      const turn = core.turns.open({
+        appId: assistantAppId,
+        who: { actor: "user" },
+      });
+      try {
+        const handle = turn.open(
+          { messages: [{ role: "user", content: "Make it cosy" }] },
+          () => ({ signal: new AbortController().signal, done: vi.fn() }),
+        );
+        expect(await turn.read(handle, 0)).toEqual([
+          { type: "end", stop: "unavailable", tokens: { read: 0, written: 0 } },
+        ]);
+        expect(sources.chats).toEqual([]);
+      } finally {
+        turn.end();
+      }
+
+      delete model.remote_host;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(core.models.info().sources[0]).toMatchObject({
+        remote: false,
+        check: source!.check,
+      });
+      expect(core.models.info().sources[0]?.downSince).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says since when the source in use hasn't answered", async () => {

@@ -1,7 +1,7 @@
 import type { ModelAnswerPiece } from "@meetsanctum/app-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { endpointOf } from "../src/models/endpoints.js";
+import { checkedEndpointOf } from "../src/models/endpoints.js";
 import type { SourceInUse } from "../src/models/models.js";
 import { createTurns } from "../src/models/turns.js";
 import { fakeSources, officeMac } from "./models-support.js";
@@ -14,14 +14,16 @@ function setUp() {
   sources.ollama.answer = { text: ["Done."] };
   const officeMacSource: SourceInUse = {
     id: "office-mac",
+    connection: Symbol(),
     model: "qwen3:8b",
     shown: { name: "Office Mac", model: "Qwen3 8B", inHome: true },
     detail: { kind: "computer", model: "Qwen3 8B", computer: "Office Mac" },
     remote: false,
     endpoint: () =>
-      endpointOf(
+      checkedEndpointOf(
         { kind: "computer", address: { host: officeMac, port: 11434 } },
         sources.fetchers,
+        "qwen3:8b",
       ),
   };
   let inUse: SourceInUse | null = officeMacSource;
@@ -66,6 +68,7 @@ describe("a turn's source", () => {
     use({
       ...officeMacSource,
       id: "openrouter",
+      connection: Symbol(),
       shown: { name: "OpenRouter", model: "Haiku", inHome: false },
     });
 
@@ -80,5 +83,32 @@ describe("a turn's source", () => {
 
     expect(await answer()).toMatchObject({ type: "end", stop: "unavailable" });
     expect(sources.chats).toEqual([]);
+  });
+
+  it("verifies locality again before retrying a failed Ollama request", async () => {
+    const { sources, turn, answer } = setUp();
+    ending = () => turn.end();
+    const fetchHome = sources.fetchers.home;
+    const chat = vi.fn(() => {
+      sources.ollama.models[0]!.remote_host = "https://ollama.com";
+      return Response.json(
+        { error: "busy" },
+        {
+          status: 503,
+          headers: { "retry-after": "0" },
+        },
+      );
+    });
+    sources.fetchers.home = async (input, init) =>
+      String(input).endsWith("/v1/chat/completions")
+        ? chat()
+        : fetchHome(input, init);
+
+    expect(await answer()).toMatchObject({ type: "end", stop: "unavailable" });
+    expect(chat).toHaveBeenCalledOnce();
+    expect(sources.requests.map(({ url }) => new URL(url).pathname)).toEqual([
+      "/api/tags",
+      "/api/tags",
+    ]);
   });
 });

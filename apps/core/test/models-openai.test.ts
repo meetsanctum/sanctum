@@ -213,10 +213,12 @@ describe("OpenAI as a source", () => {
   it("lets an app follow up with every call in an answer at the limit", async () => {
     const sources = fakeSources();
     const reach = { kind: "openai", key: sources.openAi.key } as const;
+    const connection = Symbol();
     const turns = createTurns({
       models: {
         inUse: () => ({
           id: "openai",
+          connection,
           model: "gpt-5-mini",
           shown: { name: "OpenAI", model: "gpt-5-mini", inHome: false },
           detail: { kind: "openai", model: "gpt-5-mini" },

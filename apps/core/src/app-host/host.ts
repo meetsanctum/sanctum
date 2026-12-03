@@ -667,7 +667,6 @@ export function createAppHost(options: {
     hasRequestRoom: requests.hasRoom,
     forgetRequests: requests.forget,
     stopRequests: requests.close,
-    clearRequestWindows: requests.clearWindows,
     revokeRequests: requests.revoke,
 
     /** One of an installed app's actions. */

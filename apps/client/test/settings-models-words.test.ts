@@ -47,17 +47,33 @@ describe("the words for AI models", () => {
         check: { at: now.toISOString(), outcome: "failed", problem: "key" },
       })?.text,
     ).toContain("OpenRouter didn't take that key.");
-    // A model that now runs on ollama.com says so, not that it's asleep.
+    expect(checkLine(clock, { ...mac, checking: true })?.tone).toBe("plain");
+  });
+
+  it("shows the selected model's current cloud status", () => {
     expect(
       checkLine(clock, {
         ...mac,
+        remote: true,
         downSince: "2026-11-23T11:02:00Z",
-        check: { at: now.toISOString(), outcome: "failed", problem: "remote" },
       }),
     ).toEqual({
       text: "That model now runs on ollama.com, not on that computer. Choose one that runs there.",
       tone: "problem",
     });
-    expect(checkLine(clock, { ...mac, checking: true })?.tone).toBe("plain");
+    const savedFailure = {
+      ...mac,
+      check: {
+        at: now.toISOString(),
+        outcome: "failed",
+        problem: "remote",
+      } as const,
+    };
+    expect(
+      checkLine(clock, { ...savedFailure, remote: false }),
+    ).toBeUndefined();
+    expect(checkLine(clock, { ...savedFailure, inUse: false })?.text).toContain(
+      "now runs on ollama.com",
+    );
   });
 });

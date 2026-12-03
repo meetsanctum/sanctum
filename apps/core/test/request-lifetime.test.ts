@@ -140,6 +140,31 @@ describe("Assistant request admission and lifetime", () => {
     expect(seen[1]).toEqual([]);
   });
 
+  it("expires individual exchanges while a provider's conversation continues", async () => {
+    const seen: AssistantRequestCall["earlier"][] = [];
+    const { ask } = setUp(
+      async (_ctx, request) => {
+        seen.push(request.earlier);
+        await request.reply({ text: "Done." });
+      },
+      { source: () => ({ name: "OpenRouter", model: "Haiku", inHome: false }) },
+    );
+
+    const firstAt = new Date().toISOString();
+    await ask();
+    await vi.advanceTimersByTimeAsync(45_000);
+    const secondAt = new Date().toISOString();
+    await ask();
+    await vi.advanceTimersByTimeAsync(45_000);
+    await ask();
+
+    expect(seen.map((earlier) => earlier.map(({ at }) => at))).toEqual([
+      [],
+      [firstAt],
+      [secondAt],
+    ]);
+  });
+
   it("settles a stalled request at the deadline and refuses a late reply", async () => {
     const release = deferredDelivery();
     const late = deferredResult<unknown>();

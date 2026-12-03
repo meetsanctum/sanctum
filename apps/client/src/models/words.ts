@@ -202,7 +202,13 @@ export function checkLine(
   if (source.checking) {
     return { text: "Checking: asking it a short question", tone: "plain" };
   }
-  const check = source.check;
+  if (source.remote) {
+    return { text: checkProblemText("remote", source), tone: "problem" };
+  }
+  const check =
+    source.remote === false && source.check?.problem === "remote"
+      ? undefined
+      : source.check;
   if (
     source.downSince &&
     (check?.outcome !== "failed" || check.problem === "unreachable")

@@ -240,6 +240,47 @@ export async function ollamaModelWhere(
   return isRemote(found) ? "remote" : "here";
 }
 
+export async function requireLocalOllama(
+  reach: OllamaReach,
+  fetchers: ModelFetchers,
+  model: string,
+  signal?: AbortSignal,
+  onRemote?: () => void,
+) {
+  const where = await ollamaModelWhere(reach, fetchers, model, signal);
+  signal?.throwIfAborted();
+  if (where === "remote") {
+    onRemote?.();
+    throw new ModelError("remote");
+  }
+  if (where === "gone") throw new ModelError("model");
+}
+
+/** Confirm an Ollama tag runs locally before each send, including retries. */
+export function checkedEndpointOf(
+  reach: SourceReach,
+  fetchers: ModelFetchers,
+  model: string,
+  onRemote?: () => void,
+): ModelEndpoint {
+  const endpoint = endpointOf(reach, fetchers);
+  if (reach.kind !== "computer" && reach.kind !== "sanctum") return endpoint;
+  return {
+    ...endpoint,
+    async fetch(input, init) {
+      await requireLocalOllama(
+        reach,
+        fetchers,
+        model,
+        init?.signal ?? undefined,
+        onRemote,
+      );
+      init?.signal?.throwIfAborted();
+      return endpoint.fetch(input, init);
+    },
+  };
+}
+
 /** The models a source offers, for the household to choose from. */
 export async function listModels(
   reach: SourceReach,

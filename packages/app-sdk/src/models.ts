@@ -72,6 +72,8 @@ export type ModelSourceInfo = {
   checking?: boolean;
   /** While the source in use doesn't answer, since when. */
   downSince?: string;
+  /** Whether the selected Ollama model was found running on ollama.com. */
+  remote?: boolean;
   /** Tokens read and written, today and the last 30 days with today. */
   tokens: { today: number; month: number };
 };
