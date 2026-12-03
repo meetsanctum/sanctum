@@ -188,24 +188,30 @@ function Transport(props: {
   const describedBy = (step: MediaPlayback) =>
     refused(step) ? why : undefined;
   const toggleStep = props.isPlaying ? "pause" : "play";
-  const skip = (step: "previous" | "next") =>
-    playback.includes(step) && (
-      <FailingButton
-        variant="ghost"
-        size="playback-skip"
-        aria-label={step === "previous" ? words.previous : words.next}
-        aria-describedby={describedBy(step)}
-        disabled={!props.canControl || refused(step)}
-        failures={props.failed[step]}
-        onClick={() => props.onSkip(step)}
-      >
-        {step === "previous" ? (
-          <SkipBack aria-hidden="true" fill="currentColor" />
-        ) : (
-          <SkipForward aria-hidden="true" fill="currentColor" />
-        )}
-      </FailingButton>
+  // A skip that can be pressed sits in a circle like play/pause's; a dimmed
+  // one loses it, so the two tell apart at a glance.
+  const skip = (step: "previous" | "next") => {
+    const disabled = !props.canControl || refused(step);
+    return (
+      playback.includes(step) && (
+        <FailingButton
+          variant={disabled ? "ghost" : "glass"}
+          size="playback-skip"
+          aria-label={step === "previous" ? words.previous : words.next}
+          aria-describedby={describedBy(step)}
+          disabled={disabled}
+          failures={props.failed[step]}
+          onClick={() => props.onSkip(step)}
+        >
+          {step === "previous" ? (
+            <SkipBack aria-hidden="true" fill="currentColor" />
+          ) : (
+            <SkipForward aria-hidden="true" fill="currentColor" />
+          )}
+        </FailingButton>
+      )
     );
+  };
   const hasSkipButtons =
     playback.includes("previous") || playback.includes("next");
   return (

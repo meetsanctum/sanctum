@@ -166,10 +166,11 @@ What is under which licence, and what neither covers, is in
 - Inter; sentence case everywhere, never all caps (acronyms such as OS keep
   their capitals), except in names, where each word starts with a capital:
   the names Sanctum gives devices ("Office Light"), apps' names ("Natural
-  Light") and the types summary tiles count ("Contact Sensors"), and in
-  Settings' titles: its areas' and pages' names and the headings over its
-  cards ("AI Models", "Needs Attention"), where "and", articles and short
-  prepositions inside a title stay small ("Rooms and Floors"). In German a
+  Light"), the types summary tiles count ("Contact Sensors") and a show's
+  season and episode ("Season 1, Episode 2"), and in Settings' titles: its
+  areas' and pages' names and the headings over its cards ("AI Models",
+  "Needs Attention"), where "and", articles and short prepositions inside a
+  title stay small ("Rooms and Floors"). In German a
   name starts with a capital and otherwise only nouns have one, as
   `packages/app-sdk/src/glossary.md` says ("Über den Wolken Licht"); no
   dividing lines; corners from the `--radius` scale, nothing pill-shaped

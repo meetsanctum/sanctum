@@ -179,7 +179,7 @@ describe("Playing", () => {
     );
     const text = container.textContent ?? "";
     expect(text).toContain("The Long Way Round");
-    expect(text).toContain("Season 2, episode 4 · TV");
+    expect(text).toContain("Season 2, Episode 4 · TV");
     expect(text).toContain("17:12");
     expect(text).toContain("−27:48");
 
@@ -338,7 +338,11 @@ describe("Playing", () => {
     expect(text).not.toContain("The Long Way Round");
     expect(text).toContain("–:––");
     expect(button("Play Living Room TV")!.disabled).toBe(true);
-    expect(button("Next")!.disabled).toBe(true);
+    for (const label of ["Previous", "Next"]) {
+      const skip = button(label)!;
+      expect(skip.disabled).toBe(true);
+      expect(skip.getAttribute("data-variant")).toBe("ghost");
+    }
     // Power is on Remote, never here.
     expect(button("Turn on Living Room TV")).toBeNull();
   });
@@ -359,8 +363,10 @@ describe("Playing", () => {
         `#${CSS.escape(each.getAttribute("aria-describedby") ?? "")}`,
       )?.textContent;
     for (const label of ["Previous", "Next"]) {
-      expect(button(label)!.disabled).toBe(true);
-      expect(why(button(label)!)).toBe("Netflix doesn't take this now.");
+      const skip = button(label)!;
+      expect(skip.disabled).toBe(true);
+      expect(skip.getAttribute("data-variant")).toBe("ghost");
+      expect(why(skip)).toBe("Netflix doesn't take this now.");
     }
     const pause = button("Pause Living Room TV")!;
     expect(pause.disabled).toBe(false);
@@ -378,7 +384,11 @@ describe("Playing", () => {
       }),
     );
     expect(button("Pause Living Room TV")!.disabled).toBe(true);
-    expect(button("Next")!.disabled).toBe(false);
+    for (const label of ["Previous", "Next"]) {
+      const skip = button(label)!;
+      expect(skip.disabled).toBe(false);
+      expect(skip.getAttribute("data-variant")).toBe("glass");
+    }
     expect(seekBar()).toBeNull();
 
     await render(
