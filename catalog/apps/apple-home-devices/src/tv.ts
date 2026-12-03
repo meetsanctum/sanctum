@@ -13,8 +13,6 @@ import type {
   BoxVolume,
   Boxes,
   Endpoint,
-  Picture,
-  Playing,
   Player,
   PlayerCommand,
   PlayerRequest,
@@ -26,7 +24,8 @@ import {
   type PlayerLink,
   type PlayerTimings,
 } from "./player-link.js";
-import { activityOf, appOf, artworkOf, itemOf, mediaOf } from "./playing.js";
+import { createPictures } from "./pictures.js";
+import { activityOf, appOf, itemOf, mediaOf } from "./playing.js";
 
 // One added Apple TV: its Companion connection for power and volume steps,
 // its player connection for what plays and playback, and the one state the
@@ -81,9 +80,6 @@ export const defaultTvTimings = {
   commandWaitMs: 5_000,
 };
 
-// The most pictures kept for items that may come back, as after Previous.
-const keptPictures = 8;
-
 export function registrationOf(box: {
   key: string;
   name: string;
@@ -124,8 +120,6 @@ type Companion = {
   volume: BoxVolume;
   controls: number | null;
 };
-
-type Kept = { picture: Picture; hash: string | null };
 
 export type TvOptions = {
   ctx: AppContext;
@@ -171,12 +165,6 @@ export function createTv(options: TvOptions) {
   let reported: string | null = null;
   let reportAgain = false;
   let before: { item: string; activity: MediaActivity } | null = null;
-  let named: string | null = null;
-  // Pictures by item and picture id, newest last.
-  const pictures = new Map<string, Kept>();
-  const tried = new Set<string>();
-  let fetching: string | null = null;
-  let waitingFor: { art: string; until: number } | null = null;
   let gather: NodeJS.Timeout | null = null;
   let grace: NodeJS.Timeout | null = null;
   let controlsWake: NodeJS.Timeout | null = null;
@@ -345,82 +333,22 @@ export function createTv(options: TvOptions) {
     },
   });
 
+  const pictures = createPictures({
+    ctx,
+    name: () => tv.name,
+    waitMs: timings.pictureWaitMs,
+    now,
+    current: () => player.player,
+    schedule,
+    wakeAt,
+  });
+
   // Asleep or unknown, the last registered volume holds.
   function volumeNow(): Volume | undefined {
     if (power === false) return undefined;
     if (companion.volume === "available") return "steps";
     if (companion.volume === "unavailable") return null;
     return undefined;
-  }
-
-  // The picture to name for what plays, fetching it where it's new.
-  async function pictureFor(open: Player, playing: Playing, item: string) {
-    if (playing.artwork === false) return undefined;
-    const art = artworkOf(playing, item);
-    const kept = pictures.get(art);
-    if (kept) {
-      // Put again where the report doesn't name it now: the core lets a
-      // picture go a minute after nothing names it.
-      if (kept.hash === null || kept.hash !== named) {
-        try {
-          kept.hash = (await ctx.blobs.put(kept.picture)).hash;
-        } catch (error) {
-          pictures.delete(art);
-          triedPicture(art);
-          ctx.log(
-            `Couldn't hand over the picture for ${logText(tv.name)}: ` +
-              logText(error instanceof Error ? error.message : String(error)),
-          );
-          return undefined;
-        }
-      }
-      return kept.hash;
-    }
-    if (!tried.has(art) && fetching === null) void fetch(open, art);
-    if (playing.artwork === true && fetching === art) {
-      if (waitingFor?.art !== art) {
-        waitingFor = { art, until: now() + timings.pictureWaitMs };
-        wakeAt(waitingFor.until);
-      }
-      if (now() < waitingFor.until) return "wait";
-    }
-    return undefined;
-  }
-
-  function triedPicture(art: string) {
-    if (tried.size >= 64) tried.clear();
-    tried.add(art);
-  }
-
-  async function fetch(open: Player, art: string) {
-    fetching = art;
-    let picture: Picture | null = null;
-    try {
-      picture = await open.picture();
-    } catch (error) {
-      ctx.log(
-        `Couldn't fetch the picture for ${logText(tv.name)}: ` +
-          logText(error instanceof Error ? error.message : String(error)),
-      );
-    }
-    fetching = null;
-    // The reply doesn't say which item it's for: kept only if the same
-    // item still plays.
-    const still =
-      player.player === open &&
-      open.playing.artwork !== false &&
-      artworkOf(open.playing) === art;
-    if (still) {
-      if (picture) {
-        pictures.set(art, { picture, hash: null });
-        while (pictures.size > keptPictures) {
-          pictures.delete(pictures.keys().next().value!);
-        }
-      } else {
-        triedPicture(art);
-      }
-    }
-    schedule();
   }
 
   async function register(volume: Volume) {
@@ -455,7 +383,7 @@ export function createTv(options: TvOptions) {
     try {
       await ctx.devices.report({ key, states: { [mediaId]: state } });
       reported = text;
-      named = state.media?.artwork ?? null;
+      pictures.named(state.media?.artwork ?? null);
     } catch (error) {
       ctx.log(
         `Couldn't pass on ${logText(tv.name)}: ` +
@@ -491,7 +419,7 @@ export function createTv(options: TvOptions) {
     const media = activity === "idle" ? null : mediaOf(playing, now());
     const takes = activity === "idle" ? null : takesOf(open);
     if (media) {
-      const picture = await pictureFor(open, playing, item);
+      const picture = await pictures.pictureFor(open, playing, item);
       if (picture === "wait") return null;
       if (picture) media.artwork = picture;
     }
@@ -542,6 +470,7 @@ export function createTv(options: TvOptions) {
   }
 
   return {
+    kind: "tv" as const,
     get name() {
       return tv.name;
     },

@@ -21,11 +21,14 @@ import {
 import { nowPlayingDataOf, type NowPlayingData } from "./now-playing-data.js";
 import { episodeOf, seasonOf } from "./playing.js";
 
-// The one module that speaks to Apple TVs: pairing with a code on the
-// screen, over AirPlay and over Companion, a Companion connection for power
-// and volume, and a player connection, MRP over AirPlay, for what plays. It goes through node-appletv-remote, whose errors are
-// plain messages, and turns those it knows into errors of its own, so the
-// rest of the app and its tests never see the library.
+// The one module that speaks to Apple TVs and HomePods: pairing an Apple TV
+// with a code on its screen, over AirPlay and over Companion, a Companion
+// connection for its power and volume, and a player connection, MRP over
+// AirPlay, for what plays. A HomePod has no screen and pairs afresh without a
+// code on every player connection, which is all it has. It goes through
+// node-appletv-remote, whose errors are plain messages, and turns those it
+// knows into errors of its own, so the rest of the app and its tests never
+// see the library.
 
 /** Where one box is reached, from what it announces. */
 export type Endpoint = {
@@ -40,6 +43,12 @@ export type Endpoint = {
   companionAddress: string;
   companionPort: number;
 };
+
+/** Where a box's player is reached: AirPlay, all a HomePod has. */
+export type PlayerEndpoint = Pick<
+  Endpoint,
+  "deviceId" | "name" | "model" | "address" | "airplayPort"
+>;
 
 /** What a pairing leaves for later connections: long-term keys, in hex. */
 export type Keys = {
@@ -126,6 +135,8 @@ export interface Player {
   /** Whether it's on, as the box tells each session. */
   readonly power: BoxPower;
   readonly playing: Playing;
+  /** Its volume from 0 to 100, where it says one, as a HomePod does. */
+  readonly volume: number | null;
   /** Something it says changed. */
   on(event: "change", listener: () => void): this;
   /** Either side closed it, or the box ended it on going to sleep. */
@@ -133,6 +144,8 @@ export interface Player {
   /** Whether the app that plays takes the command now, where it says. */
   can(command: PlayerCommand): "yes" | "no" | "unknown";
   send(...request: PlayerRequest): Promise<void>;
+  /** Sets its volume, from 0 to 100. */
+  setVolume(level: number): Promise<void>;
   /** The playing item's picture, about 600 px wide, or null. */
   picture(): Promise<Picture | null>;
   close(): void;
@@ -145,8 +158,11 @@ export interface Boxes {
   /** Asks the box to show Companion's code, naming Sanctum on it. */
   pairCompanion(box: Endpoint): Promise<Pairing>;
   connect(box: Endpoint, keys: Keys): Promise<Link>;
-  /** Opens the player with AirPlay's keys. */
-  play(box: Endpoint, keys: Keys): Promise<Player>;
+  /**
+   * Opens the player with AirPlay's keys, or, for a HomePod (null), with a
+   * pairing of its own that needs no code.
+   */
+  play(box: PlayerEndpoint, keys: Keys | null): Promise<Player>;
 }
 
 /** The code didn't match what the box showed. */
@@ -159,7 +175,10 @@ export class CodeExpired extends Error {
   override name = "CodeExpired";
 }
 
-/** The box refused to pair at all, as its AirPlay access settings decide. */
+/**
+ * The box refused to pair at all, as its AirPlay access settings decide, or
+ * a HomePod to connect, as the Home app's speaker access does.
+ */
 export class NotAllowed extends Error {
   override name = "NotAllowed";
 }
@@ -218,7 +237,8 @@ const lostMessage =
 const expiredMessage = /PIN expired/;
 // /pair-pin-start refused: the box's AirPlay access setting allows no
 // pairing from here.
-const refusedMessage = /^HTTP (401|403|470) /;
+// A HomePod refusing transient pairing in its M2 or M4.
+const refusedMessage = /^HTTP (401|403|470) |^Transient pair-setup M[24] error/;
 const unreachableCodes = new Set([
   "ECONNREFUSED",
   "ECONNRESET",
@@ -401,6 +421,12 @@ function kindOf(info: NowPlayingInfo): Playing["kind"] {
 
 const finite = (value: number) => (Number.isFinite(value) ? value : undefined);
 
+// MRP's volume, from 0 to 100, where the player says one.
+const levelOf = (level: number | undefined) =>
+  level !== undefined && Number.isFinite(level)
+    ? Math.min(100, Math.max(0, level))
+    : null;
+
 // The library keeps one copy of an item's packed info until the item
 // changes, so each copy is read once.
 const packed = new WeakMap<Uint8Array, NowPlayingData>();
@@ -494,6 +520,7 @@ const features = {
 class MrpPlayer extends EventEmitter implements Player {
   power: BoxPower = "unknown";
   playing: Playing = nothingPlaying;
+  volume: number | null = null;
   private closed: PlayerClose | null = null;
 
   constructor(private readonly tv: AppleTV) {
@@ -518,12 +545,17 @@ class MrpPlayer extends EventEmitter implements Player {
       this.playing = playingOf(info);
       changed();
     });
+    tv.on("volume", (level: number | undefined) => {
+      this.volume = levelOf(level);
+      changed();
+    });
     tv.on("featureAvailability", changed);
     tv.on("close", () => this.end());
   }
 
   async start() {
     this.playing = playingOf(await this.tv.getNowPlaying());
+    this.volume = levelOf(this.tv.volume);
     if (this.closed) throw new Unreachable("The player closed during setup");
   }
 
@@ -557,6 +589,10 @@ class MrpPlayer extends EventEmitter implements Player {
     });
   }
 
+  setVolume(level: number) {
+    return translated(() => this.tv.setVolume(level));
+  }
+
   picture() {
     return translated(async () => {
       const bytes = await this.tv.requestArtwork(600, 600);
@@ -581,7 +617,7 @@ class MrpPlayer extends EventEmitter implements Player {
 
 /** Boxes on the home's network, through node-appletv-remote. */
 export function createBoxes(): Boxes {
-  const tvOf = (box: Endpoint) =>
+  const tvOf = (box: PlayerEndpoint & Partial<Endpoint>) =>
     new AppleTV({
       name: box.name,
       deviceId: box.deviceId,
@@ -640,10 +676,13 @@ export function createBoxes(): Boxes {
       translated(async () => {
         const tv = tvOf(box);
         const player = new MrpPlayer(tv);
-        const credentials = bytes(keys);
         try {
           // MRP over AirPlay only; Companion stays on its own connection.
-          await tv.connect(new Credentials(credentials, credentials));
+          await tv.connect(
+            keys
+              ? new Credentials(bytes(keys), bytes(keys))
+              : Credentials.transient(),
+          );
           await player.start();
         } catch (error) {
           void tv.close();

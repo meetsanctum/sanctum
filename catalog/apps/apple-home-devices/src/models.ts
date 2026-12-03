@@ -1,6 +1,6 @@
 // What a box is, from the model AirPlay announces ("AppleTV14,1"): an Apple
-// TV this app adds, a HomePod it lists but can't pair, as it shows no code,
-// or something else that speaks AirPlay, such as a Mac, which it leaves out.
+// TV, a HomePod, or something else that speaks AirPlay, such as a Mac, which
+// the app leaves out.
 
 export type BoxKind = "tv" | "homepod";
 
@@ -13,6 +13,7 @@ const names: Record<string, string> = {
   "AudioAccessory1,2": "HomePod",
   "AudioAccessory5,1": "HomePod mini",
   "AudioAccessory6,1": "HomePod (2nd generation)",
+  "AudioAccessory11,1": "HomePod mini (2nd generation)",
 };
 
 // From the Apple TV HD on, Apple TVs run tvOS, which has Companion; older
@@ -26,6 +27,9 @@ export function kindOf(model: string): BoxKind | null {
   if (/^AudioAccessory\d+,\d+$/.test(model)) return "homepod";
   return null;
 }
+
+/** Whether a model's name, as modelName gives it, is a HomePod's. */
+export const isHomePodName = (name: string) => name.startsWith("HomePod");
 
 /** The model's name, as Apple sells it. */
 export function modelName(model: string): string {

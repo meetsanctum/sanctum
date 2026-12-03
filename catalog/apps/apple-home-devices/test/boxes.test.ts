@@ -26,7 +26,7 @@ import {
   Unreachable,
   WrongCode,
 } from "../src/boxes.js";
-import { kindOf, modelName } from "../src/models.js";
+import { isHomePodName, kindOf, modelName } from "../src/models.js";
 import { FakeBox } from "./fake-boxes.js";
 
 afterEach(() => {
@@ -49,6 +49,9 @@ describe("errorOf", () => {
     ],
     ["HTTP 470 from /pair-pin-start", NotAllowed],
     ["HTTP 403 from /pair-pin-start", NotAllowed],
+    // A HomePod whose speaker access doesn't take Sanctum.
+    ["Transient pair-setup M2 error: 2", NotAllowed],
+    ["Transient pair-setup M4 error: none", NotAllowed],
     ["Companion PS timeout waiting for response frame", Unreachable],
   ])("reads %j", (message, kind) => {
     expect(errorOf(new Error(message))).toBeInstanceOf(kind);
@@ -598,5 +601,10 @@ describe("models", () => {
     expect(modelName("AppleTV6,2")).toBe("Apple TV 4K");
     expect(modelName("AppleTV99,1")).toBe("Apple TV");
     expect(modelName("AudioAccessory6,1")).toBe("HomePod (2nd generation)");
+    expect(modelName("AudioAccessory11,1")).toBe(
+      "HomePod mini (2nd generation)",
+    );
+    expect(isHomePodName(modelName("AudioAccessory11,1"))).toBe(true);
+    expect(isHomePodName(modelName("AppleTV14,1"))).toBe(false);
   });
 });
