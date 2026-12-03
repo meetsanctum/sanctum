@@ -29,7 +29,8 @@ export const app = defineApp({
   // shows it and links there.
   // 0.5.0: whites and colours, as a room's Lights tile sets them.
   // 0.5.1: quicker sentence matching, with expressions kept for the home's names.
-  version: "0.7.0",
+  // 0.8.0: repeats spoken requests that match no command.
+  version: "0.8.0",
   core: "^2.0.0",
   summary: "Controls lights by voice or typed request.",
   icon: { glyph: "message-circle-more", color: "iris" },

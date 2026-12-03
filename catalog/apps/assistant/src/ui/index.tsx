@@ -17,7 +17,7 @@ import {
 } from "@meetsanctum/ui-sdk";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
-import { notUnderstood, version } from "../../sanctum-app.json";
+import { version } from "../../sanctum-app.json";
 import { useAssistant } from "./use-assistant";
 import {
   assignSpeakerRoom,
@@ -263,8 +263,8 @@ function Examples(props: {
       </ul>
       {props.withAnythingElse && (
         <p className={help}>
-          For anything else, it says “
-          <span lang={props.language}>{notUnderstood[props.language]}</span>”
+          For anything else, it repeats what it heard and says it can't help
+          with that yet.
         </p>
       )}
     </>

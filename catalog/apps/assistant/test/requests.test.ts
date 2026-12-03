@@ -3,6 +3,7 @@ import {
   type AiToolAnswer,
   replyTextMaxLength,
   requestReplySchema,
+  requestTextMaxLength,
 } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
@@ -597,17 +598,60 @@ describe("the Assistant's requests", () => {
     ]);
   });
 
-  it("can't set timers, and says what it does for anything else", async () => {
+  it("can't set timers, and says what it heard for anything else", async () => {
     expect(await ask("set a timer for five minutes")).toEqual({
       calls: [],
       replies: [{ text: "I can't set timers yet." }],
     });
-    const { calls, replies } = await ask("play some music");
+    const { calls, replies } = await ask("What's the weather tomorrow?");
     expect(calls.map(({ name }) => name)).toEqual([
       "home_overview",
       "entities",
     ]);
-    expect(replies).toEqual([{ text: "I didn't understand that." }]);
+    expect(replies).toEqual([
+      {
+        text: "I heard “What's the weather tomorrow”, but I can't help with that yet.",
+      },
+    ]);
+    // Typed words are on the screen already.
+    expect(
+      (await ask("what's the weather tomorrow", { from: "client" })).replies,
+    ).toEqual([{ text: "I can't help with that yet." }]);
+    // The longest request still fits in a reply.
+    const longest = "a".repeat(requestTextMaxLength);
+    expect((await ask(longest)).replies).toEqual([
+      { text: `I heard “${longest}”, but I can't help with that yet.` },
+    ]);
+  });
+
+  it("uses the generic reply when it hears only an ellipsis", async () => {
+    expect((await ask("…")).replies).toEqual([
+      { text: "I can't help with that yet." },
+    ]);
+  });
+
+  it("says back what it heard in German", async () => {
+    expect(
+      (await ask("wie wird das Wetter morgen", { language: "de" })).replies,
+    ).toEqual([
+      {
+        text: "Ich habe „wie wird das Wetter morgen“ gehört, aber dabei kann ich noch nicht helfen.",
+      },
+    ]);
+    expect(
+      (
+        await ask("wie wird das Wetter morgen", {
+          language: "de",
+          from: "client",
+        })
+      ).replies,
+    ).toEqual([{ text: "Dabei kann ich noch nicht helfen." }]);
+  });
+
+  it("acts on known words in open speech's capitals and punctuation", async () => {
+    const { calls, replies } = await ask("Turn off the lights in the Office.");
+    expect(calls.at(-1)?.name).toBe("lights");
+    expect(replies).toEqual([expect.objectContaining({ confirmation: true })]);
   });
 
   it("answers in German", async () => {
@@ -646,7 +690,7 @@ describe("the Assistant's requests", () => {
 
   it.each([
     ["Settings, What AI Agents Can Use", "I'm not allowed to do that."],
-    ["Example's settings", "I didn't understand that."],
+    ["Example's settings", "I can't help with that yet."],
   ])("checks for the light permission in %s", async (where, text) => {
     expect(
       await ask("turn off the desk lamp", {
