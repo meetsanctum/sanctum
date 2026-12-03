@@ -14,5 +14,6 @@ onlyBuiltDependencies:
 # Patches to dependencies, each with its reason in the patch. An image that
 # installs one app's dependencies alone, as the manager's does, uses none.
 patchedDependencies:
+  "@meetsanctum/apple-home-connect@0.1.0": patches/@meetsanctum__apple-home-connect@0.1.0.patch
   esphome-client@2.1.0: patches/esphome-client@2.1.0.patch
   node-appletv-remote@0.5.0: patches/node-appletv-remote@0.5.0.patch

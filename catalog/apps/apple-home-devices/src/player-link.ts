@@ -1,7 +1,6 @@
 import {
   PairingLost,
   PlayerSleeping,
-  type Boxes,
   type Keys,
   type Player,
   type PlayerEndpoint,
@@ -46,11 +45,10 @@ export type PlayerNews = {
   log(message: string): void;
 };
 
-export type PlayerLinkOptions = {
-  key: string;
-  /** Opens without keys, as a HomePod does. */
-  transient?: boolean;
-  boxes: Boxes;
+type PlayerKeys = Keys<"airplay"> | null;
+
+type PlayerLinkOptions<P extends Player, K extends PlayerKeys> = {
+  openPlayer(at: PlayerEndpoint, keys: K): Promise<P>;
   news: PlayerNews;
   timings?: Partial<PlayerTimings>;
   random?: () => number;
@@ -60,17 +58,18 @@ export type PlayerLinkOptions = {
 const sameAddress = (a: PlayerEndpoint | null, b: PlayerEndpoint | null) =>
   a?.address === b?.address && a?.airplayPort === b?.airplayPort;
 
-export function createPlayerLink(options: PlayerLinkOptions) {
-  const { boxes, news } = options;
+export function createPlayerLink<P extends Player, K extends PlayerKeys>(
+  options: PlayerLinkOptions<P, K>,
+) {
+  const { openPlayer, news } = options;
   const timings = { ...defaultPlayerTimings, ...options.timings };
   const random = options.random ?? Math.random;
   const now = options.now ?? Date.now;
-  const transient = options.transient ?? false;
 
   let endpoint: PlayerEndpoint | null = null;
   let verified: PlayerEndpoint | null = null;
-  let keys: Keys | null = null;
-  let player: Player | null = null;
+  let keys: K | undefined;
+  let player: P | null = null;
   let opening = false;
   let generation = 0;
   let stopped = true;
@@ -118,7 +117,7 @@ export function createPlayerLink(options: PlayerLinkOptions) {
       !wanted ||
       opening ||
       !at ||
-      (!keys && !transient) ||
+      keys === undefined ||
       (player && sameAddress(at, verified))
     ) {
       return;
@@ -127,7 +126,7 @@ export function createPlayerLink(options: PlayerLinkOptions) {
     const attempt = generation;
     const withKeys = keys;
     const current = () => !stopped && !lost && wanted && attempt === generation;
-    let opened: Player | undefined;
+    let opened: P | undefined;
     let pairingRejected = false;
     let slept = false;
     // A candidate cannot displace or invalidate a verified link. If that
@@ -137,7 +136,7 @@ export function createPlayerLink(options: PlayerLinkOptions) {
       if (!current() || !address) break;
       if (player && sameAddress(address, verified)) break;
       try {
-        opened = await boxes.play(address, withKeys);
+        opened = await openPlayer(address, withKeys);
       } catch (error) {
         if (!current()) break;
         if (!verified || sameAddress(address, verified)) {
@@ -180,7 +179,7 @@ export function createPlayerLink(options: PlayerLinkOptions) {
     use(opened);
   }
 
-  function use(opened: Player) {
+  function use(opened: P) {
     const was = player;
     player = opened;
     was?.close();
@@ -223,16 +222,16 @@ export function createPlayerLink(options: PlayerLinkOptions) {
 
     /** Starts with these keys, wanted until the box says it sleeps. */
     start(
-      withKeys: Keys | null,
+      withKeys: K | undefined,
       at: PlayerEndpoint | null = null,
-      opened?: Player,
+      opened?: P,
     ) {
       stopped = false;
       keys = withKeys;
       if (at) endpoint = at;
       verified = at;
       generation += 1;
-      lost = keys === null && !transient;
+      lost = keys === undefined;
       wanted = true;
       if (opened && !opened.isClosed) use(opened);
       else void open(verified ?? endpoint);
@@ -250,7 +249,7 @@ export function createPlayerLink(options: PlayerLinkOptions) {
     },
 
     /** Takes new keys, as after a repair. */
-    rekey(withKeys: Keys, at: PlayerEndpoint) {
+    rekey(withKeys: K, at: PlayerEndpoint) {
       keys = withKeys;
       endpoint = at;
       verified = at;
@@ -301,4 +300,6 @@ export function createPlayerLink(options: PlayerLinkOptions) {
   };
 }
 
-export type PlayerLink = ReturnType<typeof createPlayerLink>;
+export type PlayerLink<P extends Player, K extends PlayerKeys> = ReturnType<
+  typeof createPlayerLink<P, K>
+>;

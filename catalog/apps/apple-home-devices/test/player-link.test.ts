@@ -19,19 +19,17 @@ it("keeps the verified player until a new address connects", async () => {
     lost: vi.fn(),
     log: vi.fn(),
   };
-  const link = createPlayerLink({ key: box.key, boxes, news });
   const rejected = { ...endpoint, address: "192.168.1.50" };
   const replacement = { ...endpoint, address: "192.168.1.51" };
   const play = boxes.play;
   let release!: () => void;
   const pending = new Promise<void>((resolve) => (release = resolve));
-  const dial = vi
-    .spyOn(boxes, "play")
-    .mockImplementation(async (at, withKeys) => {
-      if (at === rejected) throw new PairingLost("Pairing was rejected");
-      if (at === replacement) await pending;
-      return play(at, withKeys);
-    });
+  const dial = vi.fn<typeof boxes.play>(async (at, withKeys) => {
+    if (at === rejected) throw new PairingLost("Pairing was rejected");
+    if (at === replacement) await pending;
+    return play(at, withKeys);
+  });
+  const link = createPlayerLink({ openPlayer: dial, news });
 
   try {
     link.start(keys, endpoint);

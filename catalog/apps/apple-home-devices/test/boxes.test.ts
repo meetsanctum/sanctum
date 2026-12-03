@@ -48,16 +48,13 @@ describe("HomePod player", () => {
     Object.assign(new Error("No now-playing client"), { errorCode: 35 });
 
   function open() {
-    return createBoxes().play(
-      {
-        deviceId: "56:65:4C:D2:B4:B9",
-        name: "Office",
-        model: "AudioAccessory5,1",
-        address: "192.0.2.10",
-        airplayPort: 7000,
-      },
-      null,
-    );
+    return createBoxes().playHomePod({
+      deviceId: "56:65:4C:D2:B4:B9",
+      name: "Office",
+      model: "AudioAccessory5,1",
+      address: "192.0.2.10",
+      airplayPort: 7000,
+    });
   }
 
   it("rejects a timeout on the initial snapshot", async () => {

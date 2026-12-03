@@ -47,18 +47,13 @@ export type PlayerEndpoint = Pick<
 >;
 
 /** What a pairing leaves for later connections: long-term keys, in hex. */
-export type Keys = {
-  clientId: string;
-  clientLTSK: string;
-  clientLTPK: string;
-  serverLTPK: string;
-  serverId: string;
-};
+export type Keys<Service extends appleHome.PairingService> =
+  appleHome.Keys<Service>;
 
 /** A pairing whose code is on the box's screen. */
-export interface Pairing {
+export interface Pairing<Service extends appleHome.PairingService> {
   /** Finishes it with the code, which closes it either way. */
-  finish(code: string): Promise<Keys>;
+  finish(code: string): Promise<Keys<Service>>;
   close(): void;
 }
 
@@ -132,8 +127,6 @@ export interface Player {
   /** Whether it's on, as the box tells each session. */
   readonly power: BoxPower;
   readonly playing: Playing;
-  /** Its volume from 0 to 100, where it says one, as a HomePod does. */
-  readonly volume: number | null;
   /** Something it says changed. */
   on(event: "change", listener: () => void): this;
   /** Either side closed it, or the box ended it on going to sleep. */
@@ -141,25 +134,29 @@ export interface Player {
   /** Whether the app that plays takes the command now, where it says. */
   can(command: PlayerCommand): "yes" | "no" | "unknown";
   send(...request: PlayerRequest): Promise<void>;
-  /** Sets its volume, from 0 to 100. */
-  setVolume(level: number): Promise<void>;
   /** The playing item's picture, about 600 px wide, or null. */
   picture(): Promise<Picture | null>;
   close(): void;
 }
 
+/** A HomePod player also reports and accepts an absolute volume. */
+export interface SpeakerPlayer extends Player {
+  /** Its volume from 0 to 100, where it says one. */
+  readonly volume: number | null;
+  setVolume(level: number): Promise<void>;
+}
+
 /** What pairs with and connects to boxes; tests stand a fake box in for it. */
 export interface Boxes {
   /** Asks the box to show AirPlay's code, and holds the pairing open. */
-  pairAirPlay(box: Endpoint): Promise<Pairing>;
+  pairAirPlay(box: Endpoint): Promise<Pairing<"airplay">>;
   /** Asks the box to show Companion's code, naming Sanctum on it. */
-  pairCompanion(box: Endpoint): Promise<Pairing>;
-  connect(box: Endpoint, keys: Keys): Promise<Link>;
-  /**
-   * Opens the player with AirPlay's keys, or, for a HomePod (null), with a
-   * pairing of its own that needs no code.
-   */
-  play(box: PlayerEndpoint, keys: Keys | null): Promise<Player>;
+  pairCompanion(box: Endpoint): Promise<Pairing<"companion">>;
+  connect(box: Endpoint, keys: Keys<"companion">): Promise<Link>;
+  /** Opens the Apple TV's player with its AirPlay keys. */
+  play(box: PlayerEndpoint, keys: Keys<"airplay">): Promise<Player>;
+  /** Opens a HomePod player with a pairing that needs no code. */
+  playHomePod(box: PlayerEndpoint): Promise<SpeakerPlayer>;
 }
 
 /** The code didn't match what the box showed. */
@@ -216,6 +213,7 @@ export function errorOf(error: unknown): unknown {
   if (!(error instanceof Error)) return error;
   const ours = fromAppleHome(error);
   if (ours) return ours;
+  if (error instanceof appleHome.AppleHomeError) return error;
   const { message } = error;
   if (refusedMessage.test(message)) return new NotAllowed(message);
   const code = (error as NodeJS.ErrnoException).code;
@@ -255,35 +253,27 @@ async function translated<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-// The keys the app keeps, from before apple-home-connect tagged each with
-// its service, and back.
-const keysFor = <Service extends appleHome.PairingService>(
-  keys: Keys,
-  service: Service,
-): appleHome.Keys<Service> => ({ ...keys, service });
-
-const keysOf = (keys: appleHome.Keys): Keys => ({
-  clientId: keys.clientId,
-  clientLTSK: keys.clientLTSK,
-  clientLTPK: keys.clientLTPK,
-  serverLTPK: keys.serverLTPK,
-  serverId: keys.serverId,
-});
-
-function pairing(open: Promise<appleHome.Pairing>): Promise<Pairing> {
+function pairing<Service extends appleHome.PairingService>(
+  open: Promise<appleHome.Pairing<Service>>,
+): Promise<Pairing<Service>> {
   return translated(async () => {
     const setup = await open;
     return {
-      finish: (code) =>
-        translated(async () => keysOf(await setup.finish(code))),
+      finish: (code) => translated(() => setup.finish(code)),
       close: () => setup.close(),
     };
   });
 }
 
 /** An Apple TV's Companion connection, through apple-home-connect. */
-class TvLink implements Link {
-  constructor(private readonly link: appleHome.Link) {}
+class TvLink extends EventEmitter implements Link {
+  private closed = false;
+
+  constructor(private readonly link: appleHome.Link) {
+    super();
+    link.on("change", () => this.emit("change"));
+    link.on("close", () => this.end());
+  }
 
   get power() {
     return this.link.power;
@@ -297,35 +287,41 @@ class TvLink implements Link {
     return this.link.controls;
   }
 
-  on(event: "change" | "close", listener: () => void) {
-    this.link.on(event as "change", listener);
-    return this;
-  }
-
   wake = () => translated(() => this.link.wake());
   sleep = () => translated(() => this.link.sleep());
   volumeUp = () => translated(() => this.link.volumeUp());
   volumeDown = () => translated(() => this.link.volumeDown());
 
+  private end() {
+    if (this.closed) return;
+    this.closed = true;
+    this.emit("close");
+  }
+
   close() {
-    this.link.close();
+    if (this.closed) return;
+    try {
+      this.link.close();
+    } finally {
+      this.end();
+    }
   }
 }
 
 /** A picture we send, or null where it's too big to keep. */
 function pictureOf(picture: appleHome.Picture | null): Picture | null {
-  return picture && picture.data.byteLength <= maxBlobBytes ? picture : null;
+  if (!picture || picture.data.byteLength > maxBlobBytes) return null;
+  return { type: picture.type, data: new Uint8Array(picture.data) };
 }
 
 /** An Apple TV's player, through apple-home-connect. */
-class TvPlayer implements Player {
-  // An Apple TV's volume goes in steps, on its Companion connection.
-  readonly volume = null;
+class TvPlayer extends EventEmitter implements Player {
   private closed = false;
 
   constructor(private readonly player: appleHome.Player) {
-    // The library doesn't say it closed after close(), so both are noted.
-    player.on("close", () => (this.closed = true));
+    super();
+    player.on("change", () => this.emit("change"));
+    player.on("close", (reason) => this.end(reason));
   }
 
   get isClosed() {
@@ -341,13 +337,6 @@ class TvPlayer implements Player {
     return playing;
   }
 
-  on(event: "change", listener: () => void): this;
-  on(event: "close", listener: (reason: PlayerClose) => void): this;
-  on(event: "change" | "close", listener: (reason: PlayerClose) => void) {
-    this.player.on(event as "close", listener);
-    return this;
-  }
-
   can(command: PlayerCommand) {
     return this.player.can(command);
   }
@@ -356,19 +345,23 @@ class TvPlayer implements Player {
     return translated(() => this.player.send(...request));
   }
 
-  setVolume(): Promise<void> {
-    return Promise.reject(
-      new Error("An Apple TV's volume changes in steps, over Companion"),
-    );
-  }
-
   picture() {
     return translated(async () => pictureOf(await this.player.picture(600)));
   }
 
-  close() {
+  private end(reason: PlayerClose) {
+    if (this.closed) return;
     this.closed = true;
-    this.player.close();
+    this.emit("close", reason);
+  }
+
+  close() {
+    if (this.closed) return;
+    try {
+      this.player.close();
+    } finally {
+      this.end("closed");
+    }
   }
 }
 
@@ -494,7 +487,7 @@ const features = {
 } as const;
 
 /** A HomePod's player, through node-appletv-remote. */
-class MrpPlayer extends EventEmitter implements Player {
+class MrpPlayer extends EventEmitter implements SpeakerPlayer {
   power: BoxPower = "unknown";
   playing: Playing = nothingPlaying;
   volume: number | null = null;
@@ -621,29 +614,28 @@ export function createBoxes(): Boxes {
             name: box.name,
             model: box.model,
           },
-          keysFor(keys, "companion"),
+          keys,
         );
         return new TvLink(link);
       }),
 
     play: (box, keys) =>
       translated(async () => {
-        if (keys) {
-          const player = await appleHome.connectPlayer(
-            { address: box.address, port: box.airplayPort },
-            keysFor(keys, "airplay"),
-            { name: pairingName },
-          );
-          return new TvPlayer(player);
-        }
-        return playHomePod(box);
+        const player = await appleHome.connectPlayer(
+          { address: box.address, port: box.airplayPort },
+          keys,
+          { name: pairingName },
+        );
+        return new TvPlayer(player);
       }),
+
+    playHomePod: (box) => translated(() => playHomePod(box)),
   };
 }
 
 // A HomePod's player, through node-appletv-remote with a pairing of its own
 // that needs no code.
-async function playHomePod(box: PlayerEndpoint): Promise<Player> {
+async function playHomePod(box: PlayerEndpoint): Promise<SpeakerPlayer> {
   const tv = new AppleTV({
     name: box.name,
     deviceId: box.deviceId,

@@ -13,6 +13,7 @@ import type {
   BoxVolume,
   Boxes,
   Endpoint,
+  Keys,
   Player,
   PlayerRequest,
 } from "./boxes.js";
@@ -298,9 +299,8 @@ export function createTv(options: TvOptions) {
   });
 
   let lastPower: BoxPower = "unknown";
-  const player: PlayerLink = createPlayerLink({
-    key,
-    boxes,
+  const player: PlayerLink<Player, Keys<"airplay">> = createPlayerLink({
+    openPlayer: (at, keys) => boxes.play(at, keys),
     timings: options.timings,
     random: options.random,
     now,
@@ -477,7 +477,7 @@ export function createTv(options: TvOptions) {
     start(keys: BoxKeys | null, pairedAt: Endpoint | null = null) {
       startedAt = now();
       connection.start(keys?.companion ?? null, pairedAt);
-      player.start(keys?.airplay ?? null, pairedAt);
+      player.start(keys?.airplay, pairedAt);
     },
 
     /** Registers it again on start where its playback is out of date. */

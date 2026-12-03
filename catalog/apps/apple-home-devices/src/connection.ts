@@ -84,7 +84,7 @@ export function createConnection(options: ConnectionOptions) {
 
   let endpoint: Endpoint | null = null;
   let verified: Endpoint | null = null;
-  let keys: Keys | null = null;
+  let keys: Keys<"companion"> | null = null;
   let link: Link | null = null;
   let connecting = false;
   let generation = 0;
@@ -230,7 +230,10 @@ export function createConnection(options: ConnectionOptions) {
     },
 
     /** Starts keeping the connection open with these keys. */
-    start(withKeys: Keys | null, pairedAt: Endpoint | null = null) {
+    start(
+      withKeys: Keys<"companion"> | null,
+      pairedAt: Endpoint | null = null,
+    ) {
       stopped = false;
       keys = withKeys;
       verified = pairedAt;
@@ -253,7 +256,7 @@ export function createConnection(options: ConnectionOptions) {
     },
 
     /** Takes new keys, as after a repair, and connects with them. */
-    rekey(withKeys: Keys, pairedAt: Endpoint) {
+    rekey(withKeys: Keys<"companion">, pairedAt: Endpoint) {
       keys = withKeys;
       endpoint = pairedAt;
       verified = pairedAt;
