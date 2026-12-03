@@ -23,7 +23,8 @@ import { Avatar, BackButton, Row, Section } from "../components";
 import { CoreError, coreJson } from "../core-fetch";
 import { problemReason } from "../device-parts";
 import { followsLanguages } from "../language";
-import { platformNames } from "../platforms";
+import { usedText } from "../linked-devices-words";
+import { platformName } from "../platforms";
 import { ChangePassword } from "./change-password";
 import { Confirm, type Asking } from "./confirm";
 import { InviteDialog, type Inviting } from "./invite-dialog";
@@ -31,7 +32,7 @@ import { PersonLanguage } from "./person-language";
 import { cancelInvite } from "./invites";
 import { SignInCard } from "./sign-in-card";
 import { devicesOf, holdsLastSignIn, signInOf, usePeople } from "./data";
-import { agentsGoText, firstName, signsOutText, usedText } from "./words";
+import { agentsGoText, firstName, signsOutText } from "./words";
 
 // A person's page in Settings → People: their name and colour, the language
 // their own devices show where screens follow languages, how they sign in,
@@ -470,7 +471,7 @@ function Devices(props: {
   stale: boolean;
   onSignOut: (client: ClientInfo, trigger: HTMLButtonElement) => void;
 }) {
-  const clock = useHomeClock();
+  const clock = useHomeClock().inLanguage("en");
   return (
     <Section id={`${props.person.id}-devices`} title="Linked Devices">
       {props.devices.length === 0 ? (
@@ -483,7 +484,7 @@ function Devices(props: {
             <li key={client.id} className="flex items-center gap-3">
               <Row
                 title={client.name}
-                detail={`${platformNames[client.platform]} · ${usedText(clock, client)}`}
+                detail={`${platformName("en", client.platform)} · ${usedText(clock, client, undefined, "en")}`}
               />
               {/* Signing out of this device is in the account menu. */}
               {!client.current && (

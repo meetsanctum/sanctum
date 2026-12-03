@@ -55,7 +55,7 @@ import {
 import { MotionPage } from "./motion-detail";
 import { Overlay } from "./overlay";
 import { SensorDetail } from "./sensor-detail";
-import { seenText } from "./settings-clients";
+import { seenText } from "./linked-devices-words";
 import type { Devices } from "./use-devices";
 import type { VeilTint } from "./veil";
 
@@ -239,13 +239,13 @@ export function DeviceDetail(props: {
   const room = devices.places?.rooms.find((each) => each.id === tile?.roomId);
   const status =
     device?.availability === "offline"
-      ? `Offline · ${seenText(clock, device.lastSeenAt, now)}`
+      ? `Offline · ${seenText(clock, device.lastSeenAt, now, "en")}`
       : openedPlayer
         ? mediaText(openedPlayer, { what: false })
         : controlTile
           ? controlTile.status
           : (motion || contact || hasReadings) && device?.lastSeenAt
-            ? seenText(clock, device.lastSeenAt, now).replace(
+            ? seenText(clock, device.lastSeenAt, now, "en").replace(
                 /^Seen/,
                 "Updated",
               )

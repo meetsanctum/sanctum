@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { LanguageProvider } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -144,6 +145,34 @@ describe("Settings → Household", () => {
     expect(saved).toEqual([{ language: "de" }]);
     expect(language.value).toBe("de");
     expect(button("Save").disabled).toBe(true);
+  });
+
+  it("updates the save confirmation when the screen follows the new language", async () => {
+    const render = (language: "en" | "de") =>
+      act(async () =>
+        root.render(
+          <LanguageProvider language={language}>
+            <HouseholdSection />
+          </LanguageProvider>,
+        ),
+      );
+    await render("en");
+    await act(async () => {
+      const select = container.querySelector<HTMLSelectElement>(
+        'select[id$="-language"]',
+      )!;
+      select.value = "de";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await act(async () => button("Save").click());
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(
+      "Saved.",
+    );
+
+    await render("de");
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(
+      "Gesichert.",
+    );
   });
 
   it("lets anyone fill the location from the suggestion and save it", async () => {
@@ -413,4 +442,28 @@ describe("Settings → Household", () => {
       ]);
     },
   );
+});
+
+describe("Settings → Household in German", () => {
+  it("words the form in German and marks its language", async () => {
+    await act(async () =>
+      root.render(
+        <LanguageProvider language="de">
+          <HouseholdSection />
+        </LanguageProvider>,
+      ),
+    );
+    expect(container.querySelector("h1")?.textContent).toBe("Haushalt");
+    expect(container.querySelector("form")?.lang).toBe("de");
+    expect(input("Breitengrad").value).toBe("");
+    expect(input("Zeitzone").placeholder).toMatch(/^Zum Beispiel /);
+
+    await act(async () => button("Aus diesem Netzwerk vorschlagen").click());
+    expect(input("Breitengrad").value).toBe("47.3769");
+    expect(container.textContent).toContain(
+      "In der Nähe von Zurich, Switzerland. Prüfe es und sichere dann.",
+    );
+    await act(async () => button("Sichern").click());
+    expect(container.textContent).toContain("Gesichert.");
+  });
 });

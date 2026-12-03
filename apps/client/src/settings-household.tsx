@@ -16,6 +16,7 @@ import {
   Problem,
   SegmentedControl,
   Switch,
+  useWords,
 } from "@meetsanctum/ui-sdk";
 import {
   useEffect,
@@ -25,10 +26,11 @@ import {
   type ReactNode,
 } from "react";
 
-import { productName } from "./brand";
 import { Section } from "./components";
 import { CoreError, coreJson } from "./core-fetch";
 import { problemReason } from "./device-parts";
+import { settingsTitles } from "./settings-title-words";
+import { settingsWords } from "./settings-words";
 
 // Settings → Household: the home's name and where the home is: its latitude,
 // longitude, elevation and time zone, which Weather and natural light work
@@ -58,10 +60,6 @@ type HomeInfo = {
   language: Language;
 };
 
-const unitNames: Record<TemperatureUnit, string> = {
-  celsius: "Celsius",
-  fahrenheit: "Fahrenheit",
-};
 type Suggestion = HomeLocation & { place: string | null };
 
 // The time zones this device knows, for the field's suggestions.
@@ -80,10 +78,12 @@ export function HouseholdSection(props: {
   // The way back of Settings' Household page, which it is the whole of.
   page?: ReactNode;
 }) {
+  const { language, words: titles } = useWords(settingsTitles);
   return (
     <Section
       id="settings-household"
-      title="Household"
+      title={titles.household}
+      titleLang={language}
       page={props.page ?? null}
     >
       <HomeForm />
@@ -149,11 +149,15 @@ function whereOf(
 }
 
 function HomeForm() {
+  const { language, words: allWords } = useWords(settingsWords);
+  const words = allWords.household;
   const ids = useId();
   const unitName = useId();
   const [home, setHome] = useState<HomeInfo>();
   const [draft, setDraft] = useState<Draft>();
-  const [note, setNote] = useState<string>();
+  const [note, setNote] = useState<
+    { kind: "saved" } | { kind: "found"; place: string | null }
+  >();
   const [problem, setProblem] = useState<{ title: string; reason: string }>();
   const [working, setWorking] = useState<"saving" | "suggesting">();
 
@@ -239,14 +243,11 @@ function HomeForm() {
           timeZone: found.timeZone,
         };
       });
-      setNote(
-        `${found.place ? `Near ${found.place}.` : "Found."} Check it, then save.`,
-      );
+      setNote({ kind: "found", place: found.place });
     } catch {
       setProblem({
-        title: "Couldn't find where the home is",
-        reason:
-          "The location services didn't answer. Enter the location yourself, or try again.",
+        title: words.notFound,
+        reason: words.notFoundReason,
       });
     } finally {
       setWorking(undefined);
@@ -280,13 +281,13 @@ function HomeForm() {
           ),
         };
       });
-      setNote("Saved.");
+      setNote({ kind: "saved" });
     } catch (error) {
       setProblem({
-        title: "The changes weren't saved",
+        title: words.notSaved,
         reason:
           error instanceof CoreError && error.code === "invalid_request"
-            ? `${productName} doesn't know that place. Check the numbers and the time zone.`
+            ? words.unknownPlace
             : problemReason(error),
       });
     } finally {
@@ -295,10 +296,10 @@ function HomeForm() {
   };
 
   return (
-    <form onSubmit={save} className="flex flex-col gap-4">
+    <form onSubmit={save} lang={language} className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <label htmlFor={`${ids}-name`} className={label}>
-          Name
+          {words.name}
         </label>
         <Input
           id={`${ids}-name`}
@@ -312,7 +313,7 @@ function HomeForm() {
       <div className="flex gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <label htmlFor={`${ids}-latitude`} className={label}>
-            Latitude
+            {words.latitude}
           </label>
           <Input
             id={`${ids}-latitude`}
@@ -324,7 +325,7 @@ function HomeForm() {
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <label htmlFor={`${ids}-longitude`} className={label}>
-            Longitude
+            {words.longitude}
           </label>
           <Input
             id={`${ids}-longitude`}
@@ -336,7 +337,7 @@ function HomeForm() {
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <label htmlFor={`${ids}-elevation`} className={label}>
-            Elevation
+            {words.elevation}
           </label>
           <Input
             id={`${ids}-elevation`}
@@ -348,64 +349,51 @@ function HomeForm() {
         </div>
       </div>
       {dropsElevation && (
-        <span className={`-mt-2 ${label}`}>
-          The elevation goes with the latitude and longitude: without them, it
-          is not saved.
-        </span>
+        <span className={`-mt-2 ${label}`}>{words.dropsElevation}</span>
       )}
       <div className="flex flex-col gap-2">
         <label htmlFor={`${ids}-time-zone`} className={label}>
-          Time zone
+          {words.timeZone}
         </label>
         <Input
           id={`${ids}-time-zone`}
           list={`${ids}-time-zones`}
           value={draft.timeZone}
-          placeholder={`For example, ${deviceTimeZone() || "Europe/Zurich"}`}
+          placeholder={words.forExample(deviceTimeZone() || "Europe/Zurich")}
           onChange={(event) => change("timeZone")(event.target.value)}
           className={field}
         />
-        {needsTimeZone && (
-          <span className={label}>
-            Add the time zone too: Weather and natural light need it with the
-            latitude and longitude.
-          </span>
-        )}
+        {needsTimeZone && <span className={label}>{words.needsTimeZone}</span>}
         <datalist id={`${ids}-time-zones`}>
           {timeZones.map((zone) => (
             <option key={zone} value={zone} />
           ))}
         </datalist>
       </div>
-      <p className={`m-0 ${label}`}>
-        Weather and natural light work from where the home is. The elevation, in
-        metres above sea level, is optional: it makes sunrise and sunset a few
-        minutes more exact. Leave latitude and longitude empty to keep them to
-        yourselves: the time zone still sets the home’s clock.
-      </p>
+      <p className={`m-0 ${label}`}>{words.where}</p>
       <div className="flex min-w-0 flex-col gap-2">
         <span id={`${unitName}-label`} className={label}>
-          Temperature unit
+          {words.temperatureUnit}
         </span>
         <SegmentedControl
           labelledBy={`${unitName}-label`}
           describedBy={`${unitName}-hint`}
           options={temperatureUnits.map((unit) => ({
             value: unit,
-            label: unitNames[unit],
+            label: allWords.units[unit],
           }))}
           value={draft.temperatureUnit}
           onValueChange={change("temperatureUnit")}
           className="self-start"
         />
         <span id={`${unitName}-hint`} className={label}>
-          How the home shows temperatures: in rooms, sensors and Weather.
+          {words.temperatureUnitHint}
         </span>
       </div>
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
           <label htmlFor={`${ids}-hours`} className="text-sm font-medium">
-            24-hour time
+            {words.hours}
           </label>
           <Switch
             id={`${ids}-hours`}
@@ -415,13 +403,12 @@ function HomeForm() {
           />
         </div>
         <span id={`${ids}-hours-hint`} className={label}>
-          How the home writes times, as 14:30 or 2:30 PM: on every screen and
-          device.
+          {words.hoursHint}
         </span>
       </div>
       <div className="flex flex-col gap-2">
         <label htmlFor={`${ids}-language`} className={label}>
-          Language
+          {words.language}
         </label>
         <NativeSelect
           id={`${ids}-language`}
@@ -440,8 +427,8 @@ function HomeForm() {
         </NativeSelect>
         <span id={`${ids}-language-hint`} className={label}>
           {speechLanguage(draft.language) === draft.language
-            ? "Smart speakers speak it, and take a few minutes to learn a new language."
-            : `Smart speakers speak English, since ${languages[draft.language].name} isn’t available for speech.`}
+            ? words.speaks
+            : words.speaksEnglish(languages[draft.language].name)}
         </span>
       </div>
       {problem ? (
@@ -449,7 +436,11 @@ function HomeForm() {
       ) : (
         note && (
           <p role="status" className="m-0 text-sm">
-            {note}
+            {note.kind === "saved"
+              ? words.saved
+              : note.place
+                ? words.foundNear(note.place)
+                : words.found}
           </p>
         )
       )}
@@ -458,7 +449,7 @@ function HomeForm() {
           type="submit"
           disabled={!!working || where === undefined || !name || unchanged}
         >
-          Save
+          {words.save}
         </Button>
         <Button
           type="button"
@@ -466,14 +457,10 @@ function HomeForm() {
           disabled={!!working}
           onClick={() => void suggest()}
         >
-          Suggest from this network
+          {words.suggest}
         </Button>
       </div>
-      <p className={`m-0 ${label}`}>
-        The suggestion asks ipify.org and GeoJS where this network’s internet
-        address is, and Open-Meteo how high that is. Nothing is saved until you
-        save.
-      </p>
+      <p className={`m-0 ${label}`}>{words.suggestAbout}</p>
     </form>
   );
 }

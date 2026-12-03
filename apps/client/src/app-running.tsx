@@ -194,7 +194,7 @@ export function AppRunningSection(props: {
           figure={
             running?.dataBytes == null
               ? noFigure
-              : formatBytes(running.dataBytes)
+              : formatBytes("en", running.dataBytes)
           }
         />
         {lastUpdate && canGoBack(app) && (

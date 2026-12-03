@@ -1,7 +1,6 @@
-import { Button, Problem } from "@meetsanctum/ui-sdk";
+import { Button, Problem, useWords } from "@meetsanctum/ui-sdk";
 import { useEffect, useState } from "react";
 
-import { productName } from "./brand";
 import {
   Dialog,
   DialogClose,
@@ -13,6 +12,7 @@ import {
 } from "./components/ui/dialog";
 import { CoreError, coreJson } from "./core-fetch";
 import { goneWithinMs } from "./power-notice";
+import { statusWords } from "./status-words";
 
 // Restart and Shut down, at the end of System's Sanctum card, under Running
 // for, which they reset. Each asks first, saying what happens and how to
@@ -23,33 +23,12 @@ import { goneWithinMs } from "./power-notice";
 
 export type PowerAction = "restart" | "shutdown";
 
-const asked: Record<
-  PowerAction,
-  { title: string; text: string; button: string; failed: string }
-> = {
-  restart: {
-    title: `Restart ${productName}?`,
-    text: "It's away for about 2 minutes, then comes back by itself. Lights stay as they are, but remotes, motion and schedules wait until it's back.",
-    button: "Restart",
-    failed: `${productName} didn't restart`,
-  },
-  shutdown: {
-    title: `Shut down ${productName}?`,
-    text: "Remotes, motion and schedules stop, and no screen can reach your home until it's on again. To start it, unplug its power and plug it back in.",
-    button: "Shut down",
-    failed: `${productName} didn't shut down`,
-  },
-};
-
 // Why it couldn't, and what to do.
 function reasonOf(error: unknown) {
   const code = error instanceof CoreError ? error.code : undefined;
-  if (code === "busy")
-    return "An update or another change is under way. Try again once it has finished.";
-  if (code === "manager_unavailable") {
-    return `${productName}'s updater isn't answering. Try again in a minute.`;
-  }
-  return `${productName} didn't answer. Check that it's on, then try again.`;
+  if (code === "busy") return "busy";
+  if (code === "manager_unavailable") return "updaterAway";
+  return "noAnswer";
 }
 
 export function PowerButtons(props: {
@@ -57,12 +36,14 @@ export function PowerButtons(props: {
   onPowerAccepted?: (action: PowerAction) => void;
 }) {
   const { updating } = props;
+  const { language, words } = useWords(statusWords);
+  const asked = words.power;
   const [asking, setAsking] = useState<PowerAction>();
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<PowerAction>();
   const [problem, setProblem] = useState<{
     action: PowerAction;
-    reason: string;
+    reason: ReturnType<typeof reasonOf>;
   }>();
   // What the dialog showed stays while it closes.
   const [shown, setShown] = useState<PowerAction>("restart");
@@ -98,14 +79,16 @@ export function PowerButtons(props: {
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div lang={language} className="flex flex-col gap-3">
       {updating && (
         <p className="m-0 text-[13px] font-medium text-muted-foreground">
-          Restart and Shut down wait until the update has finished
+          {asked.waitForUpdate}
         </p>
       )}
       {problem && !updating && (
-        <Problem title={asked[problem.action].failed}>{problem.reason}</Problem>
+        <Problem title={asked[problem.action].failed}>
+          {asked[problem.reason]}
+        </Problem>
       )}
       <div className="flex flex-wrap gap-2">
         {(["restart", "shutdown"] as const).map((action) => (
@@ -126,7 +109,7 @@ export function PowerButtons(props: {
           if (!isOpen && !sending) setAsking(undefined);
         }}
       >
-        <DialogContent showCloseButton={false}>
+        <DialogContent lang={language} showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>{asked[shown].title}</DialogTitle>
             <DialogDescription>{asked[shown].text}</DialogDescription>
@@ -134,7 +117,7 @@ export function PowerButtons(props: {
           <DialogFooter>
             <DialogClose asChild>
               <Button variant="outline" disabled={sending}>
-                Cancel
+                {words.cancel}
               </Button>
             </DialogClose>
             <Button

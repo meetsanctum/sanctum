@@ -1,8 +1,9 @@
 import type { Floor, Places } from "@meetsanctum/app-sdk";
-import { icons } from "@meetsanctum/ui-sdk";
+import { icons, useWords } from "@meetsanctum/ui-sdk";
 import type { ReactNode } from "react";
 
 import { LightsButton, type LightsButtonState } from "./lights-button";
+import { placesSettingsWords } from "./places-settings-words";
 
 // Rooms under their floors, as Home and the category pages show them once
 // the home has floors: each floor in the household's order, then the rooms
@@ -19,9 +20,6 @@ import { LightsButton, type LightsButtonState } from "./lights-button";
 
 /** What a floor's group holds: the floor, or none for the rooms on no floor. */
 export type FloorGroup<T> = { floor: Floor | null; items: T[] };
-
-/** The words over the rooms on no floor, when the home has floors. */
-export const otherRoomsName = "Other rooms";
 
 /**
  * Items by the floor of their room, the floors in the household's order,
@@ -66,6 +64,7 @@ export function FloorSection(props: {
   children: ReactNode;
 }) {
   const { floor, lights } = props;
+  const { language, words } = useWords(placesSettingsWords);
   return (
     <section
       aria-labelledby={props.id}
@@ -78,9 +77,10 @@ export function FloorSection(props: {
           )}
           <h2
             id={props.id}
+            lang={floor ? undefined : language}
             className="m-0 min-w-0 text-[17px] leading-[22px] font-semibold"
           >
-            {floor?.name ?? otherRoomsName}
+            {floor?.name ?? words.otherRooms}
           </h2>
         </div>
         {lights && (

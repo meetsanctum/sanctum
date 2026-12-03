@@ -8,6 +8,7 @@ import {
   PageBarSlot,
   PageBarTitleHidden,
   TemperatureUnitProvider,
+  useLanguage,
   type CoreBridge,
   type PageParams,
 } from "@meetsanctum/ui-sdk";
@@ -143,6 +144,7 @@ function HomeScreen(
   props: HomeProps & { live: ReturnType<typeof createLiveFeed> },
 ) {
   const { host, onHostMoved, onCertificateChanged, live } = props;
+  const screenLanguage = useLanguage();
   const { status: core, checkNow } = useCoreStatus();
   const [updateRunning, setUpdateRunning] = useState(false);
   const liveConnection = useRef<ReturnType<typeof connectLive>>(undefined);
@@ -625,6 +627,7 @@ function HomeScreen(
                           wayOut === "back" && views.below
                             ? {
                                 to: settingsPageTitle(
+                                  screenLanguage,
                                   views.below.page,
                                   views.below.params,
                                   installed,

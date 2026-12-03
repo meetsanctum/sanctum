@@ -1,10 +1,10 @@
+import type { Language } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
-import { Button, Problem, useHomeClock } from "@meetsanctum/ui-sdk";
+import { Button, Problem, useHomeClock, useWords } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import { Check, ChevronDown, Circle, LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { productName } from "./brand";
 import { Section } from "./components";
 import { AppsUpdatingProgress } from "./apps-updating-progress";
 import {
@@ -24,16 +24,17 @@ import {
 import type { CoreStatus } from "./core-status";
 import { Fact, Facts } from "./settings-status-facts";
 import {
-  channelNames,
   isAway,
-  problemText,
+  problemOf,
   systemUpdate,
   type AvailableVersion,
   type RestoreInfo,
   type UpdateInfo,
+  type UpdateProblem,
   type UpdateStatus,
   type UpdateStep,
 } from "./system-update";
+import { updatesWords } from "./updates-words";
 import { isShown } from "./while-shown";
 
 // System's Updates, for every client (settings-status.tsx): the core's
@@ -45,9 +46,11 @@ import { isShown } from "./while-shown";
 // connection veil covers the page, and the progress carries on when the
 // core is back. The last restore from a backup is said in Sanctum's card.
 
+type UpdatesWords = (typeof updatesWords)[Language];
+
 // A day and a time on the home clock: "25 Nov, 14:03".
-const dayAndTime = (clock: HomeClock, at: Date) =>
-  `${clock.dayText(at)}, ${clock.timeText(at)}`;
+const dayAndTime = (words: UpdatesWords, clock: HomeClock, at: Date) =>
+  words.dayAndTime(clock.dayText(at), clock.timeText(at));
 
 export function UpdatesSection(props: {
   core: CoreStatus;
@@ -56,12 +59,13 @@ export function UpdatesSection(props: {
   cleanupRevision: number;
 }) {
   const { core } = props;
+  const { words } = useWords(updatesWords);
   const version =
     core.state === "online" || core.state === "updating"
       ? core.version
       : undefined;
   return (
-    <Section id="status-updates" title="Updates">
+    <Section id="status-updates" title={words.title}>
       <AppsUpdatingProgress />
       <Updates
         online={core.state === "online"}
@@ -78,6 +82,7 @@ export function UpdatesSection(props: {
 // look is told what that means.
 export function RestoreNotice(props: { online: boolean }) {
   const clock = useHomeClock();
+  const { language, words } = useWords(updatesWords);
   const [restore, setRestore] = useState<RestoreInfo | null>(null);
 
   useEffect(() => {
@@ -96,11 +101,12 @@ export function RestoreNotice(props: { online: boolean }) {
   const date =
     restore.backupAt && clock.longDayText(new Date(restore.backupAt));
   return (
-    <div className="flex flex-col items-start gap-3 rounded-lg border border-(--hairline) p-4">
+    <div
+      lang={language}
+      className="flex flex-col items-start gap-3 rounded-lg border border-(--hairline) p-4"
+    >
       <p className="m-0 text-sm">
-        {date ? `Restored to ${date}.` : "Restored from a backup."} All devices
-        were signed out. People and passwords are as of
-        {date ? " that date" : " the backup"}. Check them.
+        {date ? words.restoredTo(date) : words.restoredFromBackup}
       </p>
       <Button
         variant="outline"
@@ -110,7 +116,7 @@ export function RestoreNotice(props: { online: boolean }) {
           void systemUpdate.dismissRestore().catch(() => undefined);
         }}
       >
-        Dismiss
+        {words.dismiss}
       </Button>
     </div>
   );
@@ -184,6 +190,7 @@ function Updates(props: {
   const { status, update, running, ended, followed, isWaiting, followStart } =
     props.system;
   const coreVersion = props.version ?? status?.version;
+  const { language, words } = useWords(updatesWords);
   const [builds, setBuilds] = useState<{
     versions: AvailableVersion[];
     cleanupRevision: number;
@@ -192,8 +199,10 @@ function Updates(props: {
   const [selected, setSelected] = useState<string>();
   const [confirming, setConfirming] = useState<string>();
   const [starting, setStarting] = useState(false);
-  const [versionsProblem, setVersionsProblem] = useState<string>();
-  const [updateProblem, setUpdateProblem] = useState<string>();
+  const [versionsProblem, setVersionsProblem] = useState<
+    UpdateProblem | "away"
+  >();
+  const [updateProblem, setUpdateProblem] = useState<UpdateProblem>();
 
   // What the host can update to. Cleanup can remove builds from the registry.
   useEffect(() => {
@@ -214,11 +223,7 @@ function Updates(props: {
       } catch (error) {
         if (!isCurrent) return;
         const away = isAway(error);
-        setVersionsProblem(
-          away
-            ? `${productName} didn't answer. It asks again every few seconds.`
-            : problemText(error),
-        );
+        setVersionsProblem(away ? "away" : problemOf(error));
         if (away) timer = setTimeout(load, 2_000);
       }
     };
@@ -262,7 +267,7 @@ function Updates(props: {
       followStart(started);
       setSelected(undefined);
     } catch (error) {
-      setUpdateProblem(problemText(error));
+      setUpdateProblem(problemOf(error));
     } finally {
       setStarting(false);
       setConfirming(undefined);
@@ -273,11 +278,11 @@ function Updates(props: {
     return (
       <>
         <Facts>
-          <Fact label="Version">{coreVersion ?? "Not known right now"}</Fact>
+          <Fact label={words.version}>{coreVersion ?? words.notKnown}</Fact>
         </Facts>
         {isWaiting && (
           <p className="m-0 text-[13px] text-muted-foreground">
-            Waiting for {productName} to answer…
+            {words.waiting}
           </p>
         )}
       </>
@@ -297,8 +302,8 @@ function Updates(props: {
   return (
     <>
       <Facts>
-        <Fact label="Version">
-          {`${coreVersion ?? status.version} · ${channelNames[status.channel]}`}
+        <Fact label={words.version}>
+          {`${coreVersion ?? status.version} · ${words.channels[status.channel]}`}
         </Fact>
         {lastUpdate && <LastUpdate update={lastUpdate} />}
       </Facts>
@@ -320,7 +325,7 @@ function Updates(props: {
             )
           ) : (
             <p className="m-0 text-sm">
-              Updates to the newest {status.channel} release.
+              {words.updatesToNewest[status.channel]}
             </p>
           )}
           <Button
@@ -329,17 +334,21 @@ function Updates(props: {
             onClick={() => setConfirming(choice)}
           >
             {status.channel === "dev" && choice
-              ? `Update to ${choice}`
-              : "Update"}
+              ? words.updateTo(choice)
+              : words.update}
           </Button>
         </>
       )}
       {updateProblem ? (
-        <Problem title="The update didn't start">{updateProblem}</Problem>
+        <Problem title={words.didntStart}>
+          {words.problems[updateProblem]}
+        </Problem>
       ) : (
         isDev &&
         versionsProblem && (
-          <Problem title="Versions didn't load">{versionsProblem}</Problem>
+          <Problem title={words.versionsDidntLoad}>
+            {words.problems[versionsProblem]}
+          </Problem>
         )
       )}
       <Dialog
@@ -348,29 +357,28 @@ function Updates(props: {
           if (!open) setConfirming(undefined);
         }}
       >
-        <DialogContent showCloseButton={false}>
+        <DialogContent lang={language} showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>
               {status.channel === "dev"
-                ? `Update to ${confirming}?`
-                : `Update to the newest ${status.channel} release?`}
+                ? words.confirmTo(confirming ?? "")
+                : words.confirmNewest[status.channel]}
             </DialogTitle>
             <DialogDescription>
-              Your home backs up its data, then restarts with the new version.
-              Its controls are unavailable for a minute or two. If the new
-              version does not start, your home goes back to{" "}
-              {coreVersion ?? "this one"} by itself.
+              {coreVersion
+                ? words.confirmText(coreVersion)
+                : words.confirmTextWithoutVersion}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
+              <Button variant="outline">{words.cancel}</Button>
             </DialogClose>
             <Button
               disabled={!canUpdate || confirming !== choice}
               onClick={() => void start()}
             >
-              Update
+              {words.update}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -379,17 +387,20 @@ function Updates(props: {
   );
 }
 
-const steps: Array<[UpdateStep, (update: UpdateInfo) => string]> = [
-  ["download", (update) => `Downloading ${update.version}`],
-  ["backup", () => "Backing up your home's data"],
-  ["restart", () => "Starting the new version"],
-  ["check", () => "Checking that it works"],
-  ["finish", () => "Finishing"],
+const steps: Array<
+  [UpdateStep, (words: UpdatesWords, update: UpdateInfo) => string]
+> = [
+  ["download", (words, update) => words.steps.download(update.version)],
+  ["backup", (words) => words.steps.backup],
+  ["restart", (words) => words.steps.restart],
+  ["check", (words) => words.steps.check],
+  ["finish", (words) => words.steps.finish],
 ];
 
 // An update this screen follows: its steps while it runs, then how it ended.
 function Progress(props: { update: UpdateInfo; step: UpdateStep }) {
   const { update, step } = props;
+  const { words } = useWords(updatesWords);
   if (step === "done") {
     return <Outcome update={update} />;
   }
@@ -400,12 +411,14 @@ function Progress(props: { update: UpdateInfo; step: UpdateStep }) {
       : steps.findIndex(([name]) => name === step);
   return (
     <div role="status" className="flex flex-col gap-2">
-      <p className="m-0 text-sm font-medium">Updating to {update.version}</p>
+      <p className="m-0 text-sm font-medium">
+        {words.updatingTo(update.version)}
+      </p>
       <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
         {steps.map(([name, label], index) => (
           <StepLine
             key={name}
-            label={label(update)}
+            label={label(words, update)}
             state={
               index < current || (step === "rollback" && index === current)
                 ? "done"
@@ -417,7 +430,11 @@ function Progress(props: { update: UpdateInfo; step: UpdateStep }) {
         ))}
         {step === "rollback" && (
           <StepLine
-            label={`Going back to ${update.from ?? "the previous version"}`}
+            label={
+              update.from
+                ? words.goingBackTo(update.from)
+                : words.goingBackToPrevious
+            }
             state="current"
           />
         )}
@@ -457,48 +474,60 @@ function StepLine(props: {
   );
 }
 
-// A version's name, kept on one line.
-function Version(props: { name: string }) {
-  return <span className="whitespace-nowrap">{props.name}</span>;
+// Versions' names in a sentence, each kept on one line.
+function withVersions(text: string, names: readonly string[]): ReactNode {
+  const parts: ReactNode[] = [];
+  let rest = text;
+  for (;;) {
+    const next = names
+      .map((name) => ({ name, at: rest.indexOf(name) }))
+      .filter(({ name, at }) => name && at >= 0)
+      .sort((a, b) => a.at - b.at || b.name.length - a.name.length)[0];
+    if (!next) break;
+    if (next.at > 0) parts.push(rest.slice(0, next.at));
+    parts.push(
+      <span key={parts.length} className="whitespace-nowrap">
+        {next.name}
+      </span>,
+    );
+    rest = rest.slice(next.at + next.name.length);
+  }
+  if (rest) parts.push(rest);
+  return parts;
 }
 
-function outcomeText(update: UpdateInfo): {
+function outcomeText(
+  words: UpdatesWords,
+  update: UpdateInfo,
+): {
   title: string;
   detail?: ReactNode;
 } {
   switch (update.outcome) {
     case "updated":
-      return { title: `Updated to ${update.version}`, detail: undefined };
+      return { title: words.updatedTo(update.version), detail: undefined };
     case "unchanged":
-      return { title: "Already up to date", detail: undefined };
+      return { title: words.upToDate, detail: undefined };
     case "rolled-back":
       return {
-        title: "The update was rolled back",
-        detail: (
-          <>
-            <Version name={update.version} /> did not start, so your home went
-            back to{" "}
-            {update.from ? (
-              <Version name={update.from} />
-            ) : (
-              "the version it had"
-            )}
-            .
-          </>
-        ),
+        title: words.rolledBack,
+        detail: update.from
+          ? withVersions(words.wentBackTo(update.version, update.from), [
+              update.version,
+              update.from,
+            ])
+          : withVersions(words.wentBack(update.version), [update.version]),
       };
     default:
-      return {
-        title: "The update did not finish",
-        detail: undefined,
-      };
+      return { title: words.didntFinish, detail: undefined };
   }
 }
 
 // How an update this screen followed ended, and why when it did not work.
 function Outcome(props: { update: UpdateInfo }) {
   const { update } = props;
-  const { title, detail } = outcomeText(update);
+  const { words } = useWords(updatesWords);
+  const { title, detail } = outcomeText(words, update);
   const failed =
     update.outcome === "rolled-back" || update.outcome === "failed";
   return (
@@ -507,7 +536,7 @@ function Outcome(props: { update: UpdateInfo }) {
       {detail && <p className="m-0 text-sm">{detail}</p>}
       {failed && update.error && (
         <p className="m-0 text-[13px] break-words text-muted-foreground">
-          Reason: {update.error}
+          {words.reason(update.error)}
         </p>
       )}
     </div>
@@ -519,11 +548,12 @@ function Outcome(props: { update: UpdateInfo }) {
 function LastUpdate(props: { update: UpdateInfo }) {
   const { update } = props;
   const clock = useHomeClock();
-  const { title } = outcomeText(update);
+  const { words } = useWords(updatesWords);
+  const { title } = outcomeText(words, update);
   const when = update.finishedAt ?? update.startedAt;
   return (
-    <Fact label="Last update">
-      {title} · {dayAndTime(clock, new Date(when))}
+    <Fact label={words.lastUpdate}>
+      {title} · {dayAndTime(words, clock, new Date(when))}
     </Fact>
   );
 }
@@ -531,12 +561,13 @@ function LastUpdate(props: { update: UpdateInfo }) {
 // Why that update did not work, under the facts.
 function WhyItFailed(props: { update: UpdateInfo }) {
   const { update } = props;
+  const { words } = useWords(updatesWords);
   const failed =
     update.outcome === "rolled-back" || update.outcome === "failed";
   if (!failed || !update.error) return null;
   return (
     <p className="m-0 text-[13px] break-words text-muted-foreground">
-      Reason: {update.error}
+      {words.reason(update.error)}
     </p>
   );
 }
@@ -550,15 +581,11 @@ function VersionPicker(props: {
   onSelect: (version: string) => void;
 }) {
   const clock = useHomeClock();
+  const { words } = useWords(updatesWords);
   if (props.versions.length === 0) {
-    return (
-      <p className="m-0 text-sm">
-        No builds yet. Publish one to the dev registry first.
-      </p>
-    );
+    return <p className="m-0 text-sm">{words.noBuilds}</p>;
   }
-  const count =
-    props.versions.length === 1 ? "1 build" : `${props.versions.length} builds`;
+  const count = words.buildCount(props.versions.length);
   return (
     <Collapsible className="flex flex-col gap-1">
       <CollapsibleTrigger asChild>
@@ -569,11 +596,11 @@ function VersionPicker(props: {
           className="group -mx-2.5 w-[calc(100%+20px)]"
         >
           <span className="flex min-w-0 flex-1 flex-col gap-px leading-tight">
-            <span className="truncate text-sm font-medium">Builds</span>
+            <span className="truncate text-sm font-medium">{words.builds}</span>
             <span className="truncate text-[13px] font-medium text-muted-foreground">
               {props.selected
-                ? `${props.selected} chosen · ${count}`
-                : `None chosen · ${count}`}
+                ? words.chosen(props.selected, count)
+                : words.noneChosen(count)}
             </span>
           </span>
           <ChevronDown
@@ -584,13 +611,14 @@ function VersionPicker(props: {
       </CollapsibleTrigger>
       <CollapsibleContent>
         <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-          <legend className="sr-only">Build to update to</legend>
+          <legend className="sr-only">{words.buildToUpdateTo}</legend>
           {props.versions.map(({ version, builtAt }) => {
             const isRunning = version === props.running;
             const isChosen = props.selected === version;
             const detail = [
-              builtAt && `Built ${dayAndTime(clock, new Date(builtAt))}`,
-              isRunning && "Running",
+              builtAt &&
+                words.built(dayAndTime(words, clock, new Date(builtAt))),
+              isRunning && words.running,
             ]
               .filter(Boolean)
               .join(" · ");

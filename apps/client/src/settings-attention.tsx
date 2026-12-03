@@ -5,7 +5,8 @@ import type {
   ProbeResult,
   Room,
 } from "@meetsanctum/app-sdk";
-import { Button, Problem, useHomeClock } from "@meetsanctum/ui-sdk";
+import type { Language } from "@meetsanctum/app-sdk";
+import { Button, Problem, useHomeClock, useWords } from "@meetsanctum/ui-sdk";
 import { CircleAlert } from "lucide-react";
 import { useState } from "react";
 
@@ -26,7 +27,6 @@ import { productName } from "./brand";
 import { Section } from "./components";
 import { coreJson } from "./core-fetch";
 import {
-  answeredIn,
   firmwareReason,
   noAnswer,
   type CheckResult,
@@ -43,10 +43,9 @@ import { RepairDevice } from "./repair-device";
 import { EditDevice, type Editing } from "./edit-device";
 import { DeviceLine } from "./device-line";
 import { SanctumAttentionRow } from "./settings-status";
+import { settingsWords } from "./settings-words";
 import type { SystemStatus } from "./system-status";
-import { compare, list, plural } from "@meetsanctum/app-sdk/words";
-
-const compareNames = compare("en");
+import { compare, list } from "@meetsanctum/app-sdk/words";
 
 // Settings' Needs attention: first on the page while Sanctum itself, any app
 // or any device needs someone. Sanctum leads, with its first problem, and
@@ -90,20 +89,28 @@ type Row = {
 };
 
 // "Sanctum, Moods and 2 devices", "Sanctum", "2 apps", "2 devices".
-function hintOf(sanctum: boolean, apps: readonly AppInfo[], devices: number) {
+function hintOf(
+  language: Language,
+  sanctum: boolean,
+  apps: readonly AppInfo[],
+  devices: number,
+) {
+  const words = settingsWords[language];
   const parts = [
     ...(sanctum ? [productName] : []),
     ...(apps.length === 1
       ? [apps[0]!.name]
       : apps.length > 1
-        ? [`${apps.length} apps`]
+        ? [words.apps(apps.length)]
         : []),
-    ...(devices > 0
-      ? [plural("en", devices, { one: "# device", other: "# devices" })]
-      : []),
+    ...(devices > 0 ? [words.devices(devices)] : []),
   ];
-  return parts.length === 0 ? undefined : list("en", parts);
+  return parts.length === 0 ? undefined : list(language, parts);
 }
+
+// How long a device took to answer, in tenths of a second, at least one.
+const answeredSeconds = (ms: number) =>
+  Math.max(0.1, Number((ms / 1000).toFixed(1)));
 
 // A row: its icon, its words and its fix, which a phone puts under them.
 const rowLayout =
@@ -162,6 +169,8 @@ export function NeedsAttentionSection(props: {
   /** Opens an app's settings, for one that is paused. */
   onOpenApp?: (id: string) => void;
 }) {
+  const { language, words: allWords } = useWords(settingsWords);
+  const words = allWords.attention;
   const [done, setDone] = useState<Record<string, Done>>({});
   // A fix can change both the leading reason and the device's automatic
   // name. Keep its original sort position while it runs and afterwards.
@@ -196,6 +205,7 @@ export function NeedsAttentionSection(props: {
       reason: row.reasons[0]!,
       name: row.device.name,
     };
+  const compareNames = compare(language);
   rows.sort((a, b) => {
     const first = positionOf(a);
     const second = positionOf(b);
@@ -212,7 +222,7 @@ export function NeedsAttentionSection(props: {
   if (rows.length === 0 && !sanctum && apps.length === 0) {
     // The last row's outcome is still heard once the section has gone.
     return announcement ? (
-      <p role="status" className="sr-only">
+      <p role="status" lang={language} className="sr-only">
         {announcement}
       </p>
     ) : null;
@@ -247,20 +257,20 @@ export function NeedsAttentionSection(props: {
       );
       if (answeredInMs === null) {
         found(device.id, { kind: "probed", answeredInMs });
-        setAnnouncement(`${device.name} didn't answer.`);
+        setAnnouncement(words.didntAnswer(device.name));
         return;
       }
       found(device.id);
       setDone((current) => ({
         ...current,
         [device.id]: {
-          text: `Connected, answered in ${answeredIn(answeredInMs)}`,
+          text: words.connected(answeredSeconds(answeredInMs)),
           reason: "offline",
         },
       }));
-      setAnnouncement(`${device.name} is connected.`);
+      setAnnouncement(words.isConnected(device.name));
     } catch (error) {
-      const title = `${device.name}'s connection wasn't checked`;
+      const title = words.notChecked(device.name);
       const reason = firmwareReason(error, "check", appName(device));
       found(device.id, { kind: "problem", title, reason });
       setAnnouncement(`${title}. ${reason}`);
@@ -277,14 +287,21 @@ export function NeedsAttentionSection(props: {
       // The core may rename a device after its room, so the note says the
       // name it has now.
       const moved = await updateDevice(device.id, { roomId });
-      const room = roomName(props.rooms, roomId) ?? "another room";
+      const room = roomName(props.rooms, roomId);
       setDone((current) => ({
         ...current,
-        [device.id]: { text: `Moved to ${room}`, reason: "room" },
+        [device.id]: {
+          text: room === null ? words.movedElsewhere : words.movedTo(room),
+          reason: "room",
+        },
       }));
-      setAnnouncement(`${moved.name} is in ${room} now.`);
+      setAnnouncement(
+        room === null
+          ? words.inAnotherRoomNow(moved.name)
+          : words.inRoomNow(moved.name, room),
+      );
     } catch (error) {
-      const title = `${device.name} wasn't moved`;
+      const title = words.notMoved(device.name);
       const reason = problemReason(error);
       found(device.id, { kind: "problem", title, reason });
       setAnnouncement(`${title}. ${reason}`);
@@ -307,10 +324,10 @@ export function NeedsAttentionSection(props: {
   const statusOf = (row: Row): Status => {
     const result = results[row.device.id];
     if (result?.kind === "probing") {
-      return { text: "Checking connection…", tone: "busy" };
+      return { text: words.checking, tone: "busy" };
     }
     if (moving[row.device.id]) {
-      return { text: "Saving room…", tone: "busy" };
+      return { text: words.savingRoom, tone: "busy" };
     }
     if (answers(row)) return { text: row.done!.text, tone: "done" };
     if (row.reasons.length === 0 && repairing?.id === row.device.id) {
@@ -330,10 +347,10 @@ export function NeedsAttentionSection(props: {
   return (
     <Section
       id="settings-attention"
-      title="Needs Attention"
-      hint={hintOf(!!sanctum, apps, needed)}
+      title={words.title}
+      hint={hintOf(language, !!sanctum, apps, needed)}
     >
-      <ul className="m-0 flex list-none flex-col gap-3 p-0">
+      <ul lang={language} className="m-0 flex list-none flex-col gap-3 p-0">
         {sanctum && (
           <li>
             <SanctumAttentionRow
@@ -358,10 +375,10 @@ export function NeedsAttentionSection(props: {
             ) : app.state === "stopped" ? (
               props.onOpenStatus && (
                 <RowButton
-                  label={`Open System, to restart ${productName}`}
+                  label={words.openSystemToRestart}
                   onClick={props.onOpenStatus}
                 >
-                  Open System
+                  {words.openSystem}
                 </RowButton>
               )
             ) : app.waiting && !waitsForRoom(app.waiting) ? (
@@ -376,10 +393,10 @@ export function NeedsAttentionSection(props: {
             ) : (
               props.onOpenApp && (
                 <RowButton
-                  label={`Open ${app.name} settings`}
+                  label={words.openSettingsOf(app.name)}
                   onClick={() => props.onOpenApp!(app.id)}
                 >
-                  Open settings
+                  {words.openSettings}
                 </RowButton>
               )
             )}
@@ -410,40 +427,40 @@ export function NeedsAttentionSection(props: {
                     <Button
                       variant="outline"
                       size="sm"
-                      aria-label={`Remove ${device.name}`}
+                      aria-label={words.removeDevice(device.name)}
                       onClick={() => setRemoving({ action: "remove", device })}
                     >
-                      Remove
+                      {words.remove}
                     </Button>
                   ) : fix === "repair" ? (
                     <Button
                       variant="outline"
                       size="sm"
-                      aria-label={`Repair ${device.name}`}
+                      aria-label={words.repairDevice(device.name)}
                       onClick={() => {
                         keepPosition(device);
                         setRepairing(device);
                       }}
                     >
-                      Repair
+                      {words.repair}
                     </Button>
                   ) : fix === "probe" ? (
                     <Button
                       variant="outline"
                       size="sm"
-                      aria-label={`Check ${device.name}'s connection`}
+                      aria-label={words.checkDevice(device.name)}
                       disabled={result?.kind === "probing"}
                       onClick={() => void probe(device)}
                     >
                       {result?.kind === "probed"
-                        ? "Check again"
-                        : "Check connection"}
+                        ? words.checkAgain
+                        : words.checkConnection}
                     </Button>
                   ) : (
                     <RoomPicker
                       device={device}
                       rooms={props.rooms}
-                      unset="Choose a room"
+                      unset={words.chooseRoom}
                       disabled={moving[device.id]}
                       onChange={(roomId) => void move(device, roomId)}
                     />
@@ -463,7 +480,7 @@ export function NeedsAttentionSection(props: {
           );
         })}
       </ul>
-      <p role="status" className="sr-only">
+      <p role="status" lang={language} className="sr-only">
         {announcement}
       </p>
       {/* The shell's devices follow the removal live. */}
@@ -474,7 +491,7 @@ export function NeedsAttentionSection(props: {
         onChanged={() => undefined}
         onRemoved={(id) => {
           if (removing?.device.id === id) {
-            setAnnouncement(`${removing.device.name} is removed.`);
+            setAnnouncement(words.isRemoved(removing.device.name));
           }
           // Its row may have been the last, so nothing waits to reopen. A
           // removal that ends after its dialog closed leaves another
@@ -493,9 +510,9 @@ export function NeedsAttentionSection(props: {
         onRepaired={(device) => {
           setDone((current) => ({
             ...current,
-            [device.id]: { text: "Repaired", reason: "problem" },
+            [device.id]: { text: words.repaired, reason: "problem" },
           }));
-          setAnnouncement(`${device.name} is repaired.`);
+          setAnnouncement(words.isRepaired(device.name));
         }}
       />
     </Section>

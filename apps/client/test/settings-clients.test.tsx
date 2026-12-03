@@ -6,11 +6,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CoreError, coreJson } from "../src/core-fetch";
-import {
-  ClientsSection,
-  clientDetail,
-  seenText,
-} from "../src/settings-clients";
+import { seenText } from "../src/linked-devices-words";
+import { ClientsSection, clientDetail } from "../src/settings-clients";
 import { problemLines } from "./problem-lines";
 
 const clock = homeClock({ timeZone: "UTC" });

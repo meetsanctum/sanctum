@@ -6,7 +6,6 @@ import {
   type DeviceType,
   type FirmwareState,
   type FoundDevice,
-  type HistoryKept,
   type MotionCommand,
   type Places,
   type ProbeResult,
@@ -17,23 +16,17 @@ import {
   Problem,
   type LiveFeed,
   useHomeClock,
+  useWords,
 } from "@meetsanctum/ui-sdk";
 import { Radio } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
-import { compare } from "@meetsanctum/app-sdk/words";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { AddDevices } from "./add-devices";
 import { AddFoundDialog, type AddFoundWork } from "./add-found-dialog";
 import { categoryLooks } from "./category-looks";
 import { RepairDevice } from "./repair-device";
 import { Row, Section } from "./components";
-import { coreDevice, coreDevices } from "./core-devices";
+import { coreDevice } from "./core-devices";
 import { coreJson } from "./core-fetch";
 import type { OnHome } from "./dashboards";
 import {
@@ -49,17 +42,12 @@ import {
   deviceGroupOf,
   deviceGroupTitle,
   foundGroupOf,
-  groupNoun,
   unknownGroup,
-  upperFirst,
+  type DeviceGroup,
 } from "./device-groups";
-import {
-  deviceDetail,
-  DeviceLine,
-  deviceStatus,
-  pressShownMs,
-} from "./device-line";
+import { deviceDetail, DeviceLine, deviceStatus } from "./device-line";
 import { DeviceMenu } from "./device-menu";
+import { devicesSettingsWords } from "./devices-settings-words";
 import { EditDevice, keepHistory, type Editing } from "./edit-device";
 import { useAdding } from "./found-devices";
 import {
@@ -70,6 +58,7 @@ import {
 } from "./device-parts";
 import type { InstalledAppsStatus } from "./installed-apps";
 import { MotionSettings } from "./motion-settings";
+import { useSettingsDevices } from "./settings-devices-data";
 import { DeviceGroupList } from "./settings-device-groups";
 import {
   focusAfterAdding,
@@ -92,9 +81,6 @@ import type { ServiceNotSetUp } from "./system-status";
 // battery says its charge on its line; one gone quiet or low leads it, in
 // red with a sign, unless an update or a check has something to say, as
 // Maintenance says it (maintenance.ts).
-
-const compareNames = compare("en");
-const byName = (a: DeviceInfo, b: DeviceInfo) => compareNames(a.name, b.name);
 
 export function DevicesSection(props: {
   apps: AppInfo[];
@@ -124,15 +110,18 @@ export function DevicesSection(props: {
   knownRooms?: Places["rooms"];
 }) {
   const clock = useHomeClock();
-  const [devices, setDevices] = useState<DeviceInfo[] | undefined>(() =>
-    props.known?.length ? [...props.known].sort(byName) : undefined,
-  );
-  const [rooms, setRooms] = useState<Places["rooms"]>(
-    () => props.knownRooms ?? [],
-  );
-  // Whether each device with a history keeps it.
-  const [kept, setKept] = useState<Record<string, boolean>>({});
-  const [initialReadDone, setInitialReadDone] = useState(false);
+  const { language, words } = useWords(devicesSettingsWords);
+  const {
+    devices,
+    rooms,
+    kept,
+    keepChanged,
+    update,
+    changed,
+    pressed,
+    liveDevices,
+    saveAttempts,
+  } = useSettingsDevices(props.live, props.known, props.knownRooms);
   const addButton = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useState<Editing>();
   // What drivers found and could add, which the heading says.
@@ -154,163 +143,9 @@ export function DevicesSection(props: {
   // What a screen reader hears of an outcome: a check's, or an update's
   // that ended (never each percent).
   const [announcement, setAnnouncement] = useState("");
-  // Live device messages received during a request take precedence over its response.
-  const liveDevices = useRef(new Map<string, DeviceInfo | null>());
-  // Each device's latest settings save, until it answers or a live message
-  // for the device arrives, and the latest of each kind of menu save.
-  const saveAttempts = useRef(new Map<string, symbol>());
+  // The latest of each kind of menu save.
   const saveLatest = useRef(new Map<string, symbol>());
   const now = useMinuteClock();
-  // Each remote's press of the last few seconds, by device.
-  const [pressed, setPressed] = useState<Record<string, string>>({});
-  const pressTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-
-  // What changed while a refresh was on its way is newer than its answer,
-  // so it is applied on top of it, as Settings → Rooms does.
-  type Update = (current: DeviceInfo[]) => DeviceInfo[];
-  type Pending = {
-    updates: Update[];
-    rooms?: Places["rooms"];
-    kept: Record<string, boolean>;
-  };
-  const pending = useRef<Pending>(undefined);
-  const update = useCallback((change: Update) => {
-    pending.current?.updates.push(change);
-    setDevices((current) => change(current ?? []));
-  }, []);
-  const keepChanged = useCallback((device: string, value: boolean) => {
-    if (pending.current) pending.current.kept[device] = value;
-    setKept((current) => ({ ...current, [device]: value }));
-  }, []);
-
-  const refresh = useCallback(async () => {
-    const request: Pending = { updates: [], kept: {} };
-    pending.current = request;
-    const devicesRead = coreDevices();
-    const placesRead = coreJson<Places>("/api/places");
-    // Without them, the menus leave the choice out.
-    const historiesRead = coreJson<HistoryKept[]>("/api/history/devices").catch(
-      () => [],
-    );
-    try {
-      const [nextDevices, places, histories] = await Promise.all([
-        devicesRead,
-        placesRead,
-        historiesRead,
-      ]);
-      if (pending.current !== request) return;
-      setKept({
-        ...Object.fromEntries(
-          histories.map((each) => [each.device, each.kept]),
-        ),
-        ...request.kept,
-      });
-      setDevices(
-        request.updates.reduce(
-          (current, change) => change(current),
-          [...nextDevices],
-        ),
-      );
-      setRooms(request.rooms ?? places.rooms);
-    } finally {
-      // If another read failed first, let this one finish before retrying it.
-      await historiesRead;
-      if (pending.current === request) {
-        pending.current = undefined;
-        setInitialReadDone(true);
-      }
-    }
-  }, []);
-
-  // A device can arrive over the live feed after the initial read. Fetch
-  // its recording choice before offering it in the menu.
-  useEffect(() => {
-    if (
-      !initialReadDone ||
-      !devices?.some(
-        (device) =>
-          kept[device.id] === undefined &&
-          device.capabilities.some(
-            (capability) => historyFields[capability.kind].length > 0,
-          ),
-      )
-    )
-      return;
-    let current = true;
-    void coreJson<HistoryKept[]>("/api/history/devices")
-      .then((histories) => {
-        if (!current) return;
-        // A choice already made here is newer than this read.
-        setKept((known) => {
-          const added = histories.filter(
-            (each) => known[each.device] === undefined,
-          );
-          if (added.length === 0) return known;
-          return {
-            ...known,
-            ...Object.fromEntries(
-              added.map((each) => [each.device, each.kept]),
-            ),
-          };
-        });
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [devices, kept, initialReadDone]);
-
-  const changed = useCallback(
-    (device: DeviceInfo) =>
-      update((current) =>
-        [...current.filter((each) => each.id !== device.id), device].sort(
-          byName,
-        ),
-      ),
-    [update],
-  );
-
-  useEffect(() => {
-    const timers = pressTimers.current;
-    return () => {
-      for (const timer of timers.values()) clearTimeout(timer);
-      timers.clear();
-    };
-  }, []);
-
-  useEffect(() => {
-    void refresh().catch(() => undefined);
-    return props.live.subscribe({
-      message(message) {
-        if (message.type === "press") {
-          const { device, action } = message;
-          setPressed((current) => ({ ...current, [device]: action }));
-          clearTimeout(pressTimers.current.get(device));
-          pressTimers.current.set(
-            device,
-            setTimeout(() => {
-              pressTimers.current.delete(device);
-              setPressed(({ [device]: _, ...rest }) => rest);
-            }, pressShownMs),
-          );
-        } else if (message.type === "places") {
-          if (pending.current) pending.current.rooms = message.places.rooms;
-          setRooms(message.places.rooms);
-        } else if (message.type === "device") {
-          saveAttempts.current.delete(message.id);
-          liveDevices.current.set(message.id, message.device);
-          update((current) => {
-            const others = current.filter((each) => each.id !== message.id);
-            return message.device
-              ? [...others, message.device].sort(byName)
-              : others;
-          });
-        }
-      },
-      refresh: () => void refresh().catch(() => undefined),
-    });
-  }, [refresh, update, props.live]);
-
   const appName = (device: DeviceInfo) =>
     props.apps.find((app) => app.id === device.driver)?.name ?? null;
 
@@ -363,8 +198,11 @@ export function DevicesSection(props: {
         failed(
           device,
           "roomId" in changes
-            ? `${device.name} wasn't moved`
-            : `${device.name} wasn't shown as ${shownAsTitle(device, changes.shownAs)}`,
+            ? words.notMoved(device.name)
+            : words.notShownAs(
+                device.name,
+                shownAsTitle(device, changes.shownAs),
+              ),
           problemReason(error),
         );
     } finally {
@@ -414,12 +252,12 @@ export function DevicesSection(props: {
         continue;
       setResults(({ [device.id]: _, ...rest }) => rest);
       if (state === "current") {
-        setAnnouncement(`${device.name} is updated.`);
+        setAnnouncement(words.updated(device.name));
       } else if (state === "failed") {
-        setAnnouncement(`${device.name}'s update didn't finish.`);
+        setAnnouncement(words.updateUnfinished(device.name));
       }
     }
-  }, [devices]);
+  }, [devices, words]);
 
   const requestFirmware = async (
     device: DeviceInfo,
@@ -493,8 +331,8 @@ export function DevicesSection(props: {
       setAnnouncement(
         checked.firmware?.state === "available" ||
           checked.firmware?.state === "failed"
-          ? `An update is available for ${device.name}.`
-          : `${device.name} is up to date.`,
+          ? words.updateAvailable(device.name)
+          : words.upToDate(device.name),
       );
     } catch (error) {
       const notice = firmwareProblem(device, "check", error, appName(device));
@@ -513,13 +351,13 @@ export function DevicesSection(props: {
       found(device.id, { kind: "probed", answeredInMs });
       setAnnouncement(
         answeredInMs === null
-          ? `${device.name} didn't answer.`
-          : `${device.name} is connected.`,
+          ? words.didntAnswer(device.name)
+          : words.connected(device.name),
       );
     } catch (error) {
       failed(
         device,
-        `${device.name}'s connection wasn't checked`,
+        words.connectionNotChecked(device.name),
         firmwareReason(error, "check", appName(device)),
       );
     }
@@ -530,7 +368,7 @@ export function DevicesSection(props: {
     found(device.id);
     try {
       await requestFirmware(device, "stop");
-      setAnnouncement(`${device.name}'s update is stopped.`);
+      setAnnouncement(words.updateStopped(device.name));
     } catch (error) {
       const notice = firmwareProblem(device, "stop", error, appName(device));
       failed(device, notice.title, notice.reason);
@@ -539,7 +377,7 @@ export function DevicesSection(props: {
 
   const tuned = devices?.find((each) => each.id === tuning);
   // A category's page, or the list of categories without one.
-  const groupTitle = deviceGroupTitle(props.group);
+  const groupTitle = deviceGroupTitle(language, props.group);
   const listed =
     devices && groupTitle
       ? devices.filter((device) => deviceGroupOf(device) === props.group)
@@ -578,14 +416,20 @@ export function DevicesSection(props: {
       }),
   };
 
+  // Its last device gone, what its page says until someone goes back.
+  const noneLeft = isList
+    ? undefined
+    : words.noneLeft[props.group as DeviceGroup];
+
   return (
-    <>
+    <div lang={language} className="contents">
       <Section
         id="settings-devices"
-        title={groupTitle ?? "Devices"}
+        title={groupTitle ?? words.devices}
+        titleLang={language}
         action={
           <Button ref={addButton} onClick={() => setAdding(true)}>
-            Add devices
+            {words.addDevices}
           </Button>
         }
         page={props.page ?? null}
@@ -608,10 +452,7 @@ export function DevicesSection(props: {
             <ul className="m-0 flex list-none flex-col gap-3 p-0">
               <li className="flex items-center gap-3">
                 <GroupRound group={props.group!} />
-                <Row
-                  title={`No ${groupNoun(props.group)} any more`}
-                  detail={`${upperFirst(groupNoun(props.group))} you add show here`}
-                />
+                <Row title={noneLeft?.title ?? ""} detail={noneLeft?.detail} />
               </li>
             </ul>
           ) : (
@@ -670,8 +511,8 @@ export function DevicesSection(props: {
                           device,
                           "home",
                           on
-                            ? `${device.name} wasn't added to ${props.home.name}`
-                            : `${device.name} wasn't taken off ${props.home.name}`,
+                            ? words.notAddedTo(device.name, props.home.name)
+                            : words.notTakenOff(device.name, props.home.name),
                           on
                             ? props.home.add(device.id)
                             : props.home.remove(device.id),
@@ -681,7 +522,7 @@ export function DevicesSection(props: {
                         attempted(
                           device,
                           "history",
-                          `${device.name}'s history still isn't kept`,
+                          words.historyNotKept(device.name),
                           keepHistory(device.id, true).then(() =>
                             keepChanged(device.id, true),
                           ),
@@ -738,9 +579,7 @@ export function DevicesSection(props: {
           onClose={() => setRepairing(undefined)}
           // The device's live updates bring its state, which a reply that
           // arrives later must not undo.
-          onRepaired={(device) =>
-            setAnnouncement(`${device.name} is repaired.`)
-          }
+          onRepaired={(device) => setAnnouncement(words.repaired(device.name))}
         />
         <EditDevice
           editing={editing}
@@ -785,7 +624,7 @@ export function DevicesSection(props: {
           setAddingFound(found);
         }}
       />
-    </>
+    </div>
   );
 }
 

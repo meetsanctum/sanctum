@@ -1,6 +1,10 @@
 import type { AppInfo, DeviceInfo, Places } from "@meetsanctum/app-sdk";
 import type { ClientInfo, Me, PersonInfo } from "@meetsanctum/auth-protocol";
-import { useTemperatureUnit, type LiveFeed } from "@meetsanctum/ui-sdk";
+import {
+  useTemperatureUnit,
+  useWords,
+  type LiveFeed,
+} from "@meetsanctum/ui-sdk";
 import {
   Bot,
   Sparkles,
@@ -28,7 +32,8 @@ import { peopleSummary } from "./people/words";
 import { SummaryLine, summarySpoken } from "./settings-status";
 import type { SystemStatus } from "./system-status";
 import { useMinuteClock } from "./device-firmware";
-import { roomsTitle } from "./system-apps";
+import { settingsTitles } from "./settings-title-words";
+import { settingsWords } from "./settings-words";
 
 // Settings' first page: what needs attention, while anything does, then a
 // row for each of its areas, each opening that area's page. A row says in a
@@ -51,27 +56,26 @@ type SettingsArea =
   | "clients"
   | "system";
 
-const unitNames = { celsius: "Celsius", fahrenheit: "Fahrenheit" } as const;
-
 // A time zone as people say its place: "Europe/Zurich" is Zurich.
 const zonePlace = (zone: string) =>
   zone.split("/").at(-1)!.replaceAll("_", " ");
 
-const counted = (count: number, noun: string) =>
-  `${count} ${noun}${count === 1 ? "" : "s"}`;
+type Words = (typeof settingsWords)[keyof typeof settingsWords];
 
-function describeRoomsAndFloors(places: Places | undefined) {
+// "3 rooms on 2 floors" while every room is on a floor and every floor has
+// one, else the two apart: "3 rooms · 2 floors".
+function describeRoomsAndFloors(words: Words, places: Places | undefined) {
   const rooms = places?.rooms ?? [];
   const floors = places?.floors.length ?? 0;
   const roomCount = rooms.length
-    ? counted(rooms.length, "room")
-    : "No rooms yet";
+    ? words.overview.rooms(rooms.length)
+    : words.overview.noRooms;
   if (!floors) return roomCount;
 
   const floorIds = new Set(rooms.map((room) => room.floorId));
-  const separator =
-    !floorIds.has(null) && floorIds.size === floors ? " on " : " · ";
-  return `${roomCount}${separator}${counted(floors, "floor")}`;
+  return rooms.length && !floorIds.has(null) && floorIds.size === floors
+    ? words.overview.roomsOnFloors(rooms.length, floors)
+    : `${roomCount} · ${words.overview.floors(floors)}`;
 }
 
 export function SettingsOverview(props: {
@@ -85,6 +89,9 @@ export function SettingsOverview(props: {
   open: (area: SettingsArea) => void;
 }) {
   const { places } = props;
+  const { language, words } = useWords(settingsWords);
+  const { words: titles } = useWords(settingsTitles);
+  const { overview } = words;
   const now = useMinuteClock();
   const unit = useTemperatureUnit() ?? "celsius";
   const others = useOtherClients(props.live);
@@ -110,48 +117,57 @@ export function SettingsOverview(props: {
     />
   );
   return (
-    <nav aria-label="Settings" className="flex shrink-0 flex-col gap-4">
+    <nav
+      aria-label={titles.settings}
+      lang={language}
+      className="flex shrink-0 flex-col gap-4"
+    >
       <AreaGroup>
         {row(
           "household",
           House,
-          "Household",
+          titles.household,
           places
             ? [
                 places.home.name,
                 zonePlace(places.home.timeZone),
-                unitNames[places.home.temperatureUnit],
+                words.units[places.home.temperatureUnit],
               ].join(" · ")
             : "",
         )}
-        {row("people", Users, "People", peopleSummary(names ?? []))}
-        {row("rooms", Layers, roomsTitle, describeRoomsAndFloors(places))}
+        {row("people", Users, titles.people, peopleSummary(names ?? []))}
+        {row(
+          "rooms",
+          Layers,
+          titles.rooms,
+          describeRoomsAndFloors(words, places),
+        )}
         {row(
           "devices",
           Lightbulb,
-          "Devices",
+          titles.devices,
           props.devices.length === 0
-            ? "None yet"
-            : counted(props.devices.length, "device"),
+            ? overview.noneYet
+            : words.devices(props.devices.length),
         )}
       </AreaGroup>
       <AreaGroup>
         {row(
           "maintenance",
           Wrench,
-          "Maintenance",
-          maintenanceHint(props.devices, now) ?? "Nothing to do",
+          titles.maintenance,
+          maintenanceHint(language, props.devices, now) ?? overview.nothingToDo,
         )}
-        {row("activity", List, "Activity", "Who did what in the home")}
+        {row("activity", List, titles.activity, overview.activity)}
       </AreaGroup>
       <AreaGroup>
         {row(
           "apps",
           LayoutGrid,
-          "Apps",
+          titles.apps,
           [
-            counted(props.apps.length, "app"),
-            updates > 0 ? `${counted(updates, "update")} waiting` : null,
+            words.apps(props.apps.length),
+            updates > 0 ? overview.updatesWaiting(updates) : null,
           ]
             .filter(Boolean)
             .join(" · "),
@@ -161,9 +177,9 @@ export function SettingsOverview(props: {
           Bot,
           agentsTitle,
           agentCount > 0
-            ? counted(agentCount, "agent")
+            ? overview.agents(agentCount)
             : agents
-              ? "None yet"
+              ? overview.noneYet
               : "",
         )}
         {row(
@@ -175,32 +191,32 @@ export function SettingsOverview(props: {
             : modelInUse
               ? sourceName(modelInUse)
               : models.length === 0
-                ? "None yet"
-                : "None in use",
+                ? overview.noneYet
+                : overview.noneInUse,
         )}
       </AreaGroup>
       <AreaGroup>
         {row(
           "clients",
           MonitorSmartphone,
-          "Linked Devices",
+          titles.linkedDevices,
           others === undefined
             ? (props.me?.client.name ?? "")
             : others === 0
-              ? "This device"
-              : `This device and ${counted(others, "other")}`,
+              ? overview.thisDevice
+              : overview.thisDeviceAndOthers(others),
         )}
         {row(
           "system",
           Gauge,
-          "System",
+          titles.system,
           <SummaryLine
             status={props.status}
             failed={props.statusFailed}
             unit={unit}
             first
           />,
-          summarySpoken(props.status, unit, props.statusFailed),
+          summarySpoken(language, props.status, unit, props.statusFailed),
         )}
       </AreaGroup>
     </nav>

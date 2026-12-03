@@ -491,7 +491,7 @@ export function AddDevices(props: {
   for (const offer of pairing?.offers ?? props.adding?.offers ?? []) {
     ways.push({ kind: "offer", offer });
   }
-  const fix = addDevicesHint(props.apps, props.notSetUp);
+  const fix = addDevicesHint("en", props.apps, props.notSetUp);
   const waiting = props.apps.find(
     (app) =>
       !drivers.includes(app.id) && isWaitingForSetUp(app, props.notSetUp ?? []),

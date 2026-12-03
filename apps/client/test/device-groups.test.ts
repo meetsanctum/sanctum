@@ -7,7 +7,6 @@ import {
   deviceGroupTitle,
   foundGroupOf,
   groupCounts,
-  groupNoun,
 } from "../src/device-groups";
 import { settingsPageTitle } from "../src/system-apps";
 import { light } from "./settings-devices-fixtures";
@@ -30,7 +29,7 @@ describe("Settings → Devices' groups", () => {
   });
 
   it("come in the sidebar's order, Unknown Devices last, leaving out empty ones", () => {
-    const groups = deviceGroups([
+    const groups = deviceGroups("en", [
       device("x", "unknown"),
       device("remote", "button"),
       device("desk", "light"),
@@ -51,7 +50,7 @@ describe("Settings → Devices' groups", () => {
     ]);
     // In the order given, which the page sorts by name.
     expect(groups[0]!.devices.map((each) => each.id)).toEqual(["desk", "lamp"]);
-    expect(deviceGroups([])).toEqual([]);
+    expect(deviceGroups("en", [])).toEqual([]);
   });
 
   it("hold what was found by the kind its app says, and show a group for it alone", () => {
@@ -71,6 +70,7 @@ describe("Settings → Devices' groups", () => {
     // One whose app doesn't say is under Unknown Devices until it's added.
     expect(foundGroupOf(found("box", null))).toBe("unknown");
     const groups = deviceGroups(
+      "en",
       [device("desk", "light")],
       [found("tv", "media-player"), found("box", null), found("bulb", "light")],
     );
@@ -94,23 +94,23 @@ describe("Settings → Devices' groups", () => {
         firmware: { state: "available" },
       }) as DeviceInfo;
     const devices = [updatable("a"), updatable("b"), device("c", "light")];
-    expect(groupCounts(devices, () => false)).toEqual({
+    expect(groupCounts("en", devices, () => false)).toEqual({
       attention: null,
       updates: "2 updates",
       found: null,
       count: "3 devices",
     });
     // A device that needs attention isn't counted again for its update.
-    expect(groupCounts(devices, (each) => each.id !== "c")).toEqual({
+    expect(groupCounts("en", devices, (each) => each.id !== "c")).toEqual({
       attention: "2 need attention",
       updates: null,
       found: null,
       count: "3 devices",
     });
-    expect(groupCounts([updatable("a")], () => true).attention).toBe(
+    expect(groupCounts("en", [updatable("a")], () => true).attention).toBe(
       "1 needs attention",
     );
-    expect(groupCounts([updatable("a")], () => false)).toEqual({
+    expect(groupCounts("en", [updatable("a")], () => false)).toEqual({
       attention: null,
       updates: "1 update",
       found: null,
@@ -118,8 +118,10 @@ describe("Settings → Devices' groups", () => {
     });
     // What was found to add comes before the devices; with none added yet,
     // it's all the row says.
-    expect(groupCounts([updatable("a")], () => false, 2).found).toBe("2 found");
-    expect(groupCounts([], () => false, 1)).toEqual({
+    expect(groupCounts("en", [updatable("a")], () => false, 2).found).toBe(
+      "2 found",
+    );
+    expect(groupCounts("en", [], () => false, 1)).toEqual({
       attention: null,
       updates: null,
       found: "1 found",
@@ -127,14 +129,12 @@ describe("Settings → Devices' groups", () => {
     });
   });
 
-  it("are named for Back and in sentences", () => {
-    expect(deviceGroupTitle("presence")).toBe("Presence");
-    expect(deviceGroupTitle("unknown")).toBe("Unknown Devices");
-    expect(deviceGroupTitle("curtains")).toBeUndefined();
-    expect(settingsPageTitle("device-group", { id: "lights" }, [])).toBe(
+  it("are named for Back", () => {
+    expect(deviceGroupTitle("en", "presence")).toBe("Presence");
+    expect(deviceGroupTitle("en", "unknown")).toBe("Unknown Devices");
+    expect(deviceGroupTitle("en", "curtains")).toBeUndefined();
+    expect(settingsPageTitle("en", "device-group", { id: "lights" }, [])).toBe(
       "Lights",
     );
-    expect(groupNoun("presence")).toBe("motion sensors");
-    expect(groupNoun("constructor")).toBe("devices");
   });
 });

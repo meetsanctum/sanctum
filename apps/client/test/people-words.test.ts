@@ -2,6 +2,7 @@ import { homeClock } from "@meetsanctum/app-sdk/clock";
 import type { ClientInfo, InviteInfo } from "@meetsanctum/auth-protocol";
 import { describe, expect, it } from "vitest";
 
+import { usedText } from "../src/linked-devices-words";
 import {
   devicesOf,
   holdsLastSignIn,
@@ -15,7 +16,6 @@ import {
   signInLine,
   signsOutText,
   untilText,
-  usedText,
 } from "../src/people/words";
 
 // Settings → People: how each person stands with signing in, and how the

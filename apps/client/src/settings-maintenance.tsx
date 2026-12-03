@@ -3,10 +3,11 @@ import {
   maintenanceOf,
   type AppInfo,
   type DeviceInfo,
+  type Language,
   type Room,
 } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
-import { Button, Problem, useHomeClock } from "@meetsanctum/ui-sdk";
+import { Button, Problem, useHomeClock, useWords } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import {
   Battery,
@@ -31,7 +32,6 @@ import {
 } from "./components/ui/dropdown-menu";
 import { coreJson } from "./core-fetch";
 import {
-  ago,
   firmwareProblem,
   firmwareStatus,
   updateButton,
@@ -46,6 +46,7 @@ import {
   quietText,
   updatesOf,
 } from "./maintenance";
+import { maintenanceWords } from "./maintenance-words";
 import { DeviceLine } from "./device-line";
 
 // Maintenance: what the home's devices need from the household, the same on
@@ -61,10 +62,20 @@ import { DeviceLine } from "./device-line";
 // reckons it for the activity log.
 const newBatteryRise = 25;
 
+type MaintenanceWords = (typeof maintenanceWords)[Language];
+
+// How long ago something was, in whole minutes: "5 minutes ago".
+const agoText = (words: MaintenanceWords, at: string, now: number) =>
+  words.ago(Math.floor(Math.max(0, now - Date.parse(at)) / 60_000));
+
 /** Where a device is and what its driver calls it, after what leads its line. */
-function whereLine(device: DeviceInfo, rooms: readonly Room[]) {
+function whereLine(
+  words: MaintenanceWords,
+  device: DeviceInfo,
+  rooms: readonly Room[],
+) {
   return [
-    roomName(rooms, device.roomId) ?? "No room",
+    roomName(rooms, device.roomId) ?? words.noRoom,
     device.driverName !== device.name ? device.driverName : null,
   ]
     .filter(Boolean)
@@ -126,6 +137,7 @@ function useKept(
 
 /** What leads a battery's line: why it is to replace, how it was put right, or that its charge isn't known yet. */
 function batteryStatus(
+  language: Language,
   clock: HomeClock,
   device: DeviceInfo,
   first: First,
@@ -133,12 +145,13 @@ function batteryStatus(
   // Whether its charge sits beside the line, so the line leaves it out.
   isBeside: boolean,
 ): Status | null {
+  const words = maintenanceWords[language];
   const need = maintenanceOf(device, now);
   if (need === "quiet")
-    return { text: quietText(clock, device, now), tone: "problem" };
+    return { text: quietText(language, clock, device, now), tone: "problem" };
   if (need === "battery") {
     return {
-      text: lowBatteryText(isBeside ? undefined : lowCharge(device)),
+      text: lowBatteryText(language, isBeside ? undefined : lowCharge(device)),
       tone: "problem",
     };
   }
@@ -148,11 +161,11 @@ function batteryStatus(
       first.battery !== null &&
       device.battery - first.battery >= newBatteryRise
     ) {
-      return { text: `New battery, up from ${first.battery}%`, tone: "done" };
+      return { text: words.newBattery(first.battery), tone: "done" };
     }
     // The device said its battery was low and no longer does.
     if (first.saidLow && device.batteryLow !== true) {
-      return { text: "Battery no longer low", tone: "done" };
+      return { text: words.noLongerLow, tone: "done" };
     }
     if (
       first.need === "quiet" &&
@@ -161,23 +174,23 @@ function batteryStatus(
       Date.parse(device.lastSeenAt) > Date.parse(first.lastSeenAt)
     ) {
       return {
-        text: `Heard from ${ago(device.lastSeenAt, now)}`,
+        text: words.heardFrom(agoText(words, device.lastSeenAt, now)),
         tone: "done",
       };
     }
   }
   // It says whether its battery is low, and no charge so far.
   if (device.battery === null && device.batteryLow === false) {
-    return { text: "Battery not low", tone: "plain" };
+    return { text: words.notLow, tone: "plain" };
   }
   if (device.battery === null) {
     const kinds = new Set(device.capabilities.map((each) => each.kind));
     return {
       text: kinds.has("sensor")
-        ? "Says its charge with its next reading"
+        ? words.chargeWithReading
         : kinds.has("button")
-          ? "Says its charge when it's next pressed"
-          : "Says its charge when it next reports",
+          ? words.chargeWhenPressed
+          : words.chargeWhenReports,
       tone: "plain",
     };
   }
@@ -185,13 +198,17 @@ function batteryStatus(
 }
 
 /** What an update's row says once a check found none to start, while it stays. */
-function upToDateStatus(device: DeviceInfo, now: number): Status | null {
+function upToDateStatus(
+  words: MaintenanceWords,
+  device: DeviceInfo,
+  now: number,
+): Status | null {
   const { firmware } = device;
   if (firmware?.state !== "current") return null;
   return {
     text: firmware.checkedAt
-      ? `Up to date, checked ${ago(firmware.checkedAt, now)}`
-      : "Up to date",
+      ? words.upToDateChecked(agoText(words, firmware.checkedAt, now))
+      : words.upToDate,
     tone: "done",
   };
 }
@@ -199,6 +216,7 @@ function upToDateStatus(device: DeviceInfo, now: number): Status | null {
 /** The charge at the end of a battery's row, with a glyph of how full it is. */
 function Charge(props: { device: DeviceInfo; now: number }) {
   const { device } = props;
+  const { words } = useWords(maintenanceWords);
   const isQuiet = maintenanceOf(device, props.now) === "quiet";
   if ((device.battery === null && !device.batteryLow) || isQuiet) {
     return (
@@ -206,11 +224,11 @@ function Charge(props: { device: DeviceInfo; now: number }) {
         className="w-16 shrink-0 text-end text-[15px] font-medium text-muted-foreground tabular-nums"
         aria-label={
           device.battery === null
-            ? "Charge not known yet"
-            : `Last at ${device.battery}%`
+            ? words.chargeNotKnown
+            : words.lastAt(device.battery)
         }
       >
-        {device.battery === null ? "–" : `${device.battery}%`}
+        {device.battery === null ? "–" : words.percent(device.battery)}
       </span>
     );
   }
@@ -220,7 +238,7 @@ function Charge(props: { device: DeviceInfo; now: number }) {
     return (
       <span className="flex w-16 shrink-0 items-center justify-end gap-1.5 text-[15px] font-medium text-destructive">
         <BatteryWarning aria-hidden="true" className="size-5" />
-        Low
+        {words.low}
       </span>
     );
   }
@@ -242,7 +260,7 @@ function Charge(props: { device: DeviceInfo; now: number }) {
         aria-hidden="true"
         className={cn("size-5", !isLow && "text-muted-foreground")}
       />
-      {device.battery}%
+      {words.percent(device.battery)}
     </span>
   );
 }
@@ -279,6 +297,7 @@ const plainRound = (Icon: typeof Battery) => (
 // was.
 function RunningMenu(props: { device: DeviceInfo; onStop: () => void }) {
   const { device } = props;
+  const { language, words } = useWords(maintenanceWords);
   const state = device.firmware?.state;
   if (state !== "updating" && state !== "waiting") return null;
   return (
@@ -287,21 +306,21 @@ function RunningMenu(props: { device: DeviceInfo; onStop: () => void }) {
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={`${device.name}: more`}
+          aria-label={words.more(device.name)}
           className="ms-auto"
         >
           <EllipsisVertical />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent lang={language} align="end" className="w-56">
         {device.firmware?.version && (
           <DropdownMenuLabel>
-            Firmware {device.firmware.version}
+            {words.firmware(device.firmware.version)}
           </DropdownMenuLabel>
         )}
         <DropdownMenuItem onSelect={props.onStop}>
           <CircleStop />
-          {state === "waiting" ? "Cancel update" : "Stop update"}
+          {state === "waiting" ? words.cancelUpdate : words.stopUpdate}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -330,6 +349,7 @@ export function MaintenancePage(props: {
   backTo?: string;
 }) {
   const clock = useHomeClock();
+  const { language, words } = useWords(maintenanceWords);
   const { devices, rooms } = props;
   const now = useMinuteClock();
   const batteries = useKept(batteryOrder(devices, now), devices, now);
@@ -362,17 +382,14 @@ export function MaintenancePage(props: {
   const lastChecked =
     checked.length === current.length ? checked[0] : undefined;
   const updatesHint = [
-    pendingUpdates.length > 0
-      ? pendingUpdates.length === 1
-        ? "1 update"
-        : `${pendingUpdates.length} updates`
-      : null,
+    pendingUpdates.length > 0 ? words.updates(pendingUpdates.length) : null,
     upToDate > 0
-      ? `${upToDate === 1 ? "1 device" : `${upToDate} devices`} up to date${
-          lastChecked && now - Date.parse(lastChecked) < 24 * 60 * 60_000
-            ? `, checked ${ago(lastChecked, now)}`
-            : ""
-        }`
+      ? lastChecked && now - Date.parse(lastChecked) < 24 * 60 * 60_000
+        ? words.devicesUpToDateChecked(
+            upToDate,
+            agoText(words, lastChecked, now),
+          )
+        : words.devicesUpToDate(upToDate)
       : null,
   ]
     .filter(Boolean)
@@ -409,7 +426,7 @@ export function MaintenancePage(props: {
     setAnnouncement(
       failed.length > 0
         ? failed.map((each) => `${each.title}. ${each.reason}`).join(" ")
-        : "Checked for updates.",
+        : words.checked,
     );
   };
 
@@ -424,7 +441,7 @@ export function MaintenancePage(props: {
           (each) => each.id !== device.id || each.action !== "stop",
         ),
       );
-      setAnnouncement(`${device.name}'s update is stopped.`);
+      setAnnouncement(words.stopped(device.name));
     } catch (error) {
       const failed: UpdateProblem = {
         id: device.id,
@@ -440,18 +457,19 @@ export function MaintenancePage(props: {
   };
 
   return (
-    <>
+    <div lang={language} className="contents">
       <SettingsPageBar
-        title="Maintenance"
+        title={words.title}
+        titleLang={language}
         backTo={props.backTo}
         onBack={props.onDone}
       />
       <Section
         id="maintenance-batteries"
-        title="Batteries"
+        title={words.batteriesTitle}
         hint={
           batteries.length > 0
-            ? `${batteries.length === 1 ? "1 device" : `${batteries.length} devices`} · lowest first`
+            ? words.batteriesHint(batteries.length)
             : undefined
         }
       >
@@ -459,8 +477,8 @@ export function MaintenancePage(props: {
           {batteries.length === 0 && (
             <QuietRow
               icon={plainRound(Battery)}
-              title="No devices on batteries yet"
-              detail="Remotes and sensors show their charge here once they join"
+              title={words.noBatteries}
+              detail={words.noBatteriesDetail}
             />
           )}
           {batteries.map(({ device, first }) => (
@@ -468,8 +486,15 @@ export function MaintenancePage(props: {
               <DeviceIcon device={device} />
               <DeviceLine
                 device={device}
-                status={batteryStatus(clock, device, first, now, true)}
-                detail={whereLine(device, rooms)}
+                status={batteryStatus(
+                  language,
+                  clock,
+                  device,
+                  first,
+                  now,
+                  true,
+                )}
+                detail={whereLine(words, device, rooms)}
               />
               <Charge device={device} now={now} />
             </li>
@@ -479,7 +504,7 @@ export function MaintenancePage(props: {
       {updatable.length > 0 && (
         <Section
           id="maintenance-updates"
-          title="Updates"
+          title={words.updatesTitle}
           hint={updatesHint || undefined}
           action={
             <Button
@@ -488,7 +513,7 @@ export function MaintenancePage(props: {
               disabled={checking}
               onClick={() => void checkAll()}
             >
-              {checking ? "Checking…" : "Check for updates"}
+              {checking ? words.checking : words.checkForUpdates}
             </Button>
           }
         >
@@ -497,13 +522,11 @@ export function MaintenancePage(props: {
               <QuietRow
                 // No check while one isn't known to be up to date.
                 icon={hasUnchecked ? plainRound(RefreshCw) : doneRound}
-                title={
-                  hasUnchecked ? "Not checked yet" : "Everything's up to date"
-                }
+                title={hasUnchecked ? words.notChecked : words.allUpToDate}
                 detail={
                   hasUnchecked
-                    ? "Check for updates to see whether new firmware is offered"
-                    : "New firmware shows here when a device's maker offers it"
+                    ? words.notCheckedDetail
+                    : words.allUpToDateDetail
                 }
               />
             )}
@@ -516,9 +539,9 @@ export function MaintenancePage(props: {
                     device={device}
                     status={
                       firmwareStatus(device, devices, undefined, now) ??
-                      upToDateStatus(device, now)
+                      upToDateStatus(words, device, now)
                     }
-                    detail={whereLine(device, rooms)}
+                    detail={whereLine(words, device, rooms)}
                   />
                   {button && (
                     <Button
@@ -558,9 +581,9 @@ export function MaintenancePage(props: {
             method: "POST",
             json: { id: device.id },
           });
-          setAnnouncement(`${device.name}'s update is on its way.`);
+          setAnnouncement(words.onItsWay(device.name));
         }}
       />
-    </>
+    </div>
   );
 }

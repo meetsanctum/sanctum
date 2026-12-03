@@ -149,7 +149,7 @@ describe("the host's day", () => {
       "122°F",
       "176°F",
     ]);
-    const memory = memoryChart(7.64 * 1024 ** 3);
+    const memory = memoryChart("en", 7.64 * 1024 ** 3);
     expect(memory.scale.lines.map(memory.format.grid)).toEqual([
       "0",
       "4 GB",

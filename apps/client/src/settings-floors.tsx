@@ -1,5 +1,10 @@
-import type { Floor, FloorRemoval, Places } from "@meetsanctum/app-sdk";
-import { Button, Input, Problem } from "@meetsanctum/ui-sdk";
+import type {
+  Floor,
+  FloorRemoval,
+  Language,
+  Places,
+} from "@meetsanctum/app-sdk";
+import { Button, Input, Problem, useWords } from "@meetsanctum/ui-sdk";
 import {
   EllipsisVertical,
   GripVertical,
@@ -36,6 +41,7 @@ import {
 } from "./components/ui/dropdown-menu";
 import { CoreError, coreJson } from "./core-fetch";
 import { problemReason } from "./device-parts";
+import { placesSettingsWords, placesWordsIn } from "./places-settings-words";
 
 // Settings → Rooms' floors, before its rooms: each floor in the household's
 // order, which every list of floors follows, with the rooms on it. A floor
@@ -44,41 +50,37 @@ import { problemReason } from "./device-parts";
 // with suggested names and the home's rooms to put on it, or removes it once
 // the core has said what goes with it.
 
-/** Names the editor suggests, those the home has left out. */
-export const suggestedFloorNames = [
-  "Ground floor",
-  "First floor",
-  "Basement",
-  "Outside",
-] as const;
-
 /** A floor's line: the rooms on it by name. */
-export function floorDetail(floor: Floor, places: Places): string {
+export function floorDetail(
+  language: Language,
+  floor: Floor,
+  places: Places,
+): string {
   const rooms = places.rooms
     .filter((room) => room.floorId === floor.id)
     .map((room) => room.name);
-  return rooms.length === 0 ? "No rooms yet" : list("en", rooms);
+  return rooms.length === 0
+    ? placesWordsIn(language).noRoomsOnFloor
+    : list(language, rooms);
 }
 
 /** What removing a floor takes with it, a sentence each. */
-export function floorRemovalWarning(removal: FloorRemoval): string[] {
+export function floorRemovalWarning(
+  language: Language,
+  removal: FloorRemoval,
+): string[] {
+  const words = placesWordsIn(language);
   const lines: string[] = [];
   const rooms = removal.rooms.map((room) => room.name);
   if (rooms.length > 0) {
-    lines.push(
-      `${list("en", rooms)} ${rooms.length === 1 ? "stays" : "stay"}, on no floor.`,
-    );
+    lines.push(words.roomsStay(list(language, rooms), rooms.length));
   }
   if (removal.workflows.length > 0) {
     const names = list(
-      "en",
-      removal.workflows.map((each) => `“${each.name}”`),
+      language,
+      removal.workflows.map((each) => words.quoted(each.name)),
     );
-    lines.push(
-      removal.workflows.length === 1
-        ? `The workflow ${names} uses it and will need changing.`
-        : `The workflows ${names} use it and will need changing.`,
-    );
+    lines.push(words.floorWorkflows(names, removal.workflows.length));
   }
   return lines;
 }
@@ -111,6 +113,7 @@ export function FloorsSection(props: {
   onOrder: (ids: string[]) => void;
 }) {
   const { places } = props;
+  const { language, words } = useWords(placesSettingsWords);
   // The floors' order while a drag moves one, until it ends.
   const [moving, setMoving] = useState<Drag | null>(null);
   const rows = useRef(new Map<string, HTMLLIElement>());
@@ -131,7 +134,7 @@ export function FloorsSection(props: {
   const ids = places.floors.map((floor) => floor.id);
   const shown = moving ? inOrder(places, moving.ids).floors : places.floors;
   const nameOf = (id: string) =>
-    places.floors.find((floor) => floor.id === id)?.name ?? "The floor";
+    places.floors.find((floor) => floor.id === id)?.name ?? words.theFloor;
 
   const order = (next: string[]) => {
     if (next.join() !== ids.join()) props.onOrder(next);
@@ -148,7 +151,7 @@ export function FloorsSection(props: {
     if (from === to) return;
     next.splice(to, 0, ...next.splice(from, 1));
     refocus.current = id;
-    setAnnouncement(`${nameOf(id)}, ${to + 1} of ${next.length}`);
+    setAnnouncement(words.floorMoved(nameOf(id), to + 1, next.length));
     order(next);
   };
 
@@ -186,26 +189,25 @@ export function FloorsSection(props: {
   return (
     <Section
       id="settings-floors"
-      title="Floors"
+      title={words.floors}
       action={
         <Button
           size="sm"
           variant="outline"
           onClick={() => props.onEdit({ action: "add" })}
         >
-          Add floor
+          {words.addFloor}
         </Button>
       }
     >
       {places.floors.length === 0 ? (
         <p className="m-0 text-[13px] font-medium text-muted-foreground">
-          Floors put rooms in order, such as Ground floor and First floor, and
-          turn each floor's lights off at once.
+          {words.floorsAbout}
         </p>
       ) : (
         <>
           <p id="settings-floors-hint" className="sr-only">
-            Drag a floor by its grip, or move it with the arrow keys.
+            {words.dragHint}
           </p>
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {shown.map((floor) => (
@@ -225,7 +227,7 @@ export function FloorsSection(props: {
                   }}
                   variant="grip"
                   size="icon-sm"
-                  aria-label={`Move ${floor.name}`}
+                  aria-label={words.moveFloor(floor.name)}
                   aria-describedby="settings-floors-hint"
                   onKeyDown={keys(floor.id)}
                   {...drag(floor.id)}
@@ -239,7 +241,10 @@ export function FloorsSection(props: {
                 >
                   <Layers className="size-4" />
                 </span>
-                <Row title={floor.name} detail={floorDetail(floor, places)} />
+                <Row
+                  title={floor.name}
+                  detail={floorDetail(language, floor, places)}
+                />
                 <FloorMenu
                   floor={floor}
                   onEdit={(action) => props.onEdit({ action, floor })}
@@ -260,29 +265,30 @@ function FloorMenu(props: {
   floor: Floor;
   onEdit: (action: "edit" | "remove") => void;
 }) {
+  const { language, words } = useWords(placesSettingsWords);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={`${props.floor.name}: more`}
+          aria-label={words.more(props.floor.name)}
           className="ms-auto"
         >
           <EllipsisVertical />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
+      <DropdownMenuContent lang={language} align="end" className="w-44">
         <DropdownMenuItem onSelect={() => props.onEdit("edit")}>
           <Pencil />
-          Edit
+          {words.edit}
         </DropdownMenuItem>
         <DropdownMenuItem
           variant="destructive"
           onSelect={() => props.onEdit("remove")}
         >
           <Trash2 />
-          Remove
+          {words.remove}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -299,6 +305,7 @@ export function EditFloor(props: {
   onSaved: () => void;
   onRemoved: (id: string) => void;
 }) {
+  const { language, words } = useWords(placesSettingsWords);
   // What the dialog showed stays while it closes. `current` is what it
   // shows once committed, so an answer for an earlier floor is dropped.
   const [editing, setEditing] = useState(props.editing);
@@ -338,7 +345,7 @@ export function EditFloor(props: {
       (error: unknown) => {
         if (current.current === opened)
           setProblem({
-            title: `Couldn't check what goes with ${opened.floor.name}`,
+            title: words.checkFailed(opened.floor.name),
             reason: problemReason(error),
             // Gone already: there is nothing to check again.
             retry: !(error instanceof CoreError && error.code === "not_found"),
@@ -386,7 +393,8 @@ export function EditFloor(props: {
       .filter((floor) => floor.id !== floorId)
       .map((floor) => floor.name.toLowerCase()),
   );
-  const suggestions = suggestedFloorNames.filter(
+  const homeLanguage = props.places?.home.language ?? "en";
+  const suggestions = placesWordsIn(homeLanguage).suggestedFloorNames.filter(
     (each) =>
       !taken.has(each.toLowerCase()) &&
       each.toLowerCase() !== name.trim().toLowerCase(),
@@ -400,8 +408,8 @@ export function EditFloor(props: {
     const wantedName = name.trim();
     let failureTitle =
       editing.action === "remove"
-        ? `${editing.floor.name} wasn't removed`
-        : `Couldn't add ${wantedName}`;
+        ? words.notRemoved(editing.floor.name)
+        : words.addFailed(wantedName);
     setWorking(true);
     setProblem(undefined);
     try {
@@ -420,7 +428,7 @@ export function EditFloor(props: {
         }
         const { id } = saving.floor;
         if (wantedName !== saving.floor.name) {
-          failureTitle = `${saving.floor.name} wasn't renamed`;
+          failureTitle = words.notRenamed(saving.floor.name);
           saving.floor = await coreJson<Floor>("/api/places/floors/update", {
             method: "POST",
             json: { id, name: wantedName },
@@ -429,7 +437,7 @@ export function EditFloor(props: {
         for (const room of rooms) {
           const wanted = onIt.has(room.id);
           if (wanted === saving.rooms.has(room.id)) continue;
-          failureTitle = `The floor for ${room.name} wasn't changed`;
+          failureTitle = words.floorNotChanged(room.name);
           await coreJson("/api/places/rooms/update", {
             method: "POST",
             json: { id: room.id, floorId: wanted ? id : null },
@@ -451,19 +459,19 @@ export function EditFloor(props: {
     }
   };
 
-  const warning = removal && floorRemovalWarning(removal);
+  const warning = removal && floorRemovalWarning(language, removal);
   const title =
     editing?.action === "add"
-      ? "New floor"
+      ? words.newFloor
       : editing?.action === "edit"
-        ? "Edit floor"
-        : `Remove ${editing?.floor.name}?`;
+        ? words.editFloor
+        : words.removeTitle(editing?.floor.name ?? "");
   const description =
     editing?.action === "remove"
       ? !removal && !problem
-        ? "Looking at what goes with it…"
-        : "Its rooms keep their devices."
-      : "Choose its name and the rooms on it.";
+        ? words.lookingAtRemoval
+        : words.floorRemovalAbout
+      : words.floorAbout;
 
   return (
     <Dialog
@@ -472,7 +480,7 @@ export function EditFloor(props: {
         if (!open) props.onClose();
       }}
     >
-      <DialogContent>
+      <DialogContent lang={language}>
         <form onSubmit={submit} className="flex flex-col gap-5">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
@@ -491,7 +499,7 @@ export function EditFloor(props: {
                 <>
                   <div className="flex flex-col gap-2">
                     <Input
-                      aria-label="Name"
+                      aria-label={words.name}
                       value={name}
                       maxLength={60}
                       onChange={(event) => setName(event.target.value)}
@@ -500,12 +508,13 @@ export function EditFloor(props: {
                     {suggestions.length > 0 && (
                       <div
                         role="group"
-                        aria-label="Suggested names"
+                        aria-label={words.suggestedNames}
                         className="flex flex-wrap gap-1.5"
                       >
                         {suggestions.map((each) => (
                           <Button
                             key={each}
+                            lang={homeLanguage}
                             type="button"
                             size="sm"
                             variant="outline"
@@ -519,11 +528,11 @@ export function EditFloor(props: {
                   </div>
                   <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
                     <legend className="mb-2 p-0 text-[13px] font-medium text-muted-foreground">
-                      Rooms
+                      {words.rooms}
                     </legend>
                     {rooms.length === 0 ? (
                       <p className="m-0 text-sm text-muted-foreground">
-                        No rooms yet.
+                        {words.noRooms}
                       </p>
                     ) : (
                       // A home with many rooms scrolls them, so the sheet's
@@ -557,7 +566,7 @@ export function EditFloor(props: {
                               </label>
                               {elsewhere && (
                                 <span className="text-[13px] font-medium text-muted-foreground">
-                                  On {elsewhere.name}
+                                  {words.onFloor(elsewhere.name)}
                                 </span>
                               )}
                             </div>
@@ -579,12 +588,12 @@ export function EditFloor(props: {
                 if (current.current === editing) check(editing);
               }}
             >
-              Try again
+              {words.tryAgain}
             </Button>
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={props.onClose}>
-              Cancel
+              {words.cancel}
             </Button>
             <Button
               type="submit"
@@ -605,11 +614,11 @@ export function EditFloor(props: {
             >
               {editing?.action === "remove"
                 ? working
-                  ? "Removing…"
-                  : "Remove floor"
+                  ? words.removing
+                  : words.removeFloor
                 : editing?.action === "add"
-                  ? "Add"
-                  : "Save"}
+                  ? words.add
+                  : words.save}
             </Button>
           </DialogFooter>
         </form>

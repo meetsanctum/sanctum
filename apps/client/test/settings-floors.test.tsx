@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
-import type { AppInfo, FloorRemoval, Places } from "@meetsanctum/app-sdk";
+import type {
+  AppInfo,
+  FloorRemoval,
+  Language,
+  Places,
+} from "@meetsanctum/app-sdk";
 import type { Me } from "@meetsanctum/auth-protocol";
-import { createLiveFeed } from "@meetsanctum/ui-sdk";
+import { createLiveFeed, LanguageProvider } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -48,9 +53,11 @@ describe("a floor's line and order", () => {
   };
 
   it("names the rooms on it, or says it has none", () => {
-    expect(floorDetail(ground, places)).toBe("Hall and Kitchen");
-    expect(floorDetail(first, places)).toBe("Bedroom");
-    expect(floorDetail({ ...first, id: "attic" }, places)).toBe("No rooms yet");
+    expect(floorDetail("en", ground, places)).toBe("Hall and Kitchen");
+    expect(floorDetail("en", first, places)).toBe("Bedroom");
+    expect(floorDetail("en", { ...first, id: "attic" }, places)).toBe(
+      "No rooms yet",
+    );
   });
 
   it("numbers the floors from 0 in a new order", () => {
@@ -72,7 +79,7 @@ describe("a floor's line and order", () => {
 
   it("says first that its rooms stay and which workflows use it", () => {
     expect(
-      floorRemovalWarning({
+      floorRemovalWarning("en", {
         rooms: [
           { id: "hall", name: "Hall" },
           { id: "kitchen", name: "Kitchen" },
@@ -84,12 +91,12 @@ describe("a floor's line and order", () => {
       "The workflow “Downstairs off” uses it and will need changing.",
     ]);
     expect(
-      floorRemovalWarning({
+      floorRemovalWarning("en", {
         rooms: [{ id: "hall", name: "Hall" }],
         workflows: [],
       }),
     ).toEqual(["Hall stays, on no floor."]);
-    expect(floorRemovalWarning({ rooms: [], workflows: [] })).toEqual([]);
+    expect(floorRemovalWarning("en", { rooms: [], workflows: [] })).toEqual([]);
   });
 });
 
@@ -201,23 +208,25 @@ describe("Settings → Rooms' floors", () => {
     vi.unstubAllGlobals();
   });
 
-  async function show() {
+  async function show(language: Language = "en") {
     await act(async () =>
       root.render(
-        <SettingsPage
-          page="rooms"
-          params={{}}
-          onStarted={() => undefined}
-          open={() => undefined}
-          back={() => undefined}
-          apps={apps}
-          me={me}
-          core={{ state: "online", version: "1.2.3" } as never}
-          live={live}
-          devices={{ devices: [], places: undefined }}
-          home={unknownHome}
-          onUpdating={() => undefined}
-        />,
+        <LanguageProvider language={language}>
+          <SettingsPage
+            page="rooms"
+            params={{}}
+            onStarted={() => undefined}
+            open={() => undefined}
+            back={() => undefined}
+            apps={apps}
+            me={me}
+            core={{ state: "online", version: "1.2.3" } as never}
+            live={live}
+            devices={{ devices: [], places: undefined }}
+            home={unknownHome}
+            onUpdating={() => undefined}
+          />
+        </LanguageProvider>,
       ),
     );
   }
@@ -320,6 +329,21 @@ describe("Settings → Rooms' floors", () => {
     ]);
     expect(dialog()).toBeNull();
     expect(section().textContent).toContain("OutsideHall and Office");
+  });
+
+  it("offers the same household floor names on a German screen", async () => {
+    await show("de");
+    await act(async () => button("Etage hinzufügen").click());
+    expect(dialog()?.lang).toBe("de");
+    const suggestions = dialog()!.querySelectorAll<HTMLButtonElement>(
+      '[role="group"] button',
+    );
+    expect(
+      [...suggestions].map(({ textContent, lang }) => [textContent, lang]),
+    ).toEqual([
+      ["Basement", "en"],
+      ["Outside", "en"],
+    ]);
   });
 
   it("edits a floor's name and the rooms on it", async () => {

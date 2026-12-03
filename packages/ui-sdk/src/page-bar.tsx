@@ -54,6 +54,8 @@ export const PageBarSink = createContext<
 
 export function PageBar(props: {
   title: string;
+  /** The language of the heading, including when it moves into the top bar. */
+  titleLang?: string;
   /** Its actions, at most three, which a page in a frame shows only this way. */
   actions?: readonly PageBarAction[];
   /** Before the title in the shell's bar, or within the page in a frame. */
@@ -69,7 +71,10 @@ export function PageBar(props: {
     sink?.(props.title, actions);
   }, [sink, props.title, actions]);
   const title = (
-    <h1 className="m-0 min-w-0 truncate ps-2 text-xl leading-7 font-normal">
+    <h1
+      lang={props.titleLang}
+      className="m-0 min-w-0 truncate ps-2 text-xl leading-7 font-normal"
+    >
       {props.title}
     </h1>
   );
@@ -117,7 +122,9 @@ export function PageBar(props: {
     return createPortal(
       <>
         {props.leading}
-        <h1 className="sr-only">{props.title}</h1>
+        <h1 lang={props.titleLang} className="sr-only">
+          {props.title}
+        </h1>
         {buttons}
       </>,
       slot,
@@ -137,7 +144,10 @@ export function PageBar(props: {
         slot,
       )}
       {isPhone && (
-        <h1 className="m-0 text-2xl leading-8 font-normal break-words">
+        <h1
+          lang={props.titleLang}
+          className="m-0 text-2xl leading-8 font-normal break-words"
+        >
           {props.title}
         </h1>
       )}

@@ -88,9 +88,15 @@ const lamp = (name: string, extra: Partial<FirmwareInfo>) =>
 
 describe("when a device was last heard from", () => {
   it("is yesterday, a weekday this week, or a date", () => {
-    expect(sinceWords(clock, "2026-10-30T09:00:00Z", now)).toBe("yesterday");
-    expect(sinceWords(clock, "2026-10-27T09:10:00Z", now)).toBe("Tuesday");
-    expect(sinceWords(clock, "2026-10-12T09:00:00Z", now)).toBe("12 October");
+    expect(sinceWords("en", clock, "2026-10-30T09:00:00Z", now)).toBe(
+      "yesterday",
+    );
+    expect(sinceWords("en", clock, "2026-10-27T09:10:00Z", now)).toBe(
+      "Tuesday",
+    );
+    expect(sinceWords("en", clock, "2026-10-12T09:00:00Z", now)).toBe(
+      "12 October",
+    );
   });
 });
 
@@ -128,7 +134,7 @@ describe("batteries", () => {
     expect(
       dueBatteries([kitchen, unfigured, flagged], now).map((each) => each.id),
     ).toEqual(["porch", "shed"]);
-    expect(maintenanceHint([flagged, unfigured, kitchen], now)).toBe(
+    expect(maintenanceHint("en", [flagged, unfigured, kitchen], now)).toBe(
       "2 batteries",
     );
   });
@@ -147,12 +153,12 @@ describe("batteries", () => {
   });
 
   it("make a tile without a charge where the device says its battery is low", () => {
-    expect(batteriesTile(clock, [kitchen, flagged], now)).toEqual({
+    expect(batteriesTile("en", clock, [kitchen, flagged], now)).toEqual({
       title: "Porch door",
       value: "Battery low",
       label: "Porch door's battery is low. Opens Maintenance",
     });
-    expect(batteriesTile(clock, [unfigured, low], now)).toEqual({
+    expect(batteriesTile("en", clock, [unfigured, low], now)).toEqual({
       title: "Batteries",
       value: "Replace 2",
       label:
@@ -161,19 +167,19 @@ describe("batteries", () => {
   });
 
   it("make a tile: one device by its name, several by their number", () => {
-    expect(batteriesTile(clock, [kitchen], now)).toBeNull();
-    expect(batteriesTile(clock, [kitchen, low], now)).toEqual({
+    expect(batteriesTile("en", clock, [kitchen], now)).toBeNull();
+    expect(batteriesTile("en", clock, [kitchen, low], now)).toEqual({
       title: "Hall sensor",
       value: "Battery 8%",
       label: "Hall sensor's battery is low, 8%. Opens Maintenance",
     });
-    expect(batteriesTile(clock, [quiet], now)).toEqual({
+    expect(batteriesTile("en", clock, [quiet], now)).toEqual({
       title: "Office button",
       value: "Gone quiet",
       label:
         "Office button hasn't been heard from since Tuesday. Its battery may be empty. Opens Maintenance",
     });
-    expect(batteriesTile(clock, [low, quiet, kitchen], now)).toEqual({
+    expect(batteriesTile("en", clock, [low, quiet, kitchen], now)).toEqual({
       title: "Batteries",
       value: "Replace 2",
       label:
@@ -197,10 +203,10 @@ describe("updates", () => {
   });
 
   it("join batteries and updates in Settings' row for Maintenance", () => {
-    expect(maintenanceHint([low, quiet, updating, available], now)).toBe(
+    expect(maintenanceHint("en", [low, quiet, updating, available], now)).toBe(
       "2 batteries · 2 updates",
     );
-    expect(maintenanceHint([low], now)).toBe("1 battery");
-    expect(maintenanceHint([kitchen], now)).toBeUndefined();
+    expect(maintenanceHint("en", [low], now)).toBe("1 battery");
+    expect(maintenanceHint("en", [kitchen], now)).toBeUndefined();
   });
 });

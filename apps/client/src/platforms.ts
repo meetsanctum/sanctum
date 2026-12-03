@@ -1,11 +1,8 @@
+import type { Language } from "@meetsanctum/app-sdk";
 import type { Platform } from "@meetsanctum/auth-protocol";
 
-// How each platform a client runs on is named to people.
-export const platformNames: Record<Platform, string> = {
-  macos: "macOS",
-  windows: "Windows",
-  linux: "Linux",
-  ios: "iOS",
-  android: "Android",
-  web: "Web browser",
-};
+import { linkedDevicesWords } from "./linked-devices-words";
+
+/** How a platform a client runs on is named to people, in a language. */
+export const platformName = (language: Language, platform: Platform) =>
+  linkedDevicesWords[language].platforms[platform];

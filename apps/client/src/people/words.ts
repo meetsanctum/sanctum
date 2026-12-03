@@ -58,7 +58,6 @@ export function signInLine(clock: HomeClock, signIn: SignIn, now?: Date) {
   }
 }
 
-/** When a device was last used, to the day: never a time of day. */
 /** When a recovery code was made: "Made today", "Made on 3 November". */
 export function madeText(clock: HomeClock, at: string, now = new Date()) {
   const made = new Date(at);
@@ -70,25 +69,6 @@ export function madeText(clock: HomeClock, at: string, now = new Date()) {
   if (days <= 0) return "Made today";
   if (days === 1) return "Made yesterday";
   return `Made on ${clock.dayText(made)}`;
-}
-
-export function usedText(
-  clock: HomeClock,
-  client: ClientInfo,
-  now = new Date(),
-) {
-  if (client.current) return "This device";
-  if (client.connectedSince) return "Connected now";
-  if (!client.lastSeenAt) return "Not used yet";
-  const seen = new Date(client.lastSeenAt);
-  const days = calendarDaysBetween(
-    seen.getTime(),
-    now.getTime(),
-    clock.timeZone,
-  );
-  if (days <= 0) return "Used today";
-  if (days === 1) return "Used yesterday";
-  return `Used on ${clock.dayText(seen)}`;
 }
 
 /**

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { AppInfo, DeviceInfo, FirmwareInfo } from "@meetsanctum/app-sdk";
+import { LanguageProvider } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -231,6 +232,31 @@ describe("the Maintenance page", () => {
       vi.advanceTimersByTime(2 * 60_000);
     });
     expect(container.textContent).toContain("Heard from 2 minutes ago");
+  });
+
+  it("says its batteries in German on a German screen", async () => {
+    await act(async () =>
+      root.render(
+        <LanguageProvider language="de">
+          <MaintenancePage
+            devices={[kitchen, low, quiet]}
+            rooms={rooms}
+            apps={[zigbee]}
+            onDone={onDone}
+          />
+        </LanguageProvider>,
+      ),
+    );
+
+    const [batteries] = container.querySelectorAll("section");
+    expect(batteries?.closest("[lang]")?.getAttribute("lang")).toBe("de");
+    expect(batteries?.querySelector("h2")?.textContent).toBe("Batterien");
+    expect(batteries?.textContent).toContain("3 Geräte · niedrigste zuerst");
+    expect(rows()).toEqual([
+      "Office buttonSeit Dienstag nicht mehr gemeldet: Probier eine neue Batterie · Office · Wireless mini switch6\u00a0%",
+      "Hall sensorBatterie schwach: bald ersetzen · Hall · Temperature and humidity sensor8\u00a0%",
+      "Kitchen buttonOffice · Wireless mini switch64\u00a0%",
+    ]);
   });
 
   it("lists every battery, the next to replace first, with its charge at the end", async () => {

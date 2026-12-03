@@ -1,8 +1,8 @@
 import type { ClientInfo, SetClientDrawing } from "@meetsanctum/auth-protocol";
-import { Button, Problem, Switch } from "@meetsanctum/ui-sdk";
+import type { Language } from "@meetsanctum/app-sdk";
+import { Button, Problem, Switch, useWords } from "@meetsanctum/ui-sdk";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 
-import { productName } from "./brand";
 import {
   Dialog,
   DialogContent,
@@ -14,6 +14,7 @@ import {
 import { coreJson } from "./core-fetch";
 import { problemReason } from "./device-parts";
 import { isDrawingChoices } from "./effects";
+import { linkedDevicesWords } from "./linked-devices-words";
 
 // Settings → Linked Devices → a client's Effects and motion: Reduce effects and
 // Reduce motion for that client, each a switch of its own, applied as set.
@@ -22,13 +23,12 @@ import { isDrawingChoices } from "./effects";
 const label = "text-[13px] leading-[18px] font-medium text-muted-foreground";
 
 /** What a client's row says it draws with, where something is reduced. */
-export function drawnText(client: ClientInfo) {
+export function drawnText(language: Language, client: ClientInfo) {
   if (!isDrawingChoices(client)) return null;
-  if (client.reduceEffects && client.reduceMotion) {
-    return "Reduced effects and motion";
-  }
-  if (client.reduceEffects) return "Reduced effects";
-  if (client.reduceMotion) return "Reduced motion";
+  const words = linkedDevicesWords[language];
+  if (client.reduceEffects && client.reduceMotion) return words.reducedBoth;
+  if (client.reduceEffects) return words.reducedEffects;
+  if (client.reduceMotion) return words.reducedMotion;
   return null;
 }
 
@@ -54,6 +54,8 @@ export function ClientDrawing(props: {
   }>();
   const [problem, setProblem] = useState<{ title: string; reason: string }>();
   const id = useId();
+  const { language, words: allWords } = useWords(linkedDevicesWords);
+  const words = allWords.drawing;
 
   useLayoutEffect(() => {
     if (!openId) return;
@@ -95,7 +97,13 @@ export function ClientDrawing(props: {
         const effectsChange = "reduceEffects" in change;
         const on = effectsChange ? change.reduceEffects : change.reduceMotion;
         setProblem({
-          title: `${effectsChange ? "Reduce effects" : "Reduce motion"} wasn't turned ${on ? "on" : "off"}`,
+          title: effectsChange
+            ? on
+              ? words.effectsNotOn
+              : words.effectsNotOff
+            : on
+              ? words.motionNotOn
+              : words.motionNotOff,
           reason: problemReason(error),
         });
       }
@@ -112,33 +120,26 @@ export function ClientDrawing(props: {
         if (!open) props.onClose();
       }}
     >
-      <DialogContent>
+      <DialogContent lang={language}>
         <DialogHeader>
-          <DialogTitle>Effects and motion</DialogTitle>
+          <DialogTitle>{allWords.effectsAndMotion}</DialogTitle>
           <DialogDescription>
-            {supported ? (
-              <>
-                How {productName} is drawn on {client.name}. Everything works
-                the same either way.
-              </>
-            ) : (
-              <>Update {productName} in your home to change these settings.</>
-            )}
+            {supported ? words.about(client.name) : words.needsUpdate}
           </DialogDescription>
         </DialogHeader>
         {supported && (
           <div className="flex flex-col gap-5">
             <Setting
               id={`${id}-effects`}
-              title="Reduce effects"
-              about="Without blur, fades or shadows, for a device that feels slow."
+              title={words.reduceEffects}
+              about={words.reduceEffectsAbout}
               on={effects}
               onChange={(on) => void save({ reduceEffects: on })}
             />
             <Setting
               id={`${id}-motion`}
-              title="Reduce motion"
-              about="Things appear and change in place, without sliding, zooming or flying in."
+              title={words.reduceMotion}
+              about={words.reduceMotionAbout}
               on={motion}
               onChange={(on) => void save({ reduceMotion: on })}
             />
@@ -147,7 +148,7 @@ export function ClientDrawing(props: {
         {problem && <Problem title={problem.title}>{problem.reason}</Problem>}
         <DialogFooter>
           <Button type="button" onClick={props.onClose}>
-            Done
+            {words.done}
           </Button>
         </DialogFooter>
       </DialogContent>

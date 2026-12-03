@@ -1,5 +1,10 @@
 import type { AppInfo, AvailableApp } from "@meetsanctum/app-sdk";
-import { Button, useHomeClock, type LiveFeed } from "@meetsanctum/ui-sdk";
+import {
+  Button,
+  useHomeClock,
+  useWords,
+  type LiveFeed,
+} from "@meetsanctum/ui-sdk";
 import { ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -11,6 +16,8 @@ import { AppStatusMark } from "./app-status";
 import { appDetail, appStatus } from "./app-status-words";
 import { useAvailableApps } from "./available-apps";
 import { Row, Section } from "./components";
+import { settingsTitles } from "./settings-title-words";
+import { settingsWords } from "./settings-words";
 
 // Settings → Apps: the apps the home has installed, each with its state as
 // its own page says it (app-status.tsx) and why where it isn't simply
@@ -27,8 +34,14 @@ export function AppsSection(props: {
   // The way back of Settings' Apps page, which it leads.
   page?: ReactNode;
 }) {
+  const { language, words: titles } = useWords(settingsTitles);
   return (
-    <Section id="settings-apps" title="Apps" page={props.page ?? null}>
+    <Section
+      id="settings-apps"
+      title={titles.apps}
+      titleLang={language}
+      page={props.page ?? null}
+    >
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {props.apps.map((app) => {
           const status = appStatus(app);
@@ -75,6 +88,8 @@ export function AddAppsSection(props: {
   onAdded: (app: AppInfo) => void;
 }) {
   const clock = useHomeClock();
+  const { language, words: allWords } = useWords(settingsWords);
+  const words = allWords.addApps;
   const { available, refresh } = useAvailableApps(props.apps, props.live);
   const [adding, setAdding] = useState<AvailableApp>();
   // The sheet shows the app as last read, and closes if it's gone, as when
@@ -85,10 +100,10 @@ export function AddAppsSection(props: {
       {available.length > 0 && (
         <Section
           id="settings-add-apps"
-          title="Add Apps"
-          hint={available.length === 1 ? "1 app" : `${available.length} apps`}
+          title={words.title}
+          hint={allWords.apps(available.length)}
         >
-          <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          <ul lang={language} className="m-0 flex list-none flex-col gap-1 p-0">
             {available.map((app) => (
               <li key={app.id} className="flex flex-col gap-1">
                 <div className="flex min-h-13 items-center gap-3">
@@ -101,17 +116,20 @@ export function AddAppsSection(props: {
                     title={app.name}
                     detail={
                       app.removed
-                        ? `Removed on ${dayWords(clock, app.removed.at)}. Its data is kept until ${dayWords(clock, app.removed.keptUntil)}.`
+                        ? words.removed(
+                            dayWords(clock, app.removed.at),
+                            dayWords(clock, app.removed.keptUntil),
+                          )
                         : (app.summary ?? "")
                     }
                   />
                   <Button
                     variant="outline"
                     className="ms-auto shrink-0"
-                    aria-label={`Add ${app.name}`}
+                    aria-label={words.addApp(app.name)}
                     onClick={() => setAdding(app)}
                   >
-                    Add
+                    {words.add}
                   </Button>
                 </div>
                 {app.removed && (

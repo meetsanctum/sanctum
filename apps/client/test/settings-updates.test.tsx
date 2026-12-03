@@ -524,7 +524,8 @@ describe("Settings → System", () => {
   });
 
   it("says when an update rolled back, and why", async () => {
-    journal = update({ step: "check", from: "dev-1" });
+    const from = "dev-3-20261203010300";
+    journal = update({ step: "check", from });
     await render();
     await openSystem();
     expect(system().querySelector('[aria-current="step"]')?.textContent).toBe(
@@ -536,18 +537,26 @@ describe("Settings → System", () => {
     expect(veil()?.textContent).toContain("Updating");
     journal = update({
       step: "done",
-      from: "dev-1",
+      from,
       outcome: "rolled-back",
       error: "sanctum-core stopped",
       finishedAt: "2026-10-28T10:02:00.000Z",
     });
-    await report({ state: "online", version: "dev-1" });
+    await report({ state: "online", version: from });
 
     expect(veil()).toBeNull();
     expect(system().textContent).toContain("The update was rolled back");
-    expect(system().textContent).toContain(
-      "dev-3 did not start, so your home went back to dev-1.",
+    const notice = system().querySelector(
+      '[aria-labelledby="status-updates"] [role="status"]',
+    )!;
+    expect(notice.textContent).toContain(
+      `dev-3 did not start, so your home went back to ${from}.`,
     );
+    expect(
+      [...notice.querySelectorAll("span.whitespace-nowrap")].map(
+        (span) => span.textContent,
+      ),
+    ).toEqual(["dev-3", from]);
     expect(system().textContent).toContain("Reason: sanctum-core stopped");
 
     // The build that just failed is offered again only when chosen.
