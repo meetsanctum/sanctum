@@ -53,7 +53,6 @@ import {
 import {
   floorLightsKey,
   floorLightsTile,
-  lightsOf,
   LightsTileOf,
   useRoomLights,
 } from "./room-lights";
@@ -488,10 +487,10 @@ function CategorySections(props: {
   const { language } = useWords(placeWords);
   const roomLights = useRoomLights(devices);
   // A floor's lights as one, which its heading opens.
-  const floorLights = (floor: Floor) => {
+  const floorLights = (floor: Floor, sections: TileSection[]) => {
     const tile = floorLightsTile(
       language,
-      lightsOf(devices, { kind: "floor", id: floor.id }),
+      sections.flatMap((section) => section.tiles),
       floor.id,
       devices.failures.get(floorLightsKey(floor.id)),
     );
@@ -530,7 +529,7 @@ function CategorySections(props: {
           key={floor?.id ?? "other-rooms"}
           floor={floor}
           id={`category-floor-${floor?.id ?? "other-rooms"}`}
-          lights={isLights && floor ? floorLights(floor) : undefined}
+          lights={isLights && floor ? floorLights(floor, items) : undefined}
         >
           <Sections
             sections={items}

@@ -124,14 +124,17 @@ export function PlaceLightsDetail(props: {
   );
   // The lights a colour or a white reaches: every one a command can, or,
   // while all are offline, every one, so their controls show disabled.
-  const reachable = new Map(
-    tiles
-      .filter((each) => tile?.disabled || !each.disabled)
-      .map((each) => [each.key, each]),
-  );
+  const reachable = new Map<string, Tile>();
+  const deviceIds = new Set<string>();
+  for (const each of tiles) {
+    if (!tile?.disabled && each.disabled) continue;
+    reachable.set(each.key, each);
+    deviceIds.add(each.deviceId);
+  }
   const lights: Light[] = [];
   const lit: Light[] = [];
   for (const device of devices.devices) {
+    if (!deviceIds.has(device.id)) continue;
     for (const capability of device.capabilities) {
       if (capability.kind !== "light") continue;
       const lightTile = reachable.get(tileKey(device.id, capability.id));

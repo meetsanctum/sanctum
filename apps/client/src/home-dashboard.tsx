@@ -57,10 +57,9 @@ import { useTileHandlers, type Devices } from "./use-devices";
 // does. A room's page stays complete and fixed; Home shows only what was put
 // on it, so a sensor needs no tile here for its readings. A room with
 // nothing to show is in the sidebar only. Once the home has floors, its
-// rooms are under them (floor-groups.tsx), a floor with lights with its
-// button that turns them off. Space groups them: a
-// room's parts sit 12 px apart, rooms 32 px and floors 56 px, so each is
-// closer to its own than to the next.
+// rooms are under them (floor-groups.tsx). Pressing a floor's name opens its
+// lights controls. A room's parts sit 12 px apart, rooms 32 px and floors
+// 56 px, so each is closer to its own than to the next.
 
 /** The rooms on Home, and while nothing is on it, how to put something there. */
 export function HomeRooms(props: {

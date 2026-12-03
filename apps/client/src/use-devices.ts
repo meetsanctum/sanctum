@@ -107,6 +107,11 @@ function pendingAs(capability: CapabilityInfo, asked: Asked): CapabilityInfo {
   } as CapabilityInfo;
 }
 
+const lightQueueKey = (place: LightsPlace) =>
+  place.kind === "room" || place.kind === "floor"
+    ? `${place.kind}:${place.id}`
+    : undefined;
+
 /** The devices and places this client may see, with what changes them. */
 export function useDevices(live: LiveFeed) {
   // The language the tiles' words are in.
@@ -483,32 +488,30 @@ export function useDevices(live: LiveFeed) {
     [command],
   );
 
-  // A room's presses go to the core in turn: the core skips lights already
+  // A room's or floor's presses go to the core in turn: it skips lights already
   // where a press asks, so each waits for the one before it in the same
-  // room to be answered before it goes out.
-  const switchingRooms = useRef(new Map<string, Promise<LightsResult>>());
+  // place to be answered before it goes out.
+  const switchingPlaces = useRef(new Map<string, Promise<LightsResult>>());
   const inTurn = useCallback(
     async (place: LightsPlace, request: () => Promise<LightsResult>) => {
-      const previous =
-        place.kind === "room"
-          ? switchingRooms.current.get(place.id)
-          : undefined;
+      const key = lightQueueKey(place);
+      if (key === undefined) return request();
+      const previous = switchingPlaces.current.get(key);
       const result = previous ? previous.then(request, request) : request();
-      if (place.kind !== "room") return result;
-      switchingRooms.current.set(place.id, result);
+      switchingPlaces.current.set(key, result);
       try {
         return await result;
       } finally {
-        if (switchingRooms.current.get(place.id) === result) {
-          switchingRooms.current.delete(place.id);
+        if (switchingPlaces.current.get(key) === result) {
+          switchingPlaces.current.delete(key);
         }
       }
     },
     [],
   );
 
-  // Every light in a room, a zone or the home, on or off, through the core,
-  // as a workflow's lights step does. The live connection brings each
+  // A place's lights, on or off, through the core, as a workflow's lights
+  // step does. The live connection brings each
   // light's new state. The core names the lights it could not switch; when
   // the whole call fails, each of `lights` it would have switched failed.
   const switchLights = useCallback(
@@ -522,8 +525,8 @@ export function useDevices(live: LiveFeed) {
       const keys = reachable.map((tile) => tile.key);
       const on =
         to === "toggle" ? !reachable.some((tile) => tile.on) : to === "on";
-      const isQueued =
-        place.kind === "room" && switchingRooms.current.has(place.id);
+      const key = lightQueueKey(place);
+      const isQueued = key !== undefined && switchingPlaces.current.has(key);
       // A room's turn-on rule can leave individual lights off. Only the
       // core knows which ones it will turn on, so they wait for its live
       // state, and what an earlier command from here asked of them goes.
@@ -579,7 +582,7 @@ export function useDevices(live: LiveFeed) {
   // knows. A colour or a white reaches lights that can show it, even those
   // that are off. A white also turns on fixed-white lights. Appearance
   // requests wait for the core's live state. A brightness of 0 switches
-  // them off. Requests go in turn with the room's other presses. The core
+  // them off. A room's or floor's requests go in turn. The core
   // names the lights it could not set. When the whole call fails, each
   // that it would have set failed.
   const setLights = useCallback(
