@@ -247,7 +247,7 @@ it("refits and redraws a still wave as the display density changes", async () =>
   expect(strokes.at(-1)?.width).toBe(1.5);
 });
 
-it("redraws a still wave when its mode changes or it moves into another mode", async () => {
+it("redraws a still wave when its mode changes, and only then", async () => {
   document.documentElement.dataset.motion = "reduced";
   container.dataset.mode = "day";
   // Set colours on the canvas itself since jsdom does not inherit custom properties.
@@ -274,16 +274,4 @@ it("redraws a still wave when its mode changes or it moves into another mode", a
     container.dataset.mode = "evening";
   });
   expect(strokes).toHaveLength(30);
-
-  const canvas = container.querySelector("canvas")!;
-  const wrapper = document.createElement("div");
-  wrapper.dataset.mode = "day";
-  await act(async () => {
-    wrapper.append(canvas.parentElement!);
-    container.append(wrapper);
-  });
-  expect(strokes).toHaveLength(45);
-  expect(new Set(strokes.slice(30).map(({ colour }) => colour))).toEqual(
-    new Set(["#8944ab", "#0071a4", "#222326"]),
-  );
 });

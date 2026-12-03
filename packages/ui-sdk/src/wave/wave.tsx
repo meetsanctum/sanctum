@@ -180,29 +180,17 @@ function runWave(el: HTMLCanvasElement, voice: () => Voice) {
         });
   seen?.observe(el);
 
-  // The mode can change on an existing ancestor or when the wave moves.
-  // Reduce effects and Reduce motion are set on <html>.
-  const root = document.documentElement;
+  // Day and Evening are a data-mode on any element above it; Reduce effects
+  // and Reduce motion are on <html>. A canvas React mounts under another
+  // parent is a new canvas, which reads its colours as it starts.
   const settings = new MutationObserver((records) => {
     const refreshColours = records.some(
-      ({ attributeName, target, oldValue, addedNodes }) =>
+      ({ attributeName, target, oldValue }) =>
+        attributeName === "data-mode" &&
+        target instanceof Element &&
         target.contains(el) &&
-        ((attributeName === "data-mode" &&
-          target instanceof Element &&
-          target.getAttribute("data-mode") !== oldValue) ||
-          (addedNodes.length > 0 &&
-            Array.from(addedNodes).some((node) => node.contains(el)))),
+        target.getAttribute("data-mode") !== oldValue,
     );
-    if (
-      !refreshColours &&
-      !records.some(
-        ({ target, attributeName }) =>
-          target === root &&
-          (attributeName === "data-motion" || attributeName === "data-effects"),
-      )
-    )
-      return;
-
     const previousColours = colours;
     const wasStill = still;
     const hadFringes = fringes;
@@ -221,9 +209,8 @@ function runWave(el: HTMLCanvasElement, voice: () => Voice) {
     )
       draw();
   });
-  settings.observe(root, {
+  settings.observe(document.documentElement, {
     subtree: true,
-    childList: true,
     attributeFilter: ["data-mode", "data-effects", "data-motion"],
     attributeOldValue: true,
   });
