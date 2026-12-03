@@ -11,3 +11,10 @@ export const tvAppEpisode = Buffer.from(
 
 export const episodeTitle =
   "Zwölf Uhr: where it all begins, in the small hours of a long night";
+
+// Season 3 and episode 12 as numbers, in a dictionary inside a list, with
+// no title, as Foundation archives them.
+export const numbersInAList = Buffer.from(
+  "YnBsaXN0MDDUAQIDBAUGBwpYJHZlcnNpb25ZJGFyY2hpdmVyVCR0b3BYJG9iamVjdHMSAAGGoF8QD05TS2V5ZWRBcmNoaXZlctEICVRyb290gAGrCwwVFhoiIyQlJixVJG51bGzTDQ4PEBIUV05TLmtleXNaTlMub2JqZWN0c1YkY2xhc3OhEYACoROAA4AJXxAVVFZSQWRkaXRpb25hbE1ldGFkYXRh0g4PFxmhGIAEgArTDQ4PGx4UohwdgAWABqIfIIAHgAiACV8QImF2a3QvY29tLmFwcGxlLmF2a2l0LmVwaXNvZGVOdW1iZXJfECFhdmt0L2NvbS5hcHBsZS5hdmtpdC5zZWFzb25OdW1iZXIQDBAD0icoKSpaJGNsYXNzbmFtZVgkY2xhc3Nlc1xOU0RpY3Rpb25hcnmiKStYTlNPYmplY3TSJygtLldOU0FycmF5oi0rAAgAEQAaACQAKQAyADcASQBMAFEAUwBfAGUAbAB0AH8AhgCIAIoAjACOAJAAqACtAK8AsQCzALoAvQC/AMEAxADGAMgAygDvARMBFQEXARwBJwEwAT0BQAFJAU4BVgAAAAAAAAIBAAAAAAAAAC8AAAAAAAAAAAAAAAAAAAFZ",
+  "base64",
+);

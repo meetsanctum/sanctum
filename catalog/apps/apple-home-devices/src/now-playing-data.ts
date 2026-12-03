@@ -21,6 +21,10 @@ const episodeTitleId = "mdta/com.apple.hls.episode-title";
 
 // The TVs send about 1 KB with a few dozen objects.
 const maxObjects = 4_096;
+const maxDecodeWork = 256 * 1_024;
+// A reference takes space in temporary arrays and in the decoded collection.
+const entryCost = 16;
+type Charge = (work: number) => void;
 
 class Malformed extends Error {
   override name = "Malformed";
@@ -60,7 +64,7 @@ const text = (bytes: Uint8Array, at: number, size: number, wide: boolean) => {
 };
 
 /** A binary property list, version 00, as plain values. */
-function readPlist(bytes: Uint8Array): Value {
+function readPlist(bytes: Uint8Array, charge: Charge): Value {
   check(bytes.length >= 8 + 32);
   check(text(bytes, 0, 8, false) === "bplist00");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -93,6 +97,7 @@ function readPlist(bytes: Uint8Array): Value {
 
   function refs(start: number, n: number) {
     within(start, n * refSize);
+    charge(n * entryCost);
     return Array.from({ length: n }, (_, i) =>
       unsigned(bytes, start + i * refSize, refSize),
     );
@@ -119,8 +124,11 @@ function readPlist(bytes: Uint8Array): Value {
         const size = 1 << info;
         within(at + 1, size);
         // Eight bytes are signed; nothing here needs more than a safe integer.
-        check(size <= 8 && !(size === 8 && bytes[at + 1]! >= 0x80));
-        value = unsigned(bytes, at + 1, size);
+        value =
+          size === 8
+            ? Number(view.getBigInt64(at + 1))
+            : unsigned(bytes, at + 1, size);
+        check(Number.isSafeInteger(value));
         break;
       }
       case 0x2:
@@ -135,19 +143,18 @@ function readPlist(bytes: Uint8Array): Value {
       case 0x4: {
         const [n, start] = length(at, info);
         within(start, n);
+        charge(n);
         value = bytes.slice(start, start + n);
         break;
       }
-      case 0x5: {
-        const [n, start] = length(at, info);
-        within(start, n);
-        value = text(bytes, start, n, false);
-        break;
-      }
+      case 0x5:
       case 0x6: {
         const [n, start] = length(at, info);
-        within(start, 2 * n);
-        value = text(bytes, start, 2 * n, true);
+        const wide = type === 0x6;
+        const size = wide ? 2 * n : n;
+        within(start, size);
+        charge(2 * size);
+        value = text(bytes, start, size, wide);
         break;
       }
       case 0x8:
@@ -197,7 +204,7 @@ const lists = new Set([
  * A keyed archive's root as plain values: dictionaries as maps, lists as
  * arrays, and an object of another class as a map of what it encoded.
  */
-function unarchive(plist: Value): Value {
+function unarchive(plist: Value, charge: Charge): Value {
   check(plist instanceof Map && plist.get("$archiver") === "NSKeyedArchiver");
   const listed = plist.get("$objects");
   const top = plist.get("$top");
@@ -210,7 +217,9 @@ function unarchive(plist: Value): Value {
   const building = new Set<number>();
 
   const uids = (value: Value | undefined) => {
-    check(Array.isArray(value) && value.every((each) => each instanceof Uid));
+    check(Array.isArray(value));
+    charge(value.length * entryCost);
+    check(value.every((each) => each instanceof Uid));
     return value as Uid[];
   };
 
@@ -245,6 +254,7 @@ function unarchive(plist: Value): Value {
       } else if (name === "NSData" || name === "NSMutableData") {
         out = resolve(raw.get("NS.bytes"));
       } else {
+        charge(raw.size * entryCost);
         const map = new Map<string, Value>();
         for (const [key, each] of raw) {
           if (key !== "$class") map.set(key, resolve(each));
@@ -296,15 +306,20 @@ function numberOf(value: Value | undefined) {
 
 /** What a playing item's packed info says, or nothing where it can't be read. */
 export function nowPlayingDataOf(bytes: Uint8Array): NowPlayingData {
-  let root: Value;
+  let remaining = maxDecodeWork;
+  const charge: Charge = (work) => {
+    remaining -= work;
+    check(remaining >= 0);
+  };
+  let found: Map<string, Value>;
   try {
-    root = unarchive(readPlist(bytes));
+    const root = unarchive(readPlist(bytes, charge), charge);
+    found = findAll(root, [seasonId, episodeId, episodeTitleId]);
   } catch (error) {
     // A RangeError is a nesting too deep for the stack.
     if (error instanceof Malformed || error instanceof RangeError) return {};
     throw error;
   }
-  const found = findAll(root, [seasonId, episodeId, episodeTitleId]);
   const title = found.get(episodeTitleId);
   const data: NowPlayingData = {
     season: numberOf(found.get(seasonId)),

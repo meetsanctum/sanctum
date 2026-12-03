@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { nowPlayingDataOf } from "../src/now-playing-data.js";
-import { episodeTitle, tvAppEpisode } from "./packed-info.js";
-
-// Season 3 and episode 12 as numbers, in a dictionary inside a list, with
-// no title, as Foundation archives them.
-const numbersInAList = Buffer.from(
-  "YnBsaXN0MDDUAQIDBAUGBwpYJHZlcnNpb25ZJGFyY2hpdmVyVCR0b3BYJG9iamVjdHMSAAGGoF8QD05TS2V5ZWRBcmNoaXZlctEICVRyb290gAGrCwwVFhoiIyQlJixVJG51bGzTDQ4PEBIUV05TLmtleXNaTlMub2JqZWN0c1YkY2xhc3OhEYACoROAA4AJXxAVVFZSQWRkaXRpb25hbE1ldGFkYXRh0g4PFxmhGIAEgArTDQ4PGx4UohwdgAWABqIfIIAHgAiACV8QImF2a3QvY29tLmFwcGxlLmF2a2l0LmVwaXNvZGVOdW1iZXJfECFhdmt0L2NvbS5hcHBsZS5hdmtpdC5zZWFzb25OdW1iZXIQDBAD0icoKSpaJGNsYXNzbmFtZVgkY2xhc3Nlc1xOU0RpY3Rpb25hcnmiKStYTlNPYmplY3TSJygtLldOU0FycmF5oi0rAAgAEQAaACQAKQAyADcASQBMAFEAUwBfAGUAbAB0AH8AhgCIAIoAjACOAJAAqACtAK8AsQCzALoAvQC/AMEAxADGAMgAygDvARMBFQEXARwBJwEwAT0BQAFJAU4BVgAAAAAAAAIBAAAAAAAAAC8AAAAAAAAAAAAAAAAAAAFZ",
-  "base64",
-);
+import { episodeTitle, numbersInAList, tvAppEpisode } from "./packed-info.js";
 
 // A keyed archive whose dictionary holds itself under the season's key.
 const archiveHoldingItself = Buffer.from(
@@ -31,6 +24,23 @@ function arrayHoldingItself() {
   return bytes;
 }
 
+/** Replace the fixture's main-content start time with another plist value. */
+function withMainContentStartTime(value: Uint8Array) {
+  const tableOffset = tvAppEpisode.readUInt32BE(tvAppEpisode.length - 4);
+  const tableAndTrailer = Buffer.from(tvAppEpisode.subarray(tableOffset));
+  const mainContentStartTimeIndex = 52;
+  tableAndTrailer.writeUInt16BE(tableOffset, mainContentStartTimeIndex * 2);
+  tableAndTrailer.writeUInt32BE(
+    tableOffset + value.length,
+    tableAndTrailer.length - 4,
+  );
+  return Buffer.concat([
+    tvAppEpisode.subarray(0, tableOffset),
+    value,
+    tableAndTrailer,
+  ]);
+}
+
 describe("an item's packed now-playing info", () => {
   it("gives the season, the episode and its title, as the TV app packs them", () => {
     expect(tvAppEpisode).toHaveLength(933);
@@ -46,6 +56,22 @@ describe("an item's packed now-playing info", () => {
       season: 3,
       episode: 12,
     });
+  });
+
+  it("reads episode details beside a negative integer", () => {
+    const minusOne = Buffer.alloc(9, 0xff);
+    minusOne[0] = 0x13; // An eight-byte integer.
+    expect(nowPlayingDataOf(withMainContentStartTime(minusOne))).toEqual({
+      season: 1,
+      episode: 1,
+      episodeTitle,
+    });
+  });
+
+  it("rejects a collection that exceeds the archive's decoding budget", () => {
+    const list = Buffer.alloc(4 + 16_384, 25); // References to true.
+    list.set([0xaf, 0x11, 0x40, 0x00]); // An array of 16,384 values.
+    expect(nowPlayingDataOf(withMainContentStartTime(list))).toEqual({});
   });
 
   it("reads a copy inside a larger buffer", () => {

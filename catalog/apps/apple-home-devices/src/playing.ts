@@ -33,6 +33,9 @@ const whole = (value: number | undefined, most: number) =>
     ? value
     : undefined;
 
+export const seasonOf = (value: number | undefined) => whole(value, 10_000);
+export const episodeOf = (value: number | undefined) => whole(value, 100_000);
+
 /** The item that plays, for telling one from the next. */
 export function itemOf(playing: Playing) {
   const app = playing.app?.id ?? "";
@@ -93,8 +96,8 @@ export function appOf(playing: Playing): App | null {
 /** What plays, or null where the box says nothing of it. */
 export function mediaOf(playing: Playing, now: number): Media | null {
   const series = words(playing.series);
-  const season = whole(playing.season, 10_000);
-  const episode = whole(playing.episode, 100_000);
+  const season = seasonOf(playing.season);
+  const episode = episodeOf(playing.episode);
   // A video with a series, or with a season and an episode, is an episode:
   // the TV app sends no series at all.
   const isEpisode =

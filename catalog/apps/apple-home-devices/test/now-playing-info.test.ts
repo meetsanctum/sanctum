@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { playingOf } from "../src/boxes.js";
 import { mediaOf } from "../src/playing.js";
-import { episodeTitle, tvAppEpisode } from "./packed-info.js";
+import { episodeTitle, numbersInAList, tvAppEpisode } from "./packed-info.js";
 
 // What the TV app tells of an episode, through node-appletv-remote's player
 // state as patched, as Sanctum shows it: MRP's season, episode and series
@@ -17,11 +17,14 @@ const tvApp = {
 };
 
 /** A SetState as the TV app sends it, with one item in its queue. */
-function setState(metadata: Record<string, unknown>) {
+function setState(
+  metadata: Record<string, unknown>,
+  playerIdentifier = "MediaRemote-DefaultPlayer",
+) {
   return {
     playerPath: {
       client: tvApp,
-      player: { identifier: "MediaRemote-DefaultPlayer" },
+      player: { identifier: playerIdentifier },
     },
     playbackState: PlaybackState.Playing,
     playbackQueue: {
@@ -29,6 +32,13 @@ function setState(metadata: Record<string, unknown>) {
       contentItems: [{ identifier: "item-1", metadata }],
     },
   };
+}
+
+function updateItem(state: PlayerState, metadata: Record<string, unknown>) {
+  state.update(MessageType.UpdateContentItem, {
+    playerPath: setState({}).playerPath,
+    contentItems: [{ identifier: "item-1", metadata }],
+  });
 }
 
 const episode = {
@@ -63,27 +73,112 @@ describe("an episode in the TV app", () => {
     expect(state.snapshot().nowPlayingInfoData).toBeUndefined();
   });
 
+  it("prioritizes the selected player when the packed info cache is full", () => {
+    const state = new PlayerState();
+    for (let i = 0; i < 8; i += 1) {
+      state.update(
+        MessageType.SetState,
+        setState(
+          { ...episode, nowPlayingInfoData: tvAppEpisode },
+          `player-${i}`,
+        ),
+      );
+    }
+    const next = setState(
+      { ...episode, nowPlayingInfoData: numbersInAList },
+      "player-8",
+    );
+    state.update(MessageType.SetState, next);
+    state.update(MessageType.SetNowPlayingPlayer, next);
+    expect(state.snapshot().nowPlayingInfoData).toBeUndefined();
+
+    state.update(MessageType.SetState, next);
+    expect(playingOf(state.snapshot())).toMatchObject({
+      season: 3,
+      episode: 12,
+    });
+
+    state.update(MessageType.SetNowPlayingPlayer, setState({}, "player-0"));
+    expect(state.snapshot().nowPlayingInfoData).toBeUndefined();
+  });
+
+  it.each([
+    { change: "queue is replaced", type: MessageType.SetState },
+    { change: "player is removed", type: MessageType.RemovePlayer },
+    { change: "client is removed", type: MessageType.RemoveClient },
+  ])("releases packed info when the $change", ({ type }) => {
+    const state = new PlayerState();
+    const packed = { ...episode, nowPlayingInfoData: tvAppEpisode };
+    for (let i = 0; i < 8; i += 1) {
+      state.update(MessageType.SetState, setState(packed, `player-${i}`));
+    }
+    state.update(type, setState(episode, "player-0"));
+    const next = setState(packed, "other-player");
+    state.update(MessageType.SetState, next);
+    state.update(MessageType.SetNowPlayingClient, next);
+    state.update(MessageType.SetNowPlayingPlayer, next);
+    expect(playingOf(state.snapshot())).toMatchObject({
+      season: 1,
+      episode: 1,
+    });
+  });
+
   it("shows as an episode with its season and number, under the TV's own title", () => {
     const state = new PlayerState();
     state.update(
       MessageType.SetState,
-      setState({ ...episode, nowPlayingInfoData: tvAppEpisode }),
+      setState({ ...episode, nowPlayingInfoData: numbersInAList }),
     );
     const playing = playingOf(state.snapshot());
     expect(playing).toMatchObject({
       state: "playing",
       title: "12 12 12",
       series: "",
-      season: 1,
-      episode: 1,
+      season: 3,
+      episode: 12,
       kind: "video",
     });
     expect(mediaOf(playing, Date.now())).toEqual({
       title: "12 12 12",
-      season: 1,
-      episode: 1,
+      season: 3,
+      episode: 12,
       type: "episode",
       duration: 2_700,
+    });
+  });
+
+  it("shows episode details that arrive after playback starts", () => {
+    const state = new PlayerState();
+    state.update(MessageType.SetState, setState(episode));
+    expect(mediaOf(playingOf(state.snapshot()), Date.now())?.type).toBe(
+      "video",
+    );
+
+    updateItem(state, { nowPlayingInfoData: numbersInAList });
+    expect(mediaOf(playingOf(state.snapshot()), Date.now())).toMatchObject({
+      type: "episode",
+      season: 3,
+      episode: 12,
+    });
+  });
+
+  it("keeps omitted packed info and clears it when a replacement is too large", () => {
+    const state = new PlayerState();
+    state.update(
+      MessageType.SetState,
+      setState({ ...episode, nowPlayingInfoData: tvAppEpisode }),
+    );
+    const kept = state.snapshot().nowPlayingInfoData;
+    expect(kept).toBeDefined();
+
+    updateItem(state, { title: "Updated title" });
+    expect(state.snapshot().nowPlayingInfoData).toBe(kept);
+
+    updateItem(state, { nowPlayingInfoData: new Uint8Array(65 * 1_024) });
+    expect(state.snapshot().nowPlayingInfoData).toBeUndefined();
+    expect(mediaOf(playingOf(state.snapshot()), Date.now())).toMatchObject({
+      title: "Updated title",
+      type: "video",
     });
   });
 
@@ -93,6 +188,14 @@ describe("an episode in the TV app", () => {
       { mediaType: 2, nowPlayingInfoData: tvAppEpisode },
     );
     expect(playingOf(info).title).toBe(episodeTitle);
+  });
+
+  it("takes the packed episode title when the item's title is whitespace", () => {
+    const info = new NowPlayingInfo(
+      { playbackState: PlaybackState.Playing, playerPath: { client: tvApp } },
+      { ...episode, title: " \t ", nowPlayingInfoData: tvAppEpisode },
+    );
+    expect(mediaOf(playingOf(info), Date.now())?.title).toBe(episodeTitle);
   });
 
   it("prefers MRP's own season and episode where the box sends them", () => {
@@ -111,6 +214,38 @@ describe("an episode in the TV app", () => {
       season: 4,
       episode: 7,
     });
+  });
+
+  it.each([-1, 1.5, 100_001])(
+    "takes the packed numbers when MRP's numbers are out of range (%s)",
+    (value) => {
+      const info = new NowPlayingInfo(
+        { playbackState: PlaybackState.Playing, playerPath: { client: tvApp } },
+        {
+          ...episode,
+          seasonNumber: value,
+          episodeNumber: value,
+          nowPlayingInfoData: numbersInAList,
+        },
+      );
+      expect(mediaOf(playingOf(info), Date.now())).toMatchObject({
+        type: "episode",
+        season: 3,
+        episode: 12,
+      });
+    },
+  );
+
+  it.each([
+    { metadata: { seasonNumber: 3 }, type: "video" },
+    { metadata: { episodeNumber: 12 }, type: "video" },
+    { metadata: { seriesName: "Example Show" }, type: "episode" },
+  ])("classifies a video with $metadata as $type", ({ metadata, type }) => {
+    const info = new NowPlayingInfo(
+      { playbackState: PlaybackState.Playing, playerPath: { client: tvApp } },
+      { ...episode, ...metadata },
+    );
+    expect(mediaOf(playingOf(info), Date.now())?.type).toBe(type);
   });
 
   it("stays a video when the packed info says no season or episode", () => {

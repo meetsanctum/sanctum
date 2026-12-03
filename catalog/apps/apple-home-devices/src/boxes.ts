@@ -19,6 +19,7 @@ import {
 } from "node-appletv-remote";
 
 import { nowPlayingDataOf, type NowPlayingData } from "./now-playing-data.js";
+import { episodeOf, seasonOf } from "./playing.js";
 
 // The one module that speaks to Apple TVs: pairing with a code on the
 // screen, over AirPlay and over Companion, a Companion connection for power
@@ -434,12 +435,12 @@ export function playingOf(info: NowPlayingInfo): Playing {
           name: info.appDisplayName || info.appBundleIdentifier,
         }
       : null,
-    title: info.title || (extra.episodeTitle ?? ""),
+    title: info.title.trim() ? info.title : (extra.episodeTitle ?? ""),
     artist: info.artist,
     album: info.album,
     series: info.seriesName,
-    season: info.seasonNumber ?? extra.season,
-    episode: info.episodeNumber ?? extra.episode,
+    season: seasonOf(info.seasonNumber) ?? seasonOf(extra.season),
+    episode: episodeOf(info.episodeNumber) ?? episodeOf(extra.episode),
     contentId: info.contentIdentifier,
     uniqueId: info.uniqueIdentifier,
     kind: kindOf(info),
