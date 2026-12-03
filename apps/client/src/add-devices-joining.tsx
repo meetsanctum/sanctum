@@ -15,7 +15,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { JoinedCard, type CardWork } from "./add-devices-cards";
+import { deviceCardGrid, JoinedCard, type CardWork } from "./add-devices-cards";
 import { foundKey } from "./add-devices-found";
 import { addDevicesWords } from "./add-devices-words";
 import { KnotLoader } from "./knot-loader";
@@ -199,10 +199,7 @@ export function JoiningPage(props: {
         </span>
       </div>
       {hasJoined && (
-        <ul
-          aria-label={words.devicesThatJoined}
-          className="m-0 grid w-full list-none grid-cols-2 gap-3 p-0 sm:grid-cols-4 sm:gap-4"
-        >
+        <ul aria-label={words.devicesThatJoined} className={deviceCardGrid}>
           {joined.map((each) => {
             const key = foundKey(each);
             return (

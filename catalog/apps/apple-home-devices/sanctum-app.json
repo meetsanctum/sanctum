@@ -1,7 +1,7 @@
 {
   "id": "sanctum.apple-home-devices",
   "name": "Apple Home Devices",
-  "version": "0.3.1",
+  "version": "0.3.3",
   "core": "^2.0.0",
   "protocol": 36,
   "summary": "Brings your Apple TVs and HomePods into your home.",

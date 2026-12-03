@@ -29,7 +29,7 @@ const networks = {
   virtual: [],
 };
 
-function response(address: string) {
+function response(address?: string) {
   return {
     answers: [
       { name: `${service}.local`, type: "PTR", ttl: 4_500, data: instance },
@@ -47,7 +47,9 @@ function response(address: string) {
         ttl: 4_500,
         data: [Buffer.from("id=kitchen")],
       },
-      { name: "kitchen.local", type: "A", ttl: 120, data: address },
+      ...(address
+        ? [{ name: "kitchen.local", type: "A", ttl: 120, data: address }]
+        : []),
     ],
   };
 }
@@ -81,6 +83,111 @@ describe("browsing with bonjour-service", () => {
     const moved = await discovery!.poll(found.after, [service]);
     expect(moved.found[0]?.addresses).toEqual(["192.168.1.41"]);
     expect(mdns.listenerCount("response")).toBe(1);
+  });
+
+  it("asks three times each minute, finding a device that answers only the last", async () => {
+    const mdns = setUp();
+    const first = await discovery!.poll(null, [service]);
+    const asked = () => mdns.query.mock.calls.length;
+    expect(asked()).toBe(1);
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(asked()).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(asked()).toBe(2);
+    await vi.advanceTimersByTimeAsync(3_999);
+    expect(asked()).toBe(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(asked()).toBe(3);
+    expect(mdns.query).toHaveBeenLastCalledWith(`${service}.local`, "PTR");
+
+    // The first two answers were lost on the way.
+    mdns.emit("response", response("192.168.1.40"), {});
+    await vi.advanceTimersByTimeAsync(250);
+    expect(await discovery!.poll(first.after, [service])).toMatchObject({
+      found: [{ name: "kitchen", addresses: ["192.168.1.40"] }],
+    });
+
+    await vi.advanceTimersByTimeAsync(60_000 - 6_250);
+    expect(asked()).toBe(4);
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(asked()).toBe(6);
+  });
+
+  it("finds a device when a retry reply supplies the missing address", async () => {
+    const mdns = setUp();
+    await discovery!.poll(null, [service]);
+    mdns.emit("response", response(), {});
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(await discovery!.poll(null, [service])).toMatchObject({ found: [] });
+
+    mdns.emit("response", response("192.168.1.40"), {});
+    await vi.advanceTimersByTimeAsync(250);
+    expect(await discovery!.poll(null, [service])).toMatchObject({
+      found: [{ name: "kitchen", addresses: ["192.168.1.40"] }],
+    });
+  });
+
+  it("keeps a reply that arrives just before a retry", async () => {
+    const mdns = setUp();
+    await discovery!.poll(null, [service]);
+    await vi.advanceTimersByTimeAsync(1_999);
+    mdns.emit("response", response("192.168.1.40"), {});
+    await vi.advanceTimersByTimeAsync(250);
+    expect(await discovery!.poll(null, [service])).toMatchObject({
+      found: [{ name: "kitchen", addresses: ["192.168.1.40"] }],
+    });
+  });
+
+  it("gives each service a full round when their start times differ", async () => {
+    const mdns = setUp();
+    const started = Date.now();
+    const other = "_other._udp";
+    const asked: [string, number][] = [];
+    mdns.query.mockImplementation((name: string) => {
+      asked.push([name, Date.now() - started]);
+    });
+
+    await discovery!.poll(null, [service]);
+    await vi.advanceTimersByTimeAsync(59_000);
+    await discovery!.poll(null, [service, other]);
+    await vi.advanceTimersByTimeAsync(66_000);
+
+    expect(asked).toEqual([
+      [`${service}.local`, 0],
+      [`${service}.local`, 2_000],
+      [`${service}.local`, 6_000],
+      [`${other}.local`, 59_000],
+      [`${service}.local`, 60_000],
+      [`${other}.local`, 61_000],
+      [`${service}.local`, 62_000],
+      [`${other}.local`, 65_000],
+      [`${service}.local`, 66_000],
+      [`${other}.local`, 119_000],
+      [`${service}.local`, 120_000],
+      [`${other}.local`, 121_000],
+      [`${service}.local`, 122_000],
+      [`${other}.local`, 125_000],
+    ]);
+    expect(mdns.listenerCount("response")).toBe(2);
+  });
+
+  it("stops asking for a service no longer looked for", async () => {
+    const mdns = setUp();
+    await discovery!.poll(null, [service]);
+    await discovery!.poll(null, []);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(mdns.query).toHaveBeenCalledTimes(1);
+    expect(mdns.listenerCount("response")).toBe(0);
+  });
+
+  it("stops asking when discovery closes with retries pending", async () => {
+    const mdns = setUp();
+    await discovery!.poll(null, [service]);
+    discovery!.close();
+    discovery = undefined;
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(mdns.query).toHaveBeenCalledTimes(1);
+    expect(mdns.listenerCount("response")).toBe(0);
   });
 
   it("loses an unanswered sighting after ten minutes even with a longer DNS TTL", async () => {

@@ -8,11 +8,13 @@ import { lanInterfaces } from "./announce.js";
 // Finding devices on the home's network for the apps that look for them.
 // Apps never listen to the network themselves: the manager, which runs on the
 // host's network and announces Sanctum there, browses mDNS for the services
-// the core asks for, and keeps a sighting of each instance it finds. It asks
-// again every minute; one not seen for 10 minutes is lost. A sighting is
-// kept only with addresses an app may reach: usable IPv4 unicast addresses on
-// the subnet of one of the host's own network interfaces, never that subnet's
-// own address or its broadcast, the host's own addresses or a container's.
+// the core asks for, and keeps a sighting of each instance it finds. For each
+// service it asks at the start of each minute-long round, then again at 2 and
+// 6 seconds, as answers are often lost on Wi-Fi. A device not seen for 10
+// minutes is lost. A sighting is kept only with addresses an app may reach:
+// usable IPv4 unicast addresses on the subnet of one of the host's own
+// network interfaces, never that subnet's own address or its broadcast, the
+// host's own addresses or a container's.
 //
 // The manager never calls the core, so the core asks: each answer names this
 // run of the manager and a number, and the core asks for what changed after
@@ -43,6 +45,11 @@ const sightingKey = (sighting: SightingLost) =>
 
 const staleMs = 10 * 60_000;
 const askEveryMs = 60_000;
+// Each minute's question is asked twice more, each wait twice the last, as
+// mDNS asks of a querier. On Wi-Fi many answers never reach the host: a
+// HomePod's reached it for about half of the questions, so with one question
+// a minute a host that had just started went minutes without finding it.
+const askAgainMs = [2_000, 6_000];
 const waitMs = 30_000;
 const keptChanges = 1_000;
 // A burst of answers is taken in once.
@@ -222,10 +229,13 @@ export function createDiscovery(
   const networks = options.networks ?? hostNetworks;
   const now = options.now ?? Date.now;
   const stale = options.staleMs ?? staleMs;
+  const roundMs = options.askEveryMs ?? askEveryMs;
   const wait = options.waitMs ?? waitMs;
   const run = randomUUID();
   let browsing: Browsing | undefined;
   const browsers = new Map<string, ServiceBrowser>();
+  // Timers for each service's retries and next round.
+  const asking = new Map<string, NodeJS.Timeout[]>();
   const sightings = new Map<string, { sighting: Sighting; seenAt: number }>();
   let changes: Change[] = [];
   let seq = 0;
@@ -243,6 +253,8 @@ export function createDiscovery(
   // Takes in what the browsers have now: a new or changed sighting is found,
   // and one not seen for a while is lost.
   function take() {
+    clearTimeout(settling);
+    settling = undefined;
     const at = now();
     const nets = networks();
     // A network change must not leave an address the app may no longer reach.
@@ -319,14 +331,24 @@ export function createDiscovery(
 
   const settle = () => {
     if (settling || closed) return;
-    settling = setTimeout(() => {
-      settling = undefined;
-      if (!closed) take();
-    }, settleMs);
+    settling = setTimeout(take, settleMs);
   };
 
-  function browse(service: string) {
+  function stopBrowsing(service: string) {
+    for (const timer of asking.get(service) ?? []) clearTimeout(timer);
+    asking.delete(service);
     browsers.get(service)?.stop();
+    browsers.delete(service);
+  }
+
+  function ask(service: string) {
+    const previous = browsers.get(service);
+    if (previous) {
+      // Keep answers still settling before dropping the browser's cache.
+      if (settling) take();
+      previous.stop();
+    }
+    // A fresh browser accepts new addresses even when SRV and TXT match.
     const [, type, protocol] = /^_(.+)\._(tcp|udp)$/.exec(service)!;
     browsing ??= (options.browsing ?? bonjourBrowsing)();
     const browser = browsing.browse(type!, protocol as "tcp" | "udp");
@@ -336,13 +358,25 @@ export function createDiscovery(
     browsers.set(service, browser);
   }
 
+  function startRound(service: string) {
+    ask(service);
+    const timers = askAgainMs.map((ms) =>
+      setTimeout(() => ask(service), ms).unref(),
+    );
+    const nextRound = setTimeout(() => {
+      take();
+      stopBrowsing(service);
+      startRound(service);
+    }, roundMs).unref();
+    asking.set(service, [...timers, nextRound]);
+  }
+
   // Browses for the services asked for, and only those: one no longer asked
   // for stops, and its sightings are lost.
   function want(services: readonly string[]) {
-    for (const [service, browser] of browsers) {
+    for (const service of [...browsers.keys()]) {
       if (services.includes(service)) continue;
-      browser.stop();
-      browsers.delete(service);
+      stopBrowsing(service);
       for (const [key, kept] of sightings) {
         if (kept.sighting.service === service) lose(key);
       }
@@ -350,18 +384,10 @@ export function createDiscovery(
     }
     for (const service of services) {
       if (browsers.has(service)) continue;
-      browse(service);
+      startRound(service);
       log(`discovery: looking for ${service}`);
     }
   }
-
-  const every = setInterval(() => {
-    take();
-    // The browser keeps unchanged answers, including their old addresses
-    // and timestamp. A fresh browse asks without retaining that cache.
-    for (const service of browsers.keys()) browse(service);
-  }, options.askEveryMs ?? askEveryMs);
-  every.unref();
 
   function answer(from: number | null): DiscoveryAnswer {
     const after = `${run}:${seq}`;
@@ -427,11 +453,9 @@ export function createDiscovery(
 
     close() {
       closed = true;
-      clearInterval(every);
       clearTimeout(settling);
       for (const wake of [...waiting]) wake();
-      for (const browser of browsers.values()) browser.stop();
-      browsers.clear();
+      for (const service of [...browsers.keys()]) stopBrowsing(service);
       browsing?.destroy();
     },
   };

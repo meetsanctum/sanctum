@@ -372,6 +372,9 @@ importers:
       '@meetsanctum/app-sdk':
         specifier: workspace:*
         version: link:../../../packages/app-sdk
+      '@meetsanctum/apple-home-connect':
+        specifier: 0.1.1
+        version: 0.1.1
       node-appletv-remote:
         specifier: 0.5.0
         version: 0.5.0(patch_hash=34c0609d8e0d4aea67613c2a7d1cdb964ed8e6bcf0d940c1d42cc9c0897ea362)
@@ -2199,6 +2202,10 @@ packages:
   '@malept/flatpak-bundler@0.4.0':
     resolution: {integrity: sha512-9QOtNffcOF/c1seMCDnjckb3R9WHcG34tky+FHpNKKCW0wc/scYLwMtO+ptyGUfMW0/b/n4qRiALlaFHc9Oj7Q==}
     engines: {node: '>= 10.0.0'}
+
+  '@meetsanctum/apple-home-connect@0.1.1':
+    resolution: {integrity: sha512-CrueYJv6HvWG0URiUe1Rt4KU44GyWfgF9uZ33NVI+P4cLIQ5L3ZyY91rPweGbCD44xcorUU7aqcLV3+fGpTjeQ==}
+    engines: {node: '>=24'}
 
   '@modelcontextprotocol/client@2.4.0':
     resolution: {integrity: sha512-LgrD2OphHuG12vfKFKz6SOnq7bKHQmhGJIAYdD+MZBn2npHEyry6uD8zvktodtl5CQM85MO0anUyD9JwmUmxww==}
@@ -9082,6 +9089,12 @@ snapshots:
       tmp-promise: 3.0.3
     transitivePeerDependencies:
       - supports-color
+
+  '@meetsanctum/apple-home-connect@0.1.1':
+    dependencies:
+      bplist-creator: 0.1.1
+      fast-srp-hap: 2.0.4
+      protobufjs: 8.8.1
 
   '@modelcontextprotocol/client@2.4.0':
     dependencies:

@@ -14,6 +14,7 @@ import {
   CardLine,
   CardRound,
   DeviceCard,
+  deviceCardGrid,
   ReadyCardContent,
   TypeIcon,
   type CardWork,
@@ -62,10 +63,7 @@ export function FoundPage(props: {
           {words.nothingFoundYet}
         </p>
       ) : (
-        <ul
-          aria-label={words.devicesFound}
-          className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-4 sm:gap-4"
-        >
+        <ul aria-label={words.devicesFound} className={deviceCardGrid}>
           {props.shown.map((each, index) => {
             const key = foundKey(each);
             const device = Object.hasOwn(props.added, key)
