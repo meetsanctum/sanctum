@@ -216,6 +216,8 @@ export function errorOf(error: unknown): unknown {
   if (!(error instanceof Error)) return error;
   const ours = fromAppleHome(error);
   if (ours) return ours;
+  // The rest of apple-home-connect's errors say what they are already.
+  if (error instanceof appleHome.AppleHomeError) return error;
   const { message } = error;
   if (refusedMessage.test(message)) return new NotAllowed(message);
   const code = (error as NodeJS.ErrnoException).code;
@@ -281,9 +283,18 @@ function pairing(open: Promise<appleHome.Pairing>): Promise<Pairing> {
   });
 }
 
-/** An Apple TV's Companion connection, through apple-home-connect. */
-class TvLink implements Link {
-  constructor(private readonly link: appleHome.Link) {}
+/**
+ * An Apple TV's Companion connection, through apple-home-connect. It says it
+ * closed once, whichever side closed it, as the HomePod's player does.
+ */
+class TvLink extends EventEmitter implements Link {
+  private closed = false;
+
+  constructor(private readonly link: appleHome.Link) {
+    super();
+    link.on("change", () => this.emit("change"));
+    link.on("close", () => this.end());
+  }
 
   get power() {
     return this.link.power;
@@ -297,35 +308,46 @@ class TvLink implements Link {
     return this.link.controls;
   }
 
-  on(event: "change" | "close", listener: () => void) {
-    this.link.on(event as "change", listener);
-    return this;
-  }
-
   wake = () => translated(() => this.link.wake());
   sleep = () => translated(() => this.link.sleep());
   volumeUp = () => translated(() => this.link.volumeUp());
   volumeDown = () => translated(() => this.link.volumeDown());
 
+  private end() {
+    if (this.closed) return;
+    this.closed = true;
+    this.emit("close");
+  }
+
   close() {
-    this.link.close();
+    if (this.closed) return;
+    try {
+      this.link.close();
+    } finally {
+      this.end();
+    }
   }
 }
 
-/** A picture we send, or null where it's too big to keep. */
+/**
+ * A picture we send, or null where it's too big to keep. The library's bytes
+ * are a view into the whole reply, so a kept picture gets its own copy.
+ */
 function pictureOf(picture: appleHome.Picture | null): Picture | null {
-  return picture && picture.data.byteLength <= maxBlobBytes ? picture : null;
+  if (!picture || picture.data.byteLength > maxBlobBytes) return null;
+  return { type: picture.type, data: new Uint8Array(picture.data) };
 }
 
-/** An Apple TV's player, through apple-home-connect. */
-class TvPlayer implements Player {
+/** An Apple TV's player, through apple-home-connect, closing as the link does. */
+class TvPlayer extends EventEmitter implements Player {
   // An Apple TV's volume goes in steps, on its Companion connection.
   readonly volume = null;
   private closed = false;
 
   constructor(private readonly player: appleHome.Player) {
-    // The library doesn't say it closed after close(), so both are noted.
-    player.on("close", () => (this.closed = true));
+    super();
+    player.on("change", () => this.emit("change"));
+    player.on("close", (reason) => this.end(reason));
   }
 
   get isClosed() {
@@ -339,13 +361,6 @@ class TvPlayer implements Player {
   get playing(): Playing {
     const { rate: _rate, ...playing } = this.player.playing;
     return playing;
-  }
-
-  on(event: "change", listener: () => void): this;
-  on(event: "close", listener: (reason: PlayerClose) => void): this;
-  on(event: "change" | "close", listener: (reason: PlayerClose) => void) {
-    this.player.on(event as "close", listener);
-    return this;
   }
 
   can(command: PlayerCommand) {
@@ -366,9 +381,19 @@ class TvPlayer implements Player {
     return translated(async () => pictureOf(await this.player.picture(600)));
   }
 
-  close() {
+  private end(reason: PlayerClose) {
+    if (this.closed) return;
     this.closed = true;
-    this.player.close();
+    this.emit("close", reason);
+  }
+
+  close() {
+    if (this.closed) return;
+    try {
+      this.player.close();
+    } finally {
+      this.end("closed");
+    }
   }
 }
 

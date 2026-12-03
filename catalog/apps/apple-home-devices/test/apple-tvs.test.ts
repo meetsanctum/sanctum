@@ -93,6 +93,15 @@ describe("pairing an Apple TV", () => {
     await expect(open.finish("0000")).rejects.toBeInstanceOf(kind);
   });
 
+  it("reads an expired Companion code as the app's own", async () => {
+    vi.mocked(appleHome.pairCompanion).mockResolvedValue({
+      finish: vi.fn().mockRejectedValue(new appleHome.CodeExpired("expired")),
+      close: vi.fn(),
+    });
+    const open = await createBoxes().pairCompanion(tv);
+    await expect(open.finish("1234")).rejects.toBeInstanceOf(CodeExpired);
+  });
+
   it("reads a TV whose AirPlay access allows no pairing as not allowed", async () => {
     vi.mocked(appleHome.pairAirPlay).mockRejectedValue(
       new appleHome.NotAllowed("access"),
@@ -151,8 +160,32 @@ describe("an Apple TV's Companion link", () => {
 
     await connected.volumeUp();
     expect(opened.volumeUp).toHaveBeenCalled();
+  });
+
+  it("says it closed once, whichever side closed it", async () => {
+    const opened = link();
+    vi.mocked(appleHome.connectCompanion).mockResolvedValue(
+      opened as unknown as appleHome.Link,
+    );
+    const connected = await createBoxes().connect(tv, keys);
+    const closed = vi.fn();
+    connected.on("close", closed);
     connected.close();
-    expect(opened.close).toHaveBeenCalled();
+    connected.close();
+    opened.emit("close");
+    expect(opened.close).toHaveBeenCalledOnce();
+    expect(closed).toHaveBeenCalledOnce();
+  });
+
+  it("passes a refusal from the TV on as it is, whatever its words", async () => {
+    const opened = link();
+    const refused = new appleHome.Refused("Companion request timeout");
+    opened.sleep.mockRejectedValue(refused);
+    vi.mocked(appleHome.connectCompanion).mockResolvedValue(
+      opened as unknown as appleHome.Link,
+    );
+    const connected = await createBoxes().connect(tv, keys);
+    await expect(connected.sleep()).rejects.toBe(refused);
   });
 
   it("reads keys the TV no longer knows as a lost pairing", async () => {
@@ -193,7 +226,9 @@ describe("an Apple TV's player", () => {
     return fakeOf({
       power: "on" as const,
       playing,
-      can: vi.fn(() => "yes" as const),
+      can: vi.fn((command: appleHome.PlayerCommand) =>
+        command === "pause" ? "yes" : "no",
+      ),
       send: vi.fn(async () => {}),
       picture: vi.fn(async () => picture),
       close: vi.fn(),
@@ -225,8 +260,21 @@ describe("an Apple TV's player", () => {
     expect(closed).toHaveBeenCalledWith("sleep");
 
     expect(connected.can("pause")).toBe("yes");
+    expect(connected.can("seek")).toBe("no");
     await connected.send("seek", 30);
     expect(opened.send).toHaveBeenCalledWith("seek", 30);
+  });
+
+  it("reports what plays now when the TV says it changed", async () => {
+    const opened = player();
+    const connected = await open(opened);
+    const changed = vi.fn(() => connected.playing);
+    connected.on("change", changed);
+    opened.playing = { ...playing, state: "paused", rate: 0 };
+    opened.emit("change");
+    expect(changed).toHaveReturnedWith(
+      expect.objectContaining({ state: "paused", title: "12 12 12" }),
+    );
   });
 
   it("says it's closed when the TV ends it and when the app closes it", async () => {
@@ -236,9 +284,15 @@ describe("an Apple TV's player", () => {
     ended.emit("close", "closed");
     expect(byTv.isClosed).toBe(true);
 
-    const byApp = await open();
+    const local = player();
+    const byApp = await open(local);
+    const closed = vi.fn();
+    byApp.on("close", closed);
+    byApp.close();
     byApp.close();
     expect(byApp.isClosed).toBe(true);
+    expect(local.close).toHaveBeenCalledOnce();
+    expect(closed).toHaveBeenCalledExactlyOnceWith("closed");
   });
 
   it("has no volume level: an Apple TV's goes in steps over Companion", async () => {
@@ -254,8 +308,20 @@ describe("an Apple TV's player", () => {
     };
     const opened = player(atLimit);
     const connected = await open(opened);
-    expect(await connected.picture()).toBe(atLimit);
+    expect(await connected.picture()).toEqual(atLimit);
     expect(opened.picture).toHaveBeenCalledWith(600);
+  });
+
+  it("keeps a copy of a picture, not the reply it came in", async () => {
+    const reply = new Uint8Array(1024);
+    reply.set([0xff, 0xd8], 100);
+    const connected = await open(
+      player({ type: "image/jpeg", data: reply.subarray(100, 200) }),
+    );
+    const picture = await connected.picture();
+    expect(picture?.data.byteLength).toBe(100);
+    expect(picture?.data.buffer.byteLength).toBe(100);
+    expect([...picture!.data.subarray(0, 2)]).toEqual([0xff, 0xd8]);
   });
 
   it("drops a picture over the blob limit", async () => {
