@@ -91,6 +91,9 @@ export function chooseLanguage(language: Language) {
 /** Whether this device's screens follow languages other than English. */
 export const followsLanguages = () => allowsSelection;
 
+/** The language explicitly requested for the screen, if any. */
+export const screenLanguageOverride = () => asked;
+
 /** Whether this device's screens write in the pseudo-language. */
 export const showsPseudoLanguage = () => pseudo;
 

@@ -3,6 +3,7 @@ import {
   defineApp,
   defineEntityType,
   defineRoomSection,
+  localizedSchema,
   toStaticManifest,
   type AppDefinition,
   type StaticManifest,
@@ -229,18 +230,13 @@ describe("room sections", () => {
   });
 
   it("reach each client with their tiles' names in its language", async () => {
-    // A tile's name in each language, as Sanctum's own sections give it.
-    const spotsInEach = nook(
-      spotState.extend({
-        name: z.union([
-          z.string(),
-          z.object({ en: z.string(), de: z.string() }),
-        ]),
-      }),
-    );
+    const example = {
+      ...nook(spotState.extend({ name: localizedSchema(z.string()) })),
+      id: "sanctum.example",
+    };
     const core = await testCore({
       screenLanguage: true,
-      apps: [{ app: defineApp(spotsInEach), origin: "official" }],
+      apps: [{ app: defineApp(example), origin: "official" }],
     });
     const maya = await claimed(core);
     await post(
@@ -252,37 +248,69 @@ describe("room sections", () => {
     const shared = sharedClient(core);
     const hers = await openLive(core, maya.token);
     const kitchen = await openLive(core, shared.token);
+    const display = await openLive(
+      core,
+      shared.token,
+      "/api/live?tileLanguage=de",
+    );
     const named = { ...spot, name: { en: "Desk", de: "Schreibtisch" } };
 
-    expect(
-      (
-        await post(
-          core,
-          "/api/apps/test.nook/actions/nook.publish",
-          { key: "desk", state: named },
-          maya,
-        )
-      ).statusCode,
-    ).toBe(200);
+    core.entities.publish(example.id, {
+      type: spotType.id,
+      key: "desk",
+      name: "Desk",
+      state: named,
+    });
     await settled();
 
-    const names = async (token: string) =>
-      (await get(core, "/api/entities?type=nook.spot", { token }))
-        .json<{ state: { name: unknown } }[]>()
-        .map((each) => each.state.name);
-    expect(await names(maya.token)).toEqual(["Schreibtisch"]);
-    expect(await names(shared.token)).toEqual(["Desk"]);
+    const states = async (token: string, query = "") =>
+      (await get(core, `/api/entities?type=nook.spot${query}`, { token }))
+        .json<{ state: unknown }[]>()
+        .map((each) => each.state);
+    const german = { ...spot, name: "Schreibtisch" };
+    expect(await states(maya.token)).toEqual([german]);
+    expect(await states(shared.token)).toEqual([spot]);
+    expect(await states(shared.token, "&tileLanguage=de")).toEqual([german]);
     const live = (messages: { type: string; [field: string]: unknown }[]) =>
       messages
         .filter((each) => each.type === "entity")
-        .map(
-          (each) => (each.entity as { state: { name: unknown } }).state.name,
-        );
-    expect(live(hers.messages)).toEqual(["Schreibtisch"]);
-    expect(live(kitchen.messages)).toEqual(["Desk"]);
-    expect(core.entities.get("test.nook", "desk")?.state).toEqual(named);
+        .map((each) => (each.entity as { state: unknown }).state);
+    expect(live(hers.messages)).toEqual([german]);
+    expect(live(kitchen.messages)).toEqual([spot]);
+    expect(live(display.messages)).toEqual([german]);
+    expect(core.entities.get(example.id, "desk")?.state).toEqual(named);
     hers.socket.close();
     kitchen.socket.close();
+    display.socket.close();
+  });
+
+  it("lists entities even when a retained tile has an invalid name", async () => {
+    const example = defineApp({ ...nook(), id: "sanctum.example" });
+    const core = await testCore({
+      apps: [{ app: example, origin: "official" }],
+    });
+    const maya = await claimed(core);
+    const invalid = { ...spot, name: null };
+    // Model a tile retained from a schema that allowed a null name.
+    core.entities.publish(example.id, {
+      type: spotType.id,
+      key: "invalid",
+      name: "Invalid",
+      state: invalid,
+    });
+    core.entities.publish(example.id, {
+      type: spotType.id,
+      key: "desk",
+      name: "Desk",
+      state: spot,
+    });
+
+    const answer = await get(core, "/api/entities", maya);
+    expect(answer.statusCode).toBe(200);
+    expect(answer.json()).toMatchObject([
+      { key: "desk", state: spot },
+      { key: "invalid", state: invalid },
+    ]);
   });
 
   it("fail an app that publishes one of their entities out of the tile shape", async () => {

@@ -41,38 +41,35 @@ export const naturalLightSettings = z.object({
         description: inEachLanguage((words) => words.settings.onAbout),
       }),
     ),
-  shape: z
-    .enum(curveShapes)
-    .default("balanced")
-    .meta(
-      settingWords({
-        title: inEachLanguage((words) => words.settings.shape),
-        description: inEachLanguage((words) => words.settings.shapeAbout),
-        options: {
-          balanced: inEachLanguage((words) => words.settings.balanced),
-          early_riser: inEachLanguage((words) => words.settings.earlyRiser),
-        },
-      }),
-    ),
-  lowKelvin: kelvin.default(2000).meta(
+  shape: curveSchema.shape.shape.default("balanced").meta(
+    settingWords({
+      title: inEachLanguage((words) => words.settings.shape),
+      description: inEachLanguage((words) => words.settings.shapeAbout),
+      options: {
+        balanced: inEachLanguage((words) => words.settings.balanced),
+        early_riser: inEachLanguage((words) => words.settings.earlyRiser),
+      },
+    }),
+  ),
+  lowKelvin: curveSchema.shape.lowKelvin.default(2000).meta(
     settingWords({
       title: inEachLanguage((words) => words.settings.lowKelvin),
       description: inEachLanguage((words) => words.settings.lowKelvinAbout),
     }),
   ),
-  highKelvin: kelvin.default(5500).meta(
+  highKelvin: curveSchema.shape.highKelvin.default(5500).meta(
     settingWords({
       title: inEachLanguage((words) => words.settings.highKelvin),
       description: inEachLanguage((words) => words.settings.highKelvinAbout),
     }),
   ),
-  lowBrightness: brightness.default(80).meta(
+  lowBrightness: curveSchema.shape.lowBrightness.default(80).meta(
     settingWords({
       title: inEachLanguage((words) => words.settings.lowBrightness),
       description: inEachLanguage((words) => words.settings.lowBrightnessAbout),
     }),
   ),
-  highBrightness: brightness.default(100).meta(
+  highBrightness: curveSchema.shape.highBrightness.default(100).meta(
     settingWords({
       title: inEachLanguage((words) => words.settings.highBrightness),
       description: inEachLanguage(
@@ -80,13 +77,13 @@ export const naturalLightSettings = z.object({
       ),
     }),
   ),
-  sunriseOffsetMinutes: offset.default(0).meta(
+  sunriseOffsetMinutes: curveSchema.shape.sunriseOffsetMinutes.default(0).meta(
     settingWords({
       title: inEachLanguage((words) => words.settings.sunriseOffset),
       description: inEachLanguage((words) => words.settings.sunriseOffsetAbout),
     }),
   ),
-  sunsetOffsetMinutes: offset.default(0).meta(
+  sunsetOffsetMinutes: curveSchema.shape.sunsetOffsetMinutes.default(0).meta(
     settingWords({
       title: inEachLanguage((words) => words.settings.sunsetOffset),
       description: inEachLanguage((words) => words.settings.sunsetOffsetAbout),

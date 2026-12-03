@@ -121,7 +121,11 @@ function Room(props: { room: RoomLights; view: NaturalLightView }) {
       hint={failed ? words.notEveryChanged : roomWords(words, room.lights)}
       action={
         <Switch
-          aria-label={words.roomFollows(room.name)}
+          aria-label={
+            room.id === null
+              ? words.noRoomFollows
+              : words.roomFollows(room.name)
+          }
           checked={following}
           disabled={busy}
           onCheckedChange={(checked) => void change(checked)}

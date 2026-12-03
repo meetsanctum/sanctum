@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
 import { HomeRooms } from "../src/home-dashboard";
+import { followLanguage, ScreenLanguage } from "../src/language";
 import { RoomPage } from "../src/place-pages";
 import { useSectionEntities } from "../src/room-sections";
 import { useDevices } from "../src/use-devices";
@@ -93,7 +94,11 @@ function Harness(props: { page: "room" | "home"; apps: AppInfo[] }) {
 
 async function show(page: "room" | "home", apps: AppInfo[] = [moods, glow]) {
   await act(async () => {
-    root.render(<Harness page={page} apps={apps} />);
+    root.render(
+      <ScreenLanguage>
+        <Harness page={page} apps={apps} />
+      </ScreenLanguage>,
+    );
   });
   await act(async () => {
     live.refresh();
@@ -157,6 +162,41 @@ describe("a room's row", () => {
     expect(
       [...container.querySelectorAll("h2")].map((each) => each.textContent),
     ).toEqual(["Lights"]);
+  });
+
+  it("shows a tile with untranslated state in the screen's requested language", async () => {
+    const url = window.location.href;
+    window.history.replaceState(null, "", "?language=de");
+    const stop = followLanguage(window, true);
+    const example = {
+      ...glow,
+      provides: {
+        ...glow.provides,
+        roomSections: [
+          { ...glow.provides.roomSections[0]!, kind: "tiles" as const },
+        ],
+      },
+    };
+    entities = [
+      {
+        ...officeGlow,
+        name: "Desk",
+        state: {
+          ...(officeGlow.state as object),
+          name: { en: "Desk", de: "Schreibtisch" },
+        },
+      },
+    ];
+    try {
+      await show("room", [example]);
+      expect(coreJson).toHaveBeenCalledWith(
+        "/api/entities?app=sanctum.example&type=example.glow&tileLanguage=de",
+      );
+      expect(named("Schreibtisch in Office")?.textContent).toBe("Schreibtisch");
+    } finally {
+      stop();
+      window.history.replaceState(null, "", url);
+    }
   });
 
   it("lights one look at most, a button before a tile that says it is active too", async () => {

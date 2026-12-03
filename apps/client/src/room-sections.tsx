@@ -5,9 +5,8 @@ import {
   type EntityInfo,
   type RoomSectionInfo,
   type RoomSectionKind,
-  type Language,
-  type Picked,
   type RoomSectionTile,
+  type Language,
 } from "@meetsanctum/app-sdk";
 import {
   SectionButton,
@@ -42,7 +41,7 @@ export type SectionEntity = {
   app: string;
   type: string;
   key: string;
-  tile: Picked<RoomSectionTile>;
+  tile: ReturnType<typeof pickRoomSectionTile<RoomSectionTile>>;
 };
 
 // A tile in the screen's language, if the entity has the tile shape.

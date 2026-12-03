@@ -94,5 +94,6 @@ export const de: Words<typeof en> = {
       ? `${following} von ${count} Lichtern folgt`
       : `${following} von ${count} Lichtern folgen`,
   roomFollows: (room) => `Lichter in ${room} folgen dem natürlichen Licht`,
+  noRoomFollows: "Lichter ohne Raum folgen dem natürlichen Licht",
   notEveryChanged: "Nicht jedes Licht ließ sich ändern",
 };

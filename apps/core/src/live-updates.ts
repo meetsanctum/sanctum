@@ -74,8 +74,8 @@ export function createLiveUpdates(
   // language this message reaches.
   function inLanguages<T>(build: (language: Language) => T) {
     const built = new Map<Language, T>();
-    return (principal: Principal): T => {
-      const language = languageOf(principal);
+    return (principal: Principal, override?: Language): T => {
+      const language = override ?? languageOf(principal);
       if (!built.has(language)) built.set(language, build(language));
       return built.get(language)!;
     };
@@ -129,15 +129,18 @@ export function createLiveUpdates(
 
     entity({ app, key, before, after }: EntityChange) {
       if (!before && !after) return;
+      const shown = after && options.shownAs(after.app, after.type);
       const message = inLanguages((language): LiveEntity => ({
         type: "entity",
         app,
         key,
-        entity: after && entityIn(after, language, options.shownAs),
+        entity: after && entityIn(after, language, shown),
         was: before?.type ?? null,
       }));
-      connections.publish((principal) =>
-        reads(principal) ? message(principal) : undefined,
+      connections.publish((principal, tileLanguage) =>
+        reads(principal)
+          ? message(principal, shown === "tile" ? tileLanguage : undefined)
+          : undefined,
       );
     },
 

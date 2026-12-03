@@ -240,7 +240,9 @@ describe("natural light's page", () => {
         .filter((text) => text !== "Today");
     const roomSwitch = (room: string) =>
       container.querySelector<HTMLButtonElement>(
-        `[aria-label="Lights in ${room} follow natural light"]`,
+        room === "No room"
+          ? '[aria-label="Lights without a room follow natural light"]'
+          : `[aria-label="Lights in ${room} follow natural light"]`,
       )!;
 
     it.each(["answers", "fails"])(

@@ -120,5 +120,10 @@ describe("Natural Light's page in German", () => {
         '[aria-label="Lichter in Office folgen dem natürlichen Licht"]',
       ),
     ).not.toBeNull();
+    expect(
+      container.querySelector(
+        '[role="switch"][aria-label="Lichter ohne Raum folgen dem natürlichen Licht"]',
+      ),
+    ).not.toBeNull();
   });
 });

@@ -1,9 +1,9 @@
 import {
-  pickRoomSectionTile,
+  picked,
   pickWidgetContent,
+  roomSectionTile,
   type EntityInfo,
   type Language,
-  type RoomSectionTile,
   type WidgetContent,
 } from "@meetsanctum/app-sdk";
 
@@ -21,9 +21,8 @@ export type ShownAs = (app: string, type: string) => "card" | "tile" | null;
 export function entityIn(
   entity: EntityInfo,
   language: Language,
-  shownAs: ShownAs,
+  shown: ReturnType<ShownAs>,
 ): EntityInfo {
-  const shown = shownAs(entity.app, entity.type);
   if (!shown) return entity;
   // Each was checked as the app published it; anything else stays as kept.
   if (shown === "card") {
@@ -31,7 +30,9 @@ export function entityIn(
     if (!Array.isArray(state?.blocks)) return entity;
     return { ...entity, state: pickWidgetContent(state, language) };
   }
-  const state = entity.state as RoomSectionTile | null;
-  if (state?.name === undefined) return entity;
-  return { ...entity, state: pickRoomSectionTile(state, language) };
+  const state = entity.state as { name?: unknown } | null;
+  if (typeof state?.name === "string") return entity;
+  const name = roomSectionTile.shape.name.safeParse(state?.name);
+  if (!name.success) return entity;
+  return { ...entity, state: { ...state, name: picked(name.data, language) } };
 }

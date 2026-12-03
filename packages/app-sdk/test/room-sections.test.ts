@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 
 import { brokenPromises } from "../src/contract.js";
@@ -7,6 +7,8 @@ import {
   defineApp,
   defineEntityType,
   defineRoomSection,
+  localizedSchema,
+  pickRoomSectionTile,
   roomSectionTile,
   tileShapeProblems,
   toStaticManifest,
@@ -190,6 +192,53 @@ describe("the tile shape", () => {
         smart: true,
       }).success,
     ).toBe(true);
+  });
+
+  it("accepts a localized name with supported languages", () => {
+    expect(
+      tileShapeProblems(
+        moodState.extend({ name: localizedSchema(z.string()) }),
+      ),
+    ).toEqual([]);
+  });
+
+  it.each<[string, z.ZodType]>([
+    ["an optional English name", z.strictObject({ en: z.string().optional() })],
+    ["a numeric English name", z.strictObject({ en: z.number() })],
+    [
+      "a numeric German name",
+      z.strictObject({ en: z.string(), de: z.number() }),
+    ],
+    [
+      "an unsupported language",
+      z.strictObject({ en: z.string(), fr: z.string() }),
+    ],
+    ["extra fields", z.looseObject({ en: z.string() })],
+  ])("refuses a localized name schema that allows %s", (_, translations) => {
+    expect(
+      tileShapeProblems(
+        moodState.extend({ name: z.union([z.string(), translations]) }),
+      ),
+    ).toEqual(["its name does not fit a tile"]);
+  });
+
+  it("picks only the tile's name and preserves translation-shaped action input", () => {
+    const input = { en: "desk", de: "schreibtisch" };
+    const tile = pickRoomSectionTile(
+      {
+        placeId: "office",
+        icon: "sun",
+        name: { en: "Desk", de: "Schreibtisch" },
+        order: 0,
+        active: false,
+        input,
+      },
+      "de",
+    );
+
+    expect(tile.name).toBe("Schreibtisch");
+    expect(tile.input).toBe(input);
+    expectTypeOf(tile.input).toEqualTypeOf<typeof input>();
   });
 
   it("names each field a state lacks or has of another kind", () => {

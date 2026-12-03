@@ -1,13 +1,12 @@
 import { z } from "zod";
 
 import type { ActionDefinition, AppDefinition } from "./index.js";
-import type { Language } from "./languages.js";
+import { languageIds, type Language } from "./languages.js";
 import {
   isLocalized,
   localizedSchema,
   picked,
   type Localized,
-  type Picked,
 } from "./localized.js";
 
 // Room sections: what an app adds to a room's row, the buttons and tiles
@@ -91,8 +90,8 @@ export type RoomSectionTile = z.infer<typeof roomSectionTile>;
 export function pickRoomSectionTile<Tile extends RoomSectionTile>(
   tile: Tile,
   language: Language,
-): Picked<Tile> {
-  return { ...tile, name: picked(tile.name, language) } as Picked<Tile>;
+): Omit<Tile, "name"> & { name: string } {
+  return { ...tile, name: picked(tile.name, language) };
 }
 
 /**
@@ -188,7 +187,23 @@ type JsonSchema = {
   minimum?: number;
   properties?: Record<string, JsonSchema>;
   required?: string[];
+  additionalProperties?: unknown;
+  patternProperties?: Record<string, unknown>;
 };
+
+function fitsTileTranslations(field: JsonSchema): boolean {
+  return (
+    field.type === "object" &&
+    field.required?.includes("en") === true &&
+    field.properties?.en?.type === "string" &&
+    field.additionalProperties === false &&
+    Object.keys(field.patternProperties ?? {}).length === 0 &&
+    Object.entries(field.properties).every(
+      ([language, text]) =>
+        languageIds.some((id) => id === language) && text?.type === "string",
+    )
+  );
+}
 
 // Whether one field of a state's JSON Schema fits the tile shape's.
 const fits: Record<keyof RoomSectionTile, (field: JsonSchema) => boolean> = {
@@ -200,14 +215,12 @@ const fits: Record<keyof RoomSectionTile, (field: JsonSchema) => boolean> = {
       values.every((value) => tileIcons.includes(value as TileIcon))
     );
   },
-  // One string, or words in each language: a string or an object with en.
+  // One string, or words in supported languages with English required.
   name: (field) =>
     field.type === "string" ||
     (field.anyOf?.some((each) => each.type === "string") === true &&
       field.anyOf.every(
-        (each) =>
-          each.type === "string" ||
-          (each.type === "object" && each.required?.includes("en") === true),
+        (each) => each.type === "string" || fitsTileTranslations(each),
       )),
   order: (field) =>
     field.type === "integer" &&

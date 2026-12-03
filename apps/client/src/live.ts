@@ -8,6 +8,7 @@ import {
 
 import { coreFetch, tokenFor } from "./core-fetch";
 import { coreUrl } from "./core-url";
+import { screenLanguageOverride } from "./language";
 
 // The live-update WebSocket. It authenticates with its first message, with
 // the token the fetch helper would send to the same core, and reconnects
@@ -38,6 +39,8 @@ export function connectLive(
       return;
     }
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    const tileLanguage = screenLanguageOverride();
+    if (tileLanguage) url.searchParams.set("tileLanguage", tileLanguage);
     onState("connecting");
     socket = new WebSocket(url);
     socket.onopen = () =>

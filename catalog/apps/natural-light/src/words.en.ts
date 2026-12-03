@@ -110,5 +110,6 @@ export const en = {
       ? `${following} of ${count} lights follows`
       : `${following} of ${count} lights follow`,
   roomFollows: (room: string) => `Lights in ${room} follow natural light`,
+  noRoomFollows: "Lights without a room follow natural light",
   notEveryChanged: "Couldn’t change every light",
 };

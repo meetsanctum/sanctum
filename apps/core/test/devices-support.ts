@@ -124,9 +124,13 @@ export const settled = () => new Promise((resolve) => setImmediate(resolve));
 
 // A live connection, authenticated and ready, collecting what it is sent
 // after its ready: the language it reads first.
-export async function openLive(core: TestCore, token: string) {
+export async function openLive(
+  core: TestCore,
+  token: string,
+  path = "/api/live",
+) {
   await core.server.ready();
-  const socket: WebSocket = await core.server.injectWS("/api/live");
+  const socket: WebSocket = await core.server.injectWS(path);
   const messages: { type: string; [field: string]: unknown }[] = [];
   const closed = new Promise<{ code: number }>((resolve) =>
     socket.on("close", (code) => resolve({ code })),
