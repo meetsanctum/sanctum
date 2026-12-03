@@ -264,6 +264,20 @@ describe("a HomePod", () => {
     expect(stateOf(core, box)?.media).not.toHaveProperty("live");
   });
 
+  it("names the cover's address where it can't hand over the picture", async () => {
+    const { core, box } = await addedSpeaker();
+    const cover =
+      "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/f3/da/6f/cover.png/{w}x{h}{c}.{f}";
+    // As a HomePod that receives a group's AirPlay: it says the cover's
+    // address but has no picture to give.
+    box.play({ title: "Sunrise", artwork: true, artworkId: cover });
+    await core.until(
+      () => stateOf(core, box)?.media?.artworkKey === cover,
+      "the cover's address",
+    );
+    expect(stateOf(core, box)?.media).not.toHaveProperty("artwork");
+  });
+
   it("reports a new track at the artwork deadline despite other updates", async () => {
     vi.useFakeTimers();
     const { core, box } = await addedSpeaker();

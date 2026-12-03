@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import {
   ActionError,
+  mediaArtworkKey,
   mediaPlaybacks,
   type MediaActivity,
   type MediaState,
@@ -85,6 +86,19 @@ export function artworkOf(playing: Playing, item = itemOf(playing)) {
 }
 
 /**
+ * The picture's address at its source, where the box gives one the core
+ * takes: Apple's covers come as an https template, the same on every box
+ * that plays the same item, so a box that can't hand over its picture
+ * shows the one another box did. Others, such as a bare id, give none.
+ */
+export function artworkKeyOf(playing: Playing) {
+  if (playing.artwork === false || !playing.artworkId) return undefined;
+  return mediaArtworkKey.safeParse(playing.artworkId).success
+    ? playing.artworkId
+    : undefined;
+}
+
+/**
  * What it's doing: the box's own state. Seeking keeps what the same item
  * was doing; stopped is idle, since a stopped film won't resume.
  */
@@ -139,6 +153,7 @@ export function mediaOf(playing: Playing, now: number): Media | null {
             ? "episode"
             : "video"
           : undefined,
+    artworkKey: artworkKeyOf(playing),
   } satisfies Media;
   // A live stream's position counts the stream across its songs: what
   // plays has no place or length of its own, and says it's live instead.

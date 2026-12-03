@@ -20,7 +20,7 @@ const seconds = z.number().min(0).max(1_000_000);
 // service's cover: an https URL, compared as it is written. It is kept and
 // shown with the rest of the state, so it carries no name, password, query
 // or fragment, where a source's signed or private addresses put their keys.
-const artworkKey = z
+export const mediaArtworkKey = z
   .string()
   .max(512)
   .regex(/^\S+$/, "no spaces")
@@ -91,7 +91,7 @@ const mediaMetadata = {
   // The picture's address at its source, where the player knows it. Players
   // that name the same address share one picture: where one hands the core
   // its picture, the core fills it in for the others (blobs.ts in the core).
-  artworkKey: artworkKey.optional(),
+  artworkKey: mediaArtworkKey.optional(),
 };
 
 const mediaInfo = z.union([

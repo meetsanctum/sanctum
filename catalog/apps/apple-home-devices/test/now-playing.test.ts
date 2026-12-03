@@ -74,6 +74,31 @@ async function playing(box: FakeBox) {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("what plays", () => {
+  it("names the cover's address beside its picture, and leaves out one that isn't an https URL", async () => {
+    const box = livingRoom();
+    box.picture = jpeg(2);
+    const { core } = await playing(box);
+    const cover =
+      "https://is1-ssl.mzstatic.com/image/thumb/Video/v4/ab/cd/ef/cover.jpg/{w}x{h}{c}.{f}";
+    box.play({ ...film, title: "With a cover", artworkId: cover });
+    await core.until(
+      () => stateOf(core, box)?.media?.artwork !== undefined,
+      "the cover",
+    );
+    expect(stateOf(core, box)?.media).toMatchObject({
+      title: "With a cover",
+      artworkKey: cover,
+      artwork: hashOf(box.picture),
+    });
+
+    box.play({ ...film, title: "A bare id", artworkId: "original" });
+    await core.until(
+      () => stateOf(core, box)?.media?.title === "A bare id",
+      "the next item",
+    );
+    expect(stateOf(core, box)?.media).not.toHaveProperty("artworkKey");
+  });
+
   it("reports the item, its app and where it is", async () => {
     const box = livingRoom();
     box.picture = jpeg(1);

@@ -39,6 +39,8 @@ along the song is.
 
 HomePods playing together, as when the same music goes to several of them
 from an iPhone, pause, play and skip together. Each keeps its own volume.
+The HomePod that receives the music for the group can't give its picture,
+so it shows the one another HomePod or Apple TV playing the same item gave.
 
 ## Removing it
 
