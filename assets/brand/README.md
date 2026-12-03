@@ -41,6 +41,8 @@ lower case: "sanctum". In running text the name stays "Sanctum".
 | `tour-lights.webp`                | 1778 × 1139 | The website's tour: a light's colours, the window alone.                |
 | `tour-moods.webp`                 | 1778 × 1139 | The website's tour: a room's moods and schedule.                        |
 | `tour-natural-light.webp`         | 1778 × 1139 | The website's tour: Natural Light's day and the lights that follow it.  |
+| `tour-media.webp`                 | 1778 × 1139 | The website's tour: a TV playing music, tinted by its cover.            |
+| `tour-apps.webp`                  | 1778 × 1139 | The website's tour: a home's apps, some pinned to the sidebar.          |
 | `tour-add-devices.webp`           | 1778 × 1139 | The website's tour: the first page of adding devices.                   |
 
 The PNGs have transparent backgrounds except the app icon, which fills its
