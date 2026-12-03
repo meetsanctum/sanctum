@@ -16,7 +16,7 @@ import { z } from "zod";
 import { base, running, useCleanUps } from "./app-apart-support.js";
 import { fakeManager } from "./manager-support.js";
 import { fakePiper, fakeSpeechToPhrase } from "./speech-support.js";
-import { claimed, deferredDelivery, post, testCore } from "./support.js";
+import { claimed, deferredDelivery, get, post, testCore } from "./support.js";
 
 // Speech recognition in a running core: once the Assistant, with its
 // sentences, runs and a smart speaker listens, the core wants
@@ -202,6 +202,15 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
         new Set(["speech-to-phrase", "piper", "parakeet"]),
       ),
     );
+    // The Assistant's Setup offers what only the model answers from here.
+    const hearing = async () =>
+      (await get(core, "/api/speech/hearing", home)).json();
+    await vi.waitFor(async () =>
+      expect(await hearing()).toMatchObject({
+        state: "ready",
+        openSpeech: true,
+      }),
+    );
 
     const wake = () =>
       driverCtx!.audio.listen("speaker", { wakeWord: "Okay Nabu" });
@@ -346,6 +355,7 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     expect(off.statusCode).toBe(200);
     await expectCancelled(offRun);
     await vi.waitFor(() => expect(wanted.has("parakeet")).toBe(false));
+    expect(await hearing()).not.toHaveProperty("openSpeech");
   } finally {
     acknowledgeLesson.resolve();
     stp.server.close();
