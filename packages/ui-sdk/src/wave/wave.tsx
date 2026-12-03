@@ -52,9 +52,10 @@ export function Wave({ state = "listening", level = 0, className }: WaveProps) {
     <canvas
       ref={canvas}
       aria-hidden="true"
-      className={cn("block aspect-[2/1] h-30 w-120 max-w-full", className)}
-      // Keep the canvas's default intrinsic size when the bitmap is resized.
-      style={{ contain: "size", containIntrinsicSize: "300px 150px" }}
+      className={cn("block aspect-[4/1] h-30 w-120 max-w-full", className)}
+      // Its size on screen never follows its pixels, which follow its size:
+      // given no size, it is 480 by 120, and given a width, a quarter as tall.
+      style={{ contain: "size", containIntrinsicSize: "480px 120px" }}
     />
   );
 }
