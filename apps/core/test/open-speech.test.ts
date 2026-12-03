@@ -157,6 +157,36 @@ describe("withOpenSpeech", () => {
     expect(hear).toHaveBeenCalledOnce();
   });
 
+  it("hears what may answer the model with Parakeet, even a known sentence", async () => {
+    const hear = vi.fn<OpenSpeech["hear"]>(
+      async () => "yes, turn on the ceiling light",
+    );
+    await expect(
+      withOpenSpeech(known({ text: "turn on the lights" }), { hear }, () => {})(
+        { ...run(), followsModel: true },
+      ),
+    ).resolves.toEqual({
+      text: "yes, turn on the ceiling light",
+      language: "en",
+    });
+    expect(hear).toHaveBeenCalledOnce();
+    // Silence stays silence, and Speech-to-Phrase's words stand when
+    // Parakeet makes out none.
+    await expect(
+      withOpenSpeech(known(null), { hear }, () => {})({
+        ...run(),
+        followsModel: true,
+      }),
+    ).resolves.toBeNull();
+    await expect(
+      withOpenSpeech(
+        known({ text: "turn on the lights" }),
+        { hear: async () => null },
+        () => {},
+      )({ ...run(), followsModel: true }),
+    ).resolves.toEqual({ text: "turn on the lights" });
+  });
+
   it("keeps the empty words when Parakeet isn't running or fails", async () => {
     const logs: string[] = [];
     await expect(

@@ -671,6 +671,7 @@ export function createAppHost(options: {
     ask: requests.ask,
     answersRequests: requests.answers,
     hasRequestRoom: requests.hasRoom,
+    followsModelAnswer: requests.followsModel,
     forgetRequests: requests.forget,
     stopRequests: requests.close,
     revokeRequests: requests.revoke,

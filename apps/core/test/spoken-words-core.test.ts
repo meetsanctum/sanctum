@@ -3,6 +3,7 @@ import {
   assistantAppId,
   defineAction,
   defineApp,
+  modelsUsePermission,
   moodRunSchema,
   moodType,
   registerPermission,
@@ -16,6 +17,7 @@ import { z } from "zod";
 import { base, running, useCleanUps } from "./app-apart-support.js";
 import { openLive } from "./devices-support.js";
 import { fakeManager } from "./manager-support.js";
+import { fakeSources, officeMac } from "./models-support.js";
 import { fakePiper, fakeSpeechToPhrase } from "./speech-support.js";
 import { claimed, deferredDelivery, get, post, testCore } from "./support.js";
 
@@ -30,6 +32,10 @@ useCleanUps();
 
 it("teaches the Assistant's sentences and hears a speaker's words with them", async () => {
   const asked: string[] = [];
+  const openQuestion = "what's the weather tomorrow";
+  const modelReply = "Would you like the forecast for your home?";
+  const sources = fakeSources();
+  sources.ollama.answer = { text: [modelReply] };
   const assistant = defineApp({
     ...base,
     id: assistantAppId,
@@ -38,6 +44,11 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
       {
         id: aiAssistantPermission,
         reason: "To do what you ask.",
+        needed: true,
+      },
+      {
+        id: modelsUsePermission,
+        reason: "To answer questions.",
         needed: true,
       },
     ],
@@ -49,8 +60,15 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
         "set the mood to {mood}",
       ],
     },
-    async requests(_ctx, request) {
+    async requests(ctx, request) {
       asked.push(request.text);
+      if (request.text === openQuestion) {
+        const text = await ctx.models
+          .answer({ messages: [{ role: "user", content: request.text }] })
+          .text();
+        await request.reply({ text });
+        return;
+      }
       await request.reply({ text: "Done", confirmation: true });
     },
   });
@@ -124,8 +142,9 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
       return acknowledgeLesson.promise;
     },
   });
+  let openWords = openQuestion;
   const parakeet = await fakeSpeechToPhrase({
-    transcript: "what's the weather tomorrow",
+    transcript: () => openWords,
     voiceAfter: null,
     endAfter: null,
   });
@@ -166,6 +185,7 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     });
     const core = await testCore({
       manager,
+      modelFetchers: sources.fetchers,
       allowed: false,
       speakerPort: 0,
       speechRetrainAfterMs: 100,
@@ -179,6 +199,22 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     const { messages } = live;
     await running(core, assistantAppId);
     await running(core, "sanctum.example");
+
+    const added = await post(
+      core,
+      "/api/models/sources",
+      {
+        kind: "computer",
+        address: officeMac,
+        computer: "Office Mac",
+        model: "qwen3:8b",
+      },
+      home,
+    );
+    expect(added.statusCode).toBe(200);
+    await vi.waitFor(() =>
+      expect(core.models.info().sources[0]?.check).toBeDefined(),
+    );
 
     await firstLesson.promise;
     expect(wantServiceForCore.mock.calls.map(([name]) => name)).not.toContain(
@@ -262,9 +298,10 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     }
     expect(openSteps.slice(0, 2)).toEqual([
       { step: "stopped" },
-      { step: "heard", text: "what's the weather tomorrow" },
+      { step: "heard", text: openQuestion },
     ]);
-    expect(asked.at(-1)).toBe("what's the weather tomorrow");
+    expect(asked.at(-1)).toBe(openQuestion);
+    expect(openSteps.at(-1)).toMatchObject({ step: "reply", text: modelReply });
     expect(
       Buffer.concat(
         parakeet.heard
@@ -274,7 +311,20 @@ it("teaches the Assistant's sentences and hears a speaker's words with them", as
     ).toEqual(Buffer.concat(recording));
     await open.close("played");
 
+    // A spoken follow-up keeps its words even when a known sentence matches.
+    known = "turn off the office lamp";
+    openWords = "yes please";
+    const followUp = await wake();
+    if (!followUp.accepted) throw new Error("Speaker run refused");
+    for (const chunk of recording) followUp.send(chunk);
+    for await (const step of followUp.steps()) {
+      if (step.step === "reply") break;
+    }
+    expect(asked.at(-1)).toBe(openWords);
+    await followUp.close("played");
+
     // A run that finds Parakeet failed takes the mark away.
+    known = "";
     parakeetFailed = true;
     const failedRun = await wake();
     if (!failedRun.accepted) throw new Error("Speaker run refused");
