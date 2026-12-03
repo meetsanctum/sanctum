@@ -173,7 +173,6 @@ function FoundCard(props: {
   const start = (
     <Button
       type={asks ? "submit" : "button"}
-      size={doing === "adding" ? "wrap" : "default"}
       // Beside a question's field it takes its own width; on a row of its
       // own, where the field leaves too little, the card's, and no more.
       className={asks ? "min-w-0 shrink grow" : "w-full"}
