@@ -40,7 +40,7 @@ export type Lesson = {
 export class MissingSpeechLesson extends SpeechError {}
 
 export type SpeechTranscript = { text: string; language?: SpeechLanguage };
-export type SpeechEndpoint = { host: string; port: number } | { path: string };
+export type SpeechEndpoint = { host: string; port: number };
 
 // One connection to a speech-to-text service: events out, and the next
 // event back within a time. Open speech (open-speech.ts) uses it too.

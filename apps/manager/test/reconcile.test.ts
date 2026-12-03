@@ -13,7 +13,6 @@ import {
   socketVolumeName,
 } from "../src/core-container.js";
 import { createReconciler } from "../src/reconcile.js";
-import { parakeetSocketVolume } from "../src/services/parakeet.js";
 import { FakeDocker } from "./fake-docker.js";
 
 const coreImage = "localhost:5000/sanctum-core:dev-1";
@@ -348,17 +347,12 @@ describe("reconcileCore", () => {
     });
     expect(docker.volumes.has(coreVolumeName)).toBe(true);
     expect(docker.volumes.has(socketVolumeName)).toBe(true);
-    expect(docker.volumes.has(parakeetSocketVolume)).toBe(true);
     const core = docker.container(coreContainerName);
     expect(core).toMatchObject({ ref: coreImage, running: true });
     expect(core?.options.HostConfig).toMatchObject({
       // The core reaches the manager through its socket's volume, as a
       // member of the socket's group.
-      Binds: [
-        `${coreVolumeName}:/data`,
-        `${socketVolumeName}:/run/sanctum`,
-        "sanctum-parakeet-socket:/run/sanctum-parakeet:ro",
-      ],
+      Binds: [`${coreVolumeName}:/data`, `${socketVolumeName}:/run/sanctum`],
       GroupAdd: [String(socketGroupId)],
       // Speakers fetch announcements on IPv4 only.
       PortBindings: {
@@ -376,26 +370,6 @@ describe("reconcileCore", () => {
       "CORE_SPEAKER_PORT=4180",
       "CORE_SPEAKER_PUBLISHED_PORT=4180",
     ]);
-  });
-
-  it("recreates a core without the Parakeet socket volume once", async () => {
-    const { docker, reconcile } = setup();
-    const options = coreContainerOptions(coreImage);
-    options.HostConfig!.Binds = [
-      `${coreVolumeName}:/data`,
-      `${socketVolumeName}:/run/sanctum`,
-    ];
-    const { id: old } = await docker.createContainer(options);
-    await docker.getContainer(old).start();
-
-    await reconcile();
-    const core = docker.container(coreContainerName)!;
-    expect(core.id).not.toBe(old);
-    expect(core.options.HostConfig?.Binds).toContain(
-      "sanctum-parakeet-socket:/run/sanctum-parakeet:ro",
-    );
-    await reconcile();
-    expect(docker.container(coreContainerName)?.id).toBe(core.id);
   });
 
   it("pulls the core's image only when it is not on the host", async () => {

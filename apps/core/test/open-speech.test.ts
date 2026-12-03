@@ -1,8 +1,5 @@
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
-import { createServer, type Socket } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { createServer, type AddressInfo, type Socket } from "node:net";
 
 import { maxListenChunkBytes } from "@meetsanctum/app-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -282,9 +279,7 @@ describe("createOpenSpeech", () => {
     await openSpeech.stop();
   });
 
-  it("closes the Parakeet socket when cancelled while waiting for words", async () => {
-    const folder = await mkdtemp(join(tmpdir(), "wyoming-"));
-    const path = join(folder, "asr.sock");
+  it("closes the Parakeet connection when cancelled while waiting for words", async () => {
     const stopped = deferredDelivery();
     const closed = deferredDelivery();
     let client: Socket | undefined;
@@ -299,10 +294,11 @@ describe("createOpenSpeech", () => {
         }
       });
     });
+    await once(server.listen(0, "127.0.0.1"), "listening");
+    const { port } = server.address() as AddressInfo;
     const abort = new AbortController();
-    const { openSpeech } = setup(`unix://${path}`);
+    const { openSpeech } = setup(`tcp://127.0.0.1:${port}`);
     try {
-      await once(server.listen(path), "listening");
       openSpeech.follow({ wanted: true, hears: true });
       const words = openSpeech.hear({
         language: "en",
@@ -318,7 +314,6 @@ describe("createOpenSpeech", () => {
       client?.destroy();
       await new Promise<void>((resolve) => server.close(() => resolve()));
       await openSpeech.stop();
-      await rm(folder, { recursive: true, force: true });
     }
   });
 

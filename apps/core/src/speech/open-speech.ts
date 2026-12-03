@@ -169,11 +169,7 @@ export function createOpenSpeech(options: {
       );
       run.signal.throwIfAborted();
       if (!found?.url) return null;
-      const url = URL.parse(found.url);
-      const at =
-        url?.protocol === "unix:" && !url.host && url.pathname.startsWith("/")
-          ? { path: url.pathname }
-          : wyomingEndpoint(found.url);
+      const at = wyomingEndpoint(found.url);
       if (!at)
         throw new SpeechError("Open speech recognition has an invalid address");
       return transcribeRecorded({ ...at, ...run });

@@ -5,19 +5,18 @@ import { stacked } from "../stack.js";
 // says to a smart speaker that Speech-to-Phrase doesn't know. It runs in the
 // Wyoming server for Whisper, which also runs NVIDIA's Parakeet TDT 0.6B v3
 // through sherpa-onnx. That model hears English and German, and on a Pi 4 it
-// was faster and more accurate than Whisper base. It speaks Wyoming over a
-// Unix socket and keeps the model in a data volume of its own, downloading
-// it the first time it starts.
+// was faster and more accurate than Whisper base. It speaks Wyoming over TCP and
+// keeps the model in a data volume of its own, downloading it the first time
+// it starts.
 //
-// Only the core mounts the socket's volume beside Parakeet. Parakeet uses
-// the network to download the model. It decodes on every core but one, so
-// the core and the drivers keep one while it works.
+// Only the core reaches it, on the `sanctum` network, over which it
+// downloads the model too. It decodes on every core but one, so the core
+// and the drivers keep one while it works.
 
 export const parakeetImage = "rhasspy/wyoming-whisper:3.9.1";
+const port = 10300;
 const python = "/usr/src/.venv/bin/python3";
-export const parakeetSocketVolume = stacked("sanctum-parakeet-socket");
-export const parakeetSocketDir = "/run/sanctum-parakeet";
-export const parakeetUrl = `unix://${parakeetSocketDir}/wyoming.sock`;
+export const parakeetUrl = `tcp://${stacked("sanctum-parakeet")}:${port}`;
 export const parakeetData = stacked("sanctum-parakeet-data");
 export const parakeetModel = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8";
 
@@ -121,7 +120,6 @@ except ArchiveMismatch as error:
     time.sleep(int(os.environ["SANCTUM_MODEL_MISMATCH_WAIT_S"]))
     sys.exit(1)
 
-os.umask(0o077)
 logging.getLogger("wyoming_faster_whisper.dispatch_handler").setLevel(logging.WARNING)
 runpy.run_module("wyoming_faster_whisper", run_name="__main__", alter_sys=True)
 `;
@@ -152,7 +150,7 @@ export function parakeetSpec(host: { cpus: number }): ServiceSpec {
     ],
     cmd: [
       "--uri",
-      parakeetUrl,
+      `tcp://0.0.0.0:${port}`,
       "--data-dir",
       "/data",
       "--stt-library",
@@ -162,17 +160,14 @@ export function parakeetSpec(host: { cpus: number }): ServiceSpec {
       "--cpu-threads",
       String(cpus),
     ],
-    volumes: [
-      { name: parakeetData, target: "/data" },
-      { name: parakeetSocketVolume, target: parakeetSocketDir },
-    ],
+    volumes: [{ name: parakeetData, target: "/data" }],
     // The batch recognizer writes a temporary WAV for each recording.
     tmpfs: { "/tmp": "size=16m" },
     cpus,
     // Keep the endpoint hidden during setup. Once the model is in place, the
     // image's own check asks the server to describe itself.
     healthcheck: {
-      Test: ["CMD", python, "-c", healthCheck, "--uri", parakeetUrl],
+      Test: ["CMD", python, "-c", healthCheck],
       Interval: 30_000_000_000,
       Timeout: 20_000_000_000,
       Retries: 3,

@@ -23,7 +23,7 @@ import { FakeDocker } from "./fake-docker.js";
 import { hostDev } from "./host-dev.js";
 
 // Parakeet, which the core wants for itself to hear open speech: no app asks
-// for it, and the core reaches it on a dedicated Unix socket.
+// for it, and the core reaches it on the `sanctum` network.
 
 const name = "parakeet";
 const containerName = "sanctum-parakeet";
@@ -90,7 +90,7 @@ describe("Parakeet", () => {
       dataNeedsNoCopy: true,
       dataVolumes: [parakeetData],
     });
-    expect(parakeetUrl).toBe("unix:///run/sanctum-parakeet/wyoming.sock");
+    expect(parakeetUrl).toBe("tcp://sanctum-parakeet:10300");
     expect(findService(name)?.token).toBeUndefined();
   });
 
@@ -99,7 +99,7 @@ describe("Parakeet", () => {
       image: "rhasspy/wyoming-whisper:3.9.1",
       cmd: [
         "--uri",
-        parakeetUrl,
+        "tcp://0.0.0.0:10300",
         "--data-dir",
         "/data",
         "--stt-library",
@@ -109,10 +109,7 @@ describe("Parakeet", () => {
         "--cpu-threads",
         "3",
       ],
-      volumes: [
-        { name: "sanctum-parakeet-data", target: "/data" },
-        { name: "sanctum-parakeet-socket", target: "/run/sanctum-parakeet" },
-      ],
+      volumes: [{ name: "sanctum-parakeet-data", target: "/data" }],
       cpus: 3,
     });
     expect(parakeetSpec({ cpus: 1 })).toMatchObject({ cpus: 1 });
@@ -138,14 +135,11 @@ describe("Parakeet", () => {
         "/usr/src/.venv/bin/python3",
         "-c",
         expect.stringContaining("wyoming_faster_whisper.health_check"),
-        "--uri",
-        parakeetUrl,
       ],
       StartInterval: 1_000_000_000,
     });
     expect(container.options.HostConfig?.Binds).toEqual([
       "sanctum-parakeet-data:/data",
-      "sanctum-parakeet-socket:/run/sanctum-parakeet",
     ]);
     expect(await services.endpoint(name)).toMatchObject({
       core: true,

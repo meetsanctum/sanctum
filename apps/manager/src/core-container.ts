@@ -16,10 +16,6 @@ import {
   type ContainerInfo,
   type DockerClientLike,
 } from "./docker.js";
-import {
-  parakeetSocketDir,
-  parakeetSocketVolume,
-} from "./services/parakeet.js";
 import { restartPolicy, stack, stackCore, stacked } from "./stack.js";
 
 // The core runs in a container the manager owns. Compose starts only the
@@ -43,7 +39,6 @@ export const speakerPort = 4180;
 // into the manager; the core is the only other container that mounts it.
 export const socketVolumeName = stacked("sanctum-manager-socket");
 export const socketDirectory = "/run/sanctum";
-const parakeetSocketBind = `${parakeetSocketVolume}:${parakeetSocketDir}:ro`;
 // Compose names it (deploy/compose.yml), so an update can't change it. It holds
 // apps' sockets and staged packages, which the core's container and apps' mount
 // by subpath.
@@ -123,7 +118,6 @@ export function coreContainerOptions(
       Binds: [
         `${coreVolumeName}:/data`,
         `${socketVolumeName}:${socketDirectory}`,
-        parakeetSocketBind,
         ...(stackCore?.binds ?? []),
       ],
       Mounts: [
@@ -204,7 +198,6 @@ export async function startCoreContainer(options: {
   withoutSpeakers?: boolean;
 }) {
   const { docker, image, log, withoutSpeakers = false } = options;
-  await ensureVolume(docker, parakeetSocketVolume);
   const container = docker.getContainer(coreContainerName);
   await docker.createContainer(coreContainerOptions(image, withoutSpeakers));
   try {
@@ -235,11 +228,6 @@ export function hasAppFolders(core: ContainerInfo) {
 // one when it is created.
 export function hasInit(core: ContainerInfo) {
   return core.HostConfig.Init === true;
-}
-
-function hasParakeetSocket(core: ContainerInfo) {
-  const binds = core.HostConfig.Binds;
-  return Array.isArray(binds) && binds.includes(parakeetSocketBind);
 }
 
 // Whether a core's container publishes the port speakers fetch announcements
@@ -311,9 +299,7 @@ export async function reconcileCore(options: {
         ? "an init process"
         : !withoutSpeakers && !hasSpeakerPort(existing)
           ? "the port speakers fetch sound from"
-          : !hasParakeetSocket(existing)
-            ? "the Parakeet socket's volume"
-            : null;
+          : null;
     if (!lacks) {
       try {
         const started = await startExistingContainer({
@@ -332,9 +318,6 @@ export async function reconcileCore(options: {
         withoutSpeakers = true;
       }
     } else {
-      if (!hasParakeetSocket(existing)) {
-        await ensureVolume(docker, parakeetSocketVolume);
-      }
       // Once, and with the image it has. Its data is in its volume.
       log(`Recreating ${coreContainerName} with ${lacks}`);
       const container = docker.getContainer(existing.Id);
