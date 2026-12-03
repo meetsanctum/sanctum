@@ -17,6 +17,7 @@ afterEach(() => {
 describe("errorOf", () => {
   it.each([
     // A HomePod whose speaker access doesn't take Sanctum.
+    ["HTTP 470 from /pair-pin-start", NotAllowed],
     ["Transient pair-setup M2 error: 2", NotAllowed],
     ["Transient pair-setup M4 error: 2", NotAllowed],
     ["MRP response timed out", Unreachable],
