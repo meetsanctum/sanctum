@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { frameBridge } from "../src/frame/protocol";
 import { digestOf, listFiles } from "../tools/files";
 import { lucideIcons } from "../tools/icons";
-import { buildKit, sdkVersion, type KitManifest } from "../tools/kit";
+import { buildKit, sdkRoot, sdkVersion, type KitManifest } from "../tools/kit";
 import { hexAlphaColours } from "./css-colours";
 
 // The kit, React and ui-sdk as the modules every app page imports, in parts:
@@ -85,6 +85,15 @@ describe("the kit", { timeout: 60_000 }, () => {
     // An icon ui-sdk's own components don't use.
     expect(read("icons/bitcoin.js")).toBeTruthy();
     expect(read("ui-sdk.js")).not.toContain("bitcoin");
+  });
+
+  it("includes the wave curves' MIT licence in the UI kit", () => {
+    const licence = readFileSync(
+      join(sdkRoot, "src/wave/LICENSE-siriwave"),
+      "utf8",
+    ).trimEnd();
+    const notice = read("ui-sdk.js").match(/^\/\*!([\s\S]*?)\*\//)?.[1];
+    expect(notice).toContain(licence);
   });
 
   it("has the charts in a module of their own, small, which ui-sdk's leaves out", () => {

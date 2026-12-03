@@ -212,9 +212,11 @@ What is under which licence, and what neither covers, is in
   `apps/client/src/effects.ts`; `reduce-effects:` styles a part there).
   Every part has its look under Reduce effects: no live blur, mask or soft
   shadow, hairlines kept (`apps/client/test/reduce-effects-source.test.ts`
-  checks the sources; a script that draws one reads `useReducedEffects`).
-  Animate only `transform` and `opacity`. The knot loader drawing its line
-  and the page's edge going with the sidebar are the exceptions. What moves
+  checks the sources; a script that draws one reads `useReducedEffects` or
+  `isEffectsReduced`).
+  Animate only `transform` and `opacity`. The knot loader drawing its line,
+  the wave drawing a voice on its canvas and the page's edge going with the
+  sidebar are the exceptions. What moves
   stays still under Reduce motion (`data-motion="reduced"` on `<html>`, set
   by the same file): `motion-reduce:` and
   `motion-safe:` follow it, and so do CSS under `[data-motion="reduced"]` and
