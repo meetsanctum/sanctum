@@ -70,6 +70,8 @@
 // `takes`), which a core before would refuse in a report.
 // 35 lets a driver say what a new device starts shown as (a registration's
 // `shownAs`), which a core before would refuse in a registration.
-export const protocolVersion = 35;
+// 36 lets a media player say that what plays is live (its media's `live`),
+// which a core before would refuse in a report.
+export const protocolVersion = 36;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;

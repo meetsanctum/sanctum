@@ -165,7 +165,6 @@ export function AskingFields(props: {
   asking: Asking;
   answers: Readonly<Record<string, string>>;
   now: number;
-  narrow?: boolean;
   disabled?: boolean;
   onChange: (question: string, value: string) => void;
 }) {
@@ -194,7 +193,6 @@ export function AskingFields(props: {
           }
           refused={asking.refused}
           autoFocus={index === 0}
-          narrow={props.narrow}
           disabled={props.disabled}
           remaining={
             question === lasting && seconds !== null

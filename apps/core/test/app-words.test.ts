@@ -429,7 +429,14 @@ describe("an app's words", () => {
 
   it("checks display words before a package can be used", () => {
     const manifest = toStaticManifest(lamp);
-    const widgets = [{ id: "lamp.card", title: { en: "Lamp", de: "Lampe" } }];
+    const widgets = [
+      {
+        id: "lamp.card",
+        title: { en: "Lamp", de: "Lampe" },
+        size: { columns: 4, rows: 2 },
+        preview: { blocks: [{ kind: "note", text: { en: "On", de: "An" } }] },
+      },
+    ];
     const withWidget = {
       ...manifest,
       provides: { ...manifest.provides, widgets },
@@ -444,5 +451,16 @@ describe("an app's words", () => {
         },
       } as typeof manifest),
     ).toThrow(/widgets.*title/);
+    for (const preview of [undefined, {}, { blocks: [{ kind: "note" }] }]) {
+      expect(() =>
+        checkManifest({
+          ...withWidget,
+          provides: {
+            ...withWidget.provides,
+            widgets: [{ ...widgets[0], preview }],
+          },
+        } as typeof manifest),
+      ).toThrow(/widgets.*preview/);
+    }
   });
 });

@@ -8,10 +8,8 @@ import {
   type ModelSourceLook,
   type ModelSourceShown,
   type ModelsInfo,
-  type ModelTokens,
-  type ModelUsage,
 } from "@meetsanctum/app-sdk";
-import { and, eq, gte, lte, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 
 import type { ChangedBy, NewActivityEntry } from "../activity/activity.js";
@@ -36,6 +34,7 @@ import {
   type SourceReach,
 } from "./endpoints.js";
 import { modelSources, modelTokens } from "./schema.js";
+import { createModelUsage } from "./usage.js";
 
 const compareNames = compare("en");
 
@@ -76,6 +75,7 @@ const providerNames = {
   anthropic: "Anthropic",
   openai: "OpenAI",
 } as const;
+
 type RunningCheck = { controller: AbortController; run: Promise<void> };
 
 // Why a source's list didn't come: a list is small, so one that takes too
@@ -112,7 +112,7 @@ export function createModels(
   },
 ) {
   const now = options.now ?? (() => new Date());
-  const { dayOf } = options;
+  const { usage, count } = createModelUsage(db, options.dayOf, now);
   // Checks under way, by source, and since when the one in use hasn't
   // answered: both only while the core runs.
   const checking = new Map<string, RunningCheck>();
@@ -238,69 +238,19 @@ export function createModels(
     };
   }
 
-  // The last 30 days in the home's time zone, oldest first and today last.
-  function lastDays() {
-    const today = new Date(`${dayOf(now())}T00:00:00Z`);
-    return Array.from({ length: 30 }, (_, back) => {
-      const day = new Date(today);
-      day.setUTCDate(day.getUTCDate() - (29 - back));
-      return day.toISOString().slice(0, 10);
-    });
-  }
-
-  /** The tokens each day of the last 30, by source, by what asked. */
-  function usage(
-    sourceIds: readonly string[],
-    appIds: readonly string[],
-  ): ModelUsage {
-    const days = lastDays();
-    const positions = new Map(days.map((day, index) => [day, index]));
-    const emptySeries = () => days.map(() => 0);
-    const sources = new Map(sourceIds.map((id) => [id, emptySeries()]));
-    const apps = new Map(appIds.map((id) => [id, emptySeries()]));
-    const checks = emptySeries();
-    const counted = db
-      .select()
-      .from(modelTokens)
-      .where(
-        and(gte(modelTokens.day, days[0]!), lte(modelTokens.day, days.at(-1)!)),
-      )
-      .all();
-    for (const row of counted) {
-      const source = sources.get(row.sourceId);
-      const day = positions.get(row.day);
-      if (!source || day === undefined) continue;
-      source[day]! += row.tokens;
-      if (row.usedBy === "check") {
-        checks[day]! += row.tokens;
-      } else {
-        // An app's past usage stays counted after it loses access or leaves.
-        const app = apps.get(row.usedBy) ?? emptySeries();
-        app[day]! += row.tokens;
-        apps.set(row.usedBy, app);
-      }
-    }
-    return {
-      days,
-      sources: Array.from(sources, ([id, tokens]) => ({ id, tokens })),
-      apps: Array.from(apps, ([id, tokens]) => ({ id, tokens })),
-      checks,
-    };
-  }
-
   function info(): ModelsInfo {
     const sources = rows();
     const apps = options
       .appsUsing()
       .sort((a, b) => compareNames(a.name, b.name));
     const daily = usage(
-      sources.map(({ id }) => id),
+      sources,
       apps.map(({ id }) => id),
     );
     const appTokens = new Map(daily.apps.map(({ id, tokens }) => [id, tokens]));
     return {
       sources: sources.map((row, index) =>
-        infoOf(row, daily.sources[index]!.tokens),
+        infoOf(row, daily.models[index]!.tokens),
       ),
       apps: apps.map(({ id, name }) => ({
         id,
@@ -344,19 +294,6 @@ export function createModels(
       },
       remote,
     };
-  }
-
-  /** Counts the tokens a source read and wrote, for what asked. */
-  function count(sourceId: string, usedBy: string, tokens: ModelTokens) {
-    const total = tokens.read + tokens.written;
-    if (total <= 0) return;
-    db.insert(modelTokens)
-      .values({ day: dayOf(now()), sourceId, usedBy, tokens: total })
-      .onConflictDoUpdate({
-        target: [modelTokens.day, modelTokens.sourceId, modelTokens.usedBy],
-        set: { tokens: sql`${modelTokens.tokens} + ${total}` },
-      })
-      .run();
   }
 
   async function reachFor(request: LookAtModelSource): Promise<SourceReach> {
@@ -456,7 +393,13 @@ export function createModels(
           .set({ check: result.check })
           .where(eq(modelSources.id, id))
           .run();
-        if (result.tokens) count(id, "check", result.tokens);
+        if (result.tokens) {
+          count(
+            { sourceId: id, model: row.model, modelName: row.modelName },
+            "check",
+            result.tokens,
+          );
+        }
       });
       if (current.inUse) {
         if (result.check.problem === "remote")

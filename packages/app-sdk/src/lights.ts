@@ -184,7 +184,7 @@ export type TurnOnLight = TurnOn["lights"][number];
 
 export const turnOnType = defineEntityType({
   id: "lights.turnOn",
-  title: "Turning on",
+  title: { en: "Turning on", de: "Einschalten" },
   state: turnOnSchema,
   standard: true,
 });

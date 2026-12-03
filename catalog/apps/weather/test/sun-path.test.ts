@@ -1,7 +1,8 @@
 import type { SunDay } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
-import { arcPoint, daylightWords, sunArc, sunPath } from "../src/sun-path.js";
+import { arcPoint, sunArc, sunPath } from "../src/sun-path.js";
+import { weatherWords } from "../src/words.js";
 
 // The sun's day on Weather's page.
 
@@ -21,8 +22,9 @@ describe("the sun's path", () => {
       progress: 0.5,
       isUp: true,
     });
-    expect(daylightWords(557)).toBe("9 h 17 min");
-    expect(daylightWords(60)).toBe("1 h 0 min");
+    expect(weatherWords.en.daylight(557)).toBe("9 h 17 min of daylight");
+    expect(weatherWords.en.daylight(60)).toBe("1 h 0 min of daylight");
+    expect(weatherWords.de.daylight(557)).toBe("9 Std. 17 Min. Tageslicht");
   });
 
   it("keeps the sun at either end while it is down", () => {

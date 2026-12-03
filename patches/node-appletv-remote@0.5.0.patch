@@ -139,7 +139,7 @@ index 070f60c61d3e26beaadd3d935308898bcf50478d..53b5dee8959b0e8942eaed7e5a819b7a
      private httpPostOnSocket;
      /** Buffer unencrypted bytes during pair-verify and resolve the pending POST once a full response arrives. */
 diff --git a/dist/connection.js b/dist/connection.js
-index 10cbcd2..04f5360 100644
+index 10cbcd27f436dcb7b43506b56fe571c576cf064e..04f53601bec3c34af01f281d7b46518948fe5211 100644
 --- a/dist/connection.js
 +++ b/dist/connection.js
 @@ -12,9 +12,18 @@ import { HAPSession } from './util/hap-session.js';
@@ -361,10 +361,10 @@ index 4b828a0f898ea7ec80917ea3b70b91d6b9b53e0d..ae1275699bac616f74c6b5073d1b5541
  export { PairSetup } from './auth/pair-setup.js';
  export { CompanionPairSetup } from './companion/pair-setup.js';
 diff --git a/dist/mrp/player-state.js b/dist/mrp/player-state.js
-index a543c3c5135fbe4fdc2076f09a62bf669e996a5e..ff183e538195220a0a28e4ec36e18bce366f6709 100644
+index a543c3c5135fbe4fdc2076f09a62bf669e996a5e..16f7f4b46555c0133aea9e9608a5cda134211fe6 100644
 --- a/dist/mrp/player-state.js
 +++ b/dist/mrp/player-state.js
-@@ -20,8 +20,15 @@ function retain(fields, names) {
+@@ -20,8 +20,16 @@ function retain(fields, names) {
      }
      return retained;
  }
@@ -372,16 +372,18 @@ index a543c3c5135fbe4fdc2076f09a62bf669e996a5e..ff183e538195220a0a28e4ec36e18bce
 +const MAX_NOW_PLAYING_INFO_DATA = 64 * 1024;
 +/** At most 512 KiB of packed info across all queues in one PlayerState. */
 +const MAX_PACKED_ITEMS = 8;
- const DIRECT_FIELDS = ['title', 'artist', 'album', 'duration', 'elapsedTime', 'playbackRate', 'repeatMode', 'shuffleMode', 'timestamp', 'uniqueIdentifier'];
+-const DIRECT_FIELDS = ['title', 'artist', 'album', 'duration', 'elapsedTime', 'playbackRate', 'repeatMode', 'shuffleMode', 'timestamp', 'uniqueIdentifier'];
 -const METADATA_FIELDS = ['title', 'duration', 'elapsedTime', 'playbackRate', 'trackArtistName', 'albumArtistName', 'albumName', 'elapsedTimeTimestamp', 'genre', 'contentIdentifier', 'iTunesStoreIdentifier', 'iTunesStoreSubscriptionIdentifier', 'iTunesStoreArtistIdentifier', 'iTunesStoreAlbumIdentifier', 'seriesName', 'mediaType', 'mediaSubType', 'seasonNumber', 'episodeNumber'];
-+const SNAPSHOT_FIELDS = ['title', 'duration', 'elapsedTime', 'playbackRate', 'genre', 'contentIdentifier',
++const SHARED_FIELDS = ['title', 'duration', 'elapsedTime', 'playbackRate', 'isAlwaysLive'];
++const DIRECT_FIELDS = [...SHARED_FIELDS, 'artist', 'album', 'repeatMode', 'shuffleMode', 'timestamp', 'uniqueIdentifier'];
++const SNAPSHOT_FIELDS = [...SHARED_FIELDS, 'genre', 'contentIdentifier',
 +    'iTunesStoreIdentifier', 'iTunesStoreSubscriptionIdentifier', 'iTunesStoreArtistIdentifier',
 +    'iTunesStoreAlbumIdentifier', 'seriesName', 'mediaType', 'mediaSubType', 'seasonNumber', 'episodeNumber', 'artworkAvailable', 'artworkIdentifier'];
 +const METADATA_FIELDS = [...SNAPSHOT_FIELDS, 'trackArtistName', 'albumArtistName', 'albumName', 'elapsedTimeTimestamp'];
  /** A protobuf integer has a stable track identity only if its decoded form is lossless. */
  function stableIdentifier(value) {
      if (typeof value === 'string' || typeof value === 'bigint')
-@@ -40,6 +47,24 @@ export class PlayerState {
+@@ -40,6 +48,24 @@ export class PlayerState {
      activeClient;
      selected = false;
      routed = false;
@@ -406,7 +408,7 @@ index a543c3c5135fbe4fdc2076f09a62bf669e996a5e..ff183e538195220a0a28e4ec36e18bce
      /** Current active-player commands; undefined means no advertisement has arrived. */
      get commands() {
          const client = this.activeClient === undefined ? undefined : this.clients.get(this.activeClient);
-@@ -74,12 +99,11 @@ export class PlayerState {
+@@ -74,12 +100,11 @@ export class PlayerState {
          const metadata = player?.items[player.location]?.metadata;
          const normalized = {};
          if (metadata) {
@@ -421,7 +423,7 @@ index a543c3c5135fbe4fdc2076f09a62bf669e996a5e..ff183e538195220a0a28e4ec36e18bce
              if (Object.prototype.hasOwnProperty.call(metadata, 'trackArtistName'))
                  normalized.artist = metadata.trackArtistName;
              else if (Object.prototype.hasOwnProperty.call(metadata, 'albumArtistName'))
-@@ -125,6 +149,8 @@ export class PlayerState {
+@@ -125,6 +150,8 @@ export class PlayerState {
              return true;
          }
          if (type === MessageType.RemoveClient) {
@@ -430,7 +432,7 @@ index a543c3c5135fbe4fdc2076f09a62bf669e996a5e..ff183e538195220a0a28e4ec36e18bce
              this.clients.delete(bundle);
              if (this.activeClient !== bundle)
                  return false;
-@@ -142,6 +168,7 @@ export class PlayerState {
+@@ -142,6 +169,7 @@ export class PlayerState {
              return this.activeClient === bundle;
          }
          if (type === MessageType.RemovePlayer) {
@@ -438,7 +440,7 @@ index a543c3c5135fbe4fdc2076f09a62bf669e996a5e..ff183e538195220a0a28e4ec36e18bce
              client.players.delete(identifier);
              if (client.active === identifier)
                  client.active = null;
-@@ -164,6 +191,7 @@ export class PlayerState {
+@@ -164,6 +192,7 @@ export class PlayerState {
              this.selected = true;
              client.active = identifier;
          }
@@ -446,9 +448,11 @@ index a543c3c5135fbe4fdc2076f09a62bf669e996a5e..ff183e538195220a0a28e4ec36e18bce
          if (type === MessageType.SetState) {
              if (carriesState(payload))
                  player.hasState = true;
-@@ -173,11 +201,14 @@ export class PlayerState {
+@@ -173,11 +202,23 @@ export class PlayerState {
              }
              if (payload.playbackQueue !== undefined) {
++                const previous = player.items[player.location];
++                const live = player.direct.isAlwaysLive ?? previous?.metadata?.isAlwaysLive;
                  // Keep only snapshot fields; opaque queue blobs and artwork must not be retained.
 -                player.items = (payload.playbackQueue.contentItems ?? []).map((item) => ({
 +                const items = payload.playbackQueue.contentItems ?? [];
@@ -457,44 +461,59 @@ index a543c3c5135fbe4fdc2076f09a62bf669e996a5e..ff183e538195220a0a28e4ec36e18bce
                      metadata: item.metadata ? retain(item.metadata, METADATA_FIELDS) : undefined,
                  }));
                  player.location = payload.playbackQueue.location ?? 0;
++                const selected = player.items[player.location];
++                // A queue refresh can omit the live flag for the same item.
++                if (selected?.identifier && selected.identifier === previous?.identifier &&
++                    selected.metadata?.isAlwaysLive === undefined && typeof live === 'boolean') {
++                    selected.metadata ??= {};
++                    selected.metadata.isAlwaysLive = live;
++                }
 +                this.#packedInfo.delete(player);
 +                this.#retainPacked(player, items[player.location]?.metadata, active);
                  // Replaced queues must not inherit metadata from a previous track.
                  player.direct = {};
                  player.hasDirectMetadata = false;
-@@ -190,6 +221,7 @@ export class PlayerState {
+@@ -190,6 +231,12 @@ export class PlayerState {
                  if (nextIdentifier !== undefined && previousIdentifier !== undefined && nextIdentifier !== previousIdentifier) {
                      player.direct = {};
                      player.items = [];
 +                    this.#packedInfo.delete(player);
++                }
++                else if (nextIdentifier !== undefined && previousIdentifier === undefined &&
++                    fields.title !== undefined && player.direct.title !== undefined && fields.title !== player.direct.title) {
++                    // The first track ID and a new title end the previous item's live flag.
++                    delete player.direct.isAlwaysLive;
                  }
                  player.direct = { ...player.direct, ...fields };
                  if (Object.keys(directPayload).length > 0)
-@@ -205,6 +237,7 @@ export class PlayerState {
+@@ -205,6 +252,7 @@ export class PlayerState {
                      const changes = retain(item.metadata, METADATA_FIELDS);
                      existing.metadata = { ...existing.metadata, ...changes };
                      if (existing === player.items[player.location]) {
 +                        this.#retainPacked(player, item.metadata, active);
-                         for (const field of ['title', 'duration', 'elapsedTime', 'playbackRate']) {
+-                        for (const field of ['title', 'duration', 'elapsedTime', 'playbackRate']) {
++                        for (const field of SHARED_FIELDS) {
                              if (Object.prototype.hasOwnProperty.call(changes, field))
                                  delete player.direct[field];
 diff --git a/dist/now-playing-info.d.ts b/dist/now-playing-info.d.ts
-index b8824784d7abf0f84d629a9651f42d53b344f949..b96d04cb591bbc6c0c3e40b86245c7bdaa4913d0 100644
+index b8824784d7abf0f84d629a9651f42d53b344f949..e9edcc1e9f8ba2361acb3b4c291c24eac4964f16 100644
 --- a/dist/now-playing-info.d.ts
 +++ b/dist/now-playing-info.d.ts
-@@ -50,6 +50,11 @@ export declare class NowPlayingInfo {
+@@ -50,6 +50,13 @@ export declare class NowPlayingInfo {
      readonly episodeNumber?: number;
      /** MRP queue content identifier; empty when unknown. */
      readonly contentIdentifier: string;
 +    /** Availability and identity from the selected queue item's metadata. */
 +    readonly artworkAvailable?: boolean;
 +    readonly artworkIdentifier?: string;
++    /** Whether the item is a live stream, whose elapsed time counts the stream rather than the item. */
++    readonly isAlwaysLive?: boolean;
 +    /** The queue item's now-playing info as the box packs it, an NSKeyedArchiver plist, undefined when absent. */
 +    readonly nowPlayingInfoData?: Uint8Array;
      /** Direct MRP item identifier; undefined when unknown. */
      readonly uniqueIdentifier?: string;
      /** MRP queue store identifiers; undefined when absent or unsafe to represent. */
-@@ -67,6 +72,8 @@ export declare class NowPlayingInfo {
+@@ -67,6 +74,8 @@ export declare class NowPlayingInfo {
      readonly hasElapsedTime: boolean;
      readonly hasPlaybackRate: boolean;
      readonly playbackState: PlaybackState;
@@ -504,30 +523,32 @@ index b8824784d7abf0f84d629a9651f42d53b344f949..b96d04cb591bbc6c0c3e40b86245c7bd
      readonly appDisplayName: string;
      readonly appBundleIdentifier: string;
 diff --git a/dist/now-playing-info.js b/dist/now-playing-info.js
-index 22854610a6977cb69e0ee9aced9c437816e50a2f..b52ac74244264d9a97277d93f1e87920d5b11d29 100644
+index 22854610a6977cb69e0ee9aced9c437816e50a2f..dc1ad59c3274c173aa257687e2f9f492d9ce0d65 100644
 --- a/dist/now-playing-info.js
 +++ b/dist/now-playing-info.js
-@@ -86,6 +86,9 @@ export class NowPlayingInfo {
+@@ -86,6 +86,10 @@ export class NowPlayingInfo {
      timestamp;
      appDisplayName;
      appBundleIdentifier;
 +    artworkAvailable;
 +    artworkIdentifier;
++    isAlwaysLive;
 +    nowPlayingInfoData;
      /**
       * Missing fields default to empty strings, 0, PlaybackState.Unknown, or undefined (shuffle/repeat).
       * @param setStatePayload State context; supplies playback state, presence, player and app identity.
-@@ -114,6 +117,9 @@ export class NowPlayingInfo {
+@@ -114,6 +118,10 @@ export class NowPlayingInfo {
          this.episodeNumber = typeof nowPlayingPayload.episodeNumber === 'number' && Number.isFinite(nowPlayingPayload.episodeNumber)
              ? nowPlayingPayload.episodeNumber : undefined;
          this.contentIdentifier = nowPlayingPayload.contentIdentifier ?? '';
 +        this.artworkAvailable = typeof nowPlayingPayload.artworkAvailable === 'boolean' ? nowPlayingPayload.artworkAvailable : undefined;
 +        this.artworkIdentifier = typeof nowPlayingPayload.artworkIdentifier === 'string' ? nowPlayingPayload.artworkIdentifier : undefined;
++        this.isAlwaysLive = typeof nowPlayingPayload.isAlwaysLive === 'boolean' ? nowPlayingPayload.isAlwaysLive : undefined;
 +        this.nowPlayingInfoData = nowPlayingPayload.nowPlayingInfoData instanceof Uint8Array ? nowPlayingPayload.nowPlayingInfoData : undefined;
          this.uniqueIdentifier = identifier(nowPlayingPayload.uniqueIdentifier);
          this.iTunesStoreIdentifier = identifier(nowPlayingPayload.iTunesStoreIdentifier);
          this.iTunesStoreSubscriptionIdentifier = identifier(nowPlayingPayload.iTunesStoreSubscriptionIdentifier);
-@@ -128,6 +134,8 @@ export class NowPlayingInfo {
+@@ -128,6 +136,8 @@ export class NowPlayingInfo {
          this.timestamp = nowPlayingPayload.timestamp ?? 0;
          // Some apps (Plex on tvOS 26.6) keep reporting Playing after a pause; only the rate drops to 0.
          const reported = setStatePayload.playbackState ?? PlaybackState.Unknown;

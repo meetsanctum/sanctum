@@ -150,4 +150,42 @@ describe("a device's request window", () => {
     windows.clear();
     expect(windows.begin("tablet", 2, "Fifth").earlier).toEqual([]);
   });
+
+  it("counts an exchange's age from its reply, so a slow turn is still recent", () => {
+    const windows = createRequestWindows();
+    const { exchange } = windows.begin("speaker", 1, "Make it spooky");
+    vi.advanceTimersByTime(90_000);
+    windows.reply(exchange, "I made the Office orange.");
+    vi.advanceTimersByTime(30_000);
+
+    expect(
+      asked(
+        windows.begin("speaker", 1, "Brighter", windowLimits.withProviderMs)
+          .earlier,
+      ),
+    ).toEqual(["Make it spooky"]);
+  });
+
+  it("says what's said next follows the model for a minute after it answered", () => {
+    const windows = createRequestWindows();
+    const follows = () =>
+      windows.followsModel("speaker", 1, windowLimits.withProviderMs);
+    expect(follows()).toBe(false);
+
+    const known = windows.begin("speaker", 1, "Turn on the lights").exchange;
+    windows.reply(known, "Done.");
+    expect(follows()).toBe(false);
+
+    const asking = windows.begin("speaker", 1, "Make it cosy").exchange;
+    expect(follows()).toBe(false);
+    vi.advanceTimersByTime(40_000);
+    windows.reply(asking, "Should I turn on the ceiling light too?", true);
+    vi.advanceTimersByTime(windowLimits.withProviderMs);
+    expect(follows()).toBe(true);
+    expect(windows.followsModel("speaker", 2, 60_000)).toBe(false);
+    expect(windows.followsModel("tablet", 1, 60_000)).toBe(false);
+
+    vi.advanceTimersByTime(1);
+    expect(follows()).toBe(false);
+  });
 });

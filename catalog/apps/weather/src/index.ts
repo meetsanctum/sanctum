@@ -9,6 +9,7 @@ import {
 import { weatherCard } from "./card.js";
 import { openMeteoHost } from "./forecast.js";
 import { createWeather, type WeatherOptions } from "./weather.js";
+import { inEachLanguage } from "./words.js";
 
 // Weather: the sun and the forecast for where the home is, which it brings
 // to the home as the standard `sun` and `weather.forecast` entities, and its
@@ -17,7 +18,8 @@ import { createWeather, type WeatherOptions } from "./weather.js";
 // Open-Meteo, and nothing until someone has set the location. The shell
 // writes the card's temperatures in the home's unit, which the household
 // sets in Settings → Household. Its own page is in ./ui, which opens in a
-// frame the core serves.
+// frame the core serves. Its words, in English and German, are in its
+// words modules (words.ts).
 
 export { weatherCard } from "./card.js";
 export type { WeatherOptions } from "./weather.js";
@@ -28,24 +30,24 @@ export function createWeatherApp(options: WeatherOptions = {}) {
 
   return defineApp({
     id: "sanctum.weather",
-    name: "Weather",
+    name: inEachLanguage((words) => words.name),
     // 0.4.0: the forecast hour by hour, with how the air feels, its
     // humidity, the wind, the UV index and what falls each day.
-    version: "0.4.1",
-    core: "^2.0.0",
-    summary: "The forecast and sun times for where your home is.",
+    // 0.5.0: in German too, its card and its entities' names included.
+    version: "0.5.0",
+    core: "^2.2.0",
+    summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "cloud-sun", color: "sky" },
     pages: ["main"],
     permissions: [
       {
         id: placesLocationPermission,
-        reason: "To get the forecast and sun times there.",
+        reason: inEachLanguage((words) => words.locationReason),
         needed: true,
       },
       {
         id: netPermission(openMeteoHost),
-        reason:
-          "Only your home's location and time zone are sent, to get the forecast.",
+        reason: inEachLanguage((words) => words.netReason),
         needed: true,
       },
     ],

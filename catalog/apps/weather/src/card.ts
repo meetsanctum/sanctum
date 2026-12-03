@@ -8,44 +8,54 @@ import {
 } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
 
-import { condition } from "./conditions.js";
+import { condition, type Sky } from "./conditions.js";
 import { dateIn, daysFromToday, sunToday } from "./days.js";
+import { inEachLanguage } from "./words.js";
 
 // Weather's card for dashboards, which the shell draws from what Weather
 // works out here: four cells square, the temperature now as its headline,
 // then today's high and low and chance of rain, sunrise and sunset, and the
 // next five days. Weather shows it for the home once it has a location, and
 // works it out again at every check, so the days move on at the home's
-// midnight.
+// midnight. Its words are in every language Weather has, and the core
+// picks each screen's.
 
 /** Its key: Weather shows one card, the home's. */
 export const cardKey = "home";
 
+// The sky in words.
+const skyWords = (sky: Sky) => inEachLanguage((words) => words.conditions[sky]);
+
 // One of the next days, as the preview shows them.
 const sampleDay = (
   date: string,
-  [icon, iconLabel]:
-    ["sun", "Clear"] | ["cloud-sun", "Partly cloudy"] | ["cloud-rain", "Rain"],
+  [icon, sky]:
+    ["sun", "clear"] | ["cloud-sun", "partlyCloudy"] | ["cloud-rain", "rain"],
   high: number,
   low: number,
 ) => ({
   label: { date },
   icon,
-  iconLabel,
+  iconLabel: skyWords(sky),
   value: { temperature: high },
   detail: { temperature: low },
 });
 
+const sunriseWords = inEachLanguage((words) => words.sunrise);
+const sunsetWords = inEachLanguage((words) => words.sunset);
+
 export const weatherCard = defineWidget({
   id: "weather.card",
-  title: "Weather",
+  title: inEachLanguage((words) => words.name),
   size: { columns: 4, rows: 4 },
   preview: {
     blocks: [
       { kind: "headline", icon: "cloud-sun", value: { temperature: 18 } },
       {
         kind: "line",
-        text: "Partly cloudy · H {high} L {low} · {rain} rain",
+        text: inEachLanguage((words) =>
+          words.skyHighLowRain(words.conditions.partlyCloudy),
+        ),
         values: {
           high: { temperature: 21 },
           low: { temperature: 12 },
@@ -59,12 +69,12 @@ export const weatherCard = defineWidget({
         items: [
           {
             icon: "sunrise",
-            label: "Sunrise",
+            label: sunriseWords,
             value: { time: "2026-06-21T03:31:00Z" },
           },
           {
             icon: "sunset",
-            label: "Sunset",
+            label: sunsetWords,
             value: { time: "2026-06-21T19:26:00Z" },
           },
         ],
@@ -72,11 +82,11 @@ export const weatherCard = defineWidget({
       {
         kind: "columns",
         items: [
-          sampleDay("2026-06-22", ["sun", "Clear"], 24, 13),
-          sampleDay("2026-06-23", ["cloud-sun", "Partly cloudy"], 22, 14),
-          sampleDay("2026-06-24", ["cloud-rain", "Rain"], 17, 11),
-          sampleDay("2026-06-25", ["cloud-rain", "Rain"], 19, 10),
-          sampleDay("2026-06-26", ["sun", "Clear"], 23, 12),
+          sampleDay("2026-06-22", ["sun", "clear"], 24, 13),
+          sampleDay("2026-06-23", ["cloud-sun", "partlyCloudy"], 22, 14),
+          sampleDay("2026-06-24", ["cloud-rain", "rain"], 17, 11),
+          sampleDay("2026-06-25", ["cloud-rain", "rain"], 19, 10),
+          sampleDay("2026-06-26", ["sun", "clear"], 23, 12),
         ],
       },
     ],
@@ -103,7 +113,9 @@ export function cardOf(
   };
 }
 
-const noForecast: WidgetBlock[] = [{ kind: "note", text: "No forecast yet." }];
+const noForecast: WidgetBlock[] = [
+  { kind: "note", text: inEachLanguage((words) => words.noForecast) },
+];
 
 // The temperature now, the weather in words, today's high and low and its
 // chance of rain.
@@ -116,7 +128,7 @@ function weatherNow(
     (day) => day.date === dateIn(clock, forecast.timeZone, now),
   );
   const current = forecast.current;
-  const { text, icon } = condition(
+  const { sky, icon } = condition(
     current?.weatherCode ?? today?.weatherCode ?? null,
     current?.isDay ?? true,
   );
@@ -129,9 +141,15 @@ function weatherNow(
     },
     {
       kind: "line",
-      text: [text, today && "H {high} L {low}", rain !== null && "{rain} rain"]
-        .filter(Boolean)
-        .join(" · "),
+      // A forecast's chance of rain is today's, so a line with it has
+      // today's high and low too.
+      text: inEachLanguage((words) => {
+        const skyNow = words.conditions[sky];
+        if (!today) return skyNow;
+        return rain === null
+          ? words.skyHighLow(skyNow)
+          : words.skyHighLowRain(skyNow);
+      }),
       values: {
         ...(today && {
           high: degrees(today.temperatureMaxC),
@@ -150,18 +168,23 @@ function sunBlocks(clock: HomeClock, sun: SunTimes, now: Date): WidgetBlock[] {
   const items = [
     today.sunrise && {
       icon: "sunrise" as const,
-      label: "Sunrise",
+      label: sunriseWords,
       value: { time: today.sunrise },
     },
     today.sunset && {
       icon: "sunset" as const,
-      label: "Sunset",
+      label: sunsetWords,
       value: { time: today.sunset },
     },
   ].filter((item) => !!item);
   return items.length > 0
     ? [{ kind: "facts", items }]
-    : [{ kind: "note", text: "The sun neither rises nor sets today." }];
+    : [
+        {
+          kind: "note",
+          text: inEachLanguage((words) => words.noSunriseOrSunset),
+        },
+      ];
 }
 
 // The five days after the home's today.
@@ -179,11 +202,11 @@ function nextDays(
     {
       kind: "columns",
       items: days.map((day) => {
-        const { text, icon } = condition(day.weatherCode);
+        const { sky, icon } = condition(day.weatherCode);
         return {
           label: { date: day.date },
           icon,
-          iconLabel: text,
+          iconLabel: skyWords(sky),
           value: degrees(day.temperatureMaxC),
           detail: degrees(day.temperatureMinC),
         };

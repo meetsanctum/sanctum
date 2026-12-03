@@ -524,14 +524,22 @@ describe("AI models", () => {
     await addOfficeMac(core, token);
     const [source] = (await checked(core)).sources;
     const sourceId = source!.id;
+    const model = { model: "qwen3:8b", modelName: "Qwen3 8B" };
     expect(core.db.select().from(modelTokens).all()).toEqual([
-      { day: "2026-10-31", sourceId, usedBy: "check", tokens: 46 },
+      {
+        day: "2026-10-31",
+        sourceId,
+        ...model,
+        usedBy: "check",
+        tokens: 46,
+        lastUsedAt: core.now().getTime(),
+      },
     ]);
     core.db
       .insert(modelTokens)
       .values([
-        { day: "2026-10-01", sourceId, usedBy: "check", tokens: 100 },
-        { day: "2026-10-02", sourceId, usedBy: "check", tokens: 20 },
+        { day: "2026-10-01", sourceId, ...model, usedBy: "check", tokens: 100 },
+        { day: "2026-10-02", sourceId, ...model, usedBy: "check", tokens: 20 },
       ])
       .run();
     const info = core.models.info();
@@ -540,6 +548,68 @@ describe("AI models", () => {
       today: 46,
       month: 66,
     });
+  });
+
+  it("keeps the tokens of a source's earlier models apart from its model now", async () => {
+    const { core, token } = await home();
+    await addOfficeMac(core, token);
+    const [source] = (await checked(core)).sources;
+    const sourceId = source!.id;
+    const qwen = { sourceId, model: "qwen3:8b", modelName: "Qwen3 8B" };
+    core.models.count(qwen, "sanctum.example", { read: 900, written: 100 });
+    // Counted before models were kept, on the first of the 30 days.
+    const first = core.models.info().usage.days[0]!;
+    core.db
+      .insert(modelTokens)
+      .values({ day: first, sourceId, usedBy: "check", tokens: 7 })
+      .run();
+
+    const changed = await send(
+      core,
+      "PATCH",
+      `/api/models/sources/${sourceId}`,
+      token,
+      { model: "llama3.2:3b" },
+    );
+    expect(changed.statusCode).toBe(200);
+    const { sources, usage } = await checked(core);
+    const llamaCheck = usage.models[0]!.tokens.at(-1)!;
+    expect(llamaCheck).toBeGreaterThan(0);
+    expect(sources[0]).toMatchObject({
+      modelName: "Llama3.2 3B",
+      tokens: { today: llamaCheck, month: llamaCheck },
+    });
+    // The model now first, then the earlier ones, the most recent first.
+    expect(
+      usage.models.map(({ id, model, modelName, tokens }) => ({
+        id,
+        model,
+        modelName,
+        today: tokens.at(-1),
+      })),
+    ).toEqual([
+      {
+        id: sourceId,
+        model: "llama3.2:3b",
+        modelName: "Llama3.2 3B",
+        today: llamaCheck,
+      },
+      {
+        id: sourceId,
+        model: "qwen3:8b",
+        modelName: "Qwen3 8B",
+        today: expect.any(Number),
+      },
+      { id: sourceId, model: "", modelName: "", today: 0 },
+    ]);
+    const qwenTokens = usage.models[1]!.tokens.at(-1)!;
+    expect(qwenTokens).toBeGreaterThanOrEqual(1_000);
+    expect(usage.sources).toEqual([
+      {
+        id: sourceId,
+        tokens: [7, ...Array(28).fill(0), llamaCheck + qwenTokens],
+      },
+    ]);
   });
 
   it("asks nothing of a local model that has become a remote alias, and says why", async () => {

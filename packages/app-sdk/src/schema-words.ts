@@ -1,7 +1,12 @@
 import { z } from "zod";
 
 import type { Language } from "./languages.js";
-import { isLocalized, picked, type Localized } from "./localized.js";
+import {
+  hasLanguage,
+  isLocalized,
+  picked,
+  type Localized,
+} from "./localized.js";
 
 // Words inside an app's JSON Schemas: a field's title, which a workflow
 // editor's form names it by, and a choice's labels (choice()), in each
@@ -134,4 +139,31 @@ export function schemaWordsProblems(schema: unknown): string[] {
     false,
   );
   return problems;
+}
+
+/**
+ * Where a JSON Schema's words have no text in a language: a title, or a
+ * choice's label, by its place in the schema, such as /properties/city/title.
+ */
+export function untranslatedSchemaWords(
+  schema: unknown,
+  language: Language,
+): string[] {
+  const missing: string[] = [];
+  const check = (words: unknown, path: string) => {
+    if (isWords(words) && !hasLanguage(words, language)) missing.push(path);
+  };
+  walkSchemas(
+    schema,
+    (node, path) => {
+      if ("title" in node) check(node.title, `${path}/title`);
+      if (isRecord(node.labels)) {
+        for (const [value, label] of Object.entries(node.labels)) {
+          check(label, `${path}/labels/${value}`);
+        }
+      }
+    },
+    false,
+  );
+  return missing;
 }

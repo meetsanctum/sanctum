@@ -179,7 +179,33 @@ export function createRequests(options: {
   ) {
     const app = entry.app;
     const { signal } = run.steering;
-    const turn = options.turnFor(entry, request.who);
+    const opened = options.turnFor(entry, request.who);
+    // The Assistant reads one model answer at a time. Only a final answer
+    // with words can supply the reply that the speaker may follow up on.
+    let handle: string | undefined;
+    let hasText = false;
+    let modelAnswered = false;
+    const turn: Turn = {
+      ...opened,
+      open(question, watch) {
+        handle = opened.open(question, watch);
+        hasText = false;
+        modelAnswered = false;
+        return handle;
+      },
+      async read(answerHandle, after) {
+        const pieces = await opened.read(answerHandle, after);
+        if (answerHandle === handle) {
+          for (const piece of pieces) {
+            if (piece.type === "text") hasText ||= piece.text.trim() !== "";
+            else if (piece.type === "end") {
+              modelAnswered = piece.stop === "done" && hasText;
+            }
+          }
+        }
+        return pieces;
+      },
+    };
     let resolveReply!: (answer: RequestReply | null) => void;
     let rejectReply!: (error: unknown) => void;
     const replied = new Promise<RequestReply | null>((resolve, reject) => {
@@ -212,7 +238,7 @@ export function createRequests(options: {
         reply(answer) {
           if (answered) throw new Error("A request is answered once");
           answered = true;
-          windows.reply(exchange, answer.text);
+          windows.reply(exchange, answer.text, modelAnswered);
           resolveReply(answer);
         },
         onActing:
@@ -333,6 +359,23 @@ export function createRequests(options: {
       return !closed && entry !== undefined && canAnswer(entry);
     },
 
+    /**
+     * Whether the model's reply to the last request is recent enough for
+     * a spoken follow-up.
+     */
+    followsModel(key: string, heardAt?: number) {
+      const entry = installed.get(assistantAppId);
+      return (
+        entry !== undefined &&
+        windows.followsModel(
+          key,
+          entry.runId,
+          windowLimits.withProviderMs,
+          heardAt,
+        )
+      );
+    },
+
     /** Whether a request from a client or speaker is within its limits now. */
     hasRoom(key: string) {
       return limiter.hasRoom(key);
@@ -348,6 +391,8 @@ export function createRequests(options: {
       actor: TurnOpener;
       // Its client's id, or its smart speaker's device id.
       key: string;
+      // Age a spoken request's history from its wake time.
+      heardAt?: number;
       who: ActivityAuthor;
       asked: AssistantRequestInput;
       // Checks, just before it runs, that whoever asked may still.
@@ -445,6 +490,7 @@ export function createRequests(options: {
           options.source()?.inHome === false
             ? windowLimits.withProviderMs
             : windowLimits.ms,
+          request.heardAt,
         );
         run.exchange = exchange;
         const { reply, finished } = dispatch(entry, run, exchange, {

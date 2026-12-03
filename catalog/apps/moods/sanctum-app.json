@@ -3,7 +3,7 @@
   "name": "Moods",
   "version": "0.14.0",
   "core": "^2.0.0",
-  "protocol": 35,
+  "protocol": 36,
   "summary": "Moods for each room, and what remotes and motion do with its lights.",
   "runtime": {
     "memory": 128,
@@ -3520,7 +3520,10 @@
     "entities": [
       {
         "id": "mood",
-        "title": "Mood",
+        "title": {
+          "en": "Mood",
+          "de": "Stimmung"
+        },
         "standard": true,
         "state": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3600,7 +3603,10 @@
       },
       {
         "id": "lights.turnOn",
-        "title": "Turning on",
+        "title": {
+          "en": "Turning on",
+          "de": "Einschalten"
+        },
         "standard": true,
         "state": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",

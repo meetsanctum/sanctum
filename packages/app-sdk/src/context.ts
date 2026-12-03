@@ -639,7 +639,9 @@ export function createRequestContext(options: ContextOptions): RequestContext {
         publish({
           type: widget.id,
           key,
-          // An entity's name is one string, kept as published.
+          // A card's entity is named after its widget in English, which
+          // every core takes; clients show the widget's title from the
+          // manifest, in their language.
           name: picked(widget.title, "en"),
           state: content,
         }),

@@ -12,6 +12,7 @@ import { eq } from "drizzle-orm";
 import { cardKey, cardOf, weatherCard } from "./card.js";
 import { fetchForecast } from "./forecast.js";
 import { forecastLocation } from "./schema.js";
+import { inEachLanguage } from "./words.js";
 
 // What Weather does while it runs. It reads where the home is as it starts and when
 // the core says that changed, and publishes the sun for the home's day and its card,
@@ -29,8 +30,8 @@ import { forecastLocation } from "./schema.js";
 export const sunKey = "sun";
 export const forecastKey = "forecast";
 // The entities are the home's; the home's own name is in Places, which
-// Weather does not read.
-const name = "Home";
+// Weather does not read. The core picks the home's language.
+const name = inEachLanguage((words) => words.home);
 
 export type WeatherOptions = {
   checkMs?: number;

@@ -78,6 +78,10 @@ export function isLocalized(
   );
 }
 
+/** Whether the words have their own text in a language: a plain string only in English. */
+export const hasLanguage = (words: Localized, language: Language) =>
+  typeof words === "string" ? language === "en" : words[language] !== undefined;
+
 /** Whether the words come in more than one language. */
 export const isTranslated = (words: Localized) =>
   typeof words !== "string" && translationsOf(words).length > 1;

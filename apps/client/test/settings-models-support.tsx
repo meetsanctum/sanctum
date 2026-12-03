@@ -12,6 +12,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
+import type { ModelsResponse } from "../src/models/data";
 import { ModelsPage } from "../src/models/models-page";
 import { sourceName } from "../src/models/sentences";
 import {
@@ -30,10 +31,17 @@ export const anthropic: ModelSourceInfo = {
   tokens: { today: 0, month: 0 },
 };
 
-// Thirty days of tokens, the same each day, for each source and app.
+// Thirty days of tokens, the same each day, for each source's model now and
+// app, then for earlier models.
 export function usageOf(
   bySource: Record<string, number>,
   byApp: Record<string, number> = {},
+  earlier: {
+    id: string;
+    model: string;
+    modelName: string;
+    tokens: number;
+  }[] = [],
 ): ModelsInfo["usage"] {
   const days = Array.from({ length: 30 }, (_, at) => {
     const day = new Date(now);
@@ -45,8 +53,23 @@ export function usageOf(
     days,
     sources: Object.entries(bySource).map(([id, tokens]) => ({
       id,
-      tokens: each(tokens),
+      tokens: each(
+        earlier
+          .filter((model) => model.id === id)
+          .reduce((total, model) => total + model.tokens, tokens),
+      ),
     })),
+    models: [
+      ...Object.entries(bySource).map(([id, tokens]) => {
+        const source = [mac, router, anthropic].find((one) => one.id === id)!;
+        const { model, modelName } = source;
+        return { id, model, modelName, tokens: each(tokens) };
+      }),
+      ...earlier.map(({ tokens, ...model }) => ({
+        ...model,
+        tokens: each(tokens),
+      })),
+    ],
     apps: Object.entries(byApp).map(([id, tokens]) => ({
       id,
       tokens: each(tokens),
@@ -92,7 +115,7 @@ export const page = {
   container: document.createElement("div"),
   sources: [] as ModelSourceInfo[],
   apps: [] as ModelsInfo["apps"],
-  usage: undefined as ModelsInfo["usage"] | undefined,
+  usage: undefined as ModelsResponse["usage"],
   installed: [] as AppInfo[],
   requests: [] as [string, string, unknown][],
   sanctumModels: [] as ModelChoice[],

@@ -23,6 +23,7 @@ import {
   standardEntityTypes,
   tierSchema,
   tileShapeProblemsOf,
+  widgetContent,
   widgetEntityType,
   type AppDefinition,
   type AiOfferInfo,
@@ -660,7 +661,7 @@ const manifestShape = z.looseObject({
   events: z.array(named.extend({ payload: schema })),
   provides: z.looseObject({
     entities: z.array(named.extend({ title: words, state: schema })),
-    widgets: z.array(named.extend({ title: words })),
+    widgets: z.array(named.extend({ title: words, preview: widgetContent })),
     roomSections: z.array(
       named.extend({
         title: words,

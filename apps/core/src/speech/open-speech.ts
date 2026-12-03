@@ -239,7 +239,11 @@ async function* keeping(sound: AsyncIterable<Buffer>, kept: Buffer[]) {
 /**
  * Speech-to-Phrase first, then Parakeet for speech it heard but doesn't
  * know. Nobody speaking stays null, and speech neither makes out stays
- * Speech-to-Phrase's empty transcript.
+ * Speech-to-Phrase's empty transcript. What may answer the home's AI model
+ * goes to Parakeet too: Speech-to-Phrase hears only the Assistant's
+ * sentences, so "Yes, the ceiling light too" would come out as the nearest
+ * one. Speech-to-Phrase still says when speech ended, and its words stand
+ * if Parakeet makes out none.
  */
 export function withOpenSpeech(
   known: TranscriptTranscriber,
@@ -249,7 +253,8 @@ export function withOpenSpeech(
   return async (run) => {
     const kept: Buffer[] = [];
     const transcript = await known({ ...run, sound: keeping(run.sound, kept) });
-    if (!transcript || transcript.text.trim() !== "") return transcript;
+    if (!transcript) return null;
+    if (transcript.text.trim() !== "" && !run.followsModel) return transcript;
     const language = transcript.language ?? run.language;
     try {
       const text = await open.hear({

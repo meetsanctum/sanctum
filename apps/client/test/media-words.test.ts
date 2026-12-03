@@ -17,12 +17,17 @@ const player = (state: Media["state"]) =>
     features: { playback: [], power: false, volume: null, mute: false },
   }) as unknown as Media;
 
+// German says a live stream is "Live" too.
+const sameInBoth = ["Live"];
+
 const says = (language: Language, state: Media["state"]) =>
   mediaText(language, player(state));
 
 describe("media players' words", () => {
   it("are all in German", () => {
-    expect(untranslatedEntries(mediaWords.en, mediaWords.de)).toEqual([]);
+    expect(
+      untranslatedEntries(mediaWords.en, mediaWords.de, sameInBoth),
+    ).toEqual([]);
   });
 
   it("say what a player is doing in German", () => {

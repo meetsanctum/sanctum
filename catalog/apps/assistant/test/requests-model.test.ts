@@ -29,13 +29,14 @@ describe("the Assistant with a model", () => {
     const { calls, replies } = await ask("Make it cosy in here", {
       language: "de",
       aiTools: [deviceCommand],
-      model: { answers: [answer("Wie gemütlich soll es sein?")], asked },
+      model: { answers: [answer("Welcher Raum?")], asked },
     });
     expect(calls.map(({ name }) => name)).toEqual([
       "home_overview",
       "entities",
     ]);
-    expect(replies).toEqual([{ text: "Wie gemütlich soll es sein?" }]);
+    // A question back is said as it is.
+    expect(replies).toEqual([{ text: "Welcher Raum?" }]);
     const [question] = asked;
     expect(question?.tools).toEqual([deviceCommand]);
     const messages = question!.messages;
@@ -48,6 +49,22 @@ describe("the Assistant with a model", () => {
       "user",
     ]);
     expect(messages[0]!.content).toContain('only the English word "Done."');
+    // It acts on a wish for a look, speaks as the household does, and keeps
+    // the home's names and what's switched off to what matters.
+    for (const rule of [
+      "without first asking whether you should",
+      "ask back in one short question",
+      "choose a look that fits and set it",
+      "set the room as a whole",
+      "keep to any limit the person gives",
+      "set only a brightness",
+      '"du" in German',
+      "never translated",
+      'a mood is a "Stimmung"',
+      "only when it kept you from doing what was asked",
+    ]) {
+      expect(messages[0]!.content).toContain(rule);
+    }
     // The home by names and ids, without states.
     const home = JSON.parse(messages[1]!.content.split("\n").at(-1)!);
     expect(home.rooms).toEqual([

@@ -142,6 +142,8 @@ describe("an app offered for devices found", () => {
 
   it("goes to Devices found once it's added", async () => {
     await show();
+    const opener = button("Example");
+    await act(async () => opener.focus());
     await press("Example");
 
     await act(async () =>
@@ -158,6 +160,12 @@ describe("an app offered for devices found", () => {
     expect(
       document.querySelector("[role=dialog] h2, [role=dialog] h1")?.textContent,
     ).toBe("Devices found");
+    expect(opener.isConnected).toBe(false);
+    const back = document.querySelector(
+      '[role="dialog"] button[aria-label="Back to Add devices"]',
+    );
+    expect(back).not.toBeNull();
+    await vi.waitFor(() => expect(document.activeElement).toBe(back));
   });
 
   it("stays on the first page on Cancel", async () => {

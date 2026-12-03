@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import type { TemperatureUnit, WidgetContent } from "@meetsanctum/app-sdk";
+import type {
+  Picked,
+  TemperatureUnit,
+  WidgetContent,
+} from "@meetsanctum/app-sdk";
 import { homeClock } from "@meetsanctum/app-sdk/clock";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -41,6 +45,17 @@ describe("a card's values", () => {
     ).toBe("47°");
   });
 
+  it("rounds percentages and uses the screen language's percent sign", () => {
+    const chance = { percent: 79.6 };
+    expect(formatWidgetValue(chance, celsius)).toBe("80%");
+    expect(
+      formatWidgetValue(chance, {
+        ...celsius,
+        clock: homeClock({ language: "de" }),
+      }),
+    ).toBe("80\u00a0%");
+  });
+
   it("writes times as the home clock does, and days as the day they are", () => {
     const time = { time: "2026-11-03T06:04:00Z" };
     expect(formatWidgetValue(time, celsius)).toBe("07:04");
@@ -66,7 +81,7 @@ describe("a card's values", () => {
   });
 });
 
-const list: WidgetContent = {
+const list: Picked<WidgetContent> = {
   blocks: [
     { kind: "headline", value: "2 items" },
     {
@@ -117,7 +132,7 @@ afterEach(() => {
 });
 
 async function render(
-  content: WidgetContent | null,
+  content: Picked<WidgetContent> | null,
   handlers: {
     run?: RunWidgetAction;
     open?: (page: string) => void;

@@ -52,7 +52,7 @@ export const mediaFeatures = z.strictObject({
   mute: z.boolean().default(false),
 });
 
-const mediaInfo = z.strictObject({
+const mediaMetadata = {
   title: words.optional(),
   artist: words.optional(),
   album: words.optional(),
@@ -60,17 +60,32 @@ const mediaInfo = z.strictObject({
   season: z.number().int().min(0).max(10_000).optional(),
   episode: z.number().int().min(0).max(100_000).optional(),
   type: z.enum(["music", "video", "episode", "movie"]).optional(),
-  duration: seconds.optional(),
-  // Where it was at `positionAt`: a client counts on from there while it
-  // plays, so a player reports it when it changes, not every second.
-  position: seconds.optional(),
-  positionAt: z.iso.datetime({ offset: true }).optional(),
   // A picture of what is playing, as the core keeps it, by its SHA-256.
   artwork: z
     .string()
     .regex(blobHashPattern, "a picture's SHA-256 in hex")
     .optional(),
-});
+};
+
+const mediaInfo = z.union([
+  z.strictObject({
+    ...mediaMetadata,
+    // A live stream, such as a radio station, has no place or length.
+    live: z.literal(true),
+    duration: z.never().optional(),
+    position: z.never().optional(),
+    positionAt: z.never().optional(),
+  }),
+  z.strictObject({
+    ...mediaMetadata,
+    live: z.never().optional(),
+    duration: seconds.optional(),
+    // Where it was at `positionAt`: a client counts on from there while it
+    // plays, so a player reports it when it changes, not every second.
+    position: seconds.optional(),
+    positionAt: z.iso.datetime({ offset: true }).optional(),
+  }),
+]);
 
 export const mediaState = z.strictObject({
   // Only where it has power.

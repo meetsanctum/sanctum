@@ -212,7 +212,12 @@ export function createServer(
         activity,
         language: options.languageOf,
       });
-      registerEntityRoutes(core, { entities: options.entities, gate });
+      registerEntityRoutes(core, {
+        entities: options.entities,
+        gate,
+        language: options.languageOf,
+        isCard: (app, type) => options.apps.isWidget(app, type),
+      });
       registerHistoryRoutes(core, { history: options.history, gate });
       registerActivityRoutes(core, {
         activity,

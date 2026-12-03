@@ -626,6 +626,12 @@ export function createAppHost(options: {
         : null;
     },
 
+    /** Whether an installed app's entities of a type are one of its widgets' cards. */
+    isWidget(appId: string, typeId: string) {
+      const widgets = installed.get(appId)?.manifest.provides.widgets ?? [];
+      return widgets.some((widget) => widget.id === typeId);
+    },
+
     // What an installed app holds, which the workflows it keeps act with.
     holds(appId: string) {
       const entry = installed.get(appId);
@@ -665,6 +671,7 @@ export function createAppHost(options: {
     ask: requests.ask,
     answersRequests: requests.answers,
     hasRequestRoom: requests.hasRoom,
+    followsModelAnswer: requests.followsModel,
     forgetRequests: requests.forget,
     stopRequests: requests.close,
     revokeRequests: requests.revoke,

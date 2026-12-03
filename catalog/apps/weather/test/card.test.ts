@@ -1,5 +1,6 @@
 import { homeClock } from "@meetsanctum/app-sdk/clock";
 import {
+  untranslatedCardWords,
   widgetContent,
   type Forecast,
   type SunTimes,
@@ -13,7 +14,7 @@ const clock = homeClock();
 
 // What Weather's card says, which the shell draws: the weather now, today's
 // high, low and chance of rain, sunrise and sunset, and the next five days,
-// all from the home's today.
+// all from the home's today, in English and German.
 
 const now = new Date("2026-10-29T09:00:00Z");
 
@@ -59,11 +60,15 @@ describe("Weather's card", () => {
     const card = cardOf(clock, sun, forecast, now);
 
     expect(widgetContent.parse(card)).toEqual(card);
+    expect(untranslatedCardWords(card, "de")).toEqual([]);
     expect(card.blocks).toEqual([
       { kind: "headline", icon: "cloud-sun", value: { temperature: 11.4 } },
       {
         kind: "line",
-        text: "Partly cloudy · H {high} L {low} · {rain} rain",
+        text: {
+          en: "Partly cloudy · H {high} L {low} · {rain} rain",
+          de: "Teilweise bewölkt · H {high} T {low} · {rain} Regen",
+        },
         values: {
           high: { temperature: 14.2 },
           low: { temperature: 6.1 },
@@ -75,12 +80,12 @@ describe("Weather's card", () => {
         items: [
           {
             icon: "sunrise",
-            label: "Sunrise",
+            label: { en: "Sunrise", de: "Sonnenaufgang" },
             value: { time: "2026-10-29T06:05:30.452Z" },
           },
           {
             icon: "sunset",
-            label: "Sunset",
+            label: { en: "Sunset", de: "Sonnenuntergang" },
             value: { time: "2026-10-29T16:16:02.464Z" },
           },
         ],
@@ -91,14 +96,14 @@ describe("Weather's card", () => {
           {
             label: { date: "2026-10-30" },
             icon: "cloud-rain",
-            iconLabel: "Light rain",
+            iconLabel: { en: "Light rain", de: "Leichter Regen" },
             value: { temperature: 12.8 },
             detail: { temperature: 7.4 },
           },
           {
             label: { date: "2026-10-31" },
             icon: "cloud",
-            iconLabel: "Overcast",
+            iconLabel: { en: "Overcast", de: "Bedeckt" },
             value: { temperature: 11 },
             detail: { temperature: 4 },
           },
@@ -109,7 +114,10 @@ describe("Weather's card", () => {
 
   it("shows the sun while the forecast has not come yet", () => {
     expect(cardOf(clock, sun, null, now).blocks).toEqual([
-      { kind: "note", text: "No forecast yet." },
+      {
+        kind: "note",
+        text: { en: "No forecast yet.", de: "Noch keine Vorhersage." },
+      },
       expect.objectContaining({ kind: "facts" }),
     ]);
   });
@@ -152,10 +160,16 @@ describe("Weather's card", () => {
       { kind: "headline", icon: "moon", value: "–" },
       {
         kind: "line",
-        text: "Clear · H {high} L {low}",
+        text: { en: "Clear · H {high} L {low}", de: "Klar · H {high} T {low}" },
         values: { high: "–", low: { temperature: 6.1 } },
       },
-      { kind: "note", text: "The sun neither rises nor sets today." },
+      {
+        kind: "note",
+        text: {
+          en: "The sun neither rises nor sets today.",
+          de: "Die Sonne geht heute weder auf noch unter.",
+        },
+      },
     ]);
   });
 
@@ -164,7 +178,11 @@ describe("Weather's card", () => {
 
     expect(card.blocks).toEqual([
       { kind: "headline", icon: "cloud-sun", value: { temperature: 11.4 } },
-      { kind: "line", text: "Partly cloudy", values: {} },
+      {
+        kind: "line",
+        text: { en: "Partly cloudy", de: "Teilweise bewölkt" },
+        values: {},
+      },
     ]);
   });
 
@@ -172,6 +190,14 @@ describe("Weather's card", () => {
     expect(widgetContent.parse(weatherCard.preview)).toEqual(
       weatherCard.preview,
     );
+    expect(untranslatedCardWords(weatherCard.preview, "de")).toEqual([]);
     expect(weatherCard.size).toEqual({ columns: 4, rows: 4 });
+    expect(weatherCard.title).toEqual({ en: "Weather", de: "Wetter" });
+    expect(weatherCard.preview.blocks[1]).toMatchObject({
+      text: {
+        en: "Partly cloudy · H {high} L {low} · {rain} rain",
+        de: "Teilweise bewölkt · H {high} T {low} · {rain} Regen",
+      },
+    });
   });
 });

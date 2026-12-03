@@ -335,7 +335,11 @@ describe("Ollama on Sanctum as a source", () => {
     await addSanctum(core, token);
     const { sources } = await checked(core);
     const source = sources[0]!;
-    core.models.count(source.id, "sanctum.example", { read: 30, written: 10 });
+    core.models.count(
+      { sourceId: source.id, model: source.model, modelName: source.modelName },
+      "sanctum.example",
+      { read: 30, written: 10 },
+    );
     const { usage, apps, sources: updated } = core.models.info();
 
     // Thirty days in a row, as the core's clock has them, today last.
@@ -346,7 +350,15 @@ describe("Ollama on Sanctum as a source", () => {
       usage.days.slice(1).map((day, at) => apart(usage.days[at]!, day)),
     ).toEqual(Array(29).fill(1));
     expect(usage.sources).toEqual([
-      { id: sources[0]!.id, tokens: expect.any(Array) },
+      { id: source.id, tokens: expect.any(Array) },
+    ]);
+    expect(usage.models).toEqual([
+      {
+        id: source.id,
+        model: source.model,
+        modelName: source.modelName,
+        tokens: expect.any(Array),
+      },
     ]);
     expect(usage.sources[0]!.tokens.at(-1)).toBeGreaterThan(0);
     expect(usage.apps).toEqual([
@@ -354,6 +366,6 @@ describe("Ollama on Sanctum as a source", () => {
     ]);
     expect(apps).toEqual([]);
     expect(usage.sources[0]!.tokens.at(-1)).toBe(usage.checks.at(-1)! + 40);
-    expect(updated[0]!.tokens.today).toBe(usage.sources[0]!.tokens.at(-1));
+    expect(updated[0]!.tokens.today).toBe(usage.models[0]!.tokens.at(-1));
   });
 });

@@ -263,6 +263,31 @@ describe("Playing", () => {
     expect(seekBar()).toBeNull();
   });
 
+  it("says Live under the bar for a live stream, in place of the times", async () => {
+    const media = { title: "Good By Now", artist: "Thelma & James" };
+    await render(
+      MediaPlaying,
+      mediaPlayer("speaker", "Office Speaker", "office", {
+        activity: "playing",
+        media: { ...media, live: true },
+      }),
+    );
+    const text = container.textContent ?? "";
+    expect(text).toContain("Live");
+    expect(text).not.toContain("–:––");
+    expect(seekBar()).toBeNull();
+
+    await render(
+      MediaPlaying,
+      mediaPlayer("speaker", "Office Speaker", "office", {
+        activity: "playing",
+        media,
+      }),
+    );
+    expect(container.textContent).not.toContain("Live");
+    expect(container.textContent?.match(/–:––/g)).toHaveLength(2);
+  });
+
   it("uses the reported playback state for the timer while a pause is pending", async () => {
     vi.useFakeTimers();
     const device = mediaPlayer("box", "Living Room TV", "office", {

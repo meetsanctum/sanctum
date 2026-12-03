@@ -1,18 +1,20 @@
-import type { Forecast, TemperatureUnit } from "@meetsanctum/app-sdk";
+import type { Forecast, Language, TemperatureUnit } from "@meetsanctum/app-sdk";
 import {
   Card,
-  formatNumber,
   icons,
+  number,
   type LucideIcon,
   useHomeClock,
+  useWords,
 } from "@meetsanctum/ui-sdk";
 
 import { dateIn, daysFromToday } from "../days";
 import { weatherNow } from "../hours";
 import { fallLine, fallOf, uvLine, windLine } from "../measures";
 import { daySummary } from "../summary";
+import { weatherWords } from "../words";
+import { degrees, percent, timeAt } from "./format";
 import { Heading } from "./parts";
-import { degrees, timeAt } from "./words";
 
 // Today's measures, a small card each: what falls today, rain in
 // millimetres or snow in centimetres, the wind now, the UV index now and the
@@ -28,8 +30,8 @@ type Measure = {
 };
 
 const dash = "–";
-const whole = (value: number | null) =>
-  value === null ? dash : String(Math.round(value));
+const whole = (language: Language, value: number | null) =>
+  value === null ? dash : number(language, Math.round(value));
 
 export function TodayCards(props: {
   forecast: Forecast;
@@ -38,6 +40,7 @@ export function TodayCards(props: {
 }) {
   const { forecast, unit, now } = props;
   const clock = useHomeClock();
+  const { language, words } = useWords(weatherWords);
   const current = weatherNow(forecast, now);
   const today = daysFromToday(clock, forecast, now).find(
     (day) => day.date === dateIn(clock, forecast.timeZone, now),
@@ -45,40 +48,47 @@ export function TodayCards(props: {
   const fall = fallOf(today);
   const measures: Measure[] = [
     {
-      name: fall.kind === "snow" ? "Snow" : "Rain",
+      name: fall.kind === "snow" ? words.snow : words.rain,
       icon: fall.kind === "snow" ? icons.Snowflake : icons.Umbrella,
-      value: fall.amount === null ? dash : formatNumber(fall.amount),
+      // Whole, or to a tenth, as readings show it.
+      value:
+        fall.amount === null
+          ? dash
+          : number(language, fall.amount, { maximumFractionDigits: 1 }),
       ...(fall.amount !== null && {
         unit: fall.kind === "snow" ? "cm" : "mm",
       }),
-      line: fallLine(fall, daySummary(clock, forecast, now), (instant) =>
-        timeAt(clock, instant, forecast.timeZone),
+      line: fallLine(
+        language,
+        fall,
+        daySummary(clock, forecast, now),
+        (instant) => timeAt(clock, instant, forecast.timeZone),
       ),
     },
     {
-      name: "Wind",
+      name: words.wind,
       icon: icons.Wind,
-      value: whole(current.windSpeedKmh),
+      value: whole(language, current.windSpeedKmh),
       ...(current.windSpeedKmh !== null && { unit: "km/h" }),
-      line: windLine(current),
+      line: windLine(language, current),
     },
     {
-      name: "UV index",
+      name: words.uvIndex,
       icon: icons.Sun,
-      value: whole(current.uvIndex),
-      line: uvLine(today?.uvIndexMax),
+      value: whole(language, current.uvIndex),
+      line: uvLine(language, today?.uvIndexMax),
     },
     {
-      name: "Humidity",
+      name: words.humidity,
       icon: icons.Droplet,
       value:
         current.relativeHumidity === null
           ? dash
-          : `${Math.round(current.relativeHumidity)}%`,
+          : percent(language, current.relativeHumidity),
       line:
         current.dewPointC === null
           ? ""
-          : `Dew point ${degrees(current.dewPointC, unit)}`,
+          : words.dewPoint(degrees(language, current.dewPointC, unit)),
     },
   ];
   return (
@@ -86,7 +96,7 @@ export function TodayCards(props: {
       aria-labelledby="weather-today"
       className="flex min-w-0 shrink-0 flex-col gap-2"
     >
-      <Heading id="weather-today">Today</Heading>
+      <Heading id="weather-today">{words.today}</Heading>
       <div className="grid grid-cols-2 gap-3">
         {measures.map(({ name, icon: Icon, value, unit: measured, line }) => (
           <Card key={name} className="h-[118px] p-3 ps-3.5">
