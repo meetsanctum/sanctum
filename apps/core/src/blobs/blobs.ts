@@ -23,16 +23,11 @@ import type { DeviceChange } from "../devices/devices.js";
 // drops its oldest that nothing names, sooner than a minute if it must.
 // An app's go when it's removed.
 //
-// The catalog: pictures by the address their source gives them, a media
-// state's `artworkKey`, so players that play the same thing show the same
-// picture whichever of them could hand it over. A report that names a key
-// and a picture its app holds teaches the pair; one that names a key and no
-// picture is filled from it, by the player's own app's picture first.
-// Filling a player with another app's picture holds it for that app too, as
-// if it had put the same bytes, so it counts against that app's caps; an
-// app at its caps gets no fill. Each key's first picture from an app stays
-// while the app holds it, so a cover doesn't flicker between two sizes of
-// itself, and goes with it. The catalog is in memory like the pictures.
+// Each driver has a catalog of pictures by matching key. A report that
+// names a key and a picture the driver holds teaches the pair. The first
+// picture for a key stays while the driver holds it, so the cover doesn't
+// flicker between two sizes. Address claims are scoped to the reporting
+// driver because the core cannot verify which image an address refers to.
 
 // How often the sweep runs, in ms.
 const sweepEveryMs = 15_000;
@@ -47,26 +42,18 @@ type Kept = {
   usedAtByApp: Map<string, number>;
 };
 
-/**
- * The pictures a device's media capabilities name, once per device, and the
- * keys they name without a picture.
- */
+/** The pictures a device's media capabilities name, once per device. */
 function artworkOf(device: DeviceInfo | null) {
   if (!device) return null;
-  const hashes = new Set<string>();
-  const waiting = new Set<string>();
+  let hashes: Set<string> | undefined;
   for (const capability of device.capabilities) {
     if (capability.kind !== "media") continue;
-    const media = capability.observed?.media;
-    if (typeof media?.artwork === "string") {
-      hashes.add(media.artwork);
-    } else if (typeof media?.artworkKey === "string") {
-      waiting.add(media.artworkKey);
+    const artwork = capability.observed?.media?.artwork;
+    if (typeof artwork === "string") {
+      (hashes ??= new Set()).add(artwork);
     }
   }
-  return hashes.size > 0 || waiting.size > 0
-    ? { app: device.driver, hashes, waiting }
-    : null;
+  return hashes ? { app: device.driver, hashes } : null;
 }
 
 export type Blobs = ReturnType<typeof createBlobs>;
@@ -89,12 +76,10 @@ export function createBlobs(options: {
   // name each of its pictures.
   const names = new Map<string, NonNullable<ReturnType<typeof artworkOf>>>();
   const namedBy = new Map<string, Map<string, number>>();
-  // Each key's picture by the app that taught it, and the keys each app
-  // taught under each of its pictures, so they go with the picture.
+  // Each app's pictures by key, and the keys each app taught under each of
+  // its pictures, so they go with the picture.
   const catalog = new Map<string, Map<string, string>>();
   const taughtBy = new Map<string, Map<string, Set<string>>>();
-  // The devices whose state names a key and no picture, by key.
-  const waitingBy = new Map<string, Set<string>>();
   let timer: NodeJS.Timeout | undefined;
 
   const isNamed = (app: string, hash: string) =>
@@ -103,14 +88,6 @@ export function createBlobs(options: {
   function updateArtwork(id: string, device: DeviceInfo | null) {
     const before = names.get(id);
     const after = artworkOf(device);
-    for (const key of before?.waiting ?? []) {
-      const ids = waitingBy.get(key);
-      ids?.delete(id);
-      if (ids?.size === 0) waitingBy.delete(key);
-    }
-    for (const key of after?.waiting ?? []) {
-      waitingBy.set(key, (waitingBy.get(key) ?? new Set()).add(id));
-    }
     const isSameApp = before?.app === after?.app;
     if (before) {
       const counts = namedBy.get(before.app)!;
@@ -141,11 +118,9 @@ export function createBlobs(options: {
 
   function forget(hash: string, blob: Kept, app: string) {
     const taught = taughtBy.get(app);
-    for (const key of taught?.get(hash) ?? []) {
-      const entries = catalog.get(key);
-      entries?.delete(app);
-      if (entries?.size === 0) catalog.delete(key);
-    }
+    const entries = catalog.get(app);
+    for (const key of taught?.get(hash) ?? []) entries?.delete(key);
+    if (entries?.size === 0) catalog.delete(app);
     taught?.delete(hash);
     if (taught?.size === 0) taughtBy.delete(app);
     blob.usedAtByApp.delete(app);
@@ -155,13 +130,15 @@ export function createBlobs(options: {
     if (own?.size === 0) byApp.delete(app);
   }
 
-  // Keeps bytes for an app by their hash, as put says.
-  function hold(app: string, hash: string, type: BlobType, bytes: Uint8Array) {
+  // Keeps an app's blob, already checked by blobOf, and answers its hash.
+  // Identical bytes share storage and count towards each app's limits.
+  function put(app: string, type: BlobType, bytes: Uint8Array) {
+    const hash = createHash("sha256").update(bytes).digest("hex");
     const at = now();
     const known = kept.get(hash);
     if (known?.usedAtByApp.has(app)) {
       known.usedAtByApp.set(app, at);
-      return;
+      return hash;
     }
     const own = [...(byApp.get(app) ?? [])].map(([hash, blob]) => ({
       hash,
@@ -207,20 +184,21 @@ export function createBlobs(options: {
     const mine = byApp.get(app) ?? new Map<string, Kept>();
     mine.set(hash, blob);
     byApp.set(app, mine);
+    return hash;
   }
 
   // Teaches the catalog a key's picture, if the app holds it and hasn't
   // taught the key a picture already; answers whether it did.
   function learn(app: string, key: string, hash: string) {
     if (!byApp.get(app)?.has(hash)) return false;
-    const entries = catalog.get(key) ?? new Map<string, string>();
-    if (entries.has(app)) return false;
+    const entries = catalog.get(app) ?? new Map<string, string>();
+    if (entries.has(key)) return false;
     const taught = taughtBy.get(app) ?? new Map<string, Set<string>>();
     const keys = taught.get(hash) ?? new Set<string>();
     if (keys.size >= maxKeysPerPicture) return false;
     taught.set(hash, keys.add(key));
     taughtBy.set(app, taught);
-    catalog.set(key, entries.set(app, hash));
+    catalog.set(app, entries.set(key, hash));
     return true;
   }
 
@@ -236,18 +214,7 @@ export function createBlobs(options: {
   }
 
   return {
-    /**
-     * Keeps an app's blob, already checked (blobOf), and answers its hash.
-     * The same bytes give the same hash and share storage, but count for
-     * each app that put them. Past an app's 16 MB or 128 blobs, its oldest
-     * blobs that none of its devices name go if that makes room for the new
-     * one.
-     */
-    put(app: string, type: BlobType, bytes: Uint8Array): string {
-      const hash = createHash("sha256").update(bytes).digest("hex");
-      hold(app, hash, type, bytes);
-      return hash;
-    },
+    put,
 
     /**
      * A report names a key and a picture: teaches the catalog the pair if
@@ -256,34 +223,9 @@ export function createBlobs(options: {
      */
     learn,
 
-    /**
-     * The picture for a key, for a player of the app's that names the key
-     * and no picture: the app's own first, else another app's, which the
-     * app then holds too. Null where there is none, or the app is at its
-     * caps.
-     */
+    /** The picture the app taught for a key, if it still holds it. */
     fill(app: string, key: string): string | null {
-      const entries = catalog.get(key);
-      if (!entries) return null;
-      const own = entries.get(app);
-      if (own !== undefined) return own;
-      for (const hash of entries.values()) {
-        const blob = kept.get(hash)!;
-        try {
-          hold(app, hash, blob.type, blob.bytes);
-        } catch (error) {
-          if (error instanceof ActionError) return null;
-          throw error;
-        }
-        learn(app, key, hash);
-        return hash;
-      }
-      return null;
-    },
-
-    /** The devices whose state names a key and no picture. */
-    waitingFor(key: string): string[] {
-      return [...(waitingBy.get(key) ?? [])];
+      return catalog.get(app)?.get(key) ?? null;
     },
 
     /** A blob by its hash, for a client, or null once it has gone. */
@@ -330,7 +272,6 @@ export function createBlobs(options: {
       namedBy.clear();
       catalog.clear();
       taughtBy.clear();
-      waitingBy.clear();
     },
 
     /** Runs the sweep now, as its timer would. */

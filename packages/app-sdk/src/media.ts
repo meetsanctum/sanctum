@@ -79,9 +79,8 @@ const mediaMetadata = {
     .string()
     .regex(blobHashPattern, "a picture's SHA-256 in hex")
     .optional(),
-  // The picture's address at its source, where the player knows it. Players
-  // that name the same address share one picture: where one hands the core
-  // its picture, the core fills it in for the others (blobs.ts in the core).
+  // The picture's address at its source, for driver reports only. The core
+  // uses it to share pictures between players from the same driver.
   artworkKey: artworkKey.optional(),
 };
 

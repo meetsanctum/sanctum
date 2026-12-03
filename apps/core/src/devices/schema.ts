@@ -108,6 +108,9 @@ export const deviceCapabilities = sqliteTable(
     observed: text("observed", { mode: "json" }).$type<
       Record<string, unknown>
     >(),
+    // The digest of a picture address reported without a hash. It stays
+    // private and lets the player wait again when the in-memory picture goes.
+    artworkCatalogKey: text("artwork_catalog_key"),
     desired: text("desired", { mode: "json" }).$type<Record<string, unknown>>(),
     sync: text("sync").$type<SyncStatus>().notNull(),
     // While a command is pending, the on and off of earlier commands that
