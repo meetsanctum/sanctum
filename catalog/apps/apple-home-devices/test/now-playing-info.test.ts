@@ -276,16 +276,23 @@ describe("a live radio station on a HomePod", () => {
     player: { identifier: "MediaRemote-DefaultPlayer" },
   };
 
-  function homePodState(metadata: Record<string, unknown>) {
-    const state = new PlayerState();
-    state.update(MessageType.SetState, {
+  function homePodQueue(
+    metadata: Record<string, unknown>,
+    identifier = "station::STREAM",
+  ) {
+    return {
       playerPath,
       playbackState: PlaybackState.Playing,
       playbackQueue: {
         location: 0,
-        contentItems: [{ identifier: "station::STREAM", metadata }],
+        contentItems: [{ identifier, metadata }],
       },
-    });
+    };
+  }
+
+  function homePodState(metadata: Record<string, unknown>) {
+    const state = new PlayerState();
+    state.update(MessageType.SetState, homePodQueue(metadata));
     return state;
   }
 
@@ -331,6 +338,56 @@ describe("a live radio station on a HomePod", () => {
     });
   });
 
+  it("keeps the live flag when an artwork reply refreshes the same queue item", () => {
+    const state = homePodState(station);
+    const refreshed = { title: station.title, elapsedTime: 128 };
+    state.update(MessageType.SetState, homePodQueue(refreshed));
+    expect(mediaOf(playingOf(state.snapshot()), Date.now())).toEqual({
+      title: station.title,
+      live: true,
+    });
+
+    state.update(MessageType.SetState, {
+      playerPath,
+      nowPlayingInfo: { isAlwaysLive: false },
+    });
+    state.update(MessageType.SetState, homePodQueue(refreshed));
+    expect(state.snapshot().isAlwaysLive).toBe(false);
+
+    state.update(
+      MessageType.SetState,
+      homePodQueue({ ...refreshed, isAlwaysLive: true }),
+    );
+    expect(state.snapshot().isAlwaysLive).toBe(true);
+
+    const song = { title: "Album song", duration: 190, elapsedTime: 5 };
+    state.update(MessageType.SetState, homePodQueue(song, "song"));
+    expect(mediaOf(playingOf(state.snapshot()), Date.now())).toEqual({
+      title: song.title,
+      position: 5,
+      duration: 190,
+    });
+  });
+
+  it("shows song timing when direct playback leaves an unidentified station", () => {
+    const state = new PlayerState();
+    state.update(MessageType.SetState, {
+      playerPath,
+      playbackState: PlaybackState.Playing,
+      nowPlayingInfo: { title: station.title, isAlwaysLive: true },
+    });
+    const song = { title: "Album song", duration: 190, elapsedTime: 5 };
+    state.update(MessageType.SetState, {
+      playerPath,
+      nowPlayingInfo: { ...song, uniqueIdentifier: 123 },
+    });
+    expect(mediaOf(playingOf(state.snapshot()), Date.now())).toEqual({
+      title: song.title,
+      duration: 190,
+      position: 5,
+    });
+  });
+
   it("uses the latest explicit live flag from direct or queue updates", () => {
     const state = homePodState(station);
     state.update(MessageType.SetState, {
@@ -357,6 +414,16 @@ describe("a live radio station on a HomePod", () => {
       ],
     });
     expect(state.snapshot().isAlwaysLive).toBe(true);
+
+    state.update(MessageType.UpdateContentItem, {
+      playerPath,
+      contentItems: [
+        { identifier: "station::STREAM", metadata: { isAlwaysLive: false } },
+      ],
+    });
+    const media = mediaOf(playingOf(state.snapshot()), Date.now());
+    expect(media).not.toHaveProperty("live");
+    expect(media?.position).toBe(10);
   });
 
   it("keeps the place of an item that isn't live", () => {

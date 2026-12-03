@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import {
   capabilityRegistration,
@@ -12,6 +12,7 @@ import {
   readPermission,
   type MediaCommand,
   type MediaFeatures,
+  type MediaState,
 } from "../src/index.js";
 
 // A media player: a TV box with power and every step of playback, and a
@@ -93,6 +94,11 @@ describe("a media player's state", () => {
   });
 
   it("says a live stream, with no place or length", () => {
+    expectTypeOf<{
+      activity: "playing";
+      media: { live: true; duration: number };
+    }>().not.toExtend<MediaState>();
+
     const live = (info: Record<string, unknown>) =>
       media.state.safeParse({
         activity: "playing",

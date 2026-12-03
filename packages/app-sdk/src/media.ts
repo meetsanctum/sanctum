@@ -52,37 +52,40 @@ export const mediaFeatures = z.strictObject({
   mute: z.boolean().default(false),
 });
 
-const mediaInfo = z
-  .strictObject({
-    title: words.optional(),
-    artist: words.optional(),
-    album: words.optional(),
-    series: words.optional(),
-    season: z.number().int().min(0).max(10_000).optional(),
-    episode: z.number().int().min(0).max(100_000).optional(),
-    type: z.enum(["music", "video", "episode", "movie"]).optional(),
+const mediaMetadata = {
+  title: words.optional(),
+  artist: words.optional(),
+  album: words.optional(),
+  series: words.optional(),
+  season: z.number().int().min(0).max(10_000).optional(),
+  episode: z.number().int().min(0).max(100_000).optional(),
+  type: z.enum(["music", "video", "episode", "movie"]).optional(),
+  // A picture of what is playing, as the core keeps it, by its SHA-256.
+  artwork: z
+    .string()
+    .regex(blobHashPattern, "a picture's SHA-256 in hex")
+    .optional(),
+};
+
+const mediaInfo = z.union([
+  z.strictObject({
+    ...mediaMetadata,
+    // A live stream, such as a radio station, has no place or length.
+    live: z.literal(true),
+    duration: z.never().optional(),
+    position: z.never().optional(),
+    positionAt: z.never().optional(),
+  }),
+  z.strictObject({
+    ...mediaMetadata,
+    live: z.never().optional(),
     duration: seconds.optional(),
     // Where it was at `positionAt`: a client counts on from there while it
     // plays, so a player reports it when it changes, not every second.
     position: seconds.optional(),
     positionAt: z.iso.datetime({ offset: true }).optional(),
-    // A live stream, such as a radio station, which has no place or length of
-    // its own.
-    live: z.literal(true).optional(),
-    // A picture of what is playing, as the core keeps it, by its SHA-256.
-    artwork: z
-      .string()
-      .regex(blobHashPattern, "a picture's SHA-256 in hex")
-      .optional(),
-  })
-  .refine(
-    (info) =>
-      !info.live ||
-      (info.duration === undefined &&
-        info.position === undefined &&
-        info.positionAt === undefined),
-    "a live stream has no place or length",
-  );
+  }),
+]);
 
 export const mediaState = z.strictObject({
   // Only where it has power.

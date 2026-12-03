@@ -124,7 +124,7 @@ export function mediaOf(playing: Playing, now: number): Media | null {
   // the TV app sends no series at all.
   const isEpisode =
     series !== undefined || (season !== undefined && episode !== undefined);
-  const media: Media = {
+  const metadata = {
     title: words(playing.title),
     artist: words(playing.artist),
     album: words(playing.album),
@@ -139,24 +139,26 @@ export function mediaOf(playing: Playing, now: number): Media | null {
             ? "episode"
             : "video"
           : undefined,
-  };
+  } satisfies Media;
   // A live stream's position counts the stream across its songs: what
   // plays has no place or length of its own, and says it's live instead.
-  if (playing.live) media.live = true;
-  const duration = playing.live ? undefined : seconds(playing.duration);
-  if (duration !== undefined && duration > 0) media.duration = duration;
-  const position = playing.live ? undefined : seconds(playing.position);
-  if (position !== undefined) {
-    media.position =
-      media.duration === undefined
-        ? position
-        : Math.min(position, media.duration);
-    if (playing.positionAt !== undefined) {
-      const at =
-        playing.positionAt > now + clockSlackMs ? now : playing.positionAt;
-      const date = new Date(at);
-      if (Number.isFinite(date.getTime()))
-        media.positionAt = date.toISOString();
+  const media: Media = playing.live ? { ...metadata, live: true } : metadata;
+  if (!media.live) {
+    const duration = seconds(playing.duration);
+    if (duration !== undefined && duration > 0) media.duration = duration;
+    const position = seconds(playing.position);
+    if (position !== undefined) {
+      media.position =
+        media.duration === undefined
+          ? position
+          : Math.min(position, media.duration);
+      if (playing.positionAt !== undefined) {
+        const at =
+          playing.positionAt > now + clockSlackMs ? now : playing.positionAt;
+        const date = new Date(at);
+        if (Number.isFinite(date.getTime()))
+          media.positionAt = date.toISOString();
+      }
     }
   }
   const said = Object.fromEntries(
