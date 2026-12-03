@@ -102,12 +102,14 @@ Sanctum can't take.
   picture its devices stopped naming.
 - **A picture's address.** Where the source gives the picture of what plays
   an `https` address, such as a music service's cover, report it as
-  `media.artworkKey`, with or without `media.artwork`. When one player
-  reports the address with its picture, the core fills it in for other
-  players from the same driver that report the address alone. The core uses
-  a digest to match addresses and leaves the address out of device state.
-  Report the address exactly as the source gives it, and leave it out where
-  the source gives no `https` address.
+  `media.artworkKey`, with or without `media.artwork`. Players that report
+  the same address share one picture: when one of them reports the address
+  with its picture, the core fills that picture in for the others that
+  report the address alone, whichever driver brings them. The driver's own
+  picture comes first; another driver's counts against its 16 MB and 128
+  pictures, and none is filled in once it has reached them. Report the
+  address exactly as the source gives it, and leave it out where the source
+  gives no `https` address.
 
 ## In the code
 

@@ -311,10 +311,6 @@ export function createCore(
         "refresh automatic device names",
         () => modules!.devices.renameAll({ notify: false }),
       ],
-      [
-        "reset pictures filled from the catalog",
-        () => modules!.devices.resetCatalogArtwork(),
-      ],
       // Seed the pictures' index before drivers can put pictures on startup.
       [
         "start the sweep of drivers' pictures",

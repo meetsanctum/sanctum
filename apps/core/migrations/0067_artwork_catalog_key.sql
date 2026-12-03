@@ -1,1 +1,0 @@
-ALTER TABLE `device_capabilities` ADD `artwork_catalog_key` text;

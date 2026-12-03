@@ -470,13 +470,6 @@
       "when": 1796328682588,
       "tag": "0066_model-tokens-last-used",
       "breakpoints": true
-    },
-    {
-      "idx": 67,
-      "version": "6",
-      "when": 1796335625239,
-      "tag": "0067_artwork_catalog_key",
-      "breakpoints": true
     }
   ]
 }

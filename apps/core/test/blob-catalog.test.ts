@@ -4,20 +4,19 @@ import {
   maxBlobBytes,
   type DeviceInfo,
 } from "@meetsanctum/app-sdk";
-import { eq } from "drizzle-orm";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { createBlobs } from "../src/blobs/blobs.js";
-import { deviceCapabilities } from "../src/devices/schema.js";
-import { lampsCore, openLive, settled } from "./devices-support.js";
-import { claimed, post, testCore } from "./support.js";
+import { lampsCore } from "./devices-support.js";
+import { testCore } from "./support.js";
 
-// Players from one driver can share a picture by its address.
+// The pictures' catalog: players that name the same picture address share
+// the picture one of them handed over.
 
 const cover = "https://images.example.com/cover/{w}x{h}.jpg";
 const otherCover = "https://images.example.com/other/{w}x{h}.jpg";
-const example = "sanctum.example";
-const other = "sanctum.example.second";
+const lamps = "test.lamps";
+const other = "sanctum.other";
 
 // Bytes that begin as a 1 by 1 PNG does, which is all the core reads of
 // them; what follows tells one from another.
@@ -72,20 +71,20 @@ function shown(core: Home, id: string) {
 }
 
 async function twoPlayers() {
-  const core = await testCore();
+  const { core } = await lampsCore({ origin: "official" });
   return {
     core,
-    mini: player(core, example, "mini"),
-    big: player(core, example, "big"),
+    mini: player(core, lamps, "mini"),
+    big: player(core, lamps, "big"),
   };
 }
 
 describe("a picture's address", () => {
   it("fills a player that names it with the picture another player handed over", async () => {
     const { core, mini, big } = await twoPlayers();
-    const hash = core.blobs.put(example, "image/png", png(1));
-    plays(core, example, "mini", { artworkKey: cover, artwork: hash });
-    plays(core, example, "big", { artworkKey: cover });
+    const hash = core.blobs.put(lamps, "image/png", png(1));
+    plays(core, lamps, "mini", { artworkKey: cover, artwork: hash });
+    plays(core, lamps, "big", { artworkKey: cover });
 
     expect(shown(core, mini)).toBe(hash);
     expect(shown(core, big)).toBe(hash);
@@ -93,248 +92,163 @@ describe("a picture's address", () => {
 
   it("fills a player waiting for it once another player brings the picture", async () => {
     const { core, mini, big } = await twoPlayers();
-    const maya = await claimed(core);
-    plays(core, example, "big", { artworkKey: cover });
+    plays(core, lamps, "big", { artworkKey: cover });
     expect(shown(core, big)).toBeUndefined();
     const seenBefore = core.devices.get(big)?.lastSeenAt;
-    const live = await openLive(core, maya.token);
-    onTestFinished(() => live.socket.close());
 
     core.advance(5_000);
-    const hash = core.blobs.put(example, "image/png", png(2));
-    plays(core, example, "mini", { artworkKey: cover, artwork: hash });
+    const hash = core.blobs.put(lamps, "image/png", png(2));
+    plays(core, lamps, "mini", { artworkKey: cover, artwork: hash });
 
     expect(shown(core, mini)).toBe(hash);
     expect(shown(core, big)).toBe(hash);
     // Filling it isn't the big one answering.
     expect(core.devices.get(big)?.lastSeenAt).toBe(seenBefore);
-    await settled();
-    expect(live.messages).toContainEqual({
-      type: "device",
-      id: big,
-      device: expect.objectContaining({
-        capabilities: [
-          expect.objectContaining({
-            id: "playback",
-            state: expect.objectContaining({
-              media: { title: "Sunrise", artwork: hash },
-            }),
-          }),
-        ],
-      }),
-    });
-  });
-
-  it("keeps the filled picture when another waiting player goes idle", async () => {
-    const { core, big } = await twoPlayers();
-    player(core, example, "third");
-    plays(core, example, "big", { artworkKey: cover });
-    plays(core, example, "third", { artworkKey: cover });
-    plays(core, example, "third", null);
-
-    const hash = core.blobs.put(example, "image/png", png(2));
-    plays(core, example, "mini", { artworkKey: cover, artwork: hash });
-    plays(core, example, "mini", null);
-    core.advance(blobKeptMs);
-    core.blobs.sweep();
-
-    expect(shown(core, big)).toBe(hash);
-    expect(core.blobs.get(hash)).not.toBeNull();
-  });
-
-  it("stops a removed driver with two players waiting for pictures", async () => {
-    const { core, maya } = await lampsCore({ origin: "official" });
-    const driver = "test.lamps";
-    const mini = player(core, driver, "mini");
-    const big = player(core, driver, "big");
-    plays(core, driver, "mini", { artworkKey: cover });
-    plays(core, driver, "big", { artworkKey: otherCover });
-    expect(core.apps.isRunning(driver)).toBe(true);
-
-    const removed = await post(core, `/api/apps/${driver}/remove`, {}, maya);
-
-    expect(removed.statusCode).toBe(200);
-    expect(core.apps.isRunning(driver)).toBe(false);
-    expect(core.devices.get(mini)).toBeNull();
-    expect(core.devices.get(big)).toBeNull();
   });
 
   it("stays filled when the player names the address alone again", async () => {
     const { core, big } = await twoPlayers();
-    const hash = core.blobs.put(example, "image/png", png(3));
-    plays(core, example, "mini", { artworkKey: cover, artwork: hash });
-    plays(core, example, "big", { artworkKey: cover });
-    plays(core, example, "big", { artworkKey: cover });
+    const hash = core.blobs.put(lamps, "image/png", png(3));
+    plays(core, lamps, "mini", { artworkKey: cover, artwork: hash });
+    plays(core, lamps, "big", { artworkKey: cover });
+    plays(core, lamps, "big", { artworkKey: cover });
 
     expect(shown(core, big)).toBe(hash);
   });
 
   it("never fills over a player's own picture, and keeps the first picture for an address", async () => {
     const { core, mini, big } = await twoPlayers();
-    const first = core.blobs.put(example, "image/png", png(4));
-    const second = core.blobs.put(example, "image/png", png(5));
-    plays(core, example, "mini", { artworkKey: cover, artwork: first });
-    plays(core, example, "big", { artworkKey: cover, artwork: second });
+    const first = core.blobs.put(lamps, "image/png", png(4));
+    const second = core.blobs.put(lamps, "image/png", png(5));
+    plays(core, lamps, "mini", { artworkKey: cover, artwork: first });
+    plays(core, lamps, "big", { artworkKey: cover, artwork: second });
     expect(shown(core, mini)).toBe(first);
     expect(shown(core, big)).toBe(second);
 
-    const third = player(core, example, "third");
-    plays(core, example, "third", { artworkKey: cover });
+    const third = player(core, lamps, "third");
+    plays(core, lamps, "third", { artworkKey: cover });
     expect(shown(core, third)).toBe(first);
   });
 
   it("isn't taught by a picture its driver never put", async () => {
     const { core, big } = await twoPlayers();
     const elsewhere = core.blobs.put(other, "image/png", png(6));
-    plays(core, example, "mini", { artworkKey: cover, artwork: elsewhere });
-    plays(core, example, "big", { artworkKey: cover });
+    plays(core, lamps, "mini", { artworkKey: cover, artwork: elsewhere });
+    plays(core, lamps, "big", { artworkKey: cover });
 
     expect(shown(core, big)).toBeUndefined();
   });
 
-  it("fills players only from the driver that reported the picture", async () => {
+  it("fills a player of another driver, which then holds the picture too", async () => {
     const { core, big } = await twoPlayers();
     const speaker = player(core, other, "speaker");
-    const later = player(core, example, "later");
-    plays(core, example, "big", { artworkKey: cover });
-    const theirs = core.blobs.put(other, "image/png", png(8));
-    plays(core, other, "speaker", { artworkKey: cover, artwork: theirs });
-    expect(shown(core, big)).toBeUndefined();
-    plays(core, example, "later", { artworkKey: cover });
-    expect(shown(core, later)).toBeUndefined();
-    core.blobs.removeApp(other);
-    expect(core.blobs.get(theirs)).toBeNull();
+    const hash = core.blobs.put(other, "image/png", png(7));
+    plays(core, other, "speaker", { artworkKey: cover, artwork: hash });
+    plays(core, lamps, "big", { artworkKey: cover });
+    expect(shown(core, big)).toBe(hash);
 
-    const ours = core.blobs.put(example, "image/png", png(9));
-    plays(core, example, "mini", { artworkKey: cover, artwork: ours });
-    expect(shown(core, speaker)).toBe(theirs);
+    // The teacher moves on: the picture stays while the big one names it,
+    // then goes a minute after it stops.
+    plays(core, other, "speaker", null);
+    core.advance(2 * blobKeptMs);
+    core.blobs.sweep();
+    expect(core.blobs.get(hash)).not.toBeNull();
+    expect(shown(core, speaker)).toBeUndefined();
+
+    plays(core, lamps, "big", null);
+    core.advance(blobKeptMs - 1);
+    core.blobs.sweep();
+    expect(core.blobs.get(hash)).not.toBeNull();
+    core.advance(1);
+    core.blobs.sweep();
+    expect(core.blobs.get(hash)).toBeNull();
+  });
+
+  it("prefers the player's own driver's picture to another's", async () => {
+    const { core, big } = await twoPlayers();
+    player(core, other, "speaker");
+    const theirs = core.blobs.put(other, "image/png", png(8));
+    const ours = core.blobs.put(lamps, "image/png", png(9));
+    plays(core, other, "speaker", { artworkKey: cover, artwork: theirs });
+    plays(core, lamps, "mini", { artworkKey: cover, artwork: ours });
+    plays(core, lamps, "big", { artworkKey: cover });
+
     expect(shown(core, big)).toBe(ours);
-    expect(shown(core, later)).toBe(ours);
   });
 
   it("goes with the driver that handed the picture over", async () => {
     const { core, mini, big } = await twoPlayers();
-    const hash = core.blobs.put(example, "image/png", png(10));
-    plays(core, example, "mini", { artworkKey: cover, artwork: hash });
-    core.blobs.removeApp(example);
-    plays(core, example, "big", { artworkKey: cover });
+    const hash = core.blobs.put(lamps, "image/png", png(10));
+    plays(core, lamps, "mini", { artworkKey: cover, artwork: hash });
+    core.blobs.removeApp(lamps);
+    plays(core, lamps, "big", { artworkKey: cover });
 
     expect(shown(core, mini)).toBe(hash);
     expect(shown(core, big)).toBeUndefined();
   });
 
   it("is taught again by a picture put again after the core restarts", async () => {
-    const { core, big } = await twoPlayers();
+    const { core } = await twoPlayers();
     const bytes = png(11);
-    const hash = core.blobs.put(example, "image/png", bytes);
-    plays(core, example, "mini", { artwork: hash });
-    plays(core, example, "big", { artworkKey: cover });
-    expect(shown(core, big)).toBeUndefined();
+    const hash = core.blobs.put(lamps, "image/png", bytes);
+    plays(core, lamps, "mini", { artworkKey: cover, artwork: hash });
     await core.stop();
 
     // The stored state already names the picture, so the same report
     // changes nothing; it still teaches the address.
     const restarted = await testCore({ dataDir: core.dataDir });
-    restarted.blobs.put(example, "image/png", bytes);
-    plays(restarted, example, "mini", { artworkKey: cover, artwork: hash });
+    restarted.blobs.put(lamps, "image/png", bytes);
+    plays(restarted, lamps, "mini", { artworkKey: cover, artwork: hash });
+    const big = restarted.devices.idFor(lamps, "big")!;
+    plays(restarted, lamps, "big", { artworkKey: cover });
+
     expect(shown(restarted, big)).toBe(hash);
-  });
-
-  it("refills both catalog pictures after a restart when the hash changes", async () => {
-    const { core, mini, big } = await twoPlayers();
-    const later = player(core, example, "later");
-    plays(core, example, "big", { artworkKey: cover });
-    const first = core.blobs.put(example, "image/png", png(11));
-    plays(core, example, "mini", { artworkKey: cover, artwork: first });
-    plays(core, example, "later", { artworkKey: cover });
-    expect(shown(core, big)).toBe(first);
-    expect(shown(core, later)).toBe(first);
-    await core.stop();
-
-    const restarted = await testCore({ dataDir: core.dataDir });
-    expect(shown(restarted, big)).toBeUndefined();
-    expect(shown(restarted, later)).toBeUndefined();
-    expect(shown(restarted, mini)).toBe(first);
-
-    const fresh = restarted.blobs.put(example, "image/png", png(12));
-    plays(restarted, example, "mini", { artworkKey: cover, artwork: fresh });
-    expect(shown(restarted, big)).toBe(fresh);
-    expect(shown(restarted, later)).toBe(fresh);
-  });
-
-  it("matches a signed address without saving or returning it", async () => {
-    const { core, big, mini } = await twoPlayers();
-    const address =
-      "https://cover:password@images.example.com/cover?signature=secret";
-    plays(core, example, "big", { artworkKey: address });
-    const hash = core.blobs.put(example, "image/png", png(12));
-    plays(core, example, "mini", { artworkKey: address, artwork: hash });
-
-    for (const id of [big, mini]) {
-      const saved = core.db
-        .select()
-        .from(deviceCapabilities)
-        .where(eq(deviceCapabilities.deviceId, id))
-        .get();
-      expect(saved?.observed).toEqual({
-        activity: "playing",
-        media: { title: "Sunrise", artwork: hash },
-      });
-      expect(saved?.artworkCatalogKey).toEqual(
-        id === big ? expect.stringMatching(/^[0-9a-f]{64}$/) : null,
-      );
-      expect(core.devices.get(id)?.capabilities[0]?.observed).toEqual(
-        saved?.observed,
-      );
-    }
-  });
-
-  it("replaces a saved address and stale hash with a waiting key at startup", async () => {
-    const { core, big } = await twoPlayers();
-    const stale = core.blobs.put(example, "image/png", png(12));
-    core.db
-      .update(deviceCapabilities)
-      .set({
-        observed: {
-          activity: "playing",
-          media: { title: "Sunrise", artworkKey: cover, artwork: stale },
-        },
-      })
-      .where(eq(deviceCapabilities.deviceId, big))
-      .run();
-    await core.stop();
-
-    const restarted = await testCore({ dataDir: core.dataDir });
-    expect(restarted.devices.get(big)?.capabilities[0]?.observed).toEqual({
-      activity: "playing",
-      media: { title: "Sunrise" },
-    });
-    const fresh = restarted.blobs.put(example, "image/png", png(13));
-    plays(restarted, example, "mini", { artworkKey: cover, artwork: fresh });
-    expect(shown(restarted, big)).toBe(fresh);
   });
 
   it("leaves a player without a picture where none has been handed over", async () => {
     const { core, big } = await twoPlayers();
-    const hash = core.blobs.put(example, "image/png", png(12));
-    plays(core, example, "mini", { artworkKey: otherCover, artwork: hash });
-    plays(core, example, "big", { artworkKey: cover });
+    const hash = core.blobs.put(lamps, "image/png", png(12));
+    plays(core, lamps, "mini", { artworkKey: otherCover, artwork: hash });
+    plays(core, lamps, "big", { artworkKey: cover });
 
     expect(shown(core, big)).toBeUndefined();
   });
 
   it("is refused where it isn't an https URL", async () => {
     const { core } = await twoPlayers();
-    expect(() =>
-      plays(core, example, "big", { artworkKey: "original" }),
-    ).toThrow(/cannot take/);
+    expect(() => plays(core, lamps, "big", { artworkKey: "original" })).toThrow(
+      /cannot take/,
+    );
   });
 });
 
 describe("the catalog", () => {
   const app = "sanctum.example";
+  const otherApp = "sanctum.other";
 
-  it("fills a picture the driver already holds at its caps", () => {
+  // A player of the app's whose state names a key and no picture.
+  function waiting(blobs: ReturnType<typeof createBlobs>, key: string) {
+    blobs.deviceChanged({
+      id: `waiting-${key}`,
+      before: null,
+      after: {
+        id: `waiting-${key}`,
+        driver: app,
+        capabilities: [
+          { kind: "media", observed: { media: { artworkKey: key } } },
+        ],
+      } as unknown as DeviceInfo,
+    });
+  }
+
+  it("lists the players waiting for an address", () => {
+    const blobs = createBlobs({ log: () => {} });
+    waiting(blobs, cover);
+    expect(blobs.waitingFor(cover)).toEqual([`waiting-${cover}`]);
+    expect(blobs.waitingFor(otherCover)).toEqual([]);
+  });
+
+  it("fills nothing for an app at its caps", () => {
     const blobs = createBlobs({ log: () => {} });
     const big = (content: number) => {
       const bytes = new Uint8Array(maxBlobBytes);
@@ -343,8 +257,6 @@ describe("the catalog", () => {
     };
     const fit = Math.floor(maxAppBlobBytes / maxBlobBytes);
     // The app's own pictures, each named, fill its caps.
-    const first = blobs.put(app, "image/png", big(0));
-    expect(blobs.learn(app, cover, first)).toBe(true);
     for (let each = 0; each < fit; each += 1) {
       const hash = blobs.put(app, "image/png", big(each));
       blobs.deviceChanged({
@@ -359,7 +271,11 @@ describe("the catalog", () => {
         } as unknown as DeviceInfo,
       });
     }
-    expect(blobs.fill(app, cover)).toBe(first);
+    const theirs = blobs.put(otherApp, "image/png", big(200));
+    expect(blobs.learn(otherApp, cover, theirs)).toBe(true);
+
+    expect(blobs.fill(app, cover)).toBeNull();
+    expect(blobs.fill(otherApp, cover)).toBe(theirs);
   });
 
   it("keeps a few addresses for each picture", () => {
@@ -376,7 +292,7 @@ describe("the catalog", () => {
     const hash = blobs.put(app, "image/png", png(1));
     blobs.learn(app, cover, hash);
     blobs.removeApp(app);
-    expect(blobs.fill(app, cover)).toBeNull();
-    expect(blobs.learn(app, cover, hash)).toBe(false);
+    expect(blobs.fill(otherApp, cover)).toBeNull();
+    expect(blobs.learn(otherApp, cover, hash)).toBe(false);
   });
 });
