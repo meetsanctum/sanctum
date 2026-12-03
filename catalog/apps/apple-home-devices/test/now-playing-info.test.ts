@@ -256,3 +256,61 @@ describe("an episode in the TV app", () => {
     expect(mediaOf(playingOf(info), Date.now())?.type).toBe("video");
   });
 });
+
+describe("a live radio station on a HomePod", () => {
+  // As a HomePod mini says it: the station's item has no length, and its
+  // elapsed time counts the stream from when it started, across its songs.
+  const station = {
+    title: "If I Didn't Know You",
+    trackArtistName: "The Red Clay Strays",
+    albumName: "If I Didn't Know You - Single",
+    mediaType: 1,
+    isAlwaysLive: true,
+    playbackRate: 1,
+    elapsedTime: 127.121072334,
+    elapsedTimeTimestamp: 818_016_772.074,
+    artworkAvailable: true,
+  };
+
+  function homePodState(metadata: Record<string, unknown>) {
+    const state = new PlayerState();
+    state.update(MessageType.SetState, {
+      playerPath: {
+        client: { bundleIdentifier: "com.apple.Music", displayName: "Music" },
+        player: { identifier: "MediaRemote-DefaultPlayer" },
+      },
+      playbackState: PlaybackState.Playing,
+      playbackQueue: {
+        location: 0,
+        contentItems: [{ identifier: "station::STREAM", metadata }],
+      },
+    });
+    return state;
+  }
+
+  it("shows what plays with no place or length of its own", () => {
+    const playing = playingOf(homePodState(station).snapshot());
+    expect(playing).toMatchObject({ live: true, position: 127.121072334 });
+    const media = mediaOf(playing, Date.now());
+    expect(media).toMatchObject({
+      title: "If I Didn't Know You",
+      artist: "The Red Clay Strays",
+      album: "If I Didn't Know You - Single",
+    });
+    expect(media).not.toHaveProperty("position");
+    expect(media).not.toHaveProperty("positionAt");
+    expect(media).not.toHaveProperty("duration");
+  });
+
+  it("keeps the place of an item that isn't live", () => {
+    const playing = playingOf(
+      homePodState({ ...station, isAlwaysLive: false, duration: 190 })
+        .snapshot(),
+    );
+    expect(playing.live).toBe(false);
+    expect(mediaOf(playing, Date.now())).toMatchObject({
+      position: 127.121072334,
+      duration: 190,
+    });
+  });
+});

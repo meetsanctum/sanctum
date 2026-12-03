@@ -140,9 +140,11 @@ export function mediaOf(playing: Playing, now: number): Media | null {
             : "video"
           : undefined,
   };
-  const duration = seconds(playing.duration);
+  // A live stream's position counts the stream across its songs: what
+  // plays has no place or length of its own.
+  const duration = playing.live ? undefined : seconds(playing.duration);
   if (duration !== undefined && duration > 0) media.duration = duration;
-  const position = seconds(playing.position);
+  const position = playing.live ? undefined : seconds(playing.position);
   if (position !== undefined) {
     media.position =
       media.duration === undefined

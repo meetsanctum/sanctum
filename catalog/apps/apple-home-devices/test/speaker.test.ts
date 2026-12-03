@@ -218,6 +218,50 @@ describe("a HomePod", () => {
     });
   });
 
+  it("shows no place or length for a live station's songs, whose time counts the stream", async () => {
+    const { core, box } = await addedSpeaker();
+    const started = Date.now() - 150_000;
+    // As a HomePod mini said it: each song of the station with no length,
+    // at the place the stream has reached since it started.
+    const station = {
+      app: { id: "com.apple.Music", name: "Music" },
+      live: true,
+      position: 0,
+      positionAt: started,
+    };
+    box.play({ ...station, title: "Good By Now" });
+    await core.until(
+      () => stateOf(core, box)?.media?.title === "Good By Now",
+      "the station's song",
+    );
+    expect(stateOf(core, box)?.media).not.toHaveProperty("position");
+    box.play({
+      ...station,
+      title: "If I Didn't Know You",
+      position: 150,
+      positionAt: Date.now(),
+    });
+    await core.until(
+      () => stateOf(core, box)?.media?.title === "If I Didn't Know You",
+      "the next song",
+    );
+    expect(stateOf(core, box)?.activity).toBe("playing");
+    expect(stateOf(core, box)?.media).not.toHaveProperty("position");
+    expect(stateOf(core, box)?.media).not.toHaveProperty("duration");
+    // An album's song after the station has its own place again.
+    box.play({
+      title: "Go Easy",
+      duration: 200,
+      position: 0,
+      positionAt: Date.now(),
+    });
+    await core.until(
+      () => stateOf(core, box)?.media?.duration === 200,
+      "the album's song",
+    );
+    expect(stateOf(core, box)?.media?.position).toBe(0);
+  });
+
   it("reports a new track at the artwork deadline despite other updates", async () => {
     vi.useFakeTimers();
     const { core, box } = await addedSpeaker();

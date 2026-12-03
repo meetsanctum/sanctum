@@ -9,7 +9,7 @@ patchedDependencies:
     hash: 3a5a6c6b043fb644cad3157993914250963f33e16da54b45b42959133da21725
     path: patches/esphome-client@2.1.0.patch
   node-appletv-remote@0.5.0:
-    hash: 381b4845fc86e7cfcb48a71c5538c641e8b9c12efc1785515824461f2fc680ab
+    hash: b1def6e2218fb234d208379e9b6efbded6081d185e1f14a7a17b72ef99c31133
     path: patches/node-appletv-remote@0.5.0.patch
 
 importers:
@@ -374,7 +374,7 @@ importers:
         version: link:../../../packages/app-sdk
       node-appletv-remote:
         specifier: 0.5.0
-        version: 0.5.0(patch_hash=381b4845fc86e7cfcb48a71c5538c641e8b9c12efc1785515824461f2fc680ab)
+        version: 0.5.0(patch_hash=b1def6e2218fb234d208379e9b6efbded6081d185e1f14a7a17b72ef99c31133)
     devDependencies:
       '@meetsanctum/app-testkit':
         specifier: workspace:*
@@ -13261,7 +13261,7 @@ snapshots:
     dependencies:
       semver: 7.8.6
 
-  node-appletv-remote@0.5.0(patch_hash=381b4845fc86e7cfcb48a71c5538c641e8b9c12efc1785515824461f2fc680ab):
+  node-appletv-remote@0.5.0(patch_hash=b1def6e2218fb234d208379e9b6efbded6081d185e1f14a7a17b72ef99c31133):
     dependencies:
       '@noble/ciphers': 1.3.0
       bonjour-service: 1.4.4
