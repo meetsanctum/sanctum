@@ -12,6 +12,7 @@ import {
   stateOperators,
   sunOffset,
   timeOfDay,
+  type LightsChange,
   type Localized,
   type PieceKind,
   type PieceWords,
@@ -20,9 +21,9 @@ import {
 } from "@meetsanctum/app-sdk";
 import { z } from "zod";
 
-import { lightsAre, lightsChange, lightsPlace } from "../devices/lights.js";
+import { lightsPlace } from "../devices/lights.js";
 import { motionPlace } from "../devices/motion.js";
-import { inEachLanguage } from "./piece-words.js";
+import { inEachLanguage, pieceWords } from "./piece-words.js";
 
 // The core's own workflow pieces, for time, the sun, devices, remotes'
 // presses, the lights of a place, motion and the light level in a place
@@ -33,8 +34,18 @@ import { inEachLanguage } from "./piece-words.js";
 // client knows no piece by its id, so the words, the presets and the markers
 // on each field are all it has.
 
-const field = z.string().min(1).max(100);
-const operator = z.enum(stateOperators);
+const titleOf = (key: keyof typeof pieceWords.en.field) =>
+  fieldTitle(inEachLanguage((words) => words.field[key]));
+
+const field = z.string().min(1).max(100).meta(titleOf("field"));
+const operator = z.enum(stateOperators).meta(titleOf("operator"));
+const value = z.unknown().optional().meta(titleOf("value"));
+const device = names("device").meta(titleOf("device"));
+const capability = partOf("device").meta(titleOf("capability"));
+const motionLocation = motionPlace.meta(titleOf("place"));
+const lightsLocation = lightsPlace.meta(titleOf("place"));
+const forMinutes = minutesField.meta(titleOf("forMinutes"));
+const days = daysOfWeek.meta(titleOf("days"));
 const entityId = z.string().min(1).max(128);
 const loadingIsPlaying = z.literal(true).optional().meta({ hidden: true });
 
@@ -42,9 +53,9 @@ const loadingIsPlaying = z.literal(true).optional().meta({ hidden: true });
 // one of a type. An app goes with a key, so a piece names the app behind a
 // type only when the household picks one entity.
 const entities = {
-  type: entityId.optional(),
-  app: entityId.optional(),
-  key: entityId.optional(),
+  type: entityId.optional().meta(titleOf("type")),
+  app: entityId.optional().meta(titleOf("app")),
+  key: entityId.optional().meta(titleOf("key")),
 };
 const oneEntity = (config: { app?: string; key?: string }) =>
   (config.app === undefined) === (config.key === undefined);
@@ -53,6 +64,26 @@ const pairing = {
   message: "an app and a key go together",
   params: { code: "app_and_key" satisfies WorkflowRefinementCode },
 };
+
+const lightsChange = choice({
+  toggle: inEachLanguage((words) => words.step.lights.toggle),
+  on: inEachLanguage((words) => words.step.lights.on),
+  off: inEachLanguage((words) => words.step.lights.off),
+  brighter: inEachLanguage((words) => words.step.lights.brighter),
+  dimmer: inEachLanguage((words) => words.step.lights.dimmer),
+  brightenWhileHeld: inEachLanguage(
+    (words) => words.step.lights.brightenWhileHeld,
+  ),
+  dimWhileHeld: inEachLanguage((words) => words.step.lights.dimWhileHeld),
+  brightenOrDimWhileHeld: inEachLanguage(
+    (words) => words.step.lights.brightenOrDimWhileHeld,
+  ),
+}).meta(titleOf("action")) satisfies z.ZodType<LightsChange>;
+
+const lightsAre = choice({
+  anyOn: inEachLanguage((words) => words.condition.lights.anyOn),
+  allOff: inEachLanguage((words) => words.condition.lights.allOff),
+}).meta(titleOf("are"));
 
 /** One of the core's own pieces. */
 export type CorePiece = {
@@ -78,7 +109,7 @@ export const corePieces = {
     },
     time: {
       title: inEachLanguage((words) => words.trigger.time.title),
-      config: z.strictObject({ time: timeOfDay, days: daysOfWeek }),
+      config: z.strictObject({ time: timeOfDay.meta(titleOf("time")), days }),
       group: "Time",
       words: {
         sentence: inEachLanguage((words) => words.trigger.time.sentence),
@@ -92,8 +123,8 @@ export const corePieces = {
         event: choice({
           sunrise: inEachLanguage((words) => words.trigger.sun.sunrise),
           sunset: inEachLanguage((words) => words.trigger.sun.sunset),
-        }) satisfies z.ZodType<SunEvent>,
-        offsetMinutes: sunOffset,
+        }).meta(titleOf("event")) satisfies z.ZodType<SunEvent>,
+        offsetMinutes: sunOffset.meta(titleOf("offsetMinutes")),
       }),
       group: "Sunrise and sunset",
       words: {
@@ -124,12 +155,12 @@ export const corePieces = {
       title: inEachLanguage((words) => words.trigger.device.title),
       config: z
         .strictObject({
-          device: names("device").optional(),
-          capability: partOf("device").optional(),
-          kind: z.enum(capabilityKinds).optional(),
+          device: device.optional(),
+          capability: capability.optional(),
+          kind: z.enum(capabilityKinds).optional().meta(titleOf("kind")),
           field: field.optional(),
           operator: operator.optional(),
-          value: z.unknown().optional(),
+          value,
           loadingIsPlaying,
           // Fires only on a change from a value the core knew, not on a
           // device's first state: a door found open has not just opened.
@@ -337,7 +368,7 @@ export const corePieces = {
     },
     motion: {
       title: inEachLanguage((words) => words.trigger.motion.title),
-      config: z.strictObject({ place: motionPlace }),
+      config: z.strictObject({ place: motionLocation }),
       group: "Motion",
       words: {
         sentence: inEachLanguage((words) => words.trigger.motion.sentence),
@@ -350,7 +381,7 @@ export const corePieces = {
     },
     noMotion: {
       title: inEachLanguage((words) => words.trigger.noMotion.title),
-      config: z.strictObject({ place: motionPlace, forMinutes: minutesField }),
+      config: z.strictObject({ place: motionLocation, forMinutes }),
       group: "Motion",
       words: {
         sentence: inEachLanguage((words) => words.trigger.noMotion.sentence),
@@ -371,10 +402,10 @@ export const corePieces = {
     press: {
       title: inEachLanguage((words) => words.trigger.press.title),
       config: z.strictObject({
-        device: names("device"),
-        capability: partOf("device").optional(),
+        device,
+        capability: capability.optional(),
         // Any of its actions when left out.
-        action: buttonAction.optional(),
+        action: buttonAction.optional().meta(titleOf("press")),
       }),
       group: "Buttons",
       words: {
@@ -390,7 +421,7 @@ export const corePieces = {
           ...entities,
           field: field.optional(),
           operator: operator.optional(),
-          value: z.unknown().optional(),
+          value,
         })
         .refine(oneEntity, pairing),
     },
@@ -399,11 +430,11 @@ export const corePieces = {
     device: {
       title: inEachLanguage((words) => words.condition.device.title),
       config: z.strictObject({
-        device: names("device"),
-        capability: partOf("device").optional(),
+        device,
+        capability: capability.optional(),
         field,
         operator,
-        value: z.unknown().optional(),
+        value,
         loadingIsPlaying,
       }),
       words: {
@@ -472,7 +503,7 @@ export const corePieces = {
     },
     motion: {
       title: inEachLanguage((words) => words.condition.motion.title),
-      config: z.strictObject({ place: motionPlace }),
+      config: z.strictObject({ place: motionLocation }),
       words: {
         sentence: inEachLanguage((words) => words.condition.motion.sentence),
         icon: "footprints",
@@ -480,7 +511,7 @@ export const corePieces = {
     },
     noMotion: {
       title: inEachLanguage((words) => words.condition.noMotion.title),
-      config: z.strictObject({ place: motionPlace, forMinutes: minutesField }),
+      config: z.strictObject({ place: motionLocation, forMinutes }),
       words: {
         sentence: inEachLanguage((words) => words.condition.noMotion.sentence),
         icon: "footprints",
@@ -495,14 +526,14 @@ export const corePieces = {
     lightLevel: {
       title: inEachLanguage((words) => words.condition.lightLevel.title),
       config: z.strictObject({
-        place: motionPlace,
+        place: motionLocation,
         is: choice({
           darker: inEachLanguage((words) => words.condition.lightLevel.darker),
           brighter: inEachLanguage(
             (words) => words.condition.lightLevel.brighter,
           ),
-        }),
-        lux: luxField,
+        }).meta(titleOf("is")),
+        lux: luxField.meta(titleOf("lux")),
       }),
       words: {
         sentence: inEachLanguage(
@@ -515,8 +546,8 @@ export const corePieces = {
             title: inEachLanguage(
               (words) => words.condition.lightLevel.darkerTitle,
             ),
-            sentence: inEachLanguage(
-              (words) => words.condition.lightLevel.darkerSentence,
+            sentence: inEachLanguage(({ condition: { lightLevel } }) =>
+              lightLevel.sentence.replace("{is}", lightLevel.darker),
             ),
             config: { is: "darker", lux: 30 },
           },
@@ -524,8 +555,8 @@ export const corePieces = {
             title: inEachLanguage(
               (words) => words.condition.lightLevel.brighterTitle,
             ),
-            sentence: inEachLanguage(
-              (words) => words.condition.lightLevel.brighterSentence,
+            sentence: inEachLanguage(({ condition: { lightLevel } }) =>
+              lightLevel.sentence.replace("{is}", lightLevel.brighter),
             ),
             config: { is: "brighter", lux: 100 },
           },
@@ -539,7 +570,7 @@ export const corePieces = {
           ...entities,
           field,
           operator,
-          value: z.unknown().optional(),
+          value,
         })
         .refine(oneEntity, pairing)
         .refine(
@@ -553,7 +584,11 @@ export const corePieces = {
     time: {
       title: inEachLanguage((words) => words.condition.time.title),
       config: z
-        .strictObject({ after: timeOfDay, before: timeOfDay, days: daysOfWeek })
+        .strictObject({
+          after: timeOfDay.meta(titleOf("after")),
+          before: timeOfDay.meta(titleOf("before")),
+          days,
+        })
         .refine((span) => span.after !== span.before, {
           message: "the times must differ",
           params: {
@@ -567,7 +602,7 @@ export const corePieces = {
     },
     lights: {
       title: inEachLanguage((words) => words.condition.lights.title),
-      config: z.strictObject({ place: lightsPlace, are: lightsAre }),
+      config: z.strictObject({ place: lightsLocation, are: lightsAre }),
       words: {
         sentence: inEachLanguage((words) => words.condition.lights.sentence),
         icon: "lightbulb",
@@ -596,9 +631,9 @@ export const corePieces = {
     device: {
       title: inEachLanguage((words) => words.step.device.title),
       config: z.strictObject({
-        device: names("device"),
-        capability: partOf("device"),
-        command: z.record(z.string(), z.unknown()),
+        device,
+        capability,
+        command: z.record(z.string(), z.unknown()).meta(titleOf("command")),
         resumeOnly: z.literal(true).optional().meta({ hidden: true }),
       }),
       words: {
@@ -657,8 +692,8 @@ export const corePieces = {
     volume: {
       title: inEachLanguage((words) => words.step.volume.title),
       config: z.strictObject({
-        device: names("device").meta({ sends: { volume: 0 } }),
-        capability: partOf("device"),
+        device: device.meta({ sends: { volume: 0 } }),
+        capability,
         volume: percentField.meta({
           percent: true,
           ...fieldTitle(inEachLanguage((words) => words.step.volume.volume)),
@@ -677,7 +712,7 @@ export const corePieces = {
     },
     lights: {
       title: inEachLanguage((words) => words.step.lights.title),
-      config: z.strictObject({ place: lightsPlace, to: lightsChange }),
+      config: z.strictObject({ place: lightsLocation, to: lightsChange }),
       words: {
         sentence: inEachLanguage((words) => words.step.lights.sentence),
         icon: "lightbulb",

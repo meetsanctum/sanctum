@@ -244,8 +244,7 @@ export function formatPercent(language: Language, value: number) {
 }
 
 /**
- * A text that starts a sentence or a card, with a capital: a label the
- * core sends and a name the household typed are worded to sit inside one.
+ * A label that starts a sentence or a card, with a capital.
  */
 export function sentenceStart(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -414,30 +413,32 @@ export function sentenceParts(
     rest = rest.slice(at + whole.length);
     const field = fields[name!] ?? {};
     const value = config[name!] === undefined ? field.default : config[name!];
-    const text = formatValue(language, field, value, names, style, {
+    let text = formatValue(language, field, value, names, style, {
       piece,
       name,
     });
-    // A floor is a level of the home, so an English sentence says what is
-    // on it where it says what is in a room or a zone: "Turn off the lights
-    // on Ground floor", "On Ground floor, any light is on".
+    // English says what is on a floor. German uses the dative for a
+    // location after "in".
     const before = parts.at(-1);
     if (
-      language === "en" &&
       text !== undefined &&
-      isFloor(value) &&
+      field.place === true &&
       typeof before === "string" &&
       /(^|\s)[Ii]n $/.test(before)
     ) {
-      parts[parts.length - 1] = before.replace(
-        /([Ii])n $/,
-        (_, letter: string) => `${letter === "I" ? "O" : "o"}n `,
-      );
+      if (language === "en" && isFloor(value)) {
+        parts[parts.length - 1] = before.replace(
+          /([Ii])n $/,
+          (_, letter: string) => `${letter === "I" ? "O" : "o"}n `,
+        );
+      } else if (isRecord(value) && value.kind === "home") {
+        text = automationsWords[language].wholeHomeAfterIn;
+      }
     }
     // An optional field left out means any; one that is set but names
     // what is gone, or a required one not set yet, is missing.
     const kind = fieldKind(language, field);
-    parts.push(
+    const token: Token =
       text !== undefined
         ? { field: name!, text, missing: false }
         : config[name!] === undefined && !required.includes(name!)
@@ -446,16 +447,17 @@ export function sentenceParts(
               field: name!,
               text: placeholder(language, kind),
               missing: true,
-            },
-    );
+            };
+    // Capitalize generated text at the start, keeping saved device names.
+    if (
+      parts.length === 0 &&
+      !(field.names === "device" && text !== undefined)
+    ) {
+      token.text = sentenceStart(token.text);
+    }
+    parts.push(token);
   }
   if (rest) parts.push(rest);
-  // A sentence that starts with a value starts with a capital: "The whole
-  // home is darker than 30 lx".
-  const [first] = parts;
-  if (first !== undefined && typeof first !== "string") {
-    parts[0] = { ...first, text: sentenceStart(first.text) };
-  }
   return parts;
 }
 

@@ -6,6 +6,31 @@ import type { en } from "./piece-words.en.js";
 // instructions do, the verb last: „Das Licht in Büro einschalten“.
 
 export const de: Words<typeof en> = {
+  field: {
+    action: "Aktion",
+    after: "Von",
+    app: "App",
+    are: "Zustand",
+    before: "Bis",
+    capability: "Gerätefunktion",
+    command: "Befehl",
+    days: "Tage",
+    device: "Gerät",
+    event: "Ereignis",
+    field: "Feld",
+    forMinutes: "Dauer in Minuten",
+    is: "Vergleich",
+    key: "Schlüssel",
+    kind: "Art der Gerätefunktion",
+    lux: "Helligkeit",
+    offsetMinutes: "Zeitversatz in Minuten",
+    operator: "Vergleichsoperator",
+    place: "Ort",
+    press: "Tastendruck",
+    time: "Uhrzeit",
+    type: "Art des Eintrags",
+    value: "Wert",
+  },
   trigger: {
     manual: {
       title: "Von Hand ausführen",
@@ -100,9 +125,7 @@ export const de: Words<typeof en> = {
       brighter: "heller als",
       sentence: "{place} ist {is} {lux}",
       darkerTitle: "Dunkler als",
-      darkerSentence: "{place} ist dunkler als {lux}",
       brighterTitle: "Heller als",
-      brighterSentence: "{place} ist heller als {lux}",
     },
     entity: { title: "Ein Eintrag einer App ist" },
     time: {

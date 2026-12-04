@@ -4,6 +4,31 @@
 // value, worded by the client.
 
 export const en = {
+  field: {
+    action: "Action",
+    after: "From",
+    app: "App",
+    are: "State",
+    before: "Until",
+    capability: "Capability",
+    command: "Command",
+    days: "Days",
+    device: "Device",
+    event: "Event",
+    field: "Field",
+    forMinutes: "Duration in minutes",
+    is: "Comparison",
+    key: "Key",
+    kind: "Device capability type",
+    lux: "Light level",
+    offsetMinutes: "Offset in minutes",
+    operator: "Operator",
+    place: "Place",
+    press: "Press",
+    time: "Time",
+    type: "Entity type",
+    value: "Value",
+  },
   trigger: {
     manual: { title: "Run by hand", sentence: "By hand", card: "By hand" },
     time: { title: "At a time of day", sentence: "At {time} {days}" },
@@ -91,9 +116,7 @@ export const en = {
       brighter: "brighter than",
       sentence: "{place} is {is} {lux}",
       darkerTitle: "Darker than",
-      darkerSentence: "{place} is darker than {lux}",
       brighterTitle: "Brighter than",
-      brighterSentence: "{place} is brighter than {lux}",
     },
     entity: { title: "An entity is" },
     time: {

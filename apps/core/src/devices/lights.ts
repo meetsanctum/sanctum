@@ -26,7 +26,6 @@ import {
 import type { Principal } from "../auth/clients.js";
 import type { Entities } from "../entities/entities.js";
 import { roomsOfPlace, type PlacesModule } from "../places/places.js";
-import { inEachLanguage } from "../workflows/piece-words.js";
 import type { CommandChange, Devices } from "./devices.js";
 import type { HoldDirection, Holds, Remote } from "./holds.js";
 import {
@@ -97,32 +96,11 @@ export const lightsSwitch = choice({
   off: "off",
 }) satisfies z.ZodType<LightsSwitch>;
 
-// What the step does, worded where its sentence has it (piece-words).
-export const lightsChange = choice({
-  toggle: inEachLanguage((words) => words.step.lights.toggle),
-  on: inEachLanguage((words) => words.step.lights.on),
-  off: inEachLanguage((words) => words.step.lights.off),
-  brighter: inEachLanguage((words) => words.step.lights.brighter),
-  dimmer: inEachLanguage((words) => words.step.lights.dimmer),
-  brightenWhileHeld: inEachLanguage(
-    (words) => words.step.lights.brightenWhileHeld,
-  ),
-  dimWhileHeld: inEachLanguage((words) => words.step.lights.dimWhileHeld),
-  brightenOrDimWhileHeld: inEachLanguage(
-    (words) => words.step.lights.brightenOrDimWhileHeld,
-  ),
-}) satisfies z.ZodType<LightsChange>;
-
 const held: Partial<Record<LightsChange, HoldDirection>> = {
   brightenWhileHeld: "up",
   dimWhileHeld: "down",
   brightenOrDimWhileHeld: "turns",
 };
-
-export const lightsAre = choice({
-  anyOn: inEachLanguage((words) => words.condition.lights.anyOn),
-  allOff: inEachLanguage((words) => words.condition.lights.allOff),
-});
 
 const lightsSet = z.union([
   z.strictObject({ brightness: z.number().int().min(0).max(100) }),

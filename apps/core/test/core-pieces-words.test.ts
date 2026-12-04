@@ -1,5 +1,6 @@
 import {
   pieceWordsProblems,
+  pickPieceWords,
   schemaWordsProblems,
   translationsOf,
   untranslatedSchemaWords,
@@ -57,11 +58,20 @@ describe("the core's own pieces", () => {
   it("have every title, sentence, card, preset and field in German", () => {
     for (const { at, piece } of pieces) {
       expect(untranslated(piece), at).toEqual([]);
-      expect(untranslatedSchemaWords(schemaOf(piece.config), "de"), at).toEqual(
-        [],
-      );
+      const schema = schemaOf(piece.config);
+      for (const [name, field] of Object.entries(schema.properties ?? {})) {
+        if (!field || typeof field !== "object" || field.hidden === true)
+          continue;
+        expect(field.title, `${at}.${name}`).toMatchObject({
+          en: expect.any(String),
+          de: expect.any(String),
+        });
+      }
+      expect(untranslatedSchemaWords(schema, "de"), at).toEqual([]);
     }
-    expect(untranslatedEntries(pieceWords.en, pieceWords.de)).toEqual([]);
+    expect(untranslatedEntries(pieceWords.en, pieceWords.de, ["App"])).toEqual(
+      [],
+    );
   });
 
   it("keep the same fields in each language's words", () => {
@@ -70,6 +80,19 @@ describe("the core's own pieces", () => {
       expect(schemaWordsProblems(schemaOf(piece.config)), at).toEqual([]);
     }
   });
+
+  it.each(["en", "de"] as const)(
+    "keep both times and the days in the %s time window",
+    (language) => {
+      const { sentence } = pickPieceWords(
+        corePieces.condition.time.words,
+        language,
+      );
+      expect(sentence).toContain("{after}");
+      expect(sentence).toContain("{before}");
+      expect(sentence).toContain("{days}");
+    },
+  );
 
   it("reach the editor in the client's language", async () => {
     const core = await testCore();
@@ -105,11 +128,25 @@ describe("the core's own pieces", () => {
       title: "Schaltet sich ein",
       sentence: "{device} schaltet sich ein",
     });
+    expect(own(german, "trigger", "sun").config).toMatchObject({
+      properties: {
+        event: { title: "Ereignis" },
+        offsetMinutes: {
+          title: "Zeitversatz in Minuten",
+          offsetMinutes: true,
+          default: 0,
+        },
+      },
+    });
     expect(own(german, "step", "lights")).toMatchObject({
       sentence: "Das Licht in {place} {to}",
       config: {
         properties: {
-          to: { labels: { on: "einschalten", dimmer: "dimmen" } },
+          place: { title: "Ort", place: true },
+          to: {
+            title: "Aktion",
+            labels: { on: "einschalten", dimmer: "dimmen" },
+          },
         },
       },
     });

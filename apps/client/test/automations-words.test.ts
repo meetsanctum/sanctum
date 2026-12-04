@@ -181,6 +181,55 @@ describe("Automations' words", () => {
     ).toBe("Motion in Office");
   });
 
+  it("use the German whole-home form that fits the sentence", () => {
+    const config = { place: { kind: "home" } };
+    expect(
+      plain(
+        sentenceParts(
+          "de",
+          "Das Licht in {place} einschalten",
+          lights,
+          config,
+          names,
+        ),
+      ),
+    ).toBe("Das Licht in dem ganzen Zuhause einschalten");
+    expect(
+      plain(
+        sentenceParts("de", "In {place} ist Bewegung", motion, config, names),
+      ),
+    ).toBe("In dem ganzen Zuhause ist Bewegung");
+    expect(
+      plain(
+        sentenceParts(
+          "de",
+          "{place} ist dunkler als {lux}",
+          lightLevel,
+          { ...config, lux: 30 },
+          names,
+        ),
+      ),
+    ).toBe("Das ganze Zuhause ist dunkler als 30 lx");
+  });
+
+  it("keep a saved device name at the start of a German sentence", () => {
+    const named = {
+      ...names,
+      device: () => ({ name: "iPad", kinds: ["media"] }),
+    };
+    expect(
+      plain(
+        sentenceParts(
+          "de",
+          "{device} stummschalten",
+          deviceTrigger,
+          { device: "player" },
+          named,
+        ),
+      ),
+    ).toBe("iPad stummschalten");
+  });
+
   it("read a step while held and chosen lights by their names", () => {
     expect(
       plain(
