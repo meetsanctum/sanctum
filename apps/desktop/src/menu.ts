@@ -7,11 +7,11 @@ import type { DesktopWords } from "./words.js";
 // Electron's site, in the desktop app's language (words.ts): every item has
 // its label, those of roles too, which Electron would say in English. Items
 // name the app by `app.name` ("About Sanctum", "Quit Sanctum"); the labels
-// are in sentence case, as Electron's own are where they're kept. The About panel shows
-// the version and the commit the app was built from (src/main.ts). Only an
-// unpackaged app reloads and has the developer tools. View starts with Show
-// sidebar or Hide sidebar, ⌃⌘S as in Apple's apps, dimmed on the screens
-// before the home, which have none.
+// are in sentence case. The About panel shows the version and the commit
+// the app was built from (src/main.ts). Only an unpackaged app reloads and
+// has the developer tools. View starts with Show sidebar or Hide sidebar,
+// ⌃⌘S as in Apple's apps, dimmed on the screens before the home, which have
+// none.
 export function menuTemplate(options: {
   name: string;
   words: DesktopWords;
