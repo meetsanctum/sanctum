@@ -132,9 +132,10 @@ export const mediaState = z.strictObject({
     .max(mediaPlaybacks.length)
     .refine((list) => new Set(list).size === list.length, "each once")
     .optional(),
-  // The players it plays one stream with, where it says: players of one app
-  // that report the same key play together, as speakers in one AirPlay
-  // session do. Left out, it plays alone or doesn't know.
+  // The players it shares one stream with, where it says: players of one app
+  // that report the same key are in one session, as speakers in one AirPlay
+  // session are, playing, paused or idle. Left out, it is in none or doesn't
+  // know.
   group: z.string().min(1).max(256).optional(),
   // Where its volume is a level.
   volume: percent.optional(),
