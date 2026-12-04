@@ -10,6 +10,8 @@ import {
   PowerOff,
   SkipBack,
   SkipForward,
+  Speaker,
+  Square,
   Volume1,
   Volume2,
 } from "lucide-react";
@@ -38,7 +40,8 @@ type Words = (typeof mediaWords)[Language];
 
 // A media player's pages in its detail, on the veil's glass with no card:
 // Playing, what it plays with what people do most, pause, skip and the
-// volume; and for a player with power, its Remote, with its power alone.
+// volume, or each player's while several share what it plays; and for a
+// player with power, its Remote, with its power alone.
 // Off or with nothing to play, Playing keeps its layout, dimmed and empty,
 // so it shows what it will hold. Its words are media-words.*.ts'.
 
@@ -57,6 +60,16 @@ type Props = {
   /** Offline: shown, with nothing to press. */
   disabled: boolean;
   failures?: number;
+  onCommand: SendCommand;
+};
+
+/** A player that shares what plays with others, as a row of their list. */
+export type PlayerTogether = {
+  /** Its tile's key, which tells the rows apart. */
+  key: string;
+  name: string;
+  capability: Media;
+  disabled: boolean;
   onCommand: SendCommand;
 };
 
@@ -391,6 +404,126 @@ function VolumeSteps(props: {
   );
 }
 
+// One player of those sharing a stream: a row that is its volume, filled as
+// far as the volume goes, with its name over the fill, and Stop beside it,
+// which takes that player alone out of the stream while the others play on.
+// It then plays nothing and leaves the list. A player that only steps its
+// volume has − and + in its row in place of the fill; one that can't leave
+// alone has no Stop, and Pause stops them all.
+function PlayerRow(props: { player: PlayerTogether }) {
+  const { words } = useWords(mediaWords);
+  const { player } = props;
+  const { capability, name } = player;
+  const failed = useFailedPresses<VolumePress | "leave">(
+    capability,
+    player.onCommand,
+  );
+  const level = capability.state?.volume;
+  const { volume, leave } = capability.features;
+  const label = (
+    <>
+      <Speaker aria-hidden="true" className="size-4.5 shrink-0" />
+      <span className="truncate text-[15px] leading-5">{name}</span>
+    </>
+  );
+  const step = (volumeStep: VolumeStep) =>
+    failed.press(
+      volumeStep,
+      { volumeStep },
+      volumeStep === "up" ? words.volumeNotUp(name) : words.volumeNotDown(name),
+    );
+  return (
+    <li className="flex items-center gap-1">
+      {volume === "level" ? (
+        <LevelSlider
+          shape="row"
+          label={words.volumeOf(name)}
+          level={level ?? 0}
+          fill="rgb(255 255 255 / 24%)"
+          valueText={words.level}
+          disabled={player.disabled || level === undefined}
+          failures={failed.counts.volume}
+          onLevel={(level) =>
+            failed.press(
+              "volume",
+              { volume: level },
+              words.volumeNotChanged(name),
+              (observed) => observed?.volume === level,
+            )
+          }
+        >
+          {label}
+        </LevelSlider>
+      ) : (
+        <div
+          role="group"
+          aria-label={words.volumeOf(name)}
+          className={`flex h-12 min-w-0 flex-1 items-center gap-3 rounded-xl bg-white/10 ps-3.5 pe-1 pointer-coarse:h-14 ${player.disabled ? "opacity-50" : ""}`}
+        >
+          <span className="flex min-w-0 flex-1 items-center gap-3">
+            {label}
+          </span>
+          {volume === "steps" && (
+            <>
+              <FailingButton
+                variant="bare"
+                size="playback-step"
+                aria-label={words.volumeDown}
+                disabled={player.disabled}
+                failures={failed.counts.down}
+                onClick={() => step("down")}
+              >
+                <Minus aria-hidden="true" />
+              </FailingButton>
+              <FailingButton
+                variant="bare"
+                size="playback-step"
+                aria-label={words.volumeUp}
+                disabled={player.disabled}
+                failures={failed.counts.up}
+                onClick={() => step("up")}
+              >
+                <Plus aria-hidden="true" />
+              </FailingButton>
+            </>
+          )}
+        </div>
+      )}
+      {leave && (
+        <FailingButton
+          variant="bare"
+          size="playback-step"
+          aria-label={words.stopAlone(name)}
+          disabled={player.disabled}
+          failures={failed.counts.leave}
+          onClick={() =>
+            failed.press("leave", { leave: true }, words.didntStop(name))
+          }
+        >
+          <Square aria-hidden="true" fill="currentColor" />
+        </FailingButton>
+      )}
+      <FailedPressAnnouncement said={failed.said} />
+    </li>
+  );
+}
+
+// The players sharing a stream, in place of the single volume: this page's
+// player first, then the others by name.
+function PlayersTogether(props: { players: readonly PlayerTogether[] }) {
+  const { words } = useWords(mediaWords);
+  return (
+    <ul
+      aria-label={words.playingTogether}
+      className="m-0 flex list-none flex-col gap-2 p-0"
+    >
+      {props.players.map((player) => (
+        <PlayerRow key={player.key} player={player} />
+      ))}
+    </ul>
+  );
+}
+
 /**
  * Playing: what plays and its controls, side by side on a landscape screen,
  * one layout for every player and whatever it plays: a song, a show, a film
@@ -401,6 +534,11 @@ export function MediaPlaying(
     artwork: string | null;
     isArtworkMissing: boolean;
     onArtworkError: (url: string) => void;
+    /**
+     * The players it shares what plays with, itself first, while there are
+     * two or more: their list takes the single volume's place.
+     */
+    together?: readonly PlayerTogether[];
   },
 ) {
   const { capability, onCommand } = props;
@@ -548,12 +686,16 @@ export function MediaPlaying(
             />
             {/* As wide as previous to next on a wide page: 336 px. */}
             <div className="mt-4.5 px-4 @min-[480px]:mx-auto @min-[480px]:max-w-84 @min-[480px]:px-0">
-              <Volume
-                name={props.name}
-                capability={capability}
-                disabled={props.disabled}
-                failed={failed}
-              />
+              {props.together && props.together.length > 1 ? (
+                <PlayersTogether players={props.together} />
+              ) : (
+                <Volume
+                  name={props.name}
+                  capability={capability}
+                  disabled={props.disabled}
+                  failed={failed}
+                />
+              )}
             </div>
             <FailedPressAnnouncement said={failed.said} />
           </div>

@@ -619,6 +619,97 @@ describe("Volume on Playing", () => {
   });
 });
 
+describe("Players together on Playing", () => {
+  const homePod = (id: string, name: string, volume: number) =>
+    mediaPlayer(
+      id,
+      name,
+      "office",
+      { activity: "playing", volume, group: "session", media: show },
+      {
+        power: false,
+        playback: ["play", "pause", "stop", "next", "previous", "seek"],
+        volume: "level",
+        leave: true,
+      },
+      "media-player",
+    );
+  const big = homePod("big", "Office Big", 40);
+  const mini = homePod("mini", "Office Mini", 25);
+  const commands: Record<string, MediaCommand[]> = {};
+  const togetherOf = (...devices: DeviceInfo[]) =>
+    devices.map((device) => ({
+      key: device.id,
+      name: device.name,
+      capability: device.capabilities[0] as Media,
+      disabled: false,
+      onCommand: (command: MediaCommand) =>
+        (commands[device.id] ??= []).push(command),
+    }));
+  const renderTogether = async (...devices: DeviceInfo[]) => {
+    await act(async () => {
+      root.render(
+        <MediaPlaying
+          name={big.name}
+          device={big}
+          capability={big.capabilities[0] as Media}
+          disabled={false}
+          artwork={null}
+          isArtworkMissing={false}
+          onArtworkError={() => {}}
+          onCommand={(command) => sent.push(command)}
+          together={togetherOf(...devices)}
+        />,
+      );
+    });
+  };
+  beforeEach(() => {
+    for (const key of Object.keys(commands)) delete commands[key];
+  });
+
+  it("lists each player in place of the single volume, its own first", async () => {
+    await renderTogether(big, mini);
+    const list = container.querySelector('ul[aria-label="Playing together"]')!;
+    expect(
+      [...list.querySelectorAll("li")].map((row) => row.textContent),
+    ).toEqual(["Office Big", "Office Mini"]);
+    // One volume each, set on its own player.
+    expect(volumeBar("Office Big")!.value).toBe("40");
+    expect(volumeBar("Office Mini")!.value).toBe("25");
+    expect(container.querySelectorAll('input[type="range"]')).toHaveLength(3);
+    await act(async () => changeRange(volumeBar("Office Mini")!, "60"));
+    expect(commands).toEqual({ mini: [{ volume: 60 }] });
+    expect(sent).toEqual([]);
+  });
+
+  it("stops one player alone with its row's Stop", async () => {
+    await renderTogether(big, mini);
+    await act(async () => button("Stop Office Mini")!.click());
+    expect(commands).toEqual({ mini: [{ leave: true }] });
+    expect(sent).toEqual([]);
+  });
+
+  it("keeps the single volume while it plays alone", async () => {
+    await renderTogether(big);
+    expect(container.querySelector("ul")).toBeNull();
+    expect(volumeBar("Office Big")!.value).toBe("40");
+    expect(button("Stop Office Big")).toBeNull();
+  });
+
+  it("has no Stop for a player that can't leave alone", async () => {
+    const tv = mediaPlayer(
+      "tv",
+      "Office TV",
+      "office",
+      { activity: "playing", volume: 30, group: "session" },
+      { power: true, playback: ["play", "pause"], volume: "level" },
+    );
+    await renderTogether(big, tv);
+    expect(button("Stop Office Big")).not.toBeNull();
+    expect(button("Stop Office TV")).toBeNull();
+  });
+});
+
 describe("Remote", () => {
   const icon = (label: string) =>
     button(label)?.querySelector("svg")?.getAttribute("class");

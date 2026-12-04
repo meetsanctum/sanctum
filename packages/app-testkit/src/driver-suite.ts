@@ -63,6 +63,7 @@ export function sampleCommands(
   }
   if (kind === "media") {
     // Each thing it can do, and back again where that has a way back.
+    // Leaving a group is left out: a player leaves only a group it is in.
     const player = mediaFeatures.parse(features);
     const supportsPlayback = (command: MediaPlayback) =>
       player.playback.includes(command);

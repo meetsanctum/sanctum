@@ -7,6 +7,7 @@ import {
   mediaSummary,
   mediaText,
   mediaTileText,
+  playersTogether,
   playPauseCommand,
   type Media,
 } from "../src/media";
@@ -242,5 +243,44 @@ describe("Media's summary", () => {
     expect(mediaSummary("en", tiles([device]), [device])).toEqual([
       { type: "media-player", title: "Media Players", status: "1 playing" },
     ]);
+  });
+});
+
+describe("players sharing a stream", () => {
+  const playing = (
+    id: string,
+    group?: string,
+    more: Partial<Media["state"] & object> = {},
+  ) =>
+    mediaPlayer(id, id, "office", {
+      activity: "playing",
+      ...(group ? { group } : {}),
+      ...more,
+    });
+  const ids = (device: DeviceInfo, devices: DeviceInfo[]) =>
+    playersTogether(devices, device, playerOf(device)).map(
+      ({ device }) => device.id,
+    );
+
+  it("are its driver's players online that say its group and play or pause", () => {
+    const big = playing("big", "session");
+    const mini = playing("mini", "session", { activity: "paused" });
+    const other = playing("other", "elsewhere");
+    const idle = playing("idle", "session", { activity: "idle" });
+    const offline = {
+      ...playing("offline", "session"),
+      availability: "offline" as const,
+    };
+    const otherApp = {
+      ...playing("app", "session"),
+      driver: "sanctum.example",
+    };
+    const all = [big, mini, other, idle, offline, otherApp];
+    expect(ids(big, all)).toEqual(["big", "mini"]);
+  });
+
+  it("are none for a player in no group", () => {
+    const alone = playing("alone");
+    expect(ids(alone, [alone, playing("big", "session")])).toEqual([]);
   });
 });

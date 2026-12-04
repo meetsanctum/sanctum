@@ -349,6 +349,7 @@ export function mediaPlayer(
           playback: ["play", "pause", "stop", "next", "previous", "seek"],
           volume: "steps",
           mute: false,
+          leave: false,
           ...features,
         },
         state,

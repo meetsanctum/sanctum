@@ -74,6 +74,13 @@ export const en = {
   volumeNotDown: (name: string) => `${name}'s volume wasn't turned down.`,
   volumeNotChanged: (name: string) => `${name}'s volume wasn't changed.`,
 
+  // The players sharing what plays, each a row with Stop.
+  /** What a screen reader calls their list. */
+  playingTogether: "Playing together",
+  /** Stop beside a player's row, for that player alone. */
+  stopAlone: (name: string) => `Stop ${name}`,
+  didntStop: (name: string) => `${name} didn't stop.`,
+
   // History.
   band: "Playing over the last 24 hours",
   eachDay: "How long it played each day",

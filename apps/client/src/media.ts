@@ -129,6 +129,32 @@ export function refusedNow(capability: Media, playback: MediaPlayback) {
 }
 
 /**
+ * The players that share a stream with `player` on `device`, itself
+ * included: its driver's players online that say the same group (their
+ * state's `group`) and play or pause, as each device and its player.
+ */
+export function playersTogether(
+  devices: readonly DeviceInfo[],
+  device: DeviceInfo,
+  player: Media,
+): { device: DeviceInfo; capability: Media }[] {
+  const group = player.state?.group;
+  if (group === undefined) return [];
+  return devices.flatMap((each) =>
+    each.driver !== device.driver || each.availability === "offline"
+      ? []
+      : each.capabilities.filter(isMedia).flatMap((capability) => {
+          const state = capability.state;
+          return state?.group === group &&
+            state.activity !== "idle" &&
+            state.on !== false
+            ? [{ device: each, capability }]
+            : [];
+        }),
+  );
+}
+
+/**
  * Whether a player's round button can play or pause it now: it pauses what
  * plays and plays what is paused, where the player and the app playing take
  * that, and does nothing while it is off or has nothing to play.

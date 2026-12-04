@@ -8,7 +8,11 @@ import {
   type MediaState,
 } from "@meetsanctum/app-sdk";
 
-import type { Player, PlayerRequest } from "@meetsanctum/apple-home-connect";
+import {
+  Refused,
+  type Player,
+  type PlayerRequest,
+} from "@meetsanctum/apple-home-connect";
 
 import type { Boxes, PlayerEndpoint } from "./boxes.js";
 import { logText } from "./connection.js";
@@ -81,6 +85,8 @@ export function speakerRegistrationOf(box: {
           playback: [...mediaPlaybacks],
           volume: "level",
           mute: false,
+          // It leaves an AirPlay session alone, and the others play on.
+          leave: true,
         },
       },
     ],
@@ -338,6 +344,26 @@ export function createSpeaker(options: SpeakerOptions) {
     await open.send(...request);
   }
 
+  // Out of its AirPlay session. The HomePod takes the request at once and
+  // leaves some seconds later, which its report then says.
+  async function leave() {
+    const open = await connected();
+    if (open.group === null) {
+      throw new ActionError(
+        "conflict",
+        `${speaker.name} plays with no other speaker`,
+      );
+    }
+    try {
+      await open.leaveGroup();
+    } catch (error) {
+      if (error instanceof Refused) {
+        throw new ActionError("conflict", error.message);
+      }
+      throw error;
+    }
+  }
+
   return {
     kind: "speaker" as const,
     get name() {
@@ -404,6 +430,7 @@ export function createSpeaker(options: SpeakerOptions) {
       }
       if ("playback" in command) return playback(command.playback);
       if ("position" in command) return playback("seek", command.position);
+      if ("leave" in command) return leave();
       throw new ActionError("not_found", "It takes no such command");
     },
 

@@ -54,6 +54,7 @@ describe("a HomePod", () => {
             playback: ["play", "pause", "stop", "next", "previous", "seek"],
             volume: "level",
             mute: false,
+            leave: true,
           },
         },
       ],
@@ -170,6 +171,24 @@ describe("a HomePod", () => {
     );
     expect(stateOf(core, box)?.activity).toBe("paused");
     expect(stateOf(core, box)).not.toHaveProperty("group");
+  });
+
+  it("leaves its AirPlay session alone, and refuses where it is in none", async () => {
+    const { core, box } = await addedSpeaker();
+    box.play({ title: "Hiding In The Blue" });
+    await core.until(() => stateOf(core, box)?.activity === "playing", "plays");
+    await expect(
+      core.command(box.key, "media", "media", { leave: true }),
+    ).rejects.toMatchObject({ name: "ActionError", code: "conflict" });
+    expect(box.sent).toEqual([]);
+
+    box.setGroup("8E3A0C1F-group");
+    await core.until(
+      () => stateOf(core, box)?.group === "8E3A0C1F-group",
+      "its session",
+    );
+    await core.command(box.key, "media", "media", { leave: true });
+    expect(box.sent).toEqual(["leave group"]);
   });
 
   it("reports the AirPlay session of the track whose artwork it uploads", async () => {

@@ -73,6 +73,9 @@ export const mediaFeatures = z.strictObject({
   // never knows how loud the TV is.
   volume: z.enum(["level", "steps"]).nullable().default(null),
   mute: z.boolean().default(false),
+  // Whether it can leave the players it shares a stream with (its state's
+  // `group`) alone: it stops, and they play on.
+  leave: z.boolean().default(false),
 });
 
 const mediaMetadata = {
@@ -144,7 +147,8 @@ export const mediaState = z.strictObject({
 });
 
 // One thing at a time: turn it on or off, play or pause, a step of
-// playback, a place in what is playing, a volume or a step of it, mute.
+// playback, a place in what is playing, a volume or a step of it, mute, or
+// leave the players it shares a stream with.
 export const mediaCommand = z.union([
   z.strictObject({ on: z.boolean() }),
   z.strictObject({ activity: z.enum(["playing", "paused"]) }),
@@ -153,6 +157,7 @@ export const mediaCommand = z.union([
   z.strictObject({ volume: percent }),
   z.strictObject({ volumeStep: z.enum(["up", "down"]) }),
   z.strictObject({ muted: z.boolean() }),
+  z.strictObject({ leave: z.literal(true) }),
 ]);
 
 export type MediaFeatures = z.output<typeof mediaFeatures>;
@@ -163,8 +168,8 @@ export type MediaCommand = z.output<typeof mediaCommand>;
  * A media player: its features say what it can do, its state what it is
  * playing and how loud, and its commands change one of those. Turning it on
  * or off, playing or pausing, a volume and mute are confirmed by its report;
- * a step of the volume, stop, next, previous and a place in what is playing
- * ask for no state, so nothing waits for them.
+ * a step of the volume, stop, next, previous, a place in what is playing and
+ * leaving its group ask for no state, so nothing waits for them.
  */
 export const media = {
   kind: "media",
@@ -191,6 +196,7 @@ export const media = {
     if ("position" in command) return features.playback.includes("seek");
     if ("volume" in command) return features.volume === "level";
     if ("volumeStep" in command) return features.volume !== null;
+    if ("leave" in command) return features.leave;
     return features.mute;
   },
   tier: "write",
