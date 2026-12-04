@@ -24,8 +24,8 @@ export const de: Words<typeof en> = {
   processor: (processor) => `Prozessor: ${processor}`,
   processorSlow: (processor) =>
     `Prozessor: ${processor}. Wahrscheinlich zu langsam: Eine offene Frage kann mehrere Minuten dauern.`,
-  namedCores: (name, cores) => `${name}, ${cores} Kerne`,
-  cores: (cores) => `${cores} Kerne`,
+  namedCores: (name, count) => `${name}, ${count}`,
+  cores: { one: "# Kern", other: "# Kerne" },
   memory: (total, room) =>
     `Arbeitsspeicher: ${total}, davon ${room} frei für Modelle`,
   storage: (free) => `Speicherplatz: ${free} frei`,

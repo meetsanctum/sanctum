@@ -15,7 +15,8 @@ import { ollamaWords } from "../src/words.js";
 const { en, de } = ollamaWords;
 
 it("words every entry in German", () => {
-  expect(untranslatedEntries(en, de, ["Ollama"])).toEqual([]);
+  // The processor name and its already translated count use the same separator.
+  expect(untranslatedEntries(en, de, ["Ollama", "7, 8"])).toEqual([]);
 });
 
 it("says its manifest in German too", () => {

@@ -1,4 +1,4 @@
-import { number } from "@meetsanctum/ui-sdk";
+import { number, plural } from "@meetsanctum/ui-sdk";
 
 import type { OllamaStatus } from "../index";
 import type { Said } from "../words";
@@ -103,10 +103,11 @@ export function roomHint(said: Said, offered: OllamaStatus["offered"]) {
 
 type Host = OllamaStatus["host"];
 
-export function processorLine({ words }: Said, { processor }: Host) {
+export function processorLine({ language, words }: Said, { processor }: Host) {
+  const count = plural(language, processor.cores, words.cores);
   const named = processor.name
-    ? words.namedCores(processor.name, processor.cores)
-    : words.cores(processor.cores);
+    ? words.namedCores(processor.name, count)
+    : count;
   return processor.isLikelySlow
     ? words.processorSlow(named)
     : words.processor(named);

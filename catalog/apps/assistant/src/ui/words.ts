@@ -12,6 +12,7 @@ import type { AssistantWords } from "../words";
 // speech uses: they differ where someone's screens use their own language.
 
 const germanLightsOff = "Mach das Licht aus";
+const englishExampleRoom = "Kitchen";
 
 /** What to say, and the words a page's line quotes, in each speech language. */
 const spoken = {
@@ -21,18 +22,18 @@ const spoken = {
     leavesRoomOut: false,
     modelTry: (room: string | null) =>
       room ? `Make it cosy in the ${room}` : "Make it cosy in here",
-    room: (room: string) => `Turn on the ${room} lights`,
+    room: (room: string | null) =>
+      `Turn on the ${room ?? englishExampleRoom} lights`,
     level: "Set the lights to forty percent",
     white: "Make the lights warm white",
-    mood: (room: string) => `Set the ${room} to Evening`,
+    mood: (room: string | null) =>
+      `Set the ${room ?? englishExampleRoom} to Evening`,
     undo: "Put it back",
     brighter: "brighter",
     dimmer: "dimmer",
     bright: "bright",
     blue: "blue",
     oneMoment: "One moment",
-    /** A room for the examples while no speaker has one. */
-    someRoom: "Kitchen",
   },
   de: {
     off: germanLightsOff,
@@ -52,7 +53,6 @@ const spoken = {
     bright: "hell",
     blue: "blau",
     oneMoment: "Einen Moment",
-    someRoom: "Wohnzimmer",
   },
 } satisfies Record<SpeechLanguage, object>;
 
@@ -63,14 +63,13 @@ export function examples(
   room: string | null,
 ) {
   const say = spoken[language];
-  const place = room ?? say.someRoom;
   const what = words.examples;
   return [
     { say: say.off, what: what.speakersRoom },
-    { say: say.room(place), what: what.anyRoom },
+    { say: say.room(room), what: what.anyRoom },
     { say: say.level, what: what.brighter(say.brighter, say.dimmer) },
     { say: say.white, what: what.colour(say.bright, say.blue) },
-    { say: say.mood(place), what: what.mood },
+    { say: say.mood(room), what: what.mood },
     { say: say.undo, what: what.undo },
   ];
 }

@@ -19,8 +19,8 @@ export const en = {
   processor: (processor: string) => `Processor: ${processor}`,
   processorSlow: (processor: string) =>
     `Processor: ${processor}. Likely too slow: an open question can take several minutes.`,
-  namedCores: (name: string, cores: number) => `${name}, ${cores} cores`,
-  cores: (cores: number) => `${cores} cores`,
+  namedCores: (name: string, count: string) => `${name}, ${count}`,
+  cores: { one: "# core", other: "# cores" },
   memory: (total: string, room: string) =>
     `Memory: ${total}, with ${room} free for models`,
   storage: (free: string) => `Storage: ${free} free`,

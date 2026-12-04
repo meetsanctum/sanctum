@@ -169,6 +169,23 @@ describe("Ollama's page", () => {
     expect(button("Download").disabled).toBe(false);
   });
 
+  it.each([
+    ["en", "Example CPU", "Processor: Example CPU, 1 core."],
+    ["en", null, "Processor: 1 core."],
+    ["de", "Example CPU", "Prozessor: Example CPU, 1 Kern."],
+    ["de", null, "Prozessor: 1 Kern."],
+  ] as const)(
+    "words one core in %s with processor name %s",
+    async (language, name, expected) => {
+      const status = slow();
+      status.host.processor = { name, cores: 1, isLikelySlow: true };
+
+      expect(await show(fakeClient(status).client, language)).toContain(
+        expected,
+      );
+    },
+  );
+
   it("holds downloads back on a processor that's likely too slow until Download anyway", async () => {
     const { client, call } = fakeClient(slow());
     const text = await show(client);
