@@ -4,6 +4,7 @@
     "declaration": false,
     "declarationMap": false,
     "outDir": "dist",
+    "rewriteRelativeImportExtensions": true,
     "rootDir": "src",
     "types": ["node"]
   },

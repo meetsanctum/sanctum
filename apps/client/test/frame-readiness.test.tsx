@@ -2,7 +2,6 @@
 import {
   frameBridge,
   startFrame,
-  type FrameContext,
   type FromFrame,
   type ToFrame,
 } from "@meetsanctum/ui-sdk";
@@ -54,10 +53,6 @@ async function start() {
   });
   return {
     postMessage,
-    setContext: (next: Partial<FrameContext>) =>
-      act(async () =>
-        send({ type: "context", context: { ...context, ...next } }),
-      ),
     showModels: () =>
       act(async () => send({ type: "show", page: "models", params: {} })),
     showDay: () =>
@@ -97,18 +92,6 @@ it("sends the AI Models navigation message when the page's button is pressed", a
     expect(button.textContent).toBe("Choose a model");
     await act(async () => button.click());
     expect(postMessage).toHaveBeenCalledWith({ type: "openAiModels" });
-  } finally {
-    restore();
-  }
-});
-
-it("marks the page's document in the shell's language", async () => {
-  const restore = controlPaint(() => Promise.resolve());
-  try {
-    const { setContext } = await start();
-    expect(document.documentElement.lang).toBe("en");
-    await setContext({ language: "de" });
-    expect(document.documentElement.lang).toBe("de");
   } finally {
     restore();
   }

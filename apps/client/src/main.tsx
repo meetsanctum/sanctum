@@ -4,7 +4,11 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { followStoredDrawing } from "./drawing";
 import { followEffects } from "./effects";
-import { followLanguage, ScreenLanguage } from "./language";
+import {
+  followLanguage,
+  followStoredLanguage,
+  ScreenLanguage,
+} from "./language";
 import { reloadOnFailedImports } from "./module-reload";
 // Inter ships with the client, so the page reaches nothing but its home.
 import "@fontsource/inter/300.css";
@@ -18,15 +22,23 @@ followEffects(window, checksLooks);
 followLanguage(window, checksLooks);
 void followStoredDrawing();
 
-const root = document.getElementById("root");
-if (!root) {
-  throw new Error("Missing #root element");
+function render() {
+  const root = document.getElementById("root");
+  if (!root) {
+    throw new Error("Missing #root element");
+  }
+
+  createRoot(root).render(
+    <StrictMode>
+      <ScreenLanguage>
+        <App />
+      </ScreenLanguage>
+    </StrictMode>,
+  );
 }
 
-createRoot(root).render(
-  <StrictMode>
-    <ScreenLanguage>
-      <App />
-    </ScreenLanguage>
-  </StrictMode>,
-);
+if (window.sanctumShell) {
+  void followStoredLanguage().then(render);
+} else {
+  render();
+}

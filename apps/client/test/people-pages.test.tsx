@@ -452,7 +452,7 @@ describe("a person's page", () => {
   });
 
   it("saves the language their own devices show as it's picked, Same as the home naming the home's", async () => {
-    const stop = followLanguage(window, true);
+    const stop = followLanguage(window);
     try {
       await act(async () =>
         root.render(

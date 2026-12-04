@@ -2,6 +2,7 @@ import {
   choice,
   defineAction,
   defineApp,
+  defineEntityType,
   defineEvent,
   defineTrigger,
   fieldTitle,
@@ -85,6 +86,17 @@ const lamp = defineApp({
   actions: [glow],
   events: [lit],
   provides: {
+    entities: [
+      defineEntityType({
+        id: "lamp.state",
+        title: { en: "Lamp state", de: "Lampenzustand" },
+        state: z.object({ on: z.boolean() }),
+        assistant: {
+          starts: "on",
+          description: "Shows whether the lamp is on.",
+        },
+      }),
+    ],
     triggers: [
       defineTrigger({
         id: "lamp.litUp",
@@ -292,6 +304,17 @@ describe("an app's words", () => {
       tools.find(({ name }) => name === "sanctum_example__lamp_glow")
         ?.inputSchema,
     ).toMatchObject({ properties: { level: { title: "Level" } } });
+    expect(
+      tools.find(({ name }) => name === "entities")?.description,
+    ).toContain("lamp.state (“Lamp state”, from Lamp)");
+
+    const callId = core.activity.for(lamp.id)({
+      action: glow.id,
+      outcome: "ok",
+    });
+    const call = core.activity.get(callId)!;
+    expect(core.activityViews.info(call).app?.name).toBe("Lampe");
+    expect(core.activityViews.forAgents.info(call).app?.name).toBe("Lamp");
 
     expect(
       core.agentsCanUse.list().offers.find(({ id }) => id === glow.id)?.title,

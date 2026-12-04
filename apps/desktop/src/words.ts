@@ -1,7 +1,7 @@
 import type { Words } from "@meetsanctum/app-sdk/words";
 
-import { de } from "./words.de.js";
-import { en } from "./words.en.js";
+import { de } from "./words.de.ts";
+import { en } from "./words.en.ts";
 
 /** What the desktop app shows, by language. */
 export const desktopWords = { en, de };

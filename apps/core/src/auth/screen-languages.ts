@@ -27,16 +27,13 @@ export function createScreenLanguages(options: {
     return language;
   }
 
-  // The language of the home's screens, which AI agents get apps' names in,
-  // and the core's words are in where no client asked.
-  const home = (): Language => options.home();
+  const of = (principal?: Principal | null): Language =>
+    own(principal) ?? options.home();
 
   return {
-    home,
-    of: (principal?: Principal | null): Language =>
-      own(principal) ?? options.home(),
-    typed: (principal: Principal): Language =>
-      speechLanguage(own(principal) ?? options.home()),
+    home: options.home,
+    of,
+    typed: (principal: Principal): Language => speechLanguage(of(principal)),
     forget: (id: string) => preferences.delete(id),
   };
 }

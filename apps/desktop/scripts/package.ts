@@ -6,17 +6,26 @@
 import builder from "electron-builder";
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { productName } from "../../client/src/brand.ts";
+import { desktopWords } from "../src/words.ts";
 import { dmgIcons, dmgIconSize, dmgWindow } from "./artwork.ts";
 import { giveOwnUuid } from "./macho.ts";
 
 const desktop = dirname(dirname(fileURLToPath(import.meta.url)));
 const appId = "com.meetsanctum.desktop";
+const electronLanguages = Object.keys(desktopWords);
 const require = createRequire(import.meta.url);
 const staged = join(desktop, "build", "app");
 // The brand's files, under their own licence (assets/brand/LICENSE).
@@ -104,7 +113,7 @@ await builder.build({
     electronVersion,
     // Electron's own resources in the languages the app speaks, so what
     // macOS adds to its menus and panels speaks them too.
-    electronLanguages: ["en", "de"],
+    electronLanguages,
     directories: {
       app: staged,
       output: "release",
@@ -115,6 +124,14 @@ await builder.build({
     // Local Network permission for this app, not for Electron
     // (scripts/macho.ts). Signing comes after.
     afterPack: ({ appOutDir, packager }) => {
+      const resources =
+        packager.getMacOsElectronFrameworkResourcesDir(appOutDir);
+      for (const language of electronLanguages) {
+        const locale = join(resources, `${language}.lproj`, "locale.pak");
+        if (!statSync(locale, { throwIfNoEntry: false })?.isFile()) {
+          throw new Error(`Missing Electron locale in the Mac app: ${locale}`);
+        }
+      }
       const name = packager.appInfo.productFilename;
       const contents = join(appOutDir, `${name}.app`, "Contents");
       const frameworks = join(contents, "Frameworks");

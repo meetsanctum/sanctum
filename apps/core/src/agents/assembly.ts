@@ -2,7 +2,6 @@ import {
   aiAssistantPermission,
   picked,
   speechLanguage,
-  type Language,
 } from "@meetsanctum/app-sdk";
 import { randomUUID } from "node:crypto";
 
@@ -41,8 +40,6 @@ export function createAgentAccess(
     auth: Auth;
     apps: () => AppHost;
     tools: () => AgentTools;
-    // The language agents get apps' names in, the home's.
-    language: () => Language;
     commandLimits?: AgentCommandLimits;
     // One of the core's areas was switched on or off.
     onAreaChanged?: () => void;
@@ -162,7 +159,7 @@ export function createAgentAccess(
       tools: options.tools,
       appName: (appId) => {
         const name = apps().manifest(appId)?.name;
-        return name && picked(name, options.language());
+        return name && picked(name, "en");
       },
       canActFor,
       limiter: createAgentLimiter(undefined, ticks),
@@ -186,8 +183,6 @@ export function assembleAgentTools(
     activityViews: ActivityViews;
     history: History;
     speech?: Speech;
-    // The language agents get apps' names in, the home's.
-    language: () => Language;
     now?: () => Date;
   },
 ) {
@@ -205,7 +200,7 @@ export function assembleAgentTools(
   const readableDeviceKinds = () => canUse.readableDeviceKinds();
   const appName = (appId: string) => {
     const name = apps.manifest(appId)?.name;
-    return name && picked(name, options.language());
+    return name && picked(name, "en");
   };
   const changes = createAgentChanges({ isActiveAgent: isRetained, now });
   return createAgentTools({

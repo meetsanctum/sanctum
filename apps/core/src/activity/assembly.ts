@@ -17,9 +17,7 @@ import {
 
 // The activity log as clients read it, each entry named by what the home has
 // now, in each client's language, and live clients hearing of each committed
-// entry and the entries it adds to. AI agents read it with apps' names in
-// the home's language and what apps' actions did and drivers' problems in
-// English, as they read apps' titles.
+// entry and the entries it adds to. AI agents read apps' words in English.
 export function assembleActivityViews(
   activity: Activity,
   options: {
@@ -31,8 +29,7 @@ export function assembleActivityViews(
     places: Pick<PlacesModule, "list">;
     dashboards: Pick<Dashboards, "list">;
     live: Pick<ReturnType<typeof createLiveUpdates>, "activity">;
-    // The language of the home's screens, which AI agents read apps' names
-    // in, as do entries read where no client asked.
+    // The language of the home's screens, used where no client asked.
     language: () => Language;
     log: (message: string) => void;
   },
@@ -58,33 +55,15 @@ export function assembleActivityViews(
       options.dashboards.list().find((dashboard) => dashboard.id === id)
         ?.name ?? null,
   });
-  // One set of views per language clients read, and per language of names
-  // AI agents read, each made as it is first read.
-  const made = new Map<string, ActivityViews>();
-  const memo = (key: string, make: () => ActivityViews) => {
-    let views = made.get(key);
+  // One set of views per language, made as it is first read.
+  const made = new Map<Language, ActivityViews>();
+  const viewsIn = (shownIn: Language) => {
+    let views = made.get(shownIn);
     if (!views) {
-      views = make();
-      made.set(key, views);
+      views = createActivityViews(activity, lookupsIn(shownIn));
+      made.set(shownIn, views);
     }
     return views;
-  };
-  const viewsIn = (shownIn: Language) =>
-    memo(shownIn, () => createActivityViews(activity, lookupsIn(shownIn)));
-  const agentViews = () => {
-    const names = language();
-    return memo(`agents ${names}`, () =>
-      createActivityViews(activity, {
-        ...lookupsIn(names),
-        action: (app, id) => appWords.action(app, id, "en"),
-        offer: (app, id, kind) => appWords.offer(app, id, "en", kind),
-        problem: (app, id) => appWords.problem(app, id, "en"),
-      }),
-    );
-  };
-  const forAgents: ActivityViews = {
-    info: (entry) => agentViews().info(entry),
-    causesOf: (entry) => agentViews().causesOf(entry),
   };
   activity.follow((entry) => {
     if (entry.action === "sanctum.stop") return;
@@ -103,7 +82,7 @@ export function assembleActivityViews(
     info: (entry: ActivityEntry, shownIn: Language = language()) =>
       viewsIn(shownIn).info(entry),
     causesOf: (entry: ActivityEntry) => viewsIn("en").causesOf(entry),
-    forAgents,
+    forAgents: viewsIn("en"),
   };
 }
 
