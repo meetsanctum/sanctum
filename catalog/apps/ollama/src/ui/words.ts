@@ -130,7 +130,13 @@ type Download = OllamaStatus["downloads"][number];
 /** How a download is getting on: "Downloading · 0.6 of 1.4 GB · about 2 minutes left". */
 export function downloadLine(said: Said, download: Download) {
   const words = said.words.progress;
-  if (download.problem) return words.failed(download.problem);
+  if (download.problem) {
+    return words.failed(
+      download.problemCode === "interrupted"
+        ? words.interrupted
+        : download.problem,
+    );
+  }
   if (download.totalBytes === 0) return words.starting;
   const completed = number(said.language, download.completedBytes / gb, {
     minimumFractionDigits: 1,

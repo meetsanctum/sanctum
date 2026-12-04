@@ -87,8 +87,18 @@ export const de: Words<typeof en> = {
   examples: {
     speakersRoom: "Das Licht im Raum des Lautsprechers",
     anyRoom: "Jeder Raum und jede Etage, mit ihrem Namen",
-    brighter: (brighter, dimmer) => `Oder ${brighter} und ${dimmer}`,
-    colour: (bright, blue) => `Oder ${bright} oder eine Farbe wie ${blue}`,
+    brighter: (brighter, dimmer) => [
+      "Oder ",
+      { speech: brighter },
+      " und ",
+      { speech: dimmer },
+    ],
+    colour: (bright, blue) => [
+      "Oder ",
+      { speech: bright },
+      " oder eine Farbe wie ",
+      { speech: blue },
+    ],
     mood: "Die Stimmung eines Raums, mit ihrem Namen",
     undo: "Macht die letzte Lichtänderung rückgängig, wenn seitdem keine Stimmung lief",
   },
@@ -103,8 +113,11 @@ export const de: Words<typeof en> = {
 
   model: {
     title: "KI-Modell",
-    help: (undo) =>
-      `Es beantwortet, was einfache Befehle nicht abdecken, mit den Namen deines Zuhauses und dem, was gerade am selben Gerät gesagt wurde. Es kann sich irren: „${undo}“ macht die letzte Lichtänderung rückgängig.`,
+    help: (undo) => [
+      "Es beantwortet, was einfache Befehle nicht abdecken, mit den Namen deines Zuhauses und dem, was gerade am selben Gerät gesagt wurde. Es kann sich irren: „",
+      { speech: undo },
+      "“ macht die letzte Lichtänderung rückgängig.",
+    ],
     downHelp: (since) =>
       `Es antwortet seit ${since} nicht. Einfache Befehle funktionieren weiter.`,
     none: "Nur einfache Befehle",
@@ -114,8 +127,11 @@ export const de: Words<typeof en> = {
       "Alles andere geht an das KI-Modell und dauert ein paar Sekunden länger",
     exampleDown: "Alles andere braucht das KI-Modell, das nicht antwortet",
     exampleWithout: "Alles andere braucht ein KI-Modell",
-    secondTry: (oneMoment) =>
-      `Dann etwas, das die einfachen Befehle nicht abdecken. Das KI-Modell findet es heraus, daher dauert die Antwort ein paar Sekunden länger; nach fünf sagt der Lautsprecher „${oneMoment}“.`,
+    secondTry: (oneMoment) => [
+      "Dann etwas, das die einfachen Befehle nicht abdecken. Das KI-Modell findet es heraus, daher dauert die Antwort ein paar Sekunden länger; nach fünf sagt der Lautsprecher „",
+      { speech: oneMoment },
+      "“.",
+    ],
     firstTryHelp:
       "Ein einfacher Befehl wie dieser wird in deinem Zuhause beantwortet, in etwa einer Sekunde.",
     inHome: (name) => `${name} · bleibt in deinem Zuhause`,

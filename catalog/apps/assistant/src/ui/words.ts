@@ -11,6 +11,8 @@ import type { AssistantWords } from "../words";
 // (../words.en.ts), and what to say to a smart speaker, in the language
 // speech uses: they differ where someone's screens use their own language.
 
+const germanLightsOff = "Mach das Licht aus";
+
 /** What to say, and the words a page's line quotes, in each speech language. */
 const spoken = {
   en: {
@@ -33,9 +35,9 @@ const spoken = {
     someRoom: "Kitchen",
   },
   de: {
-    off: "Mach das Licht aus",
+    off: germanLightsOff,
     // A German command leaves the room to the speaker it's said at.
-    firstTry: () => "Mach das Licht aus",
+    firstTry: () => germanLightsOff,
     leavesRoomOut: true,
     modelTry: () => "Mach es hier gemütlich",
     // A German room takes an article its name decides, so the examples

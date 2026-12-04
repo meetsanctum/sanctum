@@ -2,6 +2,8 @@
 // says aloud and what it hears are in replies.ts and sentences.ts, and the
 // commands its page suggests are in the language speech uses (ui/words.ts).
 
+export type SpokenLine = readonly (string | { readonly speech: string })[];
+
 export const en = {
   name: "Assistant",
   summary: "Controls lights by voice or typed request.",
@@ -91,10 +93,18 @@ export const en = {
   examples: {
     speakersRoom: "The lights in the speaker's room",
     anyRoom: "Any room or floor, by its name",
-    brighter: (brighter: string, dimmer: string) =>
-      `Or ${brighter} and ${dimmer}`,
-    colour: (bright: string, blue: string) =>
-      `Or ${bright}, or a colour such as ${blue}`,
+    brighter: (brighter: string, dimmer: string): SpokenLine => [
+      "Or ",
+      { speech: brighter },
+      " and ",
+      { speech: dimmer },
+    ],
+    colour: (bright: string, blue: string): SpokenLine => [
+      "Or ",
+      { speech: bright },
+      ", or a colour such as ",
+      { speech: blue },
+    ],
     mood: "A room's mood, by its name",
     undo: "Undoes the last light change if no mood has run since",
   },
@@ -110,8 +120,11 @@ export const en = {
 
   model: {
     title: "AI model",
-    help: (undo: string) =>
-      `It answers what simple commands don't cover, with your home's names and what was just said on the same device. It can get things wrong: “${undo}” undoes the last light change.`,
+    help: (undo: string): SpokenLine => [
+      "It answers what simple commands don't cover, with your home's names and what was just said on the same device. It can get things wrong: “",
+      { speech: undo },
+      "” undoes the last light change.",
+    ],
     downHelp: (since: string) =>
       `It hasn't answered since ${since}. Simple commands still work.`,
     none: "Simple commands only",
@@ -122,8 +135,11 @@ export const en = {
     exampleDown: "Anything else needs the AI model, which isn't answering",
     exampleWithout: "Anything else needs an AI model",
     /** What follows the second thing to try, with what the speaker says. */
-    secondTry: (oneMoment: string) =>
-      `Then something the simple commands don't cover. The AI model works it out, so the answer takes a few seconds longer; after five, the speaker says “${oneMoment}”.`,
+    secondTry: (oneMoment: string): SpokenLine => [
+      "Then something the simple commands don't cover. The AI model works it out, so the answer takes a few seconds longer; after five, the speaker says “",
+      { speech: oneMoment },
+      "”.",
+    ],
     firstTryHelp:
       "A simple command like this one is answered in your home, in about a second.",
     /** The model's row: where it runs, in Settings' words. */

@@ -3,10 +3,10 @@
 
 export const en = {
   name: "Ollama",
-  summary: "AI models on Sanctum itself, so what's asked stays in your home.",
+  summary: "AI models that run locally, so what's asked stays in your home.",
   reason: "To answer what's asked without it leaving your home.",
   actions: {
-    status: "Models on Sanctum",
+    status: "Local models",
     download: "Download a model",
     stop: "Stop a download",
     remove: "Remove a model",
@@ -15,7 +15,7 @@ export const en = {
   didntLoad: "Ollama’s page didn’t load",
   triesAgain: "It tries again shortly.",
 
-  thisSanctum: "This Sanctum",
+  resources: "System resources",
   processor: (processor: string) => `Processor: ${processor}`,
   processorSlow: (processor: string) =>
     `Processor: ${processor}. Likely too slow: an open question can take several minutes.`,
@@ -27,7 +27,7 @@ export const en = {
   slowHelp:
     "For quicker answers, use Ollama on a computer in your home, or an AI provider, from Settings → AI Models.",
 
-  models: "Models on Sanctum",
+  models: "Local models",
   notAnswering: "Ollama isn’t answering. Its models show here once it answers.",
   none: "None yet.",
   /** A model's size and the memory it takes. */
@@ -44,6 +44,7 @@ export const en = {
   /** How a download is getting on, a part at a time. */
   progress: {
     failed: (problem: string) => `Couldn't download: ${problem}`,
+    interrupted: "The download broke off",
     starting: "Starting the download",
     downloading: "Downloading",
     lessThanAMinute: "less than a minute left",
@@ -53,22 +54,30 @@ export const en = {
 
   /** What didn't happen, and what to do. */
   refused: {
-    removed: (name: string) => `Couldn’t confirm that ${name} was removed`,
-    checkList: "Check the model list before trying again.",
-    cancel: (name: string) => `Couldn’t cancel the download of ${name}`,
-    pressCancel: "Press Cancel again in a moment.",
-    stop: (name: string) => `${name} didn’t stop downloading`,
-    pressStop: "Press Stop download again in a moment.",
-    download: (name: string) => `${name} didn’t download`,
-    notStarted: "Ollama didn’t start it. Try again in a moment.",
+    remove: {
+      title: (name: string) => `Couldn’t confirm that ${name} was removed`,
+      reason: "Check the model list before trying again.",
+    },
+    cancel: {
+      title: (name: string) => `Couldn’t cancel the download of ${name}`,
+      reason: "Press Cancel again in a moment.",
+    },
+    stop: {
+      title: (name: string) => `${name} didn’t stop downloading`,
+      reason: "Press Stop download again in a moment.",
+    },
+    download: {
+      title: (name: string) => `${name} didn’t download`,
+      reason: "Ollama didn’t start it. Try again in a moment.",
+    },
   },
 
   offered: "Download a model",
   download: "Download",
   anyway: "Download anyway",
-  anywaySlow: "Answers on this Sanctum will be slow.",
+  anywaySlow: "Answers from these models will be slow.",
   unchecked: "Couldn’t check the memory and storage available for downloads.",
-  allHere: "Every model offered here is on this Sanctum.",
+  allHere: "All models offered here are already downloaded.",
   about:
     "Models that handle your home’s tools well. The circle shows how much of the memory free for models each takes; one that doesn’t fit stays listed, with Download off. What’s asked of them stays in your home.",
   /** What's free for models, beside the section's heading. */

@@ -22,6 +22,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { version } from "../../sanctum-app.json";
 import type { AssistantModel } from "../index";
 import { assistantWords } from "../words";
+import type { SpokenLine } from "../words.en";
 import { useAssistant } from "./use-assistant";
 import {
   examples,
@@ -255,6 +256,18 @@ function Speakers(props: {
   );
 }
 
+function markSpeech(line: SpokenLine, language: SpeechLanguage) {
+  return line.map((part, index) =>
+    typeof part === "string" ? (
+      part
+    ) : (
+      <span key={index} lang={language}>
+        {part.speech}
+      </span>
+    ),
+  );
+}
+
 function Examples(props: {
   language: SpeechLanguage;
   room: string | null;
@@ -284,7 +297,9 @@ function Examples(props: {
               {words.quote.close}
             </span>
             <span className="text-[13px] leading-[18px] text-muted-foreground">
-              {what}
+              {typeof what === "string"
+                ? what
+                : markSpeech(what, props.language)}
             </span>
           </li>
         ))}
@@ -299,7 +314,7 @@ function ModelSection(props: {
   source: AssistantModel["source"];
   page: PageProps;
   /** What the model does, which the page says but Setup doesn't. */
-  help?: string;
+  help?: ReactNode;
 }) {
   const id = useId();
   const clock = useHomeClock();
@@ -425,6 +440,7 @@ function MainPage(page: PageProps) {
     );
   }
   const { language, speechLanguage, activeLanguage } = hearing;
+  const tryLanguage = activeLanguage ?? speechLanguage;
   const onlineSpeakers = speakers.filter(
     (speaker) => speaker.availability === "online",
   );
@@ -467,7 +483,10 @@ function MainPage(page: PageProps) {
         <ModelSection
           source={model.source}
           page={page}
-          help={words.model.help(undoSaid(activeLanguage ?? speechLanguage))}
+          help={markSpeech(
+            words.model.help(undoSaid(tryLanguage)),
+            tryLanguage,
+          )}
         />
       )}
       <section aria-labelledby={languageId} className="flex flex-col gap-2">
@@ -486,7 +505,7 @@ function MainPage(page: PageProps) {
       <PageSection id="assistant-say" title={words.whatToSay}>
         <div className="flex flex-col gap-3 px-2.5 py-2">
           <Examples
-            language={activeLanguage ?? speechLanguage}
+            language={tryLanguage}
             room={room}
             modelState={assistant.modelState}
           />
@@ -552,7 +571,10 @@ function SetupPage(page: PageProps) {
                   {quoted(modelTry(tryLanguage, room), tryLanguage)}
                 </p>
                 <p className="m-0 text-sm leading-5 text-muted-foreground">
-                  {words.model.secondTry(oneMomentSaid(tryLanguage))}
+                  {markSpeech(
+                    words.model.secondTry(oneMomentSaid(tryLanguage)),
+                    tryLanguage,
+                  )}
                 </p>
               </>
             )}

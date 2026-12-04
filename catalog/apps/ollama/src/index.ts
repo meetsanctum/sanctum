@@ -65,6 +65,7 @@ const statusShape = z.object({
       totalBytes: z.number(),
       bytesPerSecond: z.number().optional(),
       problem: z.string().optional(),
+      problemCode: z.literal("interrupted").optional(),
     }),
   ),
   // Those not here yet, smallest first, with what each takes of the memory

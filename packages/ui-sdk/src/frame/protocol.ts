@@ -64,6 +64,7 @@ export type FromFrame =
   | {
       type: "bar";
       title: string;
+      titleLang?: string;
       actions: FrameBarAction[];
       revision: number;
     }

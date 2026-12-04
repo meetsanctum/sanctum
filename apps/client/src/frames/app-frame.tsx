@@ -155,6 +155,7 @@ export function AppFrame(props: {
       {isShown && (
         <PageBar
           title={title ?? name}
+          titleLang={bar?.titleLang}
           actions={
             failed
               ? undefined

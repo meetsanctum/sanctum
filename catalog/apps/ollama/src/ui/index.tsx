@@ -13,7 +13,7 @@ import {
 import { useEffect, useId, useRef, useState } from "react";
 
 import type { OllamaStatus } from "../index";
-import { ollamaWords } from "../words";
+import { ollamaWords, type OllamaWords } from "../words";
 import { useStatus } from "./use-status";
 import {
   downloadLine,
@@ -74,12 +74,12 @@ function Check(props: { isGood: boolean; text: string }) {
   );
 }
 
-function ThisSanctum({ host }: { host: OllamaStatus["host"] }) {
+function SystemResources({ host }: { host: OllamaStatus["host"] }) {
   const said = useWords(ollamaWords);
   const memory = memoryLine(said, host);
   const storage = storageLine(said, host);
   return (
-    <PageSection id="ollama-host" title={said.words.thisSanctum}>
+    <PageSection id="ollama-host" title={said.words.resources}>
       <ul className="m-0 flex list-none flex-col gap-2 px-2.5 py-2">
         <Check
           isGood={!host.processor.isLikelySlow}
@@ -345,7 +345,11 @@ function OfferRow(props: {
   );
 }
 
-type Refused = { title: string; reason: string; offered?: boolean };
+type Refused = {
+  kind: keyof OllamaWords["refused"];
+  name: string;
+  offered?: boolean;
+};
 
 function MainPage() {
   const said = useWords(ollamaWords);
@@ -380,11 +384,15 @@ function MainPage() {
 
   const isSlow = status.host.processor.isLikelySlow;
   const canDownload = !isSlow || isAnyway;
+  const refusal = problem && words.refused[problem.kind];
+  const alert = problem && refusal && (
+    <Problem title={refusal.title(problem.name)}>{refusal.reason}</Problem>
+  );
   return (
     <div lang={language} className="contents">
       {title}
       <div className="flex w-full max-w-160 flex-col gap-6">
-        <ThisSanctum host={status.host} />
+        <SystemResources host={status.host} />
         <PageSection id="ollama-models" title={words.models}>
           {!status.isAnswering ? (
             <p className={`${note} px-2.5 py-2`}>{words.notAnswering}</p>
@@ -399,10 +407,7 @@ function MainPage() {
                   run(
                     "ollama.remove",
                     { model: model.id },
-                    {
-                      title: words.refused.removed(model.name),
-                      reason: words.refused.checkList,
-                    },
+                    { kind: "remove", name: model.name },
                   )
                 }
               />
@@ -417,32 +422,22 @@ function MainPage() {
                 void run(
                   "ollama.stop",
                   { model: download.id },
-                  download.problem
-                    ? {
-                        title: words.refused.cancel(download.name),
-                        reason: words.refused.pressCancel,
-                      }
-                    : {
-                        title: words.refused.stop(download.name),
-                        reason: words.refused.pressStop,
-                      },
+                  {
+                    kind: download.problem ? "cancel" : "stop",
+                    name: download.name,
+                  },
                 )
               }
               onRetry={() =>
                 void run(
                   "ollama.download",
                   { model: download.id, anyway: isAnyway },
-                  {
-                    title: words.refused.download(download.name),
-                    reason: words.refused.notStarted,
-                  },
+                  { kind: "download", name: download.name },
                 )
               }
             />
           ))}
-          {problem && !problem.offered && (
-            <Problem title={problem.title}>{problem.reason}</Problem>
-          )}
+          {!problem?.offered && alert}
         </PageSection>
         <div className="flex flex-col gap-2">
           <PageSection
@@ -479,19 +474,13 @@ function MainPage() {
                     void run(
                       "ollama.download",
                       { model: offer.id, anyway: isAnyway },
-                      {
-                        title: words.refused.download(offer.name),
-                        reason: words.refused.notStarted,
-                        offered: true,
-                      },
+                      { kind: "download", name: offer.name, offered: true },
                     )
                   }
                 />
               ))
             )}
-            {problem?.offered && (
-              <Problem title={problem.title}>{problem.reason}</Problem>
-            )}
+            {problem?.offered && alert}
           </PageSection>
           <p className={note}>{words.about}</p>
         </div>

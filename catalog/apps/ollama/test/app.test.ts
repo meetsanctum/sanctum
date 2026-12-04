@@ -143,6 +143,22 @@ describe("the Ollama app", () => {
     );
   });
 
+  it("reports an interruption when the download stream ends without success", async () => {
+    const { ollama, status, act, logs } = await home();
+    await act("ollama.download", { model: "qwen3:1.7b" });
+    await vi.waitFor(() => expect(ollama.pulls).toHaveLength(1));
+    ollama.pulls[0]!.breakOff();
+
+    await vi.waitFor(async () =>
+      expect((await status()).downloads).toMatchObject([
+        { id: "qwen3:1.7b", problemCode: "interrupted" },
+      ]),
+    );
+    expect(logs).toContain(
+      "Couldn't download qwen3:1.7b: The download broke off",
+    );
+  });
+
   it("waits for Download anyway on a processor that's likely too slow", async () => {
     const { ollama, act } = await home({ host: piHost });
 

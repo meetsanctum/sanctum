@@ -30,6 +30,7 @@ export type FrameEvent =
   | {
       type: "bar";
       title: string;
+      titleLang?: string;
       actions: FrameBarAction[];
       revision: number;
     }
@@ -138,10 +139,16 @@ export function openBridge(options: {
       case "capture":
         return capture(message.capture, message.device);
       case "bar": {
-        const { title, revision } = message;
+        const { title, titleLang, revision } = message;
         const actions = barActionsOf(message.actions);
         if (isText(title) && actions && isRevision(revision)) {
-          on({ type: "bar", title, actions, revision });
+          on({
+            type: "bar",
+            title,
+            ...(isText(titleLang) ? { titleLang } : {}),
+            actions,
+            revision,
+          });
         }
         return;
       }

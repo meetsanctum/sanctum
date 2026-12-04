@@ -225,7 +225,7 @@ describe("Ollama's page", () => {
     expect(call).toHaveBeenCalledTimes(2);
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(container.querySelector("#ollama-models")?.textContent).toBe(
-      "Models on Sanctum",
+      "Local models",
     );
   });
 
@@ -262,6 +262,19 @@ describe("Ollama's page", () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
       "Press Cancel again in a moment.",
     );
+  });
+
+  it("translates an existing refusal when the screen language changes", async () => {
+    const { client, call } = fakeClient(capable());
+    await show(client);
+    call.mockRejectedValueOnce(new Error("refused"));
+    await act(async () => button("Download").click());
+    const alert = () => container.querySelector('[role="alert"]')?.textContent;
+    expect(alert()).toContain("Qwen3 8B didn’t download");
+
+    await show(client, "de");
+    expect(alert()).toContain("Qwen3 8B wurde nicht heruntergeladen");
+    expect(alert()).toContain("Versuche es gleich noch einmal.");
   });
 
   it("still lets someone stop a download when the model list is unavailable", async () => {
@@ -365,6 +378,20 @@ describe("Ollama's page", () => {
 });
 
 describe("Ollama's page in German", () => {
+  it("translates the reason an interrupted download failed", async () => {
+    const status = capable();
+    Object.assign(status.downloads[0]!, {
+      problem: "The download broke off",
+      problemCode: "interrupted",
+    });
+    const text = await show(fakeClient(status).client, "de");
+
+    expect(text).toContain(
+      "Download fehlgeschlagen: Der Download wurde unterbrochen",
+    );
+    expect(text).not.toContain("The download broke off");
+  });
+
   it("words this Sanctum, its models and downloads, with German numbers", async () => {
     const text = await show(fakeClient(capable()).client, "de");
 

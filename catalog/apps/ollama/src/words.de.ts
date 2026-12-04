@@ -7,11 +7,11 @@ import type { en } from "./words.en.js";
 export const de: Words<typeof en> = {
   name: "Ollama",
   summary:
-    "KI-Modelle direkt auf Sanctum, damit deine Fragen in deinem Zuhause bleiben.",
+    "KI-Modelle, die lokal laufen, damit deine Fragen in deinem Zuhause bleiben.",
   reason:
     "Um deine Fragen zu beantworten, ohne dass sie dein Zuhause verlassen.",
   actions: {
-    status: "Modelle auf Sanctum",
+    status: "Lokale Modelle",
     download: "Ein Modell herunterladen",
     stop: "Einen Download stoppen",
     remove: "Ein Modell entfernen",
@@ -20,7 +20,7 @@ export const de: Words<typeof en> = {
   didntLoad: "Die Seite von Ollama wurde nicht geladen",
   triesAgain: "Es wird gleich noch einmal versucht.",
 
-  thisSanctum: "Dieses Sanctum",
+  resources: "Systemressourcen",
   processor: (processor) => `Prozessor: ${processor}`,
   processorSlow: (processor) =>
     `Prozessor: ${processor}. Wahrscheinlich zu langsam: Eine offene Frage kann mehrere Minuten dauern.`,
@@ -32,7 +32,7 @@ export const de: Words<typeof en> = {
   slowHelp:
     "Für schnellere Antworten nutze Ollama auf einem Computer in deinem Zuhause oder einen KI-Anbieter, unter Einstellungen → KI-Modelle.",
 
-  models: "Modelle auf Sanctum",
+  models: "Lokale Modelle",
   notAnswering:
     "Ollama antwortet nicht. Seine Modelle erscheinen hier, sobald es antwortet.",
   none: "Noch keine.",
@@ -48,6 +48,7 @@ export const de: Words<typeof en> = {
   downloadingNamed: (name) => `${name} wird heruntergeladen`,
   progress: {
     failed: (problem) => `Download fehlgeschlagen: ${problem}`,
+    interrupted: "Der Download wurde unterbrochen",
     starting: "Der Download startet",
     downloading: "Wird heruntergeladen",
     lessThanAMinute: "noch weniger als eine Minute",
@@ -56,25 +57,33 @@ export const de: Words<typeof en> = {
   },
 
   refused: {
-    removed: (name) =>
-      `Es ließ sich nicht bestätigen, dass ${name} entfernt wurde`,
-    checkList: "Prüfe die Liste der Modelle, bevor du es erneut versuchst.",
-    cancel: (name) => `Der Download von ${name} wurde nicht abgebrochen`,
-    pressCancel: "Drück gleich noch einmal auf Abbrechen.",
-    stop: (name) => `Der Download von ${name} wurde nicht gestoppt`,
-    pressStop: "Drück gleich noch einmal auf Download stoppen.",
-    download: (name) => `${name} wurde nicht heruntergeladen`,
-    notStarted:
-      "Ollama hat den Download nicht gestartet. Versuche es gleich noch einmal.",
+    remove: {
+      title: (name) =>
+        `Es ließ sich nicht bestätigen, dass ${name} entfernt wurde`,
+      reason: "Prüfe die Liste der Modelle, bevor du es erneut versuchst.",
+    },
+    cancel: {
+      title: (name) => `Der Download von ${name} wurde nicht abgebrochen`,
+      reason: "Drück gleich noch einmal auf Abbrechen.",
+    },
+    stop: {
+      title: (name) => `Der Download von ${name} wurde nicht gestoppt`,
+      reason: "Drück gleich noch einmal auf Download stoppen.",
+    },
+    download: {
+      title: (name) => `${name} wurde nicht heruntergeladen`,
+      reason:
+        "Ollama hat den Download nicht gestartet. Versuche es gleich noch einmal.",
+    },
   },
 
   offered: "Ein Modell herunterladen",
   download: "Herunterladen",
   anyway: "Trotzdem herunterladen",
-  anywaySlow: "Antworten auf diesem Sanctum werden langsam sein.",
+  anywaySlow: "Antworten von diesen Modellen werden langsam sein.",
   unchecked:
     "Arbeitsspeicher und Speicherplatz für Downloads ließen sich nicht prüfen.",
-  allHere: "Jedes Modell, das hier angeboten wird, ist auf diesem Sanctum.",
+  allHere: "Alle hier angebotenen Modelle sind bereits heruntergeladen.",
   about:
     "Modelle, die gut mit den Werkzeugen deines Zuhauses umgehen. Der Kreis zeigt, wie viel des Arbeitsspeichers, der für Modelle frei ist, jedes braucht; eines, das nicht passt, bleibt aufgelistet, mit Herunterladen aus. Was du sie fragst, bleibt in deinem Zuhause.",
   free: (memory) => `${memory} Arbeitsspeicher frei für Modelle`,
