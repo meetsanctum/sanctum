@@ -49,7 +49,13 @@ import { namedIn, namedInSchema, type Named } from "./named.js";
 
 /** A node's piece, found. */
 export type Piece =
-  | { app: null; kind: PieceKind; id: string; title: string; config: z.ZodType }
+  | {
+      app: null;
+      kind: PieceKind;
+      id: string;
+      title: Localized;
+      config: z.ZodType;
+    }
   | {
       app: string;
       kind: "trigger";
@@ -421,8 +427,8 @@ export function createPieces(options: {
             kind,
             app: null,
             id: piece,
-            title,
-            config: jsonSchema(config),
+            title: picked(title, language),
+            config: pickSchemaWords(jsonSchema(config), language),
             ...wordsOf(words, language),
             // The core's own pieces need only the household's access.
             needs: [],
