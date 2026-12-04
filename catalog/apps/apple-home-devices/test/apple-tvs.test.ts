@@ -226,10 +226,12 @@ describe("an Apple TV's player", () => {
     return fakeOf({
       power: "on" as const,
       playing,
+      volume: 40,
       can: vi.fn((command: appleHome.PlayerCommand) =>
         command === "pause" ? "yes" : "no",
       ),
       send: vi.fn(async () => {}),
+      setVolume: vi.fn(async () => {}),
       picture: vi.fn(async () => picture),
       close: vi.fn(),
     });
@@ -296,9 +298,13 @@ describe("an Apple TV's player", () => {
   });
 
   it("has no volume level: an Apple TV's goes in steps over Companion", async () => {
-    const connected = await open();
+    const opened = player();
+    const connected = await open(opened);
     expect(connected.volume).toBeNull();
-    await expect(connected.setVolume(40)).rejects.toThrow();
+    await expect(connected.setVolume(40)).rejects.toThrow(
+      "An Apple TV's volume changes in steps, over Companion",
+    );
+    expect(opened.setVolume).not.toHaveBeenCalled();
   });
 
   it("asks for a picture 600 px wide and keeps one up to the blob limit", async () => {
