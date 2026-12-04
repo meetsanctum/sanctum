@@ -1,7 +1,7 @@
 import { untranslatedEntries } from "@meetsanctum/app-sdk/words";
 import { expect, it } from "vitest";
 
-import { moodsWords } from "../src/words.js";
+import { moodsWords, workflowName } from "../src/words.js";
 
 // Moods' words in German: every entry worded, those German writes as
 // English does listed, and how sensors offline are counted in each language.
@@ -37,4 +37,12 @@ it("counts the sensors offline and those still seeing motion", () => {
     "Hall ist offline, daher erkennen nur Door und Stairs Bewegung, bis der Sensor wieder online ist.",
     "Hall und Door sind offline, daher kann Bewegung die Lichter nicht ausschalten, bis die Sensoren wieder online sind.",
   ]);
+});
+
+it("bounds a workflow name when the press label alone exceeds the limit", () => {
+  const press = "Long press ".repeat(12).trimEnd();
+
+  expect(workflowName((name) => `${name}: ${press}`, "Remote")).toHaveLength(
+    120,
+  );
 });

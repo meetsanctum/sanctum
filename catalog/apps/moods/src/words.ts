@@ -57,5 +57,5 @@ export function workflowName(
   if (whole.length <= limit) return whole;
   return make(
     name.slice(0, Math.max(0, name.length - (whole.length - limit))).trimEnd(),
-  );
+  ).slice(0, limit);
 }
