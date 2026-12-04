@@ -138,9 +138,7 @@ export function ConnectionVeil(props: {
     );
   }
   return state === "away" ? (
-    <Veil busy lang={language} title={words.reconnecting}>
-      {words.reconnectingLine}
-    </Veil>
+    <Veil busy lang={language} title={words.reconnecting} />
   ) : (
     <Veil busy lang={language} title={words.connecting}>
       {words.connectingLine}
