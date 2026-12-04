@@ -1,0 +1,137 @@
+diff --git a/dist/mrp/player.js b/dist/mrp/player.js
+index 6ba634e..9e360ca 100644
+--- a/dist/mrp/player.js
++++ b/dist/mrp/player.js
+@@ -48,9 +48,8 @@ export class MrpPlayer extends EventEmitter {
+         try {
+             await this.session.start();
+             await this.fetchPlaying();
+-            // A box that takes a level says it only as it changes, so the first comes from asking.
+-            while (this.asking)
+-                await this.asking.done;
++            // Wait for at most one bounded volume query. A new output is read in the background.
++            await this.asking?.done;
+         }
+         catch (error) {
+             if (this.ended === 'sleep')
+@@ -133,18 +132,15 @@ export class MrpPlayer extends EventEmitter {
+             return;
+         const pending = {};
+         this.asking = pending;
+-        let failed = false;
+         pending.done = this.session.request(MRPMessage.getVolume(query.output), MessageType.GetVolumeResult).then(reply => {
+             if (!this.ended && this.sound.answered(query, reply['.getVolumeResultMessage']?.volume)) {
+                 this.session.notify(() => this.emit('change'));
+             }
+-        }, () => { failed = true; }).finally(() => {
++        }, () => undefined).finally(() => {
+             this.asking = undefined;
+             // Coalesce changes during the request into one query for the latest output, if needed.
+-            if (!this.sound.isCurrent(query))
++            if (!this.sound.finish(query))
+                 this.askVolume();
+-            else if (failed)
+-                this.sound.failed(query);
+         });
+     }
+     async setVolume(level) {
+diff --git a/dist/mrp/volume.d.ts b/dist/mrp/volume.d.ts
+index d49537d..c382e20 100644
+--- a/dist/mrp/volume.d.ts
++++ b/dist/mrp/volume.d.ts
+@@ -8,12 +8,14 @@ export declare class VolumeState {
+     private output?;
+     private available?;
+     private capabilities?;
++    private reportedLevel;
+     private query?;
+     /** Its level from 0 to 100, or null before the box says one or where it takes none. */
+     level: number | null;
+     constructor(homePod?: boolean);
+     /** Whether the box's output takes a level now. */
+     get takesLevel(): boolean;
++    private get levelDenied();
+     /** The output a level is set for, where it takes one. */
+     get settable(): string | undefined;
+     /** Apply one message from the box; true where `level` changed. */
+@@ -30,7 +32,7 @@ export declare class VolumeState {
+      * explicit 0 for an output it doesn't know. A change the box sends meanwhile wins.
+      */
+     answered(query: VolumeQuery, volume: unknown): boolean;
+-    /** The box didn't answer: the next message may ask again. */
+-    failed(query: VolumeQuery): void;
++    /** Release a finished query so an unusable reply can be retried on the next update. */
++    finish(query: VolumeQuery): boolean;
+ }
+ export {};
+diff --git a/dist/mrp/volume.js b/dist/mrp/volume.js
+index bbba92c..d74e9ec 100644
+--- a/dist/mrp/volume.js
++++ b/dist/mrp/volume.js
+@@ -20,6 +20,7 @@ export class VolumeState {
+     output;
+     available;
+     capabilities;
++    reportedLevel = false;
+     query;
+     /** Its level from 0 to 100, or null before the box says one or where it takes none. */
+     level = null;
+@@ -28,8 +29,12 @@ export class VolumeState {
+     }
+     /** Whether the box's output takes a level now. */
+     get takesLevel() {
+-        return this.output !== undefined && this.available === true &&
+-            this.capabilities !== undefined && LEVEL_CAPABILITIES.has(this.capabilities);
++        return this.output !== undefined && !this.levelDenied &&
++            (this.reportedLevel || (this.available === true && this.capabilities !== undefined));
++    }
++    get levelDenied() {
++        return this.available === false ||
++            (this.capabilities !== undefined && !LEVEL_CAPABILITIES.has(this.capabilities));
+     }
+     /** The output a level is set for, where it takes one. */
+     get settable() {
+@@ -46,6 +51,7 @@ export class VolumeState {
+                 const output = info?.clusterID || info?.deviceUID;
+                 if (typeof output === 'string' && output.length > 0 && output.length <= MAX_OUTPUT_ID && output !== this.output) {
+                     this.output = output;
++                    this.reportedLevel = false;
+                     this.level = null;
+                     this.query = undefined;
+                 }
+@@ -67,13 +73,18 @@ export class VolumeState {
+             case MessageType.VolumeDidChange: {
+                 const change = message['.volumeDidChangeMessage'];
+                 const level = levelOf(change?.volume);
+-                if (level !== undefined && change?.outputDeviceUID === this.output && this.takesLevel)
++                // A HomePod can report its level before it advertises capabilities.
++                if (level !== undefined && this.output !== undefined && change?.outputDeviceUID === this.output &&
++                    (this.takesLevel || (this.homePod && !this.levelDenied))) {
++                    this.reportedLevel = this.homePod;
+                     this.level = level;
++                }
+                 break;
+             }
+         }
+         // An output that stops taking a level, as when headphones take over, leaves none to show.
+         if (!this.takesLevel) {
++            this.reportedLevel = false;
+             this.level = null;
+             this.query = undefined;
+         }
+@@ -114,9 +125,11 @@ export class VolumeState {
+         this.level = level;
+         return true;
+     }
+-    /** The box didn't answer: the next message may ask again. */
+-    failed(query) {
+-        if (this.isCurrent(query))
+-            this.query = undefined;
++    /** Release a finished query so an unusable reply can be retried on the next update. */
++    finish(query) {
++        if (!this.isCurrent(query))
++            return false;
++        this.query = undefined;
++        return true;
+     }
+ }

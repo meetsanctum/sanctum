@@ -8,8 +8,8 @@ import * as appleHome from "@meetsanctum/apple-home-connect";
 // screen, over AirPlay and over Companion, a Companion connection for its
 // power and volume, and a player connection, MRP over AirPlay, for what
 // plays. A HomePod has no screen and pairs afresh without a code on every
-// player connection, which is all it has. The library's errors become this
-// module's own, so the rest of the app and its tests never see them.
+// player connection, which is all it has. This module translates the errors
+// the app handles explicitly and passes the rest through.
 
 /** Where one box is reached, from what it announces. */
 export type Endpoint = {

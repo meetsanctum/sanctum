@@ -39,8 +39,8 @@ const whole = (value: number | undefined, most: number) =>
     ? value
     : undefined;
 
-export const seasonOf = (value: number | undefined) => whole(value, 10_000);
-export const episodeOf = (value: number | undefined) => whole(value, 100_000);
+const seasonOf = (value: number | undefined) => whole(value, 10_000);
+const episodeOf = (value: number | undefined) => whole(value, 100_000);
 
 // Commands whose availability is unknown are advertised and allowed.
 export function takesOf(open: Player) {
