@@ -2,16 +2,15 @@ import {
   assistantAppId,
   requestTextMaxLength,
   type AssistantRequest,
-  type AssistantRequestInput,
   type ListenRefusal,
   type SpeechLanguage,
   type RequestReply,
 } from "@meetsanctum/app-sdk";
 
-import type { ActivityAuthor, NewActivityEntry } from "../activity/activity.js";
-import type { TurnOpener } from "../agents/assistants.js";
+import type { NewActivityEntry } from "../activity/activity.js";
 import { minuteWindows } from "../agents/limits.js";
 import { ActionCallError } from "../app-host/errors.js";
+import type { RequestToStart } from "../app-host/requests.js";
 import type { Hearer, HeardRun, RunMoments } from "./listening.js";
 import type { Speech } from "./speech.js";
 import type { SpeechTranscript } from "./words.js";
@@ -130,19 +129,11 @@ export function createSpokenRequests(options: {
   requests: {
     answers(): boolean;
     hasRoom(key: string): boolean;
-    // Whether the model answered the speaker's last request a moment ago.
-    followsModel?(key: string, heardAt: number): boolean;
-    ask(request: {
-      actor: TurnOpener;
-      key: string;
-      heardAt: number;
-      who: ActivityAuthor;
-      asked: AssistantRequestInput;
-      check?: () => void;
-      signal?: AbortSignal;
-      onTurnStarted?: (finished: Promise<void>) => void;
-      onActing?: () => void;
-    }): Promise<RequestReply | null>;
+    speakerConversation(
+      key: string,
+      heardAt: number,
+    ): { thread: string; followsModel: boolean };
+    ask(request: RequestToStart): Promise<RequestReply | null>;
     forget(key: string): void;
   };
   speech: () =>
@@ -421,13 +412,18 @@ export function createSpokenRequests(options: {
       // The run bounds transcription. Once the turn starts, finishing the
       // audio leaves the turn open. A driver can still stop the request.
       if (!asked || (run.ended !== null && !finishedNormally())) {
-        request.cancel.abort();
+        request.cancel.abort(
+          run.ended === "disconnected" ? "unavailable" : undefined,
+        );
       }
     };
     run.signal.addEventListener("abort", onRunEnd, { once: true });
     let wait: ReturnType<typeof delay> | undefined;
     const heardAt = run.moments.heard;
-    const followsModel = options.requests.followsModel?.(key, heardAt) ?? false;
+    const { thread, followsModel } = options.requests.speakerConversation(
+      key,
+      heardAt,
+    );
     try {
       const transcribe = async () =>
         transcriber({
@@ -502,11 +498,14 @@ export function createSpokenRequests(options: {
         const reply = await options.requests.ask({
           actor: { kind: "device", id: key },
           key,
+          thread,
           heardAt,
           who: { actor: `speaker:${key}`, clientName: speaker.name },
+          workingFrom: stopped,
           asked: {
             text: words,
             language,
+            how: "spoken",
             room: speaker.room,
             from: { kind: "speaker", name: speaker.name },
           },

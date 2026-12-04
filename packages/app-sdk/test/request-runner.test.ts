@@ -3,13 +3,20 @@ import { expect, it, vi } from "vitest";
 import {
   assistantAppId,
   assistantRequestSchema,
+  requestReplySchema,
   defineApp,
 } from "../src/index.js";
 import type { CallBody, Outcome } from "../src/protocol.js";
 import { createCallHost } from "../src/runner-calls.js";
 
 it("accepts a room only on a speaker request", () => {
-  const request = { text: "Hello", language: "en", earlier: [] };
+  const request = {
+    text: "Hello",
+    language: "en",
+    how: "spoken",
+    thread: "6b0f6f4e-2a52-4f8e-9a51-1d1d1f6e6e73",
+    earlier: [],
+  };
   const room = { id: "office", name: "Office" };
   expect(
     assistantRequestSchema.safeParse({
@@ -25,6 +32,76 @@ it("accepts a room only on a speaker request", () => {
       from: { kind: "speaker", name: "Speaker" },
     }).success,
   ).toBe(true);
+});
+
+it("takes how a request came and its thread, and a reply's question back", () => {
+  const request = {
+    text: "Turn on the lamp",
+    language: "en",
+    earlier: [],
+    room: null,
+    from: { kind: "client", name: "Tablet" },
+  };
+  const thread = "6b0f6f4e-2a52-4f8e-9a51-1d1d1f6e6e73";
+  expect(
+    assistantRequestSchema.safeParse({ ...request, how: "typed", thread })
+      .success,
+  ).toBe(true);
+  expect(assistantRequestSchema.safeParse(request).success).toBe(false);
+  expect(
+    assistantRequestSchema.safeParse({ ...request, how: "sung", thread })
+      .success,
+  ).toBe(false);
+  expect(
+    assistantRequestSchema.safeParse({ ...request, how: "typed", thread: "1" })
+      .success,
+  ).toBe(false);
+
+  const ask = {
+    question: "Which lamp?",
+    several: false,
+    options: [
+      { label: "Desk Lamp", detail: "Office" },
+      { label: "Floor Lamp", detail: "Living Room" },
+    ],
+  };
+  const text = "Which lamp, Desk Lamp or Floor Lamp?";
+  expect(requestReplySchema.safeParse({ text, ask }).success).toBe(true);
+  expect(
+    requestReplySchema.safeParse({
+      text,
+      ask,
+      confirmation: false,
+      problem: true,
+    }).success,
+  ).toBe(true);
+  expect(
+    requestReplySchema.safeParse({ text, ask, confirmation: true }).success,
+  ).toBe(false);
+  // Two to five answers, each named.
+  expect(
+    requestReplySchema.safeParse({
+      text,
+      ask: { ...ask, options: ask.options.slice(0, 1) },
+    }).success,
+  ).toBe(false);
+  expect(
+    requestReplySchema.safeParse({
+      text,
+      ask: {
+        ...ask,
+        options: Array.from({ length: 6 }, (_, index) => ({
+          label: `Lamp ${index}`,
+        })),
+      },
+    }).success,
+  ).toBe(false);
+  expect(
+    requestReplySchema.safeParse({
+      text,
+      ask: { ...ask, options: [{ label: " " }, { label: "Floor Lamp" }] },
+    }).success,
+  ).toBe(false);
 });
 
 it("runs the Assistant's method and sends its reply without opening app storage", async () => {
@@ -79,6 +156,8 @@ it("runs the Assistant's method and sends its reply without opening app storage"
       request: {
         text: "Hello",
         language: "en",
+        how: "typed",
+        thread: "6b0f6f4e-2a52-4f8e-9a51-1d1d1f6e6e73",
         room: null,
         from: { kind: "client", name: "Tablet" },
         earlier: [],
@@ -136,6 +215,8 @@ function startableRunner(
     request: {
       text: "Hello",
       language: "en",
+      how: "typed",
+      thread: "6b0f6f4e-2a52-4f8e-9a51-1d1d1f6e6e73",
       room: null,
       from: { kind: "client", name: "Tablet" },
       earlier: [],

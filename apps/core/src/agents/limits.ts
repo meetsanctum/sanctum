@@ -46,6 +46,8 @@ export type LimitRefusal = {
   retryAfter: number;
 };
 
+type AgentSlot = { done: () => void };
+
 // Counts in the last minute, each agent's and the home's: an agent's
 // next one waits until both have room, the later of the two.
 export function minuteWindows(
@@ -103,6 +105,7 @@ export function createAgentLimiter(
 ) {
   const take = minuteWindows(limits, now);
   const underWay = new Map<string, number>();
+  const slots = new Map<AgentSlot, string>();
   let homeUnderWay = 0;
 
   return {
@@ -119,25 +122,29 @@ export function createAgentLimiter(
       return take(agentId, false) === undefined;
     },
 
-    /** Holds a slot while a request is being handled. */
-    begin(agentId: string): { done: () => void } | LimitRefusal {
+    /** Holds a slot, transferring capacity from a replaced request if given. */
+    begin(agentId: string, replacing?: AgentSlot): AgentSlot | LimitRefusal {
+      const replacedAgent = replacing && slots.get(replacing);
       const running = underWay.get(agentId) ?? 0;
-      if (running >= limits.agentAtOnce || homeUnderWay >= limits.homeAtOnce) {
+      const agentAfter = running + Number(replacedAgent !== agentId);
+      const homeAfter = homeUnderWay + Number(replacedAgent === undefined);
+      if (agentAfter > limits.agentAtOnce || homeAfter > limits.homeAtOnce) {
         return { limited: "at_once", retryAfter: 1 };
       }
-      underWay.set(agentId, running + 1);
-      homeUnderWay += 1;
-      let finished = false;
-      return {
+      if (replacedAgent !== undefined) replacing!.done();
+      underWay.set(agentId, agentAfter);
+      homeUnderWay = homeAfter;
+      const slot = {
         done() {
-          if (finished) return;
-          finished = true;
-          const left = (underWay.get(agentId) ?? 1) - 1;
+          if (!slots.delete(slot)) return;
+          const left = underWay.get(agentId)! - 1;
           if (left > 0) underWay.set(agentId, left);
           else underWay.delete(agentId);
           homeUnderWay -= 1;
         },
       };
+      slots.set(slot, agentId);
+      return slot;
     },
   };
 }

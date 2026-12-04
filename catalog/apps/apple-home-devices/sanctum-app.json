@@ -6,7 +6,7 @@
   },
   "version": "0.4.3",
   "core": "^2.1.0",
-  "protocol": 38,
+  "protocol": 39,
   "summary": {
     "en": "Brings your Apple TVs and HomePods into your home.",
     "de": "Bringt deine Apple TVs und HomePods in dein Zuhause."

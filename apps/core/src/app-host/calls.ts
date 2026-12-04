@@ -2,6 +2,7 @@ import {
   aiAssistantPermission,
   aiToolCallSchema,
   requestReplySchema,
+  unstructuredRequestReplySchema,
   blobOf,
   ActionError,
   actionErrorCodes,
@@ -58,6 +59,8 @@ import { secretName, secretValue, type AppSecrets } from "./secrets.js";
 const confirmationFrom = 26;
 // The protocol whose apps may say a reply reports a problem.
 const problemFrom = 32;
+// The protocol whose runners may ask back in a reply.
+const askFrom = 39;
 
 const isTurnOpener = (
   actor: Actor,
@@ -702,16 +705,23 @@ export function createCoreCalls(options: {
       if (!options.reply) {
         throw new Error(`This call to ${appId} answers no request`);
       }
-      // A confirmation is an app's from protocol 26 and a problem from 32,
-      // as it knows the field.
-      const protocol = options.protocol ?? problemFrom;
-      const schema = requestReplySchema.omit({
-        ...(protocol < confirmationFrom ? { confirmation: true } : {}),
-        ...(protocol < problemFrom ? { problem: true } : {}),
-      } as const);
+      // A confirmation is an app's from protocol 26, a problem from 32 and
+      // a question back from 39, as it knows the field.
+      const protocol = options.protocol ?? askFrom;
+      const schema =
+        protocol < askFrom
+          ? unstructuredRequestReplySchema.omit({
+              ...(protocol < confirmationFrom ? { confirmation: true } : {}),
+              ...(protocol < problemFrom ? { problem: true } : {}),
+            } as const)
+          : requestReplySchema;
       const parsed = schema.safeParse(reply);
       if (!parsed.success) {
-        throw new Error("A reply is its words, up to 4,000 characters");
+        throw new Error(
+          protocol < askFrom
+            ? "A reply is its words, up to 4,000 characters"
+            : "A reply needs text of up to 4,000 characters. A follow-up question needs text and 2 to 5 labeled options and cannot be a confirmation.",
+        );
       }
       options.reply(parsed.data);
     },

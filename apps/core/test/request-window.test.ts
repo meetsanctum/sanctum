@@ -6,7 +6,7 @@ import {
   windowLimits,
 } from "../src/app-host/request-window.js";
 
-// A device's window keeps its last exchanges with the Assistant for 5
+// A thread's window keeps its last exchanges with the Assistant for 5
 // minutes after its last request, within 6 exchanges and 32 KB, with long
 // tool answers as stubs.
 
@@ -21,8 +21,8 @@ afterEach(() => {
 const asked = (earlier: { asked: string }[]) =>
   earlier.map((each) => each.asked);
 
-describe("a device's request window", () => {
-  it("gives the last 6 exchanges, oldest first, for that device only", () => {
+describe("a thread's request window", () => {
+  it("gives the last 6 exchanges, oldest first, for that thread only", () => {
     const windows = createRequestWindows();
     for (let index = 1; index <= 8; index += 1) {
       windows.begin("tablet", 1, `Request ${index}`);
@@ -135,7 +135,7 @@ describe("a device's request window", () => {
     expect(next.tools).toHaveLength(earlierToolLimit);
   });
 
-  it("goes 5 minutes after the device's last request, or as the Assistant runs anew", () => {
+  it("goes 5 minutes after the thread's last request, or as the Assistant runs anew", () => {
     const windows = createRequestWindows();
     windows.begin("tablet", 1, "First");
     vi.advanceTimersByTime(windowLimits.ms - 1);

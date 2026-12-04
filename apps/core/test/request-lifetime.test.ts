@@ -1,18 +1,8 @@
-import {
-  aiAssistantPermission,
-  assistantAppId,
-  turnLimits,
-  type AppDefinition,
-  type AssistantRequestCall,
-  type RequestContext,
-} from "@meetsanctum/app-sdk";
+import { turnLimits, type AssistantRequestCall } from "@meetsanctum/app-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ActionCallError } from "../src/app-host/errors.js";
-import type { ToolRecorder } from "../src/app-host/contexts.js";
-import type { InstalledApp } from "../src/app-host/installed.js";
-import { createRequests } from "../src/app-host/requests.js";
-import type { Turn } from "../src/models/turns.js";
+import { setUp } from "./requests-support.js";
 import { deferredDelivery, deferredResult } from "./support.js";
 
 beforeEach(() => {
@@ -22,79 +12,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
-
-function setUp(
-  handler: NonNullable<AppDefinition["requests"]>,
-  overrides: Partial<Parameters<typeof createRequests>[0]> = {},
-) {
-  const app = { id: assistantAppId, name: "Assistant", requests: handler };
-  const entry = {
-    app,
-    granted: [aiAssistantPermission],
-    manifest: { permissions: [] },
-    supervision: { phase: "running" },
-  } as unknown as InstalledApp;
-  const turn = {
-    open: vi.fn<Turn["open"]>().mockReturnValue("answer"),
-    read: vi.fn<Turn["read"]>(),
-    cancel: vi.fn(),
-    end: vi.fn(),
-  } satisfies Turn;
-  type Options = Parameters<typeof createRequests>[0];
-  const contexts = new WeakMap<RequestContext, ReturnType<Options["coreOf"]>>();
-  const recorders = new WeakMap<RequestContext, ToolRecorder>();
-  const turns = new WeakMap<RequestContext, Turn>();
-  const log = vi.fn();
-  const arrives = vi.fn<Options["arrives"]>().mockResolvedValue(true);
-  const requests = createRequests({
-    installed: new Map([[assistantAppId, entry]]),
-    accepts: () => true,
-    arrives,
-    contextFor(_entry, actor, scope, { reply, recordTool, turn }) {
-      const context = { appId: assistantAppId, actor } as RequestContext;
-      contexts.set(context, {
-        async replyRequest(answer) {
-          if (scope.ended) throw new Error("This call has ended");
-          reply(answer);
-        },
-      });
-      recorders.set(context, recordTool);
-      turns.set(context, turn);
-      return context;
-    },
-    coreOf: (ctx) => contexts.get(ctx)!,
-    turnFor: () => turn,
-    source: () => null,
-    track: (_entry, call) => call,
-    log,
-    ...overrides,
-  });
-  const ask = (clientId = "tablet", check = () => {}, heardAt?: number) =>
-    requests.ask({
-      actor: { kind: "client", id: clientId },
-      key: clientId,
-      heardAt,
-      who: { clientId },
-      asked: {
-        text: "Hello",
-        language: "en",
-        room: null,
-        from: { kind: "client", name: "Tablet" },
-      },
-      check,
-    });
-  return {
-    ask,
-    requests,
-    close: requests.close,
-    arrives,
-    entry,
-    log,
-    turn,
-    record: (ctx: RequestContext) => recorders.get(ctx)!,
-    turnOf: (ctx: RequestContext) => turns.get(ctx)!,
-  };
-}
 
 describe("Assistant request admission and lifetime", () => {
   it("gives a request only the last minute's exchanges while the model is an online provider's", async () => {
@@ -124,7 +41,7 @@ describe("Assistant request admission and lifetime", () => {
 
   it("says what's said next follows the model for a minute after it answered", async () => {
     let asksModel = true;
-    const { ask, requests, turn, turnOf } = setUp(async (ctx, request) => {
+    const { speak, requests, turn, turnOf } = setUp(async (ctx, request) => {
       if (asksModel) {
         const model = turnOf(ctx);
         const handle = model.open({}, vi.fn());
@@ -136,26 +53,28 @@ describe("Assistant request admission and lifetime", () => {
       { type: "text", text: "Should the ceiling light come on too?" },
       { type: "end", stop: "done", tokens: { read: 1, written: 1 } },
     ]);
-    expect(requests.followsModel("tablet")).toBe(false);
+    expect(requests.speakerConversation("speaker").followsModel).toBe(false);
 
-    await ask();
+    await speak();
     expect(turn.open).toHaveBeenCalledOnce();
-    expect(requests.followsModel("tablet")).toBe(true);
-    expect(requests.followsModel("phone")).toBe(false);
+    expect(requests.speakerConversation("speaker").followsModel).toBe(true);
+    expect(requests.speakerConversation("other-speaker").followsModel).toBe(
+      false,
+    );
     await vi.advanceTimersByTimeAsync(60_001);
-    expect(requests.followsModel("tablet")).toBe(false);
+    expect(requests.speakerConversation("speaker").followsModel).toBe(false);
 
-    await ask();
+    await speak();
     asksModel = false;
-    await ask();
+    await speak();
     // A known command after the model's answer: what follows it doesn't.
-    expect(requests.followsModel("tablet")).toBe(false);
+    expect(requests.speakerConversation("speaker").followsModel).toBe(false);
   });
 
   it("does not enter follow-up recognition during a model request or after an outage reply", async () => {
     const entered = deferredDelivery();
     const release = deferredDelivery();
-    const { ask, requests, turn, turnOf } = setUp(async (ctx, request) => {
+    const { speak, requests, turn, turnOf } = setUp(async (ctx, request) => {
       const model = turnOf(ctx);
       const handle = model.open({}, vi.fn());
       await model.read(handle, 0);
@@ -173,17 +92,17 @@ describe("Assistant request admission and lifetime", () => {
       ];
     });
 
-    const reply = ask();
+    const reply = speak();
     await entered.promise;
-    expect(requests.followsModel("tablet")).toBe(false);
+    expect(requests.speakerConversation("speaker").followsModel).toBe(false);
     release.resolve();
     await expect(reply).resolves.toMatchObject({ problem: true });
-    expect(requests.followsModel("tablet")).toBe(false);
+    expect(requests.speakerConversation("speaker").followsModel).toBe(false);
   });
 
   it("keeps the online conversation recent at the wake even after slow recognition", async () => {
     const seen: AssistantRequestCall["earlier"][] = [];
-    const { ask, requests, turn, turnOf } = setUp(
+    const { speak, requests, turn, turnOf } = setUp(
       async (ctx, request) => {
         seen.push(request.earlier);
         const model = turnOf(ctx);
@@ -193,18 +112,30 @@ describe("Assistant request admission and lifetime", () => {
       },
       { source: () => ({ name: "OpenRouter", model: "Haiku", inHome: false }) },
     );
-    turn.read.mockResolvedValue([
+    const pieces = [
       { type: "text", text: "Should the ceiling light come on too?" },
       { type: "end", stop: "done", tokens: { read: 1, written: 1 } },
-    ]);
+    ] satisfies Awaited<ReturnType<typeof turn.read>>;
+    turn.read.mockResolvedValue(pieces).mockImplementationOnce(async () => {
+      await new Promise((done) => setTimeout(done, 90_000));
+      return pieces;
+    });
 
-    await ask();
-    await vi.advanceTimersByTimeAsync(59_000);
+    const began = Date.now();
+    const firstThread = requests.speakerConversation("speaker", began).thread;
+    const first = speak("speaker", began, firstThread);
+    await vi.advanceTimersByTimeAsync(90_000);
+    await first;
+    await vi.advanceTimersByTimeAsync(29_000);
     const wake = Date.now();
+    const conversation = requests.speakerConversation("speaker", wake);
+    expect(conversation).toEqual({ thread: firstThread, followsModel: true });
+
     await vi.advanceTimersByTimeAsync(2_000);
-    expect(requests.followsModel("tablet", wake)).toBe(true);
-    expect(requests.followsModel("tablet")).toBe(false);
-    await ask("tablet", undefined, wake);
+    const expired = requests.speakerConversation("speaker");
+    expect(expired.thread).not.toBe(firstThread);
+    expect(expired.followsModel).toBe(false);
+    await speak("speaker", wake, conversation.thread);
     expect(seen[1]).toEqual([
       expect.objectContaining({
         reply: "Should the ceiling light come on too?",
@@ -213,7 +144,7 @@ describe("Assistant request admission and lifetime", () => {
 
     const nextWake = Date.now();
     requests.revoke();
-    await ask("tablet", undefined, nextWake);
+    await speak("speaker", nextWake);
     expect(seen[2]).toEqual([]);
   });
 
@@ -476,6 +407,7 @@ describe("Assistant request admission and lifetime", () => {
         asked: {
           text: "Hello",
           language: "en",
+          how: "spoken",
           room: null,
           from: { kind: "speaker", name: "Speaker" },
         },

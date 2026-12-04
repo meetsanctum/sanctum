@@ -22,7 +22,8 @@ import { expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { base, cleanUps, running, useCleanUps } from "./app-apart-support.js";
-import { claimed, post, testCore } from "./support.js";
+import { chatOn } from "./ask-support.js";
+import { claimed, testCore } from "./support.js";
 
 useCleanUps();
 
@@ -107,8 +108,8 @@ async function connectAssistant(protocol: number) {
 async function checkTakeover(protocol: number) {
   const { core, maya, socket, heard, say, requests } =
     await connectAssistant(protocol);
-  const ask = (text: string) =>
-    post(core, "/api/assistant/ask", { text }, { token: maya.token });
+  // The second goes on in the first's thread, and takes over from it.
+  const ask = chatOn(core, maya.token);
   // Both runners take the client's name. Protocol 25 also takes history.
   const legacy = z.strictObject({
     text: z.string(),
@@ -139,7 +140,7 @@ async function checkTakeover(protocol: number) {
       earlier: [{ asked: "First", reply: null, cutOff: true }],
     });
   }
-  expect((await first).json()).toEqual({ reply: null });
+  expect((await first).reply).toEqual(null);
 
   say({
     type: "request",
@@ -185,7 +186,7 @@ async function checkTakeover(protocol: number) {
     method: "replyRequest",
     params: [{ text: "Here." }],
   });
-  expect((await second).json()).toEqual({ reply: "Here." });
+  expect((await second).reply).toEqual("Here.");
   // A runner from 22 is told its older call ended; one before runs it out,
   // its later calls refused.
   if (protocol === 25) {
@@ -219,6 +220,7 @@ it.each([31, 32])(
       asked: {
         text: "Turn off the lights",
         language: "en",
+        how: "typed",
         from: { kind: "client", name: maya.client.name },
         room: null,
       },
@@ -252,5 +254,77 @@ it.each([31, 32])(
     }
     await expect(reply).resolves.toEqual(protocol === 32 ? answer : { text });
     say({ type: "answer", call, outcome: { ok: true } });
+  },
+);
+
+it.each([38, 39])(
+  "tells a protocol %i Assistant how and in which thread it was asked, as it knows them, and takes its question back",
+  async (protocol) => {
+    const { core, maya, heard, say, requests } =
+      await connectAssistant(protocol);
+    const started = core.apps.startRequest({
+      actor: { kind: "user", id: maya.person.id },
+      key: maya.client.id,
+      who: { personId: maya.person.id, clientId: maya.client.id },
+      asked: {
+        text: "Turn on the lamp",
+        language: "en",
+        how: "typed",
+        from: { kind: "client", name: maya.client.name },
+        room: null,
+      },
+    });
+    await vi.waitFor(() => expect(requests()).toHaveLength(1));
+    const [call] = requests();
+    if (call?.body.kind !== "request") throw new Error("Expected a request");
+    if (protocol === 39) {
+      expect(call.body.request).toMatchObject({
+        how: "typed",
+        thread: started.thread,
+      });
+    } else {
+      expect(call.body.request).not.toHaveProperty("how");
+      expect(call.body.request).not.toHaveProperty("thread");
+    }
+
+    const text = "Which lamp, Desk Lamp or Floor Lamp?";
+    const answer = {
+      text,
+      ask: {
+        question: "Which lamp?",
+        several: false,
+        options: [
+          { label: "Desk Lamp", detail: "Office" },
+          { label: "Floor Lamp", detail: "Living Room" },
+        ],
+      },
+    };
+    say({
+      type: "request",
+      id: 1,
+      call: call.id,
+      method: "replyRequest",
+      params: [answer],
+    });
+    await vi.waitFor(() =>
+      expect(heard).toContainEqual({
+        type: "reply",
+        id: 1,
+        outcome: expect.objectContaining({ ok: protocol === 39 }),
+      }),
+    );
+    if (protocol === 38) {
+      say({
+        type: "request",
+        id: 2,
+        call: call.id,
+        method: "replyRequest",
+        params: [{ text }],
+      });
+    }
+    await expect(started.reply).resolves.toEqual(
+      protocol === 39 ? answer : { text },
+    );
+    say({ type: "answer", call: call.id, outcome: { ok: true } });
   },
 );

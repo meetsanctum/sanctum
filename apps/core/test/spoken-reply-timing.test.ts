@@ -64,9 +64,11 @@ describe("reply timing for a smart speaker", () => {
   it("says one moment after five seconds and queues the reply as soon as it comes", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     const transcript = deferredResult<string>();
-    const { wake, asked, listening, spokenLate, recorded, steps } = setup({
-      transcript: transcript.promise,
-    });
+    const { wake, asked, listening, spokenLate, recorded, runs, steps } = setup(
+      {
+        transcript: transcript.promise,
+      },
+    );
     const opened = await wake();
     if (!opened.accepted) throw new Error(opened.refusal);
     await vi.advanceTimersByTimeAsync(0);
@@ -75,6 +77,9 @@ describe("reply timing for a smart speaker", () => {
     transcript.resolve("turn off the lights");
     await vi.advanceTimersByTimeAsync(2_999);
     expect(asked).toHaveLength(1);
+    expect(asked[0]!.request.workingFrom).toBe(
+      runs.get(opened.run)!.moments.stoppedListening,
+    );
     expect(kinds(steps(opened.run))).toEqual(["stopped", "heard"]);
     await vi.advanceTimersByTimeAsync(1);
     expect(steps(opened.run).at(-1)).toMatchObject({

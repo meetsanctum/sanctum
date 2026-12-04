@@ -330,10 +330,13 @@ it("learns the language Household sets at once, and asks and replies in it", asy
       home.home,
     );
     expect(typed.statusCode).toBe(200);
-    expect(home.asked.at(-1)).toEqual({
-      text: "schalte das licht ein",
-      language: "de",
-    });
+    // The Assistant hears it once it runs, after the core took it.
+    await vi.waitFor(() =>
+      expect(home.asked.at(-1)).toEqual({
+        text: "schalte das licht ein",
+        language: "de",
+      }),
+    );
   } finally {
     training.resolve();
     socket.close();
@@ -358,10 +361,13 @@ it("types a person's request in their own language, and a shared device's in the
       home.home,
     );
     expect(theirs.statusCode).toBe(200);
-    expect(home.asked.at(-1)).toEqual({
-      text: "schalte das licht ein",
-      language: "de",
-    });
+    // The Assistant hears it once it runs, after the core took it.
+    await vi.waitFor(() =>
+      expect(home.asked.at(-1)).toEqual({
+        text: "schalte das licht ein",
+        language: "de",
+      }),
+    );
 
     const kitchen = sharedClient(home.core);
     const shared = await post(
@@ -371,10 +377,13 @@ it("types a person's request in their own language, and a shared device's in the
       { token: kitchen.token },
     );
     expect(shared.statusCode).toBe(200);
-    expect(home.asked.at(-1)).toEqual({
-      text: "turn on the office lights",
-      language: "en",
-    });
+    // The Assistant hears it once it runs, after the core took it.
+    await vi.waitFor(() =>
+      expect(home.asked.at(-1)).toEqual({
+        text: "turn on the office lights",
+        language: "en",
+      }),
+    );
 
     // The core picks the language: a client never asks for one.
     const asking = await post(

@@ -38,8 +38,9 @@ export function setup(
     notUnderstood?: string;
     // Before the error chime is told to the speaker.
     beforeErrorChime?: () => Promise<void>;
-    // Whether the model answered the speaker's last request a moment ago.
-    followsModel?: (key: string, heardAt: number) => boolean;
+    speakerConversation?: Parameters<
+      typeof createSpokenRequests
+    >[0]["requests"]["speakerConversation"];
   } = {},
 ) {
   const recorded: NewActivityEntry[] = [];
@@ -108,8 +109,11 @@ export function setup(
     requests: {
       answers: () => answers,
       hasRoom: () => room,
-      followsModel: (key, heardAt) =>
-        options.followsModel?.(key, heardAt) ?? false,
+      speakerConversation: (key, heardAt) =>
+        options.speakerConversation?.(key, heardAt) ?? {
+          thread: key,
+          followsModel: false,
+        },
       ask(request) {
         if (options.turnFinished) request.onTurnStarted?.(options.turnFinished);
         const answer = deferredResult<RequestReply | null>();
