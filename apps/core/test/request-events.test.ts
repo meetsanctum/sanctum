@@ -95,6 +95,29 @@ describe("a request's events", () => {
     expect(new Set(announced.map(({ thread }) => thread)).size).toBe(1);
   });
 
+  it("announce asking once a model name is available", async () => {
+    let source: typeof qwen | null = null;
+    const { ask, announced, turnOf } = setUp(
+      async (ctx, request) => {
+        const model = turnOf(ctx);
+        model.open({}, vi.fn());
+        expect(kinds(announced)).toEqual(["taken"]);
+        source = qwen;
+        model.open({}, vi.fn());
+        model.open({}, vi.fn());
+        await request.reply({ text: "Hi." });
+      },
+      { source: () => source },
+    );
+
+    await expect(ask()).resolves.toEqual({ text: "Hi." });
+    expect(
+      announced
+        .map(({ event }) => event)
+        .filter(({ kind }) => kind === "asking"),
+    ).toEqual([{ kind: "asking", model: qwen.model }]);
+  });
+
   it("say it's still working once 5 s pass without a reply, and not once it replied", async () => {
     const releaseSlow = deferredDelivery();
     const releaseFast = deferredDelivery();

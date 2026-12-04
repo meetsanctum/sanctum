@@ -720,7 +720,11 @@ export function createCoreCalls(options: {
           : requestReplySchema;
       const parsed = schema.safeParse(reply);
       if (!parsed.success) {
-        throw new Error("A reply is its words, up to 4,000 characters");
+        throw new Error(
+          protocol < askFrom
+            ? "A reply is its words, up to 4,000 characters"
+            : "A reply needs text of up to 4,000 characters. A follow-up question needs text and 2 to 5 labeled options and cannot be a confirmation.",
+        );
       }
       options.reply(parsed.data);
     },

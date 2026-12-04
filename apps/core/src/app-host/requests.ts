@@ -301,9 +301,11 @@ export function createRequests(options: {
       ...opened,
       open(question, watch) {
         if (!asking && !run.ended) {
-          asking = true;
           const model = options.source()?.model;
-          if (model) announce(run, { kind: "asking", model });
+          if (model) {
+            asking = true;
+            announce(run, { kind: "asking", model });
+          }
         }
         handle = opened.open(question, watch);
         hasText = false;
