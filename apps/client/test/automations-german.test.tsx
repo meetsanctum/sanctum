@@ -91,6 +91,23 @@ it("says days, offsets, groups and problems in German", () => {
   ).toBe("Beispiel hat „Sehen, wann deine Taster gedrückt werden“ nicht");
 });
 
+it("joins steps in German with only a leading article made small", () => {
+  expect(
+    de.andThen(
+      "Das Licht im Raum Office einschalten",
+      "Das Licht im Raum Office dimmen",
+    ),
+  ).toBe(
+    "Das Licht im Raum Office einschalten, dann das Licht im Raum Office dimmen",
+  );
+  expect(de.andThen("Fokus starten", "Ruhiger Hafen starten")).toBe(
+    "Fokus starten, dann Ruhiger Hafen starten",
+  );
+  expect(de.andThen("Fokus starten", "Alle Lichter ausschalten")).toBe(
+    "Fokus starten, dann alle Lichter ausschalten",
+  );
+});
+
 it("says in German when runs were", () => {
   const clock = homeClock({ language: "de" });
   const now = new Date("2026-10-30T14:32:00");

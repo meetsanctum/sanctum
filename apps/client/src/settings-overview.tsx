@@ -1,4 +1,9 @@
-import type { AppInfo, DeviceInfo, Places } from "@meetsanctum/app-sdk";
+import type {
+  AppInfo,
+  DeviceInfo,
+  Language,
+  Places,
+} from "@meetsanctum/app-sdk";
 import type { ClientInfo, Me, PersonInfo } from "@meetsanctum/auth-protocol";
 import {
   useTemperatureUnit,
@@ -56,9 +61,24 @@ type SettingsArea =
   | "clients"
   | "system";
 
-// A time zone as people say its place: "Europe/Zurich" is Zurich.
-const zonePlace = (zone: string) =>
-  zone.split("/").at(-1)!.replaceAll("_", " ");
+// A time zone by its name in the screen's language, "Central European Time"
+// or „Mitteleuropäische Zeit“ for Europe/Zurich, since the browser names no
+// city in another language. One it names only by an offset, or not at all,
+// goes by its city: "Europe/Zurich" is Zurich.
+export function zoneName(language: Language, zone: string) {
+  try {
+    const name = new Intl.DateTimeFormat(language, {
+      timeZone: zone,
+      timeZoneName: "longGeneric",
+    })
+      .formatToParts(new Date())
+      .find((part) => part.type === "timeZoneName")?.value;
+    if (name && !/^(?:GMT|UTC)(?:[+\-−]|$)/u.test(name)) return name;
+  } catch {
+    // A zone the browser doesn't know goes by its city.
+  }
+  return zone.split("/").at(-1)!.replaceAll("_", " ");
+}
 
 type Words = (typeof settingsWords)[keyof typeof settingsWords];
 
@@ -130,7 +150,7 @@ export function SettingsOverview(props: {
           places
             ? [
                 places.home.name,
-                zonePlace(places.home.timeZone),
+                zoneName(language, places.home.timeZone),
                 words.units[places.home.temperatureUnit],
               ].join(" · ")
             : "",

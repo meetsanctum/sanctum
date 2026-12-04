@@ -1,12 +1,14 @@
 import {
   controlPermission,
   placesReadPermission,
+  pressLabel,
   pressParts,
   readPermission,
   workflowsManagePermission,
   type AppContext,
   type DeviceInfo,
   type KeptWorkflowRequest,
+  type Language,
   type Places,
   type WorkflowGraph,
 } from "@meetsanctum/app-sdk";
@@ -15,6 +17,7 @@ import { z } from "zod";
 
 import { presses } from "../moods/schema.js";
 import { readMoods } from "../moods/store.js";
+import { moodsWords, workflowName } from "../words.js";
 
 // What each press of a remote does: the household chooses on the remote's
 // Presses page, Moods keeps the choice, and from it a workflow from the
@@ -298,10 +301,15 @@ export function stillThere(
   return placeIn(places, choice.place) ? choice : null;
 }
 
-// Leave room for the press label within the core's workflow name limit.
-function workflowName(deviceName: string, action: string) {
-  const label = action.replaceAll("_", " ");
-  return `${deviceName.slice(0, 120 - label.length - 2)}: ${label}`;
+// A remote's automations by its name and the press, in the home's language:
+// "Office dimmer: Ein-Taste drücken".
+function pressName(language: Language, remote: string, action: string) {
+  const press = pressLabel(action, language);
+  return workflowName((name) => `${name}: ${press}`, remote);
+}
+
+function otherPressesName(language: Language, remote: string) {
+  return workflowName(moodsWords[language].workflowNames.otherPresses, remote);
 }
 
 async function sync(ctx: AppContext, deviceId?: string) {
@@ -329,6 +337,7 @@ async function sync(ctx: AppContext, deviceId?: string) {
   // even if they changed back. Leave this snapshot alone:
   // permissions.changed queues a fresh sync.
   if ((await ctx.permissions.revision()) !== revision) return;
+  const language = places?.home.language ?? "en";
   const moodIds = new Set(moods.map((mood) => mood.id));
   const lights = lightKeys(devices);
   const remotes = new Map(
@@ -382,7 +391,7 @@ async function sync(ctx: AppContext, deviceId?: string) {
       if (choice.kind === "nothing") continue;
       wanted.set(pressKey(deviceId, action), {
         key: pressKey(deviceId, action),
-        name: workflowName(device.name, action),
+        name: pressName(language, device.name, action),
         runMode: "queued",
         graph: graphOf(deviceId, [{ action, choice }]),
       });
@@ -396,7 +405,7 @@ async function sync(ctx: AppContext, deviceId?: string) {
     if (defaults.length > 0) {
       wanted.set(fallbackKey(deviceId), {
         key: fallbackKey(deviceId),
-        name: workflowName(device.name, "presses not chosen"),
+        name: otherPressesName(language, device.name),
         runMode: "queued",
         graph: graphOf(deviceId, defaults),
       });

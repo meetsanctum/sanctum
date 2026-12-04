@@ -43,3 +43,19 @@ export function smartNames(id: string): Translations | undefined {
     ? undefined
     : { en: english, de: smartName(de, "moods", id) ?? english };
 }
+
+/**
+ * An automation's name made from a remote's or a room's name, shortened
+ * where the whole would pass the core's limit on workflow names.
+ */
+export function workflowName(
+  make: (name: string) => string,
+  name: string,
+  limit = 120,
+) {
+  const whole = make(name);
+  if (whole.length <= limit) return whole;
+  return make(
+    name.slice(0, Math.max(0, name.length - (whole.length - limit))).trimEnd(),
+  );
+}

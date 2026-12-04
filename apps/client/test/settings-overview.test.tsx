@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
 import { SettingsPage } from "../src/settings";
+import { zoneName } from "../src/settings-overview";
 import { unknownHome } from "./home-fixtures";
 import { light, office, zigbee } from "./settings-devices-fixtures";
 
@@ -267,6 +268,16 @@ it("offers Change password on your own page and Reset password elsewhere", async
   expect(buttons()).not.toContain("Change password");
 });
 
+describe("the home's time zone on Settings' first page", () => {
+  it("goes by its name in the screen's language, else by its city", () => {
+    expect(zoneName("en", "Europe/Zurich")).toBe("Central European Time");
+    expect(zoneName("de", "Europe/Zurich")).toBe("Mitteleuropäische Zeit");
+    // One named only by an offset, or unknown, goes by its city.
+    expect(zoneName("de", "Etc/UTC")).toBe("UTC");
+    expect(zoneName("de", "Mars/Olympus_Mons")).toBe("Olympus Mons");
+  });
+});
+
 describe("Settings' first page", () => {
   it("has a row for each area, saying how it stands", async () => {
     await show({
@@ -279,7 +290,7 @@ describe("Settings' first page", () => {
     });
 
     expect(rows()).toEqual([
-      "HouseholdOffice · Zurich · Celsius",
+      "HouseholdOffice · Central European Time · Celsius",
       "PeopleMaya and 3 more",
       "Rooms and Floors2 rooms on 1 floor",
       "Devices2 devices",
@@ -307,7 +318,7 @@ describe("Settings' first page", () => {
     });
 
     expect(rows()).toEqual([
-      "HouseholdOffice · Zurich · Celsius",
+      "HouseholdOffice · Central European Time · Celsius",
       "PeopleMaya",
       "Rooms and FloorsNo rooms yet",
       "DevicesNone yet",

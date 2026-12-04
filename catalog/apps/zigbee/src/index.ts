@@ -57,7 +57,7 @@ export function createZigbeeApp(options: BridgeOptions = {}) {
     // 0.7.0: a battery its device says is low.
     // 0.10.0: no page of its own; the shell draws its default page.
     // 0.11.0: its manifest in English and German.
-    version: "0.11.1",
+    version: "0.11.2",
     core: "^2.1.0",
     summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "radio-tower", color: "graphite" },

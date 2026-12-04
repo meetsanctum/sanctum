@@ -304,7 +304,9 @@ describe("a remote's presses", () => {
     const workflows = await kept(core, maya);
     expect(workflows).toHaveLength(1);
     expect(workflows[0]?.name.length).toBeLessThanOrEqual(120);
-    expect(workflows[0]?.name.endsWith(`: ${action}`)).toBe(true);
+    // Named by the press as screens say it: an action Sanctum doesn't know
+    // reads as its driver's words.
+    expect(workflows[0]?.name.endsWith(`: A${"a".repeat(63)}`)).toBe(true);
     expect(workflows[0]?.appKey).toBe(`press:${remote}:${action}`);
     await press(core, action);
     await expect.poll(() => lampIsOn(core, lamp)).toBe(true);

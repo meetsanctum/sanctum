@@ -4,12 +4,14 @@ import {
   type AppContext,
   type DeviceInfo,
   type KeptWorkflowRequest,
+  type Language,
   type WorkflowGraph,
   type WorkflowNode,
 } from "@meetsanctum/app-sdk";
 import { eq, notInArray } from "drizzle-orm";
 
 import { motionSettings } from "../moods/schema.js";
+import { moodsWords, workflowName } from "../words.js";
 import {
   lightSensorsIn,
   stillRoom,
@@ -145,11 +147,6 @@ export function turnOffGraph(roomId: string, forMinutes: number) {
   ]);
 }
 
-// The room's name, then what the workflow does, within the core's limit.
-function workflowName(roomName: string, does: string) {
-  return `${roomName.slice(0, 120 - does.length - 1).trimEnd()} ${does}`;
-}
-
 /**
  * The workflows a room's choices ask for, by key. Without seeing light
  * levels, a room that turns on only below a level wants no turn-on.
@@ -158,14 +155,19 @@ export function workflowsFor(
   motion: RoomMotion,
   room: { id: string; name: string },
   devices: readonly DeviceInfo[],
-  { seesLight = true }: { seesLight?: boolean } = {},
+  {
+    seesLight = true,
+    language = "en",
+  }: { seesLight?: boolean; language?: Language } = {},
 ): KeptWorkflowRequest[] {
+  // The room's name, then what the workflow does, in the home's language.
+  const names = moodsWords[language].workflowNames;
   const wanted: KeptWorkflowRequest[] = [];
   if (motion.turnOn && (seesLight || motion.darkerThan === null)) {
     const readsLight = lightSensorsIn(devices, room.id).length > 0;
     wanted.push({
       key: turnOnKey(room.id),
-      name: workflowName(room.name, "lights on with motion"),
+      name: workflowName(names.lightsOnWithMotion, room.name),
       runMode: "single",
       graph: turnOnGraph(room.id, readsLight ? motion.darkerThan : null),
     });
@@ -173,7 +175,7 @@ export function workflowsFor(
   if (motion.turnOffAfter !== null) {
     wanted.push({
       key: turnOffKey(room.id),
-      name: workflowName(room.name, "lights off with no motion"),
+      name: workflowName(names.lightsOffWithNoMotion, room.name),
       runMode: "single",
       graph: turnOffGraph(room.id, motion.turnOffAfter),
     });
@@ -210,6 +212,7 @@ async function sync(ctx: AppContext, roomId?: string) {
     if (!seesMotion) continue;
     for (const workflow of workflowsFor(motion, room, devices, {
       seesLight,
+      language: places.home.language ?? "en",
     })) {
       wanted.set(workflow.key, workflow);
     }

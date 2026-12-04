@@ -132,6 +132,31 @@ describe("syncing a remote's choices", () => {
     expect([...home.state.workflows.keys()]).toEqual(["default:remote"]);
   });
 
+  it("names its automations in the home's language, again when it changes", async () => {
+    const home = startableHome({ devices: [dimmer()] });
+    await home.start();
+    await home.call(choosePress, {
+      device: "dimmer",
+      action: "on_press",
+      choice: roomToggle,
+    });
+    const names = () =>
+      [...home.state.workflows.values()].map((workflow) => workflow.name);
+    expect(names()).toEqual(["dimmer: presses not chosen", "dimmer: On press"]);
+
+    const before = { kind: "home" as const, ...home.state.places.home };
+    home.state.places.home.language = "de";
+    await home.hand({
+      name: "place.changed",
+      place: { kind: "home", ...home.state.places.home },
+      before,
+    });
+    expect(names()).toEqual([
+      "dimmer: nicht festgelegte Tastendrücke",
+      "dimmer: Ein-Taste drücken",
+    ]);
+  });
+
   it("restores an existing binding when its replacement cannot be put", async () => {
     const home = startableHome({ devices: [remote()] });
     await home.start();

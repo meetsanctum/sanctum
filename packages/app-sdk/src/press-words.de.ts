@@ -1,6 +1,6 @@
-import type { Words } from "@meetsanctum/app-sdk/words";
+import type { Words } from "./words.js";
 
-import type { en } from "./press-words.en";
+import type { en } from "./press-words.en.js";
 
 // What a remote's presses and buttons are called in German, in Apple's
 // terms where it has them ("Zweimal drücken").
@@ -24,6 +24,9 @@ export const de: Words<typeof en> = {
     off: "Aus-Taste",
     up: "Hoch-Taste",
     down: "Runter-Taste",
+    left: "Linke Taste",
+    right: "Rechte Taste",
   },
   namedButton: (name) => `Taste „${name}“`,
+  buttonPress: (button, phrase) => `${button} ${phrase}`,
 };
