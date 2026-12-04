@@ -314,9 +314,9 @@ export async function evalHome(model: EvalModel, language: "en" | "de") {
     await finished;
     const turn = core.db.$client
       .prepare(
-        "select detail from activity where action = 'models.turn' order by rowid desc limit 1",
+        "select outcome, detail from activity where action = 'models.turn' order by rowid desc limit 1",
       )
-      .get() as { detail: string } | undefined;
+      .get() as { outcome: string; detail: string } | undefined;
     const detail = turn
       ? (JSON.parse(turn.detail) as {
           answers?: number;
@@ -331,7 +331,12 @@ export async function evalHome(model: EvalModel, language: "en" | "de") {
       // Whether the model was asked at all, or one of the Assistant's own
       // sentences answered first.
       model: detail
-        ? { answers: detail.answers ?? 0, tokens: detail.tokens ?? 0 }
+        ? {
+            answers: detail.answers ?? 0,
+            tokens: detail.tokens ?? 0,
+            // "failed" when no answer came back from the model's source.
+            outcome: turn!.outcome,
+          }
         : null,
     };
   }

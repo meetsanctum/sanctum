@@ -15,3 +15,6 @@ packages/ui-sdk/api.json
 .astro
 # The Contributor Covenant, kept as its authors wrote it.
 CODE_OF_CONDUCT.md
+# The Assistant eval's runs and baselines, written as each run ends.
+apps/core/eval/runs
+apps/core/eval/baselines

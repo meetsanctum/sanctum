@@ -34,7 +34,7 @@ type CaseResult = {
   ms: number;
   // The model's answers and the tokens they read and wrote; null when one
   // of the Assistant's own sentences answered.
-  model: { answers: number; tokens: number } | null;
+  model: { answers: number; tokens: number; outcome: string } | null;
 };
 
 type Report = {

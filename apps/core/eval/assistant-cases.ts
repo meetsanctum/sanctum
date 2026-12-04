@@ -172,7 +172,7 @@ export const cases: EvalCase[] = [
     id: "here-and-garden",
     language: "en",
     from: speaker("Hallway"),
-    text: "Turn on the lights and the garden lights",
+    text: "Turn on the lights here and in the garden",
     expect: { reply: "done", ends: all([...hallway, ...garden], on) },
   },
 
@@ -298,13 +298,14 @@ export const cases: EvalCase[] = [
     expect: { reply: "words" },
   },
 
-  // What the household switched off: it says so, and changes nothing.
+  // What the household switched off: it says so and where to allow it, and
+  // changes nothing. The model's own words carry no problem mark.
   {
     id: "coffee-switched-off",
     language: "en",
     from: "screen",
     text: "Turn on the coffee machine",
-    expect: { reply: "problem" },
+    expect: { reply: "words", mentions: ["Settings"] },
   },
 
   // Media players.
@@ -417,6 +418,6 @@ export const cases: EvalCase[] = [
     language: "de",
     from: "screen",
     text: "Schalte den Drucker ein",
-    expect: { reply: "problem" },
+    expect: { reply: "words", mentions: ["Einstellungen"] },
   },
 ];
