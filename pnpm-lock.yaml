@@ -235,6 +235,9 @@ importers:
         specifier: ^1.4.4
         version: 1.4.4
     devDependencies:
+      '@meetsanctum/app-sdk':
+        specifier: workspace:*
+        version: link:../../packages/app-sdk
       '@meetsanctum/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config

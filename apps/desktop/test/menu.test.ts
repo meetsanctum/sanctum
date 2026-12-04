@@ -1,7 +1,11 @@
+import { untranslatedEntries } from "@meetsanctum/app-sdk/words";
 import type { MenuItemConstructorOptions } from "electron";
 import { describe, expect, it, vi } from "vitest";
 
 import { menuTemplate } from "../src/menu.js";
+import { desktopLanguage, desktopWords } from "../src/words.js";
+
+const english = { name: "Sanctum", words: desktopWords.en };
 
 function items(template: MenuItemConstructorOptions[]) {
   return template.flatMap((menu) =>
@@ -13,7 +17,7 @@ describe("menuTemplate", () => {
   it.each([true, false])(
     "keeps window closing and page zoom available (packaged: %s)",
     (isPackaged) => {
-      const menus = menuTemplate({ isPackaged });
+      const menus = menuTemplate({ ...english, isPackaged });
       const windowMenu = menus.find((menu) => menu.role === "windowMenu")!;
       const viewMenu = menus.find((menu) => menu.label === "View")!;
       expect(items([windowMenu]).map((item) => item.role)).toContain("close");
@@ -24,7 +28,7 @@ describe("menuTemplate", () => {
   );
 
   it("leaves reloading and the developer tools out of a packaged app", () => {
-    const roles = items(menuTemplate({ isPackaged: true })).map(
+    const roles = items(menuTemplate({ ...english, isPackaged: true })).map(
       (item) => item.role,
     );
     expect(roles).not.toContain("reload");
@@ -34,7 +38,7 @@ describe("menuTemplate", () => {
   });
 
   it("keeps them in an unpackaged app", () => {
-    const roles = items(menuTemplate({ isPackaged: false })).map(
+    const roles = items(menuTemplate({ ...english, isPackaged: false })).map(
       (item) => item.role,
     );
     expect(roles).toEqual(
@@ -46,9 +50,12 @@ describe("menuTemplate", () => {
     const toggleSidebar = vi.fn();
     const first = (sidebar?: "shown" | "hidden" | null) =>
       items([
-        menuTemplate({ isPackaged: true, sidebar, toggleSidebar }).find(
-          (menu) => menu.label === "View",
-        )!,
+        menuTemplate({
+          ...english,
+          isPackaged: true,
+          sidebar,
+          toggleSidebar,
+        }).find((menu) => menu.label === "View")!,
       ])[0]!;
     expect(first("shown")).toMatchObject({
       label: "Hide sidebar",
@@ -70,7 +77,7 @@ describe("menuTemplate", () => {
   });
 
   it("has no Help menu leading to Electron's site", () => {
-    const menus = menuTemplate({ isPackaged: true });
+    const menus = menuTemplate({ ...english, isPackaged: true });
     expect(menus.map((menu) => menu.role ?? menu.label)).toEqual([
       "appMenu",
       "editMenu",
@@ -79,11 +86,88 @@ describe("menuTemplate", () => {
     ]);
   });
 
-  it("sets its labels in sentence case", () => {
-    for (const item of items(menuTemplate({ isPackaged: false }))) {
+  it("sets its labels in sentence case, the app's name apart", () => {
+    for (const item of items(menuTemplate({ ...english, isPackaged: false }))) {
       if (item.label) {
-        expect(item.label.slice(1)).toBe(item.label.slice(1).toLowerCase());
+        const label = item.label.replace(english.name, "").trim();
+        expect(label.slice(1)).toBe(label.slice(1).toLowerCase());
       }
     }
+  });
+
+  it("labels every item, so none is left in Electron's English", () => {
+    const menus = menuTemplate({ ...english, isPackaged: false });
+    const unlabelled = [...menus, ...items(menus)].filter(
+      (item) =>
+        item.type !== "separator" && item.role !== "appMenu" && !item.label,
+    );
+    expect(unlabelled).toEqual([]);
+  });
+
+  it("says Electron's own labels where English had them", () => {
+    const labels = items(menuTemplate({ ...english, isPackaged: true })).map(
+      (item) => item.label,
+    );
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        "About Sanctum",
+        "Hide Sanctum",
+        "Quit Sanctum",
+        "Undo",
+        "Minimize",
+      ]),
+    );
+  });
+});
+
+describe("the menu in German", () => {
+  const german = menuTemplate({
+    name: "Sanctum",
+    words: desktopWords.de,
+    isPackaged: false,
+    sidebar: "shown",
+  });
+
+  it("names the menus and their items as macOS does in German", () => {
+    expect(german.map((menu) => menu.label)).toEqual([
+      undefined,
+      "Bearbeiten",
+      "Darstellung",
+      "Fenster",
+    ]);
+    const labels = items(german).map((item) => item.label);
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        "Über Sanctum",
+        "Sanctum beenden",
+        "Einsetzen",
+        "Seitenleiste ausblenden",
+        "Fenster schließen",
+      ]),
+    );
+  });
+
+  it("words every entry in German", () => {
+    expect(untranslatedEntries(desktopWords.en, desktopWords.de)).toEqual([]);
+  });
+});
+
+describe("the desktop app's language", () => {
+  const pick = (preferred: string[], isPackaged = false) =>
+    desktopLanguage({ preferred, isPackaged });
+
+  it("takes the first of the system's languages it has, by language alone", () => {
+    expect(pick(["de-CH", "en-GB"])).toBe("de");
+    expect(pick(["fr-FR", "de-DE", "en-US"])).toBe("de");
+    expect(pick(["en-GB", "de-DE"])).toBe("en");
+  });
+
+  it("falls back to English", () => {
+    expect(pick(["fr-FR", "it-IT"])).toBe("en");
+    expect(pick([])).toBe("en");
+  });
+
+  it("stays English in a packaged app, as screens do", () => {
+    expect(pick(["de-DE"], true)).toBe("en");
   });
 });

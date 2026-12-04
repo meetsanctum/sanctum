@@ -33,6 +33,7 @@ import { createPageStore } from "./page-store.js";
 import { createPages, type Pages } from "./pages.js";
 import { createPreferenceStore } from "./preferences.js";
 import { createHostTrust, type HostTrust } from "./trust.js";
+import { desktopLanguage, desktopWords, type DesktopWords } from "./words.js";
 
 // The desktop app: a window on the client, loaded from the app's own origin.
 // Like every client it talks only to the core. It browses for hosts, keeps
@@ -169,16 +170,30 @@ function lockDown(sessions: Session[]) {
   }
 }
 
+// The desktop app's words, in the language a Mac would pick for it, read
+// once the app is ready and kept, as an app's language is until it starts
+// again.
+let picked: DesktopWords | undefined;
+function words() {
+  picked ??=
+    desktopWords[
+      desktopLanguage({
+        isPackaged: app.isPackaged,
+        preferred: app.getPreferredSystemLanguages(),
+      })
+    ];
+  return picked;
+}
+
 // Register once for the app, not once per replacement page session.
 app.on("web-contents-created", (_event, contents) => {
   contents.setWindowOpenHandler(
     createDocsWindowOpenHandler(
       (url) => desktop.openExternal(url),
-      () =>
-        dialog.showErrorBox(
-          "Couldn't open the link",
-          "Open docs.meetsanctum.com in your browser.",
-        ),
+      () => {
+        const { linkDidntOpen } = words();
+        dialog.showErrorBox(linkDidntOpen.title, linkDidntOpen.detail);
+      },
     ),
   );
   contents.on("will-navigate", (event, url) => {
@@ -206,6 +221,8 @@ function setMenu() {
     Menu.setApplicationMenu(
       Menu.buildFromTemplate(
         menuTemplate({
+          name: app.name,
+          words: words(),
           isPackaged: app.isPackaged,
           sidebar,
           toggleSidebar: () => pages?.toggleSidebar(),
