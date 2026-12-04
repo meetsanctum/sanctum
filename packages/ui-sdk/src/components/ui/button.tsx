@@ -70,6 +70,10 @@ const buttonVariants = cva(
         // with Carbon ink while on, as a switch or by its own words (data-on).
         glass:
           "bg-white/14 text-white hover:bg-white/20 hover:text-white active:bg-white/24 aria-pressed:bg-white aria-pressed:text-(--carbon) aria-pressed:hover:bg-white/90 aria-pressed:hover:text-(--carbon) data-on:bg-white data-on:text-(--carbon) data-on:hover:bg-white/90 data-on:hover:text-(--carbon)",
+        // White alone on a device's glass, with no fill at rest and White at
+        // 10% under the pointer, 16% while held: a player's controls, whose
+        // icons say what they are without a circle around them.
+        bare: "text-white hover:bg-white/10 hover:text-white active:bg-white/16",
         // A dashed outline where something can go but nothing is yet, such
         // as the sidebar's pins with nothing pinned.
         placeholder:
@@ -161,23 +165,32 @@ const buttonVariants = cva(
           "-mx-1 -my-0.5 h-auto min-h-6 gap-0.5 rounded-xs px-1 py-0.5 text-start text-[length:inherit] leading-[inherit] font-[inherit] whitespace-normal",
         // A person's avatar, round as avatars are.
         avatar: "size-10 rounded-full",
-        // A round control on a device's glass, such as a TV's power: 48 px.
+        // A round control on a device's glass: 48 px. Pages built with an
+        // earlier kit still use it.
         round: "size-12 rounded-full [&_svg:not([class*='size-'])]:size-5.5",
-        // The one big round control on a device's page: 72 px.
+        // The one big round control on a device's page, such as a TV's
+        // power: 72 px.
         "round-lg":
           "size-18 rounded-full [&_svg:not([class*='size-'])]:size-7.5",
-        // A player's previous and next: 48 px, and 64 px where its page is
-        // at least 480 px wide.
+        // A player's previous and next: 48 px with a 28 px icon, and 64 px
+        // with a 34 px one where its page is at least 480 px wide. Bare, the
+        // icon is what shows, so it is large for its button.
         "playback-skip":
-          "size-12 rounded-full @min-[480px]:size-16 [&_svg:not([class*='size-'])]:size-5.5 @min-[480px]:[&_svg:not([class*='size-'])]:size-7.5",
-        // A player's play or pause, the one big round control on its page:
-        // 72 px, and 96 px where its page is at least 480 px wide.
+          "size-12 rounded-full @min-[480px]:size-16 [&_svg:not([class*='size-'])]:size-7 @min-[480px]:[&_svg:not([class*='size-'])]:size-8.5",
+        // A player's play or pause, the one big control on its page: 72 px
+        // with a 42 px icon, and 96 px with a 54 px one where its page is at
+        // least 480 px wide.
         "playback-toggle":
-          "size-18 rounded-full @min-[480px]:size-24 [&_svg:not([class*='size-'])]:size-7.5 @min-[480px]:[&_svg:not([class*='size-'])]:size-10",
+          "size-18 rounded-full @min-[480px]:size-24 [&_svg:not([class*='size-'])]:size-10.5 @min-[480px]:[&_svg:not([class*='size-'])]:size-13.5",
         // Half of two steps stacked as one shape the size of a level's
-        // slider, such as a volume's + over its −: 96 px wide, each half
-        // 144 px tall, rounded at its own end only.
+        // slider, such as a + over its −: 96 px wide, each half 144 px tall,
+        // rounded at its own end only. Pages built with an earlier kit still
+        // use it.
         step: "h-36 w-24 rounded-none border-0 first:rounded-t-2xl last:rounded-b-2xl [&_svg:not([class*='size-'])]:size-7",
+        // A small step beside its words, such as a volume's − and +: 36 px
+        // round, pressable in the 44 px around it.
+        "playback-step":
+          "relative size-9 rounded-full before:absolute before:-inset-1 before:content-[''] [&_svg:not([class*='size-'])]:size-5.5",
         // A choice that opens a list, in a form's field, such as a model to
         // choose: as wide and tall as an input, its words at the start and
         // its chevron at the end.

@@ -42,7 +42,6 @@ export const en = {
   pages: {
     playing: "Playing",
     remote: "Remote",
-    volume: "Volume",
     motion: "Motion",
     readings: "Readings",
     fromApps: "From apps",

@@ -5,12 +5,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Media } from "../src/media";
-import { MediaPlaying, MediaRemote, MediaVolume } from "../src/media-detail";
+import { MediaPlaying, MediaRemote } from "../src/media-detail";
 import { mediaPlayer } from "./place-pages-fixtures";
 
-// A media player's pages in its detail: Playing with what plays and its
-// buttons, dimmed and empty while off; a TV's Remote with its power and
-// volume steps; a speaker's Volume with mute and its level.
+// A media player's pages in its detail: Playing with what plays, its
+// buttons and its volume, dimmed and empty while off; and a TV's Remote
+// with its power alone.
 
 const show = {
   title: "The Long Way Round",
@@ -68,7 +68,12 @@ const button = (label: string) =>
   container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 
 const seekBar = () =>
-  container.querySelector<HTMLInputElement>('input[type="range"]');
+  container.querySelector<HTMLInputElement>('input[aria-label^="Where "]');
+
+const volumeBar = (name: string) =>
+  container.querySelector<HTMLInputElement>(
+    `input[aria-label="${name} volume"]`,
+  );
 
 const pointer = (type: string, clientX = 0) =>
   new PointerEvent(type, {
@@ -130,6 +135,9 @@ describe("Playing", () => {
     const next = button("Next")!;
     const play = button("Play Living Room TV")!;
     expect(next.closest(".\\@container")).not.toBeNull();
+    // Their icons alone, with no circle around them.
+    expect(next.getAttribute("data-variant")).toBe("bare");
+    expect(play.getAttribute("data-variant")).toBe("bare");
     expect(next.classList).toContain("size-12");
     expect(next.getAttribute("data-size")).toBe("playback-skip");
     expect(next.classList).toContain("@min-[480px]:size-16");
@@ -363,40 +371,48 @@ describe("Playing", () => {
     expect(text).not.toContain("The Long Way Round");
     expect(text).toContain("–:––");
     expect(button("Play Living Room TV")!.disabled).toBe(true);
-    for (const label of ["Previous", "Next"]) {
-      const skip = button(label)!;
-      expect(skip.disabled).toBe(true);
-      expect(skip.getAttribute("data-variant")).toBe("ghost");
+    for (const label of [
+      "Previous",
+      "Next",
+      "Turn the volume up",
+      "Turn the volume down",
+    ]) {
+      expect(button(label)!.disabled).toBe(true);
     }
     // Power is on Remote, never here.
     expect(button("Turn on Living Room TV")).toBeNull();
   });
 
-  it("dims in place what the app playing doesn't take, and says why", async () => {
-    await render(
-      MediaPlaying,
-      mediaPlayer("tv", "Living Room TV", "office", {
-        on: true,
-        activity: "playing",
-        app: { id: "com.netflix.Netflix", name: "Netflix" },
-        media: { ...show, duration: undefined, position: undefined },
-        takes: ["play", "pause", "seek"],
-      }),
-    );
-    const why = (each: HTMLButtonElement) =>
-      container.querySelector(
-        `#${CSS.escape(each.getAttribute("aria-describedby") ?? "")}`,
-      )?.textContent;
-    for (const label of ["Previous", "Next"]) {
-      const skip = button(label)!;
-      expect(skip.disabled).toBe(true);
-      expect(skip.getAttribute("data-variant")).toBe("ghost");
-      expect(why(skip)).toBe("Netflix doesn't take this now.");
-    }
-    const pause = button("Pause Living Room TV")!;
-    expect(pause.disabled).toBe(false);
-    expect(pause.hasAttribute("aria-describedby")).toBe(false);
-  });
+  it.each([
+    { skips: [], previous: false, next: false },
+    { skips: ["previous"], previous: true, next: false },
+    { skips: ["next"], previous: false, next: true },
+  ] as const)(
+    "keeps Pause centered with these skips: $skips",
+    async ({ skips, previous, next }) => {
+      await render(
+        MediaPlaying,
+        mediaPlayer("tv", "Living Room TV", "office", {
+          on: true,
+          activity: "playing",
+          app: { id: "com.netflix.Netflix", name: "Netflix" },
+          media: { ...show, duration: undefined, position: undefined },
+          takes: ["play", "pause", "seek", ...skips],
+        }),
+      );
+      const pause = button("Pause Living Room TV")!;
+      expect(pause.disabled).toBe(false);
+      expect(pause.hasAttribute("aria-describedby")).toBe(false);
+      const before = pause.previousElementSibling!;
+      const after = pause.nextElementSibling!;
+      expect(before.classList).toContain("flex-1");
+      expect(after.classList).toContain("flex-1");
+      expect(button("Previous")?.parentElement ?? null).toBe(
+        previous ? before : null,
+      );
+      expect(button("Next")?.parentElement ?? null).toBe(next ? after : null);
+    },
+  );
 
   it("dims play or pause and the seek where the app playing doesn't take them", async () => {
     await render(
@@ -408,11 +424,15 @@ describe("Playing", () => {
         takes: ["next", "previous"],
       }),
     );
-    expect(button("Pause Living Room TV")!.disabled).toBe(true);
+    const pause = button("Pause Living Room TV")!;
+    expect(pause.disabled).toBe(true);
+    expect(
+      container.querySelector(
+        `#${CSS.escape(pause.getAttribute("aria-describedby") ?? "")}`,
+      )?.textContent,
+    ).toBe("Living Room TV doesn't take this now.");
     for (const label of ["Previous", "Next"]) {
-      const skip = button(label)!;
-      expect(skip.disabled).toBe(false);
-      expect(skip.getAttribute("data-variant")).toBe("glass");
+      expect(button(label)!.disabled).toBe(false);
     }
     expect(seekBar()).toBeNull();
 
@@ -469,22 +489,84 @@ describe("Playing", () => {
   });
 });
 
-describe("Remote", () => {
-  it("repeats a held volume step while visible and skips the release click", async () => {
+describe("Volume on Playing", () => {
+  const speaker = (
+    state: Partial<NonNullable<Parameters<typeof mediaPlayer>[3]>> = {},
+    volume: "level" | null = "level",
+  ) =>
+    mediaPlayer(
+      "speaker",
+      "Office Speaker",
+      "office",
+      { activity: "idle", volume: 40, ...state },
+      { power: false, playback: ["play", "pause", "stop"], volume, mute: true },
+      "smart-speaker",
+    );
+
+  it("sets a speaker's volume on a bar under its buttons, with no mute", async () => {
+    await render(MediaPlaying, speaker());
+    const slider = volumeBar("Office Speaker")!;
+    expect(slider.value).toBe("40");
+    expect(slider.disabled).toBe(false);
+    expect(
+      button("Play Office Speaker")!.compareDocumentPosition(slider) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(container.querySelector('button[aria-label^="Mute"]')).toBeNull();
+
+    await act(async () => changeRange(slider, "55"));
+    expect(sent).toEqual([{ volume: 55 }]);
+  });
+
+  it("drags the volume along the bar and sends where it ends", async () => {
+    await render(MediaPlaying, speaker());
+    const slider = volumeBar("Office Speaker")!;
+    const bar = slider.parentElement!;
+    bar.getBoundingClientRect = () => new DOMRect(0, 0, 200, 44);
+    await act(async () => {
+      bar.dispatchEvent(pointer("pointerdown", 100));
+      bar.dispatchEvent(pointer("pointermove", 120));
+    });
+    expect(sent).toEqual([]);
+    expect(slider.value).toBe("60");
+    expect(
+      bar.querySelector<HTMLElement>(".origin-left")!.style.transform,
+    ).toBe("scaleX(0.6)");
+    await act(async () => bar.dispatchEvent(pointer("pointerup", 150)));
+    expect(sent).toEqual([{ volume: 75 }]);
+  });
+
+  it("dims a speaker's volume in its place where it has none to set", async () => {
+    await render(MediaPlaying, speaker({}, null));
+    const slider = volumeBar("Office Speaker")!;
+    expect(slider.disabled).toBe(true);
+    expect(slider.closest(".opacity-50")).not.toBeNull();
+    expect(slider.parentElement!.classList).toContain("pointer-events-none");
+    expect(slider.parentElement!.classList).not.toContain(
+      "[touch-action:none]",
+    );
+  });
+
+  it("steps a TV's volume with − and +, and repeats a held step while visible", async () => {
     vi.useFakeTimers();
     await render(
-      MediaRemote,
+      MediaPlaying,
       mediaPlayer("box", "Living Room TV", "office", {
         on: true,
         activity: "paused",
       }),
     );
+    expect(volumeBar("Living Room TV")).toBeNull();
+    await press("Turn the volume down");
+    expect(sent).toEqual([{ volumeStep: "down" }]);
+    sent = [];
     const up = button("Turn the volume up")!;
     await act(async () => {
       up.dispatchEvent(pointer("pointerdown"));
       vi.advanceTimersByTime(700);
       up.dispatchEvent(pointer("pointerup"));
       up.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+      vi.advanceTimersByTime(350);
     });
     expect(sent).toEqual([{ volumeStep: "up" }, { volumeStep: "up" }]);
     await act(async () => {
@@ -495,7 +577,53 @@ describe("Remote", () => {
     expect(sent).toHaveLength(2);
   });
 
-  it("turns the TV off and steps its volume", async () => {
+  it("keeps the volume while nothing plays, and dims it while off", async () => {
+    await render(
+      MediaPlaying,
+      mediaPlayer("box", "Living Room TV", "office", {
+        on: true,
+        activity: "idle",
+      }),
+    );
+    expect(button("Turn the volume up")!.disabled).toBe(false);
+    await render(MediaPlaying, speaker({ activity: "idle" }));
+    expect(volumeBar("Office Speaker")!.disabled).toBe(false);
+
+    await render(
+      MediaPlaying,
+      mediaPlayer("box", "Living Room TV", "office", {
+        on: false,
+        activity: "idle",
+      }),
+    );
+    expect(button("Turn the volume up")!.disabled).toBe(true);
+    await press("Turn the volume up");
+    expect(sent).toEqual([]);
+  });
+
+  it("dims the bar until the speaker says its volume", async () => {
+    await render(
+      MediaPlaying,
+      mediaPlayer(
+        "speaker",
+        "Office Speaker",
+        "office",
+        null,
+        { power: false, volume: "level" },
+        "smart-speaker",
+      ),
+    );
+    const slider = volumeBar("Office Speaker")!;
+    expect(slider.disabled).toBe(true);
+    expect(slider.closest(".opacity-50")).not.toBeNull();
+  });
+});
+
+describe("Remote", () => {
+  const icon = (label: string) =>
+    button(label)?.querySelector("svg")?.getAttribute("class");
+
+  it("holds the TV's power alone, its icon showing that it's on", async () => {
     await render(
       MediaRemote,
       mediaPlayer("box", "Living Room TV", "office", {
@@ -503,20 +631,16 @@ describe("Remote", () => {
         activity: "playing",
       }),
     );
-    expect(
-      button("Turn off Living Room TV")!.getAttribute("aria-pressed"),
-    ).toBe("true");
+    expect(container.querySelectorAll("button")).toHaveLength(1);
+    const power = button("Turn off Living Room TV")!;
+    expect(power.getAttribute("data-variant")).toBe("glass");
+    expect(power.textContent).toBe("");
+    expect(icon("Turn off Living Room TV")).toBe("lucide lucide-power");
     await press("Turn off Living Room TV");
-    await press("Turn the volume up");
-    await press("Turn the volume down");
-    expect(sent).toEqual([
-      { on: false },
-      { volumeStep: "up" },
-      { volumeStep: "down" },
-    ]);
+    expect(sent).toEqual([{ on: false }]);
   });
 
-  it("turns it on while off, its volume dimmed", async () => {
+  it("turns it on while off, its icon crossed out", async () => {
     await render(
       MediaRemote,
       mediaPlayer("box", "Living Room TV", "office", {
@@ -524,105 +648,8 @@ describe("Remote", () => {
         activity: "idle",
       }),
     );
-    expect(button("Turn the volume up")!.disabled).toBe(true);
+    expect(icon("Turn on Living Room TV")).toContain("power-off");
     await press("Turn on Living Room TV");
     expect(sent).toEqual([{ on: true }]);
-  });
-
-  it("keeps + and − in place, dimmed, where the TV has no volume to step", async () => {
-    await render(
-      MediaRemote,
-      mediaPlayer(
-        "box",
-        "Gym TV",
-        "office",
-        { on: true, activity: "idle" },
-        { power: true, playback: [], volume: null, mute: false },
-      ),
-    );
-    expect(button("Turn the volume up")!.disabled).toBe(true);
-    expect(button("Turn the volume down")!.disabled).toBe(true);
-    await press("Turn the volume up");
-    await press("Turn off Gym TV");
-    expect(sent).toEqual([{ on: false }]);
-  });
-});
-
-describe("Volume", () => {
-  it("mutes a speaker above its level", async () => {
-    await render(
-      MediaVolume,
-      mediaPlayer(
-        "speaker",
-        "Office Speaker",
-        "office",
-        { activity: "idle", volume: 40, muted: false },
-        {
-          power: false,
-          playback: ["play", "pause", "stop"],
-          volume: "level",
-          mute: true,
-        },
-        "smart-speaker",
-      ),
-    );
-    const slider = container.querySelector<HTMLInputElement>(
-      'input[aria-label="Office Speaker volume"]',
-    )!;
-    expect(slider.value).toBe("40");
-    // Mute comes first, above the level.
-    expect(
-      button("Mute Office Speaker")!.compareDocumentPosition(slider) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    await press("Mute Office Speaker");
-    expect(sent).toEqual([{ muted: true }]);
-  });
-
-  it("shows a speaker's level dimmed where it has no volume to set", async () => {
-    await render(
-      MediaVolume,
-      mediaPlayer(
-        "speaker",
-        "Kitchen Speaker",
-        "office",
-        { activity: "idle" },
-        {
-          power: false,
-          playback: ["play", "pause"],
-          volume: null,
-          mute: false,
-        },
-        "media-player",
-      ),
-    );
-    const slider = container.querySelector<HTMLInputElement>(
-      'input[aria-label="Kitchen Speaker volume"]',
-    )!;
-    expect(slider.disabled).toBe(true);
-    expect(slider.closest(".opacity-50")).not.toBeNull();
-  });
-
-  const speaker = (muted = false) =>
-    mediaPlayer(
-      "speaker",
-      "Office Speaker",
-      "office",
-      { activity: "idle", volume: 40, muted },
-      { power: false, playback: ["play"], volume: "level", mute: true },
-      "smart-speaker",
-    );
-  const icon = (label: string) =>
-    button(label)?.querySelector("svg")?.getAttribute("class");
-
-  it("shows the sound's mute by its own icon, crossed out while muted", async () => {
-    await render(MediaVolume, speaker());
-    expect(icon("Mute Office Speaker")).toContain("volume-2");
-
-    await render(MediaVolume, speaker(true));
-    expect(icon("Mute Office Speaker")).toContain("volume-x");
-    expect(button("Mute Office Speaker")?.getAttribute("aria-pressed")).toBe(
-      "true",
-    );
   });
 });

@@ -13,8 +13,9 @@ const clampLevel = (level: number) =>
   Math.max(0, Math.min(100, Math.round(level)));
 
 /**
- * A level from 0 to 100 as a tall slider, filled from the bottom: a light's
- * brightness, a speaker's volume. It follows a drag at once and sends the
+ * A level from 0 to 100 as a tall slider, filled from the bottom, such as a
+ * light's brightness, or as a thin bar filled from the start, such as a
+ * player's volume under its buttons. It follows a drag at once and sends the
  * level once the drag ends, so a drag is one command; a tap sends where it
  * lands, and keys step it at most every 300 ms. What it was sent shows until
  * the level it is given changes, or a failure puts it back.
@@ -32,12 +33,18 @@ export function LevelSlider(props: {
   failures?: number;
   onLevel: (level: number) => void;
   /**
+   * Tall (the default), 96 by 288 px; or a bar as wide as its place, a
+   * 6 px line pressable in the 44 px around it.
+   */
+  shape?: "tall" | "bar";
+  /**
    * What goes around the slider, given the level it shows now, a dragged
    * one included: a light's sun above it and its level below.
    */
   frame?: (slider: ReactNode, shown: number) => ReactNode;
 }) {
   const disabled = props.disabled ?? false;
+  const isBar = props.shape === "bar";
   const preview = usePreview<number>(String(props.level), props.failures);
   const drag = useRef<{ pointerId: number; value: number } | null>(null);
   const [isDragging, setDragging] = useState(false);
@@ -54,7 +61,9 @@ export function LevelSlider(props: {
   const at = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     return clampLevel(
-      (1 - (event.clientY - box.top) / (box.height || 1)) * 100,
+      isBar
+        ? ((event.clientX - box.left) / (box.width || 1)) * 100
+        : (1 - (event.clientY - box.top) / (box.height || 1)) * 100,
     );
   };
   const end = (to: number) => {
@@ -72,6 +81,16 @@ export function LevelSlider(props: {
     if (active?.pointerId === event.pointerId) end(active.value);
   };
 
+  const fill = (
+    <span
+      aria-hidden="true"
+      className={`pointer-events-none absolute inset-0 transition-transform duration-150 group-data-dragging:transition-none motion-reduce:transition-none ${isBar ? "origin-left" : "origin-bottom"}`}
+      style={{
+        background: props.fill,
+        transform: `${isBar ? "scaleX" : "scaleY"}(${shown / 100})`,
+      }}
+    />
+  );
   const slider = (
     <div
       onPointerDown={(event) => {
@@ -108,16 +127,22 @@ export function LevelSlider(props: {
         if (event.target === event.currentTarget) endAtLastMove(event);
       }}
       data-dragging={isDragging ? "" : undefined}
-      className="group relative h-72 w-24 overflow-hidden rounded-2xl bg-white/14 [touch-action:none] has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50"
+      className={
+        isBar
+          ? `group relative flex h-11 w-full items-center ${disabled ? "pointer-events-none" : "[touch-action:none]"}`
+          : "group relative h-72 w-24 overflow-hidden rounded-2xl bg-white/14 [touch-action:none] has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50"
+      }
     >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 origin-bottom transition-transform duration-150 group-data-dragging:transition-none motion-reduce:transition-none"
-        style={{
-          background: props.fill,
-          transform: `scaleY(${shown / 100})`,
-        }}
-      />
+      {isBar ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none relative h-1.5 w-full overflow-hidden rounded-full bg-white/22 group-has-[input:focus-visible]:ring-3 group-has-[input:focus-visible]:ring-ring/50"
+        >
+          {fill}
+        </span>
+      ) : (
+        fill
+      )}
       <input
         type="range"
         min={0}

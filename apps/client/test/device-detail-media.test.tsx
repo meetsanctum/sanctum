@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import type { CapabilityInfo } from "@meetsanctum/app-sdk";
 import { act } from "react";
-import { flushSync } from "react-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { useArtwork } from "../src/artwork";
 import { coreJson } from "../src/core-fetch";
@@ -35,55 +34,52 @@ const audio: CapabilityInfo = {
 };
 
 const view = deviceDetailFixture();
-const { dialog, open, posted, tabs } = view;
+const { dialog, open, tabs } = view;
 
-it.each(["Playing", "History"])(
-  "keeps the opening tint on Remote and uses the new tint on %s after visiting Playing",
-  async (destination) => {
-    const tv = mediaPlayer("tv", "TV", "office", {
-      on: true,
-      activity: "paused",
-    });
-    view.devices = [tv];
-    const first = "data:image/png;base64,Zmlyc3Q=";
-    const next = "data:image/png;base64,bmV4dA==";
-    const tint = () =>
-      dialog()
-        .querySelector("[data-tint]:last-of-type")
-        ?.getAttribute("data-tint");
-    const select = (page: string) =>
+it("tints Remote as Playing, with the picture now playing, and History on the plain veil", async () => {
+  const tv = mediaPlayer("tv", "TV", "office", {
+    on: true,
+    activity: "paused",
+  });
+  view.devices = [tv];
+  const first = "data:image/png;base64,Zmlyc3Q=";
+  const next = "data:image/png;base64,bmV4dA==";
+  // The tint showing, not one fading out.
+  const tint = () =>
+    [...dialog().querySelectorAll("[data-tint]")]
+      .filter((layer) => !layer.classList.contains("opacity-0"))
+      .at(-1)
+      ?.getAttribute("data-tint") ?? null;
+  const select = (page: string) =>
+    act(async () =>
       dialog()
         .querySelector<HTMLButtonElement>(`[role=tab][aria-label=${page}]`)!
-        .click();
-
-    vi.mocked(useArtwork).mockReturnValue({ url: "blob:first", field: first });
-    await open("tv/player");
-    expect(tint()).toBe(first);
-    await act(async () => select("Remote"));
-
-    vi.mocked(useArtwork).mockReturnValue({ url: "blob:next", field: next });
-    await act(async () =>
-      view.live.publish({ type: "device", id: tv.id, device: { ...tv } }),
+        .click(),
     );
-    expect(tint()).toBe(first);
 
-    await act(async () => {
-      flushSync(() => select("Playing"));
-      if (destination === "History") {
-        expect(tabs()).toContainEqual(["Playing", "true"]);
-        expect(tint()).toBe(first);
-        select("History");
-      }
-    });
-    expect(tabs()).toContainEqual([destination, "true"]);
-    expect(tint()).toBe(next);
-  },
-);
+  vi.mocked(useArtwork).mockReturnValue({ url: "blob:first", field: first });
+  await open("tv/player");
+  expect(tint()).toBe(first);
+  await select("Remote");
+  expect(tint()).toBe(first);
+
+  vi.mocked(useArtwork).mockReturnValue({ url: "blob:next", field: next });
+  await act(async () =>
+    view.live.publish({ type: "device", id: tv.id, device: { ...tv } }),
+  );
+  expect(tint()).toBe(next);
+
+  await select("History");
+  expect(tabs()).toContainEqual(["History", "true"]);
+  expect(tint()).toBeNull();
+  await select("Remote");
+  expect(tint()).toBe(next);
+});
 
 it.each([
-  ["a TV", true, "Remote"],
-  ["a speaker", false, "Volume"],
-])("gives %s its History before its Activity", async (_, power, second) => {
+  ["a TV with power", true, ["Playing", "Remote", "History", "Activity"]],
+  ["a speaker without", false, ["Playing", "History", "Activity"]],
+])("gives %s its pages", async (_, power, pages) => {
   view.devices = [
     mediaPlayer(
       "tv",
@@ -94,38 +90,10 @@ it.each([
     ),
   ];
   await open("tv/player");
-  expect(tabs().map(([label]) => label)).toEqual([
-    "Playing",
-    second,
-    "History",
-    "Activity",
-  ]);
+  expect(tabs().map(([label]) => label)).toEqual(pages);
 });
 
-it("keeps the Volume tab for a speaker with no volume control", async () => {
-  view.devices = [
-    mediaPlayer(
-      "speaker",
-      "Kitchen Speaker",
-      "office",
-      { activity: "idle" },
-      { power: false, volume: null, mute: false },
-      "smart-speaker",
-    ),
-  ];
-  await open("speaker/player");
-  const volume = dialog().querySelector<HTMLButtonElement>(
-    '[role="tab"][aria-label="Volume"]',
-  );
-  expect(volume).not.toBeNull();
-  await act(async () => volume!.click());
-  const slider = dialog().querySelector<HTMLInputElement>(
-    'input[aria-label="Kitchen Speaker volume"]',
-  );
-  expect(slider?.disabled).toBe(true);
-});
-
-it("shows a smart speaker with a button by its playback, and mutes its microphones from Volume", async () => {
+it("shows a smart speaker with a button by its playback, its volume on Playing and no mute", async () => {
   const speaker = mediaPlayer(
     "speaker",
     "Speaker",
@@ -150,202 +118,59 @@ it("shows a smart speaker with a button by its playback, and mutes its microphon
   );
   await open("speaker/player");
   expect(tabs().map(([label]) => label)).not.toContain("Microphones");
-  const tab = dialog().querySelector<HTMLButtonElement>(
-    '[role="tab"][aria-label="Volume"]',
-  )!;
-  await act(async () => tab.click());
-  const microphones = dialog().querySelector<HTMLButtonElement>(
-    '[aria-label="Mute Speaker\'s microphones"]',
-  )!;
-  expect(microphones.getAttribute("aria-pressed")).toBe("false");
-  expect(microphones.querySelector("svg")?.classList).toContain("lucide-mic");
-  expect(microphones.previousElementSibling?.getAttribute("aria-label")).toBe(
-    "Mute Speaker",
-  );
-  await act(async () => microphones.click());
-  expect(posted()).toEqual([
-    { device: "speaker", capability: "audio", command: { muted: true } },
-  ]);
+  expect(
+    dialog().querySelector<HTMLInputElement>(
+      'input[aria-label="Speaker volume"]',
+    )?.value,
+  ).toBe("40");
+  expect(dialog().querySelector('[aria-label^="Mute"]')).toBeNull();
 });
 
-const microphonesButton = () =>
-  dialog().querySelector<HTMLButtonElement>(
-    '[aria-label="Mute Speaker\'s microphones"]',
-  );
-
-describe("microphone mute in device detail", () => {
-  const speaker = (features: Parameters<typeof mediaPlayer>[4] = {}) =>
+it("adjusts volume without swiping away from Playing", async () => {
+  view.devices = [
     mediaPlayer(
       "speaker",
       "Speaker",
       "office",
-      { activity: "idle" },
-      { power: false, ...features },
+      { activity: "idle", volume: 75 },
+      { power: false, volume: "level" },
       "smart-speaker",
-    );
-  const withAudio = (capability: CapabilityInfo) => {
-    const device = speaker({ mute: true });
-    return { ...device, capabilities: [...device.capabilities, capability] };
-  };
-  const select = (label: string) =>
-    act(async () =>
-      dialog()
-        .querySelector<HTMLButtonElement>(
-          `[role="tab"][aria-label="${label}"]`,
-        )!
-        .click(),
-    );
-  const muted = { ...audio, state: { muted: true }, observed: { muted: true } };
-  const pending = {
-    ...muted,
-    state: { muted: false },
-    desired: { muted: false },
-    sync: "pending" as const,
-  };
-  const conflict = { ...muted, sync: "conflict" as const };
-  const publish = (capability: CapabilityInfo) =>
-    view.live.publish({
-      type: "device",
-      id: "speaker",
-      device: withAudio(capability),
-    });
-  // The microphones' own region, beside their button.
-  const alert = () =>
-    microphonesButton()!.parentElement!.querySelector('[role="alert"]')!;
+    ),
+  ];
+  await open("speaker/player");
+  const bar = dialog().querySelector(
+    'input[aria-label="Speaker volume"]',
+  )!.parentElement!;
+  bar.getBoundingClientRect = () => new DOMRect(0, 0, 200, 44);
 
-  it("mutes microphones beside power on a smart speaker with a Remote, with no page of their own", async () => {
-    const device = speaker({ power: true });
-    view.devices = [
-      { ...device, capabilities: [...device.capabilities, audio] },
-    ];
-    await open("speaker/player");
-    expect(tabs().map(([label]) => label)).not.toContain("Volume");
-    expect(tabs().map(([label]) => label)).not.toContain("Microphones");
-    await select("Remote");
-    await act(async () => microphonesButton()!.click());
-    expect(posted()).toEqual([
-      { device: "speaker", capability: "audio", command: { muted: true } },
-    ]);
-  });
-
-  it.each([
-    {
-      features: {
-        mutes: false,
-        muteSwitch: false,
-        announces: false,
-        listens: false,
-      },
-    },
-    { observed: { heardAt: "2026-11-24T09:00:00Z" } },
-  ])("hides the button until mute is supported and known", async (change) => {
-    view.devices = [withAudio({ ...audio, ...change })];
-    await open("speaker/player");
-    await select("Volume");
-    expect(microphonesButton()).toBeNull();
-  });
-
-  describe("failure feedback", () => {
-    const animate = vi.fn(function (this: Element, _frames: Keyframe[]) {});
-    let original: PropertyDescriptor | undefined;
-
-    beforeEach(async () => {
-      animate.mockClear();
-      original = Object.getOwnPropertyDescriptor(Element.prototype, "animate");
-      Object.defineProperty(Element.prototype, "animate", {
-        configurable: true,
-        value: animate,
-      });
-      view.devices = [withAudio(muted)];
-      await open("speaker/player");
-      await select("Volume");
+  const dragLeft = (target: Element) =>
+    act(async () => {
+      for (const [type, clientX] of [
+        ["pointerdown", 150],
+        ["pointermove", 75],
+        ["pointerup", 50],
+      ] as const) {
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            button: 0,
+            clientX,
+            pointerId: 1,
+            pointerType: "touch",
+            isPrimary: true,
+          }),
+        );
+      }
     });
 
-    afterEach(() => {
-      if (original)
-        Object.defineProperty(Element.prototype, "animate", original);
-      else Reflect.deleteProperty(Element.prototype, "animate");
-    });
+  await dragLeft(bar);
+  expect(tabs()).toContainEqual(["Playing", "true"]);
+  expect(view.posted()).toEqual([
+    { device: "speaker", capability: "player", command: { volume: 25 } },
+  ]);
 
-    it("keeps the reported mute state, shakes red and announces each refused unmute", async () => {
-      vi.mocked(coreJson).mockRejectedValue(new Error("conflict"));
-      const button = microphonesButton()!;
-      await act(async () => button.click());
-
-      expect(button.getAttribute("aria-pressed")).toBe("true");
-      expect(animate.mock.contexts).toEqual([
-        button.querySelector('span[aria-hidden="true"]'),
-        button,
-      ]);
-      expect(animate.mock.calls[0]?.[0]).toContainEqual(
-        expect.objectContaining({ opacity: 0.65 }),
-      );
-      expect(animate.mock.calls[1]?.[0]).toContainEqual({
-        transform: "translateX(-6px)",
-      });
-      const firstAnnouncement = alert().firstElementChild;
-      const message = "Speaker's microphones weren't unmuted.";
-      expect(firstAnnouncement?.textContent).toBe(message);
-      await act(async () => button.click());
-      expect(alert().firstElementChild).not.toBe(firstAnnouncement);
-      expect(alert().firstElementChild?.textContent).toBe(message);
-      expect(animate).toHaveBeenCalledTimes(4);
-    });
-
-    it("announces a refused mute as not muted", async () => {
-      await act(async () => publish(audio));
-      vi.mocked(coreJson).mockRejectedValue(new Error("conflict"));
-      const button = microphonesButton()!;
-      expect(button.getAttribute("aria-pressed")).toBe("false");
-      await act(async () => button.click());
-
-      expect(alert().textContent).toBe("Speaker's microphones weren't muted.");
-    });
-
-    it("says nothing when the speaker reports the mute before the request fails", async () => {
-      await act(async () => publish(audio));
-      let reject!: (error: Error) => void;
-      vi.mocked(coreJson).mockReturnValueOnce(
-        new Promise((_, fail) => {
-          reject = fail;
-        }),
-      );
-      const button = microphonesButton()!;
-      await act(async () => button.click());
-      await act(async () => publish(muted));
-      expect(button.getAttribute("aria-pressed")).toBe("true");
-      await act(async () => reject(new Error("conflict")));
-
-      expect(alert().textContent).toBe("");
-      expect(animate).not.toHaveBeenCalled();
-    });
-
-    it("shows a live conflict once for an accepted command from this client", async () => {
-      const button = microphonesButton()!;
-      await act(async () => {
-        publish(pending);
-        publish(conflict);
-      });
-      expect(alert().textContent).toBe("");
-      expect(animate).not.toHaveBeenCalled();
-
-      vi.mocked(coreJson).mockResolvedValueOnce(pending);
-      await act(async () => button.click());
-      expect(button.disabled).toBe(true);
-      expect(button.getAttribute("aria-pressed")).toBe("true");
-      expect(button.querySelector("svg")?.classList).toContain(
-        "lucide-mic-off",
-      );
-
-      await act(async () => publish(conflict));
-      expect(button.disabled).toBe(false);
-      expect(alert().textContent).toBe(
-        "Speaker's microphones weren't unmuted.",
-      );
-      await act(async () => publish(conflict));
-      expect(animate).toHaveBeenCalledTimes(2);
-    });
-  });
+  await dragLeft(bar.closest("[data-slot=swipe-page-content]")!);
+  expect(tabs()).toContainEqual(["History", "true"]);
 });
 
 it.each(["player", "relay"])(

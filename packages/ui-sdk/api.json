@@ -1,5 +1,5 @@
 {
-  "version": "0.1.67",
+  "version": "0.1.69",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -2646,8 +2646,8 @@
       "import * as React from \"react\";",
       "import { type VariantProps } from \"class-variance-authority\";",
       "declare const buttonVariants: (props?: ({",
-      "    variant?: \"destructive\" | \"link\" | \"tile\" | \"default\" | \"row\" | \"option\" | \"status\" | \"outline\" | \"ghost\" | \"glass\" | \"placeholder\" | \"grip\" | \"unavailable\" | \"choice\" | \"choice-unavailable\" | null | undefined;",
-      "    size?: \"label\" | \"app\" | \"tile\" | \"round\" | \"bar\" | \"default\" | \"inline\" | \"row\" | \"step\" | \"option\" | \"back\" | \"heading\" | \"status\" | \"choice\" | \"sm\" | \"lg\" | \"chip\" | \"icon-sm\" | \"icon-lg\" | \"item\" | \"avatar\" | \"round-lg\" | \"playback-skip\" | \"playback-toggle\" | \"field\" | \"card\" | \"sheet-row\" | null | undefined;",
+      "    variant?: \"destructive\" | \"link\" | \"tile\" | \"default\" | \"row\" | \"option\" | \"status\" | \"outline\" | \"ghost\" | \"glass\" | \"bare\" | \"placeholder\" | \"grip\" | \"unavailable\" | \"choice\" | \"choice-unavailable\" | null | undefined;",
+      "    size?: \"label\" | \"app\" | \"tile\" | \"round\" | \"bar\" | \"default\" | \"inline\" | \"row\" | \"step\" | \"option\" | \"back\" | \"heading\" | \"status\" | \"choice\" | \"sm\" | \"lg\" | \"chip\" | \"icon-sm\" | \"icon-lg\" | \"item\" | \"avatar\" | \"round-lg\" | \"playback-skip\" | \"playback-toggle\" | \"playback-step\" | \"field\" | \"card\" | \"sheet-row\" | null | undefined;",
       "} & import(\"class-variance-authority/types\").ClassProp) | undefined) => string;",
       "declare function Button({ className, variant, size, asChild, ...props }: React.ComponentProps<\"button\"> & VariantProps<typeof buttonVariants> & {",
       "    asChild?: boolean;",
@@ -3004,6 +3004,7 @@
       "    disabled?: boolean;",
       "    failures?: number;",
       "    onLevel: (level: number) => void;",
+      "    shape?: \"tall\" | \"bar\";",
       "    frame?: (slider: ReactNode, shown: number) => ReactNode;",
       "}): string | number | bigint | boolean | Iterable<ReactNode> | Promise<string | number | bigint | boolean | import(\"react\").ReactPortal | import(\"react\").ReactElement<unknown, string | import(\"react\").JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | import(\"react\").JSX.Element | null | undefined;"
     ],
