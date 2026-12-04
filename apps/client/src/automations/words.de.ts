@@ -257,7 +257,7 @@ export const de: Words<typeof en> = {
   useJson: 'Nutze JSON, zum Beispiel { "on": true }',
 
   wholeHome: "das ganze Zuhause",
-  wholeHomeAfterIn: "dem ganzen Zuhause",
+  wholeHomeAfterIn: "ganzen Zuhause",
   wholeHomeFirst: "Das ganze Zuhause",
   daysSaid: {
     everyDay: "jeden Tag",

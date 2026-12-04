@@ -193,12 +193,12 @@ describe("Automations' words", () => {
           names,
         ),
       ),
-    ).toBe("Das Licht in dem ganzen Zuhause einschalten");
+    ).toBe("Das Licht im ganzen Zuhause einschalten");
     expect(
       plain(
         sentenceParts("de", "In {place} ist Bewegung", motion, config, names),
       ),
-    ).toBe("In dem ganzen Zuhause ist Bewegung");
+    ).toBe("Im ganzen Zuhause ist Bewegung");
     expect(
       plain(
         sentenceParts(

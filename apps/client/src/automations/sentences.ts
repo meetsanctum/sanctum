@@ -417,8 +417,10 @@ export function sentenceParts(
       piece,
       name,
     });
-    // English says what is on a floor. German uses the dative for a
-    // location after "in".
+    // A floor is a level of the home, so an English sentence says what is
+    // on it: "Turn off the lights on Ground floor". German draws "in dem"
+    // together before the whole home: "Das Licht im ganzen Zuhause
+    // einschalten".
     const before = parts.at(-1);
     if (
       text !== undefined &&
@@ -432,6 +434,9 @@ export function sentenceParts(
           (_, letter: string) => `${letter === "I" ? "O" : "o"}n `,
         );
       } else if (isRecord(value) && value.kind === "home") {
+        if (language === "de") {
+          parts[parts.length - 1] = before.replace(/([Ii])n $/, "$1m ");
+        }
         text = automationsWords[language].wholeHomeAfterIn;
       }
     }

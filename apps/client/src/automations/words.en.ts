@@ -293,6 +293,7 @@ export const en = {
 
   // The words a value reads as in a sentence, or on a trigger's card.
   wholeHome: "the whole home",
+  /** After "in", which German draws together with it into "im". */
   wholeHomeAfterIn: "the whole home",
   /** At the start of a sentence, and as a choice. */
   wholeHomeFirst: "The whole home",
