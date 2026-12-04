@@ -1,5 +1,3 @@
-import { setTimeout as delay } from "node:timers/promises";
-
 import {
   CodeExpired,
   NotAllowed,
@@ -77,17 +75,9 @@ export function createPairings(boxes: Boxes) {
     throw error;
   }
 
-  // A TV may still be closing an expired pairing when asked for a new code.
-  async function companionPairing(box: Endpoint) {
+  function companionPairing(box: Endpoint) {
     shutdown.signal.throwIfAborted();
-    try {
-      return await boxes.pairCompanion(box);
-    } catch (error) {
-      if (!(error instanceof Unreachable)) throw error;
-      await delay(1_000, undefined, { signal: shutdown.signal });
-      shutdown.signal.throwIfAborted();
-      return boxes.pairCompanion(box);
-    }
+    return boxes.pairCompanion(box);
   }
 
   async function begin(key: string, box: Endpoint, attempt: string) {

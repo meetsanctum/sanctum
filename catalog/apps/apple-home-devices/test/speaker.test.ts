@@ -1,12 +1,7 @@
-import { EventEmitter } from "node:events";
-
-import type { Player } from "@meetsanctum/apple-home-connect";
-import { createDriverCore } from "@meetsanctum/app-testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createAppleHomeDevicesApp } from "../src/index.js";
-import { createFakeBoxes, FakeBox } from "./fake-boxes.js";
-import { home, homeWith, homes, stateOf, timings } from "./homes.js";
+import { FakeBox } from "./fake-boxes.js";
+import { home, homeWith, stateOf, timings } from "./homes.js";
 
 // HomePods: added without a code, shown as speakers, with what plays, its
 // playback and its volume as a level, from the one player connection a
@@ -33,58 +28,6 @@ async function addedSpeaker() {
   expect(attempt.state).toEqual({ kind: "done" });
   await made.core.until(() => box.players.length === 1, "player open");
   return { ...made, box };
-}
-
-async function changingTrack() {
-  // Run the bundled player with an in-memory session so its own timer and
-  // change event run without an AirPlay connection.
-  const library = import.meta.resolve("@meetsanctum/apple-home-connect");
-  const { MrpPlayer } = (await import(
-    new URL("./mrp/player.js", library).href
-  )) as { MrpPlayer: new (session: EventEmitter, homePod: boolean) => Player };
-  const { MessageType } = await import(
-    new URL("./mrp/messages.js", library).href
-  );
-  const { PlaybackState } = await import(
-    new URL("./now-playing-info.js", library).href
-  );
-  const session = Object.assign(new EventEmitter(), {
-    notify: (listener: () => void) => listener(),
-    request: vi.fn(async () => ({})),
-    close() {},
-  });
-  const player = new MrpPlayer(session, true);
-  const report = (title: string, playbackState: number) =>
-    session.emit(
-      "message",
-      {
-        type: MessageType.SetState,
-        ".setStateMessage": { playbackState, nowPlayingInfo: { title } },
-      },
-      Date.now(),
-    );
-  const box = kitchen();
-  const boxes = { ...createFakeBoxes(box).boxes, play: async () => player };
-  const core = createDriverCore(createAppleHomeDevicesApp({ boxes, timings }));
-  homes.push({ core, boxes: [box] });
-  await core.start();
-  await core.discovered({ found: box.sightings(), lost: [] });
-  expect((await core.startAdd(box.key)).state).toEqual({ kind: "done" });
-
-  report("First", PlaybackState.Playing);
-  await vi.advanceTimersByTimeAsync(timings.gatherMs);
-  expect(stateOf(core, box)).toMatchObject({
-    activity: "playing",
-    media: { title: "First" },
-  });
-
-  report("Second", PlaybackState.Paused);
-  await vi.advanceTimersByTimeAsync(timings.gatherMs);
-  expect(stateOf(core, box)).toMatchObject({
-    activity: "playing",
-    media: { title: "Second" },
-  });
-  return { core, box, player };
 }
 
 describe("a HomePod", () => {
@@ -175,24 +118,14 @@ describe("a HomePod", () => {
     expect(core.availability.get(box.key)).toBe("online");
   });
 
-  it("sends Play while a pause still looks like a track change", async () => {
-    vi.useFakeTimers();
-    const { core, box, player } = await changingTrack();
-    const send = vi.spyOn(player, "send");
+  it("sends Play where the player already says it plays", async () => {
+    // The library reports a short pause as a skip passes through it as
+    // playing, so Play is sent whatever the player says.
+    const { core, box } = await addedSpeaker();
+    box.play({ title: "Hiding In The Blue" });
+    await core.until(() => stateOf(core, box)?.activity === "playing", "plays");
     await core.command(box.key, "media", "media", { activity: "playing" });
-    expect(send).toHaveBeenCalledExactlyOnceWith("play");
-  });
-
-  it("reports a sustained pause after the track-change grace period", async () => {
-    vi.useFakeTimers();
-    const { core, box } = await changingTrack();
-    await vi.advanceTimersByTimeAsync(3_000 - timings.gatherMs - 1);
-    expect(stateOf(core, box)?.activity).toBe("playing");
-    await vi.advanceTimersByTimeAsync(1 + timings.gatherMs);
-    expect(stateOf(core, box)).toMatchObject({
-      activity: "paused",
-      media: { title: "Second" },
-    });
+    expect(box.sent).toEqual(["play"]);
   });
 
   it("plays, pauses, skips and sets its volume", async () => {
@@ -348,31 +281,6 @@ describe("a HomePod", () => {
     });
     await core.until(() => stateOf(core, box)?.media?.position === 90, "seek");
     expect(stateOf(core, box)?.activity).toBe("paused");
-  });
-
-  it("keeps the paused position through a reconnect until a fresh sample arrives", async () => {
-    vi.useFakeTimers();
-    const { core, box } = await addedSpeaker();
-    const pausedAt = Date.now();
-    const song = { title: "Go Easy", duration: 200, state: "paused" as const };
-    box.play({ ...song, position: 30, positionAt: pausedAt });
-    await vi.advanceTimersByTimeAsync(timings.gatherMs);
-    expect(stateOf(core, box)?.media?.position).toBe(30);
-
-    box.endSessions();
-    box.play({ ...song, position: 10, positionAt: pausedAt - 20_000 });
-    box.level = 65;
-    await vi.advanceTimersByTimeAsync(timings.gatherMs + 1);
-    expect(box.playersOpened).toBe(2);
-    expect(stateOf(core, box)).toMatchObject({
-      activity: "paused",
-      media: { position: 30 },
-      volume: 65,
-    });
-
-    box.play({ ...song, position: 8, positionAt: Date.now() });
-    await vi.advanceTimersByTimeAsync(timings.gatherMs);
-    expect(stateOf(core, box)?.media?.position).toBe(8);
   });
 
   it("retries a failed availability report without reopening the player", async () => {

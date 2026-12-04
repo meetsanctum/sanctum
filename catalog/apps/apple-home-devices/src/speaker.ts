@@ -120,12 +120,6 @@ export function createSpeaker(options: SpeakerOptions) {
   let reported: string | null = null;
   let reportAgain = false;
   let before: { item: string; activity: MediaActivity } | null = null;
-  let pause: {
-    player: Player | null;
-    item: string;
-    position: number;
-    positionAt: number;
-  } | null = null;
   let gather: NodeJS.Timeout | null = null;
   let wake: { timer: NodeJS.Timeout; at: number } | null = null;
   let updates = Promise.resolve();
@@ -217,7 +211,6 @@ export function createSpeaker(options: SpeakerOptions) {
           offline = null;
           say(true);
         } else {
-          if (pause) pause.player = null;
           goingOffline();
           if (held && droppedAt === null) {
             droppedAt = now();
@@ -299,25 +292,8 @@ export function createSpeaker(options: SpeakerOptions) {
       before = null;
       return { activity: "idle", app: null, media: null };
     }
-    let playing = open.playing;
+    const playing = open.playing;
     const item = itemOf(playing);
-    // A new session can repeat the position from before the last pause.
-    // Keep the last session's correction until a fresh sample arrives.
-    const carried =
-      playing.state === "paused" &&
-      pause?.item === item &&
-      pause.player !== open &&
-      (playing.positionAt === undefined ||
-        playing.positionAt <= pause.positionAt)
-        ? pause
-        : null;
-    if (carried) {
-      playing = {
-        ...playing,
-        position: carried.position,
-        positionAt: carried.positionAt,
-      };
-    }
     const activity = activityOf(playing.state, item, before);
     const app = activity === "idle" ? null : appOf(playing);
     const media = activity === "idle" ? null : mediaOf(playing, now());
@@ -338,18 +314,6 @@ export function createSpeaker(options: SpeakerOptions) {
     };
     before = { item, activity };
     held = state;
-    pause =
-      playing.state === "paused" &&
-      media?.position !== undefined &&
-      media.positionAt !== undefined &&
-      playing.positionAt !== undefined
-        ? {
-            player: carried ? null : open,
-            item,
-            position: media.position,
-            positionAt: playing.positionAt,
-          }
-        : null;
     return state;
   }
 
