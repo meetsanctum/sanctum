@@ -304,7 +304,7 @@ export function createCoreTools(options: CoreToolsOptions) {
         kind: after.kind,
         // How it was when the command was taken, so the agent can say what
         // changed and set it back; none for a command that sets no state,
-        // such as a media player's next track.
+        // such as a step of a media player's volume.
         ...(accepted ? { before: accepted.before } : {}),
         state: after.state,
         // What the device has yet to confirm.
