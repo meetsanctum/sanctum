@@ -35,7 +35,7 @@ export const en = {
   until: {
     today: (time: string) => `today at ${time}`,
     tomorrow: (time: string) => `tomorrow at ${time}`,
-    on: (day: string, time: string) => `on ${day} at ${time}`,
+    on: (day: string, time: string) => `${day} at ${time}`,
   },
   /** When a recovery code was made. */
   made: {

@@ -33,6 +33,7 @@ export const en = {
   /** A place's line in Add a source: its detail, then where what's asked goes. */
   placeLine: (detail: string, privacy: string) => `${detail} ${privacy}.`,
   // What runs a source or reaches it, under its name.
+  ollama: "Ollama",
   ollamaAt: (address: string) => `Ollama at ${address}`,
   keyEnding: (end: string) => `Key ending in ${end}`,
   // Why a source gave no answer, and what to do about it.

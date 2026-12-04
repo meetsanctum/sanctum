@@ -64,14 +64,19 @@ const show = (children: ReactNode, language: "en" | "de" = "de") =>
   );
 
 it("words every entry in German", () => {
-  // A place's line joins two sentences; a computer is a computer.
-  expect(untranslatedEntries(en, de, ["7 8.", "Computer", "Apps"])).toEqual([]);
+  // A place's line joins two sentences. Ollama keeps its name in German.
+  expect(
+    untranslatedEntries(en, de, ["7 8.", "Ollama", "Computer", "Apps"]),
+  ).toEqual([]);
 });
 
 it("says where a source runs and how its check went in German", () => {
   expect(sourceName("de", mac)).toBe("Qwen3 8B auf Office Mac");
   expect(sourceName("de", router)).toBe("OpenAI: GPT-5 Mini mit OpenRouter");
   expect(sourceDetail("de", router)).toBe("Schlüssel endet auf 4f2a");
+  expect(
+    sourceName("de", { ...mac, computer: undefined, address: undefined }),
+  ).toBe("Qwen3 8B auf einem Computer");
   expect(placeDetail("de", "provider")).toBe(
     "OpenRouter, Anthropic oder OpenAI, mit deinem eigenen API-Schlüssel.",
   );

@@ -30,6 +30,7 @@ export const de: Words<typeof en> = {
   staysHome: "Was du fragst, bleibt bei dir zu Hause",
   leavesHome: "Was du fragst, verlässt dein Zuhause",
   placeLine: (detail, privacy) => `${detail} ${privacy}.`,
+  ollama: "Ollama",
   ollamaAt: (address) => `Ollama unter ${address}`,
   keyEnding: (end) => `Schlüssel endet auf ${end}`,
   problems: {
