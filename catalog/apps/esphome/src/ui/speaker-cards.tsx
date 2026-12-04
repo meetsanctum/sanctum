@@ -5,6 +5,7 @@ import {
   Slider,
   Switch,
   useAppClient,
+  useWords,
   type DevicePageProps,
 } from "@meetsanctum/ui-sdk";
 import {
@@ -19,6 +20,7 @@ import {
 import type { ChangeRingAction, SpeakerAction } from "../page";
 import { ringColourDistance } from "../ring-colour";
 import type { Ring, SpeakerChange, SpeakerState } from "../speaker";
+import { esphomeWords, type EsphomeWords } from "../words";
 
 // A smart speaker's own part on ESPHome's page: Ring, how its ring looks.
 // Its microphones are the shell's. The ring also shows what the speaker is
@@ -26,13 +28,16 @@ import type { Ring, SpeakerChange, SpeakerState } from "../speaker";
 
 /** The ring's colours, the first the speaker's own. */
 const ringColours = [
-  { name: "Sky blue", hex: "#18bbf2" },
-  { name: "Warm white", hex: "#ffd9a8" },
-  { name: "Green", hex: "#30d158" },
-  { name: "Orange", hex: "#ff9f0a" },
-  { name: "Pink", hex: "#ff4d6a" },
-  { name: "Purple", hex: "#c468f5" },
-] as const;
+  { name: "skyBlue", hex: "#18bbf2" },
+  { name: "warmWhite", hex: "#ffd9a8" },
+  { name: "green", hex: "#30d158" },
+  { name: "orange", hex: "#ff9f0a" },
+  { name: "pink", hex: "#ff4d6a" },
+  { name: "purple", hex: "#c468f5" },
+] as const satisfies readonly {
+  name: keyof EsphomeWords["ring"]["colours"];
+  hex: string;
+}[];
 
 const readEveryMs = 5_000;
 
@@ -78,6 +83,7 @@ function SwitchRow(props: {
 }
 
 function ColourChoice(props: {
+  words: EsphomeWords["ring"];
   value: string | null;
   disabled: boolean;
   busy: boolean;
@@ -106,7 +112,7 @@ function ColourChoice(props: {
   };
   return (
     <div className="flex min-h-13 items-center justify-between gap-3 px-2.5 text-[15px] leading-5">
-      <span id="ring-colour">Colour</span>
+      <span id="ring-colour">{props.words.colour}</span>
       <div
         role="radiogroup"
         aria-labelledby="ring-colour"
@@ -125,7 +131,7 @@ function ColourChoice(props: {
             type="button"
             role="radio"
             aria-checked={colour.hex === props.value}
-            aria-label={colour.name}
+            aria-label={props.words.colours[colour.name]}
             tabIndex={colour.hex === focusable ? 0 : -1}
             disabled={props.disabled}
             aria-disabled={props.busy || undefined}
@@ -146,6 +152,7 @@ function ColourChoice(props: {
 }
 
 function BrightnessRow(props: {
+  label: string;
   value: number;
   disabled: boolean;
   onChange: (brightness: number) => void;
@@ -161,7 +168,7 @@ function BrightnessRow(props: {
   return (
     <div className="flex min-h-13 items-center gap-4 px-2.5 text-[15px] leading-5">
       <span id={labelId} className="w-22 shrink-0">
-        Brightness
+        {props.label}
       </span>
       <Slider
         ref={(root) => {
@@ -201,6 +208,7 @@ function BrightnessRow(props: {
 export function SpeakerCards(props: DevicePageProps) {
   const { device } = props;
   const client = useAppClient();
+  const { words } = useWords(esphomeWords);
   const [speaker, setSpeaker] = useState<SpeakerState | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -271,36 +279,37 @@ export function SpeakerCards(props: DevicePageProps) {
     <>
       {ring && (
         <div className="flex flex-col gap-2">
-          <PageSection id="speaker-ring" title="Ring">
+          <PageSection id="speaker-ring" title={words.ring.title}>
             <SwitchRow
               id="speaker-glow"
-              label="Glow while waiting"
-              detail="Otherwise it lights only while it's busy"
+              label={words.ring.glow}
+              detail={words.ring.glowDetail}
               checked={ring.glow}
               disabled={!reachable || busy}
               onChange={(glow) => changeRing({ glow })}
             />
             <ColourChoice
+              words={words.ring}
               value={ringColourOf(ring.colour)}
               disabled={!reachable}
               busy={busy}
               onChange={(colour) => changeRing({ colour })}
             />
             <BrightnessRow
+              label={words.ring.brightness}
               value={Math.max(20, ring.brightness)}
               disabled={!reachable || busy}
               onChange={(brightness) => changeRing({ brightness })}
             />
           </PageSection>
           <p className="m-0 px-1 text-[13px] leading-[18px] text-muted-foreground">
-            Its colour and brightness are also those it shows while it listens
-            and answers.
+            {words.ring.note}
           </p>
         </div>
       )}
       {failed && (
-        <Problem title="Its ring didn't change">
-          ESPHome couldn't change it. Try again in a moment.
+        <Problem title={words.ring.didntChange}>
+          {words.ring.didntChangeHelp}
         </Problem>
       )}
     </>

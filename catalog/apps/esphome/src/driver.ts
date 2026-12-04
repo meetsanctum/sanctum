@@ -46,6 +46,7 @@ import {
   type SpeakerChange,
   type SpeakerState,
 } from "./speaker.js";
+import { esphomeWords } from "./words.js";
 
 // ESPHome's side of the Drivers contract. It keeps no list of its devices:
 // they are the core's record of what it added, read whole with the MAC
@@ -310,7 +311,16 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
     });
     devices.set(mac, owned);
     if (session) owned.connection.adopt(session);
-    else owned.connection.start();
+    else {
+      // Refresh the saved problem's words even if the device stays offline.
+      if (
+        owned.problem !== null &&
+        Object.hasOwn(esphomeWords.en.problems, owned.problem)
+      ) {
+        tell(owned);
+      }
+      owned.connection.start();
+    }
     return owned;
   }
 

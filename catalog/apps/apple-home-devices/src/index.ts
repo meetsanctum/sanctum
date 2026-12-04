@@ -9,6 +9,7 @@ import {
 import { createDriver, type Driver, type DriverOptions } from "./driver.js";
 import { airplayCode, companionCode } from "./pairing.js";
 import { airplayService, companionService } from "./sightings.js";
+import { inEachLanguage, type AppleHomeDevicesWords } from "./words.js";
 
 // The Apple Home Devices driver app: brings Apple TVs and HomePods into the
 // core's Devices as media players, shown as TVs and speakers, showing what
@@ -27,12 +28,14 @@ export type { DriverOptions } from "./driver.js";
 // connections a TV hands out lie in the range of ports for a session.
 const airplayPort = 7000;
 
-const code = (label: string) => ({
-  label,
+const code = {
+  label: inEachLanguage((words) => words.code.label),
   kind: "code" as const,
   length: 4,
-  refusals: { wrongCode: "That code didn't match." },
-});
+};
+const wrongCode = inEachLanguage((words) => words.code.wrongCode);
+const refusal = (id: keyof AppleHomeDevicesWords["refusals"]) =>
+  inEachLanguage((words) => words.refusals[id]);
 
 /** The app, with what a test may stand in. */
 export function createAppleHomeDevicesApp(options: DriverOptions = {}) {
@@ -45,39 +48,38 @@ export function createAppleHomeDevicesApp(options: DriverOptions = {}) {
 
   return defineApp({
     id: "sanctum.apple-home-devices",
-    name: "Apple Home Devices",
-    version: "0.3.5",
-    core: "^2.0.0",
-    summary: "Brings your Apple TVs and HomePods into your home.",
+    name: inEachLanguage((words) => words.name),
+    // 0.4.0: its manifest in English and German.
+    version: "0.4.0",
+    core: "^2.1.0",
+    summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "tv", color: "graphite" },
     // Amber, as Apple's Home app.
     backdrop: { from: "#B45309", to: "#FFB340" },
     permissions: [
       {
         id: "devices.register",
-        reason: "To add your Apple TVs and HomePods and show what they play.",
+        reason: inEachLanguage((words) => words.devicesReason),
         needed: true,
       },
       {
         id: discoverPermission(airplayService),
-        reason: "To find your Apple TVs and HomePods.",
+        reason: inEachLanguage((words) => words.findReason),
         needed: true,
       },
       {
         id: discoverPermission(companionService),
-        reason: "To find your Apple TVs and HomePods.",
+        reason: inEachLanguage((words) => words.findReason),
         needed: true,
       },
       {
         id: lanPermission(airplayPort),
-        reason:
-          "To pair with your Apple TVs and HomePods, control them and see what they play.",
+        reason: inEachLanguage((words) => words.pairReason),
         needed: true,
       },
       {
         id: lanRangePermission(lanRangePorts.from, lanRangePorts.to),
-        reason:
-          "To pair with your Apple TVs and HomePods, control them and see what they play.",
+        reason: inEachLanguage((words) => words.pairReason),
         needed: true,
       },
     ],
@@ -122,36 +124,36 @@ export function createAppleHomeDevicesApp(options: DriverOptions = {}) {
       },
       questions: {
         [airplayCode]: {
-          ...code("Code on the TV"),
-          help: "The TV shows a four-digit code.",
+          ...code,
+          help: inEachLanguage((words) => words.code.shown),
+          refusals: { wrongCode },
         },
         [companionCode]: {
-          ...code("Code on the TV"),
-          help: "A new code is on the TV.",
-          lasts: { seconds: 35, again: "Show a new code" },
+          ...code,
+          help: inEachLanguage((words) => words.code.next),
+          lasts: {
+            seconds: 35,
+            again: inEachLanguage((words) => words.code.again),
+          },
           refusals: {
-            wrongCode: "That code didn't match.",
-            expired: "That code had expired. Enter the new one on the TV.",
+            wrongCode,
+            expired: inEachLanguage((words) => words.code.expired),
           },
         },
       },
       addLater: [airplayCode, companionCode],
-      addHelp: "Pairing takes two codes from the TV, one after the other.",
+      addHelp: inEachLanguage((words) => words.addHelp),
       refusals: {
-        notAllowed:
-          "The TV didn't let Sanctum pair. On the TV, open Settings, then AirPlay and HomeKit, and allow access to everyone on the same network.",
-        unreachable:
-          "Sanctum can't reach the TV. Check that it's plugged in and on the same network, then add it again.",
-        speakerUnreachable:
-          "Sanctum can't reach the HomePod. Check that it's plugged in and on the same network, then add it again.",
-        speakerAccess:
-          "The HomePod didn't let Sanctum connect. In the Home app, open Home Settings, then Speakers & TV, and allow access to anyone on the same network.",
+        notAllowed: refusal("notAllowed"),
+        unreachable: refusal("unreachable"),
+        speakerUnreachable: refusal("speakerUnreachable"),
+        speakerAccess: refusal("speakerAccess"),
       },
       problems: {
         pairingLost: {
-          words: "It's no longer paired with Sanctum",
+          words: inEachLanguage((words) => words.pairingLost.words),
           repair: {
-            help: "Pair it again. The TV shows two codes, one after the other.",
+            help: inEachLanguage((words) => words.pairingLost.help),
             asks: [],
             later: [airplayCode, companionCode],
           },

@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import type { DeviceFacts } from "./facts.js";
 import type { SpeakerChange, SpeakerState } from "./speaker.js";
+import { inEachLanguage } from "./words.js";
 
 // What a device's page asks the app: how the device was reached, what it
 // runs and its signal, as its connection last told them, and on a smart
@@ -34,7 +35,7 @@ export function deviceAction(
 ) {
   return defineAction({
     id: "esphome.device",
-    title: "Device",
+    title: inEachLanguage((words) => words.actions.device),
     tier: "read",
     input: z.object({ device: z.string() }),
     output: deviceFacts,
@@ -53,7 +54,7 @@ export function speakerAction(
 ) {
   return defineAction({
     id: "esphome.speaker",
-    title: "Smart speaker",
+    title: inEachLanguage((words) => words.actions.speaker),
     tier: "read",
     input: z.object({ device: z.string() }),
     output: speakerState,
@@ -75,9 +76,11 @@ export function changeRingAction(
 ) {
   return defineAction({
     id: "esphome.changeRing",
-    title: "Change its ring",
+    title: inEachLanguage((words) => words.actions.changeRing),
     tier: "write",
-    aboutDevice: { done: "Changed its ring" },
+    aboutDevice: {
+      done: inEachLanguage((words) => words.actions.changedRing),
+    },
     input: z
       .object({
         device: z.string(),
