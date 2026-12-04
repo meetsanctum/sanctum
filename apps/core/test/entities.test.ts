@@ -142,7 +142,6 @@ describe("entities", () => {
       provides: { entities: [report] },
     });
     const core = await testCore({
-      screenLanguage: true,
       apps: [{ app: example, origin: "official" }],
     });
     const maya = await claimed(core);

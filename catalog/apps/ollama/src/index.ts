@@ -219,8 +219,9 @@ export function createOllamaApp(options: { fetch?: typeof fetch } = {}) {
     id: "sanctum.ollama",
     name: inEachLanguage((words) => words.name),
     // 0.2.0: its manifest and page in English and German.
-    version: "0.2.0",
-    core: "^2.0.0",
+    // 0.2.1: asks for the core whose app API takes words in more than one language.
+    version: "0.2.1",
+    core: "^2.1.0",
     summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "cpu", color: "iris" },
     pages: ["main"],

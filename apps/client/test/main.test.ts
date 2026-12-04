@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 
+import { deferred } from "./deferred";
+
 const { render } = vi.hoisted(() => ({ render: vi.fn() }));
 vi.mock("react-dom/client", () => ({ createRoot: () => ({ render }) }));
 vi.mock("../src/App", () => ({ App: () => null }));
@@ -34,6 +36,95 @@ it.each([
       vi.unstubAllEnvs();
       delete document.documentElement.dataset.effects;
       history.replaceState(null, "", address);
+      root.remove();
+    }
+  },
+);
+
+it("renders when the desktop language preference is slow and applies it when it arrives", async () => {
+  vi.resetModules();
+  vi.useFakeTimers();
+  const preferred = vi
+    .spyOn(navigator, "languages", "get")
+    .mockReturnValue(["en-US"]);
+  const html = document.documentElement;
+  const original = html.lang;
+  const root = document.createElement("div");
+  root.id = "root";
+  document.body.append(root);
+  const read = deferred<string>();
+  vi.stubGlobal("sanctumShell", { preferences: { get: () => read.promise } });
+  const rendered: string[] = [];
+  render.mockImplementation(() => rendered.push(html.lang));
+
+  try {
+    await import("../src/main");
+    await vi.advanceTimersByTimeAsync(149);
+    expect(rendered).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(rendered).toEqual(["en"]);
+
+    read.resolve("de");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(html.lang).toBe("de");
+    expect(rendered).toEqual(["en"]);
+  } finally {
+    render.mockReset();
+    preferred.mockRestore();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    html.lang = original;
+    root.remove();
+  }
+});
+
+it.each([
+  { source: "browser storage", stored: "de", languages: ["en-US"] },
+  { source: "browser locale", stored: null, languages: ["de-CH"] },
+  { source: "desktop preferences", stored: null, languages: ["en-US"] },
+])(
+  "marks the production document German before rendering using $source",
+  async ({ source, stored, languages }) => {
+    vi.resetModules();
+    vi.stubEnv("MODE", "production");
+    vi.stubEnv("DEV", false);
+    const preferred = vi
+      .spyOn(navigator, "languages", "get")
+      .mockReturnValue(languages);
+    const address = location.href;
+    const html = document.documentElement;
+    const original = html.lang;
+    html.lang = "en";
+    history.replaceState(null, "", "?language=en");
+    const key = "sanctum.language";
+    if (stored) localStorage.setItem(key, stored);
+    const root = document.createElement("div");
+    root.id = "root";
+    document.body.append(root);
+    const read = deferred<string>();
+    if (source === "desktop preferences") {
+      vi.stubGlobal("sanctumShell", {
+        preferences: { get: () => read.promise },
+      });
+    }
+    const rendered: string[] = [];
+    render.mockImplementation(() => rendered.push(html.lang));
+
+    try {
+      await import("../src/main");
+      if (source === "desktop preferences") {
+        expect(rendered).toEqual([]);
+        read.resolve("de");
+      }
+      await vi.waitFor(() => expect(rendered).toEqual(["de"]));
+    } finally {
+      render.mockReset();
+      preferred.mockRestore();
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+      localStorage.removeItem(key);
+      history.replaceState(null, "", address);
+      html.lang = original;
       root.remove();
     }
   },

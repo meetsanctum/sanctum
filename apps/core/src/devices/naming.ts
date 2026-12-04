@@ -125,7 +125,7 @@ export function automaticName(
 export function createNaming(
   db: CoreDatabase,
   places: Pick<PlacesModule, "list">,
-  // The language names are in: the home's while screens follow it.
+  // The language names are in: the home's.
   language: () => Language,
 ) {
   function roomNames() {

@@ -139,7 +139,6 @@ export async function versions(options: { migrationsFolder?: string } = {}) {
       beforeLoad?: () => Promise<void>;
       retryAfterMs?: number;
       quietMs?: number;
-      screenLanguage?: boolean;
       // No app at all, as a core whose image brings none.
       none?: boolean;
       // Whether every permission it asks for is granted first, as most
@@ -152,7 +151,6 @@ export async function versions(options: { migrationsFolder?: string } = {}) {
       ...(dataDir ? { dataDir } : {}),
       appSockets: folder,
       appTimeoutMs: 2_000,
-      screenLanguage: options.screenLanguage,
       supervision: {
         restartPausesMs: [1],
         waitPausesMs: [5],

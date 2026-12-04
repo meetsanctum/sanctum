@@ -24,8 +24,7 @@ import {
 
 const secret = "c2VjcmV0IGtleSBvZiB0aGUga2l0Y2hlbiBsYW1w";
 const appId = "sanctum.example";
-const homeIn = (screenLanguage: boolean) =>
-  lampsCore({ screenLanguage, lampAppId: appId });
+const homeIn = () => lampsCore({ lampAppId: appId });
 
 async function lampsName(core: TestCore, token: string) {
   const apps = (await get(core, "/api/apps", { token })).json() as AppInfo[];
@@ -37,7 +36,7 @@ const languages = (messages: { type: string }[]) =>
 
 describe("a person's own language", () => {
   it("is kept on them, and read on their devices while shared ones keep the home's", async () => {
-    const { core, maya } = await homeIn(true);
+    const { core, maya } = await homeIn();
     const shared = sharedClient(core);
     const hers = await openLive(core, maya.token);
     const kitchen = await openLive(core, shared.token);
@@ -80,7 +79,7 @@ describe("a person's own language", () => {
   });
 
   it("follows the home's language while they have none of their own", async () => {
-    const { core, maya } = await homeIn(true);
+    const { core, maya } = await homeIn();
     const hers = await openLive(core, maya.token);
 
     await post(core, "/api/places/home/update", { language: "de" }, maya);
@@ -95,7 +94,7 @@ describe("a person's own language", () => {
   });
 
   it("keeps an explicit preference that matched the home's old language", async () => {
-    const { core, maya } = await homeIn(true);
+    const { core, maya } = await homeIn();
     const shared = sharedClient(core);
     const changed = await post(
       core,
@@ -117,7 +116,7 @@ describe("a person's own language", () => {
   });
 
   it("reaches each live client in its own language as a device changes", async () => {
-    const { core, maya, lamp } = await homeIn(true);
+    const { core, maya, lamp } = await homeIn();
     await post(
       core,
       "/api/people/update",
@@ -144,7 +143,7 @@ describe("a person's own language", () => {
   });
 
   it("publishes a driver's revised problem text when only the German wording changes", async () => {
-    const core = await testCore({ screenLanguage: true });
+    const core = await testCore();
     const maya = await claimed(core);
     const { id: lamp } = core.devices.register(appId, {
       key: "lamp-1",
@@ -191,7 +190,7 @@ describe("a person's own language", () => {
   });
 
   it("sends new pairing questions in each client's language", async () => {
-    const { core, maya } = await homeIn(true);
+    const { core, maya } = await homeIn();
     core.people.update(maya.person.id, { language: "de" });
     const hers = await openLive(core, maya.token);
     onTestFinished(() => hers.socket.close());
@@ -211,28 +210,8 @@ describe("a person's own language", () => {
       .toEqual(["Schlüssel", "Key"]);
   });
 
-  it("leaves screens English while the core keeps them English", async () => {
-    const { core, maya } = await homeIn(false);
-    const hers = await openLive(core, maya.token);
-
-    await post(
-      core,
-      "/api/people/update",
-      { id: maya.person.id, language: "de" },
-      maya,
-    );
-
-    expect(await lampsName(core, maya.token)).toBe("Lamps");
-    await settled();
-    expect(languages(hers.messages)).toEqual([
-      { type: "language", language: "en" },
-      { type: "language", language: "en" },
-    ]);
-    hers.socket.close();
-  });
-
   it("is one Sanctum knows", async () => {
-    const { core, maya } = await homeIn(true);
+    const { core, maya } = await homeIn();
 
     const odd = await post(
       core,

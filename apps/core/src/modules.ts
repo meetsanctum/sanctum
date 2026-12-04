@@ -154,8 +154,6 @@ export async function createModules(
     packagesDir?: string;
     // The kit the core's image carries, which apps' pages import.
     kitDir?: string;
-    // Apps' words for clients in the home's language, else in English.
-    screenLanguage?: boolean;
     // For tests: how soon an update asks for its turn again, and its versions.
     appUpdates?: AppUpdateOptions;
     supervision?: Parameters<typeof createAppHost>[0]["supervision"];
@@ -196,7 +194,6 @@ export async function createModules(
     typed: typedLanguage,
     forget,
   } = createScreenLanguages({
-    enabled: options.screenLanguage,
     home: () => places.language(),
     person: (id): ReturnType<People["get"]> => people.get(id),
   });

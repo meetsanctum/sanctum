@@ -2,6 +2,7 @@ import {
   choice,
   defineAction,
   defineApp,
+  defineEntityType,
   defineEvent,
   defineTrigger,
   fieldTitle,
@@ -85,6 +86,17 @@ const lamp = defineApp({
   actions: [glow],
   events: [lit],
   provides: {
+    entities: [
+      defineEntityType({
+        id: "lamp.state",
+        title: { en: "Lamp state", de: "Lampenzustand" },
+        state: z.object({ on: z.boolean() }),
+        assistant: {
+          starts: "on",
+          description: "Shows whether the lamp is on.",
+        },
+      }),
+    ],
     triggers: [
       defineTrigger({
         id: "lamp.litUp",
@@ -124,8 +136,8 @@ const fieldOf = (piece: PieceInfo | undefined, field: string) =>
   (piece?.config as { properties: Record<string, Record<string, unknown>> })
     .properties[field];
 
-async function lampHome(screenLanguage: boolean, language: Language = "de") {
-  const { core } = await apart(lamp, { screenLanguage });
+async function lampHome(language: Language = "de") {
+  const { core } = await apart(lamp);
   await running(core, lamp.id);
   const maya = await claimed(core);
   const changed = await post(
@@ -144,7 +156,7 @@ async function lampHome(screenLanguage: boolean, language: Language = "de") {
 
 describe("an app's words", () => {
   it("reach personal and shared clients in their own languages", async () => {
-    const { core, maya, app } = await lampHome(true, "en");
+    const { core, maya, app } = await lampHome("en");
     core.people.update(maya.person.id, { language: "de" });
     const shared = sharedClient(core);
 
@@ -225,7 +237,7 @@ describe("an app's words", () => {
   });
 
   it("saves a preference whose title and description are translated", async () => {
-    const { core, maya } = await lampHome(true);
+    const { core, maya } = await lampHome();
     const path = `/api/apps/${lamp.id}/settings`;
     expect((await get(core, path, maya)).json()).toEqual({ bright: true });
     const answer = await post(core, `${path}/update`, { bright: false }, maya);
@@ -234,7 +246,7 @@ describe("an app's words", () => {
   });
 
   it("check a workflow's config against schemas with translated titles", async () => {
-    const { core, maya } = await lampHome(true);
+    const { core, maya } = await lampHome();
     const workflow = await addWorkflow(core, maya.token, {
       graph: steps(
         {
@@ -279,7 +291,7 @@ describe("an app's words", () => {
   });
 
   it("stay English for AI agents, and the activity log keeps their ids", async () => {
-    const { core, maya } = await lampHome(true);
+    const { core, maya } = await lampHome();
     const agent = core.auth.clients.createAgent({
       name: "Codex on the office Mac",
       platform: "macos",
@@ -292,6 +304,18 @@ describe("an app's words", () => {
       tools.find(({ name }) => name === "sanctum_example__lamp_glow")
         ?.inputSchema,
     ).toMatchObject({ properties: { level: { title: "Level" } } });
+    expect(
+      tools.find(({ name }) => name === "entities")?.description,
+    ).toContain("lamp.state (“Lamp state”, from Lampe)");
+
+    const callId = core.activity.for(lamp.id)({
+      action: glow.id,
+      outcome: "ok",
+    });
+    const call = core.activity.get(callId)!;
+    expect(core.activityViews.info(call).app?.name).toBe("Lampe");
+    // Names reach agents in the home's language, their words in English.
+    expect(core.activityViews.forAgents.info(call).app?.name).toBe("Lampe");
 
     expect(
       core.agentsCanUse.list().offers.find(({ id }) => id === glow.id)?.title,
@@ -316,17 +340,8 @@ describe("an app's words", () => {
     });
   });
 
-  it("are English while screens are", async () => {
-    const { app } = await lampHome(false);
-
-    expect(await app()).toMatchObject({
-      name: "Lamp",
-      requests: [{ reason: "Knows your rooms." }],
-    });
-  });
-
   it("reach live clients in the home's new language, which they read apps in again", async () => {
-    const { core, maya, app } = await lampHome(true, "en");
+    const { core, maya, app } = await lampHome("en");
     const live = await openLive(core, maya.token);
 
     await post(core, "/api/places/home/update", { language: "de" }, maya);

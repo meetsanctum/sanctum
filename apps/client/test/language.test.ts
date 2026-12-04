@@ -7,9 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   chooseLanguage,
   followLanguage,
+  followStoredLanguage,
   ScreenLanguage,
   showsPseudoLanguage,
 } from "../src/language";
+import { deferred } from "./deferred";
 
 const html = document.documentElement;
 
@@ -55,22 +57,16 @@ describe("the selected screen language", () => {
 
   function start(
     target: Window,
-    allowLanguages = true,
+    checksLooks = true,
     Probe: () => string = Selection,
   ) {
-    stop = followLanguage(target, allowLanguages);
+    stop = followLanguage(target, checksLooks);
     act(() =>
       root.render(
         createElement(ScreenLanguage, { children: createElement(Probe) }),
       ),
     );
   }
-
-  it("selects English in production despite the query, home and device", () => {
-    start(windowAt({ search: "?language=de", languages: ["de-CH"] }), false);
-    act(() => chooseLanguage("de"));
-    expect(container.textContent).toBe("en");
-  });
 
   it("follows the device until the core says its language, then that", () => {
     const at = windowAt({ languages: ["fr-FR", "de-CH"] });
@@ -87,14 +83,50 @@ describe("the selected screen language", () => {
     expect(container.textContent).toBe("de");
   });
 
-  it("uses the query for language selection and keeps the English document marked English", () => {
-    start(windowAt({ search: "?language=de" }));
+  it("keeps the core's choice if the desktop preference arrives late", async () => {
+    const at = windowAt();
+    const read = deferred<string>();
+    const preferences = {
+      get: vi.fn(() => read.promise),
+      set: vi.fn(async () => {}),
+    };
+    Object.assign(at, { sanctumShell: { preferences } });
+    start(at, false);
+    const restoring = followStoredLanguage();
+
     act(() => chooseLanguage("en"));
-    expect(container.textContent).toBe("de");
+    await act(async () => {
+      read.resolve("de");
+      await restoring;
+    });
+
+    expect(preferences.get).toHaveBeenCalledWith("language");
+    expect(preferences.set).toHaveBeenCalledWith("language", "en");
+    expect(container.textContent).toBe("en");
     expect(html.lang).toBe("en");
   });
 
-  it("writes in the pseudo-language when asked, outside production only", () => {
+  it("uses the query for language selection where looks are checked", () => {
+    start(windowAt({ search: "?language=de" }));
+    act(() => chooseLanguage("en"));
+    expect(container.textContent).toBe("de");
+  });
+
+  it("leaves the query to development and display builds", () => {
+    start(windowAt({ search: "?language=de", languages: ["en-GB"] }), false);
+    expect(container.textContent).toBe("en");
+    act(() => chooseLanguage("de"));
+    expect(container.textContent).toBe("de");
+  });
+
+  it("marks the document in the language it shows", () => {
+    start(windowAt({ languages: ["de-AT"] }));
+    expect(html.lang).toBe("de");
+    act(() => chooseLanguage("en"));
+    expect(html.lang).toBe("en");
+  });
+
+  it("writes in the pseudo-language when asked, in development and display builds only", () => {
     start(windowAt({ search: "?language=pseudo" }), false, Copy);
     expect(showsPseudoLanguage()).toBe(false);
     expect(container.textContent).toBe("Lights");

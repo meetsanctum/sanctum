@@ -33,7 +33,7 @@ useCleanUps();
 
 async function setup(
   speech: Parameters<typeof fakeSpeechToPhrase>[0],
-  { confirm = true, screenLanguage = false } = {},
+  { confirm = true } = {},
 ) {
   const asked: AssistantRequest[] = [];
   const assistantStopped = deferredDelivery();
@@ -130,7 +130,6 @@ async function setup(
   const core = await testCore({
     manager,
     allowed: false,
-    screenLanguage,
     speakerPort: 0,
     speechRetrainAfterMs: 100,
     apps: [
@@ -201,18 +200,15 @@ it("learns the language Household sets at once, and asks and replies in it", asy
   let words = "turn on the office lights";
   const training = deferredResult<void>();
   const started = deferredResult<unknown>();
-  const home = await setup(
-    {
-      transcript: () => words,
-      beforeTrain(lesson) {
-        if (lesson.language === "de") {
-          started.resolve(lesson.lists);
-          return training.promise;
-        }
-      },
+  const home = await setup({
+    transcript: () => words,
+    beforeTrain(lesson) {
+      if (lesson.language === "de") {
+        started.resolve(lesson.lists);
+        return training.promise;
+      }
     },
-    { screenLanguage: true },
-  );
+  });
   const { socket, messages } = await openLive(home.core, home.home.token);
   try {
     await vi.waitFor(

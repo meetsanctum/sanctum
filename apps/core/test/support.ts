@@ -156,8 +156,6 @@ export async function testCore(
     allowed?: boolean;
     // The kit the core serves apps' pages, none unless a test gives one.
     kitDir?: string;
-    // Apps' words for clients in the home's language, as in development.
-    screenLanguage?: boolean;
     // Until it resolves the apps' packages are still being staged, as after
     // an update: the core serves meanwhile, and installs them once it does.
     staged?: Promise<void>;
@@ -199,7 +197,6 @@ export async function testCore(
       kitDir: options.kitDir ?? join(dataDir, "no-kit"),
       managerSocket: join(dataDir, "no-manager.sock"),
       newHomeApps: [],
-      screenLanguage: options.screenLanguage,
       version: "1.2.3",
     },
     {

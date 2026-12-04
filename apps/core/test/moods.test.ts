@@ -113,7 +113,6 @@ describe("Moods", () => {
   it("names a smart mood's tile for each screen, and the mood in the home's language", async () => {
     const core = await testCore({
       apps: [moodsPackage],
-      screenLanguage: true,
     });
     expect(core.apps.info(moods.id)?.state, core.logs.join("\n")).toBe(
       "running",

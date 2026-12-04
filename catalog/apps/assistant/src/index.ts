@@ -60,8 +60,9 @@ export const app = defineApp({
   // 0.10.0: its page shows the AI model and opens AI Models.
   // 0.10.1: the model acts on a wish for a look, without asking first.
   // 0.11.0: its manifest and page in English and German.
-  version: "0.11.0",
-  core: "^2.0.0",
+  // 0.11.1: asks for the core whose app API takes words in more than one language.
+  version: "0.11.1",
+  core: "^2.1.0",
   summary: inEachLanguage((words) => words.summary),
   icon: { glyph: "message-circle-more", color: "iris" },
   pages: ["main", "setup"],

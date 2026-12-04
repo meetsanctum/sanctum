@@ -101,7 +101,7 @@ it("follows the language the core says once connected, reading everything again 
     serveCard("Bald Regen.");
     await act(async () => receive({ type: "language", language: "de" }));
     expect(selected()).toBe("de");
-    expect(html.lang).toBe("en");
+    expect(html.lang).toBe("de");
     expect(cardOnHome()).toBe(card);
     expect(card?.textContent).toContain("Bald Regen.");
 

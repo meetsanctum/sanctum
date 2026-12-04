@@ -100,11 +100,10 @@ export const en = {
     hoursHint:
       "How the home writes times, as 14:30 or 2:30 PM: on every screen and device.",
     language: "Language",
-    speaks:
-      "Smart speakers speak it, and take a few minutes to learn a new language.",
+    speaks: `Screens and smart speakers use it, and so do the names ${productName} gives devices. Smart speakers take a few minutes to learn a new language.`,
     /** The home's language, by its own name, has no voice. */
     speaksEnglish: (language: string) =>
-      `Smart speakers speak English, since ${language} isn’t available for speech.`,
+      `Screens use it, and so do the names ${productName} gives devices. Smart speakers speak English, since ${language} isn’t available for speech.`,
     save: "Save",
     saved: "Saved.",
     notSaved: "The changes weren't saved",

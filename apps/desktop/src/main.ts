@@ -175,13 +175,7 @@ function lockDown(sessions: Session[]) {
 // again.
 let picked: DesktopWords | undefined;
 function words() {
-  picked ??=
-    desktopWords[
-      desktopLanguage({
-        isPackaged: app.isPackaged,
-        preferred: app.getPreferredSystemLanguages(),
-      })
-    ];
+  picked ??= desktopWords[desktopLanguage(app.getPreferredSystemLanguages())];
   return picked;
 }
 
