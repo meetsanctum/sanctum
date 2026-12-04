@@ -33,9 +33,9 @@ describe("a live item", () => {
   });
 
   it("leaves out a length even where the item gives one", () => {
-    expect(mediaOf({ ...station, duration: 190 }, Date.now())).not.toHaveProperty(
-      "duration",
-    );
+    expect(
+      mediaOf({ ...station, duration: 190 }, Date.now()),
+    ).not.toHaveProperty("duration");
   });
 
   it("keeps the place of an item that isn't live", () => {
