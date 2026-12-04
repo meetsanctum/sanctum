@@ -14,8 +14,8 @@ themselves are in the [glossary](glossary.md).
 - An app's manifest words (its name, summary, settings, widgets, pieces of
   automations) are `Localized`, either a plain English string or a map of
   translations. The core picks the client's language and falls back to
-  English where a translation is missing. Catalog apps provide German for
-  all user-facing manifest text.
+  English where a translation is missing. Catalog apps provide all
+  user-facing manifest text in every language Sanctum supports.
 - Numbers, counts, lists, dates and sorting go through app-sdk's `words.ts`
   (`number`, `plural`, `list`, `date`, `compare`), in the locale the
   language's catalog entry names, never through a locale written in place.
@@ -107,3 +107,5 @@ themselves are in the [glossary](glossary.md).
    too. Check that kept names use it and Activity names the language you
    selected. Check that smart speakers listen and reply in that language
    when both speech components are available, or in English otherwise.
+9. Update the list of supported languages and the examples on the docs
+   site's [Language page](../../../apps/docs/src/content/docs/screens/language.md).
