@@ -380,12 +380,17 @@ export function createSpeaker(options: SpeakerOptions) {
         const open = await connected();
         const playing = command.activity === "playing";
         const state = open.playing.state;
-        if (!playing && state === "paused") {
+        // A HomePod's short pause as a skip passes through it shows as
+        // playing, so Play is sent where the player says it plays, unless the
+        // app that plays doesn't take it then.
+        if (
+          (!playing && state === "paused") ||
+          (playing && state === "playing" && open.can("play") === "no")
+        ) {
           reportAgain = true;
           schedule();
           return;
         }
-        // The player can show a brief pause as playing during a track change.
         checkPlayback(open, playing ? "play" : "pause", speaker.name);
         await open.send(playing ? "play" : "pause");
         if (playing && state === "playing") {

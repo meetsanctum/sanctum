@@ -120,10 +120,14 @@ describe("a HomePod", () => {
 
   it("sends Play where the player already says it plays", async () => {
     // The library reports a short pause as a skip passes through it as
-    // playing, so Play is sent whatever the player says.
+    // playing, so Play is sent unless the app that plays doesn't take it.
     const { core, box } = await addedSpeaker();
     box.play({ title: "Hiding In The Blue" });
     await core.until(() => stateOf(core, box)?.activity === "playing", "plays");
+    await core.command(box.key, "media", "media", { activity: "playing" });
+    expect(box.sent).toEqual(["play"]);
+
+    box.takes.set("play", "no");
     await core.command(box.key, "media", "media", { activity: "playing" });
     expect(box.sent).toEqual(["play"]);
   });
