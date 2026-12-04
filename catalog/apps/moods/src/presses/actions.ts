@@ -6,6 +6,7 @@ import {
 import { z } from "zod";
 
 import { readMood } from "../moods/store.js";
+import { inEachLanguage } from "../words.js";
 import {
   buttonOf,
   chooseAndSync,
@@ -84,7 +85,7 @@ async function exists(ctx: AppContext, choice: PressChoice) {
 
 export const listPresses = defineAction({
   id: "moods.presses",
-  title: "What a remote's presses do",
+  title: inEachLanguage((words) => words.actions.presses),
   tier: "read",
   input: z.object({ device }),
   output: listing,
@@ -93,7 +94,7 @@ export const listPresses = defineAction({
 
 export const choosePress = defineAction({
   id: "moods.choosePress",
-  title: "Choose what a press does",
+  title: inEachLanguage((words) => words.actions.choosePress),
   tier: "write",
   input: z.object({
     device,

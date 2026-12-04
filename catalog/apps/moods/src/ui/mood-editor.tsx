@@ -4,6 +4,7 @@ import {
   Input,
   type PageProps,
   tileIconOf,
+  useWords,
 } from "@meetsanctum/ui-sdk";
 import {
   useCallback,
@@ -17,6 +18,7 @@ import {
 import { moodIcons, type MoodIcon } from "../moods/icons.js";
 import { keyOf } from "../moods/light-states.js";
 import { smartDefinition } from "../moods/smart.js";
+import { moodsWords } from "../words";
 import {
   changes,
   draftTile,
@@ -49,6 +51,7 @@ function IconPicker(props: {
   value: MoodIcon;
   onChange: (icon: MoodIcon) => void;
 }) {
+  const { words } = useWords(moodsWords);
   const buttons = useRef(new Map<MoodIcon, HTMLButtonElement>());
   const onKeyDown = (event: KeyboardEvent) => {
     const by =
@@ -68,7 +71,7 @@ function IconPicker(props: {
   return (
     <div
       role="radiogroup"
-      aria-label="Icon"
+      aria-label={words.icon}
       onKeyDown={onKeyDown}
       className="flex flex-wrap gap-2"
     >
@@ -87,7 +90,7 @@ function IconPicker(props: {
             type="button"
             role="radio"
             aria-checked={chosen}
-            aria-label={icon.replace(/-\d$/, "").replace("-", " ")}
+            aria-label={words.icons[icon]}
             tabIndex={chosen ? 0 : -1}
             onClick={() => props.onChange(icon)}
           >
@@ -106,9 +109,11 @@ function MoodEditor(props: {
 }) {
   const { room, mood, leave } = props;
   const { devices, moods } = useMoodsApp();
+  const said = useWords(moodsWords);
+  const { language, words } = said;
   const lights = useMemo(
-    () => roomLights(devices, room.id),
-    [devices, room.id],
+    () => roomLights(language, devices, room.id),
+    [language, devices, room.id],
   );
   const [name, setName] = useState(mood?.name ?? "");
   const [icon, setIcon] = useState<MoodIcon>(mood?.icon ?? "sparkles");
@@ -155,13 +160,13 @@ function MoodEditor(props: {
     changes(mood, { name, icon, lights: moodLights });
 
   const tiles = editing.withFailures(
-    lights.map((light) => draftTile(light, draft.get(keyOf(light)))),
+    lights.map((light) => draftTile(said, light, draft.get(keyOf(light)))),
   );
 
   return (
     <>
       <EditorHeader
-        title={mood ? mood.name : "New mood"}
+        title={mood ? mood.name : words.newMood}
         room={room.name}
         editing={editing}
         canSave={canSave}
@@ -179,27 +184,27 @@ function MoodEditor(props: {
           htmlFor="mood-name"
           className="text-[13px] leading-[18px] font-medium text-muted-foreground"
         >
-          Name
+          {words.moodName}
         </label>
         <Input
           id="mood-name"
           value={name}
           maxLength={120}
-          placeholder="Reading"
+          placeholder={words.namePlaceholder}
           onChange={(event) => setName(event.target.value)}
           className="h-10 bg-foreground/8 text-[15px] text-foreground placeholder:text-muted-foreground md:text-[15px]"
         />
       </div>
       <div className="flex max-w-xl flex-col gap-2">
         <span className="text-[13px] leading-[18px] font-medium text-muted-foreground">
-          Icon
+          {words.icon}
         </span>
         <IconPicker value={icon} onChange={setIcon} />
       </div>
       <div className="flex flex-col gap-3">
         <PreviewButton editing={editing} disabled={moodLights.length === 0} />
         <DeviceSections
-          sections={[{ id: "mood-lights", title: "Lights", tiles }]}
+          sections={[{ id: "mood-lights", title: words.lights, tiles }]}
           onToggle={(tile) => update(tile.key, { on: !tile.on })}
           onDim={(tile, brightness) =>
             update(

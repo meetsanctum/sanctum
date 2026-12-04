@@ -1,4 +1,4 @@
-import type { ActionOutput } from "@meetsanctum/app-sdk";
+import type { ActionOutput, Language } from "@meetsanctum/app-sdk";
 import {
   Button,
   Problem,
@@ -7,6 +7,7 @@ import {
   pressLabel,
   pressTitle,
   useAppClient,
+  useWords,
   type DevicePageProps,
 } from "@meetsanctum/ui-sdk";
 import {
@@ -19,6 +20,7 @@ import {
 
 import type { choosePress, listPresses } from "../presses/actions.js";
 import type { PressChoice, PressPlace } from "../presses/presses.js";
+import { moodsWords, type MoodsWords } from "../words";
 import { ChoicePage } from "./press-choice";
 import { defaultsNote, describeChoice } from "./press-words";
 import { useMoodsApp } from "./state";
@@ -44,6 +46,8 @@ export function PressesPage(props: DevicePageProps) {
   const { device } = props;
   const client = useAppClient();
   const { places, moods, devices } = useMoodsApp();
+  const said = useWords(moodsWords);
+  const { language, words } = said;
   const [listing, setListing] = useState<Listing>();
   // The press whose page is open, and whether its Which lights is.
   const [opened, setOpened] = useState<string | null>(null);
@@ -79,10 +83,7 @@ export function PressesPage(props: DevicePageProps) {
         })
         .catch(() => {
           if (current && version === loadVersion.current) {
-            setLoadProblem({
-              title: "Its presses didn't load",
-              reason: "Close its detail and open it again.",
-            });
+            setLoadProblem(words.pressesDidntLoad);
           }
         });
     };
@@ -92,7 +93,7 @@ export function PressesPage(props: DevicePageProps) {
       current = false;
       unsubscribe();
     };
-  }, [client, device.id, remoteConfig]);
+  }, [client, device.id, remoteConfig, words]);
 
   const stopFinding = useCallback(async () => {
     const current = capture.current;
@@ -106,13 +107,10 @@ export function PressesPage(props: DevicePageProps) {
       }
       return true;
     } catch {
-      setProblem({
-        title: "Listening didn't stop",
-        reason: "Press Stop again.",
-      });
+      setProblem(words.listeningDidntStop);
       return false;
     }
-  }, []);
+  }, [words]);
   // Leaving the page or the detail stops listening.
   useEffect(
     () => () => {
@@ -139,10 +137,7 @@ export function PressesPage(props: DevicePageProps) {
         capture.current = null;
         setFinding(null);
         if (reason === "failed") {
-          setProblem({
-            title: "Find a press didn't finish",
-            reason: "Select Find a press to try again.",
-          });
+          setProblem(words.findDidntFinish);
         }
       },
     });
@@ -167,11 +162,7 @@ export function PressesPage(props: DevicePageProps) {
       ++loadVersion.current;
       return true;
     } catch {
-      setProblem({
-        title: "Couldn't confirm the change to this press",
-        reason:
-          "Close the device detail and reopen it to check what this press does.",
-      });
+      setProblem(words.pressNotConfirmed);
       return false;
     } finally {
       saving.current = false;
@@ -179,7 +170,10 @@ export function PressesPage(props: DevicePageProps) {
     }
   };
 
-  const groups = pressGroups(listing?.presses.map((each) => each.action) ?? []);
+  const groups = pressGroups(
+    listing?.presses.map((each) => each.action) ?? [],
+    language,
+  );
   const lightsMoods = moods.moods ?? [];
 
   // Presses start on, so a remote works from its first press. Once someone
@@ -189,13 +183,9 @@ export function PressesPage(props: DevicePageProps) {
   );
   if (off.length > 0) {
     return (
-      <section aria-label="What its presses do" className="flex flex-col gap-4">
+      <section aria-label={words.whatPressesDo} className="flex flex-col gap-4">
         <p className="m-0 px-1 text-[15px] leading-5 text-(--silver)">
-          To run a mood or switch lights with this remote, Moods needs to{" "}
-          {off.includes("devices.read:button")
-            ? "see its presses"
-            : "keep the automations its presses run"}
-          .
+          {words.pressesNeed(off.includes("devices.read:button"))}
         </p>
         <div>
           <Button
@@ -204,7 +194,7 @@ export function PressesPage(props: DevicePageProps) {
             onClick={() => void client.ask(off).catch(() => undefined)}
           >
             <icons.CircleDot aria-hidden="true" />
-            Choose presses
+            {words.choosePresses}
           </Button>
         </div>
       </section>
@@ -224,7 +214,7 @@ export function PressesPage(props: DevicePageProps) {
           (device.roomId
             ? { kind: "room", id: device.roomId }
             : { kind: "home" }));
-    const title = pressTitle(opened, groups);
+    const title = pressTitle(opened, groups, language);
     const close = () => {
       setOpened(null);
       setIsWhich(false);
@@ -240,8 +230,8 @@ export function PressesPage(props: DevicePageProps) {
           devices={devices}
           doing={
             choice.kind === "lights"
-              ? describeChoice(choice, places, devices, lightsMoods)
-              : "Choose what the press does with them on its page"
+              ? describeChoice(said, choice, places, devices, lightsMoods)
+              : words.chooseOnItsPage
           }
           dims={choice.kind === "lights" && dims.has(choice.to)}
           isSaving={isSaving}
@@ -280,14 +270,20 @@ export function PressesPage(props: DevicePageProps) {
 
   const heard = finding?.heard ?? null;
   const describe = (each: Listing["presses"][number]) =>
-    describeChoice(each.choice ?? each.default, places, devices, lightsMoods);
+    describeChoice(
+      said,
+      each.choice ?? each.default,
+      places,
+      devices,
+      lightsMoods,
+    );
   const open = (action: string) => {
     void stopFinding().then((stopped) => {
       if (stopped) setOpened(action);
     });
   };
   return (
-    <section aria-label="What its presses do" className="flex flex-col gap-4">
+    <section aria-label={words.whatPressesDo} className="flex flex-col gap-4">
       {finding && (
         <div role="status" className="flex items-center gap-4 px-1">
           <icons.CircleDot
@@ -297,13 +293,11 @@ export function PressesPage(props: DevicePageProps) {
           <div className="min-w-0 flex-1">
             <p className="m-0 text-[17px] leading-[22px]">
               {heard
-                ? `That was ${heardPhrase(heard, groups)}`
-                : "Press a button on the remote"}
+                ? heardPhrase(words, heard, groups, language)
+                : words.pressAButton}
             </p>
             <p className="m-0 text-[15px] leading-5 text-(--silver)">
-              {heard
-                ? "Choose it below, or press another."
-                : "While you're choosing, its presses switch nothing."}
+              {heard ? words.chooseItBelow : words.switchNothing}
             </p>
           </div>
           <Button
@@ -311,7 +305,7 @@ export function PressesPage(props: DevicePageProps) {
             size="lg"
             onClick={() => void stopFinding()}
           >
-            Stop
+            {words.stop}
           </Button>
         </div>
       )}
@@ -327,7 +321,7 @@ export function PressesPage(props: DevicePageProps) {
               id={id}
               className="m-0 px-1 text-[13px] leading-[18px] font-medium text-(--silver)"
             >
-              {group.button ?? "When it's pressed"}
+              {group.button ?? words.whenPressed}
             </h2>
             <ul className="m-0 flex list-none flex-col gap-1 p-0">
               {group.presses.map(({ action, label }) => {
@@ -352,6 +346,7 @@ export function PressesPage(props: DevicePageProps) {
       {listing && (
         <p className="m-0 px-1 text-[15px] leading-5 text-(--silver)">
           {defaultsNote(
+            words,
             listing.defaults,
             places,
             listing.presses.some((each) => each.hold),
@@ -367,10 +362,10 @@ export function PressesPage(props: DevicePageProps) {
         <div className="flex flex-wrap items-center gap-4">
           <Button variant="outline" size="lg" onClick={find}>
             <icons.CircleDot aria-hidden="true" />
-            Find a press
+            {words.findAPress}
           </Button>
           <p className="m-0 text-[15px] leading-5 text-(--silver)">
-            Not sure which is which? Press it on the remote.
+            {words.notSure}
           </p>
         </div>
       )}
@@ -387,20 +382,19 @@ const dims = new Set([
   "brightenOrDimWhileHeld",
 ]);
 
-// The press Find a press heard, as "That was …" goes on: "a double press",
-// or on a remote with several buttons "the up button's hold".
-function heardPhrase(action: string, groups: ReturnType<typeof pressGroups>) {
+// The press Find a press heard: "That was a double press", or on a remote
+// with several buttons "That was the up button's hold".
+function heardPhrase(
+  words: MoodsWords,
+  action: string,
+  groups: ReturnType<typeof pressGroups>,
+  language: Language,
+) {
   for (const group of groups) {
     const press = group.presses.find((each) => each.action === action);
-    if (!press) continue;
-    const what = press.label.toLowerCase();
-    if (!group.button) return `a ${what}`;
-    const button = group.button.toLowerCase();
-    return /^button \d/.test(button)
-      ? `${group.button}'s ${what}`
-      : `the ${button}'s ${what}`;
+    if (press) return words.heard(press.label, group.button);
   }
-  return `a ${pressLabel(action).toLowerCase()}`;
+  return words.heard(pressLabel(action, language), null);
 }
 
 // A closing detail cannot offer Stop again. Retry transient failures until
@@ -419,6 +413,7 @@ function Row(props: {
   heard?: boolean;
   onClick: () => void;
 }) {
+  const { words } = useWords(moodsWords);
   return (
     <Button
       variant="option"
@@ -435,7 +430,7 @@ function Row(props: {
       </span>
       {props.heard && (
         <span className="shrink-0 rounded-sm bg-white px-2 py-0.5 text-[13px] leading-[18px] font-medium text-(--carbon)">
-          Just pressed
+          {words.justPressed}
         </span>
       )}
       <icons.ChevronRight

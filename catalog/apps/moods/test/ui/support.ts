@@ -2,6 +2,11 @@ import type { AppInfo } from "@meetsanctum/app-sdk";
 import type { LiveListener } from "@meetsanctum/ui-sdk";
 import { vi } from "vitest";
 
+import { moodsWords, type Said } from "../../src/words";
+
+/** Moods' words in English, as its helpers take them. */
+export const english: Said = { language: "en", words: moodsWords.en };
+
 // A client for Moods' UI that answers what each test gives it.
 export function fakeClient() {
   const app: AppInfo = {

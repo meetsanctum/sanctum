@@ -1,4 +1,9 @@
-import { permissionIds, toStaticManifest } from "@meetsanctum/app-sdk";
+import {
+  permissionIds,
+  pickManifest,
+  toStaticManifest,
+  untranslatedWords,
+} from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
 import moodsApp from "../src/index.js";
@@ -82,7 +87,7 @@ describe("Moods", () => {
     expect(moodsApp.provides?.roomSections).toEqual([
       {
         id: "moods.room",
-        title: "Moods",
+        title: { en: "Moods", de: "Stimmungen" },
         entityType: "mood",
         kind: "tiles",
         order: 200,
@@ -92,11 +97,28 @@ describe("Moods", () => {
         }),
         // What its settings page previews: a room's moods, one running.
         preview: [
-          { icon: "sparkles", name: "Aurora", active: true },
-          { icon: "book-open", name: "Reading", active: false },
-          { icon: "moon", name: "Night", active: false },
+          {
+            icon: "sparkles",
+            name: { en: "Aurora", de: "Aurora" },
+            active: true,
+          },
+          {
+            icon: "book-open",
+            name: { en: "Reading", de: "Lesen" },
+            active: false,
+          },
+          { icon: "moon", name: { en: "Night", de: "Nacht" }, active: false },
         ],
       },
     ]);
+  });
+
+  it("says all of it in German too", () => {
+    const manifest = toStaticManifest(moodsApp);
+    expect(untranslatedWords(manifest, "de")).toEqual([]);
+    const german = pickManifest(manifest, "de");
+    expect(german.name).toBe("Stimmungen");
+    expect(german.provides.devicePages[0]?.title).toBe("Tastendrücke");
+    expect(german.provides.steps[0]?.words?.sentence).toBe("{id} starten");
   });
 });

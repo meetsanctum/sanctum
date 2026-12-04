@@ -1,5 +1,5 @@
-import { useAppClient } from "@meetsanctum/ui-sdk";
-import { useCallback, useRef, useState } from "react";
+import { useAppClient, useWords } from "@meetsanctum/ui-sdk";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import type {
   createMood,
@@ -16,12 +16,13 @@ import type {
 import type { SmartSettings } from "../moods/smart.js";
 import type { MoodIcon } from "../moods/icons.js";
 import type { MoodLight, PreviewLight } from "../moods/light-states.js";
+import { moodsWords, smartName } from "../words";
 import type { Mood } from "./mood-draft";
 
 // The household's moods, through Moods' actions, which workflows run too.
 // The moods are read again whenever the shell refreshes; the core does not
 // push another client's changes. Running one is the shell's, from a room's
-// page.
+// page. A smart mood is named in the screen's language.
 
 export type MoodDraft = {
   roomId: string;
@@ -33,7 +34,17 @@ export type MoodDraft = {
 /** The moods, with what changes them. */
 export function useMoods() {
   const client = useAppClient();
+  const { words } = useWords(moodsWords);
   const [moods, setMoods] = useState<Mood[]>();
+  const named = useMemo(
+    () =>
+      moods?.map((mood) => {
+        const name =
+          mood.smart && smartName(words, "moods", mood.smart.definition);
+        return name ? { ...mood, name } : mood;
+      }),
+    [moods, words],
+  );
   type MoodUpdate = (current: Mood[] | undefined) => Mood[] | undefined;
   const pendingLoad = useRef<{ updates: MoodUpdate[] } | null>(null);
 
@@ -149,7 +160,7 @@ export function useMoods() {
     [client],
   );
 
-  return { moods, load, order, save, saveSmart, remove, preview };
+  return { moods: named, load, order, save, saveSmart, remove, preview };
 }
 
 export type Moods = ReturnType<typeof useMoods>;

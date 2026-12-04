@@ -6,6 +6,7 @@ import {
 import { z } from "zod";
 
 import { assertRoom, roomId } from "../moods/actions.js";
+import { inEachLanguage } from "../words.js";
 import { changeAndSync, readMotion, roomMotion } from "./motion.js";
 import {
   darkerThanChoices,
@@ -31,7 +32,7 @@ export const roomMotionSchema = z.object({
 
 export const listMotion = defineAction({
   id: "moods.motion",
-  title: "What motion does to rooms' lights",
+  title: inEachLanguage((words) => words.actions.motion),
   tier: "read",
   input: z.object({ roomId: roomId.optional() }),
   output: z.array(roomMotionSchema),
@@ -63,7 +64,7 @@ async function hasMotionSensor(ctx: AppContext, room: string) {
 
 export const setMotion = defineAction({
   id: "moods.setMotion",
-  title: "Choose what motion does to a room's lights",
+  title: inEachLanguage((words) => words.actions.setMotion),
   tier: "write",
   input: z
     .object({

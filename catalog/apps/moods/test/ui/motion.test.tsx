@@ -6,11 +6,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { RoomMotion } from "../../src/motion/room-motion.js";
-import { minutesWords } from "../../src/ui/motion-words";
 import { MainPage } from "../../src/ui/pages";
 import { RoomMoodsPage } from "../../src/ui/room-moods";
 import type { RoomSchedule } from "../../src/ui/schedules";
 import { MoodsProvider } from "../../src/ui/state";
+import { moodsWords } from "../../src/words";
 import {
   device,
   illuminanceCapability,
@@ -456,7 +456,7 @@ describe("a room's line on Moods' main page", () => {
 
 describe("motion's words", () => {
   it("read an hour as one", () => {
-    expect(minutesWords(15)).toBe("15 minutes");
-    expect(minutesWords(60)).toBe("1 hour");
+    expect(moodsWords.en.minutes(15)).toBe("15 minutes");
+    expect(moodsWords.en.minutes(60)).toBe("1 hour");
   });
 });

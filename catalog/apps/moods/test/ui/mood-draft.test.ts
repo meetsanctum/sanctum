@@ -10,6 +10,7 @@ import {
   type Mood,
 } from "../../src/ui/mood-draft";
 import { light } from "../moods/home";
+import { english } from "./support";
 
 const lamp = light(
   "lamp",
@@ -39,14 +40,15 @@ const relax: Mood = {
   ],
 };
 
-const status = (drafted: DraftLight) => draftTile(desk, drafted).status;
+const status = (drafted: DraftLight) =>
+  draftTile(english, desk, drafted).status;
 
 describe("the mood editor's draft", () => {
   it("disables a drafted light when it goes offline without discarding its draft", () => {
     const offline = light("desk", { on: true, brightness: 70 });
     offline.device.availability = "offline";
     expect(
-      draftTile(offline, { on: true, look: { brightness: 42 } }),
+      draftTile(english, offline, { on: true, look: { brightness: 42 } }),
     ).toMatchObject({
       status: "Offline",
       disabled: true,
@@ -54,13 +56,16 @@ describe("the mood editor's draft", () => {
   });
 
   it("shows custom explicit off as included but off", () => {
-    const tile = draftTile(desk, { on: false, look: { brightness: 42 } });
+    const tile = draftTile(english, desk, {
+      on: false,
+      look: { brightness: 42 },
+    });
     expect(tile).toMatchObject({ on: false, look: "off", status: "Off" });
   });
 
   it("shows custom draft brightness for included on lights", () => {
     expect(
-      draftTile(desk, { on: true, look: { brightness: 42 } }),
+      draftTile(english, desk, { on: true, look: { brightness: 42 } }),
     ).toMatchObject({
       on: true,
       look: "lit",
@@ -79,6 +84,7 @@ describe("the mood editor's draft", () => {
     ).toBe("42% · 2703 K");
     expect(
       draftTile(
+        english,
         light("plain", { on: true }, { features: { brightness: false } }),
         { on: true, look: {} },
       ).status,
@@ -169,7 +175,9 @@ describe("the mood editor's draft", () => {
       mood,
     );
     expect(draft.has("hidden/light")).toBe(false);
-    expect(draftTile(offline, draft.get("hidden/light"))).toMatchObject({
+    expect(
+      draftTile(english, offline, draft.get("hidden/light")),
+    ).toMatchObject({
       status: "Offline",
       disabled: true,
     });

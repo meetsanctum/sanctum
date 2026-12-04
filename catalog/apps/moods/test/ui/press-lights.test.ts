@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { chosenLights, lightGroups, lightsOf } from "../../src/ui/press-lights";
 import { device, lightCapability } from "../moods/home";
+import { english } from "./support";
 
 // The lights a press can be for.
 
@@ -86,7 +87,7 @@ describe("chosen lights", () => {
 describe("the lights to choose from", () => {
   it("are grouped by room, the remote's first, each by name, with how it is", () => {
     expect(
-      lightGroups(devices, places, "office").map((group) => [
+      lightGroups(english, devices, places, "office").map((group) => [
         group.name,
         group.lights.map((light) => [light.name, light.detail]),
       ]),
@@ -107,6 +108,7 @@ describe("the lights to choose from", () => {
   it("leave out rooms with no lights", () => {
     expect(
       lightGroups(
+        english,
         devices.filter((each) => each.roomId !== "kitchen"),
         places,
         null,

@@ -21,6 +21,7 @@ import {
   type PreviewLight,
   type PreviewLightState,
 } from "./light-states.js";
+import { inEachLanguage } from "../words.js";
 import { lightsOf } from "./smart.js";
 import {
   changeMood,
@@ -145,7 +146,7 @@ async function runIn(
 
 export const listMoods = defineAction({
   id: "moods.moods",
-  title: "Moods",
+  title: inEachLanguage((words) => words.actions.moods),
   tier: "read",
   input: z.object({ roomId: roomId.optional() }),
   output: z.array(mood),
@@ -156,7 +157,7 @@ export const listMoods = defineAction({
 
 export const createMood = defineAction({
   id: "moods.createMood",
-  title: "Create a mood",
+  title: inEachLanguage((words) => words.actions.createMood),
   tier: "write",
   input: z.object({ roomId, name, icon: icon.default("sparkles"), lights }),
   output: mood,
@@ -177,7 +178,7 @@ export const createMood = defineAction({
 
 export const updateMood = defineAction({
   id: "moods.updateMood",
-  title: "Change a mood",
+  title: inEachLanguage((words) => words.actions.updateMood),
   tier: "write",
   input: z
     .object({
@@ -203,7 +204,7 @@ export const updateMood = defineAction({
 
 export const deleteMood = defineAction({
   id: "moods.deleteMood",
-  title: "Delete a mood",
+  title: inEachLanguage((words) => words.actions.deleteMood),
   tier: "write",
   input: z.object({ id: z.string().min(1) }),
   output: z.object({ id: z.string() }),
@@ -219,7 +220,7 @@ export const deleteMood = defineAction({
 
 export const orderMoods = defineAction({
   id: "moods.orderMoods",
-  title: "Order a room's moods",
+  title: inEachLanguage((words) => words.actions.orderMoods),
   tier: "write",
   input: z.object({
     roomId,
@@ -243,7 +244,7 @@ export const orderMoods = defineAction({
 
 export const runMood = defineAction({
   id: "moods.runMood",
-  title: "Run a mood",
+  title: inEachLanguage((words) => words.actions.runMood),
   tier: "write",
   // A mood by its entity's key, which is its id, so Automations picks one
   // from the moods the home has. Its entities' input is this, so whoever
@@ -251,7 +252,10 @@ export const runMood = defineAction({
   input: z.object({ id: entityOf(moodType.id) }),
   output: ran,
   runs: moodType.id,
-  words: { sentence: "Run {id}", preview: { id: "Aurora" } },
+  words: {
+    sentence: inEachLanguage((words) => words.runSentence),
+    preview: { id: inEachLanguage((words) => words.samples.aurora) },
+  },
   assistant: {
     starts: "on",
     description:
@@ -272,7 +276,7 @@ export const runMood = defineAction({
 // says the level and colour the light comes back at.
 export const previewMood = defineAction({
   id: "moods.previewMood",
-  title: "Preview a mood",
+  title: inEachLanguage((words) => words.actions.previewMood),
   tier: "write",
   input: z.object({
     roomId,

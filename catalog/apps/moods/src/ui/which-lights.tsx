@@ -2,6 +2,7 @@ import type { DeviceInfo, Places } from "@meetsanctum/app-sdk";
 import { useState } from "react";
 
 import type { PressPlace } from "../presses/presses.js";
+import { moodsWords } from "../words";
 import { Heading, Note, OptionRow, PageHeader } from "./press-choice";
 import {
   chosenLights,
@@ -11,7 +12,7 @@ import {
   lightsOf,
   type ChosenLight,
 } from "./press-lights";
-import { Button, Problem } from "@meetsanctum/ui-sdk";
+import { Button, Problem, useWords } from "@meetsanctum/ui-sdk";
 import type { PressProblem } from "./presses";
 
 // Which lights a press is for: the remote's room, its floor, a zone with
@@ -35,6 +36,8 @@ export function WhichLightsPage(props: {
   onPlace: (place: PressPlace) => Promise<boolean>;
 }) {
   const { device, places, place } = props;
+  const said = useWords(moodsWords);
+  const { words } = said;
   const room = places?.rooms.find((each) => each.id === device.roomId);
   const floor = places?.floors.find((each) => each.id === room?.floorId);
   const zones = (places?.zones ?? []).filter(
@@ -55,7 +58,7 @@ export function WhichLightsPage(props: {
   }
   const isSome = isPicking || place.kind === "lights";
   const chosen = new Set(picked.map(lightKey));
-  const groups = lightGroups(props.devices, places, device.roomId);
+  const groups = lightGroups(said, props.devices, places, device.roomId);
 
   const options: { key: string; label: string; place: PressPlace }[] = [
     ...(room
@@ -81,7 +84,7 @@ export function WhichLightsPage(props: {
       label: zone.name,
       place: { kind: "zone", id: zone.id } as const,
     })),
-    { key: "home", label: "All lights", place: { kind: "home" } },
+    { key: "home", label: words.allLights, place: { kind: "home" } },
   ];
   // A saved room, floor or zone stays visible if the remote has moved
   // since.
@@ -101,7 +104,7 @@ export function WhichLightsPage(props: {
       key: `${place.kind}:${place.id}`,
       label:
         list?.find((each) => each.id === place.id)?.name ??
-        (place.kind === "floor" ? "Its floor" : "Its room"),
+        (place.kind === "floor" ? words.itsFloor : words.itsRoom),
       place,
     });
   }
@@ -122,7 +125,7 @@ export function WhichLightsPage(props: {
   const covered = new Set(
     (isSome ? picked : lightsOf(place, props.devices, places)).map(lightKey),
   );
-  const allDim = lightOptions(props.devices)
+  const allDim = lightOptions(said, props.devices)
     .filter((light) => covered.has(lightKey(light)))
     .every((light) => light.canDim);
 
@@ -130,7 +133,7 @@ export function WhichLightsPage(props: {
     <section aria-labelledby="which-heading" className="flex flex-col gap-5">
       <PageHeader
         back={props.back}
-        title="Which lights"
+        title={words.whichLights}
         id="which-heading"
         onBack={props.onBack}
       />
@@ -149,7 +152,7 @@ export function WhichLightsPage(props: {
           />
         ))}
         <OptionRow
-          label="Some lights"
+          label={words.someLights}
           checked={isSome}
           disabled={props.isSaving}
           onClick={() => {
@@ -196,7 +199,7 @@ export function WhichLightsPage(props: {
                     )
                   }
                 >
-                  {all ? "Deselect all" : "Select all"}
+                  {all ? words.deselectAll : words.selectAll}
                 </Button>
               </div>
               <div
@@ -229,12 +232,8 @@ export function WhichLightsPage(props: {
           );
         })}
       <Note>
-        {isSome && picked.length === 0
-          ? "Choose at least one light."
-          : `${props.doing}.`}
-        {props.dims && !allDim
-          ? " Lights that can't dim are left alone when a press brightens or dims them."
-          : ""}
+        {isSome && picked.length === 0 ? words.chooseALight : `${props.doing}.`}
+        {props.dims && !allDim ? words.cantDimLeftAlone : ""}
       </Note>
       {props.problem && (
         <Problem title={props.problem.title}>{props.problem.reason}</Problem>

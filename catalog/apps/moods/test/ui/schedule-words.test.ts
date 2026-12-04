@@ -6,6 +6,8 @@ import {
   minuteWords,
   whenWords,
 } from "../../src/ui/schedule-words.js";
+import { moodsWords } from "../../src/words.js";
+import { english } from "./support.js";
 
 const zurich = homeClock({ timeZone: "Europe/Zurich" });
 
@@ -14,7 +16,7 @@ describe("snapshot dates", () => {
     ["2026-03-29T12:00:00Z", "2026-03-29T22:30:00Z", "14:00"],
     ["2026-10-24T12:00:00Z", "2026-10-25T22:30:00Z", "14:00"],
   ])("recognises yesterday across a clock change (%s)", (at, now, time) => {
-    expect(whenWords(zurich, new Date(at), new Date(now))).toBe(
+    expect(whenWords(english, zurich, new Date(at), new Date(now))).toBe(
       `at ${time} yesterday`,
     );
   });
@@ -22,13 +24,17 @@ describe("snapshot dates", () => {
   it.each([zurich, zurich.inLanguage("de")])(
     "names an older day in the message's language ($language)",
     (clock) => {
-      expect(
+      const older = (said: typeof english) =>
         whenWords(
+          said,
           clock,
           new Date("2026-10-28T12:00:00Z"),
           new Date("2026-10-30T12:00:00Z"),
-        ),
-      ).toBe("on 28 October");
+        );
+      expect(older(english)).toBe("on 28 October");
+      expect(older({ language: "de", words: moodsWords.de })).toBe(
+        "am 28. Oktober",
+      );
     },
   );
 });

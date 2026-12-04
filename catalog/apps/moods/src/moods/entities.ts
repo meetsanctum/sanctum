@@ -9,6 +9,7 @@ import { eq, inArray } from "drizzle-orm";
 import { isDeepStrictEqual } from "node:util";
 
 import { lightsInRoom } from "../targets.js";
+import { smartNames } from "../words.js";
 import { activeMood } from "./light-states.js";
 import { moodEntities } from "./schema.js";
 import { lightsOf } from "./smart.js";
@@ -19,7 +20,9 @@ import { readMoods, type Mood } from "./store.js";
 // room's lights show it now and, as its input, what moods.runMood takes to
 // run it. Which one they show is the rule Moods' pages use
 // (light-states.ts): offline lights do not count, and when several moods
-// match, none is active. One state serves every viewer.
+// match, none is active. One state serves every viewer: a smart mood's
+// name comes in each language, which the core picks for each reader, and
+// a custom mood's is the household's one string.
 
 // One publication at a time, so a room read before a change never lands
 // after one read since: a mood saved while its preview's lights still
@@ -75,10 +78,12 @@ async function publishNow(
         inRoom,
       );
       for (const [order, mood] of own.entries()) {
+        const name =
+          (mood.smart && smartNames(mood.smart.definition)) ?? mood.name;
         const state: MoodState = {
           placeId: roomId,
           icon: mood.icon,
-          name: mood.name,
+          name,
           order,
           active: mood.id === active,
           input: { id: mood.id },
@@ -100,7 +105,7 @@ async function publishNow(
         await ctx.entities.publish({
           type: moodType.id,
           key: mood.id,
-          name: mood.name,
+          name,
           state,
         });
         await db

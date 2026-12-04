@@ -17,6 +17,7 @@ import {
   type Places,
   type WorkflowInfo,
   permissionIds,
+  picked,
 } from "@meetsanctum/app-sdk";
 import { createTestStorage } from "@meetsanctum/app-testkit";
 import { fileURLToPath } from "node:url";
@@ -124,7 +125,11 @@ export function startableHome(options: { devices?: DeviceInfo[] } = {}) {
         hold.reached();
         await hold.until;
       }
-      state.entities.set(entity.key, structuredClone(entity));
+      // Named in the home's language, as the core names it.
+      state.entities.set(entity.key, {
+        ...structuredClone(entity),
+        name: picked(entity.name, state.places.home.language ?? "en"),
+      });
     },
     async unpublish(key) {
       if (state.refusing) throw new Error("The core is stopping");

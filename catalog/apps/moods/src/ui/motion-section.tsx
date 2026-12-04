@@ -6,6 +6,7 @@ import {
   NativeSelectOption,
   PageSection,
   Switch,
+  useWords,
   type LucideIcon,
 } from "@meetsanctum/ui-sdk";
 import type { ReactNode } from "react";
@@ -17,8 +18,9 @@ import {
   type DarkerThan,
   type TurnOffAfter,
 } from "../motion/room-motion.js";
+import { moodsWords } from "../words";
 import type { MotionChange, RoomMotion } from "./motion";
-import { minutesWords, motionWords } from "./motion-words";
+import { motionWords } from "./motion-words";
 import { Squircle } from "./schedule-sections";
 
 // The Motion section of Moods' page for a room, after Turning the lights on:
@@ -126,10 +128,12 @@ export function MotionSection(props: {
   onChange: (change: MotionChange) => void;
 }) {
   const { room, motion, unseen } = props;
-  const words = motionWords({ room, devices: props.devices, motion });
+  const said = useWords(moodsWords);
+  const { words } = said;
+  const lines = motionWords(said, { room, devices: props.devices, motion });
   const turningOff = motion.turnOffAfter !== null;
   // Without a sensor that reads it, the level is any, whatever was chosen.
-  const darkerThan = words.readsLight ? motion.darkerThan : null;
+  const darkerThan = lines.readsLight ? motion.darkerThan : null;
   // A change that needs what Moods may not see asks for it first.
   const change = (needs: readonly string[], next: MotionChange) => {
     if (needs.length === 0) {
@@ -141,23 +145,19 @@ export function MotionSection(props: {
       () => undefined,
     );
   };
-  const asksMotion = "Moods asks to see motion when you turn this on";
   const foot = unseen.motion
-    ? {
-        text: "Moods sees your motion sensors once one of these is on.",
-        bad: false,
-      }
-    : words.foot;
+    ? { text: words.seesSensorsOnceOn, bad: false }
+    : lines.foot;
   return (
     <div className="flex flex-col gap-2">
-      <PageSection id="motion-heading" title="Motion" hint={words.hint}>
+      <PageSection id="motion-heading" title={words.motion} hint={lines.hint}>
         <SwitchRow
           id="motion-on"
           icon={icons.Footprints}
-          name="Turn the lights on with motion"
-          line={unseen.motion ? asksMotion : words.turnOnLine}
+          name={words.turnOnWithMotion}
+          line={unseen.motion ? words.asksMotion : lines.turnOnLine}
           checked={motion.turnOn}
-          disabled={!unseen.motion && words.sensorless && !motion.turnOn}
+          disabled={!unseen.motion && lines.sensorless && !motion.turnOn}
           onChange={(turnOn) =>
             change(turnOn ? motionPermissions : [], {
               turnOn,
@@ -167,18 +167,14 @@ export function MotionSection(props: {
         {motion.turnOn && (
           <SubRow
             id="motion-darker"
-            name="Only when it's darker than"
-            line={
-              unseen.light
-                ? "Moods asks to see light levels when you choose one"
-                : words.levelLine
-            }
-            dimmed={!unseen.light && !words.readsLight}
+            name={words.onlyDarkerThan}
+            line={unseen.light ? words.asksLightLevel : lines.levelLine}
+            dimmed={!unseen.light && !lines.readsLight}
           >
             <NativeSelect
               aria-labelledby="motion-darker-name"
               aria-describedby="motion-darker-line"
-              disabled={!unseen.light && !words.readsLight}
+              disabled={!unseen.light && !lines.readsLight}
               value={darkerThan === null ? "any" : String(darkerThan)}
               onChange={(event) => {
                 const level =
@@ -191,11 +187,11 @@ export function MotionSection(props: {
               }}
             >
               <NativeSelectOption value="any">
-                Any light level
+                {words.anyLightLevel}
               </NativeSelectOption>
               {darkerThanChoices.map((lux) => (
                 <NativeSelectOption key={lux} value={String(lux)}>
-                  {formatLightLevel(lux)}
+                  {formatLightLevel(lux, said.language)}
                 </NativeSelectOption>
               ))}
             </NativeSelect>
@@ -204,10 +200,10 @@ export function MotionSection(props: {
         <SwitchRow
           id="motion-off"
           icon={icons.LightbulbOff}
-          name="Turn the lights off with no motion"
-          line={unseen.motion ? asksMotion : words.turnOffLine}
+          name={words.turnOffWithNoMotion}
+          line={unseen.motion ? words.asksMotion : lines.turnOffLine}
           checked={turningOff}
-          disabled={!unseen.motion && words.sensorless && !turningOff}
+          disabled={!unseen.motion && lines.sensorless && !turningOff}
           onChange={(on) =>
             change(on ? motionPermissions : [], {
               turnOffAfter: on ? defaultTurnOffAfter : null,
@@ -215,7 +211,7 @@ export function MotionSection(props: {
           }
         />
         {turningOff && (
-          <SubRow id="motion-after" name="After no motion for">
+          <SubRow id="motion-after" name={words.afterNoMotionFor}>
             <NativeSelect
               aria-labelledby="motion-after-name"
               value={String(motion.turnOffAfter)}
@@ -227,7 +223,7 @@ export function MotionSection(props: {
             >
               {turnOffAfterChoices.map((minutes) => (
                 <NativeSelectOption key={minutes} value={String(minutes)}>
-                  {minutesWords(minutes)}
+                  {words.minutes(minutes)}
                 </NativeSelectOption>
               ))}
             </NativeSelect>

@@ -17,6 +17,7 @@ import {
   turnOnBehaviours,
 } from "./store.js";
 import { refreshRoom } from "../refresh.js";
+import { inEachLanguage } from "../words.js";
 import { day, step } from "./times.js";
 
 // A room's schedule and how its lights turn on, shown and changed on
@@ -79,7 +80,7 @@ async function changed(ctx: AppContext, room: string) {
 
 export const listSchedules = defineAction({
   id: "moods.schedules",
-  title: "Schedules",
+  title: inEachLanguage((words) => words.actions.schedules),
   tier: "read",
   input: z.object({ roomId: roomId.optional() }),
   output: z.array(roomSchedule),
@@ -93,7 +94,7 @@ export const listSchedules = defineAction({
 
 export const scheduleMood = defineAction({
   id: "moods.scheduleMood",
-  title: "Schedule a mood",
+  title: inEachLanguage((words) => words.actions.scheduleMood),
   tier: "write",
   input: z
     .object({
@@ -115,7 +116,7 @@ export const scheduleMood = defineAction({
 
 export const unscheduleMood = defineAction({
   id: "moods.unscheduleMood",
-  title: "Take a mood off the schedule",
+  title: inEachLanguage((words) => words.actions.unscheduleMood),
   tier: "write",
   input: z.object({ id: z.string().min(1) }),
   output: roomSchedule,
@@ -128,7 +129,7 @@ export const unscheduleMood = defineAction({
 
 export const chooseTurnOn = defineAction({
   id: "moods.setTurnOn",
-  title: "Choose how a room's lights turn on",
+  title: inEachLanguage((words) => words.actions.setTurnOn),
   tier: "write",
   input: z.object({ roomId, turnOn: z.enum(turnOnBehaviours) }),
   output: roomSchedule,
