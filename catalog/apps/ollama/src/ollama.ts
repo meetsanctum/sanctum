@@ -35,6 +35,8 @@ type PullProgress = {
 };
 const ollamaError = z.object({ error: z.string().min(1) });
 
+export class IncompleteDownload extends Error {}
+
 export function createOllama(url: string, fetcher: typeof fetch = fetch) {
   async function ask(path: string, init: RequestInit = {}) {
     const response = await fetcher(`${url}${path}`, {
@@ -83,7 +85,7 @@ export function createOllama(url: string, fetcher: typeof fetch = fetch) {
         body: JSON.stringify({ model, stream: true }),
         signal,
       });
-      if (!response.body) throw new Error("Ollama sent nothing");
+      if (!response.body) throw new IncompleteDownload("Ollama sent nothing");
       const parts = new Map<string, Omit<PullProgress, "transferredBytes">>();
       const decoder = new TextDecoder();
       let rest = "";
@@ -125,7 +127,7 @@ export function createOllama(url: string, fetcher: typeof fetch = fetch) {
         }
       }
       read(rest + decoder.decode());
-      if (!isDone) throw new Error("The download broke off");
+      if (!isDone) throw new IncompleteDownload("The download broke off");
     },
 
     async remove(model: string) {

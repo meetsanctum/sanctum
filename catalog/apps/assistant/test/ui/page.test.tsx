@@ -398,10 +398,10 @@ describe("the Assistant's page", () => {
         activeLanguage: "en",
       },
     });
-    expect(text()).toContain("Switching to Deutsch");
+    expect(text()).toContain("Switching to German");
     expect(text()).toContain("English keeps working until then.");
     expect(text()).toContain("“Turn off the lights”");
-    expect(text()).not.toContain("Deutsch keeps working");
+    expect(text()).not.toContain("German keeps working");
 
     push({
       type: "hearing",
@@ -412,7 +412,7 @@ describe("the Assistant's page", () => {
         activeLanguage: "de",
       },
     });
-    expect(text()).toContain("Ready in Deutsch");
+    expect(text()).toContain("Ready in German");
     expect(text()).toContain(
       "Try “Mach das Licht aus” at a speaker in Office.",
     );
@@ -430,7 +430,7 @@ describe("the Assistant's page", () => {
     });
     await show(client);
     expect(text()).toContain(
-      "Deutsch isn’t available for speech, so smart speakers speak English.",
+      "German isn’t available for speech, so smart speakers speak English.",
     );
     expect(text()).toContain("Ready in English");
     expect(text()).toContain("Try “Turn off the Office lights”.");
@@ -452,7 +452,7 @@ describe("the Assistant's page", () => {
       devices: [office],
     });
     await show(client);
-    expect(text()).toContain("Switching to Deutsch");
+    expect(text()).toContain("Switching to German");
     expect(text()).toContain("English keeps working");
 
     await show(client, "setup", { ...pageProps(), params: { step: "try" } });
@@ -490,10 +490,11 @@ describe("Setup", () => {
     await show(client, "setup");
 
     expect(
-      [...container.querySelectorAll('p[lang="de"]')].map(
+      [...container.querySelectorAll('[lang="de"]')].map(
         (each) => each.textContent,
       ),
-    ).toEqual(["Deutsch", "“Mach das Licht aus”"]);
+    ).toEqual(["Deutsch", "Mach das Licht aus"]);
+    expect(text()).toContain("“Mach das Licht aus”");
     expect(text()).toContain(
       "At a speaker in Office, say its wake word first.",
     );
@@ -501,7 +502,7 @@ describe("Setup", () => {
       container
         .querySelector('[role="progressbar"]')
         ?.getAttribute("aria-label"),
-    ).toBe("Downloading speech recognition for Deutsch");
+    ).toBe("Downloading speech recognition for German");
   });
 
   it("shows the language with a link to Household, what to try and the speakers", async () => {

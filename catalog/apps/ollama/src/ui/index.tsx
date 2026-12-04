@@ -6,11 +6,14 @@ import {
   Switch,
   defineAppUi,
   icons,
+  number,
+  useWords,
   type LucideIcon,
 } from "@meetsanctum/ui-sdk";
 import { useEffect, useId, useRef, useState } from "react";
 
 import type { OllamaStatus } from "../index";
+import { ollamaWords, type OllamaWords } from "../words";
 import { useStatus } from "./use-status";
 import {
   downloadLine,
@@ -33,7 +36,7 @@ import { version } from "../../sanctum-app.json";
 // orange or red, and one too large stays listed with Download off. A
 // processor that's likely too slow says so, and its downloads wait until the
 // household switches on Download anyway. Removing a model asks first. It's
-// the household's, the same on every device.
+// the household's, the same on every device, in the screen's language.
 
 const note =
   "m-0 px-1 text-[13px] leading-[18px] font-medium text-muted-foreground";
@@ -72,22 +75,22 @@ function Check(props: { isGood: boolean; text: string }) {
 }
 
 function ThisSanctum({ host }: { host: OllamaStatus["host"] }) {
-  const memory = memoryLine(host);
-  const storage = storageLine(host);
+  const said = useWords(ollamaWords);
+  const memory = memoryLine(said, host);
+  const storage = storageLine(said, host);
   return (
-    <PageSection id="ollama-host" title="This Sanctum">
+    <PageSection id="ollama-host" title={said.words.thisSanctum}>
       <ul className="m-0 flex list-none flex-col gap-2 px-2.5 py-2">
         <Check
           isGood={!host.processor.isLikelySlow}
-          text={processorLine(host)}
+          text={processorLine(said, host)}
         />
         {memory && <Check isGood text={memory} />}
         {storage && <Check isGood text={storage} />}
       </ul>
       {host.processor.isLikelySlow && (
         <p className="m-0 px-2.5 pb-2 text-[13px] leading-[18px] font-medium text-muted-foreground">
-          For quicker answers, use Ollama on a computer in your home, or an AI
-          provider, from Settings → AI Models.
+          {said.words.slowHelp}
         </p>
       )}
     </PageSection>
@@ -99,6 +102,8 @@ function ModelRow(props: {
   onRemove: () => Promise<void>;
 }) {
   const { model } = props;
+  const said = useWords(ollamaWords);
+  const { words } = said;
   const [isConfirming, setIsConfirming] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const id = useId();
@@ -117,7 +122,7 @@ function ModelRow(props: {
   return (
     <div className="flex flex-col">
       <div className={row}>
-        <Words id={id} name={model.name} line={modelLine(model)} />
+        <Words id={id} name={model.name} line={modelLine(said, model)} />
         {!isConfirming && (
           <Button
             ref={removeButton}
@@ -126,14 +131,14 @@ function ModelRow(props: {
             aria-describedby={`${id}-name`}
             onClick={() => setIsConfirming(true)}
           >
-            Remove
+            {words.remove}
           </Button>
         )}
       </div>
       {isConfirming && (
         <div className="flex flex-wrap items-center gap-2 px-2.5 pb-2">
           <span className="text-[13px] font-medium text-muted-foreground">
-            Remove {model.name}? Downloading it again takes a while.
+            {words.removeAsk(model.name)}
           </span>
           <Button
             variant="destructive"
@@ -141,7 +146,7 @@ function ModelRow(props: {
             disabled={isBusy}
             onClick={() => void remove()}
           >
-            Remove
+            {words.remove}
           </Button>
           <Button
             autoFocus
@@ -150,7 +155,7 @@ function ModelRow(props: {
             disabled={isBusy}
             onClick={() => setIsConfirming(false)}
           >
-            Keep it
+            {words.keep}
           </Button>
         </div>
       )}
@@ -165,11 +170,17 @@ function DownloadRow(props: {
   canRetry: boolean;
 }) {
   const { download } = props;
+  const said = useWords(ollamaWords);
+  const { words } = said;
   const id = useId();
   return (
     <div className="flex flex-col gap-1 pb-2">
       <div className={row}>
-        <Words id={id} name={download.name} line={downloadLine(download)} />
+        <Words
+          id={id}
+          name={download.name}
+          line={downloadLine(said, download)}
+        />
         {download.problem && (
           <Button
             variant="outline"
@@ -178,7 +189,7 @@ function DownloadRow(props: {
             aria-describedby={`${id}-name`}
             onClick={props.onRetry}
           >
-            Try again
+            {words.retry}
           </Button>
         )}
         <Button
@@ -187,14 +198,14 @@ function DownloadRow(props: {
           aria-describedby={`${id}-name`}
           onClick={props.onStop}
         >
-          {download.problem ? "Cancel" : "Stop download"}
+          {download.problem ? words.cancel : words.stopDownload}
         </Button>
       </div>
       {!download.problem && (
         <div
           className="mx-2.5 h-1.5 overflow-hidden rounded-full bg-muted"
           role="progressbar"
-          aria-label={`Downloading ${download.name}`}
+          aria-label={words.downloadingNamed(download.name)}
           aria-describedby={`${id}-line`}
           aria-valuemin={0}
           aria-valuemax={100}
@@ -229,14 +240,18 @@ const labelColour: Record<Exclude<CapacityState, "fits">, string> = {
 /** How much of the memory free for models a model takes, as a ring. */
 function Ring(props: { name: string; memory: Offer["memory"] }) {
   const { memory } = props;
+  const { language, words } = useWords(ollamaWords);
   const radius = 9;
   const length = 2 * Math.PI * radius;
   const share = memory ? shareOf(memory) : 0;
   const label = !memory
-    ? `${props.name}: the memory free isn't known`
+    ? words.ring.unknown(props.name)
     : share > 100
-      ? `${props.name} needs more memory than is free for models`
-      : `${props.name} takes ${share}% of the memory free for models`;
+      ? words.ring.over(props.name)
+      : words.ring.takes(
+          props.name,
+          number(language, share / 100, { style: "percent" }),
+        );
   return (
     <svg
       viewBox="0 0 24 24"
@@ -295,6 +310,7 @@ function OfferRow(props: {
   onDownload: () => void;
 }) {
   const { offer } = props;
+  const said = useWords(ollamaWords);
   const id = `ollama-offer-${offer.id.replace(/[^a-z0-9]/gi, "-")}`;
   return (
     <div className={row}>
@@ -306,13 +322,13 @@ function OfferRow(props: {
         <CapacityLine
           icon={icons.HardDrive}
           state={offer.storage?.state ?? "fits"}
-          text={storageCapacityLine(offer.storage, offer.sizeBytes)}
+          text={storageCapacityLine(said, offer.storage, offer.sizeBytes)}
         />
         {offer.memory && (
           <CapacityLine
             icon={icons.MemoryStick}
             state={offer.memory.state}
-            text={memoryCapacityLine(offer.memory)}
+            text={memoryCapacityLine(said, offer.memory)}
           />
         )}
       </span>
@@ -323,15 +339,21 @@ function OfferRow(props: {
         aria-describedby={`${id}-words`}
         onClick={props.onDownload}
       >
-        Download
+        {said.words.download}
       </Button>
     </div>
   );
 }
 
-type Refused = { title: string; reason: string; offered?: boolean };
+type Refused = {
+  kind: keyof OllamaWords["refused"];
+  name: string;
+  offered?: boolean;
+};
 
 function MainPage() {
+  const said = useWords(ollamaWords);
+  const { language, words } = said;
   const { status, hasFailed, act } = useStatus();
   const [isAnyway, setIsAnyway] = useState(false);
   // What didn't happen, and what to do.
@@ -348,33 +370,34 @@ function MainPage() {
     if (!isDone) setProblem(refused);
   };
 
+  const title = <PageBar title={words.name} titleLang={language} />;
   if (!status) {
     return (
-      <>
-        <PageBar title="Ollama" />
+      <div lang={language} className="contents">
+        {title}
         {hasFailed && (
-          <Problem title="Ollama’s page didn’t load">
-            It tries again shortly.
-          </Problem>
+          <Problem title={words.didntLoad}>{words.triesAgain}</Problem>
         )}
-      </>
+      </div>
     );
   }
 
   const isSlow = status.host.processor.isLikelySlow;
   const canDownload = !isSlow || isAnyway;
+  const refusal = problem && words.refused[problem.kind];
+  const alert = problem && refusal && (
+    <Problem title={refusal.title(problem.name)}>{refusal.reason}</Problem>
+  );
   return (
-    <>
-      <PageBar title="Ollama" />
+    <div lang={language} className="contents">
+      {title}
       <div className="flex w-full max-w-160 flex-col gap-6">
         <ThisSanctum host={status.host} />
-        <PageSection id="ollama-models" title="Models on Sanctum">
+        <PageSection id="ollama-models" title={words.models}>
           {!status.isAnswering ? (
-            <p className={`${note} px-2.5 py-2`}>
-              Ollama isn’t answering. Its models show here once it answers.
-            </p>
+            <p className={`${note} px-2.5 py-2`}>{words.notAnswering}</p>
           ) : status.models.length === 0 && status.downloads.length === 0 ? (
-            <p className={`${note} px-2.5 py-2`}>None yet.</p>
+            <p className={`${note} px-2.5 py-2`}>{words.none}</p>
           ) : (
             status.models.map((model) => (
               <ModelRow
@@ -384,10 +407,7 @@ function MainPage() {
                   run(
                     "ollama.remove",
                     { model: model.id },
-                    {
-                      title: `Couldn’t confirm that ${model.name} was removed`,
-                      reason: "Check the model list before trying again.",
-                    },
+                    { kind: "remove", name: model.name },
                   )
                 }
               />
@@ -402,45 +422,35 @@ function MainPage() {
                 void run(
                   "ollama.stop",
                   { model: download.id },
-                  download.problem
-                    ? {
-                        title: `Couldn’t cancel the download of ${download.name}`,
-                        reason: "Press Cancel again in a moment.",
-                      }
-                    : {
-                        title: `${download.name} didn’t stop downloading`,
-                        reason: "Press Stop download again in a moment.",
-                      },
+                  {
+                    kind: download.problem ? "cancel" : "stop",
+                    name: download.name,
+                  },
                 )
               }
               onRetry={() =>
                 void run(
                   "ollama.download",
                   { model: download.id, anyway: isAnyway },
-                  {
-                    title: `${download.name} didn’t download`,
-                    reason: "Ollama didn’t start it. Try again in a moment.",
-                  },
+                  { kind: "download", name: download.name },
                 )
               }
             />
           ))}
-          {problem && !problem.offered && (
-            <Problem title={problem.title}>{problem.reason}</Problem>
-          )}
+          {!problem?.offered && alert}
         </PageSection>
         <div className="flex flex-col gap-2">
           <PageSection
             id="ollama-offered"
-            title="Download a model"
-            hint={roomHint(status.offered)}
+            title={words.offered}
+            hint={roomHint(said, status.offered)}
           >
             {isSlow && (
               <div className={row}>
                 <Words
                   id="ollama-anyway"
-                  name="Download anyway"
-                  line="Answers on this Sanctum will be slow."
+                  name={words.anyway}
+                  line={words.anywaySlow}
                 />
                 <Switch
                   checked={isAnyway}
@@ -451,13 +461,9 @@ function MainPage() {
               </div>
             )}
             {!status.host.memory || !status.host.storage ? (
-              <p className={`${note} px-2.5 py-2`}>
-                Couldn’t check the memory and storage available for downloads.
-              </p>
+              <p className={`${note} px-2.5 py-2`}>{words.unchecked}</p>
             ) : status.offered.length === 0 ? (
-              <p className={`${note} px-2.5 py-2`}>
-                Every model offered here is on this Sanctum.
-              </p>
+              <p className={`${note} px-2.5 py-2`}>{words.allHere}</p>
             ) : (
               status.offered.map((offer) => (
                 <OfferRow
@@ -468,29 +474,18 @@ function MainPage() {
                     void run(
                       "ollama.download",
                       { model: offer.id, anyway: isAnyway },
-                      {
-                        title: `${offer.name} didn’t download`,
-                        reason:
-                          "Ollama didn’t start it. Try again in a moment.",
-                        offered: true,
-                      },
+                      { kind: "download", name: offer.name, offered: true },
                     )
                   }
                 />
               ))
             )}
-            {problem?.offered && (
-              <Problem title={problem.title}>{problem.reason}</Problem>
-            )}
+            {problem?.offered && alert}
           </PageSection>
-          <p className={note}>
-            Models that handle your home’s tools well. The circle shows how much
-            of the memory free for models each takes; one that doesn’t fit stays
-            listed, with Download off. What’s asked of them stays in your home.
-          </p>
+          <p className={note}>{words.about}</p>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 

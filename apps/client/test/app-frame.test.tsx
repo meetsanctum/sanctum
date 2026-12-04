@@ -374,15 +374,19 @@ describe("an app's page in its frame", () => {
     const port = hello();
     port.postMessage({
       type: "bar",
-      title: "Forecast",
+      title: "Einrichtung",
+      titleLang: "de",
       actions: [],
       revision: 1,
     });
-    await vi.waitFor(() =>
-      expect(container.querySelector("h1")?.textContent).toBe("Forecast"),
-    );
+    await vi.waitFor(() => {
+      const title = container.querySelector("h1");
+      expect(title?.textContent).toBe("Einrichtung");
+      expect(title?.getAttribute("lang")).toBe("de");
+    });
     await show({ shown: "2" });
     expect(container.querySelector("h1")?.textContent).toBe("Example");
+    expect(container.querySelector("h1")?.hasAttribute("lang")).toBe(false);
     port.close();
   });
 

@@ -277,6 +277,7 @@ describe("a page in its frame", () => {
         <>
           <PageBar
             title="Edit mood"
+            titleLang="en"
             actions={[
               { id: "cancel", label: "Cancel", onPress: () => setBusy(true) },
               {
@@ -304,6 +305,7 @@ describe("a page in its frame", () => {
     expect(bars()[0]).toEqual({
       type: "bar",
       title: "Edit mood",
+      titleLang: "en",
       actions: [
         { id: "cancel", label: "Cancel" },
         { id: "save", label: "Save", primary: true },

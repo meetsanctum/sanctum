@@ -49,7 +49,12 @@ export type PageBarAction = {
  * shell's top bar shows: the frame can't reach the bar itself.
  */
 export const PageBarSink = createContext<
-  ((title: string, actions: readonly PageBarAction[]) => void) | null
+  | ((
+      title: string,
+      actions: readonly PageBarAction[],
+      titleLang?: string,
+    ) => void)
+  | null
 >(null);
 
 export function PageBar(props: {
@@ -67,9 +72,10 @@ export function PageBar(props: {
   const isTitleHidden = useContext(PageBarTitleHidden);
   const isPhone = usePhone();
   const actions = props.actions ?? none;
+  const { titleLang } = props;
   useEffect(() => {
-    sink?.(props.title, actions);
-  }, [sink, props.title, actions]);
+    sink?.(props.title, actions, titleLang);
+  }, [sink, props.title, actions, titleLang]);
   const title = (
     <h1
       lang={props.titleLang}

@@ -34,6 +34,7 @@ type Pulling = {
   // Sends a line of Ollama's progress.
   send: (line: object) => void;
   finish: () => void;
+  breakOff: () => void;
 };
 
 export function fakeOllama() {
@@ -78,6 +79,7 @@ export function fakeOllama() {
           ollama.models.push({ name: model, size: 1.4 * gb });
           controller.close();
         },
+        breakOff: () => controller.close(),
       };
       init?.signal?.addEventListener("abort", () => {
         pulling.aborted = true;
