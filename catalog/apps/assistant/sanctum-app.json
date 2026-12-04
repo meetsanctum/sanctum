@@ -6,7 +6,7 @@
   },
   "version": "0.11.1",
   "core": "^2.1.0",
-  "protocol": 39,
+  "protocol": 40,
   "summary": {
     "en": "Controls lights by voice or typed request.",
     "de": "Steuert das Licht per Sprache oder getippter Anfrage."

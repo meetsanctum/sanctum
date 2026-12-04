@@ -81,6 +81,8 @@ export class FakeBox {
   playerHold: Promise<void> | null = null;
   /** What plays, as its player says it. */
   playing: Playing = { ...nothing };
+  /** The AirPlay session it plays in, where it plays in one. */
+  group: string | null = null;
   /** What the app that plays takes, where not every command. */
   readonly takes = new Map<PlayerCommand, "yes" | "no" | "unknown">();
   /** What its players were told, in order: "play", "seek 30". */
@@ -198,6 +200,12 @@ export class FakeBox {
     for (const [command, said] of Object.entries(takes)) {
       this.takes.set(command as PlayerCommand, said);
     }
+    for (const player of [...this.players]) player.changed();
+  }
+
+  /** Joins or leaves an AirPlay session, as its player says. */
+  setGroup(group: string | null) {
+    this.group = group;
     for (const player of [...this.players]) player.changed();
   }
 
@@ -330,8 +338,6 @@ const nothing: Playing = {
 
 export class FakePlayer extends EventEmitter implements Player {
   closed = false;
-  /** A fake box plays in no AirPlay session. */
-  readonly group = null;
 
   constructor(private readonly box: FakeBox) {
     super();
@@ -347,6 +353,10 @@ export class FakePlayer extends EventEmitter implements Player {
 
   get volume() {
     return this.box.level;
+  }
+
+  get group() {
+    return this.box.group;
   }
 
   changed() {
@@ -380,7 +390,11 @@ export class FakePlayer extends EventEmitter implements Player {
   }
 
   async leaveGroup() {
-    throw new Refused("The box plays in no AirPlay session");
+    if (this.closed) throw new Error("closed");
+    if (this.box.group === null) {
+      throw new Refused("The box plays in no AirPlay session");
+    }
+    this.box.sent.push("leave group");
   }
 
   async picture() {

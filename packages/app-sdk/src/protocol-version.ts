@@ -79,6 +79,8 @@
 // 39 tells the Assistant how a request came (spoken or typed) and the
 // conversation it belongs to (its thread), and lets a reply ask back with
 // answers to pick (a reply's `ask`).
-export const protocolVersion = 39;
+// 40 lets a media player say which players it shares one stream with (its
+// state's `group`), which a core before would refuse in a report.
+export const protocolVersion = 40;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;

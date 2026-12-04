@@ -1,3 +1,4 @@
+import type { MediaState } from "@meetsanctum/app-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { FakeBox } from "./fake-boxes.js";
@@ -145,6 +146,70 @@ describe("a HomePod", () => {
     await core.command(box.key, "media", "media", { volume: 70 });
     await core.until(() => stateOf(core, box)?.volume === 70, "louder");
     expect(box.sent).toEqual(["pause", "next", "volume 70"]);
+  });
+
+  it("keeps its AirPlay session while paused and leaves it out once it leaves", async () => {
+    const { core, box } = await addedSpeaker();
+    box.play({ title: "Hiding In The Blue" });
+    await core.until(() => stateOf(core, box)?.activity === "playing", "plays");
+    expect(stateOf(core, box)).not.toHaveProperty("group");
+
+    box.setGroup("8E3A0C1F-group");
+    await core.until(
+      () => stateOf(core, box)?.group === "8E3A0C1F-group",
+      "its session",
+    );
+    await core.command(box.key, "media", "media", { activity: "paused" });
+    await core.until(() => stateOf(core, box)?.activity === "paused", "paused");
+    expect(stateOf(core, box)?.group).toBe("8E3A0C1F-group");
+
+    box.setGroup(null);
+    await core.until(
+      () => stateOf(core, box)?.group === undefined,
+      "out of its session",
+    );
+    expect(stateOf(core, box)?.activity).toBe("paused");
+    expect(stateOf(core, box)).not.toHaveProperty("group");
+  });
+
+  it("reports the AirPlay session of the track whose artwork it uploads", async () => {
+    const box = kitchen();
+    box.picture = {
+      type: "image/png",
+      // A transparent pixel.
+      data: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=",
+        "base64",
+      ),
+    };
+    const { core } = await homeWith([box], (ctx) => {
+      const put = ctx.blobs.put;
+      ctx.blobs.put = async (picture) => {
+        const stored = await put(picture);
+        box.setGroup("second-session");
+        box.play({ title: "Second", artwork: false });
+        return stored;
+      };
+    });
+    const attempt = await core.startAdd(box.key);
+    expect(attempt.state).toEqual({ kind: "done" });
+    box.setGroup("first-session");
+    box.play({ title: "First", artwork: true });
+    await core.until(
+      () => stateOf(core, box)?.media?.title === "Second",
+      "the next track",
+    );
+
+    const reports = core.reports
+      .map(({ states }) => states.media as MediaState | undefined)
+      .filter((state) => state?.media?.title);
+    expect(reports).toMatchObject([
+      {
+        media: { title: "First", artwork: expect.any(String) },
+        group: "first-session",
+      },
+      { media: { title: "Second" }, group: "second-session" },
+    ]);
   });
 
   it("reports the current rounded volume again when asked to set it", async () => {

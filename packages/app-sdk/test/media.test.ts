@@ -93,6 +93,16 @@ describe("a media player's state", () => {
     ).toBe(false);
   });
 
+  it("names the players it plays one stream with by a key", () => {
+    const group = (key: unknown) =>
+      media.state.safeParse({ activity: "playing", group: key }).success;
+    expect(group("8E3A0C1F-group")).toBe(true);
+    expect(group("g".repeat(256))).toBe(true);
+    expect(group("")).toBe(false);
+    expect(group("g".repeat(257))).toBe(false);
+    expect(group(null)).toBe(false);
+  });
+
   it("says a live stream, with no place or length", () => {
     expectTypeOf<{
       activity: "playing";

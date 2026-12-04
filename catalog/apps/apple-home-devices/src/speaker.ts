@@ -292,7 +292,9 @@ export function createSpeaker(options: SpeakerOptions) {
       before = null;
       return { activity: "idle", app: null, media: null };
     }
+    // Artwork can take time to upload. Read the track and session together.
     const playing = open.playing;
+    const group = open.group;
     const item = itemOf(playing);
     const activity = activityOf(playing.state, item, before);
     const app = activity === "idle" ? null : appOf(playing);
@@ -310,6 +312,7 @@ export function createSpeaker(options: SpeakerOptions) {
       app,
       media,
       ...(takes ? { takes } : {}),
+      ...(group === null ? {} : { group }),
       ...volume,
     };
     before = { item, activity };

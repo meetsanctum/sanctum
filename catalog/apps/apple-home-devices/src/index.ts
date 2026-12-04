@@ -53,7 +53,8 @@ export function createAppleHomeDevicesApp(options: DriverOptions = {}) {
     // changing its output opens without its volume rather than not at all.
     // 0.4.2: what a HomePod plays, as the library reads its reports. 0.4.3: on
     // apple-home-connect 0.4.0, which changes nothing the app shows or does.
-    version: "0.4.3",
+    // 0.4.4: a HomePod says the AirPlay session it plays in.
+    version: "0.4.4",
     core: "^2.1.0",
     summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "tv", color: "graphite" },

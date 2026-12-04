@@ -96,7 +96,7 @@ describe("a media player", () => {
     });
   });
 
-  it("includes and clears playback restrictions in live device updates", async () => {
+  it("includes and clears playback restrictions and group membership in live device updates", async () => {
     const core = await testCore();
     const { token } = await claimed(core);
     const driver = "sanctum.example";
@@ -121,7 +121,10 @@ describe("a media player", () => {
     onTestFinished(() => live.socket.close());
 
     const restricted: MediaState = { ...state, takes: ["pause"] };
+    const grouped: MediaState = { ...state, group: "8E3A0C1F-group" };
     report(restricted);
+    report(state);
+    report(grouped);
     report(state);
     await settled();
 
@@ -130,7 +133,7 @@ describe("a media player", () => {
         (message) => message.type === "device" && message.id === id,
       ),
     ).toEqual(
-      [restricted, state].map((state) => ({
+      [restricted, state, grouped, state].map((state) => ({
         type: "device",
         id,
         device: expect.objectContaining({
