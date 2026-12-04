@@ -236,7 +236,7 @@ export function DeviceDetail(props: {
     device?.availability === "offline"
       ? words.offlineSeen(seenText(clock, device.lastSeenAt, now, language))
       : openedPlayer
-        ? mediaText(language, openedPlayer, { what: false })
+        ? mediaText(language, openedPlayer)
         : controlTile
           ? controlTile.status
           : (motion || contact || hasReadings) && device?.lastSeenAt

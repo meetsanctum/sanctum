@@ -48,9 +48,7 @@ it("redraws only the tile whose device changes on Home", async () => {
   expect(
     container.querySelector('main [aria-label="Ceiling, Off"]'),
   ).not.toBeNull();
-  expect(
-    container.querySelector('main [aria-label="Stereo, Not playing"]'),
-  ).not.toBeNull();
+  expect(container.querySelector('main [aria-label="Stereo"]')).not.toBeNull();
   renders.mockClear();
 
   await act(async () => {

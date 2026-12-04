@@ -268,7 +268,7 @@ it("keeps the player's artwork and tint visible through the exit fade", async ()
 
   await act(async () =>
     container
-      .querySelector<HTMLButtonElement>('main [aria-label="Speaker, Playing"]')!
+      .querySelector<HTMLButtonElement>('main [aria-label="Speaker"]')!
       .click(),
   );
   const opened = dialog()!;

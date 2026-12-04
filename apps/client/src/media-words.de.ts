@@ -17,8 +17,6 @@ export const de: Words<typeof en> = {
   playing: "Läuft",
   paused: "Pausiert",
   loading: "Wird geladen",
-  playingWhat: (what) => `Läuft · ${what}`,
-  pausedWhat: (what) => `Pausiert · ${what}`,
   loadingWhat: (what) => `Wird geladen · ${what}`,
   onWith: (app) => `Ein · ${app}`,
   types: {

@@ -6,6 +6,7 @@ import {
   canPlayPause,
   mediaSummary,
   mediaText,
+  mediaTileText,
   playPauseCommand,
   type Media,
 } from "../src/media";
@@ -25,45 +26,63 @@ const tiles = (devices: DeviceInfo[]) =>
   tilesOf("en", devices, places, new Map());
 
 describe("a media player's words", () => {
-  it("say what it does and what plays, by its title or else its app", () => {
-    const says = (state: Media["state"]) =>
-      mediaText("en", playerOf(mediaPlayer("box", "Box", "office", state)));
-    expect(says({ on: true, activity: "playing", media: show })).toBe(
-      "Playing · The Long Way Round",
+  const tileSays = (state: Media["state"]) =>
+    mediaTileText("en", playerOf(mediaPlayer("box", "Box", "office", state)));
+  const detailSays = (state: Media["state"]) =>
+    mediaText("en", playerOf(mediaPlayer("box", "Box", "office", state)));
+
+  it("say on a tile what plays, by its title or else its app, as its icon shows whether it plays", () => {
+    expect(tileSays({ on: true, activity: "playing", media: show })).toBe(
+      "The Long Way Round",
     );
     expect(
-      says({
+      tileSays({
         on: true,
         activity: "paused",
         app: { id: "tv.example", name: "TV" },
         media: null,
       }),
-    ).toBe("Paused · TV");
-    expect(says({ on: true, activity: "loading" })).toBe("Loading");
+    ).toBe("TV");
+    expect(tileSays({ on: true, activity: "loading", media: show })).toBe(
+      "Loading · The Long Way Round",
+    );
+    expect(tileSays({ on: true, activity: "loading" })).toBe("Loading");
   });
 
-  it("say On with the app that is open while nothing plays, and Off or Not playing otherwise", () => {
-    const says = (state: Media["state"]) =>
-      mediaText("en", playerOf(mediaPlayer("box", "Box", "office", state)));
+  it("say on a tile On with the app that is open while nothing plays, Off, or nothing at all", () => {
     expect(
-      says({ on: true, activity: "idle", app: { id: "a", name: "Netflix" } }),
+      tileSays({
+        on: true,
+        activity: "idle",
+        app: { id: "a", name: "Netflix" },
+      }),
     ).toBe("On · Netflix");
-    expect(says({ on: true, activity: "idle" })).toBe("Not playing");
-    expect(says({ on: false, activity: "idle", media: show })).toBe("Off");
-    expect(says(null)).toBe("Not playing");
+    expect(tileSays({ on: false, activity: "idle", media: show })).toBe("Off");
+    expect(tileSays({ on: true, activity: "idle" })).toBe("");
+    expect(tileSays(null)).toBe("");
     // A speaker says nothing of power.
-    expect(says({ activity: "idle" })).toBe("Not playing");
+    expect(tileSays({ activity: "idle" })).toBe("");
   });
 
   it("say only what it does in its detail, which shows what plays", () => {
-    const player = playerOf(
-      mediaPlayer("box", "Box", "office", {
-        on: true,
-        activity: "playing",
-        media: show,
-      }),
+    expect(detailSays({ on: true, activity: "playing", media: show })).toBe(
+      "Playing",
     );
-    expect(mediaText("en", player, { what: false })).toBe("Playing");
+    expect(detailSays({ on: true, activity: "paused", media: show })).toBe(
+      "Paused",
+    );
+    expect(
+      detailSays({
+        on: true,
+        activity: "idle",
+        app: { id: "a", name: "Netflix" },
+      }),
+    ).toBe("On · Netflix");
+    expect(detailSays({ on: false, activity: "idle", media: show })).toBe(
+      "Off",
+    );
+    expect(detailSays({ on: true, activity: "idle" })).toBe("Not playing");
+    expect(detailSays(null)).toBe("Not playing");
   });
 
   it("say Not responding when it missed the last command", () => {
@@ -71,9 +90,9 @@ describe("a media player's words", () => {
       on: true,
       activity: "playing",
     });
-    expect(
-      mediaText("en", { ...playerOf(device), sync: "conflict" } as Media),
-    ).toBe("Not responding");
+    const missed = { ...playerOf(device), sync: "conflict" } as Media;
+    expect(mediaTileText("en", missed)).toBe("Not responding");
+    expect(mediaText("en", missed)).toBe("Not responding");
   });
 });
 
@@ -88,7 +107,7 @@ describe("a media player's tile", () => {
     ]);
     expect(tile).toMatchObject({
       kind: "media",
-      status: "Playing · The Long Way Round",
+      status: "The Long Way Round",
       look: "on",
       on: true,
       media: { playing: true, canPlayPause: true },
@@ -144,11 +163,12 @@ describe("a media player's tile", () => {
     const device = mediaPlayer("box", "Box", "office", {
       on: true,
       activity: "paused",
+      media: { title: "First" },
     });
     device.capabilities.push({
       ...playerOf(device),
       id: "second",
-      state: { on: true, activity: "playing" },
+      state: { on: true, activity: "playing", media: { title: "Second" } },
     });
     device.capabilities.push(
       ...light("light", "Light", "office", false).capabilities,
@@ -160,7 +180,7 @@ describe("a media player's tile", () => {
       {
         key: "box/player",
         capabilityId: "player",
-        status: "Paused",
+        status: "First",
         media: { playing: false },
       },
     ]);

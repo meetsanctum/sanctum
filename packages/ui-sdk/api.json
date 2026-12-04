@@ -1,5 +1,5 @@
 {
-  "version": "0.1.69",
+  "version": "0.1.70",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -3173,6 +3173,12 @@
       "    backToShades: string;",
       "    doneWithWheel: string;",
       "};"
+    ],
+    "marquee.d.ts": [
+      "export declare function Marquee({ text, className, }: {",
+      "    text: string;",
+      "    className?: string;",
+      "}): import(\"react\").JSX.Element;"
     ],
     "page-bar.d.ts": [
       "import type { LucideIcon } from \"lucide-react\";",

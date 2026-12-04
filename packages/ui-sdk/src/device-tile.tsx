@@ -23,6 +23,7 @@ import {
 import { contactIcon } from "./contact-icons";
 import { useWords } from "./language";
 import { lightWords } from "./light-words";
+import { Marquee } from "./marquee";
 import { useShowFailed } from "./show-failed";
 import type { Tile } from "./tiles";
 import { useThrottledSend } from "./use-throttled-send";
@@ -273,6 +274,8 @@ export const DeviceTile = memo(function DeviceTile(props: {
                   : on
                     ? Lightbulb
                     : LightbulbOff);
+  const statusLook =
+    "text-[13px] font-medium text-(--tile-secondary) group-data-[look=lit]:text-(--carbon)/65 group-data-[look=on]:text-(--tile-on-ink)/65";
   const dashed = tile.kind === "contact" && !tile.contact ? "3 3" : undefined;
   const iconLook =
     "grid size-10 shrink-0 place-items-center rounded-full bg-(--tile-chip) data-[look=lit]:bg-white/55 data-[look=on]:bg-(--tile-on-ink)/8";
@@ -285,7 +288,11 @@ export const DeviceTile = memo(function DeviceTile(props: {
         aria-pressed={onOpen || !switches ? undefined : on}
         aria-haspopup={onOpen ? "dialog" : undefined}
         aria-label={
-          onOpen ? `${label}, ${status}` : (playbackLabel ?? props.label)
+          onOpen
+            ? status
+              ? `${label}, ${status}`
+              : label
+            : (playbackLabel ?? props.label)
         }
         lang={
           (onOpen ? preview !== null : playbackLabel !== undefined)
@@ -335,12 +342,20 @@ export const DeviceTile = memo(function DeviceTile(props: {
         )}
         <span className="relative flex min-w-0 flex-col gap-px leading-tight">
           <span className="truncate text-sm font-medium">{tile.name}</span>
-          <span
-            lang={preview === null ? undefined : language}
-            className="truncate text-[13px] font-medium text-(--tile-secondary) group-data-[look=lit]:text-(--carbon)/65 group-data-[look=on]:text-(--tile-on-ink)/65"
-          >
-            {status}
-          </span>
+          {/* A tile with nothing to say, such as a player with nothing
+              playing, shows its name alone. */}
+          {status &&
+            (plays ? (
+              // What plays scrolls where it is too long for the tile.
+              <Marquee text={status} className={statusLook} />
+            ) : (
+              <span
+                lang={preview === null ? undefined : language}
+                className={`truncate ${statusLook}`}
+              >
+                {status}
+              </span>
+            ))}
         </span>
       </button>
       {iconSwitches && (

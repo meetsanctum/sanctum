@@ -549,7 +549,7 @@ it("plays or pauses from the tile surface when there is no detail to open", asyn
 
   const idle = {
     ...player,
-    status: "Not playing",
+    status: "",
     media: { playing: false, canPlayPause: false },
   };
   const unplayable = await render(idle);
