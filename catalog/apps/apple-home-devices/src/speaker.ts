@@ -305,11 +305,14 @@ export function createSpeaker(options: SpeakerOptions) {
     }
     const volume =
       open.volume === null ? {} : { volume: Math.round(open.volume) };
+    // The AirPlay session it plays in, which every speaker in it names alike.
+    const group = open.group === null ? {} : { group: open.group };
     const state: MediaState = {
       activity,
       app,
       media,
       ...(takes ? { takes } : {}),
+      ...group,
       ...volume,
     };
     before = { item, activity };

@@ -147,6 +147,25 @@ describe("a HomePod", () => {
     expect(box.sent).toEqual(["pause", "next", "volume 70"]);
   });
 
+  it("says the AirPlay session it plays in, and leaves it out once it leaves", async () => {
+    const { core, box } = await addedSpeaker();
+    box.play({ title: "Hiding In The Blue" });
+    await core.until(() => stateOf(core, box)?.activity === "playing", "plays");
+    expect(stateOf(core, box)).not.toHaveProperty("group");
+
+    box.setGroup("8E3A0C1F-group");
+    await core.until(
+      () => stateOf(core, box)?.group === "8E3A0C1F-group",
+      "its session",
+    );
+
+    box.setGroup(null);
+    await core.until(
+      () => stateOf(core, box)?.group === undefined,
+      "out of its session",
+    );
+  });
+
   it("reports the current rounded volume again when asked to set it", async () => {
     const { core, box } = await addedSpeaker();
     box.level = 40.2;

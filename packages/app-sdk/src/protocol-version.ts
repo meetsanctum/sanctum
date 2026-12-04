@@ -76,6 +76,8 @@
 // media's `artworkKey`), which a core before would refuse in a report.
 // 38 lets an app's start say what it waits for in each language it has
 // (NotReady's words). The core uses the English message from older runners.
-export const protocolVersion = 38;
+// 39 lets a media player say which players it plays one stream with (its
+// state's `group`), which a core before would refuse in a report.
+export const protocolVersion = 39;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;
