@@ -68,7 +68,8 @@ export function assembleHearing(options: {
     requests: {
       answers: () => apps().answersRequests(),
       hasRoom: (key) => apps().hasRequestRoom(key),
-      followsModel: (key, heardAt) => apps().followsModelAnswer(key, heardAt),
+      speakerConversation: (key, heardAt) =>
+        apps().speakerConversation(key, heardAt),
       ask: (request) => apps().ask(request),
       forget: (key) => apps().forgetRequests(key),
     },

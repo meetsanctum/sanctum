@@ -7,10 +7,16 @@ import {
   type AppDefinition,
   type AssistantRequestCall,
 } from "@meetsanctum/app-sdk";
+import Fastify from "fastify";
 import { describe, expect, it, vi } from "vitest";
 
 import { contractOf } from "../src/app-host/contract.js";
+import { registerAppRoutes } from "../src/app-host/routes.js";
+import type { Principal } from "../src/auth/clients.js";
+import { AuthError } from "../src/auth/errors.js";
 import { apart, base, running, useCleanUps } from "./app-apart-support.js";
+import { askAssistant, requestEvents } from "./ask-support.js";
+import { openLive } from "./devices-support.js";
 import {
   claimed,
   deferredDelivery,
@@ -65,7 +71,8 @@ const echo: Handler = async (ctx, request) => {
 };
 
 async function ask(core: TestCore, token: string, body: unknown) {
-  return post(core, "/api/assistant/ask", body, { token });
+  const asked = await askAssistant(core, token, body);
+  return { ...asked, statusCode: asked.response.statusCode };
 }
 
 async function inCore(handler: Handler) {
@@ -83,10 +90,9 @@ describe("a typed request", () => {
     const asked = await ask(core, maya.token, { text: "  Is it raining?  " });
 
     expect(asked.statusCode).toBe(200);
-    expect(asked.json()).toEqual({
-      reply:
-        '"Is it raining?" from client Maya\'s MacBook in no room (en), with tools, 0 rooms',
-    });
+    expect(asked.reply).toEqual(
+      '"Is it raining?" from client Maya\'s MacBook in no room (en), with tools, 0 rooms',
+    );
   });
 
   it("answers as soon as the Assistant replies, while it goes on", async () => {
@@ -107,7 +113,7 @@ describe("a typed request", () => {
 
     try {
       const asked = await ask(core, maya.token, { text: "Tidy up" });
-      expect(asked.json()).toEqual({ reply: "On it." });
+      expect(asked.reply).toEqual("On it.");
       release.resolve();
       // With no model configured, the open turn returns an empty answer.
       expect(await answered.promise).toBe("");
@@ -128,13 +134,13 @@ describe("a typed request", () => {
       }
     });
 
-    expect((await ask(core, maya.token, { text: "twice" })).json()).toEqual({
-      reply: "First.",
-    });
+    expect((await ask(core, maya.token, { text: "twice" })).reply).toEqual(
+      "First.",
+    );
     await vi.waitFor(() => expect(replies).toEqual(["refused"]));
-    expect((await ask(core, maya.token, { text: "quiet" })).json()).toEqual({
-      reply: null,
-    });
+    expect((await ask(core, maya.token, { text: "quiet" })).reply).toEqual(
+      null,
+    );
   });
 
   it("says the Assistant is off when there's none to answer", async () => {
@@ -172,7 +178,7 @@ describe("a typed request", () => {
     const asked = await ask(core, client.token, { text: "Hello" });
 
     expect(asked.statusCode).toBe(200);
-    expect(asked.json()).toEqual({ reply: `client:${client.id}` });
+    expect(asked.reply).toEqual(`client:${client.id}`);
   });
 
   it("comes only from a person or a shared device, in words", async () => {
@@ -183,11 +189,16 @@ describe("a typed request", () => {
       addedBy: { kind: "person", id: maya.person.id },
     });
 
-    expect((await ask(core, agent.token, { text: "Hi" })).statusCode).toBe(403);
-    expect((await ask(core, maya.token, { text: "   " })).statusCode).toBe(400);
-    expect(
-      (await ask(core, maya.token, { text: "Hi", language: "fr" })).statusCode,
-    ).toBe(400);
+    const refused = (token: string, body: unknown) =>
+      post(core, "/api/assistant/ask", body, { token }).then(
+        (response) => response.statusCode,
+      );
+    expect(await refused(agent.token, { text: "Hi" })).toBe(403);
+    expect(await refused(maya.token, { text: "   " })).toBe(400);
+    expect(await refused(maya.token, { text: "Hi", language: "fr" })).toBe(400);
+    expect(await refused(maya.token, { text: "Hi", thread: "kitchen" })).toBe(
+      400,
+    );
   });
 });
 
@@ -261,10 +272,9 @@ describe("who answers requests", () => {
     const asked = await ask(core, maya.token, { text: "Lights?" });
 
     expect(asked.statusCode).toBe(200);
-    expect(asked.json()).toEqual({
-      reply:
-        '"Lights?" from client Maya\'s MacBook in no room (en), with tools, 0 rooms',
-    });
+    expect(asked.reply).toEqual(
+      '"Lights?" from client Maya\'s MacBook in no room (en), with tools, 0 rooms',
+    );
   });
 
   it("refuses an invalid socket reply and accepts the next valid reply", async () => {
@@ -286,7 +296,187 @@ describe("who answers requests", () => {
     const asked = await ask(core, maya.token, { text: "Hello" });
 
     expect(asked.statusCode).toBe(200);
-    expect(asked.json()).toEqual({ reply: app.name });
+    expect(asked.reply).toEqual(app.name);
     expect(await invalid.promise).toBeInstanceOf(Error);
+  });
+});
+
+describe("the request's contract over HTTP", () => {
+  it.each([
+    [
+      "ask",
+      { text: "Continue", thread: "abcdef12-3456-4789-a012-3456789abcde" },
+    ],
+    ["stop", { request: "abcdef12-3456-4789-a012-3456789abcde" }],
+  ] as const)(
+    "refuses %s if the client is revoked before the handler",
+    async (action, payload) => {
+      const server = Fastify();
+      const principal = {
+        scope: "full",
+        client: { id: "tablet", kind: "shared", name: "Kitchen Tablet" },
+      } satisfies Principal;
+      const startRequest = vi.fn();
+      const stopRequest = vi.fn();
+      const authenticate = vi.fn((): Principal | undefined => principal);
+
+      server.addHook("onRequest", async (request) => {
+        request.principal = authenticate() ?? null;
+      });
+      server.addHook("preValidation", async () => {
+        authenticate.mockReturnValue(undefined);
+      });
+      server.setErrorHandler((error, _request, reply) => {
+        if (!(error instanceof AuthError)) throw error;
+        return reply.code(error.status).send({ error: error.code });
+      });
+      registerAppRoutes(server, {
+        host: { startRequest, stopRequest },
+        authenticate,
+        gate: { admit: () => ({ kind: "client", id: principal.client.id }) },
+        language: () => "en",
+      } as unknown as Parameters<typeof registerAppRoutes>[1]);
+
+      try {
+        const refused = await server.inject({
+          method: "POST",
+          url: `/api/assistant/${action}`,
+          headers: { authorization: "Bearer tablet-token" },
+          payload,
+        });
+        expect(refused.statusCode).toBe(401);
+        expect(refused.json()).toEqual({ error: "invalid_client_token" });
+        expect(startRequest).not.toHaveBeenCalled();
+        expect(stopRequest).not.toHaveBeenCalled();
+      } finally {
+        await server.close();
+      }
+    },
+  );
+
+  it("answers at once with the request and its thread, and every screen hears what happens", async () => {
+    const release = deferredDelivery();
+    const { core, maya } = await inCore(async (_ctx, request) => {
+      await release.promise;
+      await request.reply({ text: `${request.how} in ${request.thread}` });
+    });
+    const kitchen = sharedClient(core);
+    const theirs = await openLive(core, kitchen.token);
+
+    try {
+      const asked = await post(
+        core,
+        "/api/assistant/ask",
+        { text: "Turn off the Office lights" },
+        { token: maya.token },
+      );
+      expect(asked.statusCode).toBe(200);
+      const { request, thread } = asked.json() as {
+        request: string;
+        thread: string;
+      };
+      expect(request).toMatch(/^[0-9a-f-]{36}$/);
+      expect(thread).toMatch(/^[0-9a-f-]{36}$/);
+      release.resolve();
+
+      await vi.waitFor(() =>
+        expect(
+          requestEvents(theirs.messages).map(({ event }) => event.kind),
+        ).toEqual(["taken", "reply", "ended"]),
+      );
+      expect(requestEvents(theirs.messages)).toEqual([
+        {
+          type: "request",
+          thread,
+          request,
+          event: {
+            kind: "taken",
+            text: "Turn off the Office lights",
+            how: "typed",
+            from: { kind: "client", name: "Maya's MacBook" },
+            at: expect.any(String),
+          },
+        },
+        {
+          type: "request",
+          thread,
+          request,
+          event: { kind: "reply", reply: { text: `typed in ${thread}` } },
+        },
+        {
+          type: "request",
+          thread,
+          request,
+          event: { kind: "ended", why: "done" },
+        },
+      ]);
+    } finally {
+      release.resolve();
+      theirs.socket.terminate();
+    }
+  });
+
+  it("goes on in the thread a screen names, even with an uppercase ID", async () => {
+    const { core, maya } = await inCore(async (_ctx, request) => {
+      await request.reply({
+        text: `${request.thread}: ${request.earlier.length}`,
+      });
+    });
+
+    const first = await askAssistant(core, maya.token, { text: "First" });
+    const next = await askAssistant(core, maya.token, {
+      text: "Next",
+      thread: first.thread!.toUpperCase(),
+    });
+    const elsewhere = await askAssistant(core, maya.token, { text: "Other" });
+
+    expect(first.reply).toBe(`${first.thread}: 0`);
+    expect(next.thread).toBe(first.thread);
+    expect(next.reply).toBe(`${first.thread}: 1`);
+    expect(elsewhere.thread).not.toBe(first.thread);
+    expect(elsewhere.reply).toBe(`${elsewhere.thread}: 0`);
+  });
+
+  it("stops a request from any screen, as its conversation is the household's", async () => {
+    const entered = deferredDelivery();
+    const { core, maya } = await inCore(async (_ctx, request) => {
+      entered.resolve();
+      await new Promise<void>((done) =>
+        request.signal.addEventListener("abort", () => done(), {
+          once: true,
+        }),
+      );
+    });
+    const kitchen = sharedClient(core);
+    const agent = core.auth.clients.createAgent({
+      name: "Codex on the office Mac",
+      platform: "macos",
+      addedBy: { kind: "person", id: maya.person.id },
+    });
+
+    const started = deferredResult<string>();
+    const asked = askAssistant(
+      core,
+      maya.token,
+      { text: "Turn off everything downstairs" },
+      { onStarted: ({ request }) => started.resolve(request) },
+    );
+    const [request] = await Promise.all([started.promise, entered.promise]);
+    const stop = (token: string, body: unknown) =>
+      post(core, "/api/assistant/stop", body, { token });
+
+    expect((await stop(agent.token, { request })).statusCode).toBe(403);
+    expect((await stop(kitchen.token, { request: "kitchen" })).statusCode).toBe(
+      400,
+    );
+    const stopped = await stop(kitchen.token, {
+      request: request.toUpperCase(),
+    });
+    expect(stopped.statusCode).toBe(200);
+    expect(stopped.json()).toEqual({ stopped: true });
+    expect((await asked).ended).toBe("stopped");
+    expect((await stop(kitchen.token, { request })).json()).toEqual({
+      stopped: false,
+    });
   });
 });

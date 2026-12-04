@@ -198,9 +198,19 @@ describe("the household's names", () => {
     expect(untilText("en", clock, "2026-11-27T20:40:00Z", now)).toBe(
       "today at 21:40",
     );
+    // After "until", a later day reads without "on": "until 30 Nov".
     expect(untilText("en", clock, "2026-11-30T08:00:00Z", now)).toBe(
-      "on 30 Nov at 09:00",
+      "30 Nov at 09:00",
     );
+    const later = invite({ endsAt: "2026-11-30T08:00:00Z" });
+    expect(
+      signInLine(
+        "en",
+        clock,
+        signInOf({ ...household, invites: [later] }, "sam"),
+        now,
+      ),
+    ).toBe("Invite works until 30 Nov at 09:00");
   });
 });
 

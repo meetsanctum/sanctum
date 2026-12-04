@@ -37,24 +37,42 @@ describe("a smart speaker's request", () => {
 
   it("tells recognition when what's said may answer the model", async () => {
     let follows = true;
-    const checkFollowUp = vi.fn(
-      (key: string) => follows && key === "device:speaker",
-    );
+    const pickConversation = vi.fn((key: string) => ({
+      thread: follows ? "first-thread" : "next-thread",
+      followsModel: follows && key === "device:speaker",
+    }));
     const { wake, asked, until, listening, followingModel, runs } = setup({
-      followsModel: checkFollowUp,
+      speakerConversation: pickConversation,
     });
     for (let wakes = 0; wakes < 2; wakes += 1) {
       const opened = await wake();
       if (!opened.accepted) throw new Error(opened.refusal);
       await until(() => asked.length === followingModel.length);
       const heardAt = runs.get(opened.run)!.moments.heard;
-      expect(checkFollowUp).toHaveBeenLastCalledWith("device:speaker", heardAt);
+      expect(pickConversation).toHaveBeenLastCalledWith(
+        "device:speaker",
+        heardAt,
+      );
       expect(asked.at(-1)?.request.heardAt).toBe(heardAt);
+      expect(asked.at(-1)?.request.thread).toBe(
+        pickConversation.mock.results.at(-1)?.value.thread,
+      );
       asked.at(-1)?.answer.resolve(null);
       listening.close(driver, { run: opened.run, end: "played" });
       follows = false;
     }
     expect(followingModel).toEqual([true, false]);
+  });
+
+  it("cancels the request as unavailable when the speaker disconnects", async () => {
+    const { wake, asked, until, listening, handled } = setup();
+    const opened = await wake();
+    if (!opened.accepted) throw new Error(opened.refusal);
+    await until(() => asked.length === 1);
+    listening.close(driver, { run: opened.run, end: "disconnected" });
+    await handled.get(opened.run);
+    expect(asked[0]!.request.signal?.reason).toBe("unavailable");
+    asked[0]!.answer.resolve(null);
   });
 
   it("limits microphone runs even when they end before any words are heard", () => {

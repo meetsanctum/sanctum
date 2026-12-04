@@ -14,6 +14,7 @@ import { z } from "zod";
 import { createAgentChanges } from "../src/agents/changes.js";
 import { contractOf } from "../src/app-host/contract.js";
 import { connect, names } from "./agents-support.js";
+import { askAssistant, chatOn } from "./ask-support.js";
 import { devicesSeenBy, lampsCore, radio, settled } from "./devices-support.js";
 import type { AppPackage } from "./runner-apps.js";
 import { post } from "./support.js";
@@ -337,15 +338,11 @@ it("runs a named mood through the Assistant without leaving the previous light c
     ).statusCode,
   ).toBe(200);
 
+  const chat = chatOn(core, token);
   async function ask(text: string) {
-    const response = await post(
-      core,
-      "/api/assistant/ask",
-      { text },
-      { token },
-    );
-    expect(response.statusCode).toBe(200);
-    return response.json().reply;
+    const asked = await chat(text);
+    expect(asked.statusCode).toBe(200);
+    return asked.reply;
   }
 
   expect(await ask("Turn on the Kitchen lights")).toBe(
@@ -380,18 +377,15 @@ it("answers a mood request when no entity offers are on", async () => {
   });
   expect((await offer("mood", false)).statusCode).toBe(200);
 
-  const asked = await post(
-    core,
-    "/api/assistant/ask",
-    { text: "Set the Office to Relax" },
-    { token },
-  );
-
-  expect(asked.statusCode).toBe(200);
-  // No mood's name is known, and the home has no AI model to ask.
-  expect(asked.json()).toEqual({
-    reply: "That needs an AI model. You can choose one in Settings, AI Models.",
+  const asked = await askAssistant(core, token, {
+    text: "Set the Office to Relax",
   });
+
+  expect(asked.response.statusCode).toBe(200);
+  // No mood's name is known, and the home has no AI model to ask.
+  expect(asked.reply).toEqual(
+    "That needs an AI model. You can choose one in Settings, AI Models.",
+  );
 });
 
 it.each(["mood", "media"] as const)(

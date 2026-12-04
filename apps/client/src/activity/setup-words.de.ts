@@ -120,6 +120,7 @@ export const de: Words<typeof en> = {
   models: {
     aModel: "ein Modell",
     on: (model, computer) => `${model} auf ${computer}`,
+    onAComputer: (model) => `${model} auf einem Computer`,
     onSanctum: (model) => `${model} auf ${productName}`,
     with: (model, provider) => `${model} mit ${provider}`,
     several: "mehrere KI-Modelle",

@@ -562,6 +562,7 @@ export async function createModules(
     }),
     off: appsOff,
     onSettings: live.settings,
+    onRequest: live.request,
     onApp(inLanguage) {
       live.app(inLanguage);
       const app = inLanguage("en");

@@ -26,7 +26,9 @@ import type {
   LiveHearing,
   LiveLanguage,
   LiveModelSourceChanged,
+  LiveRequest,
   PairingInfo,
+  RequestEvent,
   Places,
 } from "@meetsanctum/app-sdk";
 
@@ -229,6 +231,17 @@ export function createLiveUpdates(
     hearing(hearing: Hearing) {
       connections.publish((principal): LiveHearing | undefined =>
         reads(principal) ? { type: "hearing", hearing } : undefined,
+      );
+    },
+
+    // What happens to a request to the Assistant: to every screen that may
+    // ask one, since the household's conversations are the same on all of
+    // them.
+    request(thread: string, request: string, event: RequestEvent) {
+      connections.publish((principal): LiveRequest | undefined =>
+        principal.scope === "full" && reads(principal)
+          ? { type: "request", thread, request, event }
+          : undefined,
       );
     },
 
