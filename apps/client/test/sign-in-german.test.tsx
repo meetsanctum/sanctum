@@ -103,6 +103,11 @@ it("asks who uses this device in German", async () => {
     "Wer verwendet dieses Gerät?",
   );
   expect(container.textContent).toContain("Alle zu Hause");
+  // Back names the list of homes, never "Zuhause" alone, the Home dashboard.
+  expect(
+    container.querySelector('button[aria-label="Zurück zu „Zuhause wählen“"]')
+      ?.textContent,
+  ).toBe("Zuhause wählen");
 });
 
 it("sets up a home in German", async () => {

@@ -24,7 +24,7 @@ export const de: Words<typeof en> = {
   signIn: "Anmelden",
   signingIn: "Wird angemeldet …",
   forgotPassword: "Passwort vergessen?",
-  homes: "Zuhause",
+  homes: "Zuhause wählen",
   savedUnencrypted:
     "Dieses Gerät kann deine Anmeldung nicht sicher speichern, deshalb wird sie unverschlüsselt gesichert.",
   chooseHome: "Wähle dein Zuhause",

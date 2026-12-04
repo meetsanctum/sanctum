@@ -65,11 +65,12 @@ export function sourceName(language: Language, source: ModelSourceInfo) {
   switch (source.kind) {
     case "sanctum":
       return words.onSanctum(source.modelName);
-    case "computer":
-      return words.on(
-        source.modelName,
-        source.computer ?? source.address ?? "",
-      );
+    case "computer": {
+      const computer = source.computer ?? source.address;
+      return computer
+        ? words.on(source.modelName, computer)
+        : words.onAComputer(source.modelName);
+    }
     default:
       return words.with(source.modelName, providerNames[source.kind]);
   }
@@ -131,7 +132,7 @@ export function sourceDetail(language: Language, source: ModelSourceInfo) {
     case "sanctum":
       return "Ollama";
     case "computer":
-      return words.ollamaAt(source.address ?? "");
+      return source.address ? words.ollamaAt(source.address) : "Ollama";
     default:
       return words.keyEnding(source.keyEnd ?? "");
   }

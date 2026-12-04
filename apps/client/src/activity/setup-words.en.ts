@@ -119,6 +119,8 @@ export const en = {
   models: {
     aModel: "a model",
     on: (model: string, computer: string) => `${model} on ${computer}`,
+    /** A computer's source that has neither its name nor its address. */
+    onAComputer: (model: string) => `${model} on a computer`,
     onSanctum: (model: string) => `${model} on ${productName}`,
     with: (model: string, provider: string) => `${model} with ${provider}`,
     several: "multiple AI models",
