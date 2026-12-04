@@ -19,6 +19,8 @@ Set it in **Settings → Household**, under **Language**. It's used for:
 - The names Sanctum gives devices, such as "Office Light", which becomes
   "Office Licht" in German. A device's name changes with the language until
   someone gives it a name of their own.
+- The names apps give what they bring, such as Weather's "Home", which
+  becomes "Zuhause" in German, where the app has a name in the language.
 - Smart speakers, which take a few minutes to learn a new language. While
   they learn, they keep listening in the old one.
 

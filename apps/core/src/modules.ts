@@ -281,6 +281,7 @@ export async function createModules(
     onChange: (change) =>
       eventBus.publish({ name: "entity.changed", ...change }),
     now,
+    language: () => places.language(),
   });
   // The apps the household removed, whose devices are hidden meanwhile.
   const removedApps = createRemovedApps(db, { now });
@@ -698,6 +699,7 @@ export async function createModules(
     blobs,
     dashboards,
     devices,
+    entities,
     history,
     holds,
     languageChanged,
