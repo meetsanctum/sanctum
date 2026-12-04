@@ -37,6 +37,7 @@ describe("a smart speaker", () => {
           playback: ["play", "pause", "stop"],
           volume: "level",
           mute: true,
+          leave: false,
         },
       },
       {
