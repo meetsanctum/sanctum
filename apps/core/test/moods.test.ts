@@ -110,7 +110,7 @@ describe("Moods", () => {
     ]);
   });
 
-  it("names a smart mood for each screen and refreshes its stored name when the home language changes", async () => {
+  it("names a smart mood's tile for each screen, and the mood in the home's language", async () => {
     const core = await testCore({
       apps: [moodsPackage],
       screenLanguage: true,
@@ -151,7 +151,7 @@ describe("Moods", () => {
       { key: id, name: "Quiet harbour", state: { name: "Quiet harbour" } },
     ]);
     expect(await tiles(maya)).toMatchObject([
-      { key: id, name: "Ruhiger Hafen", state: { name: "Ruhiger Hafen" } },
+      { key: id, name: "Quiet harbour", state: { name: "Ruhiger Hafen" } },
     ]);
 
     const storedName = () => core.entities.get(moods.id, id)?.name;
