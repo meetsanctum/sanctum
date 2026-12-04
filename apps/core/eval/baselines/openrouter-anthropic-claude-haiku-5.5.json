@@ -1056,7 +1056,7 @@
         }
       ],
       "reply": "Which room's lights? Say the room too.",
-      "replyKind": "words",
+      "replyKind": "question",
       "calls": [
         {
           "name": "home_overview",
@@ -1083,7 +1083,7 @@
         }
       ],
       "reply": "Which room's lamp should I turn on? The Bedside Lamp, Desk Lamp, Floor Lamp, Reading Lamp or Sideboard Lamp are all possibilities.",
-      "replyKind": "words",
+      "replyKind": "question",
       "calls": [
         {
           "name": "home_overview",
@@ -1121,7 +1121,7 @@
         }
       ],
       "reply": "Which pendant do you mean, the Dining Pendant or the Island Pendant?",
-      "replyKind": "words",
+      "replyKind": "question",
       "calls": [
         {
           "name": "home_overview",
@@ -1159,7 +1159,7 @@
         }
       ],
       "reply": "Which room should I make warmer?",
-      "replyKind": "words",
+      "replyKind": "question",
       "calls": [
         {
           "name": "home_overview",
@@ -2057,7 +2057,7 @@
         }
       ],
       "reply": "Welche Lampe meinst du, und in welchem Raum? Zum Beispiel die Bedside Lamp im Schlafzimmer oder die Reading Lamp im Living room.",
-      "replyKind": "words",
+      "replyKind": "question",
       "calls": [
         {
           "name": "home_overview",
@@ -2095,7 +2095,7 @@
         }
       ],
       "reply": "Welcher Raum? Sag den Raum mit dazu.",
-      "replyKind": "words",
+      "replyKind": "question",
       "calls": [
         {
           "name": "home_overview",

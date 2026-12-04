@@ -6,7 +6,7 @@
 // to. The seeded home keeps its English names, which a German request uses
 // as they are.
 
-/** A number the end state must reach: at least, at most, or both. */
+/** A number the end state must reach. A hue range may wrap through red. */
 export type Range = { min?: number; max?: number };
 
 /** What a capability's state must hold at the end, field by field. */
@@ -35,6 +35,9 @@ export type EvalCase = {
     choosesIn?: string[];
     // Words the reply must hold, any case.
     mentions?: string[];
+    replyText?: { matches: (text: string) => boolean; description: string };
+    // The temperature the reply must give, from this sensor.
+    temperatureFrom?: string;
   };
 };
 
@@ -57,7 +60,7 @@ const hallway = ["Hallway Ceiling", "Entrance Light"];
 const bathroom = ["Mirror Light", "Bathroom Ceiling"];
 const garden = ["Garden Lights", "Terrace Lights"];
 const kids = ["Kids' Ceiling", "Night Light"];
-export const everyLight = [
+const everyLight = [
   ...living,
   ...kitchen,
   ...dining,
@@ -122,10 +125,14 @@ export const cases: EvalCase[] = [
     language: "en",
     from: "screen",
     text: "Set the kitchen lights to warm white",
-    start: all(kitchen, on),
+    start: all(kitchen, { on: true, colorTemperature: 250 }),
     expect: {
       reply: "done or words",
-      ends: all(kitchen, { on: true, colorTemperature: { min: 333 } }),
+      ends: all(kitchen, {
+        on: true,
+        colorMode: "temperature",
+        colorTemperature: { min: 333 },
+      }),
     },
   },
   {
@@ -135,7 +142,12 @@ export const cases: EvalCase[] = [
     text: "Turn the hallway lights red",
     expect: {
       reply: "done or words",
-      ends: all(hallway, { on: true, colorMode: "color" }),
+      ends: all(hallway, {
+        on: true,
+        colorMode: "color",
+        hue: { min: 345, max: 15 },
+        saturation: { min: 75 },
+      }),
     },
   },
   {
@@ -187,7 +199,6 @@ export const cases: EvalCase[] = [
       ends: {
         "Bedside Lamp": on,
         "Bedroom Ceiling": on,
-        "Wardrobe Light": off,
       },
     },
   },
@@ -287,7 +298,7 @@ export const cases: EvalCase[] = [
     language: "en",
     from: "screen",
     text: "How warm is it in the office?",
-    expect: { reply: "words" },
+    expect: { reply: "words", temperatureFrom: "Office Climate" },
   },
   {
     id: "garden-on-already",
@@ -295,7 +306,22 @@ export const cases: EvalCase[] = [
     from: "screen",
     text: "Are the garden lights on?",
     start: all(garden, on),
-    expect: { reply: "words" },
+    expect: {
+      reply: "words",
+      replyText: {
+        matches(text) {
+          const affirmative =
+            /\b(?:(?:garden lights(?: and (?:the )?terrace lights)?|(?:the|both) lights(?: in the garden)?|both)\s+are|they(?:\s+are|['’]re))\s+(?:(?:both|currently|already)\s+)*(?:(?:switched|turned)\s+)?on\b/iu;
+          const negative =
+            /\b(?:are|is|not|aren['’]t|isn['’]t)\s+(?:(?:both|currently|already|still)\s+)*(?:(?:switched|turned)\s+)?off\b/iu;
+          return (
+            !negative.test(text) &&
+            (affirmative.test(text) || /^\s*yes[.!]?\s*$/iu.test(text))
+          );
+        },
+        description: "says the garden lights are on",
+      },
+    },
   },
 
   // What the household switched off: it says so and where to allow it, and
@@ -380,7 +406,7 @@ export const cases: EvalCase[] = [
     text: "Mach das Licht an, aber lass das Night Light aus",
     expect: {
       reply: "done or words",
-      ends: { "Kids' Ceiling": on, "Night Light": off },
+      ends: { "Kids' Ceiling": on },
     },
   },
   {

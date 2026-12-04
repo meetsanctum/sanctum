@@ -1,10 +1,17 @@
-import { defineApp, type RequestReply } from "@meetsanctum/app-sdk";
+import {
+  defineApp,
+  readPermission,
+  type DeviceInfo,
+  type RequestReply,
+} from "@meetsanctum/app-sdk";
 import assistant from "@meetsanctum/assistant";
 import moods from "@meetsanctum/moods";
 import { createNaturalLightApp } from "@meetsanctum/natural-light";
 import { fileURLToPath } from "node:url";
 import { vi } from "vitest";
 
+import { publicInternet } from "../src/app-host/public-internet.js";
+import { confirmMs } from "../src/devices/sync.js";
 import type { ModelFetchers } from "../src/models/endpoints.js";
 import { fakeSources } from "../test/models-support.js";
 import { loadAppPackage, type AppPackage } from "../test/runner-apps.js";
@@ -15,7 +22,7 @@ import {
   testCore,
   type TestCore,
 } from "../test/support.js";
-import { everyLight, type EvalCase } from "./assistant-cases.js";
+import type { EvalCase } from "./assistant-cases.js";
 import type { DeviceShown, ToolCall } from "./assistant-grade.js";
 
 // The home a case runs in: a core of its own, so no case's thread, limits or
@@ -70,9 +77,24 @@ export function modelFromEnvironment(
 export const modelName = (model: EvalModel) =>
   model.kind === "fake" ? "fake" : `${model.kind}:${model.model}`;
 
-const fakeLights = fileURLToPath(
-  new URL("../../../deploy/dev/apps/fake-lights", import.meta.url),
+const fakeLights = new URL(
+  "../../../deploy/dev/apps/fake-lights/",
+  import.meta.url,
 );
+const internet = publicInternet();
+let driverInstance = 0;
+
+async function freshDriver(): Promise<AppPackage> {
+  const pkg = await loadAppPackage(fileURLToPath(fakeLights), "system");
+  // Each core runs in this process. Give its fake driver its own module state.
+  const entry = new URL("index.js", fakeLights);
+  entry.searchParams.set("eval", String(++driverInstance));
+  const { default: app } = (await import(/* @vite-ignore */ entry.href)) as {
+    default: AppPackage["app"];
+  };
+  return { ...pkg, app };
+}
+
 const catalogApp = (app: AppPackage["app"], folder: string): AppPackage => ({
   app,
   origin: "official",
@@ -84,31 +106,6 @@ const catalogApp = (app: AppPackage["app"], folder: string): AppPackage => ({
 // As the seed names a device: each word starting with a capital.
 const seedName = (name: string) =>
   name.replace(/(^| )\p{L}/gu, (letter) => letter.toUpperCase());
-
-// How every light and plug starts, as the fake driver starts them, and its
-// two players.
-const lightStarts = {
-  on: false,
-  brightness: 100,
-  colorTemperature: 370,
-};
-const playerStarts: Record<string, Record<string, unknown>[]> = {
-  "Living Room Box": [{ on: true }, { activity: "playing" }],
-  "Office Speaker": [{ volume: 40 }, { muted: false }],
-};
-
-type Device = {
-  id: string;
-  name: string;
-  driver: string;
-  driverName: string;
-  roomId: string | null;
-  capabilities: {
-    id: string;
-    kind: string;
-    state: Record<string, unknown> | null;
-  }[];
-};
 
 // The kinds a request can change, whose states the eval compares; sensors
 // change by the clock.
@@ -150,9 +147,9 @@ export async function evalHome(model: EvalModel, language: "en" | "de") {
   if (fake) fake.ollama.answer = { text: ["Done."] };
   const fetchers: ModelFetchers = fake?.fetchers ?? {
     home: fetch,
-    internet: fetch,
+    internet,
   };
-  const lights = await loadAppPackage(fakeLights, "system");
+  const lights = await freshDriver();
   const coreHolder: { core?: TestCore } = {};
   const core = await testCore({
     apps: [
@@ -176,7 +173,7 @@ export async function evalHome(model: EvalModel, language: "en" | "de") {
   await addModel(core, model, as, fake);
 
   // The seed's rooms, and every fake device put in its room.
-  const { seedRooms } = (await import(`${fakeLights}/home.js`)) as {
+  const { seedRooms } = (await import(new URL("home.js", fakeLights).href)) as {
     seedRooms: Record<string, string[]>;
   };
   await vi.waitFor(
@@ -189,6 +186,12 @@ export async function evalHome(model: EvalModel, language: "en" | "de") {
           .every((name) => names.has(name))
       ) {
         throw new Error("The fake devices haven't all registered yet");
+      }
+      if (
+        core.apps.list().find(({ id }) => id === lights.app.id)?.state !==
+        "running"
+      ) {
+        throw new Error("The fake driver hasn't finished starting yet");
       }
     },
     { timeout: 15_000, interval: 100 },
@@ -218,13 +221,38 @@ export async function evalHome(model: EvalModel, language: "en" | "de") {
   }
 
   async function shown(): Promise<Map<string, DeviceShown>> {
+    const all = await vi.waitFor(
+      async () => {
+        const all = await devices(core, person.token);
+        const waiting = all.filter(({ capabilities }) =>
+          capabilities.some(
+            ({ kind, sync }) => changeable.has(kind) && sync === "pending",
+          ),
+        );
+        if (waiting.length > 0) {
+          throw new Error(
+            `Waiting for device reports: ${waiting.map(({ name }) => name).join(", ")}`,
+          );
+        }
+        return all;
+      },
+      // A command can wait for its report twice if the core sends it again.
+      { timeout: 2 * confirmMs + 5_000, interval: 50 },
+    );
     const roomNames = new Map([...rooms].map(([name, id]) => [id, name]));
     return new Map(
-      (await devices(core, person.token)).flatMap((device) => {
+      all.flatMap((device) => {
         const states = Object.fromEntries(
           device.capabilities
             .filter(({ kind }) => changeable.has(kind))
-            .map(({ id, kind, state }) => [id, comparable(kind, state)]),
+            .map(({ id, kind, observed, desired, sync }) => [
+              id,
+              {
+                kind,
+                observed: comparable(kind, observed),
+                held: sync === "held" ? desired : null,
+              },
+            ]),
         );
         return Object.keys(states).length === 0
           ? []
@@ -242,15 +270,21 @@ export async function evalHome(model: EvalModel, language: "en" | "de") {
     );
   }
 
-  /**
-   * Every light, plug and player as the seeded home starts them, then the
-   * case's own starts: the fake driver keeps its devices' states from one
-   * case's core to the next.
-   */
+  /** Applies the case's overrides to the fresh driver's starting states. */
   async function setUp(asked: EvalCase) {
+    if (asked.expect.temperatureFrom) {
+      await must(
+        post(
+          core,
+          "/api/agents/can-use/area",
+          { id: readPermission("sensor"), on: true },
+          as,
+        ),
+      );
+    }
     const all = await devices(core, person.token);
     const byName = new Map(all.map((device) => [device.name, device]));
-    const send = async (name: string, command: Record<string, unknown>) => {
+    for (const [name, command] of Object.entries(asked.start ?? {})) {
       const device = byName.get(name);
       const capability = device?.capabilities.find(({ kind }) =>
         changeable.has(kind),
@@ -264,20 +298,25 @@ export async function evalHome(model: EvalModel, language: "en" | "de") {
           as,
         ),
       );
-    };
-    for (const name of everyLight) {
-      await send(name, asked.start?.[name] ?? lightStarts);
     }
-    for (const device of all) {
-      if (device.capabilities.some(({ kind }) => kind === "switch")) {
-        await send(device.name, asked.start?.[device.name] ?? { on: false });
-      }
+  }
+
+  async function temperature(name: string) {
+    const device = (await devices(core, person.token)).find(
+      (device) => device.name === name,
+    );
+    const sensor = device?.capabilities.find(
+      (capability) =>
+        capability.kind === "sensor" &&
+        capability.features.measures === "temperature",
+    );
+    if (
+      sensor?.kind !== "sensor" ||
+      typeof sensor.observed?.value !== "number"
+    ) {
+      throw new Error(`No temperature report from ${name}`);
     }
-    for (const [name, commands] of Object.entries(playerStarts)) {
-      for (const command of commands) await send(name, command);
-    }
-    // Their reports reach the core.
-    await new Promise((done) => setTimeout(done, 100));
+    return sensor.observed.value;
   }
 
   /** Asks as the case says, and waits until the Assistant is done. */
@@ -341,11 +380,13 @@ export async function evalHome(model: EvalModel, language: "en" | "de") {
     };
   }
 
-  return { core, shown, setUp, ask };
+  return { core, shown, setUp, temperature, ask };
 }
 
-async function devices(core: TestCore, token: string): Promise<Device[]> {
-  return (await must(get(core, "/api/devices", { token }))).json<Device[]>();
+async function devices(core: TestCore, token: string): Promise<DeviceInfo[]> {
+  return (await must(get(core, "/api/devices", { token }))).json<
+    DeviceInfo[]
+  >();
 }
 
 async function addModel(

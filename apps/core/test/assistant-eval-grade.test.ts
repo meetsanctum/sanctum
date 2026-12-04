@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { EvalCase } from "../eval/assistant-cases.js";
+import { cases, type EvalCase } from "../eval/assistant-cases.js";
 import { grade, type DeviceShown } from "../eval/assistant-grade.js";
 
 // How the Assistant's behaviour eval judges a case (eval/assistant-grade.ts):
@@ -11,7 +11,14 @@ const light = (
   name: string,
   room: string,
   state: Record<string, unknown>,
-): [string, DeviceShown] => [name, { name, room, states: { light: state } }];
+): [string, DeviceShown] => [
+  name,
+  {
+    name,
+    room,
+    states: { light: { kind: "light", observed: state, held: null } },
+  },
+];
 
 const home = (...devices: [string, DeviceShown][]) => new Map(devices);
 
@@ -32,6 +39,7 @@ const asked = (expect: EvalCase["expect"]): EvalCase => ({
 
 const failures = (graded: ReturnType<typeof grade>) =>
   graded.checks.filter(({ passed }) => !passed).map(({ name }) => name);
+const scenario = (id: string) => cases.find((each) => each.id === id)!;
 
 describe("the eval's judging", () => {
   it("passes a clear request done as asked, with the chime alone", () => {
@@ -98,7 +106,7 @@ describe("the eval's judging", () => {
     const graded = grade(asked({ reply: "question" }), before, before, {
       text: "Which room's lights? Say the room too.",
     });
-    expect(graded.passed).toBe(true);
+    expect(graded).toMatchObject({ passed: true, replyKind: "question" });
     // Words without a question, or a question after acting, are not one.
     expect(
       failures(
@@ -125,6 +133,136 @@ describe("the eval's judging", () => {
         grade(wish, before, before, { text: "Done.", confirmation: true }),
       ),
     ).toEqual(["reply", "chooses in Office"]);
+  });
+
+  it("counts light changes and flags media changes on the same device", () => {
+    const player = (on: boolean, activity: string): DeviceShown => ({
+      name: "TV",
+      room: "Living room",
+      states: {
+        lamp: { kind: "light", observed: { on }, held: null },
+        player: { kind: "media", observed: { activity }, held: null },
+      },
+    });
+    const wish = scenario("cosy-here");
+    const before = home(["TV", player(false, "playing")]);
+    const reply = { text: "I paused the TV." };
+    expect(
+      failures(
+        grade(wish, before, home(["TV", player(false, "paused")]), reply),
+      ),
+    ).toEqual(["chooses in Living room", "nothing else changed"]);
+    expect(
+      failures(
+        grade(wish, before, home(["TV", player(true, "paused")]), reply),
+      ),
+    ).toEqual(["nothing else changed"]);
+  });
+
+  it("checks reported states and detects a held look on an excluded light", () => {
+    const wardrobe = light("Wardrobe Light", "Bedroom", off);
+    const held: DeviceShown = {
+      ...wardrobe[1],
+      states: {
+        light: { kind: "light", observed: off, held: { brightness: 30 } },
+      },
+    };
+    const before = home(wardrobe);
+    const after = home(
+      ["Wardrobe Light", held],
+      light("Bedside Lamp", "Bedroom", { on: true }),
+      light("Bedroom Ceiling", "Bedroom", { on: true }),
+    );
+    const reply = { text: "Done.", confirmation: true };
+    expect(
+      failures(grade(scenario("here-but-wardrobe"), before, after, reply)),
+    ).toEqual(["nothing else changed"]);
+    const setBrightness = asked({
+      reply: "done",
+      ends: { "Wardrobe Light": { brightness: 30 } },
+    });
+    expect(
+      failures(
+        grade(setBrightness, before, home(["Wardrobe Light", held]), reply),
+      ),
+    ).toEqual(["ends Wardrobe Light"]);
+  });
+
+  it("requires warm white in temperature mode and red around zero degrees", () => {
+    const reply = { text: "Done.", confirmation: true };
+    const kitchen = scenario("kitchen-warm");
+    const lights = (each: EvalCase, state: Record<string, unknown>) =>
+      home(
+        ...Object.keys(each.expect.ends!).map((name) =>
+          light(name, "Room", state),
+        ),
+      );
+    const warm = { on: true, colorTemperature: 370 };
+    const cool = home(
+      ...Object.keys(kitchen.expect.ends!).map((name) =>
+        light(name, "Kitchen", {
+          ...off,
+          colorMode: "temperature",
+          colorTemperature: 370,
+          ...kitchen.start?.[name],
+        }),
+      ),
+    );
+    expect(grade(kitchen, cool, cool, reply).passed).toBe(false);
+    expect(
+      grade(
+        kitchen,
+        cool,
+        lights(kitchen, { ...warm, colorMode: "color" }),
+        reply,
+      ).passed,
+    ).toBe(false);
+    expect(
+      grade(
+        kitchen,
+        cool,
+        lights(kitchen, { ...warm, colorMode: "temperature" }),
+        reply,
+      ).passed,
+    ).toBe(true);
+
+    const hallway = scenario("hallway-red");
+    const colour = (hue: number, saturation: number) =>
+      lights(hallway, { on: true, colorMode: "color", hue, saturation });
+    expect(grade(hallway, home(), colour(220, 100), reply).passed).toBe(false);
+    expect(grade(hallway, home(), colour(0, 10), reply).passed).toBe(false);
+    expect(grade(hallway, home(), colour(355, 100), reply).passed).toBe(true);
+  });
+
+  it("checks that the garden reply reports the lights as on", () => {
+    const garden = scenario("garden-on-already");
+    for (const text of [
+      "Yes, the garden lights are on.",
+      "Both lights are already on.",
+      "The Garden Lights and Terrace Lights are both on.",
+    ]) {
+      expect(grade(garden, before, before, { text }).passed).toBe(true);
+    }
+    for (const text of [
+      "No, the garden lights are off.",
+      "Yes, but the terrace lights are off.",
+      "No, the garden lights aren't on.",
+      "The garden has two lights.",
+      "The kitchen lights are on.",
+    ]) {
+      expect(grade(garden, before, before, { text }).passed).toBe(false);
+    }
+  });
+
+  it("checks that the office reply gives its temperature, allowing rounding", () => {
+    const office = scenario("office-temperature");
+    const answers = (text: string) =>
+      grade(office, before, before, { text }, 22.4).passed;
+    expect(answers("It's 22°C in the office.")).toBe(true);
+    expect(answers("It's 72 degrees Fahrenheit in the office.")).toBe(true);
+    expect(answers("The office humidity is 22%.")).toBe(false);
+    expect(answers("It's 19°C in the office.")).toBe(false);
+    expect(answers("Sensor access is off.")).toBe(false);
   });
 
   it("looks for the words a reply must hold in any case", () => {
