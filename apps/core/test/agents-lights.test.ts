@@ -191,6 +191,16 @@ describe("AI agents' lights", () => {
       },
       [reading]: { result: "skipped", why: "off", state: expect.anything() },
     });
+    // How a light was before goes with each one sent a command, and only
+    // with those.
+    const [dimmed, left] = [lamp, reading].map((id) =>
+      answer.content.lights!.find(({ device }) => device === id),
+    );
+    expect(dimmed).toMatchObject({
+      before: { on: true, brightness: 50 },
+      state: { on: true, brightness: 30 },
+    });
+    expect(left).not.toHaveProperty("before");
     expect(answer.content.change).toEqual(expect.any(String));
   });
 

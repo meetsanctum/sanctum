@@ -196,6 +196,13 @@ describe("the core's tools for AI agents", () => {
             capability: "light",
             name: expect.any(String),
             result: expect.stringMatching(/^(sent|confirmed)$/),
+            // How it was, beside how it is: enough to set it back.
+            before: {
+              on: false,
+              brightness: 100,
+              colorMode: "temperature",
+              colorTemperature: 370,
+            },
             state: expect.objectContaining({ on: true }),
           },
         ],
@@ -281,7 +288,13 @@ describe("the core's tools for AI agents", () => {
     });
     expect(switched).toMatchObject({
       isError: false,
-      content: { device: plug, capability: "power", kind: "switch" },
+      content: {
+        device: plug,
+        capability: "power",
+        kind: "switch",
+        before: { on: false },
+        state: { on: true },
+      },
     });
     await settled();
 
@@ -378,10 +391,15 @@ describe("the core's tools for AI agents", () => {
       [{ activity: "playing" }, { activity: "playing" }],
       [{ activity: "paused" }, { activity: "paused" }],
     ] as const) {
-      expect(await send(command), JSON.stringify(command)).toMatchObject({
+      const sent = await send(command);
+      expect(sent, JSON.stringify(command)).toMatchObject({
         isError: false,
         content: { device: player, kind: "media", change: null },
       });
+      // A step of the volume sets no state, so it has none from before.
+      expect("before" in sent.content, JSON.stringify(command)).toBe(
+        !("volumeStep" in command),
+      );
       await settled();
       expect(shown()).toMatchObject(state);
     }
