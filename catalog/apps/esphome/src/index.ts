@@ -84,7 +84,7 @@ export function createEsphomeApp(options: DriverOptions = {}) {
     // 0.11.1: a run closes once the speaker's player has played its reply.
     // 0.12.0: its manifest and page in English and German.
     version: "0.12.0",
-    core: "^2.0.0",
+    core: "^2.1.0",
     summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "cpu", color: "graphite" },
     // ESPHome's blue.

@@ -51,7 +51,7 @@ export function createAppleHomeDevicesApp(options: DriverOptions = {}) {
     name: inEachLanguage((words) => words.name),
     // 0.4.0: its manifest in English and German.
     version: "0.4.0",
-    core: "^2.0.0",
+    core: "^2.1.0",
     summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "tv", color: "graphite" },
     // Amber, as Apple's Home app.

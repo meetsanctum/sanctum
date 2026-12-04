@@ -5,7 +5,7 @@
     "de": "ESPHome"
   },
   "version": "0.12.0",
-  "core": "^2.0.0",
+  "core": "^2.1.0",
   "protocol": 37,
   "summary": {
     "en": "Brings your ESPHome lights, plugs, sensors, buttons and speakers into your home.",

@@ -58,7 +58,7 @@ export function createZigbeeApp(options: BridgeOptions = {}) {
     // 0.10.0: no page of its own; the shell draws its default page.
     // 0.11.0: its manifest in English and German.
     version: "0.11.0",
-    core: "^2.0.0",
+    core: "^2.1.0",
     summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "radio-tower", color: "graphite" },
     // Zigbee's red.
