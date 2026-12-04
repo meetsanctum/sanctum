@@ -10,7 +10,6 @@ import {
 import { eq, notInArray } from "drizzle-orm";
 
 import { motionSettings } from "../moods/schema.js";
-import { moodsWords, wordsIn, type MoodsWords } from "../words.js";
 import {
   lightSensorsIn,
   stillRoom,
@@ -33,8 +32,6 @@ import {
 // turning on only when it is dark pauses while it may not read light levels,
 // rather than turning lights on whatever the light: their workflows go and
 // the choices stay. Without its own automations it changes none of them.
-// The workflows are named in the home's language, and named again when it
-// changes.
 
 type Db = AppContext["storage"]["db"];
 
@@ -161,17 +158,14 @@ export function workflowsFor(
   motion: RoomMotion,
   room: { id: string; name: string },
   devices: readonly DeviceInfo[],
-  {
-    seesLight = true,
-    words = moodsWords.en,
-  }: { seesLight?: boolean; words?: MoodsWords } = {},
+  { seesLight = true }: { seesLight?: boolean } = {},
 ): KeptWorkflowRequest[] {
   const wanted: KeptWorkflowRequest[] = [];
   if (motion.turnOn && (seesLight || motion.darkerThan === null)) {
     const readsLight = lightSensorsIn(devices, room.id).length > 0;
     wanted.push({
       key: turnOnKey(room.id),
-      name: workflowName(room.name, words.workflows.onWithMotion),
+      name: workflowName(room.name, "lights on with motion"),
       runMode: "single",
       graph: turnOnGraph(room.id, readsLight ? motion.darkerThan : null),
     });
@@ -179,7 +173,7 @@ export function workflowsFor(
   if (motion.turnOffAfter !== null) {
     wanted.push({
       key: turnOffKey(room.id),
-      name: workflowName(room.name, words.workflows.offWithNoMotion),
+      name: workflowName(room.name, "lights off with no motion"),
       runMode: "single",
       graph: turnOffGraph(room.id, motion.turnOffAfter),
     });
@@ -216,7 +210,6 @@ async function sync(ctx: AppContext, roomId?: string) {
     if (!seesMotion) continue;
     for (const workflow of workflowsFor(motion, room, devices, {
       seesLight,
-      words: wordsIn(places.home.language),
     })) {
       wanted.set(workflow.key, workflow);
     }

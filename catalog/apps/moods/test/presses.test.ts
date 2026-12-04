@@ -310,19 +310,6 @@ describe("a remote's defaults", () => {
       "off",
     ]);
     expect(graph.edges).toContainEqual({ from: "pressed-6", to: "step-6" });
-
-    const before = { kind: "home" as const, ...home.state.places.home };
-    home.state.places.home.language = "de";
-    await home.hand({
-      name: "place.changed",
-      place: { kind: "home", ...home.state.places.home },
-      before,
-    });
-    expect([...home.state.workflows.keys()]).toEqual(["default:dimmer"]);
-    expect(home.state.workflows.get("default:dimmer")).toMatchObject({
-      name: "dimmer: nicht festgelegte Tastendrücke",
-      graph,
-    });
   });
 
   it("keep each press not chosen when another is", async () => {

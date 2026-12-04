@@ -2,7 +2,7 @@ import type { MoodIcon } from "./moods/icons.js";
 import type { SmartGroupId, SmartMoodId } from "./moods/smart.js";
 
 // What Moods says in English: in its manifest, the names of its smart moods
-// and of the workflows it keeps, and on its pages. Times, light levels and
+// and on its pages. Times, light levels and
 // names come written as the screen writes them; {id} in its piece's
 // sentence is what Automations fills in.
 
@@ -69,16 +69,6 @@ export const en = {
       "late-night-library-warm-corners": "Library",
       morningsunshinethatneverquiteends: "Sunrise",
     } satisfies Record<SmartMoodId, string>,
-  },
-
-  /**
-   * What the workflows it keeps do, after the room's or the remote's name,
-   * in the home's language: "Office lights on with motion".
-   */
-  workflows: {
-    onWithMotion: "lights on with motion",
-    offWithNoMotion: "lights off with no motion",
-    pressesNotChosen: "presses not chosen",
   },
 
   // What every page says.

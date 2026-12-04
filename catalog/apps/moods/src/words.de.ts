@@ -69,12 +69,6 @@ export const de: Words<typeof en> = {
     },
   },
 
-  workflows: {
-    onWithMotion: "Licht an bei Bewegung",
-    offWithNoMotion: "Licht aus ohne Bewegung",
-    pressesNotChosen: "nicht festgelegte Tastendrücke",
-  },
-
   cancel: "Abbrechen",
   save: "Sichern",
   done: "Fertig",

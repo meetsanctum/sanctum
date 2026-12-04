@@ -43,7 +43,3 @@ export function smartNames(id: string): Translations | undefined {
     ? undefined
     : { en: english, de: smartName(de, "moods", id) ?? english };
 }
-
-/** The words in a language, such as the home's, or English where Moods has none. */
-export const wordsIn = (language: Language | undefined): MoodsWords =>
-  (moodsWords as Partial<Record<Language, MoodsWords>>)[language ?? "en"] ?? en;
