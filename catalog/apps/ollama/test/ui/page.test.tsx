@@ -225,7 +225,7 @@ describe("Ollama's page", () => {
     expect(call).toHaveBeenCalledTimes(2);
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(container.querySelector("#ollama-models")?.textContent).toBe(
-      "Local models",
+      "Models on Sanctum",
     );
   });
 

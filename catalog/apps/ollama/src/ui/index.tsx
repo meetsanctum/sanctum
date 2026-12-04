@@ -74,12 +74,12 @@ function Check(props: { isGood: boolean; text: string }) {
   );
 }
 
-function SystemResources({ host }: { host: OllamaStatus["host"] }) {
+function ThisSanctum({ host }: { host: OllamaStatus["host"] }) {
   const said = useWords(ollamaWords);
   const memory = memoryLine(said, host);
   const storage = storageLine(said, host);
   return (
-    <PageSection id="ollama-host" title={said.words.resources}>
+    <PageSection id="ollama-host" title={said.words.thisSanctum}>
       <ul className="m-0 flex list-none flex-col gap-2 px-2.5 py-2">
         <Check
           isGood={!host.processor.isLikelySlow}
@@ -392,7 +392,7 @@ function MainPage() {
     <div lang={language} className="contents">
       {title}
       <div className="flex w-full max-w-160 flex-col gap-6">
-        <SystemResources host={status.host} />
+        <ThisSanctum host={status.host} />
         <PageSection id="ollama-models" title={words.models}>
           {!status.isAnswering ? (
             <p className={`${note} px-2.5 py-2`}>{words.notAnswering}</p>

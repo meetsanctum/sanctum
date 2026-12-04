@@ -7,11 +7,11 @@ import type { en } from "./words.en.js";
 export const de: Words<typeof en> = {
   name: "Ollama",
   summary:
-    "KI-Modelle, die lokal laufen, damit deine Fragen in deinem Zuhause bleiben.",
+    "KI-Modelle direkt auf Sanctum, damit deine Fragen in deinem Zuhause bleiben.",
   reason:
     "Um deine Fragen zu beantworten, ohne dass sie dein Zuhause verlassen.",
   actions: {
-    status: "Lokale Modelle",
+    status: "Modelle auf Sanctum",
     download: "Ein Modell herunterladen",
     stop: "Einen Download stoppen",
     remove: "Ein Modell entfernen",
@@ -20,7 +20,7 @@ export const de: Words<typeof en> = {
   didntLoad: "Die Seite von Ollama wurde nicht geladen",
   triesAgain: "Es wird gleich noch einmal versucht.",
 
-  resources: "Systemressourcen",
+  thisSanctum: "Dieses Sanctum",
   processor: (processor) => `Prozessor: ${processor}`,
   processorSlow: (processor) =>
     `Prozessor: ${processor}. Wahrscheinlich zu langsam: Eine offene Frage kann mehrere Minuten dauern.`,
@@ -32,7 +32,7 @@ export const de: Words<typeof en> = {
   slowHelp:
     "Für schnellere Antworten nutze Ollama auf einem Computer in deinem Zuhause oder einen KI-Anbieter, unter Einstellungen → KI-Modelle.",
 
-  models: "Lokale Modelle",
+  models: "Modelle auf Sanctum",
   notAnswering:
     "Ollama antwortet nicht. Seine Modelle erscheinen hier, sobald es antwortet.",
   none: "Noch keine.",
@@ -80,10 +80,10 @@ export const de: Words<typeof en> = {
   offered: "Ein Modell herunterladen",
   download: "Herunterladen",
   anyway: "Trotzdem herunterladen",
-  anywaySlow: "Antworten von diesen Modellen werden langsam sein.",
+  anywaySlow: "Antworten auf diesem Sanctum werden langsam sein.",
   unchecked:
     "Arbeitsspeicher und Speicherplatz für Downloads ließen sich nicht prüfen.",
-  allHere: "Alle hier angebotenen Modelle sind bereits heruntergeladen.",
+  allHere: "Jedes Modell, das hier angeboten wird, ist auf diesem Sanctum.",
   about:
     "Modelle, die gut mit den Werkzeugen deines Zuhauses umgehen. Der Kreis zeigt, wie viel des Arbeitsspeichers, der für Modelle frei ist, jedes braucht; eines, das nicht passt, bleibt aufgelistet, mit Herunterladen aus. Was du sie fragst, bleibt in deinem Zuhause.",
   free: (memory) => `${memory} Arbeitsspeicher frei für Modelle`,

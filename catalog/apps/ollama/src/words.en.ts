@@ -3,10 +3,10 @@
 
 export const en = {
   name: "Ollama",
-  summary: "AI models that run locally, so what's asked stays in your home.",
+  summary: "AI models on Sanctum itself, so what's asked stays in your home.",
   reason: "To answer what's asked without it leaving your home.",
   actions: {
-    status: "Local models",
+    status: "Models on Sanctum",
     download: "Download a model",
     stop: "Stop a download",
     remove: "Remove a model",
@@ -15,7 +15,7 @@ export const en = {
   didntLoad: "Ollama’s page didn’t load",
   triesAgain: "It tries again shortly.",
 
-  resources: "System resources",
+  thisSanctum: "This Sanctum",
   processor: (processor: string) => `Processor: ${processor}`,
   processorSlow: (processor: string) =>
     `Processor: ${processor}. Likely too slow: an open question can take several minutes.`,
@@ -27,7 +27,7 @@ export const en = {
   slowHelp:
     "For quicker answers, use Ollama on a computer in your home, or an AI provider, from Settings → AI Models.",
 
-  models: "Local models",
+  models: "Models on Sanctum",
   notAnswering: "Ollama isn’t answering. Its models show here once it answers.",
   none: "None yet.",
   /** A model's size and the memory it takes. */
@@ -75,9 +75,9 @@ export const en = {
   offered: "Download a model",
   download: "Download",
   anyway: "Download anyway",
-  anywaySlow: "Answers from these models will be slow.",
+  anywaySlow: "Answers on this Sanctum will be slow.",
   unchecked: "Couldn’t check the memory and storage available for downloads.",
-  allHere: "All models offered here are already downloaded.",
+  allHere: "Every model offered here is on this Sanctum.",
   about:
     "Models that handle your home’s tools well. The circle shows how much of the memory free for models each takes; one that doesn’t fit stays listed, with Download off. What’s asked of them stays in your home.",
   /** What's free for models, beside the section's heading. */

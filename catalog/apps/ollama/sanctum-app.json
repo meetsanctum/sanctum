@@ -8,8 +8,8 @@
   "core": "^2.0.0",
   "protocol": 37,
   "summary": {
-    "en": "AI models that run locally, so what's asked stays in your home.",
-    "de": "KI-Modelle, die lokal laufen, damit deine Fragen in deinem Zuhause bleiben."
+    "en": "AI models on Sanctum itself, so what's asked stays in your home.",
+    "de": "KI-Modelle direkt auf Sanctum, damit deine Fragen in deinem Zuhause bleiben."
   },
   "runtime": {
     "memory": 128,
@@ -41,8 +41,8 @@
     {
       "id": "ollama.status",
       "title": {
-        "en": "Local models",
-        "de": "Lokale Modelle"
+        "en": "Models on Sanctum",
+        "de": "Modelle auf Sanctum"
       },
       "tier": "read",
       "input": {
