@@ -8,6 +8,7 @@ import { createDriver, type Driver, type DriverOptions } from "./driver.js";
 import type { SpeakerChange } from "./speaker.js";
 import { changeRingAction, deviceAction, speakerAction } from "./page.js";
 import { esphomeService } from "./sightings.js";
+import { inEachLanguage, type EsphomeWords } from "./words.js";
 
 // The ESPHome driver app: brings the lights, switches, sensors, motion and
 // contact sensors, buttons and media players of ESPHome's devices on the
@@ -22,6 +23,29 @@ import { esphomeService } from "./sightings.js";
 // page in each of its devices' detail, is in ./ui.
 
 export type { DriverOptions } from "./driver.js";
+
+type Problem = keyof EsphomeWords["problems"];
+const repairQuestions = {
+  keyMismatch: ["key"],
+  keyAdded: ["key"],
+  notEncrypted: [],
+  keyLost: [],
+} satisfies Record<Problem, string[]>;
+
+const problems = Object.fromEntries(
+  (Object.keys(repairQuestions) as Problem[]).map((id) => [
+    id,
+    {
+      words: inEachLanguage((words) => words.problems[id].words),
+      repair: {
+        help: inEachLanguage((words) => words.problems[id].help),
+        asks: repairQuestions[id],
+      },
+    },
+  ]),
+);
+const refusal = (id: keyof EsphomeWords["refusals"]) =>
+  inEachLanguage((words) => words.refusals[id]);
 
 /** The app, with timings a test may shorten. */
 export function createEsphomeApp(options: DriverOptions = {}) {
@@ -40,7 +64,7 @@ export function createEsphomeApp(options: DriverOptions = {}) {
 
   return defineApp({
     id: "sanctum.esphome",
-    name: "ESPHome",
+    name: inEachLanguage((words) => words.name),
     // 0.2.0: a device waiting for a key gets one of its own, and removing
     // it takes the key off. 0.3.1: a device's maker and product come from
     // its project's name, and one waiting for a key is listed by its maker.
@@ -58,27 +82,27 @@ export function createEsphomeApp(options: DriverOptions = {}) {
     // streams its microphone listens: its requests go to the core, which
     // takes or declines each, and the driver shows the core's steps on it.
     // 0.11.1: a run closes once the speaker's player has played its reply.
-    version: "0.11.2",
-    core: "^2.0.0",
-    summary:
-      "Brings your ESPHome lights, plugs, sensors, buttons and speakers into your home.",
+    // 0.12.0: its manifest and page in English and German.
+    version: "0.12.0",
+    core: "^2.1.0",
+    summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "cpu", color: "graphite" },
     // ESPHome's blue.
     backdrop: { from: "#0A5C7A", to: "#18BCF2" },
     permissions: [
       {
         id: "devices.register",
-        reason: "To add your ESPHome devices and show what they're doing.",
+        reason: inEachLanguage((words) => words.devicesReason),
         needed: true,
       },
       {
         id: discoverPermission(esphomeService),
-        reason: "To find your ESPHome devices.",
+        reason: inEachLanguage((words) => words.findReason),
         needed: true,
       },
       {
         id: lanPermission(6053),
-        reason: "To control them and read their sensors.",
+        reason: inEachLanguage((words) => words.lanReason),
         needed: true,
       },
     ],
@@ -86,7 +110,7 @@ export function createEsphomeApp(options: DriverOptions = {}) {
       devicePages: [
         defineDevicePage({
           id: "esphome.device",
-          title: "ESPHome",
+          title: inEachLanguage((words) => words.pageTitle),
           devices: "own",
         }),
       ],
@@ -128,58 +152,24 @@ export function createEsphomeApp(options: DriverOptions = {}) {
       async remove(_ctx, removal) {
         await running().remove(removal);
       },
-      problems: {
-        keyMismatch: {
-          words: "Its encryption key doesn't match",
-          repair: {
-            help: "Its key changed, as when it's flashed with a new configuration. Enter the key from that configuration, under api: encryption: key.",
-            asks: ["key"],
-          },
-        },
-        keyAdded: {
-          words: "It has an encryption key now",
-          repair: {
-            help: "It was flashed with a configuration that has one. Enter the key from that configuration, under api: encryption: key.",
-            asks: ["key"],
-          },
-        },
-        notEncrypted: {
-          words: "It isn't encrypted",
-          repair: {
-            help: "Give it a setup key without encryption, then its own key encrypted.",
-            asks: [],
-          },
-        },
-        keyLost: {
-          words: "It lost its key, as when it's reset",
-          repair: {
-            help: "Give it a new key, as when it was added.",
-            asks: [],
-          },
-        },
-      },
+      problems,
       questions: {
         key: {
-          label: "Encryption key",
+          label: inEachLanguage((words) => words.key.label),
           kind: "secret",
-          help: "From its configuration, under api: encryption: key.",
+          help: inEachLanguage((words) => words.key.help),
           refusals: {
-            wrongKey:
-              "That key doesn't match. Copy it again from its configuration, under api: encryption: key.",
+            wrongKey: inEachLanguage((words) => words.key.wrongKey),
           },
         },
       },
       // Only a device with encryption asks anything as it's added.
-      addHelp: "It's encrypted, so adding it takes its key.",
+      addHelp: inEachLanguage((words) => words.addHelp),
       refusals: {
-        notWaiting:
-          "It stopped waiting for a key. Turn it off and on again, then add it.",
-        keyChanged:
-          "It has another key now. Add it again with the key from its configuration, under api: encryption: key.",
-        hasKey:
-          "It has an encryption key already. Enter it, or remove it from the app that gave it one, then add it here.",
-        changed:
-          "It answered differently from before. Check what it says now, then add it.",
+        notWaiting: refusal("notWaiting"),
+        keyChanged: refusal("keyChanged"),
+        hasKey: refusal("hasKey"),
+        changed: refusal("changed"),
       },
     },
   });

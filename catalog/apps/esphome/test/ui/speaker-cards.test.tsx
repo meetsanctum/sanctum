@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
-import type { DeviceInfo } from "@meetsanctum/app-sdk";
-import { AppScope, type AppClient } from "@meetsanctum/ui-sdk";
+import type { DeviceInfo, Language } from "@meetsanctum/app-sdk";
+import {
+  AppScope,
+  LanguageProvider,
+  type AppClient,
+} from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,7 +15,7 @@ import { ringColourOf } from "../../src/ui/speaker-cards";
 import ui from "../../src/ui/index";
 
 // A smart speaker's page: Ring, above how it's connected. Its microphones
-// are the shell's.
+// are the shell's. A German screen words it all in German.
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -28,7 +32,7 @@ const facts: DeviceFacts = {
   encrypted: true,
   version: "2026.6.0",
   signal: -58,
-  unused: ["Wake sound"],
+  unused: ["Wake sound", "Restart"],
   sleeps: false,
   firstKey: "setup",
 };
@@ -71,7 +75,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function show(shown: DeviceInfo = device) {
+async function show(shown: DeviceInfo = device, language: Language = "en") {
   const client = {
     async call(id: string, input: { device: string }) {
       expect(input.device).toBe("device:1");
@@ -97,9 +101,11 @@ async function show(shown: DeviceInfo = device) {
   const Page = ui.devicePages!["esphome.device"]!;
   await act(async () => {
     root.render(
-      <AppScope client={client}>
-        <Page device={shown} />
-      </AppScope>,
+      <LanguageProvider language={language}>
+        <AppScope client={client}>
+          <Page device={shown} />
+        </AppScope>
+      </LanguageProvider>,
     );
   });
 }
@@ -249,6 +255,45 @@ describe("a smart speaker's page", () => {
 
     expect(headings()).toEqual([]);
     expect(host.querySelector('[role="switch"]')).toBeNull();
+  });
+});
+
+describe("on a German screen", () => {
+  it("words its ring and how it's connected in German", async () => {
+    await show(device, "de");
+
+    expect(host.querySelector("[lang]")?.getAttribute("lang")).toBe("de");
+    expect(headings()).toEqual(["Leuchtring"]);
+    expect(switchFor("Beim Warten leuchten").getAttribute("aria-checked")).toBe(
+      "false",
+    );
+    const chosen = host.querySelector('[role="radio"][aria-checked="true"]');
+    expect(chosen?.getAttribute("aria-label")).toBe("Himmelblau");
+    const rows = [...host.querySelectorAll("dt")].map((label) => [
+      label.textContent,
+      label.nextElementSibling?.textContent,
+    ]);
+    expect(rows).toEqual([
+      ["Adresse", "192.168.1.47"],
+      ["Verbindung", "Verschlüsselt"],
+      ["Firmware", "ESPHome 2026.6.0"],
+      ["WLAN", "Gut, −58 dBm"],
+    ]);
+    expect(host.textContent).toContain(
+      "Es hat auch Wake sound und Restart, was diese App nicht in dein Zuhause bringt.",
+    );
+  });
+
+  it("says in German that its ring didn't change", async () => {
+    await show(device, "de");
+    refuse = "unavailable";
+
+    await click(host.querySelector('[aria-label="Lila"]')!);
+
+    expect(changes).toEqual([{ ring: { colour: "#c468f5" } }]);
+    expect(host.querySelector("[data-slot=alert-title]")?.textContent).toBe(
+      "Sein Leuchtring wurde nicht geändert",
+    );
   });
 });
 
