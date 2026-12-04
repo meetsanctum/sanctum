@@ -12,8 +12,10 @@ themselves are in the [glossary](glossary.md).
   the source; every other language is `Words<typeof en>`, the same entries
   with the same parameters.
 - An app's manifest words (its name, summary, settings, widgets, pieces of
-  automations) are `Localized`: a string in English only, or one per
-  language. The core keeps every language and hands each client its own.
+  automations) are `Localized`, either a plain English string or a map of
+  translations. The core picks the client's language and falls back to
+  English where a translation is missing. Catalog apps provide German for
+  all user-facing manifest text.
 - Numbers, counts, lists, dates and sorting go through app-sdk's `words.ts`
   (`number`, `plural`, `list`, `date`, `compare`), in the locale the
   language's catalog entry names, never through a locale written in place.
@@ -28,11 +30,13 @@ themselves are in the [glossary](glossary.md).
 
 - Screens follow the language of whoever is signed in on the device, and
   shared screens the home's. What a person sees is worded when it is shown.
-- What Sanctum or an app keeps under a name, and what smart speakers say,
-  is in the home's language: devices' automatic names, the automations Moods
-  keeps for remotes and motion. Whatever keeps such a name renames it when
-  the home's language changes (`place.changed` for the home), as the core
-  does for devices' names (`apps/core/src/devices/naming.ts`).
+- Names Sanctum or an app keeps are in the home's language, including
+  devices' automatic names and the automations Moods keeps for remotes and
+  motion. Whatever keeps such a name renames it when the home's language
+  changes (`place.changed` for the home), as the core does for devices'
+  names (`apps/core/src/devices/naming.ts`).
+- Smart speakers listen and reply in the home's language when it has both
+  a recognition model and a voice. They use English if either is missing.
 - Prefer keeping ids and wording them when shown, as Activity does. Keep a
   worded name only where people see it as a name and may change it.
 
@@ -41,9 +45,9 @@ themselves are in the [glossary](glossary.md).
 - **Text that isn't in a words module.** A string built from ids
   (`action.replaceAll("_", " ")`), a fallback in English, or a name kept in
   storage shows English in every language. The pseudo-language,
-  `?language=pseudo` in development and display builds, brackets and
-  stretches every word read through a words module, so what stays plain is
-  what doesn't.
+  `?language=pseudo` in development and display builds, accents, brackets
+  and stretches text rendered through `useWords`. Text can stay plain even
+  when it comes from a words module, as when Activity reads one directly.
 - **Joining pieces of sentences.** A rule for one language rarely holds in
   another. English lowercases the next step's first letter ("…, then turn
   off the lights"); German keeps nouns' and names' capitals and makes only a
@@ -78,18 +82,28 @@ themselves are in the [glossary](glossary.md).
    and the home's language offer it from there.
 2. Fix what the typecheck then finds: catalogs keyed by every language
    (`Record<Language, …>`), such as the press words and how a language
-   writes a device's name.
+   writes a device's name. Update the `home.language` formatter in
+   `apps/client/src/activity/setup-entries.ts` to name the new language.
 3. Give every words module its file. Modules typed `WordsByLanguage` fall
    back to English without a word from the compiler, so go by the files:
    every `*.en.ts` under `apps/`, `packages/` and `catalog/apps/` needs its
-   sibling. Word devices' types and categories in `device-words`, and the
-   apps' manifest words, then run `pnpm manifest`.
+   sibling. Word devices' types and categories in `device-words` and the
+   apps' manifest words. Add the language to explicit translation maps
+   such as Weather's `inEachLanguage`, then run `pnpm manifest`.
 4. Add the language's section and column to the [glossary](glossary.md):
    how it addresses people, its capitals in names, and its nouns with their
    gender and plural.
 5. Check each module's entries with `untranslatedEntries`, as the German
-   tests do, listing words that are the same in both languages.
+   tests do, listing words that are the same in both languages. Add a
+   check with `untranslatedWords` for the new language to each catalog
+   app's manifest tests.
 6. If it can be spoken, give the Assistant its sentences and check that
    Sanctum's Speech-to-Phrase image has the model.
-7. Look at every screen in the language, as above, with the home set to it
-   as well, so kept names and speakers use it.
+7. Register the desktop copy in `desktopWords` and add the Electron
+   locale to `electronLanguages` in `apps/desktop/scripts/package.ts`.
+   Check the native menus and panels in a packaged Mac build with the
+   language selected in macOS.
+8. Look at every screen in the language and set the home's language to it
+   too. Check that kept names use it and Activity names the language you
+   selected. Check that smart speakers listen and reply in that language
+   when both speech components are available, or in English otherwise.
