@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
-import type { AppInfo } from "@meetsanctum/app-sdk";
-import { AppScope, type AppClient } from "@meetsanctum/ui-sdk";
+import type { AppInfo, Language } from "@meetsanctum/app-sdk";
+import {
+  AppScope,
+  LanguageProvider,
+  type AppClient,
+} from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,7 +15,7 @@ import ui from "../../src/ui/index";
 // Ollama's page: what this Sanctum has, the models on it and downloading,
 // and those it could download, held back on a processor that's likely too
 // slow until the household says Download anyway. Removing a model asks
-// first.
+// first. A German screen words it all in German, with German numbers.
 
 const gb = 1_000_000_000;
 
@@ -114,22 +118,24 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function show(client: AppClient) {
+async function show(client: AppClient, language: Language = "en") {
   const Main = ui.pages.main!;
   await act(async () => {
     root.render(
-      <AppScope client={client}>
-        <Main
-          params={{}}
-          open={() => {}}
-          back={() => {}}
-          openSettings={() => {}}
-          openDevice={() => {}}
-          openHousehold={() => {}}
-          openAiModels={() => {}}
-          addDevices={() => {}}
-        />
-      </AppScope>,
+      <LanguageProvider language={language}>
+        <AppScope client={client}>
+          <Main
+            params={{}}
+            open={() => {}}
+            back={() => {}}
+            openSettings={() => {}}
+            openDevice={() => {}}
+            openHousehold={() => {}}
+            openAiModels={() => {}}
+            addDevices={() => {}}
+          />
+        </AppScope>
+      </LanguageProvider>,
     );
   });
   return container.textContent ?? "";
@@ -355,5 +361,42 @@ describe("Ollama's page", () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
       "Couldn’t confirm that Qwen3 4B was removedCheck the model list before trying again.",
     );
+  });
+});
+
+describe("Ollama's page in German", () => {
+  it("words this Sanctum, its models and downloads, with German numbers", async () => {
+    const text = await show(fakeClient(capable()).client, "de");
+
+    expect(text).toContain("Prozessor: Intel(R) N150, 4 Kerne");
+    expect(text).toContain(
+      "Arbeitsspeicher: 16 GB, davon 8 GB frei für Modelle",
+    );
+    expect(text).toContain(
+      "Qwen3 4B2,5 GB · nutzt etwa 3,2 GB Arbeitsspeicher",
+    );
+    expect(text).toContain(
+      "Wird heruntergeladen · 0,6 von 1,4 GB · noch etwa 2 Minuten",
+    );
+    expect(text).toContain(
+      "Qwen3 8B5,2 GB zum HerunterladenKnapp · nutzt 6,5 von 8 GB Arbeitsspeicher",
+    );
+    expect(
+      container.querySelector('svg[role="img"]')?.getAttribute("aria-label"),
+    ).toBe(
+      "Qwen3 8B braucht 81\u00a0% des Arbeitsspeichers, der für Modelle frei ist",
+    );
+    expect(button("Herunterladen").disabled).toBe(false);
+    expect(button("Download stoppen")).toBeDefined();
+    expect(container.querySelector("h1")?.textContent).toBe("Ollama");
+  });
+
+  it("asks in German before holding downloads back on a slow processor", async () => {
+    const text = await show(fakeClient(slow()).client, "de");
+
+    expect(text).toContain("Wahrscheinlich zu langsam");
+    expect(text).toContain("Trotzdem herunterladen");
+    expect(text).toContain("Noch keine.");
+    expect(button("Herunterladen").disabled).toBe(true);
   });
 });

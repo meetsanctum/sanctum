@@ -1,10 +1,16 @@
 {
   "id": "sanctum.ollama",
-  "name": "Ollama",
-  "version": "0.1.0",
+  "name": {
+    "en": "Ollama",
+    "de": "Ollama"
+  },
+  "version": "0.2.0",
   "core": "^2.0.0",
   "protocol": 37,
-  "summary": "AI models on Sanctum itself, so what's asked stays in your home.",
+  "summary": {
+    "en": "AI models on Sanctum itself, so what's asked stays in your home.",
+    "de": "KI-Modelle direkt auf Sanctum, damit deine Fragen in deinem Zuhause bleiben."
+  },
   "runtime": {
     "memory": 128,
     "data": 256
@@ -14,7 +20,10 @@
   "permissions": [
     {
       "id": "services:ollama",
-      "reason": "To answer what's asked without it leaving your home.",
+      "reason": {
+        "en": "To answer what's asked without it leaving your home.",
+        "de": "Um deine Fragen zu beantworten, ohne dass sie dein Zuhause verlassen."
+      },
       "needed": true,
       "asked": null,
       "startsOn": false
@@ -31,7 +40,10 @@
   "actions": [
     {
       "id": "ollama.status",
-      "title": "Models on Sanctum",
+      "title": {
+        "en": "Models on Sanctum",
+        "de": "Modelle auf Sanctum"
+      },
       "tier": "read",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -295,7 +307,10 @@
     },
     {
       "id": "ollama.download",
-      "title": "Download a model",
+      "title": {
+        "en": "Download a model",
+        "de": "Ein Modell herunterladen"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -323,7 +338,10 @@
     },
     {
       "id": "ollama.stop",
-      "title": "Stop a download",
+      "title": {
+        "en": "Stop a download",
+        "de": "Einen Download stoppen"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -348,7 +366,10 @@
     },
     {
       "id": "ollama.remove",
-      "title": "Remove a model",
+      "title": {
+        "en": "Remove a model",
+        "de": "Ein Modell entfernen"
+      },
       "tier": "destructive",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",

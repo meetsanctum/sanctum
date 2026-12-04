@@ -14,25 +14,26 @@ import {
   languages,
   useHomeClock,
   useReducedMotion,
+  useWords,
   type PageProps,
 } from "@meetsanctum/ui-sdk";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
 import { version } from "../../sanctum-app.json";
 import type { AssistantModel } from "../index";
+import { assistantWords } from "../words";
 import { useAssistant } from "./use-assistant";
 import {
-  assignSpeakerRoom,
   examples,
   firstTry,
   hearingWords,
+  leavesRoomOut,
   listeningAudio,
   modelLine,
   modelTry,
-  modelWords,
-  moodsLeftOut,
-  mutedWords,
+  oneMomentSaid,
   speakerLine,
+  undoSaid,
 } from "./words";
 
 // The Assistant's page: how speech recognition is getting on, or what to
@@ -42,7 +43,8 @@ import {
 // language they hear and speak, with a link to Household, which sets it;
 // and what you can say.
 // Devices stay the shell's: the page lists them and opens them there. It's
-// the household's, the same on every device.
+// the household's, the same on every device, in the screen's language, while
+// what to say is in the language speech uses.
 
 const help = "m-0 text-[13px] leading-[18px] text-muted-foreground";
 const card = "flex flex-col gap-3 rounded-xl bg-foreground/5 p-4";
@@ -80,16 +82,17 @@ function StepBar(props: { label: string }) {
 }
 
 function Ready(props: { language: SpeechLanguage; leftOut?: string[] }) {
+  const { words } = useWords(assistantWords);
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2">
         <icons.Check aria-hidden="true" className="size-4 shrink-0" />
         <span className="text-sm font-medium">
-          Ready in {languages[props.language].name}
+          {words.ready(words.languageNames[props.language])}
         </span>
       </div>
       {props.leftOut?.includes("mood") && (
-        <p className={help}>{moodsLeftOut}</p>
+        <p className={help}>{words.moodsLeftOut}</p>
       )}
     </div>
   );
@@ -97,7 +100,8 @@ function Ready(props: { language: SpeechLanguage; leftOut?: string[] }) {
 
 /** How hearing is doing, as a step with a bar, or ready. */
 function HearingLine(props: { hearing: Hearing }) {
-  const words = hearingWords(props.hearing);
+  const { words: said } = useWords(assistantWords);
+  const words = hearingWords(said, props.hearing);
   if (props.hearing.state === "ready") {
     return (
       <Ready
@@ -118,10 +122,11 @@ function HearingCard(props: {
 }) {
   const { hearing, page, room } = props;
   const id = useId();
+  const { words: said } = useWords(assistantWords);
   if (props.allMuted && hearing.state === "ready") {
     return <MutedCard />;
   }
-  const words = hearingWords(hearing);
+  const words = hearingWords(said, hearing);
   // The shell's own notice says it's off and opens its settings.
   if (!words) return null;
   return (
@@ -138,21 +143,21 @@ function HearingCard(props: {
         {hearing.state === "ready" &&
           (room ? (
             <>
-              {" "}
-              Try “
+              {` ${said.try} ${said.quote.open}`}
               <span lang={hearing.speechLanguage}>
                 {firstTry(hearing.speechLanguage, room)}
               </span>
-              ”{hearing.speechLanguage === "de" && ` at a speaker in ${room}`}.
+              {said.quote.close}
+              {leavesRoomOut(hearing.speechLanguage) && said.atSpeakerIn(room)}.
             </>
           ) : (
-            ` ${assignSpeakerRoom}`
+            ` ${said.assignSpeakerRoom}`
           ))}
       </p>
       <HearingLine hearing={hearing} />
       {words.action === "addDevices" && (
         <div className="flex">
-          <Button onClick={() => page.addDevices()}>Add a smart speaker</Button>
+          <Button onClick={() => page.addDevices()}>{said.addSpeaker}</Button>
         </div>
       )}
     </section>
@@ -161,6 +166,7 @@ function HearingCard(props: {
 
 function MutedCard() {
   const id = useId();
+  const { words } = useWords(assistantWords);
   return (
     <section
       aria-labelledby={id}
@@ -168,10 +174,10 @@ function MutedCard() {
       className={`${card} gap-2.5 p-5`}
     >
       <h2 id={id} className="m-0 text-xl leading-7 font-semibold">
-        {mutedWords.title}
+        {words.muted.title}
       </h2>
       <p className="m-0 text-sm leading-5 text-muted-foreground">
-        {mutedWords.help}
+        {words.muted.help}
       </p>
     </section>
   );
@@ -219,17 +225,18 @@ function Speakers(props: {
   roomName: (id: string | null) => string | null;
   page: PageProps;
 }) {
+  const { words } = useWords(assistantWords);
   return (
     <PageSection
       id="assistant-speakers"
-      title="Smart speakers"
+      title={words.smartSpeakers}
       action={
         <Button
           variant="outline"
           size="sm"
           onClick={() => props.page.addDevices()}
         >
-          Add a smart speaker
+          {words.addSpeaker}
         </Button>
       }
     >
@@ -239,7 +246,7 @@ function Speakers(props: {
             key={device.id}
             icon={speakerIcon(device)}
             title={device.name}
-            line={speakerLine(device, props.roomName(device.roomId))}
+            line={speakerLine(words, device, props.roomName(device.roomId))}
             onPress={() => props.page.openDevice(device.id)}
           />
         ))}
@@ -253,16 +260,17 @@ function Examples(props: {
   room: string | null;
   modelState: ReturnType<typeof useAssistant>["modelState"];
 }) {
-  const phrases = examples(props.language, props.room);
+  const { words } = useWords(assistantWords);
+  const phrases = examples(words, props.language, props.room);
   if (props.modelState !== "unknown") {
     phrases.push({
       say: modelTry(props.language, null),
       what:
         props.modelState === "ready"
-          ? modelWords.example
+          ? words.model.example
           : props.modelState === "down"
-            ? modelWords.exampleDown
-            : modelWords.exampleWithout,
+            ? words.model.exampleDown
+            : words.model.exampleWithout,
     });
   }
   return (
@@ -270,8 +278,10 @@ function Examples(props: {
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {phrases.map(({ say, what }) => (
           <li key={say} className="flex flex-col gap-0.5">
-            <span className="text-sm font-medium" lang={props.language}>
-              “{say}”
+            <span className="text-sm font-medium">
+              {words.quote.open}
+              <span lang={props.language}>{say}</span>
+              {words.quote.close}
             </span>
             <span className="text-[13px] leading-[18px] text-muted-foreground">
               {what}
@@ -288,23 +298,25 @@ function Examples(props: {
 function ModelSection(props: {
   source: AssistantModel["source"];
   page: PageProps;
-  /** Whether it says what the model does, as the page does but Setup not. */
-  withHelp?: boolean;
+  /** What the model does, which the page says but Setup doesn't. */
+  help?: string;
 }) {
   const id = useId();
   const clock = useHomeClock();
+  const { words } = useWords(assistantWords);
+  const model = words.model;
   const { source } = props;
   let content: ReactNode;
   if (!source) {
     content = (
       <div className={card}>
         <div className="flex flex-col gap-0.5">
-          <p className="m-0 text-sm font-medium">{modelWords.none}</p>
-          <p className={help}>{modelWords.noneHelp}</p>
+          <p className="m-0 text-sm font-medium">{model.none}</p>
+          <p className={help}>{model.noneHelp}</p>
         </div>
         <div className="flex">
           <Button variant="outline" onClick={props.page.openAiModels}>
-            {modelWords.choose}
+            {model.choose}
           </Button>
         </div>
       </div>
@@ -323,12 +335,12 @@ function ModelSection(props: {
         <Row
           icon={<Icon aria-hidden="true" className="size-4" />}
           title={source.model}
-          line={modelLine(source)}
+          line={modelLine(words, source)}
           onPress={props.page.openAiModels}
         />
-        {(props.withHelp || since) && (
+        {(props.help || since) && (
           <p className={`${help} px-2.5 pb-2`}>
-            {since ? modelWords.downHelp(since) : modelWords.help}
+            {since ? model.downHelp(since) : props.help}
           </p>
         )}
       </div>
@@ -337,7 +349,7 @@ function ModelSection(props: {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2">
       <h2 id={id} className="m-0 text-[15px] leading-[22px] font-medium">
-        {modelWords.title}
+        {model.title}
       </h2>
       {content}
     </section>
@@ -353,14 +365,13 @@ const firstRoom = (
     .find((name) => name !== null) ?? null;
 
 function LoadFailed(props: { onRetry: () => void }) {
+  const { words } = useWords(assistantWords);
   return (
     <section className={card}>
-      <Problem title="The Assistant's settings didn't load">
-        The Assistant didn't answer. Try again in a moment.
-      </Problem>
+      <Problem title={words.loadFailed.title}>{words.loadFailed.help}</Problem>
       <div className="flex">
         <Button variant="outline" onClick={props.onRetry}>
-          Try again
+          {words.loadFailed.retry}
         </Button>
       </div>
     </section>
@@ -374,6 +385,7 @@ function LanguageCard(props: {
   speechLanguage: SpeechLanguage;
   page: PageProps;
 }) {
+  const { words } = useWords(assistantWords);
   const fallback = props.speechLanguage !== props.language;
   return (
     <div className={card}>
@@ -382,12 +394,12 @@ function LanguageCard(props: {
       </p>
       <p className={help}>
         {fallback
-          ? `${languages[props.language].name} isn’t available for speech, so smart speakers speak English.`
-          : "It listens and replies in the home’s language. Switching takes a few minutes."}
+          ? words.speech.fallback(words.languageNames[props.language])
+          : words.speech.follows}
       </p>
       <div className="flex">
         <Button variant="link" onClick={props.page.openHousehold}>
-          Change in Household
+          {words.speech.change}
         </Button>
       </div>
     </div>
@@ -395,19 +407,21 @@ function LanguageCard(props: {
 }
 
 function MainPage(page: PageProps) {
-  const assistant = useAssistant();
+  const { language: screen, words } = useWords(assistantWords);
+  const assistant = useAssistant(screen);
   const { hearing, speakers, roomName, model } = assistant;
   const languageId = useId();
   const room = firstRoom(speakers, roomName);
+  const title = <PageBar title={words.name} titleLang={screen} />;
 
   if (!hearing || !speakers) {
     return (
-      <>
-        <PageBar title="Assistant" />
+      <div lang={screen} className="contents">
+        {title}
         {assistant.hasFailed && (
           <LoadFailed onRetry={() => void assistant.reload()} />
         )}
-      </>
+      </div>
     );
   }
   const { language, speechLanguage, activeLanguage } = hearing;
@@ -428,34 +442,40 @@ function MainPage(page: PageProps) {
   // Without a smart speaker there is one thing to do: add one.
   if (hearing.state === "no_speaker") {
     return (
-      <>
-        <PageBar title="Assistant" />
+      <div lang={screen} className="contents">
+        {title}
         {hearingCard}
-      </>
+      </div>
     );
   }
   return (
-    <>
-      <PageBar title="Assistant" />
+    <div lang={screen} className="contents">
+      {title}
       {hearingCard}
-      <PageSection id="assistant-setup" title="Setup">
+      <PageSection id="assistant-setup" title={words.setup}>
         <Row
           icon={<icons.ListChecks aria-hidden="true" className="size-4" />}
-          title="Set up"
-          line="Try your first command"
+          title={words.setUp}
+          line={words.tryFirst}
           onPress={() => page.open("setup")}
         />
       </PageSection>
       {speakers.length > 0 && (
         <Speakers speakers={speakers} roomName={roomName} page={page} />
       )}
-      {model && <ModelSection source={model.source} page={page} withHelp />}
+      {model && (
+        <ModelSection
+          source={model.source}
+          page={page}
+          help={words.model.help(undoSaid(activeLanguage ?? speechLanguage))}
+        />
+      )}
       <section aria-labelledby={languageId} className="flex flex-col gap-2">
         <h2
           id={languageId}
           className="m-0 text-[15px] leading-[22px] font-medium"
         >
-          Language
+          {words.language}
         </h2>
         <LanguageCard
           language={language}
@@ -463,7 +483,7 @@ function MainPage(page: PageProps) {
           page={page}
         />
       </section>
-      <PageSection id="assistant-say" title="What you can say">
+      <PageSection id="assistant-say" title={words.whatToSay}>
         <div className="flex flex-col gap-3 px-2.5 py-2">
           <Examples
             language={activeLanguage ?? speechLanguage}
@@ -472,7 +492,7 @@ function MainPage(page: PageProps) {
           />
         </div>
       </PageSection>
-    </>
+    </div>
   );
 }
 
@@ -481,23 +501,32 @@ function MainPage(page: PageProps) {
 // and speakers that hear more than its sentences, something only the model
 // answers. Done goes back to the page.
 function SetupPage(page: PageProps) {
-  const assistant = useAssistant();
+  const { language: screen, words } = useWords(assistantWords);
+  const assistant = useAssistant(screen);
   const { hearing, speakers, roomName, model } = assistant;
   const titleId = useId();
   const room = firstRoom(speakers, roomName);
   const tryLanguage = hearing?.activeLanguage ?? hearing?.speechLanguage;
+  const quoted = (said: string, language: SpeechLanguage) => (
+    <>
+      {words.quote.open}
+      <span lang={language}>{said}</span>
+      {words.quote.close}
+    </>
+  );
 
   return (
-    <>
+    <div lang={screen} className="contents">
       <PageBar
-        title="Setup"
+        title={words.setup}
+        titleLang={screen}
         actions={[
-          { id: "done", label: "Done", primary: true, onPress: page.back },
+          { id: "done", label: words.done, primary: true, onPress: page.back },
         ]}
       />
       <section aria-labelledby={titleId} className="flex flex-col gap-4">
         <h2 id={titleId} className="m-0 text-[17px] leading-6 font-semibold">
-          Try it
+          {words.tryIt}
         </h2>
         {hearing && (
           <LanguageCard
@@ -508,28 +537,22 @@ function SetupPage(page: PageProps) {
         )}
         {tryLanguage && room && (
           <>
-            <p
-              className="m-0 text-xl leading-7 font-semibold"
-              lang={tryLanguage}
-            >
-              “{firstTry(tryLanguage, room)}”
+            <p className="m-0 text-xl leading-7 font-semibold">
+              {quoted(firstTry(tryLanguage, room), tryLanguage)}
             </p>
             <p className="m-0 text-sm leading-5 text-muted-foreground">
-              {tryLanguage === "de"
-                ? `At a speaker in ${room}, say its wake word first.`
-                : "Say your speaker's wake word first."}{" "}
-              {modelWords.firstTryHelp}
+              {leavesRoomOut(tryLanguage)
+                ? words.wakeWordIn(room)
+                : words.wakeWord}{" "}
+              {words.model.firstTryHelp}
             </p>
             {assistant.modelState === "ready" && hearing?.openSpeech && (
               <>
-                <p
-                  className="m-0 text-xl leading-7 font-semibold"
-                  lang={tryLanguage}
-                >
-                  “{modelTry(tryLanguage, room)}”
+                <p className="m-0 text-xl leading-7 font-semibold">
+                  {quoted(modelTry(tryLanguage, room), tryLanguage)}
                 </p>
                 <p className="m-0 text-sm leading-5 text-muted-foreground">
-                  {modelWords.secondTry(tryLanguage)}
+                  {words.model.secondTry(oneMomentSaid(tryLanguage))}
                 </p>
               </>
             )}
@@ -537,7 +560,7 @@ function SetupPage(page: PageProps) {
         )}
         {speakers && speakers.length > 0 && !room && (
           <p className="m-0 text-sm leading-5 text-muted-foreground">
-            {assignSpeakerRoom}
+            {words.assignSpeakerRoom}
           </p>
         )}
         {hearing && (
@@ -547,17 +570,14 @@ function SetupPage(page: PageProps) {
         )}
         {model && <ModelSection source={model.source} page={page} />}
         {speakers && speakers.length > 0 ? (
-          <PageSection
-            id="assistant-setup-speakers"
-            title="Your smart speakers"
-          >
+          <PageSection id="assistant-setup-speakers" title={words.yourSpeakers}>
             <div className="flex flex-col">
               {speakers.map((device) => (
                 <Row
                   key={device.id}
                   icon={speakerIcon(device)}
                   title={device.name}
-                  line={speakerLine(device, roomName(device.roomId))}
+                  line={speakerLine(words, device, roomName(device.roomId))}
                   onPress={() => page.openDevice(device.id)}
                 />
               ))}
@@ -565,16 +585,16 @@ function SetupPage(page: PageProps) {
           </PageSection>
         ) : (
           <div className={card}>
-            <p className="m-0 text-sm font-medium">No smart speaker yet</p>
+            <p className="m-0 text-sm font-medium">{words.noSpeaker}</p>
             <div className="flex">
               <Button variant="outline" onClick={() => page.addDevices()}>
-                Add a smart speaker
+                {words.addSpeaker}
               </Button>
             </div>
           </div>
         )}
       </section>
-    </>
+    </div>
   );
 }
 

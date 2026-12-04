@@ -15,6 +15,7 @@ import {
   offeredModels,
 } from "./models.js";
 import { createOllama, type Ollama } from "./ollama.js";
+import { inEachLanguage } from "./words.js";
 
 // Ollama: AI models on Sanctum itself. The manager runs Ollama for it (the
 // `ollama` service), and the app manages its models: its page checks what
@@ -108,7 +109,7 @@ export function createOllamaApp(options: { fetch?: typeof fetch } = {}) {
 
   const status = defineAction({
     id: "ollama.status",
-    title: "Models on Sanctum",
+    title: inEachLanguage((words) => words.actions.status),
     tier: "read",
     input: z.object({}),
     output: statusShape,
@@ -153,7 +154,7 @@ export function createOllamaApp(options: { fetch?: typeof fetch } = {}) {
 
   const download = defineAction({
     id: "ollama.download",
-    title: "Download a model",
+    title: inEachLanguage((words) => words.actions.download),
     tier: "write",
     input: z.object({
       model: modelId,
@@ -184,7 +185,7 @@ export function createOllamaApp(options: { fetch?: typeof fetch } = {}) {
 
   const stop = defineAction({
     id: "ollama.stop",
-    title: "Stop a download",
+    title: inEachLanguage((words) => words.actions.stop),
     tier: "write",
     input: z.object({ model: modelId }),
     output: z.object({}),
@@ -197,7 +198,7 @@ export function createOllamaApp(options: { fetch?: typeof fetch } = {}) {
 
   const remove = defineAction({
     id: "ollama.remove",
-    title: "Remove a model",
+    title: inEachLanguage((words) => words.actions.remove),
     tier: "destructive",
     input: z.object({ model: modelId }),
     output: z.object({}),
@@ -215,16 +216,17 @@ export function createOllamaApp(options: { fetch?: typeof fetch } = {}) {
 
   return defineApp({
     id: "sanctum.ollama",
-    name: "Ollama",
-    version: "0.1.0",
+    name: inEachLanguage((words) => words.name),
+    // 0.2.0: its manifest and page in English and German.
+    version: "0.2.0",
     core: "^2.0.0",
-    summary: "AI models on Sanctum itself, so what's asked stays in your home.",
+    summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "cpu", color: "iris" },
     pages: ["main"],
     permissions: [
       {
         id: "services:ollama",
-        reason: "To answer what's asked without it leaving your home.",
+        reason: inEachLanguage((words) => words.reason),
         needed: true,
       },
     ],

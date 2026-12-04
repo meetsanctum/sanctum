@@ -1,0 +1,29 @@
+import {
+  pickManifest,
+  toStaticManifest,
+  untranslatedWords,
+} from "@meetsanctum/app-sdk";
+import { untranslatedEntries } from "@meetsanctum/app-sdk/words";
+import { expect, it } from "vitest";
+
+import { app } from "../src/index.js";
+import { assistantWords } from "../src/words.js";
+
+// The Assistant's words in German: every entry worded, and its manifest
+// said in German throughout.
+
+const { en, de } = assistantWords;
+
+it("words every entry in German", () => {
+  expect(untranslatedEntries(en, de)).toEqual([]);
+});
+
+it("says its manifest in German too", () => {
+  const manifest = toStaticManifest(app);
+  expect(untranslatedWords(manifest, "de")).toEqual([]);
+  const german = pickManifest(manifest, "de");
+  expect(german.name).toBe("Assistent");
+  expect(german.permissions[0]?.reason).toBe(
+    "Um dein Licht zu steuern, wenn du darum bittest.",
+  );
+});

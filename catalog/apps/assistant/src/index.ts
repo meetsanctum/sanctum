@@ -12,6 +12,7 @@ import { z } from "zod";
 
 import { answerRequest } from "./requests.js";
 import { notUnderstood, sentences } from "./sentences.js";
+import { inEachLanguage } from "./words.js";
 
 // Sanctum's Assistant: the household's one assistant, which answers what
 // someone says to a smart speaker or types to Sanctum. It knows its own
@@ -32,7 +33,7 @@ export type AssistantModel = z.infer<typeof modelShape>;
 // Which model answers what the sentences don't, and where, for its page.
 const model = defineAction({
   id: "assistant.model",
-  title: "The AI model it asks",
+  title: inEachLanguage((words) => words.modelAction),
   tier: "read",
   input: z.object({}),
   output: modelShape,
@@ -43,7 +44,7 @@ const model = defineAction({
 
 export const app = defineApp({
   id: assistantAppId,
-  name: "Assistant",
+  name: inEachLanguage((words) => words.name),
   // 0.2.0: its page, which lists the smart speakers by room.
   // 0.2.1: optional choices in sentences as speech recognition reads them.
   // 0.3.0: a room's mood, by its name.
@@ -58,31 +59,31 @@ export const app = defineApp({
   // 0.9.0: anything else goes to the home's AI model.
   // 0.10.0: its page shows the AI model and opens AI Models.
   // 0.10.1: the model acts on a wish for a look, without asking first.
-  version: "0.10.1",
+  // 0.11.0: its manifest and page in English and German.
+  version: "0.11.0",
   core: "^2.0.0",
-  summary: "Controls lights by voice or typed request.",
+  summary: inEachLanguage((words) => words.summary),
   icon: { glyph: "message-circle-more", color: "iris" },
   pages: ["main", "setup"],
   permissions: [
     {
       id: aiAssistantPermission,
-      reason: "To control your lights when you ask.",
+      reason: inEachLanguage((words) => words.controlReason),
       needed: true,
     },
     {
       id: modelsUsePermission,
-      reason:
-        "To answer more than simple commands, from what you ask and your home's names.",
+      reason: inEachLanguage((words) => words.modelsReason),
       needed: true,
     },
     {
       id: readPermission("audio"),
-      reason: "To list your smart speakers on its page.",
+      reason: inEachLanguage((words) => words.speakersReason),
       needed: true,
     },
     {
       id: placesReadPermission,
-      reason: "To show which room each smart speaker is in.",
+      reason: inEachLanguage((words) => words.placesReason),
       needed: true,
     },
   ],
