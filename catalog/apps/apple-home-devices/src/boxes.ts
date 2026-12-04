@@ -2,29 +2,14 @@ import { EventEmitter } from "node:events";
 
 import { maxBlobBytes } from "@meetsanctum/app-sdk";
 import * as appleHome from "@meetsanctum/apple-home-connect";
-import {
-  AppleTV,
-  Credentials,
-  MediaSubType,
-  MediaType,
-  PlaybackState,
-  PowerState,
-  type FeatureAvailability,
-  type Message,
-  type NowPlayingInfo,
-} from "node-appletv-remote";
 
-import { nowPlayingDataOf, type NowPlayingData } from "./now-playing-data.js";
-import { episodeOf, seasonOf } from "./playing.js";
-
-// The one module that speaks to Apple TVs and HomePods: pairing an Apple TV
-// with a code on its screen, over AirPlay and over Companion, a Companion
-// connection for its power and volume, and a player connection, MRP over
-// AirPlay, for what plays. Apple TVs go through @meetsanctum/apple-home-connect.
-// A HomePod has no screen and pairs afresh without a code on every player
-// connection, which is all it has; its player goes through node-appletv-remote,
-// whose errors are plain messages. Both libraries' errors become errors of
-// this module's own, so the rest of the app and its tests never see either.
+// The one module that speaks to Apple TVs and HomePods, through
+// @meetsanctum/apple-home-connect: pairing an Apple TV with a code on its
+// screen, over AirPlay and over Companion, a Companion connection for its
+// power and volume, and a player connection, MRP over AirPlay, for what
+// plays. A HomePod has no screen and pairs afresh without a code on every
+// player connection, which is all it has. This module translates the errors
+// the app handles explicitly and passes the rest through.
 
 /** Where one box is reached, from what it announces. */
 export type Endpoint = {
@@ -203,41 +188,12 @@ export class PlayerSleeping extends Error {
 // What the box calls itself on the pairings it lists.
 const pairingName = "Sanctum";
 
-// A HomePod refusing its pairing without a code, as the Home app's speaker
-// access decides: /pair-pin-start refused, or an error in its M2 or M4.
-const refusedMessage =
-  /^HTTP (401|403|470) |^Transient pair-setup M[24] error: 2$/;
-const unreachableCodes = new Set([
-  "ECONNREFUSED",
-  "ECONNRESET",
-  "EHOSTUNREACH",
-  "ENETUNREACH",
-  "ETIMEDOUT",
-  "EPIPE",
-]);
-
-/** An error from either library as one of ours, where it is one we know. */
-export function errorOf(error: unknown): unknown {
-  if (!(error instanceof Error)) return error;
-  const ours = fromAppleHome(error);
-  if (ours) return ours;
-  // The rest of apple-home-connect's errors say what they are already.
-  if (error instanceof appleHome.AppleHomeError) return error;
-  const { message } = error;
-  if (refusedMessage.test(message)) return new NotAllowed(message);
-  const code = (error as NodeJS.ErrnoException).code;
-  if (
-    (code !== undefined && unreachableCodes.has(code)) ||
-    /timed? ?out/i.test(message)
-  ) {
-    return new Unreachable(message);
-  }
-  return error;
-}
-
-// apple-home-connect's errors are typed; Refused, ProtocolError and Closed
-// stay as they are, with their messages, for the activity log.
-function fromAppleHome(error: Error): Error | null {
+/**
+ * The library's errors the app acts on, as its own; Refused, ProtocolError
+ * and Closed stay as they are, with their messages, for the activity log.
+ */
+function ours(error: unknown): unknown {
+  if (!(error instanceof appleHome.AppleHomeError)) return error;
   const options = { cause: error };
   if (error instanceof appleHome.WrongCode)
     return new WrongCode(error.message, options);
@@ -251,14 +207,14 @@ function fromAppleHome(error: Error): Error | null {
     return new Unreachable(error.message, options);
   if (error instanceof appleHome.Sleeping)
     return new PlayerSleeping(error.message, options);
-  return null;
+  return error;
 }
 
 async function translated<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
-    throw errorOf(error);
+    throw ours(error);
   }
 }
 
@@ -289,8 +245,8 @@ function pairing(open: Promise<appleHome.Pairing>): Promise<Pairing> {
 }
 
 /**
- * An Apple TV's Companion connection, through apple-home-connect. It says it
- * closed once, whichever side closed it, as the HomePod's player does.
+ * An Apple TV's Companion connection. It says it closed once, whichever side
+ * closed it, as a player does.
  */
 class TvLink extends EventEmitter implements Link {
   private closed = false;
@@ -343,13 +299,17 @@ function pictureOf(picture: appleHome.Picture | null): Picture | null {
   return { type: picture.type, data: new Uint8Array(picture.data) };
 }
 
-/** An Apple TV's player, through apple-home-connect, closing as the link does. */
-class TvPlayer extends EventEmitter implements Player {
-  // An Apple TV's volume goes in steps, on its Companion connection.
-  readonly volume = null;
+/**
+ * A box's player. A HomePod's says its volume level and takes a new one. An
+ * Apple TV's volume goes in steps, on its Companion connection.
+ */
+class BoxPlayer extends EventEmitter implements Player {
   private closed = false;
 
-  constructor(private readonly player: appleHome.Player) {
+  constructor(
+    private readonly player: appleHome.Player,
+    private readonly levels: boolean,
+  ) {
     super();
     player.on("change", () => this.emit("change"));
     player.on("close", (reason) => this.end(reason));
@@ -368,6 +328,10 @@ class TvPlayer extends EventEmitter implements Player {
     return playing;
   }
 
+  get volume() {
+    return this.levels ? this.player.volume : null;
+  }
+
   can(command: PlayerCommand) {
     return this.player.can(command);
   }
@@ -376,10 +340,13 @@ class TvPlayer extends EventEmitter implements Player {
     return translated(() => this.player.send(...request));
   }
 
-  setVolume(): Promise<void> {
-    return Promise.reject(
-      new Error("An Apple TV's volume changes in steps, over Companion"),
-    );
+  setVolume(level: number): Promise<void> {
+    if (!this.levels) {
+      return Promise.reject(
+        new Error("An Apple TV's volume changes in steps, over Companion"),
+      );
+    }
+    return translated(() => this.player.setVolume(level));
   }
 
   picture() {
@@ -399,231 +366,6 @@ class TvPlayer extends EventEmitter implements Player {
     } finally {
       this.end("closed");
     }
-  }
-}
-
-const powerOf = (state: PowerState): BoxPower =>
-  state === PowerState.On ? "on" : state === PowerState.Off ? "off" : "unknown";
-
-// MRP's timestamps count seconds from 2001, Apple's epoch.
-const appleEpochMs = Date.UTC(2001, 0, 1);
-
-const stateOf = (state: PlaybackState): PlayerState =>
-  state === PlaybackState.Playing
-    ? "playing"
-    : state === PlaybackState.Paused || state === PlaybackState.Interrupted
-      ? "paused"
-      : state === PlaybackState.Stopped
-        ? "stopped"
-        : state === PlaybackState.Seeking
-          ? "seeking"
-          : "unknown";
-
-function kindOf(info: NowPlayingInfo): Playing["kind"] {
-  if (info.mediaType === MediaType.Video) return "video";
-  if (info.mediaType !== MediaType.Audio) return undefined;
-  return info.mediaSubType === MediaSubType.Music ? "music" : "audio";
-}
-
-const finite = (value: number) => (Number.isFinite(value) ? value : undefined);
-
-// MRP's volume, from 0 to 100, where the player says one.
-const levelOf = (level: number | undefined) =>
-  level !== undefined && Number.isFinite(level)
-    ? Math.min(100, Math.max(0, level))
-    : null;
-
-// The library keeps one copy of an item's packed info until the item
-// changes, so each copy is read once.
-const packed = new WeakMap<Uint8Array, NowPlayingData>();
-
-function packedOf(info: NowPlayingInfo): NowPlayingData {
-  const data = info.nowPlayingInfoData;
-  if (!data) return {};
-  let read = packed.get(data);
-  if (!read) packed.set(data, (read = nowPlayingDataOf(data)));
-  return read;
-}
-
-export function playingOf(info: NowPlayingInfo): Playing {
-  // The TV app reports Playing at rate 0 after a seek. Other apps can
-  // report the same combination when paused, so use the library's state.
-  const state = stateOf(
-    info.appBundleIdentifier === "com.apple.TVWatchList"
-      ? info.reportedPlaybackState
-      : info.playbackState,
-  );
-  // The TV app leaves MRP's season and episode empty, and packs them.
-  const extra = packedOf(info);
-  const at =
-    info.hasElapsedTime && info.timestamp > 0
-      ? appleEpochMs + info.timestamp * 1000
-      : undefined;
-  return {
-    state,
-    app: info.appBundleIdentifier
-      ? {
-          id: info.appBundleIdentifier,
-          name: info.appDisplayName || info.appBundleIdentifier,
-        }
-      : null,
-    title: info.title.trim() ? info.title : (extra.episodeTitle ?? ""),
-    artist: info.artist,
-    album: info.album,
-    series: info.seriesName,
-    season: seasonOf(info.seasonNumber) ?? seasonOf(extra.season),
-    episode: episodeOf(info.episodeNumber) ?? episodeOf(extra.episode),
-    contentId: info.contentIdentifier,
-    uniqueId: info.uniqueIdentifier,
-    kind: kindOf(info),
-    duration: info.hasDuration ? finite(info.duration) : undefined,
-    position: info.hasElapsedTime ? finite(info.elapsedTime) : undefined,
-    positionAt: at !== undefined && Number.isFinite(at) ? at : undefined,
-    live: info.isAlwaysLive,
-    artwork: info.artworkAvailable,
-    artworkId: info.artworkIdentifier,
-  };
-}
-
-const nothingPlaying: Playing = {
-  state: "unknown",
-  app: null,
-  title: "",
-  artist: "",
-  album: "",
-  series: "",
-};
-
-// MRP's SetConnectionState: 3 is the box ending the session as it sleeps.
-const setConnectionState = 38;
-const disconnected = 3;
-
-/** A picture's type from its first bytes, or null where it's none we send. */
-export function pictureTypeOf(data: Uint8Array): Picture["type"] | null {
-  if (data[0] === 0xff && data[1] === 0xd8) return "image/jpeg";
-  if (
-    data[0] === 0x89 &&
-    data[1] === 0x50 &&
-    data[2] === 0x4e &&
-    data[3] === 0x47
-  ) {
-    return "image/png";
-  }
-  const ascii = (at: number) =>
-    String.fromCharCode(...data.subarray(at, at + 4));
-  if (ascii(0) === "RIFF" && ascii(8) === "WEBP") return "image/webp";
-  return null;
-}
-
-const features = {
-  play: "play",
-  pause: "pause",
-  stop: "stop",
-  next: "next",
-  previous: "previous",
-  seek: "setPosition",
-} as const;
-
-/** A HomePod's player, through node-appletv-remote. */
-class MrpPlayer extends EventEmitter implements Player {
-  power: BoxPower = "unknown";
-  playing: Playing = nothingPlaying;
-  volume: number | null = null;
-  private closed: PlayerClose | null = null;
-
-  constructor(private readonly tv: AppleTV) {
-    super();
-    const changed = () => {
-      if (!this.closed) this.emit("change");
-    };
-    tv.on("powerState", (state: PowerState) => {
-      this.power = powerOf(state);
-      changed();
-    });
-    tv.on("message", (message: Message) => {
-      if (message.type !== setConnectionState) return;
-      const payload = message.payload as {
-        ".setConnectionStateMessage"?: { state?: number };
-      };
-      if (payload[".setConnectionStateMessage"]?.state === disconnected) {
-        this.end("sleep");
-      }
-    });
-    tv.on("nowPlaying", (info: NowPlayingInfo) => {
-      this.playing = playingOf(info);
-      changed();
-    });
-    tv.on("volume", (level: number | undefined) => {
-      this.volume = levelOf(level);
-      changed();
-    });
-    tv.on("featureAvailability", changed);
-    tv.on("close", () => this.end());
-  }
-
-  async start() {
-    this.playing = playingOf(await this.tv.getNowPlaying());
-    this.volume = levelOf(this.tv.volume);
-    if (this.closed) throw new Unreachable("The player closed during setup");
-  }
-
-  get sleeping() {
-    return this.closed === "sleep";
-  }
-
-  get isClosed() {
-    return this.closed !== null;
-  }
-
-  can(command: PlayerCommand) {
-    const said: FeatureAvailability = this.tv.featureAvailability(
-      features[command],
-    );
-    return said === "supported" ? "yes" : said === "unknown" ? "unknown" : "no";
-  }
-
-  send(...[command, position]: PlayerRequest) {
-    return translated(() => {
-      switch (command) {
-        case "play":
-          return this.tv.play();
-        case "pause":
-          return this.tv.pause();
-        case "stop":
-          return this.tv.stop();
-        case "next":
-          return this.tv.next();
-        case "previous":
-          return this.tv.previous();
-        case "seek":
-          return this.tv.setPosition(position);
-      }
-    });
-  }
-
-  setVolume(level: number) {
-    return translated(() => this.tv.setVolume(level));
-  }
-
-  picture() {
-    return translated(async () => {
-      const bytes = await this.tv.requestArtwork(600, 600);
-      if (!bytes || bytes.byteLength > maxBlobBytes) return null;
-      const data = new Uint8Array(bytes);
-      const type = pictureTypeOf(data);
-      return type ? { type, data } : null;
-    });
-  }
-
-  private end(reason: PlayerClose = "closed") {
-    if (this.closed) return;
-    this.closed = reason;
-    this.emit("close", reason);
-    void this.tv.close();
-  }
-
-  close() {
-    this.end();
   }
 }
 
@@ -659,40 +401,14 @@ export function createBoxes(): Boxes {
 
     play: (box, keys) =>
       translated(async () => {
-        if (keys) {
-          const player = await appleHome.connectPlayer(
-            { address: box.address, port: box.airplayPort },
-            keysFor(keys, "airplay"),
-            { name: pairingName },
-          );
-          return new TvPlayer(player);
-        }
-        return playHomePod(box);
+        const airplay = { address: box.address, port: box.airplayPort };
+        // A HomePod pairs afresh without a code, under the same name.
+        const player = keys
+          ? await appleHome.connectPlayer(airplay, keysFor(keys, "airplay"), {
+              name: pairingName,
+            })
+          : await appleHome.connectHomePod(airplay, { name: pairingName });
+        return new BoxPlayer(player, keys === null);
       }),
   };
-}
-
-// A HomePod's player, through node-appletv-remote with a pairing of its own
-// that needs no code.
-async function playHomePod(box: PlayerEndpoint): Promise<Player> {
-  const tv = new AppleTV({
-    name: box.name,
-    deviceId: box.deviceId,
-    model: box.model,
-    address: box.address,
-    port: box.airplayPort,
-  });
-  const player = new MrpPlayer(tv);
-  try {
-    // MRP over AirPlay, all a HomePod has.
-    await tv.connect(Credentials.transient());
-    await player.start();
-  } catch (error) {
-    void tv.close();
-    if (player.sleeping) {
-      throw new PlayerSleeping("The HomePod slept during player setup");
-    }
-    throw error;
-  }
-  return player;
 }

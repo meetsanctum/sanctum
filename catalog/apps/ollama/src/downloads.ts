@@ -1,5 +1,5 @@
 import type { OfferedModel } from "./models.js";
-import type { Ollama } from "./ollama.js";
+import { IncompleteDownload, type Ollama } from "./ollama.js";
 
 // The models downloading while the app runs, which outlast the call that
 // started them: a model is gigabytes, minutes on a fast line. The page reads
@@ -15,6 +15,7 @@ type Download = {
   bytesPerSecond?: number;
   /** Why it stopped short. */
   problem?: string;
+  problemCode?: "interrupted";
 };
 
 type TrackedDownload = {
@@ -86,6 +87,9 @@ export function createDownloads(
               (error instanceof Error ? error.message : String(error)) ||
               "Ollama couldn't finish the download";
             progress.problem = problem;
+            if (error instanceof IncompleteDownload) {
+              progress.problemCode = "interrupted";
+            }
             log(`Couldn't download ${id}: ${problem}`);
           },
         );

@@ -1,5 +1,5 @@
 {
-  "version": "0.1.68",
+  "version": "0.1.69",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -2821,6 +2821,7 @@
       "} | {",
       "    type: \"bar\";",
       "    title: string;",
+      "    titleLang?: string;",
       "    actions: FrameBarAction[];",
       "    revision: number;",
       "} | {",
@@ -3186,7 +3187,7 @@
       "    disabled?: boolean;",
       "    onPress: () => void;",
       "};",
-      "export declare const PageBarSink: import(\"react\").Context<((title: string, actions: readonly PageBarAction[]) => void) | null>;",
+      "export declare const PageBarSink: import(\"react\").Context<((title: string, actions: readonly PageBarAction[], titleLang?: string) => void) | null>;",
       "export declare function PageBar(props: {",
       "    title: string;",
       "    titleLang?: string;",

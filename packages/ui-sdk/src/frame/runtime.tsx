@@ -86,7 +86,11 @@ function connect(loaded: Promise<Loaded>, port: MessagePort) {
   // dropped.
   let bar = { said: "", revision: 0 };
   let presses = new Map<string, () => void>();
-  const sayBar = (title: string, actions: readonly PageBarAction[]) => {
+  const sayBar = (
+    title: string,
+    actions: readonly PageBarAction[],
+    titleLang?: string,
+  ) => {
     presses = new Map(
       actions
         .filter((action) => !action.disabled)
@@ -98,10 +102,16 @@ function connect(loaded: Promise<Loaded>, port: MessagePort) {
       ...(primary ? { primary: true } : {}),
       ...(disabled ? { disabled: true } : {}),
     }));
-    const said = JSON.stringify([title, drawn]);
+    const said = JSON.stringify([title, drawn, titleLang]);
     if (said === bar.said) return;
     bar = { said, revision: bar.revision + 1 };
-    send({ type: "bar", title, actions: drawn, revision: bar.revision });
+    send({
+      type: "bar",
+      title,
+      titleLang,
+      actions: drawn,
+      revision: bar.revision,
+    });
   };
   // Said once: the page's files didn't load, or React gave up on it. An
   // error a page catches, or one in a handler that leaves it drawn, isn't.
@@ -337,7 +347,11 @@ function Framed(props: {
   client: AppClient;
   send: (message: FromFrame) => void;
   fail: (failed: Extract<FromFrame, { type: "failed" }>) => void;
-  sayBar: (title: string, actions: readonly PageBarAction[]) => void;
+  sayBar: (
+    title: string,
+    actions: readonly PageBarAction[],
+    titleLang?: string,
+  ) => void;
 }) {
   const { ui, shown, client, send, fail, sayBar } = props;
   const { device } = shown;

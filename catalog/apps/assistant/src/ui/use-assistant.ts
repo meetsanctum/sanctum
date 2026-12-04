@@ -1,24 +1,24 @@
 import type {
   DeviceInfo,
   Hearing,
+  Language,
   LiveDevice,
   Places,
 } from "@meetsanctum/app-sdk";
 import { compare, useAppClient } from "@meetsanctum/ui-sdk";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { AssistantModel } from "../index";
 import { listeningAudio } from "./words";
 
 // What the Assistant's page shows, read once and then followed live: how
 // speech recognition is doing, the smart speakers (devices whose
-// microphones listen), the rooms they're in and the AI model in use.
-
-const byName = (a: DeviceInfo, b: DeviceInfo) => compare("en")(a.name, b.name);
+// microphones listen), the rooms they're in and the AI model in use. The
+// speakers are in order of their names, as the screen's language sorts them.
 
 function updateSpeakers(current: DeviceInfo[], { id, device }: LiveDevice) {
   if (device && listeningAudio(device)) {
-    return [...current.filter((each) => each.id !== id), device].sort(byName);
+    return [...current.filter((each) => each.id !== id), device];
   }
   return current.some((each) => each.id === id)
     ? current.filter((each) => each.id !== id)
@@ -31,7 +31,7 @@ type PendingRead = {
   devices: Map<string, LiveDevice>;
 };
 
-export function useAssistant() {
+export function useAssistant(language: Language) {
   const client = useAppClient();
   const [hearing, setHearing] = useState<Hearing>();
   const [speakers, setSpeakers] = useState<DeviceInfo[]>();
@@ -61,7 +61,7 @@ export function useAssistant() {
         client.places(),
       ]);
       if (pending.current !== reading) return;
-      let nextSpeakers = devices.filter(listeningAudio).sort(byName);
+      let nextSpeakers = devices.filter(listeningAudio);
       for (const update of reading.devices.values()) {
         nextSpeakers = updateSpeakers(nextSpeakers, update);
       }
@@ -111,6 +111,10 @@ export function useAssistant() {
     };
   }, [client, loadModel, reload]);
 
+  const sorted = useMemo(() => {
+    const byName = compare(language);
+    return speakers && [...speakers].sort((a, b) => byName(a.name, b.name));
+  }, [language, speakers]);
   const roomName = useCallback(
     (id: string | null) => rooms.find((room) => room.id === id)?.name ?? null,
     [rooms],
@@ -125,7 +129,7 @@ export function useAssistant() {
 
   return {
     hearing,
-    speakers,
+    speakers: sorted,
     roomName,
     model,
     modelState,

@@ -101,8 +101,8 @@ export const de: Words<typeof en> = {
     played: (ms) => `${seconds(ms)} abgespielt`,
   },
   declinedWhy: {
-    assistantOff: "Assistant ist ausgeschaltet",
-    noSentences: "Assistant versteht die Sprache des Zuhauses noch nicht",
+    assistantOff: "Der Assistent ist ausgeschaltet",
+    noSentences: "Der Assistent versteht die Sprache des Zuhauses noch nicht",
     noSpeechToText: "Die Spracherkennung ist noch nicht bereit",
     limited: "In der letzten Minute kamen zu viele Anfragen",
     other: "Zuhören war gerade nicht möglich",

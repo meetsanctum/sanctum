@@ -2,11 +2,13 @@ import type {
   AppInfo,
   DeviceInfo,
   Hearing,
+  Language,
   LiveMessage,
 } from "@meetsanctum/app-sdk";
 import {
   AppScope,
   HomeTimeZoneProvider,
+  LanguageProvider,
   type AppClient,
   type LiveListener,
   type PageProps,
@@ -121,15 +123,19 @@ export async function show(
   page = "main",
   props: PageProps = pageProps(),
   timeZone?: string,
+  /** The screen's language, English unless said. */
+  language: Language = "en",
 ) {
   const Page = ui.pages[page]!;
   await act(async () => {
     root.render(
-      <AppScope client={client}>
-        <HomeTimeZoneProvider timeZone={timeZone}>
-          <Page {...props} />
-        </HomeTimeZoneProvider>
-      </AppScope>,
+      <LanguageProvider language={language}>
+        <AppScope client={client}>
+          <HomeTimeZoneProvider timeZone={timeZone}>
+            <Page {...props} />
+          </HomeTimeZoneProvider>
+        </AppScope>
+      </LanguageProvider>,
     );
   });
   return props;

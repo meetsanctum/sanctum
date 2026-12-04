@@ -240,7 +240,12 @@ describe("its actions", () => {
     await act(async () => {
       root.render(
         <PageBarSink.Provider value={said}>
-          <PageBar title="Edit mood" actions={actions([])} leading={false} />
+          <PageBar
+            title="Edit mood"
+            titleLang="en-GB"
+            actions={actions([])}
+            leading={false}
+          />
         </PageBarSink.Provider>,
       );
     });
@@ -251,6 +256,7 @@ describe("its actions", () => {
       expect.arrayContaining([
         expect.objectContaining({ id: "save", label: "Save", primary: true }),
       ]),
+      "en-GB",
     );
   });
 
@@ -275,6 +281,6 @@ describe("its actions", () => {
     ]);
     await act(async () => container.querySelector("button")!.click());
     expect(back).toHaveBeenCalledOnce();
-    expect(said).toHaveBeenLastCalledWith("Edit mood", []);
+    expect(said).toHaveBeenLastCalledWith("Edit mood", [], undefined);
   });
 });
