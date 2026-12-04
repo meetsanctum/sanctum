@@ -260,18 +260,22 @@ function Volume(props: {
       <VolumeSteps name={props.name} disabled={disabled} failed={failed} />
     );
   }
+  // A bar moves from where the volume is, so it waits for the player to
+  // say it: one that hasn't yet would start from nothing.
+  const level = capability.state?.volume;
+  const isBarDisabled = disabled || level === undefined;
   return (
     <div
-      className={`grid grid-cols-[20px_minmax(0,1fr)_20px] items-center gap-2 text-white/50 ${disabled ? "opacity-50" : ""}`}
+      className={`grid grid-cols-[20px_minmax(0,1fr)_20px] items-center gap-2 text-white/50 ${isBarDisabled ? "opacity-50" : ""}`}
     >
       <Volume1 aria-hidden="true" className="size-5" />
       <LevelSlider
         shape="bar"
         label={words.volumeOf(props.name)}
-        level={capability.state?.volume ?? 0}
+        level={level ?? 0}
         fill="var(--white)"
         valueText={words.level}
-        disabled={disabled}
+        disabled={isBarDisabled}
         failures={failed.counts.volume}
         onLevel={(level) =>
           failed.press(

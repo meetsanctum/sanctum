@@ -601,7 +601,7 @@ describe("Volume on Playing", () => {
     expect(sent).toEqual([]);
   });
 
-  it("sets a connected speaker's volume before it reports playback", async () => {
+  it("dims the bar until the speaker says its volume", async () => {
     await render(
       MediaPlaying,
       mediaPlayer(
@@ -614,9 +614,8 @@ describe("Volume on Playing", () => {
       ),
     );
     const slider = volumeBar("Office Speaker")!;
-    expect(slider.disabled).toBe(false);
-    await act(async () => changeRange(slider, "55"));
-    expect(sent).toEqual([{ volume: 55 }]);
+    expect(slider.disabled).toBe(true);
+    expect(slider.closest(".opacity-50")).not.toBeNull();
   });
 });
 
