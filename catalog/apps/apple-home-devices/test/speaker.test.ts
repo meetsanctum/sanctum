@@ -173,6 +173,19 @@ describe("a HomePod", () => {
     expect(stateOf(core, box)).not.toHaveProperty("group");
   });
 
+  it("registers again, able to leave its AirPlay session, where it was added before it could", async () => {
+    const { core, box } = await addedSpeaker();
+    const features = () =>
+      core.registered.get(box.key)!.capabilities[0]!.features as {
+        leave?: boolean;
+      };
+    await core.stop();
+    delete features().leave;
+    await core.start();
+    await core.discovered({ found: box.sightings(), lost: [] });
+    await core.until(() => features().leave === true, "able to leave");
+  });
+
   it("leaves its AirPlay session alone, and refuses where it is in none", async () => {
     const { core, box } = await addedSpeaker();
     box.play({ title: "Hiding In The Blue" });
