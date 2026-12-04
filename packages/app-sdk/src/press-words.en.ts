@@ -29,9 +29,4 @@ export const en = {
   },
   /** Any other button, by the remote's own name for it: Middle button. */
   namedButton: (name: string) => `${name} button`,
-  /**
-   * A press of a named button, where a language other than English says
-   * both rather than keep the driver's words: "Ein-Taste drücken".
-   */
-  buttonPress: (button: string, phrase: string) => `${button}, ${phrase}`,
 };

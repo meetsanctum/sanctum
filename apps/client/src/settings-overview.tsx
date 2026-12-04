@@ -24,7 +24,7 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { AreaGroup, AreaRow } from "./components";
 import { useAgents } from "./agents/data";
@@ -110,6 +110,11 @@ export function SettingsOverview(props: {
 }) {
   const { places } = props;
   const { language, words } = useWords(settingsWords);
+  const timeZone = places?.home.timeZone;
+  const timeZoneName = useMemo(
+    () => (timeZone === undefined ? "" : zoneName(language, timeZone)),
+    [language, timeZone],
+  );
   const { words: titles } = useWords(settingsTitles);
   const { overview } = words;
   const now = useMinuteClock();
@@ -150,7 +155,7 @@ export function SettingsOverview(props: {
           places
             ? [
                 places.home.name,
-                zoneName(language, places.home.timeZone),
+                timeZoneName,
                 words.units[places.home.temperatureUnit],
               ].join(" · ")
             : "",

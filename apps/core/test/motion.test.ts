@@ -1,8 +1,8 @@
 import type { WorkflowNode } from "@meetsanctum/app-sdk";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { command, lampsCore, radio, settled } from "./devices-support.js";
-import { get, post, type TestCore } from "./support.js";
+import { claimed, get, post, testCore, type TestCore } from "./support.js";
 import {
   addWorkflow,
   runByHand,
@@ -317,6 +317,68 @@ describe("No motion in a place for a while", () => {
     expect(await runsOf(core, token, id)).toHaveLength(1);
 
     await sees("motion-2", false);
+    await tick(core);
+    expect(await runsOf(core, token, id)).toHaveLength(1);
+  });
+
+  it("keeps a due no-motion timer when its app renames the workflow", async () => {
+    const core = await testCore();
+    const { token } = await claimed(core);
+    const app = "sanctum.example";
+    vi.spyOn(core.apps, "holds").mockImplementation((id) =>
+      id === app
+        ? {
+            app,
+            granted: [
+              "workflows.manage",
+              "places.read",
+              "devices.read:motion",
+              "devices.control:light",
+            ],
+          }
+        : null,
+    );
+    vi.spyOn(core.apps, "isRunning").mockImplementation((id) => id === app);
+    const key = "motion-sensor";
+    core.devices.register(app, {
+      key,
+      name: "Motion Sensor",
+      type: "motion",
+      capabilities: [{ id: "occupancy", kind: "motion", features: {} }],
+    });
+    const report = (motion: boolean) =>
+      core.devices.report(app, {
+        key,
+        availability: "online",
+        states: { occupancy: { motion } },
+      });
+    const place = { kind: "home" };
+    const kept = {
+      key: "quiet",
+      name: "Lights off with no motion",
+      graph: {
+        version: 1,
+        nodes: [
+          trigger("quiet", "noMotion", { place, forMinutes: 10 }),
+          {
+            id: "off",
+            kind: "step",
+            piece: "lights",
+            config: { place, to: "off" },
+          },
+        ],
+        edges: [{ from: "quiet", to: "off" }],
+      },
+    };
+    const { id } = core.workflows.kept.put(app, kept);
+    report(true);
+    report(false);
+    core.advance(10 * minute);
+
+    core.workflows.kept.put(app, {
+      ...kept,
+      name: "Licht aus ohne Bewegung",
+    });
     await tick(core);
     expect(await runsOf(core, token, id)).toHaveLength(1);
   });

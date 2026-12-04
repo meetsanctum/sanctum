@@ -275,6 +275,17 @@ describe("an entry's words", () => {
     );
   });
 
+  it.each([
+    ["on_press", "Ein-Taste drücken"],
+    ["left_press", "linke Taste drücken"],
+    ["right_hold", "rechte Taste gedrückt halten"],
+  ])("names the German press %s within an Activity entry", (action, phrase) => {
+    const who = { ...press, action };
+    expect(activityWords("de", clock, entry({ who }), "device").detail).toBe(
+      `Office button, ${phrase}`,
+    );
+  });
+
   it("names the press, the automation and the app behind a command", () => {
     const run = {
       entry: "run",

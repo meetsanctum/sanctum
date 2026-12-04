@@ -1,5 +1,5 @@
 {
-  "version": "0.1.72",
+  "version": "0.1.73",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -2943,6 +2943,7 @@
       "export * from \"./light-picker\";",
       "export * from \"./page-bar\";",
       "export * from \"./page-section\";",
+      "export { buttonLabel, pressLabel, pressPhrase } from \"@meetsanctum/app-sdk\";",
       "export * from \"./presses\";",
       "export * from \"./problem\";",
       "export * from \"./reduce-effects\";",
@@ -3228,10 +3229,9 @@
       "export declare function percent(language: Language, value: number): string;"
     ],
     "presses.d.ts": [
-      "import { buttonLabel, pressLabel, pressPhrase, type LivePress } from \"@meetsanctum/app-sdk\";",
+      "import { type LivePress } from \"@meetsanctum/app-sdk\";",
       "import type { Language } from \"@meetsanctum/app-sdk/languages\";",
       "import type { CoreBridge } from \"./client\";",
-      "export { buttonLabel, pressLabel, pressPhrase };",
       "export type PressGroup = {",
       "    button: string | null;",
       "    presses: {",

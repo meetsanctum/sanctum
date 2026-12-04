@@ -14,11 +14,7 @@ import type { CoreBridge } from "./client";
 
 // A remote's presses on screen: its presses by button, and capturing the
 // next presses while someone picks one, as binding a button to a mood or
-// choosing a press trigger does. What each action and button is called comes
-// from app-sdk, which apps' pages read here, as they import only ui-sdk at
-// run time.
-
-export { buttonLabel, pressLabel, pressPhrase };
+// choosing a press trigger does.
 
 /** One of a remote's buttons, by its label, with its presses; none named on a remote with one. */
 export type PressGroup = {

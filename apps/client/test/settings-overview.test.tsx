@@ -1,7 +1,16 @@
 // @vitest-environment jsdom
-import type { AppInfo, DeviceInfo, Places } from "@meetsanctum/app-sdk";
+import type {
+  AppInfo,
+  DeviceInfo,
+  Language,
+  Places,
+} from "@meetsanctum/app-sdk";
 import type { ClientInfo, Me, PersonInfo } from "@meetsanctum/auth-protocol";
-import { createLiveFeed, type PageParams } from "@meetsanctum/ui-sdk";
+import {
+  createLiveFeed,
+  LanguageProvider,
+  type PageParams,
+} from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -141,25 +150,28 @@ async function show(
     devices?: DeviceInfo[];
     places?: Places;
     me?: Me;
+    language?: Language;
   } = {},
 ) {
   await act(async () =>
     root.render(
-      <SettingsPage
-        page={props.page ?? "main"}
-        params={props.params ?? {}}
-        open={(page, params) => opened.push([page, params])}
-        back={() => wentBack++}
-        backTo={props.backTo}
-        apps={props.apps ?? []}
-        me={props.me ?? maya}
-        core={{ state: "online", version: "1.2.3" } as never}
-        live={live}
-        devices={{ devices: props.devices ?? [], places: props.places }}
-        home={unknownHome}
-        onUpdating={() => undefined}
-        status={{ problems: [], host: null } as never}
-      />,
+      <LanguageProvider language={props.language ?? "en"}>
+        <SettingsPage
+          page={props.page ?? "main"}
+          params={props.params ?? {}}
+          open={(page, params) => opened.push([page, params])}
+          back={() => wentBack++}
+          backTo={props.backTo}
+          apps={props.apps ?? []}
+          me={props.me ?? maya}
+          core={{ state: "online", version: "1.2.3" } as never}
+          live={live}
+          devices={{ devices: props.devices ?? [], places: props.places }}
+          home={unknownHome}
+          onUpdating={() => undefined}
+          status={{ problems: [], host: null } as never}
+        />
+      </LanguageProvider>,
     ),
   );
 }
@@ -269,6 +281,14 @@ it("offers Change password on your own page and Reset password elsewhere", async
 });
 
 describe("the home's time zone on Settings' first page", () => {
+  it("shows the German zone name on a German screen in an English home", async () => {
+    await show({ places: home, language: "de" });
+    const household = [
+      ...container.querySelectorAll('nav[aria-label="Einstellungen"] button'),
+    ].find((button) => button.textContent?.startsWith("Haushalt"));
+    expect(household?.textContent).toContain("Mitteleuropäische Zeit");
+  });
+
   it("goes by its name in the screen's language, else by its city", () => {
     expect(zoneName("en", "Europe/Zurich")).toBe("Central European Time");
     expect(zoneName("de", "Europe/Zurich")).toBe("Mitteleuropäische Zeit");

@@ -202,8 +202,11 @@ export default defineApp({
       ) {
         await publishMoods(ctx);
         // The automations Moods keeps are named in the home's language.
-        await syncPresses(ctx);
-        await syncMotion(ctx);
+        try {
+          await syncPresses(ctx);
+        } finally {
+          await syncMotion(ctx);
+        }
       }
       if (place.kind === "room" && place.name !== before.name) {
         await syncMotion(ctx, place.id);

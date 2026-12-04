@@ -18,12 +18,7 @@ import { HomeTimeZoneProvider } from "../src/home-clock";
 import { LanguageProvider } from "../src/language";
 import { LightControls } from "../src/light-controls";
 import { lightWords } from "../src/light-words";
-import {
-  buttonLabel,
-  pressGroups,
-  pressLabel,
-  pressTitle,
-} from "../src/presses";
+import { buttonLabel, pressGroups, pressLabel, pressTitle } from "../src/kit";
 
 // ui-sdk's components and charts on a screen in German: their own words,
 // the home's days and dates, and a remote's presses.
@@ -79,6 +74,18 @@ describe("a remote's presses in German", () => {
     expect(pressLabel("button_1_long_press")).toBe("1 long press");
     expect(pressLabel("on_press")).toBe("On press");
     expect(buttonLabel("on")).toBe("On button");
+  });
+
+  it("uses the driver's wording for hyphenated actions without named buttons", () => {
+    expect(pressGroups(["left-press", "on-press"], "de")).toEqual([
+      {
+        button: null,
+        presses: [
+          { action: "left-press", label: "Left press" },
+          { action: "on-press", label: "On press" },
+        ],
+      },
+    ]);
   });
 });
 

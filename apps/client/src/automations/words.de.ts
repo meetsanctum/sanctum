@@ -49,8 +49,8 @@ export const de: Words<typeof en> = {
   nextAt: (name, time) => `Als Nächstes: ${name} um ${time}`,
   noTrigger: "Kein Auslöser",
   cantRunUntilChanged: "Kann erst laufen, wenn sie geändert wurde",
-  andThen: (before, step) =>
-    `${before}, dann ${`${step}`.replace(leadingArticle, (article) => article.toLowerCase())}`,
+  andThen: (before, start, rest = "") =>
+    `${before}, dann ${`${start}`.replace(leadingArticle, (article) => article.toLowerCase())}${rest}`,
 
   day: {
     today: "heute",

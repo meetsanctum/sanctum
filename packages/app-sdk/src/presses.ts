@@ -96,24 +96,22 @@ function worded(language: Language, action: string, form: "label" | "phrase") {
   const say = wordsIn(language);
   const numbered = /^\d+$/.test(first) && second !== undefined;
   const id = (numbered ? words.slice(1) : words).join("_");
-  const parts = pressParts(id);
-  // Keep the English names drivers have used for these compound actions.
-  // Another language says the button and the press: "Ein-Taste drücken".
-  if (language !== "en" && !numbered && parts.button !== null) {
-    const kind = common.get(
-      parts.press === "press" ? "press" : parts.press.replace(/_press$/, ""),
-    );
+  const parts = pressParts(action);
+  // Use the same button identity as the press groups, before cleaning up
+  // separators for display.
+  if (say.buttonPress && !numbered && parts.button !== null) {
+    const kind = common.get(parts.press.replace(/_press$/, ""));
     if (kind) {
       return say.buttonPress(
         buttonLabel(parts.button, language),
         say.presses[kind].phrase,
+        form,
       );
     }
   }
+  const withoutPress = id.replace(/_press$/, "");
   const bare =
-    language !== "en" && id.endsWith("_press") && parts.button === null
-      ? id.slice(0, -"_press".length)
-      : id;
+    language !== "en" && pressKinds.has(withoutPress) ? withoutPress : id;
   const press = common.get(bare);
   if (numbered && (press || words.length === 2)) {
     return say.numbered(

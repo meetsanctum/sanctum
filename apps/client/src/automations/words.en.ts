@@ -62,8 +62,8 @@ export const en = {
   noTrigger: "No trigger",
   cantRunUntilChanged: "Can't run until it's changed",
   /** What it does, its steps' sentences in order: "Turn off the lights, then run Focus". */
-  andThen: (before: string, step: string) =>
-    `${before}, then ${`${step}`.replace(/^\p{Lu}(?=\p{Ll})/u, (first) => first.toLowerCase())}`,
+  andThen: (before: string, start: string, rest = "") =>
+    `${before}, then ${`${start}${rest}`.replace(/^\p{Lu}(?=\p{Ll})/u, (first) => first.toLowerCase())}`,
 
   // When it ran and runs: statuses, days and a run's headline.
   day: {

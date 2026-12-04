@@ -7,6 +7,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
+import { stepsLine } from "../src/automations/list";
 import { AutomationsPage } from "../src/automations/page";
 import { problemText } from "../src/automations/problems";
 import {
@@ -27,6 +28,7 @@ import {
   names,
   pieces,
   places,
+  runMood,
   workflow,
   workflowRun,
 } from "./automations-fixtures";
@@ -105,6 +107,45 @@ it("joins steps in German with only a leading article made small", () => {
   );
   expect(de.andThen("Fokus starten", "Alle Lichter ausschalten")).toBe(
     "Fokus starten, dann alle Lichter ausschalten",
+  );
+});
+
+it("keeps a saved name at the start of a later German step", () => {
+  const automation = workflow({
+    id: "lights-and-mood",
+    name: "Lights and mood",
+    graph: {
+      version: 1,
+      nodes: [
+        { id: "one", kind: "step", piece: "lights", config: {} },
+        { id: "two", kind: "step", piece: "lights", config: {} },
+        {
+          id: "three",
+          kind: "step",
+          piece: runMood.id,
+          app: runMood.app ?? undefined,
+          config: { id: "focus" },
+        },
+      ],
+      edges: [],
+    },
+  });
+  const lights = {
+    ...pieces.find((piece) => piece.id === "lights")!,
+    sentence: "Das Licht einschalten",
+  };
+  expect(
+    stepsLine(
+      "de",
+      automation,
+      [lights, { ...runMood, sentence: "{id} starten" }],
+      {
+        ...names,
+        entity: () => "Die Ruhe",
+      },
+    ),
+  ).toBe(
+    "Das Licht einschalten, dann das Licht einschalten, dann Die Ruhe starten",
   );
 });
 
