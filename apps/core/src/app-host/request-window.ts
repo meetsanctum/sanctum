@@ -60,6 +60,7 @@ type Window = {
   // The Assistant's run it belongs to: a pause, restart or removal starts
   // the window afresh.
   runId: number;
+  speaker?: string;
   exchanges: Exchange[];
   timer: NodeJS.Timeout;
 };
@@ -119,6 +120,7 @@ export function createRequestWindows(options: { now?: () => Date } = {}) {
       asked: string,
       withinMs: number = windowLimits.ms,
       heardAt?: number,
+      speaker?: string,
     ) {
       let window = windows.get(thread);
       if (window?.runId !== runId) {
@@ -148,6 +150,7 @@ export function createRequestWindows(options: { now?: () => Date } = {}) {
       // Leave room for the enclosing array and the longer cutOff value.
       exchange.baseBytes = sizeOf(shown(exchange)) + 2;
       if (window) {
+        window.speaker ??= speaker;
         clearTimeout(window.timer);
         window.timer = expiring(thread);
         window.exchanges = [
@@ -157,6 +160,7 @@ export function createRequestWindows(options: { now?: () => Date } = {}) {
       } else {
         windows.set(thread, {
           runId,
+          speaker,
           exchanges: [exchange],
           timer: expiring(thread),
         });
@@ -241,8 +245,12 @@ export function createRequestWindows(options: { now?: () => Date } = {}) {
       }
     },
 
-    /** Drops one thread's window, as when the smart speaker it's of goes. */
-    drop,
+    /** Drops all the windows for a smart speaker that went. */
+    dropSpeaker(speaker: string) {
+      for (const [thread, window] of windows) {
+        if (window.speaker === speaker) drop(thread);
+      }
+    },
 
     /** Drops every window: the Assistant stopped, or the core is stopping. */
     clear() {

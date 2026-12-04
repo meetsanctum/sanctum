@@ -53,20 +53,22 @@ describe("Assistant request admission and lifetime", () => {
       { type: "text", text: "Should the ceiling light come on too?" },
       { type: "end", stop: "done", tokens: { read: 1, written: 1 } },
     ]);
-    expect(requests.followsModel("speaker")).toBe(false);
+    expect(requests.speakerConversation("speaker").followsModel).toBe(false);
 
     await speak();
     expect(turn.open).toHaveBeenCalledOnce();
-    expect(requests.followsModel("speaker")).toBe(true);
-    expect(requests.followsModel("other-speaker")).toBe(false);
+    expect(requests.speakerConversation("speaker").followsModel).toBe(true);
+    expect(requests.speakerConversation("other-speaker").followsModel).toBe(
+      false,
+    );
     await vi.advanceTimersByTimeAsync(60_001);
-    expect(requests.followsModel("speaker")).toBe(false);
+    expect(requests.speakerConversation("speaker").followsModel).toBe(false);
 
     await speak();
     asksModel = false;
     await speak();
     // A known command after the model's answer: what follows it doesn't.
-    expect(requests.followsModel("speaker")).toBe(false);
+    expect(requests.speakerConversation("speaker").followsModel).toBe(false);
   });
 
   it("does not enter follow-up recognition during a model request or after an outage reply", async () => {
@@ -92,10 +94,10 @@ describe("Assistant request admission and lifetime", () => {
 
     const reply = speak();
     await entered.promise;
-    expect(requests.followsModel("speaker")).toBe(false);
+    expect(requests.speakerConversation("speaker").followsModel).toBe(false);
     release.resolve();
     await expect(reply).resolves.toMatchObject({ problem: true });
-    expect(requests.followsModel("speaker")).toBe(false);
+    expect(requests.speakerConversation("speaker").followsModel).toBe(false);
   });
 
   it("keeps the online conversation recent at the wake even after slow recognition", async () => {
@@ -110,18 +112,30 @@ describe("Assistant request admission and lifetime", () => {
       },
       { source: () => ({ name: "OpenRouter", model: "Haiku", inHome: false }) },
     );
-    turn.read.mockResolvedValue([
+    const pieces = [
       { type: "text", text: "Should the ceiling light come on too?" },
       { type: "end", stop: "done", tokens: { read: 1, written: 1 } },
-    ]);
+    ] satisfies Awaited<ReturnType<typeof turn.read>>;
+    turn.read.mockResolvedValue(pieces).mockImplementationOnce(async () => {
+      await new Promise((done) => setTimeout(done, 90_000));
+      return pieces;
+    });
 
-    await speak();
-    await vi.advanceTimersByTimeAsync(59_000);
+    const began = Date.now();
+    const firstThread = requests.speakerConversation("speaker", began).thread;
+    const first = speak("speaker", began, firstThread);
+    await vi.advanceTimersByTimeAsync(90_000);
+    await first;
+    await vi.advanceTimersByTimeAsync(29_000);
     const wake = Date.now();
+    const conversation = requests.speakerConversation("speaker", wake);
+    expect(conversation).toEqual({ thread: firstThread, followsModel: true });
+
     await vi.advanceTimersByTimeAsync(2_000);
-    expect(requests.followsModel("speaker", wake)).toBe(true);
-    expect(requests.followsModel("speaker")).toBe(false);
-    await speak("speaker", wake);
+    const expired = requests.speakerConversation("speaker");
+    expect(expired.thread).not.toBe(firstThread);
+    expect(expired.followsModel).toBe(false);
+    await speak("speaker", wake, conversation.thread);
     expect(seen[1]).toEqual([
       expect.objectContaining({
         reply: "Should the ceiling light come on too?",

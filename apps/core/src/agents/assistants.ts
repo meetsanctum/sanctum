@@ -144,13 +144,12 @@ export function createAssistantCalls(options: {
       name: string,
       input: Record<string, unknown>,
       ended: () => boolean,
-      requestClientId?: string,
+      requestThread?: string,
       onActing?: () => void,
     ): Promise<AiToolAnswer> {
       const refusal = takeRequest(appId, who);
       const agent = assistantAgent(appId, options.appName(appId) ?? appId, who);
-      if (requestClientId !== undefined)
-        agent.requestClientId = requestClientId;
+      if (requestThread !== undefined) agent.requestThread = requestThread;
       if (onActing) agent.onActing = onActing;
       const admitted = refusal ?? options.limiter.begin(agent.id);
       if ("limited" in admitted) {

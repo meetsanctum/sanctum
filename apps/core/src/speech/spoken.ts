@@ -129,8 +129,10 @@ export function createSpokenRequests(options: {
   requests: {
     answers(): boolean;
     hasRoom(key: string): boolean;
-    // Whether the model answered the speaker's last request a moment ago.
-    followsModel?(key: string, heardAt: number): boolean;
+    speakerConversation(
+      key: string,
+      heardAt: number,
+    ): { thread: string; followsModel: boolean };
     ask(request: RequestToStart): Promise<RequestReply | null>;
     forget(key: string): void;
   };
@@ -410,13 +412,18 @@ export function createSpokenRequests(options: {
       // The run bounds transcription. Once the turn starts, finishing the
       // audio leaves the turn open. A driver can still stop the request.
       if (!asked || (run.ended !== null && !finishedNormally())) {
-        request.cancel.abort();
+        request.cancel.abort(
+          run.ended === "disconnected" ? "unavailable" : undefined,
+        );
       }
     };
     run.signal.addEventListener("abort", onRunEnd, { once: true });
     let wait: ReturnType<typeof delay> | undefined;
     const heardAt = run.moments.heard;
-    const followsModel = options.requests.followsModel?.(key, heardAt) ?? false;
+    const { thread, followsModel } = options.requests.speakerConversation(
+      key,
+      heardAt,
+    );
     try {
       const transcribe = async () =>
         transcriber({
@@ -491,6 +498,7 @@ export function createSpokenRequests(options: {
         const reply = await options.requests.ask({
           actor: { kind: "device", id: key },
           key,
+          thread,
           heardAt,
           who: { actor: `speaker:${key}`, clientName: speaker.name },
           workingFrom: stopped,

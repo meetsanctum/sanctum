@@ -106,8 +106,8 @@ const appParams = z.object({ appId: z.string().min(1).max(128) });
 // names, or starts a new one.
 const askBody = assistantPromptSchema
   .pick({ text: true })
-  .extend({ thread: threadIdSchema.optional() });
-const stopBody = z.strictObject({ request: z.uuid() });
+  .extend({ thread: threadIdSchema.toLowerCase().optional() });
+const stopBody = z.strictObject({ request: z.uuid().toLowerCase() });
 const params = appParams.extend({ actionId: z.string().min(1).max(128) });
 const turnOff = z.strictObject({ off: z.boolean() });
 const confirmedId = z.string().min(1).max(64);
@@ -151,6 +151,14 @@ export function registerAppRoutes(
   },
 ) {
   const { host, available, adding, removing, deleting, offers, gate } = options;
+
+  function checkClient(authorization: string | undefined, clientId: string) {
+    const token = bearerToken(authorization);
+    const current = token ? options.authenticate(token) : undefined;
+    if (current?.scope !== "full" || current.client.id !== clientId) {
+      throw new AuthError("invalid_client_token");
+    }
+  }
 
   // The installed apps as a client sees them. The origin stays the core's.
   const infos = (language: Language): AppInfo[] =>
@@ -279,7 +287,9 @@ export function registerAppRoutes(
     if (actor.kind !== "user" && actor.kind !== "client") {
       throw new ActionCallError("forbidden");
     }
-    const token = bearerToken(request.headers.authorization);
+    const authorization = request.headers.authorization;
+    const check = () => checkClient(authorization, principal.client.id);
+    check();
     const started = host.startRequest({
       actor,
       key: principal.client.id,
@@ -292,14 +302,7 @@ export function registerAppRoutes(
         room: null,
         from: { kind: "client", name: principal.client.name },
       },
-      check() {
-        if (
-          !token ||
-          options.authenticate(token)?.client.id !== principal.client.id
-        ) {
-          throw new AuthError("invalid_client_token");
-        }
-      },
+      check,
     });
     // How it ends goes out as its events.
     started.reply.catch(() => undefined);
@@ -322,6 +325,7 @@ export function registerAppRoutes(
     if (actor.kind !== "user" && actor.kind !== "client") {
       throw new ActionCallError("forbidden");
     }
+    checkClient(request.headers.authorization, principal.client.id);
     return { stopped: host.stopRequest(parsed.data.request) };
   });
 

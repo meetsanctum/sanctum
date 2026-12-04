@@ -2,6 +2,7 @@ import {
   aiAssistantPermission,
   aiToolCallSchema,
   requestReplySchema,
+  unstructuredRequestReplySchema,
   blobOf,
   ActionError,
   actionErrorCodes,
@@ -224,7 +225,7 @@ export function createCoreCalls(options: {
   // Who opened a request's turn, when that isn't the actor: a smart
   // speaker, which is never one.
   opener?: TurnOpener;
-  requestClientId?: string;
+  requestThread?: string;
   // How a request's reply reaches whoever asked, for the call that runs it.
   reply?: (reply: RequestReply) => void;
   // Keeps a request's tool call as it starts, and its answer, or null for a
@@ -710,11 +711,13 @@ export function createCoreCalls(options: {
       // A confirmation is an app's from protocol 26, a problem from 32 and
       // a question back from 39, as it knows the field.
       const protocol = options.protocol ?? askFrom;
-      const schema = requestReplySchema.omit({
-        ...(protocol < confirmationFrom ? { confirmation: true } : {}),
-        ...(protocol < problemFrom ? { problem: true } : {}),
-        ...(protocol < askFrom ? { ask: true } : {}),
-      } as const);
+      const schema =
+        protocol < askFrom
+          ? unstructuredRequestReplySchema.omit({
+              ...(protocol < confirmationFrom ? { confirmation: true } : {}),
+              ...(protocol < problemFrom ? { problem: true } : {}),
+            } as const)
+          : requestReplySchema;
       const parsed = schema.safeParse(reply);
       if (!parsed.success) {
         throw new Error("A reply is its words, up to 4,000 characters");
@@ -753,7 +756,7 @@ export function createCoreCalls(options: {
           parsed.data.name,
           parsed.data.input,
           options.ended,
-          options.requestClientId,
+          options.requestThread,
           options.onActing,
         );
       } catch (error) {

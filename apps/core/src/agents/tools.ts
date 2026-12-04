@@ -391,7 +391,7 @@ export function createAgentTools(options: AgentToolsOptions) {
     if (!entity || !type || !offer || !isUsable(offer)) return notRunnable();
     const ran = (entity.state as { input?: unknown }).input;
     // A mood can change lights before its runner answers or times out.
-    if (type.id === moodType.id && agent.requestClientId !== undefined) {
+    if (type.id === moodType.id && agent.requestThread !== undefined) {
       options.changes.recordUnrestorable(agent, "mood");
     }
     return callOffer(agent, canUse, offer, ran, (result) => ({

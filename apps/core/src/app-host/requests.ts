@@ -118,12 +118,15 @@ type Run = {
   exchange?: Exchange;
   discarded?: true;
   previous?: Run;
+  slot?: { done: () => void };
   // Its tool calls under way.
   tools: Set<Promise<void>>;
   settling?: Promise<void>;
   // Settles once its slot is free.
   done: Promise<void>;
 };
+
+type RequestFailure = { error: unknown };
 
 function delay(ms: number) {
   let timer: NodeJS.Timeout | undefined;
@@ -149,7 +152,7 @@ export function createRequests(options: {
       recordTool: ToolRecorder;
       onActing?: () => void;
       opener: TurnOpener;
-      requestClientId: string;
+      requestThread: string;
     },
   ) => RequestContext;
   coreOf: (ctx: RequestContext) => {
@@ -177,7 +180,7 @@ export function createRequests(options: {
     agentAtOnce: 2,
     homeAtOnce: 4,
   });
-  const windows = createRequestWindows();
+  const windows = createRequestWindows({ now: () => new Date(now()) });
   let historyGeneration = 0;
   // The request of each thread, running or about to.
   const runs = new Map<string, Run>();
@@ -194,22 +197,18 @@ export function createRequests(options: {
     }
   }
 
-  // The thread a request goes on in: the one it names, a smart speaker's
-  // while it was asked within 2 minutes, or a new one.
-  function threadFor(key: string, asked: AskedRequest, given?: string) {
-    if (given) return given;
-    if (asked.from.kind !== "speaker") return randomUUID();
+  function recentSpeakerThread(key: string, heardAt: number) {
     const last = speakerThreads.get(key);
-    const thread =
-      last && now() - last.at <= speakerThreadMs ? last.thread : randomUUID();
-    speakerThreads.set(key, { thread, at: now() });
-    return thread;
+    if (last && heardAt >= last.at && heardAt - last.at <= speakerThreadMs) {
+      return last.thread;
+    }
   }
 
   // Why a request ended, from what its handler or its wait ended with.
-  function endOf(run: Run, error?: unknown): RequestEnd {
+  function endOf(run: Run, failure?: RequestFailure): RequestEnd {
     if (run.why) return run.why;
-    if (error === undefined) return "done";
+    if (!failure) return "done";
+    const { error } = failure;
     if (error instanceof TimedOut) return "timed_out";
     if (error instanceof ActionCallError) {
       if (error.code === "turn_ended") return "taken_over";
@@ -258,8 +257,9 @@ export function createRequests(options: {
 
   // Ends a thread's requests and forgets them: the model changed, access to
   // AI tools shrank or the speaker went, so none was taken over.
-  function discardRuns(head: Run | undefined) {
+  function discardRuns(head: Run | undefined, device?: string) {
     for (let run = head; run; run = run.previous) {
+      if (device !== undefined && run.device !== device) continue;
       run.discarded = true;
       run.why ??= "unavailable";
       endRun(run, new ActionCallError("turn_ended"));
@@ -351,7 +351,7 @@ export function createRequests(options: {
         withinMs: turnLimits.turnMs,
         turn,
         opener,
-        requestClientId: run.device,
+        requestThread: run.thread,
         reply(answer) {
           if (answered) throw new Error("A request is answered once");
           answered = true;
@@ -393,7 +393,7 @@ export function createRequests(options: {
       withTimeout(Promise.race([work, aborted]), turnLimits.turnMs),
     );
 
-    function finish(failure?: { error: unknown }) {
+    function finish(failure?: RequestFailure) {
       const error = failure?.error;
       const interrupted = signal.aborted;
       run.finished = true;
@@ -402,7 +402,7 @@ export function createRequests(options: {
         run.why ??= "timed_out";
         endRun(run, new ActionCallError("turn_ended"));
       }
-      run.endedWith = endOf(run, failure && error);
+      run.endedWith = endOf(run, failure);
       try {
         turn.end();
       } catch {
@@ -465,16 +465,12 @@ export function createRequests(options: {
     },
 
     /**
-     * A smart speaker went: its request under way ends, and its thread's
-     * window goes.
+     * A smart speaker went: its requests under way end and its windows go.
      */
     forget(key: string) {
-      const last = speakerThreads.get(key);
       speakerThreads.delete(key);
-      for (const run of [...runs.values()]) {
-        if (run.device === key) discardRuns(run);
-      }
-      if (last) windows.drop(last.thread);
+      for (const run of runs.values()) discardRuns(run, key);
+      windows.dropSpeaker(key);
     },
 
     /** Whether the Assistant is there to answer requests now. */
@@ -484,22 +480,23 @@ export function createRequests(options: {
     },
 
     /**
-     * Whether the model's reply to a smart speaker's last request is recent
-     * enough for a spoken follow-up.
+     * Picks the speaker's thread at its wake, for recognition and dispatch.
      */
-    followsModel(key: string, heardAt?: number) {
+    speakerConversation(key: string, heardAt = now()) {
       const entry = installed.get(assistantAppId);
-      const last = speakerThreads.get(key);
-      return (
-        entry !== undefined &&
-        last !== undefined &&
-        windows.followsModel(
-          last.thread,
-          entry.runId,
-          windowLimits.withProviderMs,
-          heardAt,
-        )
-      );
+      const thread = recentSpeakerThread(key, heardAt);
+      return {
+        thread: thread ?? randomUUID(),
+        followsModel:
+          thread !== undefined &&
+          entry !== undefined &&
+          windows.followsModel(
+            thread,
+            entry.runId,
+            windowLimits.withProviderMs,
+            heardAt,
+          ),
+      };
     },
 
     /** Whether a request from a client or speaker is within its limits now. */
@@ -533,7 +530,13 @@ export function createRequests(options: {
       }
       const device = request.key;
       if (limiter.takeRequest(device)) throw new ActionCallError("limited");
-      const thread = threadFor(device, request.asked, request.thread);
+      const heardAt = request.heardAt ?? now();
+      const thread =
+        request.thread ??
+        (request.asked.from.kind === "speaker"
+          ? recentSpeakerThread(device, heardAt)
+          : undefined) ??
+        randomUUID();
       const asked = { ...request.asked, thread } as AssistantRequestInput;
 
       let release!: () => void;
@@ -555,8 +558,12 @@ export function createRequests(options: {
         from: asked.from,
         at: new Date(now()).toISOString(),
       });
-      const reply = runRequest(entry, run, { ...request, asked }, () =>
-        release(),
+      const reply = runRequest(
+        entry,
+        run,
+        { ...request, asked },
+        heardAt,
+        release,
       );
       return { request: run.id, thread, reply };
     },
@@ -572,15 +579,20 @@ export function createRequests(options: {
     entry: InstalledApp,
     run: Run,
     request: Omit<RequestToStart, "asked"> & { asked: AssistantRequestInput },
+    heardAt: number,
     release: () => void,
   ): Promise<RequestReply | null> {
     const { device, thread } = run;
     const generation = historyGeneration;
     const { signal } = run.steering;
     const previous = runs.get(thread);
-    run.previous = previous;
-    runs.set(thread, run);
-    const interrupt = () => endRun(run, new ActionCallError("turn_ended"));
+    const speaker = request.asked.from.kind === "speaker" ? device : undefined;
+    const interrupt = () => {
+      if (!signal.aborted && request.signal?.reason === "unavailable") {
+        run.why = "unavailable";
+      }
+      endRun(run, new ActionCallError("turn_ended"));
+    };
     request.signal?.addEventListener("abort", interrupt, { once: true });
     if (request.signal?.aborted) interrupt();
 
@@ -598,12 +610,11 @@ export function createRequests(options: {
       working = undefined;
     };
 
-    let slot: { done: () => void } | undefined;
     let dispatched = false;
-    let failedWith: unknown;
+    let failure: RequestFailure | undefined;
     const leave = () => {
       clearWorking();
-      slot?.done();
+      run.slot?.done();
       request.signal?.removeEventListener("abort", interrupt);
       const remove = () => {
         if (runs.get(thread) === run) runs.delete(thread);
@@ -613,7 +624,7 @@ export function createRequests(options: {
       else remove();
       announce(run, {
         kind: "ended",
-        why: run.endedWith ?? endOf(run, failedWith),
+        why: run.endedWith ?? endOf(run, failure),
       });
       release();
     };
@@ -624,18 +635,34 @@ export function createRequests(options: {
       if (!(reason instanceof ActionCallError)) throw reason;
       if (reason.code !== "turn_ended") throw reason;
       if (
+        run.slot !== undefined &&
         !run.discarded &&
-        run.why !== "stopped" &&
+        run.why === undefined &&
         generation === historyGeneration
       ) {
-        windows.begin(thread, entry.runId, request.asked.text).exchange.cutOff =
-          true;
+        windows.begin(
+          thread,
+          entry.runId,
+          request.asked.text,
+          undefined,
+          heardAt,
+          speaker,
+        ).exchange.cutOff = true;
       }
-      run.endedWith = endOf(run, reason);
+      run.endedWith = endOf(run, { error: reason });
       return null;
     };
 
     try {
+      if (signal.aborted) return steeredFirst();
+      const admitted = limiter.begin(device, previous?.slot);
+      if (!("done" in admitted)) throw new ActionCallError("limited");
+      run.slot = admitted;
+      run.previous = previous;
+      runs.set(thread, run);
+      if (speaker !== undefined)
+        speakerThreads.set(speaker, { thread, at: heardAt });
+
       if (previous) {
         endRun(previous, new ActionCallError("turn_ended"));
         await toolsSettled(previous);
@@ -643,9 +670,6 @@ export function createRequests(options: {
         run.previous = undefined;
       }
       if (signal.aborted) return steeredFirst();
-      const admitted = limiter.begin(device);
-      if (!("done" in admitted)) throw new ActionCallError("limited");
-      slot = admitted;
 
       if (!accepts(entry)) {
         const arrived = await options.arrives(entry, signal);
@@ -669,6 +693,7 @@ export function createRequests(options: {
           ? windowLimits.withProviderMs
           : windowLimits.ms,
         request.heardAt,
+        speaker,
       );
       run.exchange = exchange;
       const { reply, finished } = dispatch(
@@ -683,7 +708,7 @@ export function createRequests(options: {
       request.onTurnStarted?.(run.done);
       return await reply;
     } catch (error) {
-      failedWith = error;
+      failure = { error };
       throw error;
     } finally {
       if (!dispatched) leave();

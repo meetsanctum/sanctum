@@ -95,11 +95,16 @@ export function setUp(
     return started.reply;
   };
   // A smart speaker's request, in the speaker's thread.
-  const speak = async (speaker = "speaker", heardAt?: number) =>
+  const speak = async (
+    speaker = "speaker",
+    heardAt?: number,
+    thread?: string,
+  ) =>
     requests.ask({
       actor: { kind: "device", id: speaker },
       key: speaker,
       heardAt,
+      thread,
       who: { actor: `speaker:${speaker}` },
       asked: {
         text: "Hello",

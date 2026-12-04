@@ -67,6 +67,17 @@ it("takes how a request came and its thread, and a reply's question back", () =>
   };
   const text = "Which lamp, Desk Lamp or Floor Lamp?";
   expect(requestReplySchema.safeParse({ text, ask }).success).toBe(true);
+  expect(
+    requestReplySchema.safeParse({
+      text,
+      ask,
+      confirmation: false,
+      problem: true,
+    }).success,
+  ).toBe(true);
+  expect(
+    requestReplySchema.safeParse({ text, ask, confirmation: true }).success,
+  ).toBe(false);
   // Two to five answers, each named.
   expect(
     requestReplySchema.safeParse({

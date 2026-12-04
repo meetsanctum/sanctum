@@ -104,11 +104,7 @@ export type RequestAskOption = {
   detail?: string;
 };
 
-/**
- * A question the Assistant asks back, with the answers it offers: a screen
- * shows them to pick from, and a smart speaker says the reply's words and
- * listens again.
- */
+/** A follow-up question from the Assistant and the answers it offers. */
 export type RequestAsk = {
   /** The question alone, such as "Which lamp?". */
   question: string;
@@ -132,20 +128,22 @@ export const askOptionsMax = 5;
  * a speaker plays the error chime before them. With both flags set, the
  * error chime replaces the words when it can play. Omit `confirmation`
  * when the speaker should say the problem details. A reply that asks back
- * says its question in `text`, as a speaker says it, and its answers in
- * `ask`.
+ * says its question in `text` and its answers in `ask`, without a
+ * confirmation chime in place of the words.
  */
 export type RequestReply = {
   text: string;
-  confirmation?: boolean;
   problem?: boolean;
-  ask?: RequestAsk;
-};
+} & (
+  | { confirmation?: boolean; ask?: undefined }
+  | { confirmation?: false; ask: RequestAsk }
+);
 
 /**
  * Why a request ended: its handler was `done`, a newer request in its
  * thread took over, someone stopped it, its time ran out, the Assistant
- * wasn't there to answer, the home's limits held it back, or it failed.
+ * wasn't there to answer or the speaker disconnected, the home's limits
+ * held it back, or it failed.
  */
 export const requestEnds = [
   "done",
@@ -159,11 +157,10 @@ export const requestEnds = [
 export type RequestEnd = (typeof requestEnds)[number];
 
 /**
- * What happens to a request, in order, as every screen showing its thread
- * hears it: `taken` at once, `asking` when the Assistant first asks the AI
- * model, `working` once it has run 5 s without a reply, `acting` when its
- * first change goes to a device, `reply` once, and `ended` last, even when
- * the reply came long before.
+ * Every screen hears `taken` first and `ended` last. Between them, milestones
+ * are optional and go out as they happen: `asking` at the first model call,
+ * `working` after 5 s without a reply, `acting` at the first device change,
+ * and `reply` when the Assistant answers.
  */
 export type RequestEvent =
   | {
@@ -255,11 +252,12 @@ export const assistantRequestSchema = z.union([
   }),
 ]) satisfies z.ZodType<AssistantRequest>;
 
+type WithoutThread<Request> = Request extends AssistantRequest
+  ? Omit<Request, "how" | "thread">
+  : never;
+
 /** A request as a runner before protocol 39 takes it, without how or its thread. */
-export type UnthreadedAssistantRequest = Omit<
-  AssistantRequest,
-  "how" | "thread"
->;
+export type UnthreadedAssistantRequest = WithoutThread<AssistantRequest>;
 
 /** A request as a runner before protocol 26 takes it, by the client's name. */
 export type EarlierAssistantRequest = Omit<
@@ -284,9 +282,17 @@ export const requestAskSchema = z.strictObject({
     .max(askOptionsMax),
 }) satisfies z.ZodType<RequestAsk>;
 
-export const requestReplySchema = z.strictObject({
+/** A reply before protocol 39, without a follow-up question. */
+export const unstructuredRequestReplySchema = z.strictObject({
   text: z.string().trim().min(1).max(replyTextMaxLength),
   confirmation: z.boolean().optional(),
   problem: z.boolean().optional(),
-  ask: requestAskSchema.optional(),
-}) satisfies z.ZodType<RequestReply>;
+});
+
+export const requestReplySchema = z.union([
+  unstructuredRequestReplySchema.extend({ ask: z.undefined().optional() }),
+  unstructuredRequestReplySchema.extend({
+    ask: requestAskSchema,
+    confirmation: z.literal(false).optional(),
+  }),
+]) satisfies z.ZodType<RequestReply>;

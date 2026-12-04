@@ -154,6 +154,15 @@ it("changes the lights the model asks for, and confirms when it says Done", asyn
 
   expect(asked.statusCode).toBe(200);
   expect(asked.reply).toEqual("Done.");
+  expect(
+    asked.events.filter(
+      ({ kind }) => kind === "asking" || kind === "acting" || kind === "reply",
+    ),
+  ).toEqual([
+    { kind: "asking", model: "Qwen3 8B" },
+    { kind: "acting" },
+    expect.objectContaining({ kind: "reply" }),
+  ]);
   expect(radio.gadgets.get("lamp-1")?.state).toMatchObject({ on: true });
   expect(sources.chats).toHaveLength(2);
   // The second question carries the lights tool's answer.

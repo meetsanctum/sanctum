@@ -7,9 +7,13 @@ import {
   type AppDefinition,
   type AssistantRequestCall,
 } from "@meetsanctum/app-sdk";
+import Fastify from "fastify";
 import { describe, expect, it, vi } from "vitest";
 
 import { contractOf } from "../src/app-host/contract.js";
+import { registerAppRoutes } from "../src/app-host/routes.js";
+import type { Principal } from "../src/auth/clients.js";
+import { AuthError } from "../src/auth/errors.js";
 import { apart, base, running, useCleanUps } from "./app-apart-support.js";
 import { askAssistant, requestEvents } from "./ask-support.js";
 import { openLive } from "./devices-support.js";
@@ -298,6 +302,58 @@ describe("who answers requests", () => {
 });
 
 describe("the request's contract over HTTP", () => {
+  it.each([
+    [
+      "ask",
+      { text: "Continue", thread: "abcdef12-3456-4789-a012-3456789abcde" },
+    ],
+    ["stop", { request: "abcdef12-3456-4789-a012-3456789abcde" }],
+  ] as const)(
+    "refuses %s if the client is revoked before the handler",
+    async (action, payload) => {
+      const server = Fastify();
+      const principal = {
+        scope: "full",
+        client: { id: "tablet", kind: "shared", name: "Kitchen Tablet" },
+      } satisfies Principal;
+      const startRequest = vi.fn();
+      const stopRequest = vi.fn();
+      const authenticate = vi.fn((): Principal | undefined => principal);
+
+      server.addHook("onRequest", async (request) => {
+        request.principal = authenticate() ?? null;
+      });
+      server.addHook("preValidation", async () => {
+        authenticate.mockReturnValue(undefined);
+      });
+      server.setErrorHandler((error, _request, reply) => {
+        if (!(error instanceof AuthError)) throw error;
+        return reply.code(error.status).send({ error: error.code });
+      });
+      registerAppRoutes(server, {
+        host: { startRequest, stopRequest },
+        authenticate,
+        gate: { admit: () => ({ kind: "client", id: principal.client.id }) },
+        language: () => "en",
+      } as unknown as Parameters<typeof registerAppRoutes>[1]);
+
+      try {
+        const refused = await server.inject({
+          method: "POST",
+          url: `/api/assistant/${action}`,
+          headers: { authorization: "Bearer tablet-token" },
+          payload,
+        });
+        expect(refused.statusCode).toBe(401);
+        expect(refused.json()).toEqual({ error: "invalid_client_token" });
+        expect(startRequest).not.toHaveBeenCalled();
+        expect(stopRequest).not.toHaveBeenCalled();
+      } finally {
+        await server.close();
+      }
+    },
+  );
+
   it("answers at once with the request and its thread, and every screen hears what happens", async () => {
     const release = deferredDelivery();
     const { core, maya } = await inCore(async (_ctx, request) => {
@@ -360,7 +416,7 @@ describe("the request's contract over HTTP", () => {
     }
   });
 
-  it("goes on in the thread a screen names", async () => {
+  it("goes on in the thread a screen names, even with an uppercase ID", async () => {
     const { core, maya } = await inCore(async (_ctx, request) => {
       await request.reply({
         text: `${request.thread}: ${request.earlier.length}`,
@@ -370,7 +426,7 @@ describe("the request's contract over HTTP", () => {
     const first = await askAssistant(core, maya.token, { text: "First" });
     const next = await askAssistant(core, maya.token, {
       text: "Next",
-      thread: first.thread,
+      thread: first.thread!.toUpperCase(),
     });
     const elsewhere = await askAssistant(core, maya.token, { text: "Other" });
 
@@ -398,14 +454,14 @@ describe("the request's contract over HTTP", () => {
       addedBy: { kind: "person", id: maya.person.id },
     });
 
-    let request: string | undefined;
+    const started = deferredResult<string>();
     const asked = askAssistant(
       core,
       maya.token,
       { text: "Turn off everything downstairs" },
-      { onStarted: (started) => (request = started.request) },
+      { onStarted: ({ request }) => started.resolve(request) },
     );
-    await entered.promise;
+    const [request] = await Promise.all([started.promise, entered.promise]);
     const stop = (token: string, body: unknown) =>
       post(core, "/api/assistant/stop", body, { token });
 
@@ -413,7 +469,9 @@ describe("the request's contract over HTTP", () => {
     expect((await stop(kitchen.token, { request: "kitchen" })).statusCode).toBe(
       400,
     );
-    const stopped = await stop(kitchen.token, { request });
+    const stopped = await stop(kitchen.token, {
+      request: request.toUpperCase(),
+    });
     expect(stopped.statusCode).toBe(200);
     expect(stopped.json()).toEqual({ stopped: true });
     expect((await asked).ended).toBe("stopped");
