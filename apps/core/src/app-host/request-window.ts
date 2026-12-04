@@ -27,7 +27,10 @@ export const windowLimits = {
   bytes: 32 * 1024,
   /** A tool's answer larger than this is kept as a stub. */
   answerBytes: 4 * 1024,
-  /** Light batches include each light's previous state. Fits the replay limit. */
+  /**
+   * A lights answer, which says how each light was before, is kept up to
+   * this: as much of an earlier answer as the Assistant passes on.
+   */
   lightsAnswerBytes: 8_000,
 };
 
