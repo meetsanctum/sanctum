@@ -59,6 +59,7 @@ export const de: Words<typeof en> = {
 
   playingTogether: "Gemeinsame Wiedergabe",
   stopAlone: (name) => `${name} stoppen`,
+  stopping: (name) => `${name} wird gestoppt`,
   didntStop: (name) => `${name} wurde nicht gestoppt.`,
 
   band: "Wiedergabe in den letzten 24 Stunden",

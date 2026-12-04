@@ -682,11 +682,51 @@ describe("Players together on Playing", () => {
     expect(sent).toEqual([]);
   });
 
-  it("stops one player alone with its row's Stop", async () => {
+  it("stops one player alone with Stop inside its row, saying so at once", async () => {
     await renderTogether(big, mini);
-    await act(async () => button("Stop Office Mini")!.click());
+    const stop = button("Stop Office Mini")!;
+    // Inside the row's slider, at its end, so the fill passes under it.
+    expect(volumeBar("Office Mini")!.parentElement!.contains(stop)).toBe(true);
+    // A press on Stop is never a drag of the volume.
+    await act(async () => {
+      stop.dispatchEvent(pointer("pointerdown", 9999));
+      stop.dispatchEvent(pointer("pointerup", 9999));
+      stop.click();
+    });
     expect(commands).toEqual({ mini: [{ leave: true }] });
     expect(sent).toEqual([]);
+    const stopping = button("Stopping Office Mini")!;
+    expect(stopping.disabled).toBe(true);
+    expect(volumeBar("Office Mini")!.disabled).toBe(true);
+    expect(container.textContent).toContain("Stopping Office Mini");
+    // Office Big's row goes on as it was.
+    expect(volumeBar("Office Big")!.disabled).toBe(false);
+  });
+
+  it("gives Stop back when leaving fails", async () => {
+    await act(async () => {
+      root.render(
+        <MediaPlaying
+          name={big.name}
+          device={big}
+          capability={big.capabilities[0] as Media}
+          disabled={false}
+          artwork={null}
+          isArtworkMissing={false}
+          onArtworkError={() => {}}
+          onCommand={() => {}}
+          together={togetherOf(big, mini).map((player) => ({
+            ...player,
+            onCommand: (_command: MediaCommand, onFailure?: () => void) =>
+              onFailure?.(),
+          }))}
+        />,
+      );
+    });
+    await act(async () => button("Stop Office Mini")!.click());
+    expect(button("Stopping Office Mini")).toBeNull();
+    expect(button("Stop Office Mini")!.disabled).toBe(false);
+    expect(container.textContent).toContain("Office Mini didn't stop.");
   });
 
   it("keeps the single volume while it plays alone", async () => {

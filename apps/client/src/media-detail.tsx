@@ -10,6 +10,7 @@ import {
   PowerOff,
   SkipBack,
   SkipForward,
+  LoaderCircle,
   Speaker,
   Square,
   Volume1,
@@ -404,10 +405,13 @@ function VolumeSteps(props: {
   );
 }
 
-// One player of those sharing a stream: a row that is its volume, filled as
-// far as the volume goes, with its name over the fill, and Stop beside it,
-// which takes that player alone out of the stream while the others play on.
-// It then plays nothing and leaves the list. A player that only steps its
+// One player of those sharing a stream: a fully rounded row that is its
+// volume, filled as far as the volume goes, with its name over the fill and
+// Stop inside at its end, which a drag passes under to reach the full
+// volume. Stop takes that player alone out of the stream while the others
+// play on; a HomePod takes some seconds to go, so the row dims and Stop
+// turns to a spinner at once, and stays so until the player leaves the
+// list, a failure shows, or two minutes pass. A player that only steps its
 // volume has − and + in its row in place of the fill; one that can't leave
 // alone has no Stop, and Pause stops them all.
 function PlayerRow(props: { player: PlayerTogether }) {
@@ -420,6 +424,15 @@ function PlayerRow(props: { player: PlayerTogether }) {
   );
   const level = capability.state?.volume;
   const { volume, leave } = capability.features;
+  const [leaving, setLeaving] = useState(false);
+  const leaveFailures = failed.counts.leave ?? 0;
+  useEffect(() => setLeaving(false), [leaveFailures]);
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = setTimeout(() => setLeaving(false), 120_000);
+    return () => clearTimeout(timer);
+  }, [leaving]);
+  const disabled = player.disabled || leaving;
   const label = (
     <>
       <Speaker aria-hidden="true" className="size-4.5 shrink-0" />
@@ -432,8 +445,27 @@ function PlayerRow(props: { player: PlayerTogether }) {
       { volumeStep },
       volumeStep === "up" ? words.volumeNotUp(name) : words.volumeNotDown(name),
     );
+  const stop = leave && (
+    <FailingButton
+      variant="bare"
+      size="playback-step"
+      aria-label={leaving ? words.stopping(name) : words.stopAlone(name)}
+      disabled={player.disabled || leaving}
+      failures={failed.counts.leave}
+      onClick={() => {
+        setLeaving(true);
+        failed.press("leave", { leave: true }, words.didntStop(name));
+      }}
+    >
+      {leaving ? (
+        <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
+      ) : (
+        <Square aria-hidden="true" fill="currentColor" />
+      )}
+    </FailingButton>
+  );
   return (
-    <li className="flex items-center gap-1">
+    <li>
       {volume === "level" ? (
         <LevelSlider
           shape="row"
@@ -441,7 +473,7 @@ function PlayerRow(props: { player: PlayerTogether }) {
           level={level ?? 0}
           fill="rgb(255 255 255 / 24%)"
           valueText={words.level}
-          disabled={player.disabled || level === undefined}
+          disabled={disabled || level === undefined}
           failures={failed.counts.volume}
           onLevel={(level) =>
             failed.press(
@@ -451,6 +483,7 @@ function PlayerRow(props: { player: PlayerTogether }) {
               (observed) => observed?.volume === level,
             )
           }
+          end={stop}
         >
           {label}
         </LevelSlider>
@@ -458,7 +491,7 @@ function PlayerRow(props: { player: PlayerTogether }) {
         <div
           role="group"
           aria-label={words.volumeOf(name)}
-          className={`flex h-12 min-w-0 flex-1 items-center gap-3 rounded-xl bg-white/10 ps-3.5 pe-1 pointer-coarse:h-14 ${player.disabled ? "opacity-50" : ""}`}
+          className={`flex h-12 min-w-0 items-center gap-3 rounded-full bg-white/10 ps-4 pe-1.5 pointer-coarse:h-14 ${disabled ? "opacity-50" : ""}`}
         >
           <span className="flex min-w-0 flex-1 items-center gap-3">
             {label}
@@ -469,7 +502,7 @@ function PlayerRow(props: { player: PlayerTogether }) {
                 variant="bare"
                 size="playback-step"
                 aria-label={words.volumeDown}
-                disabled={player.disabled}
+                disabled={disabled}
                 failures={failed.counts.down}
                 onClick={() => step("down")}
               >
@@ -479,7 +512,7 @@ function PlayerRow(props: { player: PlayerTogether }) {
                 variant="bare"
                 size="playback-step"
                 aria-label={words.volumeUp}
-                disabled={player.disabled}
+                disabled={disabled}
                 failures={failed.counts.up}
                 onClick={() => step("up")}
               >
@@ -487,23 +520,13 @@ function PlayerRow(props: { player: PlayerTogether }) {
               </FailingButton>
             </>
           )}
+          {stop}
         </div>
       )}
-      {leave && (
-        <FailingButton
-          variant="bare"
-          size="playback-step"
-          aria-label={words.stopAlone(name)}
-          disabled={player.disabled}
-          failures={failed.counts.leave}
-          onClick={() =>
-            failed.press("leave", { leave: true }, words.didntStop(name))
-          }
-        >
-          <Square aria-hidden="true" fill="currentColor" />
-        </FailingButton>
-      )}
       <FailedPressAnnouncement said={failed.said} />
+      <span role="status" className="sr-only">
+        {leaving ? words.stopping(name) : ""}
+      </span>
     </li>
   );
 }

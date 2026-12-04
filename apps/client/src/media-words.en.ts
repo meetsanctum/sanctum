@@ -79,6 +79,7 @@ export const en = {
   playingTogether: "Playing together",
   /** Stop beside a player's row, for that player alone. */
   stopAlone: (name: string) => `Stop ${name}`,
+  stopping: (name: string) => `Stopping ${name}`,
   didntStop: (name: string) => `${name} didn't stop.`,
 
   // History.

@@ -35,12 +35,18 @@ export function LevelSlider(props: {
   onLevel: (level: number) => void;
   /**
    * Tall (the default), 96 by 288 px; a bar as wide as its place, a 6 px
-   * line pressable in the 44 px around it; or a row as wide as its place,
-   * 48 px tall and 56 px on a touch screen, holding `children`.
+   * line pressable in the 44 px around it; or a fully rounded row as wide
+   * as its place, 48 px tall and 56 px on a touch screen, holding
+   * `children` and `end`.
    */
   shape?: "tall" | "bar" | "row";
   /** What a row shows over its fill, such as an icon and a name. */
   children?: ReactNode;
+  /**
+   * A row's button at its end, over the fill, which a drag passes under to
+   * reach the full level; a press on it is its own, never the slider's.
+   */
+  end?: ReactNode;
   /**
    * What goes around the slider, given the level it shows now, a dragged
    * one included: a light's sun above it and its level below.
@@ -104,6 +110,11 @@ export function LevelSlider(props: {
         // The slider's drags are its own, never the pages' swipes.
         event.stopPropagation();
         if (
+          event.target instanceof Element &&
+          event.target.closest("[data-slider-end]")
+        )
+          return;
+        if (
           disabled ||
           event.button !== 0 ||
           event.isPrimary === false ||
@@ -138,16 +149,26 @@ export function LevelSlider(props: {
         isBar
           ? `group relative flex h-11 w-full items-center ${disabled ? "pointer-events-none" : "[touch-action:none]"}`
           : isRow
-            ? `group relative flex h-12 w-full items-center overflow-hidden rounded-xl bg-white/10 pointer-coarse:h-14 has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50 ${disabled ? "pointer-events-none opacity-50" : "[touch-action:none]"}`
+            ? `group relative flex h-12 w-full items-center overflow-hidden rounded-full bg-white/10 pointer-coarse:h-14 has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50 ${disabled ? "pointer-events-none opacity-50" : "[touch-action:none]"}`
             : "group relative h-72 w-24 overflow-hidden rounded-2xl bg-white/14 [touch-action:none] has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50"
       }
     >
       {isRow ? (
         <>
           {fill}
-          <span className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-3 px-3.5">
+          <span
+            className={`pointer-events-none relative flex min-w-0 flex-1 items-center gap-3 ps-4 ${props.end ? "pe-12" : "pe-4"}`}
+          >
             {props.children}
           </span>
+          {props.end && (
+            <span
+              data-slider-end=""
+              className="pointer-events-auto absolute inset-y-0 end-1.5 flex items-center"
+            >
+              {props.end}
+            </span>
+          )}
         </>
       ) : isBar ? (
         <span
