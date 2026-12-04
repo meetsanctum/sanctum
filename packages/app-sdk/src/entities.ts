@@ -61,8 +61,9 @@ export type EntityPublication = {
   type: string;
   key: string;
   /**
-   * In each language the app has it in. The core keeps it in the home's
-   * language as it is published, as it does the home's own names.
+   * In each language the app has it in. Everyone reads it in the home's
+   * language, as they do the home's own names, and it follows that language
+   * when it changes.
    */
   name: Localized;
   state: unknown;

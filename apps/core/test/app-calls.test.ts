@@ -28,7 +28,6 @@ async function callsFor(
     agents: core.agentsCanUse,
     entityType: () => undefined,
     isTileType: () => false,
-    homeLanguage: () => "en",
     settings: () => ({}),
     net: async () => {
       throw new Error("No internet here");

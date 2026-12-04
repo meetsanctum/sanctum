@@ -310,6 +310,7 @@ export function createCore(
         "refresh automatic device names",
         () => modules!.devices.renameAll({ notify: false }),
       ],
+      ["refresh translated entity names", () => modules!.entities.rename()],
       // Seed the pictures' index before drivers can put pictures on startup.
       [
         "start the sweep of drivers' pictures",

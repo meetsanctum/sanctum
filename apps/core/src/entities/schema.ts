@@ -1,3 +1,4 @@
+import type { Translations } from "@meetsanctum/app-sdk";
 import {
   index,
   integer,
@@ -18,7 +19,10 @@ export const entities = sqliteTable(
     // The app's own key for it.
     key: text("key").notNull(),
     type: text("type").notNull(),
+    // In the home's language. An app that names it in several languages
+    // has them kept in `names`, so it follows the home's language.
     name: text("name").notNull(),
+    names: text("names", { mode: "json" }).$type<Translations>(),
     state: text("state", { mode: "json" }).notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   },

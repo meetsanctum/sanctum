@@ -28,6 +28,8 @@ export type BusEvent =
   | ({ name: "location.changed" } & LocationChange)
   | ({ name: "person.changed" } & PersonChange)
   | ({ name: "entity.changed" } & EntityChange)
+  // The home's language changed how an existing entity is named.
+  | ({ name: "entity.renamed" } & EntityChange)
   // An app's own event, once the app host has checked it and the action
   // that emitted it has succeeded.
   | ({ name: "app.emitted" } & EmittedEvent)
@@ -42,11 +44,10 @@ export type EventBusFollower = {
 };
 
 // A follower of what happens to the core's own nouns, as the events for
-// apps are, with no place for apps' own events or what the core works out
-// from its nouns, such as a place's motion.
+// apps are. Display names following the home's language are for live views.
 export type CoreNounsFollower = Omit<
   EventBusFollower,
-  "app.emitted" | "motion.changed"
+  "app.emitted" | "entity.renamed" | "motion.changed"
 >;
 
 // waitingForFollowers: until the modules are built, when the followers are
@@ -81,6 +82,8 @@ function about(event: BusEvent) {
       return "a change of where the home is";
     case "entity.changed":
       return `a change of ${event.app}'s ${event.key}`;
+    case "entity.renamed":
+      return `a rename of ${event.app}'s ${event.key}`;
     case "app.emitted":
       return `${event.app}'s ${event.event}`;
     case "motion.changed":
