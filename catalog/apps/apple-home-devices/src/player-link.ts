@@ -2,9 +2,10 @@ import {
   PairingLost,
   Sleeping,
   type Player,
+  type SavedKeys,
 } from "@meetsanctum/apple-home-connect";
 
-import type { Boxes, Keys, PlayerEndpoint } from "./boxes.js";
+import type { Boxes, PlayerEndpoint } from "./boxes.js";
 import { logText } from "./connection.js";
 
 // One added box's player connection, MRP over AirPlay, for what it plays.
@@ -70,7 +71,7 @@ export function createPlayerLink(options: PlayerLinkOptions) {
 
   let endpoint: PlayerEndpoint | null = null;
   let verified: PlayerEndpoint | null = null;
-  let keys: Keys<"airplay"> | null = null;
+  let keys: SavedKeys<"airplay"> | null = null;
   let player: Player | null = null;
   let opening = false;
   let generation = 0;
@@ -221,7 +222,7 @@ export function createPlayerLink(options: PlayerLinkOptions) {
 
     /** Starts with these keys, wanted until the box says it sleeps. */
     start(
-      withKeys: Keys<"airplay"> | null,
+      withKeys: SavedKeys<"airplay"> | null,
       at: PlayerEndpoint | null = null,
       opened?: Player,
     ) {
@@ -247,7 +248,7 @@ export function createPlayerLink(options: PlayerLinkOptions) {
     },
 
     /** Takes new keys, as after a repair. */
-    rekey(withKeys: Keys<"airplay">, at: PlayerEndpoint) {
+    rekey(withKeys: SavedKeys<"airplay">, at: PlayerEndpoint) {
       keys = withKeys;
       endpoint = at;
       verified = at;

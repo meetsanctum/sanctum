@@ -1,12 +1,15 @@
+import { setTimeout as delay } from "node:timers/promises";
+
 import {
   CodeExpired,
   NotAllowed,
   Unreachable,
   WrongCode,
   type Pairing,
+  type SavedKeys,
 } from "@meetsanctum/apple-home-connect";
 
-import type { Boxes, Endpoint, Keys } from "./boxes.js";
+import type { Boxes, Endpoint } from "./boxes.js";
 
 // Pairing a box, step by step, as adding or repairing one asks: AirPlay's
 // code, then Companion's, each read off the TV while its pairing connection
@@ -17,8 +20,8 @@ import type { Boxes, Endpoint, Keys } from "./boxes.js";
 
 /** Both protocols' keys, as one box's secret keeps them. */
 export type BoxKeys = {
-  airplay: Keys<"airplay">;
-  companion: Keys<"companion">;
+  airplay: SavedKeys<"airplay">;
+  companion: SavedKeys<"companion">;
 };
 
 /** One step of an attempt, as driver.add and driver.repair hand it over. */
@@ -43,7 +46,7 @@ type Open =
       attempt: string;
       step: "companion";
       pairing: Pairing<"companion">;
-      airplay: Keys<"airplay">;
+      airplay: SavedKeys<"airplay">;
       endpoint: Endpoint;
     };
 
@@ -74,9 +77,17 @@ export function createPairings(boxes: Boxes) {
     throw error;
   }
 
-  function companionPairing(box: Endpoint) {
+  // A TV may still be closing an expired pairing when asked for a new code.
+  async function companionPairing(box: Endpoint) {
     shutdown.signal.throwIfAborted();
-    return boxes.pairCompanion(box);
+    try {
+      return await boxes.pairCompanion(box);
+    } catch (error) {
+      if (!(error instanceof Unreachable)) throw error;
+      await delay(1_000, undefined, { signal: shutdown.signal });
+      shutdown.signal.throwIfAborted();
+      return boxes.pairCompanion(box);
+    }
   }
 
   async function begin(key: string, box: Endpoint, attempt: string) {
@@ -95,7 +106,7 @@ export function createPairings(boxes: Boxes) {
     now: Extract<Open, { step: "airplay" }>,
     code: string,
   ): Promise<PairingAnswer> {
-    let keys: Keys<"airplay">;
+    let keys: SavedKeys<"airplay">;
     try {
       keys = await now.pairing.finish(code);
     } catch (error) {
@@ -129,7 +140,7 @@ export function createPairings(boxes: Boxes) {
     code: string,
     done: Paired,
   ): Promise<PairingAnswer> {
-    let keys: Keys<"companion">;
+    let keys: SavedKeys<"companion">;
     try {
       keys = await now.pairing.finish(code);
     } catch (error) {

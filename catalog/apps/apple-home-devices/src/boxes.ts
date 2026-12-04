@@ -29,29 +29,23 @@ export type PlayerEndpoint = Pick<
   "deviceId" | "name" | "model" | "address" | "airplayPort"
 >;
 
-/**
- * What a pairing leaves for later connections, as a box's secret keeps it:
- * without the service it came from where it was saved before the library
- * named one.
- */
-export type Keys<
-  Service extends appleHome.PairingService = appleHome.PairingService,
-> = appleHome.SavedKeys<Service>;
-
 /** What pairs with and connects to boxes; tests stand a fake box in for it. */
 export interface Boxes {
   /** Asks the box to show AirPlay's code, and holds the pairing open. */
   pairAirPlay(box: Endpoint): Promise<appleHome.Pairing<"airplay">>;
   /** Asks the box to show Companion's code, naming Sanctum on it. */
   pairCompanion(box: Endpoint): Promise<appleHome.Pairing<"companion">>;
-  connect(box: Endpoint, keys: Keys<"companion">): Promise<appleHome.Link>;
+  connect(
+    box: Endpoint,
+    keys: appleHome.SavedKeys<"companion">,
+  ): Promise<appleHome.Link>;
   /**
    * Opens the player with AirPlay's keys, or, for a HomePod (null), with a
    * pairing of its own that needs no code.
    */
   play(
     box: PlayerEndpoint,
-    keys: Keys<"airplay"> | null,
+    keys: appleHome.SavedKeys<"airplay"> | null,
   ): Promise<appleHome.Player>;
 }
 

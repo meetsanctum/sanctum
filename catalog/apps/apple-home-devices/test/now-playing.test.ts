@@ -1,7 +1,11 @@
-import { maxBlobBytes, type MediaState } from "@meetsanctum/app-sdk";
+import {
+  maxBlobBytes,
+  type AppContext,
+  type MediaState,
+} from "@meetsanctum/app-sdk";
 import { createHash } from "node:crypto";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { Picture } from "@meetsanctum/apple-home-connect";
 import type { FakeBox } from "./fake-boxes.js";
@@ -296,7 +300,12 @@ describe("pictures", () => {
       type: "image/jpeg",
       data: new Uint8Array(maxBlobBytes + 1),
     };
-    const { core } = await playing(box);
+    const put = vi.fn<AppContext["blobs"]["put"]>();
+    const { core } = await homeWith([box], (ctx) => {
+      put.mockImplementation(ctx.blobs.put);
+      ctx.blobs.put = put;
+    });
+    await added(core, box);
     box.play(film);
     await core.until(() => box.pictures === 1, "picture requested");
     await core.until(
@@ -304,6 +313,7 @@ describe("pictures", () => {
       "the item",
     );
     expect(stateOf(core, box)?.media).not.toHaveProperty("artwork");
+    expect(put).not.toHaveBeenCalled();
     expect(core.blobs.size).toBe(0);
   });
 

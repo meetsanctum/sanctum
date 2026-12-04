@@ -2,10 +2,11 @@ import {
   PairingLost,
   type Link,
   type Power,
+  type SavedKeys,
   type VolumeSteps,
 } from "@meetsanctum/apple-home-connect";
 
-import type { Boxes, Endpoint, Keys } from "./boxes.js";
+import type { Boxes, Endpoint } from "./boxes.js";
 
 // One added box's Companion connection, kept open while the app runs: it
 // opens once the box is seen. A link that drops after being open a while is
@@ -85,7 +86,7 @@ export function createConnection(options: ConnectionOptions) {
 
   let endpoint: Endpoint | null = null;
   let verified: Endpoint | null = null;
-  let keys: Keys<"companion"> | null = null;
+  let keys: SavedKeys<"companion"> | null = null;
   let link: Link | null = null;
   let connecting = false;
   let generation = 0;
@@ -227,7 +228,7 @@ export function createConnection(options: ConnectionOptions) {
 
     /** Starts keeping the connection open with these keys. */
     start(
-      withKeys: Keys<"companion"> | null,
+      withKeys: SavedKeys<"companion"> | null,
       pairedAt: Endpoint | null = null,
     ) {
       stopped = false;
@@ -251,7 +252,7 @@ export function createConnection(options: ConnectionOptions) {
     },
 
     /** Takes new keys, as after a repair, and connects with them. */
-    rekey(withKeys: Keys<"companion">, pairedAt: Endpoint) {
+    rekey(withKeys: SavedKeys<"companion">, pairedAt: Endpoint) {
       keys = withKeys;
       endpoint = pairedAt;
       verified = pairedAt;

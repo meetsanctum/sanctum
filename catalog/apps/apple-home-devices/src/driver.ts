@@ -15,6 +15,7 @@ import {
 import {
   NotAllowed,
   Unreachable,
+  type PairingService,
   type Player,
 } from "@meetsanctum/apple-home-connect";
 
@@ -58,13 +59,17 @@ export const secretOf = (key: string) => `box:${key}`;
 
 const isKeys = (value: unknown): value is BoxKeys => {
   const keys = (value ?? {}) as Partial<BoxKeys>;
-  const fine = (part: unknown) =>
-    typeof part === "object" &&
-    part !== null &&
-    ["clientId", "clientLTSK", "clientLTPK", "serverLTPK", "serverId"].every(
-      (field) => typeof (part as Record<string, unknown>)[field] === "string",
+  const fine = (part: unknown, service: PairingService) => {
+    if (typeof part !== "object" || part === null) return false;
+    const fields = part as Record<string, unknown>;
+    return (
+      (fields.service === undefined || fields.service === service) &&
+      ["clientId", "clientLTSK", "clientLTPK", "serverLTPK", "serverId"].every(
+        (field) => typeof fields[field] === "string",
+      )
     );
-  return fine(keys.airplay) && fine(keys.companion);
+  };
+  return fine(keys.airplay, "airplay") && fine(keys.companion, "companion");
 };
 
 export function createDriver(ctx: AppContext, options: DriverOptions = {}) {

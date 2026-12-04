@@ -7,6 +7,7 @@ import { createDriverCore } from "@meetsanctum/app-testkit";
 import { describe, expect, it, vi } from "vitest";
 
 import { createAppleHomeDevicesApp } from "../src/index.js";
+import { secretOf } from "../src/driver.js";
 import { createSightings } from "../src/sightings.js";
 import { createFakeBoxes, FakeBox } from "./fake-boxes.js";
 import {
@@ -586,6 +587,38 @@ describe("connected", () => {
     await core.start();
     await core.discovered({ found: kept.sightings(), lost: [] });
     await core.until(() => kept.links.length === 1, "connected again");
+  });
+
+  it("reports keys with the wrong service as lost and still accepts untagged keys", async () => {
+    const invalid = livingRoom();
+    const legacy = gym();
+    const { core } = await home(invalid, legacy);
+    await added(core, invalid);
+    await added(core, legacy);
+    await core.stop();
+
+    const invalidSecret = secretOf(invalid.key);
+    const wrong = JSON.parse(core.secrets.get(invalidSecret)!);
+    wrong.airplay.service = "companion";
+    core.secrets.set(invalidSecret, JSON.stringify(wrong));
+    const legacySecret = secretOf(legacy.key);
+    const untagged = JSON.parse(core.secrets.get(legacySecret)!);
+    delete untagged.airplay.service;
+    delete untagged.companion.service;
+    core.secrets.set(legacySecret, JSON.stringify(untagged));
+
+    await core.start();
+    await core.discovered({
+      found: [...invalid.sightings(), ...legacy.sightings()],
+      lost: [],
+    });
+    expect(core.problems.get(invalid.key)?.id).toBe("pairingLost");
+    expect(invalid.links).toHaveLength(0);
+    await core.until(
+      () => legacy.links.length === 1,
+      "untagged keys connected",
+    );
+    expect(core.problems.has(legacy.key)).toBe(false);
   });
 });
 

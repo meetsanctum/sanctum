@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 
-import { Unreachable, type Pairing } from "@meetsanctum/apple-home-connect";
+import { Unreachable } from "@meetsanctum/apple-home-connect";
 
 import { createPairings } from "../src/pairing.js";
 import { createSightings } from "../src/sightings.js";
@@ -25,28 +25,69 @@ it("ends the attempt where Companion's pairing can't be opened", async () => {
   await step();
   const pair = vi
     .spyOn(boxes, "pairCompanion")
-    .mockRejectedValueOnce(new Unreachable("Companion refused to open"));
+    .mockRejectedValue(new Unreachable("Companion refused to open"));
   await expect(step({ airplayCode: box.code("airplay") })).resolves.toEqual({
     refused: { refusal: "unreachable" },
   });
-  expect(pair).toHaveBeenCalledOnce();
+  expect(pair).toHaveBeenCalledTimes(2);
   expect(pairings.isOpen(box.key)).toBe(false);
   expect(box.open).toBe(0);
+});
+
+it("retries opening a replacement Companion code after the TV expires it", async () => {
+  const { box, boxes, step } = setup();
+  await step();
+  await step({ airplayCode: box.code("airplay") });
+  const expired = box.code("companion");
+  box.expire();
+  const pair = vi
+    .spyOn(boxes, "pairCompanion")
+    .mockRejectedValueOnce(new Unreachable("The old pairing is closing"));
+
+  await expect(step({ companionCode: expired })).resolves.toEqual({
+    asks: ["companionCode"],
+    refused: { question: "companionCode", refusal: "expired" },
+  });
+  expect(pair).toHaveBeenCalledTimes(2);
+  expect(box.open).toBe(1);
+  await expect(
+    step({ companionCode: box.code("companion") }),
+  ).resolves.toBeUndefined();
+});
+
+it("cancels the Companion retry delay on shutdown", async () => {
+  const { box, boxes, pairings, step } = setup();
+  await step();
+  const pair = vi
+    .spyOn(boxes, "pairCompanion")
+    .mockRejectedValueOnce(new Unreachable("Companion refused to open"));
+  const pending = step({ airplayCode: box.code("airplay") });
+  await Promise.resolve();
+  expect(pair).toHaveBeenCalledOnce();
+  pairings.closeAll();
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  expect(pair).toHaveBeenCalledOnce();
+  expect(pairings.isOpen(box.key)).toBe(false);
 });
 
 it.each(["airplay", "companion"] as const)(
   "closes a %s pairing that finishes opening after shutdown",
   async (protocol) => {
     const { box, boxes, pairings, step } = setup();
-    let resolve!: (pairing: Pairing) => void;
-    const opening = new Promise<Pairing>((done) => {
+    let resolve!: () => void;
+    const opening = new Promise<void>((done) => {
       resolve = done;
     });
-    const method = protocol === "airplay" ? "pairAirPlay" : "pairCompanion";
-    // Either protocol's pairing, as the box hands it back.
-    const pair = vi
-      .spyOn(boxes, method)
-      .mockReturnValueOnce(opening as Promise<never>);
+    const pair =
+      protocol === "airplay"
+        ? vi.spyOn(boxes, "pairAirPlay").mockImplementationOnce(async () => {
+            await opening;
+            return box.pair("airplay");
+          })
+        : vi.spyOn(boxes, "pairCompanion").mockImplementationOnce(async () => {
+            await opening;
+            return box.pair("companion");
+          });
     if (protocol === "companion") await step();
     const pending =
       protocol === "airplay"
@@ -56,7 +97,7 @@ it.each(["airplay", "companion"] as const)(
     expect(pair).toHaveBeenCalledOnce();
 
     pairings.closeAll();
-    resolve(box.pair(protocol));
+    resolve();
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
     expect(pairings.isOpen(box.key)).toBe(false);
     expect(box.open).toBe(0);

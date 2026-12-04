@@ -17,10 +17,11 @@ import {
   type PlayerRequest,
   type Playing,
   type Power,
+  type SavedKeys,
   type VolumeSteps,
 } from "@meetsanctum/apple-home-connect";
 
-import type { Boxes, Endpoint, Keys, PlayerEndpoint } from "../src/boxes.js";
+import type { Boxes, Endpoint, PlayerEndpoint } from "../src/boxes.js";
 
 // Apple TVs and HomePods for the tests, standing in for the libraries:
 // a TV shows a code for every pairing it opens, knows the keys it handed out,
@@ -403,7 +404,7 @@ export function createFakeBoxes(...list: FakeBox[]) {
     async pairCompanion(endpoint) {
       return boxOf(endpoint).pair("companion");
     },
-    async connect(endpoint, keys: Keys<"companion">) {
+    async connect(endpoint, keys: SavedKeys<"companion">) {
       const box = boxOf(endpoint);
       box.endpoints.push(endpoint);
       if (!box.reachable) throw new Unreachable("connect ETIMEDOUT");
@@ -414,7 +415,7 @@ export function createFakeBoxes(...list: FakeBox[]) {
       box.links.push(link);
       return link;
     },
-    async play(endpoint, keys: Keys<"airplay"> | null) {
+    async play(endpoint, keys: SavedKeys<"airplay"> | null) {
       const box = boxOf(endpoint);
       box.playerEndpoints.push(endpoint);
       box.playerAttempts += 1;
