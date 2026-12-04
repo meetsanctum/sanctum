@@ -63,9 +63,12 @@ export const en = {
     firmware: "Firmware",
     version: (version: string) => `ESPHome ${version}`,
     wifi: "Wi-Fi",
-    /** A Wi-Fi signal in words, before its strength in dBm. */
-    signal: { good: "Good", fair: "Fair", weak: "Weak" },
-    strength: (quality: string, dBm: string) => `${quality}, ${dBm}`,
+    /** A Wi-Fi signal in words, followed by its strength in dBm. */
+    signal: {
+      good: (dBm: string) => `Good, ${dBm}`,
+      fair: (dBm: string) => `Fair, ${dBm}`,
+      weak: (dBm: string) => `Weak, ${dBm}`,
+    },
     /** What the device has that the app doesn't bring in, as a list. */
     alsoHas: (things: string) =>
       `It also has ${things}, which this app doesn't bring into your home.`,

@@ -69,8 +69,11 @@ export const de: Words<typeof en> = {
     firmware: "Firmware",
     version: (version) => `ESPHome ${version}`,
     wifi: "WLAN",
-    signal: { good: "Gut", fair: "Mittel", weak: "Schwach" },
-    strength: (quality, dBm) => `${quality}, ${dBm}`,
+    signal: {
+      good: (dBm) => `Gut, ${dBm}`,
+      fair: (dBm) => `Mittel, ${dBm}`,
+      weak: (dBm) => `Schwach, ${dBm}`,
+    },
     alsoHas: (things) =>
       `Es hat auch ${things}, was diese App nicht in dein Zuhause bringt.`,
   },

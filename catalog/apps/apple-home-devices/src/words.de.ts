@@ -26,16 +26,16 @@ export const de: Words<typeof en> = {
   addHelp: "Zum Koppeln braucht es zwei Codes vom Fernseher, nacheinander.",
   refusals: {
     notAllowed:
-      "Der Fernseher hat das Koppeln mit Sanctum nicht erlaubt. Öffne auf dem Fernseher Einstellungen, dann AirPlay und HomeKit, und erlaube den Zugriff für alle im selben Netzwerk.",
+      "Der Fernseher hat das Koppeln abgelehnt. Öffne auf dem Fernseher Einstellungen, dann AirPlay und HomeKit, und erlaube den Zugriff für alle im selben Netzwerk.",
     unreachable:
-      "Sanctum erreicht den Fernseher nicht. Prüfe, ob er eingesteckt und im selben Netzwerk ist, und füge ihn dann noch einmal hinzu.",
+      "Der Fernseher ist nicht erreichbar. Prüfe, ob er eingesteckt und im selben Netzwerk ist, und füge ihn dann noch einmal hinzu.",
     speakerUnreachable:
-      "Sanctum erreicht den HomePod nicht. Prüfe, ob er eingesteckt und im selben Netzwerk ist, und füge ihn dann noch einmal hinzu.",
+      "Der HomePod ist nicht erreichbar. Prüfe, ob er eingesteckt und im selben Netzwerk ist, und füge ihn dann noch einmal hinzu.",
     speakerAccess:
-      "Der HomePod hat Sanctum keine Verbindung erlaubt. Öffne in der Home-App die Home-Einstellungen, dann Lautsprecher und TV, und erlaube den Zugriff für alle im selben Netzwerk.",
+      "Der HomePod hat die Verbindung abgelehnt. Tippe in der Home-App auf „Mehr“, dann auf „Einstellungen des Zuhauses“ und „Lautsprecher & TV“. Wähle „Alle im selben Netzwerk“.",
   },
   pairingLost: {
-    words: "Es ist nicht mehr mit Sanctum gekoppelt",
+    words: "Der Fernseher ist nicht mehr gekoppelt",
     help: "Kopple es noch einmal. Der Fernseher zeigt zwei Codes nacheinander.",
   },
 };

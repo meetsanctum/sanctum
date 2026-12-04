@@ -24,10 +24,18 @@ it("says its manifest in German too", () => {
   expect(untranslatedWords(manifest, "de")).toEqual([]);
   const german = pickManifest(manifest, "de");
   expect(german.name).toBe("Apple-Home-Geräte");
-  expect(german.driver?.questions?.companionCode?.lasts?.again).toBe(
-    "Neuen Code zeigen",
+  const questions = german.driver?.questions;
+  expect(questions?.airplayCode?.help).toBe(
+    "Der Fernseher zeigt einen vierstelligen Code.",
   );
+  expect(questions?.companionCode?.help).toBe(
+    "Auf dem Fernseher steht ein neuer Code.",
+  );
+  expect(questions?.companionCode?.lasts?.again).toBe("Neuen Code zeigen");
   expect(german.driver?.refusals?.unreachable).toMatch(
-    /^Sanctum erreicht den Fernseher nicht/,
+    /^Der Fernseher ist nicht erreichbar\./,
+  );
+  expect(german.driver?.refusals?.speakerAccess).toContain(
+    "„Mehr“, dann auf „Einstellungen des Zuhauses“ und „Lautsprecher & TV“",
   );
 });

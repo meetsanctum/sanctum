@@ -1,5 +1,5 @@
 import type { Translations } from "@meetsanctum/app-sdk";
-import type { Words } from "@meetsanctum/app-sdk/words";
+import { translationsFrom, type Words } from "@meetsanctum/app-sdk/words";
 
 import { de } from "./words.de.js";
 import { en } from "./words.en.js";
@@ -14,5 +14,5 @@ export type ZigbeeWords = Words<typeof en>;
 export function inEachLanguage(
   word: (words: ZigbeeWords) => string,
 ): Translations {
-  return { en: word(en), de: word(de) };
+  return translationsFrom(zigbeeWords, word);
 }

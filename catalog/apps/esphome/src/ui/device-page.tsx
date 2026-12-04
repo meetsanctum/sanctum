@@ -24,10 +24,9 @@ type Said = { language: Language; words: EsphomeWords };
 /** A Wi-Fi signal in words, then in dBm with a true minus sign. */
 export function signalWords({ language, words }: Said, dBm: number) {
   const { signal } = words.connection;
-  const quality =
-    dBm >= -67 ? signal.good : dBm >= -75 ? signal.fair : signal.weak;
+  const quality = dBm >= -67 ? "good" : dBm >= -75 ? "fair" : "weak";
   const strength = `${dBm < 0 ? "−" : ""}${number(language, Math.abs(dBm))} dBm`;
-  return words.connection.strength(quality, strength);
+  return signal[quality](strength);
 }
 
 function Row(props: { label: string; children: string; alert?: boolean }) {

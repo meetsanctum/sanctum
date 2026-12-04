@@ -1,5 +1,6 @@
 import { dateFormatter, formatDate } from "./date-format.js";
-import { languages, type Language } from "./languages.js";
+import { languageIds, languages, type Language } from "./languages.js";
+import type { Translations } from "./localized.js";
 
 // How Sanctum writes numbers, counts, lists and dates, and sorts names, in
 // a language: each in the locale its catalog entry names, with the `Intl`
@@ -108,6 +109,22 @@ export type Words<T> = T extends string
     : T extends object
       ? { readonly [K in keyof T]: Words<T[K]> }
       : T;
+
+/** Selects the same text from each language an app has for its manifest. */
+export function translationsFrom<T>(
+  words: { en: T } & Partial<
+    Record<Exclude<Language, "en">, Words<NoInfer<T>>>
+  >,
+  select: (words: T | Words<T>) => string,
+): Translations {
+  const translations: Translations = { en: select(words.en) };
+  for (const language of languageIds) {
+    if (language === "en") continue;
+    const translation = words[language];
+    if (translation !== undefined) translations[language] = select(translation);
+  }
+  return translations;
+}
 
 /**
  * A language's entries left blank or the same as English, ignoring case,

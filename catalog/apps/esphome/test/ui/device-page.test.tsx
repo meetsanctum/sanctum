@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
-import type { DeviceInfo } from "@meetsanctum/app-sdk";
-import { AppScope, type AppClient } from "@meetsanctum/ui-sdk";
+import type { DeviceInfo, Language } from "@meetsanctum/app-sdk";
+import {
+  AppScope,
+  LanguageProvider,
+  type AppClient,
+} from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -32,7 +36,11 @@ afterEach(() => {
   host.remove();
 });
 
-async function show(facts: DeviceFacts | Error) {
+async function show(
+  facts: DeviceFacts | Error,
+  language: Language = "en",
+  pseudo = false,
+) {
   const client = {
     async call(id: string, input: unknown) {
       expect([id, input]).toEqual(["esphome.device", { device: "device:1" }]);
@@ -43,9 +51,11 @@ async function show(facts: DeviceFacts | Error) {
   const Page = ui.devicePages!["esphome.device"]!;
   await act(async () => {
     root.render(
-      <AppScope client={client}>
-        <Page device={device} />
-      </AppScope>,
+      <LanguageProvider language={language} pseudo={pseudo}>
+        <AppScope client={client}>
+          <Page device={device} />
+        </AppScope>
+      </LanguageProvider>,
     );
   });
 }
@@ -57,17 +67,32 @@ const rows = () =>
   ]);
 
 describe("ESPHome's device page", () => {
-  it("explains how to retry a failed connection load", async () => {
-    await show(new Error("offline"));
-
-    const alert = host.querySelector('[role="alert"]');
-    expect(alert?.querySelector("[data-slot=alert-title]")?.textContent).toBe(
+  it.each([
+    [
+      "en",
       "How it's connected didn't load",
-    );
-    expect(
-      alert?.querySelector("[data-slot=alert-description]")?.textContent,
-    ).toBe("Close its detail and open it again.");
-  });
+      "Close its detail and open it again.",
+    ],
+    [
+      "de",
+      "Wie es verbunden ist, wurde nicht geladen",
+      "Schließe seine Details und öffne sie noch einmal.",
+    ],
+  ] as const)(
+    "explains how to retry a failed connection load in %s",
+    async (language, title, help) => {
+      await show(new Error("offline"), language);
+
+      const alert = host.querySelector('[role="alert"]');
+      expect(alert?.closest("[lang]")?.getAttribute("lang")).toBe(language);
+      expect(alert?.querySelector("[data-slot=alert-title]")?.textContent).toBe(
+        title,
+      );
+      expect(
+        alert?.querySelector("[data-slot=alert-description]")?.textContent,
+      ).toBe(help);
+    },
+  );
 
   it("says how an encrypted device is reached and what else it has", async () => {
     await show({
@@ -104,6 +129,24 @@ describe("ESPHome's device page", () => {
 
     expect(host.textContent).toContain("Encrypted");
     expect(host.textContent).not.toContain("key");
+  });
+
+  it("formats the whole Wi-Fi reading once in the pseudo-language", async () => {
+    await show(
+      {
+        address: "192.168.1.40:6053",
+        encrypted: true,
+        version: null,
+        signal: -58,
+        unused: [],
+        sleeps: false,
+        firstKey: null,
+      },
+      "en",
+      true,
+    );
+
+    expect(host.textContent).toContain("[Ğôôď, −58 ďBm···]");
   });
 
   it("says in red when a device's connection isn't encrypted", async () => {

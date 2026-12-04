@@ -32,7 +32,7 @@ const facts: DeviceFacts = {
   encrypted: true,
   version: "2026.6.0",
   signal: -58,
-  unused: ["Wake sound"],
+  unused: ["Wake sound", "Restart"],
   sleeps: false,
   firstKey: "setup",
 };
@@ -280,7 +280,7 @@ describe("on a German screen", () => {
       ["WLAN", "Gut, −58 dBm"],
     ]);
     expect(host.textContent).toContain(
-      "Es hat auch Wake sound, was diese App nicht in dein Zuhause bringt.",
+      "Es hat auch Wake sound und Restart, was diese App nicht in dein Zuhause bringt.",
     );
   });
 
@@ -290,6 +290,7 @@ describe("on a German screen", () => {
 
     await click(host.querySelector('[aria-label="Lila"]')!);
 
+    expect(changes).toEqual([{ ring: { colour: "#c468f5" } }]);
     expect(host.querySelector("[data-slot=alert-title]")?.textContent).toBe(
       "Sein Leuchtring wurde nicht geändert",
     );

@@ -25,10 +25,25 @@ import { inEachLanguage, type EsphomeWords } from "./words.js";
 export type { DriverOptions } from "./driver.js";
 
 type Problem = keyof EsphomeWords["problems"];
-const problem = (id: Problem) =>
-  inEachLanguage((words) => words.problems[id].words);
-const repairHelp = (id: Problem) =>
-  inEachLanguage((words) => words.problems[id].help);
+const repairQuestions = {
+  keyMismatch: ["key"],
+  keyAdded: ["key"],
+  notEncrypted: [],
+  keyLost: [],
+} satisfies Record<Problem, string[]>;
+
+const problems = Object.fromEntries(
+  (Object.keys(repairQuestions) as Problem[]).map((id) => [
+    id,
+    {
+      words: inEachLanguage((words) => words.problems[id].words),
+      repair: {
+        help: inEachLanguage((words) => words.problems[id].help),
+        asks: repairQuestions[id],
+      },
+    },
+  ]),
+);
 const refusal = (id: keyof EsphomeWords["refusals"]) =>
   inEachLanguage((words) => words.refusals[id]);
 
@@ -137,24 +152,7 @@ export function createEsphomeApp(options: DriverOptions = {}) {
       async remove(_ctx, removal) {
         await running().remove(removal);
       },
-      problems: {
-        keyMismatch: {
-          words: problem("keyMismatch"),
-          repair: { help: repairHelp("keyMismatch"), asks: ["key"] },
-        },
-        keyAdded: {
-          words: problem("keyAdded"),
-          repair: { help: repairHelp("keyAdded"), asks: ["key"] },
-        },
-        notEncrypted: {
-          words: problem("notEncrypted"),
-          repair: { help: repairHelp("notEncrypted"), asks: [] },
-        },
-        keyLost: {
-          words: problem("keyLost"),
-          repair: { help: repairHelp("keyLost"), asks: [] },
-        },
-      },
+      problems,
       questions: {
         key: {
           label: inEachLanguage((words) => words.key.label),
