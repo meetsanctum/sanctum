@@ -8,7 +8,7 @@ import {
   pressGroups,
   pressLabel,
   pressTitle,
-} from "../src/presses";
+} from "../src/kit";
 
 // A remote's presses on screen.
 

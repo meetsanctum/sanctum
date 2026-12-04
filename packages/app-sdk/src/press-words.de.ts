@@ -1,11 +1,9 @@
-import type { Words } from "@meetsanctum/app-sdk/words";
-
-import type { en } from "./press-words.en";
+import type { PressWords } from "./press-words.js";
 
 // What a remote's presses and buttons are called in German, in Apple's
 // terms where it has them ("Zweimal drücken").
 
-export const de: Words<typeof en> = {
+export const de: PressWords = {
   presses: {
     press: { label: "Drücken", phrase: "drücken" },
     single: { label: "Einmal drücken", phrase: "einmal drücken" },
@@ -24,6 +22,17 @@ export const de: Words<typeof en> = {
     off: "Aus-Taste",
     up: "Hoch-Taste",
     down: "Runter-Taste",
+    left: "Linke Taste",
+    right: "Rechte Taste",
   },
   namedButton: (name) => `Taste „${name}“`,
+  buttonPress: (button, phrase, form) => {
+    const name =
+      form === "phrase"
+        ? button.replace(/^(?:Linke|Rechte) /u, (adjective) =>
+            adjective.toLowerCase(),
+          )
+        : button;
+    return `${name} ${phrase}`;
+  },
 };

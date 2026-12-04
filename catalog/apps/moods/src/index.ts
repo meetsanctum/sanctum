@@ -65,7 +65,7 @@ export default defineApp({
   name: inEachLanguage((words) => words.name),
   // 0.15.0: in German too, its smart moods' names in its room tiles and
   // moods included, which a core of 2.4 takes.
-  version: "0.15.0",
+  version: "0.15.1",
   core: "^2.4.0",
   summary: inEachLanguage((words) => words.summary),
   icon: { glyph: "swatch-book", color: "ember" },
@@ -184,7 +184,8 @@ export default defineApp({
       await syncPresses(ctx);
     });
     // The home's day may now run in another time zone, its language names
-    // smart moods, and a room renamed names the workflows motion runs in it.
+    // smart moods and the workflows Moods keeps, and a room renamed names
+    // the workflows motion runs in it.
     await ctx.events.on("place.changed", async ({ place, before }) => {
       if (
         place.kind === "home" &&
@@ -200,6 +201,12 @@ export default defineApp({
         place.language !== before.language
       ) {
         await publishMoods(ctx);
+        // The automations Moods keeps are named in the home's language.
+        try {
+          await syncPresses(ctx);
+        } finally {
+          await syncMotion(ctx);
+        }
       }
       if (place.kind === "room" && place.name !== before.name) {
         await syncMotion(ctx, place.id);

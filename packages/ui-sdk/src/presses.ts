@@ -1,6 +1,9 @@
 import {
+  buttonLabel,
   pressCaptureDurationMs,
+  pressLabel,
   pressParts,
+  pressPhrase,
   type LivePress,
   type PressCapture,
 } from "@meetsanctum/app-sdk";
@@ -8,92 +11,10 @@ import {
 import type { Language } from "@meetsanctum/app-sdk/languages";
 
 import type { CoreBridge } from "./client";
-import { pressWords } from "./press-words";
 
-// A remote's presses on screen: what to call each of its actions, its
-// presses by button, and capturing the next presses while someone picks one,
-// as binding a button to a mood or choosing a press trigger does.
-
-// The common actions, by the ids remotes give them.
-type CommonPress = keyof (typeof pressWords)["en"]["presses"];
-const common = new Map<string, CommonPress>([
-  ["press", "press"],
-  ["click", "single"],
-  ["single", "single"],
-  ["double", "double"],
-  ["triple", "triple"],
-  ["quadruple", "quadruple"],
-  ["hold", "hold"],
-  ["long", "long"],
-  ["on", "on"],
-  ["off", "off"],
-]);
-
-const wordsIn = (language: Language) => pressWords[language] ?? pressWords.en;
-
-const wordsOf = (id: string) => id.split(/[_\s-]+/).filter(Boolean);
-
-// An action or a button the remote names itself, in its driver's words:
-// "Brightness step up" to start a line, "brightness step up" inside one.
-function asLabel(words: readonly string[]) {
-  const text = words.join(" ").toLowerCase();
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
-}
-
-function worded(language: Language, action: string, form: "label" | "phrase") {
-  const words = wordsOf(action.replace(/^button_(\d+)_/, "$1_"));
-  const [first = action, second] = words;
-  const say = wordsIn(language);
-  const numbered = /^\d+$/.test(first) && second !== undefined;
-  const id = (numbered ? words.slice(1) : words).join("_");
-  // Keep the English names drivers have used for these compound actions.
-  const bare =
-    language !== "en" && id.endsWith("_press") && pressParts(id).button === null
-      ? id.slice(0, -"_press".length)
-      : id;
-  const press = common.get(bare);
-  if (numbered && (press || words.length === 2)) {
-    return say.numbered(
-      first,
-      press ? say.presses[press].phrase : second.toLowerCase(),
-    );
-  }
-  if (press) return say.presses[press][form];
-  return form === "label" ? asLabel(words) : words.join(" ").toLowerCase();
-}
-
-/**
- * What to call one of a remote's actions, to start a line: "Single press"
- * for single, "On press" for on_press or "1 double press" for
- * button_1_double. English unless a language is given.
- */
-export function pressLabel(action: string, language: Language = "en") {
-  return worded(language, action, "label");
-}
-
-/**
- * What to call one of a remote's actions inside a line, as in "Office
- * Remote, double press". English unless a language is given.
- */
-export function pressPhrase(action: string, language: Language = "en") {
-  return worded(language, action, "phrase");
-}
-
-/**
- * What to call one of a remote's buttons, such as "Up button" or "Button 1".
- * English unless a language is given.
- */
-export function buttonLabel(button: string, language: Language = "en") {
-  const words = wordsOf(button.replace(/^button_/, ""));
-  const say = wordsIn(language);
-  if (words.length === 1 && /^\d+$/.test(words[0]!)) {
-    return say.button(words[0]!);
-  }
-  const name = words.join(" ").toLowerCase();
-  return Object.hasOwn(say.buttons, name)
-    ? say.buttons[name as keyof typeof say.buttons]
-    : say.namedButton(asLabel(words));
-}
+// A remote's presses on screen: its presses by button, and capturing the
+// next presses while someone picks one, as binding a button to a mood or
+// choosing a press trigger does.
 
 /** One of a remote's buttons, by its label, with its presses; none named on a remote with one. */
 export type PressGroup = {

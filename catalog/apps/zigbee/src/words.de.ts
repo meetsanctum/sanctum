@@ -7,7 +7,7 @@ import type { en } from "./words.en.js";
 export const de: Words<typeof en> = {
   name: "Zigbee",
   summary:
-    "Bindet deine Zigbee-Lichter, -Steckdosen, -Fernbedienungen und -Sensoren ein.",
+    "Bindet deine Zigbee-Lichter, Steckdosen, Fernbedienungen und Sensoren ein.",
   serviceReason: "Um mit deinen Zigbee-Geräten zu sprechen.",
   devicesReason:
     "Um deine Zigbee-Geräte hinzuzufügen und zu zeigen, was sie gerade tun.",

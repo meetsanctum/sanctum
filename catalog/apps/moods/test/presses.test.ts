@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { CapabilityInfo } from "@meetsanctum/app-sdk";
 
 import { createMood } from "../src/moods/actions.js";
+import { setMotion } from "../src/motion/actions.js";
 import { choosePress, listPresses } from "../src/presses/actions.js";
 import {
   buttonOf,
@@ -12,7 +13,7 @@ import {
   syncPresses,
 } from "../src/presses/presses.js";
 import { startableHome } from "./moods/core.js";
-import { device, lightCapability } from "./moods/home.js";
+import { device, lightCapability, motionCapability } from "./moods/home.js";
 
 const remote = () =>
   device("remote", "office", [
@@ -130,6 +131,58 @@ describe("syncing a remote's choices", () => {
       defaults: { roomId: "office", dimmer: false },
     });
     expect([...home.state.workflows.keys()]).toEqual(["default:remote"]);
+  });
+
+  it("names its automations in the home's language, again when it changes", async () => {
+    const home = startableHome({ devices: [dimmer()] });
+    await home.start();
+    await home.call(choosePress, {
+      device: "dimmer",
+      action: "on_press",
+      choice: roomToggle,
+    });
+    const nameOf = (key: string) => home.state.workflows.get(key)?.name;
+    expect(nameOf("default:dimmer")).toBe("dimmer: presses not chosen");
+    expect(nameOf("press:dimmer:on_press")).toBe("dimmer: On press");
+
+    const before = { kind: "home" as const, ...home.state.places.home };
+    home.state.places.home.language = "de";
+    await home.hand({
+      name: "place.changed",
+      place: { kind: "home", ...home.state.places.home },
+      before,
+    });
+    expect(nameOf("default:dimmer")).toBe(
+      "dimmer: nicht festgelegte Tastendrücke",
+    );
+    expect(nameOf("press:dimmer:on_press")).toBe("dimmer: Ein-Taste drücken");
+  });
+
+  it("renames motion workflows even if a remote workflow write fails", async () => {
+    const sensor = device("office-motion", "office", [motionCapability(false)]);
+    const home = startableHome({ devices: [dimmer(), sensor] });
+    await home.start();
+    await home.call(setMotion, { roomId: "office", turnOffAfter: 10 });
+    expect(home.state.workflows.get("default:dimmer")?.name).toBe(
+      "dimmer: presses not chosen",
+    );
+    expect(home.state.workflows.get("motion-off:office")?.name).toBe(
+      "Office lights off with no motion",
+    );
+
+    const before = { kind: "home" as const, ...home.state.places.home };
+    home.state.places.home.language = "de";
+    home.state.failWorkflowPuts = 1;
+    await expect(
+      home.hand({
+        name: "place.changed",
+        place: { kind: "home", ...home.state.places.home },
+        before,
+      }),
+    ).rejects.toThrow("workflow put failed");
+    expect(home.state.workflows.get("motion-off:office")?.name).toBe(
+      "Office: Licht aus ohne Bewegung",
+    );
   });
 
   it("restores an existing binding when its replacement cannot be put", async () => {

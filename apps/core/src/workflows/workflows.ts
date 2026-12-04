@@ -585,7 +585,9 @@ export function createWorkflows(
               })
               .where(eq(workflows.id, current.id))
               .run();
-            timers.set(row(current.id), current.graph);
+            if (graphChanged || fields.enabled !== current.enabled) {
+              timers.set(row(current.id), current.graph);
+            }
             record({
               action: "workflow.update",
               outcome: "ok",

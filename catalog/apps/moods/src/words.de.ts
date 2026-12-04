@@ -368,4 +368,10 @@ export const de: Words<typeof en> = {
       ? `Tastendrücke, die du nicht festgelegt hast, schalten ${lights} ein oder aus, und Halten macht sie heller oder dunkler.`
       : `Tastendrücke, die du nicht festgelegt hast, schalten ${lights} ein oder aus.`;
   },
+
+  workflowNames: {
+    otherPresses: (remote) => `${remote}: nicht festgelegte Tastendrücke`,
+    lightsOnWithMotion: (room) => `${room}: Licht an bei Bewegung`,
+    lightsOffWithNoMotion: (room) => `${room}: Licht aus ohne Bewegung`,
+  },
 };

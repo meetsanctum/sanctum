@@ -8,6 +8,11 @@ import type { en } from "./words.en";
 
 const quoted = (title: string) => `„${title}“`;
 const inSettings = (app: string) => `in den Einstellungen für ${app}`;
+// A step's sentence starts with a capital. Inside a line, nouns and names
+// keep theirs, so only a leading article or "alle" and "jede" lose it:
+// "…, dann das Licht im Raum Office ausschalten".
+const leadingArticle =
+  /^(?:Der|Die|Das|Den|Dem|Des|Ein|Eine|Einen|Einem|Einer|Alle|Jede|Jeden|Jedes)(?=\s)/u;
 
 export const de: Words<typeof en> = {
   automations: "Automationen",
@@ -44,7 +49,8 @@ export const de: Words<typeof en> = {
   nextAt: (name, time) => `Als Nächstes: ${name} um ${time}`,
   noTrigger: "Kein Auslöser",
   cantRunUntilChanged: "Kann erst laufen, wenn sie geändert wurde",
-  andThen: (before, step) => `${before}, dann ${step}`,
+  andThen: (before, start, rest = "") =>
+    `${before}, dann ${`${start}`.replace(leadingArticle, (article) => article.toLowerCase())}${rest}`,
 
   day: {
     today: "heute",
