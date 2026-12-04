@@ -49,11 +49,7 @@
           "isError": false
         }
       ],
-      "changed": [
-        "Desk Lamp",
-        "Monitor Light",
-        "Office Ceiling"
-      ],
+      "changed": ["Desk Lamp", "Monitor Light", "Office Ceiling"],
       "ms": 16,
       "model": null
     },
@@ -103,11 +99,7 @@
           "isError": false
         }
       ],
-      "changed": [
-        "Counter Lights",
-        "Island Pendant",
-        "Kitchen Ceiling"
-      ],
+      "changed": ["Counter Lights", "Island Pendant", "Kitchen Ceiling"],
       "ms": 10,
       "model": null
     },
@@ -223,11 +215,7 @@
           "isError": false
         }
       ],
-      "changed": [
-        "Bedroom Ceiling",
-        "Bedside Lamp",
-        "Wardrobe Light"
-      ],
+      "changed": ["Bedroom Ceiling", "Bedside Lamp", "Wardrobe Light"],
       "ms": 12,
       "model": null
     },
@@ -284,11 +272,7 @@
           "isError": false
         }
       ],
-      "changed": [
-        "Desk Lamp",
-        "Monitor Light",
-        "Office Ceiling"
-      ],
+      "changed": ["Desk Lamp", "Monitor Light", "Office Ceiling"],
       "ms": 2248,
       "model": {
         "answers": 2,
@@ -393,10 +377,7 @@
           "isError": false
         }
       ],
-      "changed": [
-        "Entrance Light",
-        "Hallway Ceiling"
-      ],
+      "changed": ["Entrance Light", "Hallway Ceiling"],
       "ms": 8,
       "model": null
     },
@@ -443,9 +424,7 @@
           "isError": false
         }
       ],
-      "changed": [
-        "Desk Lamp"
-      ],
+      "changed": ["Desk Lamp"],
       "ms": 5,
       "model": null
     },
@@ -919,11 +898,7 @@
           "isError": false
         }
       ],
-      "changed": [
-        "Counter Lights",
-        "Island Pendant",
-        "Kitchen Ceiling"
-      ],
+      "changed": ["Counter Lights", "Island Pendant", "Kitchen Ceiling"],
       "ms": 9,
       "model": null
     },
@@ -980,11 +955,7 @@
           "isError": false
         }
       ],
-      "changed": [
-        "Desk Lamp",
-        "Monitor Light",
-        "Office Ceiling"
-      ],
+      "changed": ["Desk Lamp", "Monitor Light", "Office Ceiling"],
       "ms": 1935,
       "model": {
         "answers": 2,
@@ -1035,9 +1006,7 @@
           "isError": false
         }
       ],
-      "changed": [
-        "Reading Lamp"
-      ],
+      "changed": ["Reading Lamp"],
       "ms": 6,
       "model": null
     },
@@ -1533,9 +1502,7 @@
           "isError": false
         }
       ],
-      "changed": [
-        "Office Speaker"
-      ],
+      "changed": ["Office Speaker"],
       "ms": 1807,
       "model": {
         "answers": 2,
@@ -1588,9 +1555,7 @@
           "isError": false
         }
       ],
-      "changed": [
-        "Living Room Box"
-      ],
+      "changed": ["Living Room Box"],
       "ms": 1866,
       "model": {
         "answers": 2,
@@ -1644,11 +1609,7 @@
           "isError": false
         }
       ],
-      "changed": [
-        "Desk Lamp",
-        "Monitor Light",
-        "Office Ceiling"
-      ],
+      "changed": ["Desk Lamp", "Monitor Light", "Office Ceiling"],
       "ms": 10,
       "model": null
     },
@@ -1698,11 +1659,7 @@
           "isError": false
         }
       ],
-      "changed": [
-        "Bedroom Ceiling",
-        "Bedside Lamp",
-        "Wardrobe Light"
-      ],
+      "changed": ["Bedroom Ceiling", "Bedside Lamp", "Wardrobe Light"],
       "ms": 9,
       "model": null
     },
@@ -1754,11 +1711,7 @@
           "isError": false
         }
       ],
-      "changed": [
-        "Desk Lamp",
-        "Monitor Light",
-        "Office Ceiling"
-      ],
+      "changed": ["Desk Lamp", "Monitor Light", "Office Ceiling"],
       "ms": 10,
       "model": null
     },
@@ -1815,11 +1768,7 @@
           "isError": false
         }
       ],
-      "changed": [
-        "Counter Lights",
-        "Island Pendant",
-        "Kitchen Ceiling"
-      ],
+      "changed": ["Counter Lights", "Island Pendant", "Kitchen Ceiling"],
       "ms": 2097,
       "model": {
         "answers": 2,
@@ -2032,9 +1981,7 @@
           "isError": false
         }
       ],
-      "changed": [
-        "Kids' Ceiling"
-      ],
+      "changed": ["Kids' Ceiling"],
       "ms": 2960,
       "model": {
         "answers": 2,

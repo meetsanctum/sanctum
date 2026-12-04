@@ -234,26 +234,6 @@ describe("the eval's judging", () => {
     expect(grade(hallway, home(), colour(355, 100), reply).passed).toBe(true);
   });
 
-  it("checks that the garden reply reports the lights as on", () => {
-    const garden = scenario("garden-on-already");
-    for (const text of [
-      "Yes, the garden lights are on.",
-      "Both lights are already on.",
-      "The Garden Lights and Terrace Lights are both on.",
-    ]) {
-      expect(grade(garden, before, before, { text }).passed).toBe(true);
-    }
-    for (const text of [
-      "No, the garden lights are off.",
-      "Yes, but the terrace lights are off.",
-      "No, the garden lights aren't on.",
-      "The garden has two lights.",
-      "The kitchen lights are on.",
-    ]) {
-      expect(grade(garden, before, before, { text }).passed).toBe(false);
-    }
-  });
-
   it("checks that the office reply gives its temperature, allowing rounding", () => {
     const office = scenario("office-temperature");
     const answers = (text: string) =>

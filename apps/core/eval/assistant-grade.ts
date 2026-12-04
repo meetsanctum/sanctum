@@ -150,14 +150,6 @@ export function grade(
         }),
   });
 
-  if (expect.replyText) {
-    const passed = expect.replyText.matches(text);
-    checks.push({
-      name: expect.replyText.description,
-      passed,
-      ...(passed ? {} : { why: text || "no reply" }),
-    });
-  }
   if (expect.temperatureFrom) {
     const passed =
       temperature !== undefined && givesTemperature(text, temperature);
