@@ -136,7 +136,7 @@ export function LevelSlider(props: {
       {isBar ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none relative h-1.5 w-full overflow-hidden rounded-[min(var(--radius-xs),2px)] bg-white/22 group-has-[input:focus-visible]:ring-3 group-has-[input:focus-visible]:ring-ring/50"
+          className="pointer-events-none relative h-1.5 w-full overflow-hidden rounded-full bg-white/22 group-has-[input:focus-visible]:ring-3 group-has-[input:focus-visible]:ring-ring/50"
         >
           {fill}
         </span>
