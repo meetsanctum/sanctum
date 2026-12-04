@@ -1,5 +1,5 @@
 import type { Translations } from "@meetsanctum/app-sdk";
-import { translationsFrom, type Words } from "@meetsanctum/app-sdk/words";
+import type { Words } from "@meetsanctum/app-sdk/words";
 
 import { de } from "./words.de.js";
 import { en } from "./words.en.js";
@@ -14,5 +14,5 @@ export type AppleHomeDevicesWords = Words<typeof en>;
 export function inEachLanguage(
   word: (words: AppleHomeDevicesWords) => string,
 ): Translations {
-  return translationsFrom(appleHomeDevicesWords, word);
+  return { en: word(en), de: word(de) };
 }

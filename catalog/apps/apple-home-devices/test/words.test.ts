@@ -33,9 +33,9 @@ it("says its manifest in German too", () => {
   );
   expect(questions?.companionCode?.lasts?.again).toBe("Neuen Code zeigen");
   expect(german.driver?.refusals?.unreachable).toMatch(
-    /^Der Fernseher ist nicht erreichbar\./,
+    /^Sanctum erreicht den Fernseher nicht\./,
   );
   expect(german.driver?.refusals?.speakerAccess).toContain(
-    "„Mehr“, dann auf „Einstellungen des Zuhauses“ und „Lautsprecher & TV“",
+    "die Einstellungen des Zuhauses, dann Lautsprecher & TV",
   );
 });

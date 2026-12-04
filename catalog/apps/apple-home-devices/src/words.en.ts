@@ -22,16 +22,16 @@ export const en = {
   addHelp: "Pairing takes two codes from the TV, one after the other.",
   refusals: {
     notAllowed:
-      "The TV refused pairing. On the TV, open Settings, then AirPlay and HomeKit, and allow access to everyone on the same network.",
+      "The TV didn't let Sanctum pair. On the TV, open Settings, then AirPlay and HomeKit, and allow access to everyone on the same network.",
     unreachable:
-      "The TV couldn't be reached. Check that it's plugged in and on the same network, then add it again.",
+      "Sanctum can't reach the TV. Check that it's plugged in and on the same network, then add it again.",
     speakerUnreachable:
-      "The HomePod couldn't be reached. Check that it's plugged in and on the same network, then add it again.",
+      "Sanctum can't reach the HomePod. Check that it's plugged in and on the same network, then add it again.",
     speakerAccess:
-      "The HomePod refused the connection. In the Home app, open Home Settings, then Speakers & TV, and allow access to anyone on the same network.",
+      "The HomePod didn't let Sanctum connect. In the Home app, open Home Settings, then Speakers & TV, and allow access to anyone on the same network.",
   },
   pairingLost: {
-    words: "The TV is no longer paired",
+    words: "It's no longer paired with Sanctum",
     help: "Pair it again. The TV shows two codes, one after the other.",
   },
 };

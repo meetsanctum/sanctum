@@ -29,8 +29,8 @@
     "problems": {
       "pairingLost": {
         "words": {
-          "en": "The TV is no longer paired",
-          "de": "Der Fernseher ist nicht mehr gekoppelt"
+          "en": "It's no longer paired with Sanctum",
+          "de": "Es ist nicht mehr mit Sanctum gekoppelt"
         },
         "repair": {
           "help": {
@@ -96,20 +96,20 @@
     },
     "refusals": {
       "notAllowed": {
-        "en": "The TV refused pairing. On the TV, open Settings, then AirPlay and HomeKit, and allow access to everyone on the same network.",
-        "de": "Der Fernseher hat das Koppeln abgelehnt. Öffne auf dem Fernseher Einstellungen, dann AirPlay und HomeKit, und erlaube den Zugriff für alle im selben Netzwerk."
+        "en": "The TV didn't let Sanctum pair. On the TV, open Settings, then AirPlay and HomeKit, and allow access to everyone on the same network.",
+        "de": "Der Fernseher hat das Koppeln mit Sanctum nicht erlaubt. Öffne auf dem Fernseher Einstellungen, dann AirPlay und HomeKit, und erlaube den Zugriff für alle im selben Netzwerk."
       },
       "unreachable": {
-        "en": "The TV couldn't be reached. Check that it's plugged in and on the same network, then add it again.",
-        "de": "Der Fernseher ist nicht erreichbar. Prüfe, ob er eingesteckt und im selben Netzwerk ist, und füge ihn dann noch einmal hinzu."
+        "en": "Sanctum can't reach the TV. Check that it's plugged in and on the same network, then add it again.",
+        "de": "Sanctum erreicht den Fernseher nicht. Prüfe, ob er eingesteckt und im selben Netzwerk ist, und füge ihn dann noch einmal hinzu."
       },
       "speakerUnreachable": {
-        "en": "The HomePod couldn't be reached. Check that it's plugged in and on the same network, then add it again.",
-        "de": "Der HomePod ist nicht erreichbar. Prüfe, ob er eingesteckt und im selben Netzwerk ist, und füge ihn dann noch einmal hinzu."
+        "en": "Sanctum can't reach the HomePod. Check that it's plugged in and on the same network, then add it again.",
+        "de": "Sanctum erreicht den HomePod nicht. Prüfe, ob er eingesteckt und im selben Netzwerk ist, und füge ihn dann noch einmal hinzu."
       },
       "speakerAccess": {
-        "en": "The HomePod refused the connection. In the Home app, open Home Settings, then Speakers & TV, and allow access to anyone on the same network.",
-        "de": "Der HomePod hat die Verbindung abgelehnt. Tippe in der Home-App auf „Mehr“, dann auf „Einstellungen des Zuhauses“ und „Lautsprecher & TV“. Wähle „Alle im selben Netzwerk“."
+        "en": "The HomePod didn't let Sanctum connect. In the Home app, open Home Settings, then Speakers & TV, and allow access to anyone on the same network.",
+        "de": "Der HomePod hat Sanctum keine Verbindung erlaubt. Öffne in der Home-App die Einstellungen des Zuhauses, dann Lautsprecher & TV, und erlaube den Zugriff für alle im selben Netzwerk."
       }
     },
     "addLater": [
