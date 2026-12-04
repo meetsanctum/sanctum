@@ -292,7 +292,9 @@ export function createSpeaker(options: SpeakerOptions) {
       before = null;
       return { activity: "idle", app: null, media: null };
     }
+    // Artwork can take time to upload. Read the track and session together.
     const playing = open.playing;
+    const group = open.group;
     const item = itemOf(playing);
     const activity = activityOf(playing.state, item, before);
     const app = activity === "idle" ? null : appOf(playing);
@@ -305,14 +307,12 @@ export function createSpeaker(options: SpeakerOptions) {
     }
     const volume =
       open.volume === null ? {} : { volume: Math.round(open.volume) };
-    // The AirPlay session it plays in, which every speaker in it names alike.
-    const group = open.group === null ? {} : { group: open.group };
     const state: MediaState = {
       activity,
       app,
       media,
       ...(takes ? { takes } : {}),
-      ...group,
+      ...(group === null ? {} : { group }),
       ...volume,
     };
     before = { item, activity };
