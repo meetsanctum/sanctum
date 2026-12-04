@@ -1,9 +1,13 @@
-import type { MediaState } from "@meetsanctum/app-sdk";
+import {
+  maxBlobBytes,
+  type AppContext,
+  type MediaState,
+} from "@meetsanctum/app-sdk";
 import { createHash } from "node:crypto";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import type { Picture } from "../src/boxes.js";
+import type { Picture } from "@meetsanctum/apple-home-connect";
 import type { FakeBox } from "./fake-boxes.js";
 import {
   added,
@@ -288,6 +292,29 @@ describe("pictures", () => {
     box.play({ ...film, state: "paused" });
     await core.until(() => stateOf(core, box)?.activity === "paused", "paused");
     expect(box.pictures).toBe(1);
+  });
+
+  it("leaves out a picture too big to keep", async () => {
+    const box = livingRoom();
+    box.picture = {
+      type: "image/jpeg",
+      data: new Uint8Array(maxBlobBytes + 1),
+    };
+    const put = vi.fn<AppContext["blobs"]["put"]>();
+    const { core } = await homeWith([box], (ctx) => {
+      put.mockImplementation(ctx.blobs.put);
+      ctx.blobs.put = put;
+    });
+    await added(core, box);
+    box.play(film);
+    await core.until(() => box.pictures === 1, "picture requested");
+    await core.until(
+      () => stateOf(core, box)?.media?.title === film.title,
+      "the item",
+    );
+    expect(stateOf(core, box)?.media).not.toHaveProperty("artwork");
+    expect(put).not.toHaveBeenCalled();
+    expect(core.blobs.size).toBe(0);
   });
 
   it("reports a new item when its picture takes longer than the wait", async () => {

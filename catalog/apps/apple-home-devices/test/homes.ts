@@ -21,7 +21,6 @@ export const timings = {
   settleMs: 100,
   pictureWaitMs: 50,
   gatherMs: 5,
-  trackChangeMs: 60,
 };
 
 export type Home = {
@@ -62,7 +61,6 @@ export async function homeWith(
     boxes: fake.boxes,
     timings,
     random: () => 0.5,
-    pairing: { retryMs: 5 },
   });
   const core = createDriverCore({
     ...app,

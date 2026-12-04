@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 
-import { PairingLost, type Link } from "../src/boxes.js";
+import { PairingLost, type Link } from "@meetsanctum/apple-home-connect";
 import { createConnection, type Timings } from "../src/connection.js";
 import { createSightings } from "../src/sightings.js";
 import { createFakeBoxes, FakeBox } from "./fake-boxes.js";

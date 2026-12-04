@@ -13,20 +13,16 @@ import {
 } from "@meetsanctum/app-sdk";
 
 import {
-  createBoxes,
   NotAllowed,
   Unreachable,
-  type Boxes,
+  type PairingService,
   type Player,
-  type PlayerEndpoint,
-} from "./boxes.js";
+} from "@meetsanctum/apple-home-connect";
+
+import { createBoxes, type Boxes, type PlayerEndpoint } from "./boxes.js";
 import { logText } from "./connection.js";
 import { isHomePodName, modelName } from "./models.js";
-import {
-  createPairings,
-  type BoxKeys,
-  type PairingOptions,
-} from "./pairing.js";
+import { createPairings, type BoxKeys } from "./pairing.js";
 import { createSightings, type Box } from "./sightings.js";
 import {
   createSpeaker,
@@ -56,7 +52,6 @@ export type DriverOptions = {
   timings?: Partial<TvTimings & SpeakerTimings>;
   random?: () => number;
   now?: () => number;
-  pairing?: PairingOptions;
 };
 
 /** The secret that keeps one box's keys. */
@@ -64,19 +59,23 @@ export const secretOf = (key: string) => `box:${key}`;
 
 const isKeys = (value: unknown): value is BoxKeys => {
   const keys = (value ?? {}) as Partial<BoxKeys>;
-  const fine = (part: unknown) =>
-    typeof part === "object" &&
-    part !== null &&
-    ["clientId", "clientLTSK", "clientLTPK", "serverLTPK", "serverId"].every(
-      (field) => typeof (part as Record<string, unknown>)[field] === "string",
+  const fine = (part: unknown, service: PairingService) => {
+    if (typeof part !== "object" || part === null) return false;
+    const fields = part as Record<string, unknown>;
+    return (
+      (fields.service === undefined || fields.service === service) &&
+      ["clientId", "clientLTSK", "clientLTPK", "serverLTPK", "serverId"].every(
+        (field) => typeof fields[field] === "string",
+      )
     );
-  return fine(keys.airplay) && fine(keys.companion);
+  };
+  return fine(keys.airplay, "airplay") && fine(keys.companion, "companion");
 };
 
 export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
   const boxes = options.boxes ?? createBoxes();
   const sightings = createSightings();
-  const pairings = createPairings(boxes, options.pairing);
+  const pairings = createPairings(boxes);
   const owned = new Map<string, Tv | Speaker>();
   let stopped = false;
 

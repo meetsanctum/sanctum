@@ -8,21 +8,20 @@ import {
   PairingLost,
   Unreachable,
   WrongCode,
-  type BoxPower,
-  type BoxVolume,
-  type Boxes,
-  type Endpoint,
-  type Keys,
   type Link,
   type Pairing,
   type Picture,
   type Player,
-  type PlayerEndpoint,
   type PlayerClose,
   type PlayerCommand,
   type PlayerRequest,
   type Playing,
-} from "../src/boxes.js";
+  type Power,
+  type SavedKeys,
+  type VolumeSteps,
+} from "@meetsanctum/apple-home-connect";
+
+import type { Boxes, Endpoint, PlayerEndpoint } from "../src/boxes.js";
 
 // Apple TVs and HomePods for the tests, standing in for the libraries:
 // a TV shows a code for every pairing it opens, knows the keys it handed out,
@@ -64,10 +63,10 @@ export class FakeBox {
   readonly pressed: string[] = [];
   reachable = true;
   allowsPairing = true;
-  /** Whether it tells its power, as tvOS 27 does and tvOS 26 doesn't. */
+  /** Whether it tells its power over Companion. */
   tellsPower = true;
   on = true;
-  volume: BoxVolume = "available";
+  volume: VolumeSteps = "available";
   /** Its volume as a level, as a HomePod's player says it. */
   level: number | null;
   readonly endpoints: Endpoint[] = [];
@@ -201,7 +200,7 @@ export class FakeBox {
     for (const player of [...this.players]) player.changed();
   }
 
-  setVolume(volume: BoxVolume) {
+  setVolume(volume: VolumeSteps) {
     this.volume = volume;
     for (const link of this.links) link.changed();
   }
@@ -211,7 +210,7 @@ export class FakeBox {
   // gets a code of its own that the screen doesn't show.
   private dead: string | null = null;
 
-  pair(protocol: Protocol): Pairing {
+  pair<Service extends Protocol>(protocol: Service): Pairing<Service> {
     if (!this.reachable) throw new Unreachable("connect ECONNREFUSED");
     if (!this.allowsPairing)
       throw new NotAllowed("HTTP 470 from /pair-pin-start");
@@ -250,6 +249,7 @@ export class FakeBox {
         const clientId = `${protocol}-client-${this.clients}`;
         this.known.get(protocol)!.add(clientId);
         return {
+          service: protocol,
           clientId,
           clientLTSK: "aa".repeat(32),
           clientLTPK: "bb".repeat(32),
@@ -262,6 +262,8 @@ export class FakeBox {
   }
 }
 
+// Like the library's, a link or player says it closed only where the box
+// or the network closed it, not after close().
 export class FakeLink extends EventEmitter implements Link {
   closed = false;
 
@@ -269,7 +271,7 @@ export class FakeLink extends EventEmitter implements Link {
     super();
   }
 
-  get power(): BoxPower {
+  get power(): Power {
     if (!this.box.tellsPower) return "unknown";
     return this.box.on ? "on" : "off";
   }
@@ -286,11 +288,11 @@ export class FakeLink extends EventEmitter implements Link {
     if (!this.closed) this.emit("change");
   }
 
-  drop() {
+  drop(said = true) {
     if (this.closed) return;
     this.closed = true;
     this.box.links.splice(this.box.links.indexOf(this), 1);
-    this.emit("close");
+    if (said) this.emit("close");
   }
 
   private async press(what: string) {
@@ -312,7 +314,7 @@ export class FakeLink extends EventEmitter implements Link {
   volumeDown = () => this.press("down");
 
   close() {
-    this.drop();
+    this.drop(false);
   }
 }
 
@@ -332,11 +334,7 @@ export class FakePlayer extends EventEmitter implements Player {
     super();
   }
 
-  get isClosed() {
-    return this.closed;
-  }
-
-  get power(): BoxPower {
+  get power(): Power {
     return this.box.on ? "on" : "off";
   }
 
@@ -352,11 +350,11 @@ export class FakePlayer extends EventEmitter implements Player {
     if (!this.closed) this.emit("change");
   }
 
-  drop(reason: PlayerClose = "closed") {
+  drop(reason: PlayerClose = "closed", said = true) {
     if (this.closed) return;
     this.closed = true;
     this.box.players.splice(this.box.players.indexOf(this), 1);
-    this.emit("close", reason);
+    if (said) this.emit("close", reason);
   }
 
   can(command: PlayerCommand) {
@@ -386,7 +384,7 @@ export class FakePlayer extends EventEmitter implements Player {
   }
 
   close() {
-    this.drop();
+    this.drop("closed", false);
   }
 }
 
@@ -406,7 +404,7 @@ export function createFakeBoxes(...list: FakeBox[]) {
     async pairCompanion(endpoint) {
       return boxOf(endpoint).pair("companion");
     },
-    async connect(endpoint, keys: Keys) {
+    async connect(endpoint, keys: SavedKeys<"companion">) {
       const box = boxOf(endpoint);
       box.endpoints.push(endpoint);
       if (!box.reachable) throw new Unreachable("connect ETIMEDOUT");
@@ -417,7 +415,7 @@ export function createFakeBoxes(...list: FakeBox[]) {
       box.links.push(link);
       return link;
     },
-    async play(endpoint, keys: Keys | null) {
+    async play(endpoint, keys: SavedKeys<"airplay"> | null) {
       const box = boxOf(endpoint);
       box.playerEndpoints.push(endpoint);
       box.playerAttempts += 1;

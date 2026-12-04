@@ -51,7 +51,8 @@ export function createAppleHomeDevicesApp(options: DriverOptions = {}) {
     name: inEachLanguage((words) => words.name),
     // 0.4.0: its manifest in English and German. 0.4.1: a HomePod that keeps
     // changing its output opens without its volume rather than not at all.
-    version: "0.4.1",
+    // 0.4.2: what a HomePod plays, as the library reads its reports.
+    version: "0.4.2",
     core: "^2.1.0",
     summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "tv", color: "graphite" },

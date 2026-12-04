@@ -8,7 +8,11 @@ import {
   type MediaState,
 } from "@meetsanctum/app-sdk";
 
-import type { Player, PlayerCommand, Playing } from "./boxes.js";
+import type {
+  Player,
+  PlayerCommand,
+  Playing,
+} from "@meetsanctum/apple-home-connect";
 
 // What a box says it plays, as the media kind takes it. Each field is
 // checked against the kind's limits first: one field out of range would

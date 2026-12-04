@@ -1,15 +1,13 @@
-import { setTimeout as delay } from "node:timers/promises";
-
 import {
   CodeExpired,
   NotAllowed,
   Unreachable,
   WrongCode,
-  type Boxes,
-  type Endpoint,
-  type Keys,
   type Pairing,
-} from "./boxes.js";
+  type SavedKeys,
+} from "@meetsanctum/apple-home-connect";
+
+import type { Boxes, Endpoint } from "./boxes.js";
 
 // Pairing a box, step by step, as adding or repairing one asks: AirPlay's
 // code, then Companion's, each read off the TV while its pairing connection
@@ -19,7 +17,10 @@ import {
 // that stops halfway saves nothing.
 
 /** Both protocols' keys, as one box's secret keeps them. */
-export type BoxKeys = { airplay: Keys; companion: Keys };
+export type BoxKeys = {
+  airplay: SavedKeys<"airplay">;
+  companion: SavedKeys<"companion">;
+};
 
 /** One step of an attempt, as driver.add and driver.repair hand it over. */
 export type PairingStep = {
@@ -38,24 +39,18 @@ export const airplayCode = "airplayCode";
 export const companionCode = "companionCode";
 
 type Open =
-  | { attempt: string; step: "airplay"; pairing: Pairing }
+  | { attempt: string; step: "airplay"; pairing: Pairing<"airplay"> }
   | {
       attempt: string;
       step: "companion";
-      pairing: Pairing;
-      airplay: Keys;
+      pairing: Pairing<"companion">;
+      airplay: SavedKeys<"airplay">;
       endpoint: Endpoint;
     };
 
 type Paired = (keys: BoxKeys, endpoint: Endpoint) => Promise<void>;
 
-export type PairingOptions = {
-  /** How long to wait before trying a Companion pairing again, in ms. */
-  retryMs?: number;
-};
-
-export function createPairings(boxes: Boxes, options: PairingOptions = {}) {
-  const retryMs = options.retryMs ?? 1_000;
+export function createPairings(boxes: Boxes) {
   const open = new Map<string, Open>();
   const shutdown = new AbortController();
 
@@ -80,18 +75,9 @@ export function createPairings(boxes: Boxes, options: PairingOptions = {}) {
     throw error;
   }
 
-  // A new Companion code. Right after one expires the box may still be
-  // closing it, so a failure is tried once more after a moment.
-  async function companionPairing(box: Endpoint) {
+  function companionPairing(box: Endpoint) {
     shutdown.signal.throwIfAborted();
-    try {
-      return await boxes.pairCompanion(box);
-    } catch (error) {
-      if (error instanceof NotAllowed) throw error;
-      await delay(retryMs, undefined, { signal: shutdown.signal });
-      shutdown.signal.throwIfAborted();
-      return boxes.pairCompanion(box);
-    }
+    return boxes.pairCompanion(box);
   }
 
   async function begin(key: string, box: Endpoint, attempt: string) {
@@ -110,7 +96,7 @@ export function createPairings(boxes: Boxes, options: PairingOptions = {}) {
     now: Extract<Open, { step: "airplay" }>,
     code: string,
   ): Promise<PairingAnswer> {
-    let keys: Keys;
+    let keys: SavedKeys<"airplay">;
     try {
       keys = await now.pairing.finish(code);
     } catch (error) {
@@ -144,7 +130,7 @@ export function createPairings(boxes: Boxes, options: PairingOptions = {}) {
     code: string,
     done: Paired,
   ): Promise<PairingAnswer> {
-    let keys: Keys;
+    let keys: SavedKeys<"companion">;
     try {
       keys = await now.pairing.finish(code);
     } catch (error) {

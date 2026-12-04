@@ -1,6 +1,10 @@
 import { expect, it, vi } from "vitest";
 
-import { PairingLost, PlayerSleeping, type Player } from "../src/boxes.js";
+import {
+  PairingLost,
+  Sleeping,
+  type Player,
+} from "@meetsanctum/apple-home-connect";
 import { createPlayerLink } from "../src/player-link.js";
 import { createSightings } from "../src/sightings.js";
 import { createFakeBoxes, FakeBox } from "./fake-boxes.js";
@@ -69,7 +73,7 @@ it("reports that AirPlay accepted its keys before the player went to sleep", asy
   const { boxes } = createFakeBoxes(box);
   vi.spyOn(boxes, "play")
     .mockRejectedValueOnce(new PairingLost("Pairing was rejected"))
-    .mockRejectedValueOnce(new PlayerSleeping("The box went to sleep"));
+    .mockRejectedValueOnce(new Sleeping("The box went to sleep"));
   const events: (boolean | "slept")[] = [];
   const link = createPlayerLink({
     key: box.key,
