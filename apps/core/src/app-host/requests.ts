@@ -8,8 +8,11 @@ import {
   type AssistantRequest,
   type AssistantRequestInput,
   type RequestContext,
+  type RequestEnd,
+  type RequestEvent,
   type RequestReply,
 } from "@meetsanctum/app-sdk";
+import { randomUUID } from "node:crypto";
 
 import type { ActivityAuthor } from "../activity/activity.js";
 import type { TurnOpener } from "../agents/assistants.js";
@@ -30,20 +33,81 @@ import {
 // soon as the handler gives it. The turn and its admission slot stay open
 // until the handler finishes or its time is up.
 //
-// Each client and each smart speaker is a conversation of its own, by its
-// key: the client's id, or the speaker's device id. A newer request from it
-// takes over from one still running: that one's turn ends, its signal aborts
-// and its later calls are refused `turn_ended`. Its tool calls under way
-// can't be pulled back, so the newer one waits up to 2 s for them to settle,
-// and gets it in `earlier` with the other recent exchanges there
-// (request-window.ts). Limits count by the same key.
+// Each request belongs to a conversation, its thread, by an id the core
+// gives: a client sends the id it was given to go on in the same thread,
+// and a smart speaker's request stays in the speaker's thread while it is
+// asked again within 2 minutes. A newer request in a thread takes over from
+// one still running: that one's turn ends, its signal aborts and its later
+// calls are refused `turn_ended`. Its tool calls under way can't be pulled
+// back, so the newer one waits up to 2 s for them to settle, and gets it in
+// `earlier` with the thread's other recent exchanges (request-window.ts).
+// Limits count by the client or speaker that asked, its key.
+//
+// What happens to a request goes out as it happens, to every screen, as its
+// events: taken, asking the AI model, still working after 5 s, acting, the
+// reply and, last, how it ended.
 
 /** How long a newer request waits for the tool calls of the one it ends. */
 export const settleWithinMs = 2_000;
 
+/** How long a smart speaker's thread waits for its next request. */
+export const speakerThreadMs = 2 * 60_000;
+
+/** How long a request runs without a reply before it says it's working. */
+export const workingAfterMs = 5_000;
+
+/** A request as whoever asked hands it in, before the core gives its thread. */
+export type AskedRequest = AssistantRequestInput extends infer Asked
+  ? Asked extends AssistantRequestInput
+    ? Omit<Asked, "thread">
+    : never
+  : never;
+
+/** A request to take, for whoever asked. */
+export type RequestToStart = {
+  actor: TurnOpener;
+  // Its client's id, or its smart speaker's device id.
+  key: string;
+  // The thread it goes on in, by the id the core gave; a new one if none.
+  thread?: string;
+  // Age a spoken request's history from its wake time.
+  heardAt?: number;
+  // When its 5 s before "still working" start: when a spoken request
+  // stopped being heard, else now.
+  workingFrom?: number;
+  who: ActivityAuthor;
+  asked: AskedRequest;
+  // Checks, just before it runs, that whoever asked may still.
+  check?: () => void;
+  // A speaker stopped or a newer wake took over before the next ask.
+  signal?: AbortSignal;
+  // The handler's turn may outlast its reply.
+  onTurnStarted?: (finished: Promise<void>) => void;
+  // Its turn starts doing what was asked for the first time.
+  onActing?: () => void;
+};
+
+/** A request the core has taken, and the reply it will resolve with. */
+export type StartedRequest = {
+  request: string;
+  thread: string;
+  /**
+   * The Assistant's reply, or null when it gave none or a newer request in
+   * its thread took over. A failure before a spoken reply is handed back to
+   * the speaker, and an unavailable Assistant fails either.
+   */
+  reply: Promise<RequestReply | null>;
+};
+
 type Run = {
+  id: string;
+  thread: string;
   // Its client's id, or its smart speaker's device id.
   device: string;
+  // Why it ended before its handler was done, where something ended it.
+  why?: RequestEnd;
+  // How it ended, once it has.
+  endedWith?: RequestEnd;
   // Aborts when a newer request takes over, the deadline expires, or the
   // Assistant stops.
   steering: AbortController;
@@ -96,22 +160,65 @@ export function createRequests(options: {
   // request's earlier exchanges go.
   source: () => ModelSourceShown | null;
   track: <T>(entry: InstalledApp, call: Promise<T>) => Promise<T>;
+  // What happens to a request, for every screen.
+  announce?: (thread: string, request: string, event: RequestEvent) => void;
   log: (message: string) => void;
+  now?: () => number;
 }) {
   const { installed, accepts } = options;
+  const now = options.now ?? Date.now;
   let closed = false;
   // Leave room for other clients and speakers when one has a request under
-  // way.
+  // way. A client may have two at once, so a request left running in one
+  // conversation doesn't hold back one in the next.
   const limiter = createAgentLimiter({
     agentPerMinute: 12,
     homePerMinute: 60,
-    agentAtOnce: 1,
+    agentAtOnce: 2,
     homeAtOnce: 4,
   });
   const windows = createRequestWindows();
   let historyGeneration = 0;
-  // The request of each device, running or about to.
+  // The request of each thread, running or about to.
   const runs = new Map<string, Run>();
+  // Every request until it's gone, by its id, for Stop.
+  const byId = new Map<string, Run>();
+  // Each smart speaker's thread, and when it was last asked.
+  const speakerThreads = new Map<string, { thread: string; at: number }>();
+
+  function announce(run: Run, event: RequestEvent) {
+    try {
+      options.announce?.(run.thread, run.id, event);
+    } catch {
+      options.log("apps: a request's event could not go out");
+    }
+  }
+
+  // The thread a request goes on in: the one it names, a smart speaker's
+  // while it was asked within 2 minutes, or a new one.
+  function threadFor(key: string, asked: AskedRequest, given?: string) {
+    if (given) return given;
+    if (asked.from.kind !== "speaker") return randomUUID();
+    const last = speakerThreads.get(key);
+    const thread =
+      last && now() - last.at <= speakerThreadMs ? last.thread : randomUUID();
+    speakerThreads.set(key, { thread, at: now() });
+    return thread;
+  }
+
+  // Why a request ended, from what its handler or its wait ended with.
+  function endOf(run: Run, error?: unknown): RequestEnd {
+    if (run.why) return run.why;
+    if (error === undefined) return "done";
+    if (error instanceof TimedOut) return "timed_out";
+    if (error instanceof ActionCallError) {
+      if (error.code === "turn_ended") return "taken_over";
+      if (error.code === "unavailable" || error.code === "limited") {
+        return error.code;
+      }
+    }
+    return "failed";
+  }
 
   // Every window goes, including what a request still waiting would have
   // added.
@@ -149,9 +256,12 @@ export function createRequests(options: {
     run.steering.abort(reason);
   }
 
+  // Ends a thread's requests and forgets them: the model changed, access to
+  // AI tools shrank or the speaker went, so none was taken over.
   function discardRuns(head: Run | undefined) {
     for (let run = head; run; run = run.previous) {
       run.discarded = true;
+      run.why ??= "unavailable";
       endRun(run, new ActionCallError("turn_ended"));
     }
   }
@@ -176,6 +286,7 @@ export function createRequests(options: {
       asked: AssistantRequest;
       onActing?: () => void;
     },
+    clearWorking: () => void,
   ) {
     const app = entry.app;
     const { signal } = run.steering;
@@ -185,9 +296,15 @@ export function createRequests(options: {
     let handle: string | undefined;
     let hasText = false;
     let modelAnswered = false;
+    let asking = false;
     const turn: Turn = {
       ...opened,
       open(question, watch) {
+        if (!asking && !run.ended) {
+          asking = true;
+          const model = options.source()?.model;
+          if (model) announce(run, { kind: "asking", model });
+        }
         handle = opened.open(question, watch);
         hasText = false;
         modelAnswered = false;
@@ -239,15 +356,16 @@ export function createRequests(options: {
           if (answered) throw new Error("A request is answered once");
           answered = true;
           windows.reply(exchange, answer.text, modelAnswered);
+          clearWorking();
+          announce(run, { kind: "reply", reply: answer });
           resolveReply(answer);
         },
-        onActing:
-          request.onActing &&
-          (() => {
-            if (acting || run.ended) return;
-            acting = true;
-            request.onActing?.();
-          }),
+        onActing() {
+          if (acting || run.ended) return;
+          acting = true;
+          announce(run, { kind: "acting" });
+          request.onActing?.();
+        },
         recordTool(name, input) {
           const answer = windows.tool(exchange, name, input);
           let settle!: () => void;
@@ -281,8 +399,10 @@ export function createRequests(options: {
       run.finished = true;
       run.ended = true;
       if (error instanceof TimedOut) {
+        run.why ??= "timed_out";
         endRun(run, new ActionCallError("turn_ended"));
       }
+      run.endedWith = endOf(run, failure && error);
       try {
         turn.end();
       } catch {
@@ -316,7 +436,7 @@ export function createRequests(options: {
     };
   }
 
-  return {
+  const api = {
     /**
      * Stops new requests and ends those under way, releasing callers before
      * the HTTP server closes. The windows go with them.
@@ -328,7 +448,7 @@ export function createRequests(options: {
 
     /**
      * The Assistant stops: paused, restarted, removed or without its
-     * permission. Its requests end and every device's window goes.
+     * permission. Its requests end and every thread's window goes.
      */
     stopped(entry: InstalledApp) {
       if (entry.app.id !== assistantAppId) return;
@@ -345,12 +465,16 @@ export function createRequests(options: {
     },
 
     /**
-     * A smart speaker went: its request under way ends, and its window
-     * goes.
+     * A smart speaker went: its request under way ends, and its thread's
+     * window goes.
      */
     forget(key: string) {
-      discardRuns(runs.get(key));
-      windows.drop(key);
+      const last = speakerThreads.get(key);
+      speakerThreads.delete(key);
+      for (const run of [...runs.values()]) {
+        if (run.device === key) discardRuns(run);
+      }
+      if (last) windows.drop(last.thread);
     },
 
     /** Whether the Assistant is there to answer requests now. */
@@ -360,15 +484,17 @@ export function createRequests(options: {
     },
 
     /**
-     * Whether the model's reply to the last request is recent enough for
-     * a spoken follow-up.
+     * Whether the model's reply to a smart speaker's last request is recent
+     * enough for a spoken follow-up.
      */
     followsModel(key: string, heardAt?: number) {
       const entry = installed.get(assistantAppId);
+      const last = speakerThreads.get(key);
       return (
         entry !== undefined &&
+        last !== undefined &&
         windows.followsModel(
-          key,
+          last.thread,
           entry.runId,
           windowLimits.withProviderMs,
           heardAt,
@@ -382,28 +508,24 @@ export function createRequests(options: {
     },
 
     /**
-     * Runs a request for whoever asked, and resolves with the Assistant's
-     * reply, or null when it gave none or a newer request from the same
-     * client or speaker took over. A failure before a spoken reply is
-     * handed back to the speaker, and an unavailable Assistant fails either.
+     * Ends a request under way, as someone pressed Stop: what it already
+     * sent to a device stays sent. Whether it was still running.
      */
-    async ask(request: {
-      actor: TurnOpener;
-      // Its client's id, or its smart speaker's device id.
-      key: string;
-      // Age a spoken request's history from its wake time.
-      heardAt?: number;
-      who: ActivityAuthor;
-      asked: AssistantRequestInput;
-      // Checks, just before it runs, that whoever asked may still.
-      check?: () => void;
-      // A speaker stopped or a newer wake took over before the next ask.
-      signal?: AbortSignal;
-      // The handler's turn may outlast its reply.
-      onTurnStarted?: (finished: Promise<void>) => void;
-      // Its turn starts doing what was asked for the first time.
-      onActing?: () => void;
-    }): Promise<RequestReply | null> {
+    stop(id: string) {
+      const run = byId.get(id);
+      if (!run || run.ended) return false;
+      run.why = "stopped";
+      endRun(run, new ActionCallError("turn_ended"));
+      return true;
+    },
+
+    /**
+     * Takes a request for whoever asked and runs it, in the thread it names
+     * or a new one. It refuses at once when the Assistant isn't there or
+     * the asker's limit a minute is used up; what happens after goes out
+     * as its events, and its reply resolves `reply`.
+     */
+    start(request: RequestToStart): StartedRequest {
       if (closed) throw new ActionCallError("unavailable");
       const entry = installed.get(assistantAppId);
       if (!entry || !canAnswer(entry)) {
@@ -411,10 +533,13 @@ export function createRequests(options: {
       }
       const device = request.key;
       if (limiter.takeRequest(device)) throw new ActionCallError("limited");
-      const generation = historyGeneration;
+      const thread = threadFor(device, request.asked, request.thread);
+      const asked = { ...request.asked, thread } as AssistantRequestInput;
 
       let release!: () => void;
       const run: Run = {
+        id: randomUUID(),
+        thread,
         device,
         steering: new AbortController(),
         ended: false,
@@ -422,88 +547,146 @@ export function createRequests(options: {
         tools: new Set(),
         done: new Promise<void>((done) => (release = done)),
       };
-      const { signal } = run.steering;
-      const previous = runs.get(device);
-      run.previous = previous;
-      runs.set(device, run);
-      const interrupt = () => endRun(run, new ActionCallError("turn_ended"));
-      request.signal?.addEventListener("abort", interrupt, { once: true });
-      if (request.signal?.aborted) interrupt();
-      let slot: { done: () => void } | undefined;
-      let dispatched = false;
-      const leave = () => {
-        slot?.done();
-        request.signal?.removeEventListener("abort", interrupt);
-        const remove = () => {
-          if (runs.get(device) === run) runs.delete(device);
-        };
-        if (run.tools.size > 0) void toolsSettled(run).then(remove);
-        else remove();
-        release();
-      };
+      byId.set(run.id, run);
+      announce(run, {
+        kind: "taken",
+        text: asked.text,
+        how: asked.how,
+        from: asked.from,
+        at: new Date(now()).toISOString(),
+      });
+      const reply = runRequest(entry, run, { ...request, asked }, () =>
+        release(),
+      );
+      return { request: run.id, thread, reply };
+    },
 
-      // Taken over before it ran: kept for the next request, unanswered.
-      const steeredFirst = () => {
-        const reason: unknown = signal.reason;
-        if (!(reason instanceof ActionCallError)) throw reason;
-        if (reason.code !== "turn_ended") throw reason;
-        if (!run.discarded && generation === historyGeneration) {
-          windows.begin(
-            device,
-            entry.runId,
-            request.asked.text,
-          ).exchange.cutOff = true;
-        }
-        return null;
-      };
-
-      try {
-        if (previous) {
-          endRun(previous, new ActionCallError("turn_ended"));
-          await toolsSettled(previous);
-          await previous.done;
-          run.previous = undefined;
-        }
-        if (signal.aborted) return steeredFirst();
-        const admitted = limiter.begin(device);
-        if (!("done" in admitted)) throw new ActionCallError("limited");
-        slot = admitted;
-
-        if (!accepts(entry)) {
-          const arrived = await options.arrives(entry, signal);
-          if (signal.aborted) return steeredFirst();
-          if (!arrived) throw new ActionCallError("unavailable");
-        }
-        if (
-          installed.get(assistantAppId) !== entry ||
-          !canAnswer(entry) ||
-          !accepts(entry)
-        ) {
-          throw new ActionCallError("unavailable");
-        }
-        request.check?.();
-        // An online provider gets earlier exchanges only for a follow-up.
-        const { exchange, earlier } = windows.begin(
-          device,
-          entry.runId,
-          request.asked.text,
-          options.source()?.inHome === false
-            ? windowLimits.withProviderMs
-            : windowLimits.ms,
-          request.heardAt,
-        );
-        run.exchange = exchange;
-        const { reply, finished } = dispatch(entry, run, exchange, {
-          ...request,
-          asked: { ...request.asked, earlier },
-        });
-        dispatched = true;
-        void finished.then(leave, leave);
-        request.onTurnStarted?.(run.done);
-        return await reply;
-      } finally {
-        if (!dispatched) leave();
-      }
+    /** Takes a request and resolves with its reply, as `start` does. */
+    async ask(request: RequestToStart) {
+      return api.start(request).reply;
     },
   };
+  return api;
+
+  async function runRequest(
+    entry: InstalledApp,
+    run: Run,
+    request: Omit<RequestToStart, "asked"> & { asked: AssistantRequestInput },
+    release: () => void,
+  ): Promise<RequestReply | null> {
+    const { device, thread } = run;
+    const generation = historyGeneration;
+    const { signal } = run.steering;
+    const previous = runs.get(thread);
+    run.previous = previous;
+    runs.set(thread, run);
+    const interrupt = () => endRun(run, new ActionCallError("turn_ended"));
+    request.signal?.addEventListener("abort", interrupt, { once: true });
+    if (request.signal?.aborted) interrupt();
+
+    // "Still working" once it has gone 5 s without a reply.
+    let working: NodeJS.Timeout | undefined = setTimeout(
+      () => {
+        working = undefined;
+        if (!run.ended) announce(run, { kind: "working" });
+      },
+      Math.max(0, (request.workingFrom ?? now()) + workingAfterMs - now()),
+    );
+    working.unref();
+    const clearWorking = () => {
+      clearTimeout(working);
+      working = undefined;
+    };
+
+    let slot: { done: () => void } | undefined;
+    let dispatched = false;
+    let failedWith: unknown;
+    const leave = () => {
+      clearWorking();
+      slot?.done();
+      request.signal?.removeEventListener("abort", interrupt);
+      const remove = () => {
+        if (runs.get(thread) === run) runs.delete(thread);
+        byId.delete(run.id);
+      };
+      if (run.tools.size > 0) void toolsSettled(run).then(remove);
+      else remove();
+      announce(run, {
+        kind: "ended",
+        why: run.endedWith ?? endOf(run, failedWith),
+      });
+      release();
+    };
+
+    // Taken over before it ran: kept for the next request, unanswered.
+    const steeredFirst = () => {
+      const reason: unknown = signal.reason;
+      if (!(reason instanceof ActionCallError)) throw reason;
+      if (reason.code !== "turn_ended") throw reason;
+      if (
+        !run.discarded &&
+        run.why !== "stopped" &&
+        generation === historyGeneration
+      ) {
+        windows.begin(thread, entry.runId, request.asked.text).exchange.cutOff =
+          true;
+      }
+      run.endedWith = endOf(run, reason);
+      return null;
+    };
+
+    try {
+      if (previous) {
+        endRun(previous, new ActionCallError("turn_ended"));
+        await toolsSettled(previous);
+        await previous.done;
+        run.previous = undefined;
+      }
+      if (signal.aborted) return steeredFirst();
+      const admitted = limiter.begin(device);
+      if (!("done" in admitted)) throw new ActionCallError("limited");
+      slot = admitted;
+
+      if (!accepts(entry)) {
+        const arrived = await options.arrives(entry, signal);
+        if (signal.aborted) return steeredFirst();
+        if (!arrived) throw new ActionCallError("unavailable");
+      }
+      if (
+        installed.get(assistantAppId) !== entry ||
+        !canAnswer(entry) ||
+        !accepts(entry)
+      ) {
+        throw new ActionCallError("unavailable");
+      }
+      request.check?.();
+      // An online provider gets earlier exchanges only for a follow-up.
+      const { exchange, earlier } = windows.begin(
+        thread,
+        entry.runId,
+        request.asked.text,
+        options.source()?.inHome === false
+          ? windowLimits.withProviderMs
+          : windowLimits.ms,
+        request.heardAt,
+      );
+      run.exchange = exchange;
+      const { reply, finished } = dispatch(
+        entry,
+        run,
+        exchange,
+        { ...request, asked: { ...request.asked, earlier } },
+        clearWorking,
+      );
+      dispatched = true;
+      void finished.then(leave, leave);
+      request.onTurnStarted?.(run.done);
+      return await reply;
+    } catch (error) {
+      failedWith = error;
+      throw error;
+    } finally {
+      if (!dispatched) leave();
+    }
+  }
 }

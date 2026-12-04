@@ -2,16 +2,15 @@ import {
   assistantAppId,
   requestTextMaxLength,
   type AssistantRequest,
-  type AssistantRequestInput,
   type ListenRefusal,
   type SpeechLanguage,
   type RequestReply,
 } from "@meetsanctum/app-sdk";
 
-import type { ActivityAuthor, NewActivityEntry } from "../activity/activity.js";
-import type { TurnOpener } from "../agents/assistants.js";
+import type { NewActivityEntry } from "../activity/activity.js";
 import { minuteWindows } from "../agents/limits.js";
 import { ActionCallError } from "../app-host/errors.js";
+import type { RequestToStart } from "../app-host/requests.js";
 import type { Hearer, HeardRun, RunMoments } from "./listening.js";
 import type { Speech } from "./speech.js";
 import type { SpeechTranscript } from "./words.js";
@@ -132,17 +131,7 @@ export function createSpokenRequests(options: {
     hasRoom(key: string): boolean;
     // Whether the model answered the speaker's last request a moment ago.
     followsModel?(key: string, heardAt: number): boolean;
-    ask(request: {
-      actor: TurnOpener;
-      key: string;
-      heardAt: number;
-      who: ActivityAuthor;
-      asked: AssistantRequestInput;
-      check?: () => void;
-      signal?: AbortSignal;
-      onTurnStarted?: (finished: Promise<void>) => void;
-      onActing?: () => void;
-    }): Promise<RequestReply | null>;
+    ask(request: RequestToStart): Promise<RequestReply | null>;
     forget(key: string): void;
   };
   speech: () =>
@@ -504,9 +493,11 @@ export function createSpokenRequests(options: {
           key,
           heardAt,
           who: { actor: `speaker:${key}`, clientName: speaker.name },
+          workingFrom: stopped,
           asked: {
             text: words,
             language,
+            how: "spoken",
             room: speaker.room,
             from: { kind: "speaker", name: speaker.name },
           },

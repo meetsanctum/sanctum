@@ -1,6 +1,7 @@
 import {
   compare,
   assistantPromptSchema,
+  threadIdSchema,
   pickManifest,
   type AppGoBack,
   type AppRunning,
@@ -101,8 +102,12 @@ import type { AppHost } from "./host.js";
 const appParams = z.object({ appId: z.string().min(1).max(128) });
 
 // The core picks its language from who asked, so a client never asks for
-// one the Assistant has no words for.
-const askBody = assistantPromptSchema.pick({ text: true });
+// one the Assistant has no words for. A request goes on in the thread it
+// names, or starts a new one.
+const askBody = assistantPromptSchema
+  .pick({ text: true })
+  .extend({ thread: threadIdSchema.optional() });
+const stopBody = z.strictObject({ request: z.uuid() });
 const params = appParams.extend({ actionId: z.string().min(1).max(128) });
 const turnOff = z.strictObject({ off: z.boolean() });
 const confirmedId = z.string().min(1).max(64);
@@ -258,8 +263,9 @@ export function registerAppRoutes(
   });
 
   // Someone's typed request, for Sanctum's Assistant: a person's or a shared
-  // device's, never an AI agent's or a widget's. It answers with the reply,
-  // or null when the Assistant gave none, once the Assistant replies.
+  // device's, never an AI agent's or a widget's. It answers at once with the
+  // request's id and its thread's; what happens to it after, its reply
+  // included, goes to every screen over /api/live.
   app.post("/api/assistant/ask", async (request) => {
     const principal = request.principal!;
     if (principal.scope !== "full") {
@@ -274,13 +280,15 @@ export function registerAppRoutes(
       throw new ActionCallError("forbidden");
     }
     const token = bearerToken(request.headers.authorization);
-    const reply = await host.ask({
+    const started = host.startRequest({
       actor,
       key: principal.client.id,
+      thread: parsed.data.thread,
       who: { personId: principal.person?.id, clientId: principal.client.id },
       asked: {
         text: parsed.data.text,
         language: options.language(principal),
+        how: "typed",
         room: null,
         from: { kind: "client", name: principal.client.name },
       },
@@ -293,7 +301,28 @@ export function registerAppRoutes(
         }
       },
     });
-    return { reply: reply?.text ?? null };
+    // How it ends goes out as its events.
+    started.reply.catch(() => undefined);
+    return { request: started.request, thread: started.thread };
+  });
+
+  // Stops a request under way, from any screen, as its conversation is the
+  // household's: what it already sent to a device stays sent. It answers
+  // whether the request was still running.
+  app.post("/api/assistant/stop", async (request) => {
+    const principal = request.principal!;
+    if (principal.scope !== "full") {
+      throw new ActionCallError("forbidden");
+    }
+    const parsed = stopBody.safeParse(request.body);
+    if (!parsed.success) {
+      throw new ActionCallError("invalid_request");
+    }
+    const actor = gate.admit(principal, { tier: "write" });
+    if (actor.kind !== "user" && actor.kind !== "client") {
+      throw new ActionCallError("forbidden");
+    }
+    return { stopped: host.stopRequest(parsed.data.request) };
   });
 
   // An app's settings are the household's preferences: every client reads

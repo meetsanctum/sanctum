@@ -20,6 +20,7 @@ import {
 import { zodIssues } from "../src/app-host/validation-issues.js";
 import { loadAppPackages } from "./runner-apps.js";
 import { namedInSchema } from "../src/workflows/named.js";
+import { askAssistant } from "./ask-support.js";
 import { claimed, get, post, testCore } from "./support.js";
 
 // The core knows an app by its manifest: it checks everything that crosses to
@@ -777,15 +778,12 @@ describe("the catalog's apps, from their packages", () => {
 
     // The Assistant matches a typed request with the home's names and asks
     // the lights tool, which finds none in the new room.
-    const asked = await post(
-      started,
-      "/api/assistant/ask",
-      { text: "Turn off the lights in the den" },
-      { token },
-    );
+    const asked = await askAssistant(started, token, {
+      text: "Turn off the lights in the den",
+    });
 
     expect(moods.statusCode).toBe(200);
-    expect(asked.json()).toEqual({ reply: "Den has no lights." });
+    expect(asked.reply).toEqual("Den has no lights.");
     expect(refused.statusCode).toBe(400);
     expect(settings.statusCode).toBe(400);
     expect(

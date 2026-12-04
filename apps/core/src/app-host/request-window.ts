@@ -4,16 +4,16 @@ import {
   type EarlierToolCall,
 } from "@meetsanctum/app-sdk";
 
-// The 5-minute window: each device's recent requests to the Assistant, so
+// The 5-minute window: each thread's recent requests to the Assistant, so
 // "and the dining room too" or "put it back" has something to go on. Kept in
-// memory only, for the device it came from: never written down, never shown
-// to another device, an action's turn, an AI agent or the activity log. Each
+// memory only, for the thread it came from: never written down, never shown
+// to another thread, an action's turn, an AI agent or the activity log. Each
 // exchange is recorded as it happens, so one cut off by a newer request still
 // says what it had done. An exchange's age counts from its reply, or from
 // when it was asked if it has no reply.
 
 export const windowLimits = {
-  /** How long after a device's last request its window is kept. */
+  /** How long after a thread's last request its window is kept. */
   ms: 5 * 60_000,
   /**
    * How recent an exchange must be for the next request to follow it: one
@@ -94,35 +94,35 @@ export function createRequestWindows(options: { now?: () => Date } = {}) {
   const now = options.now ?? (() => new Date());
   const windows = new Map<string, Window>();
 
-  function drop(device: string) {
-    const window = windows.get(device);
+  function drop(thread: string) {
+    const window = windows.get(thread);
     if (!window) return;
     clearTimeout(window.timer);
-    windows.delete(device);
+    windows.delete(thread);
   }
 
-  function expiring(device: string) {
-    const timer = setTimeout(() => drop(device), windowLimits.ms);
+  function expiring(thread: string) {
+    const timer = setTimeout(() => drop(thread), windowLimits.ms);
     timer.unref();
     return timer;
   }
 
   return {
     /**
-     * Starts a device's exchange for its new request, and answers what came
+     * Starts a thread's exchange for its new request, and answers what came
      * before it: the last 6, oldest first, within 32 KB. The age limit
      * counts from the reply time, or the request time without a reply.
      */
     begin(
-      device: string,
+      thread: string,
       runId: number,
       asked: string,
       withinMs: number = windowLimits.ms,
       heardAt?: number,
     ) {
-      let window = windows.get(device);
+      let window = windows.get(thread);
       if (window?.runId !== runId) {
-        drop(device);
+        drop(thread);
         window = undefined;
       }
       const since = (heardAt ?? now().getTime()) - withinMs;
@@ -149,16 +149,16 @@ export function createRequestWindows(options: { now?: () => Date } = {}) {
       exchange.baseBytes = sizeOf(shown(exchange)) + 2;
       if (window) {
         clearTimeout(window.timer);
-        window.timer = expiring(device);
+        window.timer = expiring(thread);
         window.exchanges = [
           ...window.exchanges.slice(-windowLimits.exchanges + 1),
           exchange,
         ];
       } else {
-        windows.set(device, {
+        windows.set(thread, {
           runId,
           exchanges: [exchange],
-          timer: expiring(device),
+          timer: expiring(thread),
         });
       }
       return { exchange, earlier };
@@ -211,16 +211,16 @@ export function createRequestWindows(options: { now?: () => Date } = {}) {
     },
 
     /**
-     * Whether a device's last exchange in the Assistant's current run had
+     * Whether a thread's last exchange in the Assistant's current run had
      * a model reply within `withinMs` of the speaker's wake.
      */
     followsModel(
-      device: string,
+      thread: string,
       runId: number,
       withinMs: number,
       heardAt = now().getTime(),
     ) {
-      const window = windows.get(device);
+      const window = windows.get(thread);
       const last =
         window && window.runId === runId ? window.exchanges.at(-1) : undefined;
       if (!last?.modelAnswer || !last.repliedAt) return false;
@@ -241,12 +241,12 @@ export function createRequestWindows(options: { now?: () => Date } = {}) {
       }
     },
 
-    /** Drops one device's window, as when the smart speaker it's of goes. */
+    /** Drops one thread's window, as when the smart speaker it's of goes. */
     drop,
 
     /** Drops every window: the Assistant stopped, or the core is stopping. */
     clear() {
-      for (const device of [...windows.keys()]) drop(device);
+      for (const thread of [...windows.keys()]) drop(thread);
     },
   };
 }

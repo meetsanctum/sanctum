@@ -15,6 +15,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { connect } from "./agents-support.js";
 import { apart, base, running, useCleanUps } from "./app-apart-support.js";
+import { askAssistant } from "./ask-support.js";
 import { lampsCore } from "./devices-support.js";
 import {
   claimed,
@@ -25,10 +26,10 @@ import {
   type TestCore,
 } from "./support.js";
 
-// Each device is a conversation of its own with Sanctum's Assistant: a newer
-// request from it takes over from one still running, and gets the device's
-// exchanges of the last 5 minutes as `earlier`, so "put it back" works from
-// the change a tool answered with, or, once that's gone, without one.
+// Each thread is a conversation with Sanctum's Assistant: a newer request in
+// it takes over from one still running, and gets the thread's exchanges of
+// the last 5 minutes as `earlier`, so "put it back" works from the change a
+// tool answered with, or, once that's gone, without one.
 
 useCleanUps();
 
@@ -81,8 +82,18 @@ const grant = (
     { token },
   );
 
+// Each screen goes on in the conversation its first request started, as a
+// chat does.
+const threads = new Map<string, string>();
+
 async function ask(core: TestCore, token: string, text: string) {
-  return post(core, "/api/assistant/ask", { text }, { token });
+  const asked = await askAssistant(
+    core,
+    token,
+    { text, thread: threads.get(token) },
+    { onStarted: ({ thread }) => threads.set(token, thread) },
+  );
+  return { ...asked, statusCode: asked.response.statusCode };
 }
 
 const lampIsOn = (core: TestCore, lamp: string, on: boolean) =>
@@ -95,7 +106,7 @@ const lampIsOn = (core: TestCore, lamp: string, on: boolean) =>
 const changeOf = (text: string) =>
   (JSON.parse(text) as { change: string }).change;
 
-describe("a device's 5-minute window", () => {
+describe("a thread's 5-minute window", () => {
   it("lets a second request put the lights back from the change in earlier", async () => {
     const { core, maya, lamp, script } = await household();
     const ended = deferredDelivery();
@@ -122,17 +133,17 @@ describe("a device's 5-minute window", () => {
     };
 
     expect(
-      (await ask(core, maya.token, "Turn on the kitchen lamp")).json(),
-    ).toEqual({ reply: "It's on." });
+      (await ask(core, maya.token, "Turn on the kitchen lamp")).reply,
+    ).toEqual("It's on.");
     await lampIsOn(core, lamp, true);
     expect(seen).toEqual([]);
     // Its handler is done, so the next request doesn't cut it off.
     await ended.promise;
     await new Promise((settled) => setImmediate(settled));
 
-    expect((await ask(core, maya.token, "Put it back")).json()).toEqual({
-      reply: "Put back.",
-    });
+    expect((await ask(core, maya.token, "Put it back")).reply).toEqual(
+      "Put back.",
+    );
     await lampIsOn(core, lamp, false);
     expect(seen).toEqual([
       {
@@ -153,7 +164,7 @@ describe("a device's 5-minute window", () => {
     ]);
   });
 
-  it("is the device's own, and goes when the Assistant stops", async () => {
+  it("is the thread's own, and goes when the Assistant stops", async () => {
     const { core, maya, script } = await household();
     const seen: EarlierExchange[][] = [];
     script.current = async (_ctx, request) => {
@@ -223,16 +234,16 @@ describe("a device's 5-minute window", () => {
         expect(
           (await grant(core, maya.token, permission, false)).statusCode,
         ).toBe(200);
-        expect((await pending).statusCode).toBe(503);
+        expect((await pending).ended).toBe("unavailable");
         await aborted.promise;
         expect(core.apps.isRunning(assistantAppId)).toBe(!required);
         expect(
           (await grant(core, maya.token, permission, true)).statusCode,
         ).toBe(200);
         await running(core, assistantAppId);
-        expect((await ask(core, maya.token, "After regrant")).json()).toEqual({
-          reply: "0",
-        });
+        expect((await ask(core, maya.token, "After regrant")).reply).toEqual(
+          "0",
+        );
       } finally {
         release.resolve();
       }
@@ -287,11 +298,11 @@ describe("a device's 5-minute window", () => {
       expect((await setArea(false)).statusCode).toBe(200);
       await vi.waitFor(() => expect(signal.aborted).toBe(true));
       resume.resolve();
-      expect((await pending).json()).toEqual({ reply: null });
+      expect((await pending).reply).toEqual(null);
       expect(await refusal.promise).toBe("turn_ended");
-      expect((await ask(core, maya.token, "And before that?")).json()).toEqual({
-        reply: "Activity unavailable.",
-      });
+      expect((await ask(core, maya.token, "And before that?")).reply).toEqual(
+        "Activity unavailable.",
+      );
       expect(seen).toEqual([]);
     } finally {
       resume.resolve();
@@ -299,7 +310,7 @@ describe("a device's 5-minute window", () => {
   });
 });
 
-describe("a newer request from the same device", () => {
+describe("a newer request in the same thread", () => {
   it("takes over: the first's calls are refused, and the newer one sees it cut off", async () => {
     const { core, maya, lamp, script } = await household();
     const called = deferredDelivery();
@@ -332,8 +343,8 @@ describe("a newer request from the same device", () => {
     await called.promise;
     const second = await ask(core, maya.token, "No, the dining room");
 
-    expect(second.json()).toEqual({ reply: "Okay, the dining room." });
-    expect((await first).json()).toEqual({ reply: null });
+    expect(second.reply).toEqual("Okay, the dining room.");
+    expect((await first).reply).toEqual(null);
     expect(await refusal.promise).toBe("turn_ended");
     expect(seen).toEqual([
       expect.objectContaining({
@@ -370,14 +381,10 @@ describe("putting back without a change", () => {
 
     await ask(core, maya.token, "Turn it on");
     await lampIsOn(core, lamp, true);
-    expect((await ask(core, maya.token, "Put it back")).json()).toEqual({
-      reply: "Done.",
-    });
+    expect((await ask(core, maya.token, "Put it back")).reply).toEqual("Done.");
     await lampIsOn(core, lamp, false);
     // Nothing left of its own to put back.
-    expect((await ask(core, maya.token, "Put it back")).json()).toEqual({
-      reply: "Done.",
-    });
+    expect((await ask(core, maya.token, "Put it back")).reply).toEqual("Done.");
 
     const agent = core.auth.clients.createAgent({
       name: "Agent on the office Mac",
@@ -426,17 +433,15 @@ describe("putting back without a change", () => {
       await request.reply({ text: answer.isError ? "No." : "Done." });
     };
 
-    expect((await ask(core, maya.token, "Turn on the lamp")).json()).toEqual({
-      reply: "Done.",
-    });
+    expect((await ask(core, maya.token, "Turn on the lamp")).reply).toEqual(
+      "Done.",
+    );
     await lampIsOn(core, lamp, true);
-    expect((await ask(core, laptop.token, "Turn on the plug")).json()).toEqual({
-      reply: "Done.",
-    });
+    expect((await ask(core, laptop.token, "Turn on the plug")).reply).toEqual(
+      "Done.",
+    );
     await lampIsOn(core, plug, true);
-    expect((await ask(core, maya.token, "Put it back")).json()).toEqual({
-      reply: "Done.",
-    });
+    expect((await ask(core, maya.token, "Put it back")).reply).toEqual("Done.");
     await lampIsOn(core, lamp, false);
     await lampIsOn(core, plug, true);
   });
@@ -496,8 +501,8 @@ describe("a request in the Assistant's own container", () => {
     await entered.promise;
     const second = await ask(core, maya.token, "Second");
 
-    expect(second.json()).toEqual({ reply: "First" });
-    expect((await first).json()).toEqual({ reply: null });
+    expect(second.reply).toEqual("First");
+    expect((await first).reply).toEqual(null);
     expect(await refusal.promise).toBe("turn_ended");
   });
 });

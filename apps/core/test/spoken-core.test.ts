@@ -202,6 +202,8 @@ it("answers a smart speaker's request through the Assistant, for the speaker, in
       {
         text: "turn off the lights",
         language: "en",
+        how: "spoken",
+        thread: expect.stringMatching(/^[0-9a-f-]{36}$/),
         room: { id: room.id, name: "Office" },
         from: { kind: "speaker", name: "Office Speaker" },
         earlier: [],

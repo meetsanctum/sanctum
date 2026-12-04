@@ -7,6 +7,7 @@ import {
   type AppSettings,
   type AppInfo,
   type Language,
+  type RequestEvent,
   type Sighting,
 } from "@meetsanctum/app-sdk";
 import { randomUUID } from "node:crypto";
@@ -130,6 +131,8 @@ export function createAppHost(options: {
   // language list it now.
   onApp?: (app: (language: Language) => AppInfo) => void;
   onRemoved?: () => void;
+  // What happens to a request to the Assistant, for every screen.
+  onRequest?: (thread: string, request: string, event: RequestEvent) => void;
   // The language of the home's screens, which apps' words are in where no
   // client asked.
   language: () => Language;
@@ -375,6 +378,7 @@ export function createAppHost(options: {
     turnFor: (entry, who) => options.turns.open({ appId: entry.app.id, who }),
     source: () => options.turns.source(),
     track,
+    announce: options.onRequest,
     log,
   });
 
@@ -680,6 +684,8 @@ export function createAppHost(options: {
 
     /** Someone's request, for Sanctum's Assistant (requests.ts). */
     ask: requests.ask,
+    startRequest: requests.start,
+    stopRequest: requests.stop,
     answersRequests: requests.answers,
     hasRequestRoom: requests.hasRoom,
     followsModelAnswer: requests.followsModel,

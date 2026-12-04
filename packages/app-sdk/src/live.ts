@@ -8,6 +8,7 @@ import type { Hearing } from "./hearing.js";
 import type { Language } from "./languages.js";
 import type { PairingInfo } from "./pairing.js";
 import type { Places } from "./places.js";
+import type { RequestEvent } from "./requests.js";
 import type { AppSettings } from "./settings.js";
 
 // What the core pushes to clients over /api/live once they are ready, each
@@ -132,6 +133,18 @@ export type LiveModelSourceChanged = { type: "models.source" };
  */
 export type LiveLanguage = { type: "language"; language: Language };
 
+/**
+ * What happened to a request to Sanctum's Assistant, typed or spoken: to
+ * every screen, since the household's conversations are the same on all
+ * of them.
+ */
+export type LiveRequest = {
+  type: "request";
+  thread: string;
+  request: string;
+  event: RequestEvent;
+};
+
 export type LiveMessage =
   | LiveDevice
   | LivePress
@@ -149,4 +162,5 @@ export type LiveMessage =
   | LiveSystem
   | LiveHearing
   | LiveModelSourceChanged
-  | LiveAttemptEnded;
+  | LiveAttemptEnded
+  | LiveRequest;

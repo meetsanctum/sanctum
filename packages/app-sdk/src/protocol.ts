@@ -14,6 +14,7 @@ import { eachTranslation, localizedSchema } from "./localized.js";
 import {
   assistantRequestSchema,
   type EarlierAssistantRequest,
+  type UnthreadedAssistantRequest,
 } from "./requests.js";
 
 // What an app's runner and the core say to each other over the Unix socket
@@ -213,9 +214,13 @@ export const callBodySchema = z.discriminatedUnion("kind", [
 ]);
 export type CallBody = z.infer<typeof callBodySchema>;
 
-/** A call sent by the core, which also speaks to runners before 26. */
+/** A call sent by the core, which also speaks to runners before 39. */
 export type OutboundCallBody =
-  CallBody | { kind: "request"; request: EarlierAssistantRequest };
+  | CallBody
+  | {
+      kind: "request";
+      request: UnthreadedAssistantRequest | EarlierAssistantRequest;
+    };
 
 const callMessage = z.object({
   type: z.literal("call"),
@@ -240,8 +245,9 @@ export const coreMessageSchema = z.discriminatedUnion("type", [
     outcome: outcomeSchema,
   }),
   z.object({ type: z.literal("ping"), beat: z.number().int() }),
-  // A request's call ends before its handler does, as a newer request from
-  // the same device takes over (protocol 22): its signal aborts.
+  // A request's call ends before its handler does, as a newer request in
+  // its thread takes over or someone stops it (protocol 22): its signal
+  // aborts.
   z.object({ type: z.literal("end"), call: callId }),
 ]);
 export type CoreMessage = z.infer<typeof coreMessageSchema>;

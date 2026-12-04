@@ -37,6 +37,8 @@ const uninstallFrom = 9;
 const earlierFrom = 22;
 // The protocol whose runners take where a request was asked, and its room.
 const roomFrom = 26;
+// The protocol whose runners take how a request came, and its thread.
+const threadFrom = 39;
 
 /** The core's calls behind a context, so a call's id can be tied to them. */
 export type CoreOf = (ctx: RequestContext) => CoreCalls;
@@ -103,24 +105,24 @@ export function apartApp(
             ctx: RequestContext,
             { reply: _reply, signal, ...request }: AssistantRequestCall,
           ) => {
-            // An older runner's schema takes no more than it knows: the
-            // client's name, by which a speaker is named too, and no earlier
-            // exchanges before 22.
+            // An older runner's schema takes no more than it knows: no how
+            // or thread before 39, the client's name, by which a speaker is
+            // named too, before 26, and no earlier exchanges before 22.
             const { text, language, from, earlier } = request;
             const asked = { text, language, clientName: from.name };
+            const { how: _how, thread: _thread, ...unthreaded } = request;
             const body: OutboundCallBody =
-              manifest.protocol >= roomFrom
-                ? {
-                    kind: "request",
-                    request,
-                  }
-                : {
-                    kind: "request",
-                    request:
-                      manifest.protocol < earlierFrom
-                        ? asked
-                        : { ...asked, earlier },
-                  };
+              manifest.protocol >= threadFrom
+                ? { kind: "request", request }
+                : manifest.protocol >= roomFrom
+                  ? { kind: "request", request: unthreaded }
+                  : {
+                      kind: "request",
+                      request:
+                        manifest.protocol < earlierFrom
+                          ? asked
+                          : { ...asked, earlier },
+                    };
             await call(ctx, body, timeoutOf(ctx), signal);
           },
         }
