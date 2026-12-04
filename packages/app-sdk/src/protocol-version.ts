@@ -75,7 +75,7 @@
 // 37 lets a media player name its picture's address at its source (its
 // media's `artworkKey`), which a core before would refuse in a report.
 // 38 lets an app's start say what it waits for in each language it has
-// (NotReady's words), which a core before reads in English.
+// (NotReady's words). The core uses the English message from older runners.
 export const protocolVersion = 38;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;

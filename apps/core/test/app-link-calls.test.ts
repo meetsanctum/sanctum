@@ -319,13 +319,15 @@ describe("calls over an app's socket", () => {
     const start = { kind: "start", reason: "started" } as const;
     const stop = { kind: "stop", reason: "shutdown" } as const;
 
-    it("ends a start context that said it wasn't ready", async () => {
+    it("ends a start context that said it wasn't ready and keeps an older runner's reason", async () => {
       await listening();
       const people = vi.fn(async () => []);
-      const app = await readyApp();
+      const app = await readyApp(37);
       const starting = link.call(calls({ people }), person, start, 5_000);
       const refused = expect(starting).rejects.toMatchObject({
         name: "NotReady",
+        message: "Not yet",
+        words: "Not yet",
       });
       const { id } = await app.hearing("call");
       app.say({

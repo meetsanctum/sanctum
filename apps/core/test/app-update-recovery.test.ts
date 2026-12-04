@@ -57,7 +57,10 @@ describe("an app that waited for the manager to come back", () => {
       const core = await home.coreWith(version("1.0.0"));
       await vi.waitFor(() => expect(stateOf(core, id).state).toBe("waiting"));
       // The core's wait, not one its own start told of.
-      expect(stateOf(core, id).run?.waitingFor).toEqual({ code: "dataBack" });
+      expect(stateOf(core, id).run).toMatchObject({
+        waitingFor: "Waiting for its data to come back",
+        waitingCode: "dataBack",
+      });
 
       isAnswering = true;
       await running(core, id);

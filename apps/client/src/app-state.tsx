@@ -82,10 +82,7 @@ export function isWaitingForUpdateTurn(app: AppInfo) {
   return (
     app.state === "waiting" &&
     update?.stage === "updating" &&
-    (update.queued === true ||
-      (update.from === undefined &&
-        (app.run?.waitingFor?.code === "updateTurn" ||
-          app.run?.waitingFor?.code === "goBackTurn")))
+    update.queued === true
   );
 }
 
@@ -94,10 +91,13 @@ export function isWaitingForUpdateTurn(app: AppInfo) {
  * or Sanctum itself.
  */
 export function waitingWords(language: Language, app: AppInfo) {
-  const wait = app.run?.waitingFor;
+  const run = app.run;
   const words = appStateWords[language];
-  if (wait === undefined) return words.waitingForProduct;
-  return wait.code === "own" ? wait.words : words.waits[wait.code];
+  return (
+    (run?.waitingCode ? words.waits[run.waitingCode] : undefined) ??
+    run?.waitingFor ??
+    words.waitingForProduct
+  );
 }
 
 /**
@@ -105,7 +105,7 @@ export function waitingWords(language: Language, app: AppInfo) {
  */
 export function waitingTitle(language: Language, app: AppInfo) {
   const words = appStateWords[language].notice;
-  return app.run?.waitingFor === undefined
+  return app.run?.waitingFor === undefined && app.run?.waitingCode === undefined
     ? words.waitingForProduct(app.name)
     : words.waiting(app.name, waitingWords(language, app));
 }

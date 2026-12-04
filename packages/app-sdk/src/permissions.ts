@@ -201,11 +201,12 @@ export type AppRun = {
   isFirstStart?: true;
   /** Someone added it, and its first start since has not returned. */
   isAdding?: true;
-  /**
-   * What it waits for, its own start's words or the core's reason. Without
-   * it, a waiting app waits for Sanctum itself, as for its container.
-   */
-  waitingFor?: AppWait;
+  /** What it waits for as display text, also read by older clients. */
+  waitingFor?: string;
+  /** The core's reason, which clients word in their language. */
+  waitingCode?: Exclude<AppWait["code"], "own">;
+  /** Its own start said what it waits for. */
+  ownWait?: true;
   /** How often it has failed lately, and what stopped it last. */
   failures?: number;
   lastFailure?: AppFailure;

@@ -10,7 +10,7 @@ import {
   startReasons,
   stopReasons,
 } from "./index.js";
-import { localizedSchema } from "./localized.js";
+import { eachTranslation, localizedSchema } from "./localized.js";
 import {
   assistantRequestSchema,
   type EarlierAssistantRequest,
@@ -139,7 +139,7 @@ export const outcomeSchema = z.discriminatedUnion("ok", [
     code: z.enum(refusalCodes).optional(),
     message: z.string().max(maxWords),
     // What a start that isn't ready waits for, in each language it said
-    // (protocol 38). A core before reads the English message.
+    // (protocol 38). When an older runner omits it, the core uses message.
     words: localizedSchema(z.string().max(maxWords)).optional(),
   }),
 ]);
@@ -163,7 +163,7 @@ export function failureOf(
     ...(code ? { code } : {}),
     message: wordsOf(error),
     ...(code === "not_ready" && isNotReady(error)
-      ? { words: notReadyWords(error) }
+      ? { words: eachTranslation(notReadyWords(error), wordsOf) }
       : {}),
   };
 }

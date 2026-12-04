@@ -381,8 +381,9 @@ describe("going back that doesn't work", () => {
 
     await press(core);
     await vi.waitFor(() =>
-      expect(stateOf(core, id).run?.waitingFor).toEqual({
-        code: "goBackTurn",
+      expect(stateOf(core, id).run).toMatchObject({
+        waitingFor: "Waiting for its turn to go back",
+        waitingCode: "goBackTurn",
       }),
     );
     expect(rowOf(core)?.status).toBe("waiting");
@@ -405,9 +406,7 @@ describe("waiting too long for its turn", () => {
     await press(core);
     await vi.waitFor(() => expect(rowOf(core)?.status).toBe("waiting"));
     await vi.waitFor(() =>
-      expect(stateOf(core, id).run?.waitingFor).toEqual({
-        code: "goBackTurn",
-      }),
+      expect(stateOf(core, id).run?.waitingCode).toBe("goBackTurn"),
     );
 
     core.advance(10 * 60_000);

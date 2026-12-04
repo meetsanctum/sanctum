@@ -70,22 +70,27 @@ describe("an app's state in German", () => {
   it("keeps a reason the app gives as it gives it", () => {
     const custom = app("waiting", {
       since,
-      waitingFor: { code: "own", words: "Radio unavailable" },
+      waitingFor: "Radio unavailable",
+      ownWait: true,
     });
     expect(waitingTitle("de", custom)).toBe(
       "Example wartet: Radio unavailable",
     );
     const own = app("waiting", {
       since,
-      waitingFor: { code: "own", words: "Wartet auf Zigbee2MQTT" },
+      waitingFor: "Wartet auf Zigbee2MQTT",
+      ownWait: true,
     });
     expect(waitingTitle("de", own)).toBe("Example wartet auf Zigbee2MQTT");
   });
 
   it("words what the core says it waits for", () => {
-    const waits = (
-      code: "updateTurn" | "goBackTurn" | "dataBack" | "reachDevices",
-    ) => app("waiting", { since, waitingFor: { code } });
+    const waits = (waitingCode: NonNullable<AppRun["waitingCode"]>) =>
+      app("waiting", {
+        since,
+        waitingFor: appStateWords.en.waits[waitingCode],
+        waitingCode,
+      });
     expect(appStatus("de", waits("dataBack")).reason).toBe(
       "Wartet darauf, dass ihre Daten zurückkommen",
     );
@@ -101,6 +106,14 @@ describe("an app's state in German", () => {
     expect(waitingTitle("en", waits("goBackTurn"))).toBe(
       "Example is waiting for its turn to go back",
     );
+  });
+
+  it("keeps the text from a home that sends no waiting code", () => {
+    const waiting = app("waiting", {
+      since,
+      waitingFor: "Waiting for its data to come back",
+    });
+    expect(appStatus("de", waiting).reason).toBe(waiting.run?.waitingFor);
   });
 
   it("says what turning it off takes away", () => {

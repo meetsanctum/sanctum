@@ -26,7 +26,10 @@ const app = (state: AppState, run?: AppRun, version = "0.10.0"): AppInfo =>
   }) as unknown as AppInfo;
 
 const since = "2026-12-01T16:53:25.000Z";
-const turn = { code: "updateTurn" } as const;
+const turn = {
+  waitingFor: "Waiting for its turn to update",
+  waitingCode: "updateTurn",
+} as const;
 
 describe("an app's status", () => {
   it("restarts after an update that brings the version it runs", () => {
@@ -36,7 +39,7 @@ describe("an app's status", () => {
         "en",
         app("waiting", {
           since,
-          waitingFor: turn,
+          ...turn,
           update: { ...update, queued: true },
         }),
       ),
@@ -58,7 +61,7 @@ describe("an app's status", () => {
     const update = { stage: "updating", from: "0.5.0", to: "0.5.1" } as const;
     const waiting = app(
       "waiting",
-      { since, waitingFor: turn, update: { ...update, queued: true } },
+      { since, ...turn, update: { ...update, queued: true } },
       "0.5.1",
     );
     expect(appStatus("en", waiting)).toMatchObject({
@@ -107,7 +110,8 @@ describe("an app's status", () => {
         "en",
         app("waiting", {
           since,
-          waitingFor: { code: "own", words: "Waiting for Zigbee2MQTT" },
+          waitingFor: "Waiting for Zigbee2MQTT",
+          ownWait: true,
         }),
       ),
     ).toMatchObject({

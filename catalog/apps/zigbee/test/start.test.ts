@@ -125,6 +125,7 @@ describe("Zigbee's start", () => {
 
     expect(isNotReady(error)).toBe(true);
     expect(error.message).toBe("Waiting for Zigbee2MQTT");
+    expect(error).toMatchObject({ words: { de: "Wartet auf Zigbee2MQTT" } });
     await expect(status()).rejects.toThrow("not running");
   });
 
@@ -166,6 +167,7 @@ describe("Zigbee's start", () => {
     const error = await thrown(core.start());
 
     expect(isNotReady(error)).toBe(true);
+    expect(error).toMatchObject({ words: { de: "Wartet auf Zigbee2MQTT" } });
     expect(Date.now() - asked).toBeLessThan(5_000);
   });
 

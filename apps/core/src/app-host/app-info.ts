@@ -136,18 +136,32 @@ export function appStateOf(entry: Installed): AppState {
   return entry.supervision.phase;
 }
 
-// More of its state, as its supervisor has it.
-// What it waits for, its own words picked in the reader's language.
-const waitOf = (wait: AppWait<Localized>, language: Language): AppWait =>
-  wait.code === "own"
-    ? { code: "own", words: picked(wait.words, language) }
-    : wait;
+// Older clients display the core's English text directly.
+const waitText = {
+  updateTurn: "Waiting for its turn to update",
+  goBackTurn: "Waiting for its turn to go back",
+  dataBack: "Waiting for its data to come back",
+  reachDevices: "Waiting for an update that lets it reach your devices",
+};
 
+function waitOf(
+  wait: AppWait<Localized> | undefined,
+  language: Language,
+): Pick<AppRun, "waitingFor" | "waitingCode"> {
+  if (wait === undefined) return {};
+  if (wait.code === "own") {
+    return { waitingFor: picked(wait.words, language) };
+  }
+  return { waitingFor: waitText[wait.code], waitingCode: wait.code };
+}
+
+// More of its state, as its supervisor has it.
 function runOf(
   { supervision }: Installed,
   update: AppRunUpdate | undefined,
   language: Language,
 ): AppRun {
+  const wait = supervision.waitingFor;
   return {
     ...(update ? { update } : {}),
     since: supervision.since.toISOString(),
@@ -155,8 +169,9 @@ function runOf(
     ...(supervision.isFirstStart && supervision.isAdding
       ? { isAdding: true as const }
       : {}),
-    ...(supervision.waitingFor
-      ? { waitingFor: waitOf(supervision.waitingFor, language) }
+    ...waitOf(wait, language),
+    ...(supervision.phase === "waiting" && wait?.code === "own"
+      ? { ownWait: true as const }
       : {}),
     ...(supervision.failures.length > 0
       ? { failures: supervision.failures.length }

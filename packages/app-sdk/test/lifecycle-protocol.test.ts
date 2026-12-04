@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { NotReady, notReadyWords } from "../src/index.js";
+import { isNotReady, NotReady, notReadyWords } from "../src/index.js";
 import { callBodySchema, failureOf, outcomeSchema } from "../src/protocol.js";
 
 describe("lifecycle calls", () => {
@@ -37,13 +37,26 @@ describe("a start that isn't ready", () => {
   it("says it in English from an SDK before words", () => {
     const older = Object.assign(new Error("Waiting for Zigbee2MQTT"), {
       name: "NotReady",
-    }) as NotReady;
+    });
+    expect(isNotReady(older)).toBe(true);
     expect(notReadyWords(older)).toBe("Waiting for Zigbee2MQTT");
     expect(failureOf(older, "not_ready")).toEqual({
       ok: false,
       code: "not_ready",
       message: "Waiting for Zigbee2MQTT",
       words: "Waiting for Zigbee2MQTT",
+    });
+  });
+
+  it("clips an overlong reason in each language before sending it", () => {
+    const en = "x".repeat(4_096);
+    const de = "ä".repeat(4_096);
+    const error = new NotReady({ en: `${en}x`, de: `${de}ä` });
+    expect(outcomeSchema.parse(failureOf(error, "not_ready"))).toEqual({
+      ok: false,
+      code: "not_ready",
+      message: en,
+      words: { en, de },
     });
   });
 

@@ -341,8 +341,11 @@ describe("reaching devices", () => {
     const { heard, lan, info } = await reaching({ can: false });
 
     await expect
-      .poll(() => info().run?.waitingFor)
-      .toEqual({ code: "reachDevices" });
+      .poll(() => info().run)
+      .toMatchObject({
+        waitingFor: "Waiting for an update that lets it reach your devices",
+        waitingCode: "reachDevices",
+      });
     expect(info().state).toBe("waiting");
     expect(lan.loaded).toEqual([]);
     expect(heard).toEqual([]);

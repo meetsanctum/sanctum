@@ -237,16 +237,20 @@ export class NotReady extends Error {
   }
 }
 
+type ErrorWithWords = Error & { readonly words?: unknown };
+
 /**
  * What a start that isn't ready waits for, in each language it said: one
  * from an older SDK, without words, says it in English.
  */
-export function notReadyWords(error: NotReady): Localized {
+export function notReadyWords(error: ErrorWithWords): Localized {
   return isLocalized(error.words) ? error.words : error.message;
 }
 
 /** Whether a start said it isn't ready, by name, so another copy of the SDK is recognized. */
-export function isNotReady(error: unknown): error is NotReady {
+export function isNotReady(
+  error: unknown,
+): error is ErrorWithWords & { readonly name: "NotReady" } {
   return error instanceof Error && error.name === "NotReady";
 }
 
