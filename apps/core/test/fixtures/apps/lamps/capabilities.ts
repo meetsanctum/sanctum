@@ -27,12 +27,13 @@ const motionCapabilities: DeviceRegistration["capabilities"] = [
 ];
 
 // A media player that does all a media player can: power, every step of
-// playback, a volume it can be set to, and mute.
+// playback, a volume it can be set to, mute, and leaving its group.
 const mediaFeatures: MediaFeatures = {
   power: true,
   playback: ["play", "pause", "stop", "next", "previous", "seek"],
   volume: "level",
   mute: true,
+  leave: true,
 };
 
 // A sensor's readings, each a capability.
