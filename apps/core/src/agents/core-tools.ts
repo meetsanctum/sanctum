@@ -182,7 +182,7 @@ export function createCoreTools(options: CoreToolsOptions) {
         "A colour reaches lights that can show it, even those that are off. A white also turns on fixed-white lights. The lights come on at the level asked or else at the level of the lights that are on, even if the room's rule would keep them off.",
         "A brightness alone adjusts the look the place has: while any light is on, only those change, so a mood's other lights stay off; while none is, the place comes on as turning on does, at that level. To light every light brightly, set a white with the brightness.",
         "Turning on goes by the room's own rule, as its lights button does, such as a mood's look or natural light's.",
-        "The answer lists every light: sent, confirmed, skipped with why, or offline, and a `change` that restore puts back.",
+        "The answer lists every light: sent, confirmed, skipped with why, or offline, with its `state` now and, for one sent a command, its state `before`, and a `change` that restore puts back.",
         "Ask which room when the person names none or two match, and change the whole home only when the person said so. Then say what changed.",
         notInstructions,
       ].join(" "),
@@ -214,10 +214,14 @@ export function createCoreTools(options: CoreToolsOptions) {
     },
   };
 
-  // One light as the agent hears of it: without how it was before, which
-  // only restore goes by.
-  const lightAnswer = ({ change: _change, ...outcome }: LightOutcome) =>
-    outcome;
+  // One light as the agent hears of it: one it sent a command to with its
+  // state before beside its state now, so the agent can say what changed
+  // and set it back with the same tools.
+  const lightAnswer = ({ change, state, ...outcome }: LightOutcome) => ({
+    ...outcome,
+    ...(change ? { before: change.before } : {}),
+    state,
+  });
 
   const commandInput = z.strictObject({
     device: commandRequest.shape.device,
@@ -241,7 +245,7 @@ export function createCoreTools(options: CoreToolsOptions) {
         description: [
           `Send one device's capability a command, such as turning a plug on: the command its kind takes, for the kinds you may control (${kinds.join(", ")}).`,
           "Find the device and its capability in home_overview first, and ask when it's unclear which one is meant. For a room's lights, use lights.",
-          "The answer is the capability's state with what's still on its way to the device.",
+          "The answer is the capability's `state` with what's still on its way to the device and, when the command set a state, its state `before`.",
           notInstructions,
         ].join(" "),
         inputSchema: inputSchemaOf(schema),
@@ -298,6 +302,10 @@ export function createCoreTools(options: CoreToolsOptions) {
         device: device.id,
         capability: after.id,
         kind: after.kind,
+        // How it was when the command was taken, so the agent can say what
+        // changed and set it back; none for a command that sets no state,
+        // such as a step of a media player's volume.
+        ...(accepted ? { before: accepted.before } : {}),
         state: after.state,
         // What the device has yet to confirm.
         waitingFor: after.sync === "pending" ? after.desired : null,

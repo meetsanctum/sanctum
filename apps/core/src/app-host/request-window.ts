@@ -27,6 +27,11 @@ export const windowLimits = {
   bytes: 32 * 1024,
   /** A tool's answer larger than this is kept as a stub. */
   answerBytes: 4 * 1024,
+  /**
+   * A lights answer, which says how each light was before, is kept up to
+   * this: as much of an earlier answer as the Assistant passes on.
+   */
+  lightsAnswerBytes: 8_000,
 };
 
 type KeptAnswer = Pick<
@@ -199,7 +204,11 @@ export function createRequestWindows(options: { now?: () => Date } = {}) {
         if (!exchange.tools.includes(kept)) return;
         const { text, isError } = answer ?? refused;
         kept.answer = { tooLong: true, isError };
-        if (Buffer.byteLength(text) > windowLimits.answerBytes) return;
+        const answerBytes =
+          name === "lights"
+            ? windowLimits.lightsAnswerBytes
+            : windowLimits.answerBytes;
+        if (Buffer.byteLength(text) > answerBytes) return;
         const answered = { ...kept, answer: { text, isError } };
         const answeredBytes = sizeOf(toolShown(answered)) + 1;
         const extra = answeredBytes - bytes;
