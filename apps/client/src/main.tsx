@@ -38,7 +38,16 @@ function render() {
 }
 
 if (window.sanctumShell) {
-  void followStoredLanguage().then(render);
+  // Give the saved language a chance to load before rendering, then start
+  // with the device's language if the desktop preference is still pending.
+  let timeout: number | undefined;
+  const deadline = new Promise<void>((resolve) => {
+    timeout = window.setTimeout(resolve, 150);
+  });
+  void Promise.race([followStoredLanguage(), deadline]).then(() => {
+    window.clearTimeout(timeout);
+    render();
+  });
 } else {
   render();
 }
