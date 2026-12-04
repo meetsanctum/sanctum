@@ -96,28 +96,11 @@ export const lightsSwitch = choice({
   off: "off",
 }) satisfies z.ZodType<LightsSwitch>;
 
-// What the step does, each read at the start of its sentence.
-export const lightsChange = choice({
-  toggle: "Turn on or off",
-  on: "Turn on",
-  off: "Turn off",
-  brighter: "Brighten",
-  dimmer: "Dim",
-  brightenWhileHeld: "While held, brighten",
-  dimWhileHeld: "While held, dim",
-  brightenOrDimWhileHeld: "While held, brighten or dim",
-}) satisfies z.ZodType<LightsChange>;
-
 const held: Partial<Record<LightsChange, HoldDirection>> = {
   brightenWhileHeld: "up",
   dimWhileHeld: "down",
   brightenOrDimWhileHeld: "turns",
 };
-
-export const lightsAre = choice({
-  anyOn: "any light is on",
-  allOff: "every light is off",
-});
 
 const lightsSet = z.union([
   z.strictObject({ brightness: z.number().int().min(0).max(100) }),

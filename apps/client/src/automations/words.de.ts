@@ -257,7 +257,14 @@ export const de: Words<typeof en> = {
   useJson: 'Nutze JSON, zum Beispiel { "on": true }',
 
   wholeHome: "das ganze Zuhause",
+  wholeHomeAfterIn: "ganzen Zuhause",
   wholeHomeFirst: "Das ganze Zuhause",
+  placePreposition: {
+    home: "im",
+    room: "im Raum",
+    floor: "auf der Etage",
+    zone: "in der Zone",
+  },
   daysSaid: {
     everyDay: "jeden Tag",
     weekdays: "wochentags",

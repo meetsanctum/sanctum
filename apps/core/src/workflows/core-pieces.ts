@@ -2,15 +2,12 @@ import {
   buttonAction,
   capabilityKinds,
   choice,
-  daysOfWeek,
+  fieldTitle,
   luxField,
-  minutesField,
-  names,
-  partOf,
   percentField,
-  stateOperators,
   sunOffset,
   timeOfDay,
+  type Localized,
   type PieceKind,
   type PieceWords,
   type SunEvent,
@@ -18,8 +15,23 @@ import {
 } from "@meetsanctum/app-sdk";
 import { z } from "zod";
 
-import { lightsAre, lightsChange, lightsPlace } from "../devices/lights.js";
-import { motionPlace } from "../devices/motion.js";
+import {
+  capability,
+  days,
+  device,
+  entities,
+  field,
+  forMinutes,
+  lightsAre,
+  lightsChange,
+  lightsLocation,
+  loadingIsPlaying,
+  motionLocation,
+  operator,
+  titleOf,
+  value,
+} from "./piece-fields.js";
+import { inEachLanguage } from "./piece-words.js";
 
 // The core's own workflow pieces, for time, the sun, devices, remotes'
 // presses, the lights of a place, motion and the light level in a place
@@ -30,19 +42,8 @@ import { motionPlace } from "../devices/motion.js";
 // client knows no piece by its id, so the words, the presets and the markers
 // on each field are all it has.
 
-const field = z.string().min(1).max(100);
-const operator = z.enum(stateOperators);
-const entityId = z.string().min(1).max(128);
-const loadingIsPlaying = z.literal(true).optional().meta({ hidden: true });
-
-// Which entities an entity piece means: one, by its app and key, or every
-// one of a type. An app goes with a key, so a piece names the app behind a
-// type only when the household picks one entity.
-const entities = {
-  type: entityId.optional(),
-  app: entityId.optional(),
-  key: entityId.optional(),
-};
+// An app goes with a key, so a piece names the app behind a type only when
+// the household picks one entity.
 const oneEntity = (config: { app?: string; key?: string }) =>
   (config.app === undefined) === (config.key === undefined);
 // Each rule of the core's own carries its code, which a problem goes by.
@@ -53,9 +54,9 @@ const pairing = {
 
 /** One of the core's own pieces. */
 export type CorePiece = {
-  title: string;
+  title: Localized;
   config: z.ZodType;
-  words?: PieceWords;
+  words?: PieceWords<Localized>;
   // A trigger's group (PieceInfo.group); none where the list groups its
   // workflows itself, as a device's by its category.
   group?: string;
@@ -64,45 +65,53 @@ export type CorePiece = {
 export const corePieces = {
   trigger: {
     manual: {
-      title: "Run by hand",
+      title: inEachLanguage((words) => words.trigger.manual.title),
       config: z.strictObject({}),
       group: "By hand",
-      words: { sentence: "By hand", card: { name: "By hand" }, icon: "hand" },
+      words: {
+        sentence: inEachLanguage((words) => words.trigger.manual.sentence),
+        card: { name: inEachLanguage((words) => words.trigger.manual.card) },
+        icon: "hand",
+      },
     },
     time: {
-      title: "At a time of day",
-      config: z.strictObject({ time: timeOfDay, days: daysOfWeek }),
+      title: inEachLanguage((words) => words.trigger.time.title),
+      config: z.strictObject({ time: timeOfDay.meta(titleOf("time")), days }),
       group: "Time",
       words: {
-        sentence: "At {time} {days}",
+        sentence: inEachLanguage((words) => words.trigger.time.sentence),
         card: { name: "{time}", specifics: "{days}" },
         icon: "clock",
       },
     },
     sun: {
-      title: "At sunrise or sunset",
+      title: inEachLanguage((words) => words.trigger.sun.title),
       config: z.strictObject({
         event: choice({
-          sunrise: "sunrise",
-          sunset: "sunset",
-        }) satisfies z.ZodType<SunEvent>,
-        offsetMinutes: sunOffset,
+          sunrise: inEachLanguage((words) => words.trigger.sun.sunrise),
+          sunset: inEachLanguage((words) => words.trigger.sun.sunset),
+        }).meta(titleOf("event")) satisfies z.ZodType<SunEvent>,
+        offsetMinutes: sunOffset.meta(titleOf("offsetMinutes")),
       }),
       group: "Sunrise and sunset",
       words: {
-        sentence: "At {event}, {offsetMinutes}",
+        sentence: inEachLanguage((words) => words.trigger.sun.sentence),
         card: { name: "{event}", specifics: "{offsetMinutes}" },
         icon: "sunset",
         presets: [
           {
-            title: "At sunrise",
-            sentence: "At sunrise, {offsetMinutes}",
+            title: inEachLanguage((words) => words.trigger.sun.atSunrise),
+            sentence: inEachLanguage(
+              (words) => words.trigger.sun.atSunriseSentence,
+            ),
             icon: "sunrise",
             config: { event: "sunrise" },
           },
           {
-            title: "At sunset",
-            sentence: "At sunset, {offsetMinutes}",
+            title: inEachLanguage((words) => words.trigger.sun.atSunset),
+            sentence: inEachLanguage(
+              (words) => words.trigger.sun.atSunsetSentence,
+            ),
             icon: "sunset",
             config: { event: "sunset" },
           },
@@ -110,19 +119,26 @@ export const corePieces = {
       },
     },
     device: {
-      title: "A device changes",
+      title: inEachLanguage((words) => words.trigger.device.title),
       config: z
         .strictObject({
-          device: names("device").optional(),
-          capability: partOf("device").optional(),
-          kind: z.enum(capabilityKinds).optional(),
+          device: device.optional(),
+          capability: capability.optional(),
+          kind: z.enum(capabilityKinds).optional().meta(titleOf("kind")),
           field: field.optional(),
           operator: operator.optional(),
-          value: z.unknown().optional(),
+          value,
           loadingIsPlaying,
           // Fires only on a change from a value the core knew, not on a
           // device's first state: a door found open has not just opened.
-          fromKnown: z.boolean().optional().meta({ title: "Only on a change" }),
+          fromKnown: z
+            .boolean()
+            .optional()
+            .meta(
+              fieldTitle(
+                inEachLanguage((words) => words.trigger.device.fromKnown),
+              ),
+            ),
           // Fires once the change has held this long, and not at all if it
           // is undone before: a player stopped for a moment between two
           // episodes has not stopped playing.
@@ -132,7 +148,11 @@ export const corePieces = {
             .min(1)
             .max(3600)
             .optional()
-            .meta({ title: "Held for seconds" }),
+            .meta(
+              fieldTitle(
+                inEachLanguage((words) => words.trigger.device.forSeconds),
+              ),
+            ),
         })
         .refine(
           ({ forSeconds, field }) =>
@@ -146,37 +166,73 @@ export const corePieces = {
           },
         ),
       words: {
-        sentence: "{device} changes",
-        card: { name: "{device}", specifics: "Changes" },
+        sentence: inEachLanguage((words) => words.trigger.device.sentence),
+        card: {
+          name: "{device}",
+          specifics: inEachLanguage((words) => words.trigger.device.changes),
+        },
         presets: [
           {
-            title: "Turns on",
-            sentence: "{device} turns on",
-            card: { name: "{device}", specifics: "Turns on" },
+            title: inEachLanguage((words) => words.trigger.device.turnsOn),
+            sentence: inEachLanguage(
+              (words) => words.trigger.device.turnsOnSentence,
+            ),
+            card: {
+              name: "{device}",
+              specifics: inEachLanguage(
+                (words) => words.trigger.device.turnsOn,
+              ),
+            },
             config: { field: "on", operator: "is_on" },
           },
           {
-            title: "Turns off",
-            sentence: "{device} turns off",
-            card: { name: "{device}", specifics: "Turns off" },
+            title: inEachLanguage((words) => words.trigger.device.turnsOff),
+            sentence: inEachLanguage(
+              (words) => words.trigger.device.turnsOffSentence,
+            ),
+            card: {
+              name: "{device}",
+              specifics: inEachLanguage(
+                (words) => words.trigger.device.turnsOff,
+              ),
+            },
             config: { field: "on", operator: "is_off" },
           },
           {
-            title: "Brightness changes",
-            sentence: "{device}'s brightness changes",
-            card: { name: "{device}", specifics: "Brightness changes" },
+            title: inEachLanguage((words) => words.trigger.device.brightness),
+            sentence: inEachLanguage(
+              (words) => words.trigger.device.brightnessSentence,
+            ),
+            card: {
+              name: "{device}",
+              specifics: inEachLanguage(
+                (words) => words.trigger.device.brightness,
+              ),
+            },
             config: { kind: "light", field: "brightness" },
           },
           {
-            title: "Detects motion",
-            sentence: "{device} detects motion",
-            card: { name: "{device}", specifics: "Detects motion" },
+            title: inEachLanguage((words) => words.trigger.device.motion),
+            sentence: inEachLanguage(
+              (words) => words.trigger.device.motionSentence,
+            ),
+            card: {
+              name: "{device}",
+              specifics: inEachLanguage((words) => words.trigger.device.motion),
+            },
             config: { kind: "motion", field: "motion", operator: "is_on" },
           },
           {
-            title: "Motion stops",
-            sentence: "{device}'s motion stops",
-            card: { name: "{device}", specifics: "Motion stops" },
+            title: inEachLanguage((words) => words.trigger.device.motionStops),
+            sentence: inEachLanguage(
+              (words) => words.trigger.device.motionStopsSentence,
+            ),
+            card: {
+              name: "{device}",
+              specifics: inEachLanguage(
+                (words) => words.trigger.device.motionStops,
+              ),
+            },
             config: {
               kind: "motion",
               field: "motion",
@@ -184,9 +240,14 @@ export const corePieces = {
             },
           },
           {
-            title: "Opens",
-            sentence: "{device} opens",
-            card: { name: "{device}", specifics: "Opens" },
+            title: inEachLanguage((words) => words.trigger.device.opens),
+            sentence: inEachLanguage(
+              (words) => words.trigger.device.opensSentence,
+            ),
+            card: {
+              name: "{device}",
+              specifics: inEachLanguage((words) => words.trigger.device.opens),
+            },
             config: {
               kind: "contact",
               field: "open",
@@ -195,9 +256,14 @@ export const corePieces = {
             },
           },
           {
-            title: "Closes",
-            sentence: "{device} closes",
-            card: { name: "{device}", specifics: "Closes" },
+            title: inEachLanguage((words) => words.trigger.device.closes),
+            sentence: inEachLanguage(
+              (words) => words.trigger.device.closesSentence,
+            ),
+            card: {
+              name: "{device}",
+              specifics: inEachLanguage((words) => words.trigger.device.closes),
+            },
             config: {
               kind: "contact",
               field: "open",
@@ -206,9 +272,18 @@ export const corePieces = {
             },
           },
           {
-            title: "Starts playing",
-            sentence: "{device} starts playing",
-            card: { name: "{device}", specifics: "Starts playing" },
+            title: inEachLanguage(
+              (words) => words.trigger.device.startsPlaying,
+            ),
+            sentence: inEachLanguage(
+              (words) => words.trigger.device.startsPlayingSentence,
+            ),
+            card: {
+              name: "{device}",
+              specifics: inEachLanguage(
+                (words) => words.trigger.device.startsPlaying,
+              ),
+            },
             config: {
               kind: "media",
               field: "activity",
@@ -219,9 +294,14 @@ export const corePieces = {
             },
           },
           {
-            title: "Pauses",
-            sentence: "{device} pauses",
-            card: { name: "{device}", specifics: "Pauses" },
+            title: inEachLanguage((words) => words.trigger.device.pauses),
+            sentence: inEachLanguage(
+              (words) => words.trigger.device.pausesSentence,
+            ),
+            card: {
+              name: "{device}",
+              specifics: inEachLanguage((words) => words.trigger.device.pauses),
+            },
             config: {
               kind: "media",
               field: "activity",
@@ -231,9 +311,16 @@ export const corePieces = {
             },
           },
           {
-            title: "Stops playing",
-            sentence: "{device} stops playing",
-            card: { name: "{device}", specifics: "Stops playing" },
+            title: inEachLanguage((words) => words.trigger.device.stopsPlaying),
+            sentence: inEachLanguage(
+              (words) => words.trigger.device.stopsPlayingSentence,
+            ),
+            card: {
+              name: "{device}",
+              specifics: inEachLanguage(
+                (words) => words.trigger.device.stopsPlaying,
+              ),
+            },
             config: {
               kind: "media",
               field: "activity",
@@ -247,97 +334,118 @@ export const corePieces = {
       },
     },
     motion: {
-      title: "Motion in a place",
-      config: z.strictObject({ place: motionPlace }),
+      title: inEachLanguage((words) => words.trigger.motion.title),
+      config: z.strictObject({ place: motionLocation }),
       group: "Motion",
       words: {
-        sentence: "Motion in {place}",
-        card: { name: "{place}", specifics: "Motion" },
+        sentence: inEachLanguage((words) => words.trigger.motion.sentence),
+        card: {
+          name: "{place}",
+          specifics: inEachLanguage((words) => words.trigger.motion.card),
+        },
         icon: "footprints",
       },
     },
     noMotion: {
-      title: "No motion in a place for a while",
-      config: z.strictObject({ place: motionPlace, forMinutes: minutesField }),
+      title: inEachLanguage((words) => words.trigger.noMotion.title),
+      config: z.strictObject({ place: motionLocation, forMinutes }),
       group: "Motion",
       words: {
-        sentence: "No motion in {place} for {forMinutes}",
-        card: { name: "{place}", specifics: "No motion for {forMinutes}" },
+        sentence: inEachLanguage((words) => words.trigger.noMotion.sentence),
+        card: {
+          name: "{place}",
+          specifics: inEachLanguage((words) => words.trigger.noMotion.card),
+        },
         icon: "footprints",
         // Add starts it at 10 minutes, as Moods does.
         presets: [
-          { title: "No motion for a while", config: { forMinutes: 10 } },
+          {
+            title: inEachLanguage((words) => words.trigger.noMotion.preset),
+            config: { forMinutes: 10 },
+          },
         ],
       },
     },
     press: {
-      title: "A remote is pressed",
+      title: inEachLanguage((words) => words.trigger.press.title),
       config: z.strictObject({
-        device: names("device"),
-        capability: partOf("device").optional(),
+        device,
+        capability: capability.optional(),
         // Any of its actions when left out.
-        action: buttonAction.optional(),
+        action: buttonAction.optional().meta(titleOf("press")),
       }),
       group: "Buttons",
       words: {
-        sentence: "{action} on {device}",
+        sentence: inEachLanguage((words) => words.trigger.press.sentence),
         card: { name: "{device}", specifics: "{action}" },
         icon: "circle-dot",
       },
     },
     entity: {
-      title: "An entity changes",
+      title: inEachLanguage((words) => words.trigger.entity.title),
       config: z
         .strictObject({
           ...entities,
           field: field.optional(),
           operator: operator.optional(),
-          value: z.unknown().optional(),
+          value,
         })
         .refine(oneEntity, pairing),
     },
   },
   condition: {
     device: {
-      title: "A device is",
+      title: inEachLanguage((words) => words.condition.device.title),
       config: z.strictObject({
-        device: names("device"),
-        capability: partOf("device").optional(),
+        device,
+        capability: capability.optional(),
         field,
         operator,
-        value: z.unknown().optional(),
+        value,
         loadingIsPlaying,
       }),
       words: {
         presets: [
           {
-            title: "Is on",
-            sentence: "{device} is on",
+            title: inEachLanguage((words) => words.condition.device.isOn),
+            sentence: inEachLanguage(
+              (words) => words.condition.device.isOnSentence,
+            ),
             config: { field: "on", operator: "is_on" },
           },
           {
-            title: "Is off",
-            sentence: "{device} is off",
+            title: inEachLanguage((words) => words.condition.device.isOff),
+            sentence: inEachLanguage(
+              (words) => words.condition.device.isOffSentence,
+            ),
             config: { field: "on", operator: "is_off" },
           },
           {
-            title: "Sees motion",
-            sentence: "{device} sees motion",
+            title: inEachLanguage((words) => words.condition.device.seesMotion),
+            sentence: inEachLanguage(
+              (words) => words.condition.device.seesMotionSentence,
+            ),
             config: { field: "motion", operator: "is_on" },
           },
           {
-            title: "Is open",
-            sentence: "{device} is open",
+            title: inEachLanguage((words) => words.condition.device.isOpen),
+            sentence: inEachLanguage(
+              (words) => words.condition.device.isOpenSentence,
+            ),
             config: { field: "open", operator: "is_on" },
           },
           {
-            title: "Is closed",
-            sentence: "{device} is closed",
+            title: inEachLanguage((words) => words.condition.device.isClosed),
+            sentence: inEachLanguage(
+              (words) => words.condition.device.isClosedSentence,
+            ),
             config: { field: "open", operator: "is_off" },
           },
           {
-            title: "Is playing",
-            sentence: "{device} is playing",
+            title: inEachLanguage((words) => words.condition.device.isPlaying),
+            sentence: inEachLanguage(
+              (words) => words.condition.device.isPlayingSentence,
+            ),
             config: {
               field: "activity",
               operator: "equals",
@@ -346,8 +454,10 @@ export const corePieces = {
             },
           },
           {
-            title: "Isn't playing",
-            sentence: "{device} isn't playing",
+            title: inEachLanguage((words) => words.condition.device.notPlaying),
+            sentence: inEachLanguage(
+              (words) => words.condition.device.notPlayingSentence,
+            ),
             config: {
               field: "activity",
               operator: "not_equals",
@@ -359,54 +469,75 @@ export const corePieces = {
       },
     },
     motion: {
-      title: "There's motion in a place",
-      config: z.strictObject({ place: motionPlace }),
-      words: { sentence: "There's motion in {place}", icon: "footprints" },
+      title: inEachLanguage((words) => words.condition.motion.title),
+      config: z.strictObject({ place: motionLocation }),
+      words: {
+        sentence: inEachLanguage((words) => words.condition.motion.sentence),
+        icon: "footprints",
+      },
     },
     noMotion: {
-      title: "No motion in a place for a while",
-      config: z.strictObject({ place: motionPlace, forMinutes: minutesField }),
+      title: inEachLanguage((words) => words.condition.noMotion.title),
+      config: z.strictObject({ place: motionLocation, forMinutes }),
       words: {
-        sentence: "No motion in {place} for {forMinutes}",
+        sentence: inEachLanguage((words) => words.condition.noMotion.sentence),
         icon: "footprints",
         presets: [
-          { title: "No motion for a while", config: { forMinutes: 10 } },
+          {
+            title: inEachLanguage((words) => words.condition.noMotion.preset),
+            config: { forMinutes: 10 },
+          },
         ],
       },
     },
     lightLevel: {
-      title: "A place's light level",
+      title: inEachLanguage((words) => words.condition.lightLevel.title),
       config: z.strictObject({
-        place: motionPlace,
-        is: choice({ darker: "darker than", brighter: "brighter than" }),
-        lux: luxField,
+        place: motionLocation,
+        is: choice({
+          darker: inEachLanguage((words) => words.condition.lightLevel.darker),
+          brighter: inEachLanguage(
+            (words) => words.condition.lightLevel.brighter,
+          ),
+        }).meta(titleOf("is")),
+        lux: luxField.meta(titleOf("lux")),
       }),
       words: {
-        sentence: "{place} is {is} {lux}",
+        sentence: inEachLanguage(
+          (words) => words.condition.lightLevel.sentence,
+        ),
         icon: "sun",
         presets: [
           // Add starts each at a level a room is lit at, or dark under.
           {
-            title: "Darker than",
-            sentence: "{place} is darker than {lux}",
+            title: inEachLanguage(
+              (words) => words.condition.lightLevel.darkerTitle,
+            ),
+            sentence: inEachLanguage(({ condition: { lightLevel } }) =>
+              lightLevel.sentence.replace("{is}", lightLevel.darker),
+            ),
             config: { is: "darker", lux: 30 },
           },
           {
-            title: "Brighter than",
-            sentence: "{place} is brighter than {lux}",
+            title: inEachLanguage(
+              (words) => words.condition.lightLevel.brighterTitle,
+            ),
+            sentence: inEachLanguage(({ condition: { lightLevel } }) =>
+              lightLevel.sentence.replace("{is}", lightLevel.brighter),
+            ),
             config: { is: "brighter", lux: 100 },
           },
         ],
       },
     },
     entity: {
-      title: "An entity is",
+      title: inEachLanguage((words) => words.condition.entity.title),
       config: z
         .strictObject({
           ...entities,
           field,
           operator,
-          value: z.unknown().optional(),
+          value,
         })
         .refine(oneEntity, pairing)
         .refine(
@@ -418,9 +549,13 @@ export const corePieces = {
         ),
     },
     time: {
-      title: "The time is between",
+      title: inEachLanguage((words) => words.condition.time.title),
       config: z
-        .strictObject({ after: timeOfDay, before: timeOfDay, days: daysOfWeek })
+        .strictObject({
+          after: timeOfDay.meta(titleOf("after")),
+          before: timeOfDay.meta(titleOf("before")),
+          days,
+        })
         .refine((span) => span.after !== span.before, {
           message: "the times must differ",
           params: {
@@ -428,25 +563,31 @@ export const corePieces = {
           },
         }),
       words: {
-        sentence: "Between {after} and {before} {days}",
+        sentence: inEachLanguage((words) => words.condition.time.sentence),
         icon: "clock",
       },
     },
     lights: {
-      title: "Lights are on or off",
-      config: z.strictObject({ place: lightsPlace, are: lightsAre }),
+      title: inEachLanguage((words) => words.condition.lights.title),
+      config: z.strictObject({ place: lightsLocation, are: lightsAre }),
       words: {
-        sentence: "In {place}, {are}",
+        sentence: inEachLanguage((words) => words.condition.lights.sentence),
         icon: "lightbulb",
         presets: [
           {
-            title: "Any light is on",
-            sentence: "In {place}, any light is on",
+            title: inEachLanguage((words) => words.condition.lights.anyOnTitle),
+            sentence: inEachLanguage(
+              (words) => words.condition.lights.anyOnSentence,
+            ),
             config: { are: "anyOn" },
           },
           {
-            title: "Every light is off",
-            sentence: "In {place}, every light is off",
+            title: inEachLanguage(
+              (words) => words.condition.lights.allOffTitle,
+            ),
+            sentence: inEachLanguage(
+              (words) => words.condition.lights.allOffSentence,
+            ),
             config: { are: "allOff" },
           },
         ],
@@ -455,50 +596,60 @@ export const corePieces = {
   },
   step: {
     device: {
-      title: "Command a device",
+      title: inEachLanguage((words) => words.step.device.title),
       config: z.strictObject({
-        device: names("device"),
-        capability: partOf("device"),
-        command: z.record(z.string(), z.unknown()),
+        device,
+        capability,
+        command: z.record(z.string(), z.unknown()).meta(titleOf("command")),
         resumeOnly: z.literal(true).optional().meta({ hidden: true }),
       }),
       words: {
         presets: [
           {
-            title: "Turn on",
-            sentence: "Turn on {device}",
+            title: inEachLanguage((words) => words.step.device.turnOn),
+            sentence: inEachLanguage(
+              (words) => words.step.device.turnOnSentence,
+            ),
             config: { command: { on: true } },
           },
           {
-            title: "Turn off",
-            sentence: "Turn off {device}",
+            title: inEachLanguage((words) => words.step.device.turnOff),
+            sentence: inEachLanguage(
+              (words) => words.step.device.turnOffSentence,
+            ),
             config: { command: { on: false } },
           },
           // Resume carries on with what a player had; it starts nothing new.
           {
-            title: "Resume",
-            sentence: "Resume {device}",
+            title: inEachLanguage((words) => words.step.device.resume),
+            sentence: inEachLanguage(
+              (words) => words.step.device.resumeSentence,
+            ),
             config: { command: { activity: "playing" }, resumeOnly: true },
           },
           {
-            title: "Pause",
-            sentence: "Pause {device}",
+            title: inEachLanguage((words) => words.step.device.pause),
+            sentence: inEachLanguage(
+              (words) => words.step.device.pauseSentence,
+            ),
             config: { command: { activity: "paused" } },
           },
           {
-            title: "Stop",
-            sentence: "Stop {device}",
+            title: inEachLanguage((words) => words.step.device.stop),
+            sentence: inEachLanguage((words) => words.step.device.stopSentence),
             config: { command: { playback: "stop" } },
           },
           {
-            title: "Mute",
-            sentence: "Mute {device}",
+            title: inEachLanguage((words) => words.step.device.mute),
+            sentence: inEachLanguage((words) => words.step.device.muteSentence),
             deviceKind: "media",
             config: { command: { muted: true } },
           },
           {
-            title: "Unmute",
-            sentence: "Unmute {device}",
+            title: inEachLanguage((words) => words.step.device.unmute),
+            sentence: inEachLanguage(
+              (words) => words.step.device.unmuteSentence,
+            ),
             deviceKind: "media",
             config: { command: { muted: false } },
           },
@@ -506,38 +657,48 @@ export const corePieces = {
       },
     },
     volume: {
-      title: "Set a player's volume",
+      title: inEachLanguage((words) => words.step.volume.title),
       config: z.strictObject({
-        device: names("device").meta({ sends: { volume: 0 } }),
-        capability: partOf("device"),
-        volume: percentField.meta({ percent: true, title: "Volume" }),
+        device: device.meta({ sends: { volume: 0 } }),
+        capability,
+        volume: percentField.meta({
+          percent: true,
+          ...fieldTitle(inEachLanguage((words) => words.step.volume.volume)),
+        }),
       }),
       words: {
-        sentence: "Set {device}'s volume to {volume}",
+        sentence: inEachLanguage((words) => words.step.volume.sentence),
         // Add starts it at a level a room can talk over.
-        presets: [{ title: "Set the volume", config: { volume: 30 } }],
+        presets: [
+          {
+            title: inEachLanguage((words) => words.step.volume.preset),
+            config: { volume: 30 },
+          },
+        ],
       },
     },
     lights: {
-      title: "Switch lights",
-      config: z.strictObject({ place: lightsPlace, to: lightsChange }),
+      title: inEachLanguage((words) => words.step.lights.title),
+      config: z.strictObject({ place: lightsLocation, to: lightsChange }),
       words: {
-        sentence: "{to} the lights in {place}",
+        sentence: inEachLanguage((words) => words.step.lights.sentence),
         icon: "lightbulb",
         presets: [
           {
-            title: "Turn on the lights",
-            sentence: "Turn on the lights in {place}",
+            title: inEachLanguage((words) => words.step.lights.onTitle),
+            sentence: inEachLanguage((words) => words.step.lights.onSentence),
             config: { to: "on" },
           },
           {
-            title: "Turn off the lights",
-            sentence: "Turn off the lights in {place}",
+            title: inEachLanguage((words) => words.step.lights.offTitle),
+            sentence: inEachLanguage((words) => words.step.lights.offSentence),
             config: { to: "off" },
           },
           {
-            title: "Turn the lights on or off",
-            sentence: "Turn the lights in {place} on or off",
+            title: inEachLanguage((words) => words.step.lights.toggleTitle),
+            sentence: inEachLanguage(
+              (words) => words.step.lights.toggleSentence,
+            ),
             config: { to: "toggle" },
           },
         ],

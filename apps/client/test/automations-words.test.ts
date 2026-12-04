@@ -181,6 +181,96 @@ describe("Automations' words", () => {
     ).toBe("Motion in Office");
   });
 
+  it("use the German whole-home form that fits the sentence", () => {
+    const config = { place: { kind: "home" } };
+    expect(
+      plain(
+        sentenceParts(
+          "de",
+          "Das Licht in {place} einschalten",
+          lights,
+          config,
+          names,
+        ),
+      ),
+    ).toBe("Das Licht im ganzen Zuhause einschalten");
+    expect(
+      plain(
+        sentenceParts("de", "In {place} ist Bewegung", motion, config, names),
+      ),
+    ).toBe("Im ganzen Zuhause ist Bewegung");
+    expect(
+      plain(
+        sentenceParts(
+          "de",
+          "{place} ist dunkler als {lux}",
+          lightLevel,
+          { ...config, lux: 30 },
+          names,
+        ),
+      ),
+    ).toBe("Das ganze Zuhause ist dunkler als 30 lx");
+  });
+
+  it.each([
+    ["room", "office", "Büro", "im Raum", "Im Raum"],
+    ["floor", "ground", "Erdgeschoss", "auf der Etage", "Auf der Etage"],
+    ["zone", "living", "Wohnbereich", "in der Zone", "In der Zone"],
+  ] as const)(
+    "use the German place phrase for a %s and keep its name in the token",
+    (kind, id, name, inside, first) => {
+      const config = { place: { kind, id } };
+      const named = { ...names, [kind]: () => name };
+      const token = { field: "place", text: name, missing: false };
+      expect(
+        sentenceParts(
+          "de",
+          "Das Licht in {place} einschalten",
+          lights,
+          config,
+          named,
+        ),
+      ).toEqual([`Das Licht ${inside} `, token, " einschalten"]);
+      expect(
+        sentenceParts("de", "In {place} ist Bewegung", motion, config, named),
+      ).toEqual([`${first} `, token, " ist Bewegung"]);
+    },
+  );
+
+  it("keep the German preposition when the named place is missing", () => {
+    expect(
+      sentenceParts(
+        "de",
+        "In {place} ist Bewegung",
+        motion,
+        { place: { kind: "floor", id: "missing" } },
+        names,
+      ),
+    ).toEqual([
+      "In ",
+      { field: "place", text: "Raum wählen", missing: true },
+      " ist Bewegung",
+    ]);
+  });
+
+  it("keep a saved device name at the start of a German sentence", () => {
+    const named = {
+      ...names,
+      device: () => ({ name: "iPad", kinds: ["media"] }),
+    };
+    expect(
+      plain(
+        sentenceParts(
+          "de",
+          "{device} stummschalten",
+          deviceTrigger,
+          { device: "player" },
+          named,
+        ),
+      ),
+    ).toBe("iPad stummschalten");
+  });
+
   it("read a step while held and chosen lights by their names", () => {
     expect(
       plain(
