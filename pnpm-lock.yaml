@@ -5,9 +5,6 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  '@meetsanctum/apple-home-connect@0.2.0':
-    hash: 88746e692dea9e7220e60d14513a041cf3d4ebdd1045014878a3ab148aa080c1
-    path: patches/apple-home-connect@0.2.0.patch
   esphome-client@2.1.0:
     hash: 3a5a6c6b043fb644cad3157993914250963f33e16da54b45b42959133da21725
     path: patches/esphome-client@2.1.0.patch
@@ -374,7 +371,7 @@ importers:
         version: link:../../../packages/app-sdk
       '@meetsanctum/apple-home-connect':
         specifier: 0.2.0
-        version: 0.2.0(patch_hash=88746e692dea9e7220e60d14513a041cf3d4ebdd1045014878a3ab148aa080c1)
+        version: 0.2.0
     devDependencies:
       '@meetsanctum/app-testkit':
         specifier: workspace:*
@@ -9035,7 +9032,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@meetsanctum/apple-home-connect@0.2.0(patch_hash=88746e692dea9e7220e60d14513a041cf3d4ebdd1045014878a3ab148aa080c1)':
+  '@meetsanctum/apple-home-connect@0.2.0':
     dependencies:
       bplist-creator: 0.1.1
       fast-srp-hap: 2.0.4
