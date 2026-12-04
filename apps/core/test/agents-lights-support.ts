@@ -87,22 +87,4 @@ export async function household(options?: Parameters<typeof lampsCore>[0]) {
   return { ...home, token, living, room, reading, agent, client, area };
 }
 
-type Client = Awaited<ReturnType<typeof household>>["client"];
-
-export async function call(
-  client: Client,
-  name: string,
-  input: Record<string, unknown> = {},
-) {
-  const result = await client.callTool({ name, arguments: input });
-  return {
-    isError: result.isError === true,
-    content: result.structuredContent as Record<string, unknown> & {
-      change?: string;
-      lights?: Record<string, unknown>[];
-      changed?: Record<string, unknown>[];
-    },
-  };
-}
-
 export const done = expect.stringMatching(/^(sent|confirmed)$/);

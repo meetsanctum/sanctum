@@ -1,12 +1,8 @@
 import { turnOnType } from "@meetsanctum/app-sdk";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
-import {
-  call,
-  done,
-  examplePackage,
-  household,
-} from "./agents-lights-support.js";
+import { done, examplePackage, household } from "./agents-lights-support.js";
+import { call } from "./agents-support.js";
 import { command, devicesSeenBy, radio, settled } from "./devices-support.js";
 import { post } from "./support.js";
 

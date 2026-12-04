@@ -2,8 +2,8 @@ import { controlPermission } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
 import { changesKept } from "../src/agents/changes.js";
-import { call, done, household } from "./agents-lights-support.js";
-import { connect } from "./agents-support.js";
+import { done, household } from "./agents-lights-support.js";
+import { call, connect } from "./agents-support.js";
 import { command, radio, settled } from "./devices-support.js";
 
 describe("putting an AI agent's change back", () => {

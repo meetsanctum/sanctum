@@ -53,7 +53,11 @@ export async function call(
   const result = await client.callTool({ name, arguments: input });
   return {
     isError: result.isError === true,
-    content: result.structuredContent as Record<string, unknown>,
+    content: result.structuredContent as Record<string, unknown> & {
+      change?: string | null;
+      lights?: Record<string, unknown>[];
+      changed?: Record<string, unknown>[];
+    },
   };
 }
 
