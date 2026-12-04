@@ -101,6 +101,7 @@ export function setCoreFollowers(
         "device.pressed": (press) => live.press(press),
         "places.changed": ({ after }) => live.places(after),
         "entity.changed": (change) => live.entity(change),
+        "entity.renamed": (change) => live.entity(change),
       },
     ],
     // Clients that read the home's language hear its new one, and read
@@ -151,11 +152,14 @@ export function setCoreFollowers(
       "entity names",
       {
         "places.changed": ({ before, after }) => {
-          if (before.home.language !== after.home.language) entities.rename();
+          if (before.home.language === after.home.language) return;
+          entities.rename((change) =>
+            eventBus.publish({ name: "entity.renamed", ...change }),
+          );
         },
       },
     ],
-    // Speech learns the new language with the updated device names.
+    // Speech learns the new language with the updated names.
     [
       "speech language",
       {

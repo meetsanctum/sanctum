@@ -11,7 +11,7 @@ import {
   type Place,
   type Places,
 } from "@meetsanctum/app-sdk";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
 
 import {
@@ -415,6 +415,50 @@ describe("the core's events", () => {
         },
         { name: "entity.removed", entity: { type: sunType.id, key: "home" } },
       ]);
+  });
+
+  it("sends language-driven entity renames to live clients", async () => {
+    const core = await testCore();
+    const maya = await claimed(core);
+    const deliver = vi.spyOn(core.apps.eventsForApps, "entity.changed");
+    const app = "sanctum.example";
+    const entity = {
+      type: sunType.id,
+      key: "home",
+      name: { en: "Home", de: "Zuhause" },
+    };
+    core.entities.publish(app, { ...entity, state: sunState });
+    deliver.mockClear();
+    const messages: unknown[] = [];
+    onTestFinished(
+      core.auth.connections.add(core.auth.clients.authenticate(maya.token)!, {
+        close() {},
+        send(message) {
+          messages.push(JSON.parse(String(message)));
+        },
+      }),
+    );
+
+    await post(core, "/api/places/home/update", { language: "de" }, maya);
+    expect(core.entities.get(app, entity.key)?.name).toBe("Zuhause");
+    expect(messages).toContainEqual(
+      expect.objectContaining({
+        type: "entity",
+        app,
+        key: entity.key,
+        entity: expect.objectContaining({ name: "Zuhause" }),
+      }),
+    );
+    expect(deliver).not.toHaveBeenCalled();
+
+    const state = { ...sunState, date: "2026-10-30" };
+    core.entities.publish(app, { ...entity, state });
+    expect(deliver).toHaveBeenCalledWith(
+      expect.objectContaining({
+        before: expect.objectContaining({ name: "Zuhause", state: sunState }),
+        after: expect.objectContaining({ name: "Zuhause", state }),
+      }),
+    );
   });
 
   it.each([

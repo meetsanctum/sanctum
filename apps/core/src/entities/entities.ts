@@ -5,7 +5,7 @@ import {
   type Language,
   type Localized,
 } from "@meetsanctum/app-sdk";
-import { and, eq, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, eq, isNotNull, notInArray, sql, type SQL } from "drizzle-orm";
 
 import type { DeclaredEntityType } from "../app-host/contract.js";
 import type { CoreDatabase } from "../database.js";
@@ -149,15 +149,37 @@ export function createEntities(
     });
   }
 
-  // Names each entity named in several languages in the home's language,
-  // as when that changed. Its state and when it changed stay as they were.
-  function rename() {
-    for (const row of rowsOf()) {
-      if (!row.names) continue;
-      const name = picked(row.names, language());
-      if (name !== row.name) {
-        write(row.appId, row.key, kept(row), { ...row, name });
+  // Commit the translated names together, keeping each entity's state and
+  // timestamp. Only callers refreshing live views need the changes.
+  function rename(notify?: (change: EntityChange) => void) {
+    const selected = language();
+    const changes = db
+      .select()
+      .from(entities)
+      .where(isNotNull(entities.names))
+      .all()
+      .flatMap((row) => {
+        const name = picked(row.names ?? row.name, selected);
+        return name === row.name ? [] : [{ row, name }];
+      });
+    if (changes.length === 0) return;
+    db.transaction(() => {
+      for (const { row, name } of changes) {
+        db.update(entities)
+          .set({ name })
+          .where(and(eq(entities.appId, row.appId), eq(entities.key, row.key)))
+          .run();
       }
+    });
+    if (!notify) return;
+    for (const { row, name } of changes) {
+      const before = kept(row);
+      notify({
+        app: row.appId,
+        key: row.key,
+        before,
+        after: { ...before, name },
+      });
     }
   }
 

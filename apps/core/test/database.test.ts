@@ -14,6 +14,7 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { createClients } from "../src/auth/clients.js";
 import { hashToken } from "../src/auth/tokens.js";
 import { migrationsFolder, openCoreDatabase } from "../src/database.js";
+import { entities } from "../src/entities/schema.js";
 import { modelTokens } from "../src/models/schema.js";
 import { people } from "../src/people/schema.js";
 
@@ -146,6 +147,32 @@ describe("the core's database", () => {
         model: "",
         modelName: "",
         lastUsedAt: null,
+      },
+    ]);
+  });
+
+  it("keeps existing entities when adding translated names", async () => {
+    const dataDir = await tempDir();
+    const before = openCoreDatabase(dataDir, {
+      migrationsFolder: await migrationsBefore(67),
+    });
+    before.db.$client.exec(`
+      INSERT INTO entities (app_id, key, type, name, state, updated_at)
+        VALUES ('sanctum.example', 'home', 'example.cloud', 'Home', '{"cover":40}', 123);
+    `);
+    before.close();
+
+    const after = openCoreDatabase(dataDir);
+    onTestFinished(after.close);
+    expect(after.db.select().from(entities).all()).toEqual([
+      {
+        appId: "sanctum.example",
+        key: "home",
+        type: "example.cloud",
+        name: "Home",
+        names: null,
+        state: { cover: 40 },
+        updatedAt: new Date(123),
       },
     ]);
   });
