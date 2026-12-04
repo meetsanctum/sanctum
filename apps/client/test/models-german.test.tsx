@@ -64,8 +64,10 @@ const show = (children: ReactNode, language: "en" | "de" = "de") =>
   );
 
 it("words every entry in German", () => {
-  // A place's line joins two sentences; a computer is a computer.
-  expect(untranslatedEntries(en, de, ["7 8.", "Computer", "Apps"])).toEqual([]);
+  // A place's line joins two sentences. Ollama keeps its name in German.
+  expect(
+    untranslatedEntries(en, de, ["7 8.", "Ollama", "Computer", "Apps"]),
+  ).toEqual([]);
 });
 
 it("says where a source runs and how its check went in German", () => {

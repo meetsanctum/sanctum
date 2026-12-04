@@ -16,6 +16,9 @@ describe("the words for AI models", () => {
     expect(sourceDetail("en", sanctum)).toBe("Ollama");
     expect(sourceDetail("en", mac)).toBe("Ollama at 192.168.1.40:11434");
     expect(sourceDetail("en", router)).toBe("Key ending in 4f2a");
+    expect(sourceName("en", { ...mac, computer: undefined })).toBe(
+      "Qwen3 8B on 192.168.1.40:11434",
+    );
     // A computer named by neither its name nor its address.
     const unnamed = { ...mac, computer: undefined, address: undefined };
     expect(sourceName("en", unnamed)).toBe("Qwen3 8B on a computer");

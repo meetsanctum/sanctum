@@ -130,9 +130,9 @@ export function sourceDetail(language: Language, source: ModelSourceInfo) {
   const words = modelsWords[language];
   switch (source.kind) {
     case "sanctum":
-      return "Ollama";
+      return words.ollama;
     case "computer":
-      return source.address ? words.ollamaAt(source.address) : "Ollama";
+      return source.address ? words.ollamaAt(source.address) : words.ollama;
     default:
       return words.keyEnding(source.keyEnd ?? "");
   }
