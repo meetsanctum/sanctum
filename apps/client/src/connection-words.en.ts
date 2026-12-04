@@ -29,8 +29,6 @@ export const en = {
       ". If your home was set up again, or this device belongs to another home now, choose that one instead.",
     ] as const,
   reconnecting: "Reconnecting",
-  reconnectingLine:
-    "Your home is not answering right now. This screen comes back by itself once it does.",
   connecting: "Connecting",
   connectingLine: "Looking for your home.",
   chooseAnother: "Choose another home",

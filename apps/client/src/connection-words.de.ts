@@ -26,8 +26,6 @@ export const de: Words<typeof en> = {
     " deines Zuhauses verbunden ist. Wenn dein Zuhause neu eingerichtet wurde oder dieses Gerät jetzt zu einem anderen Zuhause gehört, wähl stattdessen dieses aus.",
   ],
   reconnecting: "Verbindung wird wiederhergestellt",
-  reconnectingLine:
-    "Dein Zuhause antwortet gerade nicht. Dieser Bildschirm kommt von selbst zurück, sobald es wieder antwortet.",
   connecting: "Wird verbunden",
   connectingLine: "Dein Zuhause wird gesucht.",
   chooseAnother: "Anderes Zuhause wählen",
