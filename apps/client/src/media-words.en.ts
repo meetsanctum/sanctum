@@ -18,9 +18,7 @@ export const en = {
   playing: "Playing",
   paused: "Paused",
   loading: "Loading",
-  /** What a tile says while something plays: "Playing · Slow Horses". */
-  playingWhat: (what: string) => `Playing · ${what}`,
-  pausedWhat: (what: string) => `Paused · ${what}`,
+  /** What a tile says while something loads: "Loading · Slow Horses". */
   loadingWhat: (what: string) => `Loading · ${what}`,
   /** An app open with nothing playing: "On · Netflix". */
   onWith: (app: string) => `On · ${app}`,

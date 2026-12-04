@@ -27,7 +27,7 @@ import {
   canPlayPause,
   isMedia,
   isPlaying,
-  mediaText,
+  mediaTileText,
   type Media,
 } from "./media";
 import { motionText } from "./motion";
@@ -382,12 +382,13 @@ function mediaTile(
     };
   }
   const playing = isPlaying(capability);
+  const { text: status, ...subtitle } = mediaTileText(language, capability);
   return {
     ...base,
-    status: mediaText(language, capability),
+    status,
     on: playing,
     look: playing ? "on" : "off",
-    media: { playing, canPlayPause: canPlayPause(capability) },
+    media: { playing, canPlayPause: canPlayPause(capability), ...subtitle },
   };
 }
 

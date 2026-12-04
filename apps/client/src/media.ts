@@ -24,30 +24,72 @@ function whatsPlaying(state: MediaState): string | null {
   return state.media?.title ?? state.app?.name ?? null;
 }
 
+/** What a media player's tile shows, and what it tells a screen reader. */
+export type MediaTileText = {
+  text: string;
+  /** Whether the text names what plays, which scrolls where it's too long. */
+  scrollStatus?: boolean;
+  /** Whether it plays or is paused, as its round icon shows. */
+  playbackDescription?: string;
+};
+
 /**
- * What a media player's tile says: "Playing · Slow Horses", "Paused",
- * "On · Netflix" while an app is open with nothing playing, "Off" or "Not
- * playing"; "Not responding" when it missed the last command. Its detail,
- * which shows what plays, says only what it is doing (`what: false`).
+ * What a media player's tile says: what plays, by title or app ("Slow
+ * Horses"), as its round icon shows whether it plays or is paused, which a
+ * screen reader hears as its description; "Loading · Slow Horses" while it
+ * loads, "On · Netflix" while an app is open with nothing playing, "Off",
+ * "Not responding" when it missed the last command, and nothing at all
+ * while nothing plays.
  */
-export function mediaText(
+export function mediaTileText(
   language: Language,
   capability: Media,
-  options: { what?: boolean } = {},
-): string {
+): MediaTileText {
+  const words = mediaWords[language];
+  const { state } = capability;
+  if (capability.sync === "conflict") return { text: words.notResponding };
+  if (!state) return { text: "" };
+  if (state.on === false) return { text: words.off };
+  const what = whatsPlaying(state);
+  switch (state.activity) {
+    case "playing":
+    case "paused":
+      return what
+        ? {
+            text: what,
+            scrollStatus: true,
+            playbackDescription: words[state.activity],
+          }
+        : { text: "", playbackDescription: words[state.activity] };
+    case "loading":
+      return what
+        ? { text: words.loadingWhat(what), scrollStatus: true }
+        : { text: words.loading };
+  }
+  return state.app
+    ? { text: words.onWith(state.app.name), scrollStatus: true }
+    : { text: "" };
+}
+
+/**
+ * What a media player's detail, which shows what plays, says of it: only
+ * what it is doing, "Playing", "Paused", "Loading", "On · Netflix" while
+ * an app is open with nothing playing, "Off" or "Not playing"; "Not
+ * responding" when it missed the last command.
+ */
+export function mediaText(language: Language, capability: Media): string {
   const words = mediaWords[language];
   const { state } = capability;
   if (capability.sync === "conflict") return words.notResponding;
   if (!state) return words.notPlaying;
   if (state.on === false) return words.off;
-  const what = options.what === false ? null : whatsPlaying(state);
   switch (state.activity) {
     case "playing":
-      return what ? words.playingWhat(what) : words.playing;
+      return words.playing;
     case "paused":
-      return what ? words.pausedWhat(what) : words.paused;
+      return words.paused;
     case "loading":
-      return what ? words.loadingWhat(what) : words.loading;
+      return words.loading;
   }
   return state.app ? words.onWith(state.app.name) : words.notPlaying;
 }

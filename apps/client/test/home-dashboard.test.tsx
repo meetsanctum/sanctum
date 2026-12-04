@@ -385,13 +385,14 @@ describe("Home", () => {
     )!;
     const grid = office.querySelector("[role=group][aria-labelledby]")!;
     const tiles = [...grid.children].map((each) => each.textContent);
+    // The player's tile, which says nothing while nothing plays.
     expect(tiles.filter((each) => each?.includes("Office Speaker"))).toEqual([
-      expect.stringContaining("Not playing"),
+      "Office Speaker",
     ]);
     expect(grid.textContent).not.toContain("Idle");
 
     await show(true);
-    expect(container.textContent).toContain("Not playing");
+    expect(container.textContent?.match(/Office Speaker/g)).toHaveLength(1);
     expect(container.textContent).not.toContain("Idle");
   });
 

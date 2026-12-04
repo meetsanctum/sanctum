@@ -307,8 +307,9 @@ it("marks the German device tabs with their language and shows Activity", async 
       button.getAttribute("aria-label")?.startsWith("Medien, "),
   )!;
   await act(async () => category.click());
+  // A player with nothing playing is named alone.
   const tile = container.querySelector<HTMLButtonElement>(
-    'main button[aria-label^="TV,"]',
+    'main button[aria-label="TV"]',
   )!;
   await act(async () => tile.click());
   for (const name of ["Wiedergabe", "Verlauf", "Aktivität"]) {

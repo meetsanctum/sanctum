@@ -70,7 +70,14 @@ export type Tile = {
    * Whether a media player is playing, and whether its round button can
    * play or pause it now: not while it is off or has nothing to play.
    */
-  media?: { playing: boolean; canPlayPause: boolean };
+  media?: {
+    playing: boolean;
+    canPlayPause: boolean;
+    /** Whether the subtitle contains a title or app name that can scroll. */
+    scrollStatus?: boolean;
+    /** Localized playback state for the button that opens the detail. */
+    playbackDescription?: string;
+  };
   /** How many commands to it have failed here, so its tile shows each. */
   failures?: number;
 };
