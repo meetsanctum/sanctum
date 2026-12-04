@@ -336,7 +336,6 @@ describe("room sections", () => {
           state: (data) => ({ success: true, data }),
         }),
         isTileType: () => isTileType,
-        homeLanguage: () => "en",
         settings: () => ({}),
         net: async () => {
           throw new Error("No internet here");

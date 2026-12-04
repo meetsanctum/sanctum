@@ -2,6 +2,7 @@ import {
   defineAction,
   defineApp,
   defineEntityType,
+  localizedSchema,
   sunType,
   type AppDefinition,
 } from "@meetsanctum/app-sdk";
@@ -9,6 +10,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { home as homeRow } from "../src/places/schema.js";
 import { openLive, personWithClient } from "./devices-support.js";
 import {
   claimed,
@@ -50,7 +52,7 @@ const publish = defineAction({
   input: z.object({
     type: z.string(),
     key: z.string(),
-    name: z.string(),
+    name: localizedSchema(z.string()),
     state: z.unknown(),
   }),
   output: z.object({}),
@@ -91,6 +93,8 @@ const sky = defineApp({
   events: [],
   provides: { entities: [sunType, cloud] },
 });
+
+const localizedSky = defineApp({ ...sky, id: "sanctum.example" });
 
 const clock = (permissions: string[]) =>
   defineApp({
@@ -221,6 +225,116 @@ describe("entities", () => {
       (await get(core, "/api/entities?app=test.clock", maya)).json(),
     ).toEqual([]);
     expect((await get(core, "/api/entities")).statusCode).toBe(401);
+  });
+
+  it("follow the home's language where their app named them in several", async () => {
+    const { core, maya } = await home([localizedSky]);
+    await action(core, maya.token, localizedSky.id, publish.id, {
+      type: "sun",
+      key: "home",
+      name: { en: "Home", de: "Zuhause" },
+      state: sun,
+    });
+    await action(core, maya.token, localizedSky.id, publish.id, {
+      type: "sky.cloud",
+      key: "over-home",
+      name: "Over the home",
+      state: { cover: 40 },
+    });
+    const names = () =>
+      Object.fromEntries(
+        core.entities.list().map((entity) => [entity.key, entity.name]),
+      );
+    expect(names()).toEqual({ home: "Home", "over-home": "Over the home" });
+
+    const live = await openLive(core, maya.token);
+    try {
+      core.advance(60_000);
+      await post(core, "/api/places/home/update", { language: "de" }, maya);
+
+      // Named again at once, without the app publishing; one named in a
+      // single language stays as it is.
+      expect(names()).toEqual({
+        home: "Zuhause",
+        "over-home": "Over the home",
+      });
+      await expect
+        .poll(() => live.messages.find((message) => message.type === "entity"))
+        .toMatchObject({ entity: { key: "home", name: "Zuhause" } });
+      // Its state didn't change, so neither did when it changed.
+      expect(core.entities.get(localizedSky.id, "home")?.updatedAt).toBe(
+        "2026-10-26T12:00:00.000Z",
+      );
+
+      await post(core, "/api/places/home/update", { language: "en" }, maya);
+      expect(names()).toEqual({ home: "Home", "over-home": "Over the home" });
+    } finally {
+      live.socket.close();
+    }
+  });
+
+  it("keeps translation updates for a language the home is not using yet", async () => {
+    const core = await testCore();
+    const maya = await claimed(core);
+    const entity = {
+      type: "sun",
+      key: "home",
+      name: { en: "Home", de: "Zuhause" },
+      state: sun,
+    };
+    core.entities.publish(localizedSky.id, entity);
+    core.entities.publish(localizedSky.id, {
+      ...entity,
+      name: { ...entity.name, de: "Daheim" },
+    });
+    expect(core.entities.get(localizedSky.id, "home")?.name).toBe("Home");
+
+    await post(core, "/api/places/home/update", { language: "de" }, maya);
+    expect(core.entities.get(localizedSky.id, "home")?.name).toBe("Daheim");
+  });
+
+  it("keep their names in each language after the core restarts", async () => {
+    const { core, maya } = await home([localizedSky]);
+    await action(core, maya.token, localizedSky.id, publish.id, {
+      type: "sun",
+      key: "home",
+      name: { en: "Home", de: "Zuhause" },
+      state: sun,
+    });
+    await post(core, "/api/places/home/update", { language: "de" }, maya);
+
+    // Its types are checked again as it starts, which keeps every language.
+    const next = await testCore({
+      dataDir: core.dataDir,
+      apps: [{ app: localizedSky, origin: "official" }],
+    });
+    expect(next.entities.get(localizedSky.id, "home")?.name).toBe("Zuhause");
+    await post(next, "/api/places/home/update", { language: "en" }, maya);
+    expect(next.entities.get(localizedSky.id, "home")?.name).toBe("Home");
+  });
+
+  it("refreshes names after an interrupted language change even if the app cannot install", async () => {
+    const core = await testCore();
+    core.entities.publish(localizedSky.id, {
+      type: "sun",
+      key: "home",
+      name: { en: "Home", de: "Zuhause" },
+      state: sun,
+    });
+    // As when the process stops after saving the language.
+    core.db.update(homeRow).set({ language: "de" }).run();
+    expect(core.entities.get(localizedSky.id, "home")?.name).toBe("Home");
+    await core.stop();
+
+    const next = await testCore({
+      dataDir: core.dataDir,
+      apps: [{ app: { ...localizedSky, core: "^3.0.0" }, origin: "official" }],
+    });
+    expect(next.entities.get(localizedSky.id, "home")).toMatchObject({
+      name: "Zuhause",
+      state: sun,
+      updatedAt: "2026-10-26T12:00:00.000Z",
+    });
   });
 
   it("must fit a type their app declares", async () => {

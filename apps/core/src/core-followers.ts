@@ -5,7 +5,7 @@ import { moodType } from "@meetsanctum/app-sdk";
 import type { AppHost } from "./app-host/host.js";
 import type { Blobs } from "./blobs/blobs.js";
 import type { Dashboards } from "./dashboards/dashboards.js";
-import type { EntityChange } from "./entities/entities.js";
+import type { Entities, EntityChange } from "./entities/entities.js";
 import type { DeviceChange, Devices } from "./devices/devices.js";
 import type { Holds } from "./devices/holds.js";
 import type { Motion } from "./devices/motion.js";
@@ -27,6 +27,7 @@ export function setCoreFollowers(
     blobs,
     dashboards,
     devices,
+    entities,
     history,
     holds,
     languageChanged,
@@ -42,6 +43,7 @@ export function setCoreFollowers(
     blobs: Pick<Blobs, "deviceChanged">;
     dashboards: Pick<Dashboards, "deviceChanged" | "languageChanged">;
     devices: Pick<Devices, "renameAll">;
+    entities: Pick<Entities, "rename">;
     history: Pick<History, "deviceChanged">;
     holds: Pick<Holds, "pressed">;
     languageChanged: () => void;
@@ -99,6 +101,7 @@ export function setCoreFollowers(
         "device.pressed": (press) => live.press(press),
         "places.changed": ({ after }) => live.places(after),
         "entity.changed": (change) => live.entity(change),
+        "entity.renamed": (change) => live.entity(change),
       },
     ],
     // Clients that read the home's language hear its new one, and read
@@ -144,7 +147,19 @@ export function setCoreFollowers(
     ],
     // Devices named after their room follow it, and the home's language.
     ["device names", { "places.changed": () => devices.renameAll() }],
-    // Speech learns the new language with the updated device names.
+    // Apps' entities named in several languages follow the home's.
+    [
+      "entity names",
+      {
+        "places.changed": ({ before, after }) => {
+          if (before.home.language === after.home.language) return;
+          entities.rename((change) =>
+            eventBus.publish({ name: "entity.renamed", ...change }),
+          );
+        },
+      },
+    ],
+    // Speech learns the new language with the updated names.
     [
       "speech language",
       {

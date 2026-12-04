@@ -1,5 +1,11 @@
-import { compare, type EntityInfo } from "@meetsanctum/app-sdk";
-import { and, eq, notInArray, sql, type SQL } from "drizzle-orm";
+import {
+  compare,
+  picked,
+  type EntityInfo,
+  type Language,
+  type Localized,
+} from "@meetsanctum/app-sdk";
+import { and, eq, isNotNull, notInArray, sql, type SQL } from "drizzle-orm";
 
 import type { DeclaredEntityType } from "../app-host/contract.js";
 import type { CoreDatabase } from "../database.js";
@@ -10,7 +16,9 @@ const compareNames = compare("en");
 // The Entities module: the latest state of everything installed apps bring
 // to the home, by app and key. The app host checks each publication against
 // the app's declared types before it gets here; every client and app reads
-// them, by app or type.
+// them, by app or type. An entity's name is in the home's language, as the
+// home's own names are: where its app gave it in several, the core keeps
+// them all and names it again when the home's language changes.
 
 type Row = typeof entities.$inferSelect;
 
@@ -37,9 +45,12 @@ export function createEntities(
     // Called after a change has committed, so live clients can follow.
     onChange?: (change: EntityChange) => void;
     now?: () => Date;
+    // The home's language, which names are picked in.
+    language?: () => Language;
   } = {},
 ) {
   const now = options.now ?? (() => new Date());
+  const language = options.language ?? (() => "en");
 
   // What every publication and every reader asks, each compiled once: an
   // app publishes as often as it checks, and each publication reads the
@@ -62,6 +73,35 @@ export function createEntities(
       .where(and(ofApp, ofType))
       .prepare(),
   };
+
+  // The rows that match, by app or type.
+  function rowsOf(filter: { app?: string; type?: string } = {}) {
+    const { app, type } = filter;
+    return app === undefined
+      ? type === undefined
+        ? listed.all.all()
+        : listed.byType.all({ type })
+      : type === undefined
+        ? listed.byApp.all({ app })
+        : listed.byAppAndType.all({ app, type });
+  }
+
+  // Writes what changed of one, and tells live clients.
+  function write(
+    appId: string,
+    key: string,
+    before: EntityInfo | null,
+    values: Omit<Row, "appId" | "key">,
+  ) {
+    db.insert(entities)
+      .values({ appId, key, ...values })
+      .onConflictDoUpdate({
+        target: [entities.appId, entities.key],
+        set: values,
+      })
+      .run();
+    options.onChange?.({ app: appId, key, before, after: get(appId, key) });
+  }
 
   function get(appId: string, key: string) {
     const row = byKey.get({ app: appId, key });
@@ -86,36 +126,61 @@ export function createEntities(
   // check.
   function publish(
     appId: string,
-    entity: { type: string; key: string; name: string; state: unknown },
+    entity: { type: string; key: string; name: Localized; state: unknown },
   ) {
-    const before = get(appId, entity.key);
+    const row = byKey.get({ app: appId, key: entity.key });
+    const names = typeof entity.name === "string" ? null : entity.name;
+    const name = picked(entity.name, language());
     if (
-      before &&
-      before.type === entity.type &&
-      before.name === entity.name &&
-      JSON.stringify(before.state) === JSON.stringify(entity.state)
+      row &&
+      row.type === entity.type &&
+      row.name === name &&
+      JSON.stringify(row.names) === JSON.stringify(names) &&
+      JSON.stringify(row.state) === JSON.stringify(entity.state)
     ) {
       return;
     }
-    const values = {
+    write(appId, entity.key, row ? kept(row) : null, {
       type: entity.type,
-      name: entity.name,
+      name,
+      names,
       state: entity.state,
       updatedAt: now(),
-    };
-    db.insert(entities)
-      .values({ appId, key: entity.key, ...values })
-      .onConflictDoUpdate({
-        target: [entities.appId, entities.key],
-        set: values,
-      })
-      .run();
-    options.onChange?.({
-      app: appId,
-      key: entity.key,
-      before,
-      after: get(appId, entity.key),
     });
+  }
+
+  // Commit the translated names together, keeping each entity's state and
+  // timestamp. Only callers refreshing live views need the changes.
+  function rename(notify?: (change: EntityChange) => void) {
+    const selected = language();
+    const changes = db
+      .select()
+      .from(entities)
+      .where(isNotNull(entities.names))
+      .all()
+      .flatMap((row) => {
+        const name = picked(row.names ?? row.name, selected);
+        return name === row.name ? [] : [{ row, name }];
+      });
+    if (changes.length === 0) return;
+    db.transaction(() => {
+      for (const { row, name } of changes) {
+        db.update(entities)
+          .set({ name })
+          .where(and(eq(entities.appId, row.appId), eq(entities.key, row.key)))
+          .run();
+      }
+    });
+    if (!notify) return;
+    for (const { row, name } of changes) {
+      const before = kept(row);
+      notify({
+        app: row.appId,
+        key: row.key,
+        before,
+        after: { ...before, name },
+      });
+    }
   }
 
   function remove(appId: string, key: string) {
@@ -124,16 +189,7 @@ export function createEntities(
 
   // By app or type, in a stable order.
   function list(filter: { app?: string; type?: string } = {}) {
-    const { app, type } = filter;
-    const rows =
-      app === undefined
-        ? type === undefined
-          ? listed.all.all()
-          : listed.byType.all({ type })
-        : type === undefined
-          ? listed.byApp.all({ app })
-          : listed.byAppAndType.all({ app, type });
-    return rows
+    return rowsOf(filter)
       .map(kept)
       .sort(
         (a, b) =>
@@ -146,6 +202,7 @@ export function createEntities(
   return {
     get,
     publish,
+    rename,
     remove,
     list,
 
@@ -156,13 +213,18 @@ export function createEntities(
     // broken schema says nothing of an entity, so that one stays.
     reconcileTypes(appId: string, types: Iterable<DeclaredEntityType>) {
       const declared = new Map([...types].map((type) => [type.id, type]));
-      for (const entity of list({ app: appId })) {
-        const type = declared.get(entity.type);
-        const state = type?.state(entity.state);
+      for (const row of rowsOf({ app: appId })) {
+        const type = declared.get(row.type);
+        const state = type?.state(row.state);
         if (!type || (state && !state.success && !state.broken)) {
-          remove(appId, entity.key);
+          remove(appId, row.key);
         } else if (state?.success) {
-          publish(appId, { ...entity, state: state.data });
+          publish(appId, {
+            type: row.type,
+            key: row.key,
+            name: row.names ?? row.name,
+            state: state.data,
+          });
         }
       }
     },
