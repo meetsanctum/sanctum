@@ -243,8 +243,10 @@ describe("an app's supervisor", () => {
         reconciled.mockClear();
         supervisor.notReady(entry, "Waiting for Zigbee2MQTT");
         expect(phase()).toBe("waiting");
-        expect(entry.supervision!.waitingFor).toBe("Waiting for Zigbee2MQTT");
-        expect(entry.supervision!.isOwnWait).toBe(true);
+        expect(entry.supervision!.waitingFor).toEqual({
+          code: "own",
+          words: "Waiting for Zigbee2MQTT",
+        });
         await passes(pause - 1);
         expect(reconciled).not.toHaveBeenCalled();
         await passes(1);
@@ -482,11 +484,8 @@ describe("an app's supervisor", () => {
       await passes(60_000);
 
       expect(phase()).toBe("waiting");
-      expect(entry.supervision!.waitingFor).toBe(
-        "Waiting for an update that lets it reach your devices",
-      );
       // The core holds it back; its own start said nothing.
-      expect(entry.supervision!.isOwnWait).toBe(false);
+      expect(entry.supervision!.waitingFor).toEqual({ code: "reachDevices" });
       expect(started).toEqual([]);
       expect(stopped).toEqual([entry.app.id]);
       supervisor.end(entry);
@@ -559,7 +558,7 @@ describe("an app's supervisor", () => {
         startAppContainer: () => starting.then(() => ({ kept: true })),
       });
       // It waited for the manager to come back, and that wait is over.
-      supervisor.waits(entry, "Waiting for its data to come back");
+      supervisor.waits(entry, { code: "dataBack" });
       const launched = supervisor.launch(entry);
       await passes(0);
       // The one that goes on says hello before the manager answers.

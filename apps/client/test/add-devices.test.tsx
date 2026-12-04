@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { AppInfo, PairingInfo } from "@meetsanctum/app-sdk";
+import type { AppInfo, AppWait, PairingInfo } from "@meetsanctum/app-sdk";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -122,7 +122,7 @@ describe("Add devices, choosing what to add", () => {
     core.adding = { ...core.adding, drivers: [], found: [] };
     const render = (
       notSetUp?: Parameters<typeof AddDevices>[0]["notSetUp"],
-      waitingFor = "Waiting for Zigbee2MQTT",
+      waitingFor: AppWait = { code: "own", words: "Waiting for Zigbee2MQTT" },
     ) =>
       act(async () =>
         root.render(
@@ -138,7 +138,6 @@ describe("Add devices, choosing what to add", () => {
                 run: {
                   since: "2026-10-29T12:00:00.000Z",
                   waitingFor,
-                  ownWait: true,
                 },
               },
             ]}
@@ -172,7 +171,7 @@ describe("Add devices, choosing what to add", () => {
     ]);
     expect(page().textContent).not.toContain("Plug in a Zigbee adapter");
 
-    await render(undefined, "Its adapter is busy");
+    await render(undefined, { code: "own", words: "Its adapter is busy" });
     expect(emptyWords()).toEqual([
       "No app that adds devices is running",
       "Zigbee is waiting: Its adapter is busy. It shows here once it's running.",
@@ -220,7 +219,7 @@ describe("Add devices, choosing what to add", () => {
                 permissions: state === "paused" ? [] : zigbee.permissions,
                 run: {
                   since: "2026-10-29T12:00:00.000Z",
-                  waitingFor: "Waiting for its data to come back",
+                  waitingFor: { code: "dataBack" } as const,
                 },
               },
             ]}

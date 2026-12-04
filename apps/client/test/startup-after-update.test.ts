@@ -18,7 +18,7 @@ import { device, light, places } from "./device-tiles-fixtures";
 // in place while their apps come back.
 
 const since = "2026-12-01T16:53:25.000Z";
-const turn = "Waiting for its turn to update";
+const turn = { code: "updateTurn" } as const;
 
 function app(
   id: string,
@@ -140,7 +140,7 @@ describe("devices while their app restarts", () => {
       run: {
         since,
         update: restarting,
-        waitingFor: "Waiting for Zigbee2MQTT",
+        waitingFor: { code: "own" as const, words: "Waiting for Zigbee2MQTT" },
         attention: true as const,
       },
     };

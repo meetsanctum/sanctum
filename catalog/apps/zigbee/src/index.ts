@@ -7,7 +7,7 @@ import {
 import { z } from "zod";
 
 import { createBridge, type Bridge, type BridgeOptions } from "./bridge.js";
-import { inEachLanguage } from "./words.js";
+import { inEachLanguage, waitingForBridge } from "./words.js";
 
 // The Zigbee driver app: brings the lights, switches, remotes and sensors
 // Zigbee2MQTT knows into the core's Devices, through the Drivers contract,
@@ -57,7 +57,7 @@ export function createZigbeeApp(options: BridgeOptions = {}) {
     // 0.7.0: a battery its device says is low.
     // 0.10.0: no page of its own; the shell draws its default page.
     // 0.11.0: its manifest in English and German.
-    version: "0.11.0",
+    version: "0.11.1",
     core: "^2.1.0",
     summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "radio-tower", color: "graphite" },
@@ -90,7 +90,7 @@ export function createZigbeeApp(options: BridgeOptions = {}) {
           ctx.log(
             `could not connect (${error instanceof Error ? error.message : String(error)})`,
           );
-          throw new NotReady("Waiting for Zigbee2MQTT");
+          throw new NotReady(waitingForBridge());
         });
         await started.listed();
       } catch (error) {

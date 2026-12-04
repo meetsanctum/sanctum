@@ -224,14 +224,25 @@ export type ActionOutput<Action> =
 
 /**
  * What an app's start throws when something it needs isn't there yet, saying
- * what, such as "Waiting for Zigbee2MQTT". The core tries again by itself and
- * doesn't count it as a failure.
+ * what in each language it has, such as "Waiting for Zigbee2MQTT". The core
+ * tries again by itself and doesn't count it as a failure. Its message is the
+ * English, for logs.
  */
 export class NotReady extends Error {
-  constructor(message: string) {
-    super(message);
+  readonly words: Localized;
+  constructor(words: Localized) {
+    super(typeof words === "string" ? words : words.en);
     this.name = "NotReady";
+    this.words = words;
   }
+}
+
+/**
+ * What a start that isn't ready waits for, in each language it said: one
+ * from an older SDK, without words, says it in English.
+ */
+export function notReadyWords(error: NotReady): Localized {
+  return isLocalized(error.words) ? error.words : error.message;
 }
 
 /** Whether a start said it isn't ready, by name, so another copy of the SDK is recognized. */

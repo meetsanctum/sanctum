@@ -84,14 +84,21 @@ export function isWaitingForUpdateTurn(app: AppInfo) {
     update?.stage === "updating" &&
     (update.queued === true ||
       (update.from === undefined &&
-        // What the core says while it waits, in its own words.
-        /^Waiting for its turn/.test(app.run?.waitingFor ?? "")))
+        (app.run?.waitingFor?.code === "updateTurn" ||
+          app.run?.waitingFor?.code === "goBackTurn")))
   );
 }
 
-/** "Waiting for Zigbee2MQTT", as it says, or for Sanctum itself. */
-export const waitingWords = (language: Language, app: AppInfo) =>
-  app.run?.waitingFor ?? appStateWords[language].waitingForProduct;
+/**
+ * "Waiting for Zigbee2MQTT", as it says, what the core says it waits for,
+ * or Sanctum itself.
+ */
+export function waitingWords(language: Language, app: AppInfo) {
+  const wait = app.run?.waitingFor;
+  const words = appStateWords[language];
+  if (wait === undefined) return words.waitingForProduct;
+  return wait.code === "own" ? wait.words : words.waits[wait.code];
+}
 
 /**
  * "Weather is waiting for the internet": its name, state and reason.

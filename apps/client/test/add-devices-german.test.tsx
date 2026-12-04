@@ -67,7 +67,7 @@ it("says what a driver is waiting for when there are no ways to add devices", ()
     state: "waiting",
     run: {
       since: "2026-12-01T16:53:25Z",
-      waitingFor: "Waiting for Zigbee2MQTT",
+      waitingFor: { code: "own", words: "Waiting for Zigbee2MQTT" },
     },
   };
   expect(noWayWords("de", [waiting]).line).toMatch(

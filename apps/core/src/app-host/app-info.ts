@@ -10,6 +10,7 @@ import {
   type AppRun,
   type AppRunUpdate,
   type AppState,
+  type AppWait,
   type AppWaitingUpdate,
   type SettingsSchema,
   type StaticManifest,
@@ -113,7 +114,6 @@ type Installed = {
     | "isFirstStart"
     | "isAdding"
     | "waitingFor"
-    | "isOwnWait"
     | "failures"
     | "lastFailure"
     | "quiet"
@@ -137,7 +137,17 @@ export function appStateOf(entry: Installed): AppState {
 }
 
 // More of its state, as its supervisor has it.
-function runOf({ supervision }: Installed, update?: AppRunUpdate): AppRun {
+// What it waits for, its own words picked in the reader's language.
+const waitOf = (wait: AppWait<Localized>, language: Language): AppWait =>
+  wait.code === "own"
+    ? { code: "own", words: picked(wait.words, language) }
+    : wait;
+
+function runOf(
+  { supervision }: Installed,
+  update: AppRunUpdate | undefined,
+  language: Language,
+): AppRun {
   return {
     ...(update ? { update } : {}),
     since: supervision.since.toISOString(),
@@ -145,9 +155,8 @@ function runOf({ supervision }: Installed, update?: AppRunUpdate): AppRun {
     ...(supervision.isFirstStart && supervision.isAdding
       ? { isAdding: true as const }
       : {}),
-    ...(supervision.waitingFor ? { waitingFor: supervision.waitingFor } : {}),
-    ...(supervision.phase === "waiting" && supervision.isOwnWait
-      ? { ownWait: true as const }
+    ...(supervision.waitingFor
+      ? { waitingFor: waitOf(supervision.waitingFor, language) }
       : {}),
     ...(supervision.failures.length > 0
       ? { failures: supervision.failures.length }
@@ -178,7 +187,7 @@ export function installedInfoOf(
       language,
     ),
     ...(entry.apartIn ? { build: entry.apartIn } : {}),
-    run: runOf(entry, update),
+    run: runOf(entry, update, language),
     ...(waiting
       ? {
           waiting: {

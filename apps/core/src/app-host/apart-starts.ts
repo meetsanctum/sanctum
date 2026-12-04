@@ -51,7 +51,7 @@ export function createApartStarts(options: {
       log(`apps: ${entry.app.id} waits for update recovery (${String(error)})`);
       supervisor.waits(
         entry,
-        "Waiting for its data to come back",
+        { code: "dataBack" },
         () => void start(entry),
         updates.turnPauseMs,
       );

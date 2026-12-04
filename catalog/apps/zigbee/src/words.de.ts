@@ -12,4 +12,5 @@ export const de: Words<typeof en> = {
   devicesReason:
     "Um deine Zigbee-Geräte hinzuzufügen und zu zeigen, was sie gerade tun.",
   statusAction: "Status der Bridge",
+  waitingForBridge: "Wartet auf Zigbee2MQTT",
 };

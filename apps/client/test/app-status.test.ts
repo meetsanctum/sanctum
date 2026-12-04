@@ -26,7 +26,7 @@ const app = (state: AppState, run?: AppRun, version = "0.10.0"): AppInfo =>
   }) as unknown as AppInfo;
 
 const since = "2026-12-01T16:53:25.000Z";
-const turn = "Waiting for its turn to update";
+const turn = { code: "updateTurn" } as const;
 
 describe("an app's status", () => {
   it("restarts after an update that brings the version it runs", () => {
@@ -105,7 +105,10 @@ describe("an app's status", () => {
     expect(
       appStatus(
         "en",
-        app("waiting", { since, waitingFor: "Waiting for Zigbee2MQTT" }),
+        app("waiting", {
+          since,
+          waitingFor: { code: "own", words: "Waiting for Zigbee2MQTT" },
+        }),
       ),
     ).toMatchObject({
       tone: "quiet",

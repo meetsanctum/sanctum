@@ -342,7 +342,7 @@ describe("reaching devices", () => {
 
     await expect
       .poll(() => info().run?.waitingFor)
-      .toBe("Waiting for an update that lets it reach your devices");
+      .toEqual({ code: "reachDevices" });
     expect(info().state).toBe("waiting");
     expect(lan.loaded).toEqual([]);
     expect(heard).toEqual([]);

@@ -148,6 +148,16 @@ export type AppState =
   | "restarting"
   | "failed";
 
+/**
+ * What an app waits for. The core's own waits go by code, which clients
+ * word: its turn to update or to go back, its data to come back, or an update
+ * of Sanctum that lets it reach the home's devices. An app's own start says
+ * its own words (`NotReady`), which the core picks in the reader's language.
+ */
+export type AppWait<Text = string> =
+  | { code: "updateTurn" | "goBackTurn" | "dataBack" | "reachDevices" }
+  | { code: "own"; words: Text };
+
 /** What stopped an app in its own container last. */
 export type AppFailure = "crashed" | "out_of_memory" | "hung" | "failed_start";
 
@@ -191,14 +201,11 @@ export type AppRun = {
   isFirstStart?: true;
   /** Someone added it, and its first start since has not returned. */
   isAdding?: true;
-  /** What it waits for. */
-  waitingFor?: string;
   /**
-   * Its own start said what it waits for, as one whose service isn't there
-   * yet does. Without it the wait is the core's: for its container, its data
-   * or an update's turn.
+   * What it waits for, its own start's words or the core's reason. Without
+   * it, a waiting app waits for Sanctum itself, as for its container.
    */
-  ownWait?: true;
+  waitingFor?: AppWait;
   /** How often it has failed lately, and what stopped it last. */
   failures?: number;
   lastFailure?: AppFailure;

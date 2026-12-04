@@ -68,9 +68,38 @@ describe("an app's state in German", () => {
   });
 
   it("keeps a reason the app gives as it gives it", () => {
-    const custom = app("waiting", { since, waitingFor: "Radio unavailable" });
+    const custom = app("waiting", {
+      since,
+      waitingFor: { code: "own", words: "Radio unavailable" },
+    });
     expect(waitingTitle("de", custom)).toBe(
       "Example wartet: Radio unavailable",
+    );
+    const own = app("waiting", {
+      since,
+      waitingFor: { code: "own", words: "Wartet auf Zigbee2MQTT" },
+    });
+    expect(waitingTitle("de", own)).toBe("Example wartet auf Zigbee2MQTT");
+  });
+
+  it("words what the core says it waits for", () => {
+    const waits = (
+      code: "updateTurn" | "goBackTurn" | "dataBack" | "reachDevices",
+    ) => app("waiting", { since, waitingFor: { code } });
+    expect(appStatus("de", waits("dataBack")).reason).toBe(
+      "Wartet darauf, dass ihre Daten zurückkommen",
+    );
+    expect(waitingTitle("de", waits("dataBack"))).toBe(
+      "Example wartet darauf, dass ihre Daten zurückkommen",
+    );
+    expect(waitingTitle("de", waits("reachDevices"))).toBe(
+      "Example wartet auf ein Update, mit dem sie deine Geräte erreichen kann",
+    );
+    expect(waitingTitle("de", waits("updateTurn"))).toBe(
+      "Example wartet darauf, mit dem Update an die Reihe zu kommen",
+    );
+    expect(waitingTitle("en", waits("goBackTurn"))).toBe(
+      "Example is waiting for its turn to go back",
     );
   });
 

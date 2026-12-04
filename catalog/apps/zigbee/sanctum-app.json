@@ -4,9 +4,9 @@
     "en": "Zigbee",
     "de": "Zigbee"
   },
-  "version": "0.11.0",
+  "version": "0.11.1",
   "core": "^2.1.0",
-  "protocol": 37,
+  "protocol": 38,
   "summary": {
     "en": "Brings your Zigbee lights, plugs, remotes and sensors into your home.",
     "de": "Bindet deine Zigbee-Lichter, -Steckdosen, -Fernbedienungen und -Sensoren ein."

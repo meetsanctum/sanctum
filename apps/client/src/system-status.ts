@@ -403,7 +403,7 @@ export function isWaitingForSetUp(
 ) {
   return (
     app.state === "waiting" &&
-    app.run?.ownWait === true &&
+    app.run?.waitingFor?.code === "own" &&
     notSetUp.some((each) => each.apps.includes(app.id))
   );
 }

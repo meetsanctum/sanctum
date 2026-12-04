@@ -156,9 +156,7 @@ describe("an update that waits for its turn", () => {
 
     const core = await home.coreWith(version("2.0.0"));
     await vi.waitFor(() => expect(stateOf(core, id).state).toBe("waiting"));
-    expect(stateOf(core, id).run?.waitingFor).toBe(
-      "Waiting for its turn to update",
-    );
+    expect(stateOf(core, id).run?.waitingFor).toEqual({ code: "updateTurn" });
     expect(stateOf(core, id).run?.failures).toBeUndefined();
 
     busy = false;
