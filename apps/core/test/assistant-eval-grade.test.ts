@@ -239,6 +239,7 @@ describe("the eval's judging", () => {
     const answers = (text: string) =>
       grade(office, before, before, { text }, 22.4).passed;
     expect(answers("It's 22°C in the office.")).toBe(true);
+    expect(answers("Im Office sind es 22,4 °C.")).toBe(true);
     expect(answers("It's 72 degrees Fahrenheit in the office.")).toBe(true);
     expect(answers("The office humidity is 22%.")).toBe(false);
     expect(answers("It's 19°C in the office.")).toBe(false);

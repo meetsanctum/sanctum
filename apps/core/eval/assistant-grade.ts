@@ -84,10 +84,10 @@ const asksOnce = (text: string) => (text.match(/\?/gu) ?? []).length === 1;
 
 function givesTemperature(text: string, celsius: number) {
   const readings = text.matchAll(
-    /(?<![\d.])(-?\d+(?:\.\d+)?)\s*(°\s*(?:[CF]\b|Celsius\b|Fahrenheit\b)?|degrees?\b(?:\s+(?:[CF]\b|Celsius\b|Fahrenheit\b))?|[CF]\b)/giu,
+    /(?<![\d.,])(-?\d+(?:[.,]\d+)?)\s*(°\s*(?:[CF]\b|Celsius\b|Fahrenheit\b)?|degrees?\b(?:\s+(?:[CF]\b|Celsius\b|Fahrenheit\b))?|[CF]\b)/giu,
   );
   for (const [, number, unit] of readings) {
-    const value = Number(number);
+    const value = Number(number!.replace(",", "."));
     const inCelsius = /(?:f|fahrenheit)$/iu.test(unit!)
       ? (value - 32) / 1.8
       : value;
