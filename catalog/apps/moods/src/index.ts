@@ -183,9 +183,8 @@ export default defineApp({
       }
       await syncPresses(ctx);
     });
-    // The home's day may now run in another time zone, the workflows it
-    // keeps are named in the home's language, and a room renamed names the
-    // workflows motion runs in it.
+    // The home's day may now run in another time zone. Its language names
+    // moods and workflows, and its rooms' names also name motion workflows.
     await ctx.events.on("place.changed", async ({ place, before }) => {
       if (
         place.kind === "home" &&
@@ -200,6 +199,7 @@ export default defineApp({
         before.kind === "home" &&
         place.language !== before.language
       ) {
+        await publishMoods(ctx);
         await syncPresses(ctx);
         await syncMotion(ctx);
       }

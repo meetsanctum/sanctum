@@ -4,7 +4,14 @@ import { describe, expect, it } from "vitest";
 
 import type { AppPackage } from "./runner-apps.js";
 import { lampsCore, radio, settled } from "./devices-support.js";
-import { get, post, sharedClient, testCore, type TestCore } from "./support.js";
+import {
+  claimed,
+  get,
+  post,
+  sharedClient,
+  testCore,
+  type TestCore,
+} from "./support.js";
 
 // Moods on the core, end to end: a room's moods are counted before the room is
 // removed, and go with it, through place.removed while Moods runs, and when it
@@ -100,6 +107,62 @@ describe("Moods", () => {
 
     expect(removal.json().entities).toEqual([
       { app: "sanctum.moods", type: "mood", title: "Mood", count: 1 },
+    ]);
+  });
+
+  it("names a smart mood for each screen and refreshes its stored name when the home language changes", async () => {
+    const core = await testCore({
+      apps: [moodsPackage],
+      screenLanguage: true,
+    });
+    expect(core.apps.info(moods.id)?.state, core.logs.join("\n")).toBe(
+      "running",
+    );
+    const maya = await claimed(core);
+    const tablet = sharedClient(core);
+    const room = await post(
+      core,
+      "/api/places/rooms/add",
+      { name: "Office" },
+      maya,
+    );
+    expect(room.statusCode).toBe(200);
+    const { id: roomId } = room.json<{ id: string }>();
+    expect(
+      (
+        await post(
+          core,
+          "/api/people/update",
+          { id: maya.person.id, language: "de" },
+          maya,
+        )
+      ).statusCode,
+    ).toBe(200);
+    const assigned = await call(core, maya.token, "moods.assignSmartMood", {
+      roomId,
+      definitionId: "quiet-harbor",
+    });
+    expect(assigned.statusCode).toBe(200);
+    const { id } = assigned.json<{ id: string }>();
+
+    const tiles = async (client: { token: string }) =>
+      (await get(core, "/api/entities?type=mood", client)).json();
+    expect(await tiles(tablet)).toMatchObject([
+      { key: id, name: "Quiet harbour", state: { name: "Quiet harbour" } },
+    ]);
+    expect(await tiles(maya)).toMatchObject([
+      { key: id, name: "Ruhiger Hafen", state: { name: "Ruhiger Hafen" } },
+    ]);
+
+    const storedName = () => core.entities.get(moods.id, id)?.name;
+    expect(storedName()).toBe("Quiet harbour");
+    expect(
+      (await post(core, "/api/places/home/update", { language: "de" }, maya))
+        .statusCode,
+    ).toBe(200);
+    await expect.poll(storedName).toBe("Ruhiger Hafen");
+    expect(await tiles(tablet)).toMatchObject([
+      { key: id, name: "Ruhiger Hafen", state: { name: "Ruhiger Hafen" } },
     ]);
   });
 

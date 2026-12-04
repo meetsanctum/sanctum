@@ -219,7 +219,9 @@ export function changes(
 export function draftStatus({ language, words }: Said, state: MoodLightState) {
   if (!state.on) return words.off;
   const parts = [
-    state.brightness === undefined ? words.on : words.level(state.brightness),
+    state.brightness === undefined
+      ? words.on
+      : number(language, state.brightness / 100, { style: "percent" }),
   ];
   if (state.hue !== undefined) parts.push(words.colour);
   else if (state.colorTemperature !== undefined) {

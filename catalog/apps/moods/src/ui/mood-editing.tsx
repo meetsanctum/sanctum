@@ -22,7 +22,8 @@ import { useMoodsApp } from "./state";
 // what they were when it is turned off, on Cancel or when the page goes;
 // Save, which keeps the lights as they are; and Delete, asked twice.
 
-// What the core answered, if it refused.
+type EditError =
+  "restoreFailed" | "previewFailed" | { title: string; reason: string };
 
 export function useMoodEditing(options: {
   roomId: string;
@@ -41,7 +42,7 @@ export function useMoodEditing(options: {
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   // What didn't happen, and what to do.
-  const [error, setError] = useState<{ title: string; reason: string }>();
+  const [error, setError] = useState<EditError>();
   const [failures, setFailures] = useState<ReadonlyMap<string, number>>(
     () => new Map(),
   );
@@ -75,21 +76,27 @@ export function useMoodEditing(options: {
               return counted;
             });
           } catch {
-            setError(
-              next.isRestore ? words.restoreFailed : words.previewFailed,
-            );
+            setError(next.isRestore ? "restoreFailed" : "previewFailed");
           }
         }
         queue.done = undefined;
       })();
       return queue.done;
     },
-    [preview, roomId, words],
+    [preview, roomId],
   );
 
-  // The draft goes to the lights as it changes, while previewing, and a
-  // light that turns up meanwhile is put back too.
-  const signature = JSON.stringify(moodLights);
+  // While previewing, send changes to the draft. The tiles' order can
+  // change with the screen's language without changing any light.
+  const signature = previewing
+    ? JSON.stringify(
+        [...moodLights].sort((a, b) =>
+          lightKey(a.device, a.capability).localeCompare(
+            lightKey(b.device, b.capability),
+          ),
+        ),
+      )
+    : "";
   const latest = useRef(moodLights);
   latest.current = moodLights;
   useEffect(() => {
@@ -187,7 +194,7 @@ export function useMoodEditing(options: {
     busy,
     confirming,
     setConfirming,
-    error,
+    error: typeof error === "string" ? words[error] : error,
     togglePreview,
     save,
     cancel,

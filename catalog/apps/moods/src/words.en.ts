@@ -1,6 +1,5 @@
-import { number } from "@meetsanctum/app-sdk/words";
-
 import type { MoodIcon } from "./moods/icons.js";
+import type { SmartGroupId, SmartMoodId } from "./moods/smart.js";
 
 // What Moods says in English: in its manifest, the names of its smart moods
 // and of the workflows it keeps, and on its pages. Times, light levels and
@@ -56,7 +55,11 @@ export const en = {
 
   /** The smart moods' catalog: each group's and mood's name, by its id. */
   smart: {
-    groups: { color: "Colour", calm: "Calm", energy: "Energy" },
+    groups: {
+      color: "Colour",
+      calm: "Calm",
+      energy: "Energy",
+    } satisfies Record<SmartGroupId, string>,
     moods: {
       aurora: "Aurora",
       "crimson-pulse": "Crimson pulse",
@@ -65,7 +68,7 @@ export const en = {
       "circuit-bloom": "Circuit bloom",
       "late-night-library-warm-corners": "Library",
       morningsunshinethatneverquiteends: "Sunrise",
-    },
+    } satisfies Record<SmartMoodId, string>,
   },
 
   /**
@@ -89,7 +92,6 @@ export const en = {
   /** A room's moods, as a list of them is labelled: "Office's moods". */
   moodsOf: (room: string) => `${room}'s moods`,
   /** A level, such as a light's brightness: 42%. */
-  level: (percent: number) => number("en", percent / 100, { style: "percent" }),
 
   // Moods' main page, every room with lights.
   rooms: "Rooms",

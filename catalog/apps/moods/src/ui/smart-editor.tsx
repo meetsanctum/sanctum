@@ -1,13 +1,13 @@
-import { DeviceSections, Slider, useWords } from "@meetsanctum/ui-sdk";
+import { DeviceSections, number, Slider, useWords } from "@meetsanctum/ui-sdk";
 import { useMemo, useState } from "react";
 
 import { keyOf, lightKey } from "../moods/light-states.js";
 import {
   smartLights,
-  type SmartDefinition,
+  type CatalogMood,
   type SmartSettings,
 } from "../moods/smart.js";
-import { moodsWords, smartName } from "../words";
+import { moodsWords } from "../words";
 import { draftOf, draftTile, roomLights, type Mood } from "./mood-draft";
 import {
   EditorFooter,
@@ -40,7 +40,7 @@ function changed(mood: Mood | undefined, settings: SmartSettings) {
 export function SmartMoodEditor(props: {
   room: { id: string; name: string };
   /** The catalog's definition; none when it no longer has the mood's. */
-  definition: SmartDefinition | undefined;
+  definition: CatalogMood | undefined;
   mood?: Mood;
   leave: () => void;
 }) {
@@ -110,9 +110,7 @@ export function SmartMoodEditor(props: {
     <>
       <EditorHeader
         title={
-          mood?.name ??
-          (definition && smartName(words, "moods", definition.id)) ??
-          ""
+          mood?.name ?? (definition ? words.smart.moods[definition.id] : "")
         }
         room={room.name}
 
@@ -138,7 +136,7 @@ export function SmartMoodEditor(props: {
             {words.brightness}
           </span>
           <span className="text-[13px] leading-[18px] font-medium tabular-nums">
-            {words.level(shown)}
+            {number(language, shown / 100, { style: "percent" })}
           </span>
         </div>
         <Slider

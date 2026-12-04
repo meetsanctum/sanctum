@@ -125,7 +125,7 @@ export function WhichLightsPage(props: {
   const covered = new Set(
     (isSome ? picked : lightsOf(place, props.devices, places)).map(lightKey),
   );
-  const allDim = lightOptions(words, props.devices)
+  const allDim = lightOptions(said, props.devices)
     .filter((light) => covered.has(lightKey(light)))
     .every((light) => light.canDim);
 

@@ -22,13 +22,13 @@ export type SmartDefinition = {
   colours: readonly SmartColour[];
 };
 
-export type SmartGroup = {
+type SmartGroup = {
   id: string;
   moods: readonly SmartDefinition[];
 };
 
 /** The catalog, in the order the pages show it. */
-export const smartCatalog: readonly SmartGroup[] = [
+export const smartCatalog = [
   {
     id: "color",
     moods: [
@@ -116,10 +116,15 @@ export const smartCatalog: readonly SmartGroup[] = [
       },
     ],
   },
-];
+] as const satisfies readonly SmartGroup[];
 
-export const smartDefinitions: readonly SmartDefinition[] =
-  smartCatalog.flatMap((group) => group.moods);
+type CatalogGroup = (typeof smartCatalog)[number];
+export type CatalogMood = CatalogGroup["moods"][number];
+export type SmartGroupId = CatalogGroup["id"];
+export type SmartMoodId = CatalogMood["id"];
+
+export const smartDefinitions: readonly CatalogMood[] =
+  smartCatalog.flatMap<CatalogMood>((group) => group.moods);
 
 /** A definition by its id. */
 export const smartDefinition = (id: string) =>

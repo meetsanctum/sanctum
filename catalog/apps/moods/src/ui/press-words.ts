@@ -45,12 +45,13 @@ export function placeName(
 
 // Chosen lights by their names: one or two named, more counted.
 function chosenNames(
-  { language, words }: Said,
+  said: Said,
   lights: readonly { device: string; capability: string }[],
   devices: readonly DeviceInfo[],
 ) {
+  const { language, words } = said;
   if (lights.length > 2) return words.countedLights(lights.length);
-  const options = lightOptions(words, devices);
+  const options = lightOptions(said, devices);
   const names = lights.map(
     (light) =>
       options.find(

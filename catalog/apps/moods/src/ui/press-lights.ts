@@ -1,8 +1,8 @@
 import type { DeviceInfo, Places } from "@meetsanctum/app-sdk";
-import { compare } from "@meetsanctum/ui-sdk";
+import { compare, number } from "@meetsanctum/ui-sdk";
 
 import type { PressPlace } from "../presses/presses.js";
-import type { MoodsWords, Said } from "../words";
+import type { Said } from "../words";
 
 // The lights a press can be for, on its Which lights page: offered by
 // room, each by name as the screen's language orders names, with a choice
@@ -39,7 +39,7 @@ export function chosenLights(lights: Iterable<ChosenLight>): ChosenLight[] {
 }
 
 function detailOf(
-  words: MoodsWords,
+  { language, words }: Said,
   device: DeviceInfo,
   state: unknown,
   canDim: boolean,
@@ -49,7 +49,9 @@ function detailOf(
   const now =
     shown?.on === true
       ? canDim && shown.brightness !== undefined
-        ? words.onAt(words.level(shown.brightness))
+        ? words.onAt(
+            number(language, shown.brightness / 100, { style: "percent" }),
+          )
         : words.on
       : words.off;
   return canDim ? now : words.cantDim(now);
@@ -65,7 +67,7 @@ const lightsIn = (devices: readonly DeviceInfo[]) =>
 
 /** Every light Moods sees, each with how it is now. */
 export function lightOptions(
-  words: MoodsWords,
+  said: Said,
   devices: readonly DeviceInfo[],
 ): LightOption[] {
   return lightsIn(devices).map(({ device, capability }) => {
@@ -76,7 +78,7 @@ export function lightOptions(
       device: device.id,
       capability: capability.id,
       name: several ? `${device.name} ${capability.id}` : device.name,
-      detail: detailOf(words, device, capability.state, canDim),
+      detail: detailOf(said, device, capability.state, canDim),
       canDim,
     };
   });
@@ -87,17 +89,18 @@ export function lightOptions(
  * home's other rooms in order, then those in no room.
  */
 export function lightGroups(
-  { language, words }: Said,
+  said: Said,
   devices: readonly DeviceInfo[],
   places: Places | undefined,
   firstRoomId: string | null,
 ): LightGroup[] {
+  const { language, words } = said;
   const compareNames = compare(language);
   const roomOf = new Map(devices.map((device) => [device.id, device.roomId]));
   const rooms = [...(places?.rooms ?? [])].sort(
     (a, b) => Number(b.id === firstRoomId) - Number(a.id === firstRoomId),
   );
-  const options = lightOptions(words, devices).sort((a, b) =>
+  const options = lightOptions(said, devices).sort((a, b) =>
     compareNames(a.name, b.name),
   );
   const groups = rooms.map((room) => ({

@@ -145,6 +145,25 @@ describe("mood entities", () => {
     });
   });
 
+  it("publish a smart mood again when the home language changes", async () => {
+    const { start, call, entity, state, hand } = home();
+    await start();
+    const { id } = await call(assignSmartMood, {
+      roomId: "office",
+      definitionId: "quiet-harbor",
+    });
+    expect(entity(id)).toMatchObject({ name: "Quiet harbour" });
+
+    const before = { kind: "home" as const, ...state.places.home };
+    state.places.home.language = "de";
+    await hand({
+      name: "place.changed",
+      place: { kind: "home", ...state.places.home },
+      before,
+    });
+    expect(entity(id)).toMatchObject({ name: "Ruhiger Hafen" });
+  });
+
   it("follow a mood's changes, its room's order and its deletion", async () => {
     const { start, call, entity, state } = home();
     await start();

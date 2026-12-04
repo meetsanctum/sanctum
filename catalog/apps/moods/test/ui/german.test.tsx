@@ -37,7 +37,7 @@ const places: Places = {
     timeZone: "UTC",
     temperatureUnit: "celsius",
     hourCycle: "24h",
-    language: "de",
+    language: "en",
   },
   floors: [],
   zones: [],
@@ -193,10 +193,13 @@ describe("Moods' pages in German", () => {
 
     expect(container.querySelector("h1")?.textContent).toBe("Stimmungen");
     expect(container.querySelector("h1")?.getAttribute("lang")).toBe("de");
-    expect(container.querySelector('[lang="de"]')).not.toBeNull();
-    expect(text()).toContain(
+    const room = [...container.querySelectorAll("button")].find((button) =>
+      button.textContent?.startsWith("Office"),
+    );
+    expect(room?.textContent).toBe(
       "OfficeRuhiger Hafen um 06:30 · 1 Stimmung · An und aus mit Bewegung",
     );
+    expect(room?.closest("[lang]")?.getAttribute("lang")).toBe("de");
   });
 
   it("word a room's moods, schedule, turning on and motion", async () => {

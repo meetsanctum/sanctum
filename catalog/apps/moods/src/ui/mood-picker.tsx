@@ -8,7 +8,7 @@ import {
 import type { ReactNode } from "react";
 
 import { smartCatalog, type SmartColour } from "../moods/smart.js";
-import { moodsWords, smartName } from "../words";
+import { moodsWords } from "../words";
 import { EditorHeader } from "./mood-editing";
 import { useMoodsApp } from "./state";
 
@@ -82,13 +82,13 @@ export function MoodPicker(props: {
         <Section
           key={group.id}
           id={group.id}
-          title={smartName(words, "groups", group.id) ?? ""}
+          title={words.smart.groups[group.id]}
         >
           {group.moods.map((definition) => (
             <SectionTile
               key={definition.id}
               icon={tileIconOf[definition.icon]}
-              name={smartName(words, "moods", definition.id) ?? ""}
+              name={words.smart.moods[definition.id]}
               status={
                 added.has(definition.id) ? (
                   words.added

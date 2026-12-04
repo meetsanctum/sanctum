@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
 import type {
   DeviceInfo,
+  Language,
   LightState,
   LiveMessage,
   Places,
 } from "@meetsanctum/app-sdk";
-import { AppScope, type PageProps } from "@meetsanctum/ui-sdk";
+import {
+  AppScope,
+  LanguageProvider,
+  type PageProps,
+} from "@meetsanctum/ui-sdk";
 import { act, type ComponentType } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -181,24 +186,29 @@ async function show(
   client.devices.mockResolvedValue(devices);
   client.places.mockResolvedValue(places);
   client.call.mockImplementation(answer);
-  await act(async () => {
-    root.render(
-      <AppScope client={client}>
-        <MoodsProvider>
-          <Page
-            params={params}
-            open={open}
-            back={back}
-            openSettings={() => {}}
-            openDevice={() => {}}
-            openHousehold={() => {}}
-            openAiModels={() => {}}
-            addDevices={() => {}}
-          />
-        </MoodsProvider>
-      </AppScope>,
-    );
-  });
+  const render = (language: Language) =>
+    act(async () => {
+      root.render(
+        <LanguageProvider language={language}>
+          <AppScope client={client}>
+            <MoodsProvider>
+              <Page
+                params={params}
+                open={open}
+                back={back}
+                openSettings={() => {}}
+                openDevice={() => {}}
+                openHousehold={() => {}}
+                openAiModels={() => {}}
+                addDevices={() => {}}
+              />
+            </MoodsProvider>
+          </AppScope>
+        </LanguageProvider>,
+      );
+    });
+  await render("en");
+  return render;
 }
 
 const button = (text: string) =>
@@ -469,12 +479,20 @@ describe("the mood editor", () => {
 
   it("says when the preview request fails", async () => {
     refusals["moods.previewMood"] = "conflict";
-    await show(MoodPage, { room: "office", id: "work" });
+    const render = await show(MoodPage, { room: "office", id: "work" });
     await press("Preview on the lights");
 
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
       "The lights didn't show the mood",
     );
+
+    await render("de");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+      "Die Lichter haben die Stimmung nicht gezeigt",
+    );
+    expect(calls("moods.previewMood")).toEqual([
+      { roomId: "office", lights: work.lights },
+    ]);
   });
 
   it("says when restoring the lights after a preview fails", async () => {

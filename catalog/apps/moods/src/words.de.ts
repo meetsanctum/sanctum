@@ -1,4 +1,4 @@
-import { number, type Words } from "@meetsanctum/app-sdk/words";
+import type { Words } from "@meetsanctum/app-sdk/words";
 
 import type { en } from "./words.en.js";
 
@@ -83,7 +83,6 @@ export const de: Words<typeof en> = {
   aLight: "Ein Licht",
   lights: "Lichter",
   moodsOf: (room) => `Stimmungen in ${room}`,
-  level: (percent) => number("de", percent / 100, { style: "percent" }),
 
   rooms: "Räume",
   roomsHint: "Ihre Stimmungen, Zeitpläne und wie ihre Lichter angehen",
