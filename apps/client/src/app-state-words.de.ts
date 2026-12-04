@@ -49,6 +49,14 @@ export const de: Words<typeof en> = {
     fourth: `Zum vierten Mal in ${failureWindow}`,
   },
   waitingForProduct: `Wartet auf ${productName}`,
+  waits: {
+    updateTurn: "Wartet darauf, mit dem Update an die Reihe zu kommen",
+    goBackTurn:
+      "Wartet darauf, mit der Rückkehr zur vorherigen Version an die Reihe zu kommen",
+    dataBack: "Wartet darauf, dass ihre Daten zurückkommen",
+    reachDevices:
+      "Wartet auf ein Update, mit dem sie deine Geräte erreichen kann",
+  },
   wentBack: (version, from) => `Von ${from} zu ${version} zurückgekehrt`,
   wasntReady: (from, version) =>
     `Version ${from} war nicht bereit, daher läuft wieder ${version}`,

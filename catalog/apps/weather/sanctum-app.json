@@ -6,7 +6,7 @@
   },
   "version": "0.5.0",
   "core": "^2.2.0",
-  "protocol": 37,
+  "protocol": 38,
   "summary": {
     "en": "The forecast and sun times for where your home is.",
     "de": "Die Vorhersage und die Sonnenzeiten für den Standort deines Zuhauses."

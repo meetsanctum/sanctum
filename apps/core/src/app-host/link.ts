@@ -108,7 +108,7 @@ function errorOf(outcome: Extract<Outcome, { ok: false }>) {
     return new ActionCallError(outcome.code);
   }
   if (outcome.code === "not_ready") {
-    return new NotReady(outcome.message);
+    return new NotReady(outcome.words ?? outcome.message);
   }
   return actionErrorCodes.includes(outcome.code as ActionErrorCode)
     ? new ActionError(outcome.code as ActionErrorCode, outcome.message)

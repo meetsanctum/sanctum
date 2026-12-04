@@ -10,6 +10,7 @@ import {
   type AppRun,
   type AppRunUpdate,
   type AppState,
+  type AppWait,
   type AppWaitingUpdate,
   type SettingsSchema,
   type StaticManifest,
@@ -113,7 +114,6 @@ type Installed = {
     | "isFirstStart"
     | "isAdding"
     | "waitingFor"
-    | "isOwnWait"
     | "failures"
     | "lastFailure"
     | "quiet"
@@ -136,8 +136,32 @@ export function appStateOf(entry: Installed): AppState {
   return entry.supervision.phase;
 }
 
+// Only clients that predate waitingCode display these English reasons.
+const waitText = {
+  updateTurn: "Waiting for its turn to update",
+  goBackTurn: "Waiting for its turn to go back",
+  dataBack: "Waiting for its data to come back",
+  reachDevices: "Waiting for an update that lets it reach your devices",
+};
+
+function waitOf(
+  wait: AppWait<Localized> | undefined,
+  language: Language,
+): Pick<AppRun, "waitingFor" | "waitingCode"> {
+  if (wait === undefined) return {};
+  if (wait.code === "own") {
+    return { waitingFor: picked(wait.words, language) };
+  }
+  return { waitingFor: waitText[wait.code], waitingCode: wait.code };
+}
+
 // More of its state, as its supervisor has it.
-function runOf({ supervision }: Installed, update?: AppRunUpdate): AppRun {
+function runOf(
+  { supervision }: Installed,
+  update: AppRunUpdate | undefined,
+  language: Language,
+): AppRun {
+  const wait = supervision.waitingFor;
   return {
     ...(update ? { update } : {}),
     since: supervision.since.toISOString(),
@@ -145,8 +169,8 @@ function runOf({ supervision }: Installed, update?: AppRunUpdate): AppRun {
     ...(supervision.isFirstStart && supervision.isAdding
       ? { isAdding: true as const }
       : {}),
-    ...(supervision.waitingFor ? { waitingFor: supervision.waitingFor } : {}),
-    ...(supervision.phase === "waiting" && supervision.isOwnWait
+    ...waitOf(wait, language),
+    ...(supervision.phase === "waiting" && wait?.code === "own"
       ? { ownWait: true as const }
       : {}),
     ...(supervision.failures.length > 0
@@ -178,7 +202,7 @@ export function installedInfoOf(
       language,
     ),
     ...(entry.apartIn ? { build: entry.apartIn } : {}),
-    run: runOf(entry, update),
+    run: runOf(entry, update, language),
     ...(waiting
       ? {
           waiting: {

@@ -52,6 +52,13 @@ export const en = {
     fourth: `Fourth time in ${failureWindow}`,
   },
   waitingForProduct: `Waiting for ${productName}`,
+  /** What the core says it waits for, by its code. */
+  waits: {
+    updateTurn: "Waiting for its turn to update",
+    goBackTurn: "Waiting for its turn to go back",
+    dataBack: "Waiting for its data to come back",
+    reachDevices: "Waiting for an update that lets it reach your devices",
+  },
   /** It went back because someone chose to. */
   wentBack: (version: string, from: string) =>
     `Went back to ${version} from ${from}`,

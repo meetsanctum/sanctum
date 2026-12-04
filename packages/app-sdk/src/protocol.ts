@@ -3,7 +3,14 @@ import { z } from "zod";
 import type { CoreCalls } from "./context.js";
 import type { CoreEvent } from "./core-events.js";
 import { actionErrorCodes } from "./action-errors.js";
-import { actorSchema, startReasons, stopReasons } from "./index.js";
+import {
+  actorSchema,
+  isNotReady,
+  notReadyWords,
+  startReasons,
+  stopReasons,
+} from "./index.js";
+import { eachTranslation, localizedSchema } from "./localized.js";
 import {
   assistantRequestSchema,
   type EarlierAssistantRequest,
@@ -131,6 +138,9 @@ export const outcomeSchema = z.discriminatedUnion("ok", [
     ok: z.literal(false),
     code: z.enum(refusalCodes).optional(),
     message: z.string().max(maxWords),
+    // What a start that isn't ready waits for, in each language it said
+    // (protocol 38). When an older runner omits it, the core uses message.
+    words: localizedSchema(z.string().max(maxWords)).optional(),
   }),
 ]);
 export type Outcome = z.infer<typeof outcomeSchema>;
@@ -148,7 +158,14 @@ export function failureOf(
   error: unknown,
   code?: RefusalCode,
 ): Extract<Outcome, { ok: false }> {
-  return { ok: false, ...(code ? { code } : {}), message: wordsOf(error) };
+  return {
+    ok: false,
+    ...(code ? { code } : {}),
+    message: wordsOf(error),
+    ...(code === "not_ready" && isNotReady(error)
+      ? { words: eachTranslation(notReadyWords(error), wordsOf) }
+      : {}),
+  };
 }
 
 const callId = z.string().min(1).max(64);

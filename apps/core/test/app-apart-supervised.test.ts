@@ -535,15 +535,25 @@ describe("an app that runs apart, supervised", () => {
         actions: [],
         start: async (_ctx, info) => {
           tries.push(info);
-          if (!ready) throw new NotReady("Waiting for Zigbee2MQTT");
+          if (!ready) {
+            throw new NotReady({
+              en: "Waiting for Zigbee2MQTT",
+              de: "Wartet auf Zigbee2MQTT",
+            });
+          }
         },
       });
 
-      const { running, stateOf, containers } = await supervised(app);
+      const { core, running, stateOf, containers } = await supervised(app);
 
       await vi.waitFor(() => expect(stateOf().state).toBe("waiting"));
+      // Its words, in each reader's language.
       expect(stateOf().run).toMatchObject({
         waitingFor: "Waiting for Zigbee2MQTT",
+        ownWait: true,
+      });
+      expect(core.apps.info(app.id, "de")?.run).toMatchObject({
+        waitingFor: "Wartet auf Zigbee2MQTT",
         ownWait: true,
       });
       await vi.waitFor(() => expect(tries.length).toBeGreaterThan(2));

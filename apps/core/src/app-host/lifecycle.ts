@@ -1,8 +1,10 @@
 import {
   coreEventNames,
   isNotReady,
+  notReadyWords,
   pausedBy,
   type AppContext,
+  type Localized,
   type StartInfo,
   type StopInfo,
 } from "@meetsanctum/app-sdk";
@@ -101,7 +103,7 @@ export function createAppLifecycle(options: {
     name: "start" | "stop",
     ctx: AppContext,
     info: StartInfo | StopInfo,
-  ): Promise<{ ok: boolean; notReady?: string }> {
+  ): Promise<{ ok: boolean; notReady?: Localized }> {
     const run = entry.app[name] as
       | ((ctx: AppContext, info: StartInfo | StopInfo) => Promise<void>)
       | undefined;
@@ -116,7 +118,7 @@ export function createAppLifecycle(options: {
       return { ok: true };
     } catch (error) {
       if (isNotReady(error)) {
-        return { ok: false, notReady: error.message };
+        return { ok: false, notReady: notReadyWords(error) };
       }
       log(
         `apps: ${entry.app.id} did not ${name} (${error instanceof TimedOut ? "timed out" : message(error)})`,

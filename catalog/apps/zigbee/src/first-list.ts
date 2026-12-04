@@ -2,6 +2,7 @@ import { NotReady } from "@meetsanctum/app-sdk";
 
 import type { ZigbeeMessage } from "./types.js";
 import { parseJson } from "./values.js";
+import { waitingForBridge } from "./words.js";
 
 // A start waits for the first device list to be registered and said to the
 // core. Missing the list is retryable; a failure to say it to the core isn't.
@@ -40,7 +41,7 @@ export function createFirstList(withinMs: number) {
     },
     disconnected() {
       // A broker that won't have it brings no list: wait no longer for one.
-      if (!hasConnected) reject(new NotReady("Waiting for Zigbee2MQTT"));
+      if (!hasConnected) reject(new NotReady(waitingForBridge()));
     },
     close() {
       reject(new Error("the Zigbee app stopped"));
@@ -49,7 +50,7 @@ export function createFirstList(withinMs: number) {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const late = new Promise<never>((_, refuse) => {
         timer = setTimeout(
-          () => refuse(new NotReady("Waiting for Zigbee2MQTT")),
+          () => refuse(new NotReady(waitingForBridge())),
           withinMs,
         );
       });

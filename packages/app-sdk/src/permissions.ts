@@ -148,6 +148,16 @@ export type AppState =
   | "restarting"
   | "failed";
 
+/**
+ * What the core keeps of an app's wait. It sends clients `waitingFor` with
+ * the app's words in the reader's language or the core's reason in English.
+ * It sends `waitingCode` for a core reason and `ownWait` when the app is
+ * waiting on a reason from its own start (`NotReady`).
+ */
+export type AppWait<Text = string> =
+  | { code: "updateTurn" | "goBackTurn" | "dataBack" | "reachDevices" }
+  | { code: "own"; words: Text };
+
 /** What stopped an app in its own container last. */
 export type AppFailure = "crashed" | "out_of_memory" | "hung" | "failed_start";
 
@@ -191,13 +201,11 @@ export type AppRun = {
   isFirstStart?: true;
   /** Someone added it, and its first start since has not returned. */
   isAdding?: true;
-  /** What it waits for. */
+  /** What it waits for as display text, also read by older clients. */
   waitingFor?: string;
-  /**
-   * Its own start said what it waits for, as one whose service isn't there
-   * yet does. Without it the wait is the core's: for its container, its data
-   * or an update's turn.
-   */
+  /** The core's reason, which clients word in their language. */
+  waitingCode?: Exclude<AppWait["code"], "own">;
+  /** Its own start said what it waits for. */
   ownWait?: true;
   /** How often it has failed lately, and what stopped it last. */
   failures?: number;

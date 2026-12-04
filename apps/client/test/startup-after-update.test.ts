@@ -18,7 +18,10 @@ import { device, light, places } from "./device-tiles-fixtures";
 // in place while their apps come back.
 
 const since = "2026-12-01T16:53:25.000Z";
-const turn = "Waiting for its turn to update";
+const turn = {
+  waitingFor: "Waiting for its turn to update",
+  waitingCode: "updateTurn",
+} as const;
 
 function app(
   id: string,
@@ -52,7 +55,7 @@ const zigbeeWaits = app(
   "sanctum.zigbee",
   "Zigbee",
   "waiting",
-  { since, waitingFor: turn, update: { ...restarting, queued: true } },
+  { since, ...turn, update: { ...restarting, queued: true } },
   { adds: { joins: true } },
 );
 const zigbeeRuns = app(
@@ -66,7 +69,11 @@ const esphomeWaits = app(
   "sanctum.esphome",
   "ESPHome",
   "waiting",
-  { since, waitingFor: turn, update: { stage: "updating", to: "0.12.0" } },
+  {
+    since,
+    ...turn,
+    update: { stage: "updating", from: "0.11.2", to: "0.12.0", queued: true },
+  },
   { version: "0.11.2", adds: { finds: true } },
 );
 const offlineLight = (id: string, name: string) =>
@@ -141,6 +148,7 @@ describe("devices while their app restarts", () => {
         since,
         update: restarting,
         waitingFor: "Waiting for Zigbee2MQTT",
+        ownWait: true as const,
         attention: true as const,
       },
     };
@@ -235,8 +243,8 @@ describe("apps' tiles and cards while their apps come back", () => {
   it("say what the app is doing, as its devices do", () => {
     const moods = app("sanctum.moods", "Moods", "waiting", {
       since,
-      waitingFor: turn,
-      update: restarting,
+      ...turn,
+      update: { ...restarting, queued: true },
     });
     expect(appTileWord("en", moods)).toBe("Restarting");
     expect(

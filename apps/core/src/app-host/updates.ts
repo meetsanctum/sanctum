@@ -1,7 +1,10 @@
 import {
+  picked,
   type AppGoBack,
   type AppRunUpdate,
   type AppUpdateProgress,
+  type AppWait,
+  type Localized,
   type StartInfo,
   type StaticManifest,
 } from "@meetsanctum/app-sdk";
@@ -119,7 +122,11 @@ export function createAppUpdates(options: {
   // Set by the host, which is built from what this needs.
   let host: {
     launch: (entry: InstalledApp, beginsUpdate?: boolean) => void;
-    waits: (entry: InstalledApp, why: string, again?: () => void) => void;
+    waits: (
+      entry: InstalledApp,
+      why: AppWait<Localized>,
+      again?: () => void,
+    ) => void;
     replace: (entry: InstalledApp, pkg: ApartPackage) => Promise<void>;
     isCurrent: (entry: InstalledApp) => boolean;
     announce: (entry: InstalledApp) => void;
@@ -355,9 +362,7 @@ export function createAppUpdates(options: {
     if (!host.isCurrent(entry)) return;
     host.waits(
       entry,
-      row.restores
-        ? "Waiting for its turn to go back"
-        : "Waiting for its turn to update",
+      row.restores ? { code: "goBackTurn" } : { code: "updateTurn" },
     );
     turns.join(entry.manifest.id, { entry, row });
   }
@@ -371,13 +376,13 @@ export function createAppUpdates(options: {
   async function restore(entry: InstalledApp, row: AppUpdateRow) {
     const appId = entry.manifest.id;
     if (!host.isCurrent(entry)) return;
-    host.waits(entry, "Waiting for its data to come back");
+    host.waits(entry, { code: "dataBack" });
     try {
       await manager.undoAppUpdate(appId, row.id);
     } catch (error) {
       if (!host.isCurrent(entry)) return;
       log(`apps: ${appId} waits for its data (${String(error)})`);
-      host.waits(entry, "Waiting for its data to come back", () => {
+      host.waits(entry, { code: "dataBack" }, () => {
         void restore(entry, row);
       });
       return;
@@ -715,7 +720,8 @@ export function createAppUpdates(options: {
      * It holds the slot for nobody: the old version comes back, and it's tried again
      * later, not counting against it.
      */
-    notReady(entry: InstalledApp, waitingFor: string) {
+    notReady(entry: InstalledApp, words: Localized) {
+      const waitingFor = picked(words, "en");
       const appId = entry.manifest.id;
       const row = rowOf(appId);
       if (row?.status !== "starting") return false;

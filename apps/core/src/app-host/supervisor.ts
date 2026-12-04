@@ -1,4 +1,10 @@
-import type { AppFailure, AppRunning } from "@meetsanctum/app-sdk";
+import {
+  picked,
+  type AppFailure,
+  type AppRunning,
+  type AppWait,
+  type Localized,
+} from "@meetsanctum/app-sdk";
 
 import type { ManagerClient } from "../manager.js";
 import { ManagerRefusal } from "../manager.js";
@@ -33,9 +39,9 @@ export type Supervision = {
   isFirstStart: boolean;
   // Someone added it, and its first start since hasn't returned.
   isAdding?: boolean;
-  waitingFor?: string;
-  // Its own start said what it waits for, not the core.
-  isOwnWait: boolean;
+  // Its own start's words, in each language it said them, or the core's
+  // reason.
+  waitingFor?: AppWait<Localized>;
   // When it failed, within the last ten minutes.
   failures: number[];
   lastFailure?: AppFailure;
@@ -97,7 +103,6 @@ export function newSupervision(now: Date): Supervision {
     phase: "starting",
     since: now,
     isFirstStart: true,
-    isOwnWait: false,
     failures: [],
     retries: 0,
     isDown: false,
@@ -115,8 +120,8 @@ export function newSupervision(now: Date): Supervision {
 const isRunning = (supervision: Supervision) => supervision.phase === "running";
 
 // What an app that reaches devices waits for under a manager that can't give
-// it its network, as its tiles and settings say it.
-const lanWaitingFor = "Waiting for an update that lets it reach your devices";
+// it its network.
+const lanWaitingFor = { code: "reachDevices" } as const;
 
 // The pause for this many, or the last when there are more.
 const pauseOf = (pauses: readonly number[], count: number) =>
@@ -136,7 +141,7 @@ export function createSupervisor(options: {
   // Whether that took it on.
   updateFailed: (entry: InstalledApp, failure: AppFailure) => boolean;
   // A new version's first start said what it waits for, which gives the slot up.
-  updateNotReady: (entry: InstalledApp, waitingFor: string) => boolean;
+  updateNotReady: (entry: InstalledApp, waitingFor: Localized) => boolean;
   // What an app that reaches devices may reach, whose first policy comes
   // with its container's start (lan.ts).
   lan?: Pick<LanPolicies, "starting" | "started" | "canRun">;
@@ -293,14 +298,13 @@ export function createSupervisor(options: {
   // It says what it waits for; it isn't a failure, and it's tried again by itself.
   function waiting(
     entry: InstalledApp,
-    waitingFor: string | undefined,
+    waitingFor: AppWait<Localized> | undefined,
     again?: () => void,
     pauseMs?: number,
-    isOwnWait = false,
   ) {
     if (of(entry).isEnded || entry.off) return;
     const retries = of(entry).retries;
-    become(entry, "waiting", { waitingFor, isOwnWait, retries: retries + 1 });
+    become(entry, "waiting", { waitingFor, retries: retries + 1 });
     if (again) {
       of(entry).timer = setTimeout(
         again,
@@ -560,16 +564,16 @@ export function createSupervisor(options: {
     },
 
     /** Its start says what it waits for. */
-    notReady(entry: InstalledApp, waitingFor: string) {
-      log(`apps: ${entry.app.id} is waiting: ${waitingFor}`);
-      if (options.updateNotReady(entry, waitingFor)) return;
-      waiting(entry, waitingFor, () => void reconcile(entry), undefined, true);
+    notReady(entry: InstalledApp, words: Localized) {
+      log(`apps: ${entry.app.id} is waiting: ${picked(words, "en")}`);
+      if (options.updateNotReady(entry, words)) return;
+      waiting(entry, { code: "own", words }, () => void reconcile(entry));
     },
 
     /** It waits for something that isn't its own doing, asking again soon. */
     waits: (
       entry: InstalledApp,
-      waitingFor: string | undefined,
+      waitingFor: AppWait<Localized> | undefined,
       again?: () => void,
       pauseMs?: number,
     ) => waiting(entry, waitingFor, again, pauseMs),

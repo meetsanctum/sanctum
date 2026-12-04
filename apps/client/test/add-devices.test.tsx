@@ -221,6 +221,7 @@ describe("Add devices, choosing what to add", () => {
                 run: {
                   since: "2026-10-29T12:00:00.000Z",
                   waitingFor: "Waiting for its data to come back",
+                  waitingCode: "dataBack",
                 },
               },
             ]}

@@ -60,6 +60,7 @@ const failed = app("failed", {
 const waiting = app("waiting", {
   since,
   waitingFor: "Waiting for the internet",
+  ownWait: true,
 });
 const restarting = app("restarting", {
   since,
@@ -358,6 +359,7 @@ describe("Needs attention", () => {
     const longer = app("waiting", {
       since,
       waitingFor: "Waiting for Zigbee2MQTT",
+      ownWait: true,
       attention: true,
     });
 
@@ -415,10 +417,16 @@ describe("Needs attention", () => {
     const other = app("waiting", { since, attention: true });
     expect(appsNotRunning("en", [other, zigbee], notSetUp)).toEqual([other]);
     // Using that service does not make a wait of the core's harmless.
-    for (const waitingFor of [undefined, "Waiting for its data to come back"]) {
+    for (const wait of [
+      {},
+      {
+        waitingFor: "Waiting for its data to come back",
+        waitingCode: "dataBack",
+      } as const,
+    ]) {
       const restoring = {
         ...zigbee,
-        run: { since, attention: true as const, waitingFor },
+        run: { since, attention: true as const, ...wait },
       };
       expect(appsNotRunning("en", [restoring], notSetUp)).toEqual([restoring]);
     }

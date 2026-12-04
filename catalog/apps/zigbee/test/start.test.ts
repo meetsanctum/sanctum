@@ -125,6 +125,7 @@ describe("Zigbee's start", () => {
 
     expect(isNotReady(error)).toBe(true);
     expect(error.message).toBe("Waiting for Zigbee2MQTT");
+    expect(error).toMatchObject({ words: { de: "Wartet auf Zigbee2MQTT" } });
     await expect(status()).rejects.toThrow("not running");
   });
 
@@ -166,6 +167,7 @@ describe("Zigbee's start", () => {
     const error = await thrown(core.start());
 
     expect(isNotReady(error)).toBe(true);
+    expect(error).toMatchObject({ words: { de: "Wartet auf Zigbee2MQTT" } });
     expect(Date.now() - asked).toBeLessThan(5_000);
   });
 
@@ -176,6 +178,10 @@ describe("Zigbee's start", () => {
 
     expect(isNotReady(error)).toBe(true);
     expect(error.message).toBe("Waiting for Zigbee2MQTT");
+    // In each language Zigbee has, which the core picks for each reader.
+    expect(error).toMatchObject({
+      words: { en: "Waiting for Zigbee2MQTT", de: "Wartet auf Zigbee2MQTT" },
+    });
   });
 
   it("fails when the core can't hear which devices are here, running nothing", async () => {

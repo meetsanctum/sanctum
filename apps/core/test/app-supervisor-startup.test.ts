@@ -65,9 +65,7 @@ describe("an app's supervised startup", () => {
     await passes(60_000);
 
     expect(phase()).toBe("waiting");
-    expect(entry.supervision!.waitingFor).toBe(
-      "Waiting for an update that lets it reach your devices",
-    );
+    expect(entry.supervision!.waitingFor).toEqual({ code: "reachDevices" });
     expect(started).toEqual([]);
     expect(stopped).toEqual([entry.app.id]);
 

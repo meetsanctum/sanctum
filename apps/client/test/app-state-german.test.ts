@@ -68,10 +68,52 @@ describe("an app's state in German", () => {
   });
 
   it("keeps a reason the app gives as it gives it", () => {
-    const custom = app("waiting", { since, waitingFor: "Radio unavailable" });
+    const custom = app("waiting", {
+      since,
+      waitingFor: "Radio unavailable",
+      ownWait: true,
+    });
     expect(waitingTitle("de", custom)).toBe(
       "Example wartet: Radio unavailable",
     );
+    const own = app("waiting", {
+      since,
+      waitingFor: "Wartet auf Zigbee2MQTT",
+      ownWait: true,
+    });
+    expect(waitingTitle("de", own)).toBe("Example wartet auf Zigbee2MQTT");
+  });
+
+  it("words what the core says it waits for", () => {
+    const waits = (waitingCode: NonNullable<AppRun["waitingCode"]>) =>
+      app("waiting", {
+        since,
+        waitingFor: appStateWords.en.waits[waitingCode],
+        waitingCode,
+      });
+    expect(appStatus("de", waits("dataBack")).reason).toBe(
+      "Wartet darauf, dass ihre Daten zurückkommen",
+    );
+    expect(waitingTitle("de", waits("dataBack"))).toBe(
+      "Example wartet darauf, dass ihre Daten zurückkommen",
+    );
+    expect(waitingTitle("de", waits("reachDevices"))).toBe(
+      "Example wartet auf ein Update, mit dem sie deine Geräte erreichen kann",
+    );
+    expect(waitingTitle("de", waits("updateTurn"))).toBe(
+      "Example wartet darauf, mit dem Update an die Reihe zu kommen",
+    );
+    expect(waitingTitle("de", waits("goBackTurn"))).toBe(
+      "Example wartet darauf, mit der Rückkehr zur vorherigen Version an die Reihe zu kommen",
+    );
+  });
+
+  it("keeps the text from a home that sends no waiting code", () => {
+    const waiting = app("waiting", {
+      since,
+      waitingFor: "Waiting for its data to come back",
+    });
+    expect(appStatus("de", waiting).reason).toBe(waiting.run?.waitingFor);
   });
 
   it("says what turning it off takes away", () => {

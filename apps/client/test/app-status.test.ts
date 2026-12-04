@@ -26,9 +26,29 @@ const app = (state: AppState, run?: AppRun, version = "0.10.0"): AppInfo =>
   }) as unknown as AppInfo;
 
 const since = "2026-12-01T16:53:25.000Z";
-const turn = "Waiting for its turn to update";
+const turn = {
+  waitingFor: "Waiting for its turn to update",
+  waitingCode: "updateTurn",
+} as const;
 
 describe("an app's status", () => {
+  it.each([
+    ["updateTurn", "Waiting for its turn to update"],
+    ["goBackTurn", "Waiting for its turn to go back"],
+    ["dataBack", "Waiting for its data to come back"],
+    ["reachDevices", "Waiting for an update that lets it reach your devices"],
+  ] as const)(
+    "keeps the core's English reason for %s",
+    (waitingCode, waitingFor) => {
+      const withText = app("waiting", { since, waitingFor });
+      const withCode = app("waiting", { since, waitingFor, waitingCode });
+      expect(appStatus("en", withText).reason).toBe(waitingFor);
+      expect(appStatus("en", withCode).reason).toBe(
+        appStatus("en", withText).reason,
+      );
+    },
+  );
+
   it("restarts after an update that brings the version it runs", () => {
     const update = { stage: "updating", from: "0.10.0", to: "0.10.0" } as const;
     expect(
@@ -36,7 +56,7 @@ describe("an app's status", () => {
         "en",
         app("waiting", {
           since,
-          waitingFor: turn,
+          ...turn,
           update: { ...update, queued: true },
         }),
       ),
@@ -58,7 +78,7 @@ describe("an app's status", () => {
     const update = { stage: "updating", from: "0.5.0", to: "0.5.1" } as const;
     const waiting = app(
       "waiting",
-      { since, waitingFor: turn, update: { ...update, queued: true } },
+      { since, ...turn, update: { ...update, queued: true } },
       "0.5.1",
     );
     expect(appStatus("en", waiting)).toMatchObject({
@@ -105,7 +125,11 @@ describe("an app's status", () => {
     expect(
       appStatus(
         "en",
-        app("waiting", { since, waitingFor: "Waiting for Zigbee2MQTT" }),
+        app("waiting", {
+          since,
+          waitingFor: "Waiting for Zigbee2MQTT",
+          ownWait: true,
+        }),
       ),
     ).toMatchObject({
       tone: "quiet",
