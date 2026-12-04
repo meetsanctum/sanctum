@@ -382,12 +382,13 @@ function mediaTile(
     };
   }
   const playing = isPlaying(capability);
+  const { text: status, ...subtitle } = mediaTileText(language, capability);
   return {
     ...base,
-    status: mediaTileText(language, capability),
+    status,
     on: playing,
     look: playing ? "on" : "off",
-    media: { playing, canPlayPause: canPlayPause(capability) },
+    media: { playing, canPlayPause: canPlayPause(capability), ...subtitle },
   };
 }
 

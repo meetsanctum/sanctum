@@ -33,20 +33,29 @@ describe("media players' words", () => {
   });
 
   it("say what a player is doing in German", () => {
-    expect(
-      says("de", {
-        on: true,
-        activity: "playing",
-        media: { title: "Slow Horses" },
-      } as Media["state"]),
-    ).toBe("Läuft");
+    const playing = {
+      on: true,
+      activity: "playing",
+      media: { title: "Slow Horses" },
+    } as const;
+    expect(says("de", playing)).toBe("Läuft");
+    expect(tileSays("de", playing)).toEqual({
+      text: "Slow Horses",
+      scrollStatus: true,
+      playbackDescription: "Läuft",
+    });
+    expect(tileSays("de", { ...playing, activity: "paused" })).toEqual({
+      text: "Slow Horses",
+      scrollStatus: true,
+      playbackDescription: "Pausiert",
+    });
     expect(
       tileSays("de", {
         on: true,
         activity: "loading",
         media: { title: "Slow Horses" },
       } as Media["state"]),
-    ).toBe("Wird geladen · Slow Horses");
+    ).toEqual({ text: "Wird geladen · Slow Horses", scrollStatus: true });
     expect(
       says("de", {
         on: true,

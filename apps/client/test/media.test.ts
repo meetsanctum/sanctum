@@ -27,7 +27,8 @@ const tiles = (devices: DeviceInfo[]) =>
 
 describe("a media player's words", () => {
   const tileSays = (state: Media["state"]) =>
-    mediaTileText("en", playerOf(mediaPlayer("box", "Box", "office", state)));
+    mediaTileText("en", playerOf(mediaPlayer("box", "Box", "office", state)))
+      .text;
   const detailSays = (state: Media["state"]) =>
     mediaText("en", playerOf(mediaPlayer("box", "Box", "office", state)));
 
@@ -91,7 +92,7 @@ describe("a media player's words", () => {
       activity: "playing",
     });
     const missed = { ...playerOf(device), sync: "conflict" } as Media;
-    expect(mediaTileText("en", missed)).toBe("Not responding");
+    expect(mediaTileText("en", missed)).toEqual({ text: "Not responding" });
     expect(mediaText("en", missed)).toBe("Not responding");
   });
 });
@@ -110,7 +111,12 @@ describe("a media player's tile", () => {
       status: "The Long Way Round",
       look: "on",
       on: true,
-      media: { playing: true, canPlayPause: true },
+      media: {
+        playing: true,
+        canPlayPause: true,
+        scrollStatus: true,
+        playbackDescription: "Playing",
+      },
     });
     expect(playPauseCommand(tile!)).toEqual({ activity: "paused" });
   });
@@ -145,6 +151,7 @@ describe("a media player's tile", () => {
       disabled: true,
       media: { playing: false, canPlayPause: false },
     });
+    expect(offline?.media?.scrollStatus).toBeUndefined();
   });
 
   it("is under Media, on its room's page as on Media's", () => {

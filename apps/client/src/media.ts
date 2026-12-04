@@ -24,28 +24,45 @@ function whatsPlaying(state: MediaState): string | null {
   return state.media?.title ?? state.app?.name ?? null;
 }
 
-/**
- * What a media player's tile says: what plays, by title or app ("Slow
- * Horses"), as its round icon shows whether it plays or is paused;
- * "Loading · Slow Horses" while it loads, "On · Netflix" while an app is
- * open with nothing playing, "Off", "Not responding" when it missed the
- * last command, and nothing at all while nothing plays.
- */
-export function mediaTileText(language: Language, capability: Media): string {
+function formatMedia(
+  language: Language,
+  capability: Media,
+  surface: "tile" | "detail",
+): { text: string; scrollStatus?: boolean; playbackDescription?: string } {
   const words = mediaWords[language];
   const { state } = capability;
-  if (capability.sync === "conflict") return words.notResponding;
-  if (!state) return "";
-  if (state.on === false) return words.off;
-  const what = whatsPlaying(state);
+  const onTile = surface === "tile";
+  const empty = onTile ? "" : words.notPlaying;
+  if (capability.sync === "conflict") return { text: words.notResponding };
+  if (!state) return { text: empty };
+  if (state.on === false) return { text: words.off };
   switch (state.activity) {
     case "playing":
-    case "paused":
-      return what ?? "";
-    case "loading":
-      return what ? words.loadingWhat(what) : words.loading;
+    case "paused": {
+      const playback = words[state.activity];
+      if (!onTile) return { text: playback };
+      const what = whatsPlaying(state);
+      return {
+        text: what ?? empty,
+        scrollStatus: Boolean(what),
+        playbackDescription: playback,
+      };
+    }
+    case "loading": {
+      const what = onTile ? whatsPlaying(state) : null;
+      return what
+        ? { text: words.loadingWhat(what), scrollStatus: true }
+        : { text: words.loading };
+    }
   }
-  return state.app ? words.onWith(state.app.name) : "";
+  return state.app
+    ? { text: words.onWith(state.app.name), scrollStatus: onTile }
+    : { text: empty };
+}
+
+/** What plays on the tile, with its playback state for screen readers. */
+export function mediaTileText(language: Language, capability: Media) {
+  return formatMedia(language, capability, "tile");
 }
 
 /**
@@ -55,20 +72,7 @@ export function mediaTileText(language: Language, capability: Media): string {
  * responding" when it missed the last command.
  */
 export function mediaText(language: Language, capability: Media): string {
-  const words = mediaWords[language];
-  const { state } = capability;
-  if (capability.sync === "conflict") return words.notResponding;
-  if (!state) return words.notPlaying;
-  if (state.on === false) return words.off;
-  switch (state.activity) {
-    case "playing":
-      return words.playing;
-    case "paused":
-      return words.paused;
-    case "loading":
-      return words.loading;
-  }
-  return state.app ? words.onWith(state.app.name) : words.notPlaying;
+  return formatMedia(language, capability, "detail").text;
 }
 
 export function isPlaying({ state }: Media): boolean {

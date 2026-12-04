@@ -16,6 +16,7 @@ import {
   memo,
   type PointerEvent,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -83,6 +84,7 @@ export const DeviceTile = memo(function DeviceTile(props: {
   const { tile, onOpen } = props;
   const label = props.label ?? tile.name;
   const { language, words } = useWords(lightWords);
+  const descriptionId = useId();
   const [preview, setPreview] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const drag = useRef<Drag | null>(null);
@@ -238,6 +240,8 @@ export const DeviceTile = memo(function DeviceTile(props: {
   const switches = tile.kind === "light" || tile.kind === "switch";
   // A media player's round icon plays or pauses it.
   const plays = tile.kind === "media";
+  const playbackDescription =
+    plays && onOpen ? tile.media?.playbackDescription : undefined;
   const canToggle =
     !tile.disabled &&
     (switches || (plays && tile.media?.canPlayPause === true));
@@ -287,6 +291,7 @@ export const DeviceTile = memo(function DeviceTile(props: {
         type="button"
         aria-pressed={onOpen || !switches ? undefined : on}
         aria-haspopup={onOpen ? "dialog" : undefined}
+        aria-describedby={playbackDescription ? descriptionId : undefined}
         aria-label={
           onOpen
             ? status
@@ -345,7 +350,7 @@ export const DeviceTile = memo(function DeviceTile(props: {
           {/* A tile with nothing to say, such as a player with nothing
               playing, shows its name alone. */}
           {status &&
-            (plays ? (
+            (plays && tile.media?.scrollStatus ? (
               // What plays scrolls where it is too long for the tile.
               <Marquee text={status} className={statusLook} />
             ) : (
@@ -358,6 +363,11 @@ export const DeviceTile = memo(function DeviceTile(props: {
             ))}
         </span>
       </button>
+      {playbackDescription && (
+        <span id={descriptionId} lang={language} hidden>
+          {playbackDescription}
+        </span>
+      )}
       {iconSwitches && (
         <button
           type="button"
