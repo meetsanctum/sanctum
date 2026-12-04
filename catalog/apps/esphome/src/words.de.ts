@@ -81,7 +81,8 @@ export const de: Words<typeof en> = {
   ring: {
     title: "Leuchtring",
     glow: "Beim Warten leuchten",
-    glowDetail: "Sonst leuchtet er nur, während der Lautsprecher beschäftigt ist",
+    glowDetail:
+      "Sonst leuchtet er nur, während der Lautsprecher beschäftigt ist",
     colour: "Farbe",
     colours: {
       skyBlue: "Himmelblau",
