@@ -149,10 +149,10 @@ export type AppState =
   | "failed";
 
 /**
- * What an app waits for. The core's own waits go by code, which clients
- * word: its turn to update or to go back, its data to come back, or an update
- * of Sanctum that lets it reach the home's devices. An app's own start says
- * its own words (`NotReady`), which the core picks in the reader's language.
+ * What the core keeps of an app's wait. It sends clients `waitingFor` with
+ * the app's words in the reader's language or the core's reason in English.
+ * It sends `waitingCode` for a core reason and `ownWait` when the app is
+ * waiting on a reason from its own start (`NotReady`).
  */
 export type AppWait<Text = string> =
   | { code: "updateTurn" | "goBackTurn" | "dataBack" | "reachDevices" }

@@ -136,7 +136,7 @@ export function appStateOf(entry: Installed): AppState {
   return entry.supervision.phase;
 }
 
-// Older clients display the core's English text directly.
+// Only clients that predate waitingCode display these English reasons.
 const waitText = {
   updateTurn: "Waiting for its turn to update",
   goBackTurn: "Waiting for its turn to go back",

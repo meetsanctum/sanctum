@@ -103,8 +103,8 @@ describe("an app's state in German", () => {
     expect(waitingTitle("de", waits("updateTurn"))).toBe(
       "Example wartet darauf, mit dem Update an die Reihe zu kommen",
     );
-    expect(waitingTitle("en", waits("goBackTurn"))).toBe(
-      "Example is waiting for its turn to go back",
+    expect(waitingTitle("de", waits("goBackTurn"))).toBe(
+      "Example wartet darauf, mit der Rückkehr zur vorherigen Version an die Reihe zu kommen",
     );
   });
 

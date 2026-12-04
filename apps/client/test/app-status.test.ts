@@ -32,6 +32,23 @@ const turn = {
 } as const;
 
 describe("an app's status", () => {
+  it.each([
+    ["updateTurn", "Waiting for its turn to update"],
+    ["goBackTurn", "Waiting for its turn to go back"],
+    ["dataBack", "Waiting for its data to come back"],
+    ["reachDevices", "Waiting for an update that lets it reach your devices"],
+  ] as const)(
+    "keeps the core's English reason for %s",
+    (waitingCode, waitingFor) => {
+      const withText = app("waiting", { since, waitingFor });
+      const withCode = app("waiting", { since, waitingFor, waitingCode });
+      expect(appStatus("en", withText).reason).toBe(waitingFor);
+      expect(appStatus("en", withCode).reason).toBe(
+        appStatus("en", withText).reason,
+      );
+    },
+  );
+
   it("restarts after an update that brings the version it runs", () => {
     const update = { stage: "updating", from: "0.10.0", to: "0.10.0" } as const;
     expect(
