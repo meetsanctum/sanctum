@@ -22,6 +22,7 @@
     "bonjour-service": "^1.4.4"
   },
   "devDependencies": {
+    "@meetsanctum/app-sdk": "workspace:*",
     "@meetsanctum/typescript-config": "workspace:*",
     "@peculiar/x509": "2.2.0",
     "electron": "45.2.1",
