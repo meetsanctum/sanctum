@@ -4,7 +4,7 @@
     "en": "Apple Home Devices",
     "de": "Apple-Home-Geräte"
   },
-  "version": "0.4.0",
+  "version": "0.4.1",
   "core": "^2.1.0",
   "protocol": 37,
   "summary": {
