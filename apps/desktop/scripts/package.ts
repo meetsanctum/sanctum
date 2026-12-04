@@ -19,13 +19,14 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { productName } from "../../client/src/brand.ts";
-import { desktopWords } from "../src/words.ts";
 import { dmgIcons, dmgIconSize, dmgWindow } from "./artwork.ts";
 import { giveOwnUuid } from "./macho.ts";
 
 const desktop = dirname(dirname(fileURLToPath(import.meta.url)));
 const appId = "com.meetsanctum.desktop";
-const electronLanguages = Object.keys(desktopWords);
+// The languages of desktopWords (src/words.ts), whose Electron resources the
+// app carries.
+const electronLanguages = ["en", "de"];
 const require = createRequire(import.meta.url);
 const staged = join(desktop, "build", "app");
 // The brand's files, under their own licence (assets/brand/LICENSE).

@@ -230,7 +230,8 @@ What is under which licence, and what neither covers, is in
   `apps/client/src/brand.ts`.
 - UI text lives in words modules, one file per language beside the code
   that shows it (`words.en.ts`, `words.de.ts`), and every entry has its
-  German, in the glossary's terms. Text for AI agents stays English.
+  German, in the glossary's terms. AI agents get tool descriptions and
+  schemas in English, and names in the home's language.
 - UI text never names the machine: it says Sanctum, and a home where a
   sentence counts or picks one, never box, host or core. Docs and code call
   the machine the host and the service the core; home in code means only the

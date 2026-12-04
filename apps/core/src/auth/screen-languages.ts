@@ -31,6 +31,8 @@ export function createScreenLanguages(options: {
     own(principal) ?? options.home();
 
   return {
+    // The home's language: the core's words are in it where no client asked,
+    // and AI agents get names in it.
     home: options.home,
     of,
     typed: (principal: Principal): Language => speechLanguage(of(principal)),

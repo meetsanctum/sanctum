@@ -232,6 +232,7 @@ export async function createModules(
     now,
   });
   const agentAccess = createAgentAccess(db, {
+    language: screenLanguage,
     activity,
     auth,
     apps: () => apps,
@@ -679,6 +680,7 @@ export async function createModules(
     log,
   });
   const agentTools: AgentTools = assembleAgentTools(agentAccess, {
+    language: screenLanguage,
     apps,
     places,
     devices,

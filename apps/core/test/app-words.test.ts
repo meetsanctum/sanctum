@@ -306,7 +306,7 @@ describe("an app's words", () => {
     ).toMatchObject({ properties: { level: { title: "Level" } } });
     expect(
       tools.find(({ name }) => name === "entities")?.description,
-    ).toContain("lamp.state (“Lamp state”, from Lamp)");
+    ).toContain("lamp.state (“Lamp state”, from Lampe)");
 
     const callId = core.activity.for(lamp.id)({
       action: glow.id,
@@ -314,7 +314,8 @@ describe("an app's words", () => {
     });
     const call = core.activity.get(callId)!;
     expect(core.activityViews.info(call).app?.name).toBe("Lampe");
-    expect(core.activityViews.forAgents.info(call).app?.name).toBe("Lamp");
+    // Names reach agents in the home's language, their words in English.
+    expect(core.activityViews.forAgents.info(call).app?.name).toBe("Lampe");
 
     expect(
       core.agentsCanUse.list().offers.find(({ id }) => id === glow.id)?.title,
