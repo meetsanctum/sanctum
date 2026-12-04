@@ -7,6 +7,7 @@ import {
 import { z } from "zod";
 
 import { createBridge, type Bridge, type BridgeOptions } from "./bridge.js";
+import { inEachLanguage } from "./words.js";
 
 // The Zigbee driver app: brings the lights, switches, remotes and sensors
 // Zigbee2MQTT knows into the core's Devices, through the Drivers contract,
@@ -32,7 +33,7 @@ export function createZigbeeApp(options: BridgeOptions = {}) {
 
   const status = defineAction({
     id: "zigbee.status",
-    title: "Bridge status",
+    title: inEachLanguage((words) => words.statusAction),
     tier: "read",
     input: z.object({}),
     output: z.object({
@@ -47,7 +48,7 @@ export function createZigbeeApp(options: BridgeOptions = {}) {
 
   return defineApp({
     id: "sanctum.zigbee",
-    name: "Zigbee",
+    name: inEachLanguage((words) => words.name),
     // 0.2.0: letting devices join is the core's pairing flow, not an action.
     // 0.3.0: firmware updates over the air and Check connection.
     // 0.4.0: remotes' holds and releases, and moving lights while held.
@@ -55,22 +56,22 @@ export function createZigbeeApp(options: BridgeOptions = {}) {
     // 0.6.0: contact sensors.
     // 0.7.0: a battery its device says is low.
     // 0.10.0: no page of its own; the shell draws its default page.
-    version: "0.10.0",
+    // 0.11.0: its manifest in English and German.
+    version: "0.11.0",
     core: "^2.0.0",
-    summary:
-      "Brings your Zigbee lights, plugs, remotes and sensors into your home.",
+    summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "radio-tower", color: "graphite" },
     // Zigbee's red.
     backdrop: { from: "#9A0230", to: "#EB0443" },
     permissions: [
       {
         id: "services:zigbee2mqtt",
-        reason: "To talk to your Zigbee devices.",
+        reason: inEachLanguage((words) => words.serviceReason),
         needed: true,
       },
       {
         id: "devices.register",
-        reason: "To add your Zigbee devices and show what they're doing.",
+        reason: inEachLanguage((words) => words.devicesReason),
         needed: true,
       },
     ],

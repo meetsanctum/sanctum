@@ -1,10 +1,16 @@
 {
   "id": "sanctum.apple-home-devices",
-  "name": "Apple Home Devices",
-  "version": "0.3.5",
+  "name": {
+    "en": "Apple Home Devices",
+    "de": "Apple-Home-Geräte"
+  },
+  "version": "0.4.0",
   "core": "^2.0.0",
   "protocol": 37,
-  "summary": "Brings your Apple TVs and HomePods into your home.",
+  "summary": {
+    "en": "Brings your Apple TVs and HomePods into your home.",
+    "de": "Bringt deine Apple TVs und HomePods in dein Zuhause."
+  },
   "runtime": {
     "memory": 128,
     "data": 256
@@ -22,9 +28,15 @@
     ],
     "problems": {
       "pairingLost": {
-        "words": "It's no longer paired with Sanctum",
+        "words": {
+          "en": "It's no longer paired with Sanctum",
+          "de": "Es ist nicht mehr mit Sanctum gekoppelt"
+        },
         "repair": {
-          "help": "Pair it again. The TV shows two codes, one after the other.",
+          "help": {
+            "en": "Pair it again. The TV shows two codes, one after the other.",
+            "de": "Kopple es noch einmal. Der Fernseher zeigt zwei Codes nacheinander."
+          },
           "asks": [],
           "later": [
             "airplayCode",
@@ -35,73 +47,127 @@
     },
     "questions": {
       "airplayCode": {
-        "label": "Code on the TV",
+        "label": {
+          "en": "Code on the TV",
+          "de": "Code auf dem Fernseher"
+        },
         "kind": "code",
         "length": 4,
-        "refusals": {
-          "wrongCode": "That code didn't match."
+        "help": {
+          "en": "The TV shows a four-digit code.",
+          "de": "Der Fernseher zeigt einen vierstelligen Code."
         },
-        "help": "The TV shows a four-digit code."
+        "refusals": {
+          "wrongCode": {
+            "en": "That code didn't match.",
+            "de": "Dieser Code passt nicht."
+          }
+        }
       },
       "companionCode": {
-        "label": "Code on the TV",
+        "label": {
+          "en": "Code on the TV",
+          "de": "Code auf dem Fernseher"
+        },
         "kind": "code",
         "length": 4,
-        "refusals": {
-          "wrongCode": "That code didn't match.",
-          "expired": "That code had expired. Enter the new one on the TV."
+        "help": {
+          "en": "A new code is on the TV.",
+          "de": "Auf dem Fernseher steht ein neuer Code."
         },
-        "help": "A new code is on the TV.",
         "lasts": {
           "seconds": 35,
-          "again": "Show a new code"
+          "again": {
+            "en": "Show a new code",
+            "de": "Neuen Code zeigen"
+          }
+        },
+        "refusals": {
+          "wrongCode": {
+            "en": "That code didn't match.",
+            "de": "Dieser Code passt nicht."
+          },
+          "expired": {
+            "en": "That code had expired. Enter the new one on the TV.",
+            "de": "Dieser Code war abgelaufen. Gib den neuen Code vom Fernseher ein."
+          }
         }
       }
     },
     "refusals": {
-      "notAllowed": "The TV didn't let Sanctum pair. On the TV, open Settings, then AirPlay and HomeKit, and allow access to everyone on the same network.",
-      "unreachable": "Sanctum can't reach the TV. Check that it's plugged in and on the same network, then add it again.",
-      "speakerUnreachable": "Sanctum can't reach the HomePod. Check that it's plugged in and on the same network, then add it again.",
-      "speakerAccess": "The HomePod didn't let Sanctum connect. In the Home app, open Home Settings, then Speakers & TV, and allow access to anyone on the same network."
+      "notAllowed": {
+        "en": "The TV didn't let Sanctum pair. On the TV, open Settings, then AirPlay and HomeKit, and allow access to everyone on the same network.",
+        "de": "Der Fernseher hat das Koppeln mit Sanctum nicht erlaubt. Öffne auf dem Fernseher Einstellungen, dann AirPlay und HomeKit, und erlaube den Zugriff für alle im selben Netzwerk."
+      },
+      "unreachable": {
+        "en": "Sanctum can't reach the TV. Check that it's plugged in and on the same network, then add it again.",
+        "de": "Sanctum erreicht den Fernseher nicht. Prüfe, ob er eingesteckt und im selben Netzwerk ist, und füge ihn dann noch einmal hinzu."
+      },
+      "speakerUnreachable": {
+        "en": "Sanctum can't reach the HomePod. Check that it's plugged in and on the same network, then add it again.",
+        "de": "Sanctum erreicht den HomePod nicht. Prüfe, ob er eingesteckt und im selben Netzwerk ist, und füge ihn dann noch einmal hinzu."
+      },
+      "speakerAccess": {
+        "en": "The HomePod didn't let Sanctum connect. In the Home app, open Home Settings, then Speakers & TV, and allow access to anyone on the same network.",
+        "de": "Der HomePod hat Sanctum keine Verbindung erlaubt. Öffne in der Home-App die Home-Einstellungen, dann Lautsprecher und TV, und erlaube den Zugriff für alle im selben Netzwerk."
+      }
     },
     "addLater": [
       "airplayCode",
       "companionCode"
     ],
-    "addHelp": "Pairing takes two codes from the TV, one after the other."
+    "addHelp": {
+      "en": "Pairing takes two codes from the TV, one after the other.",
+      "de": "Zum Koppeln braucht es zwei Codes vom Fernseher, nacheinander."
+    }
   },
   "permissions": [
     {
       "id": "devices.register",
-      "reason": "To add your Apple TVs and HomePods and show what they play.",
+      "reason": {
+        "en": "To add your Apple TVs and HomePods and show what they play.",
+        "de": "Um deine Apple TVs und HomePods hinzuzufügen und zu zeigen, was sie abspielen."
+      },
       "needed": true,
       "asked": null,
       "startsOn": false
     },
     {
       "id": "discover:mdns:_airplay._tcp",
-      "reason": "To find your Apple TVs and HomePods.",
+      "reason": {
+        "en": "To find your Apple TVs and HomePods.",
+        "de": "Um deine Apple TVs und HomePods zu finden."
+      },
       "needed": true,
       "asked": null,
       "startsOn": false
     },
     {
       "id": "discover:mdns:_companion-link._tcp",
-      "reason": "To find your Apple TVs and HomePods.",
+      "reason": {
+        "en": "To find your Apple TVs and HomePods.",
+        "de": "Um deine Apple TVs und HomePods zu finden."
+      },
       "needed": true,
       "asked": null,
       "startsOn": false
     },
     {
       "id": "lan:tcp:7000",
-      "reason": "To pair with your Apple TVs and HomePods, control them and see what they play.",
+      "reason": {
+        "en": "To pair with your Apple TVs and HomePods, control them and see what they play.",
+        "de": "Um deine Apple TVs und HomePods zu koppeln, zu steuern und zu sehen, was läuft."
+      },
       "needed": true,
       "asked": null,
       "startsOn": false
     },
     {
       "id": "lan:tcp:49152-65535",
-      "reason": "To pair with your Apple TVs and HomePods, control them and see what they play.",
+      "reason": {
+        "en": "To pair with your Apple TVs and HomePods, control them and see what they play.",
+        "de": "Um deine Apple TVs und HomePods zu koppeln, zu steuern und zu sehen, was läuft."
+      },
       "needed": true,
       "asked": null,
       "startsOn": false

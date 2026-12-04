@@ -1,10 +1,16 @@
 {
   "id": "sanctum.zigbee",
-  "name": "Zigbee",
-  "version": "0.10.0",
+  "name": {
+    "en": "Zigbee",
+    "de": "Zigbee"
+  },
+  "version": "0.11.0",
   "core": "^2.0.0",
   "protocol": 37,
-  "summary": "Brings your Zigbee lights, plugs, remotes and sensors into your home.",
+  "summary": {
+    "en": "Brings your Zigbee lights, plugs, remotes and sensors into your home.",
+    "de": "Bindet deine Zigbee-Lichter, -Steckdosen, -Fernbedienungen und -Sensoren ein."
+  },
   "runtime": {
     "memory": 128,
     "data": 256
@@ -24,14 +30,20 @@
   "permissions": [
     {
       "id": "services:zigbee2mqtt",
-      "reason": "To talk to your Zigbee devices.",
+      "reason": {
+        "en": "To talk to your Zigbee devices.",
+        "de": "Um mit deinen Zigbee-Geräten zu sprechen."
+      },
       "needed": true,
       "asked": null,
       "startsOn": false
     },
     {
       "id": "devices.register",
-      "reason": "To add your Zigbee devices and show what they're doing.",
+      "reason": {
+        "en": "To add your Zigbee devices and show what they're doing.",
+        "de": "Um deine Zigbee-Geräte hinzuzufügen und zu zeigen, was sie gerade tun."
+      },
       "needed": true,
       "asked": null,
       "startsOn": false
@@ -50,7 +62,10 @@
   "actions": [
     {
       "id": "zigbee.status",
-      "title": "Bridge status",
+      "title": {
+        "en": "Bridge status",
+        "de": "Status der Bridge"
+      },
       "tier": "read",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",

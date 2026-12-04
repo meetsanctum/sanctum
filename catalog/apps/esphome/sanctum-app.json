@@ -1,10 +1,16 @@
 {
   "id": "sanctum.esphome",
-  "name": "ESPHome",
-  "version": "0.11.2",
+  "name": {
+    "en": "ESPHome",
+    "de": "ESPHome"
+  },
+  "version": "0.12.0",
   "core": "^2.0.0",
   "protocol": 37,
-  "summary": "Brings your ESPHome lights, plugs, sensors, buttons and speakers into your home.",
+  "summary": {
+    "en": "Brings your ESPHome lights, plugs, sensors, buttons and speakers into your home.",
+    "de": "Bindet Lichter, Steckdosen, Sensoren, Taster und Lautsprecher mit ESPHome ein."
+  },
   "runtime": {
     "memory": 128,
     "data": 256
@@ -21,74 +27,131 @@
     ],
     "problems": {
       "keyMismatch": {
-        "words": "Its encryption key doesn't match",
+        "words": {
+          "en": "Its encryption key doesn't match",
+          "de": "Sein Verschlüsselungsschlüssel passt nicht"
+        },
         "repair": {
-          "help": "Its key changed, as when it's flashed with a new configuration. Enter the key from that configuration, under api: encryption: key.",
+          "help": {
+            "en": "Its key changed, as when it's flashed with a new configuration. Enter the key from that configuration, under api: encryption: key.",
+            "de": "Sein Schlüssel hat sich geändert, etwa weil es mit einer neuen Konfiguration geflasht wurde. Gib den Schlüssel aus dieser Konfiguration ein, unter api: encryption: key."
+          },
           "asks": [
             "key"
           ]
         }
       },
       "keyAdded": {
-        "words": "It has an encryption key now",
+        "words": {
+          "en": "It has an encryption key now",
+          "de": "Es hat jetzt einen Verschlüsselungsschlüssel"
+        },
         "repair": {
-          "help": "It was flashed with a configuration that has one. Enter the key from that configuration, under api: encryption: key.",
+          "help": {
+            "en": "It was flashed with a configuration that has one. Enter the key from that configuration, under api: encryption: key.",
+            "de": "Es wurde mit einer Konfiguration geflasht, die einen hat. Gib den Schlüssel aus dieser Konfiguration ein, unter api: encryption: key."
+          },
           "asks": [
             "key"
           ]
         }
       },
       "notEncrypted": {
-        "words": "It isn't encrypted",
+        "words": {
+          "en": "It isn't encrypted",
+          "de": "Es ist nicht verschlüsselt"
+        },
         "repair": {
-          "help": "Give it a setup key without encryption, then its own key encrypted.",
+          "help": {
+            "en": "Give it a setup key without encryption, then its own key encrypted.",
+            "de": "Gib ihm erst einen Einrichtungsschlüssel ohne Verschlüsselung, dann verschlüsselt seinen eigenen."
+          },
           "asks": []
         }
       },
       "keyLost": {
-        "words": "It lost its key, as when it's reset",
+        "words": {
+          "en": "It lost its key, as when it's reset",
+          "de": "Es hat seinen Schlüssel verloren, etwa nach einem Zurücksetzen"
+        },
         "repair": {
-          "help": "Give it a new key, as when it was added.",
+          "help": {
+            "en": "Give it a new key, as when it was added.",
+            "de": "Gib ihm einen neuen Schlüssel, wie beim Hinzufügen."
+          },
           "asks": []
         }
       }
     },
     "questions": {
       "key": {
-        "label": "Encryption key",
+        "label": {
+          "en": "Encryption key",
+          "de": "Verschlüsselungsschlüssel"
+        },
         "kind": "secret",
-        "help": "From its configuration, under api: encryption: key.",
+        "help": {
+          "en": "From its configuration, under api: encryption: key.",
+          "de": "Aus seiner Konfiguration, unter api: encryption: key."
+        },
         "refusals": {
-          "wrongKey": "That key doesn't match. Copy it again from its configuration, under api: encryption: key."
+          "wrongKey": {
+            "en": "That key doesn't match. Copy it again from its configuration, under api: encryption: key.",
+            "de": "Dieser Schlüssel passt nicht. Kopiere ihn noch einmal aus seiner Konfiguration, unter api: encryption: key."
+          }
         }
       }
     },
     "refusals": {
-      "notWaiting": "It stopped waiting for a key. Turn it off and on again, then add it.",
-      "keyChanged": "It has another key now. Add it again with the key from its configuration, under api: encryption: key.",
-      "hasKey": "It has an encryption key already. Enter it, or remove it from the app that gave it one, then add it here.",
-      "changed": "It answered differently from before. Check what it says now, then add it."
+      "notWaiting": {
+        "en": "It stopped waiting for a key. Turn it off and on again, then add it.",
+        "de": "Es wartet nicht mehr auf einen Schlüssel. Schalte es aus und wieder ein und füge es dann hinzu."
+      },
+      "keyChanged": {
+        "en": "It has another key now. Add it again with the key from its configuration, under api: encryption: key.",
+        "de": "Es hat jetzt einen anderen Schlüssel. Füge es noch einmal mit dem Schlüssel aus seiner Konfiguration hinzu, unter api: encryption: key."
+      },
+      "hasKey": {
+        "en": "It has an encryption key already. Enter it, or remove it from the app that gave it one, then add it here.",
+        "de": "Es hat schon einen Verschlüsselungsschlüssel. Gib ihn ein, oder entferne es aus der App, die ihm einen gegeben hat, und füge es dann hier hinzu."
+      },
+      "changed": {
+        "en": "It answered differently from before. Check what it says now, then add it.",
+        "de": "Es hat anders geantwortet als zuvor. Prüfe, was es jetzt meldet, und füge es dann hinzu."
+      }
     },
-    "addHelp": "It's encrypted, so adding it takes its key."
+    "addHelp": {
+      "en": "It's encrypted, so adding it takes its key.",
+      "de": "Es ist verschlüsselt, daher braucht das Hinzufügen seinen Schlüssel."
+    }
   },
   "permissions": [
     {
       "id": "devices.register",
-      "reason": "To add your ESPHome devices and show what they're doing.",
+      "reason": {
+        "en": "To add your ESPHome devices and show what they're doing.",
+        "de": "Um deine ESPHome-Geräte hinzuzufügen und zu zeigen, was sie gerade tun."
+      },
       "needed": true,
       "asked": null,
       "startsOn": false
     },
     {
       "id": "discover:mdns:_esphomelib._tcp",
-      "reason": "To find your ESPHome devices.",
+      "reason": {
+        "en": "To find your ESPHome devices.",
+        "de": "Um deine ESPHome-Geräte zu finden."
+      },
       "needed": true,
       "asked": null,
       "startsOn": false
     },
     {
       "id": "lan:tcp:6053",
-      "reason": "To control them and read their sensors.",
+      "reason": {
+        "en": "To control them and read their sensors.",
+        "de": "Um sie zu steuern und ihre Sensoren auszulesen."
+      },
       "needed": true,
       "asked": null,
       "startsOn": false
@@ -107,7 +170,10 @@
   "actions": [
     {
       "id": "esphome.device",
-      "title": "Device",
+      "title": {
+        "en": "Device",
+        "de": "Gerät"
+      },
       "tier": "read",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -181,7 +247,10 @@
     },
     {
       "id": "esphome.speaker",
-      "title": "Smart speaker",
+      "title": {
+        "en": "Smart speaker",
+        "de": "Smarter Lautsprecher"
+      },
       "tier": "read",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -239,7 +308,10 @@
     },
     {
       "id": "esphome.changeRing",
-      "title": "Change its ring",
+      "title": {
+        "en": "Change its ring",
+        "de": "Leuchtring ändern"
+      },
       "tier": "write",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -273,7 +345,10 @@
       },
       "assistant": null,
       "aboutDevice": {
-        "done": "Changed its ring"
+        "done": {
+          "en": "Changed its ring",
+          "de": "Leuchtring geändert"
+        }
       }
     }
   ],
@@ -285,7 +360,10 @@
     "devicePages": [
       {
         "id": "esphome.device",
-        "title": "ESPHome",
+        "title": {
+          "en": "ESPHome",
+          "de": "ESPHome"
+        },
         "kinds": [],
         "devices": "own"
       }
