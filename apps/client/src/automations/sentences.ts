@@ -391,8 +391,6 @@ export function formatValue(
   return undefined;
 }
 
-const isFloor = (value: unknown) => isRecord(value) && value.kind === "floor";
-
 /** A sentence's text and tokens, from its {field} template. */
 export function sentenceParts(
   language: Language,
@@ -417,28 +415,27 @@ export function sentenceParts(
       piece,
       name,
     });
-    // A floor is a level of the home, so an English sentence says what is
-    // on it: "Turn off the lights on Ground floor". German draws "in dem"
-    // together before the whole home: "Das Licht im ganzen Zuhause
-    // einschalten".
+    // Use the place's preposition and article around the saved name.
     const before = parts.at(-1);
+    const place = isRecord(value) ? value.kind : undefined;
     if (
       text !== undefined &&
       field.place === true &&
       typeof before === "string" &&
-      /(^|\s)[Ii]n $/.test(before)
+      /(^|\s)[Ii]n $/.test(before) &&
+      (place === "home" ||
+        place === "room" ||
+        place === "floor" ||
+        place === "zone")
     ) {
-      if (language === "en" && isFloor(value)) {
-        parts[parts.length - 1] = before.replace(
-          /([Ii])n $/,
-          (_, letter: string) => `${letter === "I" ? "O" : "o"}n `,
-        );
-      } else if (isRecord(value) && value.kind === "home") {
-        if (language === "de") {
-          parts[parts.length - 1] = before.replace(/([Ii])n $/, "$1m ");
-        }
-        text = automationsWords[language].wholeHomeAfterIn;
-      }
+      const words = automationsWords[language];
+      const preposition = words.placePreposition[place];
+      parts[parts.length - 1] = before.replace(
+        /[Ii]n $/,
+        (original) =>
+          `${original === "In " ? sentenceStart(preposition) : preposition} `,
+      );
+      if (place === "home") text = words.wholeHomeAfterIn;
     }
     // An optional field left out means any; one that is set but names
     // what is gone, or a required one not set yet, is missing.

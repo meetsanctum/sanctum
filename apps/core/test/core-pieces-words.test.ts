@@ -121,7 +121,10 @@ describe("the core's own pieces", () => {
       sentence: "{device} ändert sich",
       card: { name: "{device}", specifics: "Ändert sich" },
       config: {
-        properties: { fromKnown: { title: "Nur bei einer Änderung" } },
+        properties: {
+          fromKnown: { title: "Nur bei einer Änderung" },
+          forSeconds: { title: "Gehalten für Sekunden" },
+        },
       },
     });
     expect(own(german, "trigger", "device").presets[0]).toMatchObject({

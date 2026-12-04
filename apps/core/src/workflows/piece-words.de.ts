@@ -51,7 +51,7 @@ export const de: Words<typeof en> = {
     device: {
       title: "Ein Gerät ändert sich",
       fromKnown: "Nur bei einer Änderung",
-      forSeconds: "Dauer in Sekunden",
+      forSeconds: "Gehalten für Sekunden",
       sentence: "{device} ändert sich",
       changes: "Ändert sich",
       turnsOn: "Schaltet sich ein",

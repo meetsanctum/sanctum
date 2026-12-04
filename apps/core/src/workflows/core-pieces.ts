@@ -2,17 +2,11 @@ import {
   buttonAction,
   capabilityKinds,
   choice,
-  daysOfWeek,
   fieldTitle,
   luxField,
-  minutesField,
-  names,
-  partOf,
   percentField,
-  stateOperators,
   sunOffset,
   timeOfDay,
-  type LightsChange,
   type Localized,
   type PieceKind,
   type PieceWords,
@@ -21,9 +15,23 @@ import {
 } from "@meetsanctum/app-sdk";
 import { z } from "zod";
 
-import { lightsPlace } from "../devices/lights.js";
-import { motionPlace } from "../devices/motion.js";
-import { inEachLanguage, pieceWords } from "./piece-words.js";
+import {
+  capability,
+  days,
+  device,
+  entities,
+  field,
+  forMinutes,
+  lightsAre,
+  lightsChange,
+  lightsLocation,
+  loadingIsPlaying,
+  motionLocation,
+  operator,
+  titleOf,
+  value,
+} from "./piece-fields.js";
+import { inEachLanguage } from "./piece-words.js";
 
 // The core's own workflow pieces, for time, the sun, devices, remotes'
 // presses, the lights of a place, motion and the light level in a place
@@ -34,29 +42,8 @@ import { inEachLanguage, pieceWords } from "./piece-words.js";
 // client knows no piece by its id, so the words, the presets and the markers
 // on each field are all it has.
 
-const titleOf = (key: keyof typeof pieceWords.en.field) =>
-  fieldTitle(inEachLanguage((words) => words.field[key]));
-
-const field = z.string().min(1).max(100).meta(titleOf("field"));
-const operator = z.enum(stateOperators).meta(titleOf("operator"));
-const value = z.unknown().optional().meta(titleOf("value"));
-const device = names("device").meta(titleOf("device"));
-const capability = partOf("device").meta(titleOf("capability"));
-const motionLocation = motionPlace.meta(titleOf("place"));
-const lightsLocation = lightsPlace.meta(titleOf("place"));
-const forMinutes = minutesField.meta(titleOf("forMinutes"));
-const days = daysOfWeek.meta(titleOf("days"));
-const entityId = z.string().min(1).max(128);
-const loadingIsPlaying = z.literal(true).optional().meta({ hidden: true });
-
-// Which entities an entity piece means: one, by its app and key, or every
-// one of a type. An app goes with a key, so a piece names the app behind a
-// type only when the household picks one entity.
-const entities = {
-  type: entityId.optional().meta(titleOf("type")),
-  app: entityId.optional().meta(titleOf("app")),
-  key: entityId.optional().meta(titleOf("key")),
-};
+// An app goes with a key, so a piece names the app behind a type only when
+// the household picks one entity.
 const oneEntity = (config: { app?: string; key?: string }) =>
   (config.app === undefined) === (config.key === undefined);
 // Each rule of the core's own carries its code, which a problem goes by.
@@ -64,26 +51,6 @@ const pairing = {
   message: "an app and a key go together",
   params: { code: "app_and_key" satisfies WorkflowRefinementCode },
 };
-
-const lightsChange = choice({
-  toggle: inEachLanguage((words) => words.step.lights.toggle),
-  on: inEachLanguage((words) => words.step.lights.on),
-  off: inEachLanguage((words) => words.step.lights.off),
-  brighter: inEachLanguage((words) => words.step.lights.brighter),
-  dimmer: inEachLanguage((words) => words.step.lights.dimmer),
-  brightenWhileHeld: inEachLanguage(
-    (words) => words.step.lights.brightenWhileHeld,
-  ),
-  dimWhileHeld: inEachLanguage((words) => words.step.lights.dimWhileHeld),
-  brightenOrDimWhileHeld: inEachLanguage(
-    (words) => words.step.lights.brightenOrDimWhileHeld,
-  ),
-}).meta(titleOf("action")) satisfies z.ZodType<LightsChange>;
-
-const lightsAre = choice({
-  anyOn: inEachLanguage((words) => words.condition.lights.anyOn),
-  allOff: inEachLanguage((words) => words.condition.lights.allOff),
-}).meta(titleOf("are"));
 
 /** One of the core's own pieces. */
 export type CorePiece = {

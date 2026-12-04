@@ -297,6 +297,12 @@ export const en = {
   wholeHomeAfterIn: "the whole home",
   /** At the start of a sentence, and as a choice. */
   wholeHomeFirst: "The whole home",
+  placePreposition: {
+    home: "in",
+    room: "in",
+    floor: "on",
+    zone: "in",
+  },
   daysSaid: {
     everyDay: "every day",
     weekdays: "on weekdays",
