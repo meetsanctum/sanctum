@@ -383,24 +383,36 @@ describe("Playing", () => {
     expect(button("Turn on Living Room TV")).toBeNull();
   });
 
-  it("leaves out the skips the app playing doesn't take, play or pause alone", async () => {
-    await render(
-      MediaPlaying,
-      mediaPlayer("tv", "Living Room TV", "office", {
-        on: true,
-        activity: "playing",
-        app: { id: "com.netflix.Netflix", name: "Netflix" },
-        media: { ...show, duration: undefined, position: undefined },
-        takes: ["play", "pause", "seek"],
-      }),
-    );
-    expect(button("Previous")).toBeNull();
-    expect(button("Next")).toBeNull();
-    const pause = button("Pause Living Room TV")!;
-    expect(pause.disabled).toBe(false);
-    expect(pause.hasAttribute("aria-describedby")).toBe(false);
-    expect(pause.parentElement!.classList).toContain("justify-center");
-  });
+  it.each([
+    { skips: [], previous: false, next: false },
+    { skips: ["previous"], previous: true, next: false },
+    { skips: ["next"], previous: false, next: true },
+  ] as const)(
+    "keeps Pause centered with these skips: $skips",
+    async ({ skips, previous, next }) => {
+      await render(
+        MediaPlaying,
+        mediaPlayer("tv", "Living Room TV", "office", {
+          on: true,
+          activity: "playing",
+          app: { id: "com.netflix.Netflix", name: "Netflix" },
+          media: { ...show, duration: undefined, position: undefined },
+          takes: ["play", "pause", "seek", ...skips],
+        }),
+      );
+      const pause = button("Pause Living Room TV")!;
+      expect(pause.disabled).toBe(false);
+      expect(pause.hasAttribute("aria-describedby")).toBe(false);
+      const before = pause.previousElementSibling!;
+      const after = pause.nextElementSibling!;
+      expect(before.classList).toContain("flex-1");
+      expect(after.classList).toContain("flex-1");
+      expect(button("Previous")?.parentElement ?? null).toBe(
+        previous ? before : null,
+      );
+      expect(button("Next")?.parentElement ?? null).toBe(next ? after : null);
+    },
+  );
 
   it("dims play or pause and the seek where the app playing doesn't take them", async () => {
     await render(
@@ -508,13 +520,18 @@ describe("Volume on Playing", () => {
 
   it("drags the volume along the bar and sends where it ends", async () => {
     await render(MediaPlaying, speaker());
-    const bar = volumeBar("Office Speaker")!.parentElement!;
+    const slider = volumeBar("Office Speaker")!;
+    const bar = slider.parentElement!;
     bar.getBoundingClientRect = () => new DOMRect(0, 0, 200, 44);
     await act(async () => {
       bar.dispatchEvent(pointer("pointerdown", 100));
       bar.dispatchEvent(pointer("pointermove", 120));
     });
     expect(sent).toEqual([]);
+    expect(slider.value).toBe("60");
+    expect(
+      bar.querySelector<HTMLElement>(".origin-left")!.style.transform,
+    ).toBe("scaleX(0.6)");
     await act(async () => bar.dispatchEvent(pointer("pointerup", 150)));
     expect(sent).toEqual([{ volume: 75 }]);
   });
@@ -524,6 +541,10 @@ describe("Volume on Playing", () => {
     const slider = volumeBar("Office Speaker")!;
     expect(slider.disabled).toBe(true);
     expect(slider.closest(".opacity-50")).not.toBeNull();
+    expect(slider.parentElement!.classList).toContain("pointer-events-none");
+    expect(slider.parentElement!.classList).not.toContain(
+      "[touch-action:none]",
+    );
   });
 
   it("steps a TV's volume with − and +, and repeats a held step while visible", async () => {
@@ -545,6 +566,7 @@ describe("Volume on Playing", () => {
       vi.advanceTimersByTime(700);
       up.dispatchEvent(pointer("pointerup"));
       up.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+      vi.advanceTimersByTime(350);
     });
     expect(sent).toEqual([{ volumeStep: "up" }, { volumeStep: "up" }]);
     await act(async () => {
@@ -577,6 +599,24 @@ describe("Volume on Playing", () => {
     expect(button("Turn the volume up")!.disabled).toBe(true);
     await press("Turn the volume up");
     expect(sent).toEqual([]);
+  });
+
+  it("sets a connected speaker's volume before it reports playback", async () => {
+    await render(
+      MediaPlaying,
+      mediaPlayer(
+        "speaker",
+        "Office Speaker",
+        "office",
+        null,
+        { power: false, volume: "level" },
+        "smart-speaker",
+      ),
+    );
+    const slider = volumeBar("Office Speaker")!;
+    expect(slider.disabled).toBe(false);
+    await act(async () => changeRange(slider, "55"));
+    expect(sent).toEqual([{ volume: 55 }]);
   });
 });
 

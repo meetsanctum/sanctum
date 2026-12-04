@@ -81,6 +81,16 @@ export function LevelSlider(props: {
     if (active?.pointerId === event.pointerId) end(active.value);
   };
 
+  const fill = (
+    <span
+      aria-hidden="true"
+      className={`pointer-events-none absolute inset-0 transition-transform duration-150 group-data-dragging:transition-none motion-reduce:transition-none ${isBar ? "origin-left" : "origin-bottom"}`}
+      style={{
+        background: props.fill,
+        transform: `${isBar ? "scaleX" : "scaleY"}(${shown / 100})`,
+      }}
+    />
+  );
   const slider = (
     <div
       onPointerDown={(event) => {
@@ -119,32 +129,19 @@ export function LevelSlider(props: {
       data-dragging={isDragging ? "" : undefined}
       className={
         isBar
-          ? "group relative flex h-11 w-full items-center [touch-action:none]"
+          ? `group relative flex h-11 w-full items-center ${disabled ? "pointer-events-none" : "[touch-action:none]"}`
           : "group relative h-72 w-24 overflow-hidden rounded-2xl bg-white/14 [touch-action:none] has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50"
       }
     >
       {isBar ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none relative h-1.5 w-full overflow-hidden rounded-full bg-white/22 group-has-[input:focus-visible]:ring-3 group-has-[input:focus-visible]:ring-ring/50"
+          className="pointer-events-none relative h-1.5 w-full overflow-hidden rounded-[min(var(--radius-xs),2px)] bg-white/22 group-has-[input:focus-visible]:ring-3 group-has-[input:focus-visible]:ring-ring/50"
         >
-          <span
-            className="absolute inset-0 origin-left transition-transform duration-150 group-data-dragging:transition-none motion-reduce:transition-none"
-            style={{
-              background: props.fill,
-              transform: `scaleX(${shown / 100})`,
-            }}
-          />
+          {fill}
         </span>
       ) : (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 origin-bottom transition-transform duration-150 group-data-dragging:transition-none motion-reduce:transition-none"
-          style={{
-            background: props.fill,
-            transform: `scaleY(${shown / 100})`,
-          }}
-        />
+        fill
       )}
       <input
         type="range"

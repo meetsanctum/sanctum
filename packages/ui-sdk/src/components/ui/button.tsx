@@ -165,6 +165,8 @@ const buttonVariants = cva(
           "-mx-1 -my-0.5 h-auto min-h-6 gap-0.5 rounded-xs px-1 py-0.5 text-start text-[length:inherit] leading-[inherit] font-[inherit] whitespace-normal",
         // A person's avatar, round as avatars are.
         avatar: "size-10 rounded-full",
+        // A round control on a device's glass, such as a TV's power: 48 px.
+        round: "size-12 rounded-full [&_svg:not([class*='size-'])]:size-5.5",
         // The one big round control on a device's page, such as a TV's
         // power: 72 px.
         "round-lg":
@@ -179,6 +181,10 @@ const buttonVariants = cva(
         // least 480 px wide.
         "playback-toggle":
           "size-18 rounded-full @min-[480px]:size-24 [&_svg:not([class*='size-'])]:size-10.5 @min-[480px]:[&_svg:not([class*='size-'])]:size-13.5",
+        // Half of two steps stacked as one shape the size of a level's
+        // slider, such as a volume's + over its −: 96 px wide, each half
+        // 144 px tall, rounded at its own end only.
+        step: "h-36 w-24 rounded-none border-0 first:rounded-t-2xl last:rounded-b-2xl [&_svg:not([class*='size-'])]:size-7",
         // A small step beside its words, such as a volume's − and +: 36 px
         // round, pressable in the 44 px around it.
         "playback-step":

@@ -126,6 +126,53 @@ it("shows a smart speaker with a button by its playback, its volume on Playing a
   expect(dialog().querySelector('[aria-label^="Mute"]')).toBeNull();
 });
 
+it("adjusts volume without swiping away from Playing", async () => {
+  view.devices = [
+    mediaPlayer(
+      "speaker",
+      "Speaker",
+      "office",
+      { activity: "idle", volume: 75 },
+      { power: false, volume: "level" },
+      "smart-speaker",
+    ),
+  ];
+  await open("speaker/player");
+  const bar = dialog().querySelector(
+    'input[aria-label="Speaker volume"]',
+  )!.parentElement!;
+  bar.getBoundingClientRect = () => new DOMRect(0, 0, 200, 44);
+
+  const dragLeft = (target: Element) =>
+    act(async () => {
+      for (const [type, clientX] of [
+        ["pointerdown", 150],
+        ["pointermove", 75],
+        ["pointerup", 50],
+      ] as const) {
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            button: 0,
+            clientX,
+            pointerId: 1,
+            pointerType: "touch",
+            isPrimary: true,
+          }),
+        );
+      }
+    });
+
+  await dragLeft(bar);
+  expect(tabs()).toContainEqual(["Playing", "true"]);
+  expect(view.posted()).toEqual([
+    { device: "speaker", capability: "player", command: { volume: 25 } },
+  ]);
+
+  await dragLeft(bar.closest("[data-slot=swipe-page-content]")!);
+  expect(tabs()).toContainEqual(["History", "true"]);
+});
+
 it.each(["player", "relay"])(
   "reads History for the %s tile on a device with media and a switch",
   async (capability) => {

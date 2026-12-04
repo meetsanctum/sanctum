@@ -161,9 +161,9 @@ function Heading(props: { title: string | null; about: string | null }) {
 // Play or pause in the middle, between previous and next where the player
 // skips: spread across a narrow page, and grouped under the bar's middle,
 // larger, on a wide one. Each is its icon alone, with no circle around it.
-// A skip the app playing doesn't take now is left out, and play or pause
-// sits alone; play or pause it doesn't take is dimmed in its place, and a
-// screen reader hears why with it.
+// A skip the app playing doesn't take now leaves its place empty. Play or
+// pause it doesn't take is dimmed in its place, and a screen reader hears
+// why with it.
 // Each button shows a press of its own that didn't work (`failed`).
 function Transport(props: {
   name: string;
@@ -183,10 +183,9 @@ function Transport(props: {
   const refused = (step: MediaPlayback) =>
     props.canControl && refusedNow(capability, step);
   const toggleStep = props.isPlaying ? "pause" : "play";
-  const shows = (step: "previous" | "next") =>
-    playback.includes(step) && !refused(step);
   const skip = (step: "previous" | "next") =>
-    shows(step) && (
+    playback.includes(step) &&
+    !refused(step) && (
       <FailingButton
         variant="bare"
         size="playback-skip"
@@ -202,12 +201,11 @@ function Transport(props: {
         )}
       </FailingButton>
     );
-  const hasSkipButtons = shows("previous") || shows("next");
   return (
-    <div
-      className={`flex items-center px-4 @min-[480px]:justify-center @min-[480px]:gap-14 @min-[480px]:px-0 ${hasSkipButtons ? "justify-between" : "justify-center"}`}
-    >
-      {skip("previous")}
+    <div className="flex items-center px-4 @min-[480px]:gap-14 @min-[480px]:px-0">
+      <div className="flex min-w-0 flex-1 @min-[480px]:justify-end">
+        {skip("previous")}
+      </div>
       <FailingButton
         variant="bare"
         size="playback-toggle"
@@ -225,7 +223,9 @@ function Transport(props: {
           <Play aria-hidden="true" fill="currentColor" />
         )}
       </FailingButton>
-      {skip("next")}
+      <div className="flex min-w-0 flex-1 justify-end @min-[480px]:justify-start">
+        {skip("next")}
+      </div>
       <span id={why} hidden>
         {words.notTakenNow(capability.state?.app?.name ?? props.name)}
       </span>
@@ -254,10 +254,7 @@ function Volume(props: {
   const { capability, failed } = props;
   const { volume } = capability.features;
   const disabled =
-    props.disabled ||
-    !capability.state ||
-    capability.state.on === false ||
-    volume === null;
+    props.disabled || capability.state?.on === false || volume === null;
   if (volume === "steps") {
     return (
       <VolumeSteps name={props.name} disabled={disabled} failed={failed} />
@@ -272,7 +269,7 @@ function Volume(props: {
         shape="bar"
         label={words.volumeOf(props.name)}
         level={capability.state?.volume ?? 0}
-        fill="#ffffff"
+        fill="var(--white)"
         valueText={words.level}
         disabled={disabled}
         failures={failed.counts.volume}
