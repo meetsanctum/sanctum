@@ -48,24 +48,16 @@ export const de: Words<typeof en> = {
   turnOn: (name) => `${name} einschalten`,
   turnOff: (name) => `${name} ausschalten`,
   volumeOf: (name) => `Lautstärke von ${name}`,
+  volume: "Lautstärke",
   volumeUp: "Lauter",
   volumeDown: "Leiser",
   level: (level) => number("de", level, { style: "unit", unit: "percent" }),
-  mute: (name) => `${name} stummschalten`,
   didntTurnOn: (name) => `${name} wurde nicht eingeschaltet.`,
   didntTurnOff: (name) => `${name} wurde nicht ausgeschaltet.`,
-  wasntMuted: (name) => `${name} wurde nicht stummgeschaltet.`,
-  wasntUnmuted: (name) =>
-    `Der Ton von ${name} wurde nicht wieder eingeschaltet.`,
   volumeNotUp: (name) => `Die Lautstärke von ${name} wurde nicht erhöht.`,
   volumeNotDown: (name) => `Die Lautstärke von ${name} wurde nicht verringert.`,
   volumeNotChanged: (name) =>
     `Die Lautstärke von ${name} wurde nicht geändert.`,
-  muteMicrophones: (name) => `Mikrofone von ${name} stummschalten`,
-  microphonesNotMuted: (name) =>
-    `Die Mikrofone von ${name} wurden nicht stummgeschaltet.`,
-  microphonesNotUnmuted: (name) =>
-    `Die Mikrofone von ${name} wurden nicht wieder eingeschaltet.`,
 
   band: "Wiedergabe in den letzten 24 Stunden",
   eachDay: "Wie lange pro Tag abgespielt",

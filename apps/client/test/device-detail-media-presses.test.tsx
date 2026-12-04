@@ -266,7 +266,7 @@ describe("Playing", () => {
   });
 });
 
-describe("Remote and Volume", () => {
+describe("the volume on Playing, and Remote", () => {
   it("shows a refused power on power, and nothing on Playing", async () => {
     view.devices = [tv()];
     await open("tv/player");
@@ -280,34 +280,21 @@ describe("Remote and Volume", () => {
     expect(heard(pageOf(control("Next")))).toBe("");
   });
 
-  it("shows a refused volume step on its button", async () => {
+  it("shows a refused volume step on its button, on Playing", async () => {
     view.devices = [tv()];
     await open("tv/player");
-    await select("Remote");
     refuseCommands();
     const down = control("Turn the volume down");
     await act(async () => down.click());
 
     expect(shown()).toEqual(failedOn(down));
     expect(heard(pageOf(down))).toBe("TV's volume wasn't turned down.");
+    expect(pageOf(down)).toBe(pageOf(control("Next")));
   });
 
-  it("shows a refused mute on mute", async () => {
+  it("restores the volume bar when its preview is refused", async () => {
     view.devices = [speaker];
     await open("speaker/player");
-    await select("Volume");
-    refuseCommands();
-    const mute = control("Mute Speaker");
-    await act(async () => mute.click());
-
-    expect(shown()).toEqual(failedOn(mute));
-    expect(heard(pageOf(mute))).toBe("Speaker wasn't muted.");
-  });
-
-  it("restores the volume slider when its preview is refused", async () => {
-    view.devices = [speaker];
-    await open("speaker/player");
-    await select("Volume");
     const refuse = deferRefusal();
     const slider = dialog().querySelector<HTMLInputElement>(
       'input[type="range"][aria-label="Speaker volume"]',

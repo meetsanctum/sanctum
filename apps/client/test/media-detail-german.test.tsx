@@ -6,12 +6,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Media } from "../src/media";
-import { MediaPlaying, MediaVolume } from "../src/media-detail";
+import { MediaPlaying, MediaRemote } from "../src/media-detail";
 import { germanProblems } from "./german-smoke";
 import { mediaPlayer } from "./place-pages-fixtures";
 
-// A media player's pages in German: what plays and its buttons, and a
-// speaker's volume, each marked as German.
+// A media player's pages in German: what plays with its buttons and its
+// volume, and a TV's Remote, each marked as German.
 
 let container: HTMLDivElement;
 let root: Root;
@@ -78,24 +78,45 @@ describe("a media player's pages in German", () => {
         "Zurück",
         "Wohnzimmer TV pausieren",
         "Weiter",
+        "Lautstärke von Wohnzimmer TV",
+        "Leiser",
+        "Lauter",
       ]),
     );
+    expect(container.textContent).toContain("Lautstärke");
     expect(container.querySelector("[lang]")?.getAttribute("lang")).toBe("de");
     expect(germanProblems(container)).toEqual([]);
   });
 
-  it("name a speaker's volume and mute in German", async () => {
+  it("name a speaker's volume in German", async () => {
     const device = mediaPlayer(
       "speaker",
       "Küche",
       "office",
-      { on: true, activity: "idle", volume: 40, muted: false },
-      { volume: "level", mute: true },
+      { on: true, activity: "idle", volume: 40 },
+      { power: false, volume: "level" },
       "speaker",
     );
-    await render(<MediaVolume {...props(device)} />);
-    expect(labels()).toEqual(expect.arrayContaining(["Küche stummschalten"]));
-    expect(container.textContent).not.toContain("Mute");
+    await render(
+      <MediaPlaying
+        {...props(device)}
+        artwork={null}
+        isArtworkMissing={false}
+        onArtworkError={() => {}}
+      />,
+    );
+    expect(labels()).toEqual(expect.arrayContaining(["Lautstärke von Küche"]));
+    expect(container.querySelector("[lang]")?.getAttribute("lang")).toBe("de");
+    expect(germanProblems(container)).toEqual([]);
+  });
+
+  it("name a TV's power on Remote in German", async () => {
+    const device = mediaPlayer("tv", "Wohnzimmer TV", "office", {
+      on: true,
+      activity: "idle",
+    });
+    await render(<MediaRemote {...props(device)} />);
+    expect(labels()).toEqual(["Wohnzimmer TV ausschalten"]);
     expect(container.querySelector("[lang]")?.getAttribute("lang")).toBe("de");
     expect(germanProblems(container)).toEqual([]);
   });

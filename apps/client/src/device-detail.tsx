@@ -23,7 +23,6 @@ import {
   Play,
   Sun,
   Thermometer,
-  Volume2,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
 
@@ -38,8 +37,6 @@ import { mediaHistoryPage } from "./media-history";
 import {
   MediaPlaying,
   MediaRemote,
-  MediaVolume,
-  MicrophonesToggle,
   missingArtworkTint,
   RemoteIcon,
 } from "./media-detail";
@@ -61,7 +58,7 @@ import type { VeilTint } from "./veil";
 // in the header with Done, and opposite Done, Add to Home, which says On
 // Home while it is. Its pages are the device's, in one order whichever
 // tile opened it: its light's or switch's controls, a media player's
-// Playing and its Remote or Volume (media-detail.tsx), its Motion
+// Playing and, with power, its Remote (media-detail.tsx), its Motion
 // (motion-detail.tsx), its Contact (contact-detail.tsx), its Readings and
 // their history (sensor-detail.tsx), the pages apps add for its kinds, each
 // drawn by its app in the app's scope, such as Moods' Presses, its light's
@@ -299,34 +296,6 @@ export function DeviceDetail(props: {
           .command(playerTile, command, onFailure)
           .catch(() => undefined),
     };
-  const audio = device?.capabilities.find(
-    (each) =>
-      each.kind === "audio" &&
-      each.features.mutes &&
-      each.observed?.muted !== undefined,
-  );
-  const microphones = device && audio?.kind === "audio" && (
-    <MicrophonesToggle
-      key={tileKey(device.id, audio.id)}
-      name={mediaProps ? mediaProps.name : device.name}
-      muted={audio.observed?.muted === true}
-      disabled={device.availability === "offline" || audio.sync === "pending"}
-      onMute={(muted, onFailure) =>
-        void devices
-          .command(
-            {
-              key: tileKey(device.id, audio.id),
-              deviceId: device.id,
-              capabilityId: audio.id,
-              kind: "audio",
-            },
-            { muted },
-            onFailure,
-          )
-          .catch(() => undefined)
-      }
-    />
-  );
   // Every page after its controls'.
   const after = device
     ? [
@@ -347,9 +316,7 @@ export function DeviceDetail(props: {
                   />
                 ),
               },
-              // A player with power has a Remote, with its power; one
-              // without has its Volume, mute and level. Either shows its
-              // volume dimmed where it has none to change.
+              // A player with power has a Remote, with its power alone.
               ...(mediaProps.capability.features.power
                 ? [
                     {
@@ -357,29 +324,10 @@ export function DeviceDetail(props: {
                       label: words.pages.remote,
                       labelLang: language,
                       icon: RemoteIcon,
-                      content: (
-                        <MediaRemote
-                          {...mediaProps}
-                          microphones={microphones}
-                        />
-                      ),
+                      content: <MediaRemote {...mediaProps} />,
                     },
                   ]
-                : [
-                    {
-                      id: "volume",
-                      label: words.pages.volume,
-                      labelLang: language,
-                      icon: Volume2,
-                      content: (
-                        <MediaVolume
-                          key={`${device.id}/volume`}
-                          {...mediaProps}
-                          microphones={microphones}
-                        />
-                      ),
-                    },
-                  ]),
+                : []),
             ]
           : []),
         ...(motion
@@ -459,7 +407,6 @@ export function DeviceDetail(props: {
   const [selection, setSelection] = useState<{
     detailKey: string;
     page: string;
-    tint: VeilTint | null;
   } | null>(null);
   const selected = selection?.detailKey === detailKey ? selection : null;
   const openingPage = initial ?? (controlTile ? undefined : after[0]?.id);
@@ -469,21 +416,10 @@ export function DeviceDetail(props: {
     : isArtworkMissing
       ? { kind: "colour", value: missingArtworkTint }
       : null;
-  const tint = page === "playing" ? playingTint : (selected?.tint ?? null);
-  // The other pages keep the colour of the page they came from, even when
-  // several page changes are queued before the detail draws again.
-  const onPageChange = (page: string) =>
-    setSelection((previous) => {
-      const outgoing = previous?.detailKey === detailKey ? previous : null;
-      return {
-        detailKey,
-        page,
-        tint:
-          (outgoing?.page ?? openingPage) === "playing"
-            ? playingTint
-            : (outgoing?.tint ?? null),
-      };
-    });
+  // A player's Remote keeps Playing's colour, so the two read as one
+  // player's; its History and Activity are on the plain veil.
+  const tint = page === "playing" || page === "remote" ? playingTint : null;
+  const onPageChange = (page: string) => setSelection({ detailKey, page });
 
   return (
     <Overlay

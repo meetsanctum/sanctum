@@ -3,7 +3,7 @@ import { number } from "@meetsanctum/app-sdk/words";
 import { durationText } from "./device-history-data";
 
 // What media players say in English: on a player's tile, in Media's
-// summary, on its Playing, Remote and Volume pages, and on its History. A
+// summary, on its Playing and Remote pages, and on its History. A
 // name in them is the player's, as the household has it; a title or an
 // app's name is the player's own. Days and times in them are the home
 // clock's, in the same language.
@@ -56,31 +56,25 @@ export const en = {
   didntPlay: (name: string) => `${name} didn't play.`,
   didntPause: (name: string) => `${name} didn't pause.`,
 
-  // Remote and Volume.
+  // The volume on Playing, and power on Remote.
   turnOn: (name: string) => `Turn on ${name}`,
   turnOff: (name: string) => `Turn off ${name}`,
   /** "Living Room TV volume". */
   volumeOf: (name: string) => `${name} volume`,
+  /** Between a volume's − and +, where a player only steps it. */
+  volume: "Volume",
   volumeUp: "Turn the volume up",
   volumeDown: "Turn the volume down",
   /** A volume's level: "40%". */
   level: (level: number) =>
     number("en", level, { style: "unit", unit: "percent" }),
-  mute: (name: string) => `Mute ${name}`,
-  // What a screen reader hears of a press on Remote or Volume that didn't
-  // work.
+  // What a screen reader hears of a change of the volume or power that
+  // didn't work.
   didntTurnOn: (name: string) => `${name} didn't turn on.`,
   didntTurnOff: (name: string) => `${name} didn't turn off.`,
-  wasntMuted: (name: string) => `${name} wasn't muted.`,
-  wasntUnmuted: (name: string) => `${name} wasn't unmuted.`,
   volumeNotUp: (name: string) => `${name}'s volume wasn't turned up.`,
   volumeNotDown: (name: string) => `${name}'s volume wasn't turned down.`,
   volumeNotChanged: (name: string) => `${name}'s volume wasn't changed.`,
-  muteMicrophones: (name: string) => `Mute ${name}'s microphones`,
-  // What a screen reader hears of a microphones' mute that didn't work.
-  microphonesNotMuted: (name: string) => `${name}'s microphones weren't muted.`,
-  microphonesNotUnmuted: (name: string) =>
-    `${name}'s microphones weren't unmuted.`,
 
   // History.
   band: "Playing over the last 24 hours",

@@ -32,7 +32,6 @@ export const de: Words<typeof en> = {
   pages: {
     playing: "Wiedergabe",
     remote: "Fernbedienung",
-    volume: "Lautstärke",
     motion: "Bewegung",
     readings: "Messwerte",
     fromApps: "Aus Apps",
