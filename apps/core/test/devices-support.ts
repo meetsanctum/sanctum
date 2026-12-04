@@ -35,7 +35,6 @@ export async function lampsCore(
     holdSettleMs?: number;
     agentCommandLimits?: AgentCommandLimits;
     apps?: readonly AppPackage[];
-    screenLanguage?: boolean;
     modelFetchers?: ModelFetchers;
   } = {},
 ) {
@@ -62,7 +61,6 @@ export async function lampsCore(
     holdLimitMs: options.holdLimitMs,
     holdSettleMs: options.holdSettleMs,
     agentCommandLimits: options.agentCommandLimits,
-    screenLanguage: options.screenLanguage,
     modelFetchers: options.modelFetchers,
   });
   radio.clock = core.now;

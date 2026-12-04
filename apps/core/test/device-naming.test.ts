@@ -3,7 +3,7 @@ import {
   type DeviceType,
   type SensorMeasure,
 } from "@meetsanctum/app-sdk";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { deviceType } from "../src/devices/classification.js";
@@ -436,8 +436,8 @@ describe("devices the household has not named", () => {
 });
 
 describe("automatic names and the home's language", () => {
-  async function officeLamps(screenLanguage: boolean) {
-    const core = await testCore({ screenLanguage });
+  async function officeLamps() {
+    const core = await testCore();
     const maya = await claimed(core);
     const light = (key: string, name: string) =>
       core.devices.register("sanctum.example", {
@@ -473,7 +473,7 @@ describe("automatic names and the home's language", () => {
     );
 
   it("follow it while screens do, keeping their numbers, and only the type's word changes", async () => {
-    const { core, maya, desk } = await officeLamps(true);
+    const { core, maya, desk } = await officeLamps();
     // Desk lamp, Kettle plug, Kitchen lamp
     expect(await names(core, maya.token)).toEqual([
       "Office Light 2",
@@ -513,20 +513,8 @@ describe("automatic names and the home's language", () => {
     ]);
   });
 
-  it("stay English while screens do", async () => {
-    const { core, maya } = await officeLamps(false);
-
-    await language(core, maya, "de");
-
-    expect(await names(core, maya.token)).toEqual([
-      "Office Light 2",
-      "Kettle",
-      "Office Light",
-    ]);
-  });
-
   it("reserves a translated number before giving a blocked name a new number", async () => {
-    const { core, maya, plug } = await officeLamps(true);
+    const { core, maya, plug } = await officeLamps();
     await post(
       core,
       "/api/devices/update",
@@ -544,7 +532,7 @@ describe("automatic names and the home's language", () => {
   });
 
   it("keeps a surviving device's number when the language changes", async () => {
-    const { core, maya, lamp } = await officeLamps(true);
+    const { core, maya, lamp } = await officeLamps();
     const removed = await post(
       core,
       "/api/devices/remove",
@@ -560,14 +548,15 @@ describe("automatic names and the home's language", () => {
   });
 
   it("updates saved automatic names before drivers register again", async () => {
-    const { core, maya } = await officeLamps(false);
+    const { core, maya } = await officeLamps();
     await language(core, maya, "de");
+    // As a core whose screens stayed English left them.
+    core.db.run(
+      sql`UPDATE devices SET name = replace(name, 'Licht', 'Light') WHERE auto_named = 1`,
+    );
     await core.stop();
 
-    const restarted = await testCore({
-      dataDir: core.dataDir,
-      screenLanguage: true,
-    });
+    const restarted = await testCore({ dataDir: core.dataDir });
 
     expect(await names(restarted, maya.token)).toEqual([
       "Office Licht 2",

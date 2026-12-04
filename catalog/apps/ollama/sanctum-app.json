@@ -4,8 +4,8 @@
     "en": "Ollama",
     "de": "Ollama"
   },
-  "version": "0.2.0",
-  "core": "^2.0.0",
+  "version": "0.2.1",
+  "core": "^2.1.0",
   "protocol": 37,
   "summary": {
     "en": "AI models on Sanctum itself, so what's asked stays in your home.",

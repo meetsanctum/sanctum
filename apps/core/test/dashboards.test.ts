@@ -266,8 +266,8 @@ describe("dashboards", () => {
     expect(await seenBy(core, maya.token)).toEqual([first]);
   });
 
-  it("name Home in the home's language while screens follow it", async () => {
-    const core = await testCore({ screenLanguage: true });
+  it("name Home in the home's language", async () => {
+    const core = await testCore();
     const maya = await claimed(core);
     const live = await openLive(core, maya.token);
     const language = (language: string) =>
@@ -288,10 +288,7 @@ describe("dashboards", () => {
 
     // A home that starts in German starts with it named so.
     core.db.run(sql`DELETE FROM dashboards`);
-    const next = await testCore({
-      dataDir: core.dataDir,
-      screenLanguage: true,
-    });
+    const next = await testCore({ dataDir: core.dataDir });
     expect(next.dashboards.list()).toEqual([
       expect.objectContaining({ name: "Zuhause", kind: "home" }),
     ]);
@@ -303,17 +300,13 @@ describe("dashboards", () => {
     live.socket.terminate();
   });
 
-  it("updates the core's saved Home name when screens start following German", async () => {
+  it("names Home in German at start where a core kept it English for a German home", async () => {
     const { core, maya } = await home();
     await post(core, "/api/places/home/update", { language: "de" }, maya);
-    expect(await seenBy(core, maya.token)).toEqual([
-      expect.objectContaining({ name: "Home" }),
-    ]);
+    // As a core whose screens stayed English left it.
+    core.db.run(sql`UPDATE dashboards SET name = 'Home' WHERE kind = 'home'`);
 
-    const german = await testCore({
-      dataDir: core.dataDir,
-      screenLanguage: true,
-    });
+    const german = await testCore({ dataDir: core.dataDir });
     expect(await seenBy(german, maya.token)).toEqual([
       expect.objectContaining({ name: "Zuhause", kind: "home" }),
     ]);
@@ -324,18 +317,12 @@ describe("dashboards", () => {
     core.db.run(
       sql`UPDATE dashboards SET name = 'Overview' WHERE kind = 'home'`,
     );
-    const german = await testCore({
-      dataDir: core.dataDir,
-      screenLanguage: true,
-    });
+    const german = await testCore({ dataDir: core.dataDir });
 
     for (const language of ["de", "en", "de"]) {
       await post(german, "/api/places/home/update", { language }, maya);
     }
-    const restarted = await testCore({
-      dataDir: core.dataDir,
-      screenLanguage: true,
-    });
+    const restarted = await testCore({ dataDir: core.dataDir });
 
     expect(await seenBy(restarted, maya.token)).toEqual([
       expect.objectContaining({ name: "Overview", kind: "home" }),

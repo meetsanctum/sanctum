@@ -23,7 +23,6 @@ import { ColourPicker } from "../colour-picker";
 import { Avatar, BackButton, Row, Section } from "../components";
 import { CoreError, coreJson } from "../core-fetch";
 import { problemReason } from "../device-parts";
-import { followsLanguages } from "../language";
 import { linkedDevicesWords, usedText } from "../linked-devices-words";
 import { platformName } from "../platforms";
 import { settingsTitles } from "../settings-title-words";
@@ -217,13 +216,11 @@ export function PersonPage(props: {
         onWorkingChange={setSaving}
         onSaved={done}
       />
-      {followsLanguages() && (
-        <PersonLanguage
-          person={person}
-          homeLanguage={props.homeLanguage}
-          onSaved={done}
-        />
-      )}
+      <PersonLanguage
+        person={person}
+        homeLanguage={props.homeLanguage}
+        onSaved={done}
+      />
       <SignInCard
         person={person}
         signIn={signIn}

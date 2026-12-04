@@ -51,8 +51,8 @@ async function nudges(core: TestCore, token: string) {
   return page.entries.filter((entry) => entry.action === "lamps.nudge");
 }
 
-async function nudgedHome(options: { screenLanguage: boolean }) {
-  const home = await lampsCore({ ...options, lampAppId: appId });
+async function nudgedHome() {
+  const home = await lampsCore({ lampAppId: appId });
   const changed = await post(
     home.core,
     "/api/places/home/update",
@@ -91,10 +91,7 @@ const manifest = (words: {
 
 describe("an app's words in the activity log", () => {
   it("shows the same action in each client's language in reads and live updates", async () => {
-    const { core, maya, lamp } = await lampsCore({
-      screenLanguage: true,
-      lampAppId: appId,
-    });
+    const { core, maya, lamp } = await lampsCore({ lampAppId: appId });
     core.people.update(maya.person.id, { language: "de" });
     const shared = sharedClient(core);
     const hers = await openLive(core, maya.token);
@@ -127,7 +124,7 @@ describe("an app's words in the activity log", () => {
   });
 
   it("are kept by id and shown in the language screens get", async () => {
-    const { core, maya, lamp } = await nudgedHome({ screenLanguage: true });
+    const { core, maya, lamp } = await nudgedHome();
 
     const [entry] = await nudges(core, maya.token);
     expect(entry).toMatchObject({
@@ -141,18 +138,6 @@ describe("an app's words in the activity log", () => {
       .find((each) => each.action === "lamps.nudge")!;
     // The device's name as it was, in the home's language.
     expect(kept.detail).toEqual({ name: "Licht", deviceAction: true });
-  });
-
-  it("are shown in English while screens stay English", async () => {
-    const { core, maya } = await nudgedHome({ screenLanguage: false });
-
-    expect(await nudges(core, maya.token)).toMatchObject([
-      {
-        title: "Nudge it",
-        done: "Nudged it",
-        app: { id: appId, name: "Lamps" },
-      },
-    ]);
   });
 
   it("leave an entry from before with the words it kept", async () => {

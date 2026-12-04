@@ -7,17 +7,16 @@ import { useSyncExternalStore, type ReactNode } from "react";
 // the home's. Before then, use the last language it said, then the device's
 // first supported language, then English.
 //
-// Production builds always supply English. Development and display builds
-// follow that selection and let `?language=` override it, and
-// `?language=pseudo` writes copy read through useWords in the pseudo-language
-// to show which copy uses it. The shell's HTML stays marked as English.
+// The shell's document is marked in the language it shows, for screen readers
+// and the browser's hyphenation. Development and display builds let
+// `?language=` override the selection, and `?language=pseudo` writes copy
+// read through useWords in the pseudo-language to show which copy uses it.
 
 const remembered = "sanctum.language";
 
 const isLanguage = (value: unknown): value is Language =>
   typeof value === "string" && (languageIds as string[]).includes(value);
 
-let allowsSelection = false;
 let asked: Language | undefined;
 let pseudo = false;
 let told: Language | undefined;
@@ -44,24 +43,20 @@ function devices(): Language | undefined {
 }
 
 function apply() {
-  const next: Language = allowsSelection
-    ? (asked ?? told ?? stored() ?? devices() ?? "en")
-    : "en";
+  const next: Language = asked ?? told ?? stored() ?? devices() ?? "en";
+  if (win) win.document.documentElement.lang = next;
   if (next === selected) return;
   selected = next;
   for (const listener of listeners) listener();
 }
 
 /**
- * Selects the screen language before the first render.
+ * Selects the screen language before the first render, letting the page's
+ * query override it where `checksLooks`.
  */
-export function followLanguage(
-  target: Window = window,
-  allowLanguages = false,
-) {
+export function followLanguage(target: Window = window, checksLooks = false) {
   win = target;
-  allowsSelection = allowLanguages;
-  const query = allowLanguages
+  const query = checksLooks
     ? new URLSearchParams(target.location.search).get("language")
     : null;
   pseudo = query === "pseudo";
@@ -69,7 +64,6 @@ export function followLanguage(
   apply();
   return () => {
     win = undefined;
-    allowsSelection = false;
     asked = undefined;
     pseudo = false;
     told = undefined;
@@ -87,9 +81,6 @@ export function chooseLanguage(language: Language) {
   }
   apply();
 }
-
-/** Whether this device's screens follow languages other than English. */
-export const followsLanguages = () => allowsSelection;
 
 /** Whether this device's screens write in the pseudo-language. */
 export const showsPseudoLanguage = () => pseudo;

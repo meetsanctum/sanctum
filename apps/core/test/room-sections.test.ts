@@ -235,7 +235,6 @@ describe("room sections", () => {
       id: "sanctum.example",
     };
     const core = await testCore({
-      screenLanguage: true,
       apps: [{ app: defineApp(example), origin: "official" }],
     });
     const maya = await claimed(core);

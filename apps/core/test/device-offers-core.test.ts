@@ -85,7 +85,6 @@ it("offers an app the home could add once its devices announce themselves", asyn
       allowedOrigins: [],
       dataDir: folder,
       plainHttp: true,
-      screenLanguage: true,
       officialAppsDir: join(folder, "no-catalog"),
       appsApart: [],
       packagesDir,

@@ -81,7 +81,7 @@ describe("an update that needs a new permission", () => {
 
   it("keeps the same waiting id and translated permission reason across a restart", async () => {
     const home = await versions();
-    const options = { ...asAHome, screenLanguage: true };
+    const options = asAHome;
     const before = await home.coreWith(version("1.0.0"), options);
     await running(before, id);
     const maya = await claimed(before);

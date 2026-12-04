@@ -228,7 +228,10 @@ function connect(loaded: Promise<Loaded>, port: MessagePort) {
     // Device and context updates keep the client's identity, so effects
     // that load app data don't run again for unrelated page updates.
     if (!client || client.app !== shown.app) client = clientOf(shown.app);
-    const { dataset } = document.documentElement;
+    const html = document.documentElement;
+    const { dataset } = html;
+    // Marked in the language its words are in, as the shell's own document.
+    html.lang = shown.context.language ?? "en";
     dataset.mode = shown.context.mode;
     if (shown.context.effects === "reduced") dataset.effects = "reduced";
     else delete dataset.effects;

@@ -26,10 +26,10 @@ import {
 
 afterEach(() => vi.useRealTimers());
 
-async function tvsCore(screenLanguage = false) {
+async function tvsCore() {
   screens.reset();
   const tvs = await loadAppPackage(join(fixtureApps, "tvs"), "official");
-  const home = await lampsCore({ apps: [tvs], screenLanguage });
+  const home = await lampsCore({ apps: [tvs] });
   await screens.sayFound([{ key: "tv-1", name: "Living Room" }]);
   await settled();
   return home;
@@ -129,7 +129,7 @@ describe("adding that asks", () => {
   });
 
   it("asks each code in a step of its own, then adds the TV", async () => {
-    const { core, maya } = await tvsCore(true);
+    const { core, maya } = await tvsCore();
     const attempt = randomUUID();
 
     const first = (await add(core, maya, { attempt })).json();
@@ -673,8 +673,8 @@ describe("adding that asks", () => {
 });
 
 describe("repairing that asks", () => {
-  async function lostTv(screenLanguage = false) {
-    const home = await tvsCore(screenLanguage);
+  async function lostTv() {
+    const home = await tvsCore();
     await screens.register("tv-9", "Gym");
     await screens.sayProblem("tv-9", "pairingLost");
     await settled();
@@ -685,7 +685,7 @@ describe("repairing that asks", () => {
   }
 
   it("pairs again with both codes, then the problem is gone", async () => {
-    const { core, maya, tv } = await lostTv(true);
+    const { core, maya, tv } = await lostTv();
     await switchToGerman(core, maya);
     const attempt = randomUUID();
 

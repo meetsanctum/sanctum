@@ -102,7 +102,9 @@ await builder.build({
     copyright: "Copyright © 2026 Sanctum",
     buildVersion: buildNumber,
     electronVersion,
-    electronLanguages: ["en"],
+    // Electron's own resources in the languages the app speaks, so what
+    // macOS adds to its menus and panels speaks them too.
+    electronLanguages: ["en", "de"],
     directories: {
       app: staged,
       output: "release",

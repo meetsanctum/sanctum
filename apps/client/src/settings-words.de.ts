@@ -83,20 +83,19 @@ export const de: Words<typeof en> = {
     timeZone: "Zeitzone",
     forExample: (zone) => `Zum Beispiel ${zone}`,
     needsTimeZone:
-      "Gib auch die Zeitzone an: Weather und natürliches Licht brauchen sie zusammen mit Breiten- und Längengrad.",
+      "Gib auch die Zeitzone an: Wetter und natürliches Licht brauchen sie zusammen mit Breiten- und Längengrad.",
     where:
-      "Weather und natürliches Licht richten sich danach, wo das Zuhause ist. Die Höhe in Metern über dem Meeresspiegel ist optional: Sie macht Sonnenauf- und -untergang ein paar Minuten genauer. Lass Breiten- und Längengrad leer, um sie für euch zu behalten: Die Zeitzone stellt trotzdem die Uhr des Zuhauses.",
+      "Wetter und natürliches Licht richten sich danach, wo das Zuhause ist. Die Höhe in Metern über dem Meeresspiegel ist optional: Sie macht Sonnenauf- und -untergang ein paar Minuten genauer. Lass Breiten- und Längengrad leer, um sie für euch zu behalten: Die Zeitzone stellt trotzdem die Uhr des Zuhauses.",
     temperatureUnit: "Temperatureinheit",
     temperatureUnitHint:
-      "Wie das Zuhause Temperaturen zeigt: in Räumen, bei Sensoren und in Weather.",
+      "Wie das Zuhause Temperaturen zeigt: in Räumen, bei Sensoren und in Wetter.",
     hours: "24-Stunden-Format",
     hoursHint:
       "Wie das Zuhause Uhrzeiten schreibt, als 14:30 oder 2:30 PM: auf jedem Bildschirm und Gerät.",
     language: "Sprache",
-    speaks:
-      "Smarte Lautsprecher sprechen sie und brauchen ein paar Minuten, um eine neue Sprache zu lernen.",
+    speaks: `Bildschirme und smarte Lautsprecher nutzen sie, ebenso die Namen, die ${productName} Geräten gibt. Smarte Lautsprecher brauchen ein paar Minuten, um eine neue Sprache zu lernen.`,
     speaksEnglish: (language) =>
-      `Smarte Lautsprecher sprechen Englisch, da ${language} für die Sprachausgabe nicht verfügbar ist.`,
+      `Bildschirme nutzen sie, ebenso die Namen, die ${productName} Geräten gibt. Smarte Lautsprecher sprechen Englisch, da ${language} für die Sprachausgabe nicht verfügbar ist.`,
     save: "Sichern",
     saved: "Gesichert.",
     notSaved: "Die Änderungen wurden nicht gesichert",

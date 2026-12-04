@@ -22,7 +22,7 @@ const secret = "c2VjcmV0IGtleSBvZiB0aGUga2l0Y2hlbiBsYW1w";
 afterEach(() => vi.restoreAllMocks());
 
 async function germanHome() {
-  const home = await lampsCore({ screenLanguage: true });
+  const home = await lampsCore();
   const changed = await post(
     home.core,
     "/api/places/home/update",
@@ -127,30 +127,6 @@ describe("a driver's words", () => {
     });
   });
 
-  it("stay in English while screens don't follow the home's language", async () => {
-    const { core, maya, lamp } = await lampsCore({ screenLanguage: false });
-    await radio.rekey("lamp-1", secret);
-    await settled();
-    const live = await openLive(core, maya.token);
-
-    const changed = await post(
-      core,
-      "/api/places/home/update",
-      { language: "de" },
-      maya,
-    );
-    expect(changed.statusCode).toBe(200);
-    await settled();
-    // Nothing changed for clients, so no device goes out again.
-    expect(live.messages.filter((each) => each.type === "device")).toEqual([]);
-    live.socket.close();
-
-    expect(await problemOf(core, maya.token, lamp)).toMatchObject({
-      words: "Its key doesn't match",
-      repair: { asks: [{ label: "Key" }] },
-    });
-  });
-
   it("show what adding a found device asks in the home's language", async () => {
     const { core, maya } = await germanHome();
 
@@ -181,7 +157,7 @@ describe("a driver's words", () => {
   });
 
   it("reach live clients in the home's new language, which they read problems and found devices in again", async () => {
-    const { core, maya, lamp } = await lampsCore({ screenLanguage: true });
+    const { core, maya, lamp } = await lampsCore();
     await radio.rekey("lamp-1", secret);
     await radio.sayFound([
       { key: "lamp-8", name: "Porch lamp", asks: ["key"] },

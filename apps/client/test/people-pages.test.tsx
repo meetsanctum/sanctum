@@ -451,13 +451,6 @@ describe("a person's page", () => {
     ]);
   });
 
-  it("shows no Language card while screens stay English", async () => {
-    await show("maya");
-
-    expect(container.querySelector("select")).toBeNull();
-    expect(container.textContent).not.toContain("Same as the home");
-  });
-
   it("saves the language their own devices show as it's picked, Same as the home naming the home's", async () => {
     const stop = followLanguage(window, true);
     try {

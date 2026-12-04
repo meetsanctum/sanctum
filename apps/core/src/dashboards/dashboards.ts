@@ -114,8 +114,7 @@ export function createDashboards(
     record: RecordActivity;
     // Called after a change has committed, so live clients can follow.
     onChange?: (dashboards: DashboardInfo[]) => void;
-    // The language Home is named in: the home's while screens follow it,
-    // English unless given.
+    // The language Home is named in: the home's, English unless given.
     language?: () => Language;
     now?: () => Date;
   },

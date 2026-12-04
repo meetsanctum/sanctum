@@ -334,9 +334,8 @@ const bilingual = defineApp({
   provides: { widgets: [tafel] },
 });
 
-async function bilingualHome(screenLanguage = true) {
+async function bilingualHome() {
   const core = await testCore({
-    screenLanguage,
     apps: [{ app: bilingual, origin: "official" }],
   });
   const maya = await claimed(core);
@@ -397,20 +396,17 @@ describe("a widget's card in several languages", () => {
     kitchen.socket.close();
   });
 
-  it("is named in the home's language as the app shows it, English while screens don't follow it", async () => {
-    for (const screenLanguage of [true, false]) {
-      const { core, maya, showCard } = await bilingualHome(screenLanguage);
-      await showCard();
-      expect(await cards(core, maya.token)).toMatchObject([{ name: "Board" }]);
+  it("is named in the home's language as the app shows it", async () => {
+    const { core, maya, showCard } = await bilingualHome();
+    await showCard();
+    expect(await cards(core, maya.token)).toMatchObject([{ name: "Board" }]);
 
-      await post(core, "/api/places/home/update", { language: "de" }, maya);
-      await showCard();
+    await post(core, "/api/places/home/update", { language: "de" }, maya);
+    await showCard();
 
-      const name = screenLanguage ? "Tafel" : "Board";
-      expect(await cards(core, maya.token)).toMatchObject([{ name }]);
-      expect(await cards(core, sharedClient(core).token)).toMatchObject([
-        { name },
-      ]);
-    }
+    expect(await cards(core, maya.token)).toMatchObject([{ name: "Tafel" }]);
+    expect(await cards(core, sharedClient(core).token)).toMatchObject([
+      { name: "Tafel" },
+    ]);
   });
 });

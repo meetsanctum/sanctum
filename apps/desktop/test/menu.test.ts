@@ -176,8 +176,7 @@ describe("the menu in German", () => {
 });
 
 describe("the desktop app's language", () => {
-  const pick = (preferred: string[], isPackaged = false) =>
-    desktopLanguage({ preferred, isPackaged });
+  const pick = desktopLanguage;
 
   it("takes the first of the system's languages it has, by language alone", () => {
     expect(pick(["de-CH", "en-GB"])).toBe("de");
@@ -188,9 +187,5 @@ describe("the desktop app's language", () => {
   it("falls back to English", () => {
     expect(pick(["fr-FR", "it-IT"])).toBe("en");
     expect(pick([])).toBe("en");
-  });
-
-  it("stays English in a packaged app, as screens do", () => {
-    expect(pick(["de-DE"], true)).toBe("en");
   });
 });
