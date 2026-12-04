@@ -1,12 +1,11 @@
 import {
   PairingLost,
-  type BoxPower,
-  type BoxVolume,
-  type Boxes,
-  type Endpoint,
-  type Keys,
   type Link,
-} from "./boxes.js";
+  type Power,
+  type VolumeSteps,
+} from "@meetsanctum/apple-home-connect";
+
+import type { Boxes, Endpoint, Keys } from "./boxes.js";
 
 // One added box's Companion connection, kept open while the app runs: it
 // opens once the box is seen. A link that drops after being open a while is
@@ -20,9 +19,9 @@ import {
 // same waits: a refusal is neither signed nor encrypted, so it proves
 // nothing, and a box that takes the keys again is right without a repair.
 //
-// Power comes from the box where it tells it (tvOS 27 answers; tvOS 26
-// doesn't). Where it doesn't, the box is taken to be what Sanctum last
-// turned it to, and nothing is said of it before that.
+// Power comes from the box where it tells it. Where it doesn't, the box is
+// taken to be what Sanctum last turned it to, and nothing is said of it
+// before that.
 
 export type Timings = {
   /** How long without a connection before the box is offline. */
@@ -47,8 +46,8 @@ export type BoxNews = {
    */
   state(state: {
     on: boolean | null;
-    power: BoxPower;
-    volume: BoxVolume;
+    power: Power;
+    volume: VolumeSteps;
     controls: number | null;
   }): void;
   /** Whether it refused Sanctum's keys, after each try that settles it. */
@@ -86,7 +85,7 @@ export function createConnection(options: ConnectionOptions) {
 
   let endpoint: Endpoint | null = null;
   let verified: Endpoint | null = null;
-  let keys: Keys | null = null;
+  let keys: Keys<"companion"> | null = null;
   let link: Link | null = null;
   let connecting = false;
   let generation = 0;
@@ -227,7 +226,10 @@ export function createConnection(options: ConnectionOptions) {
     },
 
     /** Starts keeping the connection open with these keys. */
-    start(withKeys: Keys | null, pairedAt: Endpoint | null = null) {
+    start(
+      withKeys: Keys<"companion"> | null,
+      pairedAt: Endpoint | null = null,
+    ) {
       stopped = false;
       keys = withKeys;
       verified = pairedAt;
@@ -249,7 +251,7 @@ export function createConnection(options: ConnectionOptions) {
     },
 
     /** Takes new keys, as after a repair, and connects with them. */
-    rekey(withKeys: Keys, pairedAt: Endpoint) {
+    rekey(withKeys: Keys<"companion">, pairedAt: Endpoint) {
       keys = withKeys;
       endpoint = pairedAt;
       verified = pairedAt;

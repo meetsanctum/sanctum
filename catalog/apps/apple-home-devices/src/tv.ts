@@ -9,13 +9,13 @@ import {
 } from "@meetsanctum/app-sdk";
 
 import type {
-  BoxPower,
-  BoxVolume,
-  Boxes,
-  Endpoint,
   Player,
   PlayerRequest,
-} from "./boxes.js";
+  Power,
+  VolumeSteps,
+} from "@meetsanctum/apple-home-connect";
+
+import type { Boxes, Endpoint } from "./boxes.js";
 import { createConnection, logText, type Timings } from "./connection.js";
 import type { BoxKeys } from "./pairing.js";
 import {
@@ -38,10 +38,11 @@ import {
 // two make, reported whole and one report at a time.
 //
 // Power is the last word any of them said: the player's DeviceInfo, then
-// Companion where tvOS 27 tells it, then what Sanctum last turned it to.
-// Both boxes flap on, off, on in the seconds after a wake, so for 30 s after
-// Sanctum wakes it the player's "off" isn't taken, nor its "on" for 10 s
-// after Sanctum turns it off. Asleep, the player is rested; on, or once
+// Companion where the box tells it, then what Sanctum last turned it to. A
+// player opened in the seconds after a wake says off until the box is up,
+// about 5 s later, and one opened as it goes to sleep says on for a moment:
+// so for 30 s after Sanctum wakes it the player's "off" isn't taken, nor its
+// "on" for 10 s after Sanctum turns it off. Asleep, the player is rested; on, or once
 // Companion's media controls change, it's wanted again.
 //
 // A player that drops while the box is awake isn't a stop: the last state
@@ -122,8 +123,8 @@ export function isCurrent(features: { playback: readonly string[] }): boolean {
 
 type Companion = {
   on: boolean | null;
-  power: BoxPower;
-  volume: BoxVolume;
+  power: Power;
+  volume: VolumeSteps;
   controls: number | null;
 };
 
@@ -327,7 +328,7 @@ export function createTv(options: TvOptions) {
     },
   });
 
-  let lastPower: BoxPower = "unknown";
+  let lastPower: Power = "unknown";
   const player: PlayerLink = createPlayerLink({
     key,
     boxes,

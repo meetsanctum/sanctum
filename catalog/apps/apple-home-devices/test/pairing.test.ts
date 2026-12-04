@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 
-import { Unreachable, type Pairing } from "../src/boxes.js";
+import { Unreachable, type Pairing } from "@meetsanctum/apple-home-connect";
+
 import { createPairings } from "../src/pairing.js";
 import { createSightings } from "../src/sightings.js";
 import { createFakeBoxes, FakeBox } from "./fake-boxes.js";
@@ -12,26 +13,25 @@ function setup() {
   const endpoint = sightings.boxes().get(box.key);
   if (endpoint?.kind !== "tv") throw new Error("No TV endpoint");
   const { boxes } = createFakeBoxes(box);
-  const pairings = createPairings(boxes, { retryMs: 5 });
+  const pairings = createPairings(boxes);
   const done = vi.fn(async () => {});
   const step = (answers: Record<string, string> = {}) =>
     pairings.step(box.key, endpoint, { attempt: "first", answers }, done);
   return { box, boxes, pairings, step };
 }
 
-it("cancels a pending Companion retry on shutdown", async () => {
+it("ends the attempt where Companion's pairing can't be opened", async () => {
   const { box, boxes, pairings, step } = setup();
   await step();
-  const failed = Promise.reject(new Unreachable("Companion refused to open"));
-  const pair = vi.spyOn(boxes, "pairCompanion").mockReturnValueOnce(failed);
-  const pending = step({ airplayCode: box.code("airplay") });
-  await failed.catch(() => {});
-
-  pairings.closeAll();
-  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  const pair = vi
+    .spyOn(boxes, "pairCompanion")
+    .mockRejectedValueOnce(new Unreachable("Companion refused to open"));
+  await expect(step({ airplayCode: box.code("airplay") })).resolves.toEqual({
+    refused: { refusal: "unreachable" },
+  });
   expect(pair).toHaveBeenCalledOnce();
+  expect(pairings.isOpen(box.key)).toBe(false);
   expect(box.open).toBe(0);
-  expect(box.showing.size).toBe(0);
 });
 
 it.each(["airplay", "companion"] as const)(
@@ -43,7 +43,10 @@ it.each(["airplay", "companion"] as const)(
       resolve = done;
     });
     const method = protocol === "airplay" ? "pairAirPlay" : "pairCompanion";
-    const pair = vi.spyOn(boxes, method).mockReturnValueOnce(opening);
+    // Either protocol's pairing, as the box hands it back.
+    const pair = vi
+      .spyOn(boxes, method)
+      .mockReturnValueOnce(opening as Promise<never>);
     if (protocol === "companion") await step();
     const pending =
       protocol === "airplay"

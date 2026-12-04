@@ -8,13 +8,9 @@ import {
   type MediaState,
 } from "@meetsanctum/app-sdk";
 
-import type {
-  Boxes,
-  Player,
-  PlayerEndpoint,
-  PlayerRequest,
-  Playing,
-} from "./boxes.js";
+import type { Player, PlayerRequest } from "@meetsanctum/apple-home-connect";
+
+import type { Boxes, PlayerEndpoint } from "./boxes.js";
 import { logText } from "./connection.js";
 import { createPictures } from "./pictures.js";
 import {
@@ -36,15 +32,8 @@ import { mediaId } from "./tv.js";
 // code on each open, for what plays, playback and its volume. A HomePod has
 // no power to turn and no sleep that ends the session, so the player is
 // always wanted; while it's open the HomePod is online, and after a while
-// without it, offline.
-//
-// What a HomePod says needs smoothing in three places. A new track passes
-// through a short Paused before it plays: a pause within a few seconds of a
-// new item while playing is taken as playing until that while is over. Its
-// words come half updated at first, with the last track's place and length,
-// which are left out until it says its own. If a paused item still reports
-// the last playing position, count on from that to when the pause was heard.
-// Then keep that position until the HomePod reports a fresh one.
+// without it, offline. What it plays comes as the HomePod means it: the
+// library reads its reports.
 
 export type SpeakerTimings = PlayerTimings & {
   /** How long without the player before the HomePod is offline. */
@@ -59,8 +48,6 @@ export type SpeakerTimings = PlayerTimings & {
   gatherMs: number;
   /** How long a command waits for the player to open. */
   commandWaitMs: number;
-  /** How long after a new item a pause is taken as the track changing. */
-  trackChangeMs: number;
 };
 
 export const defaultSpeakerTimings = {
@@ -70,7 +57,6 @@ export const defaultSpeakerTimings = {
   pictureWaitMs: 1_500,
   gatherMs: 300,
   commandWaitMs: 5_000,
-  trackChangeMs: 3_000,
 };
 
 export function speakerRegistrationOf(box: {
@@ -134,24 +120,6 @@ export function createSpeaker(options: SpeakerOptions) {
   let reported: string | null = null;
   let reportAgain = false;
   let before: { item: string; activity: MediaActivity } | null = null;
-  // The item it plays, when it became the one, and where it was while it
-  // played, for the smoothings above.
-  type Times = Pick<Playing, "position" | "positionAt" | "duration">;
-  let current: {
-    item: string;
-    since: number;
-    playing: boolean;
-    before: Times | null;
-    times: Times | null;
-  } | null = null;
-  let lastPlayed: { item: string; position: number; at: number } | null = null;
-  let paused: {
-    item: string;
-    at: number;
-    position: number;
-    sampleAt: number;
-  } | null = null;
-  let resumedAt: number | null = null;
   let gather: NodeJS.Timeout | null = null;
   let wake: { timer: NodeJS.Timeout; at: number } | null = null;
   let updates = Promise.resolve();
@@ -266,101 +234,6 @@ export function createSpeaker(options: SpeakerOptions) {
     wakeAt,
   });
 
-  // What it plays, as the HomePod means it.
-  function smoothed(said: Playing, item: string): Playing {
-    const at = now();
-    let playing = said;
-    if (current?.item !== item) {
-      current = {
-        item,
-        since: at,
-        playing: current?.playing ?? false,
-        // The last item's place and length, which a new one first repeats.
-        before: current?.times ?? null,
-        times: null,
-      };
-    }
-    const times = {
-      position: said.position,
-      positionAt: said.positionAt,
-      duration: said.duration,
-    };
-    if (
-      times.position !== undefined &&
-      current.before?.position === times.position &&
-      current.before.positionAt === times.positionAt &&
-      current.before.duration === times.duration
-    ) {
-      const { position: _p, positionAt: _at, duration: _d, ...rest } = said;
-      playing = rest;
-    } else {
-      current.before = null;
-      current.times = times;
-    }
-    if (playing.state === "playing") {
-      current.playing = true;
-      // Played again, it first says the place from before the pause, and
-      // the right one a few seconds later: until then, it goes on from where
-      // it paused.
-      const stale =
-        paused?.item === item &&
-        (playing.positionAt === undefined || playing.positionAt < paused.at);
-      if (paused && stale) {
-        resumedAt ??= at;
-        return { ...playing, position: paused.position, positionAt: resumedAt };
-      }
-      paused = null;
-      resumedAt = null;
-      if (playing.position !== undefined && playing.positionAt !== undefined) {
-        lastPlayed = {
-          item,
-          position: playing.position,
-          at: playing.positionAt,
-        };
-      }
-      return playing;
-    }
-    resumedAt = null;
-    if (playing.state !== "paused") {
-      current.playing = false;
-      paused = null;
-      return playing;
-    }
-    // A pause just after a new item, while it was playing: a track change.
-    const changingUntil = current.since + timings.trackChangeMs;
-    if (current.playing && at < changingUntil) {
-      wakeAt(changingUntil);
-      return { ...playing, state: "playing" };
-    }
-    current.playing = false;
-    if (lastPlayed?.item !== item) return playing;
-    const sampleAt = paused?.item === item ? paused.sampleAt : lastPlayed.at;
-    if (
-      playing.position !== undefined &&
-      playing.positionAt !== undefined &&
-      playing.positionAt > sampleAt
-    ) {
-      paused = {
-        item,
-        at: playing.positionAt,
-        position: playing.position,
-        sampleAt: playing.positionAt,
-      };
-    } else if (paused?.item !== item) {
-      const position = lastPlayed.position + (at - lastPlayed.at) / 1000;
-      paused = {
-        item,
-        at,
-        sampleAt,
-        position:
-          playing.duration === undefined
-            ? position
-            : Math.min(position, playing.duration),
-      };
-    }
-    return { ...playing, position: paused.position, positionAt: paused.at };
-  }
-
   async function register() {
     try {
       await ctx.devices.register(
@@ -419,8 +292,8 @@ export function createSpeaker(options: SpeakerOptions) {
       before = null;
       return { activity: "idle", app: null, media: null };
     }
-    const item = itemOf(open.playing);
-    const playing = smoothed(open.playing, item);
+    const playing = open.playing;
+    const item = itemOf(playing);
     const activity = activityOf(playing.state, item, before);
     const app = activity === "idle" ? null : appOf(playing);
     const media = activity === "idle" ? null : mediaOf(playing, now());

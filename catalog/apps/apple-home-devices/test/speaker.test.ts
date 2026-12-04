@@ -17,8 +17,6 @@ function kitchen() {
   });
 }
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -144,80 +142,6 @@ describe("a HomePod", () => {
     expect(box.sent).toEqual([]);
   });
 
-  it("goes on playing through the short pause of a new track", async () => {
-    const { core, box } = await addedSpeaker();
-    box.play({ title: "Go Easy", duration: 200, position: 10 });
-    await core.until(() => stateOf(core, box)?.activity === "playing", "plays");
-    box.play({
-      title: "Bad Dreams",
-      duration: 185,
-      position: 0,
-      state: "paused",
-    });
-    await wait(timings.trackChangeMs / 2);
-    expect(stateOf(core, box)).toMatchObject({
-      activity: "playing",
-      media: { title: "Bad Dreams" },
-    });
-    box.play({ title: "Bad Dreams", duration: 185, position: 0 });
-    await wait(timings.trackChangeMs);
-    expect(stateOf(core, box)?.activity).toBe("playing");
-  });
-
-  it("leaves out the last track's place and length that a new one first says", async () => {
-    const { core, box } = await addedSpeaker();
-    const at = Date.now();
-    box.play({ title: "Go Easy", duration: 200, position: 70, positionAt: at });
-    await core.until(() => stateOf(core, box)?.activity === "playing", "plays");
-    box.play({
-      title: "Smalltown Boy",
-      duration: 200,
-      position: 70,
-      positionAt: at,
-    });
-    await core.until(
-      () => stateOf(core, box)?.media?.title === "Smalltown Boy",
-      "the new track",
-    );
-    expect(stateOf(core, box)?.media).not.toHaveProperty("position");
-    expect(stateOf(core, box)?.media).not.toHaveProperty("duration");
-    box.play({
-      title: "Smalltown Boy",
-      duration: 165,
-      position: 0,
-      positionAt: at,
-    });
-    await core.until(
-      () => stateOf(core, box)?.media?.duration === 165,
-      "its own length",
-    );
-    expect(stateOf(core, box)?.media?.position).toBe(0);
-  });
-
-  it("keeps timing with a new timestamp when consecutive tracks have the same length", async () => {
-    const { core, box } = await addedSpeaker();
-    const at = Date.now() - 1_000;
-    box.play({ title: "First", duration: 180, position: 0, positionAt: at });
-    await core.until(
-      () => stateOf(core, box)?.media?.title === "First",
-      "first track",
-    );
-    box.play({
-      title: "Second",
-      duration: 180,
-      position: 0,
-      positionAt: at + 1_000,
-    });
-    await core.until(
-      () => stateOf(core, box)?.media?.title === "Second",
-      "second track",
-    );
-    expect(stateOf(core, box)?.media).toMatchObject({
-      duration: 180,
-      position: 0,
-    });
-  });
-
   it("shows no place or length for a live station's songs, whose time counts the stream", async () => {
     const { core, box } = await addedSpeaker();
     const started = Date.now() - 150_000;
@@ -294,7 +218,7 @@ describe("a HomePod", () => {
       finishPicture = resolve;
     });
     try {
-      box.play({ title: "Second", state: "paused", artwork: true });
+      box.play({ title: "Second", artwork: true });
       await vi.advanceTimersByTimeAsync(timings.gatherMs);
       expect(box.pictures).toBe(1);
       await vi.advanceTimersByTimeAsync(10);
@@ -307,71 +231,9 @@ describe("a HomePod", () => {
         media: { title: "Second" },
         volume: 65,
       });
-      await vi.advanceTimersByTimeAsync(
-        timings.trackChangeMs - timings.pictureWaitMs,
-      );
-      expect(stateOf(core, box)?.activity).toBe("paused");
     } finally {
       finishPicture();
     }
-  });
-
-  it("is paused once a new track's pause lasts", async () => {
-    const { core, box } = await addedSpeaker();
-    box.play({ title: "Go Easy", duration: 200, position: 10 });
-    await core.until(() => stateOf(core, box)?.activity === "playing", "plays");
-    box.play({
-      title: "Bad Dreams",
-      duration: 185,
-      position: 0,
-      state: "paused",
-    });
-    await core.until(() => stateOf(core, box)?.activity === "paused", "paused");
-  });
-
-  it("is paused where it was when the pause was heard, not where it last started", async () => {
-    const { core, box } = await addedSpeaker();
-    const started = Date.now() - 20_000;
-    box.play({
-      title: "Go Easy",
-      duration: 200,
-      position: 10,
-      positionAt: started,
-    });
-    await core.until(() => stateOf(core, box)?.activity === "playing", "plays");
-    // As a HomePod says it: the position from when it last started.
-    box.play({
-      title: "Go Easy",
-      duration: 200,
-      position: 10,
-      positionAt: started,
-      state: "paused",
-    });
-    await core.until(() => stateOf(core, box)?.activity === "paused", "paused");
-    const position = stateOf(core, box)?.media?.position ?? 0;
-    expect(position).toBeGreaterThanOrEqual(29);
-    expect(position).toBeLessThan(35);
-  });
-
-  it("plays on from where it paused until it says its new place", async () => {
-    const { core, box } = await addedSpeaker();
-    const started = Date.now() - 20_000;
-    const song = { title: "Go Easy", duration: 200, position: 10 };
-    box.play({ ...song, positionAt: started });
-    await core.until(() => stateOf(core, box)?.activity === "playing", "plays");
-    box.play({ ...song, positionAt: started, state: "paused" });
-    await core.until(() => stateOf(core, box)?.activity === "paused", "paused");
-    const pausedAt = stateOf(core, box)!.media!.position!;
-    // Played again, it first says the place from before the pause.
-    box.play({ ...song, positionAt: started });
-    await core.until(() => stateOf(core, box)?.activity === "playing", "plays");
-    expect(stateOf(core, box)?.media?.position).toBe(pausedAt);
-    const fresh = Date.now();
-    box.play({ ...song, position: 29, positionAt: fresh });
-    await core.until(
-      () => stateOf(core, box)?.media?.position === 29,
-      "its new place",
-    );
   });
 
   it("uses the new position when seeking while paused", async () => {

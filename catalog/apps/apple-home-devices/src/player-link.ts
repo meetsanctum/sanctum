@@ -1,11 +1,10 @@
 import {
   PairingLost,
-  PlayerSleeping,
-  type Boxes,
-  type Keys,
+  Sleeping,
   type Player,
-  type PlayerEndpoint,
-} from "./boxes.js";
+} from "@meetsanctum/apple-home-connect";
+
+import type { Boxes, Keys, PlayerEndpoint } from "./boxes.js";
 import { logText } from "./connection.js";
 
 // One added box's player connection, MRP over AirPlay, for what it plays.
@@ -71,7 +70,7 @@ export function createPlayerLink(options: PlayerLinkOptions) {
 
   let endpoint: PlayerEndpoint | null = null;
   let verified: PlayerEndpoint | null = null;
-  let keys: Keys | null = null;
+  let keys: Keys<"airplay"> | null = null;
   let player: Player | null = null;
   let opening = false;
   let generation = 0;
@@ -142,9 +141,9 @@ export function createPlayerLink(options: PlayerLinkOptions) {
         if (!current()) break;
         if (!verified || sameAddress(address, verified)) {
           pairingRejected ||= error instanceof PairingLost;
-          slept ||= error instanceof PlayerSleeping;
+          slept ||= error instanceof Sleeping;
         }
-        if (!(error instanceof PlayerSleeping)) {
+        if (!(error instanceof Sleeping)) {
           news.log(
             "Couldn't reach the player of " +
               logText(address.name) +
@@ -222,7 +221,7 @@ export function createPlayerLink(options: PlayerLinkOptions) {
 
     /** Starts with these keys, wanted until the box says it sleeps. */
     start(
-      withKeys: Keys | null,
+      withKeys: Keys<"airplay"> | null,
       at: PlayerEndpoint | null = null,
       opened?: Player,
     ) {
@@ -232,7 +231,7 @@ export function createPlayerLink(options: PlayerLinkOptions) {
       verified = at;
       generation += 1;
       wanted = true;
-      if (opened && !opened.isClosed) use(opened);
+      if (opened && !opened.closed) use(opened);
       else void open(verified ?? endpoint);
     },
 
@@ -248,7 +247,7 @@ export function createPlayerLink(options: PlayerLinkOptions) {
     },
 
     /** Takes new keys, as after a repair. */
-    rekey(withKeys: Keys, at: PlayerEndpoint) {
+    rekey(withKeys: Keys<"airplay">, at: PlayerEndpoint) {
       keys = withKeys;
       endpoint = at;
       verified = at;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Playing } from "../src/boxes.js";
+import type { Playing } from "@meetsanctum/apple-home-connect";
 import { mediaOf } from "../src/playing.js";
 
 // A live radio station, as a HomePod mini says it: the station's item has no

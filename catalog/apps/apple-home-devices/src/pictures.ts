@@ -1,6 +1,6 @@
-import type { AppContext } from "@meetsanctum/app-sdk";
+import { maxBlobBytes, type AppContext } from "@meetsanctum/app-sdk";
 
-import type { Picture, Player, Playing } from "./boxes.js";
+import type { Picture, Player, Playing } from "@meetsanctum/apple-home-connect";
 import { logText } from "./connection.js";
 import { artworkOf } from "./playing.js";
 
@@ -46,7 +46,9 @@ export function createPictures(options: PicturesOptions) {
     fetching = art;
     let picture: Picture | null = null;
     try {
-      picture = await open.picture();
+      picture = await open.picture(600);
+      // One too big to keep as a blob is left out.
+      if (picture && picture.data.byteLength > maxBlobBytes) picture = null;
     } catch (error) {
       ctx.log(
         `Couldn't fetch the picture for ${logText(options.name())}: ` +
