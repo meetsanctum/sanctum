@@ -15,4 +15,3 @@ onlyBuiltDependencies:
 # installs one app's dependencies alone, as the manager's does, uses none.
 patchedDependencies:
   esphome-client@2.1.0: patches/esphome-client@2.1.0.patch
-  node-appletv-remote@0.5.0: patches/node-appletv-remote@0.5.0.patch
