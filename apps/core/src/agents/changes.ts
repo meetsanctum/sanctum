@@ -7,7 +7,7 @@ import type { AgentCaller } from "../app-host/gate.js";
 // What an AI agent changed, so it can put it back: for each light or switch
 // a call of `lights` or `device_command` sent a command, the fields it asked
 // for and how the capability was before. Kept in memory, for each agent its
-// last five changes for an hour (per thread for Assistant requests), and
+// last five changes for an hour (per device for Assistant requests), and
 // dropped once the agent is removed. A change put back keeps its answer, so
 // putting it back again says the same.
 
@@ -33,7 +33,7 @@ export function createAgentChanges(options: {
   now?: () => Date;
 }) {
   const now = options.now ?? (() => new Date());
-  type Scope = Pick<AgentCaller, "id" | "requestThread">;
+  type Scope = Pick<AgentCaller, "id" | "requestClientId">;
   type Unrestorable = "mood" | "media";
   const byScope = new Map<
     string,
@@ -43,8 +43,8 @@ export function createAgentChanges(options: {
       unrestorable?: { kind: Unrestorable; at: Date };
     }
   >();
-  const keyOf = ({ id, requestThread }: Scope) =>
-    JSON.stringify([id, requestThread]);
+  const keyOf = ({ id, requestClientId }: Scope) =>
+    JSON.stringify([id, requestClientId]);
 
   // Drops what has run out, and the changes of agents that were removed.
   function prune() {

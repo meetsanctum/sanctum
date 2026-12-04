@@ -67,7 +67,7 @@ type ContextOptions = {
   recordTool?: ToolRecorder;
   onActing?: () => void;
   opener?: TurnOpener;
-  requestThread?: string;
+  requestClientId?: string;
 };
 
 function message(error: unknown) {
@@ -199,7 +199,7 @@ export function createAppContexts(options: {
       recordTool,
       onActing,
       opener,
-      requestThread,
+      requestClientId,
     }: ContextOptions = {},
   ) {
     const appId = entry.app.id;
@@ -280,7 +280,7 @@ export function createAppContexts(options: {
       ...(recordTool ? { recordTool } : {}),
       ...(onActing ? { onActing } : {}),
       ...(opener ? { opener } : {}),
-      ...(requestThread === undefined ? {} : { requestThread }),
+      ...(requestClientId === undefined ? {} : { requestClientId }),
       host: options.host,
       log: (text) => log(`${appId}: ${text}`),
     });

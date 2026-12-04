@@ -33,7 +33,7 @@ export type AgentCaller = {
   id: string;
   name: string;
   actor: Extract<Actor, { kind: "assistant-run" }>;
-  requestThread?: string;
+  requestClientId?: string;
   onActing?: () => void;
 };
 

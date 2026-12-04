@@ -15,7 +15,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { connect } from "./agents-support.js";
 import { apart, base, running, useCleanUps } from "./app-apart-support.js";
-import { askAssistant, chatOn } from "./ask-support.js";
+import { askAssistant } from "./ask-support.js";
 import { lampsCore } from "./devices-support.js";
 import {
   claimed,
@@ -416,55 +416,51 @@ describe("putting back without a change", () => {
     expect(result.isError).toBe(true);
   });
 
-  it.each(["the same screen", "another screen"] as const)(
-    "puts back the change from this thread when another thread runs on %s",
-    async (screen) => {
-      const { core, maya, lamp, plug, script } = await household();
-      const laptop = core.auth.clients.createPersonal({
-        name: "Laptop",
-        platform: "macos",
-        personId: maya.person.id,
-      });
-      expect(
-        (
-          await post(
-            core,
-            "/api/agents/can-use/area",
-            {
-              id: controlPermission("switch"),
-              on: true,
-            },
-            { token: maya.token },
-          )
-        ).statusCode,
-      ).toBe(200);
-      script.current = async (ctx, request) => {
-        const answer =
-          request.text === "Put it back"
-            ? await ctx.ai.call("restore", {})
-            : await ctx.ai.call("device_command", {
-                device: request.text === "Turn on the lamp" ? lamp : plug,
-                capability:
-                  request.text === "Turn on the lamp" ? "light" : "power",
-                command: { on: true },
-              });
-        await request.reply({ text: answer.isError ? "No." : "Done." });
-      };
+  it("puts back the change from this device when one person uses two devices", async () => {
+    const { core, maya, lamp, plug, script } = await household();
+    const laptop = core.auth.clients.createPersonal({
+      name: "Laptop",
+      platform: "macos",
+      personId: maya.person.id,
+    });
+    expect(
+      (
+        await post(
+          core,
+          "/api/agents/can-use/area",
+          {
+            id: controlPermission("switch"),
+            on: true,
+          },
+          { token: maya.token },
+        )
+      ).statusCode,
+    ).toBe(200);
+    script.current = async (ctx, request) => {
+      const answer =
+        request.text === "Put it back"
+          ? await ctx.ai.call("restore", {})
+          : await ctx.ai.call("device_command", {
+              device: request.text === "Turn on the lamp" ? lamp : plug,
+              capability:
+                request.text === "Turn on the lamp" ? "light" : "power",
+              command: { on: true },
+            });
+      await request.reply({ text: answer.isError ? "No." : "Done." });
+    };
 
-      const office = chatOn(core, maya.token);
-      const kitchen = chatOn(
-        core,
-        screen === "the same screen" ? maya.token : laptop.token,
-      );
-      expect((await office("Turn on the lamp")).reply).toEqual("Done.");
-      await lampIsOn(core, lamp, true);
-      expect((await kitchen("Turn on the plug")).reply).toEqual("Done.");
-      await lampIsOn(core, plug, true);
-      expect((await office("Put it back")).reply).toEqual("Done.");
-      await lampIsOn(core, lamp, false);
-      await lampIsOn(core, plug, true);
-    },
-  );
+    expect((await ask(core, maya.token, "Turn on the lamp")).reply).toEqual(
+      "Done.",
+    );
+    await lampIsOn(core, lamp, true);
+    expect((await ask(core, laptop.token, "Turn on the plug")).reply).toEqual(
+      "Done.",
+    );
+    await lampIsOn(core, plug, true);
+    expect((await ask(core, maya.token, "Put it back")).reply).toEqual("Done.");
+    await lampIsOn(core, lamp, false);
+    await lampIsOn(core, plug, true);
+  });
 });
 
 describe("a request in the Assistant's own container", () => {

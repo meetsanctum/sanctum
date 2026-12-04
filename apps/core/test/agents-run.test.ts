@@ -389,11 +389,11 @@ it("answers a mood request when no entity offers are on", async () => {
 });
 
 it.each(["mood", "media"] as const)(
-  "blocks implicit undo for %s only in the thread that asked",
+  "blocks implicit undo for %s only on the device that asked",
   (kind) => {
     const changes = createAgentChanges({ isActiveAgent: () => true });
-    const tablet = { id: assistant.id, requestThread: "tablet" };
-    const phone = { id: assistant.id, requestThread: "phone" };
+    const tablet = { id: assistant.id, requestClientId: "tablet" };
+    const phone = { id: assistant.id, requestClientId: "phone" };
     const light = {
       device: "lamp",
       capability: "light",
@@ -423,7 +423,7 @@ it("lets a mood stop an implicit undo only for the hour changes are kept", () =>
     isActiveAgent: () => true,
     now: () => at,
   });
-  const tablet = { id: assistant.id, requestThread: "tablet" };
+  const tablet = { id: assistant.id, requestClientId: "tablet" };
   const light = {
     device: "lamp",
     capability: "light",

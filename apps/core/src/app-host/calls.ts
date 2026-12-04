@@ -225,7 +225,7 @@ export function createCoreCalls(options: {
   // Who opened a request's turn, when that isn't the actor: a smart
   // speaker, which is never one.
   opener?: TurnOpener;
-  requestThread?: string;
+  requestClientId?: string;
   // How a request's reply reaches whoever asked, for the call that runs it.
   reply?: (reply: RequestReply) => void;
   // Keeps a request's tool call as it starts, and its answer, or null for a
@@ -756,7 +756,7 @@ export function createCoreCalls(options: {
           parsed.data.name,
           parsed.data.input,
           options.ended,
-          options.requestThread,
+          options.requestClientId,
           options.onActing,
         );
       } catch (error) {
