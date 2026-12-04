@@ -135,16 +135,39 @@ describe("the menu in German", () => {
       "Darstellung",
       "Fenster",
     ]);
-    const labels = items(german).map((item) => item.label);
-    expect(labels).toEqual(
-      expect.arrayContaining([
-        "Über Sanctum",
-        "Sanctum beenden",
-        "Einsetzen",
-        "Seitenleiste ausblenden",
-        "Fenster schließen",
-      ]),
+    const labelsByRole = Object.fromEntries(
+      items(german)
+        .filter((item) => item.role)
+        .map(({ role, label }) => [role, label]),
     );
+    expect(labelsByRole).toEqual({
+      about: "Über Sanctum",
+      services: "Dienste",
+      hide: "Sanctum ausblenden",
+      hideOthers: "Andere ausblenden",
+      unhide: "Alle einblenden",
+      quit: "Sanctum beenden",
+      undo: "Widerrufen",
+      redo: "Wiederholen",
+      cut: "Ausschneiden",
+      copy: "Kopieren",
+      paste: "Einsetzen",
+      selectAll: "Alles auswählen",
+      reload: "Neu laden",
+      forceReload: "Neu laden erzwingen",
+      toggleDevTools: "Entwicklerwerkzeuge",
+      resetZoom: "Originalgröße",
+      zoomIn: "Vergrößern",
+      zoomOut: "Verkleinern",
+      togglefullscreen: "Vollbildmodus ein/aus",
+      close: "Fenster schließen",
+      minimize: "Im Dock ablegen",
+      zoom: "Zoomen",
+      front: "Alle nach vorne bringen",
+    });
+    expect(
+      items(german).find((item) => item.accelerator === "Ctrl+Cmd+S"),
+    ).toHaveProperty("label", "Seitenleiste ausblenden");
   });
 
   it("words every entry in German", () => {
