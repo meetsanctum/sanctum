@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "@meetsanctum/app-sdk": "workspace:*",
-    "@meetsanctum/apple-home-connect": "0.3.0"
+    "@meetsanctum/apple-home-connect": "0.4.0"
   },
   "devDependencies": {
     "@meetsanctum/app-testkit": "workspace:*",

@@ -6,6 +6,7 @@ import {
   CodeExpired,
   NotAllowed,
   PairingLost,
+  Refused,
   Unreachable,
   WrongCode,
   type Link,
@@ -329,6 +330,8 @@ const nothing: Playing = {
 
 export class FakePlayer extends EventEmitter implements Player {
   closed = false;
+  /** A fake box plays in no AirPlay session. */
+  readonly group = null;
 
   constructor(private readonly box: FakeBox) {
     super();
@@ -374,6 +377,10 @@ export class FakePlayer extends EventEmitter implements Player {
     this.box.sent.push(`volume ${level}`);
     this.box.level = level;
     for (const player of [...this.box.players]) player.changed();
+  }
+
+  async leaveGroup() {
+    throw new Refused("The box plays in no AirPlay session");
   }
 
   async picture() {
