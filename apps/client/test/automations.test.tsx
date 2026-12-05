@@ -451,7 +451,10 @@ describe("the editor", () => {
     expect(container.textContent?.split(explanation)).toHaveLength(2);
   });
 
-  it("saves what is built from Add, once it has a trigger and a step", async () => {
+  it("saves nodes added over plain HTTP, where randomUUID is unavailable", async () => {
+    vi.stubGlobal("crypto", {
+      getRandomValues: crypto.getRandomValues.bind(crypto),
+    });
     await show("edit");
     expect(container.textContent).toContain("Add a trigger and a step to save");
     await press("Add a trigger");

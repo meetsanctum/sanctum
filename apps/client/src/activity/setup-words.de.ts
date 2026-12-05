@@ -96,6 +96,10 @@ export const de: Words<typeof en> = {
   signedOut: (name) => `${name ?? "Ein Gerät"} abgemeldet`,
   letDevicesJoin: "Geräte beitreten lassen",
   stoppedDevicesJoining: "Geräte nicht mehr beitreten lassen",
+  letWallDisplaysConnect: "Wanddisplays verbinden lassen",
+  couldntLetWallDisplaysConnect: "Wanddisplays konnten nicht zugelassen werden",
+  stoppedWallDisplays: "Wanddisplays nicht mehr verbinden lassen",
+  couldntStopWallDisplays: "Wanddisplays konnten nicht getrennt werden",
 
   agents: {
     startedAdding: (name) =>

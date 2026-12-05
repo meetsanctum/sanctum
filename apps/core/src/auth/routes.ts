@@ -3,6 +3,7 @@ import {
   keyStretching,
   platforms,
   type AgentInfo,
+  type ClientTransport,
   type AgentSetupStarted,
   type AgentSetupStatus,
   type AgentTokenCollected,
@@ -236,9 +237,12 @@ export async function registerAuth(
     people: People;
     // The language the core picks a client's words in.
     languageOf: (principal: Principal) => Language;
+    // The listener these routes answer on: a token works only on the one
+    // its client paired on, and a device pairs on the one it asked on.
+    transport: ClientTransport;
   },
 ) {
-  const { auth, people } = options;
+  const { auth, people, transport } = options;
   const { clients, logins, pairing, agentSetups } = auth;
 
   app.decorateRequest("principal", null);
@@ -256,7 +260,10 @@ export async function registerAuth(
     // here or in the live connection (live.ts).
     const isAgentEndpoint = request.routeOptions.config?.agent === true;
     const found = token
-      ? auth.authenticate(token, { recordAgentSeen: isAgentEndpoint })
+      ? auth.authenticate(token, {
+          transport,
+          recordAgentSeen: isAgentEndpoint,
+        })
       : undefined;
     if (!found) {
       return reply.code(401).send({ error: "invalid_client_token" });
@@ -301,16 +308,24 @@ export async function registerAuth(
   // exchanges before a principal exists; another authenticated client types
   // its code, follows the exchange and approves it.
   app.post("/api/auth/pair/request", open, async (request) =>
-    pairing.request(address(request), parse(schemas.pairRequest, request.body)),
+    pairing.request(
+      address(request),
+      parse(schemas.pairRequest, request.body),
+      transport,
+    ),
   );
   app.post("/api/auth/pair/poll", open, async (request) =>
-    pairing.poll(address(request), parse(schemas.pairPoll, request.body)),
+    pairing.poll(
+      address(request),
+      parse(schemas.pairPoll, request.body),
+      transport,
+    ),
   );
   app.post("/api/auth/pair/answer", open, async (request) =>
-    pairing.answer(parse(schemas.pairAnswer, request.body)),
+    pairing.answer(parse(schemas.pairAnswer, request.body), transport),
   );
   app.post("/api/auth/pair/bind", open, async (request, reply) => {
-    await pairing.bind(parse(schemas.pairBind, request.body));
+    await pairing.bind(parse(schemas.pairBind, request.body), transport);
     return reply.code(204).send();
   });
   app.post("/api/auth/pair/lookup", async (request) =>
@@ -513,7 +528,7 @@ export async function registerAuth(
   });
 
   await registerLive(app, {
-    authenticate: auth.authenticate,
+    authenticate: (token) => auth.authenticate(token, { transport }),
     connections: auth.connections,
     languageOf: options.languageOf,
   });

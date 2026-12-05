@@ -61,6 +61,13 @@ on a real speaker, use a Linux host such as a dev host. Docker Desktop forwards
 requests through its virtual machine, so the core cannot verify the speaker's
 network address. See [Docker Desktop networking](https://docs.docker.com/desktop/features/networking/#how-exposed-ports-work).
 
+Wall displays that can't run the app, such as Shelly's, connect over plain
+HTTP on port 4140 while the household has wall displays on. The manager
+publishes the port only then, by recreating the core's container, and the core
+serves the shell built into its image there, to the home's networks only. A
+`pnpm dev` stack publishes it at its own port plus three, serving the client
+the last `pnpm build` left in `apps/client/dist`.
+
 The desktop app finds hosts on the network and talks to them cross-origin; see
 [apps/desktop](apps/desktop/README.md).
 

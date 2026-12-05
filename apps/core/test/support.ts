@@ -139,6 +139,10 @@ export async function testCore(
     // and binds sign-ins to the CA's pin.
     certificates?: TestReplacements["certificates"];
     speakerPort?: number;
+    // Wall displays on, served on this port by core.displayServer, with the
+    // shell in this folder.
+    displayPort?: number;
+    clientDir?: string;
     // The home's time zone, UTC unless a test says, and its sun times.
     // null: the home's own, from Places.
     timeZone?: string | null;
@@ -188,6 +192,8 @@ export async function testCore(
       host: "127.0.0.1",
       port: 0,
       speakerPort: options.speakerPort,
+      displayPort: options.displayPort,
+      clientDir: options.clientDir,
       allowedOrigins: options.allowedOrigins ?? [],
       dataDir,
       plainHttp: !options.certificates,
@@ -298,6 +304,8 @@ export async function testCore(
     homeId: core.homeId,
     dataDir,
     server: core.server!,
+    // The display port's, while the test gave one.
+    displayServer: core.displayServer,
     logs,
     // The lifecycle's own lines, apart from the modules' in `logs`.
     lifecycleLogs,
@@ -366,7 +374,12 @@ type Call = {
   token?: string;
   remoteAddress?: string;
   headers?: Record<string, string>;
+  // Sent to the display port, as a wall display does.
+  display?: boolean;
 };
+
+const serverFor = (core: TestCore, call: Call) =>
+  call.display ? core.displayServer! : core.server;
 
 export async function post(
   core: TestCore,
@@ -374,7 +387,7 @@ export async function post(
   payload: unknown,
   call: Call = {},
 ) {
-  return core.server.inject({
+  return serverFor(core, call).inject({
     method: "POST",
     url,
     payload: payload as object,
@@ -387,7 +400,7 @@ export async function post(
 }
 
 export async function get(core: TestCore, url: string, call: Call = {}) {
-  return core.server.inject({
+  return serverFor(core, call).inject({
     method: "GET",
     url,
     remoteAddress: call.remoteAddress,

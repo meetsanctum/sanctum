@@ -44,6 +44,7 @@ import { createHostStatus } from "./host/status.js";
 import { createDiskReader } from "./host/writeback-disk.js";
 import { createWriteback, createWritebackHelper } from "./host/writeback.js";
 import { createOperations } from "./operations.js";
+import { createDisplays } from "./displays.js";
 import { createReconciler } from "./reconcile.js";
 import { initialCoreImage } from "./release.js";
 import { createServer, type ServerOptions } from "./server.js";
@@ -144,6 +145,7 @@ if (config.supervise) {
     waitForReconcile: async () => {
       await reconciler?.wait();
     },
+    displays: () => state.displays === true,
     prepareApps: async (image) => {
       await packages?.prepare(image);
     },
@@ -325,6 +327,12 @@ if (config.supervise) {
       log,
     }),
     space,
+    displays: createDisplays({
+      docker,
+      save: (on) => saveState({ displays: on }),
+      busy: async () => (await updates.busy()) || (await isOperating()),
+      apply: () => void reconciler?.reconcile(),
+    }),
   };
   if (worktree) {
     const staging = packages;
@@ -353,6 +361,7 @@ if (config.supervise) {
         docker,
         image: stackCore?.image ?? state.coreImage ?? initialCoreImage(config),
         log,
+        displays: state.displays === true,
       });
       if (state.coreImage !== image) {
         await saveState({ coreImage: image });

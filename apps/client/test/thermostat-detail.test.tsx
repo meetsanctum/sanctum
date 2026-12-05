@@ -87,6 +87,39 @@ async function press(label: string) {
 }
 
 describe("a thermostat's page", () => {
+  it.each([
+    { name: "heating", state: heating, readingError: false },
+    {
+      name: "idle with only a target",
+      state: { ...heating, current: null, heating: false },
+      readingError: false,
+    },
+    {
+      name: "a sensor error",
+      state: { ...heating, current: null },
+      readingError: true,
+    },
+  ])("centres the number on the ring while showing $name", async (options) => {
+    await render(options.state, options);
+    const status = container.querySelector<HTMLElement>('[role="status"]')!;
+    const label = status.firstElementChild!;
+    const whole = status.children[1]!.firstElementChild!;
+
+    // JSDOM has no layout. Check the rendered offset and line sizes that
+    // place the number's centre at the ring's 150 px.
+    expect([...status.classList]).toEqual(
+      expect.arrayContaining(["absolute", "flex", "flex-col", "gap-1"]),
+    );
+    expect([...label.classList]).toEqual(
+      expect.arrayContaining(["min-h-5", "leading-5"]),
+    );
+    const numberLine = /\bleading-\[(\d+)px\]/.exec(whole.className);
+    expect(numberLine).not.toBeNull();
+    expect(
+      parseFloat(status.style.top) + 20 + 4 + Number(numberLine![1]) / 2,
+    ).toBe(150);
+  });
+
   it("says a sensor error where the temperature it goes by would be", async () => {
     await render(
       { mode: "off", target: 24, current: null, heating: false },
