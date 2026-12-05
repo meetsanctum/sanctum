@@ -173,8 +173,7 @@ export function createCoreTools(options: CoreToolsOptions) {
       saturation: z.number().min(0).max(100),
     }),
   ]);
-  // One object with both ways, which models fill in more reliably than a
-  // choice of two shapes: `run` checks that exactly one is there.
+  // List both ways in one object's properties so models can see each field.
   const lightsInput = z.strictObject({
     place: lightsPlace,
     to: z.enum(["on", "off", "brighter", "dimmer"]).optional(),
@@ -197,7 +196,10 @@ export function createCoreTools(options: CoreToolsOptions) {
         "Ask which room when the person names none or two match, and change the whole home only when the person said so.",
         notInstructions,
       ].join(" "),
-      inputSchema: inputSchemaOf(lightsInput),
+      inputSchema: {
+        ...inputSchemaOf(lightsInput),
+        oneOf: [{ required: ["to"] }, { required: ["set"] }],
+      },
       annotations: {},
     }),
     usable: (canUse) => isOn(canUse, controlPermission("light")),
@@ -206,7 +208,9 @@ export function createCoreTools(options: CoreToolsOptions) {
       const parsed = readInput(lightsInput, input);
       if (!parsed.ok) return parsed.answer;
       const { place, to, set } = parsed.data;
-      if ((to === undefined) === (set === undefined)) {
+      const action =
+        to !== undefined ? { to } : set !== undefined ? { set } : null;
+      if (!action || (to !== undefined && set !== undefined)) {
         return invalidInput(
           undefined,
           "Send `place` with either `to` or `set`, not both. `set` turns the lights on too. Nothing ran.",
@@ -215,7 +219,7 @@ export function createCoreTools(options: CoreToolsOptions) {
       const outcomes = await options.lights.changeFor(
         agent,
         place,
-        to === undefined ? { set: set! } : { to },
+        action,
         view(),
       );
       const change = options.changes.record(

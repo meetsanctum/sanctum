@@ -2,6 +2,7 @@ import {
   ActionError,
   replyTextMaxLength,
   turnLimits,
+  type AiToolRefusal,
   type EarlierExchange,
   type ModelAnswer,
   type ModelQuestion,
@@ -10,7 +11,14 @@ import {
 } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
-import { answer, ask, json, lit, refused } from "./request-support.js";
+import {
+  answer,
+  ask,
+  json,
+  lit,
+  overview,
+  refused,
+} from "./request-support.js";
 
 // What none of the Assistant's sentences answer goes to the home's AI model,
 // which acts through the tools every AI agent gets.
@@ -98,6 +106,52 @@ describe("the Assistant with a model", () => {
     const details = asked[0]!.messages[2]!.content;
     expect(details).toContain("typed on a screen, which is in no room");
     expect(details).not.toContain("Kitchen Tablet");
+  });
+
+  it("gives the model localized switches and the pages of prerequisites that are off", async () => {
+    const asked: ModelQuestion[] = [];
+    const people = {
+      title: "Sehen, wer hier wohnt",
+      where: "Einstellungen, Was KI-Agenten nutzen dürfen",
+    };
+    await ask("Kannst du kehren?", {
+      language: "de",
+      tools: {
+        home_overview: () =>
+          json({
+            ...overview,
+            notAllowed: [
+              {
+                title: "See who lives here",
+                where: "Settings, What AI Agents Can Use",
+                area: "people.read",
+                localized: people,
+              },
+              {
+                title: "Kehren",
+                where: "Einstellungen für Example",
+                needs: [people.title],
+                blockedBy: [people],
+              },
+              {
+                title: "Nachsehen",
+                where: "Einstellungen für Example",
+                needs: ["Kehren"],
+              },
+            ],
+          }),
+      },
+      model: { answers: [answer("Dafür fehlt eine Freigabe.")], asked },
+    });
+
+    const messages = asked[0]!.messages;
+    const home = JSON.parse(messages[1]!.content.split("\n").at(-1)!);
+    expect(home.switchedOff).toEqual([`${people.title} (${people.where})`]);
+    expect(home.blockedOffers).toEqual([
+      { title: "Kehren", needs: [people] },
+      { title: "Nachsehen", needs: [{ title: "Kehren" }] },
+    ]);
+    expect(messages[0]!.content).toContain("The offer itself is on.");
   });
 
   it("gives the earlier exchanges as the conversation so far", async () => {
@@ -329,24 +383,94 @@ describe("the Assistant with a model", () => {
       },
     });
     expect(mistaken.replies).toEqual([{ text: "Done.", confirmation: true }]);
-    // What the household switched off is the reply's to say, not a failure.
-    const switchedOff = await ask("make it cosy", {
-      tools: {
-        history: () => refused({ code: "areas_off", areas: ["history.read"] }),
-        lights: () => json({ lights: [lit("Desk Lamp")] }),
-      },
-      model: {
-        answers: [
-          answer({ tool: "history", input: {} }),
-          answer(lights),
-          answer("Done."),
-        ],
-      },
-    });
-    expect(switchedOff.replies).toEqual([
-      { text: "Done.", confirmation: true },
-    ]);
   });
+
+  it.each<{ tool: string; refusal: AiToolRefusal }>([
+    {
+      tool: "history",
+      refusal: { code: "areas_off", areas: ["history.read"] },
+    },
+    {
+      tool: "sanctum_example_peek",
+      refusal: {
+        code: "offer_off",
+        app: "sanctum.example",
+        item: "example.peek",
+        readOnly: true,
+      },
+    },
+  ])(
+    "confirms a successful change after $tool refused a read",
+    async ({ tool, refusal }) => {
+      const { replies } = await ask("make it cosy", {
+        tools: { [tool]: () => refused(refusal) },
+        model: {
+          answers: [
+            answer({ tool, input: {} }),
+            answer(lights),
+            answer("Done."),
+          ],
+        },
+      });
+      expect(replies).toEqual([{ text: "Done.", confirmation: true }]);
+    },
+  );
+
+  it.each<{ tool: string; refusal: AiToolRefusal; fallback: string }>([
+    {
+      tool: "device_command",
+      refusal: { code: "areas_off", areas: ["devices.control:switch"] },
+      fallback:
+        "Das darf ich nicht. Das lässt sich in den Einstellungen unter „Was KI-Agenten nutzen dürfen“ einschalten.",
+    },
+    {
+      tool: "sanctum_example_tidy",
+      refusal: {
+        code: "offer_off",
+        app: "sanctum.example",
+        item: "example.tidy",
+      },
+      fallback:
+        "Das darf ich nicht. Das lässt sich in den Einstellungen der App einschalten.",
+    },
+    {
+      tool: "sanctum_example_sweep",
+      refusal: {
+        code: "offer_needs",
+        app: "sanctum.example",
+        item: "example.sweep",
+        areas: ["people.read"],
+        items: [],
+      },
+      fallback:
+        "Das darf ich nicht. Das lässt sich in den Einstellungen unter „Was KI-Agenten nutzen dürfen“ einschalten.",
+    },
+    {
+      tool: "device_command",
+      refusal: { code: "device_not_for_agents", device: "device-lock" },
+      fallback: "Dieses Gerät kann nur ein Mensch ändern.",
+    },
+  ])(
+    "reports a blocked change ($refusal.code) without either chime",
+    async ({ tool, refusal, fallback }) => {
+      const explanation = "Das Licht ist an. Die andere Aktion ist gesperrt.";
+      for (const text of ["Done.", "Erledigt.", explanation]) {
+        const { replies } = await ask(
+          "mach es gemütlich und erledige den Rest",
+          {
+            language: "de",
+            tools: { [tool]: () => refused(refusal) },
+            model: {
+              answers: [answer(lights, { tool, input: {} }), answer(text)],
+            },
+          },
+        );
+        expect(replies).toEqual([
+          { text: text === explanation ? text : fallback },
+        ]);
+      }
+    },
+  );
 
   it("tells the model input that isn't an object is wrong, without calling the tool", async () => {
     const asked: ModelQuestion[] = [];

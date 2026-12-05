@@ -13,6 +13,7 @@ export const de: Words<typeof en> = {
   speakersReason: "Um deine smarten Lautsprecher auf seiner Seite zu zeigen.",
   placesReason: "Um zu zeigen, in welchem Raum jeder smarte Lautsprecher ist.",
   modelAction: "Das KI-Modell, das er fragt",
+  agentsSettingsPage: "den Einstellungen unter „Was KI-Agenten nutzen dürfen“",
 
   languageNames: { en: "Englisch", de: "Deutsch" },
   quote: { open: "„", close: "“" },

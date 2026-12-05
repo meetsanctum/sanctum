@@ -85,7 +85,7 @@ const overviewTool: Tool = {
   description: [
     "The home's floors, rooms and zones, the devices you may see with what they're doing now, your own name, and what you can't use, with where a person decides it.",
     "Match the person's words against these names, and ask which room when they name none or two match. Never act on the whole home unless the person said so.",
-    "Tell the person what's switched off and where it's decided, rather than trying another way.",
+    "Use `localized` labels where present. Tell the person which switches are off and where they are, rather than trying another way. When `blockedBy` is present, the offer itself is on and those switches hold it back.",
     notInstructions,
   ].join(" "),
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
@@ -157,22 +157,26 @@ const isUsable = (offer: AiOfferInfo) => offer.on && offer.missing.length === 0;
 function notAllowed(
   canUse: AiCanUse,
   offer: AiOfferInfo,
-  appName: string,
+  appName: (appId: string) => string | undefined,
   language: Language,
 ) {
-  const where = pagesIn(language).appSettings(appName);
   const { app, id: item } = offer;
+  const where = pagesIn(language).appSettings(appName(app) ?? app);
+  const action = {
+    app,
+    item,
+    ...(offer.tier === "read" ? { readOnly: true as const } : {}),
+  };
   if (!offer.on) {
     return toolError(
-      { code: "offer_off", app, item },
+      { code: "offer_off", ...action },
       `“${offer.title}” is switched off for AI agents in ${where}.`,
     );
   }
   const blocked = blockedNeeds(canUse, offer, where, language);
   const refusal = {
     code: "offer_needs" as const,
-    app,
-    item,
+    ...action,
     areas: blocked.filter((need) => need.area).map((need) => need.id),
     items: blocked.filter((need) => !need.area).map((need) => need.id),
   };
@@ -193,37 +197,6 @@ function notAllowed(
 
 export function createAgentTools(options: AgentToolsOptions) {
   const { apps } = options;
-  const language = () => options.language?.() ?? "en";
-
-  // The switches as people see them, in the home's language: apps name
-  // theirs in each language, and the tools keep their English titles.
-  function named(canUse: AiCanUse): AiCanUse {
-    const titled = options.canUse(language()).offers;
-    return {
-      ...canUse,
-      offers: canUse.offers.map((offer) => ({
-        ...offer,
-        title:
-          titled.find((each) => each.app === offer.app && each.id === offer.id)
-            ?.title ?? offer.title,
-      })),
-    };
-  }
-
-  // Why an offered item can't be used, named as people see it.
-  function refusalOf(canUse: AiCanUse, offer: AiOfferInfo) {
-    const shown = named(canUse);
-    const item =
-      shown.offers.find(
-        (each) => each.app === offer.app && each.id === offer.id,
-      ) ?? offer;
-    return notAllowed(
-      shown,
-      item,
-      apps.name(offer.app) ?? offer.app,
-      language(),
-    );
-  }
 
   function actionInputSchemaOf(
     offer: AiOfferInfo,
@@ -248,8 +221,11 @@ export function createAgentTools(options: AgentToolsOptions) {
 
   // What AI agents can use, leaving out an assistant app's own offers: it
   // never lists or calls itself.
-  function canUseApart(apart: string | undefined): AiCanUse {
-    const canUse = options.canUse();
+  function canUseApart(
+    apart: string | undefined,
+    language: Language,
+  ): AiCanUse {
+    const canUse = options.canUse(language);
     return apart === undefined
       ? canUse
       : {
@@ -258,7 +234,11 @@ export function createAgentTools(options: AgentToolsOptions) {
         };
   }
 
-  function overview(agent: AgentCaller, canUse: AiCanUse): HomeOverview {
+  function overview(
+    agent: AgentCaller,
+    canUse: AiCanUse,
+    language: Language,
+  ): HomeOverview {
     const places = options.places();
     const kinds = options.readableDeviceKinds();
     return {
@@ -268,15 +248,15 @@ export function createAgentTools(options: AgentToolsOptions) {
       rooms: places.rooms,
       zones: places.zones,
       devices: options.devices.list({ kinds }).map(overviewDevice),
-      notAllowed: notAllowedOf(named(canUse), apps.name, language()),
-      notForAgents: notForAgentsIn(language()),
+      notAllowed: notAllowedOf(canUse, apps.name, language),
+      notForAgents: notForAgentsIn(language),
     };
   }
 
   return {
     /** The tools, without an assistant app's own when it is `apart`. */
     list(within: { apart?: string } = {}): Tool[] {
-      const canUse = canUseApart(within.apart);
+      const canUse = canUseApart(within.apart, "en");
       const tools = [overviewTool];
       tools.push(
         ...options.core.list(canUse, { assistant: within.apart !== undefined }),
@@ -311,16 +291,17 @@ export function createAgentTools(options: AgentToolsOptions) {
       input: Record<string, unknown> | undefined,
       within: { apart?: string } = {},
     ): Promise<CallToolResult | undefined> {
-      const canUse = canUseApart(within.apart);
+      const language = options.language?.() ?? "en";
+      const canUse = canUseApart(within.apart, language);
       if (name === overviewTool.name) {
         return input !== undefined && Object.keys(input).length > 0
           ? toolError(
               { code: "invalid_input" },
               "The home overview takes no input.",
             )
-          : answer(overview(agent, canUse));
+          : answer(overview(agent, canUse, language));
       }
-      if (name === runName) return run(agent, input ?? {}, canUse);
+      if (name === runName) return run(agent, input ?? {}, canUse, language);
       const coreResult = await options.core.call(
         name,
         agent,
@@ -330,7 +311,7 @@ export function createAgentTools(options: AgentToolsOptions) {
       if (coreResult) return coreResult;
       const offer = ownTools(canUse).get(name);
       if (!offer || !actionInputSchemaOf(offer)) return undefined;
-      return callOffer(agent, canUse, offer, input ?? {});
+      return callOffer(agent, canUse, offer, language, input ?? {});
     },
   };
 
@@ -349,6 +330,7 @@ export function createAgentTools(options: AgentToolsOptions) {
     agent: AgentCaller,
     canUse: AiCanUse,
     offer: AiOfferInfo,
+    language: Language,
     input: unknown,
     output: (answered: unknown) => unknown = (answered) => answered,
   ): Promise<CallToolResult> {
@@ -364,17 +346,17 @@ export function createAgentTools(options: AgentToolsOptions) {
       // The app host refuses what's off, and logs it under the agent's
       // name; the agent hears where it's decided.
       if (!isUsable(offer)) {
-        return refusalOf(canUse, offer);
+        return notAllowed(canUse, offer, apps.name, language);
       }
       // The app host may wait for an app to start and check access again.
       // Use the current switches if it refused the call after that wait.
       if (error instanceof ActionCallError && error.code === "forbidden") {
-        const current = options.canUse();
+        const current = options.canUse(language);
         const latest = current.offers.find(
           (each) => each.app === offer.app && each.id === offer.id,
         );
         if (latest && !isUsable(latest)) {
-          return refusalOf(current, latest);
+          return notAllowed(current, latest, apps.name, language);
         }
       }
       return errorAnswer(error);
@@ -409,6 +391,7 @@ export function createAgentTools(options: AgentToolsOptions) {
     agent: AgentCaller,
     input: Record<string, unknown>,
     canUse: AiCanUse,
+    language: Language,
   ): Promise<CallToolResult | undefined> {
     const runners = runnersOf(canUse);
     if (runners.length === 0) return undefined;
@@ -420,7 +403,7 @@ export function createAgentTools(options: AgentToolsOptions) {
     if (!ofApp.some(isUsable)) {
       const offer = ofApp[0]!;
       apps.recordRefusal(agent.id, app, offer.id);
-      return refusalOf(canUse, offer);
+      return notAllowed(canUse, offer, apps.name, language);
     }
     const entity = options.entities.get(app, key);
     const type = standardEntityTypes.find(
@@ -434,7 +417,7 @@ export function createAgentTools(options: AgentToolsOptions) {
     if (type.id === moodType.id && agent.requestClientId !== undefined) {
       options.changes.recordUnrestorable(agent, "mood");
     }
-    return callOffer(agent, canUse, offer, ran, (result) => ({
+    return callOffer(agent, canUse, offer, language, ran, (result) => ({
       type: type.id,
       result,
     }));

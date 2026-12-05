@@ -108,6 +108,7 @@ export function readInput<T>(
   if (read) {
     const again = schema.safeParse(read);
     if (again.success) return { ok: true, data: again.data };
+    return { ok: false, answer: invalidInput(again.error) };
   }
   return { ok: false, answer: invalidInput(parsed.error) };
 }

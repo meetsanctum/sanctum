@@ -2,9 +2,9 @@ import { turnOnType } from "@meetsanctum/app-sdk";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { done, examplePackage, household } from "./agents-lights-support.js";
-import { call } from "./agents-support.js";
+import { call, connect } from "./agents-support.js";
 import { command, devicesSeenBy, radio, settled } from "./devices-support.js";
-import { post } from "./support.js";
+import { claimed, post, testCore } from "./support.js";
 
 // What AI agents do with lights: on, off, brighter, dimmer and a set
 // brightness, white or colour, each light answered for.
@@ -338,6 +338,33 @@ describe("AI agents' lights", () => {
     expect(
       await call(client, "lights", { place: "{room", to: "on" }),
     ).toMatchObject({ isError: true, content: { error: "invalid_input" } });
+  });
+
+  it("rejects an out-of-range brightness inside quoted JSON before sending commands", async () => {
+    const core = await testCore();
+    const { person } = await claimed(core);
+    const agent = core.auth.clients.createAgent({
+      name: "Office agent",
+      platform: "macos",
+      addedBy: { kind: "person", id: person.id },
+    });
+    const client = await connect(core, agent.token);
+    const changeLights = vi.spyOn(core.lights, "changeFor");
+    onTestFinished(() => changeLights.mockRestore());
+
+    expect(
+      await call(client, "lights", {
+        place: { kind: "home" },
+        set: JSON.stringify({ brightness: 101 }),
+      }),
+    ).toMatchObject({
+      isError: true,
+      content: {
+        error: "invalid_input",
+        message: expect.stringContaining("`set.brightness`:"),
+      },
+    });
+    expect(changeLights).not.toHaveBeenCalled();
   });
 
   it("gives no change when nothing was sent", async () => {
