@@ -46,13 +46,13 @@ function device(id = "shellyplus1-abc") {
     status: { "switch:0": { output: false } },
   };
   let notify: (notification: Notification) => void = () => {};
-  let end: () => void;
-  const closed = new Promise<void>((resolve) => {
+  let end: (reason: string | null) => void;
+  const closed = new Promise<string | null>((resolve) => {
     end = resolve;
   });
   const session: Session = {
     closed,
-    close: vi.fn(() => end()),
+    close: vi.fn(() => end(null)),
     call: vi.fn(async (method) => {
       if (method === "Shelly.GetDeviceInfo")
         return structuredClone(snapshot.info);
@@ -64,6 +64,10 @@ function device(id = "shellyplus1-abc") {
   return {
     snapshot,
     session,
+    /** Ends as a socket the device dropped does, saying why. */
+    drop(reason: string) {
+      end(reason);
+    },
     notify(notification: Notification) {
       notify(notification);
     },
@@ -78,19 +82,41 @@ function connection(password: () => Promise<string | null> = async () => null) {
   const changed = vi.fn();
   const locked = vi.fn();
   const reachable = vi.fn();
+  const log = vi.fn();
   const connection = createConnection({
     key: "shellyplus1-abc",
     address: () => ({ host: "127.0.0.1", port: 80 }),
     password,
     timings,
     events: { changed, locked, reachable },
-    log: vi.fn(),
+    log,
   });
   connections.push(connection);
-  return { connection, changed, locked, reachable };
+  return { connection, changed, locked, reachable, log };
 }
 
 describe("connecting to an owned device", () => {
+  it("says why it lost its connection, but not when it closed it itself", async () => {
+    const first = device();
+    vi.mocked(openSession)
+      .mockImplementationOnce(first.open)
+      .mockImplementation(device().open);
+    const { connection: kept, log } = connection();
+    kept.start();
+    await vi.advanceTimersByTimeAsync(0);
+
+    first.drop("It stopped answering");
+    await vi.advanceTimersByTimeAsync(timings.firstPauseMs);
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      "lost its connection (It stopped answering)",
+    );
+    expect(kept.snapshot).not.toBeNull();
+
+    kept.renew();
+    await vi.advanceTimersByTimeAsync(timings.firstPauseMs);
+    expect(log).toHaveBeenCalledOnce();
+  });
+
   it.each(["accepts", "refuses"])(
     "retries with a renewed password when an older attempt %s it",
     async (result) => {

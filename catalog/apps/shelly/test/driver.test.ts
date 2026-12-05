@@ -254,6 +254,31 @@ describe("a Wall Display", () => {
     expect(core.latest(display.key, "switch")).toEqual({ on: true });
   });
 
+  it("reports a command that changes nothing, so the core can confirm it", async () => {
+    const display = await shelly("wall-display");
+    const { core } = await home(display);
+    await added(core, display);
+    await core.until(
+      () => thermostatOf(core, display.key)?.target === 21,
+      "its target",
+    );
+    const thermostatReports = () =>
+      core.reports.filter(
+        (report) =>
+          report.key === display.key && report.states?.thermostat !== undefined,
+      ).length;
+    const before = thermostatReports();
+
+    await core.command(display.key, "thermostat", "thermostat", {
+      target: 21,
+    });
+    await core.until(
+      () => thermostatReports() === before + 1,
+      "its thermostat reported again",
+    );
+    expect(thermostatOf(core, display.key)).toMatchObject({ target: 21 });
+  });
+
   it("refuses a command for a part it hasn't", async () => {
     const display = await shelly("wall-display");
     const { core } = await home(display);

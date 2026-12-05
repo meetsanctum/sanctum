@@ -275,11 +275,14 @@ export function createConnection(options: {
         () => undefined,
       );
     }, timings.refreshMs);
-    void opened.closed.then(() => {
+    void opened.closed.then((reason) => {
       if (session !== opened) return;
       clearInterval(refresh);
       session = null;
       if (stopped) return;
+      // Why it went, for when a device keeps going: closed on purpose, as
+      // for a new password, it says nothing.
+      if (reason) options.log(`lost its connection (${reason})`);
       awaitOffline();
       schedule();
     });

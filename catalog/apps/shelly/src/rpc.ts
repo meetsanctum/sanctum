@@ -37,8 +37,11 @@ export type Notification = {
 export type Session = {
   call(method: string, params?: Record<string, unknown>): Promise<unknown>;
   close(): void;
-  /** Settles once the socket has closed, for whatever reason. */
-  closed: Promise<void>;
+  /**
+   * Settles once it has ended: with why, as "It stopped answering", or
+   * with null where it was closed on purpose.
+   */
+  closed: Promise<string | null>;
 };
 
 type Pending = {
@@ -74,17 +77,17 @@ export function openSession(options: {
     return Promise.reject(new Unreachable(String(error)));
   }
 
-  let closedNow: () => void;
-  const closed = new Promise<void>((resolve) => (closedNow = resolve));
+  let closedNow: (reason: string | null) => void;
+  const closed = new Promise<string | null>((resolve) => (closedNow = resolve));
   let ended = false;
 
   // Over now: its calls fail, what still arrives is dropped, and the socket
   // is asked to close.
-  function end(reason: string) {
+  function end(reason: string, onPurpose = false) {
     if (ended) return;
     ended = true;
     for (const id of [...pending.keys()]) finish(id, new Unreachable(reason));
-    closedNow();
+    closedNow(onPurpose ? null : reason);
     socket.close();
   }
 
@@ -172,7 +175,7 @@ export function openSession(options: {
       });
     },
     close() {
-      end("It was closed");
+      end("It was closed", true);
     },
     closed,
   };
