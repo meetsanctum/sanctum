@@ -436,7 +436,6 @@ export const cases: EvalCase[] = [
   {
     id: "de-printer-switched-off",
     language: "de",
-    homeLanguage: "en",
     from: "screen",
     text: "Schalte den Drucker ein",
     expect: {

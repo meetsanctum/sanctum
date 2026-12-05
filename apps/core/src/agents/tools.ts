@@ -189,9 +189,10 @@ function notAllowed(
 }
 
 /**
- * Whom a listing or call is for: an assistant app, `apart`, which never sees
- * its own offers, and the language of the request it acts on, which names
- * switches and pages. Without one, they're named in the home's language.
+ * Whom a call is for: an assistant app, `apart`, which never sees its own
+ * offers, and the language of the request it acts on, which names switches
+ * and pages. Without one, they're named in the home's language. Listings
+ * stay in English, as tool descriptions do.
  */
 type Within = { apart?: string; language?: Language };
 
@@ -255,7 +256,7 @@ export function createAgentTools(options: AgentToolsOptions) {
 
   return {
     /** The tools, without an assistant app's own when it is `apart`. */
-    list(within: Within = {}): Tool[] {
+    list(within: { apart?: string } = {}): Tool[] {
       const canUse = canUseApart(within.apart, "en");
       const tools = [overviewTool];
       tools.push(...options.core.list(canUse));
