@@ -9,6 +9,9 @@ export const systemErrorCodes = {
   // Another program holds a port the core would open, such as the display
   // port.
   port_taken: 409,
+  // Another program holds Home Assistant's port, as Home Assistant does on
+  // the same machine.
+  home_assistant_port_taken: 409,
   manager_unavailable: 503,
 } as const;
 export type SystemErrorCode = keyof typeof systemErrorCodes;
@@ -32,6 +35,9 @@ export async function relay<T>(call: () => Promise<T>) {
     }
     if (error instanceof ManagerRefusal) {
       if (error.code === "port_taken") throw new SystemError("port_taken");
+      if (error.code === "home_assistant_port_taken") {
+        throw new SystemError("home_assistant_port_taken");
+      }
       if (error.status === 409) throw new SystemError("busy");
       if (error.status === 400) throw new SystemError("invalid_version");
       // An answer the core cannot read or a call the manager does not know:

@@ -26,7 +26,11 @@ import { UpdateConflictError, type UpdateService } from "./update/service.js";
 import { RegistryError } from "./update/registry.js";
 import type { VersionList } from "./update/versions.js";
 
-const displaysBody = z.object({ on: z.boolean() });
+const displaysBody = z.object({
+  on: z.boolean(),
+  // Home Assistant compatibility, which needs displays on.
+  homeAssistant: z.boolean().default(false),
+});
 
 const updateBody = z
   .object({ version: z.string().min(1).max(128).optional() })
@@ -315,8 +319,9 @@ export function createServer(
     });
   }
 
-  // Turns wall displays on or off: the core restarts with their port, or
-  // without it, a moment after the answer.
+  // Turns wall displays, and Home Assistant compatibility with them, on or
+  // off: the core restarts with their ports, or without, a moment after the
+  // answer.
   app.put("/api/displays", async (request, reply) => {
     const body = displaysBody.safeParse(request.body);
     if (!body.success) {
@@ -326,7 +331,7 @@ export function createServer(
       return reply.code(503).send({ error: "This manager supervises no host" });
     }
     try {
-      await host.displays.set(body.data.on);
+      await host.displays.set(body.data.on, body.data.homeAssistant);
     } catch (error) {
       if (error instanceof DisplaysError) {
         return reply
@@ -335,7 +340,10 @@ export function createServer(
       }
       throw error;
     }
-    return reply.code(202).send({ on: body.data.on });
+    return reply.code(202).send({
+      on: body.data.on,
+      homeAssistant: body.data.on && body.data.homeAssistant,
+    });
   });
 
   // What Free up space would remove and keep, and doing it.

@@ -309,6 +309,7 @@ export function createCore(
                     port: config.displayPort,
                     publishedPort:
                       config.displayPublishedPort ?? config.displayPort,
+                    homeAssistantPort: config.homeAssistantPort,
                   },
             log,
             now: replaced.now,

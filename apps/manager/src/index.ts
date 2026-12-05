@@ -146,6 +146,7 @@ if (config.supervise) {
       await reconciler?.wait();
     },
     displays: () => state.displays === true,
+    homeAssistant: () => state.homeAssistant === true,
     prepareApps: async (image) => {
       await packages?.prepare(image);
     },
@@ -329,7 +330,8 @@ if (config.supervise) {
     space,
     displays: createDisplays({
       docker,
-      save: (on) => saveState({ displays: on }),
+      save: ({ on, homeAssistant }) =>
+        saveState({ displays: on, homeAssistant }),
       busy: async () => (await updates.busy()) || (await isOperating()),
       apply: () => void reconciler?.reconcile(),
     }),
@@ -362,6 +364,7 @@ if (config.supervise) {
         image: stackCore?.image ?? state.coreImage ?? initialCoreImage(config),
         log,
         displays: state.displays === true,
+        homeAssistant: state.homeAssistant === true,
       });
       if (state.coreImage !== image) {
         await saveState({ coreImage: image });

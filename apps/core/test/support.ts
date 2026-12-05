@@ -143,6 +143,8 @@ export async function testCore(
     // shell in this folder.
     displayPort?: number;
     clientDir?: string;
+    // Home Assistant compatibility on, at this port, with displays.
+    homeAssistantPort?: number;
     // The home's time zone, UTC unless a test says, and its sun times.
     // null: the home's own, from Places.
     timeZone?: string | null;
@@ -194,6 +196,7 @@ export async function testCore(
       speakerPort: options.speakerPort,
       displayPort: options.displayPort,
       clientDir: options.clientDir,
+      homeAssistantPort: options.homeAssistantPort,
       allowedOrigins: options.allowedOrigins ?? [],
       dataDir,
       plainHttp: !options.certificates,

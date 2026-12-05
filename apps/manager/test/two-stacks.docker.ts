@@ -37,17 +37,16 @@ async function isFree(port: number) {
   return free;
 }
 
-// Three free ports in a row from here on: the stack's core, its registry and
-// the port speakers fetch announcements from.
+// Five free ports in a row from here on: the stack's core, its registry, the
+// port speakers fetch announcements from, and the two wall displays connect
+// to.
+const stackPorts = 5;
 async function freePorts(from: number): Promise<number> {
-  for (let port = from; port < from + 1000; port += 3) {
-    if (
-      (await isFree(port)) &&
-      (await isFree(port + 1)) &&
-      (await isFree(port + 2))
-    ) {
-      return port;
+  next: for (let port = from; port < from + 1000; port += stackPorts) {
+    for (let each = port; each < port + stackPorts; each += 1) {
+      if (!(await isFree(each))) continue next;
     }
+    return port;
   }
   throw new Error(`No free ports from ${from}`);
 }
@@ -75,7 +74,7 @@ function stackOf(role: string, port: number, registry: boolean) {
         await docker("exec", manager, "node", "dist/cli.js", "core-health"),
       ) as { status: string; version: string; uptimeSeconds: number },
     // The manager's API, through its socket, from inside its container.
-    api: async (method: string, path: string) => {
+    api: async (method: string, path: string, json?: object) => {
       const out = await docker(
         "exec",
         manager,
@@ -83,14 +82,14 @@ function stackOf(role: string, port: number, registry: boolean) {
         "-e",
         `const http = require("node:http");
          const request = http.request(
-           { socketPath: "/run/sanctum/manager.sock", path: ${JSON.stringify(path)}, method: ${JSON.stringify(method)} },
+           { socketPath: "/run/sanctum/manager.sock", path: ${JSON.stringify(path)}, method: ${JSON.stringify(method)}, headers: ${JSON.stringify(json ? { "content-type": "application/json" } : {})} },
            (response) => {
              let body = "";
              response.on("data", (chunk) => (body += chunk));
              response.on("end", () => console.log(JSON.stringify({ status: response.statusCode, body })));
            },
          );
-         request.end();`,
+         request.end(${JSON.stringify(json ? JSON.stringify(json) : "")});`,
       );
       const { status, body } = JSON.parse(out) as {
         status: number;
@@ -189,7 +188,7 @@ describe("two stacks on one Docker", () => {
       44000 + (randomBytes(2).readUInt16BE() % 4000),
     );
     one = stackOf("one", first, true);
-    other = stackOf("other", await freePorts(first + 3), false);
+    other = stackOf("other", await freePorts(first + stackPorts), false);
     await one.script("up");
     await other.script("up");
     await appsRunning(one);
@@ -308,6 +307,74 @@ describe("two stacks on one Docker", () => {
     expect(
       memory.containers.filter((container) => container.role === "core"),
     ).toHaveLength(1);
+  });
+
+  it("lets wall displays connect, on the display port and on Home Assistant's stand-in", async () => {
+    const displayPort = other.port + 3;
+    const assistantPort = other.port + 4;
+    expect(
+      (
+        await other.api("PUT", "/api/displays", {
+          on: true,
+          homeAssistant: true,
+        })
+      ).status,
+    ).toBe(202);
+    // The manager recreates the core with both ports published.
+    await vi.waitFor(
+      async () => {
+        const health = await other.health();
+        expect(health.status).toBe("ok");
+        const ports = await docker("port", other.core, "4140/tcp");
+        expect(ports).toContain(`:${displayPort}`);
+        expect(ports).toContain(`:${assistantPort}`);
+      },
+      { timeout: 90_000, interval: 1_000 },
+    );
+
+    // What a display asks before it has a token, through either port.
+    for (const port of [displayPort, assistantPort]) {
+      const status = await vi.waitFor(
+        async () => {
+          const response = await fetch(
+            `http://127.0.0.1:${port}/api/auth/status`,
+          );
+          expect(response.status).toBe(200);
+          return response.json();
+        },
+        { timeout: 30_000, interval: 500 },
+      );
+      expect(status).toMatchObject({ display: true });
+    }
+    const check = await fetch(
+      `http://127.0.0.1:${assistantPort}/auth/login_flow`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          client_id: `http://127.0.0.1:${assistantPort}/`,
+          handler: ["homeassistant", null],
+          redirect_uri: `http://127.0.0.1:${assistantPort}/?auth_callback=1`,
+        }),
+      },
+    );
+    expect(check.status).toBe(200);
+    expect(await check.json()).toMatchObject({
+      type: "form",
+      step_id: "init",
+    });
+
+    // Off again, both ports close with the core's restart.
+    expect(
+      (await other.api("PUT", "/api/displays", { on: false })).status,
+    ).toBe(202);
+    await vi.waitFor(
+      async () => {
+        expect(await docker("port", other.core)).not.toContain("4140/tcp");
+        expect((await other.health()).status).toBe("ok");
+      },
+      { timeout: 90_000, interval: 1_000 },
+    );
   });
 
   it("refuses to restart or shut down the machine", async () => {

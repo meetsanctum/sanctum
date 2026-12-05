@@ -108,6 +108,17 @@ export const en = {
     wallDisplay: "Wall display",
     notEncrypted: (address: string) =>
       `Connects without encryption, from ${address}`,
+    /** The second switch, shown while displays may connect. */
+    homeAssistant: "Home Assistant compatibility",
+    homeAssistantAbout:
+      "For displays that only connect to Home Assistant, such as Shelly's. It adds a second address for them.",
+    /** Under the second address. */
+    homeAssistantAddress: "Enter it where the display asks for Home Assistant.",
+    /** Under the second switch, when another app holds Home Assistant's port. */
+    homeAssistantPortTaken:
+      "Another app, such as Home Assistant, already uses port 8123. Stop it, then try again.",
+    homeAssistantNotOn: "Couldn't turn on Home Assistant compatibility",
+    homeAssistantNotOff: "Couldn't turn off Home Assistant compatibility",
   },
   platforms: {
     macos: "macOS",

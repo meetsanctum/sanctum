@@ -29,6 +29,14 @@ const envSchema = z.object({
     .min(1)
     .max(65535)
     .optional(),
+  // Home Assistant's port as the host publishes it onto the display port,
+  // while Home Assistant compatibility is on: the manager sets it then.
+  CORE_HOME_ASSISTANT_PORT: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(65535)
+    .optional(),
   // The shell built into the core's image, which wall displays load from
   // the display port.
   CORE_CLIENT_DIR: z.string().min(1).default("/app/client"),
@@ -74,6 +82,8 @@ export type CoreConfig = {
   // None while wall displays are off.
   displayPort?: number;
   displayPublishedPort?: number;
+  // None while Home Assistant compatibility is off.
+  homeAssistantPort?: number;
   // Left out, as by tests that make their own, the display port serves no
   // shell.
   clientDir?: string;
@@ -102,6 +112,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CoreConfig {
     displayPublishedPort:
       parsed.CORE_DISPLAY_PUBLISHED_PORT ??
       (parsed.CORE_DISPLAY_PORT || undefined),
+    homeAssistantPort: parsed.CORE_DISPLAY_PORT
+      ? parsed.CORE_HOME_ASSISTANT_PORT
+      : undefined,
     clientDir: parsed.CORE_CLIENT_DIR,
     allowedOrigins: parsed.CORE_ALLOWED_ORIGINS.split(",")
       .map((origin) => origin.trim())

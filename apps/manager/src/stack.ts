@@ -30,6 +30,12 @@ const envSchema = z.object({
     .min(1)
     .max(65535)
     .optional(),
+  SANCTUM_STACK_HOME_ASSISTANT_PORT: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(65535)
+    .optional(),
   SANCTUM_STACK_CORE_BINDS: z.string().default(""),
   SANCTUM_STACK_CORE_ENV: z.string().default(""),
 });
@@ -46,6 +52,7 @@ export const stackCore = stack
       port: env.SANCTUM_STACK_CORE_PORT,
       speakerPort: env.SANCTUM_STACK_SPEAKER_PORT,
       displayPort: env.SANCTUM_STACK_DISPLAY_PORT,
+      homeAssistantPort: env.SANCTUM_STACK_HOME_ASSISTANT_PORT,
       binds: list(env.SANCTUM_STACK_CORE_BINDS),
       env: list(env.SANCTUM_STACK_CORE_ENV),
     }

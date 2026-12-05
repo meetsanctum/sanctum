@@ -99,6 +99,10 @@ export const en = {
   couldntLetWallDisplaysConnect: "Couldn't let wall displays connect",
   stoppedWallDisplays: "Stopped letting wall displays connect",
   couldntStopWallDisplays: "Couldn't stop wall displays connecting",
+  turnedOnHomeAssistant: "Turned on Home Assistant compatibility",
+  couldntTurnOnHomeAssistant: "Couldn't turn on Home Assistant compatibility",
+  turnedOffHomeAssistant: "Turned off Home Assistant compatibility",
+  couldntTurnOffHomeAssistant: "Couldn't turn off Home Assistant compatibility",
 
   // Adding an AI agent, and what AI agents can use.
   agents: {

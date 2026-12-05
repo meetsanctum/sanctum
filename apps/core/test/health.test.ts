@@ -31,6 +31,7 @@ describe("loadConfig", () => {
       // Wall displays connect only once someone lets them.
       displayPort: undefined,
       displayPublishedPort: undefined,
+      homeAssistantPort: undefined,
       clientDir: "/app/client",
       allowedOrigins: [],
       dataDir: "./data",
@@ -63,6 +64,18 @@ describe("loadConfig", () => {
       displayPort: 4140,
       displayPublishedPort: 4140,
     });
+  });
+
+  it("answers Home Assistant's check only with displays on", () => {
+    expect(
+      loadConfig({
+        CORE_DISPLAY_PORT: "4140",
+        CORE_HOME_ASSISTANT_PORT: "8123",
+      }),
+    ).toMatchObject({ homeAssistantPort: 8123 });
+    expect(
+      loadConfig({ CORE_HOME_ASSISTANT_PORT: "8123" }).homeAssistantPort,
+    ).toBeUndefined();
   });
 
   it("reads where the image keeps its apps and which more to run", () => {

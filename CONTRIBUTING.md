@@ -64,9 +64,13 @@ network address. See [Docker Desktop networking](https://docs.docker.com/desktop
 Wall displays that can't run the app, such as Shelly's, connect over plain
 HTTP on port 4140 while the household has wall displays on. The manager
 publishes the port only then, by recreating the core's container, and the core
-serves the shell built into its image there, to the home's networks only. A
-`pnpm dev` stack publishes it at its own port plus three, serving the client
-the last `pnpm build` left in `apps/client/dist`.
+serves the shell built into its image there, to the home's networks only.
+With Home Assistant compatibility on as well, the host also publishes port
+8123 onto the display port, where the core answers Home Assistant's
+`POST /auth/login_flow`, for displays that open only a Home Assistant address.
+A `pnpm dev` stack publishes the display port at its own port plus three, and
+Home Assistant's at plus four, serving the client the last `pnpm build` left
+in `apps/client/dist`.
 
 The desktop app finds hosts on the network and talks to them cross-origin; see
 [apps/desktop](apps/desktop/README.md).

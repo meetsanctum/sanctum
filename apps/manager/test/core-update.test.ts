@@ -103,6 +103,29 @@ describe("core update", () => {
     expect(before.id).not.toBe(host.docker.container(coreContainerName)?.id);
   });
 
+  it("keeps both display ports and Home Assistant compatibility through an update", async () => {
+    const host = await createHost(undefined, undefined, {
+      displays: () => true,
+      homeAssistant: () => true,
+    });
+    host.release("dev-2");
+    const before = host.docker.container(coreContainerName)!.id;
+
+    const journal = await host.update("dev-2");
+
+    expect(journal.outcome).toBe("updated");
+    const core = host.docker.container(coreContainerName)!;
+    expect(core.id).not.toBe(before);
+    expect(core.running).toBe(true);
+    expect(core.options.HostConfig?.PortBindings).toMatchObject({
+      "4140/tcp": [
+        { HostIp: "0.0.0.0", HostPort: "4140" },
+        { HostIp: "0.0.0.0", HostPort: "8123" },
+      ],
+    });
+    expect(core.options.Env).toContain("CORE_HOME_ASSISTANT_PORT=8123");
+  });
+
   it("keeps the old core running until package preparation finishes", async () => {
     let started!: () => void;
     let finish!: () => void;
