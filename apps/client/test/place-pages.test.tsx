@@ -184,7 +184,7 @@ afterEach(async () => {
 });
 
 describe("all the lights of a room", () => {
-  it("does not describe remote presses as on or off in the Buttons header", async () => {
+  it("does not describe remote presses as on or off in the Buttons header, which the sidebar doesn't list", async () => {
     devices = [
       {
         ...lamp,
@@ -208,9 +208,9 @@ describe("all the lights of a room", () => {
     ];
     await show("category", "buttons");
     expect(container.querySelector("header")?.textContent).toBe("Buttons");
-    expect(
-      container.querySelector("nav [aria-current=page]")?.textContent,
-    ).toBe("Buttons");
+    expect(container.querySelector("nav")?.textContent).not.toContain(
+      "Buttons",
+    );
     await act(async () => {
       live.publish({
         type: "press",
@@ -222,9 +222,6 @@ describe("all the lights of a room", () => {
       });
     });
     expect(container.querySelector("header")?.textContent).toBe("Buttons");
-    expect(
-      container.querySelector("nav [aria-current=page]")?.textContent,
-    ).toBe("Buttons");
   });
 
   it("of a room, by its Lights tile first among its lights, through the core", async () => {

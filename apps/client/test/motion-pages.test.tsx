@@ -20,8 +20,8 @@ import {
 
 vi.mock("../src/core-fetch", () => ({ coreJson: vi.fn() }));
 
-// Motion sensors and light levels on the shell's places: a room's line, the
-// Presence category with its overview and the home's status.
+// Motion sensors and light levels on the shell's places: a room's line,
+// Security's page with its overview of motion and the home's status.
 
 const minute = 60_000;
 const places: Places = {
@@ -193,8 +193,9 @@ describe("a room's line", () => {
     expect(readingsLine()).toBe(
       "Temperature 21–21.5°Humidity 48%Light level 320 lxContact Sensors 1 openMotion now",
     );
-    // Its motion sensor under Environment and under Presence, after it.
-    expect(headings()).toEqual(["Environment", "Presence", "Security"]);
+    // Its motion sensor under Security with the contact sensor, the desk's
+    // readings under Environment.
+    expect(headings()).toEqual(["Environment", "Security"]);
   });
 
   it("is quiet since the last of its sensors went quiet, with light as a range, offline ones left out", async () => {
@@ -245,7 +246,7 @@ describe("a room's line", () => {
   });
 });
 
-describe("the Presence category", () => {
+describe("Security's overview of motion", () => {
   const loose = (): DeviceInfo => ({
     ...motionSensor("loose", null, null),
     capabilities: [
@@ -262,7 +263,7 @@ describe("the Presence category", () => {
     ],
   });
 
-  it("opens with each room's last 24 hours above its sensors by room, after Environment and Security in the sidebar", async () => {
+  it("follows Security's cards with each room's last 24 hours of motion, above its sensors by room", async () => {
     devices = [
       motionSensor(
         "office",
@@ -274,12 +275,18 @@ describe("the Presence category", () => {
       contactSensor("door", "Door", "office", true),
       loose(),
     ];
-    await show("category", "presence");
+    await show("category", "security");
 
-    expect(container.querySelector("h1")?.textContent).toBe("Presence");
-    // Nothing under its name: the overview says where there is motion.
+    expect(container.querySelector("h1")?.textContent).toBe("Security");
+    // Nothing under its name: the cards say what is open, the overview
+    // where there is motion.
     expect(container.querySelector("header p")).toBeNull();
-    expect(container.querySelector("h2")?.textContent).toBe("Last 24 hours");
+    expect(
+      container.querySelector('ul[aria-label="Security summary"]')?.textContent,
+    ).toBe("Contact Sensors, 1 open");
+    expect(container.querySelector("h2")?.textContent).toBe(
+      "Motion in the last 24 hours",
+    );
     // A sensor in no room has no row, only its tile.
     expect(overviewRows()).toEqual([
       "OfficeMotion now",
@@ -293,7 +300,6 @@ describe("the Presence category", () => {
     ).toEqual([
       "Environment21°",
       "Security1 open",
-      "PresenceOffice",
       "Office",
       "Hall",
       "No room",
@@ -305,7 +311,7 @@ describe("the Presence category", () => {
       climate("desk", "office", 21.5, 48),
       motionSensor("hall", "hall", { motion: false, minutesAgo: 30 }),
     ];
-    await show("category", "presence");
+    await show("category", "security");
     expect(overviewRows()).toEqual(["HallQuiet for 30 min"]);
   });
 
@@ -313,7 +319,7 @@ describe("the Presence category", () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const sensor = loose();
     devices = [sensor];
-    await show("category", "presence");
+    await show("category", "security");
     expect(overviewRows()).toEqual([]);
     // The motion tile has its own clock, even without an overview.
     expect(vi.getTimerCount()).toBe(1);
@@ -342,7 +348,7 @@ describe("the Presence category", () => {
         document.dispatchEvent(new Event("visibilitychange"));
       });
     devices = [motionSensor("hall", "hall", { motion: false, minutesAgo: 30 })];
-    await show("category", "presence");
+    await show("category", "security");
     const tick = () =>
       container.querySelector<HTMLElement>(
         'section[aria-labelledby] div[aria-hidden="true"] > span[style*="left"]',
@@ -368,7 +374,7 @@ describe("the Presence category", () => {
   it("measures the times when rooms arrive after the page mounts", async () => {
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(480);
     devices = [motionSensor("hall", "hall", { motion: false, minutesAgo: 30 })];
-    await show("category", "presence");
+    await show("category", "security");
 
     const ticks = container.querySelector<HTMLElement>(
       "section[aria-labelledby] [aria-hidden='true']",
@@ -385,7 +391,7 @@ describe("the Presence category", () => {
         : request(path, init),
     );
     devices = [motionSensor("hall", "hall", { motion: true, minutesAgo: 120 })];
-    await show("category", "presence");
+    await show("category", "security");
 
     expect(overviewRows()).toEqual(["HallMotion now"]);
     expect(container.querySelectorAll("li > button rect")).toHaveLength(0);
@@ -396,7 +402,7 @@ describe("the Presence category", () => {
     vi.setSystemTime(new Date(2026, 9, 31, 12));
     recorded = { hall: [[Date.now() - 60 * minute, false]] };
     devices = [motionSensor("hall", "hall", { motion: false, minutesAgo: 60 })];
-    await show("category", "presence");
+    await show("category", "security");
     vi.mocked(coreJson).mockImplementation(() => new Promise(() => {}));
     vi.setSystemTime(Date.now() + 30_000);
     const moving = motionSensor("hall", "hall", {
@@ -421,7 +427,7 @@ describe("the Presence category", () => {
     });
     recorded = { hall: [[Date.now() - 10 * minute, true]] };
     devices = [moving];
-    await show("category", "presence");
+    await show("category", "security");
     vi.mocked(coreJson).mockRejectedValue(new Error("History unavailable"));
     await act(async () => vi.advanceTimersByTime(minute));
     await act(async () => {
@@ -465,7 +471,7 @@ describe("the Presence category", () => {
         ? new Promise(() => {})
         : request(path, init),
     );
-    await show("category", "presence");
+    await show("category", "security");
 
     expect(
       container.querySelectorAll("li > button")[1]?.getAttribute("aria-label"),
@@ -476,7 +482,7 @@ describe("the Presence category", () => {
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     vi.setSystemTime(new Date(2026, 9, 31, 12));
     devices = [motionSensor("hall", "hall", { motion: false, minutesAgo: 60 })];
-    await show("category", "presence");
+    await show("category", "security");
     let answerOlder!: (history: DeviceHistory) => void;
     let answerNewer!: (history: DeviceHistory) => void;
     const older = historyOf("?device=hall&capability=occupancy");
@@ -521,7 +527,7 @@ describe("the Presence category", () => {
       motionSensor("office", "office", { motion: false, minutesAgo: 60 }),
       motionSensor("hall", "hall", { motion: false, minutesAgo: 60 }),
     ];
-    await show("category", "presence");
+    await show("category", "security");
     vi.mocked(coreJson).mockClear();
     await act(async () => vi.advanceTimersByTime(4 * minute));
     const moving = motionSensor("office", "office", {
@@ -561,7 +567,7 @@ describe("the Presence category", () => {
       motionSensor("door", "office", { motion: false, minutesAgo: 300 }),
       motionSensor("desk", "office", { motion: false, minutesAgo: 240 }),
     ];
-    await show("category", "presence");
+    await show("category", "security");
 
     const row = container.querySelector<HTMLButtonElement>("li > button")!;
     expect(row.getAttribute("aria-label")).toBe(
@@ -581,7 +587,7 @@ describe("the Presence category", () => {
         "offline",
       ),
     ];
-    await show("category", "presence");
+    await show("category", "security");
     expect(overviewRows()).toEqual(["HallOffline"]);
   });
 });
@@ -615,7 +621,12 @@ describe("the Environment category", () => {
 });
 
 describe("the home's status", () => {
-  it("has Presence after Environment, naming where there is motion, and opens its category", async () => {
+  const sidebar = () =>
+    [...container.querySelectorAll("nav button")]
+      .map((each) => each.textContent)
+      .filter((each) => !["Office", "Hall", "No room"].includes(each ?? ""));
+
+  it("says nothing of motion: a home with only motion sensors has no Security tile, and its sidebar entry no words", async () => {
     devices = [
       motionSensor(
         "office",
@@ -627,67 +638,36 @@ describe("the home's status", () => {
     ];
     await show("status");
 
-    expect(statusTiles()).toEqual([
-      "Environment21°",
-      "PresenceOffice and Hall",
-    ]);
-    const tile = container.querySelector<HTMLButtonElement>(
-      "button[aria-label='Presence, Office and Hall']",
-    )!;
-    await act(async () => tile.click());
-    expect(openCategory).toHaveBeenCalledWith("presence");
+    expect(statusTiles()).toEqual(["Environment21°"]);
+    expect(sidebar()).toEqual(["Environment21°", "Security"]);
   });
 
-  it("is what the sidebar's categories say, which count two rooms with motion and say nothing while quiet", async () => {
+  it("counts only what is open once the home has contact sensors, and opens Security", async () => {
     devices = [
-      motionSensor(
-        "office",
-        "office",
-        { motion: true, minutesAgo: 1 },
-        { temperature: 21 },
-      ),
-      motionSensor("hall", "hall", { motion: false, minutesAgo: 30 }),
+      motionSensor("hall", "hall", { motion: true, minutesAgo: 1 }),
+      contactSensor("door", "Door", "office", true),
     ];
     await show("status");
-    const categories = () =>
-      [...container.querySelectorAll("nav button")]
-        .slice(0, 2)
-        .map((each) => each.textContent);
-    expect(categories()).toEqual(statusTiles());
-    expect(categories()).toEqual(["Environment21°", "PresenceOffice"]);
+    expect(statusTiles()).toEqual(["Security1 open"]);
+    expect(sidebar()).toEqual(["Security1 open"]);
+    const tile = container.querySelector<HTMLButtonElement>(
+      "button[aria-label='Security, 1 open']",
+    )!;
+    await act(async () => tile.click());
+    expect(openCategory).toHaveBeenCalledWith("security");
 
-    // Two rooms are counted, where Home's tile names them.
-    devices = devices.map((each) =>
-      each.id === "hall"
-        ? motionSensor("hall", "hall", { motion: true, minutesAgo: 1 })
-        : each,
-    );
+    // All closed, Home's tile says so and the sidebar says nothing, whatever
+    // the motion.
+    devices = [
+      motionSensor("hall", "hall", { motion: true, minutesAgo: 1 }),
+      contactSensor("door", "Door", "office", false),
+    ];
     await show("status");
-    expect(statusTiles()).toContain("PresenceOffice and Hall");
-    expect(categories()).toContain("Presence2 rooms");
-
-    // Quiet, Home's tile says so and the sidebar says nothing.
-    devices = [motionSensor("hall", "hall", { motion: false, minutesAgo: 2 })];
-    await show("status");
-    expect(statusTiles()).toEqual(["PresenceQuiet"]);
-    expect([...container.querySelectorAll("nav button")][0]?.textContent).toBe(
-      "Presence",
-    );
+    expect(statusTiles()).toEqual(["SecurityAll closed"]);
+    expect(sidebar()).toEqual(["Security"]);
   });
 
-  it("shows motion in the sidebar when the only active sensor has no room", async () => {
-    devices = [motionSensor("loose", null, { motion: true, minutesAgo: 1 })];
-    await show("status");
-    expect(
-      container.querySelector('nav button[aria-label="Presence, Motion now"]'),
-    ).not.toBeNull();
-  });
-
-  it("says Quiet, or No readings while no motion sensor answers", async () => {
-    devices = [motionSensor("hall", "hall", { motion: false, minutesAgo: 2 })];
-    await show("status");
-    expect(statusTiles()).toEqual(["PresenceQuiet"]);
-
+  it("leaves a motion sensor that doesn't answer to the attention tile", async () => {
     devices = [
       motionSensor(
         "hall",
@@ -698,22 +678,13 @@ describe("the home's status", () => {
       ),
     ];
     await show("status");
-    expect(statusTiles()).toEqual([
-      // The sensor that doesn't answer needs attention, first.
-      "hall motion sensorOffline",
-      "PresenceNo readings",
-    ]);
-    expect(
-      container.querySelector('nav button[aria-label="Presence, No readings"]'),
-    ).not.toBeNull();
+    expect(statusTiles()).toEqual(["hall motion sensorOffline"]);
+    expect(sidebar()).toEqual(["Security"]);
   });
 
   it("never ranges the light level across the home", async () => {
     devices = [motionSensor("hall", "hall", null, { illuminance: 40 })];
     await show("status");
-    expect(statusTiles()).toEqual([
-      "EnvironmentNo readings",
-      "PresenceNo readings",
-    ]);
+    expect(statusTiles()).toEqual(["EnvironmentNo readings"]);
   });
 });

@@ -11,14 +11,13 @@ import { useLayoutEffect, useRef } from "react";
 import { useAppsUpdating } from "./apps-updating";
 import { appStateWords } from "./app-state-words";
 import { appsNotRunning, attentionTile, needingAttention } from "./attention";
-import { categoryLooks, categoryOrder } from "./category-looks";
+import { categoryLooks, sidebarCategoryOrder } from "./category-looks";
 import { contactsOf, contactsStatus } from "./contact";
 import { appWordOf, tilesIn, type DeviceTile } from "./device-tiles";
 import { useEdgeFade } from "./edge-fade";
 import { appsStatusTile } from "./home-apps-status";
 import { LightsCard, lightsStatus } from "./lights-card";
 import { batteriesTile } from "./maintenance";
-import { homeMotion, motionWhere } from "./motion";
 import { placeWords } from "./place-words";
 import {
   climateMeasures,
@@ -34,15 +33,13 @@ import type { Devices } from "./use-devices";
 // The home's status on the dashboard, and the categories' status, which
 // the sidebar shows too (place-pages.tsx).
 
-/** The categories in the sidebar's order. */
-export const sidebarCategories = categoryOrder.map((id) =>
+/** The categories the sidebar lists, in its order. */
+export const sidebarCategories = sidebarCategoryOrder.map((id) =>
   deviceCategories.find((each) => each.id === id)!,
 );
 
-// A remote has nothing to say in the home's status.
-const statusCategories = sidebarCategories.filter(
-  (category) => category.id !== "buttons",
-);
+// Home's status row has a tile for each of the sidebar's categories.
+const statusCategories = sidebarCategories;
 
 type StatusItem =
   StatusTile | { key: "lights"; tiles: Tile[]; open: () => void };
@@ -186,9 +183,11 @@ export function HomeStatus(props: {
 /**
  * Status for Home's category tiles and the sidebar, with words for a screen
  * reader. The sidebar leaves out idle statuses such as "All off" and
- * "Quiet", but keeps hints such as "Offline" and "No readings". It names
- * at most one room with motion so its words fit and change less as people
- * move about. Buttons have nothing to say.
+ * "All closed", but keeps hints such as "Offline" and "No readings".
+ * Security says only whether anything is open, so a home whose Security
+ * has only motion sensors has nothing to say there: motion shows room by
+ * room, on Security's page and in each room's line. Buttons have nothing
+ * to say.
  */
 export function categoryStatus(
   language: Language,
@@ -198,11 +197,14 @@ export function categoryStatus(
   where: "home" | "sidebar" = "home",
 ): { value: string; spoken: string } | undefined {
   const words = placeWords[language];
+  const told =
+    id === "security" ? own.filter((tile) => tile.kind === "contact") : own;
+  if (told.length === 0) return undefined;
   const said = (value: string) => ({ value, spoken: value });
   const atRest = where === "sidebar" ? undefined : said;
   // None answers while the apps that bring them aren't running: what
   // they're doing, as "Restarting", rather than "No readings".
-  const appWord = id === "buttons" ? undefined : appWordOf(language, own);
+  const appWord = id === "buttons" ? undefined : appWordOf(language, told);
   if (appWord) return said(appWord);
   switch (id) {
     case "lights": {
@@ -221,15 +223,8 @@ export function categoryStatus(
         ? { value: reading.text, spoken: reading.spoken }
         : said(words.noReadings);
     }
-    case "presence": {
-      const motion = homeMotion(own, devices.places);
-      if (!motion.answering) return said(words.noReadings);
-      const value = motionWhere(language, motion, where === "sidebar" ? 1 : 2);
-      const quiet = motion.rooms.length === 0 && !motion.elsewhere;
-      return quiet ? atRest?.(value) : said(value);
-    }
     case "security": {
-      const contacts = contactsOf(own);
+      const contacts = contactsOf(told);
       if (!contacts) return said(words.noReadings);
       const value = contactsStatus(language, contacts);
       const allClosed =

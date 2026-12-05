@@ -20,7 +20,7 @@ and no others. A device that fits none of them is an unknown device.
 | Plug           | `plug`          | A plug that switches what is plugged into it | Switch      | Office Plug                | Switches         |
 | Switch         | `switch`        | A relay or wall switch                       | Switch      | Office Switch              | Switches         |
 | Button         | `button`        | A remote or wall button                      | Button      | Office Button              | Buttons          |
-| Motion sensor  | `motion`        | A sensor that sees movement                  | Motion      | Office Motion Sensor       | Presence         |
+| Motion sensor  | `motion`        | A sensor that sees movement                  | Motion      | Office Motion Sensor       | Security         |
 | Contact sensor | `contact`       | A sensor that says whether something is open | Contact     | Office Contact Sensor      | Security         |
 | Door           | `door`          | A contact sensor on a door                   | Contact     | Office Door                | Security         |
 | Window         | `window`        | A contact sensor on a window                 | Contact     | Office Window              | Security         |

@@ -272,7 +272,7 @@ describe("a room's Lights tile", () => {
       lights?.querySelector('button[aria-label="Lights in Office, 60%"]'),
     ).toBeInstanceOf(HTMLButtonElement);
     expect(
-      container.querySelector('section[aria-labelledby="room-presence"]'),
+      container.querySelector('section[aria-labelledby="room-security"]'),
     ).not.toBeNull();
   });
 

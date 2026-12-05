@@ -58,15 +58,14 @@ calls a thing the same. Where Apple's German has a term, Sanctum uses it.
 
 ## Categories
 
-| English     | German      |
-| ----------- | ----------- |
-| Lights      | Licht       |
-| Switches    | Schalter    |
-| Environment | Umgebung    |
-| Presence    | Anwesenheit |
-| Security    | Sicherheit  |
-| Media       | Medien      |
-| Buttons     | Taster      |
+| English     | German     |
+| ----------- | ---------- |
+| Lights      | Licht      |
+| Switches    | Schalter   |
+| Environment | Umgebung   |
+| Security    | Sicherheit |
+| Media       | Medien     |
+| Buttons     | Taster     |
 
 ## Settings
 

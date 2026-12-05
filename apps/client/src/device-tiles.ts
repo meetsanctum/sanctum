@@ -607,7 +607,7 @@ type PerDeviceTile = { tile: Tile; category: DeviceCategory | undefined };
  * tile for all a device does, built from its tiles, so a smart speaker's
  * button has no tile beside its player's. It says the device's main state,
  * from its type, and sits in its type's category: a motion sensor that
- * measures says whether it sees motion, under Presence. It switches and
+ * measures says whether it sees motion, under Security. It switches and
  * dims the device's light or switch of its type's kind, a light's first
  * light even where a switch comes before it, and otherwise its first light
  * or switch, with that tile's key, so a command waiting or failed shows on

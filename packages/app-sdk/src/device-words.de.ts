@@ -78,7 +78,6 @@ export const de: DeviceWordsTable<"de"> = {
     lights: "Licht",
     switches: "Schalter",
     environment: "Umgebung",
-    presence: "Anwesenheit",
     security: "Sicherheit",
     media: "Medien",
     buttons: "Taster",

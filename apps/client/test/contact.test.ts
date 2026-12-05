@@ -168,7 +168,6 @@ describe("a contact sensor's tile", () => {
       ["Lights", []],
       ["Switches", []],
       ["Environment", ["21° · 48%"]],
-      ["Presence", []],
       ["Security", ["Closed"]],
       ["Media", []],
       ["Buttons", []],

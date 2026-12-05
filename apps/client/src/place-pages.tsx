@@ -42,7 +42,7 @@ import { LightsCard } from "./lights-card";
 import { mediaSummary } from "./media";
 import { placeMotionText } from "./motion";
 import { placeWords } from "./place-words";
-import { PresenceOverview } from "./presence-overview";
+import { MotionOverview } from "./motion-overview";
 import {
   climateMeasures,
   readingsOf,
@@ -77,11 +77,11 @@ import { useTileHandlers, type Devices } from "./use-devices";
 // (room-lights.tsx), and last the devices Sanctum cannot use. A category's page shows its tiles in a section
 // for each room, devices with no room last. Some open with summary cards
 // (summary-cards.tsx), Environment's with the range of each reading across
-// the home, Security's with how many contact sensors are open, Switches'
+// the home, Security's with how many contact sensors are open and then each
+// room's motion over the last 24 hours (motion-overview.tsx), Switches'
 // and Media's with how many of each type are on or playing; Lights'
 // opens with its card, how many are on with a switch that turns them off
-// (lights-card.tsx). Presence's opens
-// with its overview, each room's last 24 hours (presence-overview.tsx).
+// (lights-card.tsx).
 // On Lights' page each room also has its button for all its lights, as on
 // Home. The devices in no room have a page too, last among the rooms while
 // there are any. The sidebar lists them, and Home shows each room's line and
@@ -144,8 +144,8 @@ export type PlaceContact = {
 /**
  * What a place's sensors read, whether its contact sensors are open and its
  * motion, in a line: under a room page's name, and under a room's name on
- * Home. They come in the categories' order, Environment's temperature,
- * humidity and light level, then Security, then Presence. Nothing without
+ * Home. Environment's temperature, humidity and light level come first,
+ * then Security's contact sensors and last its motion. Nothing without
  * any.
  */
 export function PlaceReadings(props: {
@@ -410,7 +410,7 @@ export function CategoryPage(props: {
   id: string;
   devices: Devices;
   openDevice: (tile: Tile) => void;
-  /** Opens a room's page over this one, from Presence's overview. */
+  /** Opens a room's page over this one, from Security's overview of motion. */
   openRoom: (roomId: string) => void;
   back: () => void;
 }) {
@@ -439,15 +439,15 @@ export function CategoryPage(props: {
           cards={environmentCards(language, own, unitOf(devices))}
         />
       )}
-      {category.id === "presence" && (
-        <PresenceOverview devices={devices} openRoom={props.openRoom} />
-      )}
       {category.id === "security" && (
-        <SummaryCards
-          label={words.summary(title)}
-          colour={categoryLooks.security.colour}
-          cards={securityCards(language, own)}
-        />
+        <>
+          <SummaryCards
+            label={words.summary(title)}
+            colour={categoryLooks.security.colour}
+            cards={securityCards(language, own)}
+          />
+          <MotionOverview devices={devices} openRoom={props.openRoom} />
+        </>
       )}
       {category.id === "switches" && (
         <SummaryCards

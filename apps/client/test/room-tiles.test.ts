@@ -86,7 +86,7 @@ describe("a room's page", () => {
     ]);
   });
 
-  it("shows a motion sensor that measures once, under Presence, saying its motion", () => {
+  it("shows a motion sensor that measures once, under Security, saying its motion", () => {
     const sensor = device("motion", "Office motion sensor", "living", [
       motionCapability(false, ago(5)),
       reading("illuminance", 320),
@@ -94,7 +94,7 @@ describe("a room's page", () => {
 
     expect(sections([sensor])).toEqual([
       [
-        "Presence",
+        "Security",
         [["motion/occupancy", "Office motion sensor", "Quiet for 5 min"]],
       ],
     ]);
