@@ -2,35 +2,35 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { openSession } from "../src/rpc.js";
 
-const { Socket } = vi.hoisted(() => {
-  class Socket {
-    static readonly OPEN = 1;
-    static instances: Socket[] = [];
-    readyState = 0;
-    onopen = () => {};
-    onerror = () => {};
-    onclose = () => {};
-    onmessage = (_message: { data: string }) => {};
-    send = vi.fn();
-    close = vi.fn();
-    terminate = vi.fn(() => {
-      this.readyState = 3;
-      queueMicrotask(() => this.onclose());
-    });
-    constructor(_url: string) {
-      Socket.instances.push(this);
-    }
-  }
-  return { Socket };
-});
+// A session to a device that goes silent ends at once: its calls fail and
+// it counts as closed without waiting for the socket, whose close a silent
+// device never answers.
 
-vi.mock("ws", () => ({ default: Socket }));
+class Socket {
+  static readonly OPEN = 1;
+  static instances: Socket[] = [];
+  readyState = 0;
+  onopen = () => {};
+  onerror = () => {};
+  onclose = () => {};
+  onmessage = (_message: { data: string }) => {};
+  send = vi.fn();
+  // A silent device never answers the close, so it never finishes.
+  close = vi.fn();
+  constructor(_url: string) {
+    Socket.instances.push(this);
+  }
+}
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.stubGlobal("WebSocket", Socket);
   Socket.instances.length = 0;
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 const options = {
   url: "ws://127.0.0.1/rpc",
@@ -47,40 +47,47 @@ async function opened() {
   return { socket, session: await opening };
 }
 
-it("terminates a silent peer and settles every pending call and closure", async () => {
+it("ends when a call goes unanswered, failing every call and closing", async () => {
   const { socket, session } = await opened();
   const first = expect(session.call("Shelly.GetStatus")).rejects.toThrow(
     "didn't answer",
   );
   await vi.advanceTimersByTimeAsync(50);
   const second = expect(session.call("Shelly.GetConfig")).rejects.toThrow(
-    "closed the connection",
+    "stopped answering",
   );
   const closed = vi.fn();
   void session.closed.then(closed);
 
   await vi.advanceTimersByTimeAsync(50);
   await Promise.all([first, second]);
-  expect(socket.terminate).toHaveBeenCalledOnce();
-  expect(socket.close).not.toHaveBeenCalled();
   expect(closed).toHaveBeenCalledOnce();
+  expect(socket.close).toHaveBeenCalledOnce();
+  await expect(session.call("Shelly.GetStatus")).rejects.toThrow(
+    "isn't connected",
+  );
+
+  // What still arrives is dropped.
+  socket.onmessage({
+    data: JSON.stringify({ method: "NotifyStatus", params: {} }),
+  });
+  expect(options.notified).not.toHaveBeenCalled();
 });
 
-it("stops without waiting for a peer to acknowledge closure", async () => {
-  const { socket, session } = await opened();
+it("is closed as soon as it's closed, its calls failed", async () => {
+  const { session } = await opened();
   const pending = expect(session.call("Shelly.GetStatus")).rejects.toThrow(
-    "closed the connection",
+    "was closed",
   );
   session.close();
   await Promise.all([pending, session.closed]);
-  expect(socket.terminate).toHaveBeenCalledOnce();
 });
 
-it("terminates a connection that never opens", async () => {
+it("gives up on a connection that never opens", async () => {
   const opening = expect(openSession(options)).rejects.toThrow(
     "didn't connect",
   );
   await vi.advanceTimersByTimeAsync(options.answerMs);
   await opening;
-  expect(Socket.instances[0]!.terminate).toHaveBeenCalledOnce();
+  expect(Socket.instances[0]!.close).toHaveBeenCalledOnce();
 });

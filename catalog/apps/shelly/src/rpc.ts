@@ -1,7 +1,5 @@
 import { randomBytes } from "node:crypto";
 
-import WebSocket from "ws";
-
 import { answerOf, challengeOf, type Challenge } from "./digest.js";
 
 // One WebSocket to a Shelly device, at ws://<address>/rpc, carrying
@@ -10,7 +8,9 @@ import { answerOf, challengeOf, type Challenge } from "./digest.js";
 // NotifyFullStatus, NotifyEvent), which it sends only to a client that has
 // made a call naming itself as `src`. A call that isn't answered in time
 // ends the socket: a device that stops answering one call won't answer the
-// next.
+// next. A session that ends is over at once, whatever its socket still
+// does: a socket to a device that stopped answering can take minutes to
+// close.
 
 /** It didn't connect, or stopped answering. */
 export class Unreachable extends Error {}
@@ -76,6 +76,17 @@ export function openSession(options: {
 
   let closedNow: () => void;
   const closed = new Promise<void>((resolve) => (closedNow = resolve));
+  let ended = false;
+
+  // Over now: its calls fail, what still arrives is dropped, and the socket
+  // is asked to close.
+  function end(reason: string) {
+    if (ended) return;
+    ended = true;
+    for (const id of [...pending.keys()]) finish(id, new Unreachable(reason));
+    closedNow();
+    socket.close();
+  }
 
   function send(id: number, call: Pending) {
     const frame: Record<string, unknown> = { id, src, method: call.method };
@@ -140,7 +151,7 @@ export function openSession(options: {
   const session: Session = {
     call(method, params) {
       return new Promise((resolve, reject) => {
-        if (socket.readyState !== WebSocket.OPEN) {
+        if (ended || socket.readyState !== WebSocket.OPEN) {
           reject(new Unreachable("It isn't connected"));
           return;
         }
@@ -153,7 +164,7 @@ export function openSession(options: {
           reject,
           timer: setTimeout(() => {
             finish(id, new Unreachable(`It didn't answer ${method}`));
-            socket.terminate();
+            end("It stopped answering");
           }, answerMs),
         };
         pending.set(id, call);
@@ -161,7 +172,7 @@ export function openSession(options: {
       });
     },
     close() {
-      socket.terminate();
+      end("It was closed");
     },
     closed,
   };
@@ -169,7 +180,7 @@ export function openSession(options: {
   return new Promise((resolve, reject) => {
     const opening = setTimeout(() => {
       reject(new Unreachable("It didn't connect"));
-      socket.terminate();
+      end("It didn't connect");
     }, answerMs);
     socket.onopen = () => {
       clearTimeout(opening);
@@ -182,12 +193,10 @@ export function openSession(options: {
     socket.onclose = () => {
       clearTimeout(opening);
       reject(new Unreachable("It closed the connection"));
-      for (const id of [...pending.keys()]) {
-        finish(id, new Unreachable("It closed the connection"));
-      }
-      closedNow();
+      end("It closed the connection");
     };
     socket.onmessage = (message) => {
+      if (ended) return;
       let frame: unknown;
       try {
         frame = JSON.parse(String(message.data));

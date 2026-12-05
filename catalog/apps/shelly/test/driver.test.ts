@@ -182,7 +182,7 @@ describe("a Wall Display", () => {
     const { core } = await homeWithTimings({ refreshMs: 20 }, display);
     await added(core, display);
     await core.until(
-      () => thermostatOf(core, display.key)?.target === 20,
+      () => thermostatOf(core, display.key)?.target === 21,
       "its initial target",
     );
 

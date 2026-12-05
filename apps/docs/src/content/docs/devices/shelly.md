@@ -40,8 +40,8 @@ choose **Devices found** and add each one.
 A device without a password is added as it is. One with a password asks for
 it: the password set for it in the Shelly app or on the device's own web
 page. Sanctum keeps it, and forgets it when the device is removed. If the
-password changes later, the device says "It asks for a password Sanctum
-doesn't have", and **Repair** asks for the new one.
+password changes later, the device says "Its password is missing or no
+longer works", and **Repair** asks for the new one.
 
 ## When it's out of reach
 
