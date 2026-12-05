@@ -153,9 +153,11 @@ describe("Playing", () => {
     );
     const grid = button("Next")!.closest(".\\@container")!.firstElementChild!;
     expect(grid.classList).toContain("grid-cols-1");
-    expect(grid.classList).toContain("max-h-[calc(100cqh-2.5rem)]");
     expect(grid.classList).toContain(
-      "@min-[880px]:landscape:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
+      "[--art:calc(100vw/var(--artwork-shape))]",
+    );
+    expect(grid.classList).toContain(
+      "min-[720px]:landscape:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
     );
   });
 
@@ -172,7 +174,7 @@ describe("Playing", () => {
       (each) => each.textContent === show.title,
     )!.parentElement!;
     expect(heading.classList).toContain("text-center");
-    expect(heading.classList).toContain("@min-[880px]:landscape:text-start");
+    expect(heading.classList).toContain("min-[720px]:landscape:text-start");
   });
 
   it("shows what plays, where it is, and pauses it", async () => {
@@ -329,10 +331,58 @@ describe("Playing", () => {
     expect(seekBar()).toBeNull();
   });
 
+  it("lays its picture edge to edge in the overlay's backdrop", async () => {
+    const glass = document.createElement("div");
+    glass.className = "veil-glass";
+    const backdrop = document.createElement("div");
+    backdrop.dataset.slot = "overlay-backdrop";
+    glass.append(backdrop);
+    container.append(glass);
+    const inside = document.createElement("div");
+    glass.append(inside);
+    const pageRoot = createRoot(inside);
+    const device = mediaPlayer("box", "Living Room TV", "office", {
+      on: true,
+      activity: "playing",
+      media: show,
+    });
+    await act(async () => {
+      pageRoot.render(
+        <MediaPlaying
+          name={device.name}
+          device={device}
+          capability={device.capabilities[0] as Media}
+          disabled={false}
+          artwork="blob:picture"
+          isArtworkMissing={false}
+          onArtworkError={() => {}}
+          onCommand={() => {}}
+          veil={{ kind: "colour", value: "oklch(0.5 0.1 200)" }}
+        />,
+      );
+    });
+    const behind = backdrop.querySelector("img")!;
+    expect(behind.getAttribute("src")).toBe("blob:picture");
+    expect(behind.classList).toContain("w-full");
+    expect(behind.classList).not.toContain("rounded-xl");
+    expect(behind.parentElement!.classList).toContain(
+      "min-[720px]:landscape:hidden",
+    );
+    // Side by side, the picture in its own column, rounded.
+    const column = inside.querySelector("img")!;
+    expect(column.classList).toContain("rounded-xl");
+    expect(
+      inside
+        .querySelector<HTMLElement>("[style*='--veil']")!
+        .style.getPropertyValue("--veil"),
+    ).toBe("color-mix(in oklab, oklch(0.5 0.1 200) 45%, var(--carbon))");
+    await act(async () => pageRoot.unmount());
+  });
+
   it("draws the empty picture, with no words, in the frame a picture of that shape gets", async () => {
     const frame = () =>
       container.querySelector<HTMLElement>(
-        '.\\@container-size > div[aria-hidden="true"]',
+        'div[aria-hidden="true"][style*="aspect-ratio"]',
       )?.style.aspectRatio;
     await render(
       MediaPlaying,
