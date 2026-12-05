@@ -467,7 +467,6 @@ describe("an assistant app's tools", () => {
         },
       }),
       appName: () => "Assistant",
-      appVersion: () => undefined,
       canActFor: () => true,
       limiter: createAgentLimiter(),
       logLimited: () => {},

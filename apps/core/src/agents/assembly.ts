@@ -148,7 +148,6 @@ export function createAgentAccess(
         const name = apps().manifest(appId)?.name;
         return name && picked(name, options.language());
       },
-      appVersion: (appId) => apps().manifest(appId)?.version,
       canActFor,
       limiter: createAgentLimiter(undefined, ticks),
       logLimited,

@@ -49,13 +49,12 @@ const example = defineApp({
   ],
 });
 
-async function household(version = "0.11.3") {
+async function household() {
   const script: { current: Script } = { current: async () => {} };
   const assistant = defineApp({
     ...base,
     id: assistantAppId,
     name: "Assistant",
-    version,
     permissions: [
       {
         id: aiAssistantPermission,
@@ -160,33 +159,5 @@ it("names what's switched off, and where, in the request's language", async () =
       item: "example.sweep",
     },
     text: "“Kehren” is switched off for AI agents in Einstellungen für Beispiel.",
-  });
-});
-
-it("keeps overview labels in the home's language for older Assistant versions", async () => {
-  const { core, maya, script } = await household("0.11.2");
-  core.people.update(maya.person.id, { language: "de" });
-  const area = controlPermission("light");
-  const off = await post(
-    core,
-    "/api/agents/can-use/area",
-    { id: area, on: false },
-    maya,
-  );
-  expect(off.statusCode).toBe(200);
-
-  const seen: AiToolAnswer[] = [];
-  script.current = async (ctx, request) => {
-    expect(request.language).toBe("de");
-    seen.push(await ctx.ai.call("home_overview", {}));
-    await request.reply({ text: "Fertig." });
-  };
-  await askAssistant(core, maya.token, { text: "Mach das Licht aus" });
-
-  expect(seen).toHaveLength(1);
-  expect(JSON.parse(seen[0]!.text).notAllowed).toContainEqual({
-    area,
-    title: permissionWords("en", area).title,
-    where: pagesIn("en").canUse,
   });
 });
