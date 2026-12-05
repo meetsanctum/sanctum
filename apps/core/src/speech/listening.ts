@@ -68,8 +68,11 @@ export type HeardRun = {
   stopListening(): void;
   /** Notes when recognition answered and tells the driver any words it heard. */
   recognised(text?: string): void;
-  /** A reply to play from an address the core serves. */
-  reply(url: string, text: string): void;
+  /**
+   * A reply to play from an address the core serves; one that asks back
+   * has the speaker listen again once it has played.
+   */
+  reply(url: string, text: string, listensAgain?: boolean): void;
   /** Ends the run in an error. */
   fail(error: ListenError): void;
   /** Ends the run. */
@@ -272,10 +275,15 @@ export function createListening(options: {
           run.moments.heardWords ??= now();
           if (text) tell(run, { step: "heard", text });
         },
-        reply(url, text) {
+        reply(url, text, listensAgain) {
           if (run.finished) return;
           run.moments.replyReady ??= now();
-          tell(run, { step: "reply", url, text });
+          tell(run, {
+            step: "reply",
+            url,
+            text,
+            ...(listensAgain ? { listensAgain: true } : {}),
+          });
         },
         fail: (error) => fail(run, error),
         done() {

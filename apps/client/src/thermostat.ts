@@ -78,20 +78,9 @@ export function doingText(
   }
 }
 
-/** What a room's line opens with: "Heating to 21°", "Set to 21°", "Heating off". */
-export function roomLineText(
-  language: Language,
-  unit: TemperatureUnit,
-  state: ThermostatState,
-) {
-  return state.mode === "off"
-    ? thermostatWords[language].heatingOff
-    : doingText(language, unit, state);
-}
-
-/** A tile, with what a thermostat's is doing and says at the start of its room's line. */
+/** A tile, with what a thermostat's is doing and the target its room's line shows while it heats. */
 export type ThermostatTile = Tile & {
-  thermostat?: { doing: Doing; roomLine: string };
+  thermostat?: { doing: Doing; target: string };
 };
 
 /**
@@ -144,45 +133,46 @@ export function thermostatTile(
     ...(heating && { heating }),
     thermostat: {
       doing: doingOf(state),
-      roomLine: roomLineText(language, unit, state),
+      target: degreesText(language, unit, state.target),
     },
   };
 }
 
 /**
- * The thermostat a room's line opens with: its first by name that answers,
- * since one that doesn't can't say what it is doing.
+ * The thermostat a room's line opens with: its first by name that heats.
+ * One that is off or holding its target has nothing to say there.
  */
 export function roomThermostat<T extends ThermostatTile>(
   language: Language,
   tiles: readonly T[],
 ) {
   const byName = compare(language);
-  return answering(tiles).sort((a, b) => byName(a.name, b.name))[0];
+  return answering(tiles)
+    .filter((tile) => tile.thermostat.doing === "heating")
+    .sort((a, b) => byName(a.name, b.name))[0];
 }
 
-/** What a room's line opens with: its thermostat, what it says, and whether it heats. */
+/** What a room's line opens with while its thermostat heats: the flame and its target. */
 export type RoomLineThermostat = {
   tile: Tile;
+  /** Its target: "21°". */
   text: string;
   /** For a screen reader, with its name: "Office Thermostat, Heating to 21°". */
   label: string;
-  heating: boolean;
 };
 
-/** The thermostat a room's line opens with, if any answers. */
 export function roomLineThermostat(
   language: Language,
   tiles: readonly ThermostatTile[],
 ): RoomLineThermostat | null {
   const tile = roomThermostat(language, tiles);
   if (!tile) return null;
-  const text = tile.thermostat.roomLine;
+  const words = thermostatWords[language];
+  const text = tile.thermostat.target;
   return {
     tile,
     text,
-    label: thermostatWords[language].roomLineLabel(tile.name, text),
-    heating: tile.thermostat.doing === "heating",
+    label: words.roomLineLabel(tile.name, words.heatingTo(text)),
   };
 }
 

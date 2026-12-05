@@ -89,6 +89,8 @@
 // changed when AI access shrinks, so saved exchanges from before it are
 // excluded from model prompts. The core refuses an exchange answered
 // in the home on its way to a model online.
+// 43 lets a reply mark a question without offered answers, so a smart
+// speaker listens again after saying it.
 // 44 tells the Assistant the model source a conversation chose in place of
 // the one in use (a request's `source`), which a runner before would refuse
 // in a request.

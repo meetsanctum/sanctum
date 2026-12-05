@@ -97,6 +97,13 @@ it("takes how a request came and its thread, and a reply's question back", () =>
   expect(
     requestReplySchema.safeParse({ text, ask, confirmation: true }).success,
   ).toBe(false);
+  expect(requestReplySchema.safeParse({ text, question: true }).success).toBe(
+    true,
+  );
+  expect(
+    requestReplySchema.safeParse({ text, question: true, confirmation: true })
+      .success,
+  ).toBe(false);
   // Two to five answers, each named.
   expect(
     requestReplySchema.safeParse({

@@ -209,7 +209,7 @@ it.each([31, 32])(
   async (protocol) => {
     const { core, maya, heard, say, requests } =
       await connectAssistant(protocol);
-    const reply = core.apps.ask({
+    const { reply } = core.apps.startRequest({
       actor: { kind: "user", id: maya.person.id },
       key: maya.client.id,
       who: { personId: maya.person.id, clientId: maya.client.id },

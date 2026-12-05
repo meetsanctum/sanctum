@@ -9,7 +9,6 @@ export const de: Words<typeof en> = {
   heatingTo: (target) => `Heizt auf ${target}`,
   setTo: (target) => `Auf ${target} gestellt`,
   off: "Aus",
-  heatingOff: "Heizung aus",
   withTemperature: (temperature, doing) => `${temperature} · ${doing}`,
   roomLineLabel: (name, doing) => `${name}, ${doing}`,
 

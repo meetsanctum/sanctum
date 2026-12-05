@@ -124,14 +124,78 @@ describe("the notification bar", () => {
     homeData.bar = [playing(["kitchen", "office"], ["a", "b"])];
     await refresh();
 
-    expect(tab()?.textContent).toBe("Midnight City2 rooms");
-    const office = [
-      ...container.querySelectorAll<HTMLButtonElement>("aside nav button"),
-    ].find((button) => button.textContent === "Office");
-    await act(async () => office!.click());
-    expect(pageTitle()).toBe("Office");
+    expect(tab()?.textContent).toBe("Midnight City2 rooms · 2 players");
+    expect(tab()?.getAttribute("aria-label")).toBe(
+      "Midnight City, 2 rooms, 2 players, Playing. Show them",
+    );
+    // Pressed, it lists each player, the one that started first, and a
+    // row opens that player's page.
     await act(async () => tab()!.click());
+    expect(tab()?.getAttribute("aria-expanded")).toBe("true");
+    const list = container.querySelector(".notification-bar-list")!;
+    expect(list.hasAttribute("data-open")).toBe(true);
+    expect(list.hasAttribute("inert")).toBe(false);
+    const rows = [
+      ...container.querySelectorAll<HTMLButtonElement>(
+        ".notification-bar-list button",
+      ),
+    ];
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "Midnight CityKitchen Speaker",
+      "Midnight CityOffice Speaker",
+    ]);
+    await act(async () => rows[1]!.click());
     expect(dialog()?.querySelector("h2")?.textContent).toBe("Office Speaker");
+  });
+
+  it("names two speakers in one room by the room and their count", async () => {
+    playersIn({ office: "Office" });
+    homeData.devices = [
+      mediaPlayer(
+        "big",
+        "Office Big",
+        "office",
+        { activity: "playing", media: { title: "Midnight City" } },
+        {},
+        "smart-speaker",
+      ),
+      mediaPlayer(
+        "mini",
+        "Office Mini",
+        "office",
+        { activity: "playing", media: { title: "Midnight City" } },
+        {},
+        "smart-speaker",
+      ),
+    ];
+    homeData.bar = [playing(["office"], ["big", "mini"])];
+    await refresh();
+    expect(tab()?.textContent).toBe("Midnight CityOffice · 2 speakers");
+  });
+
+  it("omits the player count when another player's tile is unavailable", async () => {
+    playersIn({ office: "Office" });
+    homeData.devices = [
+      mediaPlayer(
+        "big",
+        "Office Big",
+        "office",
+        { activity: "playing", media: { title: "Midnight City" } },
+        {},
+        "smart-speaker",
+      ),
+    ];
+    homeData.bar = [playing(["office"], ["big", "mini"])];
+    await refresh();
+
+    expect(tab()?.textContent).toBe("Midnight CityOffice");
+    expect(tab()?.getAttribute("aria-label")).toBe(
+      "Midnight City, Office, Playing",
+    );
+    expect(tab()?.hasAttribute("aria-expanded")).toBe(false);
+    expect(container.querySelector(".notification-bar-list")).toBeNull();
+    await act(async () => tab()!.click());
+    expect(dialog()?.querySelector("h2")?.textContent).toBe("Office Big");
   });
 
   it("drops the bars while paused, as a screen reader hears", async () => {

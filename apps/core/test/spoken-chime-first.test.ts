@@ -22,7 +22,7 @@ async function actingRequest(options: Parameters<typeof setup>[0] = {}) {
   if (!opened.accepted) throw new Error(opened.refusal);
   await fixture.until(() => fixture.asked.length === 1);
   const asking = fixture.asked[0]!;
-  asking.request.onActing?.();
+  asking.act();
   const answer = (reply: RequestReply | Error) => {
     if (reply instanceof Error) asking.fail(reply);
     else asking.answer.resolve(reply);
@@ -102,7 +102,7 @@ describe("the success chime as the Assistant acts", () => {
     await until(() => requestLines(recorded).length === 1);
     expect(requestLines(recorded)[0]).toMatchObject({
       outcome: "failed",
-      reason: "app_failed",
+      reason: "failed",
     });
   });
 
@@ -149,7 +149,7 @@ describe("the success chime as the Assistant acts", () => {
     if (!opened.accepted) throw new Error(opened.refusal);
     const { run } = opened;
     await vi.advanceTimersByTimeAsync(oneMomentAfterMs - 1);
-    asked[0]!.request.onActing?.();
+    asked[0]!.act();
     asked[0]!.answer.resolve({ text: "Done", confirmation: true });
     await vi.advanceTimersByTimeAsync(0);
     expect(prepareChime).toHaveBeenCalledOnce();

@@ -16,6 +16,10 @@ export const de: Words<typeof en> = {
   noRoom: "Kein Raum",
   offline: "Offline",
   subtitle: (room, status) => `${room} · ${status}`,
+  sharedWith: (status, others) =>
+    others.length === 1
+      ? `${status} mit ${others[0]}`
+      : `${status} mit ${others.length} weiteren`,
   offlineSeen: (seen) => `Offline · ${seen}`,
   updatedJustNow: "Gerade eben aktualisiert",
   updatedMinutesAgo: (minutes) =>

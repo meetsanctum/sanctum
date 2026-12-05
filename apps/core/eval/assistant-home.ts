@@ -333,8 +333,10 @@ export async function evalHome(model: EvalModel, language: "en" | "de") {
         : null;
     let reply: RequestReply | null = null;
     let failed: string | undefined;
+    let ended!: () => void;
+    finished = new Promise<void>((done) => (ended = done));
     try {
-      reply = await core.apps.ask({
+      reply = await core.apps.startRequest({
         actor: { kind: "user", id: person.person.id },
         key: person.client.id,
         who: { personId: person.person.id, clientId: person.client.id },
@@ -346,11 +348,14 @@ export async function evalHome(model: EvalModel, language: "en" | "de") {
           from: speaker
             ? { kind: "speaker", name: speaker.speaker }
             : { kind: "client", name: "Kitchen tablet" },
-        } as Parameters<typeof core.apps.ask>[0]["asked"],
-        onTurnStarted: (done) => (finished = done),
-      });
+        } as Parameters<typeof core.apps.startRequest>[0]["asked"],
+        watch: (event) => {
+          if (event.kind === "ended") ended();
+        },
+      }).reply;
     } catch (error) {
       failed = error instanceof Error ? error.message : String(error);
+      ended();
     }
     await finished;
     const turn = core.db.$client

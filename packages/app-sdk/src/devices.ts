@@ -690,11 +690,13 @@ export type DriverCommand = {
   | {
       [K in CapabilityKind]: { kind: K; command: CommandOf<K> };
     }[CapabilityKind]
-  // Only the core sends a one-time announcement URL to a driver.
+  // Only the core sends a one-time announcement URL to a driver. One that
+  // asks something back says the speaker listens again once it has played,
+  // without its wake word, where the speaker can.
   | {
       kind: "audio";
       command:
-        | { announce: { url: string } }
+        | { announce: { url: string; listensAgain?: true } }
         | { announcementFetched: { url: string } };
     }
 );
