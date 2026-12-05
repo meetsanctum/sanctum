@@ -173,6 +173,31 @@ describe("the notification bar", () => {
     expect(tab()?.textContent).toBe("Midnight CityOffice · 2 speakers");
   });
 
+  it("omits the player count when another player's tile is unavailable", async () => {
+    playersIn({ office: "Office" });
+    homeData.devices = [
+      mediaPlayer(
+        "big",
+        "Office Big",
+        "office",
+        { activity: "playing", media: { title: "Midnight City" } },
+        {},
+        "smart-speaker",
+      ),
+    ];
+    homeData.bar = [playing(["office"], ["big", "mini"])];
+    await refresh();
+
+    expect(tab()?.textContent).toBe("Midnight CityOffice");
+    expect(tab()?.getAttribute("aria-label")).toBe(
+      "Midnight City, Office, Playing",
+    );
+    expect(tab()?.hasAttribute("aria-expanded")).toBe(false);
+    expect(container.querySelector(".notification-bar-list")).toBeNull();
+    await act(async () => tab()!.click());
+    expect(dialog()?.querySelector("h2")?.textContent).toBe("Office Big");
+  });
+
   it("drops the bars while paused, as a screen reader hears", async () => {
     playersIn({ kitchen: "Kitchen" });
     homeData.devices = [

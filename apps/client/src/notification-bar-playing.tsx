@@ -77,7 +77,7 @@ export function playingView(
   const [first, ...others] = named;
   others.sort((a, b) => a.name.localeCompare(b.name, home.language));
   const players = first && others.length > 0 ? [first, ...others] : [];
-  const speakers = item.players.every(({ device }) => {
+  const speakers = players.every(({ opens: { device } }) => {
     const type = deviceOf(device)?.type;
     return type === "speaker" || type === "smart-speaker";
   });
@@ -92,10 +92,10 @@ export function playingView(
           ? (home.rooms.find((room) => room.id === onlyRoom)?.name ?? null)
           : null,
     count:
-      item.players.length > 1
+      players.length > 0
         ? speakers
-          ? words.speakers(item.players.length)
-          : words.players(item.players.length)
+          ? words.speakers(players.length)
+          : words.players(players.length)
         : null,
     artwork: state?.media?.artwork,
     isPlaying: item.playing,

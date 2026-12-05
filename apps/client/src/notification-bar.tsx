@@ -27,8 +27,9 @@ import { notificationBarWords } from "./notification-bar-words";
 // plays, what plays and where (notification-bar-playing.tsx). Sanctum's
 // own items, its apps starting and its update, say how far they have come
 // (notification-bar-sanctum.tsx). Several items share the tab, which then
-// opens them as a list (notification-bar-list.tsx). Every veil covers it,
-// as it covers the page; the list's own veil is the one under it.
+// opens them as a list (notification-bar-list.tsx). A shared stream also
+// opens the list, with a row for each player. Every veil covers it, as it
+// covers the page; the list's own veil is the one under it.
 
 /** Whether the bar has something to show on a page. */
 export function hasBarItem(
