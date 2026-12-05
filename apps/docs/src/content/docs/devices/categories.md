@@ -1,32 +1,32 @@
 ---
 title: Categories
-description: The seven categories that gather devices' parts, and how a room's page groups tiles by device.
+description: The six categories that gather devices' parts, and how a room's page groups tiles by device.
 sidebar:
   order: 3
 ---
 
 Categories gather what's alike across the home: every light, every
-sensor's reading, every door. Sanctum has seven, and each holds one kind
-of part:
+sensor's reading, every door. Sanctum has six, and each holds one or two
+kinds of part:
 
-| Category    | Id            | Holds         | Its page also has                              |
-| ----------- | ------------- | ------------- | ---------------------------------------------- |
-| Lights      | `lights`      | Light parts   | How many are on, with **Turn all off**         |
-| Environment | `environment` | Sensor parts  | Ranges for temperature and humidity            |
-| Security    | `security`    | Contact parts | A summary of what is open                      |
-| Presence    | `presence`    | Motion parts  | An overview of the last 24 hours, room by room |
-| Switches    | `switches`    | Switch parts  | How many plugs and other switches are on       |
-| Media       | `media`       | Media parts   | How many TVs, speakers and others are playing  |
-| Buttons     | `buttons`     | Button parts  | Nothing more                                   |
+| Category    | Id            | Holds                    | Its page also has                                                         |
+| ----------- | ------------- | ------------------------ | ------------------------------------------------------------------------- |
+| Lights      | `lights`      | Light parts              | How many are on, with **Turn all off**                                    |
+| Environment | `environment` | Sensor parts             | Ranges for temperature and humidity                                       |
+| Security    | `security`    | Contact and motion parts | A summary of what is open, then the last 24 hours of motion, room by room |
+| Switches    | `switches`    | Switch parts             | How many plugs and other switches are on                                  |
+| Media       | `media`       | Media parts              | How many TVs, speakers and others are playing                             |
+| Buttons     | `buttons`     | Button parts             | No page: remotes are on their rooms' pages and in **Settings → Devices**  |
 
-The sidebar lists categories in this order under Categories, while they
-have at least one part. Beside the name it shows the category's status,
-such as "2 on" or "19.5–21.5°", or a problem, such as "Offline" or "No
-readings". A category at rest shows only its name: Home's status tiles say
-"All off", "Quiet", "All closed" or "Not playing", but the sidebar leaves
-them out. Buttons always shows only its name. Presence names one room
-with motion or shows a count such as "2 rooms" when several rooms have
-motion.
+The sidebar lists the categories in this order under Categories, all but
+Buttons, while they have at least one part. Beside the name it shows the
+category's status, such as "2 on" or "19.5–21.5°", or a problem, such as
+"Offline" or "No readings". A category at rest shows only its name: Home's
+status tiles say "All off", "All closed" or "Not playing", but the sidebar
+leaves them out. Security says only whether anything is open, never where
+there is motion: motion shows room by room, on Security's page and under
+each room's name. A home whose Security has motion sensors but no door or
+window sensors has no Security tile on Home.
 
 A category's page groups its parts by room. Parts from unassigned devices
 in the category appear under **No room**.
@@ -34,12 +34,12 @@ in the category appear under **No room**.
 ## A device shows in every category it fits
 
 A device with parts of two kinds shows in two categories. A motion sensor
-that measures the light level is under Presence for its motion and under
+that measures the light level is under Security for its motion and under
 Environment for its light level. Environment shows a device's sensor
 readings together on one tile.
 
 Home also shows the parts of any device you add to it. The status at the
-top of Home summarises temperature or humidity, motion, contacts, lights,
+top of Home summarises temperature or humidity, contacts, lights,
 switches and how many media players are playing across the home, including
 devices you haven't added to Home.
 
@@ -65,7 +65,7 @@ waits under **Unknown Devices** until you add it.
 
 There a device is in one category, the one for its
 [type](/devices/types/). A motion sensor that measures the light level
-is under Presence.
+is under Security.
 
 ## A room's page groups tiles by device
 
@@ -77,7 +77,7 @@ same device get their own tiles.
 | Device                                                          | Main tile         |
 | --------------------------------------------------------------- | ----------------- |
 | A light with a button and a temperature sensor                  | Under Lights      |
-| A motion sensor that measures the light level                   | Under Presence    |
+| A motion sensor that measures the light level                   | Under Security    |
 | A contact sensor shown as a door that also measures temperature | Under Security    |
 | A device registered as a sensor that also switches a relay      | Under Environment |
 
@@ -130,7 +130,6 @@ Opening a device shows the tabs that apply to it, in this order.
 8. **Activity**, with what the device did and what was done to it.
 
 A room tile opens the first tab. A category tile opens the tab for its
-part. For example, a sensor tile under Environment opens **Readings**, and
-a tile under Buttons opens the relevant app page or **Activity**. If you
+part. For example, a sensor tile under Environment opens **Readings**. If you
 open an extra light or switch, the controls and **History** are for that
 part. When there are more tabs than fit, they scroll sideways.

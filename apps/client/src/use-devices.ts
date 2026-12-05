@@ -632,7 +632,7 @@ export function useDevices(live: LiveFeed) {
     [live, apply, load],
   );
 
-  // Presence's "Quiet for 12 min" and a contact sensor's "Open for 12 min"
+  // A motion sensor's "Quiet for 12 min" and a contact sensor's "Open for 12 min"
   // count on, and a device on a battery whose driver no longer knows
   // whether it answers turns quiet once a day has passed (maintenance.ts),
   // without a live message.

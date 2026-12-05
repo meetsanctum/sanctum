@@ -34,7 +34,6 @@ export const en: DeviceWordsTable<"en"> = {
     lights: "Lights",
     switches: "Switches",
     environment: "Environment",
-    presence: "Presence",
     security: "Security",
     media: "Media",
     buttons: "Buttons",

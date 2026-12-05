@@ -34,7 +34,7 @@ describe("Settings → Devices' words", () => {
         ...light(id, id),
         firmware: { state: "available" },
       }) as DeviceInfo;
-    expect(deviceGroupTitle("de", "presence")).toBe("Anwesenheit");
+    expect(deviceGroupTitle("de", "security")).toBe("Sicherheit");
     expect(deviceGroupTitle("de", "unknown")).toBe("Unbekannte Geräte");
     expect(
       deviceGroups("de", [updatable("a")]).map((group) => group.title),

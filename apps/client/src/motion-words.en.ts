@@ -3,9 +3,9 @@ import { plural } from "@meetsanctum/app-sdk/words";
 import { historyWords } from "./device-history-words";
 
 // What motion sensors say in English: on a sensor's tile, in a room's line,
-// in the home's status, on a sensor's Motion page with its day and week,
-// and in its Motion settings. Days and times in them are the home clock's,
-// in the same language.
+// on a sensor's Motion page with its day and week, and in its Motion
+// settings. Days and times in them are the home clock's, in the same
+// language.
 
 const history = historyWords.en;
 
@@ -17,11 +17,6 @@ export const en = {
   /** Since a time today or a day before yesterday: "Quiet since 13:56", "Quiet since Mon 3 Nov". */
   quietSince: (when: string) => `Quiet since ${when}`,
   quietSinceYesterday: "Quiet since yesterday",
-  /** Two rooms with motion, in the home's status: "Office and Hall". */
-  twoRooms: (first: string, second: string) => `${first} and ${second}`,
-  /** More rooms with motion than the status names: "3 rooms". */
-  rooms: (count: number) =>
-    plural("en", count, { one: "# room", other: "# rooms" }),
 
   // A sensor's Motion page.
   offline: "Offline",

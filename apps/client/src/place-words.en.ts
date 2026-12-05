@@ -2,8 +2,9 @@ import { number, plural } from "@meetsanctum/app-sdk/words";
 
 // What room and category pages say in English, and what of them Home and
 // the sidebar show: the home's status, the categories' summaries, the
-// lights' card, a room's Lights tile and a floor's lights, Presence's overview and a room's row of looks. A name in
-// them is a room's, a floor's, a look's or a category's.
+// lights' card, a room's Lights tile and a floor's lights, Security's
+// overview of motion and a room's row of looks. A name in them is a room's,
+// a floor's, a look's or a category's.
 
 const percent = (value: number) =>
   number("en", value, { style: "unit", unit: "percent" });
@@ -64,10 +65,10 @@ export const en = {
   /** The detail's page for lights that only dim. */
   power: "Power",
 
-  // Presence's overview.
-  lastDay: "Last 24 hours",
+  // Security's overview of motion in each room.
+  motionLastDay: "Motion in the last 24 hours",
   /** A room's row, for a screen reader, with its day in a sentence. */
-  presenceRow: (room: string, status: string, day: string) =>
+  motionRow: (room: string, status: string, day: string) =>
     `${room}, ${status}. ${day}`,
 
   // A room's row of looks: Natural Light and its moods.
