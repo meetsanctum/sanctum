@@ -59,6 +59,9 @@ export function createFiring(options: {
   // Each pending trigger is tracked per capability. Matches from one report
   // that are due together share a timer and start one run.
   const pending = new Map<string, Match>();
+  // An invalid reading is no change: compare recovery with the last good
+  // state, kept only while that capability has a reading error.
+  const beforeErrors = new Map<string, Map<string, unknown>>();
   let started = false;
 
   function letGo(key: string, { hold }: Match) {
@@ -221,6 +224,9 @@ export function createFiring(options: {
         const capability = after?.capabilities.find(
           (each) => each.id === held.data.capability,
         );
+        if (capability?.readingError) {
+          continue;
+        }
         if (
           !capability ||
           !statePasses(
@@ -236,16 +242,27 @@ export function createFiring(options: {
         }
       }
       if (!after) {
+        if (id) beforeErrors.delete(id);
         return;
       }
+      const remembered = beforeErrors.get(after.id);
+      const errors = new Map<string, unknown>();
       const changed = after.capabilities.flatMap((capability) => {
-        const before =
-          change.before?.capabilities.find((each) => each.id === capability.id)
-            ?.observed ?? null;
+        const before = remembered?.has(capability.id)
+          ? remembered.get(capability.id)
+          : (change.before?.capabilities.find(
+              (each) => each.id === capability.id,
+            )?.observed ?? null);
+        if (capability.readingError) {
+          errors.set(capability.id, before);
+          return [];
+        }
         return sameValue(before, capability.observed)
           ? []
           : [{ capability, before }];
       });
+      if (errors.size > 0) beforeErrors.set(after.id, errors);
+      else beforeErrors.delete(after.id);
       if (changed.length === 0) {
         return;
       }
@@ -349,6 +366,7 @@ export function createFiring(options: {
     /** Lets every held trigger go, as workflows stop. */
     stop() {
       started = false;
+      beforeErrors.clear();
       for (const [key, match] of pending) {
         letGo(key, match);
       }
