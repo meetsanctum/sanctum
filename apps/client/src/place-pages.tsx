@@ -196,15 +196,8 @@ export function PlaceReadings(props: {
           aria-label={thermostat.label}
           onClick={() => onOpenThermostat(thermostat.tile)}
         >
-          <span
-            data-heating={thermostat.heating ? "" : undefined}
-            className="inline-flex items-center gap-1.5 tabular-nums data-heating:text-(--ember-on-carbon)"
-          >
-            <icons.Flame
-              aria-hidden="true"
-              data-heating={thermostat.heating ? "" : undefined}
-              className="text-white/65 data-heating:text-(--ember-on-carbon)"
-            />
+          <span className="inline-flex items-center gap-1.5 text-(--ember-on-carbon) tabular-nums">
+            <icons.Flame aria-hidden="true" />
             {thermostat.text}
           </span>
         </Button>
