@@ -10,10 +10,15 @@ import type { Displays } from "./displays.js";
 // holds it back from anything without a person or a shared client behind
 // it, as Restart.
 //
-//   GET /api/displays   { on, port }
-//   PUT /api/displays   { on } → 202, and every client hears the restart
+//   GET /api/displays   { on, port, homeAssistantPort }
+//   PUT /api/displays   { on, homeAssistant? } → 202, and every client
+//                       hears the restart. Home Assistant compatibility left
+//                       out stays as it is, and goes off with displays.
 
-const choice = z.object({ on: z.boolean() });
+const choice = z.object({
+  on: z.boolean(),
+  homeAssistant: z.boolean().optional(),
+});
 
 export function registerDisplayRoutes(
   app: FastifyInstance,
@@ -25,8 +30,8 @@ export function registerDisplayRoutes(
 
   app.put("/api/displays", async (request, reply) => {
     gate.admit(request.principal!, { tier: "destructive" });
-    const { on } = parseRequest(choice, request.body);
-    await displays.set(changedBy(request.principal!), on);
-    return reply.code(202).send({ on });
+    const set = parseRequest(choice, request.body);
+    await displays.set(changedBy(request.principal!), set);
+    return reply.code(202).send({ on: set.on });
   });
 }

@@ -22,4 +22,6 @@ export type UpdateContext = {
   // Whether the household has wall displays on, so the new core publishes
   // their port as the one before it did.
   displays?: () => boolean;
+  // And Home Assistant compatibility, which publishes Home Assistant's port.
+  homeAssistant?: () => boolean;
 };

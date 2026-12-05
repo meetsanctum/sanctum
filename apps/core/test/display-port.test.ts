@@ -321,6 +321,7 @@ describe("the display port", () => {
   it("opens nothing before a token but routes that exist", async () => {
     const core = await testCore({
       displayPort: 4140,
+      homeAssistantPort: 8123,
       clientDir: await mkdtemp(join(tmpdir(), "sanctum-shell-")),
     });
     await core.displayServer!.ready();
@@ -528,13 +529,34 @@ describe("wall displays on or off", () => {
     const maya = await claimed(off);
     expect(
       (await get(off, "/api/displays", { token: maya.token })).json(),
-    ).toEqual({ on: false, port: null } satisfies WallDisplays);
+    ).toEqual({
+      on: false,
+      port: null,
+      homeAssistantPort: null,
+    } satisfies WallDisplays);
 
     const on = await testCore({ displayPort: 4140 });
     const shared = await claimed(on);
     expect(
       (await get(on, "/api/displays", { token: shared.token })).json(),
-    ).toEqual({ on: true, port: 4140 } satisfies WallDisplays);
+    ).toEqual({
+      on: true,
+      port: 4140,
+      homeAssistantPort: null,
+    } satisfies WallDisplays);
+
+    const assisted = await testCore({
+      displayPort: 4140,
+      homeAssistantPort: 8123,
+    });
+    const third = await claimed(assisted);
+    expect(
+      (await get(assisted, "/api/displays", { token: third.token })).json(),
+    ).toEqual({
+      on: true,
+      port: 4140,
+      homeAssistantPort: 8123,
+    } satisfies WallDisplays);
   });
 
   it.each([true, false])(

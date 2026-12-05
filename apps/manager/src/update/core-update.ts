@@ -121,6 +121,7 @@ export async function updateCore(
     image: target.imageId!,
     log: context.log,
     displays: context.displays?.() ?? false,
+    homeAssistant: context.homeAssistant?.() ?? false,
   });
 
   await step(context, journal, "checking", "Checking the new core's health");

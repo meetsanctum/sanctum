@@ -2,6 +2,8 @@ import { livePath } from "@meetsanctum/auth-protocol";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { BlockList, isIP } from "node:net";
 
+import { loginFlowPath } from "./home-assistant.js";
+
 // What the display port answers, and whom. Wall displays reach the core there
 // over plain HTTP, so it keeps to what a display needs, from the home's own
 // networks only:
@@ -64,6 +66,9 @@ export const displayOpenRoutes: ReadonlySet<string> = new Set([
   // The shell, which the display port serves itself (shell.ts).
   "/",
   "/*",
+  // Home Assistant's check, answered only while compatibility is on
+  // (home-assistant.ts).
+  loginFlowPath,
 ]);
 
 function refusal(request: FastifyRequest) {

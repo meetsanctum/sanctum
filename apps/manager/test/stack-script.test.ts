@@ -53,7 +53,7 @@ async function worktree() {
 import { appendFileSync } from "node:fs";
 const args = process.argv.slice(2);
 appendFileSync(process.env.STACK_TEST_COMMANDS, JSON.stringify(args) + "\\n");
-if (args[0] === "port") console.log("127.0.0.1:45000");
+if (args[0] === "port" && !process.env.STACK_TEST_STOPPED) console.log("127.0.0.1:45000");
 if (args[0] === "image" && args[1] === "inspect") console.log("sha256:current");
 if (args[0] === "compose" && process.env.STACK_TEST_FAIL_COMPOSE) process.exit(1);
 if (args[0] === "compose" && args.includes("up")) {
@@ -91,13 +91,16 @@ if (args[0] === "inspect") {
     '#!/usr/bin/env bash\nexec node "$(dirname "$0")/docker.mjs" "$@"\n',
     { mode: 0o755 },
   );
-  for (const command of ["pnpm", "curl", "nc"]) {
-    await writeFile(
-      join(bin, command),
-      `#!/usr/bin/env bash\nexit ${command === "nc" ? 1 : 0}\n`,
-      { mode: 0o755 },
-    );
+  for (const command of ["pnpm", "curl"]) {
+    await writeFile(join(bin, command), "#!/usr/bin/env bash\nexit 0\n", {
+      mode: 0o755,
+    });
   }
+  await writeFile(
+    join(bin, "nc"),
+    '#!/usr/bin/env bash\n[[ "$3" == "${STACK_TEST_OCCUPIED_PORT:-}" ]]\n',
+    { mode: 0o755 },
+  );
 
   return {
     root,
@@ -223,6 +226,28 @@ describe("development stack CLI", { timeout: 20_000 }, () => {
 
     expect(first.stdout.split("\n")[0]).not.toBe(second.stdout.split("\n")[0]);
   });
+
+  it.each([0, 1, 2, 3, 4])(
+    "replaces a saved port when its port plus %i is occupied",
+    async (offset) => {
+      const tree = await worktree();
+      await writeFile(
+        join(tree.root, ".sanctum-stack"),
+        "saved_stack=one\nsaved_port=45000\n",
+      );
+
+      await tree.run("up", {
+        SANCTUM_STACK: "",
+        SANCTUM_STACK_PORT: "",
+        STACK_TEST_STOPPED: "1",
+        STACK_TEST_OCCUPIED_PORT: String(45000 + offset),
+      });
+
+      expect(
+        await readFile(join(tree.root, ".sanctum-stack"), "utf8"),
+      ).not.toContain("saved_port=45000\n");
+    },
+  );
 
   it("seeds an HTTPS core from a shell using the default HTTP settings", async () => {
     const tree = await worktree();

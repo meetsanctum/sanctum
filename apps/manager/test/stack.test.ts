@@ -181,6 +181,30 @@ describe("in a stack", () => {
     );
   });
 
+  it("publishes the stack's own port for Home Assistant's beside it", async () => {
+    inStack("one", {
+      SANCTUM_STACK_CORE_PORT: "41000",
+      SANCTUM_STACK_DISPLAY_PORT: "41003",
+      SANCTUM_STACK_HOME_ASSISTANT_PORT: "41004",
+    });
+    const { coreContainerOptions, publishedHomeAssistantPort } =
+      await import("../src/core-container.js");
+
+    const options = coreContainerOptions("sanctum-one-core:dev", {
+      displays: true,
+      homeAssistant: true,
+    });
+
+    expect(publishedHomeAssistantPort()).toBe(41004);
+    expect(options.HostConfig?.PortBindings).toMatchObject({
+      "4140/tcp": [
+        { HostIp: "0.0.0.0", HostPort: "41003" },
+        { HostIp: "0.0.0.0", HostPort: "41004" },
+      ],
+    });
+    expect(options.Env).toContain("CORE_HOME_ASSISTANT_PORT=41004");
+  });
+
   it("publishes no display port on a stack that gives none", async () => {
     inStack("one", { SANCTUM_STACK_CORE_PORT: "41000" });
     const { coreContainerOptions } = await import("../src/core-container.js");
