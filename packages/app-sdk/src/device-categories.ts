@@ -30,7 +30,7 @@ const categories = [
 /** A category of devices: one of the categories' ids. */
 export type DeviceCategory = (typeof categories)[number]["id"];
 
-/** Every category, in the order the sidebar and a room's page list them. */
+/** Every device category, in room-section order. */
 export const deviceCategories: readonly (DeviceCategoryDefinition & {
   id: DeviceCategory;
 })[] = categories;

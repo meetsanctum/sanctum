@@ -183,47 +183,35 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-describe("all the lights of a room", () => {
-  it("does not describe remote presses as on or off in the Buttons header, which the sidebar doesn't list", async () => {
-    devices = [
-      {
-        ...lamp,
-        id: "remote",
-        name: "Remote",
-        type: "button",
-        capabilities: [
-          {
-            id: "button",
-            kind: "button",
-            features: { actions: ["single"], holds: [] },
-            state: null,
-            observed: null,
-            desired: null,
-            sync: "synced",
-            setBy: null,
-            changedAt: null,
-          },
-        ],
-      },
-    ];
-    await show("category", "buttons");
-    expect(container.querySelector("header")?.textContent).toBe("Buttons");
-    expect(container.querySelector("nav")?.textContent).not.toContain(
-      "Buttons",
-    );
-    await act(async () => {
-      live.publish({
-        type: "press",
-        device: "remote",
-        capability: "button",
-        action: "single",
-        at: new Date().toISOString(),
-        isCaptured: false,
-      });
-    });
-    expect(container.querySelector("header")?.textContent).toBe("Buttons");
-  });
+it("leaves out Buttons from the sidebar and goes back from its category route", async () => {
+  devices = [
+    {
+      ...lamp,
+      id: "remote",
+      name: "Remote",
+      type: "button",
+      capabilities: [
+        {
+          id: "button",
+          kind: "button",
+          features: { actions: ["single"], holds: [] },
+          state: null,
+          observed: null,
+          desired: null,
+          sync: "synced",
+          setBy: null,
+          changedAt: null,
+        },
+      ],
+    },
+  ];
+  await show("category", "buttons");
+  expect(container.querySelector("header")).toBeNull();
+  expect(container.querySelector("nav")?.textContent).not.toContain("Buttons");
+  expect(back).toHaveBeenCalledOnce();
+});
 
+describe("all the lights of a room", () => {
   it("of a room, by its Lights tile first among its lights, through the core", async () => {
     await show("room", "office");
     const lights = button("Lights in Office, 40%")!;

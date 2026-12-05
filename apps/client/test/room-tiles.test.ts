@@ -201,15 +201,21 @@ describe("a room's page", () => {
     ]);
   });
 
-  it("joins a remote's buttons into one tile, by its own name, which flashes with a press of any", () => {
+  it("names the pressed button on a remote's shared tile when the action leaves it out", () => {
     const wall = device("wall", "Hall switch", "living", [
       { ...button, id: "left" },
       { ...button, id: "right" },
     ]);
 
-    expect(sections([wall], new Map([["wall/right", "single"]]))).toEqual([
-      ["Buttons", [["wall/left", "Hall switch", "Single press"]]],
-    ]);
+    for (const [id, action, status] of [
+      ["left", "single", "Left button, single press"],
+      ["right", "single", "Right button, single press"],
+      ["right", "right_hold", "Right hold"],
+    ] as const) {
+      expect(sections([wall], new Map([[`wall/${id}`, action]]))).toEqual([
+        ["Buttons", [["wall/left", "Hall switch", status]]],
+      ]);
+    }
   });
 
   it("flashes a remote that can switch a relay without changing its power state", () => {

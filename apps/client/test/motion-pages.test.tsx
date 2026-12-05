@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { DeviceHistory, DeviceInfo, Places } from "@meetsanctum/app-sdk";
 import { createLiveFeed } from "@meetsanctum/ui-sdk";
-import { act } from "react";
+import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -67,8 +67,19 @@ function historyOf(path: string): DeviceHistory {
   };
 }
 
-function Harness(props: { page: "room" | "category" | "status"; id: string }) {
+function Harness(props: {
+  page: "room" | "category" | "status";
+  id: string;
+  restartingDriver?: string;
+}) {
   const shown = useDevices(live);
+  const { showAppWords } = shown;
+  const { restartingDriver } = props;
+  useEffect(() => {
+    if (restartingDriver) {
+      showAppWords(new Map([[restartingDriver, "restarting"]]));
+    }
+  }, [restartingDriver, showAppWords]);
   const entities = useSectionEntities(live, [], shown.fail);
   if (props.page === "status") {
     return (
@@ -115,9 +126,15 @@ function Harness(props: { page: "room" | "category" | "status"; id: string }) {
   );
 }
 
-async function show(page: "room" | "category" | "status", id = "") {
+async function show(
+  page: "room" | "category" | "status",
+  id = "",
+  restartingDriver?: string,
+) {
   await act(async () => {
-    root.render(<Harness page={page} id={id} />);
+    root.render(
+      <Harness page={page} id={id} restartingDriver={restartingDriver} />,
+    );
   });
   await act(async () => {
     live.refresh();
@@ -281,12 +298,16 @@ describe("Security's overview of motion", () => {
     // Nothing under its name: the cards say what is open, the overview
     // where there is motion.
     expect(container.querySelector("header p")).toBeNull();
+    const summary = container.querySelector(
+      'ul[aria-label="Security summary"]',
+    )!;
+    const overview = container.querySelector("h2")!;
+    expect(summary.textContent).toBe("Contact Sensors, 1 open");
+    expect(overview.textContent).toBe("Motion in the last 24 hours");
     expect(
-      container.querySelector('ul[aria-label="Security summary"]')?.textContent,
-    ).toBe("Contact Sensors, 1 open");
-    expect(container.querySelector("h2")?.textContent).toBe(
-      "Motion in the last 24 hours",
-    );
+      summary.compareDocumentPosition(overview) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     // A sensor in no room has no row, only its tile.
     expect(overviewRows()).toEqual([
       "OfficeMotion now",
@@ -680,6 +701,18 @@ describe("the home's status", () => {
     await show("status");
     expect(statusTiles()).toEqual(["hall motion sensorOffline"]);
     expect(sidebar()).toEqual(["Security"]);
+  });
+
+  it("shows when the contact driver is restarting even while motion sensors answer", async () => {
+    const driver = "sanctum.example";
+    devices = [
+      motionSensor("hall", "hall", { motion: true, minutesAgo: 1 }),
+      { ...contactSensor("door", "Door", "office", true), driver },
+    ];
+    await show("status", "", driver);
+
+    expect(statusTiles()).toContain("SecurityRestarting");
+    expect(sidebar()).toEqual(["SecurityRestarting"]);
   });
 
   it("never ranges the light level across the home", async () => {

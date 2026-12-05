@@ -1,8 +1,6 @@
 import {
-  deviceCategories,
   deviceCategoryTitle,
   type AppInfo,
-  type DeviceCategory,
   type Language,
 } from "@meetsanctum/app-sdk";
 import { icons, useHomeClock, useWords, type Tile } from "@meetsanctum/ui-sdk";
@@ -11,7 +9,11 @@ import { useLayoutEffect, useRef } from "react";
 import { useAppsUpdating } from "./apps-updating";
 import { appStateWords } from "./app-state-words";
 import { appsNotRunning, attentionTile, needingAttention } from "./attention";
-import { categoryLooks, sidebarCategoryOrder } from "./category-looks";
+import {
+  categoryLooks,
+  sidebarCategories,
+  type SidebarCategory,
+} from "./category-looks";
 import { contactsOf, contactsStatus } from "./contact";
 import { appWordOf, tilesIn, type DeviceTile } from "./device-tiles";
 import { useEdgeFade } from "./edge-fade";
@@ -33,25 +35,17 @@ import type { Devices } from "./use-devices";
 // The home's status on the dashboard, and the categories' status, which
 // the sidebar shows too (place-pages.tsx).
 
-/** The categories the sidebar lists, in its order. */
-export const sidebarCategories = sidebarCategoryOrder.map((id) =>
-  deviceCategories.find((each) => each.id === id)!,
-);
-
-// Home's status row has a tile for each of the sidebar's categories.
-const statusCategories = sidebarCategories;
-
 type StatusItem =
   StatusTile | { key: "lights"; tiles: Tile[]; open: () => void };
 
 /**
  * The home's status on the dashboard: Lights' card, with its switch
  * (lights-card.tsx), then a tile for what the sensors read, how many
- * contact sensors are open, where there is motion and how many switches
- * are on, each opening its category. While Sanctum, an app or any device
- * needs attention, a tile opens Settings, where they show first, or Status
- * when only Sanctum does: first, in red, while something is wrong, so a
- * problem is the first thing seen, and otherwise last, in Graphite, where it
+ * contact sensors are open, how many switches are on and how many media
+ * players are playing, each opening its category. While Sanctum, an app
+ * or any device needs attention, a tile opens Settings, where they show
+ * first, or Status when only Sanctum does. It comes first in red while
+ * something is wrong, and otherwise comes last, in Graphite, where it
  * moves nothing as it comes and goes. Last of all, while a battery is to
  * replace, comes Batteries, in Graphite, which opens Maintenance. While apps
  * update together, as after the system's own update, Apps leads the row,
@@ -65,7 +59,7 @@ export function HomeStatus(props: {
   // The services the home never set up, whose apps wait for nothing wrong.
   notSetUp?: readonly ServiceNotSetUp[];
   apps: readonly AppInfo[];
-  openCategory: (id: DeviceCategory) => void;
+  openCategory: (id: SidebarCategory) => void;
   openAttention: () => void;
   openStatus?: () => void;
   openMaintenance: () => void;
@@ -77,7 +71,8 @@ export function HomeStatus(props: {
   const row = useRef<HTMLElement>(null);
   useEdgeFade(row);
   const unit = unitOf(devices);
-  const shown = statusCategories.flatMap((category): StatusItem[] => {
+  // Home follows the sidebar's order and shows the categories with status.
+  const shown = sidebarCategories.flatMap((category): StatusItem[] => {
     const { id } = category;
     const own = tilesIn(category, devices.tiles);
     if (own.length === 0) return [];
@@ -186,12 +181,11 @@ export function HomeStatus(props: {
  * "All closed", but keeps hints such as "Offline" and "No readings".
  * Security says only whether anything is open, so a home whose Security
  * has only motion sensors has nothing to say there: motion shows room by
- * room, on Security's page and in each room's line. Buttons have nothing
- * to say.
+ * room, on Security's page and in each room's line.
  */
 export function categoryStatus(
   language: Language,
-  id: DeviceCategory,
+  id: SidebarCategory,
   own: readonly DeviceTile[],
   devices: Devices,
   where: "home" | "sidebar" = "home",
@@ -204,7 +198,7 @@ export function categoryStatus(
   const atRest = where === "sidebar" ? undefined : said;
   // None answers while the apps that bring them aren't running: what
   // they're doing, as "Restarting", rather than "No readings".
-  const appWord = id === "buttons" ? undefined : appWordOf(language, told);
+  const appWord = appWordOf(language, told);
   if (appWord) return said(appWord);
   switch (id) {
     case "lights": {
@@ -244,8 +238,6 @@ export function categoryStatus(
         ? said(words.notPlaying)
         : offlineStatus(language, own);
     }
-    case "buttons":
-      return undefined;
   }
 }
 

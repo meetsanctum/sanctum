@@ -1,5 +1,4 @@
 import {
-  deviceCategories,
   deviceCategoryTitle,
   type AppInfo,
   type DeviceType,
@@ -21,7 +20,7 @@ import {
 } from "@meetsanctum/ui-sdk";
 import { useEffect, type ReactNode } from "react";
 
-import { categoryLooks } from "./category-looks";
+import { categoryLooks, sidebarCategories } from "./category-looks";
 import {
   contactsOf,
   contactsSummary,
@@ -36,7 +35,7 @@ import {
   tilesIn,
 } from "./device-tiles";
 import { byFloor, FloorSection } from "./floor-groups";
-import { categoryStatus, sidebarCategories } from "./home-status";
+import { categoryStatus } from "./home-status";
 import { useKeyedHandlers } from "./keyed-handlers";
 import { LightsCard } from "./lights-card";
 import { mediaSummary } from "./media";
@@ -416,7 +415,7 @@ export function CategoryPage(props: {
 }) {
   const { devices, back } = props;
   const { language, words } = useWords(placeWords);
-  const category = deviceCategories.find((each) => each.id === props.id);
+  const category = sidebarCategories.find((each) => each.id === props.id);
   useEffect(() => {
     if (!category) back();
   }, [category, back]);

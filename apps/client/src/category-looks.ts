@@ -1,4 +1,4 @@
-import type { DeviceCategory } from "@meetsanctum/app-sdk";
+import { deviceCategories, type DeviceCategory } from "@meetsanctum/app-sdk";
 import { icons, type LucideIcon } from "@meetsanctum/ui-sdk";
 
 // Home's status row and Settings → Devices share this order. Lights leads
@@ -20,9 +20,15 @@ export const categoryOrder = [
 // lights are on, how warm it is, whether anything is open, what is
 // playing. Buttons has nothing to say across the home, so remotes are on
 // their rooms' pages and in Settings → Devices instead.
-export const sidebarCategoryOrder = categoryOrder.filter(
-  (id) => id !== "buttons",
-);
+const sidebarCategoryOrder = categoryOrder.filter((id) => id !== "buttons");
+
+export type SidebarCategory = (typeof sidebarCategoryOrder)[number];
+
+/** The categories with standalone pages, in sidebar order. */
+export const sidebarCategories = sidebarCategoryOrder.map((id) => ({
+  ...deviceCategories.find((each) => each.id === id)!,
+  id,
+}));
 
 /**
  * A category's icon and colour, for each the SDK lists: the same in the
