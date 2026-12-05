@@ -4,7 +4,8 @@
    sinks back; under Reduce motion it only fades. */
 .notification-bar {
   --bar-sidebar-space: 0px;
-  --bar-sink: calc(100% + var(--bar-bottom) + 24px);
+  /* The tab is 52 px high, even when the list draws its surface. */
+  --bar-sink: calc(52px + var(--bar-bottom) + 24px);
   --bar-gutters: 192px;
   position: absolute;
   right: var(--frame);
@@ -46,7 +47,9 @@
     opacity 300ms ease;
 }
 
-:where(:root:not([data-motion="reduced"])) .notification-bar-tab[data-leaving] {
+:where(:root:not([data-motion="reduced"])) .notification-bar-tab[data-leaving],
+:where(:root:not([data-motion="reduced"]))
+  .notification-bar-list[data-leaving] {
   transform: translateY(var(--bar-sink));
 }
 
@@ -114,13 +117,6 @@
 /* It is never wider than the list, so the surface only grows. */
 .notification-bar-tab[aria-expanded] {
   max-width: min(440px, 100% - var(--bar-gutters) - var(--bar-sidebar-space));
-}
-
-:where(:root:not([data-motion="reduced"])) .notification-bar-tab[data-morph] {
-  background-color: transparent;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 
 :where(:root:not([data-motion="reduced"])) .notification-bar-tab-content {
@@ -312,6 +308,8 @@
    curve for the same time, so they stay together, and a press while they
    move turns them all around from where they are. */
 :where(:root:not([data-motion="reduced"])) .notification-bar-list {
+  transition: transform 300ms cubic-bezier(0.32, 0.72, 0, 1);
+
   &
     :is(
       .notification-bar-corner,

@@ -75,6 +75,7 @@ type BarListProps = {
   isOpen: boolean;
   /** Open, or still closing back into the tab, which it then draws. */
   isMorphing: boolean;
+  isLeaving: boolean;
   label: string;
   words: typeof en;
   /** Frosted over a place, solid over an app's page, as the tab is. */
@@ -97,6 +98,7 @@ export function BarList(props: BarListProps) {
       className="notification-bar-list"
       data-open={props.isOpen ? "" : undefined}
       data-morph={props.isMorphing ? "" : undefined}
+      data-leaving={props.isLeaving ? "" : undefined}
       inert={!props.isOpen}
       style={{ "--bar-rows": props.views.length } as CSSProperties}
     >

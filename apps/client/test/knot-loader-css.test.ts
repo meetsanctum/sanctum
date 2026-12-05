@@ -97,6 +97,13 @@ it("gives the notification tab a hit area even when unavailable", () => {
     "pointer-events",
     "auto",
   ]);
+  expect(
+    declarationsOf(`${moving} .notification-bar-list[data-leaving]`),
+  ).toEqual([["transform", "translateY(var(--bar-sink))"]]);
+  expect(declarationsOf(`${moving} .notification-bar-list`)).toContainEqual([
+    "transition",
+    "transform .3s cubic-bezier(.32,.72,0,1)",
+  ]);
 });
 
 it("catches outside presses across the screen above the sidebar edge", () => {
@@ -149,7 +156,12 @@ it("bounds the notification list by the viewport and scrolls its rows", () => {
   ).toContainEqual(["height", height("dvh")]);
   expect(
     Object.fromEntries(declarationsOf(".notification-bar-rows")),
-  ).toMatchObject({ inset: "6px", "overflow-y": "auto" });
+  ).toMatchObject({
+    inset: "6px",
+    display: "flex",
+    "flex-direction": "column",
+    "overflow-y": "auto",
+  });
   // The veil is the bar's sibling, so both inherit their offset here.
   expect(declarationsOf(".home-screen")).toContainEqual([
     "--bar-bottom",

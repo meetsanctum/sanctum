@@ -277,6 +277,7 @@ export function NotificationBar(props: {
             views={shown}
             isOpen={isOpen}
             isMorphing={isMorphing}
+            isLeaving={views.length === 0}
             label={words.list}
             words={words}
             isGlass={props.isPlace}
