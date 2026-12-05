@@ -277,7 +277,7 @@ describe("the Assistant with a model", () => {
   it.each([
     ["en", "Done.", "Done."],
     ["de", "Erledigt.", "Done"],
-    ["de", "Erledigt.", "erledigt!"],
+    ["de", "Erledigt.", "fertig!"],
   ] as const)(
     "confirms in %s with %s when the model did just what was asked",
     async (language, text, said) => {
@@ -581,7 +581,7 @@ describe("the Assistant with a model", () => {
     const asked: ModelQuestion[] = [];
     const { replies } = await ask("Schalte das Licht im Büro aus", {
       language: "de",
-      model: { answers: [answer(lights), answer("Erledigt.")], asked },
+      model: { answers: [answer(lights), answer("Fertig.")], asked },
     });
     expect(asked).toHaveLength(2);
     expect(replies).toEqual([{ text: "Erledigt.", confirmation: true }]);

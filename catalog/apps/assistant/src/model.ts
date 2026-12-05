@@ -248,7 +248,8 @@ function spoken(text: string): string {
     : `${plain.slice(0, replyTextMaxLength - 1).trimEnd()}…`;
 }
 
-const isDone = (text: string) => /^(done|erledigt)[.!]?$/iu.test(text);
+// "Done.", as the instructions ask, or the German a model may put for it.
+const isDone = (text: string) => /^(done|fertig)[.!]?$/iu.test(text);
 
 type Answered = {
   text: string;

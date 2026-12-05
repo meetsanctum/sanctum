@@ -61,7 +61,8 @@ export const app = defineApp({
   // 0.10.1: the model acts on a wish for a look, without asking first.
   // 0.11.0: its manifest and page in English and German.
   // 0.11.1: asks for the core whose app API takes words in more than one language.
-  // 0.11.2: shows the model the input of a call that wasn't a JSON object.
+  // 0.11.2: shows the model the input of a call that wasn't a JSON object,
+  // and takes the model's "Fertig." as done.
   version: "0.11.2",
   core: "^2.1.0",
   summary: inEachLanguage((words) => words.summary),
