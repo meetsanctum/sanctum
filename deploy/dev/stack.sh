@@ -52,13 +52,13 @@ is_listening() {
   nc -z 127.0.0.1 "$1" 2>/dev/null
 }
 
-# Three ports in a row from one the worktree's path hints at: the core's,
-# its registry's, if the stack needs it, and the one smart speakers fetch
-# announcements from.
+# Five ports in a row from one the worktree's path hints at: the core's,
+# its registry's, if the stack needs it, the one smart speakers fetch
+# announcements from, and the two wall displays connect to.
 pick_port() {
   local port=$((41000 + $(printf '%s' "$root" | cksum | cut -d' ' -f1) % 2000))
-  while is_listening "$port" || is_listening "$((port + 1))" || is_listening "$((port + 2))" || is_listening "$((port + 3))"; do
-    port=$((port + 4))
+  while is_listening "$port" || is_listening "$((port + 1))" || is_listening "$((port + 2))" || is_listening "$((port + 3))" || is_listening "$((port + 4))"; do
+    port=$((port + 5))
   done
   echo "$port"
 }
@@ -87,6 +87,8 @@ settings() {
   export SANCTUM_STACK_SPEAKER_PORT="$((SANCTUM_STACK_PORT + 2))"
   # Published only while wall displays are on (Settings → Linked Devices).
   export SANCTUM_STACK_DISPLAY_PORT="$((SANCTUM_STACK_PORT + 3))"
+  # And in place of Home Assistant's, while its compatibility is on too.
+  export SANCTUM_STACK_HOME_ASSISTANT_PORT="$((SANCTUM_STACK_PORT + 4))"
   if [[ -z "$named_by_hand" ]]; then
     printf 'saved_stack=%q\nsaved_port=%q\n' "$stack" "$SANCTUM_STACK_PORT" >"$stack_file"
   fi
@@ -181,8 +183,11 @@ remove_core_with_other_settings() {
   [[ "$port" == "$SANCTUM_STACK_PORT" ]] || stale=true
   port="$(docker inspect -f '{{range (index .HostConfig.PortBindings "4180/tcp")}}{{.HostPort}}{{end}}' "$name")"
   [[ "$port" == "$SANCTUM_STACK_SPEAKER_PORT" ]] || stale=true
-  port="$(docker inspect -f '{{range (index .HostConfig.PortBindings "4140/tcp")}}{{.HostPort}}{{end}}' "$name")"
-  [[ -z "$port" || "$port" == "$SANCTUM_STACK_DISPLAY_PORT" ]] || stale=true
+  # The display port, and Home Assistant's beside it while that's on.
+  port="$(docker inspect -f '{{range (index .HostConfig.PortBindings "4140/tcp")}}{{.HostPort}} {{end}}' "$name")"
+  for each in $port; do
+    [[ "$each" == "$SANCTUM_STACK_DISPLAY_PORT" || "$each" == "$SANCTUM_STACK_HOME_ASSISTANT_PORT" ]] || stale=true
+  done
   [[ "$(docker inspect -f '{{.Image}}' "$name")" == "$(image_id "sanctum-${stack}-core:dev")" ]] || stale=true
   binds="$(docker inspect -f '{{index .Config.Labels "sanctum.stack.core-binds"}}' "$name")"
   [[ "$binds" == "${SANCTUM_STACK_CORE_BINDS%;}" ]] || stale=true

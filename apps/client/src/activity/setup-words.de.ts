@@ -100,6 +100,12 @@ export const de: Words<typeof en> = {
   couldntLetWallDisplaysConnect: "Wanddisplays konnten nicht zugelassen werden",
   stoppedWallDisplays: "Wanddisplays nicht mehr verbinden lassen",
   couldntStopWallDisplays: "Wanddisplays konnten nicht getrennt werden",
+  turnedOnHomeAssistant: "Home-Assistant-Kompatibilität eingeschaltet",
+  couldntTurnOnHomeAssistant:
+    "Home-Assistant-Kompatibilität konnte nicht eingeschaltet werden",
+  turnedOffHomeAssistant: "Home-Assistant-Kompatibilität ausgeschaltet",
+  couldntTurnOffHomeAssistant:
+    "Home-Assistant-Kompatibilität konnte nicht ausgeschaltet werden",
 
   agents: {
     startedAdding: (name) =>

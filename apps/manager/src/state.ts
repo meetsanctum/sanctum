@@ -57,6 +57,9 @@ export type HostState = {
   // Whether the household turned wall displays on, which publishes their
   // port on the core's container. Off unless they did.
   displays?: boolean;
+  // And Home Assistant compatibility, which publishes Home Assistant's port
+  // too, only while displays are on.
+  homeAssistant?: boolean;
 };
 
 // Merge each change with the last successfully saved state, inside the queue.

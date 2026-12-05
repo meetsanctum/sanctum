@@ -696,11 +696,11 @@ export function createManagerClient(options: {
       await once("POST", `/api/host/${action}`);
     },
 
-    // Turns wall displays on or off: the manager publishes their port, or
-    // closes it, by recreating the core's container a moment after it
-    // answers.
-    async setDisplays(on: boolean) {
-      await once("PUT", "/api/displays", { on });
+    // Turns wall displays, and Home Assistant compatibility with them, on
+    // or off: the manager publishes their ports, or closes them, by
+    // recreating the core's container a moment after it answers.
+    async setDisplays(on: boolean, homeAssistant: boolean) {
+      await once("PUT", "/api/displays", { on, homeAssistant });
     },
 
     // What Free up space would do: a dev host's manager asks its registry

@@ -81,8 +81,14 @@ describe("the Wall Displays card", () => {
     document.querySelector<HTMLElement>(
       "[aria-labelledby=settings-wall-displays]",
     );
-  const toggle = () =>
-    card()!.querySelector<HTMLButtonElement>("[role=switch]")!;
+  const switches = () => [
+    ...card()!.querySelectorAll<HTMLButtonElement>("[role=switch]"),
+  ];
+  const toggle = () => switches()[0]!;
+  const assistant = () => switches()[1];
+  // What a switch says went wrong, under it.
+  const alertOf = (control: HTMLElement) =>
+    control.closest(".flex-col")!.querySelector("[role=alert]")?.textContent;
   const button = (name: string) =>
     [...document.querySelectorAll("button")].find(
       (candidate) => candidate.textContent === name,
@@ -103,7 +109,7 @@ describe("the Wall Displays card", () => {
     vi.setSystemTime(now);
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     setCoreBaseUrl("https://192.168.1.152:4100");
-    displays = { on: false, port: null };
+    displays = { on: false, port: null, homeAssistantPort: null };
     clients = [macbook];
     asked = [];
     refusal = null;
@@ -149,7 +155,7 @@ describe("the Wall Displays card", () => {
     expect(toggle().getAttribute("aria-checked")).toBe("false");
 
     await press(toggle());
-    expect(asked).toEqual([{ on: true }]);
+    expect(asked).toEqual([{ on: true, homeAssistant: false }]);
     expect(toggle().getAttribute("aria-checked")).toBe("true");
     expect(toggle().disabled).toBe(true);
     expect(card()!.querySelector("[role=status]")!.textContent).toBe(
@@ -157,7 +163,7 @@ describe("the Wall Displays card", () => {
     );
 
     // The core comes back with the port open.
-    displays = { on: true, port: 4140 };
+    displays = { on: true, port: 4140, homeAssistantPort: null };
     await wait(1_500);
     expect(toggle().disabled).toBe(false);
     expect(card()!.querySelector("[role=status]")!.textContent).toBe("");
@@ -165,7 +171,7 @@ describe("the Wall Displays card", () => {
   });
 
   it("asks before turning them off while displays are paired, naming them", async () => {
-    displays = { on: true, port: 4140 };
+    displays = { on: true, port: 4140, homeAssistantPort: null };
     clients = [
       macbook,
       officeDisplay,
@@ -181,11 +187,11 @@ describe("the Wall Displays card", () => {
     );
     expect(dialog.textContent).not.toContain("This display");
     await press(button("Turn off")!);
-    expect(asked).toEqual([{ on: false }]);
+    expect(asked).toEqual([{ on: false, homeAssistant: false }]);
   });
 
   it("says on a wall display itself that it stops too", async () => {
-    displays = { on: true, port: 4140 };
+    displays = { on: true, port: 4140, homeAssistantPort: null };
     clients = [
       { ...macbook, current: false },
       { ...officeDisplay, current: true },
@@ -203,11 +209,11 @@ describe("the Wall Displays card", () => {
   });
 
   it("turns them off at once while none are paired", async () => {
-    displays = { on: true, port: 4140 };
+    displays = { on: true, port: 4140, homeAssistantPort: null };
     await show();
     await press(toggle());
     expect(document.querySelector("[role=dialog]")).toBeNull();
-    expect(asked).toEqual([{ on: false }]);
+    expect(asked).toEqual([{ on: false, homeAssistant: false }]);
   });
 
   it("says when another app holds the port, and leaves the switch off", async () => {
@@ -218,6 +224,65 @@ describe("the Wall Displays card", () => {
     expect(card()!.querySelector("[role=alert]")!.textContent).toBe(
       "Another app already uses the port wall displays connect to. Stop it, then try again.",
     );
+  });
+
+  it("offers Home Assistant compatibility only while displays are on", async () => {
+    await show();
+    expect(switches()).toHaveLength(1);
+    expect(card()!.textContent).not.toContain("Home Assistant");
+
+    await act(async () => root.unmount());
+    container.remove();
+    displays = { on: true, port: 4140, homeAssistantPort: null };
+    await show();
+    expect(switches()).toHaveLength(2);
+    expect(card()!.textContent).toContain("Home Assistant compatibility");
+    expect(card()!.textContent).toContain(
+      "For displays that only connect to Home Assistant, such as Shelly's.",
+    );
+    expect(assistant()!.getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("turns compatibility on, says Sanctum restarts, then shows the second address", async () => {
+    displays = { on: true, port: 4140, homeAssistantPort: null };
+    await show();
+    await press(assistant()!);
+    expect(asked).toEqual([{ on: true, homeAssistant: true }]);
+    expect(assistant()!.getAttribute("aria-checked")).toBe("true");
+    expect(switches().every((control) => control.disabled)).toBe(true);
+    // The addresses go while it restarts.
+    expect(card()!.textContent).not.toContain("http://192.168.1.152:4140");
+    expect(card()!.querySelector("[role=status]")!.textContent).toBe(
+      "Sanctum is restarting to apply this. It takes a few seconds.",
+    );
+
+    displays = { on: true, port: 4140, homeAssistantPort: 8123 };
+    await wait(1_500);
+    expect(switches().some((control) => control.disabled)).toBe(false);
+    expect(card()!.textContent).toContain("http://192.168.1.152:4140");
+    expect(card()!.textContent).toContain("http://192.168.1.152:8123");
+    expect(card()!.textContent).toContain(
+      "Enter it where the display asks for Home Assistant.",
+    );
+  });
+
+  it("says under its own switch when another app holds Home Assistant's port", async () => {
+    displays = { on: true, port: 4140, homeAssistantPort: null };
+    refusal = new CoreError(409, "home_assistant_port_taken");
+    await show();
+    await press(assistant()!);
+    expect(assistant()!.getAttribute("aria-checked")).toBe("false");
+    expect(alertOf(assistant()!)).toBe(
+      "Another app, such as Home Assistant, already uses port 8123. Stop it, then try again.",
+    );
+    expect(alertOf(toggle())).toBeUndefined();
+  });
+
+  it("turns compatibility off with displays", async () => {
+    displays = { on: true, port: 4140, homeAssistantPort: 8123 };
+    await show();
+    await press(toggle());
+    expect(asked).toEqual([{ on: false, homeAssistant: false }]);
   });
 
   it("stops waiting and says so when the change never comes", async () => {

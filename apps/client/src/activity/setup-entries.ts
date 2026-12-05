@@ -168,6 +168,14 @@ export function setupEntry(
       return said(
         ok ? words.stoppedWallDisplays : words.couldntStopWallDisplays,
       );
+    case "displays.home-assistant.on":
+      return said(
+        ok ? words.turnedOnHomeAssistant : words.couldntTurnOnHomeAssistant,
+      );
+    case "displays.home-assistant.off":
+      return said(
+        ok ? words.turnedOffHomeAssistant : words.couldntTurnOffHomeAssistant,
+      );
   }
   return null;
 }

@@ -38,6 +38,10 @@ export const speakerPort = 4180;
 // Wall displays load the shell and pair over plain HTTP here, while the
 // household has them turned on; IPv4 only, as the speakers' port.
 export const displayPort = 4140;
+// Home Assistant's port, published onto the display port while the household
+// has Home Assistant compatibility on, for displays that connect only to
+// Home Assistant, such as Shelly's.
+export const homeAssistantPort = 8123;
 // The manager's socket lives in this volume, which Compose creates and mounts
 // into the manager; the core is the only other container that mounts it.
 export const socketVolumeName = stacked("sanctum-manager-socket");
@@ -65,8 +69,15 @@ export function publishedDisplayPort() {
   return stackCore ? (stackCore.displayPort ?? null) : displayPort;
 }
 
+// And Home Assistant's: 8123 on a host, a stack's own where it has one.
+export function publishedHomeAssistantPort() {
+  return stackCore ? (stackCore.homeAssistantPort ?? null) : homeAssistantPort;
+}
+
 const speakerPortFallback = "sanctum.core.speaker-port-unavailable";
 const displayPortFallback = "sanctum.core.display-port-unavailable";
+const homeAssistantPortFallback =
+  "sanctum.core.home-assistant-port-unavailable";
 
 export type CoreContainerChoices = {
   // Another program holds the speakers' port.
@@ -75,6 +86,10 @@ export type CoreContainerChoices = {
   displays?: boolean;
   // They're on, but another program holds the display port.
   withoutDisplays?: boolean;
+  // The household turned Home Assistant compatibility on, with displays.
+  homeAssistant?: boolean;
+  // It's on, but another program holds Home Assistant's port.
+  withoutHomeAssistant?: boolean;
 };
 
 export function coreContainerOptions(
@@ -87,6 +102,10 @@ export function coreContainerOptions(
     choices.displays && !choices.withoutDisplays
       ? publishedDisplayPort()
       : null;
+  const homeAssistant =
+    display !== null && choices.homeAssistant && !choices.withoutHomeAssistant
+      ? publishedHomeAssistantPort()
+      : null;
   return {
     name: coreContainerName,
     Image: image,
@@ -95,6 +114,11 @@ export function coreContainerOptions(
       ...(withoutSpeakers && { [speakerPortFallback]: "true" }),
       ...(choices.displays &&
         choices.withoutDisplays && { [displayPortFallback]: "true" }),
+      ...(display !== null &&
+        choices.homeAssistant &&
+        choices.withoutHomeAssistant && {
+          [homeAssistantPortFallback]: "true",
+        }),
       // Keep the requested mounts: Docker Desktop rewrites their source
       // paths inside its VM, so its inspected Binds cannot be compared to
       // paths on the Mac when the stack starts again.
@@ -118,6 +142,11 @@ export function coreContainerOptions(
             // The port in the address Settings shows for displays.
             `CORE_DISPLAY_PUBLISHED_PORT=${display}`,
           ]),
+      // Home Assistant's port reaches the display port too, and the core
+      // answers Home Assistant's check there while this is set.
+      ...(homeAssistant === null
+        ? []
+        : [`CORE_HOME_ASSISTANT_PORT=${homeAssistant}`]),
       ...(stackCore?.env ?? []),
       ...(withoutSpeakers ? ["CORE_SPEAKER_PORT=0"] : []),
     ],
@@ -187,6 +216,9 @@ export function coreContainerOptions(
           : {
               [`${displayPort}/tcp`]: [
                 { HostIp: "0.0.0.0", HostPort: String(display) },
+                ...(homeAssistant === null
+                  ? []
+                  : [{ HostIp: "0.0.0.0", HostPort: String(homeAssistant) }]),
               ],
             }),
       },
@@ -234,8 +266,9 @@ export async function portAvailable(docker: DockerClientLike, port: number) {
   });
 }
 
-// Creates and starts the core. Should another program hold the speakers' or
-// the display port, the core starts without it rather than not at all, and
+// Creates and starts the core. Should another program hold the speakers',
+// the display port or Home Assistant's, the core starts without it rather
+// than not at all, and
 // says so on its container, so reconciling tries the port again only once
 // it's free.
 export async function startCoreContainer(
@@ -250,6 +283,8 @@ export async function startCoreContainer(
     withoutSpeakers: options.withoutSpeakers ?? false,
     displays: options.displays ?? false,
     withoutDisplays: options.withoutDisplays ?? false,
+    homeAssistant: options.homeAssistant ?? false,
+    withoutHomeAssistant: options.withoutHomeAssistant ?? false,
   };
   for (;;) {
     await docker.createContainer(coreContainerOptions(image, choices));
@@ -262,6 +297,17 @@ export async function startCoreContainer(
           `The speaker port is in use. Starting ${coreContainerName} without announcements.`,
         );
         choices.withoutSpeakers = true;
+      } else if (
+        choices.displays &&
+        !choices.withoutDisplays &&
+        choices.homeAssistant &&
+        !choices.withoutHomeAssistant &&
+        portConflict(error, publishedHomeAssistantPort())
+      ) {
+        log(
+          `Home Assistant's port is in use. Starting ${coreContainerName} without Home Assistant compatibility.`,
+        );
+        choices.withoutHomeAssistant = true;
       } else if (
         choices.displays &&
         !choices.withoutDisplays &&
@@ -319,6 +365,20 @@ export function hasDisplayPort(core: ContainerInfo) {
   return (bindings[`${displayPort}/tcp`]?.length ?? 0) > 0;
 }
 
+// Whether it also publishes Home Assistant's port onto the display port,
+// which it does just while Home Assistant compatibility is on.
+export function hasHomeAssistantPort(core: ContainerInfo) {
+  const published = publishedHomeAssistantPort();
+  if (published === null) return false;
+  const bindings = (core.HostConfig.PortBindings ?? {}) as Record<
+    string,
+    Array<{ HostPort?: string }> | null
+  >;
+  return (bindings[`${displayPort}/tcp`] ?? []).some(
+    ({ HostPort }) => HostPort === String(published),
+  );
+}
+
 // And only those folders: a Docker too old to know subpaths ignores them and
 // mounts the manager's whole volume there. Recreating wouldn't help, so this
 // only decides whether the manager says it can run apps.
@@ -343,11 +403,17 @@ export async function reconcileCore(options: {
   log: Log;
   // Whether the household has wall displays on, which publishes their port.
   displays?: boolean;
+  // And Home Assistant compatibility, which publishes Home Assistant's.
+  homeAssistant?: boolean;
   portAvailable?: (port: number) => Promise<boolean>;
 }) {
   const { docker, image, log } = options;
   const displays =
     (options.displays ?? false) && publishedDisplayPort() !== null;
+  const homeAssistant =
+    displays &&
+    (options.homeAssistant ?? false) &&
+    publishedHomeAssistantPort() !== null;
   const available =
     options.portAvailable ?? ((port: number) => portAvailable(docker, port));
   await ensureNetwork(docker, sanctumNetworkName);
@@ -357,6 +423,7 @@ export async function reconcileCore(options: {
   const existing = await inspectContainer(docker, coreContainerName);
   let withoutSpeakers = false;
   let withoutDisplays = false;
+  let withoutHomeAssistant = false;
   if (existing) {
     assertManaged(
       { labels: existing.Config.Labels, name: coreContainerName },
@@ -388,17 +455,40 @@ export async function reconcileCore(options: {
         withoutDisplays = true;
       }
     }
+    if (
+      homeAssistant &&
+      !hasHomeAssistantPort(existing) &&
+      existing.Config.Labels?.[homeAssistantPortFallback] === "true"
+    ) {
+      try {
+        withoutHomeAssistant = !(await available(
+          publishedHomeAssistantPort()!,
+        ));
+      } catch (error) {
+        log(`Could not check Home Assistant's port: ${errorMessage(error)}`);
+        withoutHomeAssistant = true;
+      }
+    }
+    // What it publishes for displays once recreated.
+    const serving = displays && !withoutDisplays;
     const lacks = !hasAppFolders(existing)
       ? "with the folders apps need"
       : !hasInit(existing)
         ? "with an init process"
         : !withoutSpeakers && !hasSpeakerPort(existing)
           ? "with the port speakers fetch sound from"
-          : displays && !withoutDisplays && !hasDisplayPort(existing)
+          : serving && !hasDisplayPort(existing)
             ? "with the port wall displays connect to"
             : !displays && hasDisplayPort(existing)
               ? "without the port wall displays connect to"
-              : null;
+              : serving &&
+                  homeAssistant &&
+                  !withoutHomeAssistant &&
+                  !hasHomeAssistantPort(existing)
+                ? "with Home Assistant's port for wall displays"
+                : !homeAssistant && hasHomeAssistantPort(existing)
+                  ? "without Home Assistant's port"
+                  : null;
     if (!lacks) {
       try {
         const started = await startExistingContainer({
@@ -414,6 +504,14 @@ export async function reconcileCore(options: {
             `The speaker port is in use. Starting ${coreContainerName} without announcements.`,
           );
           withoutSpeakers = true;
+        } else if (
+          hasHomeAssistantPort(existing) &&
+          portConflict(error, publishedHomeAssistantPort())
+        ) {
+          log(
+            `Home Assistant's port is in use. Starting ${coreContainerName} without Home Assistant compatibility.`,
+          );
+          withoutHomeAssistant = true;
         } else if (
           hasDisplayPort(existing) &&
           portConflict(error, publishedDisplayPort())
@@ -446,6 +544,8 @@ export async function reconcileCore(options: {
     withoutSpeakers,
     displays,
     withoutDisplays,
+    homeAssistant,
+    withoutHomeAssistant,
   });
   return (await inspectContainer(docker, coreContainerName))!.Image;
 }

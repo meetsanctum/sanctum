@@ -24,6 +24,7 @@ import type { CoreConfig } from "./config.js";
 import { DashboardsError } from "./dashboards/dashboards.js";
 import { registerDashboardRoutes } from "./dashboards/routes.js";
 import { registerDeviceRoutes } from "./devices/routes.js";
+import { registerHomeAssistantCheck } from "./display/home-assistant.js";
 import { registerDisplayRoutes } from "./display/routes.js";
 import { registerDisplayRules } from "./display/rules.js";
 import { registerShell } from "./display/shell.js";
@@ -298,6 +299,11 @@ export function createServer(
       });
       if (display && options.clientDir) {
         registerShell(core, { dir: options.clientDir });
+      }
+      // Displays made for Home Assistant check for it before they open the
+      // shell, while the household has compatibility on.
+      if (display && options.displays.status().homeAssistantPort !== null) {
+        registerHomeAssistantCheck(core);
       }
     }),
   );

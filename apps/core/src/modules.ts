@@ -132,7 +132,12 @@ export async function createModules(
     speaker?: { host: string; port: number; publishedPort: number };
     // Where wall displays connect while the household has them on: the port
     // the display server listens on, and the one the host publishes.
-    display?: { port: number; publishedPort: number };
+    // And Home Assistant's, where the host publishes it too.
+    display?: {
+      port: number;
+      publishedPort: number;
+      homeAssistantPort?: number;
+    };
     // The apps this core's image ships, once the core has read them.
     shippedApps?: () => readonly string[];
     // Installs and starts an app the household just added, from the package
@@ -241,6 +246,7 @@ export async function createModules(
     record: activity.for("auth"),
     port: options.display?.port,
     publishedPort: options.display?.publishedPort,
+    homeAssistantPort: options.display?.homeAssistantPort,
     announce: () => live.system("restart"),
   });
   const agentAccess = createAgentAccess(db, {

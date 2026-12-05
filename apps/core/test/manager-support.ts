@@ -105,7 +105,7 @@ export type TestManager = ServiceManager &
     discovery?: SightingsManager["discovery"];
     deleteAppData?: (app: string) => Promise<void>;
     eraseServiceData?: (service: string) => Promise<void>;
-    setDisplays?: (on: boolean) => Promise<void>;
+    setDisplays?: (on: boolean, homeAssistant: boolean) => Promise<void>;
   };
 
 // A manager that runs every service it is asked for, and remembers what it
@@ -315,8 +315,10 @@ export function fakeManager() {
     async power(action) {
       calls.push(`POST ${action}`);
     },
-    async setDisplays(on) {
-      calls.push(`PUT displays ${on}`);
+    async setDisplays(on, homeAssistant) {
+      calls.push(
+        `PUT displays ${on}${homeAssistant ? " with Home Assistant" : ""}`,
+      );
     },
     async spacePlan() {
       return {

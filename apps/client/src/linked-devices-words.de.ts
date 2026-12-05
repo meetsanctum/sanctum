@@ -89,6 +89,17 @@ export const de: Words<typeof en> = {
     wallDisplay: "Wanddisplay",
     notEncrypted: (address) =>
       `Verbindet sich ohne Verschlüsselung, von ${address}`,
+    homeAssistant: "Home-Assistant-Kompatibilität",
+    homeAssistantAbout:
+      "Für Displays, die sich nur mit Home Assistant verbinden, etwa die von Shelly. Dafür kommt eine zweite Adresse hinzu.",
+    homeAssistantAddress:
+      "Gib sie dort ein, wo das Display nach Home Assistant fragt.",
+    homeAssistantPortTaken:
+      "Eine andere App, etwa Home Assistant, nutzt Port 8123 schon. Beende sie und versuch es noch einmal.",
+    homeAssistantNotOn:
+      "Home-Assistant-Kompatibilität konnte nicht eingeschaltet werden",
+    homeAssistantNotOff:
+      "Home-Assistant-Kompatibilität konnte nicht ausgeschaltet werden",
   },
   platforms: {
     macos: "macOS",

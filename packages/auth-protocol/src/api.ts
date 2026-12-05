@@ -139,9 +139,21 @@ export type ClientInfo = {
 
 /**
  * Whether wall displays may connect, over plain HTTP on the display port,
- * and the port the host serves them on while they may.
+ * and the port the host serves them on while they may; and Home Assistant's
+ * port, which also reaches the display port while Home Assistant
+ * compatibility is on.
  */
-export type WallDisplays = { on: boolean; port: number | null };
+export type WallDisplays = {
+  on: boolean;
+  port: number | null;
+  homeAssistantPort: number | null;
+};
+
+/**
+ * Turns wall displays on or off, and Home Assistant compatibility with them:
+ * left out, it stays as it is; off with displays.
+ */
+export type SetWallDisplays = { on: boolean; homeAssistant?: boolean };
 
 /** Turns a client's Reduce effects or Reduce motion on or off; one left out stays as it is. */
 export type SetClientDrawing = {
