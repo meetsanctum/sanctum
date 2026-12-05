@@ -65,9 +65,11 @@ it("restricts media commands an app sends for an agent", async () => {
 
 it("advertises play, pause, volume and mute as the media commands", async () => {
   const core = await testCore();
-  core.agentsCanUse.setArea(controlPermission("light"), false, {
-    clientId: "client",
-  });
+  for (const kind of ["light", "thermostat"] as const) {
+    core.agentsCanUse.setArea(controlPermission(kind), false, {
+      clientId: "client",
+    });
+  }
   const schema = core.agentTools
     .list()
     .find((tool) => tool.name === "device_command")!.inputSchema;

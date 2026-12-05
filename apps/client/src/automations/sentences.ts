@@ -63,6 +63,8 @@ export type Names = {
   app(id: string): string | undefined;
   /** A schedule's time of day as the home writes it: 07:30, or 7:30 AM. */
   time(wall: string): string;
+  /** A temperature in degrees Celsius as the home shows it: 21°, or 70°. */
+  temperature(celsius: number): string;
 };
 
 /** A value in a sentence; missing when a required one is not set or gone. */
@@ -80,6 +82,7 @@ export type FieldKind =
   | { kind: "minutes" }
   | { kind: "lux" }
   | { kind: "percent" }
+  | { kind: "temperature" }
   | { kind: "choice"; labels: Record<string, string> }
   | { kind: "boolean" }
   | { kind: "number"; minimum?: number; maximum?: number }
@@ -132,6 +135,7 @@ export function fieldKind(language: Language, field: FieldSchema): FieldKind {
   if (field.minutes === true) return { kind: "minutes" };
   if (field.lux === true) return { kind: "lux" };
   if (field.percent === true) return { kind: "percent" };
+  if (field.temperature === true) return { kind: "temperature" };
   if (isRecord(field.labels)) {
     return { kind: "choice", labels: field.labels as Record<string, string> };
   }
@@ -268,6 +272,8 @@ function placeholder(language: Language, kind: FieldKind) {
       return choose.lightLevel;
     case "percent":
       return choose.level;
+    case "temperature":
+      return choose.temperature;
     default:
       return choose.any;
   }
@@ -362,6 +368,8 @@ export function formatValue(
       return typeof value === "number"
         ? formatPercent(language, value)
         : undefined;
+    case "temperature":
+      return typeof value === "number" ? names.temperature(value) : undefined;
     case "choice": {
       const label = typeof value === "string" ? kind.labels[value] : undefined;
       return label && style === "card" ? sentenceStart(label) : label;

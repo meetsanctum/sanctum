@@ -14,8 +14,9 @@ export const workflowsManagePermission = "workflows.manage";
 // the Automations app knows how to read and change each field without
 // knowing the piece: names() for a room, zone or device, partOf() for a
 // part of the device beside it, entityOf() for one of a type's entities,
-// timeOfDay, daysOfWeek and sunOffset for times, minutesField and luxField
-// for how long and how bright, and choice() for labelled options. A field's
+// timeOfDay, daysOfWeek and sunOffset for times, minutesField, luxField,
+// percentField and temperatureField for how long, how bright, how loud and
+// how warm, and choice() for labelled options. A field's
 // title, set with .meta({ title }), or .meta(fieldTitle({ en, de })) in more
 // than one language, names it in the editor's form.
 
@@ -74,6 +75,16 @@ export const percentField = z
   .min(0)
   .max(100)
   .meta({ percent: true });
+
+/**
+ * A temperature in degrees Celsius, such as a thermostat's target of 21,
+ * which Automations shows and takes in the home's unit.
+ */
+export const temperatureField = z
+  .number()
+  .min(-50)
+  .max(100)
+  .meta({ temperature: true });
 
 /**
  * Options with the words a sentence reads for each, such as

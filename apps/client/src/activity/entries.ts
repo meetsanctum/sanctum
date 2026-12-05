@@ -1,4 +1,4 @@
-import type { ActivityInfo } from "@meetsanctum/app-sdk";
+import type { ActivityInfo, TemperatureUnit } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
 import type { Language } from "@meetsanctum/app-sdk/languages";
 
@@ -68,6 +68,8 @@ export function activityWords(
   entry: ActivityInfo,
   where: Where = "home",
   rooms: RoomNames = () => null,
+  // A thermostat's target is in it.
+  unit: TemperatureUnit = "celsius",
 ): Words {
   const words = logWords[language];
   // An app's action about one of its devices: what it did, said of the
@@ -95,7 +97,7 @@ export function activityWords(
   if (entry.action === "workflow.run") return runEntry(language, clock, entry);
   const said =
     systemEntry(language, clock, entry) ??
-    deviceEntry(language, clock, entry, where, rooms) ??
+    deviceEntry(language, clock, entry, where, rooms, unit) ??
     aiEntry(language, clock, entry) ??
     setupEntry(language, clock, entry);
   if (said) return said;

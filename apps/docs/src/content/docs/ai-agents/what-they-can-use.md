@@ -25,6 +25,7 @@ home in the same words as apps' [permissions](/apps/permissions/).
 | See your switches                                             | On                       |
 | Control your switches                                         | Off                      |
 | Control your media players                                    | On                       |
+| Control your thermostats                                      | On                       |
 | Speak on your smart speakers                                  | On                       |
 | See what your sensors read                                    | Off                      |
 | See your remotes' presses                                     | Off, and asks to turn on |
@@ -44,6 +45,10 @@ home in the same words as apps' [permissions](/apps/permissions/).
   speaker or TV; turning one on or off, skipping and seeking stay with
   people. It starts on also in a home that set this list before Sanctum
   had it.
+- **Control your thermostats** includes seeing them. An agent can turn a
+  thermostat's heating on or off and set its target, such as one degree
+  warmer when you ask, only within the thermostat's own range and steps.
+  It starts on also in a home that set this list before Sanctum had it.
 - **Speak on your smart speakers** lets an agent have Sanctum say something
   out loud on one smart speaker that can announce, such as "Dinner's ready":
   up to 300 characters, in English or German, always in Sanctum's own voice.

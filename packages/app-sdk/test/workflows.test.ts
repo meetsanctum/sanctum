@@ -10,6 +10,7 @@ import {
   defineTrigger,
   jobWhen,
   percentField,
+  temperatureField,
   toStaticManifest,
   workflowGraph,
   type CoreCalls,
@@ -192,6 +193,15 @@ describe("the markers a piece's fields carry", () => {
     expect(percentField.safeParse(30).success).toBe(true);
     expect(percentField.safeParse(30.5).success).toBe(false);
     expect(percentField.safeParse(101).success).toBe(false);
+  });
+
+  it("say a temperature in degrees Celsius, which may be a fraction", () => {
+    expect(z.toJSONSchema(temperatureField)).toMatchObject({
+      type: "number",
+      temperature: true,
+    });
+    expect(temperatureField.safeParse(20.5).success).toBe(true);
+    expect(temperatureField.safeParse(-60).success).toBe(false);
   });
 });
 

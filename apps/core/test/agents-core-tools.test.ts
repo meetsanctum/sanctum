@@ -142,8 +142,8 @@ describe("the core's tools for AI agents", () => {
   it("lists each while its area is on", async () => {
     const { client, area } = await household();
 
-    // Lights and media players start on, and with them device commands;
-    // the rest start off.
+    // Lights, media players and thermostats start on, and with them device
+    // commands; the rest start off.
     expect(await names(client)).toEqual([
       "home_overview",
       "lights",
@@ -154,6 +154,7 @@ describe("the core's tools for AI agents", () => {
 
     await area(controlPermission("light"), false);
     await area(controlPermission("media"), false);
+    await area(controlPermission("thermostat"), false);
     await area("activity.read", true);
     await area("history.read", true);
     expect(await names(client)).toEqual([
@@ -364,6 +365,7 @@ describe("the core's tools for AI agents", () => {
       )!.inputSchema;
 
     await area(controlPermission("media"), false);
+    await area(controlPermission("thermostat"), false);
     expect(await schemaOf()).toMatchObject({
       type: "object",
       required: ["device", "capability", "command"],

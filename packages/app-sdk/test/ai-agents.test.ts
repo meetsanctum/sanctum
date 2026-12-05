@@ -128,7 +128,16 @@ describe("the core's areas", () => {
       "devices.control:light",
       "devices.control:switch",
       "devices.control:media",
+      "devices.control:thermostat",
     ]);
+  });
+
+  it("let AI agents set thermostats from the start, with no area to see them by", () => {
+    expect(aiAreasOnAtFirst).toContain("devices.control:thermostat");
+    expect(aiAreas).not.toContain("devices.read:thermostat");
+    expect(permissionWords("en", "devices.control:thermostat").title).toBe(
+      "Control your thermostats",
+    );
   });
 
   it("let AI agents control media players from the start, with no area to see them by", () => {

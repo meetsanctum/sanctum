@@ -3,6 +3,7 @@ import {
   deviceWords,
   type ActivityInfo,
   type MotionCommand,
+  type TemperatureUnit,
 } from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
 import type { Language } from "@meetsanctum/app-sdk/languages";
@@ -10,6 +11,7 @@ import { list } from "@meetsanctum/app-sdk/words";
 import { pressLabel } from "@meetsanctum/ui-sdk";
 
 import { clearAfterWords, sensitivityLabel } from "../motion-settings";
+import { degreesText } from "../thermostat";
 import { byWords, whoWords } from "./actors";
 import { deviceEntryWords } from "./device-words";
 import type { Failure } from "./device-words.en";
@@ -27,7 +29,22 @@ type Asked = {
   colorTemperature?: number;
   hue?: number;
   saturation?: number;
+  // A thermostat's.
+  mode?: string;
+  target?: number;
 };
+
+// What a command asked a thermostat for, if that is what it asked: its
+// mode, and its target in the home's unit.
+function heatingAsked(language: Language, asked: Asked, unit: TemperatureUnit) {
+  const target =
+    typeof asked.target === "number"
+      ? degreesText(language, unit, asked.target)
+      : undefined;
+  return target !== undefined || asked.mode === "heat" || asked.mode === "off"
+    ? { mode: asked.mode, target }
+    : null;
+}
 
 const wordsIn = (language: Language) => deviceEntryWords[language];
 
@@ -67,13 +84,27 @@ function lookWords(language: Language, asked: Asked) {
   return parts.join(", ");
 }
 
-/** What a command asked for, as "Turned on at 40%", with the device's name in the home's list. */
+/**
+ * What a command asked for, as "Turned on at 40%" or a thermostat's "Set to
+ * 21°", with the device's name in the home's list.
+ */
 export function commandWords(
   language: Language,
   asked: Asked,
   device?: string,
+  unit: TemperatureUnit = "celsius",
 ) {
   const words = wordsIn(language);
+  const heating = heatingAsked(language, asked, unit);
+  if (heating) {
+    if (heating.mode === "off") return words.turnedOff(device);
+    if (heating.mode === "heat") {
+      return heating.target
+        ? words.heatsTo(heating.target, device)
+        : words.turnedOn(device);
+    }
+    return words.setTo(heating.target!, device);
+  }
   const look = lookWords(language, asked);
   if (asked.on === true) {
     return look ? words.turnedOnAt(look, device) : words.turnedOn(device);
@@ -85,10 +116,19 @@ export function commandWords(
 // What it did not do, by what it asked.
 type Didnt = (how: Failure, device?: string) => string;
 
-function didntOf(language: Language, asked: Asked): Didnt {
+function didntOf(
+  language: Language,
+  asked: Asked,
+  unit: TemperatureUnit,
+): Didnt {
   const didnt = wordsIn(language).didnt;
-  if (asked.on === true) return didnt.turnOn;
-  if (asked.on === false) return didnt.turnOff;
+  if (asked.on === true || asked.mode === "heat") return didnt.turnOn;
+  if (asked.on === false || asked.mode === "off") return didnt.turnOff;
+  const heating = heatingAsked(language, asked, unit);
+  if (heating?.target) {
+    const target = heating.target;
+    return (how, device) => didnt.setTo(target, how, device);
+  }
   return didnt.change;
 }
 
@@ -201,6 +241,7 @@ function commandEntry(
   clock: HomeClock,
   entry: ActivityInfo,
   where: Where,
+  unit: TemperatureUnit,
 ): Words {
   const words = wordsIn(language);
   const asked = (entry.detail?.asked ?? {}) as Asked;
@@ -247,7 +288,7 @@ function commandEntry(
     };
   }
   if (entry.outcome !== "ok") {
-    const didnt = move?.didnt ?? didntOf(language, asked);
+    const didnt = move?.didnt ?? didntOf(language, asked, unit);
     return {
       title: didnt(failureOf(entry), device),
       detail: by,
@@ -271,7 +312,9 @@ function commandEntry(
     };
   }
   return {
-    title: move ? move.done(device) : commandWords(language, asked, device),
+    title: move
+      ? move.done(device)
+      : commandWords(language, asked, device, unit),
     detail: by,
     problem: false,
   };
@@ -332,6 +375,7 @@ export function deviceEntry(
   entry: ActivityInfo,
   where: Where,
   rooms: RoomNames,
+  unit: TemperatureUnit,
 ): Words | null {
   const words = wordsIn(language);
   const by = byWords(language, clock, entry);
@@ -345,7 +389,7 @@ export function deviceEntry(
   const battery = entry.detail?.battery;
   switch (entry.action) {
     case "device.command":
-      return commandEntry(language, clock, entry, where);
+      return commandEntry(language, clock, entry, where, unit);
     case "device.changed":
       return said(
         entry.detail?.on ? words.turnedOn(device) : words.turnedOff(device),

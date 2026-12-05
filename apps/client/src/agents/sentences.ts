@@ -59,6 +59,7 @@ const areaKeys: Record<string, AreaKey> = {
   [readPermission("switch")]: "seeSwitches",
   [controlPermission("switch")]: "switches",
   [controlPermission("media")]: "media",
+  [controlPermission("thermostat")]: "thermostats",
   [readPermission("sensor")]: "sensors",
   [readPermission("motion")]: "tellsWhosHome",
   [readPermission("contact")]: "tellsWhosHome",

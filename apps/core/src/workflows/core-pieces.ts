@@ -6,6 +6,7 @@ import {
   luxField,
   percentField,
   sunOffset,
+  temperatureField,
   timeOfDay,
   type Localized,
   type PieceKind,
@@ -31,6 +32,11 @@ import {
   titleOf,
   value,
 } from "./piece-fields.js";
+import {
+  deviceConditionPresets,
+  deviceStepPresets,
+  deviceTriggerPresets,
+} from "./device-presets.js";
 import { inEachLanguage } from "./piece-words.js";
 
 // The core's own workflow pieces, for time, the sun, devices, remotes'
@@ -171,166 +177,7 @@ export const corePieces = {
           name: "{device}",
           specifics: inEachLanguage((words) => words.trigger.device.changes),
         },
-        presets: [
-          {
-            title: inEachLanguage((words) => words.trigger.device.turnsOn),
-            sentence: inEachLanguage(
-              (words) => words.trigger.device.turnsOnSentence,
-            ),
-            card: {
-              name: "{device}",
-              specifics: inEachLanguage(
-                (words) => words.trigger.device.turnsOn,
-              ),
-            },
-            config: { field: "on", operator: "is_on" },
-          },
-          {
-            title: inEachLanguage((words) => words.trigger.device.turnsOff),
-            sentence: inEachLanguage(
-              (words) => words.trigger.device.turnsOffSentence,
-            ),
-            card: {
-              name: "{device}",
-              specifics: inEachLanguage(
-                (words) => words.trigger.device.turnsOff,
-              ),
-            },
-            config: { field: "on", operator: "is_off" },
-          },
-          {
-            title: inEachLanguage((words) => words.trigger.device.brightness),
-            sentence: inEachLanguage(
-              (words) => words.trigger.device.brightnessSentence,
-            ),
-            card: {
-              name: "{device}",
-              specifics: inEachLanguage(
-                (words) => words.trigger.device.brightness,
-              ),
-            },
-            config: { kind: "light", field: "brightness" },
-          },
-          {
-            title: inEachLanguage((words) => words.trigger.device.motion),
-            sentence: inEachLanguage(
-              (words) => words.trigger.device.motionSentence,
-            ),
-            card: {
-              name: "{device}",
-              specifics: inEachLanguage((words) => words.trigger.device.motion),
-            },
-            config: { kind: "motion", field: "motion", operator: "is_on" },
-          },
-          {
-            title: inEachLanguage((words) => words.trigger.device.motionStops),
-            sentence: inEachLanguage(
-              (words) => words.trigger.device.motionStopsSentence,
-            ),
-            card: {
-              name: "{device}",
-              specifics: inEachLanguage(
-                (words) => words.trigger.device.motionStops,
-              ),
-            },
-            config: {
-              kind: "motion",
-              field: "motion",
-              operator: "is_off",
-            },
-          },
-          {
-            title: inEachLanguage((words) => words.trigger.device.opens),
-            sentence: inEachLanguage(
-              (words) => words.trigger.device.opensSentence,
-            ),
-            card: {
-              name: "{device}",
-              specifics: inEachLanguage((words) => words.trigger.device.opens),
-            },
-            config: {
-              kind: "contact",
-              field: "open",
-              operator: "is_on",
-              fromKnown: true,
-            },
-          },
-          {
-            title: inEachLanguage((words) => words.trigger.device.closes),
-            sentence: inEachLanguage(
-              (words) => words.trigger.device.closesSentence,
-            ),
-            card: {
-              name: "{device}",
-              specifics: inEachLanguage((words) => words.trigger.device.closes),
-            },
-            config: {
-              kind: "contact",
-              field: "open",
-              operator: "is_off",
-              fromKnown: true,
-            },
-          },
-          {
-            title: inEachLanguage(
-              (words) => words.trigger.device.startsPlaying,
-            ),
-            sentence: inEachLanguage(
-              (words) => words.trigger.device.startsPlayingSentence,
-            ),
-            card: {
-              name: "{device}",
-              specifics: inEachLanguage(
-                (words) => words.trigger.device.startsPlaying,
-              ),
-            },
-            config: {
-              kind: "media",
-              field: "activity",
-              operator: "equals",
-              value: "playing",
-              fromKnown: true,
-              loadingIsPlaying: true,
-            },
-          },
-          {
-            title: inEachLanguage((words) => words.trigger.device.pauses),
-            sentence: inEachLanguage(
-              (words) => words.trigger.device.pausesSentence,
-            ),
-            card: {
-              name: "{device}",
-              specifics: inEachLanguage((words) => words.trigger.device.pauses),
-            },
-            config: {
-              kind: "media",
-              field: "activity",
-              operator: "equals",
-              value: "paused",
-              fromKnown: true,
-            },
-          },
-          {
-            title: inEachLanguage((words) => words.trigger.device.stopsPlaying),
-            sentence: inEachLanguage(
-              (words) => words.trigger.device.stopsPlayingSentence,
-            ),
-            card: {
-              name: "{device}",
-              specifics: inEachLanguage(
-                (words) => words.trigger.device.stopsPlaying,
-              ),
-            },
-            config: {
-              kind: "media",
-              field: "activity",
-              operator: "equals",
-              value: "idle",
-              fromKnown: true,
-              forSeconds: 5,
-            },
-          },
-        ],
+        presets: deviceTriggerPresets,
       },
     },
     motion: {
@@ -405,67 +252,7 @@ export const corePieces = {
         loadingIsPlaying,
       }),
       words: {
-        presets: [
-          {
-            title: inEachLanguage((words) => words.condition.device.isOn),
-            sentence: inEachLanguage(
-              (words) => words.condition.device.isOnSentence,
-            ),
-            config: { field: "on", operator: "is_on" },
-          },
-          {
-            title: inEachLanguage((words) => words.condition.device.isOff),
-            sentence: inEachLanguage(
-              (words) => words.condition.device.isOffSentence,
-            ),
-            config: { field: "on", operator: "is_off" },
-          },
-          {
-            title: inEachLanguage((words) => words.condition.device.seesMotion),
-            sentence: inEachLanguage(
-              (words) => words.condition.device.seesMotionSentence,
-            ),
-            config: { field: "motion", operator: "is_on" },
-          },
-          {
-            title: inEachLanguage((words) => words.condition.device.isOpen),
-            sentence: inEachLanguage(
-              (words) => words.condition.device.isOpenSentence,
-            ),
-            config: { field: "open", operator: "is_on" },
-          },
-          {
-            title: inEachLanguage((words) => words.condition.device.isClosed),
-            sentence: inEachLanguage(
-              (words) => words.condition.device.isClosedSentence,
-            ),
-            config: { field: "open", operator: "is_off" },
-          },
-          {
-            title: inEachLanguage((words) => words.condition.device.isPlaying),
-            sentence: inEachLanguage(
-              (words) => words.condition.device.isPlayingSentence,
-            ),
-            config: {
-              field: "activity",
-              operator: "equals",
-              value: "playing",
-              loadingIsPlaying: true,
-            },
-          },
-          {
-            title: inEachLanguage((words) => words.condition.device.notPlaying),
-            sentence: inEachLanguage(
-              (words) => words.condition.device.notPlayingSentence,
-            ),
-            config: {
-              field: "activity",
-              operator: "not_equals",
-              value: "playing",
-              loadingIsPlaying: true,
-            },
-          },
-        ],
+        presets: deviceConditionPresets,
       },
     },
     motion: {
@@ -604,56 +391,7 @@ export const corePieces = {
         resumeOnly: z.literal(true).optional().meta({ hidden: true }),
       }),
       words: {
-        presets: [
-          {
-            title: inEachLanguage((words) => words.step.device.turnOn),
-            sentence: inEachLanguage(
-              (words) => words.step.device.turnOnSentence,
-            ),
-            config: { command: { on: true } },
-          },
-          {
-            title: inEachLanguage((words) => words.step.device.turnOff),
-            sentence: inEachLanguage(
-              (words) => words.step.device.turnOffSentence,
-            ),
-            config: { command: { on: false } },
-          },
-          // Resume carries on with what a player had; it starts nothing new.
-          {
-            title: inEachLanguage((words) => words.step.device.resume),
-            sentence: inEachLanguage(
-              (words) => words.step.device.resumeSentence,
-            ),
-            config: { command: { activity: "playing" }, resumeOnly: true },
-          },
-          {
-            title: inEachLanguage((words) => words.step.device.pause),
-            sentence: inEachLanguage(
-              (words) => words.step.device.pauseSentence,
-            ),
-            config: { command: { activity: "paused" } },
-          },
-          {
-            title: inEachLanguage((words) => words.step.device.stop),
-            sentence: inEachLanguage((words) => words.step.device.stopSentence),
-            config: { command: { playback: "stop" } },
-          },
-          {
-            title: inEachLanguage((words) => words.step.device.mute),
-            sentence: inEachLanguage((words) => words.step.device.muteSentence),
-            deviceKind: "media",
-            config: { command: { muted: true } },
-          },
-          {
-            title: inEachLanguage((words) => words.step.device.unmute),
-            sentence: inEachLanguage(
-              (words) => words.step.device.unmuteSentence,
-            ),
-            deviceKind: "media",
-            config: { command: { muted: false } },
-          },
-        ],
+        presets: deviceStepPresets,
       },
     },
     volume: {
@@ -673,6 +411,28 @@ export const corePieces = {
           {
             title: inEachLanguage((words) => words.step.volume.preset),
             config: { volume: 30 },
+          },
+        ],
+      },
+    },
+    // Heats to a target: turns a thermostat that is off on, as setting a
+    // temperature for the morning means.
+    temperature: {
+      title: inEachLanguage((words) => words.step.temperature.title),
+      config: z.strictObject({
+        device: device.meta({ sends: { mode: "heat", target: 20 } }),
+        capability,
+        target: temperatureField.meta(
+          fieldTitle(inEachLanguage((words) => words.step.temperature.target)),
+        ),
+      }),
+      words: {
+        sentence: inEachLanguage((words) => words.step.temperature.sentence),
+        // Add starts it at a temperature a room is comfortable at.
+        presets: [
+          {
+            title: inEachLanguage((words) => words.step.temperature.preset),
+            config: { target: 20 },
           },
         ],
       },
@@ -708,8 +468,9 @@ export const corePieces = {
 } as const satisfies Record<PieceKind, Record<string, CorePiece>>;
 
 /**
- * What a core step about one device sends it, the device step's command or
- * the volume step's level, or undefined for another piece.
+ * What a core step about one device sends it, the device step's command,
+ * the volume step's level or the temperature step's target, or undefined
+ * for another piece.
  */
 export function deviceCommandOf(
   piece: string,
@@ -721,6 +482,10 @@ export function deviceCommandOf(
   if (piece === "volume") {
     const { device, capability, volume } = config as VolumeStepConfig;
     return { device, capability, command: { volume } };
+  }
+  if (piece === "temperature") {
+    const { device, capability, target } = config as TemperatureStepConfig;
+    return { device, capability, command: { mode: "heat", target } };
   }
   return undefined;
 }
@@ -747,6 +512,9 @@ export type TimeConditionConfig = z.output<
 >;
 export type DeviceStepConfig = z.output<typeof corePieces.step.device.config>;
 export type VolumeStepConfig = z.output<typeof corePieces.step.volume.config>;
+export type TemperatureStepConfig = z.output<
+  typeof corePieces.step.temperature.config
+>;
 export type LightsConditionConfig = z.output<
   typeof corePieces.condition.lights.config
 >;

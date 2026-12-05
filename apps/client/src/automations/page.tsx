@@ -1,11 +1,13 @@
 import type { AppInfo } from "@meetsanctum/app-sdk";
 import {
   useHomeClock,
+  useLanguage,
   type LiveFeed,
   type PageParams,
 } from "@meetsanctum/ui-sdk";
 import { useMemo } from "react";
 
+import { degreesText } from "../thermostat";
 import type { useDevices } from "../use-devices";
 import { AutomationPage } from "./automation";
 import { namesOf, useAutomations } from "./data";
@@ -36,10 +38,27 @@ export function AutomationsPage(props: {
   const automations = useAutomations(props.live);
   const { places, devices } = props.devices;
   const { wallTimeText } = useHomeClock();
+  const language = useLanguage();
+  const unit = places?.home.temperatureUnit ?? "celsius";
   const names = useMemo(
     () =>
-      namesOf(places, devices, props.apps, automations.entities, wallTimeText),
-    [places, devices, props.apps, automations.entities, wallTimeText],
+      namesOf(
+        places,
+        devices,
+        props.apps,
+        automations.entities,
+        wallTimeText,
+        (celsius) => degreesText(language, unit, celsius),
+      ),
+    [
+      places,
+      devices,
+      props.apps,
+      automations.entities,
+      wallTimeText,
+      language,
+      unit,
+    ],
   );
   const home = useMemo<Home>(
     () => ({ places, devices, entities: automations.entities }),

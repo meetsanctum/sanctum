@@ -166,7 +166,7 @@ describe("what AI agents can use", () => {
     expect(store.areaOn("devices.control:light")).toBe(false);
   });
 
-  it("starts with the lights, switches to see, media players and speaking on smart speakers, and each app's defaults", async () => {
+  it("starts with the lights, switches to see, media players, thermostats and speaking on smart speakers, and each app's defaults", async () => {
     const { core, maya } = await household();
 
     const list = await canUse(core, maya.token);
@@ -176,6 +176,7 @@ describe("what AI agents can use", () => {
       { id: "devices.control:light", on: true, always: false },
       { id: "devices.read:switch", on: true, always: false },
       { id: "devices.control:media", on: true, always: false },
+      { id: "devices.control:thermostat", on: true, always: false },
       { id: "devices.announce", on: true, always: false },
     ]);
     expect(list.areas.map((area) => area.id)).toEqual(

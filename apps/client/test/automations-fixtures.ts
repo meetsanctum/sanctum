@@ -412,6 +412,7 @@ export const names: Names = {
     type === "mood" && key === "focus" ? "Focus" : undefined,
   app: (id) => (id === "sanctum.moods" ? "Moods" : undefined),
   time: (wall) => wall,
+  temperature: (celsius) => `${celsius}°`,
 };
 
 export function workflow(

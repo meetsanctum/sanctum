@@ -134,6 +134,19 @@ has a sensor part for it, which is the room's reading.
 History keeps whether a thermostat was on and heating, its target while it
 was on, and the temperature it went by.
 
+In Automations, a thermostat can start an automation as it **Starts
+heating** or **Stops heating**, and an automation can check that it **Is
+heating** or that its **Heating is off**. Its steps **Turn heating on**,
+**Turn heating off**, and **Heat to a temperature**, which turns it on at
+that target. A temperature shows in the home's unit and moves in the
+thermostat's own steps, so an automation never asks for a target it
+doesn't take. A thermostat's Activity says what was sent to it, such as
+"Set to 21°" or "Turned on, heating to 21.5°".
+
+AI agents can set a thermostat while **Control your thermostats** is on,
+as it is from the start: turn its heating on or off and set its target,
+always within its range and on its steps.
+
 ## Microphones
 
 A microphones part belongs to a device that listens for its wake word, such
