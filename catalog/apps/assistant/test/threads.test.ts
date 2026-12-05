@@ -1,12 +1,15 @@
-import type { ModelQuestion } from "@meetsanctum/app-sdk";
-import { describe, expect, it } from "vitest";
+import type { ModelQuestion, RequestReply } from "@meetsanctum/app-sdk";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
+import { exchangeLimits, sizeOf } from "../src/exchanges.js";
+import type { AssistantExchange } from "../src/thread-actions.js";
 import { exchanges } from "../src/schema.js";
 import {
   answer,
   ask,
   chosenModel,
   json,
+  keep,
   lit,
   startAssistant,
   testNow,
@@ -132,7 +135,7 @@ describe("the Assistant's threads", () => {
     ).toHaveLength(2 + 3 + 1);
   });
 
-  it("gives at most the six latest exchanges within 32 KB", async () => {
+  it("gives at most the six latest exchanges", async () => {
     const assistant = await startAssistant();
     for (let index = 0; index < 8; index += 1) {
       await ask(`question ${index}`, {
@@ -151,6 +154,94 @@ describe("the Assistant's threads", () => {
       .filter((message) => message.role === "user" && message.answeredIn)
       .map(({ content }) => content);
     expect(questions).toEqual([2, 3, 4, 5, 6, 7].map((n) => `question ${n}`));
+  });
+
+  it("drops the oldest exchanges when their encoded history exceeds 32 KB", async () => {
+    const assistant = await startAssistant();
+    await keep(
+      assistant,
+      Array.from({ length: 6 }, (_, index) => ({
+        asked: `question ${index}`,
+        at: new Date(testNow + index).toISOString(),
+        tools: [],
+        reply: "語".repeat(4_000),
+        cutOff: false,
+      })),
+    );
+    const asked: ModelQuestion[] = [];
+    await ask("last", {
+      assistant,
+      from: "client",
+      model: { answers: [answer("Done.")], asked },
+    });
+    const earlier = asked[0]!.messages.filter((message) => message.answeredIn);
+    expect(
+      earlier
+        .filter(({ role }) => role === "user")
+        .map(({ content }) => content),
+    ).toEqual(["question 4", "question 5"]);
+    expect(sizeOf(earlier)).toBeLessThanOrEqual(exchangeLimits.bytes);
+  });
+
+  it("excludes revoked exchanges from model prompts while keeping the conversation readable", async () => {
+    const assistant = await startAssistant();
+    await ask("what happened earlier?", {
+      assistant,
+      from: "client",
+      tools: {
+        activity: () => json({ private: "The front door opened at noon." }),
+      },
+      model: {
+        source: online,
+        answers: [
+          answer({ tool: "activity", input: {} }),
+          answer("The front door opened at noon."),
+        ],
+      },
+    });
+    const asked: ModelQuestion[] = [];
+    const historyKey = "00000000-0000-4000-8000-000000000004";
+    for (const text of ["hello again", "and once more"]) {
+      await ask(text, {
+        assistant,
+        from: "client",
+        historyKey,
+        model: { source: online, answers: [answer("Hello.")], asked },
+      });
+    }
+    expect(asked[0]!.messages.filter((message) => message.answeredIn)).toEqual(
+      [],
+    );
+    expect(
+      asked[1]!.messages.filter(
+        (message) => message.answeredIn && message.role === "user",
+      ),
+    ).toEqual([{ role: "user", content: "hello again", answeredIn: "cloud" }]);
+    expect(JSON.stringify(asked)).not.toContain(
+      "The front door opened at noon.",
+    );
+    expect(
+      await run(assistant, "assistant.thread", { thread: testThread }),
+    ).toMatchObject({
+      exchanges: [
+        {
+          asked: "what happened earlier?",
+          reply: { text: "The front door opened at noon." },
+        },
+        { asked: "hello again" },
+        { asked: "and once more" },
+      ],
+    });
+    // An older core without a key cannot authorize replay of saved data.
+    const withoutKey: ModelQuestion[] = [];
+    await ask("hello", {
+      assistant,
+      historyKey: null,
+      model: { answers: [answer("Hello.")], asked: withoutKey },
+    });
+    expect(
+      withoutKey[0]!.messages.filter((message) => message.answeredIn),
+    ).toEqual([]);
   });
 
   it("keeps a large answer as a stub, and a large lights answer as the states before", async () => {
@@ -377,6 +468,84 @@ describe("the Assistant's threads", () => {
       ids[0],
     ]);
     expect(rest.next).toBeNull();
+  });
+
+  it("reads a conversation backwards across pages without omitting or repeating exchanges", async () => {
+    const assistant = await startAssistant();
+    const earlier = Array.from({ length: 102 }, (_, index) => ({
+      asked: `question ${index}`,
+      at: new Date(testNow + index).toISOString(),
+      tools: [],
+      reply: `answer ${index}`,
+      cutOff: false,
+    }));
+    await keep(assistant, earlier.slice(0, 51));
+    await keep(assistant, [earlier[0]!], otherThread);
+    await keep(assistant, earlier.slice(51));
+    let before: number | undefined;
+    let all: AssistantExchange[] = [];
+    for (const length of [50, 50, 2]) {
+      const page = await run(assistant, "assistant.thread", {
+        thread: testThread,
+        before,
+      });
+      const exchanges = page.exchanges as AssistantExchange[];
+      expect(exchanges).toHaveLength(length);
+      expect(exchanges.map(({ id }) => id)).toEqual(
+        exchanges.map(({ id }) => id).sort((a, b) => a - b),
+      );
+      all = [...exchanges, ...all];
+      if (length === 2) expect(page.before).toBeNull();
+      else expect(page.before).toBe(exchanges[0]!.id);
+      before = page.before as number;
+    }
+    expect(all.map(({ asked }) => asked)).toEqual(
+      earlier.map(({ asked }) => asked),
+    );
+    expect(new Set(all.map(({ id }) => id)).size).toBe(102);
+  });
+
+  it("keeps history replies assignable to request replies and rejects a question with confirmation", async () => {
+    expectTypeOf<
+      NonNullable<AssistantExchange["reply"]>
+    >().toExtend<RequestReply>();
+    const assistant = await startAssistant();
+    const action = assistant.app.actions.find(
+      ({ id }) => id === "assistant.thread",
+    )!;
+    await ask("turn on the office lights", { assistant });
+    const conversation = await run(assistant, "assistant.thread", {
+      thread: testThread,
+    });
+    const [exchange] = conversation.exchanges as AssistantExchange[];
+    const askBack = {
+      question: "Which lamp?",
+      several: false,
+      options: [{ label: "Desk Lamp" }, { label: "Floor Lamp" }],
+    };
+    for (const reply of [
+      { text: "Done.", confirmation: true },
+      { text: "Which lamp?", ask: askBack },
+      { text: "Which lamp?", ask: askBack, confirmation: false },
+    ]) {
+      expect(
+        action.output.safeParse({
+          ...conversation,
+          exchanges: [{ ...exchange, reply }],
+        }).success,
+      ).toBe(true);
+    }
+    expect(
+      action.output.safeParse({
+        ...conversation,
+        exchanges: [
+          {
+            ...exchange,
+            reply: { text: "Which lamp?", ask: askBack, confirmation: true },
+          },
+        ],
+      }).success,
+    ).toBe(false);
   });
 
   it("archives threads after their days without use, and deletes them from Archived later", async () => {

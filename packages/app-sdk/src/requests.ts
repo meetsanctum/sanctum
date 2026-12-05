@@ -51,6 +51,12 @@ export type AssistantRequest = {
   how: RequestHow;
   /** The conversation it belongs to, by the id the core gave it. */
   thread: string;
+  /**
+   * The core's key for exchanges a model may receive again. Changes when
+   * AI access shrinks or the model changes. Without a
+   * key, saved exchanges must not be sent to a model.
+   */
+  historyKey?: string;
 } & (
   | { from: RequestFrom<"client">; room: null }
   | {
@@ -179,6 +185,7 @@ export const threadIdSchema = z.uuid();
 const requestWordsSchema = assistantPromptSchema.extend({
   how: z.enum(requestHows),
   thread: threadIdSchema,
+  historyKey: z.uuid().optional(),
 });
 
 export const assistantRequestSchema = z.union([

@@ -34,8 +34,14 @@ const exchangeShape = z.object({
   from: z.string(),
   answeredIn: z.enum(modelPlaces),
   model: z.string().nullable(),
-  reply: unstructuredRequestReplySchema
-    .extend({ ask: requestAskSchema.optional() })
+  reply: z
+    .union([
+      unstructuredRequestReplySchema,
+      unstructuredRequestReplySchema.extend({
+        ask: requestAskSchema,
+        confirmation: z.literal(false).optional(),
+      }),
+    ])
     .nullable(),
   cutOff: z.boolean(),
 });

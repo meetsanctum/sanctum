@@ -85,7 +85,9 @@
 // before would refuse in a registration.
 // 42 hands the Assistant a request without earlier exchanges, which it
 // keeps in its threads, and lets a model's message say where the exchange it
-// comes from was answered (`answeredIn`), so the core refuses one answered
+// comes from was answered (`answeredIn`). Each request has a history key,
+// changed when AI access shrinks, so saved exchanges from before it are
+// excluded from model prompts. The core refuses an exchange answered
 // in the home on its way to a model online.
 export const protocolVersion = 42;
 /** The oldest version a core still speaks. */

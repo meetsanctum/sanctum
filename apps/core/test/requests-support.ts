@@ -5,6 +5,7 @@ import {
   type RequestContext,
   type RequestEvent,
 } from "@meetsanctum/app-sdk";
+import { randomUUID } from "node:crypto";
 import { vi } from "vitest";
 
 import type { ToolRecorder } from "../src/app-host/contexts.js";
@@ -47,7 +48,14 @@ export function setUp(
   const log = vi.fn<(message: string) => void>();
   const announced: Announced[] = [];
   const arrives = vi.fn<Options["arrives"]>().mockResolvedValue(true);
+  let historyKey = randomUUID();
   const requests = createRequests({
+    history: {
+      key: () => historyKey,
+      revoke: () => {
+        historyKey = randomUUID();
+      },
+    },
     installed: new Map([[assistantAppId, entry]]),
     accepts: () => true,
     arrives,

@@ -6,7 +6,17 @@ import {
   type ModelSourceShown,
   type RequestReply,
 } from "@meetsanctum/app-sdk";
-import { and, count, desc, eq, isNotNull, isNull, lt, or } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
 
 import {
@@ -156,6 +166,9 @@ export function createThreads(
         .where(
           and(
             eq(exchanges.threadId, thread),
+            request.historyKey
+              ? eq(exchanges.historyKey, request.historyKey)
+              : sql`false`,
             answeredIn === "cloud"
               ? eq(exchanges.answeredIn, "cloud")
               : undefined,
@@ -195,6 +208,7 @@ export function createThreads(
         .insert(exchanges)
         .values({
           threadId: thread,
+          historyKey: request.historyKey ?? null,
           asked: request.text,
           at,
           how: request.how,
@@ -213,13 +227,13 @@ export function createThreads(
         const { tools, cutOff } = recorded.exchange;
         const values = { tools: [...tools], cutOff, reply, repliedAt, model };
         writing = writing
-          .then(() =>
-            db.update(exchanges).set(values).where(eq(exchanges.id, id)),
-          )
-          .then(
-            () => undefined,
-            () => undefined,
-          );
+          // A later snapshot can save changes an earlier write missed.
+          .catch(() => undefined)
+          .then(async () => {
+            await db.update(exchanges).set(values).where(eq(exchanges.id, id));
+          });
+        // Changes are queued without waiting; end() reports a failed save.
+        void writing.catch(() => undefined);
         return writing;
       };
 
@@ -250,9 +264,12 @@ export function createThreads(
         /** Ends it, cut off when a newer request took over first. */
         async end(cutOff: boolean) {
           recorded.exchange.cutOff = cutOff;
-          await write();
-          if (underWay.get(thread) === ended) underWay.delete(thread);
-          finish();
+          try {
+            await write();
+          } finally {
+            if (underWay.get(thread) === ended) underWay.delete(thread);
+            finish();
+          }
         },
       };
     },

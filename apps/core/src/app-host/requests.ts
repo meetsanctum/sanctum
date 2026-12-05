@@ -21,6 +21,7 @@ import type { Turn } from "../models/turns.js";
 import { appStateOf } from "./app-info.js";
 import type { ToolRecorder } from "./contexts.js";
 import { ActionCallError, TimedOut, withTimeout } from "./errors.js";
+import type { RequestHistory } from "./request-history.js";
 import type { InstalledApp } from "./installed.js";
 
 // A request, typed on a client or said to a smart speaker, runs the
@@ -60,7 +61,7 @@ export const workingAfterMs = 5_000;
 /** A request as whoever asked hands it in, before the core gives its thread. */
 export type AskedRequest = AssistantRequest extends infer Asked
   ? Asked extends AssistantRequest
-    ? Omit<Asked, "thread">
+    ? Omit<Asked, "thread" | "historyKey">
     : never
   : never;
 
@@ -165,6 +166,7 @@ export function createRequests(options: {
   // What happens to a request, for every screen.
   announce?: (thread: string, request: string, event: RequestEvent) => void;
   log: (message: string) => void;
+  history: RequestHistory;
   now?: () => number;
 }) {
   const { installed, accepts } = options;
@@ -386,6 +388,7 @@ export function createRequests(options: {
       signal.throwIfAborted();
       return app.requests!(ctx, {
         ...request.asked,
+        historyKey: options.history.key(),
         signal,
         reply: (answer) => core.replyRequest(answer),
       });
@@ -459,9 +462,10 @@ export function createRequests(options: {
 
     /**
      * The model changed or access to AI tools shrank: end requests under
-     * way.
+     * way and exclude earlier exchanges from subsequent model prompts.
      */
     revoke() {
+      options.history.revoke();
       for (const head of runs.values()) discardRuns(head);
     },
 

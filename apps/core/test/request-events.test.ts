@@ -389,6 +389,24 @@ describe("how a request ends", () => {
 });
 
 describe("a request the core ends itself", () => {
+  it("changes the model history key on revocation, including between completed requests", async () => {
+    const keys: (string | undefined)[] = [];
+    const { ask, requests } = setUp(async (_ctx, request) => {
+      keys.push(request.historyKey);
+      await request.reply({ text: "Hi." });
+    });
+    await ask();
+    await ask();
+    expect(keys[0]).toEqual(expect.any(String));
+    expect(keys[1]).toBe(keys[0]);
+    requests.revoke();
+    await ask();
+    expect(keys[2]).toEqual(expect.any(String));
+    expect(keys[2]).not.toBe(keys[0]);
+    await ask();
+    expect(keys[3]).toBe(keys[2]);
+  });
+
   it("is unavailable, not taken over, when the model changes under it", async () => {
     const entered = deferredDelivery();
     const { ask, requests, announced } = setUp(async () => {

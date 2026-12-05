@@ -113,12 +113,13 @@ export function apartApp(
             // From 22 to 41 it needs them, and the core has none to give.
             const { text, language, from } = request;
             const asked = { text, language, clientName: from.name };
-            const { how: _how, thread: _thread, ...unthreaded } = request;
+            const { historyKey: _historyKey, ...legacy } = request;
+            const { how: _how, thread: _thread, ...unthreaded } = legacy;
             const body: OutboundCallBody =
               manifest.protocol >= earlierUntil
                 ? { kind: "request", request }
                 : manifest.protocol >= threadFrom
-                  ? { kind: "request", request: { ...request, earlier: [] } }
+                  ? { kind: "request", request: { ...legacy, earlier: [] } }
                   : manifest.protocol >= roomFrom
                     ? {
                         kind: "request",

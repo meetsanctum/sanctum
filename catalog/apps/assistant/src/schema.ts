@@ -34,6 +34,8 @@ export const exchanges = sqliteTable(
     threadId: text("thread_id")
       .notNull()
       .references(() => threads.id, { onDelete: "cascade" }),
+    // Only exchanges with the request's current key may reach a model.
+    historyKey: text("history_key"),
     asked: text("asked").notNull(),
     at: integer("at").notNull(),
     how: text("how", { enum: ["spoken", "typed"] }).notNull(),

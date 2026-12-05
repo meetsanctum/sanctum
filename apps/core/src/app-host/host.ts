@@ -15,6 +15,7 @@ import { randomUUID } from "node:crypto";
 import type { Activity } from "../activity/activity.js";
 import type { KeptAppWords } from "../activity/app-words.js";
 import type { AssistantCalls } from "../agents/assistants.js";
+import type { RequestHistory } from "./request-history.js";
 import { createRequests } from "./requests.js";
 import type { Turns } from "../models/turns.js";
 import type { ManagerClient } from "../manager.js";
@@ -83,6 +84,7 @@ function message(error: unknown) {
 
 export function createAppHost(options: {
   gate: Gate;
+  requestHistory: RequestHistory;
   activity: Activity;
   // Each version's words, which the activity log words its entries with.
   appWords: Pick<KeptAppWords, "keep">;
@@ -369,6 +371,7 @@ export function createAppHost(options: {
   const requests = createRequests({
     installed,
     accepts,
+    history: options.requestHistory,
     arrives: (entry, signal) =>
       appStateOf(entry) === "paused"
         ? Promise.resolve(false)

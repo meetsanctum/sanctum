@@ -497,72 +497,98 @@
                 "reply": {
                   "anyOf": [
                     {
-                      "type": "object",
-                      "properties": {
-                        "text": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 4000
-                        },
-                        "confirmation": {
-                          "type": "boolean"
-                        },
-                        "problem": {
-                          "type": "boolean"
-                        },
-                        "ask": {
+                      "anyOf": [
+                        {
                           "type": "object",
                           "properties": {
-                            "question": {
+                            "text": {
                               "type": "string",
                               "minLength": 1,
-                              "maxLength": 200
+                              "maxLength": 4000
                             },
-                            "detail": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 200
-                            },
-                            "several": {
+                            "confirmation": {
                               "type": "boolean"
                             },
-                            "options": {
-                              "minItems": 2,
-                              "maxItems": 5,
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "label": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 128
-                                  },
-                                  "detail": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 128
-                                  }
-                                },
-                                "required": [
-                                  "label"
-                                ],
-                                "additionalProperties": false
-                              }
+                            "problem": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
-                            "question",
-                            "several",
-                            "options"
+                            "text"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "text": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 4000
+                            },
+                            "confirmation": {
+                              "type": "boolean",
+                              "const": false
+                            },
+                            "problem": {
+                              "type": "boolean"
+                            },
+                            "ask": {
+                              "type": "object",
+                              "properties": {
+                                "question": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "detail": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "several": {
+                                  "type": "boolean"
+                                },
+                                "options": {
+                                  "minItems": 2,
+                                  "maxItems": 5,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "label": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 128
+                                      },
+                                      "detail": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 128
+                                      }
+                                    },
+                                    "required": [
+                                      "label"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "question",
+                                "several",
+                                "options"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "text",
+                            "ask"
                           ],
                           "additionalProperties": false
                         }
-                      },
-                      "required": [
-                        "text"
-                      ],
-                      "additionalProperties": false
+                      ]
                     },
                     {
                       "type": "null"

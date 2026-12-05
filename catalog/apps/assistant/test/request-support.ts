@@ -35,6 +35,9 @@ import { exchanges, threads } from "../src/schema.js";
 /** The time the tests' home has: 13:05 in Zurich, on 3 December 2026. */
 export const testNow = Date.parse("2026-12-03T13:05:00Z");
 
+/** The core's history key for these requests. */
+export const testHistoryKey = "00000000-0000-4000-8000-000000000003";
+
 /** The thread tests' requests go in, unless they say another. */
 export const testThread = "00000000-0000-4000-8000-000000000001";
 
@@ -99,6 +102,7 @@ export async function keep(
   for (const exchange of earlier) {
     await assistant.db.insert(exchanges).values({
       threadId: thread,
+      historyKey: testHistoryKey,
       asked: exchange.asked,
       at: Date.parse(exchange.at),
       how: "typed",
@@ -252,6 +256,7 @@ export async function ask(
     /** A started Assistant to ask, such as for a thread's next request. */
     assistant?: StartedAssistant;
     thread?: string;
+    historyKey?: string | null;
   } = {},
 ) {
   const assistant = options.assistant ?? (await startAssistant());
@@ -310,6 +315,10 @@ export async function ask(
     language: options.language ?? "en",
     how: options.how ?? (from === "speaker" ? "spoken" : "typed"),
     thread,
+    historyKey:
+      options.historyKey === null
+        ? undefined
+        : (options.historyKey ?? testHistoryKey),
     ...(from === "speaker"
       ? {
           from: { kind: "speaker", name: "Office Speaker" },

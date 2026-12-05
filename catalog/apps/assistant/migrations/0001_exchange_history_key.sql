@@ -1,0 +1,1 @@
+ALTER TABLE `exchanges` ADD `history_key` text;
