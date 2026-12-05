@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { tileKey } from "../src/device-tiles";
 import type { Media } from "../src/media";
 import { MediaPlaying, MediaRemote } from "../src/media-detail";
 import { mediaPlayer } from "./place-pages-fixtures";
@@ -153,9 +154,11 @@ describe("Playing", () => {
     );
     const grid = button("Next")!.closest(".\\@container")!.firstElementChild!;
     expect(grid.classList).toContain("grid-cols-1");
-    expect(grid.classList).toContain("max-h-[calc(100cqh-2.5rem)]");
     expect(grid.classList).toContain(
-      "@min-[880px]:landscape:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
+      "[--art:calc(100vw/var(--artwork-shape))]",
+    );
+    expect(grid.classList).toContain(
+      "min-[720px]:landscape:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
     );
   });
 
@@ -172,7 +175,7 @@ describe("Playing", () => {
       (each) => each.textContent === show.title,
     )!.parentElement!;
     expect(heading.classList).toContain("text-center");
-    expect(heading.classList).toContain("@min-[880px]:landscape:text-start");
+    expect(heading.classList).toContain("min-[720px]:landscape:text-start");
   });
 
   it("shows what plays, where it is, and pauses it", async () => {
@@ -329,10 +332,58 @@ describe("Playing", () => {
     expect(seekBar()).toBeNull();
   });
 
+  it("lays its picture edge to edge in the overlay's backdrop", async () => {
+    const glass = document.createElement("div");
+    glass.className = "veil-glass";
+    const backdrop = document.createElement("div");
+    backdrop.dataset.slot = "overlay-backdrop";
+    glass.append(backdrop);
+    container.append(glass);
+    const inside = document.createElement("div");
+    glass.append(inside);
+    const pageRoot = createRoot(inside);
+    const device = mediaPlayer("box", "Living Room TV", "office", {
+      on: true,
+      activity: "playing",
+      media: show,
+    });
+    await act(async () => {
+      pageRoot.render(
+        <MediaPlaying
+          name={device.name}
+          device={device}
+          capability={device.capabilities[0] as Media}
+          disabled={false}
+          artwork="blob:picture"
+          isArtworkMissing={false}
+          onArtworkError={() => {}}
+          onCommand={() => {}}
+          veil={{ kind: "colour", value: "oklch(0.5 0.1 200)" }}
+        />,
+      );
+    });
+    const behind = backdrop.querySelector("img")!;
+    expect(behind.getAttribute("src")).toBe("blob:picture");
+    expect(behind.classList).toContain("w-full");
+    expect(behind.classList).not.toContain("rounded-xl");
+    expect(behind.parentElement!.classList).toContain(
+      "min-[720px]:landscape:hidden",
+    );
+    // Side by side, the picture in its own column, rounded.
+    const column = inside.querySelector("img")!;
+    expect(column.classList).toContain("rounded-xl");
+    expect(
+      inside
+        .querySelector<HTMLElement>("[style*='--veil']")!
+        .style.getPropertyValue("--veil"),
+    ).toBe("color-mix(in oklab, oklch(0.5 0.1 200) 45%, var(--carbon))");
+    await act(async () => pageRoot.unmount());
+  });
+
   it("draws the empty picture, with no words, in the frame a picture of that shape gets", async () => {
     const frame = () =>
       container.querySelector<HTMLElement>(
-        '.\\@container-size > div[aria-hidden="true"]',
+        'div[aria-hidden="true"][style*="aspect-ratio"]',
       )?.style.aspectRatio;
     await render(
       MediaPlaying,
@@ -616,6 +667,94 @@ describe("Volume on Playing", () => {
     const slider = volumeBar("Office Speaker")!;
     expect(slider.disabled).toBe(true);
     expect(slider.closest(".opacity-50")).not.toBeNull();
+  });
+});
+
+describe("Players together on Playing", () => {
+  const homePod = (id: string, name: string, volume: number) =>
+    mediaPlayer(
+      id,
+      name,
+      "office",
+      { activity: "playing", volume, group: "session", media: show },
+      {
+        power: false,
+        playback: ["play", "pause", "stop", "next", "previous", "seek"],
+        volume: "level",
+      },
+      "media-player",
+    );
+  const big = homePod("big", "Office Big", 40);
+  const mini = homePod("mini", "Office Mini", 25);
+  const commands: Record<string, MediaCommand[]> = {};
+  const togetherOf = (...devices: DeviceInfo[]) =>
+    devices.map((device) => ({
+      key: tileKey(device.id, device.capabilities[0]!.id),
+      name: device.name,
+      capability: device.capabilities[0] as Media,
+      disabled: false,
+      onCommand: (command: MediaCommand) =>
+        (commands[device.id] ??= []).push(command),
+    }));
+  const renderTogether = async (...devices: DeviceInfo[]) => {
+    await act(async () => {
+      root.render(
+        <MediaPlaying
+          name={big.name}
+          device={big}
+          capability={big.capabilities[0] as Media}
+          disabled={false}
+          artwork={null}
+          isArtworkMissing={false}
+          onArtworkError={() => {}}
+          onCommand={(command) => sent.push(command)}
+          together={togetherOf(...devices)}
+        />,
+      );
+    });
+  };
+  beforeEach(() => {
+    for (const key of Object.keys(commands)) delete commands[key];
+  });
+
+  it("lists each player in place of the single volume, its own first", async () => {
+    await renderTogether(big, mini);
+    const list = container.querySelector('ul[aria-label="Playing together"]')!;
+    expect(
+      [...list.querySelectorAll("li")].map((row) => row.textContent),
+    ).toEqual(["Office Big", "Office Mini"]);
+    // One volume each, set on its own player.
+    expect(volumeBar("Office Big")!.value).toBe("40");
+    expect(volumeBar("Office Mini")!.value).toBe("25");
+    expect(container.querySelectorAll('input[type="range"]')).toHaveLength(3);
+    await act(async () => changeRange(volumeBar("Office Mini")!, "60"));
+    expect(commands).toEqual({ mini: [{ volume: 60 }] });
+    expect(sent).toEqual([]);
+  });
+
+  it("keeps the single volume while it plays alone", async () => {
+    await renderTogether(big);
+    expect(container.querySelector("ul")).toBeNull();
+    expect(volumeBar("Office Big")!.value).toBe("40");
+  });
+
+  it("steps the volume of a player that only steps it, in its own row", async () => {
+    const tv = mediaPlayer(
+      "tv",
+      "Office TV",
+      "office",
+      { activity: "playing", group: "session" },
+      { power: true, playback: ["play", "pause"], volume: "steps" },
+    );
+    await renderTogether(big, tv);
+    const row = container.querySelector(
+      '[role="group"][aria-label="Office TV volume"]',
+    )!;
+    const up = [...row.querySelectorAll("button")].find(
+      (each) => each.getAttribute("aria-label") === "Turn the volume up",
+    )!;
+    await act(async () => up.click());
+    expect(commands).toEqual({ tv: [{ volumeStep: "up" }] });
   });
 });
 

@@ -453,6 +453,58 @@ describe("an app's turn with the home's AI model", () => {
     ]);
   });
 
+  it("gives the app a tool call whose input isn't JSON, for its error to go back", async () => {
+    const { core, maya, sources } = await home();
+    await withOfficeMac(core, maya.token);
+    sources.ollama.answer = {
+      text: [],
+      callsTool: true,
+      toolArguments: '{"name":"Office"}}',
+    };
+
+    const asked = await post(
+      core,
+      "/api/apps/sanctum.example/actions/example.ask",
+      { tools: true },
+      maya,
+    );
+
+    expect(asked.json<Asked>().answers[0]?.got).toEqual([
+      {
+        type: "tool",
+        id: "call-1",
+        name: "get_time",
+        input: '{"name":"Office"}}',
+      },
+      { type: "end", stop: "tool", tokens: { read: 40, written: 6 } },
+    ]);
+    expect(turns(core)).toMatchObject([
+      { outcome: "ok", detail: { tokens: 46 } },
+    ]);
+  });
+
+  it("counts the tokens of an answer the core couldn't use", async () => {
+    const { core, maya, sources } = await home();
+    await withOfficeMac(core, maya.token);
+    // A tool the app didn't give it.
+    sources.ollama.answer = { text: [], callsTool: true, toolName: "locks" };
+
+    const asked = await post(
+      core,
+      "/api/apps/sanctum.example/actions/example.ask",
+      { tools: true },
+      maya,
+    );
+
+    expect(asked.json<Asked>().answers[0]?.got).toEqual([
+      { type: "end", stop: "unavailable", tokens: { read: 0, written: 0 } },
+    ]);
+    expect(turns(core)).toMatchObject([
+      { outcome: "failed", detail: { answers: 1, tokens: 46 } },
+    ]);
+    expect(core.models.info().apps[0]?.tokens.today).toBe(46);
+  });
+
   it.each([
     { reason: "empty", answer: { text: [] } },
     { reason: "oversized", answer: { text: ["x".repeat(maxResponseBytes)] } },

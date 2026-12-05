@@ -200,12 +200,19 @@ export function Overlay(props: OverlayProps) {
   const [header, setHeader] = useState<HTMLElement | null>(null);
   const [backShows, setBackShows] = useState<BackShows>("page");
   const backTo = props.back?.to;
-  // Measured as the header is laid out and each time its width changes,
-  // never while it stays as it is.
+  // Measured as the header is laid out and each time its size changes,
+  // never while it stays as it is: how Back shows, and the header's height
+  // on the glass (`--overlay-header`), so a page can line up with what lies
+  // behind the header, such as a picture edge to edge in its backdrop.
   useLayoutEffect(() => {
     const element = header;
-    if (!element || backTo === undefined) return;
+    if (!element) return;
     const measure = () => {
+      element.parentElement?.style.setProperty(
+        "--overlay-header",
+        `${element.offsetHeight}px`,
+      );
+      if (backTo === undefined) return;
       const style = getComputedStyle(element);
       const width = (part: string) =>
         element.querySelector(`[data-measure=${part}]`)?.getBoundingClientRect()
@@ -316,8 +323,16 @@ export function Overlay(props: OverlayProps) {
               is left, ending in an ellipsis where it does not fit. A Back
               gives up its words before the title does (fitBack). It is
               centred on the top bar's row, which a phone's has higher. */}
+            {/* Behind the header and the pages, edge to edge at the top:
+                what a page puts there of its own, such as Playing's picture
+                on a narrow or upright screen. */}
+            <div
+              data-slot="overlay-backdrop"
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0"
+            />
             <header
-              ref={props.back ? setHeader : undefined}
+              ref={setHeader}
               className="overlay-header relative grid shrink-0 grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-3 ps-[calc(24px+env(safe-area-inset-left))] pe-[calc(24px+env(safe-area-inset-right))] pt-[calc(13px+env(safe-area-inset-top))] pb-4 max-sm:pt-[calc(10px+env(safe-area-inset-top))]"
             >
               <div className="flex justify-start">

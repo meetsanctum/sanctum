@@ -128,6 +128,41 @@ export function refusedNow(capability: Media, playback: MediaPlayback) {
   );
 }
 
+function activeGroup({ availability }: DeviceInfo, { state }: Media) {
+  if (
+    availability === "offline" ||
+    state?.activity === "idle" ||
+    state?.on === false
+  )
+    return undefined;
+  return state?.group;
+}
+
+/**
+ * The players that share a stream with `player` on `device`, itself
+ * included: its driver's available players reporting the same group while
+ * neither off nor idle, as each device and its player.
+ */
+export function playersTogether(
+  devices: readonly DeviceInfo[],
+  device: DeviceInfo,
+  player: Media,
+): { device: DeviceInfo; capability: Media }[] {
+  const group = activeGroup(device, player);
+  if (group === undefined) return [];
+  return devices.flatMap((each) =>
+    each.driver !== device.driver
+      ? []
+      : each.capabilities
+          .filter(isMedia)
+          .flatMap((capability) =>
+            activeGroup(each, capability) === group
+              ? [{ device: each, capability }]
+              : [],
+          ),
+  );
+}
+
 /**
  * Whether a player's round button can play or pause it now: it pauses what
  * plays and plays what is paused, where the player and the app playing take

@@ -47,7 +47,15 @@ function assistantOf(
       type: "tool-call" as const,
       toolCallId: call.id,
       toolName: call.name,
-      input: call.input ?? {},
+      // No input, or the text of a call that wasn't valid JSON, goes as an
+      // empty object, as the SDK keeps such a call: Claude takes only
+      // objects, and the tool's result says what was wrong.
+      input:
+        call.input === undefined ||
+        call.input === null ||
+        typeof call.input === "string"
+          ? {}
+          : call.input,
     })),
   ];
   // An empty answer has nothing to give back; Anthropic refuses one.

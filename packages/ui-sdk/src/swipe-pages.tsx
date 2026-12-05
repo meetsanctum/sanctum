@@ -160,6 +160,12 @@ export function SwipePages(props: {
     const later = setTimeout(() => setLeaving(undefined), slide);
     return () => clearTimeout(later);
   }, [leaving, page]);
+  // A swipe under way, and the slide back or on once it lets go: the pages
+  // fade at their sides only while they move, so a page that reaches the
+  // sides, such as a picture edge to edge, shows whole once it is still.
+  const [moving, setMoving] = useState(false);
+  const stillAgain = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(stillAgain.current), []);
   const setPage = (index: number) => {
     if (index !== page) {
       setDrawsAll(true);
@@ -265,6 +271,8 @@ export function SwipePages(props: {
       at.active = true;
       swiped.current = true;
       setDrawsAll(true);
+      clearTimeout(stillAgain.current);
+      setMoving(true);
       event.currentTarget.setPointerCapture?.(event.pointerId);
     }
     at.across = across;
@@ -277,6 +285,7 @@ export function SwipePages(props: {
     swipe.current = null;
     if (!at.active) return;
     follow(null);
+    stillAgain.current = setTimeout(() => setMoving(false), slide);
     if (isMotionReduced()) {
       for (const section of sections.current) {
         if (!section) continue;
@@ -353,10 +362,11 @@ export function SwipePages(props: {
         }}
         // The pages span their parent and fade out over their last 40 px at
         // the sides as they move aside, so the one on show, its content well
-        // inside, is never faded.
+        // inside, is never faded, and once they are still they don't fade.
         className={cn(
           "min-h-0 flex-1 overflow-hidden [touch-action:pan-y]",
           pages.length > 1 &&
+            (moving || leaving !== undefined) &&
             "[mask-image:linear-gradient(to_right,transparent,black_40px,black_calc(100%-40px),transparent)] reduce-effects:[mask-image:none]",
         )}
       >

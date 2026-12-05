@@ -153,7 +153,12 @@ export const turnLimits = {
   answers: 8,
 } as const;
 
-/** A call the model made to one of the tools it was given. */
+/**
+ * A call the model made to one of the tools it was given. Its input is what
+ * the model wrote, parsed, or as text when it isn't valid JSON: check it
+ * before the tool runs, and answer input that isn't an object with an error,
+ * so the model can call again.
+ */
 export type ModelToolCall = { id: string; name: string; input: unknown };
 
 /** One message of what the model is given, in order. */

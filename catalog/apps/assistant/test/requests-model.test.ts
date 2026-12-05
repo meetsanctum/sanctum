@@ -277,7 +277,7 @@ describe("the Assistant with a model", () => {
   it.each([
     ["en", "Done.", "Done."],
     ["de", "Erledigt.", "Done"],
-    ["de", "Erledigt.", "erledigt!"],
+    ["de", "Erledigt.", "fertig!"],
   ] as const)(
     "confirms in %s with %s when the model did just what was asked",
     async (language, text, said) => {
@@ -336,9 +336,42 @@ describe("the Assistant with a model", () => {
     expect(asked[1]!.messages.at(-1)).toEqual({
       role: "tool",
       toolCallId: "call-0",
-      content: "The input must be a JSON object.",
+      content: "The input must be a JSON object, so nothing ran. It was: [1]",
     });
   });
+
+  it.each([
+    { length: "short", body: "cosy", shown: 'cosy"}}' },
+    {
+      length: "long",
+      body: "x".repeat(2_000),
+      shown: `${"x".repeat(1_975)}… (cut short)`,
+    },
+  ])(
+    "shows the model its $length input that isn't valid JSON, within a limit",
+    async ({ body, shown }) => {
+      const asked: ModelQuestion[] = [];
+      const prefix = '{"room":"office","look":"';
+      const sent = `${prefix}${body}"}}`;
+      const { calls, replies } = await ask("make it cosy", {
+        model: {
+          answers: [
+            answer({ tool: "lights", input: sent }),
+            answer({ tool: "lights", input: { room: "office", look: "cosy" } }),
+            answer("Done."),
+          ],
+          asked,
+        },
+      });
+      expect(asked[1]!.messages.at(-1)).toEqual({
+        role: "tool",
+        toolCallId: "call-0",
+        content: `The input must be a JSON object, so nothing ran. It was: ${prefix}${shown}`,
+      });
+      expect(calls.filter(({ name }) => name === "lights")).toHaveLength(1);
+      expect(replies).toHaveLength(1);
+    },
+  );
 
   it("says its words on one line, without markdown, short enough to send", async () => {
     const { replies } = await ask("tell me about the lights", {
@@ -548,7 +581,7 @@ describe("the Assistant with a model", () => {
     const asked: ModelQuestion[] = [];
     const { replies } = await ask("Schalte das Licht im Büro aus", {
       language: "de",
-      model: { answers: [answer(lights), answer("Erledigt.")], asked },
+      model: { answers: [answer(lights), answer("Fertig.")], asked },
     });
     expect(asked).toHaveLength(2);
     expect(replies).toEqual([{ text: "Erledigt.", confirmation: true }]);
