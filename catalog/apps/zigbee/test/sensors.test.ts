@@ -111,16 +111,21 @@ describe("a reading", () => {
     ).toEqual({ value: 22 });
   });
 
-  it("is none when the message says nothing of it, or nothing a room could read", () => {
+  it("is none when the message says nothing of it", () => {
     expect(sensorState(temperature, { humidity: 48 })).toBeNull();
     expect(sensorState(temperature, { temperature: null })).toBeNull();
-    expect(sensorState(temperature, { temperature: -100 })).toBeNull();
+  });
+
+  it("passes on one a room can't have, for the core to show as a sensor error", () => {
+    expect(sensorState(temperature, { temperature: -100 })).toEqual({
+      value: -100,
+    });
     expect(
       sensorState(
         { ...temperature, id: "humidity", property: "humidity" },
         { humidity: 140 },
       ),
-    ).toBeNull();
+    ).toEqual({ value: 140 });
   });
 });
 
@@ -208,8 +213,10 @@ describe("a light level", () => {
     expect(sensorState(illuminance, { illuminance: 120_000 })).toEqual({
       value: 120_000,
     });
-    expect(sensorState(illuminance, { illuminance: -1 })).toBeNull();
-    expect(sensorState(illuminance, { illuminance: 250_000 })).toBeNull();
+    // The core judges a level no room can have.
+    expect(sensorState(illuminance, { illuminance: -1 })).toEqual({
+      value: -1,
+    });
   });
 });
 

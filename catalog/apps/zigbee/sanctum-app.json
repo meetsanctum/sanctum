@@ -4,7 +4,7 @@
     "en": "Zigbee",
     "de": "Zigbee"
   },
-  "version": "0.11.2",
+  "version": "0.11.3",
   "core": "^2.1.0",
   "protocol": 43,
   "summary": {
