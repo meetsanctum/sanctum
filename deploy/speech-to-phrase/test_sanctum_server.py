@@ -146,10 +146,17 @@ class TrainingTests(unittest.IsolatedAsyncioTestCase):
         for language, sentence in (("en", "turn on the light"), ("de", "mach das licht an")):
             with self.subTest(language=language):
                 lesson = {**LESSON, "language": language, "templates": [sentence]}
-                await server._train(self.taught, lesson)
+                self.loader.reset_mock()
+                reply = await server._train(self.taught, lesson)
+                self.assertTrue(reply.data["changed"])
+                self.loader.assert_called_once()
+                self.assertEqual(self.loader.call_args.args[2], language)
                 self.assertEqual(self.loader.call_args.kwargs["default_max_score"], 3.8)
                 self.loader.reset_mock()
-                await server.Taught(self.data).restore()
+                restored = server.Taught(self.data)
+                await restored.restore()
+                self.assertEqual(restored.language, language)
+                self.loader.assert_called_once()
                 self.assertEqual(self.loader.call_args.kwargs["default_max_score"], 3.8)
 
     async def test_restores_an_older_image_state_with_its_language_model(self):
