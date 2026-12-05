@@ -96,6 +96,25 @@ function connection(password: () => Promise<string | null> = async () => null) {
 }
 
 describe("connecting to an owned device", () => {
+  it.each([null, undefined, [], 1, "invalid"])(
+    "reports its current snapshot when a read-back is %j",
+    async (status) => {
+      vi.mocked(openSession).mockImplementation(device().open);
+      const { connection: kept, changed } = connection();
+      kept.update("switch:0", status);
+      expect(changed).not.toHaveBeenCalled();
+      kept.start();
+      await vi.advanceTimersByTimeAsync(0);
+      const before = structuredClone(kept.snapshot);
+      changed.mockClear();
+
+      kept.update("switch:0", status);
+
+      expect(kept.snapshot).toEqual(before);
+      expect(changed).toHaveBeenCalledExactlyOnceWith(before);
+    },
+  );
+
   it("says why it lost its connection, but not when it closed it itself", async () => {
     const first = device();
     vi.mocked(openSession)

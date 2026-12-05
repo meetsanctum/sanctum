@@ -376,8 +376,10 @@ export function createConnection(options: {
 
     /** Takes in one component's status, as read after a command. */
     update(key: string, status: unknown) {
-      if (!snapshot || !isRecord(status)) return;
-      snapshot.status[key] = { ...snapshot.status[key], ...status };
+      if (!snapshot) return;
+      if (isRecord(status)) {
+        snapshot.status[key] = { ...snapshot.status[key], ...status };
+      }
       events.changed(snapshot);
     },
 
