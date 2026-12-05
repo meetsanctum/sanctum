@@ -8,9 +8,10 @@ import { get, post, type TestCore } from "./support.js";
 // records; its battery is the device's.
 
 const minute = 60_000;
+const lampAppId = "sanctum.example";
 
 async function sensorCore() {
-  const home = await lampsCore();
+  const home = await lampsCore({ lampAppId });
   await radio.add("sensor-1", "sensor", "Climate sensor");
   await settled();
   const devices = (
@@ -93,7 +94,7 @@ describe("a climate sensor", () => {
       battery: 87,
       batteryLow: null,
     });
-    await core.devices.report("test.lamps", {
+    await core.devices.report(lampAppId, {
       key: "sensor-1",
       batteryLow: true,
     });
@@ -103,7 +104,7 @@ describe("a climate sensor", () => {
       battery: 87,
       batteryLow: true,
     });
-    await core.devices.report("test.lamps", {
+    await core.devices.report(lampAppId, {
       key: "sensor-1",
       batteryLow: false,
     });
@@ -162,7 +163,7 @@ describe("a climate sensor", () => {
     const { core, maya, sensor } = await sensorCore();
     const noon = core.now().getTime();
     core.advance(minute);
-    core.devices.report("test.lamps", {
+    core.devices.report(lampAppId, {
       key: "sensor-1",
       states: { temperature: { value: 22 }, humidity: { value: -2 } },
     });
@@ -188,9 +189,13 @@ describe("a climate sensor", () => {
         token: maya.token,
       })
     ).json();
-    expect(history.fields.value[0]).toMatchObject({ min: 48, max: 48 });
+    expect(history.fields.value[0]).toMatchObject({
+      min: 48,
+      max: 48,
+      seconds: 60,
+    });
 
-    core.devices.report("test.lamps", {
+    core.devices.report(lampAppId, {
       key: "sensor-1",
       states: { humidity: { value: 51 } },
     });
@@ -202,7 +207,7 @@ describe("a climate sensor", () => {
   it("refuses a reading that is not a number", async () => {
     const { core } = await sensorCore();
     expect(() =>
-      core.devices.report("test.lamps", {
+      core.devices.report(lampAppId, {
         key: "sensor-1",
         states: { temperature: { value: "warm" } },
       }),

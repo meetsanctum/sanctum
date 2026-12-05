@@ -274,28 +274,46 @@ it("loads separate heating history only on Readings and reports a failed request
   expect(heating).toHaveBeenCalledTimes(2);
 });
 
-it("says a sensor error under a temperature it can't have, on Readings", async () => {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(now);
-  view.devices = [
-    device("radiator", "Office Radiator", "office", [
-      {
-        ...thermostatCapability({ ...state, current: null }),
-        readingError: true,
-      },
-    ]),
-  ];
-  answerStatistics((query) => statistics(query, "thermostat", { current: [] }));
+it.each(["kept", "disabled", "unavailable"])(
+  "says a sensor error under a temperature it can't have with history %s",
+  async (history) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+    view.devices = [
+      device("radiator", "Office Radiator", "office", [
+        {
+          ...thermostatCapability({ ...state, current: null }),
+          readingError: true,
+        },
+      ]),
+    ];
+    answerStatistics((query) => {
+      if (history === "unavailable") throw new Error("History unavailable");
+      return {
+        ...statistics(query, "thermostat", { current: [] }),
+        kept: history !== "disabled",
+      };
+    });
 
-  await view.open("radiator/thermostat");
-  await press("Readings");
+    await view.open("radiator/thermostat");
+    await press("Readings");
 
-  const reading = [...view.dialog().querySelectorAll("section")].find(
-    (each) => each.querySelector("h3")?.textContent === "Temperature",
-  )!;
-  expect(
-    [...reading.querySelectorAll("p")]
-      .slice(0, 2)
-      .map((each) => each.textContent),
-  ).toEqual(["–", "Sensor error"]);
-});
+    const reading = [...view.dialog().querySelectorAll("section")].find(
+      (each) => each.querySelector("h3")?.textContent === "Temperature",
+    )!;
+    expect(
+      [...reading.querySelectorAll("p")]
+        .slice(0, 2)
+        .map((each) => each.textContent),
+    ).toEqual(["–", "Sensor error"]);
+    if (history === "disabled") {
+      expect(reading.textContent).toContain(
+        "doesn't keep this device's history",
+      );
+    } else if (history === "unavailable") {
+      expect(reading.textContent).toContain(
+        "Its history can't be read right now.",
+      );
+    }
+  },
+);

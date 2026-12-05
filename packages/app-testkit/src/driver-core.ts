@@ -4,8 +4,6 @@ import {
   ActionError,
   blobOf,
   type BlobType,
-  capabilityOf,
-  withoutImpossibleReadings,
   createAppContext,
   deviceFirmware,
   deviceJoining,
@@ -14,7 +12,6 @@ import {
   deviceRegistration,
   deviceRelease,
   deviceProblemReport,
-  deviceReport,
   answersTo,
   isAsked,
   isDeclaredAddRefusal,
@@ -49,6 +46,7 @@ import { z } from "zod";
 
 import { addingFlow, createAttempt, repairingFlow } from "./driver-asking.js";
 import { createDriverFound } from "./driver-found.js";
+import { createDriverReports, type Reported } from "./driver-reports.js";
 import { createListeningCore } from "./listening-core.js";
 import { createSecretCalls } from "./secret-calls.js";
 import { createTestStorage } from "./storage.js";
@@ -77,20 +75,6 @@ export type Joining = {
   description: string | null;
 };
 
-export type Reported = {
-  key: string;
-  availability?: string;
-  states: Record<string, Record<string, unknown>>;
-  /**
-   * The parts whose reading the core takes out as impossible, as a humidity
-   * of −2 %: a sensor's is left out of states, a thermostat's temperature
-   * it goes by is null in its state.
-   */
-  readingErrors?: string[];
-  battery?: number;
-  batteryLow?: boolean;
-};
-
 export type Pressed = { key: string; capability: string; action: string };
 
 export type Released = { key: string; capability: string };
@@ -114,7 +98,6 @@ export function createDriverCore(
   } = {},
 ) {
   const registered = new Map<string, Registered>();
-  const reports: Reported[] = [];
   const presses: Pressed[] = [];
   const releases: Released[] = [];
   // Each device's availability as the core holds it, from the driver's
@@ -127,6 +110,8 @@ export function createDriverCore(
   const firmware: FirmwareSaid[] = [];
   // What the core refused, which a driver must never send.
   const refused: Error[] = [];
+  const { reports, report, latestOf, latestError, latestReport } =
+    createDriverReports(registered, availability, refuse, options.beforeReport);
   // Each list of the devices the driver said are here.
   const presented: string[][] = [];
   const { secrets, calls: secretCalls } = createSecretCalls(app.id, refuse);
@@ -197,39 +182,6 @@ export function createDriverCore(
       problem: problems.get(device.key) ?? null,
       key: device.key,
     };
-  }
-
-  // The last a driver said of a device's battery, whatever came after.
-  function latestReport<Field extends "battery" | "batteryLow">(
-    key: string,
-    field: Field,
-  ): Reported[Field] | undefined {
-    for (const report of [...reports].reverse()) {
-      if (report.key === key && report[field] !== undefined) {
-        return report[field];
-      }
-    }
-    return undefined;
-  }
-
-  // Whether a part's last report held a reading it can't have.
-  function latestError(key: string, capability: string) {
-    for (const report of [...reports].reverse()) {
-      if (report.key !== key) continue;
-      if (report.readingErrors?.includes(capability)) return true;
-      if (report.states[capability]) return false;
-    }
-    return false;
-  }
-
-  function latestOf(key: string, capability: string) {
-    for (const report of [...reports].reverse()) {
-      if (report.key !== key) continue;
-      if (report.states[capability]) return report.states[capability];
-      // A sensor whose reading was impossible reads nothing now.
-      if (report.readingErrors?.includes(capability)) return undefined;
-    }
-    return undefined;
   }
 
   // Hands the driver one of the core's events, if it follows it.
@@ -309,61 +261,7 @@ export function createDriverCore(
       });
       return { id: `device:${key}` };
     },
-    async report(input) {
-      const parsed = deviceReport.safeParse(input);
-      if (!parsed.success) {
-        refuse(new Error(`Report refused: ${z.prettifyError(parsed.error)}`));
-      }
-      const {
-        key,
-        availability: said,
-        states = {},
-        battery,
-        batteryLow,
-      } = parsed.data;
-      const device = registered.get(key);
-      if (!device) {
-        refuse(new ActionError("not_found", `No device ${key}`));
-      }
-      const checked: Reported["states"] = {};
-      const readingErrors: string[] = [];
-      for (const [id, reportedState] of Object.entries(states)) {
-        const capability = device.capabilities.find((each) => each.id === id);
-        if (!capability) {
-          refuse(
-            new ActionError("not_found", `${key} has no capability ${id}`),
-          );
-        }
-        // As the core does, an impossible reading is taken out first.
-        const { state, readingError } = withoutImpossibleReadings(
-          capability.kind,
-          capability.features,
-          reportedState,
-        );
-        if (readingError) readingErrors.push(id);
-        if (readingError && state === null) continue;
-        const observed = capabilityOf(capability.kind).state.safeParse(state);
-        if (!observed.success) {
-          refuse(
-            new Error(
-              `${capability.kind} state refused: ${z.prettifyError(observed.error)}`,
-            ),
-          );
-        }
-        checked[id] = observed.data as Record<string, unknown>;
-      }
-      const report = {
-        key,
-        ...(said ? { availability: said } : {}),
-        states: checked,
-        ...(readingErrors.length > 0 ? { readingErrors } : {}),
-        ...(battery === undefined ? {} : { battery }),
-        ...(batteryLow === undefined ? {} : { batteryLow }),
-      };
-      options.beforeReport?.(report);
-      reports.push(report);
-      if (said) availability.set(key, said);
-    },
+    report,
     async press(input) {
       const parsed = devicePress.safeParse(input);
       if (!parsed.success) {
