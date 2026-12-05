@@ -485,6 +485,7 @@ describe("the pieces", () => {
       "condition core lights",
       "step core device",
       "step core volume",
+      "step core temperature",
       "step core lights",
       "trigger test.sample sample.done",
       "condition test.sample sample.isDue",

@@ -3,8 +3,10 @@ import type {
   DeviceInfo,
   Language,
   TemperatureUnit,
+  ThermostatFeatures,
   ThermostatState,
 } from "@meetsanctum/app-sdk";
+import { takesTarget } from "@meetsanctum/app-sdk";
 import { formatTemperature, type Tile } from "@meetsanctum/ui-sdk";
 import { compare } from "@meetsanctum/app-sdk/words";
 
@@ -32,6 +34,22 @@ export function doingOf(state: ThermostatState): Doing {
   if (state.mode === "off") return "off";
   if (state.heating === null) return "on";
   return state.heating ? "heating" : "idle";
+}
+
+/** The nearest target the device takes to a value, within its range. */
+export function snapTarget(range: ThermostatFeatures["target"], value: number) {
+  const { min, max, step } = range;
+  const last = (max - min) / step;
+  if (!Number.isSafeInteger(Math.ceil(last))) return min;
+  // A declared endpoint can be a valid step even when adding the steps
+  // in floating point lands just above it.
+  const maxIsTarget = takesTarget(range, max);
+  const limit = maxIsTarget ? Math.round(last) : Math.floor(last);
+  const index = Math.max(0, Math.min(limit, Math.round((value - min) / step)));
+  if (index === 0) return min;
+  if (maxIsTarget && index === limit) return max;
+  const target = min + index * step;
+  return target <= max ? target : min + (index - 1) * step;
 }
 
 /** A temperature as a thermostat shows it, in the home's unit: "21°", "21.5°". */

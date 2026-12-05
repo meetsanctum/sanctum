@@ -253,6 +253,10 @@ export const de: Words<typeof en> = {
   usual: (label) => `Übliche Werte für ${label}`,
   levelNow: (name, level) => `${name} ist jetzt auf ${level}`,
   readsNow: (name, level) => `${name} misst jetzt ${level}`,
+  lowerTo: (temperature) => `Auf ${temperature} senken`,
+  raiseTo: (temperature) => `Auf ${temperature} erhöhen`,
+  setToNow: (name, temperature) =>
+    `${name} ist jetzt auf ${temperature} eingestellt`,
   on: "Ein",
   off: "Aus",
   noRoom: "Kein Raum",
@@ -342,6 +346,7 @@ export const de: Words<typeof en> = {
     howLong: "Dauer wählen",
     lightLevel: "Lichtwert wählen",
     level: "Stufe wählen",
+    temperature: "Temperatur wählen",
     any: "Wählen",
   },
   any: {

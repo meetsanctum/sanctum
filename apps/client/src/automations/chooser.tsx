@@ -23,6 +23,7 @@ import {
   DialogTitle,
 } from "../components/ui/dialog";
 import { shellWords } from "../shell-words";
+import { isThermostat, snapTarget } from "../thermostat";
 import type { Home } from "./fields";
 import { PieceIcon } from "./parts";
 import {
@@ -78,7 +79,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /**
  * The command a core step sends the device it names: the command its config
  * holds, as Turn on's, or the one its device field says it sends, as the
- * volume's, with the level its config sets.
+ * volume's, with the level its config sets. A temperature is left out:
+ * choosing a thermostat moves that target onto its range and steps.
  */
 export function deviceCommandFor(
   piece: PieceInfo,
@@ -87,10 +89,13 @@ export function deviceCommandFor(
   if (piece.app || piece.kind !== "step") return undefined;
   if (isRecord(config.command)) return config.command;
   const { device } = deviceFields(piece);
-  const sends = device && fieldsOf(piece.config)[device]?.sends;
+  const fields = fieldsOf(piece.config);
+  const sends = device && fields[device]?.sends;
   if (!isRecord(sends)) return undefined;
   return Object.fromEntries(
-    Object.entries(sends).map(([key, value]) => [key, config[key] ?? value]),
+    Object.entries(sends)
+      .filter(([key]) => fields[key]?.temperature !== true)
+      .map(([key, value]) => [key, config[key] ?? value]),
   );
 }
 
@@ -162,10 +167,22 @@ export function withDevice(
   const capability = device.capabilities.find((each) =>
     matchesCapability(each, kinds, config.field, command),
   );
+  const fields = fieldsOf(piece.config);
+  const sends = fields[field]?.sends;
+  const temperatures: Record<string, number> = {};
+  if (capability && isThermostat(capability) && isRecord(sends)) {
+    for (const [key, value] of Object.entries(sends)) {
+      const target = config[key] ?? value;
+      if (fields[key]?.temperature === true && typeof target === "number") {
+        temperatures[key] = snapTarget(capability.features.target, target);
+      }
+    }
+  }
   return {
     ...config,
     [field]: device.id,
     ...(part && capability && { [part]: capability.id }),
+    ...temperatures,
   };
 }
 

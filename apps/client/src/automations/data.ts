@@ -167,6 +167,7 @@ export function namesOf(
   apps: readonly AppInfo[],
   entities: readonly EntityInfo[],
   time: Names["time"],
+  temperature: Names["temperature"],
 ): Names {
   return {
     room: (id) => places?.rooms.find((room) => room.id === id)?.name,
@@ -185,6 +186,7 @@ export function namesOf(
       entities.find((each) => each.type === type && each.key === key)?.name,
     app: (id) => apps.find((app) => app.id === id)?.name,
     time,
+    temperature,
   };
 }
 

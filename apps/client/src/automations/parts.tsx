@@ -8,6 +8,7 @@ import {
   CircleMinus,
   CircleX,
   Clock,
+  Flame,
   Footprints,
   Hand,
   Lightbulb,
@@ -52,6 +53,7 @@ const kindGlyphs: Record<string, LucideIcon> = {
   contact: ContactClosed,
   sensor: Thermometer,
   media: TvMinimalPlay,
+  thermostat: Flame,
 };
 
 /** A piece's icon: its app's, its own glyph, or its device's kind. */

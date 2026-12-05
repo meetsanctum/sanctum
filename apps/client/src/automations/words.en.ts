@@ -282,6 +282,12 @@ export const en = {
     `Usual ${`${label}`.replace(/^\p{Lu}(?=\p{Ll})/u, (first) => first.toLowerCase())}`,
   levelNow: (name: string, level: string) => `${name} is at ${level} now`,
   readsNow: (name: string, level: string) => `${name} reads ${level} now`,
+  /** A temperature step's − and +, by the temperature each sets. */
+  lowerTo: (temperature: string) => `Lower to ${temperature}`,
+  raiseTo: (temperature: string) => `Raise to ${temperature}`,
+  /** What a thermostat is set to now, beside the temperature to heat it to. */
+  setToNow: (name: string, temperature: string) =>
+    `${name} is set to ${temperature} now`,
   on: "On",
   off: "Off",
   noRoom: "No room",
@@ -377,6 +383,7 @@ export const en = {
     howLong: "Choose how long",
     lightLevel: "Choose a light level",
     level: "Choose a level",
+    temperature: "Choose a temperature",
     any: "Choose",
   },
   /** What an optional value left out reads as. */

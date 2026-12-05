@@ -90,6 +90,7 @@ export const de: Words<typeof en> = {
     seeSwitches: "Auch Steckdosen",
     switches: "Auch Steckdosen und was daran angeschlossen ist",
     media: "Abspielen, Pause, Lautstärke und Stummschalten, sie auch sehen",
+    thermostats: "Heizung an und aus und ihre Temperatur, sie auch sehen",
     sensors: "Etwa Temperatur und Luftfeuchtigkeit",
     tellsWhosHome: "Verrät, wer gerade zu Hause ist",
     activity: (peopleTitle) =>

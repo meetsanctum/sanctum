@@ -223,7 +223,7 @@ export function changeFires(
     );
   }
   const previous = stateField(before, predicate.field);
-  if (predicate.fromKnown && previous === undefined) {
+  if (predicate.fromKnown && (previous === undefined || previous === null)) {
     return false;
   }
   if (crossing(predicate.operator)) {

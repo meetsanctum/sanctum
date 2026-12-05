@@ -3,7 +3,13 @@ import type {
   AppIcon as AppIconInfo,
   AppInfo,
 } from "@meetsanctum/app-sdk";
-import { Button, Problem, useHomeClock, useWords } from "@meetsanctum/ui-sdk";
+import {
+  Button,
+  Problem,
+  useHomeClock,
+  useTemperatureUnit,
+  useWords,
+} from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
 import {
   ArchiveRestore,
@@ -123,6 +129,7 @@ export const ActivityRow = memo(function ActivityRow(props: {
 }) {
   const { entry, context } = props;
   const clock = useHomeClock();
+  const unit = useTemperatureUnit() ?? "celsius";
   const { language } = useWords(logWords);
   const words = activityWords(
     language,
@@ -130,6 +137,7 @@ export const ActivityRow = memo(function ActivityRow(props: {
     entry,
     context.where,
     context.rooms,
+    unit,
   );
   return (
     <div className="flex min-h-9 min-w-0 items-center gap-3">

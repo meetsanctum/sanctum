@@ -11,7 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Thermostat } from "../src/thermostat";
 import { ThermostatPage } from "../src/thermostat-detail";
-import { snapTarget, valueAtPoint } from "../src/thermostat-dial";
+import { snapTarget } from "../src/thermostat";
+import { valueAtPoint } from "../src/thermostat-dial";
 import { thermostatCapability } from "./device-tiles-fixtures";
 
 // A thermostat's own page in its detail: its dial with − and +, which set

@@ -244,6 +244,11 @@ export function createCoreTools(options: CoreToolsOptions) {
         description: [
           `Send one device's capability a command, such as turning a plug on: the command its kind takes, for the kinds you may control (${kinds.join(", ")}).`,
           "Use the device's and the capability's ids, as home_overview gives them, never their names, and ask when it's unclear which one is meant. For a room's lights, use lights.",
+          ...(kinds.includes("thermostat")
+            ? [
+                "A thermostat's `target` is in degrees Celsius, within its features' `target` range from `min` to `max` and on its `step`, whatever unit the person speaks in: work a new target out from its `state`, such as 1 degree above its target for warmer. `mode` off turns its heating off, heat on again.",
+              ]
+            : []),
           "The answer is the capability's `state` with what's still on its way to the device and, when the command set a state, its state `before`.",
           notInstructions,
         ].join(" "),

@@ -48,6 +48,13 @@ export const en = {
     about(device, `Turned on at ${look}`, `turned on at ${look}`),
   setTo: (look: string, device?: string) =>
     about(device, `Set to ${look}`, `set to ${look}`),
+  /** A thermostat turned on at a target: "Turned on, heating to 21°". */
+  heatsTo: (target: string, device?: string) =>
+    about(
+      device,
+      `Turned on, heating to ${target}`,
+      `turned on, heating to ${target}`,
+    ),
   changed: (device?: string) => about(device, "Changed", "changed"),
   /** A remote's hold moving a light's brightness. */
   brightenedWhileHeld: (device?: string) =>
@@ -79,6 +86,11 @@ export const en = {
     brighten: failed("brighten"),
     dim: failed("dim"),
     stop: failed("stop"),
+    /** A thermostat's target. */
+    setTo: (target: string, how: Failure, device?: string) =>
+      failed(`set to ${target}`)(how, device),
+    heatTo: (target: string, how: Failure, device?: string) =>
+      failed(`heat to ${target}`)(how, device),
     mute: failed("mute its microphones"),
     unmute: failed("turn on its microphones"),
     motionSettings: failed("change its motion settings"),

@@ -21,7 +21,7 @@ import {
   type PointerEvent,
 } from "react";
 
-import { degreesText, doingOf, type Doing } from "./thermostat";
+import { degreesText, doingOf, snapTarget, type Doing } from "./thermostat";
 import { thermostatWords } from "./thermostat-words";
 
 // A thermostat's dial, after Home Assistant's thermostat card: a thick ring
@@ -76,22 +76,6 @@ function arc(range: Range, from: number, to: number) {
   const b = pointAt(range, to);
   const large = (fractionOf(range, to) - fractionOf(range, from)) * sweep > 180;
   return `M${a.x} ${a.y}A${radius} ${radius} 0 ${large ? 1 : 0} 1 ${b.x} ${b.y}`;
-}
-
-/** The nearest target the device takes to a value, within its range. */
-export function snapTarget(range: Range, value: number) {
-  const { min, max, step } = range;
-  const last = (max - min) / step;
-  if (!Number.isSafeInteger(Math.ceil(last))) return min;
-  // A declared endpoint can be a valid step even when adding the steps
-  // in floating point lands just above it.
-  const maxIsTarget = takesTarget(range, max);
-  const limit = maxIsTarget ? Math.round(last) : Math.floor(last);
-  const index = Math.max(0, Math.min(limit, Math.round((value - min) / step)));
-  if (index === 0) return min;
-  if (maxIsTarget && index === limit) return max;
-  const target = min + index * step;
-  return target <= max ? target : min + (index - 1) * step;
 }
 
 /** The value on the ring nearest a point in the dial's own px. */

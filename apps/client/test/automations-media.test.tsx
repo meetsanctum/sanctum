@@ -165,6 +165,7 @@ const names: Names = {
   entity: () => undefined,
   app: () => undefined,
   time: (wall) => wall,
+  temperature: (celsius) => `${celsius}°`,
 };
 
 // Whether a step's preset is offered for a part.
@@ -322,7 +323,14 @@ describe("a player's volume", () => {
             }}
             apps={[]}
             home={{ places, devices, entities: [] }}
-            names={namesOf(places, devices, [], [], wallTimeText)}
+            names={namesOf(
+              places,
+              devices,
+              [],
+              [],
+              wallTimeText,
+              (celsius) => `${celsius}°`,
+            )}
             back={vi.fn()}
             ask={vi.fn()}
           />,

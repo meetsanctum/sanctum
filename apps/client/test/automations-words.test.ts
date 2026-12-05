@@ -9,7 +9,7 @@ import {
   needsValue,
 } from "../src/automations/graph";
 import { deviceKindsFor, withDevice } from "../src/automations/chooser";
-import { lightLevelIn } from "../src/automations/fields";
+import { lightLevelIn } from "../src/automations/number-fields";
 import {
   dayWords,
   listStatus,

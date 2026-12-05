@@ -6,7 +6,6 @@ import type {
 } from "@meetsanctum/app-sdk";
 import {
   Button,
-  formatLightLevel,
   Input,
   SegmentedControl,
   ToggleGroup,
@@ -14,15 +13,12 @@ import {
   useWords,
 } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
-import { Check, Sun, Volume2 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { Check } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { compare } from "@meetsanctum/app-sdk/words";
 
 import {
   fieldKind,
-  formatLux,
-  formatMinutes,
-  formatPercent,
   matchesCapability,
   sentenceStart,
   shortDay,
@@ -31,6 +27,13 @@ import {
   weekendsOnly,
   type FieldSchema,
 } from "./sentences";
+import {
+  LuxControl,
+  MinutesControl,
+  onLook,
+  PercentControl,
+  TemperatureControl,
+} from "./number-fields";
 import { automationsWords } from "./words";
 
 // The control for one field of a piece's config, chosen by the marker its
@@ -103,10 +106,6 @@ export function OptionList(props: {
     </div>
   );
 }
-
-// What is chosen takes the ink, like every active control.
-const onLook =
-  "data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground/90 data-[state=on]:hover:text-background";
 
 function DaysControl(props: {
   value: Weekday[] | undefined;
@@ -222,199 +221,6 @@ function OffsetControl(props: {
   );
 }
 
-// What a node's place is, from its config: a room, a floor, a zone or the
-// whole home.
-function placeIn(config: Record<string, unknown>) {
-  return Object.values(config).find(
-    (
-      value,
-    ): value is { kind: "room" | "floor" | "zone" | "home"; id?: string } =>
-      typeof value === "object" &&
-      value !== null &&
-      ["room", "floor", "zone", "home"].includes(
-        (value as { kind?: unknown }).kind as string,
-      ),
-  );
-}
-
-/**
- * A place's light level now, as the core's light-level condition reads it:
- * the highest any of its light sensors that answer reads, in lux, or null
- * when none does.
- */
-export function lightLevelIn(
-  home: Home,
-  place: { kind: string; id?: string },
-): number | null {
-  const rooms =
-    place.kind === "home"
-      ? null
-      : place.kind === "room"
-        ? new Set([place.id])
-        : place.kind === "floor"
-          ? new Set(
-              home.places?.rooms
-                .filter((room) => room.floorId === place.id)
-                .map((room) => room.id),
-            )
-          : new Set(
-              home.places?.zones.find((zone) => zone.id === place.id)?.roomIds,
-            );
-  const levels = home.devices
-    .filter(
-      (device) =>
-        device.availability !== "offline" &&
-        (!rooms || (device.roomId !== null && rooms.has(device.roomId))),
-    )
-    .flatMap((device) =>
-      device.capabilities.flatMap((capability) =>
-        capability.kind === "sensor" &&
-        capability.features.measures === "illuminance" &&
-        capability.observed
-          ? [capability.observed.value]
-          : [],
-      ),
-    );
-  return levels.length > 0 ? Math.max(...levels) : null;
-}
-
-// What a place is called at the start of a sentence: "Office", "The whole home".
-function placeName(
-  home: Home,
-  place: { kind: string; id?: string },
-  wholeHome: string,
-) {
-  if (place.kind === "home") return wholeHome;
-  const list =
-    place.kind === "room"
-      ? home.places?.rooms
-      : place.kind === "floor"
-        ? home.places?.floors
-        : home.places?.zones;
-  return list?.find((each) => each.id === place.id)?.name;
-}
-
-// A number typed or picked from its usual values, such as minutes or a
-// light level, with its unit beside it. It is applied once it is a number
-// within the field's range.
-function NumberChoice(props: {
-  label: string;
-  unit: string;
-  value: number | undefined;
-  minimum: number;
-  maximum: number;
-  whole: boolean;
-  chips: { value: number; label: string }[];
-  onChange(value: number): void;
-  children?: ReactNode;
-}) {
-  const { words } = useWords(automationsWords);
-  const [text, setText] = useState(
-    props.value === undefined ? "" : String(props.value),
-  );
-  useEffect(() => {
-    setText((current) =>
-      props.value === undefined || Number(current) === props.value
-        ? current
-        : String(props.value),
-    );
-  }, [props.value]);
-  const number = Number(text);
-  const valid =
-    text.trim() !== "" &&
-    Number.isFinite(number) &&
-    number >= props.minimum &&
-    number <= props.maximum &&
-    (!props.whole || Number.isInteger(number));
-  return (
-    <div className="flex flex-col gap-3">
-      <label className="relative flex items-center">
-        <Input
-          type="number"
-          inputMode={props.whole ? "numeric" : "decimal"}
-          aria-label={props.label}
-          aria-invalid={text.trim() !== "" && !valid}
-          min={props.minimum}
-          max={props.maximum}
-          value={text}
-          onChange={(event) => {
-            setText(event.target.value);
-            const next = Number(event.target.value);
-            if (
-              event.target.value.trim() !== "" &&
-              Number.isFinite(next) &&
-              next >= props.minimum &&
-              next <= props.maximum &&
-              (!props.whole || Number.isInteger(next))
-            ) {
-              props.onChange(next);
-            }
-          }}
-          className={cn(
-            "tabular-nums",
-            props.unit.length > 2 ? "pe-20" : "pe-9",
-          )}
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute end-3 text-[15px] text-muted-foreground"
-        >
-          {props.unit}
-        </span>
-      </label>
-      <ToggleGroup
-        type="single"
-        aria-label={words.usual(props.label)}
-        variant="outline"
-        spacing={1.5}
-        value={props.value === undefined ? "" : String(props.value)}
-        onValueChange={(value: string) => {
-          if (!value) return;
-          setText(value);
-          props.onChange(Number(value));
-        }}
-        className="flex-wrap"
-      >
-        {props.chips.map((chip) => (
-          <ToggleGroupItem
-            key={chip.value}
-            value={String(chip.value)}
-            size="sm"
-            className={cn(
-              "rounded-sm border-border px-2.5 text-[13px] shadow-none data-[state=on]:border-foreground",
-              onLook,
-            )}
-          >
-            {chip.label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      {props.children}
-    </div>
-  );
-}
-
-const minuteChips = [2, 5, 10, 15, 30, 60];
-const luxChips = [5, 10, 30, 50, 100];
-const percentChips = [10, 20, 30, 50, 75];
-
-// The level a node's device is at now, such as a player's volume, with the
-// device's name; none while it says no level.
-function levelIn(
-  home: Home,
-  config: Record<string, unknown>,
-  field: string,
-): { name: string; level: number } | undefined {
-  const device = home.devices.find((each) => each.id === config.device);
-  const part = device?.capabilities.find(
-    (each) => each.id === config.capability,
-  );
-  const level = (part?.state as Record<string, unknown> | undefined)?.[field];
-  return device && typeof level === "number"
-    ? { name: device.name, level }
-    : undefined;
-}
-
 /** The control for a field, by what its schema says it is. */
 export function FieldControl(props: {
   name: string;
@@ -459,74 +265,40 @@ export function FieldControl(props: {
       );
     case "minutes":
       return (
-        <NumberChoice
-          label={String(props.field.title ?? words.minutes)}
-          unit={words.minutesUnit}
-          value={typeof props.value === "number" ? props.value : undefined}
-          minimum={numberOr(props.field.minimum, 1)}
-          maximum={numberOr(props.field.maximum, 240)}
-          whole
-          chips={minuteChips.map((value) => ({
-            value,
-            label: formatMinutes(language, value, "card"),
-          }))}
+        <MinutesControl
+          field={props.field}
+          value={props.value}
           onChange={props.onChange}
         />
       );
-    case "percent": {
-      // Where the node's device is now, beside the level to set it to.
-      const now = levelIn(home, props.context.config, props.name);
+    case "percent":
       return (
-        <NumberChoice
-          label={String(props.field.title ?? words.level)}
-          unit="%"
-          value={typeof props.value === "number" ? props.value : undefined}
-          minimum={numberOr(props.field.minimum, 0)}
-          maximum={numberOr(props.field.maximum, 100)}
-          whole
-          chips={percentChips.map((value) => ({
-            value,
-            label: formatPercent(language, value),
-          }))}
+        <PercentControl
+          name={props.name}
+          field={props.field}
+          value={props.value}
+          context={props.context}
           onChange={props.onChange}
-        >
-          {now && (
-            <p className="m-0 flex items-center gap-1.5 text-[13px] leading-[18px] text-muted-foreground">
-              <Volume2 aria-hidden="true" className="size-3.5 shrink-0" />
-              {words.levelNow(now.name, formatPercent(language, now.level))}
-            </p>
-          )}
-        </NumberChoice>
+        />
       );
-    }
-    case "lux": {
-      // What the node's place reads now, beside the level to compare it with.
-      const place = placeIn(props.context.config);
-      const level = place ? lightLevelIn(home, place) : null;
-      const name = place && placeName(home, place, words.wholeHomeFirst);
+    case "lux":
       return (
-        <NumberChoice
-          label={String(props.field.title ?? words.lightLevel)}
-          unit="lx"
-          value={typeof props.value === "number" ? props.value : undefined}
-          minimum={numberOr(props.field.minimum, 0)}
-          maximum={numberOr(props.field.maximum, 200_000)}
-          whole={false}
-          chips={luxChips.map((value) => ({
-            value,
-            label: formatLux(language, value),
-          }))}
+        <LuxControl
+          field={props.field}
+          value={props.value}
+          context={props.context}
           onChange={props.onChange}
-        >
-          {level !== null && name && (
-            <p className="m-0 flex items-center gap-1.5 text-[13px] leading-[18px] text-muted-foreground">
-              <Sun aria-hidden="true" className="size-3.5 shrink-0" />
-              {words.readsNow(name, formatLightLevel(level, language))}
-            </p>
-          )}
-        </NumberChoice>
+        />
       );
-    }
+    case "temperature":
+      return (
+        <TemperatureControl
+          field={props.field}
+          value={props.value}
+          context={props.context}
+          onChange={props.onChange}
+        />
+      );
     case "choice": {
       const options = Object.entries(kind.labels).map(([value, text]) => ({
         value,
@@ -732,9 +504,6 @@ export function FieldControl(props: {
       );
   }
 }
-
-const numberOr = (value: unknown, fallback: number) =>
-  typeof value === "number" ? value : fallback;
 
 // Anything else, such as a command's record: JSON, checked as it is typed.
 function JsonControl(props: {

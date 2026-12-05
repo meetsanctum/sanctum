@@ -40,6 +40,7 @@ export const de: Words<typeof en> = {
   turnedOff: (device) => of(device, "Ausgeschaltet"),
   turnedOnAt: (look, device) => of(device, `Eingeschaltet mit ${look}`),
   setTo: (look, device) => of(device, `Eingestellt auf ${look}`),
+  heatsTo: (target, device) => of(device, `Eingeschaltet, heizt auf ${target}`),
   changed: (device) => of(device, "Geändert"),
   brightenedWhileHeld: (device) =>
     of(device, "Beim Gedrückthalten heller gestellt"),
@@ -62,6 +63,10 @@ export const de: Words<typeof en> = {
     brighten: failed("Heller stellen"),
     dim: failed("Dimmen"),
     stop: failed("Anhalten"),
+    setTo: (target, how, device) =>
+      failed(`Einstellen auf ${target}`)(how, device),
+    heatTo: (target, how, device) =>
+      failed(`Heizen auf ${target}`)(how, device),
     mute: failed("Stummschalten der Mikrofone"),
     unmute: failed("Einschalten der Mikrofone"),
     motionSettings: failed("Ändern der Bewegungseinstellungen"),
