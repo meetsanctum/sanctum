@@ -57,6 +57,8 @@ export const de: Words<typeof en> = {
   volumeNotChanged: (name) =>
     `Die Lautstärke von ${name} wurde nicht geändert.`,
 
+  playingTogether: "Gemeinsame Wiedergabe",
+
   band: "Wiedergabe in den letzten 24 Stunden",
   eachDay: "Wie lange pro Tag abgespielt",
   nothingPlayed: "Nichts abgespielt",

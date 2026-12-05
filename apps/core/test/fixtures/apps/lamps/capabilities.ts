@@ -6,6 +6,7 @@ export const capabilityIds = {
   button: "button",
   media: "media",
   audio: "audio",
+  thermostat: "thermostat",
 } as const;
 // What a remote's button can do, and which of that is a hold.
 const remoteActions = ["single", "double", "hold"];
@@ -73,4 +74,15 @@ export const capabilities = {
     },
   ],
   switch: [{ id: capabilityIds.switch, kind: "switch" }],
+  // A thermostat that can be off, from 5° to 30° in half degrees.
+  thermostat: [
+    {
+      id: capabilityIds.thermostat,
+      kind: "thermostat",
+      features: {
+        modes: ["off", "heat"],
+        target: { min: 5, max: 30, step: 0.5 },
+      },
+    },
+  ],
 } satisfies Record<string, DeviceRegistration["capabilities"]>;

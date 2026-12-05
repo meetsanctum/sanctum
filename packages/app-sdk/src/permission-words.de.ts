@@ -22,6 +22,7 @@ export const de: Words<typeof en> = {
       detail:
         "Ob ihre Mikrofone stummgeschaltet sind und wann sie zuletzt ihr Aktivierungswort gehört haben",
     },
+    thermostat: { title: "Deine Thermostate sehen" },
   },
   controls: {
     light: { title: "Deine Lichter steuern" },
@@ -36,6 +37,7 @@ export const de: Words<typeof en> = {
       detail:
         "Sehen, ob die Mikrofone stummgeschaltet sind und wann sie zuletzt ihr Aktivierungswort gehört haben",
     },
+    thermostat: { title: "Deine Thermostate steuern" },
   },
   places: "Deine Räume sehen",
   location: "Wissen, wo dein Zuhause ist",

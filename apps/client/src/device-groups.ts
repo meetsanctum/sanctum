@@ -13,7 +13,7 @@ import { categoryOrder } from "./category-looks";
 import { devicesWordsIn } from "./devices-settings-words";
 
 // Settings → Devices lists the home's devices by category, each in the one
-// category of its type, so a motion sensor that measures is under Presence
+// category of its type, so a motion sensor that measures is under Security
 // alone, and a device no category holds under Unknown Devices, last. Each
 // group opens a page of its own with only its devices, and those found on
 // the home's network that its app says are of that kind; one whose app
@@ -51,7 +51,7 @@ export function deviceGroupTitle(
 }
 
 /**
- * The groups that have devices or devices found, in the sidebar's order
+ * The groups that have devices or devices found, in the categories' order
  * with Unknown Devices last, each with its devices and what was found in
  * the order given.
  */

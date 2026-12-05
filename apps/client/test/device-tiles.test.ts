@@ -630,7 +630,7 @@ describe("a motion sensor's tile", () => {
     expect([tile?.status, tile?.motion]).toEqual(["Not heard from", undefined]);
   });
 
-  it("comes before its readings' tile, and on a room's page joins them under Presence, which follows Environment", () => {
+  it("comes before its readings' tile, and on a room's page joins them under Security, which follows Environment", () => {
     const devices = [
       device("office", "Office motion sensor", "living", [
         motionCapability(false, ago(3)),
@@ -655,7 +655,7 @@ describe("a motion sensor's tile", () => {
       ]),
     ).toEqual([
       ["Environment", ["21.5° · 48%"]],
-      ["Presence", ["Quiet for 3 min"]],
+      ["Security", ["Quiet for 3 min"]],
       ["Buttons", ["Idle"]],
     ]);
   });

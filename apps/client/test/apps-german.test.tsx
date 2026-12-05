@@ -51,6 +51,7 @@ describe("the words of adding and managing apps", () => {
         "Widget",
         "Widgets",
         "Sensor",
+        "Thermostat",
       ]),
     ).toEqual([]);
   });

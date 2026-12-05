@@ -22,13 +22,10 @@ export const de: Words<typeof en> = {
       title: "Keine Sensoren mehr",
       detail: "Sensoren, die du hinzufügst, erscheinen hier",
     },
-    presence: {
-      title: "Keine Bewegungssensoren mehr",
-      detail: "Bewegungssensoren, die du hinzufügst, erscheinen hier",
-    },
     security: {
-      title: "Keine Kontaktsensoren mehr",
-      detail: "Kontaktsensoren, die du hinzufügst, erscheinen hier",
+      title: "Keine Sicherheitsgeräte mehr",
+      detail:
+        "Kontakt- und Bewegungssensoren, die du hinzufügst, erscheinen hier",
     },
     media: {
       title: "Keine Mediaplayer mehr",

@@ -7,6 +7,7 @@ import type { DeviceWordsTable } from "./device-types.js";
 export const en: DeviceWordsTable<"en"> = {
   types: {
     light: { title: "Light", noun: "light" },
+    thermostat: { title: "Thermostat", noun: "thermostat" },
     "smart-speaker": { title: "Smart speaker", noun: "speaker" },
     "media-player": { title: "Media player", noun: "media player" },
     tv: { title: "TV", noun: "TV" },
@@ -34,7 +35,6 @@ export const en: DeviceWordsTable<"en"> = {
     lights: "Lights",
     switches: "Switches",
     environment: "Environment",
-    presence: "Presence",
     security: "Security",
     media: "Media",
     buttons: "Buttons",

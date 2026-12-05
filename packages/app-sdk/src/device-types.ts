@@ -42,6 +42,8 @@ type DeviceTypeDefinition = {
 
 const types = [
   { id: "light", needs: ["light"] },
+  // A thermostat whose relay or sensors also show stays a thermostat.
+  { id: "thermostat", needs: ["thermostat"] },
   // A speaker that listens for its wake word: its microphones tell it from
   // any other media player, whether or not it plays.
   {

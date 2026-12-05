@@ -1,29 +1,32 @@
 import type { DeviceInfo, Language, MediaPlayback } from "@meetsanctum/app-sdk";
-import { LevelSlider, useWords } from "@meetsanctum/ui-sdk";
+import {
+  LevelSlider,
+  useSwipePageSelected,
+  useWords,
+} from "@meetsanctum/ui-sdk";
 import {
   createLucideIcon,
-  Minus,
   Pause,
   Play,
-  Plus,
   Power,
   PowerOff,
   SkipBack,
   SkipForward,
-  Volume1,
-  Volume2,
+  Speaker,
 } from "lucide-react";
 import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
-  type MouseEvent,
-  type PointerEvent,
+  type RefObject,
 } from "react";
+import { createPortal } from "react-dom";
 
+import { tileKey } from "./device-tiles";
 import { canPlayPause, isPlaying, refusedNow, type Media } from "./media";
 import {
   FailedPressAnnouncement,
@@ -32,13 +35,21 @@ import {
   type SendCommand,
 } from "./media-presses";
 import { Timeline } from "./media-timeline";
+import {
+  Volume,
+  VolumeStepButtons,
+  type VolumeFailures,
+  type VolumePress,
+} from "./media-volume";
 import { mediaWords } from "./media-words";
+import type { VeilTint } from "./veil";
 
 type Words = (typeof mediaWords)[Language];
 
 // A media player's pages in its detail, on the veil's glass with no card:
 // Playing, what it plays with what people do most, pause, skip and the
-// volume; and for a player with power, its Remote, with its power alone.
+// volume, or each player's while several share what it plays; and for a
+// player with power, its Remote, with its power alone.
 // Off or with nothing to play, Playing keeps its layout, dimmed and empty,
 // so it shows what it will hold. Its words are media-words.*.ts'.
 
@@ -57,6 +68,16 @@ type Props = {
   /** Offline: shown, with nothing to press. */
   disabled: boolean;
   failures?: number;
+  onCommand: SendCommand;
+};
+
+/** A player that shares what plays with others, as a row of their list. */
+export type PlayerTogether = {
+  /** Its tile's key, which tells the rows apart. */
+  key: string;
+  name: string;
+  capability: Media;
+  disabled: boolean;
   onCommand: SendCommand;
 };
 
@@ -90,10 +111,12 @@ export const missingArtworkTint = "oklch(0.52 0.18 322)";
 
 // The picture of what plays, in its own shape (`--artwork-shape`, which
 // Playing sets), as wide as its column and no taller than the room Playing
-// leaves it (`--artwork-room`). The placeholder is in colour if artwork is
-// missing and grey while it loads or nothing plays.
+// leaves it (`--artwork-room`), or edge to edge (`bleed`) with square
+// corners. The placeholder is in colour if artwork is missing and grey
+// while it loads or nothing plays.
 function Artwork(props: {
   shape: number;
+  bleed?: boolean;
   nothing: boolean;
   isMissing: boolean;
   url: string | null;
@@ -103,8 +126,9 @@ function Artwork(props: {
   const picture = props.nothing ? null : props.url;
   const frame = {
     style: { aspectRatio: props.shape } as CSSProperties,
-    className:
-      "w-[min(100%,calc(var(--artwork-room)*var(--artwork-shape)))] rounded-xl",
+    className: props.bleed
+      ? "w-full"
+      : "w-[min(100%,calc(var(--artwork-room)*var(--artwork-shape)))] rounded-xl",
   };
   if (picture) {
     return (
@@ -143,7 +167,7 @@ function Artwork(props: {
 // it; side by side it starts where the bar does.
 function Heading(props: { title: string | null; about: string | null }) {
   return (
-    <div className="flex flex-col gap-0.5 text-center @min-[480px]:gap-1 @min-[880px]:landscape:text-start">
+    <div className="flex flex-col gap-0.5 text-center @min-[480px]:gap-1 min-[720px]:landscape:text-start">
       {props.title && (
         <p className="m-0 text-[22px] leading-7 font-medium text-balance @min-[480px]:text-[30px] @min-[480px]:leading-9">
           {props.title}
@@ -233,162 +257,145 @@ function Transport(props: {
   );
 }
 
-type VolumeStep = "up" | "down";
-type VolumePress = "volume" | VolumeStep;
-
-// The volume under the buttons, no wider than previous to next: a bar
-// between a quiet and a loud speaker, which only mark its ends, or where
-// the player only steps it, − Volume + held together in the middle. It is
-// dimmed in its place while the player is off or offline, or where it has
-// no volume to change, but not while it plays nothing.
-function Volume(props: {
-  name: string;
-  capability: Media;
-  disabled: boolean;
-  failed: Pick<
-    ReturnType<typeof useFailedPresses<VolumePress>>,
-    "counts" | "press"
-  >;
-}) {
+// One player of those sharing a stream: a fully rounded row that is its
+// volume, filled as far as the volume goes, with its name over the fill. A
+// player that only steps its volume has − and + in its row in place of the
+// fill, and one without a volume shows only its name.
+function PlayerRow(props: { player: PlayerTogether; failed: VolumeFailures }) {
   const { words } = useWords(mediaWords);
-  const { capability, failed } = props;
-  const { volume } = capability.features;
-  const disabled =
-    props.disabled || capability.state?.on === false || volume === null;
-  if (volume === "steps") {
-    return (
-      <VolumeSteps name={props.name} disabled={disabled} failed={failed} />
-    );
-  }
-  // A bar moves from where the volume is, so it waits for the player to
-  // say it: one that hasn't yet would start from nothing.
+  const { player, failed } = props;
+  const { capability, name, disabled } = player;
   const level = capability.state?.volume;
-  const isBarDisabled = disabled || level === undefined;
-  return (
-    <div
-      className={`grid grid-cols-[20px_minmax(0,1fr)_20px] items-center gap-2 text-white/50 ${isBarDisabled ? "opacity-50" : ""}`}
-    >
-      <Volume1 aria-hidden="true" className="size-5" />
+  const { volume } = capability.features;
+  const label = (
+    <>
+      <Speaker aria-hidden="true" className="size-4.5 shrink-0" />
+      <span className="truncate text-[15px] leading-5">{name}</span>
+    </>
+  );
+  if (volume === "level") {
+    return (
       <LevelSlider
-        shape="bar"
-        label={words.volumeOf(props.name)}
+        shape="row"
+        label={words.volumeOf(name)}
         level={level ?? 0}
-        fill="var(--white)"
+        fill="color-mix(in srgb, var(--white) 24%, transparent)"
         valueText={words.level}
-        disabled={isBarDisabled}
+        disabled={disabled || level === undefined}
         failures={failed.counts.volume}
         onLevel={(level) =>
           failed.press(
             "volume",
             { volume: level },
-            words.volumeNotChanged(props.name),
+            words.volumeNotChanged(name),
             (observed) => observed?.volume === level,
           )
         }
-      />
-      <Volume2 aria-hidden="true" className="size-5" />
+      >
+        {label}
+      </LevelSlider>
+    );
+  }
+  return (
+    <div
+      role="group"
+      aria-label={words.volumeOf(name)}
+      className={`flex h-12 min-w-0 items-center gap-3 rounded-full bg-white/10 ps-4 pe-1.5 pointer-coarse:h-14 ${disabled ? "opacity-50" : ""}`}
+    >
+      <span className="flex min-w-0 flex-1 items-center gap-3">{label}</span>
+      {volume === "steps" && (
+        <VolumeStepButtons name={name} disabled={disabled} failed={failed} />
+      )}
     </div>
   );
 }
 
-// A volume's − and + either side of its name, for a player that can only
-// step it. Holding either repeats it.
-function VolumeSteps(props: {
-  name: string;
-  disabled: boolean;
-  failed: Pick<
-    ReturnType<typeof useFailedPresses<VolumeStep>>,
-    "counts" | "press"
-  >;
+function PeerPlayerRow({ player }: { player: PlayerTogether }) {
+  const failed = useFailedPresses<VolumePress>(
+    player.capability,
+    player.onCommand,
+  );
+  return (
+    <>
+      <PlayerRow player={player} failed={failed} />
+      <FailedPressAnnouncement said={failed.said} />
+    </>
+  );
+}
+
+// The players sharing a stream, in place of the single volume: this page's
+// player first, then the others by name. The controls above them stay put
+// once the page scrolls them far enough, and the rows go on under them:
+// they fade out over 40 px below the controls' lower edge, as the page does
+// at its own edges (`--under`, how far the list's top has gone under it),
+// and are cut off at the edge itself, so a row out of sight there never
+// takes a press meant for the controls; under Reduce effects, which draws
+// no mask, they are cut off just below it. A row that takes focus scrolls
+// clear of the controls (`--stuck`, their height, with the page's 40 px
+// above them).
+function PlayersTogether(props: {
+  players: readonly PlayerTogether[];
+  under: RefObject<HTMLDivElement | null>;
+  currentKey: string;
+  currentFailures: VolumeFailures;
 }) {
   const { words } = useWords(mediaWords);
-  const onStep = (volumeStep: VolumeStep) =>
-    props.failed.press(
-      volumeStep,
-      { volumeStep },
-      volumeStep === "up"
-        ? words.volumeNotUp(props.name)
-        : words.volumeNotDown(props.name),
-    );
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const repeated = useRef(false);
-  const pointer = useRef<number | null>(null);
-  const stop = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    pointer.current = null;
-  };
-  useEffect(() => stop, []);
-  const holding = (step: VolumeStep) => ({
-    onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
-      // A hold is the button's own, never the pages' swipe.
-      event.stopPropagation();
-      if (props.disabled || event.button !== 0 || event.isPrimary === false)
-        return;
-      if (pointer.current !== null) return;
-      repeated.current = false;
-      pointer.current = event.pointerId;
-      const button = event.currentTarget;
-      const again = (wait: number) => {
-        timer.current = setTimeout(() => {
-          if (
-            button.disabled ||
-            button.closest('[inert], [role="dialog"][data-state="closed"]')
-          ) {
-            stop();
-            return;
-          }
-          repeated.current = true;
-          onStep(step);
-          again(300);
-        }, wait);
-      };
-      again(400);
-    },
-    onPointerUp: endHold,
-    onPointerLeave: endHold,
-    onPointerCancel: endHold,
-    onClick: (event: MouseEvent<HTMLButtonElement>) => {
-      if (event.detail === 0 || !repeated.current) onStep(step);
-    },
-  });
-  const endHold = (event: PointerEvent<HTMLButtonElement>) => {
-    if (pointer.current === event.pointerId) stop();
-  };
+  const list = useRef<HTMLUListElement>(null);
+  useFadeUnder(props.under, list);
   return (
-    <div
-      role="group"
-      aria-label={words.volumeOf(props.name)}
-      className="flex h-11 items-center justify-center gap-3.5"
+    <ul
+      ref={list}
+      aria-label={words.playingTogether}
+      className="pointer-events-auto m-0 flex list-none flex-col gap-2 p-0 [clip-path:inset(max(0px,var(--under,-40px))_0_0_0)] [mask-image:linear-gradient(to_bottom,transparent_var(--under,-40px),black_calc(var(--under,-40px)+40px))] reduce-effects:[mask-image:none] reduce-effects:[clip-path:inset(max(0px,calc(var(--under,-40px)+8px))_0_0_0)] [&_*]:scroll-mt-[calc(var(--stuck,0px)+3.5rem)]"
     >
-      <FailingButton
-        variant="bare"
-        size="playback-step"
-        aria-label={words.volumeDown}
-        disabled={props.disabled}
-        failures={props.failed.counts.down}
-        {...holding("down")}
-      >
-        <Minus aria-hidden="true" />
-      </FailingButton>
-      <span
-        aria-hidden="true"
-        className={`text-[15px] leading-5 text-white/64 ${props.disabled ? "opacity-50" : ""}`}
-      >
-        {words.volume}
-      </span>
-      <FailingButton
-        variant="bare"
-        size="playback-step"
-        aria-label={words.volumeUp}
-        disabled={props.disabled}
-        failures={props.failed.counts.up}
-        {...holding("up")}
-      >
-        <Plus aria-hidden="true" />
-      </FailingButton>
-    </div>
+      {props.players.map((player) => (
+        <li key={player.key}>
+          {player.key === props.currentKey ? (
+            <PlayerRow player={player} failed={props.currentFailures} />
+          ) : (
+            <PeerPlayerRow player={player} />
+          )}
+        </li>
+      ))}
+    </ul>
   );
+}
+
+// Keeps `--under` on the list as the page scrolls or its layout changes
+// size, measuring at most once a frame.
+function useFadeUnder(
+  controls: RefObject<HTMLElement | null>,
+  list: RefObject<HTMLElement | null>,
+) {
+  useEffect(() => {
+    const above = controls.current;
+    const below = list.current;
+    const scroller = below?.closest("[data-slot=scroll-area-viewport]");
+    if (!above || !below) return;
+    let frame = 0;
+    const place = () => {
+      frame = 0;
+      const under =
+        above.getBoundingClientRect().bottom -
+        below.getBoundingClientRect().top;
+      below.style.setProperty("--under", `${Math.round(under)}px`);
+    };
+    const later = () => {
+      if (!frame) frame = requestAnimationFrame(place);
+    };
+    place();
+    scroller?.addEventListener("scroll", later, { passive: true });
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(later);
+    observer?.observe(above);
+    observer?.observe(below);
+    if (scroller) observer?.observe(scroller);
+    return () => {
+      scroller?.removeEventListener("scroll", later);
+      observer?.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [controls, list]);
 }
 
 /**
@@ -401,6 +408,16 @@ export function MediaPlaying(
     artwork: string | null;
     isArtworkMissing: boolean;
     onArtworkError: (url: string) => void;
+    /**
+     * The players it shares what plays with, itself first, while there are
+     * two or more: their list takes the single volume's place.
+     */
+    together?: readonly PlayerTogether[];
+    /**
+     * The colour the overlay's glass takes from what plays, which the veil
+     * under the controls takes too where they lie over the picture.
+     */
+    veil?: VeilTint | null;
   },
 ) {
   const { capability, onCommand } = props;
@@ -482,99 +499,232 @@ export function MediaPlaying(
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const together =
+    props.together && props.together.length > 1 ? props.together : null;
+  const layout = useRef<HTMLDivElement>(null);
+  const controls = useRef<HTMLDivElement>(null);
+  useStuck(controls, layout);
+  // Upright or narrow, the picture lies in the overlay's backdrop, edge to
+  // edge behind its header, while this page is the one on show.
+  const isShown = useSwipePageSelected();
+  const [backdrop, setBackdrop] = useState<Element | null>(null);
+  useLayoutEffect(() => {
+    setBackdrop(
+      page.current
+        ?.closest(".veil-glass")
+        ?.querySelector(":scope > [data-slot=overlay-backdrop]") ?? null,
+    );
+  }, []);
+  const heading = (title || about) && <Heading title={title} about={about} />;
+  const timeline = (
+    <Timeline
+      capability={capability}
+      canControl={canControl}
+      failures={props.failures}
+      name={props.name}
+      onCommand={onCommand}
+    />
+  );
+  const transport = (
+    <Transport
+      name={props.name}
+      capability={capability}
+      isPlaying={playing}
+      canControl={canControl}
+      canToggle={canToggle}
+      failed={failed.counts}
+      onToggle={() => toggle.current?.()}
+      onSkip={(step) =>
+        failed.press(
+          step,
+          { playback: step },
+          step === "previous"
+            ? words.didntSkipBack(props.name)
+            : words.didntSkipForward(props.name),
+        )
+      }
+    />
+  );
+  const artwork = (bleed: boolean) => (
+    <Artwork
+      key={props.artwork}
+      bleed={bleed}
+      shape={shape}
+      nothing={nothing}
+      isMissing={props.isArtworkMissing}
+      url={props.artwork}
+      onShape={onShape}
+      onError={props.onArtworkError}
+    />
+  );
+
   return (
     <div
       ref={page}
       lang={language}
+      style={
+        {
+          "--artwork-shape": shape,
+          "--veil": veilBackground(props.veil ?? null),
+        } as CSSProperties
+      }
       className="@container flex w-[min(86vw,1400px)] max-w-full flex-col items-center"
     >
-      {/* Side by side on a landscape screen at least 1024 px wide: the
-          page spans 86% of it, up to 1400 px, the controls on 60% and the
-          picture on 40%. Both columns are sized by the screen alone, so the
-          bar keeps one length and one place whatever plays. Otherwise the
-          picture is on top, the column no wider than 640 px, and its row
-          takes the height the controls leave, however many lines the title
-          takes: the column is held to the scroll area's height (cqh), and
-          the picture's row gives way first, from the picture's full size
-          (at most max(180px, 100dvh − 620px)) down to 120 px, or to its
-          full size where the column's width holds it under that. Below
-          that the page scrolls, and the controls hold the page's 40 px of
-          room under them (pb-10, which -mb-10 lays over the page's own), so
-          they still end 40 px above the scroll area's edge. The column has
-          no min-height: WebKit then stops shrinking the picture's row. */}
+      {backdrop &&
+        isShown &&
+        createPortal(
+          <div
+            style={{ "--artwork-shape": shape } as CSSProperties}
+            className="relative min-[720px]:landscape:hidden"
+          >
+            {artwork(true)}
+            {/* The header's words and buttons stay clear on any picture. */}
+            <div className="absolute inset-x-0 top-0 h-[calc(var(--overlay-header,4rem)+3rem)] bg-linear-to-b from-black/40 to-transparent" />
+          </div>,
+          backdrop,
+        )}
+      {/* Side by side on a screen wider than tall and at least 720 px
+          wide: the page spans 86% of it, up to 1400 px, the controls on 60%
+          and the picture on 40%. Both columns are sized by the screen alone,
+          so the bar keeps one length and one place whatever plays, and the
+          picture stays where it is, in the middle of its column, however
+          far the page scrolls. `--art-top` is how far the picture's top is
+          below the page's: its column is the scroll area's height less the
+          page's 40 px at either end, and the picture as tall as that column
+          allows (`--wide-room`) and its width, 40% of the page less the
+          gap, holds.
+          Otherwise the picture lies edge to edge at the top, behind the
+          header, and stays there (`--art`, its height), and the controls,
+          no wider than 640 px, lie on a veil over its lower part: they rest
+          where 120 px of the picture's foot is under the veil's feathered
+          edge, or 40% of it on a short one, and higher where the screen
+          would otherwise cut them or the first two players' rows off
+          (`--rest`, below the page's top). They go up with the page until
+          40% of the picture shows above the veil, or less where two rows
+          wouldn't fit under them (`--stick`, from the scroll area's top),
+          and the players' rows scroll on under them.
+          `--overlay-header` is the header's height and `--stuck` the
+          controls' with their veil's edge. */}
       <div
-        style={{ "--artwork-shape": shape } as CSSProperties}
-        className="-mb-10 grid max-h-[calc(100cqh-2.5rem)] w-full max-w-160 grid-cols-1 grid-rows-[minmax(var(--artwork-min),var(--artwork-fit))_auto] items-center gap-5 px-1 pt-2 [--artwork-fit:min(max(180px,calc(100dvh-620px)),calc((min(100cqw,40rem)-0.5rem)/var(--artwork-shape)))] [--artwork-min:min(120px,var(--artwork-fit))] @min-[880px]:landscape:mb-0 @min-[880px]:landscape:max-h-none @min-[880px]:landscape:max-w-none @min-[880px]:landscape:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @min-[880px]:landscape:grid-rows-none @min-[880px]:landscape:gap-14 @min-[880px]:landscape:pt-0"
+        ref={layout}
+        className={`grid w-full max-w-160 grid-cols-1 [--art-top:max(0px,calc((100cqh-5rem-min(var(--wide-room),calc((100cqw-3.5rem)*0.4/var(--artwork-shape))))/2))] [--art:calc(100vw/var(--artwork-shape))] [--stick:max(0px,min(calc(var(--art)*0.4-var(--overlay-header,0px)),calc(2.5rem+var(--rest)),calc(100cqh-var(--stuck,0px)-10rem)))] [--wide-room:max(120px,calc(100dvh-280px))] min-[720px]:landscape:max-w-none min-[720px]:landscape:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[720px]:landscape:gap-14 ${together ? "[--rest:max(0px,min(calc(max(var(--art)-7.5rem,var(--art)*0.6)-var(--overlay-header,0px)-2.5rem),calc(100cqh-13rem-var(--stuck,0px))))]" : "[--rest:max(0px,min(calc(max(var(--art)-7.5rem,var(--art)*0.6)-var(--overlay-header,0px)-2.5rem),calc(100cqh-5rem-var(--stuck,0px))))]"}`}
       >
-        {/* The bar is on the picture's middle line whatever is above or
-            below it: the rows above and below the bar are as tall as each
-            other, and the column is as tall as the picture. What plays
-            sits above the bar, 36 px from it, the buttons below. */}
-        <div className="flex min-w-0 flex-col pb-10 @min-[880px]:landscape:pb-0 @min-[880px]:landscape:grid @min-[880px]:landscape:grid-rows-[1fr_auto_1fr] @min-[880px]:landscape:self-stretch">
-          {(title || about) && (
-            <div className="pb-5 @min-[480px]:pb-7 @min-[880px]:landscape:self-end @min-[880px]:landscape:pb-9">
-              <Heading title={title} about={about} />
+        <div
+          className={
+            together
+              ? "flex min-h-[calc(100cqh-5rem)] min-w-0 flex-col [overflow-y:clip] min-[720px]:landscape:block min-[720px]:landscape:min-h-0 min-[720px]:landscape:self-start min-[720px]:landscape:pt-(--art-top)"
+              : "flex min-h-[calc(100cqh-5rem)] min-w-0 flex-col [overflow-y:clip] min-[720px]:landscape:grid min-[720px]:landscape:min-h-0 min-[720px]:landscape:grid-rows-[1fr_auto_1fr] min-[720px]:landscape:self-stretch"
+          }
+        >
+          <div
+            aria-hidden="true"
+            className="h-(--rest) shrink-0 min-[720px]:landscape:hidden"
+          />
+          {/* The veil spans the screen from its feathered edge, 64 px above
+              what plays, past the picture's foot however high the controls
+              are, and fades into the glass there; under Reduce effects,
+              which draws no mask, its top edge is plain, 32 px above, and
+              its foot meets glass of its own look. Side by side
+              there is none: with players' rows, the controls stay at the
+              page's top once they reach it; with the single volume, the
+              bar is on the picture's middle line whatever is above or
+              below it, the rows above and below the bar as tall as each
+              other and the column as tall as the picture. */}
+          <div
+            ref={controls}
+            className={`sticky top-(--stick) shrink-0 pt-16 before:pointer-events-none before:absolute before:top-0 before:left-[calc(50%-50vw)] before:-z-10 before:h-[calc(var(--art)*0.6+8rem)] before:w-screen before:[background:var(--veil)] before:[mask-image:linear-gradient(to_bottom,transparent,black_4rem,black_calc(100%-4rem),transparent)] reduce-effects:before:top-8 reduce-effects:before:[mask-image:none] min-[720px]:landscape:pt-0 min-[720px]:landscape:before:hidden ${together ? "min-[720px]:landscape:top-10 min-[720px]:landscape:z-10" : "min-[720px]:landscape:contents"}`}
+          >
+            {heading && (
+              <div
+                className={`pb-5 @min-[480px]:pb-7 min-[720px]:landscape:pb-9 ${together ? "" : "min-[720px]:landscape:self-end"}`}
+              >
+                {heading}
+              </div>
+            )}
+            <div
+              className={together ? "" : "min-[720px]:landscape:row-start-2"}
+            >
+              {timeline}
             </div>
-          )}
-          <div className="@min-[880px]:landscape:row-start-2">
-            <Timeline
-              capability={capability}
-              canControl={canControl}
-              failures={props.failures}
-              name={props.name}
-              onCommand={onCommand}
-            />
+            {/* Below the bar's clock: 4 px, its 16 px line and 20 px; on a
+                wide page 8 px, its 20 px line and 24 px. */}
+            <div
+              className={`mt-10 @min-[480px]:mt-13 ${together ? "" : "min-[720px]:landscape:row-start-3 min-[720px]:landscape:self-start"}`}
+            >
+              {transport}
+              {/* As wide as previous to next on a wide page: 336 px. */}
+              {!together && (
+                <div className="mt-4.5 px-4 @min-[480px]:mx-auto @min-[480px]:max-w-84 @min-[480px]:px-0">
+                  <Volume
+                    name={props.name}
+                    capability={capability}
+                    disabled={props.disabled}
+                    failed={failed}
+                  />
+                </div>
+              )}
+            </div>
           </div>
-          {/* Below the bar's clock: 4 px, its 16 px line and 20 px; on a
-              wide page 8 px, its 20 px line and 24 px. */}
-          <div className="mt-10 @min-[480px]:mt-13 @min-[880px]:landscape:row-start-3 @min-[880px]:landscape:self-start">
-            <Transport
-              name={props.name}
-              capability={capability}
-              isPlaying={playing}
-              canControl={canControl}
-              canToggle={canToggle}
-              failed={failed.counts}
-              onToggle={() => toggle.current?.()}
-              onSkip={(step) =>
-                failed.press(
-                  step,
-                  { playback: step },
-                  step === "previous"
-                    ? words.didntSkipBack(props.name)
-                    : words.didntSkipForward(props.name),
-                )
-              }
-            />
-            {/* As wide as previous to next on a wide page: 336 px. */}
-            <div className="mt-4.5 px-4 @min-[480px]:mx-auto @min-[480px]:max-w-84 @min-[480px]:px-0">
-              <Volume
-                name={props.name}
-                capability={capability}
-                disabled={props.disabled}
-                failed={failed}
+          {/* Over the veil, which the controls bring down with them; only
+              the rows themselves take presses, so what is cut off under the
+              controls leaves them to the controls. */}
+          {together && (
+            <div className="pointer-events-none relative z-1 mt-4.5 px-4 @min-[480px]:mx-auto @min-[480px]:w-full @min-[480px]:max-w-84 @min-[480px]:px-0">
+              <PlayersTogether
+                players={together}
+                under={controls}
+                currentKey={tileKey(props.device.id, capability.id)}
+                currentFailures={failed}
               />
             </div>
-            <FailedPressAnnouncement said={failed.said} />
-          </div>
+          )}
+          <FailedPressAnnouncement said={failed.said} />
         </div>
-        {/* Stacked, the picture fills its row's height (its own cqh);
-            side by side, the screen's height less the page's header and
-            tabs. */}
-        <div className="order-first grid place-items-center self-stretch @container-size [--artwork-room:100cqh] @min-[880px]:landscape:order-none @min-[880px]:landscape:[container-type:normal] @min-[880px]:landscape:[--artwork-room:max(120px,calc(100dvh-280px))]">
-          <Artwork
-            key={props.artwork}
-            shape={shape}
-            nothing={nothing}
-            isMissing={props.isArtworkMissing}
-            url={props.artwork}
-            onShape={onShape}
-            onError={props.onArtworkError}
-          />
+        {/* Side by side, the picture as tall as the screen less the page's
+            header and tabs, in a column as tall as the scroll area less the
+            page's 40 px at either end that stays put while the page
+            scrolls. */}
+        <div className="hidden place-items-center min-[720px]:landscape:sticky min-[720px]:landscape:top-10 min-[720px]:landscape:grid min-[720px]:landscape:h-[calc(100cqh-5rem)] min-[720px]:landscape:self-start min-[720px]:landscape:[--artwork-room:var(--wide-room)]">
+          {artwork(false)}
         </div>
       </div>
     </div>
   );
+}
+
+// The veil's look under the controls over the picture: the overlay's glass
+// with what plays's colour on it as the glass draws it under Reduce
+// effects, solid, so the picture doesn't show through: the field at 70% on
+// Carbon, or a colour at 45%.
+function veilBackground(tint: VeilTint | null): string {
+  if (tint?.kind === "field") {
+    const carbon = "color-mix(in oklab, var(--carbon) 30%, transparent)";
+    return `linear-gradient(${carbon}, ${carbon}), url("${tint.value}") center / 100% 100% no-repeat, var(--carbon)`;
+  }
+  if (tint?.kind === "colour") {
+    return `color-mix(in oklab, ${tint.value} 45%, var(--carbon))`;
+  }
+  return "var(--carbon)";
+}
+
+// Keeps `--stuck`, the controls' height with their veil's edge, on the
+// layout as they change size, never while they stay as they are.
+function useStuck(
+  controls: RefObject<HTMLElement | null>,
+  layout: RefObject<HTMLElement | null>,
+) {
+  useEffect(() => {
+    const above = controls.current;
+    const around = layout.current;
+    if (!above || !around) return;
+    const measure = () =>
+      around.style.setProperty("--stuck", `${above.offsetHeight}px`);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(above);
+    return () => observer.disconnect();
+  }, [controls, layout]);
 }
 
 /**

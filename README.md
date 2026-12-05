@@ -60,9 +60,9 @@ Sanctum is in pre-alpha. [Join the waitlist](https://meetsanctum.com) or
 **Your home at a glance**
 
 - A Home dashboard, a page for every room, and pages for Lights, Switches,
-  Media, Environment, Presence, Security and Buttons.
-- Sensor readings, motion, open doors and windows, and lights that are on,
-  at the top of every dashboard.
+  Media, Environment and Security, where motion shows room by room.
+- Sensor readings, open doors and windows, and lights that are on, at the
+  top of every dashboard.
 - A day and a week of history for every light, switch, sensor and media
   player.
 - The weather and sun times where your home is.

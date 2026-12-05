@@ -1,14 +1,8 @@
 import { homeClock } from "@meetsanctum/app-sdk/clock";
-import type { Places } from "@meetsanctum/app-sdk";
 import type { Tile } from "@meetsanctum/ui-sdk";
 import { describe, expect, it } from "vitest";
 
-import {
-  homeMotion,
-  motionText,
-  motionWhere,
-  placeMotionText,
-} from "../src/motion";
+import { motionText, placeMotionText } from "../src/motion";
 
 // The device's own zone, which the expectations here are worked out in.
 const clock = homeClock();
@@ -20,23 +14,6 @@ const minute = 60_000;
 // 15:00 where the tests run, so the day and yesterday are local.
 const now = new Date(2026, 9, 31, 15, 0).getTime();
 const ago = (ms: number) => new Date(now - ms).toISOString();
-
-const places: Places = {
-  home: {
-    name: "Home",
-    timeZone: "UTC",
-    temperatureUnit: "celsius",
-    hourCycle: "24h",
-    language: "en",
-  },
-  floors: [],
-  zones: [],
-  rooms: [
-    { id: "office", name: "Office", floorId: null },
-    { id: "hall", name: "Hall", floorId: null },
-    { id: "kitchen", name: "Kitchen", floorId: null },
-  ],
-};
 
 function sensor(
   roomId: string | null,
@@ -156,48 +133,5 @@ describe("a room's motion", () => {
       placeMotionText(clock, [sensor("office", undefined)], now),
     ).toBeNull();
     expect(placeMotionText(clock, [], now)).toBeNull();
-  });
-});
-
-describe("where there is motion in the home", () => {
-  const seeing = (roomId: string | null) =>
-    sensor(roomId, { motion: true, changedAt: ago(minute) });
-  const quiet = (roomId: string | null) =>
-    sensor(roomId, { motion: false, changedAt: ago(minute) });
-
-  it("names a room or two, in the home's order, and counts more", () => {
-    const one = homeMotion([seeing("office"), quiet("hall")], places);
-    expect(motionWhere("en", one)).toBe("Office");
-    const two = homeMotion([seeing("hall"), seeing("office")], places);
-    expect(motionWhere("en", two)).toBe("Office and Hall");
-    // The sidebar names one room at most.
-    expect(motionWhere("en", one, 1)).toBe("Office");
-    expect(motionWhere("en", two, 1)).toBe("2 rooms");
-    const three = homeMotion(
-      [seeing("hall"), seeing("office"), seeing("kitchen")],
-      places,
-    );
-    expect(motionWhere("en", three)).toBe("3 rooms");
-  });
-
-  it("says Quiet, and counts a sensor in no room only while no room has motion", () => {
-    const none = homeMotion([quiet("office")], places);
-    expect(none.answering).toBe(true);
-    expect(motionWhere("en", none)).toBe("Quiet");
-    expect(motionWhere("en", homeMotion([seeing(null)], places))).toBe(
-      "Motion now",
-    );
-    expect(
-      motionWhere("en", homeMotion([seeing(null), seeing("hall")], places)),
-    ).toBe("Hall");
-  });
-
-  it("knows when no motion sensor answers", () => {
-    const offline = sensor("office", { motion: true, changedAt: null }, true);
-    expect(homeMotion([offline], places)).toEqual({
-      answering: false,
-      rooms: [],
-      elsewhere: false,
-    });
   });
 });

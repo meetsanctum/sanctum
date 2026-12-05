@@ -14,6 +14,10 @@ const noun = (
 export const de: DeviceWordsTable<"de"> = {
   types: {
     light: { title: "Licht", noun: noun("Licht", "neuter", "Lichter") },
+    thermostat: {
+      title: "Thermostat",
+      noun: noun("Thermostat", "masculine", "Thermostate"),
+    },
     "smart-speaker": {
       title: "Smarter Lautsprecher",
       noun: noun("Lautsprecher", "masculine", "Lautsprecher"),
@@ -78,7 +82,6 @@ export const de: DeviceWordsTable<"de"> = {
     lights: "Licht",
     switches: "Schalter",
     environment: "Umgebung",
-    presence: "Anwesenheit",
     security: "Sicherheit",
     media: "Medien",
     buttons: "Taster",

@@ -182,6 +182,8 @@ function fixtureOf(kind: CapabilityKind): {
           108: { state: false },
         },
       };
+    case "thermostat":
+      throw new Error("The ESPHome app brings no thermostats");
   }
 }
 

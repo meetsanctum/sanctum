@@ -151,6 +151,11 @@ export const en = {
         other: "smart speakers",
         first: "Smart speakers",
       },
+      thermostat: {
+        one: "thermostat",
+        other: "thermostats",
+        first: "Thermostats",
+      },
     } satisfies Record<
       CapabilityKind,
       { one: string; other: string; first: string }

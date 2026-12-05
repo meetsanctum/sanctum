@@ -44,8 +44,10 @@ export const de: Words<typeof en> = {
   someOnAt: (on, of, level) => `${on} von ${of} an · ${percent(level)}`,
   power: "Ein/Aus",
 
-  lastDay: "Letzte 24 Stunden",
-  presenceRow: (room, status, day) => `${room}, ${status}. ${day}`,
+  // "Bewegung in den letzten 24 Stunden" is wider than the rooms' names
+  // column the heading sits over.
+  motionLastDay: "Bewegung, letzte 24 Stunden",
+  motionRow: (room, status, day) => `${room}, ${status}. ${day}`,
 
   looksIn: (room) => `Lichtstimmungen in ${room}`,
   lookIn: (look, room) => `${look} in ${room}`,
