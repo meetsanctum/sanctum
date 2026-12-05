@@ -6,7 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import { setCredential } from "../src/core-fetch";
 import { setCoreBaseUrl } from "../src/core-url";
-import { forgetCoreVersion, noteCoreVersion } from "../src/served-version";
+import { connectLive } from "../src/live";
+import { noteCoreVersion } from "../src/served-version";
+import { getShell } from "../src/shell";
+import { host } from "./home-shell-fixtures";
 
 // The shell a core serves on its display port, over plain HTTP, in a wall
 // display's web view: a plain browser, with no shell around the page.
@@ -70,7 +73,6 @@ afterEach(async () => {
   container?.remove();
   setCredential(null);
   setCoreBaseUrl(null);
-  forgetCoreVersion();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -100,8 +102,12 @@ describe("a wall display", () => {
 });
 
 describe("a shell the core served", () => {
-  it("loads again once the core's version changes, and not before", () => {
+  beforeEach(() => {
     vi.stubEnv("DEV", false);
+    vi.stubEnv("VITE_SANCTUM_VERSION", "0.4.0");
+  });
+
+  it("loads again once the core's version changes, and not before", () => {
     const reload = vi.fn();
     noteCoreVersion("0.4.0", reload);
     noteCoreVersion("0.4.0", reload);
@@ -110,10 +116,73 @@ describe("a shell the core served", () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
+  it("loads again if the core updated before pairing finished", () => {
+    const reload = vi.fn();
+    noteCoreVersion("0.5.0", reload);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("checks versions on live reconnects and loads again only after an update", async () => {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...location, reload });
+    let receive!: (version: string) => void;
+    let disconnect!: () => void;
+    const opened = vi.fn();
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        onmessage?: (event: MessageEvent) => void;
+        onclose?: (event: CloseEvent) => void;
+        constructor() {
+          opened();
+          receive = (version) =>
+            this.onmessage?.(
+              new MessageEvent("message", {
+                data: JSON.stringify({ type: "ready", version }),
+              }),
+            );
+          disconnect = () => this.onclose?.(new CloseEvent("close"));
+        }
+        close() {}
+      },
+    );
+    setCredential(host);
+    setCoreBaseUrl(host.url);
+    const onState = vi.fn();
+    const live = connectLive(onState);
+    try {
+      receive("0.4.0");
+      expect(onState).toHaveBeenLastCalledWith("live");
+      expect(reload).not.toHaveBeenCalled();
+
+      disconnect();
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(opened).toHaveBeenCalledTimes(2);
+      receive("0.4.0");
+      expect(reload).not.toHaveBeenCalled();
+
+      disconnect();
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(opened).toHaveBeenCalledTimes(3);
+      receive("0.5.0");
+      expect(reload).toHaveBeenCalledOnce();
+    } finally {
+      live.stop();
+    }
+  });
+
   it("stays put where it came with its own build, as in development", () => {
     vi.stubEnv("DEV", true);
     const reload = vi.fn();
     noteCoreVersion("0.4.0", reload);
+    noteCoreVersion("0.5.0", reload);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("leaves a desktop app's own build loaded", () => {
+    const shell = getShell();
+    vi.stubGlobal("sanctumShell", { ...shell, platform: "macos" });
+    const reload = vi.fn();
     noteCoreVersion("0.5.0", reload);
     expect(reload).not.toHaveBeenCalled();
   });

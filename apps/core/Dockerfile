@@ -51,7 +51,8 @@ RUN pnpm --filter @meetsanctum/core... --filter "{./catalog/apps/**}..." build
 # The shell wall displays load from the display port, with a gzip copy of
 # each file that compresses, so a slow display loads it once and loads less.
 # The packages it imports were built above.
-RUN pnpm --filter @meetsanctum/client exec vite build --outDir /client --emptyOutDir \
+ARG SANCTUM_VERSION=dev
+RUN VITE_SANCTUM_VERSION="$SANCTUM_VERSION" pnpm --filter @meetsanctum/client exec vite build --outDir /client --emptyOutDir \
  && find /client -type f \( -name '*.html' -o -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.json' -o -name '*.webmanifest' \) \
       -exec sh -c 'for file; do gzip -9 -c "$file" > "$file.gz"; done' sh {} +
 RUN pnpm --filter @meetsanctum/core deploy --prod --legacy /out

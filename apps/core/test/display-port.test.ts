@@ -91,6 +91,17 @@ describe("the display port", () => {
       name: "Office Display",
       kind: "shared",
       transport: "display",
+      address: displayAddress,
+    });
+    // The approver sees the address saved by pairing, before the display
+    // makes an authenticated request that could update it.
+    const listed = async () =>
+      (await get(core, "/api/auth/clients", { token: maya.token }))
+        .json()
+        .find(({ id }: { id: string }) => id === display.client.id);
+    expect(await listed()).toMatchObject({
+      transport: "display",
+      address: displayAddress,
     });
     const me = await get(core, "/api/auth/me", {
       ...onDisplay,
@@ -106,15 +117,6 @@ describe("the display port", () => {
       (await get(core, "/api/auth/me", { ...onDisplay, token: maya.token }))
         .statusCode,
     ).toBe(401);
-    // The approver sees how it connects, and from where.
-    const listed = async () =>
-      (await get(core, "/api/auth/clients", { token: maya.token }))
-        .json()
-        .find(({ id }: { id: string }) => id === display.client.id);
-    expect(await listed()).toMatchObject({
-      transport: "display",
-      address: displayAddress,
-    });
     // A display the router gave a new address keeps working, and the list
     // follows it; a mapped IPv4 address comes out plain.
     const moved = await get(core, "/api/auth/me", {
