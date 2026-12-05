@@ -19,7 +19,7 @@ import {
 import { askModel, hasModel, needsModel } from "./model.js";
 import { readMoods, runMood } from "./moods.js";
 import { languageSentences, type Look } from "./sentences.js";
-import { agentsPage, callTool, type Overview } from "./tools.js";
+import { callTool, type Overview } from "./tools.js";
 
 // Answers a request: matches its words against the sentences with the
 // home's names, then does what it asks through the tools every AI agent
@@ -27,10 +27,11 @@ import { agentsPage, callTool, type Overview } from "./tools.js";
 // outside the sentences, or a name the home doesn't have, go to the home's
 // AI model, which acts through the same tools (./model.ts).
 
-const lightControlTitle = permissionWords(
-  "en",
-  controlPermission("light"),
-).title;
+const lightControl = controlPermission("light");
+const lightControlTitle = permissionWords("en", lightControl).title;
+
+// The page a core that names areas only by title gives for its own.
+const enAgentsPage = "Settings, What AI Agents Can Use";
 
 // One light in a command's result.
 type LightAnswer = { name: string; result: string; why?: string };
@@ -410,8 +411,10 @@ export async function answerRequest(
     if (await hasModel(ctx)) {
       return await askModel(ctx, request, overview, words);
     }
-    const lightsHidden = overview.notAllowed.some(
-      ({ title, where }) => title === lightControlTitle && where === agentsPage,
+    const lightsHidden = overview.notAllowed.some(({ title, area, where }) =>
+      area === undefined
+        ? title === lightControlTitle && where === enAgentsPage
+        : area === lightControl,
     );
     return lightsHidden
       ? { text: words.notAllowed }

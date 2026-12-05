@@ -1,5 +1,6 @@
 import type { AiToolRefusal } from "@meetsanctum/app-sdk";
 import type { CallToolResult } from "@modelcontextprotocol/server";
+import type { z } from "zod";
 
 import {
   ActionCallError,
@@ -76,5 +77,24 @@ export function errorAnswer(error: unknown): CallToolResult {
   return toolError(refusal, message);
 }
 
-export const invalidInput = () =>
-  toolError({ code: "invalid_input" }, "The input isn't what this takes.");
+// What a schema found wrong, as a model can put it right: each field's path
+// and the problem, the first few only.
+function problemsOf(error: z.ZodError) {
+  return error.issues
+    .slice(0, 3)
+    .map((issue) => {
+      const path = issue.path.map(String).join(".");
+      return path ? `\`${path}\`: ${issue.message}` : issue.message;
+    })
+    .join("; ");
+}
+
+/** Input a tool can't take: nothing ran, and what to change if known. */
+export const invalidInput = (error?: z.ZodError, message?: string) =>
+  toolError(
+    { code: "invalid_input" },
+    message ??
+      (error
+        ? `The input isn't what this takes, so nothing ran. ${problemsOf(error)}.`
+        : "The input isn't what this takes."),
+  );

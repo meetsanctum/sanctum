@@ -218,7 +218,7 @@ describe("the Assistant's moods", () => {
         areas: ["devices.control:light"],
         items: [],
       },
-      "Ich darf diese Stimmung nicht starten. Das lässt sich unter Settings, What AI Agents Can Use einschalten.",
+      "Ich darf diese Stimmung nicht starten. Das lässt sich in den Einstellungen unter „Was KI-Agenten nutzen dürfen“ einschalten.",
     ],
     [
       "timeout",
@@ -253,7 +253,7 @@ describe("the Assistant's moods", () => {
       language: "de",
       request: "stell die Stimmung auf Abend",
       name: "Abend",
-      both: "Ich darf diese Stimmung nicht starten. Das lässt sich unter Settings, What AI Agents Can Use und in den Einstellungen von Example einschalten.",
+      both: "Ich darf diese Stimmung nicht starten. Das lässt sich in den Einstellungen unter „Was KI-Agenten nutzen dürfen“ und in den Einstellungen von Example einschalten.",
       missing:
         "Ich darf diese Stimmung nicht starten. Etwas, das dafür nötig ist, fehlt.",
     },

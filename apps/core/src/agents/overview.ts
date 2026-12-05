@@ -1,6 +1,7 @@
 import {
   permissionWords,
   type AiCanUse,
+  type Language,
   type AiOfferInfo,
   type Availability,
   type CapabilityKind,
@@ -9,12 +10,15 @@ import {
   type Places,
 } from "@meetsanctum/app-sdk";
 
+import { pagesIn } from "./page-words.js";
+
 // What `home_overview` answers an AI agent: the home's places, the devices
 // whose kinds AI agents may see, its own name, and what it can't use. What's
 // offered but switched off is listed with where it's decided, so the agent
 // can tell the person why, in neutral words that never invite it to change
 // that. It names no moods, rooms or people there, and no ids or counts. What
 // Sanctum keeps for people is listed by area, without naming actions.
+// Switches and pages are named in the home's language, as people see them.
 
 export type OverviewDevice = {
   id: string;
@@ -33,6 +37,8 @@ export type OverviewDevice = {
 export type NotAllowed = {
   /** The item, as its switch names it, such as "Create a mood". */
   title: string;
+  /** The core's area, by id, when the switch is one of the core's. */
+  area?: string;
   /** Where it's decided, such as "Moods' settings". */
   where: string;
   /** What it needs that's off, while it's on itself. */
@@ -50,55 +56,63 @@ export type HomeOverview = {
   notForAgents: { area: string; where: string }[];
 };
 
-/** Where the core's own areas are decided. */
-export const areasPage = "Settings, What AI Agents Can Use";
-
 // What Sanctum keeps for people, whatever is switched on.
-export const notForAgents: HomeOverview["notForAgents"] = [
-  {
-    area: "Adding, pairing, repairing, removing, renaming or moving devices, and a sensor's own settings",
-    where: "Settings, Devices",
-  },
-  {
-    area: "Rooms, floors, zones, people and dashboards",
-    where: "Settings",
-  },
-  {
-    area: "Adding, removing, updating or going back on apps, and deleting their data",
-    where: "Apps",
-  },
-  {
-    area: "Sign-ins, pairing, clients, updates, restarts and backups",
-    where: "Settings",
-  },
-  {
-    area: "Schedules, and what a remote's presses or motion do",
-    where: "The app that keeps them",
-  },
-  { area: "Automations", where: "The app that keeps them" },
-];
-
-// "Moods' settings", "Weather's settings".
-export function settingsOf(appName: string) {
-  return `${appName}${appName.endsWith("s") ? "'" : "'s"} settings`;
+export function notForAgentsIn(
+  language: Language,
+): HomeOverview["notForAgents"] {
+  const pages = pagesIn(language);
+  return [
+    {
+      area: "Adding, pairing, repairing, removing, renaming or moving devices, and a sensor's own settings",
+      where: pages.devices,
+    },
+    {
+      area: "Rooms, floors, zones, people and dashboards",
+      where: pages.settings,
+    },
+    {
+      area: "Adding, removing, updating or going back on apps, and deleting their data",
+      where: pages.apps,
+    },
+    {
+      area: "Sign-ins, pairing, clients, updates, restarts and backups",
+      where: pages.settings,
+    },
+    {
+      area: "Schedules, and what a remote's presses or motion do",
+      where: pages.keepingApp,
+    },
+    { area: "Automations", where: pages.keepingApp },
+  ];
 }
 
-const titleOf = (id: string) => permissionWords("en", id).title;
+/** A core area's switch, as people see it in a language. */
+export const areaTitle = (id: string, language: Language) =>
+  permissionWords(language, id).title;
 
 export function notAllowedOf(
   canUse: AiCanUse,
   appName: (appId: string) => string | undefined,
+  language: Language,
 ): NotAllowed[] {
+  const pages = pagesIn(language);
   const areas = canUse.areas
     .filter((area) => !area.on)
-    .map((area) => ({ title: titleOf(area.id), where: areasPage }));
+    .map((area) => ({
+      title: areaTitle(area.id, language),
+      area: area.id,
+      where: pages.canUse,
+    }));
   const offers = canUse.offers.flatMap((offer): NotAllowed[] => {
     if (offer.on && offer.missing.length === 0) return [];
     const name = appName(offer.app);
     if (name === undefined) return [];
-    const item: NotAllowed = { title: offer.title, where: settingsOf(name) };
+    const item: NotAllowed = {
+      title: offer.title,
+      where: pages.appSettings(name),
+    };
     if (offer.on) {
-      item.needs = blockedNeeds(canUse, offer, item.where).map(
+      item.needs = blockedNeeds(canUse, offer, item.where, language).map(
         ({ title }) => title,
       );
     }
@@ -120,6 +134,7 @@ export function blockedNeeds(
   canUse: AiCanUse,
   offer: AiOfferInfo,
   where: string,
+  language: Language,
 ) {
   const seen = new Set<string>();
   const blockers: Blocker[] = [];
@@ -136,7 +151,12 @@ export function blockedNeeds(
     }
     if (item) blockers.push({ id, title: item.title, where, area: false });
     else if (canUse.areas.some((area) => area.id === id && !area.on)) {
-      blockers.push({ id, title: titleOf(id), where: areasPage, area: true });
+      blockers.push({
+        id,
+        title: areaTitle(id, language),
+        where: pagesIn(language).canUse,
+        area: true,
+      });
     }
   }
 

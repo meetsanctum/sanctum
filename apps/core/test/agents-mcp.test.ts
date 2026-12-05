@@ -1,13 +1,18 @@
-import { defineAction, defineApp } from "@meetsanctum/app-sdk";
+import {
+  controlPermission,
+  defineAction,
+  defineApp,
+} from "@meetsanctum/app-sdk";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { agentLimits, createAgentLimiter } from "../src/agents/limits.js";
 import { toolListTtlMs } from "../src/agents/mcp.js";
+import type { HomeOverview } from "../src/agents/overview.js";
 import { connect, names } from "./agents-support.js";
 import { lampsCore } from "./devices-support.js";
 import type { AppPackage } from "./runner-apps.js";
-import { get, post, type TestCore } from "./support.js";
+import { claimed, get, post, testCore, type TestCore } from "./support.js";
 
 // The MCP endpoint AI agents reach the home through, driven with the
 // official SDK's own client on the 2026-07-28 revision: the tools follow what
@@ -41,7 +46,7 @@ const peek = defineAction({
 
 const sweep = defineAction({
   id: "example.sweep",
-  title: "Sweep",
+  title: { en: "Sweep", de: "Kehren" },
   tier: "write",
   input: z.object({}),
   output: z.object({}),
@@ -169,6 +174,31 @@ describe("the MCP endpoint", () => {
     });
   });
 
+  it("publishes one lights input shape requiring either to or set", async () => {
+    const core = await testCore();
+    const { person } = await claimed(core);
+    const agent = addAgent(core, person.id, "Office agent");
+    const client = await connect(core, agent.token);
+
+    const { tools } = await client.listTools();
+    expect(
+      tools.find((tool) => tool.name === "lights")?.inputSchema,
+    ).toMatchObject({
+      type: "object",
+      properties: {
+        place: expect.any(Object),
+        to: expect.any(Object),
+        set: expect.any(Object),
+      },
+      required: ["place"],
+    });
+    // Nothing at the top but the object: some providers refuse a schema
+    // that chooses between shapes there.
+    expect(
+      tools.find((tool) => tool.name === "lights")?.inputSchema,
+    ).not.toHaveProperty("oneOf");
+  });
+
   it("runs an app's action as the agent", async () => {
     const { core, agent } = await household();
     const client = await connect(core, agent.token);
@@ -249,7 +279,9 @@ describe("the MCP endpoint", () => {
   });
 
   it("answers what's switched off with where it's decided, and hides what's never offered", async () => {
-    const { core, maya, agent } = await household();
+    const core = await testCore({ apps: [examplePackage] });
+    const maya = await claimed(core);
+    const agent = addAgent(core, maya.person.id, "Office agent");
     const client = await connect(core, agent.token);
 
     const off = await client.callTool({ name: "sanctum_example_peek" });
@@ -325,12 +357,8 @@ describe("the MCP endpoint", () => {
     const client = await connect(core, agent.token);
 
     const overview = async () =>
-      (await client.callTool({ name: "home_overview" })).structuredContent as {
-        agent: { name: string };
-        devices: { id: string; capabilities: object[] }[];
-        notAllowed: { title: string; where: string; needs?: string[] }[];
-        notForAgents: { area: string; where: string }[];
-      };
+      (await client.callTool({ name: "home_overview" }))
+        .structuredContent as HomeOverview;
 
     const first = await overview();
     expect(first.agent).toEqual({ name: "Codex on the office Mac" });
@@ -341,22 +369,20 @@ describe("the MCP endpoint", () => {
     expect(JSON.stringify(first.devices)).not.toMatch(/setBy|actor/);
     expect(first.notAllowed).toContainEqual({
       title: "See who lives here",
+      area: "people.read",
       where: "Settings, What AI Agents Can Use",
     });
     expect(first.notAllowed).toContainEqual({
       title: "Peek",
       where: "Example's settings",
     });
-    expect(first.notAllowed).toContainEqual({
-      title: "Sweep",
-      where: "Example's settings",
-      needs: ["See who lives here"],
-    });
-    expect(first.notAllowed).toContainEqual({
-      title: "Inspect the floors",
-      where: "Example's settings",
-      needs: ["See who lives here"],
-    });
+    for (const title of ["Sweep", "Inspect the floors"]) {
+      expect(first.notAllowed).toContainEqual({
+        title,
+        where: "Example's settings",
+        needs: ["See who lives here"],
+      });
+    }
     expect(first.notAllowed.map((each) => each.title)).not.toContain("Tidy up");
     expect(first.notForAgents.map((each) => each.where)).toContain("Apps");
 
@@ -369,6 +395,51 @@ describe("the MCP endpoint", () => {
     expect((await overview()).devices.map((device) => device.id)).toEqual([
       lamp,
     ]);
+  });
+
+  it("names switches and their pages in the home's language, and keeps tools' titles in English", async () => {
+    const core = await testCore({ apps: [examplePackage] });
+    const maya = await claimed(core);
+    const agent = addAgent(core, maya.person.id, "Office agent");
+    const client = await connect(core, agent.token);
+    await post(core, "/api/places/home/update", { language: "de" }, maya);
+    await post(
+      core,
+      "/api/agents/can-use/area",
+      { id: controlPermission("light"), on: false },
+      maya,
+    );
+    const german = (await client.callTool({ name: "home_overview" }))
+      .structuredContent as HomeOverview;
+    const agentsPage = "Einstellungen, Was KI-Agenten nutzen dürfen";
+    expect(german.notAllowed).toContainEqual({
+      title: "Deine Lichter steuern",
+      area: controlPermission("light"),
+      where: agentsPage,
+    });
+    expect(german.notAllowed).toContainEqual({
+      title: "Sehen, wer hier wohnt",
+      area: "people.read",
+      where: agentsPage,
+    });
+    expect(german.notAllowed).toContainEqual({
+      title: "Kehren",
+      where: "Einstellungen für Example",
+      needs: ["Sehen, wer hier wohnt"],
+    });
+    await post(
+      core,
+      "/api/agents/can-use/area",
+      { id: "people.read", on: true },
+      maya,
+    );
+    const listed = await client.listTools(undefined, { cacheMode: "bypass" });
+    expect(listed.tools).toContainEqual(
+      expect.objectContaining({
+        name: "sanctum_example_sweep",
+        title: "Sweep",
+      }),
+    );
   });
 
   it("is refused to a browser, to other tokens and to other methods", async () => {

@@ -2,9 +2,9 @@ import { turnOnType } from "@meetsanctum/app-sdk";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { done, examplePackage, household } from "./agents-lights-support.js";
-import { call } from "./agents-support.js";
+import { call, connect } from "./agents-support.js";
 import { command, devicesSeenBy, radio, settled } from "./devices-support.js";
-import { post } from "./support.js";
+import { claimed, post, testCore } from "./support.js";
 
 // What AI agents do with lights: on, off, brighter, dimmer and a set
 // brightness, white or colour, each light answered for.
@@ -304,6 +304,67 @@ describe("AI agents' lights", () => {
         content: { error: "invalid_input" },
       });
     }
+    // Saying what to change, so the model can send it again.
+    expect(
+      (
+        await call(client, "lights", {
+          place: room,
+          to: "on",
+          set: { brightness: 10 },
+        })
+      ).content.message,
+    ).toBe(
+      "Send `place` with either `to` or `set`, not both. `set` turns the lights on too. Nothing ran.",
+    );
+    expect(
+      (await call(client, "lights", { place: room, to: "up" })).content.message,
+    ).toMatch(/^The input isn't what this takes, so nothing ran\. `to`: /u);
+  });
+
+  it("takes place and set sent as JSON in text", async () => {
+    const { client, room, lamp } = await household();
+
+    const answer = await call(client, "lights", {
+      place: JSON.stringify(room),
+      set: JSON.stringify({ brightness: 40 }),
+    });
+    await settled();
+
+    expect(results(answer)[lamp]).toMatchObject({
+      result: done,
+      state: { on: true, brightness: 40 },
+    });
+    // Text that isn't JSON is still wrong.
+    expect(
+      await call(client, "lights", { place: "{room", to: "on" }),
+    ).toMatchObject({ isError: true, content: { error: "invalid_input" } });
+  });
+
+  it("rejects an out-of-range brightness inside quoted JSON before sending commands", async () => {
+    const core = await testCore();
+    const { person } = await claimed(core);
+    const agent = core.auth.clients.createAgent({
+      name: "Office agent",
+      platform: "macos",
+      addedBy: { kind: "person", id: person.id },
+    });
+    const client = await connect(core, agent.token);
+    const changeLights = vi.spyOn(core.lights, "changeFor");
+    onTestFinished(() => changeLights.mockRestore());
+
+    expect(
+      await call(client, "lights", {
+        place: { kind: "home" },
+        set: JSON.stringify({ brightness: 101 }),
+      }),
+    ).toMatchObject({
+      isError: true,
+      content: {
+        error: "invalid_input",
+        message: expect.stringContaining("`set.brightness`:"),
+      },
+    });
+    expect(changeLights).not.toHaveBeenCalled();
   });
 
   it("gives no state before when nothing was sent", async () => {

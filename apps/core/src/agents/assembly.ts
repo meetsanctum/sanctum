@@ -192,7 +192,8 @@ export function assembleAgentTools(
     return name && picked(name, options.language());
   };
   return createAgentTools({
-    canUse: () => canUse.list(),
+    canUse: (language) => canUse.list(language),
+    language: options.language,
     core: createCoreTools({
       readableDeviceKinds,
       appName,
@@ -207,6 +208,7 @@ export function assembleAgentTools(
       agentWho: activity.agentWho,
       speech: options.speech,
       language: () => speechLanguage(places.language()),
+      homeLanguage: options.language,
     }),
     readableDeviceKinds,
     places: () => places.list(),

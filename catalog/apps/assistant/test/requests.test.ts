@@ -436,7 +436,7 @@ describe("the Assistant's requests", () => {
       ]);
       expect((await ask(german, { language: "de", tools })).replies).toEqual([
         {
-          text: "Das darf ich nicht. Das lässt sich unter Settings, What AI Agents Can Use einschalten.",
+          text: "Das darf ich nicht. Das lässt sich in den Einstellungen unter „Was KI-Agenten nutzen dürfen“ einschalten.",
           problem: true,
         },
       ]);
@@ -565,19 +565,33 @@ describe("the Assistant's requests", () => {
     ]);
   });
 
-  it.each<[string, RequestReply]>([
+  it.each<[string, Record<string, string>, RequestReply]>([
     [
-      "Settings, What AI Agents Can Use",
+      "the core's area",
+      {
+        title: "Lichter steuern",
+        area: "devices.control:light",
+        where: "Einstellungen, Was KI-Agenten nutzen dürfen",
+      },
       { text: "I'm not allowed to do that." },
     ],
     [
-      "Example's settings",
+      "an app's offer of the same title",
+      { title: "Control your lights", where: "Example's settings" },
       {
         text: "That needs an AI model. You can choose one in Settings, AI Models.",
         problem: true,
       },
     ],
-  ])("checks for the light permission in %s", async (where, reply) => {
+    [
+      "Settings, What AI Agents Can Use, from a core without areas' ids",
+      {
+        title: "Control your lights",
+        where: "Settings, What AI Agents Can Use",
+      },
+      { text: "I'm not allowed to do that." },
+    ],
+  ])("checks for the light permission in %s", async (_, off, reply) => {
     expect(
       await ask("turn off the desk lamp", {
         from: "client",
@@ -586,7 +600,7 @@ describe("the Assistant's requests", () => {
             json({
               ...overview,
               devices: [overview.devices[1]],
-              notAllowed: [{ title: "Control your lights", where }],
+              notAllowed: [off],
             }),
         },
       }),
