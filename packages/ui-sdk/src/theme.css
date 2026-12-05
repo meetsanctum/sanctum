@@ -29,6 +29,60 @@
   }
 }
 
+/* The notification tab's fill continues into the two curves at its foot. */
+@utility notification-tab-surface {
+  --tab: var(--carbon);
+  --frosted-extra-filter: saturate(1.4);
+
+  &:hover {
+    --tab: color-mix(in srgb, var(--white) 6%, var(--carbon));
+  }
+
+  &:active {
+    --tab: color-mix(in srgb, var(--white) 10%, var(--carbon));
+  }
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    bottom: var(--frame, 0px);
+    width: 12px;
+    height: 12px;
+  }
+
+  &::before {
+    left: -12px;
+    background: radial-gradient(
+      circle at 0 0,
+      transparent 11.5px,
+      var(--tab) 12px
+    );
+  }
+
+  &::after {
+    right: -12px;
+    background: radial-gradient(
+      circle at 100% 0,
+      transparent 11.5px,
+      var(--tab) 12px
+    );
+  }
+
+  @variant max-sm {
+    --tab: color-mix(in srgb, var(--carbon) 80%, transparent);
+
+    &::before,
+    &::after {
+      content: none;
+    }
+
+    [data-effects="reduced"] & {
+      --tab: var(--carbon);
+    }
+  }
+}
+
 /* Shell tile grids and shared device sections use six equal columns on a
    phone, so two three-cell tiles fit side by side. Widgets span that grid. */
 @utility tile-grid {

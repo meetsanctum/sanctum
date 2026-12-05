@@ -1,13 +1,10 @@
-import type { Language, TemperatureUnit } from "@meetsanctum/app-sdk";
-import type { HourCycle } from "@meetsanctum/app-sdk/clock";
+import type { Language } from "@meetsanctum/app-sdk";
 import type { Me } from "@meetsanctum/auth-protocol";
 import {
   createLiveFeed,
-  HomeTimeZoneProvider,
   mainPage,
   PageBarSlot,
   PageBarTitleHidden,
-  TemperatureUnitProvider,
   useLanguage,
   type CoreBridge,
   type PageParams,
@@ -19,7 +16,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ReactNode,
 } from "react";
 
 import { usePermissionSheet } from "./permission-sheet";
@@ -57,6 +53,7 @@ import { HomePage, usePreloadSystemPages } from "./home-page";
 import { HomeDevicesProvider, useDevicesSummary } from "./home-devices";
 import { HomeSidebar } from "./home-sidebar";
 import { useWidgetCards } from "./home-widgets";
+import { Household } from "./household";
 import { OpenDeviceDetail, useOpenDevice } from "./open-device";
 import { OverlayHostProvider } from "./overlay-host";
 import { SettingsOpenerProvider } from "./settings-opener";
@@ -596,8 +593,9 @@ function HomeScreen(
               <NotificationBar
                 items={barItems}
                 page={barPage}
+                isPlace={!appPage}
                 isVeiled={isVeiled}
-                open={openRoomDevice}
+                open={openDevice}
               />
             }
             triggerRef={sidebarTrigger}
@@ -779,25 +777,5 @@ function HomeScreen(
         </SettingsOpenerProvider>
       </OverlayHostProvider>
     </Household>
-  );
-}
-
-// The unit the household shows temperatures in, and the home clock, in
-// which the shell and widgets' cards work out and write days and times.
-function Household(props: {
-  temperatureUnit: TemperatureUnit | undefined;
-  timeZone: string | undefined;
-  hourCycle: HourCycle | undefined;
-  children: ReactNode;
-}) {
-  return (
-    <TemperatureUnitProvider unit={props.temperatureUnit}>
-      <HomeTimeZoneProvider
-        timeZone={props.timeZone}
-        hourCycle={props.hourCycle}
-      >
-        {props.children}
-      </HomeTimeZoneProvider>
-    </TemperatureUnitProvider>
   );
 }

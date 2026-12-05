@@ -501,7 +501,7 @@ describe("Reduce effects in the built CSS", () => {
     // Tailwind emits its default blur utility from the frame's class selector.
     expect(
       liveFilters.filter((selector) => selector !== ".backdrop-blur"),
-    ).toEqual([".frosted"]);
+    ).toEqual([".frosted", ".max-sm\\:data-glass\\:frosted[data-glass]"]);
   });
 
   it("makes the veil solid Carbon, over a page in Day too", () => {

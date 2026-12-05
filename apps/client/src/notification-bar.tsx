@@ -2,14 +2,14 @@ import type {
   NotificationBarItem,
   NotificationBarPlaying,
 } from "@meetsanctum/app-sdk";
-import { usePhone, useWords, type Tile } from "@meetsanctum/ui-sdk";
+import { Button, useWords, type Tile } from "@meetsanctum/ui-sdk";
 import { useEffect, useState } from "react";
 
 import { useArtwork } from "./artwork";
 import { useHomeDevices } from "./home-devices";
 import { isMedia } from "./media";
 import { missingArtwork } from "./media-detail";
-import { isShownOn, type BarPage } from "./notification-bar-items";
+import { showsPlayback, type BarPage } from "./notification-bar-items";
 import { notificationBarWords } from "./notification-bar-words";
 
 // The notification bar: a tab that rises out of the window's frame at the
@@ -28,14 +28,13 @@ export function hasBarItem(
   return frontItem(items, page) !== undefined;
 }
 
-// Only something playing has a look yet.
 function frontItem(
   items: readonly NotificationBarItem[],
   page: BarPage,
 ): NotificationBarPlaying | undefined {
   return items.find(
     (item): item is NotificationBarPlaying =>
-      item.kind === "playing" && isShownOn(item, page),
+      item.kind === "playing" && showsPlayback(item, page),
   );
 }
 
@@ -55,14 +54,13 @@ const sinkMs = 300;
 export function NotificationBar(props: {
   items: readonly NotificationBarItem[];
   page: BarPage;
+  isPlace: boolean;
   isVeiled: boolean;
   /** Opens a player's page. */
   open: (tile: Tile) => void;
 }) {
   const { language, words } = useWords(notificationBarWords);
   const { devices, tiles, places } = useHomeDevices();
-  // On a phone it floats as frosted glass; elsewhere it is solid.
-  const isPhone = usePhone();
   const item = frontItem(props.items, props.page);
 
   let view: View | undefined;
@@ -110,6 +108,16 @@ export function NotificationBar(props: {
     return () => clearTimeout(gone);
   }, [viewKey]);
   const shown = view ?? kept;
+  const artwork = useArtwork(shown?.artwork, "serial");
+  const opens = view?.opens;
+  const tile =
+    opens &&
+    tiles.find(
+      (each) =>
+        each.kind === "media" &&
+        each.deviceId === opens.device &&
+        each.capabilityId === opens.capability,
+    );
 
   // A screen reader hears a new item, once, politely.
   const label =
@@ -122,6 +130,8 @@ export function NotificationBar(props: {
   const [heard, setHeard] = useState({ id: "", label: "" });
   if (view && view.id !== heard.id && label) {
     setHeard({ id: view.id, label });
+  } else if (!view && heard.id) {
+    setHeard({ id: "", label: "" });
   }
 
   return (
@@ -135,31 +145,25 @@ export function NotificationBar(props: {
         {heard.label}
       </span>
       {shown && (
-        <button
+        <Button
           type="button"
+          variant="notification"
+          size="notification"
           aria-label={label}
-          className={
-            isPhone ? "notification-bar-tab frosted" : "notification-bar-tab"
-          }
+          className="notification-bar-tab"
+          data-glass={props.isPlace ? "" : undefined}
           data-leaving={view ? undefined : ""}
-          onClick={() => {
-            const opens = shown.opens;
-            const tile =
-              opens &&
-              (tiles.find(
-                (each) =>
-                  each.deviceId === opens.device &&
-                  each.capabilityId === opens.capability,
-              ) ??
-                tiles.find((each) => each.deviceId === opens.device));
-            if (tile) props.open(tile);
-          }}
+          disabled={!tile}
+          onClick={tile ? () => props.open(tile) : undefined}
         >
           <span
             key={shown.id}
             className="flex min-w-0 animate-in items-center gap-2.5 fade-in duration-300"
           >
-            <Picture hash={shown.artwork} isPlaying={shown.isPlaying} />
+            <Picture
+              url={artwork && artwork !== "missing" ? artwork.url : null}
+              isPlaying={shown.isPlaying}
+            />
             <span className="flex min-w-0 flex-col text-left">
               <span className="truncate text-sm leading-5">{shown.title}</span>
               {shown.where && (
@@ -169,7 +173,7 @@ export function NotificationBar(props: {
               )}
             </span>
           </span>
-        </button>
+        </Button>
       )}
     </section>
   );
@@ -177,10 +181,14 @@ export function NotificationBar(props: {
 
 // The picture of what plays, 32 px with small corners, and the playing
 // bars over it on a wash while it plays.
-function Picture(props: { hash: string | undefined; isPlaying: boolean }) {
-  const found = useArtwork(props.hash);
+function Picture({
+  url,
+  isPlaying,
+}: {
+  url: string | null;
+  isPlaying: boolean;
+}) {
   const [failed, setFailed] = useState<string | null>(null);
-  const url = found && found !== "missing" ? found.url : null;
   return (
     <span className="relative size-8 shrink-0 overflow-hidden rounded-md">
       {url && url !== failed ? (
@@ -196,7 +204,7 @@ function Picture(props: { hash: string | undefined; isPlaying: boolean }) {
           style={{ background: missingArtwork }}
         />
       )}
-      {props.isPlaying && (
+      {isPlaying && (
         <span aria-hidden="true" className="playing-bars">
           <i />
           <i />

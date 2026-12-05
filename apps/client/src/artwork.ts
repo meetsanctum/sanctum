@@ -1,5 +1,5 @@
 import { blobHashPattern } from "@meetsanctum/app-sdk";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { artworkField, fieldSize } from "./artwork-colour";
 import { coreFetch, currentCredential } from "./core-fetch";
@@ -95,6 +95,7 @@ function pictureOf(hash: string) {
  */
 export function useArtwork(
   hash: string | null | undefined,
+  loadingMode: "parallel" | "serial" = "parallel",
 ): Artwork | "missing" | null {
   const [shown, setShown] = useState<{
     hash: string;
@@ -102,6 +103,7 @@ export function useArtwork(
     host: string;
     artwork: Artwork | "missing";
   } | null>(null);
+  const pending = useRef<Promise<Picture | null> | null>(null);
   const valid = hash && blobHashPattern.test(hash) ? hash : null;
   const credential = valid ? currentCredential() : null;
   const host = valid ? coreBaseUrl() : null;
@@ -110,7 +112,20 @@ export function useArtwork(
     if (!valid || !host) return;
     let isCurrent = true;
     let url: string | undefined;
-    void pictureOf(valid).then((picture) => {
+    const load = async () => {
+      // The bar can receive new tracks faster than artwork loads. Only
+      // the latest request survives the wait for the in-flight picture.
+      if (loadingMode === "serial" && pending.current) await pending.current;
+      if (
+        !isCurrent ||
+        credential !== currentCredential() ||
+        host !== coreBaseUrl()
+      )
+        return;
+      const loading = pictureOf(valid);
+      if (loadingMode === "serial") pending.current = loading;
+      const picture = await loading;
+      if (pending.current === loading) pending.current = null;
       if (!isCurrent) return;
       if (!picture) {
         setShown({ hash: valid, credential, host, artwork: "missing" });
@@ -124,12 +139,13 @@ export function useArtwork(
         host,
         artwork: { url, field: picture.field },
       });
-    });
+    };
+    void load();
     return () => {
       isCurrent = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [valid, credential, host]);
+  }, [valid, credential, host, loadingMode]);
   if (hash && !valid) return "missing";
   return shown?.hash === valid &&
     shown.credential === credential &&

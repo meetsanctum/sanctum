@@ -1,11 +1,21 @@
 // @vitest-environment jsdom
-import type { NotificationBarItem } from "@meetsanctum/app-sdk";
+import type {
+  NotificationBarItem,
+  NotificationBarPlaying,
+} from "@meetsanctum/app-sdk";
 import { act } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { container, homeData, pushLive, refresh } from "./home-shell-harness";
-import { mediaPlayer } from "./place-pages-fixtures";
-import { barPageOf, isShownOn } from "../src/notification-bar-items";
+import {
+  container,
+  homeData,
+  mockCoreJson,
+  pageTitle,
+  pushLive,
+  refresh,
+} from "./home-shell-harness";
+import { mediaPlayer, plug } from "./place-pages-fixtures";
+import { barPageOf, showsPlayback } from "../src/notification-bar-items";
 
 // The notification bar: something playing shows on Home and its rooms'
 // pages as one tab, named by its room or by a count, and pressing it
@@ -15,7 +25,7 @@ const playing = (
   rooms: string[],
   players: string[],
   isPlaying = true,
-): NotificationBarItem => ({
+): NotificationBarPlaying => ({
   kind: "playing",
   id: `group:sanctum.example:${players.join("+")}`,
   rooms,
@@ -26,6 +36,27 @@ const playing = (
 const tab = () =>
   container.querySelector<HTMLButtonElement>(".notification-bar-tab");
 const screen = () => container.querySelector(".home-screen");
+const dialog = () => container.querySelector('[role="dialog"]');
+const announce = () => container.querySelector(".notification-bar [aria-live]");
+
+const pushItems = (items: NotificationBarItem[]) =>
+  act(async () => pushLive({ type: "notificationBar", items }));
+
+function stubArtwork() {
+  const response = () => new Response(new Blob(["picture"]));
+  const fetch = vi.fn(async (_url: URL) => response());
+  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal(
+    "URL",
+    class extends URL {
+      static override createObjectURL() {
+        return "blob:cover";
+      }
+      static override revokeObjectURL() {}
+    },
+  );
+  return { fetch, response };
+}
 
 function playersIn(rooms: Record<string, string>) {
   homeData.rooms = Object.entries(rooms).map(([id, name]) => ({
@@ -38,11 +69,15 @@ function playersIn(rooms: Record<string, string>) {
 describe("the notification bar", () => {
   it("shows what plays and its room on Home, and opens its player", async () => {
     playersIn({ kitchen: "Kitchen" });
+    const player = mediaPlayer("pod", "Kitchen Speaker", "kitchen", {
+      activity: "playing",
+      media: { title: "Midnight City" },
+    });
     homeData.devices = [
-      mediaPlayer("pod", "Kitchen Speaker", "kitchen", {
-        activity: "playing",
-        media: { title: "Midnight City" },
-      }),
+      {
+        ...player,
+        capabilities: [...plug.capabilities, ...player.capabilities],
+      },
     ];
     homeData.bar = [playing(["kitchen"], ["pod"])];
     await refresh();
@@ -55,12 +90,15 @@ describe("the notification bar", () => {
     expect(screen()?.hasAttribute("data-bar")).toBe(true);
 
     await act(async () => tab()!.click());
-    expect(container.querySelector('[role="dialog"]')?.textContent).toContain(
-      "Kitchen Speaker",
-    );
+    expect(dialog()?.querySelector("h2")?.textContent).toBe("Kitchen Speaker");
+    expect(
+      dialog()
+        ?.querySelector('[role="tab"][aria-selected="true"]')
+        ?.getAttribute("aria-label"),
+    ).toBe("Playing");
   });
 
-  it("names two rooms by a count and the title of the player that started", async () => {
+  it("shows grouped playback and opens the player in the room on screen", async () => {
     playersIn({ kitchen: "Kitchen", office: "Office" });
     homeData.devices = [
       mediaPlayer("a", "Kitchen Speaker", "kitchen", {
@@ -76,6 +114,13 @@ describe("the notification bar", () => {
     await refresh();
 
     expect(tab()?.textContent).toBe("Midnight City2 rooms");
+    const office = [
+      ...container.querySelectorAll<HTMLButtonElement>("aside nav button"),
+    ].find((button) => button.textContent === "Office");
+    await act(async () => office!.click());
+    expect(pageTitle()).toBe("Office");
+    await act(async () => tab()!.click());
+    expect(dialog()?.querySelector("h2")?.textContent).toBe("Office Speaker");
   });
 
   it("drops the bars while paused, as a screen reader hears", async () => {
@@ -95,74 +140,218 @@ describe("the notification bar", () => {
 
   it("follows the live list, and sinks when nothing is left", async () => {
     playersIn({ kitchen: "Kitchen" });
-    homeData.devices = [
-      mediaPlayer("pod", "Kitchen Speaker", "kitchen", {
-        activity: "playing",
-        media: { title: "Midnight City" },
-      }),
-    ];
+    const player = mediaPlayer("pod", "Kitchen Speaker", "kitchen", {
+      activity: "playing",
+      media: { title: "Midnight City" },
+    });
+    const item = playing(["kitchen"], ["pod"]);
+    homeData.devices = [player];
     await refresh();
     expect(tab()).toBeNull();
     expect(screen()?.hasAttribute("data-bar")).toBe(false);
 
-    await act(async () =>
-      pushLive({
-        type: "notificationBar",
-        items: [playing(["kitchen"], ["pod"])],
-      }),
-    );
+    await pushItems([item]);
     expect(tab()?.textContent).toBe("Midnight CityKitchen");
-    expect(container.querySelector("[aria-live]")?.textContent).toBe(
-      "Midnight City, Kitchen, Playing",
-    );
+    expect(announce()?.textContent).toBe("Midnight City, Kitchen, Playing");
 
-    await act(async () => pushLive({ type: "notificationBar", items: [] }));
+    await pushItems([]);
     expect(tab()?.hasAttribute("data-leaving")).toBe(true);
+    expect(tab()?.disabled).toBe(true);
     expect(screen()?.hasAttribute("data-bar")).toBe(false);
+    expect(announce()?.textContent).toBe("");
+    await act(async () => tab()!.click());
+    expect(dialog()).toBeNull();
+
+    const next = mediaPlayer("pod", "Kitchen Speaker", "kitchen", {
+      activity: "playing",
+      media: { title: "New track" },
+    });
+    await act(async () =>
+      pushLive({ type: "device", id: next.id, device: next }),
+    );
+    await pushItems([item]);
+    expect(announce()?.textContent).toBe("New track, Kitchen, Playing");
+  });
+
+  it("enables playback only when the exact media tile is available", async () => {
+    await pushItems([playing(["kitchen"], ["pod"])]);
+    expect(tab()?.disabled).toBe(true);
+
+    const switchOnly = { ...plug, id: "pod", roomId: "kitchen" };
+    await act(async () =>
+      pushLive({ type: "device", id: "pod", device: switchOnly }),
+    );
+    expect(tab()?.disabled).toBe(true);
+
+    const player = mediaPlayer("pod", "Kitchen Speaker", "kitchen", null);
+    await act(async () =>
+      pushLive({ type: "device", id: "pod", device: player }),
+    );
+    expect(tab()?.disabled).toBe(false);
+  });
+
+  it("keeps the live list when an older read finishes", async () => {
+    playersIn({ kitchen: "Kitchen", office: "Office" });
+    homeData.devices = [
+      mediaPlayer("a", "Kitchen Speaker", "kitchen", null),
+      mediaPlayer("b", "Office Speaker", "office", null),
+    ];
+    let finishRead!: (snapshot: { items: NotificationBarItem[] }) => void;
+    const pending = new Promise<{ items: NotificationBarItem[] }>((resolve) => {
+      finishRead = resolve;
+    });
+    const read = mockCoreJson.getMockImplementation()!;
+    mockCoreJson.mockImplementation((path, init) =>
+      path === "/api/notification-bar" ? pending : read(path, init),
+    );
+    mockCoreJson.mockClear();
+    await refresh();
+    expect(mockCoreJson).toHaveBeenCalledWith("/api/notification-bar");
+    expect(tab()).toBeNull();
+
+    await pushItems([playing(["office"], ["b"])]);
+    expect(tab()?.textContent).toContain("Office");
+    await act(async () => finishRead({ items: [playing(["kitchen"], ["a"])] }));
+    expect(tab()?.textContent).toContain("Office");
+  });
+
+  it("shows the first stream and advances when it leaves", async () => {
+    playersIn({ kitchen: "Kitchen", office: "Office" });
+    homeData.devices = [
+      mediaPlayer("a", "Kitchen Speaker", "kitchen", {
+        activity: "playing",
+        media: { title: "First track" },
+      }),
+      mediaPlayer("b", "Office Speaker", "office", {
+        activity: "playing",
+        media: { title: "Second track" },
+      }),
+    ];
+    const second = playing(["office"], ["b"]);
+    homeData.bar = [playing(["kitchen"], ["a"]), second];
+    await refresh();
+    expect(tab()?.textContent).toBe("First trackKitchen");
+
+    await pushItems([second]);
+    expect(tab()?.textContent).toBe("Second trackOffice");
+  });
+
+  it("shows the track's artwork and falls back when the image fails", async () => {
+    stubArtwork();
+    homeData.devices = [
+      mediaPlayer("pod", "Kitchen Speaker", "kitchen", {
+        activity: "playing",
+        media: { title: "Midnight City", artwork: "a".repeat(64) },
+      }),
+    ];
+    homeData.bar = [playing(["kitchen"], ["pod"])];
+    await refresh();
+
+    const image = tab()?.querySelector("img");
+    expect(image?.getAttribute("src")).toBe("blob:cover");
+    await act(async () => image!.dispatchEvent(new Event("error")));
+    expect(tab()?.querySelector("img")).toBeNull();
+    expect(
+      tab()?.querySelector<HTMLElement>("span[style]")?.style.background,
+    ).toContain("gradient");
+  });
+
+  it("loads only the latest artwork after a pending load finishes", async () => {
+    const { fetch, response } = stubArtwork();
+    let finishLoad!: (response: Response) => void;
+    fetch.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          finishLoad = resolve;
+        }),
+    );
+    const player = (id: string, artwork: string) =>
+      mediaPlayer(id, "Kitchen Speaker", "kitchen", {
+        activity: "playing",
+        media: { title: "Track", artwork },
+      });
+    const first = "b".repeat(64);
+    const superseded = "c".repeat(64);
+    const latest = "d".repeat(64);
+    homeData.devices = [
+      player("first", first),
+      player("superseded", superseded),
+      player("latest", latest),
+    ];
+    homeData.bar = [playing(["kitchen"], ["first"])];
+    await refresh();
+    expect(fetch).toHaveBeenCalledOnce();
+
+    await pushItems([playing(["kitchen"], ["superseded"])]);
+    await pushItems([playing(["kitchen"], ["latest"])]);
+    expect(fetch).toHaveBeenCalledOnce();
+    await act(async () => finishLoad(response()));
+    expect(fetch.mock.calls.map(([url]) => url.pathname)).toEqual([
+      `/api/blobs/${first}`,
+      `/api/blobs/${latest}`,
+    ]);
+    expect(tab()?.querySelector("img")).not.toBeNull();
+  });
+
+  it("drops the glass as the tab leaves over an app page", async () => {
+    homeData.devices = [mediaPlayer("pod", "Kitchen Speaker", "kitchen", null)];
+    homeData.bar = [playing(["kitchen"], ["pod"])];
+    await refresh();
+    expect(tab()?.hasAttribute("data-glass")).toBe(true);
+
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>('aside button[aria-label="Apps"]')!
+        .click(),
+    );
+    expect(tab()?.hasAttribute("data-leaving")).toBe(true);
+    expect(tab()?.hasAttribute("data-glass")).toBe(false);
   });
 });
 
 describe("which pages show an item", () => {
   const kitchen = playing(["kitchen"], ["pod"]);
   const nowhere = playing([], ["box"]);
-  const starting: NotificationBarItem = {
-    kind: "starting",
-    id: "starting",
-    started: 1,
-    total: 3,
-  };
   const room = (id: string) =>
     barPageOf({ app: "places", page: "room", params: { id } });
   const category = (id: string) =>
     barPageOf({ app: "places", page: "category", params: { id } });
 
   it("shows something playing on a dashboard, its rooms' pages and Media's", () => {
-    expect(isShownOn(kitchen, barPageOf(undefined))).toBe(true);
-    expect(isShownOn(kitchen, room("kitchen"))).toBe(true);
-    expect(isShownOn(kitchen, room("office"))).toBe(false);
-    expect(isShownOn(kitchen, category("media"))).toBe(true);
-    expect(isShownOn(kitchen, category("lights"))).toBe(false);
+    expect(showsPlayback(kitchen, barPageOf(undefined))).toBe(true);
+    expect(showsPlayback(kitchen, room("kitchen"))).toBe(true);
+    expect(showsPlayback(kitchen, room("office"))).toBe(false);
+    expect(showsPlayback(kitchen, category("media"))).toBe(true);
+    expect(showsPlayback(kitchen, category("lights"))).toBe(false);
   });
 
   it("shows a player in no room on dashboards and Media's page only", () => {
-    expect(isShownOn(nowhere, barPageOf(undefined))).toBe(true);
+    expect(showsPlayback(nowhere, barPageOf(undefined))).toBe(true);
     expect(
-      isShownOn(
+      showsPlayback(
         nowhere,
         barPageOf({ app: "places", page: "no-room", params: {} }),
       ),
     ).toBe(false);
-    expect(isShownOn(nowhere, category("media"))).toBe(true);
+    expect(showsPlayback(nowhere, category("media"))).toBe(true);
   });
 
-  it("keeps something playing off Settings and apps' pages, and Sanctum's own on every page", () => {
+  it("keeps playback off Settings and apps' pages", () => {
     const settings = barPageOf({
       app: "sanctum.settings",
       page: "main",
       params: {},
     });
-    expect(isShownOn(kitchen, settings)).toBe(false);
-    expect(isShownOn(starting, settings)).toBe(true);
-    expect(isShownOn(starting, room("office"))).toBe(true);
+    expect(showsPlayback(kitchen, settings)).toBe(false);
+    expect(
+      showsPlayback(
+        kitchen,
+        barPageOf({
+          app: "sanctum.example",
+          page: "main",
+          params: {},
+        }),
+      ),
+    ).toBe(false);
   });
 });
