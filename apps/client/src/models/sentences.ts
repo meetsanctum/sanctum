@@ -11,9 +11,9 @@ import { list, number } from "@meetsanctum/app-sdk/words";
 import { setupEntryWords } from "../activity/setup-words";
 import { modelsWords } from "./words";
 
-// How Settings words the home's AI models: each source by its model and
-// where it runs, how its last check went, and what to do when it doesn't
-// answer.
+// How Settings words the home's AI models: each source by its model, where
+// it runs and whether that's Local or Cloud, how its last check went, and
+// what to do when it doesn't answer.
 
 export const providerNames: Record<ModelProvider, string> = {
   openrouter: "OpenRouter",
@@ -43,13 +43,27 @@ export function placeDetail(language: Language, place: Place) {
 }
 
 /**
- * Whether what's asked stays in the home. Sanctum lists only a computer's
- * local models, never Ollama's cloud ones, so what's asked stays on that
- * computer.
+ * Whether a model runs in the home or online, as Settings marks it: Local
+ * runs on Sanctum or a computer in the home, Cloud with a provider online. Only these two, since what a provider keeps differs by provider
+ * and model.
  */
-export function placePrivacy(language: Language, place: Place) {
-  const words = modelsWords[language];
-  return place === "provider" ? words.leavesHome : words.staysHome;
+export type LocalOrCloud = "local" | "cloud";
+
+/** Where a place runs its models: Sanctum lists only Ollama's local ones. */
+export function placeLocalOrCloud(place: Place): LocalOrCloud {
+  return place === "provider" ? "cloud" : "local";
+}
+
+/**
+ * Where a source's model runs. Ollama passes its cloud models on to
+ * ollama.com, so an Ollama model found running there is Cloud, though
+ * Ollama runs in the home.
+ */
+export function sourceLocalOrCloud(source: ModelSourceInfo): LocalOrCloud {
+  return (source.kind === "sanctum" || source.kind === "computer") &&
+    !source.remote
+    ? "local"
+    : "cloud";
 }
 
 const placesWithoutSanctum = ["computer", "provider"] as const;

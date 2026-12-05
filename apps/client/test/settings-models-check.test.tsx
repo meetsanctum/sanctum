@@ -123,7 +123,7 @@ describe("A source's check in the dialog", () => {
       icon: "cpu",
     },
     { source: mac, icon: "laptop" },
-    { source: router, icon: "cloud" },
+    { source: router, icon: "globe" },
   ] as const)(
     "shows only the source icon above the steps for $source.kind",
     async ({ source, icon }) => {

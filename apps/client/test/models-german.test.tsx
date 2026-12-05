@@ -64,9 +64,16 @@ const show = (children: ReactNode, language: "en" | "de" = "de") =>
   );
 
 it("words every entry in German", () => {
-  // A place's line joins two sentences. Ollama keeps its name in German.
+  // A source's line joins Local or Cloud and its detail. Ollama keeps its
+  // name in German, and Cloud is German too.
   expect(
-    untranslatedEntries(en, de, ["7 8.", "Ollama", "Computer", "Apps"]),
+    untranslatedEntries(en, de, [
+      "7 · 8",
+      "Ollama",
+      "Computer",
+      "Apps",
+      "Cloud",
+    ]),
   ).toEqual([]);
 });
 

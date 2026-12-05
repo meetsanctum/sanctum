@@ -31,12 +31,13 @@ import { problemReason } from "../device-parts";
 import { shellWords } from "../shell-words";
 import { AddSanctum, ollamaAppId } from "./add-sanctum";
 import type { AddSourceResponse, ModelsResponse } from "./data";
+import { LocalOrCloudLine } from "./local-or-cloud";
 import { ModelPicker } from "./model-picker";
 import { SourceCheck } from "./source-check";
 import {
   availablePlaces,
   placeDetail,
-  placePrivacy,
+  placeLocalOrCloud,
   problemText,
   providerNames,
   type Place,
@@ -370,10 +371,10 @@ export function AddSource(props: {
                       {words.places[place]}
                     </span>
                     <span className="text-[13px] leading-[18px] font-medium text-muted-foreground">
-                      {words.placeLine(
-                        placeDetail(language, place),
-                        placePrivacy(language, place),
-                      )}
+                      {placeDetail(language, place)}
+                    </span>
+                    <span className="mt-0.5 text-xs leading-4 font-medium text-muted-foreground">
+                      <LocalOrCloudLine is={placeLocalOrCloud(place)} />
                     </span>
                   </span>
                 </label>

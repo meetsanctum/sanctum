@@ -27,9 +27,8 @@ export const de: Words<typeof en> = {
   computerDetail: "Ein Mac oder PC, auf dem Ollama läuft.",
   providerDetail: (providers) =>
     `${providers}, mit deinem eigenen API-Schlüssel.`,
-  staysHome: "Was du fragst, bleibt bei dir zu Hause",
-  leavesHome: "Was du fragst, verlässt dein Zuhause",
-  placeLine: (detail, privacy) => `${detail} ${privacy}.`,
+  localOrCloud: { local: "Lokal", cloud: "Cloud" },
+  markLine: (mark, detail) => `${mark} · ${detail}`,
   ollama: "Ollama",
   ollamaAt: (address) => `Ollama unter ${address}`,
   keyEnding: (end) => `Schlüssel endet auf ${end}`,
