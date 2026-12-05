@@ -1,0 +1,277 @@
+{
+  "deviceInfo": {
+    "name": null,
+    "id": "shellyplus1-aabbcc000003",
+    "mac": "AABBCC000003",
+    "slot": 1,
+    "model": "SNSW-001X16EU",
+    "gen": 2,
+    "fw_id": "20240819-074322/1.4.2-gc2639da",
+    "ver": "1.4.2",
+    "app": "Plus1",
+    "auth_en": false,
+    "auth_domain": null
+  },
+  "status": {
+    "ble": {},
+    "cloud": {
+      "connected": true
+    },
+    "input:0": {
+      "id": 0,
+      "state": false
+    },
+    "mqtt": {
+      "connected": false
+    },
+    "switch:0": {
+      "id": 0,
+      "source": "WS_in",
+      "output": false,
+      "temperature": {
+        "tC": 45.1,
+        "tF": 113.3
+      }
+    },
+    "sys": {
+      "mac": "AABBCC000003",
+      "restart_required": false,
+      "time": "14:48",
+      "unixtime": 1796478539,
+      "uptime": 68626643,
+      "ram_size": 253884,
+      "ram_free": 134312,
+      "fs_size": 393216,
+      "fs_free": 110592,
+      "cfg_rev": 14,
+      "kvs_rev": 0,
+      "schedule_rev": 0,
+      "webhook_rev": 0,
+      "available_updates": {
+        "stable": {
+          "version": "1.7.6"
+        }
+      },
+      "reset_reason": 3
+    },
+    "wifi": {
+      "sta_ip": "192.168.1.22",
+      "status": "got ip",
+      "ssid": "Home",
+      "rssi": -82
+    },
+    "ws": {
+      "connected": false
+    }
+  },
+  "config": {
+    "ble": {
+      "enable": false,
+      "rpc": {
+        "enable": true
+      },
+      "observer": {
+        "enable": false
+      }
+    },
+    "cloud": {
+      "enable": true,
+      "server": "shelly-44-eu.shelly.cloud:6022/jrpc"
+    },
+    "input:0": {
+      "id": 0,
+      "name": null,
+      "type": "switch",
+      "enable": true,
+      "invert": false,
+      "factory_reset": true
+    },
+    "mqtt": {
+      "enable": false,
+      "server": null,
+      "client_id": "shellyplus1-aabbcc000003",
+      "user": null,
+      "ssl_ca": null,
+      "topic_prefix": "shellyplus1-aabbcc000003",
+      "rpc_ntf": true,
+      "status_ntf": false,
+      "use_client_cert": false,
+      "enable_rpc": true,
+      "enable_control": true
+    },
+    "switch:0": {
+      "id": 0,
+      "name": null,
+      "in_mode": "follow",
+      "initial_state": "match_input",
+      "auto_on": false,
+      "auto_on_delay": 60,
+      "auto_off": false,
+      "auto_off_delay": 60
+    },
+    "sys": {
+      "device": {
+        "name": null,
+        "mac": "AABBCC000003",
+        "fw_id": "20240819-074322/1.4.2-gc2639da",
+        "discoverable": true,
+        "eco_mode": false,
+        "addon_type": null
+      },
+      "location": {
+        "tz": "Europe/Zurich",
+        "lat": 46.95,
+        "lon": 7.45
+      },
+      "debug": {
+        "level": 2,
+        "file_level": null,
+        "mqtt": {
+          "enable": false
+        },
+        "websocket": {
+          "enable": false
+        },
+        "udp": {
+          "addr": null
+        }
+      },
+      "ui_data": {},
+      "rpc_udp": {
+        "dst_addr": null,
+        "listen_port": null
+      },
+      "sntp": {
+        "server": "time.google.com"
+      },
+      "cfg_rev": 14
+    },
+    "wifi": {
+      "ap": {
+        "ssid": "ShellyPlus1-AABBCC000003",
+        "is_open": true,
+        "enable": false,
+        "range_extender": {
+          "enable": false
+        }
+      },
+      "sta": {
+        "ssid": "Home",
+        "is_open": false,
+        "enable": true,
+        "ipv4mode": "dhcp",
+        "ip": null,
+        "netmask": null,
+        "gw": null,
+        "nameserver": null
+      },
+      "sta1": {
+        "ssid": null,
+        "is_open": true,
+        "enable": false,
+        "ipv4mode": "dhcp",
+        "ip": null,
+        "netmask": null,
+        "gw": null,
+        "nameserver": null
+      },
+      "roam": {
+        "rssi_thr": -80,
+        "interval": 60
+      }
+    },
+    "ws": {
+      "enable": false,
+      "server": null,
+      "ssl_ca": "ca.pem"
+    }
+  },
+  "methods": [
+    "Switch.ResetCounters",
+    "Switch.SetConfig",
+    "Switch.GetConfig",
+    "Switch.GetStatus",
+    "Switch.Toggle",
+    "Switch.Set",
+    "Input.CheckExpression",
+    "Input.SetConfig",
+    "Input.GetConfig",
+    "Input.GetStatus",
+    "Schedule.List",
+    "Schedule.DeleteAll",
+    "Schedule.Delete",
+    "Schedule.Update",
+    "Schedule.Create",
+    "Webhook.ListSupported",
+    "Webhook.List",
+    "Webhook.DeleteAll",
+    "Webhook.Delete",
+    "Webhook.Update",
+    "Webhook.Create",
+    "Script.Stop",
+    "Script.Start",
+    "Script.Eval",
+    "Script.GetCode",
+    "Script.PutCode",
+    "Script.SetConfig",
+    "Script.GetConfig",
+    "Script.GetStatus",
+    "Script.List",
+    "Script.Delete",
+    "Script.Create",
+    "WS.SetConfig",
+    "WS.GetConfig",
+    "WS.GetStatus",
+    "Mqtt.SetConfig",
+    "Mqtt.GetConfig",
+    "Mqtt.GetStatus",
+    "Cloud.SetConfig",
+    "Cloud.GetConfig",
+    "Cloud.GetStatus",
+    "BLE.CloudRelay.List",
+    "BLE.SetConfig",
+    "BLE.GetConfig",
+    "BLE.GetStatus",
+    "Wifi.Scan",
+    "Wifi.ListAPClients",
+    "Wifi.SetConfig",
+    "Wifi.GetConfig",
+    "Wifi.GetStatus",
+    "Sys.SetConfig",
+    "Sys.GetConfig",
+    "Sys.GetStatus",
+    "KVS.Delete",
+    "KVS.Set",
+    "KVS.GetMany",
+    "KVS.Get",
+    "KVS.List",
+    "HTTP.Request",
+    "HTTP.POST",
+    "HTTP.GET",
+    "Shelly.ListMethods",
+    "Shelly.PutTLSClientKey",
+    "Shelly.PutTLSClientCert",
+    "Shelly.PutUserCA",
+    "Shelly.Reboot",
+    "Shelly.SetAuth",
+    "Shelly.Update",
+    "Shelly.CheckForUpdate",
+    "Shelly.DetectLocation",
+    "Shelly.ListTimezones",
+    "Shelly.GetComponents",
+    "Shelly.GetStatus",
+    "Shelly.FactoryReset",
+    "Shelly.ResetWiFiConfig",
+    "Shelly.GetConfig",
+    "Shelly.GetDeviceInfo",
+    "OTA.Abort",
+    "OTA.Write",
+    "OTA.Data",
+    "OTA.Start",
+    "OTA.Revert",
+    "OTA.Commit",
+    "OTA.Update",
+    "Sys.SetDebug"
+  ],
+  "updates": []
+}

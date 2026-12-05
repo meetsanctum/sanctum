@@ -19,6 +19,7 @@
         "@meetsanctum/moods#build",
         "@meetsanctum/natural-light#build",
         "@meetsanctum/ollama#build",
+        "@meetsanctum/shelly#build",
         "@meetsanctum/weather#build",
         "@meetsanctum/zigbee#build"
       ]

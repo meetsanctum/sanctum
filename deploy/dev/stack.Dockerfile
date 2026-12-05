@@ -32,6 +32,7 @@ COPY catalog/apps/esphome/package.json catalog/apps/esphome/package.json
 COPY catalog/apps/moods/package.json catalog/apps/moods/package.json
 COPY catalog/apps/natural-light/package.json catalog/apps/natural-light/package.json
 COPY catalog/apps/ollama/package.json catalog/apps/ollama/package.json
+COPY catalog/apps/shelly/package.json catalog/apps/shelly/package.json
 COPY catalog/apps/weather/package.json catalog/apps/weather/package.json
 COPY catalog/apps/zigbee/package.json catalog/apps/zigbee/package.json
 COPY deploy/dev/apps/fake-lights/package.json deploy/dev/apps/fake-lights/package.json

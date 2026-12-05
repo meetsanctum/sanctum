@@ -18,12 +18,13 @@ sensors. You add only the apps your home needs.
 | Weather       | The forecast and sun times for where your home is                     |
 | Zigbee        | Brings your Zigbee lights, plugs, remotes and sensors into your home  |
 | ESPHome       | Brings your ESPHome lights, plugs, sensors and buttons into your home |
+| Shelly        | Brings your Shelly thermostats, switches and sensors into your home   |
 | Assistant     | Does what you ask a smart speaker, or type, with an AI model for more |
 
-A new home starts with Moods, Natural Light and Weather. Zigbee and ESPHome
-bring devices in, so Sanctum offers each of them once it sees something to
-use it for, as
-[Adding and removing apps](/apps/adding-and-removing/#zigbee-and-esphome)
+A new home starts with Moods, Natural Light and Weather. Zigbee, ESPHome
+and Shelly bring devices in, so Sanctum offers each of them once it sees
+something to use it for, as
+[Adding and removing apps](/apps/adding-and-removing/#zigbee-esphome-and-shelly)
 explains.
 
 ## Finding your apps

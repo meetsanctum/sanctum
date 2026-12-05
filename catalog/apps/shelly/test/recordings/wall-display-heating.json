@@ -1,0 +1,923 @@
+{
+  "deviceInfo": {
+    "id": "ShellyWallDisplay-AABBCC000002",
+    "mac": "AABBCC000002",
+    "model": "SAWD-3A1XE10EU2",
+    "gen": 2,
+    "fw_id": "20261108-215335/2.8.5-b566114e7",
+    "ver": "2.8.5",
+    "app": "WallDisplayV2",
+    "auth_en": false,
+    "uptime": 1170353,
+    "app_uptime": 1058653,
+    "ram_size": 268435456,
+    "ram_free": 68646464,
+    "fs_size": 24480665600,
+    "fs_free": 23770443776,
+    "discoverable": true,
+    "cfg_rev": 4,
+    "schedule_rev": 0,
+    "webhook_rev": 0,
+    "virtual_rev": 0,
+    "kvs_rev": 0,
+    "platform": "vBlake.7a04f24",
+    "serial": "EXAMPLE0002",
+    "batch_id": "00000",
+    "batch_date": 251008,
+    "available_updates": {},
+    "security_update": "2026-11-07-vBlake.6038126",
+    "restart_required": false,
+    "unixtime": 1796478500,
+    "relay_in_thermostat": true,
+    "relays_in_thermostat": [0],
+    "sensor_in_thermostat": false,
+    "awaiting_auth_code": true,
+    "controls_matter_devices": false,
+    "ch": ["switch:0"]
+  },
+  "status": {
+    "ble": {
+      "mac": "AA:BB:CC:00:01:02"
+    },
+    "cloud": {
+      "connected": true
+    },
+    "mqtt": {
+      "connected": false
+    },
+    "temperature:0": {
+      "id": 0,
+      "tC": 18.5,
+      "tF": 65
+    },
+    "humidity:0": {
+      "id": 0,
+      "rh": 49
+    },
+    "illuminance:0": {
+      "id": 0,
+      "lux": 2,
+      "illumination": "dark"
+    },
+    "motion:0": {
+      "id": 0,
+      "motion": false
+    },
+    "switch:0": {
+      "id": 0,
+      "output": true,
+      "source": "THERMOSTAT"
+    },
+    "input:0": {
+      "id": 0,
+      "state": false
+    },
+    "input:1": {
+      "id": 1,
+      "state": false
+    },
+    "input:2": {
+      "id": 2,
+      "state": false
+    },
+    "input:3": {
+      "id": 3,
+      "state": false
+    },
+    "input:4": {
+      "id": 4,
+      "state": false
+    },
+    "sys": {
+      "id": "ShellyWallDisplay-AABBCC000002",
+      "mac": "AABBCC000002",
+      "model": "SAWD-3A1XE10EU2",
+      "gen": 2,
+      "fw_id": "20261108-215335/2.8.5-b566114e7",
+      "ver": "2.8.5",
+      "app": "WallDisplayV2",
+      "auth_en": false,
+      "uptime": 1170353,
+      "app_uptime": 1058653,
+      "ram_size": 268435456,
+      "ram_free": 68646464,
+      "fs_size": 24480665600,
+      "fs_free": 23770443776,
+      "discoverable": true,
+      "cfg_rev": 4,
+      "schedule_rev": 0,
+      "webhook_rev": 0,
+      "virtual_rev": 0,
+      "kvs_rev": 0,
+      "platform": "vBlake.7a04f24",
+      "serial": "EXAMPLE0002",
+      "batch_id": "00000",
+      "batch_date": 251008,
+      "available_updates": {},
+      "security_update": "2026-11-07-vBlake.6038126",
+      "restart_required": false,
+      "unixtime": 1796478500,
+      "relay_in_thermostat": true,
+      "relays_in_thermostat": [0],
+      "sensor_in_thermostat": false,
+      "awaiting_auth_code": true,
+      "controls_matter_devices": false,
+      "ch": ["switch:0"]
+    },
+    "wifi": {
+      "sta_ip": "192.168.1.21",
+      "status": "got ip",
+      "mac": "AA:BB:CC:00:00:02",
+      "ssid": "Home",
+      "rssi": -72,
+      "netmask": "255.255.255.0",
+      "gw": "192.168.1.1",
+      "nameserver": "192.168.1.1",
+      "freq": 5220
+    },
+    "media": {
+      "playback": {
+        "enable": true,
+        "buffering": false,
+        "volume": 8,
+        "media_type": "RINGTONE",
+        "media_meta": {
+          "title": "Doorbell-1.mp3",
+          "artist": "",
+          "album": "",
+          "thumb": "data:image/webp;base64,"
+        }
+      },
+      "total_size": 3982820,
+      "total_size_h": "3.798 MB",
+      "item_counts": {
+        "audio": 0,
+        "alert": 0,
+        "ringtone": 11,
+        "photo": 0,
+        "video": 0
+      }
+    },
+    "devicepower:0": {
+      "id": 0,
+      "external": {
+        "present": true
+      }
+    },
+    "devicepower:1": {
+      "id": 1,
+      "device": "EXAMPLESENSOR",
+      "battery": {
+        "percent": 100
+      }
+    },
+    "thermostat:0": {
+      "id": 0,
+      "enable": true,
+      "target_C": 20,
+      "target_F": 68,
+      "current_C": 18.5,
+      "current_F": 65,
+      "output": true,
+      "errors": [],
+      "schedules": {
+        "enable": false
+      }
+    }
+  },
+  "config": {
+    "ble": {
+      "observer": {
+        "enable": true
+      },
+      "enable": true,
+      "rpc": {
+        "enable": true
+      }
+    },
+    "wifi": {
+      "sta": {
+        "enable": true,
+        "ssid": "Home",
+        "is_open": false,
+        "ipv4mode": "dhcp",
+        "ip": "192.168.1.21",
+        "netmask": "255.255.255.0",
+        "gw": "192.168.1.1",
+        "nameserver": "192.168.1.1"
+      }
+    },
+    "switch:0": {
+      "id": 0,
+      "auto_off": false,
+      "auto_on_delay": 0,
+      "initial_state": "off",
+      "in_mode": "detached",
+      "name": null
+    },
+    "motion:0": {
+      "enable": true,
+      "motion_distance": 15,
+      "data_delta": 95,
+      "blind_time": 2,
+      "wake_screen": true
+    },
+    "input:0": {
+      "id": 0,
+      "enable": true,
+      "type": "switch",
+      "invert": false,
+      "factory_reset": true,
+      "name": null
+    },
+    "input:1": {
+      "id": 1,
+      "enable": true,
+      "type": "button",
+      "invert": false,
+      "factory_reset": true,
+      "name": null
+    },
+    "input:2": {
+      "id": 2,
+      "enable": true,
+      "type": "button",
+      "invert": false,
+      "factory_reset": true,
+      "name": null
+    },
+    "input:3": {
+      "id": 3,
+      "enable": true,
+      "type": "button",
+      "invert": false,
+      "factory_reset": true,
+      "name": null
+    },
+    "input:4": {
+      "id": 4,
+      "enable": true,
+      "type": "button",
+      "invert": false,
+      "factory_reset": true,
+      "name": null
+    },
+    "temperature:0": {
+      "id": 0,
+      "report_thr_C": 1,
+      "offset_C": 0,
+      "name": null
+    },
+    "humidity:0": {
+      "id": 0,
+      "report_thr": 1,
+      "offset": 0,
+      "name": null
+    },
+    "illuminance:0": {
+      "id": 0,
+      "bright_thr": 200,
+      "dark_thr": 30,
+      "name": null
+    },
+    "ui": {
+      "lock_type": "none",
+      "disable_gestures_when_locked": false,
+      "use_F": false,
+      "screen_saver": {
+        "enable": false,
+        "timeout": 20,
+        "priority_element": "CLOCK"
+      },
+      "brightness": {
+        "auto": true,
+        "level": 0,
+        "min_level": 1,
+        "auto_off": {
+          "enable": true,
+          "by_lux": false,
+          "timeout": 5
+        },
+        "auto_dim": {
+          "enable": false,
+          "timeout": 0
+        }
+      }
+    },
+    "sys": {
+      "cfg_rev": 4,
+      "device": {
+        "fw_id": "20261108-215335/2.8.5-b566114e7",
+        "mac": "AABBCC000002",
+        "discoverable": true,
+        "name": null
+      },
+      "location": {
+        "tz": "Europe/Zurich",
+        "lat": 46.95,
+        "lon": 7.45
+      },
+      "tzdata": "2021a",
+      "icu_version": "2026f",
+      "sntp": {
+        "server": "time.google.com"
+      },
+      "debug": {
+        "websocket": {
+          "enable": false
+        },
+        "mqtt": {
+          "enable": false
+        },
+        "logs": {
+          "Generic": true,
+          "Bluetooth": true,
+          "Cloud": true,
+          "Interface": true,
+          "Media": true,
+          "MQTT": true,
+          "Network": true,
+          "Radar": true,
+          "RPC": true,
+          "Thermostat": true,
+          "Screen": true,
+          "UART": true,
+          "Webhooks": true,
+          "WebRTC": true,
+          "WebSocket": true
+        }
+      },
+      "ext_sensor_id": "EXAMPLESENSOR",
+      "media_player_enabled": true
+    },
+    "cloud": {
+      "server": "shelly-api-eu.shelly.cloud:6022/jrpc",
+      "enable": true
+    },
+    "mqtt": {
+      "enable": false,
+      "client_id": "ShellyWallDisplay-AABBCC000002",
+      "topic_prefix": "ShellyWallDisplay-AABBCC000002"
+    },
+    "ws": {
+      "enable": false,
+      "ssl_ca": "ca.pem"
+    },
+    "media": {
+      "rev": 0
+    },
+    "thermostat:0": {
+      "id": 0,
+      "enable": true,
+      "sensor": "shelly://shellywalldisplay-aabbcc000002/c/temperature:0",
+      "type": "heating",
+      "actuator": "shelly://shellywalldisplay-aabbcc000002/c/switch:0",
+      "hysteresis": 0.5,
+      "invert_output": false,
+      "display_unit": "C",
+      "target_C": 20,
+      "target_F": 68,
+      "failure_detection": true,
+      "name": null
+    }
+  },
+  "methods": [
+    "BLE.CloudRelay.List",
+    "BLE.CloudRelay.ListInfos",
+    "BLE.GetConfig",
+    "BLE.GetModelIdentifiersAndSensorReadings",
+    "BLE.GetStatus",
+    "BLE.SetConfig",
+    "Boolean.GetConfig",
+    "Boolean.GetStatus",
+    "Boolean.Set",
+    "Boolean.SetConfig",
+    "Boolean.Trigger",
+    "Button.GetConfig",
+    "Button.GetStatus",
+    "Button.Set",
+    "Button.SetConfig",
+    "Button.Trigger",
+    "Cloud.GetConfig",
+    "Cloud.GetStatus",
+    "Cloud.SetConfig",
+    "DevicePower.GetStatus",
+    "Enum.GetConfig",
+    "Enum.GetStatus",
+    "Enum.Set",
+    "Enum.SetConfig",
+    "Enum.Trigger",
+    "Group.GetConfig",
+    "Group.GetStatus",
+    "Group.Set",
+    "Group.SetConfig",
+    "Group.Trigger",
+    "HTTP.Get",
+    "HTTP.Post",
+    "HTTP.Request",
+    "Humidity.GetConfig",
+    "Humidity.GetStatus",
+    "Humidity.SetConfig",
+    "Illuminance.GetConfig",
+    "Illuminance.GetStatus",
+    "Illuminance.SetConfig",
+    "Input.GetConfig",
+    "Input.GetStatus",
+    "Input.SetConfig",
+    "Input.Trigger",
+    "KVS.Delete",
+    "KVS.Get",
+    "KVS.GetMany",
+    "KVS.List",
+    "KVS.Set",
+    "Matter.CloseCommissioningWindow",
+    "Matter.Commission",
+    "Matter.CoveringClose",
+    "Matter.CoveringOpen",
+    "Matter.CoveringSetPosition",
+    "Matter.CoveringStop",
+    "Matter.DiscoverPeers",
+    "Matter.GetAccessory",
+    "Matter.GetConfig",
+    "Matter.GetNode",
+    "Matter.GetNodeStatus",
+    "Matter.GetStatus",
+    "Matter.Invoke",
+    "Matter.ListNodes",
+    "Matter.OpenCommissioningWindow",
+    "Matter.PeerConnect",
+    "Matter.PeerDisconnect",
+    "Matter.PeerPairBegin",
+    "Matter.PeerPairFinish",
+    "Matter.PeerSubscribe",
+    "Matter.PeerUnpair",
+    "Matter.Ping",
+    "Matter.RecoverDevices",
+    "Matter.Refresh",
+    "Matter.Remove",
+    "Matter.RemoveFabric",
+    "Matter.SetColour",
+    "Matter.SetColourTemperature",
+    "Matter.SetFanPercent",
+    "Matter.SetFanRock",
+    "Matter.SetFanWind",
+    "Matter.SetLevel",
+    "Matter.SetOnOff",
+    "Matter.SetRevocationSet",
+    "Matter.SetThermostatMode",
+    "Matter.SetThermostatSetpoint",
+    "Matter.ShareDevice",
+    "Matter.Toggle",
+    "Media.DecreaseVolume",
+    "Media.Delete",
+    "Media.GetConfig",
+    "Media.GetStatus",
+    "Media.IncreaseVolume",
+    "Media.List",
+    "Media.ListAudioAlbums",
+    "Media.ListAudioArtists",
+    "Media.MediaPlayer.Next",
+    "Media.MediaPlayer.Pause",
+    "Media.MediaPlayer.Play",
+    "Media.MediaPlayer.PlayAlert",
+    "Media.MediaPlayer.PlayAudioClip",
+    "Media.MediaPlayer.PlayOrPause",
+    "Media.MediaPlayer.PlayRingtone",
+    "Media.MediaPlayer.Previous",
+    "Media.MediaPlayer.Stop",
+    "Media.PutMedia",
+    "Media.Radio.ListFavourites",
+    "Media.Radio.PlayFavourite",
+    "Media.Radio.PlayNextFavourite",
+    "Media.Radio.PlayPreviousFavourite",
+    "Media.Radio.Stop",
+    "Media.Reload",
+    "Media.SetVolume",
+    "Motion.GetConfig",
+    "Motion.GetStatus",
+    "Motion.SetConfig",
+    "Mqtt.GetConfig",
+    "Mqtt.GetStatus",
+    "Mqtt.SetConfig",
+    "Number.GetConfig",
+    "Number.GetStatus",
+    "Number.Set",
+    "Number.SetConfig",
+    "Number.Trigger",
+    "Occupancy.GetConfig",
+    "Occupancy.GetStatus",
+    "Occupancy.SetConfig",
+    "Schedule.Create",
+    "Schedule.Delete",
+    "Schedule.DeleteAll",
+    "Schedule.GetConfig",
+    "Schedule.GetStatus",
+    "Schedule.List",
+    "Schedule.SetConfig",
+    "Schedule.Update",
+    "Script.Create",
+    "Script.Delete",
+    "Script.Eval",
+    "Script.GetCode",
+    "Script.GetConfig",
+    "Script.GetStatus",
+    "Script.List",
+    "Script.PutCode",
+    "Script.SetConfig",
+    "Script.Start",
+    "Script.Stop",
+    "Shelly.CheckForUpdate",
+    "Shelly.DetectLocation",
+    "Shelly.FactoryReset",
+    "Shelly.GetComponents",
+    "Shelly.GetConfig",
+    "Shelly.GetDeviceInfo",
+    "Shelly.GetStatus",
+    "Shelly.ListMethods",
+    "Shelly.ListTimezones",
+    "Shelly.PutUserCA",
+    "Shelly.Reboot",
+    "Shelly.ResetAuthCode",
+    "Shelly.SetAuth",
+    "Shelly.SetConfig",
+    "Shelly.UninstallAllUpdates",
+    "Shelly.Update",
+    "Switch.GetConfig",
+    "Switch.GetStatus",
+    "Switch.Set",
+    "Switch.SetConfig",
+    "Switch.Toggle",
+    "Sys.DownloadSettings",
+    "Sys.GetConfig",
+    "Sys.GetInternalTemperatures",
+    "Sys.GetStatus",
+    "Sys.GetUnknownStatuses",
+    "Sys.ListDebugComponents",
+    "Sys.ParseAllDeviceStatuses",
+    "Sys.RestartApplication",
+    "Sys.RestoreSettings",
+    "Sys.SetConfig",
+    "Sys.SetDebugConfig",
+    "Temperature.GetConfig",
+    "Temperature.GetStatus",
+    "Temperature.SetConfig",
+    "Text.GetConfig",
+    "Text.GetStatus",
+    "Text.Set",
+    "Text.SetConfig",
+    "Text.Trigger",
+    "Thermostat.Create",
+    "Thermostat.DecreaseTargetTemperature",
+    "Thermostat.Delete",
+    "Thermostat.GetConfig",
+    "Thermostat.GetStatus",
+    "Thermostat.IncreaseTargetTemperature",
+    "Thermostat.Schedule.AddProfile",
+    "Thermostat.Schedule.AddRule",
+    "Thermostat.Schedule.ChangeRule",
+    "Thermostat.Schedule.CreateProfile",
+    "Thermostat.Schedule.CreateRule",
+    "Thermostat.Schedule.DeleteAllRules",
+    "Thermostat.Schedule.DeleteProfile",
+    "Thermostat.Schedule.DeleteRule",
+    "Thermostat.Schedule.ListProfiles",
+    "Thermostat.Schedule.ListRules",
+    "Thermostat.Schedule.RenameProfile",
+    "Thermostat.Schedule.SetConfig",
+    "Thermostat.Schedule.UpdateRule",
+    "Thermostat.SetConfig",
+    "Ui.GetConfig",
+    "Ui.GetStatus",
+    "Ui.ListAvailable",
+    "Ui.OpenCameraFullscreen",
+    "Ui.Screen.Set",
+    "Ui.SetConfig",
+    "Ui.Swipe",
+    "Ui.Tap",
+    "Virtual.Add",
+    "Virtual.Delete",
+    "Virtual.DeleteAll",
+    "Virtual.List",
+    "Virtual.ListSupported",
+    "Webhook.Create",
+    "Webhook.Delete",
+    "Webhook.DeleteAll",
+    "Webhook.List",
+    "Webhook.ListAllSupported",
+    "Webhook.ListSupported",
+    "Webhook.Update",
+    "WiFi.GetConfig",
+    "WiFi.GetStatus",
+    "WiFi.SavedNetworks.Delete",
+    "WiFi.SavedNetworks.List",
+    "WiFi.Scan",
+    "WiFi.SetConfig",
+    "WiFi.SpeedTest",
+    "Ws.GetConfig",
+    "Ws.GetStatus",
+    "Ws.SetConfig"
+  ],
+  "updates": [
+    {
+      "at": 39.6,
+      "method": "NotifyStatus",
+      "params": {
+        "temperature:0": {
+          "id": 0,
+          "tC": 18.5,
+          "tF": 65
+        },
+        "humidity:0": {
+          "id": 0,
+          "rh": 49
+        },
+        "illuminance:0": {
+          "id": 0,
+          "lux": 2,
+          "illumination": "dark"
+        },
+        "devicepower:1": {
+          "id": 1,
+          "device": "EXAMPLESENSOR",
+          "battery": {
+            "percent": 100
+          }
+        },
+        "ts": 1796478540
+      }
+    },
+    {
+      "at": 44.6,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478545,
+        "thermostat:0": {
+          "id": 0,
+          "enable": true,
+          "target_C": 20,
+          "target_F": 68,
+          "current_C": 18.5,
+          "current_F": 65,
+          "output": true,
+          "errors": [],
+          "schedules": {
+            "enable": false
+          }
+        }
+      }
+    },
+    {
+      "at": 44.6,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478545,
+        "Sys": {
+          "id": "ShellyWallDisplay-AABBCC000002",
+          "mac": "AABBCC000002",
+          "model": "SAWD-3A1XE10EU2",
+          "gen": 2,
+          "fw_id": "20261108-215335/2.8.5-b566114e7",
+          "ver": "2.8.5",
+          "app": "WallDisplayV2",
+          "auth_en": false,
+          "uptime": 1170398,
+          "app_uptime": 1058697,
+          "ram_size": 268435456,
+          "ram_free": 68646464,
+          "fs_size": 24480665600,
+          "fs_free": 23769948160,
+          "discoverable": true,
+          "cfg_rev": 4,
+          "schedule_rev": 0,
+          "webhook_rev": 0,
+          "virtual_rev": 0,
+          "kvs_rev": 0,
+          "platform": "vBlake.7a04f24",
+          "serial": "EXAMPLE0002",
+          "batch_id": "00000",
+          "batch_date": 251008,
+          "available_updates": {},
+          "security_update": "2026-11-07-vBlake.6038126",
+          "restart_required": false,
+          "unixtime": 1796478545,
+          "relay_in_thermostat": true,
+          "relays_in_thermostat": [0],
+          "sensor_in_thermostat": false,
+          "awaiting_auth_code": true,
+          "controls_matter_devices": false,
+          "ch": ["switch:0"]
+        }
+      }
+    },
+    {
+      "at": 99.5,
+      "method": "NotifyStatus",
+      "params": {
+        "temperature:0": {
+          "id": 0,
+          "tC": 18.5,
+          "tF": 65
+        },
+        "humidity:0": {
+          "id": 0,
+          "rh": 49
+        },
+        "illuminance:0": {
+          "id": 0,
+          "lux": 2,
+          "illumination": "dark"
+        },
+        "devicepower:1": {
+          "id": 1,
+          "device": "EXAMPLESENSOR",
+          "battery": {
+            "percent": 100
+          }
+        },
+        "ts": 1796478600
+      }
+    },
+    {
+      "at": 104.6,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478605,
+        "thermostat:0": {
+          "id": 0,
+          "enable": true,
+          "target_C": 20,
+          "target_F": 68,
+          "current_C": 18.5,
+          "current_F": 65,
+          "output": true,
+          "errors": [],
+          "schedules": {
+            "enable": false
+          }
+        }
+      }
+    },
+    {
+      "at": 104.6,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478605,
+        "Sys": {
+          "id": "ShellyWallDisplay-AABBCC000002",
+          "mac": "AABBCC000002",
+          "model": "SAWD-3A1XE10EU2",
+          "gen": 2,
+          "fw_id": "20261108-215335/2.8.5-b566114e7",
+          "ver": "2.8.5",
+          "app": "WallDisplayV2",
+          "auth_en": false,
+          "uptime": 1170458,
+          "app_uptime": 1058757,
+          "ram_size": 268435456,
+          "ram_free": 68646464,
+          "fs_size": 24480665600,
+          "fs_free": 23769382912,
+          "discoverable": true,
+          "cfg_rev": 4,
+          "schedule_rev": 0,
+          "webhook_rev": 0,
+          "virtual_rev": 0,
+          "kvs_rev": 0,
+          "platform": "vBlake.7a04f24",
+          "serial": "EXAMPLE0002",
+          "batch_id": "00000",
+          "batch_date": 251008,
+          "available_updates": {},
+          "security_update": "2026-11-07-vBlake.6038126",
+          "restart_required": false,
+          "unixtime": 1796478605,
+          "relay_in_thermostat": true,
+          "relays_in_thermostat": [0],
+          "sensor_in_thermostat": false,
+          "awaiting_auth_code": true,
+          "controls_matter_devices": false,
+          "ch": ["switch:0"]
+        }
+      }
+    },
+    {
+      "at": 147,
+      "method": "NotifyStatus",
+      "params": {
+        "temperature:0": {
+          "id": 0,
+          "tC": 18.5,
+          "tF": 65
+        },
+        "humidity:0": {
+          "id": 0,
+          "rh": 49
+        },
+        "illuminance:0": {
+          "id": 0,
+          "lux": 2,
+          "illumination": "dark"
+        },
+        "devicepower:1": {
+          "id": 1,
+          "device": "EXAMPLESENSOR",
+          "battery": {
+            "percent": 100
+          }
+        },
+        "ts": 1796478647
+      }
+    },
+    {
+      "at": 159.5,
+      "method": "NotifyStatus",
+      "params": {
+        "temperature:0": {
+          "id": 0,
+          "tC": 18.5,
+          "tF": 65
+        },
+        "humidity:0": {
+          "id": 0,
+          "rh": 49
+        },
+        "illuminance:0": {
+          "id": 0,
+          "lux": 2,
+          "illumination": "dark"
+        },
+        "devicepower:1": {
+          "id": 1,
+          "device": "EXAMPLESENSOR",
+          "battery": {
+            "percent": 100
+          }
+        },
+        "ts": 1796478660
+      }
+    },
+    {
+      "at": 164.6,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478665,
+        "thermostat:0": {
+          "id": 0,
+          "enable": true,
+          "target_C": 20,
+          "target_F": 68,
+          "current_C": 18.5,
+          "current_F": 65,
+          "output": true,
+          "errors": [],
+          "schedules": {
+            "enable": false
+          }
+        }
+      }
+    },
+    {
+      "at": 164.6,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478665,
+        "Sys": {
+          "id": "ShellyWallDisplay-AABBCC000002",
+          "mac": "AABBCC000002",
+          "model": "SAWD-3A1XE10EU2",
+          "gen": 2,
+          "fw_id": "20261108-215335/2.8.5-b566114e7",
+          "ver": "2.8.5",
+          "app": "WallDisplayV2",
+          "auth_en": false,
+          "uptime": 1170518,
+          "app_uptime": 1058817,
+          "ram_size": 268435456,
+          "ram_free": 68646464,
+          "fs_size": 24480665600,
+          "fs_free": 23768797184,
+          "discoverable": true,
+          "cfg_rev": 4,
+          "schedule_rev": 0,
+          "webhook_rev": 0,
+          "virtual_rev": 0,
+          "kvs_rev": 0,
+          "platform": "vBlake.7a04f24",
+          "serial": "EXAMPLE0002",
+          "batch_id": "00000",
+          "batch_date": 251008,
+          "available_updates": {},
+          "security_update": "2026-11-07-vBlake.6038126",
+          "restart_required": false,
+          "unixtime": 1796478665,
+          "relay_in_thermostat": true,
+          "relays_in_thermostat": [0],
+          "sensor_in_thermostat": false,
+          "awaiting_auth_code": true,
+          "controls_matter_devices": false,
+          "ch": ["switch:0"]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,208 @@
+import { randomBytes } from "node:crypto";
+
+import { answerOf, challengeOf, type Challenge } from "./digest.js";
+
+// One WebSocket to a Shelly device, at ws://<address>/rpc, carrying
+// JSON-RPC both ways: calls Sanctum makes, each with an id and answered
+// once, and what the device sends of itself unasked (NotifyStatus,
+// NotifyFullStatus, NotifyEvent), which it sends only to a client that has
+// made a call naming itself as `src`. A call that isn't answered in time
+// ends the socket: a device that stops answering one call won't answer the
+// next.
+
+/** It didn't connect, or stopped answering. */
+export class Unreachable extends Error {}
+/** It has a password, and Sanctum has none for it. */
+export class PasswordNeeded extends Error {}
+/** It has a password, and refused the one Sanctum has. */
+export class WrongPassword extends Error {}
+/** It answered a call with an error of its own. */
+export class ShellyError extends Error {
+  constructor(
+    readonly code: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** What a device sends unasked. */
+export type Notification = {
+  method: string;
+  params: Record<string, unknown>;
+};
+
+export type Session = {
+  call(method: string, params?: Record<string, unknown>): Promise<unknown>;
+  close(): void;
+  /** Settles once the socket has closed, for whatever reason. */
+  closed: Promise<void>;
+};
+
+type Pending = {
+  method: string;
+  params: Record<string, unknown> | undefined;
+  answered?: string;
+  // Answers sent to challenges, at most two: a second for a stale one.
+  tries: number;
+  resolve(result: unknown): void;
+  reject(error: Error): void;
+  timer: ReturnType<typeof setTimeout>;
+};
+
+/** Opens a socket to a device, resolving once it's open. */
+export function openSession(options: {
+  url: string;
+  password: string | null;
+  /** How long it may take to open, and to answer each call, in ms. */
+  answerMs: number;
+  notified(notification: Notification): void;
+}): Promise<Session> {
+  const { url, password, answerMs } = options;
+  // Its name to the device, which sends its notifications to it.
+  const src = `sanctum-${randomBytes(4).toString("hex")}`;
+  const pending = new Map<number, Pending>();
+  let next = 1;
+  let challenge: Challenge | null = null;
+  let count = 0;
+  let socket: WebSocket;
+  try {
+    socket = new WebSocket(url);
+  } catch (error) {
+    return Promise.reject(new Unreachable(String(error)));
+  }
+
+  let closedNow: () => void;
+  const closed = new Promise<void>((resolve) => (closedNow = resolve));
+
+  function send(id: number, call: Pending) {
+    const frame: Record<string, unknown> = { id, src, method: call.method };
+    if (call.params) frame.params = call.params;
+    if (challenge && password !== null) {
+      count += 1;
+      frame.auth = answerOf(challenge, password, count);
+      call.answered = challenge.nonce;
+      call.tries += 1;
+    }
+    socket.send(JSON.stringify(frame));
+  }
+
+  function settle(id: number, result: { result?: unknown; error?: unknown }) {
+    const call = pending.get(id);
+    if (!call) return;
+    const error = result.error as { code?: unknown; message?: unknown };
+    if (error && typeof error === "object") {
+      if (error.code === 401) {
+        const asked = challengeOf(error.message);
+        if (asked && password === null) {
+          finish(id, new PasswordNeeded("It has a password"));
+          return;
+        }
+        // Refused under this very challenge, and not for its age, or
+        // twice: the password is wrong.
+        if (
+          asked &&
+          call.tries < 2 &&
+          (call.answered !== asked.nonce || asked.stale)
+        ) {
+          challenge = asked;
+          count = 0;
+          send(id, call);
+          return;
+        }
+        finish(id, new WrongPassword("It refused the password"));
+        return;
+      }
+      finish(
+        id,
+        new ShellyError(
+          typeof error.code === "number" ? error.code : 0,
+          typeof error.message === "string" ? error.message : "It refused",
+        ),
+      );
+      return;
+    }
+    pending.delete(id);
+    clearTimeout(call.timer);
+    call.resolve(result.result);
+  }
+
+  function finish(id: number, error: Error) {
+    const call = pending.get(id);
+    if (!call) return;
+    pending.delete(id);
+    clearTimeout(call.timer);
+    call.reject(error);
+  }
+
+  const session: Session = {
+    call(method, params) {
+      return new Promise((resolve, reject) => {
+        if (socket.readyState !== WebSocket.OPEN) {
+          reject(new Unreachable("It isn't connected"));
+          return;
+        }
+        const id = next++;
+        const call: Pending = {
+          method,
+          params,
+          tries: 0,
+          resolve,
+          reject,
+          timer: setTimeout(() => {
+            finish(id, new Unreachable(`It didn't answer ${method}`));
+            socket.close();
+          }, answerMs),
+        };
+        pending.set(id, call);
+        send(id, call);
+      });
+    },
+    close() {
+      socket.close();
+    },
+    closed,
+  };
+
+  return new Promise((resolve, reject) => {
+    const opening = setTimeout(() => {
+      reject(new Unreachable("It didn't connect"));
+      socket.close();
+    }, answerMs);
+    socket.onopen = () => {
+      clearTimeout(opening);
+      resolve(session);
+    };
+    socket.onerror = () => {
+      clearTimeout(opening);
+      reject(new Unreachable("It didn't connect"));
+    };
+    socket.onclose = () => {
+      clearTimeout(opening);
+      reject(new Unreachable("It closed the connection"));
+      for (const id of [...pending.keys()]) {
+        finish(id, new Unreachable("It closed the connection"));
+      }
+      closedNow();
+    };
+    socket.onmessage = (message) => {
+      let frame: unknown;
+      try {
+        frame = JSON.parse(String(message.data));
+      } catch {
+        return;
+      }
+      if (typeof frame !== "object" || frame === null) return;
+      const { id, method, params } = frame as Record<string, unknown>;
+      if (typeof id === "number") {
+        settle(id, frame as { result?: unknown; error?: unknown });
+      } else if (
+        typeof method === "string" &&
+        typeof params === "object" &&
+        params !== null
+      ) {
+        options.notified({ method, params: params as Record<string, unknown> });
+      }
+    };
+  });
+}
