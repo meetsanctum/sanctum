@@ -162,10 +162,10 @@ export type PlaceContact = {
  * motion, in a line: under a room page's name, and under a room's name on
  * Home. While a thermostat in the room heats, it opens with the first's
  * flame and target ("21°") in Ember, which opens the thermostat's detail
- * as a room's name opens its page; the temperature
- * after it is the sensors', not the thermostat's own. Environment's
- * temperature, humidity and light level come next, then Security's contact
- * sensors and last its motion. Nothing without any.
+ * as a room's name opens its page; the temperature after it is the
+ * sensors', not the thermostat's own. Environment's temperature, humidity
+ * and light level come next, then Security's contact sensors and last its
+ * motion. Nothing without any.
  */
 export function PlaceReadings(props: {
   thermostat?: RoomLineThermostat | null;

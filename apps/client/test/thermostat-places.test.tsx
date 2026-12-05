@@ -21,8 +21,9 @@ import { places, sensor } from "./place-pages-fixtures";
 vi.mock("../src/core-fetch", () => ({ coreJson: vi.fn() }));
 
 // Thermostats on the shell's pages: a room's line opens with its
-// thermostat's flame and target while it heats, which opens its detail, and Environment counts
-// them on a card of their own beside the sensors' readings.
+// thermostat's flame and target while it heats, which opens its detail,
+// and Environment counts them on a card of their own beside the sensors'
+// readings.
 
 let root: Root;
 let container: HTMLDivElement;
