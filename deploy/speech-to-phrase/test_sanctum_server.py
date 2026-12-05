@@ -139,6 +139,19 @@ class TrainingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(restored.digest, reply.data["digest"])
         self.assertEqual(restored.language, "de")
 
+    async def test_each_language_hears_with_its_score_gate(self):
+        english = server.models.model_name_for("en", server.BACKEND)
+        # German's gate is Sanctum's; English keeps upstream's, also 3.8.
+        self.assertEqual(server.models.default_max_score(server.BACKEND, english), 3.8)
+        for language, sentence in (("en", "turn on the light"), ("de", "mach das licht an")):
+            with self.subTest(language=language):
+                lesson = {**LESSON, "language": language, "templates": [sentence]}
+                await server._train(self.taught, lesson)
+                self.assertEqual(self.loader.call_args.kwargs["default_max_score"], 3.8)
+                self.loader.reset_mock()
+                await server.Taught(self.data).restore()
+                self.assertEqual(self.loader.call_args.kwargs["default_max_score"], 3.8)
+
     async def test_restores_an_older_image_state_with_its_language_model(self):
         reply = await server._train(self.taught, LESSON)
         digest = reply.data["digest"]

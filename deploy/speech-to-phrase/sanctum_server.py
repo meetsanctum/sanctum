@@ -57,6 +57,15 @@ _LOGGER = logging.getLogger("sanctum")
 BACKEND = "nemo"
 _OMITTED_MODEL = object()
 
+# The score a decode must stay at or under to count as a sentence it was
+# taught; anything above gives an empty transcript. Upstream fits 3.8 to
+# English's Parakeet and leaves other NeMo models at 5.0. At 5.0 German's
+# Citrinet took requests outside its grammar, such as "Mach es hier gruselig
+# für Halloween", for the nearest command it knew. At 3.8, on a Pi 4, it
+# kept all six known commands of a German trial and turned away all five
+# other requests.
+MAX_SCORE = {"stt_de_citrinet_1024": 3.8}
+
 # What one lesson may hold, far above a home's sentences and names.
 MAX_TEMPLATES = 2_000
 MAX_LISTS = 64
@@ -162,7 +171,7 @@ async def _load_grammar(
         model_dir,
         language,
         grammar,
-        default_max_score=models.default_max_score(BACKEND, name),
+        default_max_score=_max_score(name),
         token_bonus=models.default_token_bonus(BACKEND),
     )
     await holder.maybe_reload()
@@ -171,6 +180,11 @@ async def _load_grammar(
     return holder, wyoming_server.build_info(
         language, name, requires_external_vad=False
     )
+
+
+def _max_score(name: str) -> float:
+    """The score gate for a model: Sanctum's, else upstream's."""
+    return MAX_SCORE.get(name, models.default_max_score(BACKEND, name))
 
 
 def _model_for(language: Any, model: Any) -> Optional[str]:
