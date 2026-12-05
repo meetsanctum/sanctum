@@ -15,6 +15,12 @@ import type { Tile, TileSection } from "@meetsanctum/ui-sdk";
 import type { DeviceTile } from "./device-tiles";
 import { tileWords } from "./tile-words";
 
+// The home's tiles (device-tiles.ts) grouped for its pages: in a section
+// for each room, in the home's order, or for each category, each by name
+// with a room's thermostats before its sensors; for a room's page and
+// Home, one tile per device, the one for its type; and what Switches'
+// page says of its plugs and switches.
+
 /** The tiles a category holds: those of the kinds of capability it does. */
 export const tilesIn = <T extends Tile>(
   category: (typeof deviceCategories)[number],
