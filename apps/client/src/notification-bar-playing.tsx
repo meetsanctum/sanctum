@@ -89,9 +89,7 @@ export function PlayingContent(props: {
         <span className="flex min-w-0 grow items-baseline gap-2">
           <span className="truncate">{view.title}</span>
           {view.where && (
-            <span className="shrink-0 text-[var(--graphite-on-carbon)]">
-              {view.where}
-            </span>
+            <span className="shrink-0 text-[var(--silver)]">{view.where}</span>
           )}
         </span>
         <ChevronRight
@@ -107,7 +105,7 @@ export function PlayingContent(props: {
       <span className="flex min-w-0 flex-col text-left">
         <span className="truncate text-sm leading-5">{view.title}</span>
         {view.where && (
-          <span className="truncate text-xs leading-4 text-[var(--graphite-on-carbon)]">
+          <span className="truncate text-xs leading-4 text-[var(--silver)]">
             {view.where}
           </span>
         )}
