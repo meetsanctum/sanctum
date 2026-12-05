@@ -75,6 +75,8 @@ export function BarList(props: {
   isOpen: boolean;
   label: string;
   words: typeof en;
+  /** Frosted over a place, solid over an app's page, as the tab is. */
+  isGlass: boolean;
   /** What pressing a row does, if it can open anything yet. */
   pressOf: (view: BarView) => (() => void) | undefined;
   close: () => void;
@@ -85,7 +87,7 @@ export function BarList(props: {
       ref={props.listRef}
       role="group"
       aria-label={props.label}
-      className="notification-bar-list max-sm:frosted"
+      className={`notification-bar-list ${props.isGlass ? "frosted" : ""}`}
       data-open={props.isOpen ? "" : undefined}
       inert={!props.isOpen}
     >

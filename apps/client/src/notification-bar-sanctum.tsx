@@ -119,7 +119,7 @@ export function SanctumContent(props: {
       >
         <span className="truncate">{view.text}</span>
         {view.value && (
-          <span className="shrink-0 text-[var(--graphite-on-carbon)] tabular-nums">
+          <span className="shrink-0 text-[var(--silver)] tabular-nums">
             {view.value}
           </span>
         )}
