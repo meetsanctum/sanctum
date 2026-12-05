@@ -1,5 +1,5 @@
 {
-  "version": "0.1.73",
+  "version": "0.1.74",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -3007,7 +3007,6 @@
       "    onLevel: (level: number) => void;",
       "    shape?: \"tall\" | \"bar\" | \"row\";",
       "    children?: ReactNode;",
-      "    end?: ReactNode;",
       "    frame?: (slider: ReactNode, shown: number) => ReactNode;",
       "}): string | number | bigint | boolean | Iterable<ReactNode> | Promise<string | number | bigint | boolean | import(\"react\").ReactPortal | import(\"react\").ReactElement<unknown, string | import(\"react\").JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | import(\"react\").JSX.Element | null | undefined;"
     ],
