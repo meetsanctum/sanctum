@@ -286,6 +286,46 @@ describe("a smart speaker", () => {
     );
   });
 
+  it("plays an overlapping question through the media player", async () => {
+    home = await startHome();
+    const device = await voicePe(home, { startsConversation: true });
+    const key = await add(home.core, device);
+    await home.core.until(() => device.voiceFollowed, "its requests followed");
+
+    const first = "http://192.168.1.20:4180/a/first.flac";
+    const second = "http://192.168.1.20:4180/a/second.flac";
+    await home.core.command(key, "audio", "audio", {
+      announce: { url: first, listensAgain: true },
+    });
+    await home.core.until(
+      () => device.voiceMessages.some((message) => message.type === "announce"),
+      "its first announcement is pending",
+    );
+    await home.core.command(key, "audio", "audio", {
+      announce: { url: second, listensAgain: true },
+    });
+    await home.core.until(
+      () =>
+        device.commands.some((command) => command.fields.mediaUrl === second),
+      "its media player receives the second announcement",
+    );
+    expect(device.voiceMessages).toEqual([
+      { type: "announce", mediaId: first, startConversation: true },
+    ]);
+    expect(
+      device.commands.filter((command) => command.fields.mediaUrl),
+    ).toEqual([
+      expect.objectContaining({
+        type: "media_player",
+        key: 201,
+        fields: expect.objectContaining({
+          mediaUrl: second,
+          announcement: true,
+        }),
+      }),
+    ]);
+  });
+
   it("plays an announcement that asks back as any, where it can't listen after one", async () => {
     home = await startHome();
     const device = await voicePe(home);

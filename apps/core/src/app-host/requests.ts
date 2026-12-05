@@ -363,7 +363,7 @@ export function createRequests(options: {
           answered = true;
           const speaker = speakerThreads.get(run.device);
           if (speaker?.thread === run.thread) {
-            if (modelAnswered || answer.ask !== undefined) {
+            if (modelAnswered || answer.ask !== undefined || answer.question) {
               speaker.model = { at: now(), runId: entry.runId };
             } else delete speaker.model;
           }

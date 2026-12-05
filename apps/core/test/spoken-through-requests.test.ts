@@ -2,6 +2,7 @@ import {
   turnLimits,
   type AppDefinition,
   type RequestEvent,
+  type RequestReply,
 } from "@meetsanctum/app-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -47,6 +48,18 @@ const taken = (announced: Announced[]) =>
       event: Extract<RequestEvent, { kind: "taken" }>;
     } => given.event.kind === "taken",
   );
+
+const questions: RequestReply[] = [
+  {
+    text: "Which lamp? Desk Lamp or Floor Lamp.",
+    ask: {
+      question: "Which lamp?",
+      several: false,
+      options: [{ label: "Desk Lamp" }, { label: "Floor Lamp" }],
+    },
+  },
+  { text: "Which room?", question: true },
+];
 
 describe("a smart speaker's request through the core", () => {
   it("says the Assistant's words in its run, as every screen hears the request", async () => {
@@ -245,54 +258,46 @@ describe("a smart speaker's request through the core", () => {
     expect(errorChimes).toEqual([]);
   });
 
-  it("listens again after a question back that comes after one moment", async () => {
-    const answer = deferredDelivery();
-    const { wake, steps, spokenLate, listening } = speaker(
-      async (_ctx, request) => {
-        await answer.promise;
-        await request.reply({
-          text: "Which lamp? Desk Lamp or Floor Lamp.",
-          ask: {
-            question: "Which lamp?",
-            several: false,
-            options: [{ label: "Desk Lamp" }, { label: "Floor Lamp" }],
-          },
-        });
-      },
-    );
-    const opened = await wake();
-    if (!opened.accepted) throw new Error(opened.refusal);
-    await vi.advanceTimersByTimeAsync(oneMomentAfterMs);
-    expect(steps(opened.run).at(-1)).toMatchObject({ text: "One moment" });
-    listening.close(driver, { run: opened.run, end: "played" });
-
-    answer.resolve();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(spokenLate).toMatchObject([
-      { text: "Which lamp? Desk Lamp or Floor Lamp.", listensAgain: true },
-    ]);
-  });
-
-  it("says a question back with the answers it offers, then listens again", async () => {
-    const { wake, steps } = speaker(async (_ctx, request) => {
-      await request.reply({
-        text: "Which lamp? Desk Lamp or Floor Lamp.",
-        ask: {
-          question: "Which lamp?",
-          several: false,
-          options: [{ label: "Desk Lamp" }, { label: "Floor Lamp" }],
+  it.each(questions)(
+    "listens again after a late question: $text",
+    async (reply) => {
+      const answer = deferredDelivery();
+      const { wake, steps, spokenLate, listening } = speaker(
+        async (_ctx, request) => {
+          await answer.promise;
+          await request.reply(reply);
         },
-      });
-    });
-    const opened = await wake();
-    if (!opened.accepted) throw new Error(opened.refusal);
-    await vi.advanceTimersByTimeAsync(0);
+      );
+      const opened = await wake();
+      if (!opened.accepted) throw new Error(opened.refusal);
+      await vi.advanceTimersByTimeAsync(oneMomentAfterMs);
+      expect(steps(opened.run).at(-1)).toMatchObject({ text: "One moment" });
+      listening.close(driver, { run: opened.run, end: "played" });
 
-    expect(steps(opened.run).at(-1)).toEqual({
-      step: "reply",
-      url: expect.any(String),
-      text: "Which lamp? Desk Lamp or Floor Lamp.",
-      listensAgain: true,
-    });
-  });
+      answer.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(spokenLate).toMatchObject([
+        { text: reply.text, listensAgain: true },
+      ]);
+    },
+  );
+
+  it.each(questions)(
+    "says a question, then listens again: $text",
+    async (reply) => {
+      const { wake, steps } = speaker(async (_ctx, request) => {
+        await request.reply(reply);
+      });
+      const opened = await wake();
+      if (!opened.accepted) throw new Error(opened.refusal);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(steps(opened.run).at(-1)).toEqual({
+        step: "reply",
+        url: expect.any(String),
+        text: reply.text,
+        listensAgain: true,
+      });
+    },
+  );
 });

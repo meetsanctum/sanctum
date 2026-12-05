@@ -158,7 +158,7 @@ export function followRequests(
     const older = current;
     current = null;
     // The device listening again has played the reply before it.
-    const played = older !== null && older === continuing;
+    const played = wakeWord === null && older !== null && older === continuing;
     continuing = null;
     if (older) {
       void older.close(played ? "played" : "stopped").catch(() => undefined);

@@ -89,6 +89,8 @@
 // changed when AI access shrinks, so saved exchanges from before it are
 // excluded from model prompts. The core refuses an exchange answered
 // in the home on its way to a model online.
-export const protocolVersion = 42;
+// 43 lets a reply mark a question without offered answers, so a smart
+// speaker listens again after saying it.
+export const protocolVersion = 43;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;
