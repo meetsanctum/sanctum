@@ -123,7 +123,7 @@ it("plays, pauses and sets a media player's volume, and leaves the rest to peopl
     const sent = await send(command);
     expect(sent, JSON.stringify(command)).toMatchObject({
       isError: false,
-      content: { device: player, kind: "media", change: null },
+      content: { device: player, kind: "media" },
     });
     if ("volume" in command) {
       expect(sent.content).toMatchObject({

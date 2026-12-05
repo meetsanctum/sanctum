@@ -142,13 +142,12 @@ an agent can:
   every light that can show one.
 - **Use your apps:** run a mood, or have lights follow natural light, for
   example.
-- **Put its own change back:** a light it changed goes back to how it was,
-  as long as it still looks as the agent left it. Sanctum keeps the last five such
-  changes per agent for up to an hour. Restarting Sanctum clears that list.
-  Running a mood doesn't create a change that the agent can put back.
+- **Put a change back:** when the agent changes a light, Sanctum tells it
+  how the light was before. To put it back, the agent sets the light to
+  that again, as it would any other change.
 
 With **Control your switches** on, an agent can also turn switches and
-plugs on or off and put those commands back under the same rules.
+plugs on or off, and put them back the same way.
 
 Some things are never open to agents, whatever you switch on: adding,
 removing or renaming devices, rooms, floors and people; adding, updating or

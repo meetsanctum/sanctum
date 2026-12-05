@@ -289,18 +289,6 @@ it("answers a smart speaker's request through the Assistant, for the speaker, in
     await denied.voice.close("played");
     await allowLights(true);
 
-    const missing = await askSpeaker(async (ctx, request) => {
-      const result = await ctx.ai.call("restore", { change: "missing" });
-      expect(result.refusal).toEqual({ code: "change_gone", asked: true });
-      await request.reply({
-        text: "There's nothing to put back.",
-        problem: true,
-      });
-    });
-    expect(missing.step.text).toBe("There's nothing to put back.");
-    await (await fetch(missing.step.url)).arrayBuffer();
-    await missing.voice.close("played");
-
     const acted = deferredResult<Awaited<ReturnType<typeof turnOn>>>();
     const acting = await askSpeaker(async (ctx, request) => {
       const result = await turnOn(ctx);

@@ -4,7 +4,6 @@ import {
   lightColours,
   middleWhite,
   permissionWords,
-  replyTextMaxLength,
   type AssistantRequestCall,
   type RequestContext,
   type RequestReply,
@@ -33,10 +32,8 @@ const lightControlTitle = permissionWords(
   controlPermission("light"),
 ).title;
 
-// One light in a command or restore result.
+// One light in a command's result.
 type LightAnswer = { name: string; result: string; why?: string };
-// `by` names the app that changed a light since, where one did.
-type RestoreAnswer = Omit<LightAnswer, "name"> & { by?: string | null };
 
 type Place =
   | { kind: "room" | "floor"; id: string }
@@ -66,10 +63,7 @@ const none: HomeNames = { room: [], floor: [], light: [], mood: [] };
 
 function targetOf(
   matched: Matched,
-  where: Exclude<
-    Matched["intent"],
-    { do: "restore" | "timer" | "mood" }
-  >["where"],
+  where: Exclude<Matched["intent"], { do: "timer" | "mood" }>["where"],
   overview: Overview,
   request: AssistantRequestCall,
   words: Replies,
@@ -78,7 +72,9 @@ function targetOf(
     return { place: { kind: "home" }, subject: { kind: "home" } };
   }
   if (where === "here") {
-    if (request.from.kind === "client") return { reply: words.whichRoom };
+    if (request.from.kind === "client") {
+      return { reply: words.whichRoom(request.how) };
+    }
     if (!request.room) return { reply: words.notInARoom };
     return {
       place: { kind: "room", id: request.room.id },
@@ -125,7 +121,7 @@ function targetOf(
   return null;
 }
 
-const done = (light: RestoreAnswer) =>
+const done = (light: LightAnswer) =>
   light.result === "sent" || light.result === "confirmed";
 const already = (light: LightAnswer) =>
   light.result === "skipped" && light.why === "already";
@@ -317,11 +313,7 @@ async function changeLights(
   words: Replies,
 ): Promise<RequestReply | null> {
   const { intent } = matched;
-  if (
-    intent.do === "restore" ||
-    intent.do === "timer" ||
-    intent.do === "mood"
-  ) {
+  if (intent.do === "timer" || intent.do === "mood") {
     throw new Error("Not a change of lights");
   }
   const target = targetOf(matched, intent.where, overview, request, words);
@@ -364,51 +356,6 @@ async function changeLights(
   return lightsReply(lights, target.subject, state, words);
 }
 
-async function putBack(
-  ctx: RequestContext,
-  words: Replies,
-): Promise<RequestReply> {
-  const answer = await callTool(ctx, "restore", {});
-  if (!answer.ok) return { text: words.refused(answer.refusal), problem: true };
-  const { changed } = answer.value as { changed: RestoreAnswer[] };
-  if (changed.length === 0) return { text: words.cannotPutBack, problem: true };
-  const missed = changed.filter((light) => !done(light));
-  if (missed.length === 0) return { text: words.putBack, confirmation: true };
-  const restored = missed.length < changed.length;
-  if (!restored && missed.every(({ result }) => result === "changed")) {
-    const apps = new Set(missed.map(({ by }) => by ?? null));
-    const [by] = apps.size === 1 ? [...apps] : [null];
-    const text = words.changedSince(by ?? null, missed.length);
-    return {
-      text:
-        text.length <= replyTextMaxLength
-          ? text
-          : words.changedSince(null, missed.length),
-      problem: true,
-    };
-  }
-  const issues = new Set(
-    missed.map(({ result, why }) => {
-      if (why === "limited") return "limited";
-      if (
-        result === "changed" ||
-        result === "offline" ||
-        result === "uncertain"
-      ) {
-        return result;
-      }
-      return "failed";
-    }),
-  );
-  return {
-    text: [
-      restored ? words.somePutBack : words.nothingPutBack,
-      ...Array.from(issues, (issue) => words.restoreIssues[issue]),
-    ].join(" "),
-    problem: true,
-  };
-}
-
 /**
  * What the Assistant answers a request, in the request's language; null
  * when the request ended before there was an answer.
@@ -420,11 +367,10 @@ export async function answerRequest(
   const language = languageSentences[request.language];
   const words = replies[request.language];
   try {
-    // Undo and timer requests don't need the home's names. Lighting phrases
-    // can name a device even when they also match a room or whole-home phrase.
+    // Timer requests don't need the home's names. Lighting phrases can name
+    // a device even when they also match a room or whole-home phrase.
     const unnamed = match(request.text, language, none);
     if (unnamed?.intent.do === "timer") return { text: words.noTimers };
-    if (unnamed?.intent.do === "restore") return await putBack(ctx, words);
 
     const read = await callTool(ctx, "home_overview", {});
     if (!read.ok) return { text: words.refused(read.refusal), problem: true };

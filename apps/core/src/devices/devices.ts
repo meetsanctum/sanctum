@@ -89,16 +89,12 @@ export type Deliver = (
   beforeSending?: () => void,
 ) => Promise<void>;
 
-/** The fields an accepted command set and the state it replaced. */
+/** The state an accepted command replaced. */
 export type CommandChange = {
-  asked: Record<string, unknown>;
   before: Record<string, unknown> | null;
-  at: Date;
 };
 
 type CommandHooks = {
-  check?: (target: { device: DeviceInfo; capability: CapabilityInfo }) => void;
-  shouldLeaveMoving?: boolean;
   accepted?: (change: CommandChange, isConfirmed: boolean) => void;
 };
 
@@ -130,7 +126,6 @@ export function createDevices(
       device: string,
       capability: string,
       actor: Actor,
-      shouldLeaveMoving?: boolean,
     ) => Promise<void> | undefined;
     // Counts an AI agent's command as it goes to its device, the commands
     // an app's action sends for it included, and throws `limited` past the
@@ -384,12 +379,7 @@ export function createDevices(
     // Finish a hold before preparing or tracking its replacement. Otherwise
     // the move can overwrite who set the light, and its final report can
     // confirm a command that has not gone out yet.
-    const ending = options.beforeCommand?.(
-      device.id,
-      capability.id,
-      actor,
-      hooks?.shouldLeaveMoving,
-    );
+    const ending = options.beforeCommand?.(device.id, capability.id, actor);
     if (ending) {
       await ending;
       if (actor.kind === "assistant-run") {
@@ -409,10 +399,6 @@ export function createDevices(
     // changes nothing and is no refusal worth an entry.
     if (whileOn !== undefined && shownState(row)?.on !== whileOn) {
       throw new ActionCallError("conflict");
-    }
-    // A restore only applies while the state it intends to replace is current.
-    if (hooks?.check) {
-      hooks.check(ending ? visible(device.id, capability.id, view) : target);
     }
     const parsedCommand = parsed.data as Record<string, unknown>;
     const asked = definition.desired(parsed.data) as Record<string, unknown>;
@@ -505,10 +491,7 @@ export function createDevices(
         confirms(after.state, prepared.desired, {
           reported: requiresReportedFields(row.kind),
         });
-      hooks.accepted(
-        { asked: prepared.desired, before: shownState(row), at },
-        isConfirmed,
-      );
+      hooks.accepted({ before: shownState(row) }, isConfirmed);
     }
     return after;
   }

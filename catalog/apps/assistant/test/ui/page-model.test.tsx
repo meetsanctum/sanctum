@@ -56,7 +56,7 @@ describe("the AI model section", () => {
         "It answers what simple commands don't cover, with your home's names and what was just said on the same device.",
       );
       expect(sectionText()).toContain(
-        "“Put it back” undoes the last light change.",
+        "It can get things wrong: say “Put it back” and it sets back what it changed.",
       );
       expect(text()).toContain(
         "Anything else goes to the AI model, and takes a few seconds longer",

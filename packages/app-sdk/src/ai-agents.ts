@@ -75,10 +75,6 @@ export const aiToolRefusalSchema = z.discriminatedUnion("code", [
   none("failed"),
   // The answer was too large to pass on.
   none("too_large"),
-  none("mood_not_restorable"),
-  // There's no change of the agent's to put back: the last one when none
-  // was asked for, else the one asked for.
-  z.object({ code: z.literal("change_gone"), asked: z.boolean() }),
   z.object({ code: z.literal("speaker_offline"), device: z.string() }),
   z.object({ code: z.literal("speaker_muted"), device: z.string() }),
   z.object({ code: z.literal("speaker_turned_down"), device: z.string() }),

@@ -33,7 +33,7 @@ export type ToolResult = { ok: true; value: unknown } | ToolFailure;
 
 export async function callTool(
   ctx: RequestContext,
-  name: "home_overview" | "lights" | "restore" | "entities" | "run",
+  name: "home_overview" | "lights" | "entities" | "run",
   input: Record<string, unknown>,
 ): Promise<ToolResult> {
   const answer = await ctx.ai.call(name, input);
@@ -41,11 +41,7 @@ export async function callTool(
     try {
       // A batch interrupted by the command limit still has outcomes.
       const value = JSON.parse(answer.text) as Record<string, unknown> | null;
-      const field = name === "restore" ? "changed" : "lights";
-      if (
-        (name === "lights" || name === "restore") &&
-        Array.isArray(value?.[field])
-      ) {
+      if (name === "lights" && Array.isArray(value?.lights)) {
         return { ok: true, value };
       }
     } catch {

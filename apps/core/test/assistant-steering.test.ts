@@ -1,7 +1,6 @@
 import {
   activityReadPermission,
   aiAssistantPermission,
-  controlPermission,
   modelsUsePermission,
   type PermissionRequest,
   assistantAppId,
@@ -13,7 +12,6 @@ import {
 } from "@meetsanctum/app-sdk";
 import { describe, expect, it, vi } from "vitest";
 
-import { connect } from "./agents-support.js";
 import { apart, base, running, useCleanUps } from "./app-apart-support.js";
 import { askAssistant } from "./ask-support.js";
 import { lampsCore } from "./devices-support.js";
@@ -28,8 +26,8 @@ import {
 
 // Each thread is a conversation with Sanctum's Assistant: a newer request in
 // it takes over from one still running, and gets the thread's exchanges of
-// the last 5 minutes as `earlier`, so "put it back" works from the change a
-// tool answered with, or, once that's gone, without one.
+// the last 5 minutes as `earlier`, so "put it back" works from the state
+// `before` a tool answered with.
 
 useCleanUps();
 
@@ -63,10 +61,10 @@ async function household(
   permissions = [assistantGrant] as PermissionRequest[],
 ) {
   const script: { current: Script } = { current: async () => {} };
-  const { core, maya, lamp, plug } = await lampsCore({
+  const { core, maya, lamp } = await lampsCore({
     apps: [{ app: fakeAssistant(script, permissions), origin: "official" }],
   });
-  return { core, maya, lamp, plug, script };
+  return { core, maya, lamp, script };
 }
 
 const grant = (
@@ -113,11 +111,11 @@ const lampIsOn = (core: TestCore, lamp: string, on: boolean) =>
     }),
   );
 
-const changeOf = (text: string) =>
-  (JSON.parse(text) as { change: string }).change;
+const beforeOf = (text: string) =>
+  (JSON.parse(text) as { before: { on: boolean } }).before;
 
 describe("a thread's 5-minute window", () => {
-  it("lets a second request put the lights back from the change in earlier", async () => {
+  it("lets a second request put the lights back from the state before in earlier", async () => {
     const { core, maya, lamp, script } = await household();
     const ended = deferredDelivery();
     let seen: EarlierExchange[] = [];
@@ -136,8 +134,10 @@ describe("a thread's 5-minute window", () => {
       const [last] = request.earlier;
       const [tool] = last!.tools;
       if (tool?.outcome !== "answered") throw new Error("No answer kept");
-      await ctx.ai.call("restore", {
-        change: changeOf(tool.text),
+      await ctx.ai.call("device_command", {
+        device: lamp,
+        capability: "light",
+        command: { on: beforeOf(tool.text).on },
       });
       await request.reply({ text: "Put back." });
     };
@@ -164,7 +164,7 @@ describe("a thread's 5-minute window", () => {
             name: "device_command",
             input: { device: lamp, capability: "light", command: { on: true } },
             outcome: "answered",
-            text: expect.stringContaining('"change"'),
+            text: expect.stringContaining('"before"'),
             isError: false,
           },
         ],
@@ -370,96 +370,6 @@ describe("a newer request in the same thread", () => {
         cutOff: true,
       }),
     ]);
-  });
-});
-
-describe("putting back without a change", () => {
-  it("puts back the Assistant's last change, while an MCP agent still names one", async () => {
-    const { core, maya, lamp, script } = await household();
-    script.current = async (ctx, request) => {
-      const restore = (await ctx.ai.list()).find(
-        (tool) => tool.name === "restore",
-      );
-      expect(restore?.input).toMatchObject({
-        properties: { change: expect.objectContaining({ type: "string" }) },
-      });
-      expect(restore?.input.required ?? []).not.toContain("change");
-      const answer =
-        request.text === "Turn it on"
-          ? await ctx.ai.call("device_command", {
-              device: lamp,
-              capability: "light",
-              command: { on: true },
-            })
-          : await ctx.ai.call("restore", {});
-      await request.reply({ text: answer.isError ? "No." : "Done." });
-    };
-
-    await ask(core, maya.token, "Turn it on");
-    await lampIsOn(core, lamp, true);
-    expect((await ask(core, maya.token, "Put it back")).reply).toEqual("Done.");
-    await lampIsOn(core, lamp, false);
-    // Nothing left of its own to put back.
-    expect((await ask(core, maya.token, "Put it back")).reply).toEqual("Done.");
-
-    const agent = core.auth.clients.createAgent({
-      name: "Agent on the office Mac",
-      platform: "macos",
-      addedBy: { kind: "person", id: maya.person.id },
-    });
-    const client = await connect(core, agent.token);
-    const { tools } = await client.listTools();
-    expect(
-      tools.find((tool) => tool.name === "restore")?.inputSchema.required,
-    ).toEqual(["change"]);
-    const result = await client.callTool({ name: "restore", arguments: {} });
-    expect(result.isError).toBe(true);
-  });
-
-  it("puts back the change from this device when one person uses two devices", async () => {
-    const { core, maya, lamp, plug, script } = await household();
-    const laptop = core.auth.clients.createPersonal({
-      name: "Laptop",
-      platform: "macos",
-      personId: maya.person.id,
-    });
-    expect(
-      (
-        await post(
-          core,
-          "/api/agents/can-use/area",
-          {
-            id: controlPermission("switch"),
-            on: true,
-          },
-          { token: maya.token },
-        )
-      ).statusCode,
-    ).toBe(200);
-    script.current = async (ctx, request) => {
-      const answer =
-        request.text === "Put it back"
-          ? await ctx.ai.call("restore", {})
-          : await ctx.ai.call("device_command", {
-              device: request.text === "Turn on the lamp" ? lamp : plug,
-              capability:
-                request.text === "Turn on the lamp" ? "light" : "power",
-              command: { on: true },
-            });
-      await request.reply({ text: answer.isError ? "No." : "Done." });
-    };
-
-    expect((await ask(core, maya.token, "Turn on the lamp")).reply).toEqual(
-      "Done.",
-    );
-    await lampIsOn(core, lamp, true);
-    expect((await ask(core, laptop.token, "Turn on the plug")).reply).toEqual(
-      "Done.",
-    );
-    await lampIsOn(core, plug, true);
-    expect((await ask(core, maya.token, "Put it back")).reply).toEqual("Done.");
-    await lampIsOn(core, lamp, false);
-    await lampIsOn(core, plug, true);
   });
 });
 

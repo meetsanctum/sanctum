@@ -132,7 +132,7 @@ export function shownState(capability: CapabilitySync): State | null {
 }
 
 /** Whether a reported field matches what was set, at the report's precision. */
-export function matchesField(observed: State, desired: State, field: string) {
+function matchesField(observed: State, desired: State, field: string) {
   const reported = observed[field];
   const asked = desired[field];
   if (reported === asked) return true;

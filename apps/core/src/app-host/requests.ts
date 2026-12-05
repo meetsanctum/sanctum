@@ -152,7 +152,6 @@ export function createRequests(options: {
       recordTool: ToolRecorder;
       onActing?: () => void;
       opener: TurnOpener;
-      requestClientId: string;
     },
   ) => RequestContext;
   coreOf: (ctx: RequestContext) => {
@@ -353,7 +352,6 @@ export function createRequests(options: {
         withinMs: turnLimits.turnMs,
         turn,
         opener,
-        requestClientId: run.device,
         reply(answer) {
           if (answered) throw new Error("A request is answered once");
           answered = true;
