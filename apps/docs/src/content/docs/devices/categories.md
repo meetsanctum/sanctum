@@ -142,11 +142,15 @@ Opening a device shows the tabs that apply to it, in this order.
    is sent half a second after the last press, or when you let go of the
    dial. The power button under it turns the thermostat off and on again
    at the same target, where it can be turned off.
-2. **Playing**, what a media player plays, with its playback controls and
-   position, or **Live** under the bar for a live stream such as a radio
-   station. Press Space on this tab to play or pause. A player with power
-   controls also has **Remote**, with power above any volume steps. Other
-   players with volume or mute controls have them under **Volume**.
+2. **Playing**, what a media player plays, with its playback controls,
+   its position, or **Live** under the bar for a live stream such as a
+   radio station, and its volume. The controls sit at the foot of the
+   page, and its picture takes the room above them: behind the title bar
+   on an upright screen, as a card on a squarer one, and small beside the
+   title where there's little room, so the volume shows without
+   scrolling. While other players play the same stream, the line under
+   its name says which. Press Space on this tab to play or pause. A player
+   with power controls also has **Remote**, with its power.
 3. **Motion**.
 4. **Contact**, **Door** or **Window**, depending on how the device is shown.
 5. **Readings**, with all the device's sensor readings. Every chart on it

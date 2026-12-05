@@ -11,7 +11,11 @@ import {
   SeveralContent,
   type BarView,
 } from "./notification-bar-list";
-import { PlayingContent, playingView } from "./notification-bar-playing";
+import {
+  PlayingContent,
+  playingView,
+  rowsOf,
+} from "./notification-bar-playing";
 import { SanctumContent, sanctumView } from "./notification-bar-sanctum";
 import { notificationBarWords } from "./notification-bar-words";
 
@@ -56,7 +60,12 @@ export function NotificationBar(props: {
     .filter((item) => isShownOn(item, props.page))
     .map((item) =>
       item.kind === "playing"
-        ? playingView(item, { devices, rooms }, props.page, words)
+        ? playingView(
+            item,
+            { devices, tiles, rooms, language },
+            props.page,
+            words,
+          )
         : sanctumView(item, language, words),
     );
   const [view] = views;
@@ -75,6 +84,10 @@ export function NotificationBar(props: {
   }, [viewsKey]);
   const shown = views.length > 0 ? views : kept;
   const isSeveral = shown.length > 1;
+  // The list's rows: one an item, or one each player of an item that
+  // several play. With two or more, the whole bar opens them.
+  const rows = rowsOf(shown);
+  const opensList = rows.length > 1;
 
   // Pressing an item opens its page; something playing waits for its
   // player's tile.
@@ -95,10 +108,11 @@ export function NotificationBar(props: {
   };
 
   // The list is open on the page it was opened on, while there are still
-  // several items and nothing covers the bar.
+  // several rows and nothing covers the bar.
   const pageKey = JSON.stringify(props.page);
   const [openOn, setOpenOn] = useState<string | null>(null);
-  const isOpen = openOn === pageKey && views.length > 1 && !props.isVeiled;
+  const isOpen =
+    openOn === pageKey && rowsOf(views).length > 1 && !props.isVeiled;
   if (openOn !== null && !isOpen) setOpenOn(null);
   const listId = useId();
   const tabRef = useRef<HTMLButtonElement>(null);
@@ -150,10 +164,12 @@ export function NotificationBar(props: {
       ? undefined
       : isSeveral
         ? words.several(shown.map((each) => labelOf(each, words)))
-        : labelOf(shown[0]!, words);
+        : opensList
+          ? words.showPlayers(labelOf(shown[0]!, words))
+          : labelOf(shown[0]!, words);
   const press = !view
     ? undefined
-    : isSeveral
+    : opensList
       ? (event: MouseEvent) => {
           // A click from a key has no pointer, and so no count of clicks.
           focusList.current = event.detail === 0;
@@ -183,8 +199,8 @@ export function NotificationBar(props: {
       <span lang={language} className="sr-only" aria-live="assertive">
         <span key={heardUrgent.key}>{heardUrgent.label}</span>
       </span>
-      {isSeveral && (
-        <BarVeil rows={shown.length} isOpen={isOpen} close={() => close()} />
+      {opensList && (
+        <BarVeil rows={rows.length} isOpen={isOpen} close={() => close()} />
       )}
       <section
         lang={language}
@@ -199,8 +215,8 @@ export function NotificationBar(props: {
             variant="notification"
             size="notification"
             aria-label={label}
-            aria-expanded={isSeveral ? isOpen : undefined}
-            aria-controls={isSeveral ? listId : undefined}
+            aria-expanded={opensList ? isOpen : undefined}
+            aria-controls={opensList ? listId : undefined}
             className="notification-bar-tab"
             data-glass={props.isPlace ? "" : undefined}
             data-leaving={views.length > 0 ? undefined : ""}
@@ -224,11 +240,11 @@ export function NotificationBar(props: {
             </span>
           </Button>
         )}
-        {isSeveral && (
+        {opensList && (
           <BarList
             id={listId}
             listRef={listRef}
-            views={shown}
+            views={rows}
             isOpen={isOpen}
             label={words.list}
             words={words}

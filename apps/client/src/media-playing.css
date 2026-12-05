@@ -1,0 +1,67 @@
+/* Playing's picture behind the overlay's header, edge to edge. Its lower
+   45% fades into the veil along an eased curve (smoothstep, in nine stops),
+   so no edge shows where it ends. Under Reduce effects, which draws no
+   mask, it fades into Carbon instead, which goes on to the screen's foot. */
+.playing-picture {
+  mask-image: linear-gradient(
+    to bottom,
+    #000 55%,
+    rgb(0 0 0 / 95.7%) 60.6%,
+    rgb(0 0 0 / 84.4%) 66.3%,
+    rgb(0 0 0 / 68.4%) 71.9%,
+    rgb(0 0 0 / 50%) 77.5%,
+    rgb(0 0 0 / 31.6%) 83.1%,
+    rgb(0 0 0 / 15.6%) 88.8%,
+    rgb(0 0 0 / 4.3%) 94.4%,
+    transparent
+  );
+}
+[data-effects="reduced"] .playing-picture {
+  mask-image: none;
+}
+.playing-picture-foot {
+  display: none;
+}
+/* From where the picture starts to fade, as far as the screen goes: the
+   picture's last 45% (of the screen's width over its shape) easing into
+   Carbon, and Carbon after it, so its foot meets nothing else. */
+[data-effects="reduced"] .playing-picture-foot {
+  --fade: calc(45vw / var(--artwork-shape));
+  position: absolute;
+  inset-inline: 0;
+  top: 55%;
+  display: block;
+  height: 100dvh;
+  background: linear-gradient(
+    to bottom,
+    rgb(34 35 38 / 0%),
+    rgb(34 35 38 / 4.3%) calc(var(--fade) * 0.125),
+    rgb(34 35 38 / 15.6%) calc(var(--fade) * 0.25),
+    rgb(34 35 38 / 31.6%) calc(var(--fade) * 0.375),
+    rgb(34 35 38 / 50%) calc(var(--fade) * 0.5),
+    rgb(34 35 38 / 68.4%) calc(var(--fade) * 0.625),
+    rgb(34 35 38 / 84.4%) calc(var(--fade) * 0.75),
+    rgb(34 35 38 / 95.7%) calc(var(--fade) * 0.875),
+    var(--carbon) var(--fade)
+  );
+}
+/* A shade behind the header's words, so they stay clear on a light
+   picture: black at 46% easing out to nothing 56 px below the header. */
+.playing-picture-shade {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: calc(var(--overlay-header, 4rem) + 3.5rem);
+  background: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 46%),
+    rgb(0 0 0 / 44%) 12.5%,
+    rgb(0 0 0 / 38.8%) 25%,
+    rgb(0 0 0 / 31.5%) 37.5%,
+    rgb(0 0 0 / 23%) 50%,
+    rgb(0 0 0 / 14.5%) 62.5%,
+    rgb(0 0 0 / 7.2%) 75%,
+    rgb(0 0 0 / 2%) 87.5%,
+    transparent
+  );
+}
