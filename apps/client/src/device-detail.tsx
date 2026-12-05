@@ -32,13 +32,14 @@ import type { HostedApp } from "./apps";
 import { useArtwork } from "./artwork";
 import { contactPageName } from "./contact";
 import { DeviceFrame } from "./frames/device-frame";
-import { isMedia, mediaText } from "./media";
+import { isMedia, mediaText, playersTogether } from "./media";
 import { mediaHistoryPage } from "./media-history";
 import {
   MediaPlaying,
   MediaRemote,
   missingArtworkTint,
   RemoteIcon,
+  type PlayerTogether,
 } from "./media-detail";
 import { ContactPage } from "./contact-detail";
 import type { OnHome } from "./dashboards";
@@ -296,6 +297,39 @@ export function DeviceDetail(props: {
           .command(playerTile, command, onFailure)
           .catch(() => undefined),
     };
+  // The players it shares a stream with, itself first and then by name.
+  const group =
+    device && player ? playersTogether(devices.devices, device, player) : [];
+  const together: PlayerTogether[] = [];
+  if (group.length > 1) {
+    const tilesByKey = new Map(devices.tiles.map((tile) => [tile.key, tile]));
+    for (const { device: each, capability } of group) {
+      const shown = tilesByKey.get(tileKey(each.id, capability.id));
+      if (!shown) continue;
+      together.push({
+        key: shown.key,
+        name: shown.name,
+        capability,
+        disabled: shown.disabled,
+        onCommand: (command, onFailure) =>
+          void devices
+            .command(shown, command, onFailure)
+            .catch(() => undefined),
+      });
+    }
+  }
+  together.sort((a, b) =>
+    a.key === playerTile?.key
+      ? -1
+      : b.key === playerTile?.key
+        ? 1
+        : a.name.localeCompare(b.name, language),
+  );
+  const playingTint: VeilTint | null = artwork?.field
+    ? { kind: "field", value: artwork.field }
+    : isArtworkMissing
+      ? { kind: "colour", value: missingArtworkTint }
+      : null;
   // Every page after its controls'.
   const after = device
     ? [
@@ -313,6 +347,8 @@ export function DeviceDetail(props: {
                     artwork={artwork?.url ?? null}
                     isArtworkMissing={isArtworkMissing}
                     onArtworkError={setFailedArtworkUrl}
+                    together={together}
+                    veil={playingTint}
                   />
                 ),
               },
@@ -411,11 +447,6 @@ export function DeviceDetail(props: {
   const selected = selection?.detailKey === detailKey ? selection : null;
   const openingPage = initial ?? (controlTile ? undefined : after[0]?.id);
   const page = selected?.page ?? openingPage;
-  const playingTint: VeilTint | null = artwork?.field
-    ? { kind: "field", value: artwork.field }
-    : isArtworkMissing
-      ? { kind: "colour", value: missingArtworkTint }
-      : null;
   // A player's Remote keeps Playing's colour, so the two read as one
   // player's; its History and Activity are on the plain veil.
   const tint = page === "playing" || page === "remote" ? playingTint : null;
