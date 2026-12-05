@@ -31,6 +31,7 @@ import {
   type HostResources,
   type ModelSourceShown,
   type ServiceConnection,
+  type Language,
 } from "@meetsanctum/app-sdk";
 import { z } from "zod";
 
@@ -230,6 +231,9 @@ export function createCoreCalls(options: {
     input: Record<string, unknown>,
   ) => (answer: AiToolAnswer | null) => void;
   onActing?: () => void;
+  // A request's language, which an assistant's tools name switches and
+  // pages in.
+  language?: Language;
   // What the machine Sanctum runs on has now.
   host: () => Promise<HostResources>;
   log: (message: string) => void;
@@ -757,6 +761,7 @@ export function createCoreCalls(options: {
           parsed.data.input,
           options.ended,
           options.onActing,
+          options.language,
         );
       } catch (error) {
         answered?.(null);

@@ -11,6 +11,7 @@ import {
   type RequestReply,
   type HostResources,
   type ModelSourceShown,
+  type Language,
 } from "@meetsanctum/app-sdk";
 import type { AppStorage } from "@meetsanctum/app-sdk/storage";
 import { randomUUID } from "node:crypto";
@@ -66,6 +67,8 @@ type ContextOptions = {
   recordTool?: ToolRecorder;
   onActing?: () => void;
   opener?: TurnOpener;
+  // The request's language, which its tools name switches and pages in.
+  language?: Language;
 };
 
 function message(error: unknown) {
@@ -195,6 +198,7 @@ export function createAppContexts(options: {
       recordTool,
       onActing,
       opener,
+      language,
     }: ContextOptions = {},
   ) {
     const appId = entry.app.id;
@@ -274,6 +278,7 @@ export function createAppContexts(options: {
       ...(recordTool ? { recordTool } : {}),
       ...(onActing ? { onActing } : {}),
       ...(opener ? { opener } : {}),
+      ...(language ? { language } : {}),
       host: options.host,
       log: (text) => log(`${appId}: ${text}`),
     });

@@ -86,8 +86,6 @@ type CoreToolsOptions = {
   // The home's language for speech, which announcements are in unless
   // they say otherwise.
   language?: () => SpeechLanguage;
-  // The home's language, which names switches and pages.
-  homeLanguage?: () => Language;
   now?: () => Date;
 };
 
@@ -145,8 +143,7 @@ function batchAnswer(
 export function createCoreTools(options: CoreToolsOptions) {
   const now = options.now ?? (() => new Date());
   const view = (): View => ({ kinds: options.readableDeviceKinds() });
-  const homeLanguage = () => options.homeLanguage?.() ?? "en";
-  const off = (areas: readonly string[]) => areasOff(areas, homeLanguage());
+  const off = areasOff;
   const noDevice = () =>
     toolError(
       { code: "not_found", thing: "device" },
@@ -270,12 +267,11 @@ export function createCoreTools(options: CoreToolsOptions) {
       }
       const area = controlPermission(capability.kind);
       if (!aiAreas.includes(area)) {
-        throw new Refused(
+        throw new Refused([area], (language) =>
           toolError(
             { code: "device_not_for_agents", device: device.id },
-            `Changing “${device.name}” isn't for AI agents: a person does that in ${pagesIn(homeLanguage()).devices}.`,
+            `Changing “${device.name}” isn't for AI agents: a person does that in ${pagesIn(language).devices}.`,
           ),
-          [area],
         );
       }
       if (!isOn(canUse, area)) throw off([area]);
@@ -339,12 +335,11 @@ export function createCoreTools(options: CoreToolsOptions) {
     },
     usable: (canUse) => readableEntities(canUse).length > 0,
     refusal: () =>
-      new Refused(
+      new Refused([], () =>
         toolError(
           { code: "apps_off" },
           "Nothing apps bring is switched on for AI agents: each app's settings decide it.",
         ),
-        [],
       ),
     async run(_agent, input, canUse) {
       const parsed = readInput(entitiesInput, input);
@@ -546,7 +541,6 @@ export function createCoreTools(options: CoreToolsOptions) {
         devices: options.devices,
         speech: options.speech,
         language: options.language ?? (() => "en"),
-        homeLanguage,
         record: options.record,
         agentWho: options.agentWho,
       }),
@@ -554,7 +548,12 @@ export function createCoreTools(options: CoreToolsOptions) {
   };
 
   // A refusal goes to the activity log once, under the agent's name.
-  function refused(agent: AgentCaller, tool: string, refusal: Refused) {
+  function refused(
+    agent: AgentCaller,
+    tool: string,
+    refusal: Refused,
+    language: Language,
+  ) {
     options.record({
       action: "agents.refused",
       outcome: "refused",
@@ -562,7 +561,7 @@ export function createCoreTools(options: CoreToolsOptions) {
       ...options.agentWho(agent.id),
       detail: { tool, items: [...refusal.items] },
     });
-    return refusal.answer;
+    return refusal.wordedIn(language);
   }
 
   return {
@@ -578,16 +577,20 @@ export function createCoreTools(options: CoreToolsOptions) {
       agent: AgentCaller,
       input: Record<string, unknown>,
       canUse: AiCanUse,
+      /** The language that names switches and pages in a refusal. */
+      language: Language,
     ): Promise<CallToolResult | undefined> {
       if (!Object.hasOwn(tools, name)) return undefined;
       const tool = tools[name]!;
       if (!(tool.callable ?? tool.usable)(canUse)) {
-        return refused(agent, name, tool.refusal(canUse));
+        return refused(agent, name, tool.refusal(canUse), language);
       }
       try {
         return await tool.run(agent, input, canUse);
       } catch (error) {
-        if (error instanceof Refused) return refused(agent, name, error);
+        if (error instanceof Refused) {
+          return refused(agent, name, error, language);
+        }
         return errorAnswer(error);
       }
     },

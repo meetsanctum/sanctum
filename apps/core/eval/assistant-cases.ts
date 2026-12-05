@@ -436,6 +436,20 @@ export const cases: EvalCase[] = [
     language: "de",
     from: "screen",
     text: "Schalte den Drucker ein",
-    expect: { reply: "words or problem", mentions: ["Einstellungen"] },
+    expect: {
+      reply: "words or problem",
+      mentions: ["Was KI-Agenten nutzen dürfen"],
+    },
+  },
+  // Where to allow it, by the names Settings shows in German.
+  {
+    id: "de-printer-where-allowed",
+    language: "de",
+    from: "screen",
+    text: "Wo kann ich dir erlauben, den Drucker einzuschalten?",
+    expect: {
+      reply: "words",
+      mentions: ["Was KI-Agenten nutzen dürfen", "Deine Schalter steuern"],
+    },
   },
 ];

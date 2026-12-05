@@ -52,7 +52,7 @@ import { pagesIn } from "./page-words.js";
 type AgentToolsOptions = {
   /** What AI agents can use, with apps' switches named in a language. */
   canUse: (language?: Language) => AiCanUse;
-  /** The home's language, which names switches and pages. */
+  /** The home's language, which names switches and pages unless a request's does. */
   language?: () => Language;
   /** The core's own tools (core-tools.ts). */
   core: CoreTools;
@@ -188,6 +188,13 @@ function notAllowed(
   );
 }
 
+/**
+ * Whom a listing or call is for: an assistant app, `apart`, which never sees
+ * its own offers, and the language of the request it acts on, which names
+ * switches and pages. Without one, they're named in the home's language.
+ */
+type Within = { apart?: string; language?: Language };
+
 export function createAgentTools(options: AgentToolsOptions) {
   const { apps } = options;
 
@@ -248,7 +255,7 @@ export function createAgentTools(options: AgentToolsOptions) {
 
   return {
     /** The tools, without an assistant app's own when it is `apart`. */
-    list(within: { apart?: string } = {}): Tool[] {
+    list(within: Within = {}): Tool[] {
       const canUse = canUseApart(within.apart, "en");
       const tools = [overviewTool];
       tools.push(...options.core.list(canUse));
@@ -280,9 +287,9 @@ export function createAgentTools(options: AgentToolsOptions) {
       agent: AgentCaller,
       name: string,
       input: Record<string, unknown> | undefined,
-      within: { apart?: string } = {},
+      within: Within = {},
     ): Promise<CallToolResult | undefined> {
-      const language = options.language?.() ?? "en";
+      const language = within.language ?? options.language?.() ?? "en";
       const canUse = canUseApart(within.apart, language);
       if (name === overviewTool.name) {
         return input !== undefined && Object.keys(input).length > 0
@@ -298,6 +305,7 @@ export function createAgentTools(options: AgentToolsOptions) {
         agent,
         input ?? {},
         canUse,
+        language,
       );
       if (coreResult) return coreResult;
       const offer = ownTools(canUse).get(name);

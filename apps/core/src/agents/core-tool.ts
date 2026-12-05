@@ -33,26 +33,26 @@ export const isOn = (canUse: AiCanUse, area: string) =>
 // behind it, which the activity log names.
 export class Refused extends Error {
   constructor(
-    readonly answer: CallToolResult,
     readonly items: readonly string[],
+    /** The answer, naming switches and pages in a language. */
+    readonly wordedIn: (language: Language) => CallToolResult,
   ) {
     super("refused");
   }
 }
 
-/** What's switched off, named in the home's language as people see it. */
-export function areasOff(areas: readonly string[], language: Language) {
-  const titles = areas
-    .map((area) => `“${areaTitle(area, language)}”`)
-    .join(" and ");
+/** What's switched off, named as people see it in a language. */
+export function areasOff(areas: readonly string[]) {
   const are = areas.length > 1 ? "are" : "is";
-  return new Refused(
-    toolError(
+  return new Refused(areas, (language) => {
+    const titles = areas
+      .map((area) => `“${areaTitle(area, language)}”`)
+      .join(" and ");
+    return toolError(
       { code: "areas_off", areas: [...areas] },
       `${titles} ${are} switched off for AI agents in ${pagesIn(language).canUse}.`,
-    ),
-    areas,
-  );
+    );
+  });
 }
 
 export const inputSchemaOf = (schema: z.ZodType): Tool["inputSchema"] => {

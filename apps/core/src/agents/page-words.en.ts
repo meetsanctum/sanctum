@@ -1,6 +1,7 @@
 // Where people decide what AI agents may do, named as Settings and Apps name
-// their pages, so an agent can tell a person where to look. Agents get them
-// in the home's language, like every other name.
+// their pages, so an agent can tell a person where to look. An assistant
+// gets them in the language of the request it acts on, as the person sees
+// Settings; other agents get them in the home's, like every other name.
 
 export const en = {
   settings: "Settings",

@@ -208,7 +208,6 @@ export function assembleAgentTools(
       agentWho: activity.agentWho,
       speech: options.speech,
       language: () => speechLanguage(places.language()),
-      homeLanguage: options.language,
     }),
     readableDeviceKinds,
     places: () => places.list(),
