@@ -34,6 +34,7 @@ calls a thing the same. Where Apple's German has a term, Sanctum uses it.
 | Wake word    | Aktivierungswort | neuter, Aktivierungswörter |
 | Conversation | Konversation     | feminine, Konversationen   |
 | Archived     | Archiv           | neuter (the place)         |
+| Fast command | Schnellbefehl    | masculine, Schnellbefehle  |
 
 ## Where an AI model runs
 

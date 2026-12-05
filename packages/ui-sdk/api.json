@@ -1,5 +1,5 @@
 {
-  "version": "0.1.80",
+  "version": "0.1.81",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -2658,7 +2658,7 @@
       "import { type VariantProps } from \"class-variance-authority\";",
       "declare const buttonVariants: (props?: ({",
       "    variant?: \"destructive\" | \"link\" | \"tile\" | \"default\" | \"row\" | \"ring\" | \"option\" | \"status\" | \"outline\" | \"ghost\" | \"glass\" | \"bare\" | \"placeholder\" | \"grip\" | \"unavailable\" | \"choice\" | \"choice-unavailable\" | \"notification-row\" | \"notification\" | null | undefined;",
-      "    size?: \"app\" | \"tile\" | \"round\" | \"bar\" | \"default\" | \"inline\" | \"row\" | \"step\" | \"label\" | \"option\" | \"back\" | \"heading\" | \"status\" | \"choice\" | \"notification-row\" | \"notification\" | \"sm\" | \"lg\" | \"chip\" | \"icon-sm\" | \"icon-lg\" | \"item\" | \"avatar\" | \"round-lg\" | \"playback-skip\" | \"playback-toggle\" | \"playback-step\" | \"field\" | \"card\" | \"sheet-row\" | null | undefined;",
+      "    size?: \"app\" | \"tile\" | \"round\" | \"bar\" | \"default\" | \"inline\" | \"row\" | \"step\" | \"label\" | \"option\" | \"line\" | \"back\" | \"heading\" | \"status\" | \"choice\" | \"notification-row\" | \"notification\" | \"sm\" | \"lg\" | \"chip\" | \"icon-sm\" | \"icon-lg\" | \"item\" | \"line-wide\" | \"answer\" | \"avatar\" | \"round-lg\" | \"playback-skip\" | \"playback-toggle\" | \"playback-step\" | \"field\" | \"card\" | \"sheet-row\" | null | undefined;",
       "} & import(\"class-variance-authority/types\").ClassProp) | undefined) => string;",
       "declare function Button({ className, variant, size, asChild, ...props }: React.ComponentProps<\"button\"> & VariantProps<typeof buttonVariants> & {",
       "    asChild?: boolean;",

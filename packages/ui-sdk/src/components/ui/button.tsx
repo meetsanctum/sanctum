@@ -28,6 +28,9 @@ const checked =
 const cardSize =
   "h-auto w-full justify-start rounded-md p-3.5 text-start font-normal whitespace-normal";
 
+const lineSize =
+  "relative -ms-1.5 h-auto min-h-9 justify-start gap-2 rounded-sm py-1 ps-1.5 pe-2 text-start text-[length:inherit] leading-[inherit] font-[inherit] whitespace-normal before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']";
+
 const choiceGlass =
   "bg-linear-to-b text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.1),inset_0_0_0_1px_rgb(255_255_255/0.12),0_16px_40px_rgb(0_0_0/0.24)] reduce-effects:shadow-[inset_0_1px_0_rgb(255_255_255/0.1),inset_0_0_0_1px_rgb(255_255_255/0.12)] motion-safe:active:not-aria-[haspopup]:translate-y-0 disabled:opacity-100";
 
@@ -162,6 +165,17 @@ const buttonVariants = cva(
         // A row in a card, in the card's type, which keeps its own words'
         // layout.
         row: "h-auto min-h-10 w-full justify-start gap-3 rounded-sm px-2.5 py-2 text-start text-[length:inherit] leading-[inherit] font-[inherit] whitespace-normal",
+        // A line of a list that opens what's under it, such as what the
+        // Assistant did: in the list's type, at least 36 px tall and
+        // pressable in the 44 px around it, its words wrapping at large text
+        // sizes rather than cut off.
+        line: lineSize,
+        // A line with a device icon beside its words.
+        "line-wide": cn(lineSize, "gap-2.5"),
+        // An answer in a card that asks, such as the Assistant's question
+        // back: at least 44 px, in the chat's body type.
+        answer:
+          "h-auto min-h-11 w-full justify-start gap-3 rounded-sm px-3 py-2.5 text-start text-[15px] leading-[22px] font-medium whitespace-normal",
         // A choice on a device's glass: at least 48 px, in Body type.
         option:
           "h-auto min-h-12 w-full justify-start gap-2.5 rounded-md py-1.5 ps-4 pe-3.5 text-start text-[17px] leading-[22px] font-normal whitespace-normal",

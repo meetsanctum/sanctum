@@ -105,7 +105,12 @@ export function apartApp(
       ? {
           requests: async (
             ctx: RequestContext,
-            { reply: _reply, signal, ...request }: AssistantRequestCall,
+            {
+              reply: _reply,
+              progress: _progress,
+              signal,
+              ...request
+            }: AssistantRequestCall,
           ) => {
             // An older runner's schema takes no more than it knows: no how
             // or thread before 39, the client's name, by which a speaker is

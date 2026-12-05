@@ -1,4 +1,5 @@
 import type {
+  AiToolAnswer,
   AiToolRefusal,
   Availability,
   RequestContext,
@@ -26,6 +27,16 @@ export type Overview = {
 // A tool's answer, read: its JSON, or why it refused.
 export type ToolFailure = { ok: false; refusal: AiToolRefusal };
 export type ToolResult = { ok: true; value: unknown } | ToolFailure;
+
+/** A refusal the model can put right in its next call. */
+export function isRecoverableRefusal(answer: AiToolAnswer): boolean {
+  return (
+    answer.isError &&
+    ["invalid_input", "unknown_tool", "not_found"].includes(
+      answer.refusal?.code ?? "",
+    )
+  );
+}
 
 export async function callTool(
   ctx: RequestContext,

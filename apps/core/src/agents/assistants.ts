@@ -146,6 +146,9 @@ export function createAssistantCalls(options: {
               modelToolLimits.description,
             ),
             input,
+            ...(tool.annotations?.readOnlyHint === true
+              ? { readOnly: true }
+              : {}),
           };
         });
     },

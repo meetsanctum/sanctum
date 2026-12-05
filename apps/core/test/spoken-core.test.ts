@@ -27,7 +27,8 @@ import { claimed, deferredResult, post, testCore } from "./support.js";
 useCleanUps();
 
 it("answers a smart speaker's request through the Assistant, for the speaker, in its room", async () => {
-  const asked: Omit<AssistantRequestCall, "reply" | "signal">[] = [];
+  const asked: Omit<AssistantRequestCall, "reply" | "signal" | "progress">[] =
+    [];
   const afterPlayback = deferredResult<void>();
   const commandResult = deferredResult<unknown>();
   const finishCommand = deferredResult<void>();
@@ -46,7 +47,12 @@ it("answers a smart speaker's request through the Assistant, for the speaker, in
       nextRequest = undefined;
       if (handle) return handle(ctx, request);
       if (asked.length > 0) throw new Error("Could not answer");
-      const { reply: _reply, signal: _signal, ...words } = request;
+      const {
+        reply: _reply,
+        signal: _signal,
+        progress: _progress,
+        ...words
+      } = request;
       asked.push(words);
       // Its tools act for the speaker while its request lasts.
       const overview = await ctx.ai.call("home_overview");

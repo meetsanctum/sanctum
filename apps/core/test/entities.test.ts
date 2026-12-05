@@ -603,7 +603,7 @@ describe("entities", () => {
     });
 
     expect(next.logs).toContain(
-      "apps: test.sky was not installed (it targets app API ^3.0.0, and this core serves 2.4.0)",
+      "apps: test.sky was not installed (it targets app API ^3.0.0, and this core serves 2.5.0)",
     );
     expect(next.entities.list().map((each) => each.key)).toEqual(["home"]);
   });

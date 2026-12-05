@@ -59,12 +59,21 @@ export function setUp(
     installed: new Map([[assistantAppId, entry]]),
     accepts: () => true,
     arrives,
-    contextFor(_entry, actor, scope, { reply, recordTool, turn, onActing }) {
+    contextFor(
+      _entry,
+      actor,
+      scope,
+      { reply, progress, recordTool, turn, onActing },
+    ) {
       const context = { appId: assistantAppId, actor } as RequestContext;
       contexts.set(context, {
         async replyRequest(answer) {
           if (scope.ended) throw new Error("This call has ended");
           reply(answer);
+        },
+        async progressRequest(steps) {
+          if (scope.ended) throw new Error("This call has ended");
+          progress(steps);
         },
       });
       recorders.set(context, recordTool);

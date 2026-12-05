@@ -97,6 +97,7 @@ function emptyHome(manifest: StaticManifest): PeerCalls {
       throw new ActionError("no_turn");
     },
     replyRequest: notFound,
+    progressRequest: notFound,
     openListen: notFound,
     sendListen: notFound,
     readListen: notFound,

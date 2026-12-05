@@ -3,6 +3,7 @@ import {
   type RequestEnd,
   type RequestEvent,
   type RequestReply,
+  type RequestStep,
 } from "@meetsanctum/app-sdk";
 
 // The chat's exchanges, each a request and what came back for it, as the
@@ -22,6 +23,8 @@ export type Turn = {
   /** The model the Assistant asked, such as Qwen3 8B. */
   model?: string;
   reply?: RequestReply;
+  /** What the Assistant has done for it so far, until its reply lists it. */
+  steps?: RequestStep[];
   /** Why it ended, once it has. */
   ended?: RequestEnd;
   /** The send the core refused, or that didn't reach it, by its code. */
@@ -147,6 +150,8 @@ function withEvent(turn: Turn, event: RequestEvent): Turn {
   switch (event.kind) {
     case "asking":
       return { ...turn, model: event.model };
+    case "steps":
+      return { ...turn, steps: event.steps };
     case "reply":
       return { ...turn, reply: event.reply };
     case "ended":

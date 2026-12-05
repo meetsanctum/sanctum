@@ -32,7 +32,14 @@ export function useAssistantChat(
   useEffect(() => {
     if (!canAsk) setOpen(false);
   }, [canAsk]);
-  return { app, open, setOpen, opened, onAsk: canAsk ? ask : undefined };
+  return {
+    app,
+    apps: installed,
+    open,
+    setOpen,
+    opened,
+    onAsk: canAsk ? ask : undefined,
+  };
 }
 
 export function AssistantChatHost(props: {
@@ -48,6 +55,7 @@ export function AssistantChatHost(props: {
         open={chat.open}
         onOpenChange={chat.setOpen}
         app={chat.app}
+        apps={chat.apps}
         live={props.live}
         onAddModel={props.onAddModel}
       />

@@ -40,6 +40,7 @@ import type {
 } from "./index.js";
 import { homeClock, type HomeClock, type HourCycle } from "./clock.js";
 import type { HostResources } from "./host.js";
+import type { RequestStep } from "./request-steps.js";
 import type { RequestReply } from "./requests.js";
 import {
   openVoiceRun,
@@ -180,6 +181,8 @@ export interface CoreCalls extends ListenCalls {
   }): Promise<AiToolAnswer>;
   /** Answers the request this call runs for, once; Sanctum's Assistant only. */
   replyRequest(reply: RequestReply): Promise<void>;
+  /** Says what it does for that request so far; Sanctum's Assistant only. */
+  progressRequest(steps: RequestStep[]): Promise<void>;
   log(message: string): void;
 }
 

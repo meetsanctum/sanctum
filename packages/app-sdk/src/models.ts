@@ -183,6 +183,8 @@ export type ModelMessage = (
 export type ModelTool = {
   name: string;
   description: string;
+  /** The tool only reads, without changing anything in the home. */
+  readOnly?: boolean;
   /** Claude requires object input and uses that type when it is omitted. */
   input: Record<string, unknown>;
 };

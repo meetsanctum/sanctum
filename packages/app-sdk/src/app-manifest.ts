@@ -97,7 +97,7 @@ export type AppBackdrop = z.infer<typeof appBackdropSchema>;
  * apart from Sanctum's version: a major only when an app built for the one
  * before can no longer run.
  */
-export const appApiVersion = "2.4.0";
+export const appApiVersion = "2.5.0";
 
 /** The page the app overview opens. */
 export const mainPage = "main";
