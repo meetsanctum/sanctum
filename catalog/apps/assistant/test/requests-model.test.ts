@@ -63,9 +63,12 @@ describe("the Assistant with a model", () => {
       "never the whole home unless they say so",
       "whatever it takes in that room",
       "set the room as a whole",
+      "If there are no exclusions",
+      "target only the allowed devices explicitly",
       "to any limit they give",
       "set only a brightness",
-      "each change's answer gives every device's state before it",
+      'use the recorded "before" states',
+      "say what you can't set back and don't guess",
       '"du" in German',
       "never translated",
       'a mood is a "Stimmung"',
@@ -175,6 +178,47 @@ describe("the Assistant with a model", () => {
       { role: "user", content: "and the kitchen" },
       { role: "user", content: "a bit dimmer" },
     ]);
+  });
+
+  it("replays a large batch of previous light states without cutting it short", async () => {
+    const text = JSON.stringify({
+      lights: Array.from({ length: 60 }, (_, index) => ({
+        device: `12345678-1234-5678-9012-${String(index).padStart(12, "0")}`,
+        capability: "light",
+        before: {
+          on: true,
+          brightness: 45,
+          colorMode: "color",
+          hue: index,
+          saturation: 100,
+        },
+      })),
+    });
+    expect(text.length).toBeGreaterThan(8_000);
+    const asked: ModelQuestion[] = [];
+    await ask("Put it back", {
+      earlier: [
+        {
+          asked: "Make the room purple",
+          at: "2026-12-03T13:04:00Z",
+          tools: [
+            {
+              name: "lights",
+              input: {},
+              outcome: "answered",
+              text,
+              isError: false,
+            },
+          ],
+          reply: "The lights are purple.",
+          cutOff: false,
+        },
+      ],
+      model: { answers: [answer("Which lights?")], asked },
+    });
+    expect(
+      asked[0]?.messages.find(({ role }) => role === "tool")?.content,
+    ).toBe(text);
   });
 
   it("calls the tools the model asks for, then gives it their answers", async () => {
@@ -453,7 +497,7 @@ describe("the Assistant with a model", () => {
         asked: "make it cosy",
         at: "2026-12-03T13:04:00Z",
         tools: Array.from({ length: 70 }, (_, index) => ({
-          name: "lights",
+          name: "history",
           input: { index },
           outcome: "answered" as const,
           text: "y".repeat(10_000),
@@ -567,6 +611,37 @@ describe("the Assistant with a model", () => {
     ]);
   });
 
+  it("names the lights changed before the command limit stopped a batch", async () => {
+    const limited = {
+      ...refused({ code: "limited", what: "device_commands" }),
+      text: JSON.stringify({
+        error: "limited",
+        lights: [lit("Desk Lamp"), lit("Floor Lamp", "failed", "limited")],
+      }),
+    };
+    const { replies } = await ask("make it cosy", {
+      tools: { lights: () => limited },
+      model: {
+        answers: [
+          answer(lights),
+          [
+            {
+              type: "end",
+              stop: "unavailable",
+              tokens: { read: 0, written: 0 },
+            },
+          ],
+        ],
+      },
+    });
+    expect(replies).toEqual([
+      {
+        text: "The AI model stopped partway. It had already changed Desk Lamp.",
+        problem: true,
+      },
+    ]);
+  });
+
   it("asks back with the answers to pick, and ends the turn there", async () => {
     const asked: ModelQuestion[] = [];
     const question = {
@@ -581,7 +656,7 @@ describe("the Assistant with a model", () => {
       },
     };
     const { calls, replies } = await ask("turn on the lamp please", {
-      model: { answers: [answer(question), answer("Done.")], asked },
+      model: { answers: [answer(lights, question), answer("Done.")], asked },
     });
     expect(replies).toEqual([
       {
@@ -597,8 +672,11 @@ describe("the Assistant with a model", () => {
         },
       },
     ]);
-    // The question is the loop's own: no tool of the core's is called.
-    expect(calls.map(({ name }) => name)).not.toContain("ask");
+    // Only the Assistant's lookups run. The model's light command waits.
+    expect(calls.map(({ name }) => name)).toEqual([
+      "home_overview",
+      "entities",
+    ]);
     expect(asked).toHaveLength(1);
   });
 

@@ -1,8 +1,33 @@
 // What the Assistant shows in English: its manifest and its pages. What it
-// says aloud and what it hears are in replies.ts and sentences.ts, and the
-// commands its page suggests are in the language speech uses (ui/words.ts).
+// hears is in sentences.ts, and the commands its page suggests are in the
+// language speech uses (ui/words.ts).
+
+import type { RequestHow } from "@meetsanctum/app-sdk";
 
 export type SpokenLine = readonly (string | { readonly speech: string })[];
+
+export const replyWords = {
+  whichRoom: (how: RequestHow) =>
+    how === "spoken"
+      ? "Which room's lights? Say the room too."
+      : "Which room's lights?",
+  whichMoodRoom: (mood: string, how: RequestHow) =>
+    `Which room? Several have a mood called ${mood}.${how === "spoken" ? " Say the room too." : ""}`,
+  stoppedAfter: {
+    model: {
+      changed: "The AI model stopped partway. It had already changed",
+      something:
+        "The AI model stopped partway. It had already changed something.",
+    },
+    time: {
+      changed: "That took too long, so I stopped. I had already changed",
+      something:
+        "That took too long, so I stopped. I had already changed something.",
+    },
+    and: "and",
+    more: (count: number) => `${count} more`,
+  },
+};
 
 export const en = {
   name: "Assistant",

@@ -143,28 +143,27 @@ export function createCoreTools(options: CoreToolsOptions) {
 
   const brightness = z.number().int().min(1).max(100);
   const colorTemperature = z.number().int().min(50).max(1000);
-  // One object with `to` or `set`, not a choice of two: the place is then
-  // written once in what the AI model reads, not once for each.
-  const lightsInput = z
-    .strictObject({
+  const lightsInput = z.union([
+    z.strictObject({
       place: lightsPlace,
-      to: z.enum(["on", "off", "brighter", "dimmer"]).optional(),
-      set: z
-        .union([
-          z.strictObject({ brightness }),
-          z.strictObject({
-            brightness: brightness.optional(),
-            colorTemperature,
-          }),
-          z.strictObject({
-            brightness: brightness.optional(),
-            hue: z.number().min(0).max(360),
-            saturation: z.number().min(0).max(100),
-          }),
-        ])
-        .optional(),
-    })
-    .refine(({ to, set }) => (to === undefined) !== (set === undefined));
+      to: z.enum(["on", "off", "brighter", "dimmer"]),
+    }),
+    z.strictObject({
+      place: lightsPlace,
+      set: z.union([
+        z.strictObject({ brightness }),
+        z.strictObject({
+          brightness: brightness.optional(),
+          colorTemperature,
+        }),
+        z.strictObject({
+          brightness: brightness.optional(),
+          hue: z.number().min(0).max(360),
+          saturation: z.number().min(0).max(100),
+        }),
+      ]),
+    }),
+  ]);
 
   const lights: CoreTool = {
     tool: () => ({
@@ -189,11 +188,11 @@ export function createCoreTools(options: CoreToolsOptions) {
     async run(agent, input) {
       const parsed = lightsInput.safeParse(input);
       if (!parsed.success) return invalidInput();
-      const { place, to, set } = parsed.data;
+      const { place, ...change } = parsed.data;
       const outcomes = await options.lights.changeFor(
         agent,
         place,
-        to ? { to } : { set: set! },
+        change,
         view(),
       );
       return batchAnswer({ lights: outcomes.map(lightAnswer) }, outcomes);

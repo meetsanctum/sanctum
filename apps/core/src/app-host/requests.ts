@@ -22,6 +22,7 @@ import { appStateOf } from "./app-info.js";
 import type { ToolRecorder } from "./contexts.js";
 import { ActionCallError, TimedOut, withTimeout } from "./errors.js";
 import type { InstalledApp } from "./installed.js";
+import { replyWithChoices } from "./reply-words.js";
 import {
   createRequestWindows,
   windowLimits,
@@ -290,10 +291,11 @@ export function createRequests(options: {
     const app = entry.app;
     const { signal } = run.steering;
     const opened = options.turnFor(entry, request.who);
-    // The Assistant reads one model answer at a time. Only a final answer
-    // with words can supply the reply that the speaker may follow up on.
+    // A model's final words or its ask tool can give the speaker a reply
+    // to follow up on. The tool can also produce a question without choices.
     let handle: string | undefined;
     let hasText = false;
+    let askedBack = false;
     let modelAnswered = false;
     let asking = false;
     const turn: Turn = {
@@ -308,6 +310,7 @@ export function createRequests(options: {
         }
         handle = opened.open(question, watch);
         hasText = false;
+        askedBack = false;
         modelAnswered = false;
         return handle;
       },
@@ -316,8 +319,12 @@ export function createRequests(options: {
         if (answerHandle === handle) {
           for (const piece of pieces) {
             if (piece.type === "text") hasText ||= piece.text.trim() !== "";
-            else if (piece.type === "end") {
-              modelAnswered = piece.stop === "done" && hasText;
+            else if (piece.type === "tool" && piece.name === "ask") {
+              askedBack = true;
+            } else if (piece.type === "end") {
+              modelAnswered =
+                (piece.stop === "done" && hasText) ||
+                (piece.stop === "tool" && askedBack);
             }
           }
         }
@@ -355,7 +362,11 @@ export function createRequests(options: {
         reply(answer) {
           if (answered) throw new Error("A request is answered once");
           answered = true;
-          windows.reply(exchange, answer.text, modelAnswered);
+          windows.reply(
+            exchange,
+            replyWithChoices(answer, request.asked.language),
+            modelAnswered || answer.ask !== undefined,
+          );
           clearWorking();
           announce(run, { kind: "reply", reply: answer });
           resolveReply(answer);

@@ -10,6 +10,7 @@ import {
 import type { NewActivityEntry } from "../activity/activity.js";
 import { minuteWindows } from "../agents/limits.js";
 import { ActionCallError } from "../app-host/errors.js";
+import { replyWithChoices } from "../app-host/reply-words.js";
 import type { RequestToStart } from "../app-host/requests.js";
 import type { Hearer, HeardRun, RunMoments } from "./listening.js";
 import type { Speech } from "./speech.js";
@@ -295,7 +296,7 @@ export function createSpokenRequests(options: {
     try {
       await speech.speak({
         device: request.run.device,
-        text: reply.text,
+        text: replyWithChoices(reply, language),
         language,
         actor: { kind: "app", id: assistantAppId },
         finishing: true,
@@ -332,7 +333,7 @@ export function createSpokenRequests(options: {
     try {
       return await speech.reply({
         device: run.device,
-        text: reply.text,
+        text: replyWithChoices(reply, language),
         language,
         ...(reply.confirmation ? { confirmation: true } : {}),
         ...(reply.problem ? { problem: true } : {}),
@@ -593,7 +594,7 @@ export function createSpokenRequests(options: {
             void failAloud(run, "failed");
             return;
           }
-          run.reply(replyUrl, first.reply.text);
+          run.reply(replyUrl, replyWithChoices(first.reply, language));
         } else {
           run.done();
         }

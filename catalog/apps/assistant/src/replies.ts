@@ -8,6 +8,8 @@ import { plural } from "@meetsanctum/app-sdk/words";
 
 import { deColourNames, type Look } from "./sentences.js";
 import { agentsPage } from "./tools.js";
+import { replyWords as deReplyWords } from "./words.de.js";
+import { replyWords as enReplyWords } from "./words.en.js";
 
 // What the Assistant answers, in each language: whole sentences a smart
 // speaker can say and a listener follows by ear, naming what changed by the
@@ -160,6 +162,17 @@ function colourWarning(
   return {
     minimumLength: 1 + more(names.length).length + ending.length,
     appendTo: (summary) => withNames(summary, names, and, more, ending),
+  };
+}
+
+function stoppedAfter(
+  words: typeof enReplyWords.stoppedAfter,
+): Replies["stoppedAfter"] {
+  return (why, names) => {
+    const { changed, something } = words[why];
+    return names.length === 0
+      ? something
+      : withNames(changed, names, words.and, words.more, ".");
   };
 }
 
@@ -317,8 +330,7 @@ const en: Replies = {
     room
       ? `More than one mood in ${room} is called ${mood}.`
       : `More than one mood in the same room is called ${mood}.`,
-  whichMoodRoom: (mood, how) =>
-    `Which room? Several have a mood called ${mood}.${how === "spoken" ? " Say the room too." : ""}`,
+  whichMoodRoom: enReplyWords.whichMoodRoom,
   noTimers: "I can't set timers yet.",
   needsModel: (heard) =>
     `I heard “${heard}”, but that needs an AI model. ${enChooseModel}`,
@@ -327,27 +339,9 @@ const en: Replies = {
   modelDown: "The AI model isn't answering. Simple commands still work.",
   tooLong: "That took too long, so I stopped.",
   partlyFailed: "Some of that didn't work.",
-  stoppedAfter: (why, names) => {
-    const stopped =
-      why === "model"
-        ? "The AI model stopped partway."
-        : "That took too long, so I stopped.";
-    const who = why === "model" ? "It" : "I";
-    return names.length === 0
-      ? `${stopped} ${who} had already changed something.`
-      : withNames(
-          `${stopped} ${who} had already changed`,
-          names,
-          "and",
-          (count) => `${count} more`,
-          ".",
-        );
-  },
+  stoppedAfter: stoppedAfter(enReplyWords.stoppedAfter),
   notInARoom: "I'm not in a room yet. Choose my room in Settings, Devices.",
-  whichRoom: (how) =>
-    how === "spoken"
-      ? "Which room's lights? Say the room too."
-      : "Which room's lights?",
+  whichRoom: enReplyWords.whichRoom,
   whichNamed: (kind, name) => `Which ${kind}? More than one is named ${name}.`,
   notAllowed: enNotAllowed,
   refused: enRefused,
@@ -545,8 +539,7 @@ const de: Replies = {
     room
       ? `Im Raum ${room} heißen mehrere Stimmungen „${mood}“.`
       : `Mehrere Stimmungen im selben Raum heißen „${mood}“.`,
-  whichMoodRoom: (mood, how) =>
-    `Welcher Raum? Mehrere haben die Stimmung „${mood}“.${how === "spoken" ? " Sag den Raum mit dazu." : ""}`,
+  whichMoodRoom: deReplyWords.whichMoodRoom,
   noTimers: "Ich kann noch keine Timer stellen.",
   needsModel: (heard) =>
     `Ich habe „${heard}“ gehört, aber dafür brauche ich ein KI-Modell. ${deChooseModel}`,
@@ -556,26 +549,10 @@ const de: Replies = {
     "Das KI-Modell antwortet nicht. Einfache Befehle funktionieren weiterhin.",
   tooLong: "Das hat zu lange gedauert, darum habe ich aufgehört.",
   partlyFailed: "Einiges davon hat nicht geklappt.",
-  stoppedAfter: (why, names) => {
-    const stopped =
-      why === "model"
-        ? "Das KI-Modell hat mittendrin aufgehört."
-        : "Das hat zu lange gedauert, darum habe ich aufgehört.";
-    const who = why === "model" ? "es" : "ich";
-    return names.length === 0
-      ? `${stopped} ${who === "es" ? "Es" : "Ich"} hatte schon etwas geändert.`
-      : withNames(
-          `${stopped} Geändert hatte ${who} schon`,
-          names,
-          "und",
-          (count) => `${count} weitere`,
-          ".",
-        );
-  },
+  stoppedAfter: stoppedAfter(deReplyWords.stoppedAfter),
   notInARoom:
     "Ich bin noch in keinem Raum. Wähle meinen Raum unter Settings, Devices.",
-  whichRoom: (how) =>
-    how === "spoken" ? "Welcher Raum? Sag den Raum mit dazu." : "Welcher Raum?",
+  whichRoom: deReplyWords.whichRoom,
   whichNamed: (kind, name) =>
     `Mehrere ${{ room: "Räume", floor: "Etagen", light: "Lampen" }[kind]} heißen „${name}“. Welche davon meinst du?`,
   notAllowed: deNotAllowed,

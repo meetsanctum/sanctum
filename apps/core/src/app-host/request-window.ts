@@ -1,8 +1,10 @@
 import {
+  capabilityOf,
   earlierToolLimit,
   type EarlierExchange,
   type EarlierToolCall,
 } from "@meetsanctum/app-sdk";
+import { z } from "zod";
 
 // The 5-minute window: each thread's recent requests to the Assistant, so
 // "and the dining room too" or "put it back" has something to go on. Kept in
@@ -27,10 +29,7 @@ export const windowLimits = {
   bytes: 32 * 1024,
   /** A tool's answer larger than this is kept as a stub. */
   answerBytes: 4 * 1024,
-  /**
-   * A lights answer, which says how each light was before, is kept up to
-   * this: as much of an earlier answer as the Assistant passes on.
-   */
+  /** A full Lights answer is kept up to this size. */
   lightsAnswerBytes: 8_000,
 };
 
@@ -92,6 +91,33 @@ function shown(exchange: Exchange): EarlierExchange {
 }
 
 const sizeOf = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
+
+const lightsHistory = z.object({
+  error: z.string().optional(),
+  what: z.string().optional(),
+  lights: z.array(
+    z.object({
+      device: z.string(),
+      capability: z.string(),
+      before: capabilityOf("light").state.nullish(),
+    }),
+  ),
+});
+
+/** A large batch can still tell the Assistant what it can put back. */
+function lightsBefore(text: string): string | undefined {
+  try {
+    const parsed = lightsHistory.safeParse(JSON.parse(text));
+    if (!parsed.success) return;
+    const { lights, ...refusal } = parsed.data;
+    const changed = lights.filter(({ before }) => before != null);
+    if (changed.length > 0) {
+      return JSON.stringify({ ...refusal, lights: changed });
+    }
+  } catch {
+    // An answer without the Lights result has no states to keep.
+  }
+}
 
 const lastAt = (exchange: Exchange) =>
   (exchange.repliedAt ?? exchange.at).getTime();
@@ -208,17 +234,24 @@ export function createRequestWindows(options: { now?: () => Date } = {}) {
           name === "lights"
             ? windowLimits.lightsAnswerBytes
             : windowLimits.answerBytes;
-        if (Buffer.byteLength(text) > answerBytes) return;
-        const answered = { ...kept, answer: { text, isError } };
-        const answeredBytes = sizeOf(toolShown(answered)) + 1;
-        const extra = answeredBytes - bytes;
-        if (
-          exchange.baseBytes + exchange.toolBytes + extra <=
-          windowLimits.bytes
-        ) {
+        const keep = (text: string) => {
+          const answered = { ...kept, answer: { text, isError } };
+          const answeredBytes = sizeOf(toolShown(answered)) + 1;
+          const extra = answeredBytes - bytes;
+          if (
+            exchange.baseBytes + exchange.toolBytes + extra >
+            windowLimits.bytes
+          )
+            return false;
           kept.answer = answered.answer;
           kept.bytes = answeredBytes;
           exchange.toolBytes += extra;
+          return true;
+        };
+        if (Buffer.byteLength(text) <= answerBytes && keep(text)) return;
+        if (name === "lights") {
+          const before = lightsBefore(text);
+          if (before !== undefined) keep(before);
         }
       };
     },

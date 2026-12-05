@@ -129,6 +129,57 @@ describe("a thread's request window", () => {
     ]);
   });
 
+  it("keeps every previous light state when a large batch answer is compacted", () => {
+    const windows = createRequestWindows();
+    const { exchange } = windows.begin("tablet", 1, "Make the room purple");
+    const lights = Array.from({ length: 60 }, (_, index) => ({
+      device: `12345678-1234-5678-9012-${String(index).padStart(12, "0")}`,
+      capability: "light",
+      name: `Ceiling Light ${index + 1}`,
+      result: "sent",
+      before: {
+        on: true,
+        brightness: 45,
+        colorMode: "color",
+        hue: index,
+        saturation: 100,
+      },
+      state: {
+        on: true,
+        brightness: 45,
+        colorMode: "color",
+        hue: 270,
+        saturation: 100,
+      },
+    }));
+    const text = JSON.stringify({ lights });
+    expect(Buffer.byteLength(text)).toBeGreaterThan(
+      windowLimits.lightsAnswerBytes,
+    );
+    windows.tool(exchange, "lights", {})({ text, isError: false });
+    windows.reply(exchange, "The lights are purple.");
+
+    const { earlier } = windows.begin("tablet", 1, "Put it back");
+    expect(earlier[0]?.tools).toEqual([
+      {
+        name: "lights",
+        input: {},
+        outcome: "answered",
+        text: JSON.stringify({
+          lights: lights.map(({ device, capability, before }) => ({
+            device,
+            capability,
+            before,
+          })),
+        }),
+        isError: false,
+      },
+    ]);
+    expect(Buffer.byteLength(JSON.stringify(earlier))).toBeLessThanOrEqual(
+      windowLimits.bytes,
+    );
+  });
+
   it("bounds tool inputs and answers as they are recorded", () => {
     const windows = createRequestWindows();
     const { exchange } = windows.begin("tablet", 1, "Look around");

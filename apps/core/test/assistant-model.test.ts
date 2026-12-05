@@ -3,7 +3,7 @@ import assistant from "@meetsanctum/assistant";
 import { expect, it, vi } from "vitest";
 
 import { chatOn } from "./ask-support.js";
-import { lampsCore, radio } from "./devices-support.js";
+import { command, lampsCore, radio, settled } from "./devices-support.js";
 import {
   fakeSources,
   officeMac,
@@ -17,10 +17,16 @@ import { deferredDelivery, deferredResult, post } from "./support.js";
 // core, and whose last words are the reply.
 
 /** The model's answers, one per question, the last one from then on. */
-function answering(sources: FakeSources, answers: FakeAnswer[]) {
+function answering(
+  sources: FakeSources,
+  answers: (FakeAnswer | (() => FakeAnswer))[],
+) {
   let asked = 0;
   Object.defineProperty(sources.ollama, "answer", {
-    get: () => answers[Math.min(asked++, answers.length - 1)],
+    get: () => {
+      const answer = answers[Math.min(asked++, answers.length - 1)]!;
+      return typeof answer === "function" ? answer() : answer;
+    },
     configurable: true,
   });
 }
@@ -36,7 +42,7 @@ async function household(app: AppDefinition = assistant) {
   ).json().id as string;
   await post(core, "/api/devices/update", { id: lamp, roomId: office }, maya);
   const ask = chatOn(core, maya.token);
-  return { core, maya, office, sources, ask };
+  return { core, maya, lamp, office, sources, ask };
 }
 
 async function withModel(app?: AppDefinition) {
@@ -177,6 +183,61 @@ it("changes the lights the model asks for, and confirms when it says Done", asyn
         result: expect.stringMatching(/^(sent|confirmed)$/),
       }),
     ],
+  });
+});
+
+it("puts a light back using the state recorded in the same conversation", async () => {
+  const { ask, core, maya, lamp, office, sources } = await withModel();
+  expect(
+    (
+      await command(core, maya.token, lamp, "light", {
+        on: true,
+        brightness: 67,
+      })
+    ).statusCode,
+  ).toBe(200);
+  await settled();
+  answering(sources, [
+    {
+      text: [],
+      callsTool: true,
+      toolName: "lights",
+      toolArguments: JSON.stringify({
+        place: { kind: "room", id: office },
+        set: { brightness: 20 },
+      }),
+    },
+    { text: ["Done."] },
+    () => {
+      const messages = sources.chats.at(-1)!.messages as {
+        role: string;
+        content: string;
+      }[];
+      expect(messages.at(-1)?.content).toBe("Put it back");
+      const result = messages.find(({ role }) => role === "tool")!;
+      const {
+        lights: [{ device, capability, before }],
+      } = JSON.parse(result.content);
+      return {
+        text: [],
+        callsTool: true,
+        toolName: "device_command",
+        toolArguments: JSON.stringify({
+          device,
+          capability,
+          command: { on: before.on, brightness: before.brightness },
+        }),
+      };
+    },
+    { text: ["Done."] },
+  ]);
+
+  expect((await ask("Give the Office a dim glow")).reply).toBe("Done.");
+  expect(radio.gadgets.get("lamp-1")?.state).toMatchObject({ brightness: 20 });
+  expect((await ask("Put it back")).reply).toBe("Done.");
+  expect(radio.gadgets.get("lamp-1")?.state).toMatchObject({
+    on: true,
+    brightness: 67,
   });
 });
 
