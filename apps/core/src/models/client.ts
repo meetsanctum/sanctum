@@ -10,6 +10,7 @@ import type {
 } from "@meetsanctum/app-sdk";
 import {
   APICallError,
+  InvalidToolInputError,
   jsonSchema,
   RetryError,
   streamText,
@@ -26,6 +27,12 @@ import { conversationOf, keep, type KeptAnswers } from "./conversation.js";
 // at its own address, without redirects, and answers stay bounded. The
 // answer comes back as the pieces apps read: text as it comes, each tool
 // call whole, then one end with why it stopped and the tokens counted.
+//
+// A call whose input isn't valid JSON still goes to the app, with the text
+// the model wrote as its input, so the app answers it with an error and the
+// model can call again: models slip on JSON now and then, a stray brace at
+// the end, and the rest of the answer is sound. A call cut off by the token
+// limit is left out instead.
 
 export type ModelPiece =
   | { type: "text"; text: string }
@@ -324,8 +331,12 @@ export async function* ask(
       telemetry: { isEnabled: false },
     });
     const calls: ModelToolCall[] = [];
+    // The calls whose input isn't valid JSON, by id.
+    const unparsed = new Set<string>();
     const started = new Set<string>();
     let isBroken = false;
+    // An error the source sent: the end may still say what it charged.
+    let streamError: ModelError | undefined;
     let end: Extract<ModelPiece, { type: "end" }> | undefined;
     for await (const part of result.stream) {
       switch (part.type) {
@@ -340,7 +351,7 @@ export async function* ask(
           firstPiece();
           break;
         case "text-delta":
-          if (part.text) {
+          if (part.text && !streamError) {
             firstPiece();
             yield { type: "text", text: part.text };
           }
@@ -349,12 +360,16 @@ export async function* ask(
           // Some providers send a call whole, without a start.
           if (!started.has(part.toolCallId)) countToolCall();
           firstPiece();
-          // Input that isn't whole JSON, a tool the app didn't offer, or one
-          // the provider ran itself: no app's tool runs on it.
-          if (part.invalid || part.providerExecuted) {
+          // A tool the app didn't offer, or one the provider ran itself: no
+          // app's tool runs on it.
+          if (
+            part.providerExecuted ||
+            (part.invalid && !InvalidToolInputError.isInstance(part.error))
+          ) {
             isBroken = true;
             break;
           }
+          if (part.invalid) unparsed.add(part.toolCallId);
           calls.push({
             id: part.toolCallId,
             name: part.toolName,
@@ -363,12 +378,14 @@ export async function* ask(
           break;
         }
         case "error":
-          throw part.error;
+          streamError ??= problemOfError(part.error, signal);
+          break;
         case "abort":
           throw new DOMException("timed out", "TimeoutError");
         case "finish": {
           const usage = part.totalUsage;
-          const stop = stopOf(part.finishReason, calls.length > 0);
+          // Counted first: the source charged for the answer even when the
+          // core can't use it.
           const tokens = tokensOf(usage, endpoint.api);
           if (
             usage.inputTokens !== undefined &&
@@ -376,6 +393,8 @@ export async function* ask(
           ) {
             options.onUsage?.(tokens);
           }
+          if (streamError) throw streamError;
+          const stop = stopOf(part.finishReason, calls.length > 0);
           end = {
             type: "end",
             stop,
@@ -386,17 +405,22 @@ export async function* ask(
       }
     }
     clearTimeout(firstTimer);
+    if (streamError) throw streamError;
     if (!end) throw new ModelError("answer", "the answer broke off");
     if (end.stop !== "unavailable") {
       // A call cut off by the token limit is left out. The SDK's saved
       // answer may still contain it, so replay only what the app saw.
-      if (isBroken && end.stop !== "limit") {
+      const isCutOff = end.stop === "limit" && (isBroken || unparsed.size > 0);
+      if (isBroken && !isCutOff) {
         throw new ModelError("answer", "a tool call isn't whole");
       }
-      if (!isBroken && calls.length > 0 && options.kept) {
-        keep(options.kept, asked, calls, await result.responseMessages);
+      const given = isCutOff
+        ? calls.filter((call) => !unparsed.has(call.id))
+        : calls;
+      if (!isCutOff && given.length > 0 && options.kept) {
+        keep(options.kept, asked, given, await result.responseMessages);
       }
-      for (const call of calls) yield { type: "tool", ...call };
+      for (const call of given) yield { type: "tool", ...call };
     }
     yield end;
   } catch (error) {

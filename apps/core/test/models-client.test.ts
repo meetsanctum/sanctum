@@ -226,17 +226,219 @@ describe("the client", () => {
     expect(followed).toContainEqual({ type: "text", text: "Done." });
   });
 
-  it("fails a tool call that isn't whole, or to a tool it wasn't given", async () => {
-    for (const call of [
-      '{"index":0,"id":"a","function":{"name":"lights","arguments":"{"}}',
-      '{"index":0,"id":"a","function":{"name":"locks","arguments":"{}"}}',
-    ]) {
-      await expect(
-        ask(
-          `data: {"choices":[{"delta":{"tool_calls":[${call}]},"finish_reason":"tool_calls"}]}\n\ndata: [DONE]\n\n`,
+  it("fails a tool call to a tool it wasn't given", async () => {
+    await expect(
+      ask(
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","function":{"name":"locks","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}\n\ndata: [DONE]\n\n',
+      ),
+    ).rejects.toMatchObject({ problem: "answer" });
+  });
+
+  // A malformed call as Claude Haiku over OpenRouter sends one: whole, with
+  // a stray brace at the end.
+  const strayBrace = '{"to":"on"}}';
+  const malformed = (finish: string) =>
+    [
+      `data: ${JSON.stringify({
+        choices: [
+          {
+            delta: {
+              tool_calls: [
+                {
+                  index: 0,
+                  id: "a",
+                  function: { name: "lights", arguments: "{}" },
+                },
+                {
+                  index: 1,
+                  id: "b",
+                  function: { name: "lights", arguments: strayBrace },
+                },
+              ],
+            },
+          },
+        ],
+      })}`,
+      `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: finish }] })}`,
+      'data: {"choices":[],"usage":{"prompt_tokens":120,"completion_tokens":9}}',
+      "data: [DONE]",
+      "",
+    ].join("\n\n");
+
+  it("gives the app a tool call whose input isn't JSON, as the text the model wrote", async () => {
+    const pieces = await ask(malformed("tool_calls"));
+    expect(pieces).toEqual([
+      { type: "tool", id: "a", name: "lights", input: {} },
+      { type: "tool", id: "b", name: "lights", input: strayBrace },
+      { type: "end", stop: "tool", tokens: { read: 120, written: 9 } },
+    ]);
+  });
+
+  it("gives a malformed call back with empty input, so the model reads its error and calls again", async () => {
+    const kept: KeptAnswers = new Map();
+    const bodies: unknown[] = [];
+    const answers = [
+      malformed("tool_calls"),
+      'data: {"choices":[{"delta":{"content":"Done."},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+    ];
+    const recorded: ModelEndpoint = {
+      ...endpoint(""),
+      fetch: (async (_input: unknown, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)));
+        return new Response(answers.shift(), {
+          headers: { "content-type": "text/event-stream" },
+        });
+      }) as typeof fetch,
+    };
+    const first = await collect(
+      askSource(recorded, request, { ...options(), kept }),
+    );
+    // Kept as it came, to give back while the app's version matches it.
+    expect(kept.size).toBe(1);
+    const calls = first.flatMap((piece) =>
+      piece.type === "tool"
+        ? [{ id: piece.id, name: piece.name, input: piece.input }]
+        : [],
+    );
+    const followed = await collect(
+      askSource(
+        recorded,
+        {
+          ...request,
+          messages: [
+            ...request.messages,
+            { role: "assistant", content: "", toolCalls: calls },
+            { role: "tool", toolCallId: "a", content: "On" },
+            {
+              role: "tool",
+              toolCallId: "b",
+              content: "The input must be a JSON object.",
+            },
+          ],
+        },
+        { ...options(), kept },
+      ),
+    );
+    expect(followed).toContainEqual({ type: "text", text: "Done." });
+    const { messages } = bodies[1] as { messages: unknown[] };
+    expect(messages.slice(1)).toEqual([
+      {
+        role: "assistant",
+        content: null,
+        tool_calls: [
+          {
+            id: "a",
+            type: "function",
+            function: { name: "lights", arguments: "{}" },
+          },
+          {
+            id: "b",
+            type: "function",
+            function: { name: "lights", arguments: "{}" },
+          },
+        ],
+      },
+      { role: "tool", tool_call_id: "a", content: "On" },
+      {
+        role: "tool",
+        tool_call_id: "b",
+        content: "The input must be a JSON object.",
+      },
+    ]);
+  });
+
+  it("gives back a call's valid input that isn't an object as the app sent it", async () => {
+    const bodies: { messages: unknown[] }[] = [];
+    const recorded: ModelEndpoint = {
+      ...endpoint(""),
+      fetch: (async (_input: unknown, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)) as { messages: unknown[] });
+        return new Response(
+          'data: {"choices":[{"delta":{"content":"Done."},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+          { headers: { "content-type": "text/event-stream" } },
+        );
+      }) as typeof fetch,
+    };
+    await collect(
+      askSource(
+        recorded,
+        {
+          ...request,
+          messages: [
+            ...request.messages,
+            {
+              role: "assistant",
+              content: "",
+              toolCalls: [{ id: "a", name: "lights", input: [2] }],
+            },
+            { role: "tool", toolCallId: "a", content: "Not an object." },
+          ],
+        },
+        options(),
+      ),
+    );
+    expect(bodies[0]!.messages[1]).toMatchObject({
+      tool_calls: [{ id: "a", function: { name: "lights", arguments: "[2]" } }],
+    });
+  });
+
+  it("leaves out a malformed call when the answer stops at its limit", async () => {
+    const pieces = await ask(malformed("length"));
+    expect(pieces).toEqual([
+      { type: "tool", id: "a", name: "lights", input: {} },
+      { type: "end", stop: "limit", tokens: { read: 120, written: 9 } },
+    ]);
+  });
+
+  it("reports the usage of an answer it then fails", async () => {
+    const reported: unknown[] = [];
+    await expect(
+      collect(
+        askSource(
+          endpoint(
+            [
+              'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","function":{"name":"locks","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}',
+              'data: {"choices":[],"usage":{"prompt_tokens":120,"completion_tokens":9}}',
+              "data: [DONE]",
+              "",
+            ].join("\n\n"),
+          ),
+          request,
+          { ...options(), onUsage: (tokens) => reported.push(tokens) },
         ),
-      ).rejects.toMatchObject({ problem: "answer" });
-    }
+      ),
+    ).rejects.toMatchObject({ problem: "answer" });
+    expect(reported).toEqual([{ read: 120, written: 9 }]);
+  });
+
+  it("reports usage once before rejecting an unrecognized finish reason", async () => {
+    const onUsage = vi.fn();
+    const stream = askSource(
+      endpoint(toolAnswer("unrecognized", 123)),
+      request,
+      { ...options(), onUsage },
+    );
+    await expect(stream.next()).rejects.toMatchObject({
+      problem: "answer",
+      message: "the source didn't complete the answer",
+    });
+    expect(onUsage).toHaveBeenCalledExactlyOnceWith({ read: 123, written: 6 });
+  });
+
+  it("reports usage from an OpenAI stream that fails after a tool call", async () => {
+    const onUsage = vi.fn();
+    const body = [
+      'data: {"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_0","call_id":"call_0","name":"lights","arguments":"{}","status":"completed"}}',
+      'data: {"type":"response.failed","sequence_number":1,"response":{"error":{"code":"server_error","message":"Failed"},"usage":{"input_tokens":50,"output_tokens":7}}}',
+      "",
+    ].join("\n\n");
+    const stream = askSource(
+      { ...endpoint(body), api: "openai", key: "test" },
+      request,
+      { ...options(), onUsage },
+    );
+    await expect(stream.next()).rejects.toMatchObject({ problem: "answer" });
+    expect(onUsage).toHaveBeenCalledExactlyOnceWith({ read: 50, written: 7 });
   });
 
   const toolCalls = (count: number, name = "lights") =>
@@ -412,12 +614,15 @@ describe("the client", () => {
     const empty = await check("data: [DONE]\n\n");
     expect(empty.check).toMatchObject({ outcome: "failed", problem: "answer" });
     const otherTool = await check(
-      'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","function":{"name":"other","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}\n\ndata: [DONE]\n\n',
+      'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","function":{"name":"other","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}\n\ndata: {"choices":[],"usage":{"prompt_tokens":30,"completion_tokens":4}}\n\ndata: [DONE]\n\n',
     );
     expect(otherTool.check).toMatchObject({
       outcome: "failed",
       problem: "answer",
+      tokens: 34,
     });
+    // Counted too: the source charged for it.
+    expect(otherTool.tokens).toEqual({ read: 30, written: 4 });
   });
 
   it.each([
