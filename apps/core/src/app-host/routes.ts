@@ -87,8 +87,11 @@ import type { AppHost } from "./host.js";
 //                                             its update; conflict for another id
 //   GET  /api/apps/:appId/running             { running }: how one in its own
 //                                             container is running now, or null
-//   POST /api/assistant/ask                   { text, thread? }: a typed
-//                                             request; { request, thread }
+//   POST /api/assistant/ask                   { text, thread?, source? }: a
+//                                             typed request, asking the
+//                                             model source given, one of
+//                                             the home's (else not_found);
+//                                             { request, thread }
 //   POST /api/assistant/stop                  { request }: { stopped }
 //   GET  /api/assistant/threads               ?archived=true&after=: the
 //                                             household's conversations,
@@ -118,10 +121,12 @@ const appParams = z.object({ appId: z.string().min(1).max(128) });
 
 // The core picks its language from who asked, so a client never asks for
 // one the Assistant has no words for. A request goes on in the thread it
-// names, or starts a new one.
-const askBody = assistantPromptSchema
-  .pick({ text: true })
-  .extend({ thread: threadIdSchema.toLowerCase().optional() });
+// names, or starts a new one, and asks the model source its conversation
+// chose, or the one in use.
+const askBody = assistantPromptSchema.pick({ text: true }).extend({
+  thread: threadIdSchema.toLowerCase().optional(),
+  source: z.uuid().toLowerCase().optional(),
+});
 const stopBody = z.strictObject({ request: z.uuid().toLowerCase() });
 const thread = threadIdSchema.toLowerCase();
 const threadsQuery = z.strictObject({
@@ -170,6 +175,8 @@ export function registerAppRoutes(
     // The language a typed request is in: the speech language of the
     // person who typed it, or of the home on a shared device.
     language: (principal: Principal) => Language;
+    // Whether a model source is one of the home's, by its id.
+    isModelSource: (id: string) => boolean;
     // The language a client gets apps' words in.
     screenLanguage: (principal: Principal | null) => Language;
     startedAfterUpdate: boolean;
@@ -308,6 +315,10 @@ export function registerAppRoutes(
     if (!parsed.success) {
       throw new ActionCallError("invalid_request");
     }
+    const { source } = parsed.data;
+    if (source !== undefined && !options.isModelSource(source)) {
+      throw new ActionCallError("not_found");
+    }
     const actor = gate.admit(principal, { tier: "write" });
     if (actor.kind !== "user" && actor.kind !== "client") {
       throw new ActionCallError("forbidden");
@@ -326,6 +337,7 @@ export function registerAppRoutes(
         how: "typed",
         room: null,
         from: { kind: "client", name: principal.client.name },
+        ...(source === undefined ? {} : { source }),
       },
       check,
     });

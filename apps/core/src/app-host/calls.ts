@@ -630,7 +630,10 @@ export function createCoreCalls(options: {
     // a workflow's, a job's or another app's has none.
     async modelSource() {
       need(modelsUsePermission);
-      return options.models.source();
+      // Within a turn, the source its answers come from: a conversation's
+      // own choice, where it made one.
+      const { turn } = options.models;
+      return turn ? turn.source() : options.models.source();
     },
 
     async openModel(question) {

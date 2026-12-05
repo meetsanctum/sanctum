@@ -24,21 +24,35 @@ export function useAssistantChat(
   const canAsk = app !== undefined && !isVeiled;
   const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(false);
+  // Each opening starts a new conversation.
+  const [opening, setOpening] = useState(0);
   const ask = useCallback(() => {
     setOpened(true);
-    setOpen(true);
+    setOpen((was) => {
+      if (!was) setOpening((count) => count + 1);
+      return true;
+    });
   }, []);
   useAskShortcut(canAsk, ask);
   useEffect(() => {
     if (!canAsk) setOpen(false);
   }, [canAsk]);
-  return { app, open, setOpen, opened, onAsk: canAsk ? ask : undefined };
+  return {
+    app,
+    open,
+    setOpen,
+    opened,
+    opening,
+    onAsk: canAsk ? ask : undefined,
+  };
 }
 
 export function AssistantChatHost(props: {
   chat: ReturnType<typeof useAssistantChat>;
   live: LiveFeed;
   onAddModel: () => void;
+  /** Opens the Assistant's settings. */
+  onSettings: () => void;
 }) {
   const { chat } = props;
   if (!chat.app || !chat.opened) return null;
@@ -47,9 +61,11 @@ export function AssistantChatHost(props: {
       <Chat
         open={chat.open}
         onOpenChange={chat.setOpen}
+        opening={chat.opening}
         app={chat.app}
         live={props.live}
         onAddModel={props.onAddModel}
+        onSettings={props.onSettings}
       />
     </Suspense>
   );

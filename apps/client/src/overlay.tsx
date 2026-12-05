@@ -195,6 +195,12 @@ type OverlayProps = {
   footer?: ReactNode;
   /** What the veil's glass turns towards, such as what a player plays. */
   tint?: VeilTint | null;
+  /**
+   * A panel along its start edge, beside the header and the pages, such as
+   * the chat's conversations: the overlay makes room for it from 640 px
+   * wide, and on a narrower screen it covers them. Null while it's hidden.
+   */
+  aside?: ReactNode;
   children: ReactNode;
 } & OverlayLeading;
 
@@ -325,10 +331,11 @@ export function Overlay(props: OverlayProps) {
               the window under the overlay; its header moves it instead. */}
           <VeilGlass
             tint={props.tint}
-            className="overlay z-10 flex flex-col outline-none [-webkit-app-region:no-drag] animation-duration-200 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 reduce-effects:data-open:animate-none reduce-effects:data-closed:animate-none"
+            className={`overlay z-10 flex flex-col outline-none [-webkit-app-region:no-drag] animation-duration-200 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 reduce-effects:data-open:animate-none reduce-effects:data-closed:animate-none ${props.aside ? "sm:ps-70" : ""}`}
           >
             <WhileCovering onCovering={props.onCovering} />
             <HoldsPointer container={props.container} />
+            {props.aside}
             {/* Its sides keep their buttons' width, and the title takes what
               is left, ending in an ellipsis where it does not fit. A Back
               gives up its words before the title does (fitBack). It is

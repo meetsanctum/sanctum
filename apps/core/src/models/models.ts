@@ -135,15 +135,25 @@ export function createModels(
   // saved source stays selected but its model or key changes.
   let connection = Symbol();
   let sanctumEndpoint: ModelEndpoint | undefined;
-  const leaving = new Set<(sourceId: string) => void>();
+  const leaving = new Set<(sourceId: string, wasInUse: boolean) => void>();
+  // The connection of each source not in use that a conversation asked,
+  // which changes as its model or key does, or it goes.
+  const otherConnections = new Map<string, symbol>();
   const left = (sourceId: string) => {
     connection = Symbol();
+    otherConnections.delete(sourceId);
     sanctumEndpoint = undefined;
     if (initialWarm?.id === sourceId) {
       initialWarm.controller.abort();
       initialWarm = undefined;
     }
-    for (const listener of leaving) listener(sourceId);
+    for (const listener of leaving) listener(sourceId, true);
+  };
+  // A source not in use changed its model or key, or went: only what asks
+  // it hears.
+  const otherLeft = (sourceId: string) => {
+    if (!otherConnections.delete(sourceId)) return;
+    for (const listener of leaving) listener(sourceId, false);
   };
 
   const rows = () =>
@@ -270,17 +280,7 @@ export function createModels(
       id: row.id,
       connection: currentConnection,
       model: row.model,
-      shown: {
-        name:
-          row.kind === "sanctum"
-            ? "Sanctum"
-            : row.kind === "computer"
-              ? (row.computer ?? "Computer")
-              : providerNames[row.kind],
-        model: row.modelName,
-        inHome: row.kind === "computer" || row.kind === "sanctum",
-        ...(downSince ? { downSince: downSince.toISOString() } : {}),
-      },
+      shown: shownOf(row, downSince),
       detail: named(row),
       endpoint: () => {
         const makeEndpoint = () =>
@@ -293,6 +293,50 @@ export function createModels(
           : makeEndpoint();
       },
       remote,
+    };
+  }
+
+  /**
+   * A source by its id, as a conversation that chose it asks it: the one in
+   * use as it is, another by its last check, or null when it's gone.
+   */
+  function source(id: string): SourceInUse | null {
+    const row = db
+      .select()
+      .from(modelSources)
+      .where(eq(modelSources.id, id))
+      .get();
+    if (!row) return null;
+    if (row.inUse) return inUse();
+    let otherConnection = otherConnections.get(id);
+    if (!otherConnection) {
+      otherConnection = Symbol();
+      otherConnections.set(id, otherConnection);
+    }
+    return {
+      id: row.id,
+      connection: otherConnection,
+      model: row.model,
+      shown: shownOf(row, undefined),
+      detail: named(row),
+      // Ollama's model is checked for running in the home before each send.
+      endpoint: () =>
+        checkedEndpointOf(reachOf(row), options.fetchers, row.model),
+      remote: row.check?.problem === "remote",
+    };
+  }
+
+  function shownOf(row: SourceRow, since: Date | undefined): ModelSourceShown {
+    return {
+      name:
+        row.kind === "sanctum"
+          ? "Sanctum"
+          : row.kind === "computer"
+            ? (row.computer ?? "Computer")
+            : providerNames[row.kind],
+      model: row.modelName,
+      inHome: row.kind === "computer" || row.kind === "sanctum",
+      ...(since ? { downSince: since.toISOString() } : {}),
     };
   }
 
@@ -579,7 +623,7 @@ export function createModels(
         downSince = undefined;
         remote = false;
         left(id);
-      }
+      } else otherLeft(id);
       cancelCheck(id);
       startCheck(changed);
     }
@@ -607,7 +651,7 @@ export function createModels(
       remote = false;
       left(id);
       options.onSourceChanged?.();
-    }
+    } else otherLeft(id);
     return info();
   }
 
@@ -695,9 +739,13 @@ export function createModels(
   return {
     info,
     inUse,
+    source,
     count,
-    /** Hears when the active source leaves or changes its model or key. */
-    onLeaving(listener: (sourceId: string) => void) {
+    /**
+     * Hears when a source leaves or changes its model or key: the one in
+     * use, or another a conversation asked.
+     */
+    onLeaving(listener: (sourceId: string, wasInUse: boolean) => void) {
       leaving.add(listener);
       return () => void leaving.delete(listener);
     },

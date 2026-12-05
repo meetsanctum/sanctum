@@ -15,7 +15,9 @@ import { assistantWords } from "../src/words.js";
 const { en, de } = assistantWords;
 
 it("words every entry in German", () => {
-  expect(untranslatedEntries(en, de)).toEqual([]);
+  // The model's line joins Local or Cloud and where it runs, and Cloud is
+  // German too.
+  expect(untranslatedEntries(en, de, ["7 · 8", "Cloud"])).toEqual([]);
 });
 
 it("says its manifest in German too", () => {

@@ -259,6 +259,8 @@ export async function ask(
     assistant?: StartedAssistant;
     thread?: string;
     historyKey?: string | null;
+    /** The model source its conversation chose, by the core's id. */
+    source?: string;
   } = {},
 ) {
   const assistant = options.assistant ?? (await startAssistant());
@@ -321,6 +323,7 @@ export async function ask(
       options.historyKey === null
         ? undefined
         : (options.historyKey ?? testHistoryKey),
+    ...(options.source ? { source: options.source } : {}),
     ...(from === "speaker"
       ? {
           from: { kind: "speaker", name: "Office Speaker" },

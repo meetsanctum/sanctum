@@ -171,12 +171,11 @@ export function speakerLine(
   return room ? room : words.speaker.unplaced;
 }
 
-/** The AI model's row: where it runs, in Settings' words. */
+/** The AI model's row: Local or Cloud, then where it runs. */
 export function modelLine(
   words: AssistantWords,
   source: { name: string; inHome: boolean },
 ) {
-  return source.inHome
-    ? words.model.inHome(source.name)
-    : words.model.leavesHome(source.name);
+  const mark = words.model.localOrCloud[source.inHome ? "local" : "cloud"];
+  return words.model.markLine(mark, source.name);
 }

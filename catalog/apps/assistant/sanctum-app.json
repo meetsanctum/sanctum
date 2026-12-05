@@ -4,9 +4,9 @@
     "en": "Assistant",
     "de": "Assistent"
   },
-  "version": "0.12.0",
+  "version": "0.13.0",
   "core": "^2.1.0",
-  "protocol": 42,
+  "protocol": 43,
   "summary": {
     "en": "Controls lights by voice or typed request.",
     "de": "Steuert das Licht per Sprache oder getippter Anfrage."
@@ -354,6 +354,12 @@
                 },
                 "archived": {
                   "type": "boolean"
+                },
+                "source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -362,7 +368,8 @@
                 "from",
                 "startedAt",
                 "lastAt",
-                "archived"
+                "archived",
+                "source"
               ],
               "additionalProperties": false
             }
@@ -442,6 +449,12 @@
               },
               "archived": {
                 "type": "boolean"
+              },
+              "source": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -450,7 +463,8 @@
               "from",
               "startedAt",
               "lastAt",
-              "archived"
+              "archived",
+              "source"
             ],
             "additionalProperties": false
           },
@@ -685,6 +699,12 @@
           },
           "archived": {
             "type": "boolean"
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -693,7 +713,8 @@
           "from",
           "startedAt",
           "lastAt",
-          "archived"
+          "archived",
+          "source"
         ],
         "additionalProperties": false
       },

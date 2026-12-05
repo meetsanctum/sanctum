@@ -6,10 +6,11 @@ import type { SourceInUse } from "../src/models/models.js";
 import { createTurns } from "../src/models/turns.js";
 import { fakeSources, officeMac } from "./models-support.js";
 
-// A turn and the source it asks: it stays with the one it first asked, and
-// asks nothing of a model in the home that now runs on ollama.com.
+// A turn and the source it asks: the one in use or the one its
+// conversation chose, it stays with the one it first asked, and asks nothing
+// of a model in the home that now runs on ollama.com.
 
-function setUp() {
+function setUp(options: { sourceId?: string } = {}) {
   const sources = fakeSources();
   sources.ollama.answer = { text: ["Done."] };
   const officeMacSource: SourceInUse = {
@@ -27,14 +28,22 @@ function setUp() {
       ),
   };
   let inUse: SourceInUse | null = officeMacSource;
+  // Sources not in use, by id.
+  const others = new Map<string, SourceInUse>();
   const turns = createTurns({
-    models: { inUse: () => inUse, count: vi.fn(), onLeaving: vi.fn() },
+    models: {
+      inUse: () => inUse,
+      source: (id) => (id === inUse?.id ? inUse : (others.get(id) ?? null)),
+      count: vi.fn(),
+      onLeaving: vi.fn(),
+    },
     record: () => "turn",
     log: vi.fn(),
   });
   const turn = turns.open({
     appId: "sanctum.example",
     who: { actor: "user" },
+    ...(options.sourceId ? { sourceId: options.sourceId } : {}),
   });
   const answer = async () => {
     const handle = turn.open(
@@ -53,6 +62,7 @@ function setUp() {
     turn,
     answer,
     use: (source: SourceInUse | null) => (inUse = source),
+    others,
   };
 }
 
@@ -74,6 +84,38 @@ describe("a turn's source", () => {
 
     expect(await answer()).toMatchObject({ type: "end", stop: "unavailable" });
     expect(sources.chats).toHaveLength(1);
+  });
+
+  it("asks the source its conversation chose, and names it to the app", async () => {
+    const { sources, officeMacSource, turn, answer, use, others } = setUp({
+      sourceId: "living-room-mac",
+    });
+    ending = () => turn.end();
+    others.set("living-room-mac", {
+      ...officeMacSource,
+      id: "living-room-mac",
+      connection: Symbol(),
+      shown: { name: "Living Room Mac", model: "Qwen3 8B", inHome: true },
+    });
+    // What the household uses is none of this conversation's.
+    use(null);
+
+    expect(turn.source()).toEqual({
+      name: "Living Room Mac",
+      model: "Qwen3 8B",
+      inHome: true,
+    });
+    expect(await answer()).toMatchObject({ type: "end", stop: "done" });
+    expect(sources.chats).toHaveLength(1);
+  });
+
+  it("answers nothing once the source its conversation chose is gone", async () => {
+    const { sources, turn, answer } = setUp({ sourceId: "removed" });
+    ending = () => turn.end();
+
+    expect(turn.source()).toBeNull();
+    expect(await answer()).toMatchObject({ type: "end", stop: "unavailable" });
+    expect(sources.chats).toEqual([]);
   });
 
   it("asks nothing of a model that now runs on ollama.com", async () => {

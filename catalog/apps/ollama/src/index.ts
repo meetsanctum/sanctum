@@ -220,7 +220,8 @@ export function createOllamaApp(options: { fetch?: typeof fetch } = {}) {
     name: inEachLanguage((words) => words.name),
     // 0.2.0: its manifest and page in English and German.
     // 0.2.1: asks for the core whose app API takes words in more than one language.
-    version: "0.2.1",
+    // 0.2.2: its summary says its models run locally, as AI Models does.
+    version: "0.2.2",
     core: "^2.1.0",
     summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "cpu", color: "iris" },

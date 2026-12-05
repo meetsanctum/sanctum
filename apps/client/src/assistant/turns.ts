@@ -1,5 +1,6 @@
 import {
   turnLimits,
+  type ModelPlace,
   type RequestEnd,
   type RequestEvent,
   type RequestReply,
@@ -21,6 +22,8 @@ export type Turn = {
   request?: string;
   /** The model the Assistant asked, such as Qwen3 8B. */
   model?: string;
+  /** Whether its model was Local or Cloud, as it was sent or kept. */
+  place?: ModelPlace;
   reply?: RequestReply;
   /** Why it ended, once it has. */
   ended?: RequestEnd;
@@ -50,10 +53,18 @@ export const isRunning = (turn: Turn) =>
   turn.ended === undefined && turn.notSent === undefined;
 
 /** Adds what was typed, as sent. */
-export function sent(state: Turns, text: string, at: number): Turns {
+export function sent(
+  state: Turns,
+  text: string,
+  at: number,
+  place?: ModelPlace,
+): Turns {
   return {
     ...state,
-    turns: [...state.turns, { key: state.next, text, at }],
+    turns: [
+      ...state.turns,
+      { key: state.next, text, at, ...(place ? { place } : {}) },
+    ],
     next: state.next + 1,
   };
 }
@@ -117,6 +128,19 @@ export function heard(
     };
   }
   if (state.thread !== undefined && thread !== state.thread) return state;
+  // A conversation reopened while a request ran in it: that request is the
+  // one its last turn waits for (threads.ts, keys below zero).
+  const reopened = state.turns.find(
+    (turn) => turn.key < 0 && turn.request === undefined && isRunning(turn),
+  );
+  if (reopened) {
+    return {
+      ...state,
+      turns: state.turns.map((turn) =>
+        turn === reopened ? withEvent({ ...turn, request }, event) : turn,
+      ),
+    };
+  }
   if (
     !state.turns.some((turn) => turn.request === undefined && isRunning(turn))
   )

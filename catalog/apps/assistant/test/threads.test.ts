@@ -429,6 +429,25 @@ describe("the Assistant's threads", () => {
     });
   });
 
+  it("keeps the model source a conversation chose, until a request asks the one in use", async () => {
+    const assistant = await startAssistant();
+    const chosen = "0b5d4c6e-7f43-4a55-9a51-1f8a2c3e4d5f";
+    const sourceOf = async () =>
+      (
+        (await run(assistant, "assistant.thread", { thread: testThread })) as {
+          thread: { source: string | null };
+        }
+      ).thread.source;
+    await ask("turn on the office lights", {
+      assistant,
+      from: "client",
+      source: chosen,
+    });
+    expect(await sourceOf()).toBe(chosen);
+    await ask("turn off the office lights", { assistant, from: "client" });
+    expect(await sourceOf()).toBeNull();
+  });
+
   it("lists, reads, archives and deletes threads", async () => {
     let now = testNow;
     const assistant = await startAssistant({ now: () => now });
@@ -452,6 +471,7 @@ describe("the Assistant's threads", () => {
           startedAt: new Date(now).toISOString(),
           lastAt: new Date(now).toISOString(),
           archived: false,
+          source: null,
         },
         expect.objectContaining({ id: testThread }),
       ],

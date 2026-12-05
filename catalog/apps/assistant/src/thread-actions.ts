@@ -24,6 +24,7 @@ const threadShape = z.object({
   startedAt: z.string(),
   lastAt: z.string(),
   archived: z.boolean(),
+  source: z.string().nullable(),
 });
 
 const exchangeShape = z.object({

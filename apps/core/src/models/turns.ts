@@ -113,6 +113,8 @@ export type Turn = {
   cancel(handle: string): void;
   /** Ends the turn with its call: what's under way stops. */
   end(): void;
+  /** The source its answers come from, as apps see it, or null. */
+  source(): ModelSourceShown | null;
 };
 
 /** Whether a call to an action opens a turn: a person's or a shared device's. */
@@ -121,7 +123,7 @@ export function opensTurn(action: { turn: boolean }, actor: Actor) {
 }
 
 export function createTurns(options: {
-  models: Pick<Models, "inUse" | "count" | "onLeaving">;
+  models: Pick<Models, "inUse" | "source" | "count" | "onLeaving">;
   record: (entry: NewActivityEntry) => string;
   log: (message: string) => void;
 }) {
@@ -266,8 +268,15 @@ export function createTurns(options: {
       return models.inUse()?.shown ?? null;
     },
 
-    /** Opens a turn for one call to an app's action. */
-    open(turn: { appId: string; who: ActivityAuthor }): Turn {
+    /**
+     * Opens a turn for one call to an app's action: with the source in use,
+     * or the one a conversation chose, by its id.
+     */
+    open(turn: { appId: string; who: ActivityAuthor; sourceId?: string }): Turn {
+      const sourceNow = () =>
+        turn.sourceId === undefined
+          ? models.inUse()
+          : models.source(turn.sourceId);
       const answers = new Map<string, Answer>();
       const startedAt = Date.now();
       let tokens = 0;
@@ -296,7 +305,7 @@ export function createTurns(options: {
               `${turn.appId} asked the AI model something it can't take: ${z.prettifyError(asked.error)}`,
             );
           }
-          const source = models.inUse();
+          const source = sourceNow();
           // What a model in the home answered stays in the home, even when
           // an app hands it on by mistake.
           if (
@@ -380,6 +389,10 @@ export function createTurns(options: {
 
         cancel(handle) {
           stop(answerOf(handle), "cancelled");
+        },
+
+        source() {
+          return sourceNow()?.shown ?? null;
         },
 
         end() {

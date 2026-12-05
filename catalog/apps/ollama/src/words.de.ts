@@ -6,8 +6,7 @@ import type { en } from "./words.en.js";
 
 export const de: Words<typeof en> = {
   name: "Ollama",
-  summary:
-    "KI-Modelle direkt auf Sanctum, damit deine Fragen in deinem Zuhause bleiben.",
+  summary: "KI-Modelle, die lokal laufen, direkt auf Sanctum.",
   reason:
     "Um deine Fragen zu beantworten, ohne dass sie dein Zuhause verlassen.",
   actions: {

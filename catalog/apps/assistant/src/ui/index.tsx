@@ -189,7 +189,7 @@ function MutedCard() {
 function Row(props: {
   icon: ReactNode;
   title: string;
-  line: string;
+  line: ReactNode;
   onPress: () => void;
 }) {
   return (
@@ -352,7 +352,7 @@ function ModelSection(props: {
         <Row
           icon={<Icon aria-hidden="true" className="size-4" />}
           title={source.model}
-          line={modelLine(words, source)}
+          line={<ModelPlaceLine source={source} />}
           onPress={props.page.openAiModels}
         />
         {(props.help || since) && (
@@ -370,6 +370,23 @@ function ModelSection(props: {
       </h2>
       {content}
     </section>
+  );
+}
+
+// Local with a house, or Cloud with a cloud, as AI Models in Settings and
+// the chat say it, then where the model runs: in words beside the icon,
+// never by colour.
+function ModelPlaceLine(props: { source: { name: string; inHome: boolean } }) {
+  const { words } = useWords(assistantWords);
+  const Icon = props.source.inHome ? icons.House : icons.Cloud;
+  return (
+    <>
+      <Icon
+        aria-hidden="true"
+        className="mr-1.5 inline size-3.5 shrink-0 align-[-3px]"
+      />
+      {modelLine(words, props.source)}
+    </>
   );
 }
 

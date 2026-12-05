@@ -129,7 +129,9 @@ export function createAssistantApp(
     // 0.11.5: gives the model a capability's id and kind apart.
     // 0.12.0: keeps the household's conversations, with actions to list,
     // read, archive and delete them and settings for how long.
-    version: "0.12.0",
+    // 0.13.0: keeps the model source a conversation chose with its thread,
+    // and its page says Local or Cloud.
+    version: "0.13.0",
     core: "^2.1.0",
     summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "message-circle-more", color: "iris" },

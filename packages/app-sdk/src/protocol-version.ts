@@ -89,6 +89,9 @@
 // changed when AI access shrinks, so saved exchanges from before it are
 // excluded from model prompts. The core refuses an exchange answered
 // in the home on its way to a model online.
-export const protocolVersion = 42;
+// 43 tells the Assistant the model source a conversation chose in place of
+// the one in use (a request's `source`), which a runner before would refuse
+// in a request.
+export const protocolVersion = 43;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;
