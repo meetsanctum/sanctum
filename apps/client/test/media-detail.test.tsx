@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { tileKey } from "../src/device-tiles";
 import type { Media } from "../src/media";
 import { MediaPlaying, MediaRemote } from "../src/media-detail";
 import { mediaPlayer } from "./place-pages-fixtures";
@@ -688,7 +689,7 @@ describe("Players together on Playing", () => {
   const commands: Record<string, MediaCommand[]> = {};
   const togetherOf = (...devices: DeviceInfo[]) =>
     devices.map((device) => ({
-      key: device.id,
+      key: tileKey(device.id, device.capabilities[0]!.id),
       name: device.name,
       capability: device.capabilities[0] as Media,
       disabled: false,

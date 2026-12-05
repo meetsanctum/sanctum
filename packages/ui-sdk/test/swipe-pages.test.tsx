@@ -118,7 +118,10 @@ it("fades the pages' sides only while they move", async () => {
   const pages = container.querySelector<HTMLElement>(
     "[data-slot=swipe-pages-grid]",
   )!.parentElement!;
-  const fades = () => pages.className.includes("mask-image");
+  const fades = () =>
+    pages.classList.contains(
+      "[mask-image:linear-gradient(to_right,transparent,black_40px,black_calc(100%-40px),transparent)]",
+    );
   expect(fades()).toBe(false);
 
   await act(async () => {

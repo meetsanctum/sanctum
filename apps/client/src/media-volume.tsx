@@ -1,16 +1,26 @@
 import { LevelSlider, useWords } from "@meetsanctum/ui-sdk";
 import { Minus, Plus, Volume1, Volume2 } from "lucide-react";
-import { useEffect, useRef, type MouseEvent, type PointerEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 
 import type { Media } from "./media";
-import { FailingButton, useFailedPresses } from "./media-presses";
+import { FailingButton, type useFailedPresses } from "./media-presses";
 import { mediaWords } from "./media-words";
 
 // A media player's single volume on Playing, and the presses a volume
 // takes, which the rows of players sharing a stream take too.
 
-export type VolumeStep = "up" | "down";
+type VolumeStep = "up" | "down";
 export type VolumePress = "volume" | VolumeStep;
+export type VolumeFailures = Pick<
+  ReturnType<typeof useFailedPresses<VolumePress>>,
+  "counts" | "press"
+>;
 
 // The volume under the buttons, no wider than previous to next: a bar
 // between a quiet and a loud speaker, which only mark its ends, or where
@@ -21,10 +31,7 @@ export function Volume(props: {
   name: string;
   capability: Media;
   disabled: boolean;
-  failed: Pick<
-    ReturnType<typeof useFailedPresses<VolumePress>>,
-    "counts" | "press"
-  >;
+  failed: VolumeFailures;
 }) {
   const { words } = useWords(mediaWords);
   const { capability, failed } = props;
@@ -33,7 +40,24 @@ export function Volume(props: {
     props.disabled || capability.state?.on === false || volume === null;
   if (volume === "steps") {
     return (
-      <VolumeSteps name={props.name} disabled={disabled} failed={failed} />
+      <div
+        role="group"
+        aria-label={words.volumeOf(props.name)}
+        className="flex h-11 items-center justify-center gap-3.5"
+      >
+        <VolumeStepButtons
+          name={props.name}
+          disabled={disabled}
+          failed={failed}
+        >
+          <span
+            aria-hidden="true"
+            className={`text-[15px] leading-5 text-white/64 ${disabled ? "opacity-50" : ""}`}
+          >
+            {words.volume}
+          </span>
+        </VolumeStepButtons>
+      </div>
     );
   }
   // A bar moves from where the volume is, so it waits for the player to
@@ -67,15 +91,13 @@ export function Volume(props: {
   );
 }
 
-// A volume's − and + either side of its name, for a player that can only
-// step it. Holding either repeats it.
-function VolumeSteps(props: {
+// A volume's − and +, with an optional label between them. Holding either
+// repeats it.
+export function VolumeStepButtons(props: {
   name: string;
   disabled: boolean;
-  failed: Pick<
-    ReturnType<typeof useFailedPresses<VolumeStep>>,
-    "counts" | "press"
-  >;
+  failed: VolumeFailures;
+  children?: ReactNode;
 }) {
   const { words } = useWords(mediaWords);
   const onStep = (volumeStep: VolumeStep) =>
@@ -132,11 +154,7 @@ function VolumeSteps(props: {
     if (pointer.current === event.pointerId) stop();
   };
   return (
-    <div
-      role="group"
-      aria-label={words.volumeOf(props.name)}
-      className="flex h-11 items-center justify-center gap-3.5"
-    >
+    <>
       <FailingButton
         variant="bare"
         size="playback-step"
@@ -147,12 +165,7 @@ function VolumeSteps(props: {
       >
         <Minus aria-hidden="true" />
       </FailingButton>
-      <span
-        aria-hidden="true"
-        className={`text-[15px] leading-5 text-white/64 ${props.disabled ? "opacity-50" : ""}`}
-      >
-        {words.volume}
-      </span>
+      {props.children}
       <FailingButton
         variant="bare"
         size="playback-step"
@@ -163,6 +176,6 @@ function VolumeSteps(props: {
       >
         <Plus aria-hidden="true" />
       </FailingButton>
-    </div>
+    </>
   );
 }

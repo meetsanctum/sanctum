@@ -6,10 +6,8 @@ import {
 } from "@meetsanctum/ui-sdk";
 import {
   createLucideIcon,
-  Minus,
   Pause,
   Play,
-  Plus,
   Power,
   PowerOff,
   SkipBack,
@@ -28,6 +26,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+import { tileKey } from "./device-tiles";
 import { canPlayPause, isPlaying, refusedNow, type Media } from "./media";
 import {
   FailedPressAnnouncement,
@@ -36,7 +35,12 @@ import {
   type SendCommand,
 } from "./media-presses";
 import { Timeline } from "./media-timeline";
-import { Volume, type VolumePress, type VolumeStep } from "./media-volume";
+import {
+  Volume,
+  VolumeStepButtons,
+  type VolumeFailures,
+  type VolumePress,
+} from "./media-volume";
 import { mediaWords } from "./media-words";
 import type { VeilTint } from "./veil";
 
@@ -257,85 +261,65 @@ function Transport(props: {
 // volume, filled as far as the volume goes, with its name over the fill. A
 // player that only steps its volume has − and + in its row in place of the
 // fill, and one without a volume shows only its name.
-function PlayerRow(props: { player: PlayerTogether }) {
+function PlayerRow(props: { player: PlayerTogether; failed: VolumeFailures }) {
   const { words } = useWords(mediaWords);
-  const { player } = props;
-  const { capability, name } = player;
-  const failed = useFailedPresses<VolumePress>(capability, player.onCommand);
+  const { player, failed } = props;
+  const { capability, name, disabled } = player;
   const level = capability.state?.volume;
   const { volume } = capability.features;
-  const { disabled } = player;
   const label = (
     <>
       <Speaker aria-hidden="true" className="size-4.5 shrink-0" />
       <span className="truncate text-[15px] leading-5">{name}</span>
     </>
   );
-  const step = (volumeStep: VolumeStep) =>
-    failed.press(
-      volumeStep,
-      { volumeStep },
-      volumeStep === "up" ? words.volumeNotUp(name) : words.volumeNotDown(name),
+  if (volume === "level") {
+    return (
+      <LevelSlider
+        shape="row"
+        label={words.volumeOf(name)}
+        level={level ?? 0}
+        fill="color-mix(in srgb, var(--white) 24%, transparent)"
+        valueText={words.level}
+        disabled={disabled || level === undefined}
+        failures={failed.counts.volume}
+        onLevel={(level) =>
+          failed.press(
+            "volume",
+            { volume: level },
+            words.volumeNotChanged(name),
+            (observed) => observed?.volume === level,
+          )
+        }
+      >
+        {label}
+      </LevelSlider>
     );
+  }
   return (
-    <li>
-      {volume === "level" ? (
-        <LevelSlider
-          shape="row"
-          label={words.volumeOf(name)}
-          level={level ?? 0}
-          fill="rgb(255 255 255 / 24%)"
-          valueText={words.level}
-          disabled={disabled || level === undefined}
-          failures={failed.counts.volume}
-          onLevel={(level) =>
-            failed.press(
-              "volume",
-              { volume: level },
-              words.volumeNotChanged(name),
-              (observed) => observed?.volume === level,
-            )
-          }
-        >
-          {label}
-        </LevelSlider>
-      ) : (
-        <div
-          role="group"
-          aria-label={words.volumeOf(name)}
-          className={`flex h-12 min-w-0 items-center gap-3 rounded-full bg-white/10 ps-4 pe-1.5 pointer-coarse:h-14 ${disabled ? "opacity-50" : ""}`}
-        >
-          <span className="flex min-w-0 flex-1 items-center gap-3">
-            {label}
-          </span>
-          {volume === "steps" && (
-            <>
-              <FailingButton
-                variant="bare"
-                size="playback-step"
-                aria-label={words.volumeDown}
-                disabled={disabled}
-                failures={failed.counts.down}
-                onClick={() => step("down")}
-              >
-                <Minus aria-hidden="true" />
-              </FailingButton>
-              <FailingButton
-                variant="bare"
-                size="playback-step"
-                aria-label={words.volumeUp}
-                disabled={disabled}
-                failures={failed.counts.up}
-                onClick={() => step("up")}
-              >
-                <Plus aria-hidden="true" />
-              </FailingButton>
-            </>
-          )}
-        </div>
+    <div
+      role="group"
+      aria-label={words.volumeOf(name)}
+      className={`flex h-12 min-w-0 items-center gap-3 rounded-full bg-white/10 ps-4 pe-1.5 pointer-coarse:h-14 ${disabled ? "opacity-50" : ""}`}
+    >
+      <span className="flex min-w-0 flex-1 items-center gap-3">{label}</span>
+      {volume === "steps" && (
+        <VolumeStepButtons name={name} disabled={disabled} failed={failed} />
       )}
+    </div>
+  );
+}
+
+function PeerPlayerRow({ player }: { player: PlayerTogether }) {
+  const failed = useFailedPresses<VolumePress>(
+    player.capability,
+    player.onCommand,
+  );
+  return (
+    <>
+      <PlayerRow player={player} failed={failed} />
       <FailedPressAnnouncement said={failed.said} />
-    </li>
+    </>
   );
 }
 
@@ -352,6 +336,8 @@ function PlayerRow(props: { player: PlayerTogether }) {
 function PlayersTogether(props: {
   players: readonly PlayerTogether[];
   under: RefObject<HTMLDivElement | null>;
+  currentKey: string;
+  currentFailures: VolumeFailures;
 }) {
   const { words } = useWords(mediaWords);
   const list = useRef<HTMLUListElement>(null);
@@ -363,15 +349,20 @@ function PlayersTogether(props: {
       className="pointer-events-auto m-0 flex list-none flex-col gap-2 p-0 [clip-path:inset(max(0px,var(--under,-40px))_0_0_0)] [mask-image:linear-gradient(to_bottom,transparent_var(--under,-40px),black_calc(var(--under,-40px)+40px))] reduce-effects:[mask-image:none] reduce-effects:[clip-path:inset(max(0px,calc(var(--under,-40px)+8px))_0_0_0)] [&_*]:scroll-mt-[calc(var(--stuck,0px)+3.5rem)]"
     >
       {props.players.map((player) => (
-        <PlayerRow key={player.key} player={player} />
+        <li key={player.key}>
+          {player.key === props.currentKey ? (
+            <PlayerRow player={player} failed={props.currentFailures} />
+          ) : (
+            <PeerPlayerRow player={player} />
+          )}
+        </li>
       ))}
     </ul>
   );
 }
 
-// Keeps `--under` on the list as the page scrolls or the controls change
-// size: read once a frame while it scrolls, and never while the page is
-// still.
+// Keeps `--under` on the list as the page scrolls or its layout changes
+// size, measuring at most once a frame.
 function useFadeUnder(
   controls: RefObject<HTMLElement | null>,
   list: RefObject<HTMLElement | null>,
@@ -398,6 +389,7 @@ function useFadeUnder(
       typeof ResizeObserver === "undefined" ? null : new ResizeObserver(later);
     observer?.observe(above);
     observer?.observe(below);
+    if (scroller) observer?.observe(scroller);
     return () => {
       scroller?.removeEventListener("scroll", later);
       observer?.disconnect();
@@ -678,7 +670,12 @@ export function MediaPlaying(
               controls leaves them to the controls. */}
           {together && (
             <div className="pointer-events-none relative z-1 mt-4.5 px-4 @min-[480px]:mx-auto @min-[480px]:w-full @min-[480px]:max-w-84 @min-[480px]:px-0">
-              <PlayersTogether players={together} under={controls} />
+              <PlayersTogether
+                players={together}
+                under={controls}
+                currentKey={tileKey(props.device.id, capability.id)}
+                currentFailures={failed}
+              />
             </div>
           )}
           <FailedPressAnnouncement said={failed.said} />

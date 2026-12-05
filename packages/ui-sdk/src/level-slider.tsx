@@ -22,33 +22,38 @@ const clampLevel = (level: number) =>
  * every 300 ms. What it was sent shows until the level it is given changes,
  * or a failure puts it back.
  */
-export function LevelSlider(props: {
-  /** What a screen reader calls it: "Office brightness". */
-  label: string;
-  level: number;
-  /** What fills it up to its level. */
-  fill: string;
-  /** What a screen reader says of a level: "40%" or "Off". */
-  valueText: (level: number) => string;
-  disabled?: boolean;
-  /** How many commands from it have failed here, so each shows. */
-  failures?: number;
-  onLevel: (level: number) => void;
-  /**
-   * Tall (the default), 96 by 288 px; a bar as wide as its place, a 6 px
-   * line pressable in the 44 px around it; or a fully rounded row as wide
-   * as its place, 48 px tall and 56 px on a touch screen, holding
-   * `children`.
-   */
-  shape?: "tall" | "bar" | "row";
-  /** What a row shows over its fill, such as an icon and a name. */
-  children?: ReactNode;
-  /**
-   * What goes around the slider, given the level it shows now, a dragged
-   * one included: a light's sun above it and its level below.
-   */
-  frame?: (slider: ReactNode, shown: number) => ReactNode;
-}) {
+export function LevelSlider(
+  props: {
+    /** What a screen reader calls it: "Office brightness". */
+    label: string;
+    level: number;
+    /** What fills it up to its level. */
+    fill: string;
+    /** What a screen reader says of a level: "40%" or "Off". */
+    valueText: (level: number) => string;
+    disabled?: boolean;
+    /** How many commands from it have failed here, so each shows. */
+    failures?: number;
+    onLevel: (level: number) => void;
+    /**
+     * What goes around the slider, given the level it shows now, a dragged
+     * one included: a light's sun above it and its level below.
+     */
+    frame?: (slider: ReactNode, shown: number) => ReactNode;
+  } & (
+    | {
+        /** A fully rounded row, 48 px tall and 56 px on a touch screen. */
+        shape: "row";
+        /** What a row shows over its fill, such as an icon and a name. */
+        children?: ReactNode;
+      }
+    | {
+        /** Tall (default), 96 by 288 px, or a 6 px bar with a 44 px target. */
+        shape?: "tall" | "bar";
+        children?: never;
+      }
+  ),
+) {
   const disabled = props.disabled ?? false;
   const isBar = props.shape === "bar";
   const isRow = props.shape === "row";
@@ -128,10 +133,18 @@ export function LevelSlider(props: {
       onPointerUp={(event) => {
         if (drag.current?.pointerId === event.pointerId) end(at(event));
       }}
-      // The slider takes no touch gestures, so a cancel comes from around the
-      // page, such as a host app that reports a lifted finger as cancelled:
-      // the drag ends where it was.
-      onPointerCancel={endAtLastMove}
+      onPointerCancel={(event) => {
+        // A row lets the browser take over a vertical touch to scroll its
+        // list. The other shapes finish where they were if the host cancels.
+        if (isRow) {
+          if (drag.current?.pointerId !== event.pointerId) return;
+          drag.current = null;
+          setDragging(false);
+          preview.clear();
+          return;
+        }
+        endAtLastMove(event);
+      }}
       onLostPointerCapture={(event) => {
         if (event.target === event.currentTarget) endAtLastMove(event);
       }}
@@ -140,7 +153,7 @@ export function LevelSlider(props: {
         isBar
           ? `group relative flex h-11 w-full items-center ${disabled ? "pointer-events-none" : "[touch-action:none]"}`
           : isRow
-            ? `group relative flex h-12 w-full items-center overflow-hidden rounded-full bg-white/10 pointer-coarse:h-14 has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50 ${disabled ? "pointer-events-none opacity-50" : "[touch-action:none]"}`
+            ? `group relative flex h-12 w-full items-center overflow-hidden rounded-full bg-white/10 pointer-coarse:h-14 has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50 ${disabled ? "pointer-events-none opacity-50" : "[touch-action:pan-y]"}`
             : "group relative h-72 w-24 overflow-hidden rounded-2xl bg-white/14 [touch-action:none] has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50"
       }
     >

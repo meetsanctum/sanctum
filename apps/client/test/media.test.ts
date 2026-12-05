@@ -262,11 +262,13 @@ describe("players sharing a stream", () => {
       ({ device }) => device.id,
     );
 
-  it("are its driver's players online that say its group and play or pause", () => {
+  it("are its driver's available players in its group that are neither off nor idle", () => {
     const big = playing("big", "session");
     const mini = playing("mini", "session", { activity: "paused" });
+    const loading = playing("loading", "session", { activity: "loading" });
     const other = playing("other", "elsewhere");
     const idle = playing("idle", "session", { activity: "idle" });
+    const off = playing("off", "session", { on: false });
     const offline = {
       ...playing("offline", "session"),
       availability: "offline" as const,
@@ -275,8 +277,11 @@ describe("players sharing a stream", () => {
       ...playing("app", "session"),
       driver: "sanctum.example",
     };
-    const all = [big, mini, other, idle, offline, otherApp];
-    expect(ids(big, all)).toEqual(["big", "mini"]);
+    const all = [big, mini, loading, other, idle, off, offline, otherApp];
+    expect(ids(big, all)).toEqual(["big", "mini", "loading"]);
+    for (const unavailable of [idle, off, offline]) {
+      expect(ids(unavailable, all)).toEqual([]);
+    }
   });
 
   it("are none for a player in no group", () => {

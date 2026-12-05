@@ -298,33 +298,26 @@ export function DeviceDetail(props: {
           .catch(() => undefined),
     };
   // The players it shares a stream with, itself first and then by name.
-  const together: PlayerTogether[] =
-    device && player
-      ? playersTogether(devices.devices, device, player).flatMap(
-          ({ device: each, capability }) => {
-            const shown = devices.tiles.find(
-              (tile) => tile.key === tileKey(each.id, capability.id),
-            );
-            return shown
-              ? [
-                  {
-                    key: shown.key,
-                    name: shown.name,
-                    capability,
-                    disabled: shown.disabled,
-                    onCommand: (
-                      command: MediaCommand,
-                      onFailure?: () => void,
-                    ) =>
-                      void devices
-                        .command(shown, command, onFailure)
-                        .catch(() => undefined),
-                  },
-                ]
-              : [];
-          },
-        )
-      : [];
+  const group =
+    device && player ? playersTogether(devices.devices, device, player) : [];
+  const together: PlayerTogether[] = [];
+  if (group.length > 1) {
+    const tilesByKey = new Map(devices.tiles.map((tile) => [tile.key, tile]));
+    for (const { device: each, capability } of group) {
+      const shown = tilesByKey.get(tileKey(each.id, capability.id));
+      if (!shown) continue;
+      together.push({
+        key: shown.key,
+        name: shown.name,
+        capability,
+        disabled: shown.disabled,
+        onCommand: (command, onFailure) =>
+          void devices
+            .command(shown, command, onFailure)
+            .catch(() => undefined),
+      });
+    }
+  }
   together.sort((a, b) =>
     a.key === playerTile?.key
       ? -1

@@ -292,6 +292,29 @@ describe("the volume on Playing, and Remote", () => {
     expect(pageOf(down)).toBe(pageOf(control("Next")));
   });
 
+  it("announces a refused volume step after the opened player leaves the group", async () => {
+    const current = tv({ ...playing, group: "session" });
+    const peer = mediaPlayer("peer", "Peer", "office", {
+      activity: "playing",
+      group: "session",
+    });
+    view.devices = [current, peer];
+    await open("tv/player");
+    const refuse = deferRefusal();
+    const group = dialog().querySelector('ul[aria-label="Playing together"]')!;
+    const down = control("Turn the volume down");
+    expect(group.contains(down)).toBe(true);
+    await act(async () => down.click());
+
+    await publish(tv());
+    expect(group.isConnected).toBe(false);
+    const singleDown = control("Turn the volume down");
+    await act(async () => refuse());
+
+    expect(heard(pageOf(singleDown))).toBe("TV's volume wasn't turned down.");
+    expect(shown()).toEqual(failedOn(singleDown));
+  });
+
   it("restores the volume bar when its preview is refused", async () => {
     view.devices = [speaker];
     await open("speaker/player");

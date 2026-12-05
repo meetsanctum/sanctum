@@ -128,29 +128,38 @@ export function refusedNow(capability: Media, playback: MediaPlayback) {
   );
 }
 
+function activeGroup({ availability }: DeviceInfo, { state }: Media) {
+  if (
+    availability === "offline" ||
+    state?.activity === "idle" ||
+    state?.on === false
+  )
+    return undefined;
+  return state?.group;
+}
+
 /**
  * The players that share a stream with `player` on `device`, itself
- * included: its driver's players online that say the same group (their
- * state's `group`) and play or pause, as each device and its player.
+ * included: its driver's available players reporting the same group while
+ * neither off nor idle, as each device and its player.
  */
 export function playersTogether(
   devices: readonly DeviceInfo[],
   device: DeviceInfo,
   player: Media,
 ): { device: DeviceInfo; capability: Media }[] {
-  const group = player.state?.group;
+  const group = activeGroup(device, player);
   if (group === undefined) return [];
   return devices.flatMap((each) =>
-    each.driver !== device.driver || each.availability === "offline"
+    each.driver !== device.driver
       ? []
-      : each.capabilities.filter(isMedia).flatMap((capability) => {
-          const state = capability.state;
-          return state?.group === group &&
-            state.activity !== "idle" &&
-            state.on !== false
-            ? [{ device: each, capability }]
-            : [];
-        }),
+      : each.capabilities
+          .filter(isMedia)
+          .flatMap((capability) =>
+            activeGroup(each, capability) === group
+              ? [{ device: each, capability }]
+              : [],
+          ),
   );
 }
 
