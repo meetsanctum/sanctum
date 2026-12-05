@@ -64,10 +64,12 @@ export function sanctumView(
         ...base,
         mark: "download",
         text: words.updating,
+        // Never 100% before it's done. The core sends shares such as 0.29,
+        // which times 100 is 28.999… as a float.
         value: new Intl.NumberFormat(language, {
           style: "percent",
           maximumFractionDigits: 0,
-        }).format(Math.floor(share * 100) / 100),
+        }).format(Math.floor(share * 100 + 1e-6) / 100),
         progress: share,
         isUrgent: false,
       };

@@ -367,6 +367,9 @@ describe("Sanctum's items on the notification bar", () => {
     expect(tab()?.textContent).toBe("Updating42%");
     expect(progress()).toBe("scaleX(0.42)");
 
+    await pushItems([updating("downloading", 0.29)]);
+    expect(tab()?.textContent).toBe("Updating29%");
+
     await pushItems([updating("downloading", 0.996)]);
     expect(tab()?.textContent).toBe("Updating99%");
     expect(progress()).toBe("scaleX(0.996)");
