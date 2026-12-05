@@ -107,16 +107,18 @@ export const heatingBand = 0.3;
 
 /**
  * A thermostat's state with whether it heats worked out where it can't
- * tell: while it is set to heat and measures a temperature, it heats once
- * that is `heatingBand` below its target, and goes on until it reaches it.
- * `before` is the state it had, which says on which side of the band it
- * was. One that can tell, is off or measures nothing keeps what it said.
+ * tell: one that is off doesn't, so turning it off stops its heating; one
+ * set to heat that measures a temperature heats once that is `heatingBand`
+ * below its target, and goes on until it reaches it. `before` is the state
+ * it had, which says on which side of the band it was. One that can tell,
+ * or heats but measures nothing, keeps what it said.
  */
 export function withHeatingWorkedOut(
   state: ThermostatState,
   before: unknown,
 ): ThermostatState {
-  if (state.heating !== null || state.mode !== "heat") return state;
+  if (state.heating !== null) return state;
+  if (state.mode === "off") return { ...state, heating: false };
   if (state.current === null) return state;
   const was =
     typeof before === "object" &&

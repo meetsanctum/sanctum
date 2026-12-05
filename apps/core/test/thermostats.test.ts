@@ -284,6 +284,16 @@ describe("a thermostat", () => {
     expect(await heating()).toBe(true);
     say(21);
     expect(await heating()).toBe(false);
+    // Turned off while it heats, it stops.
+    say(20);
+    expect(await heating()).toBe(true);
+    core.devices.report(lampAppId, {
+      key: "stat-1",
+      states: {
+        thermostat: { mode: "off", target: 21, current: 20, heating: null },
+      },
+    });
+    expect(await heating()).toBe(false);
   });
 
   it("still refuses a target beyond any temperature", async () => {

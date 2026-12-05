@@ -116,9 +116,9 @@ reach it, as a wall thermostat or a radiator valve does. It says:
 - **its mode**, heat or off;
 - **its target**, which it keeps while it is off;
 - **the temperature it goes by**, where it measures one;
-- **whether it is heating now**. Where it can't tell, Sanctum works it out
-  while it is set to heat: it heats once its temperature is 0.3 °C below
-  its target, and until it reaches it, as a thermostat does.
+- **whether it is heating now**. Where it can't tell, Sanctum works it out:
+  one that is off isn't, and one set to heat heats once its temperature is
+  0.3 °C below its target, and until it reaches it, as a thermostat does.
 
 When it joins it says the modes it has, since some can't be turned off, and
 the targets it takes: a range and a step, such as 5 °C to 30 °C in half

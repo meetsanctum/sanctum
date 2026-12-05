@@ -240,7 +240,7 @@ describe("whether a thermostat that can't tell heats", () => {
     expect(at(20.9, { ...heating, heating: false })).toBe(false);
   });
 
-  it("is left as it was said by one that can tell, is off or measures nothing", () => {
+  it("is left as it was said by one that can tell or measures nothing", () => {
     const said: ThermostatState = {
       mode: "heat",
       target: 21,
@@ -249,9 +249,17 @@ describe("whether a thermostat that can't tell heats", () => {
     };
     expect(withHeatingWorkedOut(said, null)).toBe(said);
     expect(at(null)).toBeNull();
-    expect(
-      withHeatingWorkedOut({ ...said, mode: "off", heating: null }, null)
-        .heating,
-    ).toBeNull();
+  });
+
+  it("isn't heating once it is off, whatever it measures", () => {
+    const heating = { mode: "heat", target: 21, current: 20, heating: true };
+    for (const current of [20, null]) {
+      expect(
+        withHeatingWorkedOut(
+          { mode: "off", target: 21, current, heating: null },
+          heating,
+        ).heating,
+      ).toBe(false);
+    }
   });
 });
