@@ -13,6 +13,11 @@ export const en = {
   speakersReason: "To list your smart speakers on its page.",
   placesReason: "To show which room each smart speaker is in.",
   modelAction: "The AI model it asks",
+  threadsAction: "The conversations",
+  threadAction: "A conversation",
+  archiveThreadAction: "Archive a conversation",
+  deleteThreadAction: "Delete a conversation",
+  deleteThreadsAction: "Delete all conversations",
 
   /** Each language's name, as a sentence on the page names it. */
   languageNames: { en: "English", de: "German" },
@@ -120,7 +125,7 @@ export const en = {
   model: {
     title: "AI model",
     help: (undo: string): SpokenLine => [
-      "It answers what simple commands don't cover, with your home's names and what was just said on the same device. It can get things wrong: say “",
+      "It answers what simple commands don't cover, with your home's names and what was said earlier in the conversation. It can get things wrong: say “",
       { speech: undo },
       "” and it sets back what it changed.",
     ],
@@ -144,6 +149,33 @@ export const en = {
     /** The model's row: where it runs, in Settings' words. */
     inHome: (name: string) => `${name} · stays in your home`,
     leavesHome: (name: string) => `${name} · what you ask it leaves your home`,
+  },
+
+  /** How long conversations are kept: its settings, and its page's section. */
+  keeping: {
+    archiveAfter: "Archive conversations",
+    archiveAbout:
+      "Moves a conversation to Archived this long after it was last used. Conversations on smart speakers go there at once.",
+    deleteAfter: "Delete archived conversations",
+    deleteAbout: "Deletes a conversation this long after it moved to Archived.",
+    after: (days: number) => `After ${days} days`,
+    never: "Never",
+    title: "Conversations",
+    /** How long they're kept, in days, or null for always. */
+    kept: (archive: number | null, remove: number | null) =>
+      archive === null
+        ? remove === null
+          ? "Conversations stay until you delete them."
+          : `Conversations stay until you delete them. Archived ones are deleted after ${remove} days.`
+        : remove === null
+          ? `Conversations move to Archived after ${archive} days without use, and stay there.`
+          : `Conversations move to Archived after ${archive} days without use, and are deleted ${remove} days later.`,
+    deleteAll: "Delete all conversations",
+    deleteAllAsk:
+      "Delete every conversation, archived ones too? This can't be undone.",
+    delete: "Delete",
+    keep: "Keep",
+    deleteFailed: "The conversations weren't deleted. Try again.",
   },
 
   loadFailed: {

@@ -33,8 +33,10 @@ export const uninstallLimitMs = 30_000;
 
 // The protocol whose runners take an uninstall call.
 const uninstallFrom = 9;
-// The protocol whose runners take a request's earlier exchanges.
+// The protocol whose runners take a request's earlier exchanges, and the
+// one whose runners take none: the Assistant keeps its threads.
 const earlierFrom = 22;
+const earlierUntil = 42;
 // The protocol whose runners take where a request was asked, and its room.
 const roomFrom = 26;
 // The protocol whose runners take how a request came, and its thread.
@@ -108,21 +110,28 @@ export function apartApp(
             // An older runner's schema takes no more than it knows: no how
             // or thread before 39, the client's name, by which a speaker is
             // named too, before 26, and no earlier exchanges before 22.
-            const { text, language, from, earlier } = request;
+            // From 22 to 41 it needs them, and the core has none to give.
+            const { text, language, from } = request;
             const asked = { text, language, clientName: from.name };
-            const { how: _how, thread: _thread, ...unthreaded } = request;
+            const { historyKey: _historyKey, ...legacy } = request;
+            const { how: _how, thread: _thread, ...unthreaded } = legacy;
             const body: OutboundCallBody =
-              manifest.protocol >= threadFrom
+              manifest.protocol >= earlierUntil
                 ? { kind: "request", request }
-                : manifest.protocol >= roomFrom
-                  ? { kind: "request", request: unthreaded }
-                  : {
-                      kind: "request",
-                      request:
-                        manifest.protocol < earlierFrom
-                          ? asked
-                          : { ...asked, earlier },
-                    };
+                : manifest.protocol >= threadFrom
+                  ? { kind: "request", request: { ...legacy, earlier: [] } }
+                  : manifest.protocol >= roomFrom
+                    ? {
+                        kind: "request",
+                        request: { ...unthreaded, earlier: [] },
+                      }
+                    : {
+                        kind: "request",
+                        request:
+                          manifest.protocol < earlierFrom
+                            ? asked
+                            : { ...asked, earlier: [] },
+                      };
             await call(ctx, body, timeoutOf(ctx), signal);
           },
         }

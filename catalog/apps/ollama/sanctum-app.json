@@ -6,7 +6,7 @@
   },
   "version": "0.2.1",
   "core": "^2.1.0",
-  "protocol": 41,
+  "protocol": 42,
   "summary": {
     "en": "AI models on Sanctum itself, so what's asked stays in your home.",
     "de": "KI-Modelle direkt auf Sanctum, damit deine Fragen in deinem Zuhause bleiben."

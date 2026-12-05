@@ -1,9 +1,14 @@
 import { homeClock } from "@meetsanctum/app-sdk/clock";
 import {
+  assistantAppId,
+  createAppContext,
   type AiToolAnswer,
   type AiToolRefusal,
+  type AppContext,
+  type AppDefinition,
+  type AppSettings,
   type AssistantRequestCall,
-  type EarlierExchange,
+  type CoreCalls,
   type ModelAnswer,
   type ModelAnswerPiece,
   type ModelQuestion,
@@ -15,11 +20,100 @@ import {
   type RequestReply,
 } from "@meetsanctum/app-sdk";
 
-import { app } from "../src/index.js";
+import { createTestStorage } from "@meetsanctum/app-testkit";
+import { fileURLToPath } from "node:url";
+import { afterEach } from "vitest";
+
+import type { EarlierExchange } from "../src/exchanges.js";
+import { createAssistantApp } from "../src/index.js";
+import { exchanges, threads } from "../src/schema.js";
 
 // The Assistant answering requests in a turn, against tools that answer as
 // the core's do: home_overview's names and ids, the lights tool's outcome
-// for each light.
+// for each light. It runs started, with its own database in memory.
+
+/** The time the tests' home has: 13:05 in Zurich, on 3 December 2026. */
+export const testNow = Date.parse("2026-12-03T13:05:00Z");
+
+/** The core's history key for these requests. */
+export const testHistoryKey = "00000000-0000-4000-8000-000000000003";
+
+/** The thread tests' requests go in, unless they say another. */
+export const testThread = "00000000-0000-4000-8000-000000000001";
+
+const running: { app: AppDefinition; ctx: AppContext; close: () => void }[] =
+  [];
+afterEach(async () => {
+  for (const { app, ctx, close } of running.splice(0)) {
+    await app.stop?.(ctx, { reason: "off" });
+    close();
+  }
+});
+
+export type StartedAssistant = Awaited<ReturnType<typeof startAssistant>>;
+
+/** The Assistant started on a database of its own, as the core starts it. */
+export async function startAssistant(
+  options: { now?: () => number; settings?: AppSettings } = {},
+) {
+  const storage = createTestStorage({
+    migrationsFolder: fileURLToPath(new URL("../migrations", import.meta.url)),
+  });
+  const app = createAssistantApp({ now: options.now ?? (() => testNow) });
+  const logs: string[] = [];
+  const core = {
+    query: storage.query,
+    settings: async () => options.settings ?? {},
+    log: (message: string) => void logs.push(message),
+  } as unknown as CoreCalls;
+  const ctx = createAppContext({
+    appId: assistantAppId,
+    actor: { kind: "app", id: assistantAppId },
+    core,
+    app,
+  });
+  await app.start!(ctx, { reason: "started" });
+  running.push({ app, ctx, close: () => storage.close() });
+  return { app, ctx, db: ctx.storage.db, logs };
+}
+
+/** An earlier exchange, answered in the home unless it says otherwise. */
+export type KeptExchange = Omit<EarlierExchange, "answeredIn"> &
+  Partial<Pick<EarlierExchange, "answeredIn">>;
+
+/** Earlier exchanges of a thread, as the Assistant would have kept them. */
+export async function keep(
+  assistant: StartedAssistant,
+  earlier: KeptExchange[],
+  thread = testThread,
+) {
+  const first = earlier[0];
+  if (!first) return;
+  await assistant.db
+    .insert(threads)
+    .values({
+      id: thread,
+      title: first.asked,
+      from: "client",
+      startedAt: Date.parse(first.at),
+      lastAt: Date.parse(earlier.at(-1)!.at),
+    })
+    .onConflictDoNothing();
+  for (const exchange of earlier) {
+    await assistant.db.insert(exchanges).values({
+      threadId: thread,
+      historyKey: testHistoryKey,
+      asked: exchange.asked,
+      at: Date.parse(exchange.at),
+      how: "typed",
+      fromName: "Kitchen Tablet",
+      answeredIn: exchange.answeredIn ?? "local",
+      tools: exchange.tools,
+      reply: exchange.reply === null ? null : { text: exchange.reply },
+      cutOff: exchange.cutOff,
+    });
+  }
+}
 
 export const overview = {
   agent: { name: "Assistant" },
@@ -152,14 +246,24 @@ export async function ask(
     room?: { id: string; name: string } | null;
     tools?: Tools;
     aborted?: boolean;
+    /** Delivery to the caller, which may fail if the request ended. */
+    reply?: (reply: RequestReply) => Promise<void>;
     /** No model unless said. */
     model?: FakeModel;
-    earlier?: EarlierExchange[];
+    /** Exchanges kept in its thread before it. */
+    earlier?: KeptExchange[];
     aiTools?: ModelTool[];
     /** Its request's, to end it while it runs. */
     controller?: AbortController;
+    /** A started Assistant to ask, such as for a thread's next request. */
+    assistant?: StartedAssistant;
+    thread?: string;
+    historyKey?: string | null;
   } = {},
 ) {
+  const assistant = options.assistant ?? (await startAssistant());
+  const thread = options.thread ?? testThread;
+  await keep(assistant, options.earlier ?? [], thread);
   const calls: { name: string; input: Record<string, unknown> }[] = [];
   const answers = [...(options.model?.answers ?? [])];
   const tools: Tools = {
@@ -212,8 +316,11 @@ export async function ask(
     text,
     language: options.language ?? "en",
     how: options.how ?? (from === "speaker" ? "spoken" : "typed"),
-    thread: "00000000-0000-4000-8000-000000000001",
-    earlier: options.earlier ?? [],
+    thread,
+    historyKey:
+      options.historyKey === null
+        ? undefined
+        : (options.historyKey ?? testHistoryKey),
     ...(from === "speaker"
       ? {
           from: { kind: "speaker", name: "Office Speaker" },
@@ -224,8 +331,11 @@ export async function ask(
         }
       : { from: { kind: "client", name: "Kitchen Tablet" }, room: null }),
     signal: controller.signal,
-    reply: async (reply: RequestReply) => void replies.push(reply),
+    reply: async (reply: RequestReply) => {
+      await options.reply?.(reply);
+      replies.push(reply);
+    },
   } as AssistantRequestCall;
-  await app.requests!(ctx, request);
+  await assistant.app.requests!(ctx, request);
   return { calls, replies };
 }

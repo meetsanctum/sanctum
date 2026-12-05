@@ -66,6 +66,7 @@ const input = z.object({
   answers: z.number().optional(),
   nextModel: z.string().optional(),
   waitMs: z.number().optional(),
+  answeredIn: z.enum(["local", "cloud"]).optional(),
 });
 
 const ask = defineAction({
@@ -105,6 +106,19 @@ const ask = defineAction({
                 }
               : {}),
             ...(asked.maxTokens ? { maxTokens: asked.maxTokens } : {}),
+            ...(asked.answeredIn
+              ? {
+                  messages: [
+                    ...question.messages,
+                    {
+                      role: "assistant",
+                      content: "Noon.",
+                      answeredIn: asked.answeredIn,
+                    },
+                    { role: "user", content: "And now?" },
+                  ],
+                }
+              : {}),
           }),
         ),
       );
@@ -432,6 +446,48 @@ describe("an app's turn with the home's AI model", () => {
       { outcome: "failed", reason: "unavailable", detail: { answers: 1 } },
     ]);
   });
+
+  it.each([
+    { answeredIn: "local", online: false, refused: undefined },
+    { answeredIn: "cloud", online: true, refused: undefined },
+    { answeredIn: "local", online: true, refused: "forbidden" },
+  ] as const)(
+    "refuses to send a model online what one in the home answered: $answeredIn to online $online",
+    async ({ answeredIn, online, refused }) => {
+      const { core, maya, sources } = await home();
+      if (online) {
+        const added = await post(
+          core,
+          "/api/models/sources",
+          {
+            kind: "openrouter",
+            key: sources.openRouter.key,
+            model: "openai/gpt-5-mini",
+          },
+          maya,
+        );
+        expect(added.statusCode).toBe(200);
+        await vi.waitFor(() =>
+          expect(core.models.info().sources[0]?.check).toBeDefined(),
+        );
+      } else {
+        await withOfficeMac(core, maya.token);
+      }
+      sources.chats.length = 0;
+
+      const asked = await post(
+        core,
+        "/api/apps/sanctum.example/actions/example.ask",
+        { answeredIn },
+        maya,
+      );
+
+      expect(asked.statusCode).toBe(200);
+      const [answer] = asked.json<Asked>().answers;
+      expect(answer?.refused).toBe(refused);
+      expect(sources.chats).toHaveLength(refused ? 0 : 1);
+    },
+  );
 
   it("ends an answer unavailable when the source doesn't answer", async () => {
     const { core, maya, sources } = await home();

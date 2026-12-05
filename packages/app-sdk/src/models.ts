@@ -161,11 +161,23 @@ export const turnLimits = {
  */
 export type ModelToolCall = { id: string; name: string; input: unknown };
 
-/** One message of what the model is given, in order. */
-export type ModelMessage =
+/**
+ * Where an earlier exchange's model was: `local`, a model in the home, or
+ * `cloud`, one online.
+ */
+export const modelPlaces = ["local", "cloud"] as const;
+export type ModelPlace = (typeof modelPlaces)[number];
+
+/**
+ * One message of what the model is given, in order. A message carried from
+ * an earlier exchange says where that exchange was answered: the core
+ * refuses a question with one answered `local` on its way to a model online.
+ */
+export type ModelMessage = (
   | { role: "system" | "user"; content: string }
   | { role: "assistant"; content: string; toolCalls?: ModelToolCall[] }
-  | { role: "tool"; toolCallId: string; content: string };
+  | { role: "tool"; toolCallId: string; content: string }
+) & { answeredIn?: ModelPlace };
 
 /** A tool the model may call: its name, what it does, and its input's JSON Schema. */
 export type ModelTool = {

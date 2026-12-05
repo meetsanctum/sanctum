@@ -418,9 +418,7 @@ describe("the request's contract over HTTP", () => {
 
   it("goes on in the thread a screen names, even with an uppercase ID", async () => {
     const { core, maya } = await inCore(async (_ctx, request) => {
-      await request.reply({
-        text: `${request.thread}: ${request.earlier.length}`,
-      });
+      await request.reply({ text: `${request.thread}: ${request.text}` });
     });
 
     const first = await askAssistant(core, maya.token, { text: "First" });
@@ -430,11 +428,11 @@ describe("the request's contract over HTTP", () => {
     });
     const elsewhere = await askAssistant(core, maya.token, { text: "Other" });
 
-    expect(first.reply).toBe(`${first.thread}: 0`);
+    expect(first.reply).toBe(`${first.thread}: First`);
     expect(next.thread).toBe(first.thread);
-    expect(next.reply).toBe(`${first.thread}: 1`);
+    expect(next.reply).toBe(`${first.thread}: Next`);
     expect(elsewhere.thread).not.toBe(first.thread);
-    expect(elsewhere.reply).toBe(`${elsewhere.thread}: 0`);
+    expect(elsewhere.reply).toBe(`${elsewhere.thread}: Other`);
   });
 
   it("stops a request from any screen, as its conversation is the household's", async () => {

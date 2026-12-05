@@ -15,31 +15,6 @@ afterEach(() => {
 });
 
 describe("Assistant request admission and lifetime", () => {
-  it("gives a request only the last minute's exchanges while the model is an online provider's", async () => {
-    let inHome = true;
-    const seen: AssistantRequestCall["earlier"][] = [];
-    const { ask } = setUp(
-      async (_ctx, request) => {
-        seen.push(request.earlier);
-        await request.reply({ text: "Done." });
-      },
-      { source: () => ({ name: "OpenRouter", model: "Haiku", inHome }) },
-    );
-
-    await ask();
-    await vi.advanceTimersByTimeAsync(2 * 60_000);
-    await ask();
-    inHome = false;
-    await vi.advanceTimersByTimeAsync(2 * 60_000);
-    await ask();
-    await vi.advanceTimersByTimeAsync(30_000);
-    await ask();
-
-    // A model in the home gets the last 5 minutes; a provider only a
-    // follow-up's.
-    expect(seen.map((earlier) => earlier.length)).toEqual([0, 1, 0, 1]);
-  });
-
   it("says what's said next follows the model for a minute after it answered", async () => {
     let asksModel = true;
     const { speak, requests, turn, turnOf } = setUp(async (ctx, request) => {
@@ -111,9 +86,9 @@ describe("Assistant request admission and lifetime", () => {
             { label: "Desk Lamp", detail: "Living Room" },
           ]
         : [];
-      const seen: AssistantRequestCall["earlier"][] = [];
+      const threads: string[] = [];
       const { speak, requests, turn, turnOf } = setUp(async (ctx, request) => {
-        seen.push(request.earlier);
+        threads.push(request.thread);
         const model = turnOf(ctx);
         const handle = model.open({}, vi.fn());
         await model.read(handle, 0);
@@ -150,15 +125,15 @@ describe("Assistant request admission and lifetime", () => {
         }),
       ).resolves.toMatchObject({ text: "the second one" });
       await speak("speaker", Date.now(), thread);
-      expect(seen[1]?.[0]?.reply).toBe(question);
+      expect(threads).toEqual([thread, thread]);
     },
   );
 
-  it("keeps the online conversation recent at the wake even after slow recognition", async () => {
-    const seen: AssistantRequestCall["earlier"][] = [];
+  it("follows the model's reply from the wake even after slow recognition", async () => {
+    const threads: string[] = [];
     const { speak, requests, turn, turnOf } = setUp(
       async (ctx, request) => {
-        seen.push(request.earlier);
+        threads.push(request.thread);
         const model = turnOf(ctx);
         const handle = model.open({}, vi.fn());
         await model.read(handle, 0);
@@ -190,25 +165,16 @@ describe("Assistant request admission and lifetime", () => {
     expect(expired.thread).not.toBe(firstThread);
     expect(expired.followsModel).toBe(false);
     await speak("speaker", wake, conversation.thread);
-    expect(seen[1]).toEqual([
-      expect.objectContaining({
-        reply: "Should the ceiling light come on too?",
-      }),
-    ]);
-
-    const nextWake = Date.now();
-    requests.revoke();
-    await speak("speaker", nextWake);
-    expect(seen[2]).toEqual([]);
+    expect(threads).toEqual([firstThread, firstThread]);
   });
 
   it("ends a request under way, and forgets it, when something AI agents could use is switched off", async () => {
     const entered = deferredDelivery();
     const aborted = vi.fn();
-    const seen: AssistantRequestCall["earlier"][] = [];
+    let asked = 0;
     const { ask, requests } = setUp(async (_ctx, request) => {
-      seen.push(request.earlier);
-      if (seen.length > 1) return;
+      asked += 1;
+      if (asked > 1) return;
       request.signal.addEventListener("abort", aborted, { once: true });
       entered.resolve();
       await new Promise(() => {});
@@ -216,49 +182,22 @@ describe("Assistant request admission and lifetime", () => {
 
     const answered = ask();
     await entered.promise;
-    requests.revoke();
+    requests.revoke("model");
 
     await expect(answered).resolves.toBeNull();
     expect(aborted).toHaveBeenCalledOnce();
     await ask();
-    expect(seen[1]).toEqual([]);
-  });
-
-  it("expires individual exchanges while a provider's conversation continues", async () => {
-    const seen: AssistantRequestCall["earlier"][] = [];
-    const { ask } = setUp(
-      async (_ctx, request) => {
-        seen.push(request.earlier);
-        await request.reply({ text: "Done." });
-      },
-      { source: () => ({ name: "OpenRouter", model: "Haiku", inHome: false }) },
-    );
-
-    const firstAt = new Date().toISOString();
-    await ask();
-    await vi.advanceTimersByTimeAsync(45_000);
-    const secondAt = new Date().toISOString();
-    await ask();
-    await vi.advanceTimersByTimeAsync(45_000);
-    await ask();
-
-    expect(seen.map((earlier) => earlier.map(({ at }) => at))).toEqual([
-      [],
-      [firstAt],
-      [secondAt],
-    ]);
+    expect(asked).toBe(2);
   });
 
   it("settles a stalled request at the deadline and refuses a late reply", async () => {
     const release = deferredDelivery();
     const late = deferredResult<unknown>();
     const aborted = vi.fn();
-    let earlier: AssistantRequestCall["earlier"] | undefined;
+    let asked = 0;
     const { ask, turn } = setUp(async (_ctx, request) => {
-      if (request.earlier.length) {
-        earlier = request.earlier;
-        return;
-      }
+      asked += 1;
+      if (asked > 1) return;
       request.signal.addEventListener("abort", aborted, { once: true });
       await release.promise;
       try {
@@ -280,7 +219,7 @@ describe("Assistant request admission and lifetime", () => {
     release.resolve();
     expect(await late.promise).toBeInstanceOf(Error);
     await ask();
-    expect(earlier).toEqual([expect.objectContaining({ cutOff: false })]);
+    expect(asked).toBe(2);
   });
 
   it("refuses a stalled request and closes its turn when the core stops", async () => {
@@ -301,56 +240,17 @@ describe("Assistant request admission and lifetime", () => {
     release.resolve();
   });
 
-  it("does not write an exchange queued before the Assistant restarted", async () => {
-    const arriving = deferredDelivery();
-    const entered = deferredDelivery();
-    const seen = vi.fn();
-    let running = false;
-    const { ask, requests, entry } = setUp(
-      async (_ctx, request) => {
-        seen(request.earlier);
-      },
-      {
-        accepts: () => running,
-        async arrives() {
-          entered.resolve();
-          await arriving.promise;
-          return true;
-        },
-      },
-    );
-    entry.runId = 1;
-    const first = ask();
-    await entered.promise;
-    const second = ask();
-    const third = ask();
-    const stopped = expect(third).rejects.toMatchObject({
-      code: "unavailable",
-    });
-    requests.stopped(entry);
-    running = true;
-    entry.runId = 2;
-    arriving.resolve();
-
-    await expect(first).resolves.toBeNull();
-    await expect(second).resolves.toBeNull();
-    await stopped;
-    await ask();
-    expect(seen).toHaveBeenCalledExactlyOnceWith([]);
-  });
-
-  it.each([
-    { settledEarly: false, outcome: "unknown" },
-    { settledEarly: true, outcome: "answered" },
-  ])(
-    "shows an in-flight tool as $outcome after takeover",
-    async ({ settledEarly, outcome }) => {
+  it.each([false, true])(
+    "waits up to 2 s for the tool calls of a request it takes over, settled early: %s",
+    async (settledEarly) => {
       const entered = deferredDelivery();
       const release = deferredDelivery();
-      const seen = vi.fn();
-      const { ask, record } = setUp(async (ctx, request) => {
-        if (request.earlier.length > 0) {
-          seen(request.earlier[0]?.tools);
+      const began = vi.fn();
+      let asked = 0;
+      const { ask, record } = setUp(async (ctx) => {
+        asked += 1;
+        if (asked > 1) {
+          began();
           return;
         }
         const answered = record(ctx)("lights", { on: true });
@@ -364,18 +264,11 @@ describe("Assistant request admission and lifetime", () => {
       const second = ask();
       await expect(first).resolves.toBeNull();
       await vi.advanceTimersByTimeAsync(settledEarly ? 1_000 : 1_999);
-      expect(seen).not.toHaveBeenCalled();
+      expect(began).not.toHaveBeenCalled();
 
       if (settledEarly) release.resolve();
       await vi.advanceTimersByTimeAsync(settledEarly ? 0 : 1);
-      expect(seen).toHaveBeenCalledExactlyOnceWith([
-        {
-          name: "lights",
-          input: { on: true },
-          outcome,
-          ...(settledEarly ? { text: "Done.", isError: false } : {}),
-        },
-      ]);
+      expect(began).toHaveBeenCalledOnce();
       release.resolve();
       await expect(second).resolves.toBeNull();
     },
@@ -442,41 +335,6 @@ describe("Assistant request admission and lifetime", () => {
     },
   );
 
-  it("drops the exchange for a speaker removed while the Assistant starts", async () => {
-    const arriving = deferredDelivery();
-    const seen = vi.fn();
-    let running = false;
-    const { requests } = setUp(async (_ctx, request) => seen(request.earlier), {
-      accepts: () => running,
-      arrives: async () => {
-        await arriving.promise;
-        return true;
-      },
-    });
-    const ask = () =>
-      requests.ask({
-        actor: { kind: "device", id: "speaker" },
-        key: "speaker",
-        who: { actor: "speaker:speaker" },
-        asked: {
-          text: "Hello",
-          language: "en",
-          how: "spoken",
-          room: null,
-          from: { kind: "speaker", name: "Speaker" },
-        },
-      });
-    expect(requests.answers()).toBe(true);
-    const pending = ask();
-    requests.forget("speaker");
-    arriving.resolve();
-    await expect(pending).resolves.toBeNull();
-
-    running = true;
-    await ask();
-    expect(seen).toHaveBeenCalledExactlyOnceWith([]);
-  });
-
   it("checks the client's credential after the Assistant is ready", async () => {
     const ready = deferredResult<boolean>();
     let running = false;
@@ -516,11 +374,9 @@ describe("Assistant request admission and lifetime", () => {
     expect(seen[0]!.signal.reason).toMatchObject({ code: "turn_ended" });
     await vi.advanceTimersByTimeAsync(0);
     expect(turn.end).toHaveBeenCalledTimes(3);
-    expect(seen[2]!.earlier).toEqual([
-      expect.objectContaining({ asked: "Hello", reply: "Here.", cutOff: true }),
-    ]);
-    // The phone's exchange is its own.
-    expect(seen[1]!.earlier).toEqual([]);
+    // The phone's request is in a thread of its own.
+    expect(seen[2]!.thread).toBe(seen[0]!.thread);
+    expect(seen[1]!.thread).not.toBe(seen[0]!.thread);
     release.resolve();
   });
 

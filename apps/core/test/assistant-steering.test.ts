@@ -7,7 +7,6 @@ import {
   defineApp,
   isActionError,
   type AssistantRequestCall,
-  type EarlierExchange,
   type RequestContext,
 } from "@meetsanctum/app-sdk";
 import { describe, expect, it, vi } from "vitest";
@@ -20,14 +19,12 @@ import {
   deferredDelivery,
   deferredResult,
   post,
-  sharedClient,
   type TestCore,
 } from "./support.js";
 
 // Each thread is a conversation with Sanctum's Assistant: a newer request in
-// it takes over from one still running, and gets the thread's exchanges of
-// the last 5 minutes as `earlier`, so "put it back" works from the state
-// `before` a tool answered with.
+// it takes over from one still running, whose later calls are refused, and
+// a request ends when what it may use is taken away.
 
 useCleanUps();
 
@@ -104,108 +101,7 @@ async function ask(
   return { ...asked, statusCode: asked.response.statusCode };
 }
 
-const lampIsOn = (core: TestCore, lamp: string, on: boolean) =>
-  vi.waitFor(() =>
-    expect(core.devices.get(lamp)?.capabilities[0]?.state).toMatchObject({
-      on,
-    }),
-  );
-
-const beforeOf = (text: string) =>
-  (JSON.parse(text) as { before: { on: boolean } }).before;
-
-describe("a thread's 5-minute window", () => {
-  it("lets a second request put the lights back from the state before in earlier", async () => {
-    const { core, maya, lamp, script } = await household();
-    const ended = deferredDelivery();
-    let seen: EarlierExchange[] = [];
-    script.current = async (ctx, request) => {
-      seen = request.earlier;
-      if (request.text === "Turn on the kitchen lamp") {
-        await ctx.ai.call("device_command", {
-          device: lamp,
-          capability: "light",
-          command: { on: true },
-        });
-        await request.reply({ text: "It's on." });
-        ended.resolve();
-        return;
-      }
-      const [last] = request.earlier;
-      const [tool] = last!.tools;
-      if (tool?.outcome !== "answered") throw new Error("No answer kept");
-      await ctx.ai.call("device_command", {
-        device: lamp,
-        capability: "light",
-        command: { on: beforeOf(tool.text).on },
-      });
-      await request.reply({ text: "Put back." });
-    };
-
-    expect(
-      (await ask(core, maya.token, "Turn on the kitchen lamp")).reply,
-    ).toEqual("It's on.");
-    await lampIsOn(core, lamp, true);
-    expect(seen).toEqual([]);
-    // Its handler is done, so the next request doesn't cut it off.
-    await ended.promise;
-    await new Promise((settled) => setImmediate(settled));
-
-    expect((await ask(core, maya.token, "Put it back")).reply).toEqual(
-      "Put back.",
-    );
-    await lampIsOn(core, lamp, false);
-    expect(seen).toEqual([
-      {
-        asked: "Turn on the kitchen lamp",
-        at: expect.any(String),
-        tools: [
-          {
-            name: "device_command",
-            input: { device: lamp, capability: "light", command: { on: true } },
-            outcome: "answered",
-            text: expect.stringContaining('"before"'),
-            isError: false,
-          },
-        ],
-        reply: "It's on.",
-        cutOff: false,
-      },
-    ]);
-  });
-
-  it("is the thread's own, and goes when the Assistant stops", async () => {
-    const { core, maya, script } = await household();
-    const seen: EarlierExchange[][] = [];
-    script.current = async (_ctx, request) => {
-      seen.push(request.earlier);
-      await request.reply({ text: "Yes." });
-    };
-    const tablet = sharedClient(core);
-
-    await ask(core, maya.token, "Is it raining?");
-    await ask(core, tablet.token, "Is it cold?");
-    await ask(core, maya.token, "And tomorrow?");
-
-    expect(seen.map((earlier) => earlier.map(({ asked }) => asked))).toEqual([
-      [],
-      [],
-      ["Is it raining?"],
-    ]);
-
-    expect(
-      (await grant(core, maya.token, aiAssistantPermission, false)).statusCode,
-    ).toBe(200);
-    expect((await ask(core, maya.token, "Hello?")).statusCode).toBe(503);
-    expect(
-      (await grant(core, maya.token, aiAssistantPermission, true)).statusCode,
-    ).toBe(200);
-    await running(core, assistantAppId);
-
-    await ask(core, maya.token, "Still there?");
-    expect(seen.at(-1)).toEqual([]);
-  });
-
+describe("a thread's requests", () => {
   it.each([
     { required: true, permission: modelsUsePermission },
     { required: false, permission: aiAssistantPermission },
@@ -234,7 +130,7 @@ describe("a thread's 5-minute window", () => {
           entered.resolve();
           await release.promise;
         } else {
-          await request.reply({ text: String(request.earlier.length) });
+          await request.reply({ text: "Here." });
         }
       };
       try {
@@ -252,7 +148,7 @@ describe("a thread's 5-minute window", () => {
         ).toBe(200);
         await running(core, assistantAppId);
         expect((await ask(core, maya.token, "After regrant")).reply).toEqual(
-          "0",
+          "Here.",
         );
       } finally {
         release.resolve();
@@ -260,7 +156,7 @@ describe("a thread's 5-minute window", () => {
     },
   );
 
-  it("ends the Assistant's request and forgets what it heard when an AI area is switched off", async () => {
+  it("ends the Assistant's request when an AI area is switched off", async () => {
     const { core, maya, script } = await household([
       assistantGrant,
       { id: modelsUsePermission, reason: "To answer requests.", needed: true },
@@ -276,9 +172,7 @@ describe("a thread's 5-minute window", () => {
     const reading = deferredResult<AbortSignal>();
     const resume = deferredDelivery();
     const refusal = deferredResult<unknown>();
-    let seen: EarlierExchange[] | undefined;
     script.current = async (ctx, request) => {
-      seen = request.earlier;
       const answer = await ctx.ai.call("activity", {});
       if (request.text === "What happened?") {
         expect(answer.isError).toBe(false);
@@ -313,7 +207,6 @@ describe("a thread's 5-minute window", () => {
       expect((await ask(core, maya.token, "And before that?")).reply).toEqual(
         "Activity unavailable.",
       );
-      expect(seen).toEqual([]);
     } finally {
       resume.resolve();
     }
@@ -321,12 +214,11 @@ describe("a thread's 5-minute window", () => {
 });
 
 describe("a newer request in the same thread", () => {
-  it("takes over: the first's calls are refused, and the newer one sees it cut off", async () => {
+  it("takes over: the first's calls are refused", async () => {
     const { core, maya, lamp, script } = await household();
     const called = deferredDelivery();
     const started = deferredDelivery();
     const refusal = deferredResult<unknown>();
-    let seen: EarlierExchange[] = [];
     script.current = async (ctx, request) => {
       if (request.text === "Turn on the kitchen lamp") {
         await ctx.ai.call("device_command", {
@@ -346,7 +238,6 @@ describe("a newer request in the same thread", () => {
         }
         return;
       }
-      seen = request.earlier;
       await request.reply({ text: "Okay, the dining room." });
     };
 
@@ -362,14 +253,6 @@ describe("a newer request in the same thread", () => {
     expect(second.reply).toEqual("Okay, the dining room.");
     expect((await first).reply).toEqual(null);
     expect(await refusal.promise).toBe("turn_ended");
-    expect(seen).toEqual([
-      expect.objectContaining({
-        asked: "Turn on the kitchen lamp",
-        tools: [expect.objectContaining({ outcome: "answered" })],
-        reply: null,
-        cutOff: true,
-      }),
-    ]);
   });
 });
 
@@ -407,16 +290,7 @@ describe("a request in the Assistant's own container", () => {
           }
           return;
         }
-        expect(request.earlier[0]?.tools).toEqual([
-          expect.objectContaining({
-            name: "x".repeat(64),
-            outcome: "answered",
-            isError: true,
-          }),
-        ]);
-        await request.reply({
-          text: request.earlier.map((each) => each.asked).join(", "),
-        });
+        await request.reply({ text: request.text });
       },
     });
     const { core } = await apart(app);
@@ -427,7 +301,7 @@ describe("a request in the Assistant's own container", () => {
     await entered.promise;
     const second = await ask(core, maya.token, "Second");
 
-    expect(second.reply).toEqual("First");
+    expect(second.reply).toEqual("Second");
     expect((await first).reply).toEqual(null);
     expect(await refusal.promise).toBe("turn_ended");
   });
