@@ -161,7 +161,7 @@ export function AskCard(props: {
           >
             <span
               aria-hidden="true"
-              className={`flex size-4.5 shrink-0 items-center justify-center rounded-[calc(var(--radius)/3)] ${isTicked ? "bg-primary text-primary-foreground" : "border-[1.5px] border-foreground/50"}`}
+              className={`flex size-4.5 shrink-0 items-center justify-center rounded-xs ${isTicked ? "bg-primary text-primary-foreground" : "border-[1.5px] border-foreground/50"}`}
             >
               {isTicked && <Check className="size-3.5" strokeWidth={3} />}
             </span>

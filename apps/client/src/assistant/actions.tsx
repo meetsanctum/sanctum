@@ -134,7 +134,7 @@ export function TurnActions(props: {
           <li className="flex min-h-9 items-center gap-2.5 py-1">
             <span
               aria-hidden="true"
-              className="flex size-6 shrink-0 items-center justify-center rounded-[calc(var(--radius)*7/15)] bg-foreground/8 [&_svg]:size-3.5"
+              className="flex size-6 shrink-0 items-center justify-center rounded-xs bg-foreground/8 [&_svg]:size-3.5"
             >
               <Zap />
             </span>
@@ -168,7 +168,7 @@ function StepIcon(props: {
   const box =
     props.size === "small"
       ? "size-5.5 rounded-xs [&_svg]:size-3.25"
-      : "size-6 rounded-[calc(var(--radius)*7/15)] [&_svg]:size-3.5";
+      : "size-6 rounded-xs [&_svg]:size-3.5";
   const { icon } = props;
   if (icon && icon !== "thinking" && icon.kind === "app") {
     const app = apps.find((each) => each.id === icon.app);
