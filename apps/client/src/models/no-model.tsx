@@ -1,13 +1,5 @@
 import { Button, useWords } from "@meetsanctum/ui-sdk";
-import {
-  Cloud,
-  Globe,
-  House,
-  Laptop,
-  Server,
-  Sparkles,
-  type LucideIcon,
-} from "lucide-react";
+import { Globe, Laptop, Server, Sparkles, type LucideIcon } from "lucide-react";
 import { useId, type Ref } from "react";
 
 import {
@@ -17,10 +9,11 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "../components/ui/empty";
+import { LocalOrCloudLine } from "./local-or-cloud";
 import {
   availablePlaces,
   placeDetail,
-  placePrivacy,
+  placeLocalOrCloud,
   type Place,
 } from "./sentences";
 import { modelsWords } from "./words";
@@ -28,13 +21,14 @@ import { modelsWords } from "./words";
 // Settings → AI Models before the home has a source: what's missing, then
 // the places it can run as equal choices, each starting Add a source there,
 // its icon in a tile of the page's colour.
-// Whether what's asked stays in the home is said in words beside an icon,
-// never by colour; none of the places is the one to pick, so none is blue.
+// Each says whether it's Local or Cloud, in words beside an icon, never by
+// colour; none of the places is the one to pick, so none is blue. A
+// provider is a globe, since the cloud is Cloud's.
 
-const icons: Record<Place, { Icon: LucideIcon; Where: LucideIcon }> = {
-  sanctum: { Icon: Server, Where: House },
-  computer: { Icon: Laptop, Where: House },
-  provider: { Icon: Cloud, Where: Globe },
+const icons: Record<Place, LucideIcon> = {
+  sanctum: Server,
+  computer: Laptop,
+  provider: Globe,
 };
 
 export function NoModel(props: {
@@ -70,7 +64,7 @@ export function NoModel(props: {
             }
           >
             {shown.map((place, index) => {
-              const { Icon, Where } = icons[place];
+              const Icon = icons[place];
               return (
                 <Button
                   key={place}
@@ -96,13 +90,7 @@ export function NoModel(props: {
                         {placeDetail(language, place)}
                       </span>
                       <span className="mt-0.5 text-xs leading-4 font-medium text-muted-foreground @xl:mt-auto @xl:pt-2.5">
-                        {/* In the line, so it stays beside the first word however
-                            the words wrap or centre. */}
-                        <Where
-                          aria-hidden="true"
-                          className="mr-1.5 inline size-3.5 align-[-3px]"
-                        />
-                        {placePrivacy(language, place)}
+                        <LocalOrCloudLine is={placeLocalOrCloud(place)} />
                       </span>
                     </span>
                   </span>

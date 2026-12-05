@@ -33,6 +33,16 @@ calls a thing the same. Where Apple's German has a term, Sanctum uses it.
 | AI model   | KI-Modell        | neuter, KI-Modelle         |
 | Wake word  | Aktivierungswort | neuter, Aktivierungswörter |
 
+## Where an AI model runs
+
+Only these two: Local runs on Sanctum or a computer in the home, Cloud with
+a provider online, an Ollama model passed on to ollama.com included.
+
+| English | German |
+| ------- | ------ |
+| Local   | Lokal  |
+| Cloud   | Cloud  |
+
 ## Device types
 
 | English            | German                  | Gender, plural                       |
