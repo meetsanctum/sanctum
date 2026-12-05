@@ -77,7 +77,7 @@ settings() {
     if [[ -z "$SANCTUM_STACK_PORT" ]]; then
       SANCTUM_STACK_PORT="${saved_port:-}"
       # Something else took it while this stack was stopped.
-      if [[ -z "$SANCTUM_STACK_PORT" ]] || is_listening "$SANCTUM_STACK_PORT"; then
+      if [[ -z "$SANCTUM_STACK_PORT" ]] || is_listening "$SANCTUM_STACK_PORT" || is_listening "$((SANCTUM_STACK_PORT + 1))" || is_listening "$((SANCTUM_STACK_PORT + 2))" || is_listening "$((SANCTUM_STACK_PORT + 3))" || is_listening "$((SANCTUM_STACK_PORT + 4))"; then
         SANCTUM_STACK_PORT="$(pick_port)"
       fi
     fi

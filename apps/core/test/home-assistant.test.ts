@@ -147,6 +147,8 @@ describe("Home Assistant compatibility", () => {
       ),
       await check(undefined),
       await check("", { "content-type": "application/json" }),
+      await check('{"a":1}', { "content-type": "" }),
+      await check('{"a":1}', { "content-type": " " }),
       await check("a=1", {
         "content-type": "application/x-www-form-urlencoded",
       }),
@@ -177,9 +179,14 @@ describe("Home Assistant compatibility", () => {
     ).toBe(false);
   });
 
-  it.each(["buffered", "chunked"])(
-    "limits %s login checks to 4 KiB",
-    async (transport) => {
+  it.each([
+    ["buffered", "application/json"],
+    ["chunked", "application/json"],
+    ["buffered", ""],
+    ["chunked", ""],
+  ])(
+    "limits %s login checks with Content-Type %j to 4 KiB",
+    async (transport, contentType) => {
       const core = await testCore({
         displayPort: 4140,
         homeAssistantPort: 8123,
@@ -192,7 +199,7 @@ describe("Home Assistant compatibility", () => {
           remoteAddress: displayAddress,
           headers: {
             host: "192.168.1.152:8123",
-            "content-type": "application/json",
+            "content-type": contentType,
           },
           payload:
             transport === "buffered"

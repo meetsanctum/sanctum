@@ -28,6 +28,12 @@ const loginFlow = {
 /** Answers Home Assistant's check on the display port. */
 export function registerHomeAssistantCheck(app: FastifyInstance) {
   app.register(async (scope) => {
+    // Give an empty media type to the fallback parser as an untyped body.
+    scope.addHook("onRequest", async (request) => {
+      if (request.headers["content-type"]?.trim() === "") {
+        request.headers["content-type"] = "application/octet-stream";
+      }
+    });
     // Buffer within the route's limit, then discard the body without parsing it.
     scope.removeAllContentTypeParsers();
     scope.addContentTypeParser(
