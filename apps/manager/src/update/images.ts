@@ -8,6 +8,7 @@ import {
 } from "../docker.js";
 import type { Service } from "../release.js";
 import type { UpdateStep } from "./journal.js";
+import type { PullEvent } from "./pull-progress.js";
 import { isOurs, stack, stackLabel } from "../stack.js";
 
 export function imageVersion(image: ImageInfo | null) {
@@ -25,8 +26,9 @@ export async function pullServiceImage(
   docker: DockerClientLike,
   service: Service,
   step: UpdateStep,
+  onProgress?: (event: PullEvent) => void,
 ) {
-  await pullImage(docker, step.image);
+  await pullImage(docker, step.image, onProgress);
   const image = await inspectImage(docker, step.image);
   const imageService = image?.Config?.Labels?.[imageServiceLabel];
   if (!image || imageService !== service) {

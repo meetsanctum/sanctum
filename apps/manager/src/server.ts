@@ -137,6 +137,7 @@ export function createServer(
     return {
       channel: host.updates.channel,
       update: await host.updates.status(),
+      download: host.updates.download(),
     };
   });
 

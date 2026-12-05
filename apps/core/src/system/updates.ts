@@ -12,7 +12,11 @@ import { relay, SystemError } from "./errors.js";
 // the manager themselves.
 
 export type UpdateManager = {
-  updateStatus(): Promise<{ channel: Channel; update: UpdateJournal | null }>;
+  updateStatus(): Promise<{
+    channel: Channel;
+    update: UpdateJournal | null;
+    download?: number | null;
+  }>;
   updateVersions(): Promise<VersionList>;
   startUpdate(version?: string): Promise<UpdateJournal>;
 };
@@ -85,16 +89,22 @@ export function createUpdates(options: {
   // The core's own version, which an update replaces.
   version: string;
   record: RecordActivity;
+  // An update has started, which the notification bar follows.
+  onStarted?: () => void;
 }) {
   const { manager, record } = options;
 
   return {
     async status() {
-      const { channel, update } = await relay(() => manager.updateStatus());
+      const { channel, update, download } = await relay(() =>
+        manager.updateStatus(),
+      );
       return {
         version: options.version,
         channel,
         update: update ? updateInfo(update) : null,
+        // While it downloads, how much of it is on the host, 0 to 1.
+        download: download ?? null,
       };
     },
 
@@ -111,6 +121,7 @@ export function createUpdates(options: {
           ...by,
           subjectId: update.version,
         });
+        options.onStarted?.();
         return updateInfo(update);
       } catch (error) {
         if (error instanceof SystemError) {

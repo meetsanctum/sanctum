@@ -1,6 +1,8 @@
 // The notification bar lists what's under way in the home. GET
 // /api/notification-bar returns { items } in order, front first. The core
-// sends the full list in a notificationBar message over /api/live when it changes.
+// sends the full list in a notificationBar message over /api/live when it
+// changes. POST /api/notification-bar/seen { id } says someone has seen an
+// item that waits for that, such as a failed update.
 
 /** A player on the notification bar: its device and its media capability. */
 export type NotificationBarPlayer = { device: string; capability: string };
@@ -35,5 +37,24 @@ export type NotificationBarStarting = {
   total: number;
 };
 
+/**
+ * Sanctum's update, while it downloads and backs up, as it goes back after
+ * the new version didn't start, once it is done, and once it didn't work.
+ * The core is away while it restarts, so nothing shows then.
+ *
+ * - `downloading`: `share` says how much of it is on the host, 0 to 1.
+ * - `backingUp`: the core is about to stop to back up the home's data.
+ * - `goingBack`: the new version didn't start, and the one before returns.
+ * - `updated`: for 4 seconds, once every app has started.
+ * - `failed`: until someone opens Updates (`POST /api/notification-bar/seen`).
+ */
+export type NotificationBarUpdating = {
+  kind: "updating";
+  id: "update";
+  step: "downloading" | "backingUp" | "goingBack" | "updated" | "failed";
+  /** While downloading, how much of it is on the host, from 0 to 1. */
+  share?: number;
+};
+
 export type NotificationBarItem =
-  NotificationBarStarting | NotificationBarPlaying;
+  NotificationBarStarting | NotificationBarUpdating | NotificationBarPlaying;

@@ -22,7 +22,7 @@ import type { Updates } from "./updates.js";
 //   POST /api/system/shutdown          → 202, and every client hears it
 //   GET  /api/system/space             what Free up space removes and keeps
 //   POST /api/system/space/free        { freed }
-//   GET  /api/system/update            { version, channel, update }
+//   GET  /api/system/update            { version, channel, update, download }
 //   GET  /api/system/update/versions   { channel, versions }
 //   POST /api/system/update/start      { version? } → 202 { update }
 //   GET  /api/system/restore           { restore }
