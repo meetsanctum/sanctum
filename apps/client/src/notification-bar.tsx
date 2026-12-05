@@ -119,7 +119,8 @@ export function NotificationBar(props: {
         each.capabilityId === opens.capability,
     );
 
-  // A screen reader hears a new item, once, politely.
+  // Keep the live region outside the inert bar so a screen reader can
+  // hear the update as soon as the veil lifts.
   const label =
     shown &&
     words.item(
@@ -128,54 +129,61 @@ export function NotificationBar(props: {
       shown.isPlaying ? words.playing : words.paused,
     );
   const [heard, setHeard] = useState({ id: "", label: "" });
-  if (view && view.id !== heard.id && label) {
+  if (!props.isVeiled && view && view.id !== heard.id && label) {
     setHeard({ id: view.id, label });
   } else if (!view && heard.id) {
     setHeard({ id: "", label: "" });
+  } else if (props.isVeiled && heard.label) {
+    setHeard({ id: heard.id, label: "" });
   }
 
   return (
-    <section
-      lang={language}
-      aria-label={words.bar}
-      className="notification-bar"
-      inert={props.isVeiled}
-    >
-      <span className="sr-only" aria-live="polite">
-        {heard.label}
+    <>
+      <span lang={language} className="sr-only" aria-live="polite">
+        <span key={heard.id}>{heard.label}</span>
       </span>
-      {shown && (
-        <Button
-          type="button"
-          variant="notification"
-          size="notification"
-          aria-label={label}
-          className="notification-bar-tab"
-          data-glass={props.isPlace ? "" : undefined}
-          data-leaving={view ? undefined : ""}
-          disabled={!tile}
-          onClick={tile ? () => props.open(tile) : undefined}
-        >
-          <span
-            key={shown.id}
-            className="flex min-w-0 animate-in items-center gap-2.5 fade-in duration-300"
+      <section
+        lang={language}
+        aria-label={words.bar}
+        className="notification-bar"
+        inert={props.isVeiled}
+      >
+        {shown && (
+          <Button
+            type="button"
+            variant="notification"
+            size="notification"
+            aria-label={label}
+            className="notification-bar-tab"
+            data-glass={props.isPlace ? "" : undefined}
+            data-leaving={view ? undefined : ""}
+            aria-disabled={tile ? undefined : true}
+            tabIndex={tile ? undefined : -1}
+            onClick={tile ? () => props.open(tile) : undefined}
           >
-            <Picture
-              url={artwork && artwork !== "missing" ? artwork.url : null}
-              isPlaying={shown.isPlaying}
-            />
-            <span className="flex min-w-0 flex-col text-left">
-              <span className="truncate text-sm leading-5">{shown.title}</span>
-              {shown.where && (
-                <span className="truncate text-xs leading-4 text-[var(--graphite-on-carbon)]">
-                  {shown.where}
+            <span
+              key={shown.id}
+              className="flex min-w-0 animate-in items-center gap-2.5 fade-in duration-300"
+            >
+              <Picture
+                url={artwork && artwork !== "missing" ? artwork.url : null}
+                isPlaying={shown.isPlaying}
+              />
+              <span className="flex min-w-0 flex-col text-left">
+                <span className="truncate text-sm leading-5">
+                  {shown.title}
                 </span>
-              )}
+                {shown.where && (
+                  <span className="truncate text-xs leading-4 text-[var(--graphite-on-carbon)]">
+                    {shown.where}
+                  </span>
+                )}
+              </span>
             </span>
-          </span>
-        </Button>
-      )}
-    </section>
+          </Button>
+        )}
+      </section>
+    </>
   );
 }
 

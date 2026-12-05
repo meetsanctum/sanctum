@@ -88,6 +88,17 @@ it("keeps Back's extended hit area out of the Mac window drag region", () => {
   ]).toContainEqual(["-webkit-app-region", "no-drag"]);
 });
 
+it("gives the notification tab a hit area even when unavailable", () => {
+  expect(declarationsOf(".notification-bar")).toContainEqual([
+    "pointer-events",
+    "none",
+  ]);
+  expect(declarationsOf(".notification-bar-tab")).toContainEqual([
+    "pointer-events",
+    "auto",
+  ]);
+});
+
 // A pseudo-element inside :is() makes the whole rule invalid, which would
 // leave every button in the bars a handle for the window.
 it.each([".top-bar", ".overlay-header", ".sidebar-top"])(

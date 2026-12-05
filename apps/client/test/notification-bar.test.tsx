@@ -11,6 +11,7 @@ import {
   homeData,
   mockCoreJson,
   pageTitle,
+  publishCoreStatus,
   pushLive,
   refresh,
 } from "./home-shell-harness";
@@ -37,7 +38,7 @@ const tab = () =>
   container.querySelector<HTMLButtonElement>(".notification-bar-tab");
 const screen = () => container.querySelector(".home-screen");
 const dialog = () => container.querySelector('[role="dialog"]');
-const announce = () => container.querySelector(".notification-bar [aria-live]");
+const announce = () => container.querySelector(".home-screen > [aria-live]");
 
 const pushItems = (items: NotificationBarItem[]) =>
   act(async () => pushLive({ type: "notificationBar", items }));
@@ -153,10 +154,15 @@ describe("the notification bar", () => {
     await pushItems([item]);
     expect(tab()?.textContent).toBe("Midnight CityKitchen");
     expect(announce()?.textContent).toBe("Midnight City, Kitchen, Playing");
+    const focusedTab = tab()!;
+    focusedTab.focus();
+    expect(document.activeElement).toBe(focusedTab);
 
     await pushItems([]);
     expect(tab()?.hasAttribute("data-leaving")).toBe(true);
-    expect(tab()?.disabled).toBe(true);
+    expect(tab()?.getAttribute("aria-disabled")).toBe("true");
+    expect(tab()?.tabIndex).toBe(-1);
+    expect(document.activeElement).toBe(focusedTab);
     expect(screen()?.hasAttribute("data-bar")).toBe(false);
     expect(announce()?.textContent).toBe("");
     await act(async () => tab()!.click());
@@ -175,19 +181,54 @@ describe("the notification bar", () => {
 
   it("enables playback only when the exact media tile is available", async () => {
     await pushItems([playing(["kitchen"], ["pod"])]);
-    expect(tab()?.disabled).toBe(true);
+    expect(tab()?.getAttribute("aria-disabled")).toBe("true");
 
     const switchOnly = { ...plug, id: "pod", roomId: "kitchen" };
     await act(async () =>
       pushLive({ type: "device", id: "pod", device: switchOnly }),
     );
-    expect(tab()?.disabled).toBe(true);
+    expect(tab()?.getAttribute("aria-disabled")).toBe("true");
+    await act(async () => tab()!.click());
+    expect(dialog()).toBeNull();
 
     const player = mediaPlayer("pod", "Kitchen Speaker", "kitchen", null);
     await act(async () =>
       pushLive({ type: "device", id: "pod", device: player }),
     );
-    expect(tab()?.disabled).toBe(false);
+    expect(tab()?.hasAttribute("aria-disabled")).toBe(false);
+    expect(tab()?.tabIndex).toBe(0);
+  });
+
+  it("announces playback that starts under the veil once it lifts", async () => {
+    homeData.devices = [
+      mediaPlayer("pod", "Kitchen Speaker", "kitchen", {
+        activity: "playing",
+        media: { title: "Midnight City" },
+      }),
+    ];
+    await refresh();
+    const liveRegion = announce()!;
+    await act(async () => publishCoreStatus({ state: "offline" }));
+
+    homeData.bar = [playing(["kitchen"], ["pod"])];
+    await pushItems(homeData.bar);
+    expect(tab()?.closest("[inert]")).not.toBeNull();
+    expect(liveRegion.closest("[inert]")).toBeNull();
+    expect(liveRegion.textContent).toBe("");
+
+    await act(async () =>
+      publishCoreStatus({ state: "online", version: "dev" }),
+    );
+    expect(tab()?.closest("[inert]")).toBeNull();
+    expect(announce()).toBe(liveRegion);
+    expect(liveRegion.textContent).toBe("Midnight City, Kitchen, Playing");
+
+    await act(async () => publishCoreStatus({ state: "offline" }));
+    expect(liveRegion.textContent).toBe("");
+    await act(async () =>
+      publishCoreStatus({ state: "online", version: "dev" }),
+    );
+    expect(liveRegion.textContent).toBe("");
   });
 
   it("keeps the live list when an older read finishes", async () => {

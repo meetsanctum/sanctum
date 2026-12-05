@@ -31,13 +31,10 @@
 .notification-bar-tab {
   position: relative;
   max-width: calc(100% - var(--bar-gutters) - var(--bar-sidebar-space));
+  pointer-events: auto;
   transition:
     transform 300ms cubic-bezier(0.32, 0.72, 0, 1),
     opacity 300ms ease;
-}
-
-.notification-bar-tab:enabled {
-  pointer-events: auto;
 }
 
 :where(:root:not([data-motion="reduced"])) .notification-bar-tab[data-leaving] {

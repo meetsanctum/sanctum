@@ -34,11 +34,15 @@
   --tab: var(--carbon);
   --frosted-extra-filter: saturate(1.4);
 
-  &:hover {
+  &[aria-disabled="true"] {
+    cursor: auto;
+  }
+
+  &:hover:not([aria-disabled="true"]) {
     --tab: color-mix(in srgb, var(--white) 6%, var(--carbon));
   }
 
-  &:active {
+  &:active:not([aria-disabled="true"]) {
     --tab: color-mix(in srgb, var(--white) 10%, var(--carbon));
   }
 
