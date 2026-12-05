@@ -208,8 +208,10 @@ function forPage(host: KeptHost | null): StoredHost | null {
 }
 
 // The menu bar, built again whenever the page's sidebar changes, so View
-// says Show sidebar or Hide sidebar (menu.ts).
+// says Show sidebar or Hide sidebar, and whenever its chat with the
+// Assistant can open or can't, which dims Ask the Assistant (menu.ts).
 let sidebar: SidebarState = null;
+let assistant = false;
 function setMenu() {
   if (process.platform === "darwin") {
     Menu.setApplicationMenu(
@@ -220,6 +222,8 @@ function setMenu() {
           isPackaged: app.isPackaged,
           sidebar,
           toggleSidebar: () => pages?.toggleSidebar(),
+          assistant,
+          askAssistant: () => pages?.askAssistant(),
         }),
       ),
     );
@@ -303,6 +307,13 @@ void app.whenReady().then(async () => {
     const next = state === "shown" || state === "hidden" ? state : null;
     if (next !== sidebar) {
       sidebar = next;
+      setMenu();
+    }
+  });
+  handle(channels.assistant, (available: boolean) => {
+    const next = available === true;
+    if (next !== assistant) {
+      assistant = next;
       setMenu();
     }
   });

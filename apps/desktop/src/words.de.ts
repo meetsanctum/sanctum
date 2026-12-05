@@ -27,6 +27,7 @@ export const de: Words<typeof en> = {
     title: "Darstellung",
     showSidebar: "Seitenleiste einblenden",
     hideSidebar: "Seitenleiste ausblenden",
+    askAssistant: "Frag den Assistenten",
     reload: "Neu laden",
     forceReload: "Neu laden erzwingen",
     developerTools: "Entwicklerwerkzeuge",

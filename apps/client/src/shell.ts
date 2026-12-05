@@ -97,14 +97,18 @@ export type Shell = {
   } | null;
   // The window around the page, where the shell draws one: on macOS its
   // traffic lights, which go with the sidebar, and View's Show sidebar or
-  // Hide sidebar, ⌃⌘S, which names what it does (apps/desktop/src/menu.ts).
-  // None in a plain browser.
+  // Hide sidebar, ⌃⌘S, which names what it does, and Ask the Assistant, ⌘K
+  // (apps/desktop/src/menu.ts). None in a plain browser.
   window?: {
     // Slides them `by` px with the sidebar, or moves them at once.
     setControls(visible: boolean, by?: number): Promise<void>;
     // Null on the screens before the home, which have no sidebar.
     setSidebar(state: "shown" | "hidden" | null): Promise<void>;
     onToggleSidebar(listener: () => void): () => void;
+    // Whether the chat with the Assistant can open, for ⌘K. A desktop app
+    // built before it has neither.
+    setAssistant?(available: boolean): Promise<void>;
+    onAskAssistant?(listener: () => void): () => void;
     // The page has drawn its first screen: the window shows then.
     drawn(): Promise<void>;
   } | null;

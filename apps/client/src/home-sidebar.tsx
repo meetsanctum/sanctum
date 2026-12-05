@@ -33,6 +33,8 @@ export function HomeSidebar(props: {
   showDashboard: (id: string) => void;
   go: (routes: Route[]) => void;
   account?: Account;
+  /** Opens the chat with the Assistant, while it's on. */
+  onAsk?: () => void;
 }) {
   const { layout, routes, go } = props;
   const { words } = useWords(sidebarWords);
@@ -104,6 +106,13 @@ export function HomeSidebar(props: {
         }
       }
       onMenuOpenChange={layout.hold}
+      onAsk={
+        props.onAsk &&
+        (() => {
+          props.onAsk?.();
+          layout.close();
+        })
+      }
     >
       <HomeSidebarPlaces
         current={

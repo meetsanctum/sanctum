@@ -24,6 +24,7 @@ export const en = {
     title: "View",
     showSidebar: "Show sidebar",
     hideSidebar: "Hide sidebar",
+    askAssistant: "Ask the Assistant",
     reload: "Reload",
     forceReload: "Force reload",
     developerTools: "Developer tools",

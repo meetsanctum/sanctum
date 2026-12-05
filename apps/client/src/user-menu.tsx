@@ -55,7 +55,6 @@ export function UserMenu(
           lang={language}
           aria-label={words.menuOf(person.name)}
           title={person.name}
-          className="mt-2 self-start"
         >
           <Avatar name={person.name} colour={person.colour} />
         </Button>
