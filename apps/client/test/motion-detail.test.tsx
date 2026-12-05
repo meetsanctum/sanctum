@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
 import { DeviceDetail } from "../src/device-detail";
-import { sectionsByRoom } from "../src/device-tiles";
+import { sectionsByRoom } from "../src/device-tile-sections";
 import { useDevices } from "../src/use-devices";
 import { unknownHome } from "./home-fixtures";
 

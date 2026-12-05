@@ -101,6 +101,7 @@ function Pages(props: { page: "room" | "lights" }) {
       apps={[]}
       entities={entities}
       openDevice={() => undefined}
+      openThermostat={() => undefined}
       back={() => undefined}
     />
   ) : (

@@ -1,7 +1,8 @@
 import type { CapabilityInfo, DeviceInfo } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
-import { sectionsOfRoom, tilesOf } from "../src/device-tiles";
+import { sectionsOfRoom } from "../src/device-tile-sections";
+import { tilesOf } from "../src/device-tiles";
 import {
   climate,
   device,

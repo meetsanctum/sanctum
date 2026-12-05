@@ -283,6 +283,7 @@ function HomePageWithDevices({
             apps={installed}
             entities={sectionEntities}
             openDevice={openRoomDevice}
+            openThermostat={openDevice}
             back={back}
           />
         ) : route.page === noRoomPage ? (

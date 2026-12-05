@@ -11,7 +11,7 @@ import {
 import { compare } from "@meetsanctum/app-sdk/words";
 
 import type { OnHome } from "./dashboards";
-import { oneTilePerDevice } from "./device-tiles";
+import { oneTilePerDevice } from "./device-tile-sections";
 import { homeRoomList } from "./home-dashboard";
 import { homeWords } from "./home-words";
 import type { Devices } from "./use-devices";

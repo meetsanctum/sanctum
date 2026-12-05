@@ -1,0 +1,247 @@
+// @vitest-environment jsdom
+import {
+  takesTarget,
+  type ThermostatCommand,
+  type ThermostatState,
+} from "@meetsanctum/app-sdk";
+import { LanguageProvider } from "@meetsanctum/ui-sdk";
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { Thermostat } from "../src/thermostat";
+import { ThermostatPage } from "../src/thermostat-detail";
+import { snapTarget, valueAtPoint } from "../src/thermostat-dial";
+import { thermostatCapability } from "./device-tiles-fixtures";
+
+// A thermostat's own page in its detail: its dial with − and +, which set
+// its target in the device's steps and send it once the presses stop, and
+// its power under it.
+
+let container: HTMLDivElement;
+let root: Root;
+let sent: ThermostatCommand[];
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  sent = [];
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const heating: ThermostatState = {
+  mode: "heat",
+  target: 21,
+  current: 17.5,
+  heating: true,
+};
+
+async function render(
+  state: ThermostatState | null,
+  options: {
+    disabled?: boolean;
+    modes?: ("off" | "heat")[];
+    language?: "en" | "de";
+  } = {},
+) {
+  const page: ReactNode = (
+    <ThermostatPage
+      name="Office Thermostat"
+      capability={thermostatCapability(state, options.modes) as Thermostat}
+      disabled={options.disabled ?? false}
+      unit="celsius"
+      onCommand={(command) => sent.push(command)}
+    />
+  );
+  await act(async () =>
+    root.render(
+      <LanguageProvider language={options.language ?? "en"}>
+        {page}
+      </LanguageProvider>,
+    ),
+  );
+}
+
+const button = (label: string) =>
+  container.querySelector<HTMLButtonElement>(`button[aria-label^="${label}"]`);
+const slider = () => container.querySelector('[role="slider"]');
+const middle = () => container.querySelector('[role="status"]')!.textContent;
+
+async function press(label: string) {
+  await act(async () => button(label)!.click());
+}
+
+describe("a thermostat's page", () => {
+  it("says what it is doing, the temperature it goes by and its target", async () => {
+    await render(heating);
+    expect(middle()).toBe("Heating17°.521°");
+    expect(slider()?.getAttribute("aria-valuetext")).toBe(
+      "17.5° now, heating to 21°",
+    );
+    expect(slider()?.getAttribute("aria-valuenow")).toBe("21");
+  });
+
+  it("sends one target, half a second after the last press", async () => {
+    vi.useFakeTimers();
+    await render(heating);
+    await press("Raise the target to 21.5°");
+    await act(async () => vi.advanceTimersByTime(250));
+    await press("Raise the target to 22°");
+    // The new target shows at once, the temperature under it.
+    expect(middle()).toBe("Set to22°17.5°");
+    await act(async () => vi.advanceTimersByTime(250));
+    expect(sent).toEqual([]);
+    await act(async () => vi.advanceTimersByTime(250));
+    expect(sent).toEqual([{ target: 22 }]);
+    // The temperature takes the middle back a moment later.
+    await act(async () => vi.advanceTimersByTime(1_000));
+    expect(middle()).toBe("Heating17°.522°");
+  });
+
+  it("keeps stepping from a new target when the previous one would expire", async () => {
+    vi.useFakeTimers();
+    await render(heating);
+    await press("Raise the target to 21.5°");
+    await act(async () => vi.advanceTimersByTime(90_300));
+    expect(sent).toEqual([{ target: 21.5 }]);
+
+    await press("Raise the target to 22°");
+    await act(async () => vi.advanceTimersByTime(250));
+    await press("Raise the target to 22.5°");
+    await act(async () => vi.advanceTimersByTime(500));
+    expect(sent).toEqual([{ target: 21.5 }, { target: 22.5 }]);
+  });
+
+  it("does not resend a target that already matches the report", async () => {
+    vi.useFakeTimers();
+    await render({ ...heating, target: 21.500000000000004 });
+    await press("Raise the target to 22°");
+    await press("Lower the target to 21.5°");
+    await act(async () => vi.advanceTimersByTime(500));
+    expect(sent).toEqual([]);
+  });
+
+  it("says it is on when its heating activity is unknown", async () => {
+    await render({ ...heating, heating: null });
+    expect(middle()).toBe("On17°.521°");
+    expect(slider()?.getAttribute("aria-valuetext")).toBe(
+      "17.5° now, set to 21°",
+    );
+  });
+
+  it("steps with the arrow keys on its knob", async () => {
+    vi.useFakeTimers();
+    await render(heating);
+    const keys = (...names: string[]) =>
+      act(async () => {
+        for (const key of names) {
+          slider()!.dispatchEvent(
+            new KeyboardEvent("keydown", { key, bubbles: true }),
+          );
+        }
+      });
+    // A step at a time, and a degree with Page Down, even within one frame.
+    await keys("ArrowDown", "ArrowDown", "PageDown");
+    expect(slider()?.getAttribute("aria-valuenow")).toBe("19");
+    await act(async () => vi.advanceTimersByTime(500));
+    expect(sent).toEqual([{ target: 19 }]);
+    // Once it reports it, up a degree and down again is where it is:
+    // nothing more to send.
+    await render({ ...heating, target: 19 });
+    await keys("PageUp", "PageDown");
+    await act(async () => vi.advanceTimersByTime(500));
+    expect(sent).toEqual([{ target: 19 }]);
+  });
+
+  it("dims − and + at the ends of its range", async () => {
+    await render({ ...heating, target: 30 });
+    expect(button("Raise the target")!.disabled).toBe(true);
+    expect(button("Lower the target")!.disabled).toBe(false);
+    await render({ ...heating, target: 5 });
+    expect(button("Lower the target")!.disabled).toBe(true);
+  });
+
+  it("turns off, and while off has no knob and dims − and +", async () => {
+    await render(heating);
+    await press("Turn off Office Thermostat");
+    expect(sent).toEqual([{ mode: "off" }]);
+    await render({ ...heating, mode: "off", heating: false });
+    expect(slider()).toBeNull();
+    expect(middle()).toBe("Off17°.521°");
+    expect(button("Raise the target")!.disabled).toBe(true);
+    expect(button("Lower the target")!.disabled).toBe(true);
+    await press("Turn on Office Thermostat");
+    expect(sent).toEqual([{ mode: "off" }, { mode: "heat" }]);
+  });
+
+  it("has no power where it can't be turned off", async () => {
+    await render(heating, { modes: ["heat"] });
+    expect(button("Turn off")).toBeNull();
+  });
+
+  it("dims everything while offline", async () => {
+    await render(heating, { disabled: true });
+    expect(slider()).toBeNull();
+    expect(middle()).toContain("Offline");
+    expect(button("Raise the target")!.disabled).toBe(true);
+    expect(button("Turn off")!.disabled).toBe(true);
+  });
+
+  it("shows its target alone where it measures nothing", async () => {
+    await render({ ...heating, current: null });
+    expect(middle()).toBe("Heating21°");
+    expect(slider()?.getAttribute("aria-valuetext")).toBe("Heating to 21°");
+  });
+
+  it("names its controls in German", async () => {
+    await render(heating, { language: "de" });
+    expect(middle()).toBe("Heizt17°,521°");
+    expect(button("Zieltemperatur auf 21,5° erhöhen")).not.toBeNull();
+    expect(button("Office Thermostat ausschalten")).not.toBeNull();
+    expect(slider()?.getAttribute("aria-valuetext")).toBe(
+      "Jetzt 17,5°, heizt auf 21°",
+    );
+  });
+});
+
+describe("a thermostat's dial", () => {
+  const range = { min: 5, max: 30, step: 0.5 };
+
+  it("takes only the device's steps, within its range", () => {
+    expect(snapTarget(range, 21.3)).toBe(21.5);
+    expect(snapTarget(range, 31)).toBe(30);
+    expect(snapTarget(range, 2)).toBe(5);
+    expect(snapTarget({ min: 4.5, max: 30, step: 1 }, 30)).toBe(29.5);
+  });
+
+  it("keeps the precision of steps converted from Fahrenheit", () => {
+    const range = { min: 5, max: 30, step: 5 / 18 };
+    const target = snapTarget(range, 20.56);
+    expect(target).toBeCloseTo(20.555555555555557, 14);
+    expect(takesTarget(range, target)).toBe(true);
+    expect(snapTarget({ min: 0, max: 0.3, step: 0.1 }, 0.3)).toBe(0.3);
+  });
+
+  it("keeps valid targets finer than a millionth of a degree", () => {
+    const range = { min: 0, max: 1, step: 1e-7 };
+    const target = snapTarget(range, 4.2e-7);
+    expect(target).toBe(4e-7);
+    expect(takesTarget(range, target)).toBe(true);
+  });
+
+  it("reads a point on its ring as a target, the opening's halves as its ends", () => {
+    // Straight up is halfway round the ring.
+    expect(valueAtPoint(range, 150, 30)).toBe(17.5);
+    // Just right and left of the bottom.
+    expect(valueAtPoint(range, 160, 270)).toBe(30);
+    expect(valueAtPoint(range, 140, 270)).toBe(5);
+  });
+});

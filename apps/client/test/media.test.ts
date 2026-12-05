@@ -1,7 +1,8 @@
 import { deviceCategories, type DeviceInfo } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
-import { sectionsOfRoom, tilesIn, tilesOf } from "../src/device-tiles";
+import { sectionsOfRoom, tilesIn } from "../src/device-tile-sections";
+import { tilesOf } from "../src/device-tiles";
 import {
   canPlayPause,
   mediaSummary,

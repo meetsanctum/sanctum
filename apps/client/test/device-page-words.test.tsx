@@ -22,6 +22,7 @@ describe("a device's pages in German", () => {
     // are written as English writes them.
     expect(
       untranslatedEntries(devicePageWords.en, devicePageWords.de, [
+        "Thermostat",
         "Offline",
         "Name",
         "7 · 8",
