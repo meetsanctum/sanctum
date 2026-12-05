@@ -4,6 +4,7 @@
 @import "@meetsanctum/ui-sdk/theme.css";
 @import "./shell-frame.css";
 @import "./notification-bar.css";
+@import "./media-playing.css";
 
 /* ui-sdk's components, which the shell draws too, bring Tailwind classes
    of their own. Apps' pages are built with their own stylesheets. */

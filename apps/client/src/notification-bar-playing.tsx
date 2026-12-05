@@ -1,4 +1,5 @@
 import type { NotificationBarPlaying } from "@meetsanctum/app-sdk";
+import type { Tile } from "@meetsanctum/ui-sdk";
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 
@@ -6,29 +7,43 @@ import { useArtwork } from "./artwork";
 import { isMedia } from "./media";
 import { missingArtwork } from "./media-detail";
 import type { BarPage } from "./notification-bar-items";
+import type { BarView } from "./notification-bar-list";
 import type { en } from "./notification-bar-words.en";
 import type { Devices } from "./use-devices";
 
+type Player = { device: string; capability: string };
+
 // Something playing on the notification bar: its picture, with bars moving
 // over it while it plays, what plays and where, its room by name or from
-// two rooms on a count. Pressing it opens its player's page.
+// two rooms on a count, and from two players on how many play it. Pressing
+// it opens its player's page, or with several players the bar's list,
+// which has a row for each of them.
 
 export type PlayingView = {
   kind: "playing";
   id: string;
   title: string;
   where: string | null;
+  /** How many play it, from two on: "2 speakers". */
+  count: string | null;
   artwork: string | undefined;
   isPlaying: boolean;
   /** The player whose page it opens. */
-  opens: { device: string; capability: string } | undefined;
+  opens: Player | undefined;
+  /**
+   * From two on, each player that plays it by its name, the one that
+   * started first and the rest by name: the list's rows.
+   */
+  players: readonly { opens: Player; name: string }[];
 };
 
 export function playingView(
   item: NotificationBarPlaying,
   home: {
     devices: Devices["devices"];
+    tiles: readonly Tile[];
     rooms: readonly { id: string; name: string }[];
+    language: string;
   },
   page: BarPage,
   words: typeof en,
@@ -49,6 +64,23 @@ export function playingView(
   const state =
     capability && isMedia(capability) ? capability.state : undefined;
   const [onlyRoom] = item.rooms;
+  const deviceOf = (id: string) => devices.find((each) => each.id === id);
+  const named = item.players.flatMap((each) => {
+    const tile = home.tiles.find(
+      (one) =>
+        one.kind === "media" &&
+        one.deviceId === each.device &&
+        one.capabilityId === each.capability,
+    );
+    return tile ? [{ opens: each, name: tile.name }] : [];
+  });
+  const [first, ...others] = named;
+  others.sort((a, b) => a.name.localeCompare(b.name, home.language));
+  const players = first && others.length > 0 ? [first, ...others] : [];
+  const speakers = players.every(({ opens: { device } }) => {
+    const type = deviceOf(device)?.type;
+    return type === "speaker" || type === "smart-speaker";
+  });
   return {
     kind: "playing",
     id: item.id,
@@ -59,17 +91,43 @@ export function playingView(
         : onlyRoom !== undefined
           ? (home.rooms.find((room) => room.id === onlyRoom)?.name ?? null)
           : null,
+    count:
+      players.length > 0
+        ? speakers
+          ? words.speakers(players.length)
+          : words.players(players.length)
+        : null,
     artwork: state?.media?.artwork,
     isPlaying: item.playing,
     opens: player,
+    players,
   };
+}
+
+/**
+ * The list's rows for what is on the bar: an item that several players
+ * play gives a row to each of them, named by the player, which opens its
+ * page.
+ */
+export function rowsOf(views: readonly BarView[]): BarView[] {
+  return views.flatMap<BarView>((view) => {
+    if (view.kind !== "playing" || view.players.length === 0) return [view];
+    return view.players.map((player) => ({
+      ...view,
+      id: `${view.id}/${player.opens.device}/${player.opens.capability}`,
+      where: player.name,
+      count: null,
+      opens: player.opens,
+      players: [],
+    }));
+  });
 }
 
 /** What a screen reader hears of it: "Midnight City, Kitchen, Playing". */
 export const playingLabel = (view: PlayingView, words: typeof en) =>
   words.item(
     view.title,
-    view.where,
+    [view.where, view.count].filter(Boolean).join(", ") || null,
     view.isPlaying ? words.playing : words.paused,
   );
 
@@ -104,9 +162,9 @@ export function PlayingContent(props: {
       <PlayingPicture view={view} />
       <span className="flex min-w-0 flex-col text-left">
         <span className="truncate text-sm leading-5">{view.title}</span>
-        {view.where && (
+        {(view.where || view.count) && (
           <span className="truncate text-xs leading-4 text-[var(--silver)]">
-            {view.where}
+            {[view.where, view.count].filter(Boolean).join(" · ")}
           </span>
         )}
       </span>

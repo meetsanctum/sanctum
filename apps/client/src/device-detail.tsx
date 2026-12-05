@@ -41,7 +41,6 @@ import {
   MediaRemote,
   missingArtworkTint,
   RemoteIcon,
-  type PlayerTogether,
 } from "./media-detail";
 import { ContactPage } from "./contact-detail";
 import type { OnHome } from "./dashboards";
@@ -321,34 +320,20 @@ export function DeviceDetail(props: {
           .catch(() => undefined),
     };
   const unit = devices.places?.home.temperatureUnit ?? "celsius";
-  // The players it shares a stream with, itself first and then by name.
-  const group =
-    device && player ? playersTogether(devices.devices, device, player) : [];
-  const together: PlayerTogether[] = [];
-  if (group.length > 1) {
-    const tilesByKey = new Map(devices.tiles.map((tile) => [tile.key, tile]));
-    for (const { device: each, capability } of group) {
-      const shown = tilesByKey.get(tileKey(each.id, capability.id));
-      if (!shown) continue;
-      together.push({
-        key: shown.key,
-        name: shown.name,
-        capability,
-        disabled: shown.disabled,
-        onCommand: (command, onFailure) =>
-          void devices
-            .command(shown, command, onFailure)
-            .catch(() => undefined),
-      });
-    }
-  }
-  together.sort((a, b) =>
-    a.key === playerTile?.key
-      ? -1
-      : b.key === playerTile?.key
-        ? 1
-        : a.name.localeCompare(b.name, language),
-  );
+  // The other players sharing its stream, by the names their tiles show,
+  // which its header names, since pausing it pauses them too.
+  const sharing =
+    device && player
+      ? playersTogether(devices.devices, device, player).flatMap(
+          ({ device: each, capability }) => {
+            const shown = devices.tiles.find(
+              (tile) => tile.key === tileKey(each.id, capability.id),
+            );
+            return shown && shown.key !== playerTile?.key ? [shown.name] : [];
+          },
+        )
+      : [];
+  sharing.sort((a, b) => a.localeCompare(b, language));
   const playingTint: VeilTint | null = artwork?.field
     ? { kind: "field", value: artwork.field }
     : isArtworkMissing
@@ -398,8 +383,6 @@ export function DeviceDetail(props: {
                     artwork={artwork?.url ?? null}
                     isArtworkMissing={isArtworkMissing}
                     onArtworkError={setFailedArtworkUrl}
-                    together={together}
-                    veil={playingTint}
                   />
                 ),
               },
@@ -517,7 +500,15 @@ export function DeviceDetail(props: {
       subtitle={
         tile && (
           <span lang={language}>
-            {words.subtitle(room?.name ?? words.noRoom, status ?? "")}
+            {words.subtitle(
+              room?.name ?? words.noRoom,
+              openedPlayer &&
+                status &&
+                sharing.length > 0 &&
+                device?.availability !== "offline"
+                ? words.sharedWith(status, sharing)
+                : (status ?? ""),
+            )}
           </span>
         )
       }

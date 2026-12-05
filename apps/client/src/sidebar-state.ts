@@ -40,7 +40,8 @@ const peekAgainMs = 500;
 
 const preferenceKey = "sidebar";
 
-function useMedia(query: string, fallback: boolean) {
+/** Whether a media query matches, kept current as it changes. */
+export function useMedia(query: string, fallback: boolean) {
   return useSyncExternalStore(
     (change) => {
       const media = window.matchMedia?.(query);
