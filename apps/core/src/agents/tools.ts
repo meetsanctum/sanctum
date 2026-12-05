@@ -52,7 +52,7 @@ import { pagesIn } from "./page-words.js";
 type AgentToolsOptions = {
   /** What AI agents can use, with apps' switches named in a language. */
   canUse: (language?: Language) => AiCanUse;
-  /** The home's language, which names switches and pages. */
+  /** The home's language, which names switches and pages unless a request's does. */
   language?: () => Language;
   /** The core's own tools (core-tools.ts). */
   core: CoreTools;
@@ -61,8 +61,8 @@ type AgentToolsOptions = {
   devices: Pick<Devices, "list">;
   entities: Pick<Entities, "get">;
   apps: {
-    /** An installed app's name. */
-    name: (appId: string) => string | undefined;
+    /** An installed app's name as it appears in Settings. */
+    name: (appId: string, language: Language) => string | undefined;
     action: (appId: string, actionId: string) => DeclaredAction | undefined;
     /** The app's action that runs its entities of a type. */
     runner: (appId: string, typeId: string) => DeclaredAction | undefined;
@@ -154,11 +154,11 @@ const isUsable = (offer: AiOfferInfo) => offer.on && offer.missing.length === 0;
 function notAllowed(
   canUse: AiCanUse,
   offer: AiOfferInfo,
-  appName: (appId: string) => string | undefined,
+  appName: AgentToolsOptions["apps"]["name"],
   language: Language,
 ) {
   const { app, id: item } = offer;
-  const where = pagesIn(language).appSettings(appName(app) ?? app);
+  const where = pagesIn(language).appSettings(appName(app, language) ?? app);
   if (!offer.on) {
     return toolError(
       { code: "offer_off", app, item },
@@ -187,6 +187,14 @@ function notAllowed(
     `“${offer.title}” needs ${needs}, which ${are} switched off for AI agents in ${wheres.join(" and ")}.`,
   );
 }
+
+/**
+ * Whom a call is for: an assistant app, `apart`, which never sees its own
+ * offers, and the language of the request it acts on, which names switches
+ * and pages. Without one, they're named in the home's language. Listings
+ * stay in English, as tool descriptions do.
+ */
+type Within = { apart?: string; language?: Language };
 
 export function createAgentTools(options: AgentToolsOptions) {
   const { apps } = options;
@@ -280,9 +288,9 @@ export function createAgentTools(options: AgentToolsOptions) {
       agent: AgentCaller,
       name: string,
       input: Record<string, unknown> | undefined,
-      within: { apart?: string } = {},
+      within: Within = {},
     ): Promise<CallToolResult | undefined> {
-      const language = options.language?.() ?? "en";
+      const language = within.language ?? options.language?.() ?? "en";
       const canUse = canUseApart(within.apart, language);
       if (name === overviewTool.name) {
         return input !== undefined && Object.keys(input).length > 0
@@ -298,6 +306,7 @@ export function createAgentTools(options: AgentToolsOptions) {
         agent,
         input ?? {},
         canUse,
+        language,
       );
       if (coreResult) return coreResult;
       const offer = ownTools(canUse).get(name);

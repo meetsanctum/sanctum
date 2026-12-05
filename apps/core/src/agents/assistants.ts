@@ -4,6 +4,7 @@ import {
   type Actor,
   type AiToolAnswer,
   type ModelTool,
+  type Language,
 } from "@meetsanctum/app-sdk";
 
 import { bindAgentToTurn, type AgentCaller } from "../app-host/gate.js";
@@ -160,6 +161,7 @@ export function createAssistantCalls(options: {
       input: Record<string, unknown>,
       ended: () => boolean,
       onActing?: () => void,
+      language?: Language,
     ): Promise<AiToolAnswer> {
       const refusal = takeRequest(appId, who);
       const agent = assistantAgent(appId, options.appName(appId) ?? appId, who);
@@ -177,7 +179,10 @@ export function createAssistantCalls(options: {
       try {
         bindAgentToTurn(agent, ended);
         const result = await options.duringCall(options.newCallId(), () =>
-          options.tools().call(agent, name, input, { apart: appId }),
+          options.tools().call(agent, name, input, {
+            apart: appId,
+            ...(language ? { language } : {}),
+          }),
         );
         return result ? answerOf(result) : unknownTool(name);
       } finally {

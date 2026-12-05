@@ -15,6 +15,8 @@ export type Expected = Record<string, unknown | Range>;
 export type EvalCase = {
   id: string;
   language: "en" | "de";
+  // Defaults to the request's language.
+  homeLanguage?: "en" | "de";
   // Said to a smart speaker in a room (or in none), or typed on a screen,
   // which is in no room.
   from: { speaker: string; room: string | null } | "screen";
@@ -436,6 +438,21 @@ export const cases: EvalCase[] = [
     language: "de",
     from: "screen",
     text: "Schalte den Drucker ein",
-    expect: { reply: "words or problem", mentions: ["Einstellungen"] },
+    expect: {
+      reply: "words or problem",
+      mentions: ["Was KI-Agenten nutzen dürfen"],
+    },
+  },
+  // Where to allow it, by the names Settings shows in German.
+  {
+    id: "de-printer-where-allowed",
+    language: "de",
+    homeLanguage: "en",
+    from: "screen",
+    text: "Wo kann ich dir erlauben, den Drucker einzuschalten?",
+    expect: {
+      reply: "words",
+      mentions: ["Was KI-Agenten nutzen dürfen", "Deine Schalter steuern"],
+    },
   },
 ];

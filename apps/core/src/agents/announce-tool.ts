@@ -4,7 +4,6 @@ import {
   speechLanguages,
   type AiCanUse,
   type DeviceInfo,
-  type Language,
   type SpeechLanguage,
 } from "@meetsanctum/app-sdk";
 import { z } from "zod";
@@ -57,15 +56,12 @@ export function createAnnounceTool(options: {
   speech: Pick<Speech, "speak">;
   // The home's language for speech.
   language: () => SpeechLanguage;
-  // The home's language, which names switches and pages.
-  homeLanguage?: () => Language;
   record: (entry: NewActivityEntry) => string;
   agentWho: (id: string) => ActivityAuthor;
   now?: () => number;
 }): CoreTool {
   const now = options.now ?? (() => performance.now());
-  const off = () =>
-    areasOff([announcePermission], options.homeLanguage?.() ?? "en");
+  const off = () => areasOff([announcePermission]);
   const byAgent = minuteWindows(announceLimits.agent, now);
   const bySpeaker = minuteWindows(announceLimits.speaker, now);
 

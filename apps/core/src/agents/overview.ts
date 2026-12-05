@@ -18,7 +18,8 @@ import { pagesIn } from "./page-words.js";
 // can tell the person why, in neutral words that never invite it to change
 // that. It names no moods, rooms or people there, and no ids or counts. What
 // Sanctum keeps for people is listed by area, without naming actions.
-// Switches and pages are named in the home's language, as people see them.
+// Switches and pages are named as people see them, in the language of the
+// request an assistant acts on, else the home's.
 
 export type OverviewDevice = {
   id: string;
@@ -92,7 +93,7 @@ export const areaTitle = (id: string, language: Language) =>
 
 export function notAllowedOf(
   canUse: AiCanUse,
-  appName: (appId: string) => string | undefined,
+  appName: (appId: string, language: Language) => string | undefined,
   language: Language,
 ): NotAllowed[] {
   const pages = pagesIn(language);
@@ -105,7 +106,7 @@ export function notAllowedOf(
     }));
   const offers = canUse.offers.flatMap((offer): NotAllowed[] => {
     if (offer.on && offer.missing.length === 0) return [];
-    const name = appName(offer.app);
+    const name = appName(offer.app, language);
     if (name === undefined) return [];
     const item: NotAllowed = {
       title: offer.title,

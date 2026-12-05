@@ -11,6 +11,7 @@ import {
   type RequestEnd,
   type RequestEvent,
   type RequestReply,
+  type Language,
 } from "@meetsanctum/app-sdk";
 import { randomUUID } from "node:crypto";
 
@@ -152,6 +153,7 @@ export function createRequests(options: {
       recordTool: ToolRecorder;
       onActing?: () => void;
       opener: TurnOpener;
+      language: Language;
     },
   ) => RequestContext;
   coreOf: (ctx: RequestContext) => {
@@ -359,6 +361,7 @@ export function createRequests(options: {
         withinMs: turnLimits.turnMs,
         turn,
         opener,
+        language: request.asked.language,
         reply(answer) {
           if (answered) throw new Error("A request is answered once");
           answered = true;

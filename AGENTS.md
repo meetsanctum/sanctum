@@ -232,7 +232,9 @@ What is under which licence, and what neither covers, is in
 - UI text lives in words modules, one file per language beside the code
   that shows it (`words.en.ts`, `words.de.ts`), and every entry has its
   German, in the glossary's terms. AI agents get tool descriptions and
-  schemas in English, and names in the home's language.
+  schemas in English, and names in the home's language, but an assistant
+  app gets Settings' pages and switches in the language of the request it
+  acts on.
   `packages/app-sdk/src/languages.md` says which language a text takes,
   what goes wrong across languages and how to add one.
 - UI text never names the machine: it says Sanctum, and a home where a
