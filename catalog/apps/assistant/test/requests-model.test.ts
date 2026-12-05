@@ -116,6 +116,34 @@ describe("the Assistant with a model", () => {
     });
   });
 
+  it("keeps a capability's id apart from its kind where they differ", async () => {
+    const asked: ModelQuestion[] = [];
+    const speaker = {
+      id: "device-speaker",
+      name: "Office Speaker",
+      roomId: "room-office",
+      availability: "online",
+      capabilities: [
+        { id: "player", kind: "media" },
+        { id: "speaker", kind: "speaker" },
+      ],
+    };
+    await ask("turn the office speaker down", {
+      aiTools: [deviceCommand],
+      tools: {
+        home_overview: () =>
+          json({ ...overview, devices: [...overview.devices, speaker] }),
+      },
+      model: { answers: [answer("Done.")], asked },
+    });
+    const home = JSON.parse(asked[0]!.messages[1]!.content.split("\n").at(-1)!);
+    expect(home.rooms[0].devices).toContainEqual({
+      id: "device-speaker",
+      name: "Office Speaker",
+      capabilities: [{ id: "player", kind: "media" }, "speaker"],
+    });
+  });
+
   it("keeps a visible device with control switched off and gives the model its tool's refusal", async () => {
     const asked: ModelQuestion[] = [];
     const command = {

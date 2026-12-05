@@ -68,7 +68,8 @@ export const app = defineApp({
   // language.
   // 0.11.4: the model calls the tool whatever's switched off, and says
   // something is switched off only when a tool refused it.
-  version: "0.11.4",
+  // 0.11.5: gives the model a capability's id and kind apart.
+  version: "0.11.5",
   core: "^2.1.0",
   summary: inEachLanguage((words) => words.summary),
   icon: { glyph: "message-circle-more", color: "iris" },

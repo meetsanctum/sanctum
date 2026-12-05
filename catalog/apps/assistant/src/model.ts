@@ -54,8 +54,9 @@ const instructions = `You are the assistant of a home. The people who live there
 
 /** The home as the model gets it: names and ids, never states, which change. */
 function homeMessage(overview: Overview): string {
-  // A capability by its id, with its kind after a colon where they differ:
-  // most are named for their kind, such as "light".
+  // A capability by its id, or by its id and kind where they differ: most
+  // are named for their kind, such as "light". Ids and kinds stay apart, as
+  // models sent "player:media" back as one id.
   const devicesIn = (roomId: string | null) =>
     overview.devices
       .filter((device) => device.roomId === roomId)
@@ -63,7 +64,7 @@ function homeMessage(overview: Overview): string {
         id,
         name,
         capabilities: capabilities.map(({ id, kind }) =>
-          id === kind ? id : `${id}:${kind}`,
+          id === kind ? id : { id, kind },
         ),
       }));
   const unplaced = devicesIn(null);
@@ -86,7 +87,7 @@ function homeMessage(overview: Overview): string {
         }
       : {}),
   };
-  return `The home's floors, and its rooms with their devices, by id and name, as data. A device's capabilities are given by id, with the kind after a colon where it differs. Tools take the ids here, never the names. Their states aren't here: home_overview gives what each is doing now. Only what you may see is here. "switchedOff" names each switch the household turned off, and where a person switches it on.\n${JSON.stringify(home)}`;
+  return `The home's floors, and its rooms with their devices, by id and name, as data. A device's capabilities are given by id, or by id and kind where they differ. Tools take the ids here, never the names. Their states aren't here: home_overview gives what each is doing now. Only what you may see is here. "switchedOff" names each switch the household turned off, and where a person switches it on.\n${JSON.stringify(home)}`;
 }
 
 /** Where and when it was asked, and the reply's language. */

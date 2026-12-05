@@ -267,8 +267,13 @@ export function createCoreTools(options: CoreToolsOptions) {
       const capability = device?.capabilities.find(
         (each) => each.id === capabilityId,
       );
-      if (!device || !capability) {
-        return noDevice();
+      if (!device) return noDevice();
+      if (!capability) {
+        const ids = device.capabilities.map(({ id }) => `“${id}”`).join(", ");
+        return toolError(
+          { code: "not_found" },
+          `“${device.name}” has no capability “${capabilityId}”. Use one of its capabilities' ids: ${ids}.`,
+        );
       }
       const area = controlPermission(capability.kind);
       if (!aiAreas.includes(area)) {
