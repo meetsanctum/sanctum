@@ -54,6 +54,7 @@ const laptop: ClientInfo = {
   name: "Alex's MacBook",
   kind: "personal",
   platform: "macos",
+  transport: "pinned",
   personId: "alex",
   createdAt: "2026-11-01T10:00:00Z",
   lastSeenAt: new Date().toISOString(),

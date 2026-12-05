@@ -14,6 +14,7 @@ import {
   type Language,
   type ManifestInfo,
 } from "@meetsanctum/app-sdk";
+import type { ClientTransport } from "@meetsanctum/auth-protocol";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 
@@ -172,6 +173,9 @@ export function registerAppRoutes(
     offers: HardwareOffers;
     gate: Gate;
     authenticate: Auth["authenticate"];
+    // The listener these routes answer on, which a token's client must have
+    // paired on.
+    transport: ClientTransport;
     // The language a typed request is in: the speech language of the
     // person who typed it, or of the home on a shared device.
     language: (principal: Principal) => Language;
@@ -186,7 +190,9 @@ export function registerAppRoutes(
 
   function checkClient(authorization: string | undefined, clientId: string) {
     const token = bearerToken(authorization);
-    const current = token ? options.authenticate(token) : undefined;
+    const current = token
+      ? options.authenticate(token, { transport: options.transport })
+      : undefined;
     if (current?.scope !== "full" || current.client.id !== clientId) {
       throw new AuthError("invalid_client_token");
     }

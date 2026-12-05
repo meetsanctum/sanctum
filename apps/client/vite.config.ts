@@ -84,7 +84,9 @@ export default defineConfig({
   },
   test: {
     // Client tests can exceed Vitest's five-second default when CI runs
-    // package suites in parallel.
+    // package suites in parallel, and so can the hooks that load Settings
+    // and Automations ahead of the tests that open them.
     testTimeout: 20_000,
+    hookTimeout: 20_000,
   },
 });

@@ -160,6 +160,14 @@ export function setupEntry(
       return said(words.letDevicesJoin);
     case "pairing.close":
       return said(words.stoppedDevicesJoining);
+    case "displays.on":
+      return said(
+        ok ? words.letWallDisplaysConnect : words.couldntLetWallDisplaysConnect,
+      );
+    case "displays.off":
+      return said(
+        ok ? words.stoppedWallDisplays : words.couldntStopWallDisplays,
+      );
   }
   return null;
 }

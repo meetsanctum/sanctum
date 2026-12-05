@@ -1,6 +1,7 @@
 import type {
   ClientInfo,
   ClientKind,
+  ClientTransport,
   LiveClientChanged,
   Platform,
   SetClientDrawing,
@@ -66,6 +67,7 @@ export function clientInfo(
     name: client.name,
     kind: client.kind,
     platform: client.platform,
+    transport: client.transport,
     personId: client.personId,
     createdAt: client.createdAt.toISOString(),
     lastSeenAt: client.lastSeenAt?.toISOString() ?? null,
@@ -264,6 +266,8 @@ export function createClients(
     createShared(input: {
       name: string;
       platform: Platform;
+      // The listener it paired on, which its token works on alone.
+      transport: ClientTransport;
       // The person who approved it, none on a shared client.
       approvedBy?: string;
     }) {
@@ -271,6 +275,7 @@ export function createClients(
         name: input.name,
         kind: "shared",
         platform: input.platform,
+        transport: input.transport,
         createdAt: now(),
         createdBy: input.approvedBy,
       });
@@ -298,14 +303,19 @@ export function createClients(
     },
 
     // The principal a client token stands for, or none when the token is
-    // unknown or revoked. Checked against the database on every request, so
-    // revoking takes effect at once. Only the MCP route marks an agent seen.
+    // unknown or revoked, or arrived on another listener than the one its
+    // client paired on: a wall display's token works on the display port
+    // alone, and every other token never there. Checked against the database
+    // on every request, so revoking takes effect at once. Only the MCP route
+    // marks an agent seen. The listener is the HTTPS one unless a caller
+    // says otherwise, so a display's token is refused wherever it isn't.
     authenticate(
       token: string,
-      { recordAgentSeen = false } = {},
+      options: { transport?: ClientTransport; recordAgentSeen?: boolean } = {},
     ): Principal | undefined {
+      const { transport = "pinned", recordAgentSeen = false } = options;
       const found = byToken.get({ tokenHash: hashToken(token) });
-      if (!found) {
+      if (!found || found.client.transport !== transport) {
         return undefined;
       }
       const { client } = found;

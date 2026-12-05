@@ -1,4 +1,4 @@
-import { platforms } from "@meetsanctum/auth-protocol";
+import { clientTransports, platforms } from "@meetsanctum/auth-protocol";
 import { sql } from "drizzle-orm";
 import {
   check,
@@ -52,6 +52,10 @@ export const authClients = sqliteTable(
       onDelete: "cascade",
     }),
     platform: text("platform", { enum: platforms }).notNull(),
+    // The listener it paired on, which its token works on alone.
+    transport: text("transport", { enum: clientTransports })
+      .notNull()
+      .default("pinned"),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     // The person who signed in on it, or the person who approved it.
     createdBy: text("created_by"),
@@ -120,6 +124,11 @@ export const authPairingRequests = sqliteTable("auth_pairing_requests", {
   suggestedName: text("suggested_name").notNull(),
   // The connection's own address, for the per-address cap.
   sourceAddress: text("source_address").notNull(),
+  // The listener the device asked on: its every call, and the client it
+  // becomes, stay there.
+  transport: text("transport", { enum: clientTransports })
+    .notNull()
+    .default("pinned"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   // When it can no longer be approved or collected; brought forward when
   // its exchanges run out.

@@ -47,6 +47,10 @@ const box = { width: 300, height: 284 };
 const centre = { x: 150, y: 150 };
 const radius = 120;
 const ring = 18;
+// The middle's lines, in px: the big number sits on the ring's centre, the
+// label above it and the line under it, whichever of those it shows.
+const middle = { line: 20, gap: 4, number: 76 };
+const middleTop = centre.y - middle.number / 2 - middle.gap - middle.line;
 // The ring runs clockwise from the bottom left to the bottom right.
 const startAngle = 135;
 const sweep = 270;
@@ -441,11 +445,12 @@ export function ThermostatDial(props: {
         <div
           role="status"
           aria-label={spoken}
-          className="pointer-events-none absolute inset-x-[50px] top-[66px] flex flex-col items-center gap-1 text-center"
+          style={{ top: middleTop }}
+          className="pointer-events-none absolute inset-x-[50px] flex flex-col items-center gap-1 text-center"
         >
           <span
             data-heating={heating && !showsNew ? "" : undefined}
-            className="text-[15px] leading-5 font-medium text-(--silver) data-heating:text-(--ember-on-carbon)"
+            className="min-h-5 text-[15px] leading-5 font-medium text-(--silver) data-heating:text-(--ember-on-carbon)"
           >
             {label}
           </span>

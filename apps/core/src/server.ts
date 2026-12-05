@@ -1,4 +1,5 @@
 import cors from "@fastify/cors";
+import type { ClientTransport } from "@meetsanctum/auth-protocol";
 import Fastify, {
   type FastifyError,
   type FastifyInstance,
@@ -23,6 +24,9 @@ import type { CoreConfig } from "./config.js";
 import { DashboardsError } from "./dashboards/dashboards.js";
 import { registerDashboardRoutes } from "./dashboards/routes.js";
 import { registerDeviceRoutes } from "./devices/routes.js";
+import { registerDisplayRoutes } from "./display/routes.js";
+import { registerDisplayRules } from "./display/rules.js";
+import { registerShell } from "./display/shell.js";
 import { registerEntityRoutes } from "./entities/routes.js";
 import { registerHistoryRoutes } from "./history/routes.js";
 import type { CoreLifecycle } from "./lifecycle.js";
@@ -49,6 +53,7 @@ export function createServer(
     | "auth"
     | "people"
     | "system"
+    | "displays"
     | "places"
     | "languageOf"
     | "typedLanguage"
@@ -89,8 +94,16 @@ export function createServer(
     now?: () => Date;
     // HTTPS and WSS on the host; none only for `pnpm dev` and tests.
     https?: CoreHttps;
+    // The listener this server answers: the core's own, or the display
+    // port, where wall displays connect over plain HTTP. Each request knows
+    // it by the server it came in on, never by what it says.
+    transport?: ClientTransport;
+    // The shell built into the core's image, which the display port serves.
+    clientDir?: string;
   },
 ) {
+  const transport = options.transport ?? "pinned";
+  const display = transport === "display";
   const { lifecycle } = options;
   const updatePending = () => lifecycle.readiness() === "healthOnly";
   const { https } = options;
@@ -107,7 +120,8 @@ export function createServer(
   // Clients are not always served by the core (native shells load the UI from
   // their own origin), so listed origins may read the core's responses,
   // refusals included.
-  app.register(cors, { origin: config.allowedOrigins });
+  // The display port serves its shell itself, so nothing else reads it.
+  app.register(cors, { origin: display ? [] : config.allowedOrigins });
 
   app.setErrorHandler((error: FastifyError, _request, reply) => {
     if (
@@ -164,6 +178,9 @@ export function createServer(
   // its headers.
   app.register(
     fastifyPlugin(async (core) => {
+      // Before anything else answers: whom the display port serves at all.
+      if (display) registerDisplayRules(core);
+
       core.addHook("onRequest", async (request, reply) => {
         if (updatePending() && request.url.split("?")[0] !== "/api/health") {
           return reply
@@ -189,10 +206,12 @@ export function createServer(
         auth,
         people,
         languageOf: options.languageOf,
+        transport,
       });
       registerPageRequests(core, { host: options.apps });
       registerPeopleRoutes(core, { people });
       registerSystemRoutes(core, { ...options.system, gate });
+      registerDisplayRoutes(core, { displays: options.displays, gate });
       registerPlacesRoutes(core, {
         places,
         devices,
@@ -258,6 +277,7 @@ export function createServer(
         isModelSource: (id) => options.models.source(id) !== null,
         screenLanguage: options.languageOf,
         startedAfterUpdate: options.startedAfterUpdate,
+        transport,
       });
       registerWorkflowRoutes(core, {
         workflows: options.workflows,
@@ -267,11 +287,18 @@ export function createServer(
       registerBlobRoutes(core, { blobs: options.blobs, gate });
       registerSpeechRoutes(core, { hearing: options.hearing, gate });
       // Only the desktop app's shell, and those a development stack allows,
-      // may show an app's page in a frame.
+      // may show an app's page in a frame; on the display port, only the
+      // shell it serves itself.
       registerPageRoutes(core, {
         pages: options.pages,
-        frameAncestors: ["app://sanctum", ...config.allowedOrigins],
+        frameAncestors: display
+          ? ["'self'"]
+          : ["app://sanctum", ...config.allowedOrigins],
+        transport,
       });
+      if (display && options.clientDir) {
+        registerShell(core, { dir: options.clientDir });
+      }
     }),
   );
 

@@ -71,6 +71,7 @@ import { createPeople, type People } from "./people/people.js";
 import { createPins } from "./pins/pins.js";
 import { createPlaces } from "./places/places.js";
 import { assembleSystem, type SystemManager } from "./system/assembly.js";
+import { createDisplays, type DisplaysManager } from "./display/displays.js";
 import type { SunDays } from "./workflows/jobs.js";
 import { createWorkflows } from "./workflows/workflows.js";
 
@@ -118,6 +119,9 @@ export async function createModules(
         appCapacity?: ManagerClient["appCapacity"];
         reserveForApp?: ManagerClient["reserveForApp"];
         releaseAppReservation?: ManagerClient["releaseAppReservation"];
+        // Wall displays on or off (display/displays.ts); tests may leave it
+        // out.
+        setDisplays?: DisplaysManager["setDisplays"];
         // Running the speech service for the core itself (speech/speech.ts);
         // tests may leave them out.
         wantServiceForCore?: ManagerClient["wantServiceForCore"];
@@ -126,6 +130,9 @@ export async function createModules(
     // Where smart speakers fetch announcements; none, and nothing is said
     // out loud, in a core that doesn't listen.
     speaker?: { host: string; port: number; publishedPort: number };
+    // Where wall displays connect while the household has them on: the port
+    // the display server listens on, and the one the host publishes.
+    display?: { port: number; publishedPort: number };
     // The apps this core's image ships, once the core has read them.
     shippedApps?: () => readonly string[];
     // Installs and starts an app the household just added, from the package
@@ -228,6 +235,13 @@ export async function createModules(
     onUpdateStarted: () => notificationBar.updateStarted(),
     log,
     now,
+  });
+  const displays = createDisplays({
+    manager: options.manager,
+    record: activity.for("auth"),
+    port: options.display?.port,
+    publishedPort: options.display?.publishedPort,
+    announce: () => live.system("restart"),
   });
   const agentAccess = createAgentAccess(db, {
     language: screenLanguage,
@@ -739,6 +753,7 @@ export async function createModules(
     people,
     auth,
     system,
+    displays,
     gate,
     places,
     dashboards,

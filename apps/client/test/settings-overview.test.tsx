@@ -35,6 +35,7 @@ const maya: Me = {
     name: "Maya's MacBook",
     kind: "personal",
     platform: "macos",
+    transport: "pinned",
     personId: "maya",
     createdAt: "2026-10-26T12:00:00Z",
     lastSeenAt: null,

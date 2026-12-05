@@ -57,8 +57,8 @@ is_listening() {
 # announcements from.
 pick_port() {
   local port=$((41000 + $(printf '%s' "$root" | cksum | cut -d' ' -f1) % 2000))
-  while is_listening "$port" || is_listening "$((port + 1))" || is_listening "$((port + 2))"; do
-    port=$((port + 3))
+  while is_listening "$port" || is_listening "$((port + 1))" || is_listening "$((port + 2))" || is_listening "$((port + 3))"; do
+    port=$((port + 4))
   done
   echo "$port"
 }
@@ -85,6 +85,8 @@ settings() {
   export SANCTUM_STACK_PORT
   export SANCTUM_STACK_REGISTRY_PORT="$((SANCTUM_STACK_PORT + 1))"
   export SANCTUM_STACK_SPEAKER_PORT="$((SANCTUM_STACK_PORT + 2))"
+  # Published only while wall displays are on (Settings → Linked Devices).
+  export SANCTUM_STACK_DISPLAY_PORT="$((SANCTUM_STACK_PORT + 3))"
   if [[ -z "$named_by_hand" ]]; then
     printf 'saved_stack=%q\nsaved_port=%q\n' "$stack" "$SANCTUM_STACK_PORT" >"$stack_file"
   fi
@@ -96,7 +98,7 @@ settings() {
     scheme="http"
     SANCTUM_STACK_CORE_ENV="CORE_PLAIN_HTTP=true"
   fi
-  SANCTUM_STACK_CORE_ENV="${SANCTUM_STACK_CORE_ENV:+${SANCTUM_STACK_CORE_ENV};}CORE_KIT_DIR=/app/packages/ui-sdk/dist/kit"
+  SANCTUM_STACK_CORE_ENV="${SANCTUM_STACK_CORE_ENV:+${SANCTUM_STACK_CORE_ENV};}CORE_KIT_DIR=/app/packages/ui-sdk/dist/kit;CORE_CLIENT_DIR=/app/apps/client/dist"
   SANCTUM_STACK_CORE_ENV="${SANCTUM_STACK_CORE_ENV};CORE_NEW_HOME_APPS=${new_home_apps}"
   if [[ -n "${CORE_ALLOWED_ORIGINS:-}" ]]; then
     SANCTUM_STACK_CORE_ENV="${SANCTUM_STACK_CORE_ENV};CORE_ALLOWED_ORIGINS=${CORE_ALLOWED_ORIGINS}"
@@ -111,9 +113,11 @@ settings() {
 # apart, from the packages the manager stages.
 core_binds() {
   local path binds=""
-  # ui-sdk's build holds the kit the core serves apps' pages with.
+  # ui-sdk's build holds the kit the core serves apps' pages with, and the
+  # client's the shell it serves wall displays, once `pnpm build` made it.
   for path in apps/core/dist apps/core/migrations apps/core/sounds \
-    packages/app-sdk/dist packages/auth-protocol/dist packages/ui-sdk/dist; do
+    packages/app-sdk/dist packages/auth-protocol/dist packages/ui-sdk/dist \
+    apps/client/dist; do
     [[ -e "$path" ]] && binds+="${root}/${path}:/app/${path}:ro;"
   done
   echo "$binds"
@@ -177,6 +181,8 @@ remove_core_with_other_settings() {
   [[ "$port" == "$SANCTUM_STACK_PORT" ]] || stale=true
   port="$(docker inspect -f '{{range (index .HostConfig.PortBindings "4180/tcp")}}{{.HostPort}}{{end}}' "$name")"
   [[ "$port" == "$SANCTUM_STACK_SPEAKER_PORT" ]] || stale=true
+  port="$(docker inspect -f '{{range (index .HostConfig.PortBindings "4140/tcp")}}{{.HostPort}}{{end}}' "$name")"
+  [[ -z "$port" || "$port" == "$SANCTUM_STACK_DISPLAY_PORT" ]] || stale=true
   [[ "$(docker inspect -f '{{.Image}}' "$name")" == "$(image_id "sanctum-${stack}-core:dev")" ]] || stale=true
   binds="$(docker inspect -f '{{index .Config.Labels "sanctum.stack.core-binds"}}' "$name")"
   [[ "$binds" == "${SANCTUM_STACK_CORE_BINDS%;}" ]] || stale=true

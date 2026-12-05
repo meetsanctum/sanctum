@@ -1,4 +1,7 @@
-import { pageTicketPrefix } from "@meetsanctum/auth-protocol";
+import {
+  pageTicketPrefix,
+  type ClientTransport,
+} from "@meetsanctum/auth-protocol";
 import { and, asc, eq, gt, isNull, lte, sql } from "drizzle-orm";
 import { randomBytes, randomUUID } from "node:crypto";
 
@@ -45,6 +48,7 @@ export function createPageTickets(
         gt(authTokens.createdAt, sql.placeholder("since")),
         isNull(authTokens.revokedAt),
         isNull(authClients.revokedAt),
+        eq(authClients.transport, sql.placeholder("transport")),
       ),
     )
     .prepare();
@@ -92,12 +96,19 @@ export function createPageTickets(
       return { ticket, expiresAt: new Date(at.getTime() + lifetimeMs) };
     },
 
-    /** The client a ticket is good for now, if it is good for any. */
-    holder(ticket: string): string | null {
+    /**
+     * The client a ticket is good for now, if it is good for any: only on
+     * the listener its client paired on, as with its token.
+     */
+    holder(
+      ticket: string,
+      transport: ClientTransport = "pinned",
+    ): string | null {
       if (!looksLikeTicket(ticket)) return null;
       const found = holderOf.get({
         tokenHash: hashToken(ticket),
         since: now().getTime() - lifetimeMs,
+        transport,
       });
       return found?.clientId ?? null;
     },
