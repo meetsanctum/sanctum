@@ -188,7 +188,8 @@ const answering = <T extends ThermostatTile>(tiles: readonly T[]) =>
   );
 
 /**
- * What some thermostats are doing, as Environment's card says it: "2 heating · 1 off", or "Not heating" when all report idle.
+ * What some thermostats are doing, as Environment's card says it:
+ * "2 heating · 1 off", or "Not heating" when all report idle.
  * Those that don't answer aren't counted.
  */
 export function thermostatsText(
