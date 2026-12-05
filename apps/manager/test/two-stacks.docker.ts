@@ -370,9 +370,7 @@ describe("two stacks on one Docker", () => {
     ).toBe(202);
     await vi.waitFor(
       async () => {
-        expect(await docker("port", other.core).catch(() => "")).not.toContain(
-          "4140/tcp",
-        );
+        expect(await docker("port", other.core)).not.toContain("4140/tcp");
         expect((await other.health()).status).toBe("ok");
       },
       { timeout: 90_000, interval: 1_000 },

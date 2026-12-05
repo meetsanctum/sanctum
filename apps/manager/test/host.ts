@@ -19,6 +19,7 @@ export const image = (service: string, version: string) =>
 export async function createHost(
   prepare?: () => Promise<void>,
   discard?: () => Promise<void>,
+  displays: Pick<UpdateContext, "displays" | "homeAssistant"> = {},
 ) {
   const root = await mkdtemp(join(tmpdir(), "sanctum-manager-"));
   const dataDir = join(root, "manager");
@@ -36,7 +37,13 @@ export async function createHost(
     title: "sanctum-manager",
     version: "dev-1",
   });
-  await reconcileCore({ docker, image: image("core", "dev-1"), log: () => {} });
+  await reconcileCore({
+    docker,
+    image: image("core", "dev-1"),
+    log: () => {},
+    displays: displays.displays?.(),
+    homeAssistant: displays.homeAssistant?.(),
+  });
   docker.run({
     name: managerContainerName,
     Image: image("manager", "dev-1"),
@@ -59,6 +66,7 @@ export async function createHost(
   docker.events = [];
 
   const context: UpdateContext = {
+    ...displays,
     docker,
     journal: createJournalStore(dataDir),
     dataDir,

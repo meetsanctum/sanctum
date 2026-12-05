@@ -28,12 +28,13 @@ const loginFlow = {
 /** Answers Home Assistant's check on the display port. */
 export function registerHomeAssistantCheck(app: FastifyInstance) {
   app.register(async (scope) => {
-    // Whatever the display sends with it, its body goes unread.
+    // Buffer within the route's limit, then discard the body without parsing it.
     scope.removeAllContentTypeParsers();
-    scope.addContentTypeParser("*", (_request, payload, done) => {
-      payload.resume();
-      payload.once("end", () => done(null));
-    });
+    scope.addContentTypeParser(
+      "*",
+      { parseAs: "buffer" },
+      (_request, _body, done) => done(null),
+    );
     scope.post(
       loginFlowPath,
       { config: { public: true }, bodyLimit: 4 * 1024 },
