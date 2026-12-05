@@ -21,7 +21,7 @@ export const en = {
       one: "# thing didn't work",
       other: "# things didn't work",
     }),
-  /** A fast command's mark, and its tooltip. */
+  /** A fast command's mark, and what it means at the end of its list. */
   fast: "Fast",
   fastDetail: "Done at once, without the AI model",
   /** The time its AI model took to work out what to do. */
