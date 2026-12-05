@@ -210,6 +210,24 @@ const toolContent = (answer: AiToolAnswer) =>
     ? answer.text
     : "The answer was too long to pass on. Ask for less, such as a shorter stretch of time.";
 
+// How much of an input that isn't an object the model is shown again.
+const sentTextLimit = 2_000;
+
+/**
+ * The error for input that isn't an object, with what was sent: the provider
+ * is given such a call back with empty input, so the model sees here what it
+ * wrote, such as JSON with a stray brace, which the core passes on as text.
+ */
+function notAnObject(input: unknown): string {
+  const sent =
+    typeof input === "string" ? input : (JSON.stringify(input) ?? "nothing");
+  const shown =
+    sent.length <= sentTextLimit
+      ? sent
+      : `${sent.slice(0, sentTextLimit)}… (cut short)`;
+  return `The input must be a JSON object, so nothing ran. It was: ${shown}`;
+}
+
 const questionFits = (messages: ModelMessage[], tools: ModelTool[]) =>
   messages.length <= questionLimits.messages &&
   // With room for the rest of the call around it.
@@ -351,7 +369,7 @@ export async function askModel(
           messages.push({
             role: "tool",
             toolCallId: call.id,
-            content: "The input must be a JSON object.",
+            content: notAnObject(input),
           });
           continue;
         }

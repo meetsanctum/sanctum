@@ -5,6 +5,7 @@ import {
   type ModelAnswerPiece,
   type ModelSourceShown,
   type ModelStop,
+  type ModelTokens,
 } from "@meetsanctum/app-sdk";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -164,6 +165,23 @@ export function createTurns(options: {
         revoked();
         return;
       }
+      // Counted once, when the source says what the answer cost: an answer
+      // the core then can't use was still charged for.
+      let isCounted = false;
+      const count = (tokens: ModelTokens) => {
+        if (isCounted) return;
+        isCounted = true;
+        models.count(
+          {
+            sourceId: source.id,
+            model: source.model,
+            modelName: source.shown.model,
+          },
+          appId,
+          tokens,
+        );
+        counted(tokens.read + tokens.written);
+      };
       const endpoint = source.endpoint();
       const pieces = ask(
         endpoint,
@@ -182,6 +200,7 @@ export function createTurns(options: {
           firstPieceMs: source.shown.inHome
             ? turnLimits.firstPieceInHomeMs
             : turnLimits.firstPieceWithProviderMs,
+          onUsage: count,
           kept,
         },
       );
@@ -189,16 +208,7 @@ export function createTurns(options: {
       for await (const piece of pieces) {
         if (answer.ended) break;
         if (piece.type === "end") {
-          models.count(
-            {
-              sourceId: source.id,
-              model: source.model,
-              modelName: source.shown.model,
-            },
-            appId,
-            piece.tokens,
-          );
-          counted(piece.tokens.read + piece.tokens.written);
+          count(piece.tokens);
           push(answer, {
             ...piece,
             stop:

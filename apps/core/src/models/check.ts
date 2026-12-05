@@ -65,6 +65,8 @@ export async function checkSource(options: {
           firstWordMs = Math.round(performance.now() - started);
         },
         onUsage: (usage) => {
+          // Kept now: a check that fails after this was still charged for.
+          tokens = usage;
           reported = usage.read + usage.written;
         },
       },

@@ -336,8 +336,30 @@ describe("the Assistant with a model", () => {
     expect(asked[1]!.messages.at(-1)).toEqual({
       role: "tool",
       toolCallId: "call-0",
-      content: "The input must be a JSON object.",
+      content: "The input must be a JSON object, so nothing ran. It was: [1]",
     });
+  });
+
+  it("shows the model a call's input that isn't valid JSON as it wrote it", async () => {
+    const asked: ModelQuestion[] = [];
+    const sent = '{"room":"office","look":"cosy"}}';
+    const { calls, replies } = await ask("make it cosy", {
+      model: {
+        answers: [
+          answer({ tool: "lights", input: sent }),
+          answer({ tool: "lights", input: { room: "office", look: "cosy" } }),
+          answer("Done."),
+        ],
+        asked,
+      },
+    });
+    expect(asked[1]!.messages.at(-1)).toEqual({
+      role: "tool",
+      toolCallId: "call-0",
+      content: `The input must be a JSON object, so nothing ran. It was: ${sent}`,
+    });
+    expect(calls.filter(({ name }) => name === "lights")).toHaveLength(1);
+    expect(replies).toHaveLength(1);
   });
 
   it("says its words on one line, without markdown, short enough to send", async () => {
