@@ -1,4 +1,8 @@
-import { turnLimits, type RequestEvent } from "@meetsanctum/app-sdk";
+import {
+  turnLimits,
+  type RequestEvent,
+  type RequestStep,
+} from "@meetsanctum/app-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { speakerThreadMs, workingAfterMs } from "../src/app-host/requests.js";
@@ -96,15 +100,15 @@ describe("a request's events", () => {
   });
 
   it("pass on the steps the Assistant lists as it goes, until its reply", async () => {
-    const thinking = { kind: "thinking", state: "running" } as const;
-    const turnedOff = {
+    const thinking: RequestStep = { kind: "thinking", state: "running" };
+    const turnedOff: RequestStep = {
       kind: "action",
       does: "change",
       state: "done",
       text: "Turned off the Office lights",
       icon: { kind: "category", category: "lights" },
       devices: [{ name: "Desk Lamp", before: "on", after: "off" }],
-    } as const;
+    };
     const { ask, announced } = setUp(async (_ctx, request) => {
       await request.progress([thinking]);
       await request.progress([turnedOff]);
