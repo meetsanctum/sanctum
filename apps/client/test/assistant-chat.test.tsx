@@ -242,7 +242,7 @@ it("offers no way in while the Assistant is off", async () => {
   expect(askButton()).toBeNull();
 });
 
-it("says why a send didn't get through, with Try again", async () => {
+it("says why a send didn't get through and retries without clearing a matching draft", async () => {
   await openChat();
   const original = mockCoreJson.getMockImplementation()!;
   const { CoreError } = await import("../src/core-fetch");
@@ -255,12 +255,14 @@ it("says why a send didn't get through, with Try again", async () => {
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
   expect(dialog()?.textContent).toContain("Too many requests just now.");
   mockCoreJson.mockImplementation(original);
+  await type(" Hello ");
   await act(async () =>
     [...dialog()!.querySelectorAll("button")]
       .find((each) => each.textContent === "Try again")!
       .click(),
   );
   expect(asked).toEqual([{ text: "Hello" }]);
+  expect(field()!.value).toBe(" Hello ");
 });
 
 it("shows a follow-up question's details and offered answers", async () => {
@@ -342,6 +344,82 @@ it("stops a request whose acceptance has not arrived", async () => {
   expect(stopped).toEqual([]);
   await act(async () => accept());
   expect(stopped).toEqual(["r1"]);
+});
+
+it("sends a correction after a short wait when the first acceptance stalls", async () => {
+  const accept = deferFirstAsk();
+  await openChat();
+  vi.useFakeTimers();
+  try {
+    await type("Turn on the lamp");
+    await pressReturn();
+    await type("The Desk Lamp");
+    await pressReturn();
+    await act(async () => vi.advanceTimersByTimeAsync(4_999));
+    expect(asked).toEqual([{ text: "Turn on the lamp" }]);
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+    expect(asked).toEqual([
+      { text: "Turn on the lamp" },
+      { text: "The Desk Lamp" },
+    ]);
+    await act(async () => accept());
+    expect(asked).toHaveLength(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("uses the known thread when a later acceptance stalls", async () => {
+  await openChat();
+  await type("One");
+  await pressReturn();
+  const original = mockCoreJson.getMockImplementation()!;
+  mockCoreJson.mockImplementation(async (path, init) => {
+    if (path === "/api/assistant/ask" && asked.length === 1) {
+      asked.push(init!.json as { text: string; thread?: string });
+      return new Promise(() => {});
+    }
+    return original(path, init);
+  });
+  vi.useFakeTimers();
+  try {
+    await type("Two");
+    await pressReturn();
+    await type("Three");
+    await pressReturn();
+    expect(asked).toHaveLength(2);
+    await act(async () => vi.advanceTimersByTimeAsync(5_000));
+    expect(asked).toEqual([
+      { text: "One" },
+      { text: "Two", thread },
+      { text: "Three", thread },
+    ]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("does not post an expired queued send when delayed timers resume", async () => {
+  const accept = deferFirstAsk();
+  await openChat();
+  vi.useFakeTimers();
+  try {
+    await type("Turn on the lamp");
+    await pressReturn();
+    await type("The Desk Lamp");
+    await pressReturn();
+    // The device sleeps past both deadlines before its timers run.
+    vi.setSystemTime(Date.now() + givenUpAfterMs);
+    await act(async () => vi.advanceTimersByTimeAsync(givenUpAfterMs));
+    expect(button("Stop")).toBeNull();
+    expect(
+      dialog()?.textContent?.match(/Stopped, as it took too long/g),
+    ).toHaveLength(2);
+    await act(async () => accept());
+    expect(asked).toEqual([{ text: "Turn on the lamp" }]);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("times out requests without ended events and schedules the next deadline", async () => {

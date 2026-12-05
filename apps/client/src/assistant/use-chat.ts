@@ -21,13 +21,15 @@ import {
 // to every screen. Stop asks the core to end it. Each opening starts a new
 // conversation; nothing is kept once it closes.
 
+const acceptanceWaitMs = 5_000;
+
 export function useChat(live: LiveFeed) {
   const [state, setState] = useState<Turns>(noTurns);
   const current = useRef(state);
   current.current = state;
   const nextKey = useRef(1);
-  // Sends wait for the preceding acceptance, which gives them their thread.
-  // They don't wait for the request to end: a correction can take over.
+  // Briefly wait for the preceding acceptance to give the thread, without
+  // letting a stalled connection hold back a correction indefinitely.
   const accepted = useRef(Promise.resolve<string | undefined>(undefined));
 
   useEffect(
@@ -54,7 +56,24 @@ export function useChat(live: LiveFeed) {
     (text: string) => {
       const key = nextKey.current++;
       setState((before) => sent(before, text, Date.now()));
-      accepted.current = accepted.current.then(async (thread) => {
+      const preceding = accepted.current;
+      accepted.current = (async () => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const previousThread = await Promise.race([
+          preceding,
+          new Promise<undefined>((resolve) => {
+            timer = setTimeout(() => resolve(undefined), acceptanceWaitMs);
+          }),
+        ]);
+        clearTimeout(timer);
+        const thread = current.current.thread ?? previousThread;
+        const turn = current.current.turns.find((turn) => turn.key === key);
+        if (
+          turn &&
+          (!isRunning(turn) || turn.at + givenUpAfterMs <= Date.now())
+        ) {
+          return thread;
+        }
         try {
           const answer = await coreJson<{ request: string; thread: string }>(
             "/api/assistant/ask",
@@ -83,7 +102,7 @@ export function useChat(live: LiveFeed) {
           );
           return thread;
         }
-      });
+      })();
     },
     [stopRequest],
   );

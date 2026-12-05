@@ -136,11 +136,10 @@ function ChatColumn(props: {
     if (element && atEnd.current) element.scrollTop = element.scrollHeight;
   }, [chat.turns]);
   const text = props.draft.trim();
-  const send = (words = text) => {
+  const send = (words: string) => {
     if (words === "") return;
     atEnd.current = true;
     chat.send(words);
-    if (words === text) props.onDraft("");
   };
   // A question back puts the cursor in the field for the answer.
   const lastReply = chat.turns.at(-1)?.reply;
@@ -191,7 +190,11 @@ function ChatColumn(props: {
           draft={props.draft}
           onDraft={props.onDraft}
           isRunning={chat.isRunning}
-          onSend={() => send()}
+          onSend={() => {
+            if (text === "") return;
+            send(text);
+            props.onDraft("");
+          }}
           onStop={chat.stop}
         />
       </div>
