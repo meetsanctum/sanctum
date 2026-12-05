@@ -64,6 +64,7 @@ import { createEntities, type Entities } from "./entities/entities.js";
 import { createEventBus } from "./event-bus.js";
 import { createHistory } from "./history/history.js";
 import { assembleShutdown } from "./shutdown.js";
+import { createNotificationBar } from "./notification-bar/notification-bar.js";
 import { createModels } from "./models/models.js";
 import { createTurns } from "./models/turns.js";
 import type { ModelFetchers } from "./models/endpoints.js";
@@ -522,6 +523,16 @@ export async function createModules(
     pairing.refresh();
     asking.runsChanged();
   };
+  // What is under way in the home, for the notification bar on every screen.
+  const notificationBar = createNotificationBar({
+    devices,
+    apps: {
+      list: () => apps.list(),
+      whenInstalled: () => apps.whenInstalled(),
+    },
+    publish: live.notificationBar,
+    now: now ?? (() => new Date()),
+  });
   const apps = createAppHost({
     language: screenLanguage,
     gate,
@@ -571,8 +582,12 @@ export async function createModules(
       if (app.state === "running") workflows.forApps.added(app.id);
       if (app.id === assistantAppId) assistantChanged();
       driverRunsChanged();
+      notificationBar.appChanged();
     },
-    onRemoved: driverRunsChanged,
+    onRemoved() {
+      driverRunsChanged();
+      notificationBar.appChanged();
+    },
     net: createNet(options.fetch ?? publicInternet()),
     log,
     timeoutMs: options.appTimeoutMs,
@@ -646,6 +661,7 @@ export async function createModules(
     onDeviceVisibility(change) {
       blobs.deviceChanged(change);
       live.device(change);
+      notificationBar.deviceChanged(change);
     },
     workflows: () => workflows.forApps,
     activity,
@@ -708,6 +724,7 @@ export async function createModules(
     listening,
     live,
     motion,
+    notificationBar,
     pairing,
     speech,
     workflows,
@@ -740,6 +757,7 @@ export async function createModules(
     blobs,
     history,
     pairing,
+    notificationBar,
   });
 
   return {
@@ -783,6 +801,7 @@ export async function createModules(
     pages,
     workflows,
     history,
+    notificationBar,
     // What the manager finds on the home's network, which starts with the
     // core (core.ts); none under a manager that can't look.
     discovery: sightings,

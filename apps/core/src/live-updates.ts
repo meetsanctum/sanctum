@@ -26,6 +26,8 @@ import type {
   LiveHearing,
   LiveLanguage,
   LiveModelSourceChanged,
+  LiveNotificationBar,
+  NotificationBarItem,
   LiveRequest,
   PairingInfo,
   RequestEvent,
@@ -159,6 +161,12 @@ export function createLiveUpdates(
     appUpdateProgress(progress: AppUpdateProgress | null) {
       connections.publish((principal): LiveAppUpdateProgress | undefined =>
         reads(principal) ? { type: "apps.updating", progress } : undefined,
+      );
+    },
+
+    notificationBar(items: NotificationBarItem[]) {
+      connections.publish((principal): LiveNotificationBar | undefined =>
+        reads(principal) ? { type: "notificationBar", items } : undefined,
       );
     },
 

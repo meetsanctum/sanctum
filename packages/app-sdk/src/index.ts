@@ -95,6 +95,7 @@ export * from "./media.js";
 export * from "./models.js";
 export * from "./moods.js";
 export * from "./motion.js";
+export * from "./notification-bar.js";
 export { sameSchema } from "./entity-runs.js";
 export * from "./requests.js";
 export * from "./sentences.js";
