@@ -17,8 +17,8 @@ import type { en } from "./notification-bar-words.en";
 // Sanctum's own items on the notification bar: its apps starting, and its
 // update. Each is a mark, a few words, a value in the muted colour on the
 // same line, and a › since pressing it opens a page: Settings → Apps, or
-// Updates in Settings → System. While there is a share to show, a thin line
-// under the words fills with it.
+// Updates in Settings → System. The value says how far it has come, such as
+// "3 of 7" or "42%".
 
 type Mark = "download" | "working" | "done" | "back" | "failed";
 
@@ -28,8 +28,6 @@ export type SanctumView = {
   mark: Mark;
   text: string;
   value?: string;
-  /** How far it has come, from 0 to 1, where that is known. */
-  progress?: number;
   opens: "apps" | "updates";
   /** A screen reader hears it at once, not when it's next quiet. */
   isUrgent: boolean;
@@ -51,7 +49,6 @@ export function sanctumView(
       value: isDone
         ? undefined
         : words.appsCount(Math.min(item.started + 1, item.total), item.total),
-      progress: isDone ? undefined : item.started / item.total,
       opens: "apps",
       isUrgent: false,
     };
@@ -70,7 +67,6 @@ export function sanctumView(
           style: "percent",
           maximumFractionDigits: 0,
         }).format(Math.floor(share * 100 + 1e-6) / 100),
-        progress: share,
         isUrgent: false,
       };
     }
@@ -101,19 +97,22 @@ export const sanctumLabel = (view: SanctumView) =>
   [view.text, view.value].filter(Boolean).join(", ");
 
 /**
- * The item alone on the bar: its mark, words, value and a ›, with the
- * progress line under them. In front of others on the bar it has no ›,
- * since the bar then opens the list, and no line; in the list's row the ›
- * sits at the row's end.
+ * The item alone on the bar: its mark, words, value and a ›. In front of
+ * others on the bar it has no ›, since the bar then opens the list; in the
+ * list's row the › sits at the row's end. The mark sits in the middle of a
+ * column as wide as a player's picture, so marks, pictures and words line
+ * up wherever items are drawn together.
  */
 export function SanctumContent(props: {
   view: SanctumView;
   layout: "bar" | "front" | "row";
 }) {
   const { view, layout } = props;
-  const parts = (
+  return (
     <>
-      <MarkIcon mark={view.mark} />
+      <span className="flex size-8 shrink-0 items-center justify-center">
+        <MarkIcon mark={view.mark} />
+      </span>
       <span
         className={`flex min-w-0 items-baseline gap-2 text-sm leading-5 ${layout === "row" ? "grow" : ""}`}
       >
@@ -129,17 +128,6 @@ export function SanctumContent(props: {
           aria-hidden="true"
           className="size-[18px] shrink-0 opacity-60"
         />
-      )}
-    </>
-  );
-  if (layout !== "bar") return parts;
-  return (
-    <>
-      <span className="flex min-w-0 items-center gap-2.5">{parts}</span>
-      {view.progress !== undefined && (
-        <span aria-hidden="true" className="notification-bar-progress">
-          <i style={{ transform: `scaleX(${view.progress})` }} />
-        </span>
       )}
     </>
   );

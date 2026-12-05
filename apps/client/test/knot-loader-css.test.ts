@@ -97,6 +97,13 @@ it("gives the notification tab a hit area even when unavailable", () => {
     "pointer-events",
     "auto",
   ]);
+  expect(
+    declarationsOf(`${moving} .notification-bar-list[data-leaving]`),
+  ).toEqual([["transform", "translateY(var(--bar-sink))"]]);
+  expect(declarationsOf(`${moving} .notification-bar-list`)).toContainEqual([
+    "transition",
+    "transform .3s cubic-bezier(.32,.72,0,1)",
+  ]);
 });
 
 it("catches outside presses across the screen above the sidebar edge", () => {
@@ -135,20 +142,26 @@ it("fades the reduced notification veil in the page's colour", () => {
 });
 
 it("bounds the notification list by the viewport and scrolls its rows", () => {
+  // A row high for each item, and never taller than the window.
   const height = (unit: string) =>
     normalise(
-      `calc(100${unit} - var(--bar-bottom) - var(--frame) - env(safe-area-inset-top))`,
+      `min(var(--bar-list-height), 100${unit} - var(--bar-bottom) - var(--frame) - env(safe-area-inset-top))`,
     );
   expect(declarationsOf(".notification-bar-list")).toContainEqual([
-    "max-height",
+    "height",
     height("vh"),
   ]);
   expect(
     declarationsOf(".notification-bar-list", "@supports(height:100dvh)"),
-  ).toContainEqual(["max-height", height("dvh")]);
+  ).toContainEqual(["height", height("dvh")]);
   expect(
     Object.fromEntries(declarationsOf(".notification-bar-rows")),
-  ).toMatchObject({ "min-height": "0", "overflow-y": "auto" });
+  ).toMatchObject({
+    inset: "6px",
+    display: "flex",
+    "flex-direction": "column",
+    "overflow-y": "auto",
+  });
   // The veil is the bar's sibling, so both inherit their offset here.
   expect(declarationsOf(".home-screen")).toContainEqual([
     "--bar-bottom",
