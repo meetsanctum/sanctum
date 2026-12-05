@@ -61,7 +61,7 @@ export function placeLocalOrCloud(place: Place): LocalOrCloud {
  */
 export function sourceLocalOrCloud(source: ModelSourceInfo): LocalOrCloud {
   return (source.kind === "sanctum" || source.kind === "computer") &&
-    !source.remote
+    !(source.remote ?? source.check?.problem === "remote")
     ? "local"
     : "cloud";
 }

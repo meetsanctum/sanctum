@@ -45,6 +45,25 @@ describe("the words for AI models", () => {
     );
   });
 
+  it.each(["computer", "sanctum"] as const)(
+    "uses the saved cloud check for an inactive %s source unless current status overrides it",
+    (kind) => {
+      const source = {
+        ...mac,
+        kind,
+        inUse: false,
+        check: {
+          at: now.toISOString(),
+          outcome: "failed",
+          problem: "remote",
+        } as const,
+      };
+      expect(sourceLocalOrCloud(source)).toBe("cloud");
+      expect(sourceLocalOrCloud({ ...source, remote: false })).toBe("local");
+      expect(sourceLocalOrCloud({ ...source, remote: true })).toBe("cloud");
+    },
+  );
+
   it("says how the last check went", () => {
     // A check that went well leaves the row quiet.
     expect(checkLine("en", clock, mac)).toBeUndefined();
