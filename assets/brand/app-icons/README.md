@@ -27,8 +27,8 @@ standard line icon.
 
 Moods owns the colour swatches, Automations the two sparkles.
 Apple Home Devices uses a pineapple with a play symbol, ESPHome a chip,
-Ollama an original llama mascot for its local AI models, and Shelly a
-switch rather than Shelly's logo.
+and Ollama an original llama mascot for its local AI models.
+Shelly uses a white scallop with a Graphite power symbol on a blue tile.
 Zigbee keeps the radio symbol rather than the Zigbee logo, which needs the
 Connectivity Standards Alliance's permission.
 
