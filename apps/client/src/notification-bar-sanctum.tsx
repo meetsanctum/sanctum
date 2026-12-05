@@ -46,7 +46,7 @@ export function sanctumView(
       kind: "sanctum",
       id: item.id,
       mark: isDone ? "done" : "working",
-      text: isDone ? words.allRunning : words.startingApps,
+      text: isDone ? words.startupFinished : words.startingApps,
       // It counts the app under way, so it never says 0.
       value: isDone
         ? undefined

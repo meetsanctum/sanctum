@@ -192,6 +192,8 @@ beforeEach(() => {
         return { update: journal };
       case "/api/system/restore":
         return { restore: null };
+      case "/api/notification-bar/seen":
+        return;
       case "/api/system/status":
         if (statusFails) throw new Error("The core did not answer");
         return hostStatus;
@@ -208,6 +210,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -549,8 +552,15 @@ describe("Settings → System", () => {
     expect(system().textContent).toContain("The update was rolled back");
     // Seen here, so the notification bar no longer says it didn't work.
     expect(
-      asked.filter((path) => path === "/api/notification-bar/seen"),
-    ).toHaveLength(1);
+      vi
+        .mocked(coreJson)
+        .mock.calls.filter(([path]) => path === "/api/notification-bar/seen"),
+    ).toEqual([
+      [
+        "/api/notification-bar/seen",
+        { method: "POST", json: { id: "update" } },
+      ],
+    ]);
     const notice = system().querySelector(
       '[aria-labelledby="status-updates"] [role="status"]',
     )!;
@@ -575,6 +585,40 @@ describe("Settings → System", () => {
     await act(async () => radios[0]!.click());
     expect(button("Update to dev-3", system())?.disabled).toBe(false);
   });
+
+  it.each(["failed", "rolled-back"] as const)(
+    "waits until the window is visible to acknowledge an update that %s",
+    async (outcome) => {
+      await render();
+      await openSystem();
+      const visibility = vi.spyOn(document, "visibilityState", "get");
+      visibility.mockReturnValue("hidden");
+      await act(async () =>
+        document.dispatchEvent(new Event("visibilitychange")),
+      );
+
+      // The update finishes while System stays open in a hidden window.
+      await report({ state: "offline" });
+      journal = update({ step: "done", outcome });
+      await report({ state: "online", version: "dev-1" });
+      expect(asked).not.toContain("/api/notification-bar/seen");
+
+      visibility.mockReturnValue("visible");
+      await act(async () =>
+        document.dispatchEvent(new Event("visibilitychange")),
+      );
+      expect(
+        vi
+          .mocked(coreJson)
+          .mock.calls.filter(([path]) => path === "/api/notification-bar/seen"),
+      ).toEqual([
+        [
+          "/api/notification-bar/seen",
+          { method: "POST", json: { id: "update" } },
+        ],
+      ]);
+    },
+  );
 
   it("keeps the progress while the manager replaces itself", async () => {
     journal = update({ step: "backup", from: "dev-1" });
