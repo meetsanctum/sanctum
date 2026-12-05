@@ -23,6 +23,7 @@ const client: ClientInfo = {
   name: "Office Display",
   kind: "shared",
   platform: "android",
+  transport: "pinned",
   personId: null,
   createdAt: "2026-11-25T08:00:00Z",
   lastSeenAt: null,

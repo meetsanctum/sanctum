@@ -158,6 +158,40 @@ describe("in a stack", () => {
     );
   });
 
+  it("publishes the stack's own port for wall displays while they're on", async () => {
+    inStack("one", {
+      SANCTUM_STACK_CORE_PORT: "41000",
+      SANCTUM_STACK_SPEAKER_PORT: "41002",
+      SANCTUM_STACK_DISPLAY_PORT: "41003",
+    });
+    const { coreContainerOptions } = await import("../src/core-container.js");
+
+    const options = coreContainerOptions("sanctum-one-core:dev", {
+      displays: true,
+    });
+
+    expect(options.HostConfig?.PortBindings).toMatchObject({
+      "4140/tcp": [{ HostIp: "0.0.0.0", HostPort: "41003" }],
+    });
+    expect(options.Env).toEqual(
+      expect.arrayContaining([
+        "CORE_DISPLAY_PORT=4140",
+        "CORE_DISPLAY_PUBLISHED_PORT=41003",
+      ]),
+    );
+  });
+
+  it("publishes no display port on a stack that gives none", async () => {
+    inStack("one", { SANCTUM_STACK_CORE_PORT: "41000" });
+    const { coreContainerOptions } = await import("../src/core-container.js");
+
+    const options = coreContainerOptions("sanctum-one-core:dev", {
+      displays: true,
+    });
+
+    expect(options.HostConfig?.PortBindings).not.toHaveProperty("4140/tcp");
+  });
+
   it("gives services and their data the stack's names", async () => {
     inStack();
     const { serviceContainerOptions } =

@@ -8,6 +8,7 @@ import {
   pairingRequestMs,
   splitPairingCode,
   verifyPairingBinding,
+  type ClientTransport,
   type HostView,
   type PairAnswer,
   type PairAnswered,
@@ -58,6 +59,12 @@ import { hashToken } from "./tokens.js";
 // only on a connection to this host, which the device's binding shows. Then
 // whoever typed the code approves it, and the device collects its token with
 // the secret and checks the host's confirmation before it trusts the host.
+//
+// A wall display asks on the display port, over plain HTTP. Its every call
+// must come on that listener, it binds the host's view without the CA's pin,
+// which it can't check, and the client it becomes works there alone. A
+// device that asks on the HTTPS listener is held to the pin there, so nothing
+// can talk one down to a display's terms.
 //
 // An exchange's state, the code among it, lives in memory: a restart drops
 // exchanges under way, and an approved device that hasn't collected yet asks
@@ -110,6 +117,12 @@ export function createPairing(
   const exchanges = new Map<string, Exchange>();
   // The short typed secret needs a keyed hash to compare it on resume.
   const secretDigestKey = randomBytes(32);
+
+  // The host as a device on this listener sees it: a display has no pin.
+  function hostOn(transport: ClientTransport): HostView {
+    const host = options.host();
+    return transport === "display" ? { ...host, pin: null } : host;
+  }
 
   function digestSecret(secret: string) {
     return createHmac("sha256", secretDigestKey).update(secret).digest();
@@ -211,14 +224,15 @@ export function createPairing(
     }
   }
 
-  // The open request a device's secret belongs to, and its exchange.
-  function deviceRequest(deviceSecret: string) {
+  // The open request a device's secret belongs to, and its exchange: only
+  // on the listener the device asked on.
+  function deviceRequest(deviceSecret: string, transport: ClientTransport) {
     const request = db
       .select()
       .from(requests)
       .where(eq(requests.deviceSecretHash, hashToken(deviceSecret)))
       .get();
-    if (!isOpen(request)) {
+    if (!isOpen(request) || request.transport !== transport) {
       // The device starts a new request.
       throw new AuthError("expired");
     }
@@ -230,8 +244,12 @@ export function createPairing(
   }
 
   // The exchange a device answers: its request's latest.
-  function deviceExchange(deviceSecret: string, exchangeId: string) {
-    const { exchange } = deviceRequest(deviceSecret);
+  function deviceExchange(
+    deviceSecret: string,
+    exchangeId: string,
+    transport: ClientTransport,
+  ) {
+    const { exchange } = deviceRequest(deviceSecret, transport);
     if (!exchange || exchange.id !== exchangeId) {
       throw new AuthError("expired");
     }
@@ -255,7 +273,11 @@ export function createPairing(
   return {
     // Step 1, before a principal exists. Open requests are capped per
     // address and across the host.
-    request(address: string, input: PairRequest): PairRequested {
+    request(
+      address: string,
+      input: PairRequest,
+      transport: ClientTransport,
+    ): PairRequested {
       if (input.protocol !== pairingProtocol) {
         throw new AuthError("pairing_outdated");
       }
@@ -305,6 +327,7 @@ export function createPairing(
               platform: input.platform,
               suggestedName: input.suggestedName,
               sourceAddress: address,
+              transport,
               createdAt,
               expiresAt,
             })
@@ -404,6 +427,8 @@ export function createPairing(
         request: {
           platform: request.platform,
           suggestedName: request.suggestedName,
+          transport: request.transport,
+          address: request.sourceAddress,
           createdAt: request.createdAt.toISOString(),
           expiresAt: request.expiresAt.toISOString(),
         },
@@ -453,9 +478,16 @@ export function createPairing(
     // answer, and once approved, for its token. Collecting checks that the
     // request is open and approved and its exchange checked the device, then
     // creates the shared client and uses the request up, in one transaction.
-    async poll(address: string, input: PairPoll): Promise<PairPolled> {
+    async poll(
+      address: string,
+      input: PairPoll,
+      transport: ClientTransport,
+    ): Promise<PairPolled> {
       const collected = db.transaction(() => {
-        const { request, exchange } = deviceRequest(input.deviceSecret);
+        const { request, exchange } = deviceRequest(
+          input.deviceSecret,
+          transport,
+        );
         if (!request.approvedAt || !request.name) {
           return { request, exchange, paired: undefined };
         }
@@ -467,6 +499,7 @@ export function createPairing(
         const paired = clients.createShared({
           name: request.name,
           platform: request.platform,
+          transport: request.transport,
           approvedBy: request.approvedBy ?? undefined,
         });
         db.update(requests)
@@ -496,7 +529,7 @@ export function createPairing(
           client: clientInfo(paired.client, paired.client.id),
           confirmation: await pairingConfirmation(
             exchange!.sessionKey!,
-            options.host(),
+            hostOn(request.transport),
             { requestId: request.id, exchangeId: exchange!.id },
             paired.token,
           ),
@@ -515,8 +548,12 @@ export function createPairing(
     // The device's answer to an exchange. Each exchange takes one answer;
     // the same answer again gets the same reply, without running OPAQUE
     // again.
-    answer(input: PairAnswer): PairAnswered {
-      const exchange = deviceExchange(input.deviceSecret, input.exchangeId);
+    answer(input: PairAnswer, transport: ClientTransport): PairAnswered {
+      const exchange = deviceExchange(
+        input.deviceSecret,
+        input.exchangeId,
+        transport,
+      );
       if (exchange.stage === "answered") {
         return {
           status: "continue",
@@ -561,8 +598,12 @@ export function createPairing(
     // The device's view of the host, bound to the exchange. Its MAC shows
     // the view is the device's own, so a view that differs from this host's
     // means something is in between.
-    async bind(input: PairBind) {
-      const exchange = deviceExchange(input.deviceSecret, input.exchangeId);
+    async bind(input: PairBind, transport: ClientTransport) {
+      const exchange = deviceExchange(
+        input.deviceSecret,
+        input.exchangeId,
+        transport,
+      );
       if (exchange.stage === "verified") {
         return;
       }
@@ -583,7 +624,11 @@ export function createPairing(
         input.binding,
       );
       // The exchange may have expired or another bind may have verified it.
-      const current = deviceExchange(input.deviceSecret, input.exchangeId);
+      const current = deviceExchange(
+        input.deviceSecret,
+        input.exchangeId,
+        transport,
+      );
       if (current.stage === "verified") {
         return;
       }
@@ -594,7 +639,7 @@ export function createPairing(
         fail(current, "unchecked");
         throw new AuthError("channel_mismatch");
       }
-      const host = options.host();
+      const host = hostOn(transport);
       if (
         view.hostId !== host.hostId ||
         view.homeId !== host.homeId ||

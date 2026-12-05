@@ -696,6 +696,13 @@ export function createManagerClient(options: {
       await once("POST", `/api/host/${action}`);
     },
 
+    // Turns wall displays on or off: the manager publishes their port, or
+    // closes it, by recreating the core's container a moment after it
+    // answers.
+    async setDisplays(on: boolean) {
+      await once("PUT", "/api/displays", { on });
+    },
+
     // What Free up space would do: a dev host's manager asks its registry
     // about every build.
     async spacePlan() {

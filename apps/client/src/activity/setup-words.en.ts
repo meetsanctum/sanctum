@@ -95,6 +95,10 @@ export const en = {
   signedOut: (name?: string) => `Signed out ${name ?? "a device"}`,
   letDevicesJoin: "Let devices join",
   stoppedDevicesJoining: "Stopped letting devices join",
+  letWallDisplaysConnect: "Let wall displays connect",
+  couldntLetWallDisplaysConnect: "Couldn't let wall displays connect",
+  stoppedWallDisplays: "Stopped letting wall displays connect",
+  couldntStopWallDisplays: "Couldn't stop wall displays connecting",
 
   // Adding an AI agent, and what AI agents can use.
   agents: {
