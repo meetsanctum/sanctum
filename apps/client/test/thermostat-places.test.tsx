@@ -120,10 +120,11 @@ describe("a room's line", () => {
     expect(openDevice).not.toHaveBeenCalled();
   });
 
-  it("leaves out a thermostat that is off or holds its target", async () => {
+  it("leaves out a thermostat that doesn't report heating", async () => {
     for (const state of [
       { ...heating, mode: "off" as const, heating: false },
       { ...heating, heating: false },
+      { ...heating, heating: null },
     ]) {
       devices = [
         sensor("climate", "office", 19.5, 50),
