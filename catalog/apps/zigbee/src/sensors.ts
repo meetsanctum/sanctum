@@ -95,11 +95,11 @@ export function sensorState(
   if (said === null) {
     return null;
   }
-  return {
-    value: mapping.fahrenheit
-      ? Math.round(((said - 32) * 5 * 100) / 9) / 100
-      : said,
-  };
+  const value = mapping.fahrenheit
+    ? Math.round(((said - 32) * 5 * 100) / 9) / 100
+    : said;
+  // A number too large to convert says nothing a report can carry.
+  return Number.isFinite(value) ? { value } : null;
 }
 
 /** A device's battery charge in percent, as its message says it. */

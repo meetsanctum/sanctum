@@ -114,6 +114,9 @@ describe("a reading", () => {
   it("is none when the message says nothing of it", () => {
     expect(sensorState(temperature, { humidity: 48 })).toBeNull();
     expect(sensorState(temperature, { temperature: null })).toBeNull();
+    expect(
+      sensorState({ ...temperature, fahrenheit: true }, { temperature: 1e308 }),
+    ).toBeNull();
   });
 
   it("passes on one a room can't have, for the core to show as a sensor error", () => {
