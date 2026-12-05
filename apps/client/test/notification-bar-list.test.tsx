@@ -78,6 +78,27 @@ function home() {
 }
 
 describe("several items on the notification bar", () => {
+  it("frosts the list over Home and makes it solid over Apps", async () => {
+    homeData.bar = [starting, downloading];
+    await refresh();
+    await press(tab()!);
+    expect(isOpen()).toBe(true);
+    expect(rows()).toHaveLength(2);
+    expect(list()?.classList.contains("frosted")).toBe(true);
+
+    await press(outside()!);
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>('aside button[aria-label="Apps"]')!
+        .click(),
+    );
+    await press(tab()!);
+    expect(pageTitle()).toBe("Apps");
+    expect(isOpen()).toBe(true);
+    expect(rows()).toHaveLength(2);
+    expect(list()?.classList.contains("frosted")).toBe(false);
+  });
+
   it("shows the front item in full, two squares and a count", async () => {
     home();
     homeData.bar = [
