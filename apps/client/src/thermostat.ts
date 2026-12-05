@@ -188,8 +188,8 @@ const answering = <T extends ThermostatTile>(tiles: readonly T[]) =>
   );
 
 /**
- * What some thermostats are doing, as Environment's card and the home's
- * status say it: "2 heating · 1 off", or "Not heating" when all report idle.
+ * What some thermostats are doing, as Environment's card says it:
+ * "2 heating · 1 off", or "Not heating" when all report idle.
  * Those that don't answer aren't counted.
  */
 export function thermostatsText(
@@ -210,7 +210,3 @@ export function thermostatsText(
   if (parts.length > 0) return parts.join(" · ");
   return count("on") > 0 ? words.unknownHeating : words.notHeating;
 }
-
-/** How many of some thermostats heat now, for the home's status. */
-export const heatingCount = (tiles: readonly ThermostatTile[]) =>
-  answering(tiles).filter((tile) => tile.thermostat.doing === "heating").length;

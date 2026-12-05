@@ -43,8 +43,8 @@ Environment's page has a card for each reading, such as "Temperature
 answer, such as "2 heating · 1 off". The temperature ranges over sensors
 only: a thermostat's own temperature is where it sits, such as beside a
 radiator, not the room's. In each room a thermostat comes before the
-sensors. Home's Environment tile adds how many heat, such as "16.8–20.1°
-· 2 heating"; the sidebar keeps to the readings.
+sensors. Home's Environment tile and the sidebar show the readings alone,
+such as "16.8–20.1°".
 
 Home also shows the parts of any device you add to it. The status at the
 top of Home summarises temperature or humidity, contacts, lights,
