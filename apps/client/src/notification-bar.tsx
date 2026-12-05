@@ -103,26 +103,46 @@ export function NotificationBar(props: {
   const listId = useId();
   const tabRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  // A keyboard opens the list onto its first row, and Esc closes it back
-  // onto the tab; a pointer leaves focus where it is.
+  // A keyboard opens the list onto its first row. When it closes, focus
+  // inside returns to the tab unless a veil covers it.
   const focusList = useRef(false);
-  const close = (refocus = false) => {
-    setOpenOn(null);
-    if (refocus) requestAnimationFrame(() => tabRef.current?.focus());
-  };
+  const close = () => setOpenOn(null);
   useEffect(() => {
     if (!isOpen) return;
+    const list = listRef.current;
     if (focusList.current) {
       focusList.current = false;
-      listRef.current?.querySelector<HTMLElement>("button")?.focus();
+      list?.querySelector<HTMLElement>("button")?.focus();
     }
+    // Remember focus before rows can unmount and the browser drops it to
+    // the body. A later focus elsewhere belongs to that control instead.
+    let hadFocus = list?.contains(document.activeElement) ?? false;
+    const onFocus = () => {
+      hadFocus = list?.contains(document.activeElement) ?? false;
+    };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
-      close(listRef.current?.contains(document.activeElement) ?? false);
+      close();
     };
+    document.addEventListener("focusin", onFocus);
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("focusin", onFocus);
+      document.removeEventListener("keydown", onKey);
+      if (!hadFocus) return;
+      requestAnimationFrame(() => {
+        const tab = tabRef.current;
+        if (
+          tab &&
+          !tab.closest("[inert]") &&
+          (document.activeElement === document.body ||
+            list?.contains(document.activeElement))
+        ) {
+          tab.focus();
+        }
+      });
+    };
   }, [isOpen]);
 
   const label =
@@ -147,27 +167,21 @@ export function NotificationBar(props: {
   // bar. Keep the live regions outside the inert bar so it can hear an
   // item as soon as the veil lifts.
   const urgent = views.find((each) => each.kind === "sanctum" && each.isUrgent);
-  const told = urgent ?? view;
-  const heardKey =
-    told && (told.kind === "sanctum" ? `${told.id}:${told.mark}` : told.id);
-  const heardLabel = told && labelOf(told, words);
-  const [heard, setHeard] = useState({ key: "", label: "", isUrgent: false });
-  if (!props.isVeiled && told && heardKey !== heard.key && heardLabel) {
-    setHeard({ key: heardKey!, label: heardLabel, isUrgent: Boolean(urgent) });
-  } else if (!told && heard.key) {
-    setHeard({ key: "", label: "", isUrgent: false });
-  } else if (props.isVeiled && heard.label) {
-    setHeard({ ...heard, label: "" });
-  }
+  const heard = useHeardItem(
+    view === urgent ? undefined : view,
+    props.isVeiled,
+    words,
+  );
+  const heardUrgent = useHeardItem(urgent, props.isVeiled, words);
 
   const [front] = shown;
   return (
     <>
       <span lang={language} className="sr-only" aria-live="polite">
-        <span key={heard.key}>{heard.isUrgent ? "" : heard.label}</span>
+        <span key={heard.key}>{heard.label}</span>
       </span>
       <span lang={language} className="sr-only" aria-live="assertive">
-        <span key={heard.key}>{heard.isUrgent ? heard.label : ""}</span>
+        <span key={heardUrgent.key}>{heardUrgent.label}</span>
       </span>
       {isSeveral && (
         <BarVeil rows={shown.length} isOpen={isOpen} close={() => close()} />
@@ -225,4 +239,24 @@ export function NotificationBar(props: {
       </section>
     </>
   );
+}
+
+// Each live region remembers its own item, including across a veil.
+function useHeardItem(
+  told: BarView | undefined,
+  isVeiled: boolean,
+  words: Parameters<typeof labelOf>[1],
+) {
+  const key =
+    told && (told.kind === "sanctum" ? `${told.id}:${told.mark}` : told.id);
+  const label = told && labelOf(told, words);
+  const [heard, setHeard] = useState({ key: "", label: "" });
+  if (!isVeiled && told && key !== heard.key && label) {
+    setHeard({ key: key!, label });
+  } else if (!told && heard.key) {
+    setHeard({ key: "", label: "" });
+  } else if (isVeiled && heard.label) {
+    setHeard({ ...heard, label: "" });
+  }
+  return heard;
 }

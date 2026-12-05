@@ -7,6 +7,7 @@ import {
   container,
   homeData,
   pageTitle,
+  publishCoreStatus,
   pushLive,
   refresh,
 } from "./home-shell-harness";
@@ -189,6 +190,56 @@ describe("several items on the notification bar", () => {
     expect(pageTitle()).toBe("System");
   });
 
+  it("returns focus to the tab when the focused row disappears with the list", async () => {
+    home();
+    homeData.bar = [playing("kitchen", "pod"), downloading];
+    await refresh();
+    tab()!.focus();
+    await act(async () => tab()!.click());
+    expect(document.activeElement).toBe(rows()[0]);
+
+    await act(async () =>
+      pushLive({ type: "notificationBar", items: [downloading] }),
+    );
+    await act(async () => {
+      await new Promise((done) => requestAnimationFrame(done));
+    });
+    expect(list()).toBeNull();
+    expect(document.activeElement).toBe(tab());
+  });
+
+  it("leaves focus elsewhere when the list closes without owning it", async () => {
+    home();
+    homeData.bar = [starting, downloading];
+    await refresh();
+    await act(async () => tab()!.click());
+    const elsewhere = container.querySelector<HTMLButtonElement>(
+      'aside button[aria-label="Apps"]',
+    )!;
+    elsewhere.focus();
+    await act(async () =>
+      pushLive({ type: "notificationBar", items: [downloading] }),
+    );
+    await act(async () => {
+      await new Promise((done) => requestAnimationFrame(done));
+    });
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
+  it("does not return focus to the tab when a veil closes the list", async () => {
+    homeData.bar = [starting, downloading];
+    await refresh();
+    await act(async () => tab()!.click());
+    expect(document.activeElement).toBe(rows()[0]);
+    await act(async () => publishCoreStatus({ state: "offline" }));
+    await act(async () => {
+      await new Promise((done) => requestAnimationFrame(done));
+    });
+    expect(isOpen()).toBe(false);
+    expect(tab()?.closest("[inert]")).not.toBeNull();
+    expect(document.activeElement).not.toBe(tab());
+  });
+
   it.each([false, true])(
     "makes the retained tab unavailable when all items disappear (list open: %s)",
     async (openList) => {
@@ -221,6 +272,46 @@ describe("several items on the notification bar", () => {
       container.querySelector('.home-screen > [aria-live="assertive"]')
         ?.textContent,
     ).toBe("Update didn't work");
+  });
+
+  it("announces new front items while a failed update stays in its own live region", async () => {
+    home();
+    const failed: NotificationBarItem = {
+      kind: "updating",
+      id: "update",
+      step: "failed",
+    };
+    homeData.bar = [starting, failed];
+    await refresh();
+    const polite = container.querySelector(
+      '.home-screen > [aria-live="polite"]',
+    )!;
+    const urgent = container.querySelector(
+      '.home-screen > [aria-live="assertive"]',
+    )!;
+    const urgentItem = urgent.firstChild;
+    expect(polite.textContent).toBe("Starting apps, 3 of 7");
+    expect(urgent.textContent).toBe("Update didn't work");
+
+    await act(async () =>
+      pushLive({
+        type: "notificationBar",
+        items: [playing("kitchen", "pod"), failed],
+      }),
+    );
+    expect(polite.textContent).toBe("Midnight City, Kitchen, Playing");
+    expect(urgent.textContent).toBe("Update didn't work");
+    expect(urgent.firstChild).toBe(urgentItem);
+
+    const frontItem = polite.firstChild;
+    await act(async () =>
+      pushLive({
+        type: "notificationBar",
+        items: [playing("kitchen", "pod")],
+      }),
+    );
+    expect(urgent.textContent).toBe("");
+    expect(polite.firstChild).toBe(frontItem);
   });
 
   it("shows only the items that belong to the page", async () => {
