@@ -43,6 +43,8 @@ export type ThreadPage = {
 
 export type ReadThread = {
   thread: ListedThread;
+  /** The request under way in this thread, if any. */
+  request: string | null;
   exchanges: ThreadExchange[];
   /** Where the page before this one ends, or null at its start. */
   before: number | null;
@@ -75,11 +77,11 @@ export const deleteThread = (thread: string) =>
 
 /**
  * An exchange as one of the chat's turns: answered, or ended without a
- * reply. The last of a thread that runs is still under way: its request's
- * events claim it as they come (`running`). Kept exchanges come before any
- * sent here, by keys below zero.
+ * reply. The last of a thread that runs is still under way: its request
+ * id identifies its live events. Kept exchanges come before any sent here,
+ * by keys below zero.
  */
-export function turnOf(exchange: ThreadExchange, running: boolean): Turn {
+export function turnOf(exchange: ThreadExchange, request: string | null): Turn {
   return {
     key: -exchange.id,
     text: exchange.asked,
@@ -87,8 +89,8 @@ export function turnOf(exchange: ThreadExchange, running: boolean): Turn {
     place: exchange.answeredIn,
     ...(exchange.model ? { model: exchange.model } : {}),
     ...(exchange.reply ? { reply: exchange.reply } : {}),
-    ...(running
-      ? {}
+    ...(request
+      ? { request }
       : { ended: exchange.cutOff ? ("taken_over" as const) : "done" }),
   };
 }
@@ -104,7 +106,9 @@ export function turnsOf(read: ReadThread, next: number): Turns {
         read.thread.running &&
           exchange === last &&
           !exchange.reply &&
-          !exchange.cutOff,
+          !exchange.cutOff
+          ? read.request
+          : null,
       ),
     ),
     early: new Map(),

@@ -60,24 +60,31 @@ function useThreadList(live: LiveFeed, archived: boolean) {
   const [next, setNext] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [reads, setReads] = useState(0);
+  const generation = useRef(0);
+  const pending = useRef(false);
   const reread = useCallback(() => setReads((count) => count + 1), []);
 
   useEffect(() => {
-    let isOpen = true;
+    const reading = ++generation.current;
+    pending.current = true;
+    setFailed(false);
     listThreads(archived).then(
       (page) => {
-        if (!isOpen) return;
+        if (reading !== generation.current) return;
+        pending.current = false;
         setThreads(page.threads);
         setArchivedCount(page.archivedCount);
         setNext(page.next);
         setFailed(false);
       },
       () => {
-        if (isOpen) setFailed(true);
+        if (reading !== generation.current) return;
+        pending.current = false;
+        setFailed(true);
       },
     );
     return () => {
-      isOpen = false;
+      generation.current += 1;
     };
   }, [archived, reads]);
 
@@ -100,22 +107,31 @@ function useThreadList(live: LiveFeed, archived: boolean) {
     };
   }, [live, reread]);
 
-  const more = async () => {
-    if (!next) return;
-    const page = await listThreads(archived, next);
-    setThreads((shown) => [
-      ...(shown ?? []),
-      ...page.threads.filter(
-        (thread) => !shown?.some((each) => each.id === thread.id),
-      ),
-    ]);
-    setNext(page.next);
-  };
+  const more = useCallback(async () => {
+    if (!next || pending.current || failed) return;
+    const reading = generation.current;
+    pending.current = true;
+    try {
+      const page = await listThreads(archived, next);
+      if (reading !== generation.current) return;
+      setThreads((shown) => [
+        ...(shown ?? []),
+        ...page.threads.filter(
+          (thread) => !shown?.some((each) => each.id === thread.id),
+        ),
+      ]);
+      setNext(page.next);
+    } catch {
+      if (reading === generation.current) setFailed(true);
+    } finally {
+      if (reading === generation.current) pending.current = false;
+    }
+  }, [archived, next, failed, threads]);
 
   return {
     threads,
     archivedCount,
-    hasMore: next !== null,
+    hasMore: next !== null && !failed,
     more,
     failed,
     reread,
@@ -229,7 +245,7 @@ export function Conversations(props: {
         className="-mx-2 mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 [scrollbar-width:thin]"
       >
         {problem && <Problem title={problem} className="mb-2" />}
-        {list.failed && !list.threads ? (
+        {list.failed && (
           <div className="flex flex-col items-start gap-2 px-2.5 py-2">
             <p className="m-0 text-[13px] leading-[18px] text-(--silver)">
               {words.listFailed}
@@ -238,7 +254,8 @@ export function Conversations(props: {
               {shell.tryAgain}
             </Button>
           </div>
-        ) : list.threads?.length === 0 ? (
+        )}
+        {list.threads?.length === 0 ? (
           <p className="m-0 px-2.5 py-2 text-[13px] leading-[18px] text-(--silver)">
             {archived ? words.noneArchived : words.none}
           </p>

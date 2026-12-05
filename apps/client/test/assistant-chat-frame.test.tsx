@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { AppInfo, ModelSourceInfo } from "@meetsanctum/app-sdk";
 import { act } from "react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { ReadThread, ThreadPage } from "../src/assistant/threads";
 import { device, light } from "./device-tiles-fixtures";
@@ -53,6 +53,7 @@ const kept = "11111111-1111-4111-8111-111111111111";
 const fresh = "22222222-2222-4222-8222-222222222222";
 
 const keptThread: ReadThread = {
+  request: null,
   thread: {
     id: kept,
     title: "Turn off the Kitchen lights",
@@ -79,10 +80,16 @@ const keptThread: ReadThread = {
   before: null,
 };
 
+let intersect: (() => void) | undefined;
+
 let asked: { text: string; thread?: string; source?: string }[];
 let archived: { thread: string; archived: boolean }[];
 
+afterEach(() => vi.useRealTimers());
+
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-05T12:00:00Z"));
   asked = [];
   archived = [];
   vi.stubGlobal("matchMedia", () => ({
@@ -101,8 +108,17 @@ beforeEach(async () => {
   vi.stubGlobal(
     "IntersectionObserver",
     class {
-      observe() {}
-      disconnect() {}
+      constructor(private callback: IntersectionObserverCallback) {}
+      observe() {
+        intersect = () =>
+          this.callback(
+            [{ isIntersecting: true } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          );
+      }
+      disconnect() {
+        intersect = undefined;
+      }
     },
   );
   homeData.installed = [moods, assistant];
@@ -223,7 +239,9 @@ it("says Local or Cloud under the field and changes only this conversation's mod
   // The home's model is still the home's.
   expect(
     mockCoreJson.mock.calls.some(
-      ([path, init]) => path === "/api/models/use" || init?.method === "PUT",
+      ([path, init]) =>
+        init?.method === "POST" &&
+        /^\/api\/models\/sources\/[^/]+\/use$/.test(path),
     ),
   ).toBe(false);
 });
@@ -267,4 +285,86 @@ it("reopens a conversation from Conversations and goes on in its thread and mode
       .click(),
   );
   expect(archived).toEqual([{ thread: kept, archived: true }]);
+});
+
+it("discards a page from the active list after switching to Archived", async () => {
+  let finish!: (page: ThreadPage) => void;
+  const page = new Promise<ThreadPage>((resolve) => {
+    finish = resolve;
+  });
+  const original = mockCoreJson.getMockImplementation()!;
+  mockCoreJson.mockImplementation(async (path, init) => {
+    if (path === "/api/assistant/threads")
+      return {
+        threads: [keptThread.thread],
+        archivedCount: 1,
+        next: "next-active",
+      };
+    if (path === "/api/assistant/threads?after=next-active") return page;
+    if (path === "/api/assistant/threads?archived=true")
+      return {
+        threads: [
+          {
+            ...keptThread.thread,
+            id: "archived",
+            title: "Archived conversation",
+            archived: true,
+          },
+        ],
+        archivedCount: 1,
+        next: null,
+      };
+    return original(path, init);
+  });
+  await openChat();
+  await act(async () => button("Show conversations")!.click());
+  await act(async () => intersect!());
+  const aside = dialog()!.querySelector("aside")!;
+  await act(async () => buttonSaying("Archived1", aside)!.click());
+  expect(aside.textContent).toContain("Archived conversation");
+  await act(async () =>
+    finish({
+      threads: [
+        { ...keptThread.thread, id: "old", title: "Old active conversation" },
+      ],
+      archivedCount: 0,
+      next: "wrong-cursor",
+    }),
+  );
+  expect(aside.textContent).not.toContain("Old active conversation");
+  expect(intersect).toBeUndefined();
+});
+
+it("keeps conversations visible and offers a retry when another page fails", async () => {
+  let failed = false;
+  const original = mockCoreJson.getMockImplementation()!;
+  mockCoreJson.mockImplementation(async (path, init) => {
+    if (path === "/api/assistant/threads")
+      return { threads: [keptThread.thread], archivedCount: 0, next: "next" };
+    if (path === "/api/assistant/threads?after=next") {
+      if (!failed) {
+        failed = true;
+        throw new Error("Connection lost");
+      }
+      return {
+        threads: [
+          { ...keptThread.thread, id: "more", title: "Another conversation" },
+        ],
+        archivedCount: 0,
+        next: null,
+      };
+    }
+    return original(path, init);
+  });
+  await openChat();
+  await act(async () => button("Show conversations")!.click());
+  await act(async () => intersect!());
+  const aside = dialog()!.querySelector("aside")!;
+  expect(aside.textContent).toContain("Turn off the Kitchen lights");
+  expect(aside.textContent).toContain("Conversations couldn't be loaded.");
+  expect(intersect).toBeUndefined();
+  await act(async () => buttonSaying("Try again", aside)!.click());
+  await act(async () => intersect!());
+  expect(aside.textContent).toContain("Another conversation");
+  expect(buttonSaying("Try again", aside)).toBeUndefined();
 });

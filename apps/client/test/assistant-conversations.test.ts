@@ -17,7 +17,7 @@ import {
   type ListedThread,
   type ReadThread,
 } from "../src/assistant/threads";
-import type { Turn } from "../src/assistant/turns";
+import { heard, sent, taken, type Turn } from "../src/assistant/turns";
 import { device, light, places } from "./device-tiles-fixtures";
 
 // The parts of the chat's frame that need no screen: Conversations' groups
@@ -70,6 +70,7 @@ describe("Conversations", () => {
   it("reopens a thread as turns, its last still running while it runs", () => {
     const read: ReadThread = {
       thread: { ...thread("t", "2026-12-05T09:00:00Z"), running: true },
+      request: "original",
       exchanges: [
         {
           id: 1,
@@ -113,11 +114,59 @@ describe("Conversations", () => {
       },
       {
         key: -2,
+        request: "original",
         text: "And the hall",
         at: Date.parse("2026-12-05T09:00:00Z"),
         place: "cloud",
       },
     ]);
+    const foreign = heard(state, "other", "foreign", {
+      kind: "reply",
+      reply: { text: "Elsewhere" },
+    });
+    expect(foreign).toBe(state);
+    const replying = heard(state, "t", "original", {
+      kind: "reply",
+      reply: { text: "The hall is off." },
+    });
+    const ended = heard(replying, "t", "original", {
+      kind: "ended",
+      why: "done",
+    });
+    expect(ended.turns[1]).toMatchObject({
+      request: "original",
+      reply: { text: "The hall is off." },
+      ended: "done",
+    });
+
+    // A correction can announce itself before its acceptance and the old end.
+    let corrected = sent(state, "The landing", Date.now());
+    corrected = heard(corrected, "t", "correction", {
+      kind: "taken",
+      text: "The landing",
+      how: "typed",
+      from: { kind: "client", name: "Kitchen Tablet" },
+      at: "2026-12-05T09:00:01Z",
+    });
+    corrected = heard(corrected, "t", "original", {
+      kind: "ended",
+      why: "taken_over",
+    });
+    corrected = heard(corrected, "t", "correction", {
+      kind: "reply",
+      reply: { text: "The landing is off." },
+    });
+    corrected = taken(corrected, 7, "correction", "t");
+    expect(corrected.turns[1]).toMatchObject({
+      request: "original",
+      ended: "taken_over",
+    });
+    expect(corrected.turns[1]!.reply).toBeUndefined();
+    expect(corrected.turns[2]).toMatchObject({
+      request: "correction",
+      reply: { text: "The landing is off." },
+    });
+
     // Once it no longer runs, the last ended without a reply.
     expect(
       turnsOf({ ...read, thread: { ...read.thread, running: false } }, 7)

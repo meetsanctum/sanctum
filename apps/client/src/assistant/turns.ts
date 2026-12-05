@@ -128,19 +128,6 @@ export function heard(
     };
   }
   if (state.thread !== undefined && thread !== state.thread) return state;
-  // A conversation reopened while a request ran in it: that request is the
-  // one its last turn waits for (threads.ts, keys below zero).
-  const reopened = state.turns.find(
-    (turn) => turn.key < 0 && turn.request === undefined && isRunning(turn),
-  );
-  if (reopened) {
-    return {
-      ...state,
-      turns: state.turns.map((turn) =>
-        turn === reopened ? withEvent({ ...turn, request }, event) : turn,
-      ),
-    };
-  }
   if (
     !state.turns.some((turn) => turn.request === undefined && isRunning(turn))
   )

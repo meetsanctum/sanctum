@@ -67,8 +67,8 @@ export function AssistantChat(props: {
   const { words } = useWords(assistantWords);
   const [draft, setDraft] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
-  const chat = useChat(props.live);
   const models = useModelSources(props.live);
+  const chat = useChat(props.live, models.sources);
   const [showsConversations, setShowsConversations] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const { startNew } = chat;
@@ -181,9 +181,9 @@ function ChatColumn(props: {
   }, [chat.turns]);
   const text = props.draft.trim();
   const send = (words: string) => {
-    if (words === "") return;
+    if (words === "" || chat.isOpening) return false;
     atEnd.current = true;
-    chat.send(words, source && placeOf(source));
+    return chat.send(words, source && placeOf(source));
   };
   // A question back puts the cursor in the field for the answer.
   const lastReply = chat.turns.at(-1)?.reply;
@@ -255,10 +255,9 @@ function ChatColumn(props: {
           draft={props.draft}
           onDraft={props.onDraft}
           isRunning={chat.isRunning}
+          isOpening={chat.isOpening}
           onSend={() => {
-            if (text === "") return;
-            send(text);
-            props.onDraft("");
+            if (send(text)) props.onDraft("");
           }}
           onStop={chat.stop}
           foot={
@@ -360,6 +359,7 @@ function Composer(props: {
   draft: string;
   onDraft: (draft: string) => void;
   isRunning: boolean;
+  isOpening: boolean;
   onSend: () => void;
   onStop: () => void;
   /** Under the field, such as this conversation's model. */
@@ -418,7 +418,7 @@ function Composer(props: {
             size="bar"
             aria-label={words.send}
             title={words.send}
-            disabled={!hasWords}
+            disabled={!hasWords || props.isOpening}
             onClick={(event) => {
               props.onSend();
               keepFocus(event.detail);

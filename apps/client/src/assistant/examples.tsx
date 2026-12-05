@@ -1,6 +1,5 @@
 import type { DeviceInfo, Places } from "@meetsanctum/app-sdk";
 import { Button, useWords } from "@meetsanctum/ui-sdk";
-import { useMemo } from "react";
 
 import { useHomeDevices } from "../home-devices";
 import { assistantWords } from "./words";
@@ -44,12 +43,7 @@ export function examplesOf(
 export function Examples(props: { onSend: (words: string) => void }) {
   const { language, words } = useWords(assistantWords);
   const { devices, places } = useHomeDevices();
-  // Only a change to what they name draws them again.
-  const named = JSON.stringify(examplesOf(devices, places));
-  const examples = useMemo(
-    () => JSON.parse(named) as ReturnType<typeof examplesOf>,
-    [named],
-  );
+  const examples = examplesOf(devices, places);
   if (examples.length === 0) return null;
   return (
     <ul

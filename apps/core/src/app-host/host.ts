@@ -677,6 +677,7 @@ export function createAppHost(options: {
     startRequest: requests.start,
     stopRequest: requests.stop,
     threadRunning: requests.running,
+    threadRequest: requests.request,
     answersRequests: requests.answers,
     hasRequestRoom: requests.hasRoom,
     speakerConversation: requests.speakerConversation,

@@ -1,4 +1,4 @@
-import type { ModelPlace } from "@meetsanctum/app-sdk";
+import type { ModelPlace, ModelSourceInfo } from "@meetsanctum/app-sdk";
 import type { LiveFeed } from "@meetsanctum/ui-sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -27,7 +27,10 @@ import {
 
 const acceptanceWaitMs = 5_000;
 
-export function useChat(live: LiveFeed) {
+export function useChat(
+  live: LiveFeed,
+  sources: readonly ModelSourceInfo[] | undefined,
+) {
   const [state, setState] = useState<Turns>(noTurns);
   const current = useRef(state);
   current.current = state;
@@ -38,6 +41,9 @@ export function useChat(live: LiveFeed) {
   // Which conversation is on show: a send or a read for one left behind
   // changes nothing here.
   const conversation = useRef(0);
+  const opening = useRef(0);
+  const pending = useRef(false);
+  const [isOpening, setIsOpening] = useState(false);
   // The model source this conversation chose, by the core's id, else the
   // home's.
   const [source, setSource] = useState<string>();
@@ -59,6 +65,9 @@ export function useChat(live: LiveFeed) {
 
   /** Leaves the conversation on show for a new one. */
   const startNew = useCallback(() => {
+    opening.current += 1;
+    pending.current = false;
+    setIsOpening(false);
     conversation.current += 1;
     accepted.current = Promise.resolve(undefined);
     // Its keys go on from the last conversation's, as sends count them.
@@ -69,13 +78,23 @@ export function useChat(live: LiveFeed) {
 
   /** Opens a kept conversation where it left off; throws if it can't. */
   const open = useCallback(async (thread: string) => {
-    const opening = ++conversation.current;
-    accepted.current = Promise.resolve(thread);
-    const read = await readThread(thread);
-    if (opening !== conversation.current) return;
-    setState(turnsOf(read, nextKey.current));
-    setSource(read.thread.source ?? undefined);
-    setBefore(read.before);
+    const reading = ++opening.current;
+    pending.current = true;
+    setIsOpening(true);
+    try {
+      const read = await readThread(thread);
+      if (reading !== opening.current) return;
+      conversation.current += 1;
+      accepted.current = Promise.resolve(thread);
+      setState(turnsOf(read, nextKey.current));
+      setSource(read.thread.source ?? undefined);
+      setBefore(read.before);
+    } finally {
+      if (reading === opening.current) {
+        pending.current = false;
+        setIsOpening(false);
+      }
+    }
   }, []);
 
   /** Adds the page of exchanges before those on show. */
@@ -93,7 +112,7 @@ export function useChat(live: LiveFeed) {
             (exchange) =>
               !shown.turns.some((turn) => turn.key === -exchange.id),
           )
-          .map((exchange) => turnOf(exchange, false)),
+          .map((exchange) => turnOf(exchange, null)),
         ...shown.turns,
       ],
     }));
@@ -109,9 +128,10 @@ export function useChat(live: LiveFeed) {
 
   const send = useCallback(
     (text: string, place?: ModelPlace) => {
+      if (pending.current) return false;
       const key = nextKey.current++;
       const sending = conversation.current;
-      const chosen = source;
+      const chosen = sources?.find((each) => each.id === source)?.id;
       setState((before) => sent(before, text, Date.now(), place));
       const preceding = accepted.current;
       accepted.current = (async () => {
@@ -167,8 +187,9 @@ export function useChat(live: LiveFeed) {
           return thread;
         }
       })();
+      return true;
     },
-    [stopRequest, source],
+    [stopRequest, source, sources],
   );
 
   // Stops what runs: by its id, or as soon as the core gives it one.
@@ -195,20 +216,11 @@ export function useChat(live: LiveFeed) {
     return () => clearTimeout(timer);
   }, [firstDue]);
 
-  // Stop for a reopened conversation's request, pressed before its first
-  // event here gave its id.
-  const stopping = state.turns.find(
-    (turn) =>
-      turn.key < 0 && turn.stopWanted && turn.request && isRunning(turn),
-  )?.request;
-  useEffect(() => {
-    if (stopping) stopRequest(stopping);
-  }, [stopping, stopRequest]);
-
   return {
     turns: state.turns,
     thread: state.thread,
     isRunning: running.length > 0,
+    isOpening,
     /** The model source this conversation chose, by its id, if it did. */
     source,
     setSource,

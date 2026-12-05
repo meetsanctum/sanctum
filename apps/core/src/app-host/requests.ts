@@ -483,10 +483,15 @@ export function createRequests(options: {
 
     /** Whether a thread has a request under way. */
     running(thread: string) {
+      return api.request(thread) !== null;
+    },
+
+    /** The request under way in a thread, if any. */
+    request(thread: string): string | null {
       for (let run = runs.get(thread); run; run = run.previous) {
-        if (!run.ended) return true;
+        if (!run.ended) return run.id;
       }
-      return false;
+      return null;
     },
 
     /** Whether the Assistant is there to answer requests now. */

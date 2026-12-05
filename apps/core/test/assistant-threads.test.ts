@@ -5,7 +5,7 @@ import { askAssistant, chatOn } from "./ask-support.js";
 import { assistantPackage } from "./assistant-package.js";
 import { lampsCore } from "./devices-support.js";
 import { fakeSources, officeMac } from "./models-support.js";
-import { get, post } from "./support.js";
+import { deferredDelivery, get, post } from "./support.js";
 
 // The household's conversations, which the Assistant keeps in its own
 // database: the core relays a screen's reading, archiving and deleting of
@@ -231,4 +231,65 @@ it("asks the model a conversation chose, keeps it with the thread, and refuses o
     maya,
   );
   expect(refused.statusCode).toBe(404);
+});
+
+it("includes the active request when a conversation is reopened", async () => {
+  const entered = deferredDelivery();
+  const release = deferredDelivery();
+  const app = createAssistantApp();
+  const { core, maya } = await lampsCore({
+    apps: [
+      assistantPackage({
+        ...app,
+        requests: (ctx, request) =>
+          app.requests!(ctx, {
+            ...request,
+            async reply(answer) {
+              entered.resolve();
+              await release.promise;
+              await request.reply(answer);
+            },
+          }),
+      }),
+    ],
+  });
+  try {
+    const response = await post(
+      core,
+      "/api/assistant/ask",
+      { text: "Hello" },
+      maya,
+    );
+    expect(response.statusCode).toBe(200);
+    const started = response.json<{ request: string; thread: string }>();
+    await entered.promise;
+    const read = await get(
+      core,
+      `/api/assistant/threads/${started.thread}`,
+      maya,
+    );
+    expect(read.json()).toMatchObject({
+      request: started.request,
+      thread: { running: true },
+      exchanges: [{ asked: "Hello", reply: null }],
+    });
+    const stopped = await post(
+      core,
+      "/api/assistant/stop",
+      { request: started.request },
+      maya,
+    );
+    expect(stopped.json()).toEqual({ stopped: true });
+    const after = await get(
+      core,
+      `/api/assistant/threads/${started.thread}`,
+      maya,
+    );
+    expect(after.json()).toMatchObject({
+      request: null,
+      thread: { running: false },
+    });
+  } finally {
+    release.resolve();
+  }
 });

@@ -101,7 +101,7 @@ import type { AppHost } from "./host.js";
 //                                             request runs in it
 //   GET  /api/assistant/threads/:thread       ?before=: one, with its
 //                                             exchanges, a page back at a
-//                                             time
+//                                             time, and its active request's id
 //   POST /api/assistant/threads/archive       { thread, archived }
 //   POST /api/assistant/threads/delete        { thread }
 //   POST /api/assistant/threads/delete-all    { deleted }: every one
@@ -428,6 +428,7 @@ export function registerAppRoutes(
     });
     return {
       ...read,
+      request: host.threadRequest(id.data),
       thread: {
         ...(read.thread as object),
         running: host.threadRunning(id.data),
