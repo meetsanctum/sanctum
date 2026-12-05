@@ -388,6 +388,16 @@ export function createCore(
       ["start discovery", () => modules!.discovery?.start()],
       ["start announcements", () => modules!.startSpeech()],
       ["start firmware's deadlines", () => modules!.firmware.start()],
+      // What plays from the start, and Sanctum starting its apps once
+      // they're installed.
+      [
+        "start the notification bar",
+        () => {
+          lifecycle.ownBackgroundTask("start the notification bar", () =>
+            modules!.notificationBar.start(),
+          );
+        },
+      ],
       ["watch the AI model in use", () => modules!.models.start()],
       // A Zigbee stick plugged in while the home has no app for it offers
       // that app, once the home's list is known.

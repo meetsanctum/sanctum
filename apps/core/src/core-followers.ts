@@ -13,6 +13,7 @@ import type { Pairing } from "./devices/pairing.js";
 import type { EventBus, EventBusFollower } from "./event-bus.js";
 import type { History } from "./history/history.js";
 import type { createLiveUpdates } from "./live-updates.js";
+import type { NotificationBar } from "./notification-bar/notification-bar.js";
 import type { Speech } from "./speech/speech.js";
 import { hasListeningPart } from "./speech/hearing.js";
 import type { Learning } from "./speech/learning.js";
@@ -35,6 +36,7 @@ export function setCoreFollowers(
     listening,
     live,
     motion,
+    notificationBar,
     pairing,
     speech,
     workflows,
@@ -54,6 +56,7 @@ export function setCoreFollowers(
       "device" | "press" | "places" | "entity" | "language"
     >;
     motion: Pick<Motion, "follower">;
+    notificationBar: Pick<NotificationBar, "deviceChanged">;
     pairing: Pick<Pairing, "removed" | "refresh">;
     speech?: Pick<Speech, "deviceChanged">;
     workflows: Pick<
@@ -102,6 +105,13 @@ export function setCoreFollowers(
         "places.changed": ({ after }) => live.places(after),
         "entity.changed": (change) => live.entity(change),
         "entity.renamed": (change) => live.entity(change),
+      },
+    ],
+    // What plays, for the notification bar.
+    [
+      "notification bar",
+      {
+        "device.changed": (change) => notificationBar.deviceChanged(change),
       },
     ],
     // Clients that read the home's language hear its new one, and read

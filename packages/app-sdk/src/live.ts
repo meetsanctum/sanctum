@@ -6,6 +6,7 @@ import type { DeviceInfo } from "./devices.js";
 import type { EntityInfo } from "./entities.js";
 import type { Hearing } from "./hearing.js";
 import type { Language } from "./languages.js";
+import type { NotificationBarItem } from "./notification-bar.js";
 import type { PairingInfo } from "./pairing.js";
 import type { Places } from "./places.js";
 import type { RequestEvent } from "./requests.js";
@@ -71,6 +72,12 @@ export type AppUpdateProgress = { apps: string[]; done: number };
 export type LiveAppUpdateProgress = {
   type: "apps.updating";
   progress: AppUpdateProgress | null;
+};
+
+/** The notification bar's items changed: all of them, front first. */
+export type LiveNotificationBar = {
+  type: "notificationBar";
+  items: NotificationBarItem[];
 };
 
 /**
@@ -155,6 +162,7 @@ export type LiveMessage =
   | LiveApp
   | LiveAppRemoved
   | LiveAppUpdateProgress
+  | LiveNotificationBar
   | LiveDashboards
   | LivePins
   | LiveActivity

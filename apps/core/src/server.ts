@@ -32,6 +32,7 @@ import { registerPeopleRoutes } from "./people/routes.js";
 import { PlacesError } from "./places/places.js";
 import { registerPageRoutes } from "./pages/routes.js";
 import { registerPinRoutes } from "./pins/routes.js";
+import { registerNotificationBarRoutes } from "./notification-bar/routes.js";
 import { registerPlacesRoutes } from "./places/routes.js";
 import { registerSystemRoutes } from "./system/routes.js";
 import { SystemError } from "./system/errors.js";
@@ -53,6 +54,7 @@ export function createServer(
     | "typedLanguage"
     | "dashboards"
     | "pins"
+    | "notificationBar"
     | "devices"
     | "lights"
     | "pairing"
@@ -200,6 +202,10 @@ export function createServer(
       });
       registerDashboardRoutes(core, { dashboards: options.dashboards, gate });
       registerPinRoutes(core, { pins: options.pins, gate });
+      registerNotificationBarRoutes(core, {
+        notificationBar: options.notificationBar,
+        gate,
+      });
       registerDeviceRoutes(core, {
         devices,
         lights,
