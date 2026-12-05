@@ -7,6 +7,7 @@ import type { createBlobs } from "./blobs/blobs.js";
 import type { createDevices } from "./devices/devices.js";
 import type { createEventBus } from "./event-bus.js";
 import type { createFirmware } from "./devices/firmware.js";
+import type { NotificationBar } from "./notification-bar/notification-bar.js";
 import type { createHistory } from "./history/history.js";
 import type { createHolds } from "./devices/holds.js";
 import type { createManagerAuditCopy } from "./activity/manager-audit.js";
@@ -39,6 +40,7 @@ export function assembleShutdown({
   blobs,
   history,
   pairing,
+  notificationBar,
 }: {
   workflows: Pick<ReturnType<typeof createWorkflows>, "interrupt" | "close">;
   hardwareOffers: Pick<
@@ -71,6 +73,7 @@ export function assembleShutdown({
   blobs: Pick<ReturnType<typeof createBlobs>, "close">;
   history: Pick<ReturnType<typeof createHistory>, "close">;
   pairing: Pick<ReturnType<typeof createPairing>, "stop">;
+  notificationBar: Pick<NotificationBar, "close">;
 }) {
   // Stop new workflow runs and offer checks before waiting on shutdown.
   const stopNewWork = [
@@ -103,6 +106,7 @@ export function assembleShutdown({
     ["stop watching the AI model", () => models.stop()],
     ["stop devices", () => devices.close()],
     ["stop firmware", () => firmware.close()],
+    ["stop the notification bar", () => notificationBar.close()],
     ["close the bus", () => eventBus.close()],
     ["let drivers' pictures go", () => blobs.close()],
     ["stop history", () => history.close()],

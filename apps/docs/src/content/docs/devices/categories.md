@@ -12,7 +12,7 @@ kinds of part:
 | Category    | Id            | Holds                       | Its page also has                                                         |
 | ----------- | ------------- | --------------------------- | ------------------------------------------------------------------------- |
 | Lights      | `lights`      | Light parts                 | How many are on, with **Turn all off**                                    |
-| Environment | `environment` | Sensor and thermostat parts | Ranges for temperature and humidity                                       |
+| Environment | `environment` | Sensor and thermostat parts | Ranges for temperature and humidity, and how many thermostats heat        |
 | Security    | `security`    | Contact and motion parts    | A summary of what is open, then the last 24 hours of motion, room by room |
 | Switches    | `switches`    | Switch parts                | How many plugs and other switches are on                                  |
 | Media       | `media`       | Media parts                 | How many TVs, speakers and others are playing                             |
@@ -37,6 +37,14 @@ A device with parts of two kinds shows in two categories. A motion sensor
 that measures the light level is under Security for its motion and under
 Environment for its light level. Environment shows a device's sensor
 readings together on one tile.
+
+Environment's page has a card for each reading, such as "Temperature
+16.8–20.1°", and a **Thermostats** card while the home has any that
+answer, such as "2 heating · 1 off". The temperature ranges over sensors
+only: a thermostat's own temperature is where it sits, such as beside a
+radiator, not the room's. In each room a thermostat comes before the
+sensors. Home's Environment tile adds how many heat, such as "16.8–20.1°
+· 2 heating"; the sidebar keeps to the readings.
 
 Home also shows the parts of any device you add to it. The status at the
 top of Home summarises temperature or humidity, contacts, lights,
@@ -82,18 +90,23 @@ same device get their own tiles.
 | A device registered as a sensor that also switches a relay      | Under Environment |
 
 The main tile shows the state for the device's type. A summary of the
-room's readings sits under the room name.
+room's readings sits under the room name, on its page and on Home. It
+opens with what the room's thermostat is doing, such as "Heating to 21°",
+"Set to 21°" or "Heating off", in orange while it heats; pressing it opens
+the thermostat. A room with more than one takes the first by name, and
+leaves out one that is offline. The temperature after it is the sensors'.
 
-| Type                         | Its tile says                                                              |
-| ---------------------------- | -------------------------------------------------------------------------- |
-| Light                        | Its brightness, such as "80%", "On" for a light that doesn't dim, or "Off" |
-| Plug and switch              | "On" or "Off"                                                              |
-| Button                       | "Idle", or the press for a moment after one                                |
-| Motion sensor                | "Motion now", or "Quiet for 5 min"                                         |
-| Contact sensor, door, window | "Closed", or "Open for 12 min"                                             |
-| Media player, TV, speaker    | "Playing · The News", "Paused", "On · TV", "Off" or "Not playing"          |
-| Sensor                       | Its readings                                                               |
-| Unknown device               | The name its driver gives it                                               |
+| Type                         | Its tile says                                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------------------------- |
+| Light                        | Its brightness, such as "80%", "On" for a light that doesn't dim, or "Off"                        |
+| Plug and switch              | "On" or "Off"                                                                                     |
+| Button                       | "Idle", or the press for a moment after one                                                       |
+| Motion sensor                | "Motion now", or "Quiet for 5 min"                                                                |
+| Contact sensor, door, window | "Closed", or "Open for 12 min"                                                                    |
+| Media player, TV, speaker    | "Playing · The News", "Paused", "On · TV", "Off" or "Not playing"                                 |
+| Sensor                       | Its readings                                                                                      |
+| Thermostat                   | Its temperature and what it does: "17.5° · Heating to 21°", "19.2° · Set to 20°" or "17.5° · Off" |
+| Unknown device               | The name its driver gives it                                                                      |
 
 A tile says "Offline" when the device is marked offline, or "Not paired"
 if the device has left its network. Some battery-powered devices that have
@@ -116,6 +129,12 @@ Opening a device shows the tabs that apply to it, in this order.
 1. Light or switch controls. A light can have **Colour** or **White**
    followed by **Brightness**, depending on its features. **Power** appears
    when neither control applies.
+   A thermostat has **Thermostat**: a dial with its temperature in the
+   middle and its target on the ring. Drag the dial, use the arrow keys on
+   it, or press − and + to set a new target in the thermostat's steps; it
+   is sent half a second after the last press, or when you let go of the
+   dial. The power button under it turns the thermostat off and on again
+   at the same target, where it can be turned off.
 2. **Playing**, what a media player plays, with its playback controls and
    position, or **Live** under the bar for a live stream such as a radio
    station. Press Space on this tab to play or pause. A player with power
@@ -123,7 +142,12 @@ Opening a device shows the tabs that apply to it, in this order.
    players with volume or mute controls have them under **Volume**.
 3. **Motion**.
 4. **Contact**, **Door** or **Window**, depending on how the device is shown.
-5. **Readings**, with all the device's sensor readings.
+5. **Readings**, with all the device's sensor readings. Every chart on it
+   has its gridlines at the same heights, and each part lines up across
+   the readings. A thermostat's heating shows behind the device's
+   temperature in orange, its target as a dashed line, with how long it
+   heated over the last 24 hours. A radiator valve with no sensor charts
+   the temperature it goes by.
 6. Content from apps, such as a remote's **Presses**. Multiple app pages
    share a **From apps** tab.
 7. **History** for the light or switch whose controls are shown.

@@ -30,6 +30,7 @@ export const de: Words<typeof en> = {
     }),
   updatedOn: (day) => `Am ${day} aktualisiert`,
   pages: {
+    thermostat: "Thermostat",
     playing: "Wiedergabe",
     remote: "Fernbedienung",
     motion: "Bewegung",

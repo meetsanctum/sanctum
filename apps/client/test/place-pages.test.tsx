@@ -63,6 +63,7 @@ function Harness(props: {
       apps={props.apps}
       entities={sectionEntities}
       openDevice={openDevice}
+      openThermostat={openDevice}
       back={back}
     />
   ) : props.page === noRoomPage ? (

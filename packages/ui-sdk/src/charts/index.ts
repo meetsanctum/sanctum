@@ -27,9 +27,10 @@ export {
   type DayLineChartProps,
   type LineChartProps,
   type LinePoint,
+  type LineSpan,
 } from "./line";
 export type { DaysLineChartProps, LineSeries } from "./days-line";
-export type { ChartScale } from "./scale";
+export { evenScaleOf, type ChartScale } from "./scale";
 export {
   WeekColumnsChart,
   type WeekColumn,

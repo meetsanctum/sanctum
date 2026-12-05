@@ -1,5 +1,6 @@
 import {
   CircleDot,
+  Flame,
   Footprints,
   Lightbulb,
   LightbulbOff,
@@ -66,6 +67,8 @@ const levelAt = (at: Drag, clientX: number) =>
 // does a sensor's, which shows its readings, a motion sensor's, white while
 // it sees motion, and a contact sensor's, white while it is open; its icon
 // is dashed while nothing is known of it, since a closed one would say more.
+// A thermostat's tile opens its detail too, its flame's circle in Ember
+// while it heats.
 // A tile for several lights together, such as a room's Lights tile, gives
 // its own icon and a name that says whose lights they are, which screen
 // readers hear in place of the tile's. It draws again only when its tile or
@@ -269,15 +272,17 @@ export const DeviceTile = memo(function DeviceTile(props: {
             ? Footprints
             : tile.kind === "contact"
               ? contactIcon(tile.shownAs, tile.contact?.open === true)
-              : tile.kind === "media"
-                ? tile.media?.playing
-                  ? Pause
-                  : Play
-                : tile.kind === "switch"
-                  ? Plug
-                  : on
-                    ? Lightbulb
-                    : LightbulbOff);
+              : tile.kind === "thermostat"
+                ? Flame
+                : tile.kind === "media"
+                  ? tile.media?.playing
+                    ? Pause
+                    : Play
+                  : tile.kind === "switch"
+                    ? Plug
+                    : on
+                      ? Lightbulb
+                      : LightbulbOff);
   const statusLook =
     "text-[13px] font-medium text-(--tile-secondary) group-data-[look=lit]:text-(--carbon)/65 group-data-[look=on]:text-(--tile-on-ink)/65";
   const dashed = tile.kind === "contact" && !tile.contact ? "3 3" : undefined;
@@ -337,7 +342,11 @@ export const DeviceTile = memo(function DeviceTile(props: {
           // Room for the icon's own button, which sits over it.
           <span aria-hidden="true" className="size-10 shrink-0" />
         ) : (
-          <span data-look={look} className={`relative ${iconLook}`}>
+          <span
+            data-look={look}
+            data-heating={tile.heating ? "" : undefined}
+            className={`relative ${iconLook} data-heating:bg-(--ember)/28 data-heating:text-(--ember-text)`}
+          >
             <Icon
               aria-hidden="true"
               className="size-[18px]"

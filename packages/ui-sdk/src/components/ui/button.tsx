@@ -74,6 +74,10 @@ const buttonVariants = cva(
         // 10% under the pointer, 16% while held: a player's controls, whose
         // icons say what they are without a circle around them.
         bare: "text-white hover:bg-white/10 hover:text-white active:bg-white/16",
+        // White in a hairline on a device's glass, with no fill at rest:
+        // steps beside a larger control, such as a thermostat's − and +
+        // under its dial.
+        ring: "border-[1.5px] border-white/45 text-white hover:bg-white/10 hover:text-white active:bg-white/16",
         // A dashed outline where something can go but nothing is yet, such
         // as the sidebar's pins with nothing pinned.
         placeholder:
