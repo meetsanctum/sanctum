@@ -332,6 +332,34 @@ describe("AI models", () => {
     ).toEqual([false, true]);
   });
 
+  it("gives a source not in use by its id, for a conversation that chose it, and says when it goes", async () => {
+    const { core, token, sources } = await home();
+    await addOfficeMac(core, token);
+    await addOpenRouter(core, token, sources);
+    const [mac, router] = (await checked(core)).sources;
+    const left: [string, boolean][] = [];
+    core.models.onLeaving((id, wasInUse) => left.push([id, wasInUse]));
+
+    expect(core.models.source(mac!.id)).toMatchObject({
+      id: mac!.id,
+      shown: { name: "Office Mac", inHome: true },
+    });
+    const chosen = core.models.source(router!.id);
+    expect(chosen).toMatchObject({
+      id: router!.id,
+      model: "openai/gpt-5-mini",
+      shown: { name: "OpenRouter", inHome: false },
+      remote: false,
+    });
+    // The same connection until its model or key changes.
+    expect(core.models.source(router!.id)?.connection).toBe(chosen!.connection);
+
+    await send(core, "DELETE", `/api/models/sources/${router!.id}`, token);
+    expect(core.models.source(router!.id)).toBeNull();
+    expect(left).toEqual([[router!.id, false]]);
+    expect(core.models.inUse()?.id).toBe(mac!.id);
+  });
+
   it.each([
     { age: 5 * 60_000 - 1, extra: 0 },
     { age: 5 * 60_000, extra: 1 },

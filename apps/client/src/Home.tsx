@@ -1,4 +1,4 @@
-import type { Language } from "@meetsanctum/app-sdk";
+import { assistantAppId, type Language } from "@meetsanctum/app-sdk";
 import type { Me } from "@meetsanctum/auth-protocol";
 import {
   createLiveFeed,
@@ -770,6 +770,7 @@ function HomeScreen(
               chat={assistantChat}
               live={live}
               onAddModel={() => openSettingsPage(modelsSettingsPage)}
+              onSettings={settingsOf(assistantAppId)}
             />
             {permissionSheet.sheet}
             <StickOffer

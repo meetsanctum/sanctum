@@ -225,6 +225,7 @@ describe("OpenAI as a source", () => {
           remote: false,
           endpoint: () => endpointOf(reach, sources.fetchers),
         }),
+        source: () => null,
         count: vi.fn(),
         onLeaving: vi.fn(),
       },

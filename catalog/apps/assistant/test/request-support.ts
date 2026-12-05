@@ -271,6 +271,8 @@ async function asked(
     assistant?: StartedAssistant;
     thread?: string;
     historyKey?: string | null;
+    /** The model source its conversation chose, by the core's id. */
+    source?: string;
     /** The Assistant's clock, for one it starts. */
     now?: () => number;
   } = {},
@@ -339,6 +341,7 @@ async function asked(
       options.historyKey === null
         ? undefined
         : (options.historyKey ?? testHistoryKey),
+    ...(options.source ? { source: options.source } : {}),
     ...(from === "speaker"
       ? {
           from: { kind: "speaker", name: "Office Speaker" },

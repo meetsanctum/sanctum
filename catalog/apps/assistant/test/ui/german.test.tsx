@@ -150,7 +150,7 @@ describe("the Assistant's page in German", () => {
     );
     expect(text()).toContain("„Mach es hier gemütlich“");
     expect(text()).toContain("sagt der Lautsprecher „Einen Moment“.");
-    expect(text()).toContain("Office Mac · bleibt in deinem Zuhause");
+    expect(text()).toContain("Lokal · Office Mac");
     expect(text()).toContain("Deine smarten Lautsprecher");
   });
 

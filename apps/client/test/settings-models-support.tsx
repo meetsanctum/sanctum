@@ -93,7 +93,7 @@ const ollamaOffer: AvailableApp = {
   id: "sanctum.ollama",
   name: "Ollama",
   version: "0.1.0",
-  summary: "AI models on Sanctum itself, so what's asked stays in your home.",
+  summary: "AI models that run locally, on Sanctum itself.",
   icon: { glyph: "cpu", color: "iris" },
   requests: [
     {

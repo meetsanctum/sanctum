@@ -13,7 +13,9 @@ import { requestStepsSchema, type RequestStep } from "./request-steps.js";
 // Requests belong to conversations, each by the id the core gives it, its
 // thread. A chat starts a new one and sends its id with every request after;
 // a smart speaker's request stays in the speaker's thread while it is asked
-// again within 2 minutes. A newer request in the same thread takes over from
+// again within 2 minutes. A conversation on a screen may choose a model
+// source of the home's other than the one in use, which its requests then
+// ask. A newer request in the same thread takes over from
 // one still running: the older one's signal aborts and its later calls are
 // refused `turn_ended`. The Assistant keeps the threads, each exchange with
 // whether its model was in the home or online, in its own database.
@@ -58,6 +60,12 @@ export type AssistantRequest = {
    * from before reaches a model. Without a key, no saved exchange may.
    */
   historyKey?: string;
+  /**
+   * The model source this conversation chose in place of the one in use,
+   * by the core's id for it. The core asks it for the request and checked
+   * it is one of the home's; the Assistant keeps it with the thread.
+   */
+  source?: string;
 } & (
   | { from: RequestFrom<"client">; room: null }
   | {
@@ -199,6 +207,7 @@ const requestWordsSchema = assistantPromptSchema.extend({
   how: z.enum(requestHows),
   thread: threadIdSchema,
   historyKey: z.uuid().optional(),
+  source: z.uuid().optional(),
 });
 
 export const assistantRequestSchema = z.union([

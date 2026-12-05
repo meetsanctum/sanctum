@@ -60,6 +60,11 @@ export type ThreadShown = {
   startedAt: string;
   lastAt: string;
   archived: boolean;
+  /**
+   * The model source it chose in place of the one in use, by the core's id
+   * for it, or null.
+   */
+  source: string | null;
 };
 
 /** An exchange as a conversation shows it. */
@@ -89,6 +94,7 @@ const threadShown = (row: ThreadRow): ThreadShown => ({
   startedAt: iso(row.startedAt),
   lastAt: iso(row.lastAt),
   archived: row.archivedAt !== null,
+  source: row.source,
 });
 
 const exchangeShown = (row: ExchangeRow): ExchangeShown => ({
@@ -189,11 +195,13 @@ export function createThreads(
             startedAt: at,
             lastAt: at,
             archivedAt: fromSpeaker ? at : null,
+            source: request.source ?? null,
           })
           .onConflictDoUpdate({
             target: threads.id,
             set: {
               lastAt: at,
+              source: request.source ?? null,
               // A screen going on in an archived thread brings it back.
               ...(fromSpeaker ? {} : { archivedAt: null }),
             },

@@ -275,6 +275,7 @@ export function createServer(
         gate,
         authenticate: auth.authenticate,
         language: options.typedLanguage,
+        isModelSource: (id) => options.models.source(id) !== null,
         screenLanguage: options.languageOf,
         startedAfterUpdate: options.startedAfterUpdate,
         transport,

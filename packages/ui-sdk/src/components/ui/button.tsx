@@ -176,6 +176,10 @@ const buttonVariants = cva(
         // back: at least 44 px, in the chat's body type.
         answer:
           "h-auto min-h-11 w-full justify-start gap-3 rounded-sm px-3 py-2.5 text-start text-[15px] leading-[22px] font-medium whitespace-normal",
+        // A card of words to send, such as a new conversation's examples:
+        // at least 88 px, its words from its top.
+        prompt:
+          "h-auto min-h-22 w-full items-start justify-start rounded-lg px-4 py-3.5 text-start text-sm leading-5 font-medium whitespace-normal",
         // A choice on a device's glass: at least 48 px, in Body type.
         option:
           "h-auto min-h-12 w-full justify-start gap-2.5 rounded-md py-1.5 ps-4 pe-3.5 text-start text-[17px] leading-[22px] font-normal whitespace-normal",

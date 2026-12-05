@@ -146,9 +146,12 @@ export const en = {
     ],
     firstTryHelp:
       "A simple command like this one is answered in your home, in about a second.",
-    /** The model's row: where it runs, in Settings' words. */
-    inHome: (name: string) => `${name} · stays in your home`,
-    leavesHome: (name: string) => `${name} · what you ask it leaves your home`,
+    /**
+     * The model's row: Local, a model in the home, or Cloud, one online,
+     * as AI Models in Settings says it, then where it runs.
+     */
+    localOrCloud: { local: "Local", cloud: "Cloud" },
+    markLine: (mark: string, name: string) => `${mark} · ${name}`,
   },
 
   /** How long conversations are kept: its settings, and its page's section. */

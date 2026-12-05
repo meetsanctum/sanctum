@@ -4,7 +4,6 @@ import {
   isActionError,
   turnLimits,
   type Actor,
-  type ModelSourceShown,
   type AssistantRequest,
   type RequestContext,
   type RequestEnd,
@@ -163,9 +162,12 @@ export function createRequests(options: {
     replyRequest(reply: RequestReply): Promise<void>;
     progressRequest(steps: RequestStep[]): Promise<void>;
   };
-  turnFor: (entry: InstalledApp, who: ActivityAuthor) => Turn;
-  // The home's AI model as apps see it, named as a request asks it.
-  source: () => ModelSourceShown | null;
+  // The source a conversation chose, by its id, else the one in use.
+  turnFor: (
+    entry: InstalledApp,
+    who: ActivityAuthor,
+    sourceId: string | undefined,
+  ) => Turn;
   track: <T>(entry: InstalledApp, call: Promise<T>) => Promise<T>;
   // What happens to a request, for every screen.
   announce?: (thread: string, request: string, event: RequestEvent) => void;
@@ -290,7 +292,7 @@ export function createRequests(options: {
   ) {
     const app = entry.app;
     const { signal } = run.steering;
-    const opened = options.turnFor(entry, request.who);
+    const opened = options.turnFor(entry, request.who, request.asked.source);
     // A reply comes from the model when its last answer ended in words, or
     // in the loop's own `ask` tool, whose question may come with no answers
     // to pick: either way a speaker's follow-up goes to open speech.
@@ -303,7 +305,7 @@ export function createRequests(options: {
       ...opened,
       open(question, watch) {
         if (!asking && !run.ended) {
-          const model = options.source()?.model;
+          const model = opened.source()?.model;
           if (model) {
             asking = true;
             announce(run, { kind: "asking", model });
@@ -490,10 +492,15 @@ export function createRequests(options: {
 
     /** Whether a thread has a request under way. */
     running(thread: string) {
+      return api.request(thread) !== null;
+    },
+
+    /** The request under way in a thread, if any. */
+    request(thread: string): string | null {
       for (let run = runs.get(thread); run; run = run.previous) {
-        if (!run.ended) return true;
+        if (!run.ended) return run.id;
       }
-      return false;
+      return null;
     },
 
     /** Whether the Assistant is there to answer requests now. */

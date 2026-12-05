@@ -2,6 +2,7 @@ import {
   aiAssistantPermission,
   assistantAppId,
   type AppDefinition,
+  type ModelSourceShown,
   type RequestContext,
   type RequestEvent,
 } from "@meetsanctum/app-sdk";
@@ -25,7 +26,13 @@ export type Announced = {
 
 export function setUp(
   handler: NonNullable<AppDefinition["requests"]>,
-  overrides: Partial<Parameters<typeof createRequests>[0]> = {},
+  {
+    source = () => null,
+    ...overrides
+  }: Partial<Parameters<typeof createRequests>[0]> & {
+    // The source the turn's answers come from.
+    source?: () => ModelSourceShown | null;
+  } = {},
 ) {
   const app = { id: assistantAppId, name: "Assistant", requests: handler };
   const entry = {
@@ -39,6 +46,7 @@ export function setUp(
     read: vi.fn<Turn["read"]>(),
     cancel: vi.fn<Turn["cancel"]>(),
     end: vi.fn<Turn["end"]>(),
+    source: vi.fn<Turn["source"]>(() => source()),
   } satisfies Turn;
   type Options = Parameters<typeof createRequests>[0];
   const contexts = new WeakMap<RequestContext, ReturnType<Options["coreOf"]>>();
@@ -83,7 +91,6 @@ export function setUp(
     },
     coreOf: (ctx) => contexts.get(ctx)!,
     turnFor: () => turn,
-    source: () => null,
     track: (_entry, call) => call,
     announce: (thread, request, event) =>
       announced.push({ thread, request, event }),

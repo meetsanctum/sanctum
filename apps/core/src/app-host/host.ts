@@ -378,8 +378,12 @@ export function createAppHost(options: {
         : supervisor.arrives(entry, timeoutMs, signal),
     contextFor,
     coreOf: contexts.coreOf,
-    turnFor: (entry, who) => options.turns.open({ appId: entry.app.id, who }),
-    source: () => options.turns.source(),
+    turnFor: (entry, who, sourceId) =>
+      options.turns.open({
+        appId: entry.app.id,
+        who,
+        ...(sourceId === undefined ? {} : { sourceId }),
+      }),
     track,
     announce: options.onRequest,
     log,
@@ -672,6 +676,7 @@ export function createAppHost(options: {
     startRequest: requests.start,
     stopRequest: requests.stop,
     threadRunning: requests.running,
+    threadRequest: requests.request,
     answersRequests: requests.answers,
     hasRequestRoom: requests.hasRoom,
     speakerConversation: requests.speakerConversation,

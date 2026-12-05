@@ -2,27 +2,38 @@ import {
   requestTextMaxLength,
   type AppInfo,
   type Language,
-  type ModelsInfo,
+  type ModelSourceInfo,
 } from "@meetsanctum/app-sdk";
 import { Button, useWords, type LiveFeed } from "@meetsanctum/ui-sdk";
-import { ArrowUp, LoaderCircle, Square } from "lucide-react";
+import { ArrowUp, LoaderCircle, PanelLeft, Square } from "lucide-react";
 import {
+  Fragment,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
+  type ReactNode,
   type RefObject,
 } from "react";
 
 import { AppIcon } from "../app-icon";
 import { Textarea } from "../components/ui/textarea";
-import { coreJson } from "../core-fetch";
 import { Overlay } from "../overlay";
 import { useOverlayHost } from "../overlay-host";
 import { shellWords } from "../shell-words";
 import { ChatApps, showsActions, TurnActions } from "./actions";
 import { AskCard } from "./ask-card";
+import { Conversations } from "./conversations";
+import { Examples } from "./examples";
+import {
+  conversationSource,
+  ModelLine,
+  placeOf,
+  StaysLocal,
+  staysLocalBefore,
+  useModelSources,
+} from "./model-line";
 import { isRunning, type Turn } from "./turns";
 import { useChat } from "./use-chat";
 import { assistantWords } from "./words";
@@ -32,16 +43,21 @@ import { assistantWords } from "./words";
 // column holds the conversation, each request in a filled bubble on the
 // right and its reply as plain text on the left, and under it one field
 // with Send, or Stop while a request runs and the field is empty, inside
-// at its right end. Return sends and Shift-Return starts a new line. Each
-// opening starts a new conversation; what was typed and not sent stays in
-// the field when it closes. A request keeps running when it closes, as
-// one on a smart speaker would. Without an AI model it says so, with Add an
-// AI model, and fast commands still work. Only what is under way moves:
-// its spinner, which stands still under Reduce motion.
+// at its right end. Return sends and Shift-Return starts a new line. Under
+// the field, Local or Cloud and this conversation's model as a menu
+// (model-line.tsx). Each opening starts a new conversation, which shows
+// examples from the home (examples.tsx); Conversations, a sidebar its
+// toggle opens, reopens a kept one (conversations.tsx). What was typed and
+// not sent stays in the field when it closes. A request keeps running when
+// it closes, as one on a smart speaker would. Without an AI model it says
+// so, with Add an AI model, and fast commands still work. Only what is
+// under way moves: its spinner, which stands still under Reduce motion.
 
 export function AssistantChat(props: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Counts the chat's openings: each starts a new conversation. */
+  opening: number;
   /** The Assistant, for its icon and name. */
   app: AppInfo;
   /** The home's apps, for the icons of what the Assistant did. */
@@ -49,10 +65,30 @@ export function AssistantChat(props: {
   live: LiveFeed;
   /** Opens Settings → AI Models. */
   onAddModel: () => void;
+  /** Opens the Assistant's settings. */
+  onSettings: () => void;
 }) {
   const host = useOverlayHost();
+  const { words } = useWords(assistantWords);
   const [draft, setDraft] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
+  const models = useModelSources(props.live);
+  const chat = useChat(props.live, models.sources);
+  const [showsConversations, setShowsConversations] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const { startNew } = chat;
+  useLayoutEffect(() => {
+    startNew();
+  }, [props.opening, startNew]);
+  const leave = (open: () => void) => () => {
+    props.onOpenChange(false);
+    open();
+  };
+  const hide = () => {
+    setShowsConversations(false);
+    // Focus goes back to the toggle that opened it, now in the header.
+    requestAnimationFrame(() => toggle.current?.focus());
+  };
   return (
     <Overlay
       container={host.container}
@@ -70,20 +106,46 @@ export function AssistantChat(props: {
           />
         )
       }
+      leading={
+        !showsConversations && (
+          <Button
+            ref={toggle}
+            variant="ghost"
+            size="bar"
+            aria-label={words.conversations.show}
+            title={words.conversations.show}
+            aria-expanded="false"
+            onClick={() => setShowsConversations(true)}
+          >
+            <PanelLeft aria-hidden="true" />
+          </Button>
+        )
+      }
+      aside={
+        showsConversations && (
+          <Conversations
+            live={props.live}
+            thread={chat.thread}
+            onPick={chat.open}
+            onNew={chat.startNew}
+            onHide={hide}
+            onSettings={leave(props.onSettings)}
+          />
+        )
+      }
       // With a mouse or a keyboard the cursor goes in the field; on touch
       // it doesn't, so the keyboard doesn't cover the page.
       initialFocus={hasFinePointer() ? field : undefined}
     >
       <ChatApps.Provider value={props.apps}>
         <ChatColumn
-          live={props.live}
+          chat={chat}
+          sources={models.sources}
+          onReadSources={models.read}
           draft={draft}
           onDraft={setDraft}
           field={field}
-          onAddModel={() => {
-            props.onOpenChange(false);
-            props.onAddModel();
-          }}
+          onAddModel={leave(props.onAddModel)}
         />
       </ChatApps.Provider>
     </Overlay>
@@ -93,60 +155,42 @@ export function AssistantChat(props: {
 const hasFinePointer = () =>
   globalThis.matchMedia?.("(hover: hover) and (pointer: fine)").matches ?? true;
 
-// Whether the home has an AI model in use: read as the chat opens and
-// again when the core says the models changed. Unknown until then, when
-// nothing is said about it.
-function useHasModel(live: LiveFeed) {
-  const [hasModel, setHasModel] = useState<boolean>();
-  useEffect(() => {
-    let isOpen = true;
-    const read = () =>
-      void coreJson<Pick<ModelsInfo, "sources">>("/api/models").then(
-        (info) => {
-          if (isOpen) setHasModel(info.sources.some((source) => source.inUse));
-        },
-        () => undefined,
-      );
-    read();
-    const stop = live.subscribe({
-      message(message) {
-        if (message.type === "models.source") read();
-      },
-    });
-    return () => {
-      isOpen = false;
-      stop();
-    };
-  }, [live]);
-  return hasModel;
-}
-
 // How close to its end the conversation counts as at its end, so a new
 // reply keeps it there.
 const nearEnd = 48;
 
 function ChatColumn(props: {
-  live: LiveFeed;
+  chat: ReturnType<typeof useChat>;
+  sources: ModelSourceInfo[] | undefined;
+  onReadSources: () => void;
   draft: string;
   onDraft: (draft: string) => void;
   field: RefObject<HTMLTextAreaElement | null>;
   onAddModel: () => void;
 }) {
   const { language, words } = useWords(assistantWords);
-  const chat = useChat(props.live);
-  const hasModel = useHasModel(props.live);
+  const { chat, sources } = props;
+  const hasModel = sources && sources.some((source) => source.inUse);
+  const source = conversationSource(sources, chat.source);
   const scroller = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
+  // Where the conversation ended above what was on show, as earlier
+  // exchanges came in above it.
+  const fromBottom = useRef<number>(undefined);
   // What comes in shows, unless someone scrolled back to read.
   useLayoutEffect(() => {
     const element = scroller.current;
-    if (element && atEnd.current) element.scrollTop = element.scrollHeight;
+    if (!element) return;
+    if (fromBottom.current !== undefined) {
+      element.scrollTop = element.scrollHeight - fromBottom.current;
+      fromBottom.current = undefined;
+    } else if (atEnd.current) element.scrollTop = element.scrollHeight;
   }, [chat.turns]);
   const text = props.draft.trim();
   const send = (words: string) => {
-    if (words === "") return;
+    if (words === "" || chat.isOpening) return false;
     atEnd.current = true;
-    chat.send(words);
+    return chat.send(words, source && placeOf(source));
   };
   // A question back puts the cursor in the field for the answer.
   const lastReply = chat.turns.at(-1)?.reply;
@@ -154,6 +198,7 @@ function ChatColumn(props: {
     if (lastReply?.ask && hasFinePointer()) props.field.current?.focus();
   }, [lastReply, props.field]);
   const showsNoModel = hasModel === false && chat.turns.length === 0;
+  const next = source && placeOf(source);
   return (
     // The column and the room either side of it keep the overlay open; a
     // press on the glass beyond them closes it.
@@ -170,33 +215,57 @@ function ChatColumn(props: {
             atEnd.current =
               element.scrollHeight - element.scrollTop - element.clientHeight <
               nearEnd;
+            // Scrolled back to its start, the page before comes in.
+            if (element.scrollTop < nearEnd && chat.hasEarlier) {
+              fromBottom.current = element.scrollHeight - element.scrollTop;
+              chat.loadEarlier().catch(() => {
+                fromBottom.current = undefined;
+              });
+            }
           }}
           className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain [scrollbar-width:thin] [mask-image:linear-gradient(to_bottom,transparent,black_40px)] reduce-effects:[mask-image:none]"
         >
           {showsNoModel ? (
             <NoModel onAdd={props.onAddModel} />
           ) : (
-            <section
-              role="log"
-              aria-live="polite"
-              aria-label={words.conversation}
-              className="mt-auto flex flex-col gap-5 py-4"
-            >
-              {chat.turns.map((turn, index) => (
-                <Exchange
-                  key={turn.key}
-                  turn={turn}
-                  next={chat.turns[index + 1]}
-                  language={language}
-                  onTryAgain={() => send(turn.text)}
-                  onAnswer={(answer) => {
-                    send(answer);
-                    // The pressed answer goes, so focus goes on to the field.
-                    if (hasFinePointer()) props.field.current?.focus();
-                  }}
-                />
-              ))}
-            </section>
+            <>
+              {chat.turns.length === 0 && hasModel && (
+                <div className="my-auto py-4">
+                  <Examples onSend={send} />
+                </div>
+              )}
+              {/* The log is there from the start, so what comes into it is
+                  read out. */}
+              <section
+                role="log"
+                aria-live="polite"
+                aria-label={words.conversation}
+                className={`flex flex-col gap-5 ${chat.turns.length > 0 ? "mt-auto py-4" : ""}`}
+              >
+                {chat.turns.map((turn, index) => (
+                  <Fragment key={turn.key}>
+                    {staysLocalBefore(chat.turns, index, next) && (
+                      <StaysLocal />
+                    )}
+                    <Exchange
+                      turn={turn}
+                      next={chat.turns[index + 1]}
+                      language={language}
+                      onTryAgain={() => send(turn.text)}
+                      onAnswer={(answer) => {
+                        send(answer);
+                        // The pressed answer goes, so focus goes on to the
+                        // field.
+                        if (hasFinePointer()) props.field.current?.focus();
+                      }}
+                    />
+                  </Fragment>
+                ))}
+                {staysLocalBefore(chat.turns, chat.turns.length, next) && (
+                  <StaysLocal />
+                )}
+              </section>
+            </>
           )}
         </div>
         <Composer
@@ -204,12 +273,22 @@ function ChatColumn(props: {
           draft={props.draft}
           onDraft={props.onDraft}
           isRunning={chat.isRunning}
+          isOpening={chat.isOpening}
           onSend={() => {
-            if (text === "") return;
-            send(text);
-            props.onDraft("");
+            if (send(text)) props.onDraft("");
           }}
           onStop={chat.stop}
+          foot={
+            sources && (
+              <ModelLine
+                sources={sources}
+                chosen={chat.source}
+                onChoose={chat.setSource}
+                onOpen={props.onReadSources}
+                onSettings={props.onAddModel}
+              />
+            )
+          }
         />
       </div>
     </div>
@@ -306,8 +385,11 @@ function Composer(props: {
   draft: string;
   onDraft: (draft: string) => void;
   isRunning: boolean;
+  isOpening: boolean;
   onSend: () => void;
   onStop: () => void;
+  /** Under the field, such as this conversation's model. */
+  foot?: ReactNode;
 }) {
   const { words } = useWords(assistantWords);
   const hasWords = props.draft.trim() !== "";
@@ -362,7 +444,7 @@ function Composer(props: {
             size="bar"
             aria-label={words.send}
             title={words.send}
-            disabled={!hasWords}
+            disabled={!hasWords || props.isOpening}
             onClick={(event) => {
               props.onSend();
               keepFocus(event.detail);
@@ -372,6 +454,7 @@ function Composer(props: {
           </Button>
         )}
       </div>
+      {props.foot}
     </div>
   );
 }

@@ -41,6 +41,8 @@ const earlierUntil = 42;
 const roomFrom = 26;
 // The protocol whose runners take how a request came, and its thread.
 const threadFrom = 39;
+// The protocol whose runners take the model source a conversation chose.
+const sourceFrom = 45;
 
 /** The core's calls behind a context, so a call's id can be tied to them. */
 export type CoreOf = (ctx: RequestContext) => CoreCalls;
@@ -116,27 +118,32 @@ export function apartApp(
             // or thread before 39, the client's name, by which a speaker is
             // named too, before 26, and no earlier exchanges before 22.
             // From 22 to 41 it needs them, and the core has none to give.
+            // A conversation's own model source goes from 45; the core asks
+            // it whoever the runner is.
             const { text, language, from } = request;
             const asked = { text, language, clientName: from.name };
-            const { historyKey: _historyKey, ...legacy } = request;
+            const { source: _source, ...sourceless } = request;
+            const { historyKey: _historyKey, ...legacy } = sourceless;
             const { how: _how, thread: _thread, ...unthreaded } = legacy;
             const body: OutboundCallBody =
-              manifest.protocol >= earlierUntil
+              manifest.protocol >= sourceFrom
                 ? { kind: "request", request }
-                : manifest.protocol >= threadFrom
-                  ? { kind: "request", request: { ...legacy, earlier: [] } }
-                  : manifest.protocol >= roomFrom
-                    ? {
-                        kind: "request",
-                        request: { ...unthreaded, earlier: [] },
-                      }
-                    : {
-                        kind: "request",
-                        request:
-                          manifest.protocol < earlierFrom
-                            ? asked
-                            : { ...asked, earlier: [] },
-                      };
+                : manifest.protocol >= earlierUntil
+                  ? { kind: "request", request: sourceless }
+                  : manifest.protocol >= threadFrom
+                    ? { kind: "request", request: { ...legacy, earlier: [] } }
+                    : manifest.protocol >= roomFrom
+                      ? {
+                          kind: "request",
+                          request: { ...unthreaded, earlier: [] },
+                        }
+                      : {
+                          kind: "request",
+                          request:
+                            manifest.protocol < earlierFrom
+                              ? asked
+                              : { ...asked, earlier: [] },
+                        };
             await call(ctx, body, timeoutOf(ctx), signal);
           },
         }

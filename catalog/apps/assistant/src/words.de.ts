@@ -138,8 +138,8 @@ export const de: Words<typeof en> = {
     ],
     firstTryHelp:
       "Ein einfacher Befehl wie dieser wird in deinem Zuhause beantwortet, in etwa einer Sekunde.",
-    inHome: (name) => `${name} · bleibt in deinem Zuhause`,
-    leavesHome: (name) => `${name} · was du fragst, verlässt dein Zuhause`,
+    localOrCloud: { local: "Lokal", cloud: "Cloud" },
+    markLine: (mark, name) => `${mark} · ${name}`,
   },
 
   keeping: {

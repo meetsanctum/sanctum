@@ -36,12 +36,8 @@ describe("the AI model section", () => {
     )?.textContent ?? "";
 
   it.each([
-    ["a model in the home", local, "Qwen3 8BOffice Mac · stays in your home"],
-    [
-      "a provider",
-      provider,
-      "Claude Haiku 4.5OpenRouter · what you ask it leaves your home",
-    ],
+    ["a model in the home", local, "Qwen3 8BLocal · Office Mac"],
+    ["a provider", provider, "Claude Haiku 4.5Cloud · OpenRouter"],
   ])(
     "names %s and where it runs, and opens AI Models",
     async (_case, source, line) => {
@@ -81,7 +77,7 @@ describe("the AI model section", () => {
         });
         await show(client, "main", pageProps(), "Europe/Zurich");
         expect(button(provider.model).textContent).toBe(
-          `${provider.model}OpenRouter · what you ask it leaves your home`,
+          `${provider.model}Cloud · OpenRouter`,
         );
         expect(sectionText()).toContain(
           `It hasn't answered since ${since}. Simple commands still work.`,
@@ -139,7 +135,7 @@ describe("the AI model section", () => {
     await act(async () => {
       push({ type: "models.source" });
     });
-    expect(sectionText()).toContain("what you ask it leaves your home");
+    expect(sectionText()).toContain("Cloud · OpenRouter");
     await act(async () => finishOldRead({ source: local }));
     expect(sectionText()).toContain(provider.model);
     expect(sectionText()).not.toContain(local.name);

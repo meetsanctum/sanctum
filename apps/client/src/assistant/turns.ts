@@ -1,5 +1,6 @@
 import {
   turnLimits,
+  type ModelPlace,
   type RequestEnd,
   type RequestEvent,
   type RequestReply,
@@ -22,6 +23,8 @@ export type Turn = {
   request?: string;
   /** The model the Assistant asked, such as Qwen3 8B. */
   model?: string;
+  /** Whether its model was Local or Cloud, as it was sent or kept. */
+  place?: ModelPlace;
   reply?: RequestReply;
   /** What the Assistant has done for it so far, until its reply lists it. */
   steps?: RequestStep[];
@@ -53,10 +56,18 @@ export const isRunning = (turn: Turn) =>
   turn.ended === undefined && turn.notSent === undefined;
 
 /** Adds what was typed, as sent. */
-export function sent(state: Turns, text: string, at: number): Turns {
+export function sent(
+  state: Turns,
+  text: string,
+  at: number,
+  place?: ModelPlace,
+): Turns {
   return {
     ...state,
-    turns: [...state.turns, { key: state.next, text, at }],
+    turns: [
+      ...state.turns,
+      { key: state.next, text, at, ...(place ? { place } : {}) },
+    ],
     next: state.next + 1,
   };
 }

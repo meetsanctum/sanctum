@@ -23,6 +23,9 @@ export const threads = sqliteTable(
     lastAt: integer("last_at").notNull(),
     // When it moved to Archived, or null while it isn't there.
     archivedAt: integer("archived_at"),
+    // The model source its last request asked in place of the one in use,
+    // by the core's id for it, or null when it asked the one in use.
+    source: text("source"),
   },
   (table) => [index("threads_last_at").on(table.lastAt)],
 );
