@@ -234,9 +234,7 @@ it("says why a send didn't get through, with Try again", async () => {
   await type("Hello");
   await pressReturn();
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
-  expect(dialog()?.textContent).toContain(
-    "Too many requests just now.",
-  );
+  expect(dialog()?.textContent).toContain("Too many requests just now.");
   mockCoreJson.mockImplementation(original);
   await act(async () =>
     [...dialog()!.querySelectorAll("button")]
