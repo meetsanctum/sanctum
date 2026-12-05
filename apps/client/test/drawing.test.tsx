@@ -24,6 +24,7 @@ const client: ClientInfo = {
   kind: "shared",
   platform: "android",
   transport: "pinned",
+  address: null,
   personId: null,
   createdAt: "2026-11-25T08:00:00Z",
   lastSeenAt: null,

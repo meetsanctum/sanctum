@@ -57,7 +57,8 @@ const usedUpPauseMs = 30_000;
 // after 10 minutes, and the device shows a new code.
 export function PairDevice(props: {
   host: FoundHost;
-  onBack: () => void;
+  // None on a wall display, which has nowhere else to go.
+  onBack?: () => void;
   onPaired: (host: StoredHost) => void;
   // The stored host whose certificate changed, when this checks it again,
   // and what follows once it is forgotten.
@@ -264,7 +265,7 @@ export function PairDevice(props: {
   return (
     <Sheet
       title={words.addThisDevice(host.name)}
-      back={{ onBack: props.onBack }}
+      back={props.onBack && { onBack: props.onBack }}
     >
       <span className="sr-only" aria-live="polite" aria-atomic="true">
         {formattedCode}

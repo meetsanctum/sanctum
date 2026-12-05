@@ -240,6 +240,8 @@ export async function registerAuth(
     // The listener these routes answer on: a token works only on the one
     // its client paired on, and a device pairs on the one it asked on.
     transport: ClientTransport;
+    // The core's version, which the live connection gives the shell.
+    version: string;
   },
 ) {
   const { auth, people, transport } = options;
@@ -263,6 +265,7 @@ export async function registerAuth(
       ? auth.authenticate(token, {
           transport,
           recordAgentSeen: isAgentEndpoint,
+          address: request.socket.remoteAddress,
         })
       : undefined;
     if (!found) {
@@ -276,7 +279,11 @@ export async function registerAuth(
 
   const open = { config: { public: true } };
 
-  app.get("/api/auth/status", open, async () => logins.status());
+  // On the display port it says so: the shell there offers only a code.
+  app.get("/api/auth/status", open, async () => ({
+    ...logins.status(),
+    ...(transport === "display" && { display: true as const }),
+  }));
 
   app.post("/api/auth/claim/start", open, async (request) =>
     logins.claimStart(
@@ -528,8 +535,10 @@ export async function registerAuth(
   });
 
   await registerLive(app, {
-    authenticate: (token) => auth.authenticate(token, { transport }),
+    authenticate: (token, address) =>
+      auth.authenticate(token, { transport, address }),
     connections: auth.connections,
     languageOf: options.languageOf,
+    version: options.version,
   });
 }

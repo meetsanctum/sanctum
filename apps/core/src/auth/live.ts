@@ -109,46 +109,63 @@ function parse(raw: unknown) {
 export async function registerLive(
   app: FastifyInstance,
   options: {
-    authenticate: (token: string) => Principal | undefined;
+    // The request's address comes along: a wall display's last one is kept.
+    authenticate: (token: string, address: string) => Principal | undefined;
     connections: LiveConnections;
+    // The core's version, which the shell a core served compares.
+    version: string;
     // The language the core picks a connection's words in.
     languageOf: (principal: Principal) => Language;
   },
 ) {
   await app.register(websocket, { options: { maxPayload: 4_096 } });
-  app.get(livePath, { websocket: true, config: { public: true } }, (socket) => {
-    let release: (() => void) | undefined;
-    const refuse = () =>
-      socket.close(liveInvalidTokenCode, "invalid_client_token");
-    const timer = setTimeout(
-      () => socket.close(liveAuthTimeoutCode, "auth_timeout"),
-      liveAuthTimeoutMs,
-    );
-    socket.on("message", (raw) => {
-      if (release) {
-        // Nothing else comes from clients.
-        return;
-      }
-      clearTimeout(timer);
-      const message = parse(raw);
-      const principal = message && options.authenticate(message.token);
-      // An agent's token opens the MCP endpoint only (routes.ts).
-      if (!principal || principal.scope === "agent") {
-        refuse();
-        return;
-      }
-      release = options.connections.add(principal, socket);
-      socket.send(JSON.stringify({ type: "ready" } satisfies LiveReady));
-      socket.send(
-        JSON.stringify({
-          type: "language",
-          language: options.languageOf(principal),
-        } satisfies LiveLanguage),
+  app.get(
+    livePath,
+    { websocket: true, config: { public: true } },
+    (socket, request) => {
+      let release: (() => void) | undefined;
+      const refuse = () =>
+        socket.close(liveInvalidTokenCode, "invalid_client_token");
+      const timer = setTimeout(
+        () => socket.close(liveAuthTimeoutCode, "auth_timeout"),
+        liveAuthTimeoutMs,
       );
-    });
-    socket.on("close", () => {
-      clearTimeout(timer);
-      release?.();
-    });
-  });
+      socket.on("message", (raw) => {
+        if (release) {
+          // Nothing else comes from clients.
+          return;
+        }
+        clearTimeout(timer);
+        const message = parse(raw);
+        const principal =
+          message &&
+          options.authenticate(
+            message.token,
+            request.socket?.remoteAddress ?? "",
+          );
+        // An agent's token opens the MCP endpoint only (routes.ts).
+        if (!principal || principal.scope === "agent") {
+          refuse();
+          return;
+        }
+        release = options.connections.add(principal, socket);
+        socket.send(
+          JSON.stringify({
+            type: "ready",
+            version: options.version,
+          } satisfies LiveReady),
+        );
+        socket.send(
+          JSON.stringify({
+            type: "language",
+            language: options.languageOf(principal),
+          } satisfies LiveLanguage),
+        );
+      });
+      socket.on("close", () => {
+        clearTimeout(timer);
+        release?.();
+      });
+    },
+  );
 }

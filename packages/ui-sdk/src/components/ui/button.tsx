@@ -238,8 +238,10 @@ const buttonVariants = cva(
         // corners within the list's 6 px padding.
         "notification-row":
           "h-12 w-full justify-start gap-2.5 rounded-[calc(var(--radius-md)-6px)] px-2 text-start text-sm leading-5 pointer-coarse:h-14",
-        // The notification bar's tab, 52 px high.
-        notification: "h-[52px] justify-start rounded-md px-3",
+        // The notification bar's tab, 52 px high, its content inset by as
+        // much as the list's rows (6 px of list and 8 of row), so the tab
+        // and the rows line up.
+        notification: "h-[52px] justify-start rounded-md px-3.5",
       },
     },
     defaultVariants: {

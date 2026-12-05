@@ -42,6 +42,7 @@ function useHosts() {
               name: productName,
               claimed: status.claimed,
               url,
+              ...(status.display && { display: true }),
             },
           ]);
         })
@@ -87,6 +88,12 @@ export function ChooseHost(props: {
   onChoose: (host: FoundHost) => void;
 }) {
   const { hosts, searched } = useHosts();
+  // A wall display has only its one core to choose, and nothing to ask.
+  const display = hosts.length === 1 && hosts[0]!.display ? hosts[0]! : null;
+  const { onChoose } = props;
+  useEffect(() => {
+    if (display) onChoose(display);
+  }, [display, onChoose]);
   const shell = useWords(shellWords);
   const { words } = useWords(authWords);
   const notice = props.notice === "removed" && (
@@ -98,6 +105,9 @@ export function ChooseHost(props: {
       {shell.words.removed}
     </p>
   );
+
+  // Nothing to show for the moment before it moves on to the code.
+  if (display) return null;
 
   if (hosts.length === 0 && searched) {
     return (

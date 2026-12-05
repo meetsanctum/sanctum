@@ -3,6 +3,7 @@ import type {
   ClientInfo,
   PersonInfo,
   SetClientDrawing,
+  WallDisplays,
 } from "@meetsanctum/auth-protocol";
 import {
   Button,
@@ -38,13 +39,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "./components/ui/dropdown-menu";
-import { coreJson } from "./core-fetch";
+import { coreJson, CoreError } from "./core-fetch";
 import { problemReason } from "./device-parts";
 import { linkedDevicesWords, usedText } from "./linked-devices-words";
 import { firstName } from "./people/sentences";
 import { platformName } from "./platforms";
 import { ClientDrawing, drawnText } from "./settings-client-drawing";
 import { settingsTitles } from "./settings-title-words";
+import { WallDisplaysSection } from "./settings-wall-displays";
 import { everyWhileShown } from "./while-shown";
 
 // Settings → Linked Devices: every device that shows the home, with its
@@ -54,18 +56,29 @@ import { everyWhileShown } from "./while-shown";
 // shared ones. Signing one out ends it at once.
 
 // A client's line, in the clock's language: whose it is, its platform, when
-// it was last used and what it draws with.
+// it was last used and what it draws with. A wall display says so in place
+// of its platform, that wall displays are off while they are, and where it
+// connects from, since it connects without encryption.
 export function clientDetail(
   clock: HomeClock,
   client: ClientInfo,
   person: PersonInfo | undefined,
   now?: Date,
+  displaysOff = false,
 ) {
   const words = linkedDevicesWords[clock.language];
+  const display = client.transport === "display";
   return [
     client.kind === "shared" ? words.shared : (person?.name ?? words.personal),
-    platformName(clock.language, client.platform),
-    usedText(clock, client, now),
+    display
+      ? words.wallDisplays.wallDisplay
+      : platformName(clock.language, client.platform),
+    display && displaysOff
+      ? words.wallDisplays.off
+      : usedText(clock, client, now),
+    display && client.address
+      ? words.wallDisplays.notEncrypted(client.address)
+      : undefined,
     drawnText(clock.language, client),
   ]
     .filter(Boolean)
@@ -87,6 +100,7 @@ export function ClientsSection(props: {
   const { words: titles } = useWords(settingsTitles);
   const [clients, setClients] = useState<ClientInfo[]>();
   const [people, setPeople] = useState<PersonInfo[]>([]);
+  const [displays, setDisplays] = useState<WallDisplays | null>(null);
   const [editing, setEditing] = useState<Editing>();
   const [adding, setAdding] = useState(false);
   const refreshId = useRef(0);
@@ -94,14 +108,20 @@ export function ClientsSection(props: {
 
   const refresh = useCallback(async () => {
     const id = ++refreshId.current;
-    const [nextClients, nextPeople] = await Promise.all([
+    const [nextClients, nextPeople, nextDisplays] = await Promise.all([
       coreJson<ClientInfo[]>("/api/auth/clients"),
       coreJson<PersonInfo[]>("/api/people"),
+      // A core without wall displays answers 404: no card. Another
+      // failure keeps what was read last.
+      coreJson<WallDisplays>("/api/displays").catch((error: unknown) =>
+        error instanceof CoreError && error.status === 404 ? null : undefined,
+      ),
     ]);
     if (id < lastAppliedRefresh.current) return;
     lastAppliedRefresh.current = id;
     setClients(nextClients);
     setPeople(nextPeople);
+    if (nextDisplays !== undefined) setDisplays(nextDisplays);
   }, []);
 
   // A saved switch shows at once, a read already on its way is let go,
@@ -124,77 +144,97 @@ export function ClientsSection(props: {
     void refresh().catch(() => undefined);
   };
 
+  const update = useCallback(
+    () => void refresh().catch(() => undefined),
+    [refresh],
+  );
+
   // A device approved here shows up once it collects its token, and
   // last-seen times move on.
   useEffect(() => {
-    const update = () => void refresh().catch(() => undefined);
     update();
     const stopPolling = everyWhileShown(5_000, update);
     return () => stopPolling();
-  }, [refresh]);
+  }, [update]);
 
   return (
-    <Section
-      id="settings-clients"
-      title={titles.linkedDevices}
-      titleLang={language}
-      action={
-        <Button onClick={() => setAdding(true)}>{words.addShared}</Button>
-      }
-      page={props.page ?? null}
-    >
-      {clients && (
-        <ul lang={language} className="m-0 flex list-none flex-col gap-3 p-0">
-          {clients.map((client) => {
-            const person = people.find(({ id }) => id === client.personId);
-            return (
-              <li key={client.id} className="flex items-center gap-3">
-                {person ? (
-                  <Avatar name={person.name} colour={person.colour} />
-                ) : (
-                  <span
-                    aria-hidden="true"
-                    className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground/8"
-                  >
-                    <House className="size-4" />
-                  </span>
-                )}
-                <Row
-                  title={client.name}
-                  detail={clientDetail(clock, client, person)}
-                />
-                <ClientMenu
-                  client={client}
-                  person={person?.name}
-                  onEdit={(action) => setEditing({ action, client })}
-                />
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <ClientDrawing
-        client={
-          editing?.action === "drawing"
-            ? (clients?.find(({ id }) => id === editing.client.id) ??
-              editing.client)
-            : undefined
+    <>
+      <Section
+        id="settings-clients"
+        title={titles.linkedDevices}
+        titleLang={language}
+        action={
+          <Button onClick={() => setAdding(true)}>{words.addShared}</Button>
         }
-        onClose={() => setEditing(undefined)}
-        onChanged={drawingChanged}
+        page={props.page ?? null}
+      >
+        {clients && (
+          <ul lang={language} className="m-0 flex list-none flex-col gap-3 p-0">
+            {clients.map((client) => {
+              const person = people.find(({ id }) => id === client.personId);
+              return (
+                <li key={client.id} className="flex items-center gap-3">
+                  {person ? (
+                    <Avatar name={person.name} colour={person.colour} />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground/8"
+                    >
+                      <House className="size-4" />
+                    </span>
+                  )}
+                  <Row
+                    title={client.name}
+                    detail={clientDetail(
+                      clock,
+                      client,
+                      person,
+                      undefined,
+                      displays?.on === false,
+                    )}
+                  />
+                  <ClientMenu
+                    client={client}
+                    person={person?.name}
+                    onEdit={(action) => setEditing({ action, client })}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <ClientDrawing
+          client={
+            editing?.action === "drawing"
+              ? (clients?.find(({ id }) => id === editing.client.id) ??
+                editing.client)
+              : undefined
+          }
+          onClose={() => setEditing(undefined)}
+          onChanged={drawingChanged}
+        />
+        <EditClient
+          editing={editing?.action === "drawing" ? undefined : editing}
+          people={people}
+          onClose={() => setEditing(undefined)}
+          onDone={() => void refresh().catch(() => undefined)}
+        />
+        <ApproveDevice
+          open={adding}
+          onOpenChange={setAdding}
+          onApproved={() => void refresh().catch(() => undefined)}
+        />
+      </Section>
+      <WallDisplaysSection
+        displays={displays}
+        paired={(clients ?? []).filter(
+          ({ transport }) => transport === "display",
+        )}
+        current={clients?.find(({ current }) => current)}
+        onChanged={update}
       />
-      <EditClient
-        editing={editing?.action === "drawing" ? undefined : editing}
-        people={people}
-        onClose={() => setEditing(undefined)}
-        onDone={() => void refresh().catch(() => undefined)}
-      />
-      <ApproveDevice
-        open={adding}
-        onOpenChange={setAdding}
-        onApproved={() => void refresh().catch(() => undefined)}
-      />
-    </Section>
+    </>
   );
 }
 

@@ -246,7 +246,7 @@ describe("the core over HTTPS", () => {
     socket.send(JSON.stringify({ type: "auth", token }));
     await vi.waitFor(() =>
       expect(messages).toEqual([
-        { type: "ready" },
+        { type: "ready", version: expect.any(String) },
         { type: "language", language: "en" },
       ]),
     );

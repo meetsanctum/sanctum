@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { NotificationBarItem } from "@meetsanctum/app-sdk";
 import { act } from "react";
-import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
+import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   container,
@@ -50,6 +50,7 @@ const rows = () => [...(list()?.querySelectorAll("button") ?? [])];
 const veil = () => container.querySelector(".notification-bar-veil");
 const outside = () =>
   container.querySelector<HTMLElement>(".notification-bar-catch");
+const fill = () => list()?.querySelector(".notification-bar-fill");
 const isOpen = () => list()?.hasAttribute("data-open") ?? false;
 
 // A press with a pointer, which counts its clicks; a key's has none.
@@ -78,13 +79,75 @@ function home() {
 }
 
 describe("several items on the notification bar", () => {
+  it("measures the tab and list again when either changes size", async () => {
+    const observers: {
+      resize: () => void;
+      observe: ReturnType<typeof vi.fn>;
+      disconnect: ReturnType<typeof vi.fn>;
+    }[] = [];
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe = vi.fn();
+        unobserve = vi.fn();
+        disconnect = vi.fn();
+        constructor(resize: () => void) {
+          observers.push({
+            resize,
+            observe: this.observe,
+            disconnect: this.disconnect,
+          });
+        }
+      },
+    );
+    homeData.bar = [starting, downloading];
+    await refresh();
+    const tabSize = { width: 240, height: 52 };
+    const listSize = { width: 400, height: 112 };
+    for (const [element, size] of [
+      [tab()!, tabSize],
+      [list()!, listSize],
+    ] as const) {
+      Object.defineProperties(element, {
+        offsetWidth: { get: () => size.width },
+        offsetHeight: { get: () => size.height },
+      });
+    }
+    const observer = observers.find((each) =>
+      each.observe.mock.calls.some(([element]) => element === list()),
+    )!;
+    expect(observer.observe.mock.calls).toEqual([[tab()], [list()]]);
+    const measurements = () => {
+      observer.resize();
+      const style =
+        container.querySelector<HTMLElement>(".notification-bar")!.style;
+      return ["shift-x", "shift-y", "scale-x", "scale-y"].map((property) =>
+        style.getPropertyValue(`--bar-${property}`),
+      );
+    };
+    expect(measurements()).toEqual(["80px", "60px", "0.6", `${52 / 112}`]);
+    listSize.width = 320;
+    listSize.height = 160;
+    expect(measurements()).toEqual(["40px", "108px", "0.75", "0.325"]);
+    tabSize.width = 160;
+    expect(measurements()).toEqual(["80px", "108px", "0.5", "0.325"]);
+
+    await act(async () =>
+      pushLive({ type: "notificationBar", items: [downloading] }),
+    );
+    expect(observer.disconnect).toHaveBeenCalledOnce();
+  });
+
   it("frosts the list over Home and makes it solid over Apps", async () => {
     homeData.bar = [starting, downloading];
     await refresh();
     await press(tab()!);
     expect(isOpen()).toBe(true);
     expect(rows()).toHaveLength(2);
-    expect(list()?.classList.contains("frosted")).toBe(true);
+    expect(fill()?.classList.contains("frosted")).toBe(true);
 
     await press(outside()!);
     await act(async () =>
@@ -96,7 +159,7 @@ describe("several items on the notification bar", () => {
     expect(pageTitle()).toBe("Apps");
     expect(isOpen()).toBe(true);
     expect(rows()).toHaveLength(2);
-    expect(list()?.classList.contains("frosted")).toBe(false);
+    expect(fill()?.classList.contains("frosted")).toBe(false);
   });
 
   it("shows the front item in full, two squares and a count", async () => {
@@ -112,8 +175,8 @@ describe("several items on the notification bar", () => {
     expect(tab()?.textContent).toBe("Starting apps3 of 7+1");
     // Two squares: the players' pictures, with no words of their own.
     expect(tab()?.querySelectorAll(".playing-bars")).toHaveLength(2);
-    // No progress line and no ›: the tab opens the list, not one page.
-    expect(tab()?.querySelector(".notification-bar-progress")).toBeNull();
+    // No ›: the tab opens the list, not one page.
+    expect(tab()?.querySelector("svg.lucide-chevron-right")).toBeNull();
     expect(tab()?.getAttribute("aria-label")).toBe(
       "4 things under way: Starting apps, 3 of 7; Midnight City, Kitchen, Playing; Severance, Office, Playing; Updating, 42%. Show them",
     );
@@ -141,6 +204,8 @@ describe("several items on the notification bar", () => {
       "Midnight CityKitchen",
       "Updating42%",
     ]);
+    // Each row opens its page, so it ends in a ›.
+    expect(rows()[0]?.querySelector("svg.lucide-chevron-right")).not.toBeNull();
     // A pointer leaves focus where it was.
     expect(list()?.contains(document.activeElement)).toBe(false);
 
@@ -154,6 +219,24 @@ describe("several items on the notification bar", () => {
     expect(list()).toBeNull();
     expect(veil()).toBeNull();
     expect(outside()).toBeNull();
+  });
+
+  it("draws the tab with the list's surface until it has closed into it", async () => {
+    homeData.bar = [starting, downloading];
+    await refresh();
+    const morphing = () =>
+      [tab(), list()].map((each) => each?.hasAttribute("data-morph"));
+    expect(morphing()).toEqual([false, false]);
+
+    await press(tab()!);
+    expect(morphing()).toEqual([true, true]);
+
+    // Closing, the surface shrinks back into the tab and still draws it.
+    await press(outside()!);
+    expect(isOpen()).toBe(false);
+    expect(morphing()).toEqual([true, true]);
+    await act(() => new Promise((done) => setTimeout(done, 600)));
+    expect(morphing()).toEqual([false, false]);
   });
 
   it("closes on a press outside, which reaches nothing under it", async () => {
@@ -271,6 +354,7 @@ describe("several items on the notification bar", () => {
 
       await act(async () => pushLive({ type: "notificationBar", items: [] }));
       expect(tab()?.hasAttribute("data-leaving")).toBe(true);
+      expect(list()?.hasAttribute("data-leaving")).toBe(true);
       expect(tab()?.getAttribute("aria-disabled")).toBe("true");
       expect(tab()?.tabIndex).toBe(-1);
       expect(isOpen()).toBe(false);

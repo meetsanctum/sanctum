@@ -332,7 +332,7 @@ describe("the live WebSocket", () => {
     const ready = nextMessage(socket);
     socket.send(JSON.stringify({ type: "auth", token }));
 
-    expect(await ready).toEqual({ type: "ready" });
+    expect(await ready).toEqual({ type: "ready", version: "1.2.3" });
     socket.terminate();
   });
 
