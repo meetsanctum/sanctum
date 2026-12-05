@@ -376,6 +376,36 @@ describe("the client", () => {
     expect(reported).toEqual([{ read: 120, written: 9 }]);
   });
 
+  it("reports usage once before rejecting an unrecognized finish reason", async () => {
+    const onUsage = vi.fn();
+    const stream = askSource(
+      endpoint(toolAnswer("unrecognized", 123)),
+      request,
+      { ...options(), onUsage },
+    );
+    await expect(stream.next()).rejects.toMatchObject({
+      problem: "answer",
+      message: "the source didn't complete the answer",
+    });
+    expect(onUsage).toHaveBeenCalledExactlyOnceWith({ read: 123, written: 6 });
+  });
+
+  it("reports usage from an OpenAI stream that fails after a tool call", async () => {
+    const onUsage = vi.fn();
+    const body = [
+      'data: {"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_0","call_id":"call_0","name":"lights","arguments":"{}","status":"completed"}}',
+      'data: {"type":"response.failed","sequence_number":1,"response":{"error":{"code":"server_error","message":"Failed"},"usage":{"input_tokens":50,"output_tokens":7}}}',
+      "",
+    ].join("\n\n");
+    const stream = askSource(
+      { ...endpoint(body), api: "openai", key: "test" },
+      request,
+      { ...options(), onUsage },
+    );
+    await expect(stream.next()).rejects.toMatchObject({ problem: "answer" });
+    expect(onUsage).toHaveBeenCalledExactlyOnceWith({ read: 50, written: 7 });
+  });
+
   const toolCalls = (count: number, name = "lights") =>
     Array.from({ length: count }, (_, index) => ({
       index,

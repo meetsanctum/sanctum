@@ -335,6 +335,8 @@ export async function* ask(
     const unparsed = new Set<string>();
     const started = new Set<string>();
     let isBroken = false;
+    // An error the source sent: the end may still say what it charged.
+    let streamError: ModelError | undefined;
     let end: Extract<ModelPiece, { type: "end" }> | undefined;
     for await (const part of result.stream) {
       switch (part.type) {
@@ -349,7 +351,7 @@ export async function* ask(
           firstPiece();
           break;
         case "text-delta":
-          if (part.text) {
+          if (part.text && !streamError) {
             firstPiece();
             yield { type: "text", text: part.text };
           }
@@ -376,7 +378,8 @@ export async function* ask(
           break;
         }
         case "error":
-          throw part.error;
+          streamError ??= problemOfError(part.error, signal);
+          break;
         case "abort":
           throw new DOMException("timed out", "TimeoutError");
         case "finish": {
@@ -390,6 +393,7 @@ export async function* ask(
           ) {
             options.onUsage?.(tokens);
           }
+          if (streamError) throw streamError;
           const stop = stopOf(part.finishReason, calls.length > 0);
           end = {
             type: "end",
@@ -401,6 +405,7 @@ export async function* ask(
       }
     }
     clearTimeout(firstTimer);
+    if (streamError) throw streamError;
     if (!end) throw new ModelError("answer", "the answer broke off");
     if (end.stop !== "unavailable") {
       // A call cut off by the token limit is left out. The SDK's saved

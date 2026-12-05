@@ -65,7 +65,10 @@ const loop = defineAction({
           ...calls.map((call) => ({
             role: "tool" as const,
             toolCallId: call.id,
-            content: "On",
+            content:
+              typeof call.input === "string"
+                ? "The input must be a JSON object."
+                : "On",
           })),
         ],
         tools,
@@ -270,48 +273,55 @@ describe("Anthropic as a source", () => {
 });
 
 describe("a turn with Claude", () => {
-  it("gives Claude's thinking back when the app asks again with the tool's result", async () => {
-    const { core, token, sources } = await home();
-    sources.anthropic.answer = { callsTool: true, thinks: true };
-    await post(
-      core,
-      "/api/models/sources",
-      {
-        kind: "anthropic",
-        key: sources.anthropic.key,
-        model: "claude-sonnet-5-5",
-      },
-      { token },
-    );
-    await checked(core);
-    sources.chats.length = 0;
+  it.each([
+    { input: "valid", toolArguments: "{}" },
+    { input: "malformed", toolArguments: '{"to":"on"}}' },
+  ])(
+    "gives Claude's thinking back when the app answers a call with $input input",
+    async ({ toolArguments }) => {
+      const { core, token, sources } = await home();
+      sources.anthropic.answer = { callsTool: true, thinks: true };
+      await post(
+        core,
+        "/api/models/sources",
+        {
+          kind: "anthropic",
+          key: sources.anthropic.key,
+          model: "claude-sonnet-5-5",
+        },
+        { token },
+      );
+      await checked(core);
+      sources.chats.length = 0;
+      sources.anthropic.answer.toolArguments = toolArguments;
 
-    let asked = 0;
-    const fetchers = sources.fetchers.internet;
-    sources.fetchers.internet = async (input, init) => {
-      if (String(input).endsWith("/v1/messages") && (asked += 1) === 2) {
-        sources.anthropic.answer = { text: ["Done."] };
-      }
-      return fetchers(input, init);
-    };
-    const called = await post(
-      core,
-      "/api/apps/sanctum.example/actions/example.loop",
-      {},
-      { token },
-    );
+      let asked = 0;
+      const fetchers = sources.fetchers.internet;
+      sources.fetchers.internet = async (input, init) => {
+        if (String(input).endsWith("/v1/messages") && (asked += 1) === 2) {
+          sources.anthropic.answer = { text: ["Done."] };
+        }
+        return fetchers(input, init);
+      };
+      const called = await post(
+        core,
+        "/api/apps/sanctum.example/actions/example.loop",
+        {},
+        { token },
+      );
 
-    expect(called.json()).toBe("Done.");
-    const [, again] = sources.chats as { messages: { role: string }[] }[];
-    expect(again?.messages[1]).toEqual({
-      role: "assistant",
-      content: [
-        { type: "thinking", thinking: "", signature: "sig-thought-1" },
-        expect.objectContaining({ type: "text", text: "It's noon." }),
-        { type: "tool_use", id: "toolu_1", name: "lights", input: {} },
-      ],
-    });
-  });
+      expect(called.json()).toBe("Done.");
+      const [, again] = sources.chats as { messages: { role: string }[] }[];
+      expect(again?.messages[1]).toEqual({
+        role: "assistant",
+        content: [
+          { type: "thinking", thinking: "", signature: "sig-thought-1" },
+          expect.objectContaining({ type: "text", text: "It's noon." }),
+          { type: "tool_use", id: "toolu_1", name: "lights", input: {} },
+        ],
+      });
+    },
+  );
 
   it.each(["model", "key"] as const)(
     "refuses to send the next answer after a change to the selected source's %s",
