@@ -18,10 +18,12 @@
 @custom-variant motion-safe (&:where(:root:not([data-motion="reduced"]), :root:not([data-motion="reduced"]) *));
 
 /* Frosted glass's blur, the one place a live blur is declared, and gone
-   under Reduce effects, where the glass keeps only its fill. */
+   under Reduce effects, where the glass keeps only its fill. A part that
+   blurs less, such as a light veil, sets --frosted-blur. */
 @utility frosted {
-  -webkit-backdrop-filter: blur(24px) var(--frosted-extra-filter,);
-  backdrop-filter: blur(24px) var(--frosted-extra-filter,);
+  -webkit-backdrop-filter: blur(var(--frosted-blur, 24px))
+    var(--frosted-extra-filter,);
+  backdrop-filter: blur(var(--frosted-blur, 24px)) var(--frosted-extra-filter,);
 
   @variant reduce-effects {
     -webkit-backdrop-filter: none;

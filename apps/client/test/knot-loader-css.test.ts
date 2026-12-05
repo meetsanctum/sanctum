@@ -483,7 +483,8 @@ describe("Reduce effects in the built CSS", () => {
   const reduced = ":where([data-effects=reduced],[data-effects=reduced] *)";
 
   it("blurs frosted glass, and doesn't under Reduce effects or on an app's page", () => {
-    const blur = "blur(24px)var(--frosted-extra-filter,)";
+    // 24 px unless a part asks for less, as the notification bar's veil.
+    const blur = "blur(var(--frosted-blur,24px))var(--frosted-extra-filter,)";
     expect(declarationsOf(".frosted")).toEqual([
       ["-webkit-backdrop-filter", blur],
       ["backdrop-filter", blur],
@@ -512,7 +513,11 @@ describe("Reduce effects in the built CSS", () => {
     // Tailwind emits its default blur utility from the frame's class selector.
     expect(
       liveFilters.filter((selector) => selector !== ".backdrop-blur"),
-    ).toEqual([".frosted", ".max-sm\\:data-glass\\:frosted[data-glass]"]);
+    ).toEqual([
+      ".frosted",
+      ".max-sm\\:frosted",
+      ".max-sm\\:data-glass\\:frosted[data-glass]",
+    ]);
   });
 
   it("makes the veil solid Carbon, over a page in Day too", () => {

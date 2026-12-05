@@ -11,6 +11,15 @@ export const en = {
   /** What a screen reader hears of the item: "Midnight City, 2 rooms, Playing". */
   item: (title: string, where: string | null, state: string) =>
     [title, where, state].filter(Boolean).join(", "),
+  /**
+   * What a screen reader hears of the bar with several items, which opens
+   * them as a list: "2 things under way: Updating, 42%; Midnight City,
+   * Kitchen, Playing. Show them".
+   */
+  several: (labels: readonly string[]) =>
+    `${labels.length} things under way: ${labels.join("; ")}. Show them`,
+  /** The list of everything on the bar, for a screen reader. */
+  list: "Under way",
   playing: "Playing",
   paused: "Paused",
   /** Sanctum starts its apps, after a restart or an update. */
