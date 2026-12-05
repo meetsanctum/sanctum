@@ -22,7 +22,6 @@ import {
   DialogTitle,
 } from "./components/ui/dialog";
 import type { CoreStatus } from "./core-status";
-import { coreJson } from "./core-fetch";
 import { Fact, Facts } from "./settings-status-facts";
 import {
   isAway,
@@ -61,21 +60,6 @@ export function UpdatesSection(props: {
 }) {
   const { core } = props;
   const { words } = useWords(updatesWords);
-  const update = props.system.update;
-  useEffect(() => {
-    if (
-      core.state !== "online" ||
-      (update?.outcome !== "failed" && update?.outcome !== "rolled-back")
-    ) {
-      return;
-    }
-    // The failed update stays on the bar if its acknowledgement cannot reach
-    // the core; opening Updates again gives it another chance.
-    void coreJson("/api/notification-bar/seen", {
-      method: "POST",
-      json: { id: "update" },
-    }).catch(() => undefined);
-  }, [core.state, update?.id, update?.outcome]);
   const version =
     core.state === "online" || core.state === "updating"
       ? core.version

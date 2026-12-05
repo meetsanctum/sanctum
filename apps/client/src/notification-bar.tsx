@@ -1,14 +1,11 @@
 import type {
   NotificationBarItem,
   NotificationBarPlaying,
-  NotificationBarUpdating,
 } from "@meetsanctum/app-sdk";
 import { Button, useWords, type Tile } from "@meetsanctum/ui-sdk";
-import { Check, CircleAlert, Download, LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useArtwork } from "./artwork";
-import { Progress } from "./components/ui/progress";
 import { useHomeDevices } from "./home-devices";
 import { isMedia } from "./media";
 import { missingArtwork } from "./media-detail";
@@ -34,11 +31,10 @@ export function hasBarItem(
 function frontItem(
   items: readonly NotificationBarItem[],
   page: BarPage,
-): NotificationBarPlaying | NotificationBarUpdating | undefined {
+): NotificationBarPlaying | undefined {
   return items.find(
-    (item): item is NotificationBarPlaying | NotificationBarUpdating =>
-      item.kind === "updating" ||
-      (item.kind === "playing" && showsPlayback(item, page)),
+    (item): item is NotificationBarPlaying =>
+      item.kind === "playing" && showsPlayback(item, page),
   );
 }
 
@@ -48,7 +44,6 @@ type View = {
   where: string | null;
   artwork: string | undefined;
   isPlaying: boolean;
-  updating?: NotificationBarUpdating;
   /** The player whose page it opens. */
   opens: { device: string; capability: string } | undefined;
 };
@@ -63,14 +58,13 @@ export function NotificationBar(props: {
   isVeiled: boolean;
   /** Opens a player's page. */
   open: (tile: Tile) => void;
-  openUpdates: () => void;
 }) {
   const { language, words } = useWords(notificationBarWords);
   const { devices, tiles, places } = useHomeDevices();
   const item = frontItem(props.items, props.page);
 
   let view: View | undefined;
-  if (item?.kind === "playing") {
+  if (item) {
     // On a room's page, that room's player; elsewhere the one that started.
     const roomId = props.page.kind === "room" ? props.page.id : undefined;
     const player =
@@ -99,21 +93,6 @@ export function NotificationBar(props: {
       isPlaying: item.playing,
       opens: player,
     };
-  } else if (item?.kind === "updating") {
-    view = {
-      id: `${item.id}:${item.step}`,
-      title: words.updating[item.step],
-      where:
-        item.step === "downloading"
-          ? words.percent(Math.round((item.share ?? 0) * 100))
-          : item.step === "goingBack"
-            ? words.goingBack
-            : null,
-      artwork: undefined,
-      isPlaying: false,
-      updating: item,
-      opens: undefined,
-    };
   }
 
   // What it showed stays while it sinks. The view is built afresh each
@@ -139,23 +118,16 @@ export function NotificationBar(props: {
         each.deviceId === opens.device &&
         each.capabilityId === opens.capability,
     );
-  const onOpen = view?.updating
-    ? props.openUpdates
-    : tile
-      ? () => props.open(tile)
-      : undefined;
 
   // Keep the live region outside the inert bar so a screen reader can
   // hear the update as soon as the veil lifts.
   const label =
     shown &&
-    (shown.updating
-      ? [shown.title, shown.where].filter(Boolean).join(", ")
-      : words.item(
-          shown.title,
-          shown.where,
-          shown.isPlaying ? words.playing : words.paused,
-        ));
+    words.item(
+      shown.title,
+      shown.where,
+      shown.isPlaying ? words.playing : words.paused,
+    );
   const [heard, setHeard] = useState({ id: "", label: "" });
   if (!props.isVeiled && view && view.id !== heard.id && label) {
     setHeard({ id: view.id, label });
@@ -167,11 +139,7 @@ export function NotificationBar(props: {
 
   return (
     <>
-      <span
-        lang={language}
-        className="sr-only"
-        aria-live={view?.updating?.step === "failed" ? "assertive" : "polite"}
-      >
+      <span lang={language} className="sr-only" aria-live="polite">
         <span key={heard.id}>{heard.label}</span>
       </span>
       <section
@@ -189,52 +157,26 @@ export function NotificationBar(props: {
             className="notification-bar-tab"
             data-glass={props.isPlace ? "" : undefined}
             data-leaving={view ? undefined : ""}
-            aria-disabled={onOpen ? undefined : true}
-            tabIndex={onOpen ? undefined : -1}
-            onClick={onOpen}
+            aria-disabled={tile ? undefined : true}
+            tabIndex={tile ? undefined : -1}
+            onClick={tile ? () => props.open(tile) : undefined}
           >
             <span
               key={shown.id}
               className="flex min-w-0 animate-in items-center gap-2.5 fade-in duration-300"
             >
-              {shown.updating ? (
-                <UpdateMark step={shown.updating.step} />
-              ) : (
-                <Picture
-                  url={artwork && artwork !== "missing" ? artwork.url : null}
-                  isPlaying={shown.isPlaying}
-                />
-              )}
-              <span
-                className={
-                  shown.updating
-                    ? "flex min-w-0 flex-col gap-1 text-left"
-                    : "flex min-w-0 flex-col text-left"
-                }
-              >
+              <Picture
+                url={artwork && artwork !== "missing" ? artwork.url : null}
+                isPlaying={shown.isPlaying}
+              />
+              <span className="flex min-w-0 flex-col text-left">
                 <span className="truncate text-sm leading-5">
                   {shown.title}
-                  {shown.updating && shown.where && (
-                    <span className="text-[var(--graphite-on-carbon)]">
-                      {" "}
-                      {shown.where}
-                    </span>
-                  )}
                 </span>
-                {!shown.updating && shown.where && (
+                {shown.where && (
                   <span className="truncate text-xs leading-4 text-[var(--graphite-on-carbon)]">
                     {shown.where}
                   </span>
-                )}
-                {shown.updating?.step === "downloading" && (
-                  <Progress
-                    value={(shown.updating.share ?? 0) * 100}
-                    aria-label={shown.title}
-                    aria-valuenow={Math.round(
-                      (shown.updating.share ?? 0) * 100,
-                    )}
-                    className="bg-white/14 [&_[data-slot=progress-indicator]]:bg-white"
-                  />
                 )}
               </span>
             </span>
@@ -242,27 +184,6 @@ export function NotificationBar(props: {
         )}
       </section>
     </>
-  );
-}
-
-function UpdateMark({ step }: { step: NotificationBarUpdating["step"] }) {
-  const Icon =
-    step === "updated"
-      ? Check
-      : step === "failed" || step === "goingBack"
-        ? CircleAlert
-        : step === "backingUp"
-          ? LoaderCircle
-          : Download;
-  return (
-    <Icon
-      aria-hidden="true"
-      className={
-        step === "backingUp"
-          ? "size-8 shrink-0 motion-safe:animate-spin"
-          : "size-8 shrink-0"
-      }
-    />
   );
 }
 

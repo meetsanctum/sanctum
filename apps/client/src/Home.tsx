@@ -596,7 +596,6 @@ function HomeScreen(
                 isPlace={!appPage}
                 isVeiled={isVeiled}
                 open={openDevice}
-                openUpdates={settings.openUpdates}
               />
             }
             triggerRef={sidebarTrigger}

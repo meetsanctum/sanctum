@@ -14,7 +14,6 @@ import {
   settingsApp,
   settingsPageTitle,
   setupPage,
-  systemSettingsPage,
 } from "./system-apps";
 
 const overview: Route = { app: settingsApp.id, page: "main", params: {} };
@@ -57,18 +56,6 @@ export function useSettingsNavigation(
     ]);
   }
 
-  function openUpdates() {
-    setSetupStep(undefined);
-    show([
-      overview,
-      {
-        app: settingsApp.id,
-        page: systemSettingsPage,
-        params: { card: "updates" },
-      },
-    ]);
-  }
-
   function openSetup(step: SetupTarget) {
     setSetupStep(step);
     show([
@@ -90,7 +77,6 @@ export function useSettingsNavigation(
 
   return {
     openSettings,
-    openUpdates,
     openPerson,
     openSetup,
     backTo,

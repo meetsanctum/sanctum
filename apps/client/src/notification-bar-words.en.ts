@@ -13,13 +13,4 @@ export const en = {
     [title, where, state].filter(Boolean).join(", "),
   playing: "Playing",
   paused: "Paused",
-  updating: {
-    downloading: "Updating",
-    backingUp: "Updating",
-    goingBack: "Update didn't work",
-    updated: "Updated",
-    failed: "Update didn't work",
-  },
-  goingBack: "Going back",
-  percent: (value: number) => `${value}%`,
 };
