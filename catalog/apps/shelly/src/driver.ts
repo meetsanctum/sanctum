@@ -274,7 +274,7 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
     async repair({ key, answers }: DriverRepair): Promise<DriverRepairResult> {
       const device = owned.get(key);
       if (!device) throw new ActionError("not_found", "No such device");
-      const password = answers.password || null;
+      const password = answers.password ?? "";
       let opened: Opened;
       try {
         opened = await connectOnce({
@@ -292,8 +292,7 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
         throw new Error("It didn't answer");
       }
       opened.session.close();
-      if (password === null) await ctx.secrets.delete(passwordOf(key));
-      else await ctx.secrets.set(passwordOf(key), password);
+      await ctx.secrets.set(passwordOf(key), password);
       // Its connection clears the problem once it's back with the password.
       device.connection.renew();
     },

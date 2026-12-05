@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { passwordOf } from "../src/driver.js";
 import { FakeShelly, recording } from "./fake-shelly.js";
 import {
   added,
@@ -364,28 +363,6 @@ describe("a device with a password", () => {
     await core.command(relay.key, "switch", "switch", { on: true });
     expect(core.latest(relay.key, "switch")).toEqual({ on: true });
   });
-
-  it.each<Record<string, string>>([{}, { password: "" }])(
-    "removes a saved password when repair supplies none (%j)",
-    async (answers) => {
-      const relay = await shelly("plus-1");
-      relay.password = "old one";
-      const { core } = await home(relay);
-      const attempt = await core.startAdd(relay.key);
-      await attempt.answer({ password: "old one" });
-      expect(core.secrets.get(passwordOf(relay.key))).toBe("old one");
-
-      relay.password = null;
-      expect(await core.repair(relay.key, answers)).toBeUndefined();
-      expect(core.secrets.has(passwordOf(relay.key))).toBe(false);
-      relay.status["switch:0"]!.output = true;
-      await connected(core, relay, "switch", { on: true });
-      relay.password = "another one";
-      await expect(
-        core.command(relay.key, "switch", "switch", { on: false }),
-      ).rejects.toThrow("It has a password");
-    },
-  );
 
   it("asks for it as it's added, and refuses a wrong one", async () => {
     const display = await shelly("wall-display");

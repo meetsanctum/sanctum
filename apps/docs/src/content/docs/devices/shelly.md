@@ -16,6 +16,7 @@ Shelly's first-generation devices aren't supported.
 | ---------------------------------- | ------------------------------------------------------------------- |
 | Wall Display                       | A thermostat, with the room's temperature, humidity and light level |
 | A relay, such as Plus 1 or Pro 2PM | A switch, one for each relay                                        |
+| A plug, such as Plus Plug S        | A plug                                                              |
 | Any other, such as Pro 3EM         | A device Sanctum can't use yet                                      |
 
 - **The Wall Display's thermostat** heats to its target, from 5 °C to 35 °C
