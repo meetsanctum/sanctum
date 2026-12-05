@@ -38,15 +38,6 @@ const measures: Record<string, SensorMeasure> = {
   illuminance_lux: "illuminance",
 };
 
-// What a room can read, in each measure's standard unit; anything else is
-// a glitch, such as the 0 or -100 some sensors say as they start. Full
-// sunlight is about 100,000 lux.
-const plausible: Record<SensorMeasure, { min: number; max: number }> = {
-  temperature: { min: -50, max: 100 },
-  humidity: { min: 0, max: 100 },
-  illuminance: { min: 0, max: 200_000 },
-};
-
 // Whether an expose says the light level in lux: illuminance_lux whenever
 // the device has it, its illuminance only in lx and without one.
 function isLux(expose: ZigbeeExpose, exposes: readonly ZigbeeExpose[]) {
@@ -91,7 +82,11 @@ export function mapSensor(
   };
 }
 
-/** A reading from a device's message, or null when it says none the core can take. */
+/**
+ * A reading from a device's message, or null when it says none. A reading
+ * a room can't have, such as the -100 some sensors say as they start, goes
+ * to the core as it is, which shows it as a sensor error.
+ */
 export function sensorState(
   mapping: SensorMapping,
   payload: Record<string, unknown>,
@@ -103,8 +98,8 @@ export function sensorState(
   const value = mapping.fahrenheit
     ? Math.round(((said - 32) * 5 * 100) / 9) / 100
     : said;
-  const { min, max } = plausible[mapping.id];
-  return value >= min && value <= max ? { value } : null;
+  // A number too large to convert says nothing a report can carry.
+  return Number.isFinite(value) ? { value } : null;
 }
 
 /** A device's battery charge in percent, as its message says it. */

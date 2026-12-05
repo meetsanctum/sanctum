@@ -497,6 +497,31 @@ describe("what devices say", () => {
     });
   });
 
+  it("passes on a reading a room can't have, which the core shows as a sensor error", async () => {
+    const { core } = await running();
+    const { key, name } = fresh("climate");
+    await bridge.add(
+      zigbeeDevice(key, name, climateExposes(), { power_source: "Battery" }),
+      { temperature: 21.5, humidity: 48, linkquality: 90 },
+    );
+    await core.until(
+      () => core.availability.get(key) === "online",
+      "listening",
+    );
+
+    // As some sensors say as they start.
+    await bridge.say(name, { temperature: -100, humidity: 51 });
+    await core.until(
+      () => core.latest(key, "humidity")?.value === 51,
+      "reported",
+    );
+    expect(core.reports.at(-1)).toMatchObject({
+      key,
+      states: { humidity: { value: 51 } },
+      readingErrors: ["temperature"],
+    });
+  });
+
   it("leaves out a device's retained state, which may be older than the core's", async () => {
     const { key, name } = fresh("lamp");
     await bridge.add(dimmable(key, name), { state: "OFF", brightness: 50 });
