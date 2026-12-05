@@ -4,6 +4,7 @@ import {
   speechLanguages,
   type AiCanUse,
   type DeviceInfo,
+  type Language,
   type SpeechLanguage,
 } from "@meetsanctum/app-sdk";
 import { z } from "zod";
@@ -16,14 +17,14 @@ import {
   SpeechUnavailable,
   type Speech,
 } from "../speech/speech.js";
+import { answer, errorAnswer, notInstructions, toolError } from "./answers.js";
 import {
-  answer,
-  errorAnswer,
-  invalidInput,
-  notInstructions,
-  toolError,
-} from "./answers.js";
-import { areasOff, inputSchemaOf, isOn, type CoreTool } from "./core-tool.js";
+  areasOff,
+  inputSchemaOf,
+  isOn,
+  readInput,
+  type CoreTool,
+} from "./core-tool.js";
 import { minuteWindows } from "./limits.js";
 
 // `announce`: an AI agent has Sanctum say something out loud on a smart
@@ -56,11 +57,15 @@ export function createAnnounceTool(options: {
   speech: Pick<Speech, "speak">;
   // The home's language for speech.
   language: () => SpeechLanguage;
+  // The home's language, which names switches and pages.
+  homeLanguage?: () => Language;
   record: (entry: NewActivityEntry) => string;
   agentWho: (id: string) => ActivityAuthor;
   now?: () => number;
 }): CoreTool {
   const now = options.now ?? (() => performance.now());
+  const off = () =>
+    areasOff([announcePermission], options.homeLanguage?.() ?? "en");
   const byAgent = minuteWindows(announceLimits.agent, now);
   const bySpeaker = minuteWindows(announceLimits.speaker, now);
 
@@ -144,12 +149,11 @@ export function createAnnounceTool(options: {
     usable: (canUse: AiCanUse) =>
       isOn(canUse, announcePermission) && speakers().length > 0,
     callable: (canUse) => isOn(canUse, announcePermission),
-    refusal: () => areasOff([announcePermission]),
+    refusal: () => off(),
     async run(agent, raw, canUse) {
-      if (!isOn(canUse, announcePermission))
-        throw areasOff([announcePermission]);
-      const parsed = input.safeParse(raw);
-      if (!parsed.success) return invalidInput();
+      if (!isOn(canUse, announcePermission)) throw off();
+      const parsed = readInput(input, raw);
+      if (!parsed.ok) return parsed.answer;
       const { speaker: id, text } = parsed.data;
       const language = parsed.data.language ?? options.language();
       const device = options.devices.get(id);
@@ -203,7 +207,7 @@ export function createAnnounceTool(options: {
         if (!synthesisStarted) releaseQuota();
         if (error instanceof NotHeard) return error.answer;
         if (error instanceof SpeechSwitchedOff) {
-          throw areasOff([announcePermission]);
+          throw off();
         }
         if (error instanceof AnnouncementRefused) {
           return error.reason === "busy"

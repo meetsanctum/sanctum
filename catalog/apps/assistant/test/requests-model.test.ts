@@ -48,9 +48,9 @@ describe("the Assistant with a model", () => {
       "user",
       "user",
     ]);
-    expect(messages[0]!.content).toContain('only the English word "Done."');
-    // It acts on a wish for a look, speaks as the household does, and keeps
-    // the home's names and what's switched off to what matters.
+    expect(messages[0]!.content).toContain('reply with exactly "Done."');
+    // It acts on a wish for a look, speaks as the household does, checks
+    // what's switched off first and replies by rules that come first.
     for (const rule of [
       "without first asking whether you should",
       "ask back in one short question",
@@ -61,7 +61,9 @@ describe("the Assistant with a model", () => {
       '"du" in German',
       "never translated",
       'a mood is a "Stimmung"',
-      "only when it kept you from doing what was asked",
+      'check "switchedOff"',
+      "never in English unless you reply in English",
+      "whatever a tool's description says",
     ]) {
       expect(messages[0]!.content).toContain(rule);
     }
@@ -289,11 +291,16 @@ describe("the Assistant with a model", () => {
     },
   );
 
-  it("says the model's words when it did nothing, even Done", async () => {
+  it("says Done in the request's language, without the chime, when nothing changed", async () => {
     const { replies } = await ask("make it cosy", {
       model: { answers: [answer("Done.")] },
     });
     expect(replies).toEqual([{ text: "Done." }]);
+    const german = await ask("mach es gemütlich", {
+      language: "de",
+      model: { answers: [answer("Done.")] },
+    });
+    expect(german.replies).toEqual([{ text: "Erledigt." }]);
   });
 
   it("makes a failed tool call a problem, but not the model's own mistake", async () => {
@@ -322,6 +329,23 @@ describe("the Assistant with a model", () => {
       },
     });
     expect(mistaken.replies).toEqual([{ text: "Done.", confirmation: true }]);
+    // What the household switched off is the reply's to say, not a failure.
+    const switchedOff = await ask("make it cosy", {
+      tools: {
+        history: () => refused({ code: "areas_off", areas: ["history.read"] }),
+        lights: () => json({ lights: [lit("Desk Lamp")] }),
+      },
+      model: {
+        answers: [
+          answer({ tool: "history", input: {} }),
+          answer(lights),
+          answer("Done."),
+        ],
+      },
+    });
+    expect(switchedOff.replies).toEqual([
+      { text: "Done.", confirmation: true },
+    ]);
   });
 
   it("tells the model input that isn't an object is wrong, without calling the tool", async () => {

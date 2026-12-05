@@ -63,7 +63,10 @@ export const app = defineApp({
   // 0.11.1: asks for the core whose app API takes words in more than one language.
   // 0.11.2: shows the model the input of a call that wasn't a JSON object,
   // and takes the model's "Fertig." as done.
-  version: "0.11.2",
+  // 0.11.3: tells the model how to reply in clearer rules, names Settings'
+  // pages in German in German replies, and says "Done." in the request's
+  // language.
+  version: "0.11.3",
   core: "^2.1.0",
   summary: inEachLanguage((words) => words.summary),
   icon: { glyph: "message-circle-more", color: "iris" },

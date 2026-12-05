@@ -8,6 +8,7 @@ import {
   type AiOfferInfo,
   type CapabilityKind,
   type EntityTypeDefinition,
+  type Language,
   type Places,
 } from "@meetsanctum/app-sdk";
 import type { CallToolResult, Tool } from "@modelcontextprotocol/server";
@@ -31,11 +32,11 @@ import type { CoreTools } from "./core-tools.js";
 import {
   blockedNeeds,
   notAllowedOf,
-  notForAgents,
+  notForAgentsIn,
   overviewDevice,
-  settingsOf,
   type HomeOverview,
 } from "./overview.js";
+import { pagesIn } from "./page-words.js";
 
 // The tools an AI agent sees, fresh from what AI agents can use on every
 // listing: `home_overview`, always, the core's own while what each needs is
@@ -51,7 +52,10 @@ import {
 // existence doesn't leak.
 
 type AgentToolsOptions = {
-  canUse: () => AiCanUse;
+  /** What AI agents can use, with apps' switches named in a language. */
+  canUse: (language?: Language) => AiCanUse;
+  /** The home's language, which names switches and pages. */
+  language?: () => Language;
   /** The core's own tools (core-tools.ts). */
   core: CoreTools;
   changes: Pick<AgentChanges, "recordUnrestorable">;
@@ -150,8 +154,13 @@ const isUsable = (offer: AiOfferInfo) => offer.on && offer.missing.length === 0;
 // Why an offered item can't be used, and where that's decided: the app's
 // settings for its own switch and its other offers, What AI agents can use
 // for the core's areas.
-function notAllowed(canUse: AiCanUse, offer: AiOfferInfo, appName: string) {
-  const where = settingsOf(appName);
+function notAllowed(
+  canUse: AiCanUse,
+  offer: AiOfferInfo,
+  appName: string,
+  language: Language,
+) {
+  const where = pagesIn(language).appSettings(appName);
   const { app, id: item } = offer;
   if (!offer.on) {
     return toolError(
@@ -159,7 +168,7 @@ function notAllowed(canUse: AiCanUse, offer: AiOfferInfo, appName: string) {
       `“${offer.title}” is switched off for AI agents in ${where}.`,
     );
   }
-  const blocked = blockedNeeds(canUse, offer, where);
+  const blocked = blockedNeeds(canUse, offer, where, language);
   const refusal = {
     code: "offer_needs" as const,
     app,
@@ -184,6 +193,37 @@ function notAllowed(canUse: AiCanUse, offer: AiOfferInfo, appName: string) {
 
 export function createAgentTools(options: AgentToolsOptions) {
   const { apps } = options;
+  const language = () => options.language?.() ?? "en";
+
+  // The switches as people see them, in the home's language: apps name
+  // theirs in each language, and the tools keep their English titles.
+  function named(canUse: AiCanUse): AiCanUse {
+    const titled = options.canUse(language()).offers;
+    return {
+      ...canUse,
+      offers: canUse.offers.map((offer) => ({
+        ...offer,
+        title:
+          titled.find((each) => each.app === offer.app && each.id === offer.id)
+            ?.title ?? offer.title,
+      })),
+    };
+  }
+
+  // Why an offered item can't be used, named as people see it.
+  function refusalOf(canUse: AiCanUse, offer: AiOfferInfo) {
+    const shown = named(canUse);
+    const item =
+      shown.offers.find(
+        (each) => each.app === offer.app && each.id === offer.id,
+      ) ?? offer;
+    return notAllowed(
+      shown,
+      item,
+      apps.name(offer.app) ?? offer.app,
+      language(),
+    );
+  }
 
   function actionInputSchemaOf(
     offer: AiOfferInfo,
@@ -228,8 +268,8 @@ export function createAgentTools(options: AgentToolsOptions) {
       rooms: places.rooms,
       zones: places.zones,
       devices: options.devices.list({ kinds }).map(overviewDevice),
-      notAllowed: notAllowedOf(canUse, apps.name),
-      notForAgents,
+      notAllowed: notAllowedOf(named(canUse), apps.name, language()),
+      notForAgents: notForAgentsIn(language()),
     };
   }
 
@@ -324,7 +364,7 @@ export function createAgentTools(options: AgentToolsOptions) {
       // The app host refuses what's off, and logs it under the agent's
       // name; the agent hears where it's decided.
       if (!isUsable(offer)) {
-        return notAllowed(canUse, offer, apps.name(offer.app) ?? offer.app);
+        return refusalOf(canUse, offer);
       }
       // The app host may wait for an app to start and check access again.
       // Use the current switches if it refused the call after that wait.
@@ -334,7 +374,7 @@ export function createAgentTools(options: AgentToolsOptions) {
           (each) => each.app === offer.app && each.id === offer.id,
         );
         if (latest && !isUsable(latest)) {
-          return notAllowed(current, latest, apps.name(offer.app) ?? offer.app);
+          return refusalOf(current, latest);
         }
       }
       return errorAnswer(error);
@@ -380,7 +420,7 @@ export function createAgentTools(options: AgentToolsOptions) {
     if (!ofApp.some(isUsable)) {
       const offer = ofApp[0]!;
       apps.recordRefusal(agent.id, app, offer.id);
-      return notAllowed(canUse, offer, apps.name(app) ?? app);
+      return refusalOf(canUse, offer);
     }
     const entity = options.entities.get(app, key);
     const type = standardEntityTypes.find(

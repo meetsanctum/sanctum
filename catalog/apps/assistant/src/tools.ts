@@ -7,12 +7,6 @@ import type {
 // The tools every AI agent gets, as the Assistant calls them, and what it
 // reads of their answers.
 
-/**
- * Where the core decides what AI agents may use: the Settings page that
- * switches its own areas, which home_overview names when one is off.
- */
-export const agentsPage = "Settings, What AI Agents Can Use";
-
 // What home_overview answers that the Assistant reads.
 export type Overview = {
   floors: { id: string; name: string }[];
@@ -24,7 +18,9 @@ export type Overview = {
     availability: Availability;
     capabilities: { id: string; kind: string; features?: unknown }[];
   }[];
-  notAllowed: { title: string; where: string }[];
+  // An area of the core's by its id, which cores before it named only by
+  // its title and page.
+  notAllowed: { title: string; area?: string; where: string }[];
 };
 
 // A tool's answer, read: its JSON, or why it refused.

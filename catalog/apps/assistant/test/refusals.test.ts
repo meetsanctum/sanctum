@@ -24,7 +24,7 @@ const samples: {
   areas_off: {
     refusal: { code: "areas_off", areas: ["devices.control:light"] },
     en: "I'm not allowed to do that. It can be switched on in Settings, What AI Agents Can Use.",
-    de: "Das darf ich nicht. Das lässt sich unter Settings, What AI Agents Can Use einschalten.",
+    de: "Das darf ich nicht. Das lässt sich in den Einstellungen unter „Was KI-Agenten nutzen dürfen“ einschalten.",
   },
   offer_off: {
     refusal: { code: "offer_off", app: "sanctum.example", item: "example.run" },

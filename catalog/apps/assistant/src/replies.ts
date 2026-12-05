@@ -6,7 +6,6 @@ import {
 import { plural } from "@meetsanctum/app-sdk/words";
 
 import { deColourNames, type Look } from "./sentences.js";
-import { agentsPage } from "./tools.js";
 
 // What the Assistant answers, in each language: whole sentences a smart
 // speaker can say and a listener follows by ear, naming what changed by the
@@ -199,16 +198,17 @@ const enTryInAMinute = "Try again in a minute.";
 const enTooMany = (what: string) =>
   `There have been too many ${what} just now.`;
 
-// Settings' pages keep their English names.
+const enAgentsPage = "Settings, What AI Agents Can Use";
+
 function enSwitchOn(refusal: SwitchRefusal, appName?: string): string {
   const where = switchesFor(refusal);
   if (where === null) return "Something it needs isn't available.";
-  if (where === "agents") return `It can be switched on in ${agentsPage}.`;
+  if (where === "agents") return `It can be switched on in ${enAgentsPage}.`;
   const appSettings = appName
     ? `${appName}${appName.endsWith("s") ? "'" : "'s"} settings`
     : "the app's settings";
   return where === "both"
-    ? `It can be switched on in ${agentsPage} and in ${appSettings}.`
+    ? `It can be switched on in ${enAgentsPage} and in ${appSettings}.`
     : `It can be switched on in ${appSettings}.`;
 }
 
@@ -411,17 +411,19 @@ const deCannotPutBack = "Da kann ich nichts zurückstellen.";
 const deTryInAMinute = "Versuch es in einer Minute noch einmal.";
 const deTooMany = (what: string) => `Gerade gab es zu viele ${what}.`;
 
-// Settings' pages keep their English names in German too.
+// As the German Settings name the page.
+const deAgentsPage = "den Einstellungen unter „Was KI-Agenten nutzen dürfen“";
+
 function deSwitchOn(refusal: SwitchRefusal, appName?: string): string {
   const where = switchesFor(refusal);
   if (where === null) return "Etwas, das dafür nötig ist, fehlt.";
   if (where === "agents")
-    return `Das lässt sich unter ${agentsPage} einschalten.`;
+    return `Das lässt sich in ${deAgentsPage} einschalten.`;
   const appSettings = appName
     ? `den Einstellungen von ${appName}`
     : "den Einstellungen der App";
   return where === "both"
-    ? `Das lässt sich unter ${agentsPage} und in ${appSettings} einschalten.`
+    ? `Das lässt sich in ${deAgentsPage} und in ${appSettings} einschalten.`
     : `Das lässt sich in ${appSettings} einschalten.`;
 }
 

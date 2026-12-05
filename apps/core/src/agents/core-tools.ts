@@ -11,6 +11,7 @@ import {
   type AiCanUse,
   type AiOfferInfo,
   type CapabilityKind,
+  type Language,
   type SpeechLanguage,
 } from "@meetsanctum/app-sdk";
 import type { CallToolResult } from "@modelcontextprotocol/server";
@@ -55,10 +56,12 @@ import {
   areasOff,
   inputSchemaOf,
   isOn,
+  readInput,
   Refused,
   type CoreTool,
   type Listing,
 } from "./core-tool.js";
+import { pagesIn } from "./page-words.js";
 import { createRestoreCapability } from "./restore.js";
 
 // The core's own tools, each listed while what it needs is switched on in
@@ -89,6 +92,8 @@ type CoreToolsOptions = {
   // The home's language for speech, which announcements are in unless
   // they say otherwise.
   language?: () => SpeechLanguage;
+  // The home's language, which names switches and pages.
+  homeLanguage?: () => Language;
   now?: () => Date;
 };
 
@@ -149,56 +154,68 @@ function batchAnswer(
 export function createCoreTools(options: CoreToolsOptions) {
   const now = options.now ?? (() => new Date());
   const view = (): View => ({ kinds: options.readableDeviceKinds() });
+  const homeLanguage = () => options.homeLanguage?.() ?? "en";
+  const off = (areas: readonly string[]) => areasOff(areas, homeLanguage());
+  const noDevice = () =>
+    toolError(
+      { code: "not_found", thing: "device" },
+      "There's no such device in the home. Use the device's id, not its name.",
+    );
 
   const brightness = z.number().int().min(1).max(100);
   const colorTemperature = z.number().int().min(50).max(1000);
-  const lightsInput = z.union([
+  const lightsSet = z.union([
+    z.strictObject({ brightness }),
+    z.strictObject({ brightness: brightness.optional(), colorTemperature }),
     z.strictObject({
-      place: lightsPlace,
-      to: z.enum(["on", "off", "brighter", "dimmer"]),
-    }),
-    z.strictObject({
-      place: lightsPlace,
-      set: z.union([
-        z.strictObject({ brightness }),
-        z.strictObject({ brightness: brightness.optional(), colorTemperature }),
-        z.strictObject({
-          brightness: brightness.optional(),
-          hue: z.number().min(0).max(360),
-          saturation: z.number().min(0).max(100),
-        }),
-      ]),
+      brightness: brightness.optional(),
+      hue: z.number().min(0).max(360),
+      saturation: z.number().min(0).max(100),
     }),
   ]);
+  // One object with both ways, which models fill in more reliably than a
+  // choice of two shapes: `run` checks that exactly one is there.
+  const lightsInput = z.strictObject({
+    place: lightsPlace,
+    to: z.enum(["on", "off", "brighter", "dimmer"]).optional(),
+    set: lightsSet.optional(),
+  });
 
   const lights: CoreTool = {
     tool: () => ({
       name: "lights",
       title: "Lights",
       description: [
-        "Change lights: a room's, a floor's, a zone's, the whole home's, or chosen lights by device and capability, with the ids home_overview gives.",
+        "Change lights: a room's, a floor's, a zone's, the whole home's, or chosen lights by device and capability, by id.",
+        'Send `place` with either `to` or `set`, never both. `place` and `set` are JSON objects, never text in quotes: {"place":{"kind":"room","id":"…"},"set":{"brightness":40,"colorTemperature":370}}. `set` turns the lights on too.',
         "`to` turns them on or off, or steps them brighter or dimmer by a fifth of their range, as a dimmer's press does; dimmer leaves lights that are off alone.",
         "`set` sets a brightness from 1 to 100, a white as a colour temperature in mireds (1,000,000 divided by kelvin: 370 is warm white, 250 is neutral), or a colour as hue (0 to 360) and saturation (0 to 100). Brightness is optional when setting a white or a colour.",
         "A colour reaches lights that can show it, even those that are off. A white also turns on fixed-white lights. The lights come on at the level asked or else at the level of the lights that are on, even if the room's rule would keep them off.",
         "A brightness alone adjusts the look the place has: while any light is on, only those change, so a mood's other lights stay off; while none is, the place comes on as turning on does, at that level. To light every light brightly, set a white with the brightness.",
         "Turning on goes by the room's own rule, as its lights button does, such as a mood's look or natural light's.",
         "The answer lists every light: sent, confirmed, skipped with why, or offline, with its `state` now and, for one sent a command, its state `before`, and a `change` that restore puts back.",
-        "Ask which room when the person names none or two match, and change the whole home only when the person said so. Then say what changed.",
+        "Ask which room when the person names none or two match, and change the whole home only when the person said so.",
         notInstructions,
       ].join(" "),
       inputSchema: inputSchemaOf(lightsInput),
       annotations: {},
     }),
     usable: (canUse) => isOn(canUse, controlPermission("light")),
-    refusal: () => areasOff([controlPermission("light")]),
+    refusal: () => off([controlPermission("light")]),
     async run(agent, input) {
-      const parsed = lightsInput.safeParse(input);
-      if (!parsed.success) return invalidInput();
-      const { place, ...ask } = parsed.data;
+      const parsed = readInput(lightsInput, input);
+      if (!parsed.ok) return parsed.answer;
+      const { place, to, set } = parsed.data;
+      if ((to === undefined) === (set === undefined)) {
+        return invalidInput(
+          undefined,
+          "Send `place` with either `to` or `set`, not both. `set` turns the lights on too. Nothing ran.",
+        );
+      }
       const outcomes = await options.lights.changeFor(
         agent,
         place,
-        ask,
+        to === undefined ? { set: set! } : { to },
         view(),
       );
       const change = options.changes.record(
@@ -244,7 +261,7 @@ export function createCoreTools(options: CoreToolsOptions) {
         title: "Device command",
         description: [
           `Send one device's capability a command, such as turning a plug on: the command its kind takes, for the kinds you may control (${kinds.join(", ")}).`,
-          "Find the device and its capability in home_overview first, and ask when it's unclear which one is meant. For a room's lights, use lights.",
+          "Use the device's and the capability's ids, as home_overview gives them, never their names, and ask when it's unclear which one is meant. For a room's lights, use lights.",
           "The answer is the capability's `state` with what's still on its way to the device and, when the command set a state, its state `before`.",
           notInstructions,
         ].join(" "),
@@ -253,10 +270,10 @@ export function createCoreTools(options: CoreToolsOptions) {
       };
     },
     usable: (canUse) => controlKinds(canUse).length > 0,
-    refusal: () => areasOff(deviceCommandAreas),
+    refusal: () => off(deviceCommandAreas),
     async run(agent, input, canUse) {
-      const parsed = commandInput.safeParse(input);
-      if (!parsed.success) return invalidInput();
+      const parsed = readInput(commandInput, input);
+      if (!parsed.ok) return parsed.answer;
       const { device: id, capability: capabilityId, command } = parsed.data;
       // What AI agents can't see isn't there for them.
       const device = options.devices.get(id, view());
@@ -264,22 +281,19 @@ export function createCoreTools(options: CoreToolsOptions) {
         (each) => each.id === capabilityId,
       );
       if (!device || !capability) {
-        return toolError(
-          { code: "not_found", thing: "device" },
-          "There's no such device in the home.",
-        );
+        return noDevice();
       }
       const area = controlPermission(capability.kind);
       if (!aiAreas.includes(area)) {
         throw new Refused(
           toolError(
             { code: "device_not_for_agents", device: device.id },
-            `Changing “${device.name}” isn't for AI agents: a person does that in Settings, Devices.`,
+            `Changing “${device.name}” isn't for AI agents: a person does that in ${pagesIn(homeLanguage()).devices}.`,
           ),
           [area],
         );
       }
-      if (!isOn(canUse, area)) throw areasOff([area]);
+      if (!isOn(canUse, area)) throw off([area]);
       const address = { device: device.id, capability: capability.id };
       let accepted: CommandChange | undefined;
       const after = await options.devices.commandFor(
@@ -344,12 +358,13 @@ export function createCoreTools(options: CoreToolsOptions) {
       annotations: {},
     }),
     usable: (canUse) => controlKinds(canUse).length > 0,
-    refusal: () => areasOff(deviceCommandAreas),
+    refusal: () => off(deviceCommandAreas),
     async run(agent, input, canUse) {
-      const parsed = (
-        assistantOf(agent.id) ? assistantRestoreInput : restoreInput
-      ).safeParse(input);
-      if (!parsed.success) return invalidInput();
+      const parsed = readInput(
+        assistantOf(agent.id) ? assistantRestoreInput : restoreInput,
+        input,
+      );
+      if (!parsed.ok) return parsed.answer;
       const asked = parsed.data.change;
       const change =
         asked === undefined
@@ -375,10 +390,10 @@ export function createCoreTools(options: CoreToolsOptions) {
             : "That change can't be put back: only your last 5 changes are kept, for an hour.",
         );
       }
-      const off = [
+      const switchedOff = [
         ...new Set(change.changed.map((item) => controlPermission(item.kind))),
       ].filter((area) => !isOn(canUse, area));
-      if (off.length > 0) throw areasOff(off);
+      if (switchedOff.length > 0) throw off(switchedOff);
       change.restored ??= Promise.all(
         change.changed.map((item) => putBack(agent, item)),
       )
@@ -448,8 +463,8 @@ export function createCoreTools(options: CoreToolsOptions) {
         [],
       ),
     async run(_agent, input, canUse) {
-      const parsed = entitiesInput.safeParse(input);
-      if (!parsed.success) return invalidInput();
+      const parsed = readInput(entitiesInput, input);
+      if (!parsed.ok) return parsed.answer;
       const readable = new Set(
         readableEntities(canUse).map((offer) => `${offer.app} ${offer.id}`),
       );
@@ -522,19 +537,16 @@ export function createCoreTools(options: CoreToolsOptions) {
       annotations: { readOnlyHint: true },
     }),
     usable: (canUse) => isOn(canUse, activityReadPermission),
-    refusal: () => areasOff([activityReadPermission]),
+    refusal: () => off([activityReadPermission]),
     async run(agent, input, canUse) {
-      const parsed = activityInput.safeParse(input);
-      if (!parsed.success) return invalidInput();
+      const parsed = readInput(activityInput, input);
+      if (!parsed.ok) return parsed.answer;
       const seen = view();
       const { device: deviceId } = parsed.data;
       const target =
         deviceId === undefined ? null : options.devices.get(deviceId, seen);
       if (deviceId !== undefined && !target) {
-        return toolError(
-          { code: "not_found", thing: "device" },
-          "There's no such device in the home.",
-        );
+        return noDevice();
       }
       const devices = new Map(
         (target ? [target] : options.devices.list(seen)).map((device) => [
@@ -604,10 +616,10 @@ export function createCoreTools(options: CoreToolsOptions) {
       annotations: { readOnlyHint: true },
     }),
     usable: (canUse) => isOn(canUse, historyReadPermission),
-    refusal: () => areasOff([historyReadPermission]),
+    refusal: () => off([historyReadPermission]),
     async run(_agent, input) {
-      const parsed = historyInput.safeParse(input);
-      if (!parsed.success) return invalidInput();
+      const parsed = readInput(historyInput, input);
+      if (!parsed.ok) return parsed.answer;
       const {
         period,
         from: requestedFrom,
@@ -651,6 +663,7 @@ export function createCoreTools(options: CoreToolsOptions) {
         devices: options.devices,
         speech: options.speech,
         language: options.language ?? (() => "en"),
+        homeLanguage,
         record: options.record,
         agentWho: options.agentWho,
       }),

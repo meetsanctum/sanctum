@@ -330,7 +330,12 @@ describe("the MCP endpoint", () => {
       (await client.callTool({ name: "home_overview" })).structuredContent as {
         agent: { name: string };
         devices: { id: string; capabilities: object[] }[];
-        notAllowed: { title: string; where: string; needs?: string[] }[];
+        notAllowed: {
+          title: string;
+          area?: string;
+          where: string;
+          needs?: string[];
+        }[];
         notForAgents: { area: string; where: string }[];
       };
 
@@ -343,6 +348,7 @@ describe("the MCP endpoint", () => {
     expect(JSON.stringify(first.devices)).not.toMatch(/setBy|actor/);
     expect(first.notAllowed).toContainEqual({
       title: "See who lives here",
+      area: "people.read",
       where: "Settings, What AI Agents Can Use",
     });
     expect(first.notAllowed).toContainEqual({
@@ -371,6 +377,20 @@ describe("the MCP endpoint", () => {
     expect((await overview()).devices.map((device) => device.id)).toEqual([
       lamp,
     ]);
+
+    // In the home's language, the switches and the pages they're on.
+    await post(core, "/api/places/home/update", { language: "de" }, maya);
+    const german = await overview();
+    const people = german.notAllowed.find(
+      (each) => each.area === "people.read",
+    );
+    expect(people?.where).toBe("Einstellungen, Was KI-Agenten nutzen dürfen");
+    expect(people?.title).not.toBe("See who lives here");
+    expect(german.notAllowed).toContainEqual({
+      title: "Sweep",
+      where: "Einstellungen für Example",
+      needs: [people?.title],
+    });
   });
 
   it("is refused to a browser, to other tokens and to other methods", async () => {

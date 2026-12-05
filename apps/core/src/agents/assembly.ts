@@ -209,7 +209,8 @@ export function assembleAgentTools(
   };
   const changes = createAgentChanges({ isActiveAgent: isRetained, now });
   return createAgentTools({
-    canUse: () => canUse.list(),
+    canUse: (language) => canUse.list(language),
+    language: options.language,
     core: createCoreTools({
       readableDeviceKinds,
       appName,
@@ -225,6 +226,7 @@ export function assembleAgentTools(
       agentWho: activity.agentWho,
       speech: options.speech,
       language: () => speechLanguage(places.language()),
+      homeLanguage: options.language,
     }),
     changes,
     readableDeviceKinds,

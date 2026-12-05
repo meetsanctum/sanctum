@@ -304,6 +304,40 @@ describe("AI agents' lights", () => {
         content: { error: "invalid_input" },
       });
     }
+    // Saying what to change, so the model can send it again.
+    expect(
+      (
+        await call(client, "lights", {
+          place: room,
+          to: "on",
+          set: { brightness: 10 },
+        })
+      ).content.message,
+    ).toBe(
+      "Send `place` with either `to` or `set`, not both. `set` turns the lights on too. Nothing ran.",
+    );
+    expect(
+      (await call(client, "lights", { place: room, to: "up" })).content.message,
+    ).toMatch(/^The input isn't what this takes, so nothing ran\. `to`: /u);
+  });
+
+  it("takes place and set sent as JSON in text", async () => {
+    const { client, room, lamp } = await household();
+
+    const answer = await call(client, "lights", {
+      place: JSON.stringify(room),
+      set: JSON.stringify({ brightness: 40 }),
+    });
+    await settled();
+
+    expect(results(answer)[lamp]).toMatchObject({
+      result: done,
+      state: { on: true, brightness: 40 },
+    });
+    // Text that isn't JSON is still wrong.
+    expect(
+      await call(client, "lights", { place: "{room", to: "on" }),
+    ).toMatchObject({ isError: true, content: { error: "invalid_input" } });
   });
 
   it("gives no change when nothing was sent", async () => {

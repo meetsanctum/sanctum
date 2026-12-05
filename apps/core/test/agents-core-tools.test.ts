@@ -303,6 +303,21 @@ describe("the core's tools for AI agents", () => {
         command: { on: true },
       }),
     ).toMatchObject({ isError: true, content: { error: "not_found" } });
+    // A device by its name is no device: the answer says to use its id.
+    expect(
+      await call(client, "device_command", {
+        device: "Desk Lamp",
+        capability: "light",
+        command: { on: true },
+      }),
+    ).toMatchObject({
+      isError: true,
+      content: {
+        error: "not_found",
+        message:
+          "There's no such device in the home. Use the device's id, not its name.",
+      },
+    });
   });
 
   it("reports an unknown previous state for a switch that has only reported availability", async () => {
