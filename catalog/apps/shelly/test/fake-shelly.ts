@@ -38,6 +38,8 @@ export class FakeShelly {
   readonly updates: Recording["updates"];
   /** Every call it was sent, in order. */
   readonly calls: { method: string; params: unknown }[] = [];
+  /** Methods it receives but leaves unanswered. */
+  readonly unanswered = new Set<string>();
   /** Requests received, including those still waiting for an answer. */
   received = 0;
   /** The password it asks for, or null for none. */
@@ -221,6 +223,7 @@ export class FakeShelly {
     }
     if (typeof src === "string") this.#listeners.add(socket);
     this.calls.push({ method: String(method), params });
+    if (this.unanswered.has(String(method))) return;
     const result = this.#call(String(method), (params ?? {}) as never);
     if (result instanceof Error) {
       reply({ error: { code: -114, message: result.message } });

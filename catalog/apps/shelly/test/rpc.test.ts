@@ -61,7 +61,7 @@ it("ends when a call goes unanswered, failing every call and closing", async () 
 
   await vi.advanceTimersByTimeAsync(50);
   await Promise.all([first, second]);
-  expect(closed).toHaveBeenCalledOnce();
+  expect(closed).toHaveBeenCalledExactlyOnceWith("It stopped answering");
   expect(socket.close).toHaveBeenCalledOnce();
   await expect(session.call("Shelly.GetStatus")).rejects.toThrow(
     "isn't connected",
@@ -80,7 +80,13 @@ it("is closed as soon as it's closed, its calls failed", async () => {
     "was closed",
   );
   session.close();
-  await Promise.all([pending, session.closed]);
+  await Promise.all([pending, expect(session.closed).resolves.toBeNull()]);
+});
+
+it("says when the device closes the connection", async () => {
+  const { socket, session } = await opened();
+  socket.onclose();
+  await expect(session.closed).resolves.toBe("It closed the connection");
 });
 
 it("gives up on a connection that never opens", async () => {

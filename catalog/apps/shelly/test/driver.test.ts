@@ -254,6 +254,31 @@ describe("a Wall Display", () => {
     expect(core.latest(display.key, "switch")).toEqual({ on: true });
   });
 
+  it("reports a command that changes nothing, so the core can confirm it", async () => {
+    const display = await shelly("wall-display");
+    const { core } = await home(display);
+    await added(core, display);
+    await core.until(
+      () => thermostatOf(core, display.key)?.target === 21,
+      "its target",
+    );
+    const thermostatReports = () =>
+      core.reports.filter(
+        (report) =>
+          report.key === display.key && report.states?.thermostat !== undefined,
+      ).length;
+    const before = thermostatReports();
+
+    await core.command(display.key, "thermostat", "thermostat", {
+      target: 21,
+    });
+    await core.until(
+      () => thermostatReports() === before + 1,
+      "its thermostat reported again",
+    );
+    expect(thermostatOf(core, display.key)).toMatchObject({ target: 21 });
+  });
+
   it("refuses a command for a part it hasn't", async () => {
     const display = await shelly("wall-display");
     const { core } = await home(display);
@@ -266,6 +291,36 @@ describe("a Wall Display", () => {
 });
 
 describe("a Plus 1", () => {
+  it("accepts a command whose read-back times out and reports its notified state again", async () => {
+    const relay = await shelly("plus-1");
+    const { core } = await homeWithTimings({ firstPauseMs: 5_000 }, relay);
+    await added(core, relay);
+    await core.until(
+      () => core.latest(relay.key, "switch") !== undefined,
+      "its initial switch state",
+    );
+    const switchReports = () =>
+      core.reports.filter(
+        (report) =>
+          report.key === relay.key && report.states.switch !== undefined,
+      ).length;
+    const before = switchReports();
+    relay.unanswered.add("Switch.GetStatus");
+
+    await expect(
+      core.command(relay.key, "switch", "switch", { on: true }),
+    ).resolves.toBeUndefined();
+    await core.until(
+      () => switchReports() === before + 2,
+      "its notification and read-back fallback reported",
+    );
+    expect(core.latest(relay.key, "switch")).toEqual({ on: true });
+    expect(relay.status["switch:0"]?.output).toBe(true);
+    expect(relay.calls.filter((call) => call.method === "Switch.Set")).toEqual([
+      { method: "Switch.Set", params: { id: 0, on: true } },
+    ]);
+  });
+
   it("switches its relay", async () => {
     const relay = await shelly("plus-1");
     const { core } = await home(relay);
