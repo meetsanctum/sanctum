@@ -36,6 +36,7 @@ export const capability = (
   sync: "synced",
   setBy: null,
   changedAt: null,
+  readingError: false,
 });
 export const device = (on: boolean): DeviceInfo => ({
   id: "device",

@@ -235,6 +235,44 @@ describe("a thermostat", () => {
     });
   });
 
+  it("keeps its mode and target when the temperature it goes by is one it can't have", async () => {
+    const { core, maya, thermostat } = await thermostatCore();
+    core.devices.report(lampAppId, {
+      key: "stat-1",
+      states: {
+        thermostat: {
+          mode: "off",
+          target: 24,
+          current: -275.1,
+          heating: false,
+        },
+      },
+    });
+
+    expect(await partOf(core, maya.token, thermostat)).toMatchObject({
+      state: { mode: "off", target: 24, current: null, heating: false },
+      readingError: true,
+    });
+
+    await radio.press("stat-1", { current: 19.8 });
+    expect(await partOf(core, maya.token, thermostat)).toMatchObject({
+      state: { current: 19.8 },
+      readingError: false,
+    });
+  });
+
+  it("still refuses a target beyond any temperature", async () => {
+    const { core } = await thermostatCore();
+    expect(() =>
+      core.devices.report(lampAppId, {
+        key: "stat-1",
+        states: {
+          thermostat: { mode: "heat", target: 400, current: 20, heating: true },
+        },
+      }),
+    ).toThrow(/thermostat state/);
+  });
+
   it("refuses a report the kind has no shape for", async () => {
     const { core } = await thermostatCore();
     expect(() =>

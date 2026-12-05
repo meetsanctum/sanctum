@@ -29,6 +29,7 @@ const capability = (id: string, kind: "light" | "switch"): CapabilityInfo =>
         sync: "synced",
         setBy: null,
         changedAt: null,
+        readingError: false,
       }
     : {
         id,
@@ -40,6 +41,7 @@ const capability = (id: string, kind: "light" | "switch"): CapabilityInfo =>
         sync: "synced",
         setBy: null,
         changedAt: null,
+        readingError: false,
       };
 
 const device = (id: string, capabilities: CapabilityInfo[]): DeviceInfo => ({

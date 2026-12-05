@@ -137,6 +137,8 @@ type Column = {
   field: HistoryField;
   measure: SensorMeasure;
   reading: number | null;
+  /** Whether what it reads now is one it can't have, shown as an error. */
+  error: boolean;
   format: Format;
   /** The thermostat whose heating and target show behind it. */
   heats?: Thermostat;
@@ -168,6 +170,7 @@ export function SensorDetail(props: {
             field: "current" as const,
             measure: "temperature" as const,
             reading: offline ? null : (thermostat.state?.current ?? null),
+            error: !offline && thermostat.readingError,
             heats: thermostat,
           },
         ]
@@ -178,6 +181,7 @@ export function SensorDetail(props: {
       field: "value" as const,
       measure: sensor.features.measures,
       reading: offline ? null : (sensor.state?.value ?? null),
+      error: !offline && sensor.readingError,
       heats: sensor === warmed ? thermostat : undefined,
     })),
   ];
@@ -393,9 +397,11 @@ function SensorReading(props: { device: DeviceInfo; column: Column }) {
       ) : (
         <>
           <p className="m-0 mb-4 text-[15px] leading-[22px] text-(--silver)">
-            {line.min === null || line.max === null
-              ? words.nothingRead
-              : words.rangeOverDay(format.range(line.min, line.max))}
+            {column.error && reading === null
+              ? tileWords[language].sensorError
+              : line.min === null || line.max === null
+                ? words.nothingRead
+                : words.rangeOverDay(format.range(line.min, line.max))}
           </p>
           <LineChart
             runs={line.runs}

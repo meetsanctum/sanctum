@@ -54,6 +54,7 @@ export const lamp: DeviceInfo = {
       sync: "synced",
       setBy: null,
       changedAt: null,
+      readingError: false,
     },
   ],
 };
@@ -73,6 +74,7 @@ export const kettle: DeviceInfo = {
       sync: "synced",
       setBy: null,
       changedAt: null,
+      readingError: false,
     },
   ],
 };
@@ -94,6 +96,7 @@ export const remote: DeviceInfo = {
       sync: "synced",
       setBy: null,
       changedAt: null,
+      readingError: false,
     },
   ],
 };
@@ -109,6 +112,7 @@ const reading = (measure: "temperature" | "humidity", value: number) => ({
   sync: "synced" as const,
   setBy: null,
   changedAt: null,
+  readingError: false,
 });
 export const climateSensor = (battery: number): DeviceInfo => ({
   ...lamp,

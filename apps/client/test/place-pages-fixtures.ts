@@ -70,6 +70,7 @@ export function light(
         sync: "synced",
         setBy: null,
         changedAt: null,
+        readingError: false,
       },
     ],
   };
@@ -88,6 +89,7 @@ export const plugOn = (on: boolean | null): DeviceInfo => ({
       sync: "synced",
       setBy: null,
       changedAt: null,
+      readingError: false,
     },
   ],
 });
@@ -193,6 +195,7 @@ export function sensor(
     sync: "synced" as const,
     setBy: null,
     changedAt: null,
+    readingError: false,
   });
   return {
     ...light(id, `${id} sensor`, roomId, false),
@@ -231,6 +234,7 @@ export function contactSensor(
         sync: "synced",
         setBy: null,
         changedAt,
+        readingError: false,
       },
     ],
   };
@@ -253,6 +257,7 @@ export const capability = (
     sync: "synced",
     setBy: null,
     changedAt,
+    readingError: false,
   }) as CapabilityInfo;
 
 // A Hue motion sensor: motion, temperature and light level.
@@ -357,6 +362,7 @@ export function mediaPlayer(
         sync: "synced",
         setBy: null,
         changedAt: null,
+        readingError: false,
       },
     ],
   };

@@ -123,6 +123,7 @@ const part = (
     sync: "synced",
     setBy: null,
     changedAt: null,
+    readingError: false,
   }) as CapabilityInfo;
 
 // A smart speaker with no power, a level and mute; a TV box with power,

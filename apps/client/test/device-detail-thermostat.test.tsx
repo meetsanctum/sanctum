@@ -273,3 +273,29 @@ it("loads separate heating history only on Readings and reports a failed request
   await act(async () => vi.advanceTimersByTime(300_000));
   expect(heating).toHaveBeenCalledTimes(2);
 });
+
+it("says a sensor error under a temperature it can't have, on Readings", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(now);
+  view.devices = [
+    device("radiator", "Office Radiator", "office", [
+      {
+        ...thermostatCapability({ ...state, current: null }),
+        readingError: true,
+      },
+    ]),
+  ];
+  answerStatistics((query) => statistics(query, "thermostat", { current: [] }));
+
+  await view.open("radiator/thermostat");
+  await press("Readings");
+
+  const reading = [...view.dialog().querySelectorAll("section")].find(
+    (each) => each.querySelector("h3")?.textContent === "Temperature",
+  )!;
+  expect(
+    [...reading.querySelectorAll("p")]
+      .slice(0, 2)
+      .map((each) => each.textContent),
+  ).toEqual(["–", "Sensor error"]);
+});

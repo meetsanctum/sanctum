@@ -32,6 +32,7 @@ const audio: CapabilityInfo = {
   sync: "synced",
   setBy: null,
   changedAt: null,
+  readingError: false,
 };
 
 const view = deviceDetailFixture();

@@ -58,6 +58,7 @@ const devices = [
       sync: "synced",
       setBy: null,
       changedAt: null,
+      readingError: false,
     },
   ]),
 ];

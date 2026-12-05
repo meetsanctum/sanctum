@@ -67,6 +67,7 @@ function device(
           sync: "synced" as const,
           setBy: null,
           changedAt: null,
+          readingError: false,
         }
       : kind === "button"
         ? {
@@ -79,6 +80,7 @@ function device(
             sync: "synced" as const,
             setBy: null,
             changedAt: null,
+            readingError: false,
           }
         : {
             id: "temperature",
@@ -90,6 +92,7 @@ function device(
             sync: "synced" as const,
             setBy: null,
             changedAt: null,
+            readingError: false,
           };
   return {
     id,

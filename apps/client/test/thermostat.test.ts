@@ -69,6 +69,24 @@ describe("a thermostat's tile", () => {
     expect(tileOf({ ...holding, current: null }).status).toBe("Set to 20°");
   });
 
+  it("says a sensor error where the temperature it goes by is one it can't have", () => {
+    const wrong = (language: "en" | "de") =>
+      tilesOf(
+        language,
+        [
+          device("t", "Office Thermostat", "living", [
+            {
+              ...thermostatCapability({ ...off, current: null }),
+              readingError: true,
+            },
+          ]),
+        ],
+        places,
+      )[0]!.status;
+    expect(wrong("en")).toBe("Sensor error · Off");
+    expect(wrong("de")).toBe("Sensorfehler · Aus");
+  });
+
   it("says it is offline, and switches nothing", () => {
     expect(tileOf(heating, "offline")).toMatchObject({
       status: "Offline",

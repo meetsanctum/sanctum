@@ -23,6 +23,7 @@ import {
 
 import { degreesText, doingOf, snapTarget, type Doing } from "./thermostat";
 import { thermostatWords } from "./thermostat-words";
+import { tileWords } from "./tile-words";
 
 // A thermostat's dial, after Home Assistant's thermostat card: a thick ring
 // over the device's range of targets, traced in Ember from its start, faint
@@ -121,6 +122,11 @@ function NumberParts(props: {
 export function ThermostatDial(props: {
   features: ThermostatFeatures;
   state: ThermostatState | null;
+  /**
+   * Whether the temperature it goes by is one it can't have, which the
+   * middle says where that temperature would be.
+   */
+  readingError: boolean;
   /** While it is offline: its last state, faint, and nothing to press. */
   offline: boolean;
   unit: TemperatureUnit;
@@ -305,22 +311,29 @@ export function ThermostatDial(props: {
       : doing === null
         ? ""
         : words[doing];
+  const sensorError = !props.offline && now === null && props.readingError;
   const spoken =
     state === null
       ? label
-      : now === null
-        ? words.dialTargetOnly(
-            isOff
-              ? words.off
-              : doing === "heating"
-                ? words.heatingTo(text(target))
-                : words.setTo(text(target)),
-          )
-        : isOff
-          ? words.dialOff(text(now))
+      : sensorError
+        ? isOff
+          ? words.dialErrorOff
           : doing === "heating"
-            ? words.dialHeating(text(now), text(target))
-            : words.dialIdle(text(now), text(target));
+            ? words.dialErrorHeating(text(target))
+            : words.dialErrorIdle(text(target))
+        : now === null
+          ? words.dialTargetOnly(
+              isOff
+                ? words.off
+                : doing === "heating"
+                  ? words.heatingTo(text(target))
+                  : words.setTo(text(target)),
+            )
+          : isOff
+            ? words.dialOff(text(now))
+            : doing === "heating"
+              ? words.dialHeating(text(now), text(target))
+              : words.dialIdle(text(now), text(target));
   const lower = snapTarget(range, target - range.step);
   const raise = snapTarget(range, target + range.step);
   const knob = pointAt(range, target);
@@ -456,6 +469,11 @@ export function ThermostatDial(props: {
                 <icons.Flame aria-hidden="true" className="size-4" />
               )}
               {showsNew ? text(now) : text(target)}
+            </span>
+          )}
+          {state && sensorError && (
+            <span className="text-[15px] leading-5 font-medium text-(--silver)">
+              {tileWords[language].sensorError}
             </span>
           )}
         </div>

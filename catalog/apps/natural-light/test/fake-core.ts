@@ -304,6 +304,7 @@ export function fakeCore(app: AppDefinition, clock: () => Date) {
           sync: "synced",
           setBy: null,
           changedAt: null,
+          readingError: false,
         },
       ],
     });

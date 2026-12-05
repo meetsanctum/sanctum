@@ -44,6 +44,7 @@ function player(
         sync: options.desired ? "pending" : "synced",
         setBy: null,
         changedAt: options.changedAt ?? null,
+        readingError: false,
       },
     ],
   } as unknown as DeviceInfo;
@@ -248,6 +249,7 @@ describe("something playing", () => {
           sync: "synced",
           setBy: null,
           changedAt: null,
+          readingError: false,
         },
       ],
     });

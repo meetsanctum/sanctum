@@ -57,6 +57,7 @@ const remote: DeviceInfo = {
       sync: "synced",
       setBy: null,
       changedAt: null,
+      readingError: false,
     },
   ],
 };
@@ -526,6 +527,7 @@ const dimmer: DeviceInfo = {
       sync: "synced",
       setBy: null,
       changedAt: null,
+      readingError: false,
     },
   ],
 };
@@ -553,6 +555,7 @@ function light(
         sync: "synced",
         setBy: null,
         changedAt: null,
+        readingError: false,
       },
     ],
   };

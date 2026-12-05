@@ -5,6 +5,7 @@ import {
   blobOf,
   type BlobType,
   capabilityOf,
+  withoutImpossibleReadings,
   createAppContext,
   deviceFirmware,
   deviceJoining,
@@ -80,6 +81,12 @@ export type Reported = {
   key: string;
   availability?: string;
   states: Record<string, Record<string, unknown>>;
+  /**
+   * The parts whose reading the core takes out as impossible, as a humidity
+   * of −2 %: a sensor's is left out of states, a thermostat's temperature
+   * it goes by is null in its state.
+   */
+  readingErrors?: string[];
   battery?: number;
   batteryLow?: boolean;
 };
@@ -169,6 +176,7 @@ export function createDriverCore(
           sync: "synced",
           setBy: null,
           changedAt: null,
+          readingError: latestError(device.key, each.id),
         };
       }) as DeviceInfo["capabilities"],
       firmware: device.firmware && {
@@ -204,11 +212,22 @@ export function createDriverCore(
     return undefined;
   }
 
+  // Whether a part's last report held a reading it can't have.
+  function latestError(key: string, capability: string) {
+    for (const report of [...reports].reverse()) {
+      if (report.key !== key) continue;
+      if (report.readingErrors?.includes(capability)) return true;
+      if (report.states[capability]) return false;
+    }
+    return false;
+  }
+
   function latestOf(key: string, capability: string) {
     for (const report of [...reports].reverse()) {
-      if (report.key === key && report.states[capability]) {
-        return report.states[capability];
-      }
+      if (report.key !== key) continue;
+      if (report.states[capability]) return report.states[capability];
+      // A sensor whose reading was impossible reads nothing now.
+      if (report.readingErrors?.includes(capability)) return undefined;
     }
     return undefined;
   }
@@ -307,13 +326,22 @@ export function createDriverCore(
         refuse(new ActionError("not_found", `No device ${key}`));
       }
       const checked: Reported["states"] = {};
-      for (const [id, state] of Object.entries(states)) {
+      const readingErrors: string[] = [];
+      for (const [id, reportedState] of Object.entries(states)) {
         const capability = device.capabilities.find((each) => each.id === id);
         if (!capability) {
           refuse(
             new ActionError("not_found", `${key} has no capability ${id}`),
           );
         }
+        // As the core does, an impossible reading is taken out first.
+        const { state, readingError } = withoutImpossibleReadings(
+          capability.kind,
+          capability.features,
+          reportedState,
+        );
+        if (readingError) readingErrors.push(id);
+        if (readingError && state === null) continue;
         const observed = capabilityOf(capability.kind).state.safeParse(state);
         if (!observed.success) {
           refuse(
@@ -328,6 +356,7 @@ export function createDriverCore(
         key,
         ...(said ? { availability: said } : {}),
         states: checked,
+        ...(readingErrors.length > 0 ? { readingErrors } : {}),
         ...(battery === undefined ? {} : { battery }),
         ...(batteryLow === undefined ? {} : { batteryLow }),
       };
