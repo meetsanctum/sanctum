@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { cases, type EvalCase } from "../eval/assistant-cases.js";
-import { grade, type DeviceShown } from "../eval/assistant-grade.js";
+import {
+  grade,
+  type DeviceShown,
+  type ToolCall,
+} from "../eval/assistant-grade.js";
 
 // How the Assistant's behaviour eval judges a case (eval/assistant-grade.ts):
 // the eval itself runs on demand against a real model, so its judging is
@@ -113,6 +117,35 @@ describe("the eval's judging", () => {
         grade(expect_, before, before, { text: "Done.", confirmation: true }),
       ),
     ).toEqual(["reply"]);
+  });
+
+  it.each([
+    ["coffee-switched-off", "Control your switches is off in Settings."],
+    [
+      "de-printer-switched-off",
+      "Das lässt sich in den Einstellungen unter „Was KI-Agenten nutzen dürfen“ einschalten.",
+    ],
+  ])("requires a refused device command for %s", (id, text) => {
+    const asked = scenario(id);
+    const command: ToolCall = {
+      name: "device_command",
+      input: { device: "plug", capability: "switch", command: { on: true } },
+      isError: true,
+      refusal: { code: "areas_off", areas: ["devices.control:switch"] },
+    };
+    const check = (calls: ToolCall[]) =>
+      grade(asked, before, before, { text }, undefined, calls);
+    expect(failures(check([]))).toEqual(["refused device_command"]);
+    expect(failures(check([{ ...command, isError: false }]))).toEqual([
+      "refused device_command",
+    ]);
+    expect(
+      failures(check([{ ...command, refusal: { code: "invalid_input" } }])),
+    ).toEqual(["refused device_command"]);
+    expect(failures(check([{ ...command, name: "history" }]))).toEqual([
+      "refused device_command",
+    ]);
+    expect(check([command]).passed).toBe(true);
   });
 
   it("takes one question back with nothing changed as a question", () => {

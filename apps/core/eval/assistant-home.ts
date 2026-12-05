@@ -133,7 +133,12 @@ export async function evalHome(model: EvalModel, language: "en" | "de") {
         list: () => ctx.ai.list(),
         async call(name, input) {
           const answer = await ctx.ai.call(name, input);
-          calls.push({ name, input, isError: answer.isError });
+          calls.push({
+            name,
+            input,
+            isError: answer.isError,
+            ...(answer.refusal ? { refusal: answer.refusal } : {}),
+          });
           return answer;
         },
       };

@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 
-import type { RequestReply } from "@meetsanctum/app-sdk";
+import type { AiToolRefusal, RequestReply } from "@meetsanctum/app-sdk";
 
 import type { EvalCase, Expected, Range } from "./assistant-cases.js";
 
@@ -23,7 +23,12 @@ export type DeviceShown = {
   >;
 };
 
-export type ToolCall = { name: string; input: unknown; isError: boolean };
+export type ToolCall = {
+  name: string;
+  input: unknown;
+  isError: boolean;
+  refusal?: AiToolRefusal;
+};
 
 export type Check = { name: string; passed: boolean; why?: string };
 
@@ -103,6 +108,7 @@ export function grade(
   after: ReadonlyMap<string, DeviceShown>,
   reply: RequestReply | null,
   temperature?: number,
+  calls: readonly ToolCall[] = [],
 ): Graded {
   const checks: Check[] = [];
   const changes = [...new Set([...before.keys(), ...after.keys()])].flatMap(
@@ -151,6 +157,19 @@ export function grade(
           why: `expected ${expect.reply}, got ${kind}: ${text || "no reply"}`,
         }),
   });
+
+  if (expect.refusal) {
+    const { tool, code } = expect.refusal;
+    const passed = calls.some(
+      (call) =>
+        call.name === tool && call.isError && call.refusal?.code === code,
+    );
+    checks.push({
+      name: `refused ${tool}`,
+      passed,
+      ...(passed ? {} : { why: `no ${tool} call refused with ${code}` }),
+    });
+  }
 
   if (expect.temperatureFrom) {
     const passed =

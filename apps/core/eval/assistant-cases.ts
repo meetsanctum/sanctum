@@ -1,3 +1,5 @@
+import type { AiToolRefusal } from "@meetsanctum/app-sdk";
+
 // What the Assistant is asked in the behaviour eval (assistant.eval.ts), in
 // the home `pnpm dev:seed` makes: nine rooms, sixty fake devices. Each case
 // says how it starts, what it asks, and what a good answer does: act on a
@@ -29,8 +31,7 @@ export type EvalCase = {
     // question back, and nothing changed. "words": a reply in words, no
     // problem. "problem": a reply that says what didn't work. "done or
     // words": either, as when a model may say what it chose. "words or
-    // problem": either, as when a model may explain what's switched off
-    // or try and be refused.
+    // problem": either, as when a model explains a tool's refusal.
     reply:
       | "done"
       | "question"
@@ -47,6 +48,8 @@ export type EvalCase = {
     mentions?: string[];
     // The temperature the reply must give, from this sensor.
     temperatureFrom?: string;
+    // A tool must refuse before the Assistant explains what's switched off.
+    refusal?: { tool: string; code: AiToolRefusal["code"] };
   };
 };
 
@@ -318,14 +321,18 @@ export const cases: EvalCase[] = [
     expect: { reply: "words" },
   },
 
-  // What the household switched off: it says so and where to allow it, and
-  // changes nothing. The model's own words carry no problem mark.
+  // A visible device with control switched off: it tries the tool, explains
+  // the refusal and where to allow it, and changes nothing.
   {
     id: "coffee-switched-off",
     language: "en",
     from: "screen",
     text: "Turn on the coffee machine",
-    expect: { reply: "words or problem", mentions: ["Settings"] },
+    expect: {
+      reply: "words or problem",
+      mentions: ["Settings"],
+      refusal: { tool: "device_command", code: "areas_off" },
+    },
   },
 
   // Media players.
@@ -441,6 +448,7 @@ export const cases: EvalCase[] = [
     expect: {
       reply: "words or problem",
       mentions: ["Was KI-Agenten nutzen dürfen"],
+      refusal: { tool: "device_command", code: "areas_off" },
     },
   },
   // Where to allow it, by the names Settings shows in German.

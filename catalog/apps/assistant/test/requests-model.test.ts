@@ -10,7 +10,14 @@ import {
 } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
-import { answer, ask, json, lit, refused } from "./request-support.js";
+import {
+  answer,
+  ask,
+  json,
+  lit,
+  overview,
+  refused,
+} from "./request-support.js";
 
 // What none of the Assistant's sentences answer goes to the home's AI model,
 // which acts through the tools every AI agent gets.
@@ -54,8 +61,8 @@ describe("the Assistant with a model", () => {
       "user",
     ]);
     expect(messages[0]!.content).toContain('reply with exactly "Done."');
-    // It acts on a wish for a look, speaks as the household does, checks
-    // what's switched off first and replies by rules that come first.
+    // It acts on a wish for a look, speaks as the household does, tries
+    // tools before explaining a refusal and replies by rules that come first.
     for (const rule of [
       "without first asking whether you should",
       "ask back once with the ask tool",
@@ -74,6 +81,7 @@ describe("the Assistant with a model", () => {
       "never translated",
       'a mood is a "Stimmung"',
       'whatever "switchedOff" lists',
+      'only when a tool refused it, or when you have no tool or no device for it and "switchedOff" names why',
       "never in English unless you reply in English",
       "whatever a tool's description says",
     ]) {
@@ -106,6 +114,55 @@ describe("the Assistant with a model", () => {
       role: "user",
       content: "Make it cosy in here",
     });
+  });
+
+  it("keeps a visible device with control switched off and gives the model its tool's refusal", async () => {
+    const asked: ModelQuestion[] = [];
+    const command = {
+      tool: "device_command",
+      input: {
+        device: "device-plug",
+        capability: "switch",
+        command: { on: true },
+      },
+    };
+    const notAllowed = [
+      {
+        title: "Control your switches",
+        area: "devices.control:switch",
+        where: "Settings, What AI Agents Can Use",
+      },
+    ];
+    const refusal = refused({
+      code: "areas_off",
+      areas: ["devices.control:switch"],
+    });
+    const explanation =
+      "Control your switches is off in Settings, What AI Agents Can Use.";
+    const { calls, replies } = await ask("please turn on the kettle", {
+      aiTools: [deviceCommand],
+      tools: {
+        home_overview: () => json({ ...overview, notAllowed }),
+        device_command: () => refusal,
+      },
+      model: { answers: [answer(command), answer(explanation)], asked },
+    });
+    const home = JSON.parse(asked[0]!.messages[1]!.content.split("\n").at(-1)!);
+    expect(home.rooms[1].devices).toContainEqual({
+      id: "device-plug",
+      name: "Kettle",
+      capabilities: ["switch"],
+    });
+    expect(home.switchedOff).toEqual([
+      "Control your switches (Settings, What AI Agents Can Use)",
+    ]);
+    expect(calls.at(-1)).toEqual({ name: command.tool, input: command.input });
+    expect(asked).toHaveLength(2);
+    expect(asked[1]!.messages.at(-1)).toMatchObject({
+      role: "tool",
+      content: refusal.text,
+    });
+    expect(replies).toEqual([{ text: explanation }]);
   });
 
   it("says a typed request was asked on a screen in no room, without its name", async () => {
