@@ -1,6 +1,6 @@
 import { assistantAppId, type AppInfo } from "@meetsanctum/app-sdk";
 import type { LiveFeed } from "@meetsanctum/ui-sdk";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 import { lazyPage } from "../lazy-page";
 import { useAskShortcut } from "./ask-button";
@@ -22,21 +22,24 @@ export function useAssistantChat(
     (each) => each.id === assistantAppId && each.state !== "off",
   );
   const canAsk = app !== undefined && !isVeiled;
-  const [open, setOpen] = useState(false);
+  const [open, setIsOpen] = useState(false);
+  const isOpen = useRef(false);
+  const setOpen = useCallback((value: boolean) => {
+    isOpen.current = value;
+    setIsOpen(value);
+  }, []);
   const [opened, setOpened] = useState(false);
   // Each opening starts a new conversation.
   const [opening, setOpening] = useState(0);
   const ask = useCallback(() => {
     setOpened(true);
-    setOpen((was) => {
-      if (!was) setOpening((count) => count + 1);
-      return true;
-    });
-  }, []);
+    if (!isOpen.current) setOpening((count) => count + 1);
+    setOpen(true);
+  }, [setOpen]);
   useAskShortcut(canAsk, ask);
   useEffect(() => {
     if (!canAsk) setOpen(false);
-  }, [canAsk]);
+  }, [canAsk, setOpen]);
   return {
     app,
     open,

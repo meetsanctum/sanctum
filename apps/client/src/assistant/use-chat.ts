@@ -49,6 +49,7 @@ export function useChat(
   const [source, setSource] = useState<string>();
   // Where its earlier exchanges go on from, while there are more.
   const [before, setBefore] = useState<number | null>(null);
+  const readingEarlier = useRef(false);
 
   useEffect(
     () =>
@@ -100,23 +101,28 @@ export function useChat(
   /** Adds the page of exchanges before those on show. */
   const loadEarlier = useCallback(async () => {
     const thread = current.current.thread;
-    if (!thread || before === null) return;
+    if (!thread || before === null || readingEarlier.current) return;
+    readingEarlier.current = true;
     const reading = conversation.current;
-    const read = await readThread(thread, before);
-    if (reading !== conversation.current) return;
-    setState((shown) => ({
-      ...shown,
-      turns: [
-        ...read.exchanges
-          .filter(
-            (exchange) =>
-              !shown.turns.some((turn) => turn.key === -exchange.id),
-          )
-          .map((exchange) => turnOf(exchange, null)),
-        ...shown.turns,
-      ],
-    }));
-    setBefore(read.before);
+    try {
+      const read = await readThread(thread, before);
+      if (reading !== conversation.current) return;
+      setState((shown) => ({
+        ...shown,
+        turns: [
+          ...read.exchanges
+            .filter(
+              (exchange) =>
+                !shown.turns.some((turn) => turn.key === -exchange.id),
+            )
+            .map((exchange) => turnOf(exchange, null)),
+          ...shown.turns,
+        ],
+      }));
+      setBefore(read.before);
+    } finally {
+      readingEarlier.current = false;
+    }
   }, [before]);
 
   const stopRequest = useCallback((request: string) => {
@@ -131,7 +137,10 @@ export function useChat(
       if (pending.current) return false;
       const key = nextKey.current++;
       const sending = conversation.current;
-      const chosen = sources?.find((each) => each.id === source)?.id;
+      const chosen =
+        sources === undefined
+          ? source
+          : sources.find((each) => each.id === source)?.id;
       setState((before) => sent(before, text, Date.now(), place));
       const preceding = accepted.current;
       accepted.current = (async () => {

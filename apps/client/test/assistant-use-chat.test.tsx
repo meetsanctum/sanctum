@@ -24,8 +24,8 @@ let chat: ReturnType<typeof useChat>;
 let root: Root;
 let container: HTMLDivElement;
 
-function Harness() {
-  chat = useChat(live, sources);
+function Harness(props: { sources?: readonly ModelSourceInfo[] }) {
+  chat = useChat(live, props.sources);
   return null;
 }
 
@@ -73,7 +73,7 @@ beforeEach(async () => {
   });
   container = document.createElement("div");
   root = createRoot(container);
-  await act(async () => root.render(<Harness />));
+  await act(async () => root.render(<Harness sources={sources} />));
 });
 
 afterEach(async () => {
@@ -93,6 +93,67 @@ it("omits a saved source that the home no longer has", async () => {
     json: { text: "Hello", thread: "a" },
   });
 });
+
+it("keeps a conversation's saved source while the home's sources load", async () => {
+  await act(async () => root.render(<Harness />));
+  await act(async () => chat.open("a"));
+  await act(async () => {
+    chat.send("Hello");
+  });
+  expect(mockCoreJson).toHaveBeenLastCalledWith("/api/assistant/ask", {
+    method: "POST",
+    json: { text: "Hello", thread: "a", source: "other" },
+  });
+});
+
+it.each([false, true])(
+  "reads one earlier page at a time and allows another read after failure=%s",
+  async (fails) => {
+    const latest = read("a");
+    latest.exchanges[0]!.id = 3;
+    latest.before = 3;
+    mockCoreJson.mockResolvedValueOnce(latest);
+    await act(async () => chat.open("a"));
+    mockCoreJson.mockClear();
+
+    let resolve!: (value: ReadThread) => void;
+    let reject!: (error: Error) => void;
+    mockCoreJson.mockReturnValueOnce(
+      new Promise<ReadThread>((yes, no) => {
+        resolve = yes;
+        reject = no;
+      }),
+    );
+    let result!: Promise<unknown>;
+    await act(async () => {
+      result = chat.loadEarlier().catch((error: unknown) => error);
+      await chat.loadEarlier();
+      await chat.loadEarlier();
+    });
+    expect(mockCoreJson).toHaveBeenCalledExactlyOnceWith(
+      "/api/assistant/threads/a?before=3",
+    );
+
+    const earlier = read("a");
+    earlier.exchanges[0]!.id = 2;
+    earlier.before = 2;
+    await act(async () => {
+      if (fails) reject(new Error("Read failed"));
+      else resolve(earlier);
+      await result;
+    });
+    expect(chat.turns.map((turn) => turn.key)).toEqual(fails ? [-3] : [-2, -3]);
+    mockCoreJson.mockResolvedValueOnce(read("a"));
+    await act(async () => chat.loadEarlier());
+    expect(mockCoreJson).toHaveBeenLastCalledWith(
+      `/api/assistant/threads/a?before=${fails ? 3 : 2}`,
+    );
+    expect(chat.turns.map((turn) => turn.key)).toEqual(
+      fails ? [-1, -3] : [-1, -2, -3],
+    );
+    expect(chat.hasEarlier).toBe(false);
+  },
+);
 
 it("stops a reopened request before any live event arrives", async () => {
   await act(async () => chat.open("a"));
