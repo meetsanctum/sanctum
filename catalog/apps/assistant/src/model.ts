@@ -158,10 +158,6 @@ function earlierMessages(earlier: readonly EarlierExchange[]): ModelMessage[] {
 // next answer: the household needn't hear the error chime for them.
 const ownMistakes = new Set(["invalid_input", "unknown_tool", "not_found"]);
 
-// The core's tools that only read. What the household switched off for
-// them is the reply's to say, not a change that didn't happen.
-const reading = new Set(["home_overview", "activity", "history", "entities"]);
-
 // Tools that change the home without the Lights tool's per-light outcomes.
 const changing = new Set(["device_command", "run", "announce"]);
 
@@ -187,14 +183,17 @@ function outcomeOf(
 } {
   if (answer.isError) {
     const { refusal } = answer;
-    // What the household switched off isn't a failure: the reply says it,
-    // and a change it held back is never "Done.".
+    // A refusal the model explains needs no error chime. Track refused
+    // changes for the "Done." fallback. The tool list doesn't say which
+    // app offers only read, so only known changes count here.
     if (isSwitchRefusal(refusal) || refusal.code === "device_not_for_agents") {
       return {
         changed: false,
         missed: false,
         names: [],
-        ...(reading.has(name) ? {} : { blocked: refusal }),
+        ...(name === "lights" || changing.has(name)
+          ? { blocked: refusal }
+          : {}),
       };
     }
   }
@@ -494,7 +493,11 @@ export async function askModel(
         if (isDone(text)) {
           // "Done." after something didn't work would hide what.
           if (failed) return { text: words.partlyFailed, problem: true };
-          if (blocked) return { text: words.refused(blocked) };
+          if (blocked) {
+            return changed
+              ? { text: words.partlyBlocked(blocked), problem: true }
+              : { text: words.refused(blocked) };
+          }
           // In the request's language, whatever the model put.
           return {
             text: words.done,

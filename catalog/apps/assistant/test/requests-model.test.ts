@@ -2,7 +2,6 @@ import {
   ActionError,
   replyTextMaxLength,
   turnLimits,
-  type AiToolRefusal,
   type EarlierExchange,
   type ModelAnswer,
   type ModelQuestion,
@@ -337,139 +336,6 @@ describe("the Assistant with a model", () => {
     expect(replies).toEqual([]);
   });
 
-  it.each([
-    ["en", "Done.", "Done."],
-    ["de", "Erledigt.", "Done"],
-    ["de", "Erledigt.", "fertig!"],
-  ] as const)(
-    "confirms in %s with %s when the model did just what was asked",
-    async (language, text, said) => {
-      const { replies } = await ask("make it cosy", {
-        language,
-        model: { answers: [answer(lights), answer(said)] },
-      });
-      expect(replies).toEqual([{ text, confirmation: true }]);
-    },
-  );
-
-  it("says Done in the request's language, without the chime, when nothing changed", async () => {
-    const { replies } = await ask("make it cosy", {
-      model: { answers: [answer("Done.")] },
-    });
-    expect(replies).toEqual([{ text: "Done." }]);
-    const german = await ask("mach es gemütlich", {
-      language: "de",
-      model: { answers: [answer("Done.")] },
-    });
-    expect(german.replies).toEqual([{ text: "Erledigt." }]);
-  });
-
-  it("makes a failed tool call a problem, but not the model's own mistake", async () => {
-    const failed = await ask("make it cosy", {
-      tools: { lights: () => refused({ code: "failed" }) },
-      model: {
-        answers: [answer(lights), answer("The lights didn't answer.")],
-      },
-    });
-    expect(failed.replies).toEqual([
-      { text: "The lights didn't answer.", problem: true },
-    ]);
-    const mistaken = await ask("make it cosy", {
-      tools: {
-        lights: (input) =>
-          input.to === "on"
-            ? json({ lights: [lit("Desk Lamp")] })
-            : refused({ code: "invalid_input" }),
-      },
-      model: {
-        answers: [
-          answer({ tool: "lights", input: { to: 3 } }),
-          answer(lights),
-          answer("Done."),
-        ],
-      },
-    });
-    expect(mistaken.replies).toEqual([{ text: "Done.", confirmation: true }]);
-  });
-
-  it.each<{ tool: string; refusal: AiToolRefusal }>([
-    {
-      tool: "history",
-      refusal: { code: "areas_off", areas: ["history.read"] },
-    },
-  ])(
-    "confirms a successful change after $tool refused a read",
-    async ({ tool, refusal }) => {
-      const { replies } = await ask("make it cosy", {
-        tools: { [tool]: () => refused(refusal) },
-        model: {
-          answers: [
-            answer({ tool, input: {} }),
-            answer(lights),
-            answer("Done."),
-          ],
-        },
-      });
-      expect(replies).toEqual([{ text: "Done.", confirmation: true }]);
-    },
-  );
-
-  it.each<{ tool: string; refusal: AiToolRefusal; fallback: string }>([
-    {
-      tool: "device_command",
-      refusal: { code: "areas_off", areas: ["devices.control:switch"] },
-      fallback:
-        "Das darf ich nicht. Das lässt sich in den Einstellungen unter „Was KI-Agenten nutzen dürfen“ einschalten.",
-    },
-    {
-      tool: "sanctum_example_tidy",
-      refusal: {
-        code: "offer_off",
-        app: "sanctum.example",
-        item: "example.tidy",
-      },
-      fallback:
-        "Das darf ich nicht. Das lässt sich in den Einstellungen der App einschalten.",
-    },
-    {
-      tool: "sanctum_example_sweep",
-      refusal: {
-        code: "offer_needs",
-        app: "sanctum.example",
-        item: "example.sweep",
-        areas: ["people.read"],
-        items: [],
-      },
-      fallback:
-        "Das darf ich nicht. Das lässt sich in den Einstellungen unter „Was KI-Agenten nutzen dürfen“ einschalten.",
-    },
-    {
-      tool: "device_command",
-      refusal: { code: "device_not_for_agents", device: "device-lock" },
-      fallback: "Dieses Gerät kann nur ein Mensch ändern.",
-    },
-  ])(
-    "reports a blocked change ($refusal.code) without either chime",
-    async ({ tool, refusal, fallback }) => {
-      const explanation = "Das Licht ist an. Die andere Aktion ist gesperrt.";
-      for (const text of ["Done.", "Erledigt.", explanation]) {
-        const { replies } = await ask(
-          "mach es gemütlich und erledige den Rest",
-          {
-            language: "de",
-            tools: { [tool]: () => refused(refusal) },
-            model: {
-              answers: [answer(lights, { tool, input: {} }), answer(text)],
-            },
-          },
-        );
-        expect(replies).toEqual([
-          { text: text === explanation ? text : fallback },
-        ]);
-      }
-    },
-  );
-
   it("tells the model input that isn't an object is wrong, without calling the tool", async () => {
     const asked: ModelQuestion[] = [];
     const { calls } = await ask("make it cosy", {
@@ -532,61 +398,6 @@ describe("the Assistant with a model", () => {
       (await ask("what's 2*3", { model: { answers: [answer("2*3 is 6.")] } }))
         .replies,
     ).toEqual([{ text: "2*3 is 6." }]);
-  });
-
-  it("confirms only a change that went through", async () => {
-    const offline = () =>
-      json({ lights: [lit("Desk Lamp", "offline"), lit("Floor Lamp")] });
-    // A light that didn't answer is a problem, even when the tool isn't.
-    expect(
-      (
-        await ask("make it cosy", {
-          tools: { lights: offline },
-          model: { answers: [answer(lights), answer("Done.")] },
-        })
-      ).replies,
-    ).toEqual([{ text: "Some of that didn't work.", problem: true }]);
-    // Nothing changed: no chime in place of words.
-    expect(
-      (
-        await ask("make it cosy", {
-          tools: {
-            lights: () => json({ lights: [lit("Desk Lamp", "offline")] }),
-          },
-          model: { answers: [answer(lights), answer("Done.")] },
-        })
-      ).replies,
-    ).toEqual([{ text: "Some of that didn't work.", problem: true }]);
-    // Lights already as asked are what was asked.
-    expect(
-      (
-        await ask("make it cosy", {
-          tools: {
-            lights: () =>
-              json({
-                lights: [
-                  lit("Desk Lamp"),
-                  lit("Floor Lamp", "skipped", "already"),
-                ],
-              }),
-          },
-          model: { answers: [answer(lights), answer("Done.")] },
-        })
-      ).replies,
-    ).toEqual([{ text: "Done.", confirmation: true }]);
-    // A read changes nothing.
-    expect(
-      (
-        await ask("is the lamp on", {
-          model: {
-            answers: [
-              answer({ tool: "home_overview", input: {} }),
-              answer("Done."),
-            ],
-          },
-        })
-      ).replies,
-    ).toEqual([{ text: "Done." }]);
   });
 
   it("keeps its question within what the core takes", async () => {

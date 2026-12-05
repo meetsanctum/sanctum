@@ -75,6 +75,8 @@ export type Replies = {
   tooLong: string;
   /** The model said it was done, but something it tried didn't work. */
   partlyFailed: string;
+  /** A change worked before or after another was refused. */
+  partlyBlocked(refusal: AiToolRefusal): string;
   /**
    * The turn ended after it had changed something: the model stopped
    * answering, or time ran out. It names the lights it changed, where it
@@ -327,6 +329,8 @@ const en: Replies = {
   modelDown: "The AI model isn't answering. Simple commands still work.",
   tooLong: "That took too long, so I stopped.",
   partlyFailed: "Some of that didn't work.",
+  partlyBlocked: (refusal) =>
+    `I made some of the changes. ${enRefused(refusal)}`,
   stoppedAfter: (why, names) => {
     const stopped =
       why === "model"
@@ -558,6 +562,8 @@ const de: Replies = {
     "Das KI-Modell antwortet nicht. Einfache Befehle funktionieren weiterhin.",
   tooLong: "Das hat zu lange gedauert, darum habe ich aufgehört.",
   partlyFailed: "Einiges davon hat nicht geklappt.",
+  partlyBlocked: (refusal) =>
+    `Einiges habe ich geändert. ${deRefused(refusal)}`,
   stoppedAfter: (why, names) => {
     const stopped =
       why === "model"
