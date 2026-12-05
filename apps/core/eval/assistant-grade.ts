@@ -139,7 +139,9 @@ export function grade(
   const replyFits =
     expect.reply === "done or words"
       ? kind === "done" || kind === "words"
-      : kind === expect.reply;
+      : expect.reply === "words or problem"
+        ? kind === "words" || kind === "problem"
+        : kind === expect.reply;
   checks.push({
     name: "reply",
     passed: replyFits,
