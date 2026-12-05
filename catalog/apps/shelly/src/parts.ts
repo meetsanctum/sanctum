@@ -164,6 +164,7 @@ export function registrationOf(
 ): DeviceRegistration {
   const app = String(snapshot.info.app ?? "");
   const model = modelName(app);
+  const kinds = parts.map((part) => part.capability.kind);
   const device = snapshot.config.sys?.device as Component | undefined;
   return {
     key,
@@ -173,7 +174,12 @@ export function registrationOf(
       label(`Shelly ${model}`)!,
     manufacturer: "Shelly",
     model,
-    type: deviceTypeOf(parts.map((part) => part.capability.kind)),
+    type:
+      app.includes("Plug") &&
+      kinds.includes("switch") &&
+      !kinds.includes("light")
+        ? "plug"
+        : deviceTypeOf(kinds),
     capabilities: parts.map((part) => part.capability),
     firmware: { version: label(snapshot.info.ver), updatable: false },
   };

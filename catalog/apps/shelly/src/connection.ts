@@ -153,6 +153,7 @@ export function createConnection(options: {
   let snapshot: Snapshot | null = null;
   let stopped = true;
   let connecting = false;
+  let generation = 0;
   let pause = timings.firstPauseMs;
   let reachable: boolean | null = null;
   let locked: boolean | null = null;
@@ -293,6 +294,7 @@ export function createConnection(options: {
       return;
     }
     connecting = true;
+    const attempt = generation;
     let opened: Opened | null = null;
     try {
       const password = await options.password();
@@ -302,13 +304,14 @@ export function createConnection(options: {
         password,
         timings,
       });
-      if (stopped) {
+      if (stopped || attempt !== generation) {
         opened.session.close();
         return;
       }
       attach(opened.session, opened.snapshot, opened.follow);
     } catch (error) {
       opened?.session.close();
+      if (stopped || attempt !== generation) return;
       if (error instanceof PasswordNeeded || error instanceof WrongPassword) {
         lock(true);
         // Nothing changes until someone gives it a password, so it's only
@@ -321,6 +324,7 @@ export function createConnection(options: {
       schedule();
     } finally {
       connecting = false;
+      if (!stopped && attempt !== generation) void connect();
     }
   }
 
@@ -356,6 +360,7 @@ export function createConnection(options: {
     /** Connects again from the start, as with a new password. */
     renew() {
       if (stopped) return;
+      generation += 1;
       clearTimeout(retry);
       retry = undefined;
       pause = timings.firstPauseMs;

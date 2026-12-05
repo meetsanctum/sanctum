@@ -157,6 +157,34 @@ describe("a Plus 1", () => {
   });
 });
 
+describe("a Plus Plug S", () => {
+  it("is a plug with a switch", () => {
+    const plug = snapshotOf("plus-1");
+    plug.info.app = "PlusPlugS";
+    expect(registrationOf("plug", plug)).toMatchObject({
+      model: "Plus Plug S",
+      type: "plug",
+      capabilities: [{ id: "switch", kind: "switch" }],
+    });
+  });
+
+  it("needs a switch and no light to be a plug", () => {
+    const plug = snapshotOf("plus-1");
+    plug.info.app = "PlusPlugS";
+    expect(registrationOf("plug", plug, []).type).toBe("unknown");
+    expect(
+      registrationOf("plug", plug, [
+        ...partsOf(plug),
+        {
+          capability: { id: "light", kind: "light" },
+          component: "light:0",
+          state: null,
+        },
+      ]).type,
+    ).toBe("light");
+  });
+});
+
 describe("a Pro 3EM", () => {
   it("is a device Sanctum can't use yet, its own temperature no sensor", () => {
     expect(registrationOf("meter", snapshotOf("pro-3em"))).toMatchObject({
@@ -198,7 +226,12 @@ describe("a model's name", () => {
     ["WallDisplayV2", "Wall Display", "thermostat"],
     ["WallDisplay", "Wall Display", "thermostat"],
     ["Plus1", "Plus 1", "switch"],
-    ["Pro2PM", "Pro 2PM", "switch"],
+    ["Pro2PM", "Pro 2PM", null],
+    ["Plus2PM", "Plus 2PM", null],
+    ["Plus2PMG3", "Plus 2PM G3", null],
+    ["Plus1PM", "Plus 1PM", "switch"],
+    ["Pro3", "Pro 3", "switch"],
+    ["PlusPlugS", "Plus Plug S", "plug"],
     ["Mini1PMG3", "Mini 1PM G3", "switch"],
     ["Pro3EM", "Pro 3EM", null],
     ["PlusHT", "Plus HT", null],

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { passwordOf } from "../src/driver.js";
 import { FakeShelly, recording } from "./fake-shelly.js";
 import {
   added,
@@ -88,6 +89,36 @@ describe("finding devices", () => {
 });
 
 describe("a Wall Display", () => {
+  it("reports a sensor's recovered reading even when it equals its last reading", async () => {
+    const display = await shelly("wall-display-heating");
+    const { core } = await home(display);
+    await added(core, display);
+    await core.until(
+      () => core.latest(display.key, "temperature") !== undefined,
+      "its temperature",
+    );
+    const readings = () =>
+      core.reports.filter(
+        (report) =>
+          report.key === display.key && "temperature" in report.states,
+      );
+    const before = readings().length;
+    display.change({ "temperature:0": { tC: null }, "humidity:0": { rh: 50 } });
+    await core.until(
+      () =>
+        (core.latest(display.key, "humidity") as { value: number })?.value ===
+        50,
+      "the update with no temperature reading",
+    );
+    expect(readings()).toHaveLength(before);
+    display.change({ "temperature:0": { tC: 18.5 } });
+    await core.until(
+      () => readings().length === before + 1,
+      "its recovered reading",
+    );
+    expect(core.latest(display.key, "temperature")).toEqual({ value: 18.5 });
+  });
+
   it("is added with no question, then reports its thermostat and sensors", async () => {
     const display = await shelly("wall-display-heating");
     const { core } = await home(display);
@@ -298,6 +329,64 @@ describe("a weak link", () => {
 });
 
 describe("a device with a password", () => {
+  it("uses a repaired password promptly when an older connection is still opening", async () => {
+    const relay = await shelly("plus-1");
+    relay.password = "old one";
+    const { core } = await homeWithTimings({ longestPauseMs: 5_000 }, relay);
+    const attempt = await core.startAdd(relay.key);
+    await attempt.answer({ password: "old one" });
+    expect(attempt.state).toEqual({ kind: "done" });
+
+    relay.password = "new one";
+    await expect(
+      core.command(relay.key, "switch", "switch", { on: true }),
+    ).rejects.toThrow("password");
+    await core.until(
+      () => core.problems.has(relay.key) && relay.sockets.size === 0,
+      "its password problem and closed connection",
+    );
+    relay.answerMs = 200;
+    const received = relay.received;
+    await core.discovered({ found: [relay.sighting()], lost: [] });
+    await core.until(
+      () => relay.received > received,
+      "the old password retry opening",
+    );
+    relay.answerMs = 0;
+    expect(
+      await core.repair(relay.key, { password: "new one" }),
+    ).toBeUndefined();
+    await core.until(
+      () => !core.problems.has(relay.key),
+      "its repaired connection",
+      1_000,
+    );
+    await core.command(relay.key, "switch", "switch", { on: true });
+    expect(core.latest(relay.key, "switch")).toEqual({ on: true });
+  });
+
+  it.each<Record<string, string>>([{}, { password: "" }])(
+    "removes a saved password when repair supplies none (%j)",
+    async (answers) => {
+      const relay = await shelly("plus-1");
+      relay.password = "old one";
+      const { core } = await home(relay);
+      const attempt = await core.startAdd(relay.key);
+      await attempt.answer({ password: "old one" });
+      expect(core.secrets.get(passwordOf(relay.key))).toBe("old one");
+
+      relay.password = null;
+      expect(await core.repair(relay.key, answers)).toBeUndefined();
+      expect(core.secrets.has(passwordOf(relay.key))).toBe(false);
+      relay.status["switch:0"]!.output = true;
+      await connected(core, relay, "switch", { on: true });
+      relay.password = "another one";
+      await expect(
+        core.command(relay.key, "switch", "switch", { on: false }),
+      ).rejects.toThrow("It has a password");
+    },
+  );
+
   it("asks for it as it's added, and refuses a wrong one", async () => {
     const display = await shelly("wall-display");
     display.password = "correct horse";

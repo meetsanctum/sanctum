@@ -38,6 +38,8 @@ export class FakeShelly {
   readonly updates: Recording["updates"];
   /** Every call it was sent, in order. */
   readonly calls: { method: string; params: unknown }[] = [];
+  /** Requests received, including those still waiting for an answer. */
+  received = 0;
   /** The password it asks for, or null for none. */
   password: string | null = null;
   /** Whether it answers at all. */
@@ -93,6 +95,7 @@ export class FakeShelly {
       });
       socket.on("message", (data) => {
         const frame = JSON.parse(String(data)) as Record<string, unknown>;
+        this.received += 1;
         setTimeout(() => this.#answer(socket, frame), this.answerMs);
       });
     });

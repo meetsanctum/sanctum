@@ -74,14 +74,14 @@ function device(id = "shellyplus1-abc") {
   };
 }
 
-function connection() {
+function connection(password: () => Promise<string | null> = async () => null) {
   const changed = vi.fn();
   const locked = vi.fn();
   const reachable = vi.fn();
   const connection = createConnection({
     key: "shellyplus1-abc",
     address: () => ({ host: "127.0.0.1", port: 80 }),
-    password: async () => null,
+    password,
     timings,
     events: { changed, locked, reachable },
     log: vi.fn(),
@@ -91,6 +91,45 @@ function connection() {
 }
 
 describe("connecting to an owned device", () => {
+  it.each(["accepts", "refuses"])(
+    "retries with a renewed password when an older attempt %s it",
+    async (result) => {
+      const previous = device();
+      if (result === "refuses") {
+        vi.mocked(previous.session.call).mockRejectedValue(
+          new WrongPassword("old password"),
+        );
+      }
+      let finish!: (session: Session) => void;
+      const opening = new Promise<Session>((resolve) => {
+        finish = resolve;
+      });
+      vi.mocked(openSession)
+        .mockImplementationOnce(() => opening)
+        .mockImplementation(device().open);
+      let password = "old one";
+      const {
+        connection: kept,
+        changed,
+        locked,
+      } = connection(async () => password);
+      kept.start();
+      await vi.advanceTimersByTimeAsync(0);
+      password = "new one";
+      kept.renew();
+      finish(previous.session);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(previous.session.close).toHaveBeenCalled();
+      expect(
+        vi.mocked(openSession).mock.calls.map(([options]) => options.password),
+      ).toEqual(["old one", "new one"]);
+      expect(changed).toHaveBeenCalledOnce();
+      expect(locked).toHaveBeenCalledExactlyOnceWith(false);
+      expect(kept.snapshot).not.toBeNull();
+    },
+  );
+
   it("rejects a different identity before reporting it or sending commands", async () => {
     const other = device("shellyplus1-other");
     vi.mocked(openSession).mockImplementation(other.open);

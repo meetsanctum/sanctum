@@ -32,7 +32,10 @@ export const measuresRoom = (app: string) => /^WallDisplay/.test(app);
 /** What it is, as far as its firmware's name tells, before it's added. */
 export function typeOf(app: string): DeclaredType | null {
   if (measuresRoom(app)) return "thermostat";
-  // Shelly's relays: Plus 1, Pro 2PM, Mini 1 G3 and the like.
+  if (app.includes("Plug")) return "plug";
+  // A 2PM may drive a cover instead of independent relays.
+  if (/^(Plus|Pro)2PM(G\d)?$/.test(app)) return null;
+  // Shelly's relays: Plus 1, Pro 3, Mini 1 G3 and the like.
   if (/^(Plus|Pro|Mini)\d+(PM)?(G\d)?$/.test(app)) return "switch";
   return null;
 }
