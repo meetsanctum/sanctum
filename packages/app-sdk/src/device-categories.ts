@@ -18,7 +18,7 @@ type DeviceCategoryDefinition = {
 const categories = [
   { id: "lights", holds: [{ kind: "light" }] },
   { id: "switches", holds: [{ kind: "switch" }] },
-  { id: "environment", holds: [{ kind: "sensor" }] },
+  { id: "environment", holds: [{ kind: "sensor" }, { kind: "thermostat" }] },
   { id: "presence", holds: [{ kind: "motion" }] },
   { id: "security", holds: [{ kind: "contact" }] },
   { id: "media", holds: [{ kind: "media" }, { kind: "audio" }] },

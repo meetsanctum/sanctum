@@ -7,6 +7,7 @@ import {
 import { crc32, deflateSync } from "node:zlib";
 
 import { createPairing } from "./pairing.js";
+import { createThermostats } from "./thermostats.js";
 import {
   climateOf,
   climateSensors,
@@ -22,7 +23,7 @@ import {
 // A pretend home's devices for a development stack, since a Mac has no
 // Zigbee stick: a driver app like Zigbee, whose lights, plugs and players do
 // what they're told at once, and whose contact, motion and climate sensors
-// change by themselves (home.js). Add
+// and thermostats change by themselves (home.js, thermostats.js). Add
 // devices can try it out: while it lets devices join, a new light joins a few
 // seconds in and another a little later, and it has found a climate sensor
 // and a plug on the network, the plug asking for its key ("sanctum"), and a
@@ -49,6 +50,7 @@ const plugs = new Map(
   plugNames.map(([key, name]) => [key, { name, state: { on: false } }]),
 );
 const contacts = new Map(contactSensors.map((each) => [each.key, each]));
+const thermostats = createThermostats();
 
 // A TV box playing a show, which turns on and off and steps the TV's volume,
 // and a smart speaker with nothing on, its volume a level it can mute.
@@ -552,6 +554,7 @@ export default defineApp({
       });
       await reportPlug(ctx, key);
     }
+    await thermostats.register(ctx);
     for (const [key, name] of playerNames) {
       const { type, features, microphones } = players.get(key);
       await ctx.devices.register({
@@ -589,6 +592,7 @@ export default defineApp({
           ...contacts.keys(),
           ...motionSensors.map((each) => each.key),
           ...climateSensors.map((each) => each.key),
+          ...thermostats.keys(),
           ...players.keys(),
           ...added,
         ]),
@@ -610,6 +614,7 @@ export default defineApp({
       for (const sensor of climateSensors) {
         void reportSensor(climateReading(sensor)).catch(() => undefined);
       }
+      thermostats.tick(ctx);
     }, 5_000);
   },
   async stop() {
@@ -638,6 +643,10 @@ export default defineApp({
           availability: "online",
           states: { power: switchCapability.desired(command.command) },
         });
+        return;
+      }
+      if (command.kind === "thermostat" && thermostats.has(command.key)) {
+        await thermostats.command(ctx, command.key, command.command);
         return;
       }
       const player = players.get(command.key);

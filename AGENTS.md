@@ -136,9 +136,9 @@ What is under which licence, and what neither covers, is in
 - Weigh every dependency, one you add or one you touch, by what it adds to
   each page that loads it and what it does at runtime. Where a smaller
   library or a few lines of our own do what is needed, use those instead.
-- Judge a change's cost on a home of real size, `pnpm dev:seed`'s sixty
-  devices, not on a handful. A proportionate fix is worth making even where a
-  small home hides its gain.
+- Judge a change's cost on a home of real size, `pnpm dev:seed`'s
+  sixty-four devices, not on a handful. A proportionate fix is worth making
+  even where a small home hides its gain.
 
 ## UI Guidelines
 

@@ -31,7 +31,9 @@ export type Recorded = {
 // it is on. A button has no state, so it records nothing; a sensor records
 // its reading, a motion sensor whether it saw someone, a contact
 // sensor whether it was open, and a media player whether it was playing
-// and, where it has power, whether it was on. A smart speaker's
+// and, where it has power, whether it was on. A thermostat records whether
+// it was heating, where it can tell, and on, its target while it was on,
+// and the temperature it went by, where it measures one. A smart speaker's
 // microphones record nothing.
 const values: {
   [K in CapabilityKind]:
@@ -78,6 +80,20 @@ const values: {
         : null,
   }),
   audio: null,
+  thermostat: ({ availability, state }) => {
+    if (!known(availability, state)) {
+      return { heating: null, on: null, target: null, current: null };
+    }
+    const on = state.mode === "heat" ? 1 : 0;
+    return {
+      heating:
+        typeof state.heating === "boolean" ? (state.heating ? 1 : 0) : null,
+      on,
+      target:
+        on === 1 && typeof state.target === "number" ? state.target : null,
+      current: typeof state.current === "number" ? state.current : null,
+    };
+  },
 };
 
 function known(

@@ -1,6 +1,6 @@
 // `pnpm dev:seed` (deploy/dev/stack.sh): claims a new development home and
-// puts its sixty fake devices in nine rooms: lights, plugs, contact, motion
-// and climate sensors and media players. It runs in the core's container,
+// puts its sixty-four fake devices in nine rooms: lights, plugs, contact,
+// motion and climate sensors, thermostats and media players. It runs in the core's container,
 // where its dependencies are. The login is only ever for a stack, which
 // listens on this Mac alone unless `pnpm dev:display` puts it on the network.
 import { keyStretching } from "@meetsanctum/auth-protocol";

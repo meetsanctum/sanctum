@@ -13,6 +13,7 @@ and no others. A device that fits none of them is an unknown device.
 | Type           | Id              | What it is                                   | Needs       | Example name in the Office | On a room's page |
 | -------------- | --------------- | -------------------------------------------- | ----------- | -------------------------- | ---------------- |
 | Light          | `light`         | A bulb, a strip, a lamp                      | Light       | Office Light               | Lights           |
+| Thermostat     | `thermostat`    | A wall thermostat or a radiator valve        | Thermostat  | Office Thermostat          | Environment      |
 | Smart speaker  | `smart-speaker` | A speaker that listens for its wake word     | Microphones | Office Speaker             | Media            |
 | Media player   | `media-player`  | A TV box, or anything else that plays        | Media       | Office Media Player        | Media            |
 | TV             | `tv`            | A media player on a TV                       | Media       | Office TV                  | Media            |
@@ -35,11 +36,13 @@ or a temperature sensor.
 
 The driver that brings the device in says what it is. When the driver
 knows no more than the device's parts, the type is the first of these that
-the device has a part for: light, smart speaker, media player, switch,
+the device has a part for: light, thermostat, smart speaker, media player, switch,
 button, motion sensor, contact sensor, sensor. A device with no parts is
 unknown. For example:
 
 - a light that also plays media is a **light**;
+- a thermostat that also measures the room or has a relay is a
+  **thermostat**;
 - a media player with microphones is a **smart speaker**;
 - a media player that also has a button or a switch is a **media player**;
 - a relay that also has a button is a **switch**;

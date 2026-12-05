@@ -8,9 +8,20 @@ const sources: Partial<Record<CapabilityKind, readonly string[]>> = {
   media: ["on", "activity"],
 };
 
-/** The state fields whose change is a change in a capability's history. */
+// The state fields whose change moves a capability's changedAt, where they
+// are not those its history comes from: a thermostat changes when it is
+// turned on or off, set to another target, or starts or stops heating, not
+// with each tick of the temperature it goes by, which history still keeps.
+const changes: Partial<Record<CapabilityKind, readonly string[]>> = {
+  thermostat: ["mode", "target", "heating"],
+};
+
+/**
+ * The state fields whose change is a change in what a capability says
+ * (CapabilityInfo.changedAt).
+ */
 export function historySourcesOf(kind: CapabilityKind): readonly string[] {
-  return sources[kind] ?? historyFields[kind];
+  return changes[kind] ?? sources[kind] ?? historyFields[kind];
 }
 
 /** What history keeps of a reported state. */

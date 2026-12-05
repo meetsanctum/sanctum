@@ -81,6 +81,8 @@
 // answers to pick (a reply's `ask`).
 // 40 lets a media player say which players it shares one stream with (its
 // state's `group`), which a core before would refuse in a report.
-export const protocolVersion = 40;
+// 41 lets a driver register a thermostat (thermostat.ts), which a core
+// before would refuse in a registration.
+export const protocolVersion = 41;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;

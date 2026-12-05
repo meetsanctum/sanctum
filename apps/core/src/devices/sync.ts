@@ -178,7 +178,7 @@ export function confirms(
 
 /** Whether confirmation needs an explicit reading for every requested field. */
 export const requiresReportedFields = (kind: CapabilityKind) =>
-  kind === "media" || kind === "audio";
+  kind === "media" || kind === "audio" || kind === "thermostat";
 
 /**
  * Prepares a command, already checked against its kind's schema, for a

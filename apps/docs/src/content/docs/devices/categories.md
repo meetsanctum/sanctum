@@ -6,18 +6,18 @@ sidebar:
 ---
 
 Categories gather what's alike across the home: every light, every
-sensor's reading, every door. Sanctum has seven, and each holds one kind
-of part:
+sensor's reading, every door. Sanctum has seven, and each holds parts of
+its own kinds:
 
-| Category    | Id            | Holds         | Its page also has                              |
-| ----------- | ------------- | ------------- | ---------------------------------------------- |
-| Lights      | `lights`      | Light parts   | How many are on, with **Turn all off**         |
-| Environment | `environment` | Sensor parts  | Ranges for temperature and humidity            |
-| Security    | `security`    | Contact parts | A summary of what is open                      |
-| Presence    | `presence`    | Motion parts  | An overview of the last 24 hours, room by room |
-| Switches    | `switches`    | Switch parts  | How many plugs and other switches are on       |
-| Media       | `media`       | Media parts   | How many TVs, speakers and others are playing  |
-| Buttons     | `buttons`     | Button parts  | Nothing more                                   |
+| Category    | Id            | Holds                       | Its page also has                              |
+| ----------- | ------------- | --------------------------- | ---------------------------------------------- |
+| Lights      | `lights`      | Light parts                 | How many are on, with **Turn all off**         |
+| Environment | `environment` | Sensor and thermostat parts | Ranges for temperature and humidity            |
+| Security    | `security`    | Contact parts               | A summary of what is open                      |
+| Presence    | `presence`    | Motion parts                | An overview of the last 24 hours, room by room |
+| Switches    | `switches`    | Switch parts                | How many plugs and other switches are on       |
+| Media       | `media`       | Media parts                 | How many TVs, speakers and others are playing  |
+| Buttons     | `buttons`     | Button parts                | Nothing more                                   |
 
 The sidebar lists categories in this order under Categories, while they
 have at least one part. Beside the name it shows the category's status,

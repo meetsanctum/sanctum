@@ -27,7 +27,7 @@ import { capabilities, capabilityIds } from "./capabilities.js";
 // A driver app for the tests, loaded from its package like a catalog app. It
 // brings lamps, plugs, remotes, climate sensors, motion sensors (motion,
 // light level and temperature, with their settings), contact sensors and
-// media players and microphones from a pretend radio, the
+// media players, microphones and thermostats from a pretend radio, the
 // way the Zigbee app brings them from Zigbee2MQTT: it registers them when it
 // starts and says those are all it has, carries out the commands the core hands
 // it, and reports what the devices say back, remotes' presses and releases, and
@@ -51,6 +51,7 @@ type Gadget = {
     | "contact"
     | "media"
     | "audio"
+    | "thermostat"
     | "purifier";
   name: string;
   // What the driver says it is, if it says.
@@ -84,6 +85,7 @@ const models = {
   contact: "Contact sensor",
   media: "Media box",
   audio: "Microphone",
+  thermostat: "Thermostat",
   purifier: "Air purifier",
 };
 // A climate sensor's two readings and its battery, as it first says them.
@@ -200,7 +202,14 @@ class Radio {
                   ? { on: true, activity: "idle", volume: 30, muted: false }
                   : kind === "audio"
                     ? { muted: false }
-                    : { on: false },
+                    : kind === "thermostat"
+                      ? {
+                          mode: "heat",
+                          target: 20,
+                          current: 19.5,
+                          heating: true,
+                        }
+                      : { on: false },
       answers: true,
     });
     if (this.ctx) {

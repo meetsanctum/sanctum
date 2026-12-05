@@ -4,6 +4,7 @@ import {
   mediaFeatures,
   permissionIds,
   registerPermission,
+  thermostatFeatures,
   type AppDefinition,
   type CapabilityKind,
   type MediaPlayback,
@@ -80,6 +81,16 @@ export function sampleCommands(
         : []),
       ...(player.mute ? [{ muted: true }, { muted: false }] : []),
       ...(supportsPlayback("stop") ? [{ playback: "stop" }] : []),
+    ];
+  }
+  if (kind === "thermostat") {
+    // Off and back where it can be off, and a target at each end of its
+    // range, each on one of its steps.
+    const { modes, target } = thermostatFeatures.parse(features);
+    return [
+      ...(modes.includes("off") ? [{ mode: "off" }, { mode: "heat" }] : []),
+      { target: target.max },
+      { target: target.min },
     ];
   }
   if (kind === "audio") {
