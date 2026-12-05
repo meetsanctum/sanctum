@@ -194,8 +194,8 @@ export function createAssistantApp(
           recording.earlier,
         );
         if (reply && !request.signal.aborted) {
-          recording.reply(reply);
           await request.reply(reply);
+          recording.reply(reply);
         }
       } finally {
         await recording.end(request.signal.aborted);

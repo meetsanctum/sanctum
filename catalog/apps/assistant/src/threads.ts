@@ -158,120 +158,139 @@ export function createThreads(
       const ended = new Promise<void>((done) => (finish = done));
       underWay.set(thread, ended);
 
-      const answeredIn = placeOf(source);
-      const at = now();
-      const rows = await db
-        .select()
-        .from(exchanges)
-        .where(
-          and(
-            eq(exchanges.threadId, thread),
-            request.historyKey
-              ? eq(exchanges.historyKey, request.historyKey)
-              : sql`false`,
-            answeredIn === "cloud"
-              ? eq(exchanges.answeredIn, "cloud")
-              : undefined,
-          ),
-        )
-        .orderBy(desc(exchanges.id))
-        .limit(exchangeLimits.exchanges);
-      const earlier = latestFitting(rows.map(earlierOf));
+      try {
+        const modelPlace = placeOf(source);
+        const at = now();
+        const rows = await db
+          .select()
+          .from(exchanges)
+          .where(
+            and(
+              eq(exchanges.threadId, thread),
+              request.historyKey
+                ? eq(exchanges.historyKey, request.historyKey)
+                : sql`false`,
+              modelPlace === "cloud"
+                ? eq(exchanges.answeredIn, "cloud")
+                : undefined,
+            ),
+          )
+          .orderBy(desc(exchanges.id))
+          .limit(exchangeLimits.exchanges);
+        const earlier = latestFitting(rows.map(earlierOf));
 
-      const fromSpeaker = request.from.kind === "speaker";
-      await db
-        .insert(threads)
-        .values({
-          id: thread,
-          title: request.text.trim().slice(0, titleLength),
-          from: request.from.kind,
-          startedAt: at,
-          lastAt: at,
-          archivedAt: fromSpeaker ? at : null,
-        })
-        .onConflictDoUpdate({
-          target: threads.id,
-          set: {
+        const fromSpeaker = request.from.kind === "speaker";
+        await db
+          .insert(threads)
+          .values({
+            id: thread,
+            title: request.text.trim().slice(0, titleLength),
+            from: request.from.kind,
+            startedAt: at,
             lastAt: at,
-            // A screen going on in an archived thread brings it back.
-            ...(fromSpeaker ? {} : { archivedAt: null }),
-          },
-        });
-      const recorded = createExchange({
-        asked: request.text,
-        at: iso(at),
-        reply: null,
-        cutOff: false,
-        answeredIn,
-      });
-      const [row] = await db
-        .insert(exchanges)
-        .values({
-          threadId: thread,
-          historyKey: request.historyKey ?? null,
-          asked: request.text,
-          at,
-          how: request.how,
-          fromName: request.from.name,
-          answeredIn,
-        })
-        .returning({ id: exchanges.id });
-      const id = row!.id;
-
-      // Each change is written down in turn, the last one last.
-      let writing = Promise.resolve();
-      let reply: RequestReply | null = null;
-      let repliedAt: number | null = null;
-      let model: string | null = null;
-      const write = () => {
-        const { tools, cutOff } = recorded.exchange;
-        const values = { tools: [...tools], cutOff, reply, repliedAt, model };
-        writing = writing
-          // A later snapshot can save changes an earlier write missed.
-          .catch(() => undefined)
-          .then(async () => {
-            await db.update(exchanges).set(values).where(eq(exchanges.id, id));
+            archivedAt: fromSpeaker ? at : null,
+          })
+          .onConflictDoUpdate({
+            target: threads.id,
+            set: {
+              lastAt: at,
+              // A screen going on in an archived thread brings it back.
+              ...(fromSpeaker ? {} : { archivedAt: null }),
+            },
           });
-        // Changes are queued without waiting; end() reports a failed save.
-        void writing.catch(() => undefined);
-        return writing;
-      };
+        const recorded = createExchange({
+          asked: request.text,
+          at: iso(at),
+          reply: null,
+          cutOff: false,
+          answeredIn: "local",
+        });
+        const [row] = await db
+          .insert(exchanges)
+          .values({
+            threadId: thread,
+            historyKey: request.historyKey ?? null,
+            asked: request.text,
+            at,
+            how: request.how,
+            fromName: request.from.name,
+            answeredIn: "local",
+          })
+          .returning({ id: exchanges.id });
+        const id = row!.id;
 
-      return {
-        earlier,
-        answeredIn,
-        /** Keeps a tool call; its answer goes in as it returns. */
-        tool(name: string, input: Record<string, unknown>) {
-          const answered = recorded.tool(name, input);
-          void write();
-          return (answer: AiToolAnswer | null) => {
-            answered(answer);
-            void write();
+        // Each change is written down in turn, the last one last.
+        let writing = Promise.resolve();
+        let reply: RequestReply | null = null;
+        let repliedAt: number | null = null;
+        let model: string | null = null;
+        const write = () => {
+          const { tools, cutOff, answeredIn } = recorded.exchange;
+          const values = {
+            tools: [...tools],
+            cutOff,
+            reply,
+            repliedAt,
+            model,
+            answeredIn,
           };
-        },
-        /** The model was asked, by its name. */
-        asked(name: string) {
-          if (model === name) return;
-          model = name;
-          void write();
-        },
-        reply(given: RequestReply) {
-          reply = given;
-          repliedAt = now();
-          recorded.reply(given.text);
-          void write();
-        },
-        /** Ends it, cut off when a newer request took over first. */
-        async end(cutOff: boolean) {
-          recorded.exchange.cutOff = cutOff;
-          try {
-            await write();
-          } finally {
-            if (underWay.get(thread) === ended) underWay.delete(thread);
-            finish();
-          }
-        },
-      };
+          writing = writing
+            // A later snapshot can save changes an earlier write missed.
+            .catch(() => undefined)
+            .then(async () => {
+              await db
+                .update(exchanges)
+                .set(values)
+                .where(eq(exchanges.id, id));
+            });
+          // Changes are queued without waiting; end() reports a failed save.
+          void writing.catch(() => undefined);
+          return writing;
+        };
+
+        return {
+          earlier,
+          get answeredIn() {
+            return recorded.exchange.answeredIn;
+          },
+          /** Keeps a tool call; its answer goes in as it returns. */
+          tool(name: string, input: Record<string, unknown>) {
+            const answered = recorded.tool(name, input);
+            void write();
+            return (answer: AiToolAnswer | null) => {
+              answered(answer);
+              void write();
+            };
+          },
+          /** The model was asked, by its name. */
+          asked(name: string) {
+            if (model === name) return;
+            model = name;
+            recorded.exchange.answeredIn = modelPlace;
+            void write();
+          },
+          reply(given: RequestReply) {
+            reply = given;
+            repliedAt = now();
+            recorded.reply(given.text);
+            void write();
+          },
+          /** Ends it, cut off when a newer request took over first. */
+          async end(cutOff: boolean) {
+            recorded.exchange.cutOff = cutOff;
+            try {
+              await write();
+            } finally {
+              if (underWay.get(thread) === ended) underWay.delete(thread);
+              finish();
+            }
+          },
+        };
+      } catch (error) {
+        if (underWay.get(thread) === ended) underWay.delete(thread);
+        finish();
+        throw error;
+      }
     },
 
     /** Threads, newest first, Archived's or the others, a page at a time. */

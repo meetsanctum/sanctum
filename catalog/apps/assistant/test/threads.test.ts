@@ -135,6 +135,66 @@ describe("the Assistant's threads", () => {
     ).toHaveLength(2 + 3 + 1);
   });
 
+  it("keeps a fast command local when an online model is selected and excludes it from online history", async () => {
+    const assistant = await startAssistant();
+    const asked: ModelQuestion[] = [];
+    await ask("turn on the office lights", {
+      assistant,
+      from: "client",
+      model: { source: online, asked },
+    });
+    expect(asked).toEqual([]);
+    expect((await rows(assistant))[0]).toMatchObject({
+      answeredIn: "local",
+      model: null,
+      reply: { text: "Office lights are on.", confirmation: true },
+    });
+    await ask("hello", {
+      assistant,
+      from: "client",
+      model: { source: online, answers: [answer("Hello.")], asked },
+    });
+    expect(asked[0]!.messages.filter((message) => message.answeredIn)).toEqual(
+      [],
+    );
+    expect((await rows(assistant))[1]).toMatchObject({
+      answeredIn: "cloud",
+      model: online.model,
+    });
+  });
+
+  it("keeps an undelivered reply out of the conversation and subsequent model history", async () => {
+    const assistant = await startAssistant();
+    const controller = new AbortController();
+    await expect(
+      ask("turn on the office lights", {
+        assistant,
+        from: "client",
+        controller,
+        reply: async () => {
+          controller.abort();
+          throw new Error("The call has ended");
+        },
+      }),
+    ).rejects.toThrow("The call has ended");
+    expect((await rows(assistant))[0]).toMatchObject({
+      reply: null,
+      repliedAt: null,
+      cutOff: true,
+    });
+    const asked: ModelQuestion[] = [];
+    await ask("hello", {
+      assistant,
+      from: "client",
+      model: { answers: [answer("Hello.")], asked },
+    });
+    expect(asked[0]!.messages).not.toContainEqual({
+      role: "assistant",
+      content: "Office lights are on.",
+      answeredIn: "local",
+    });
+  });
+
   it("gives at most the six latest exchanges", async () => {
     const assistant = await startAssistant();
     for (let index = 0; index < 8; index += 1) {

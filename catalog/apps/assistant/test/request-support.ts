@@ -246,6 +246,8 @@ export async function ask(
     room?: { id: string; name: string } | null;
     tools?: Tools;
     aborted?: boolean;
+    /** Delivery to the caller, which may fail if the request ended. */
+    reply?: (reply: RequestReply) => Promise<void>;
     /** No model unless said. */
     model?: FakeModel;
     /** Exchanges kept in its thread before it. */
@@ -329,7 +331,10 @@ export async function ask(
         }
       : { from: { kind: "client", name: "Kitchen Tablet" }, room: null }),
     signal: controller.signal,
-    reply: async (reply: RequestReply) => void replies.push(reply),
+    reply: async (reply: RequestReply) => {
+      await options.reply?.(reply);
+      replies.push(reply);
+    },
   } as AssistantRequestCall;
   await assistant.app.requests!(ctx, request);
   return { calls, replies };

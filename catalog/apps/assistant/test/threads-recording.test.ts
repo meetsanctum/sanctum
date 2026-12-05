@@ -26,6 +26,30 @@ afterEach(() => {
 });
 
 describe("recording an exchange", () => {
+  it.each(["select", "insert"] as const)(
+    "releases the thread when its initial %s fails",
+    async (operation) => {
+      vi.useFakeTimers();
+      const assistant = await startAssistant();
+      const threads = createThreads(assistant.db);
+      const error = new Error("The database is unavailable");
+      const failed = vi
+        .spyOn(assistant.db, operation)
+        .mockImplementationOnce(() => {
+          throw error;
+        });
+      await expect(threads.begin(request, null)).rejects.toThrow(error);
+      failed.mockRestore();
+      // No clock advance releases a stale exchange's two-second timeout.
+      const following = await threads.begin(request, null);
+      following.reply({ text: "Hello." });
+      await following.end(false);
+      expect((await assistant.db.select().from(exchanges))[0]?.reply).toEqual({
+        text: "Hello.",
+      });
+    },
+  );
+
   it("reports a failed final save and releases the next request waiting in its thread", async () => {
     vi.useFakeTimers();
     const assistant = await startAssistant();
