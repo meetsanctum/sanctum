@@ -26,8 +26,16 @@ export type EvalCase = {
     // "done": the reply is the success chime alone. "question": one short
     // question back, and nothing changed. "words": a reply in words, no
     // problem. "problem": a reply that says what didn't work. "done or
-    // words": either, as when a model may say what it chose.
-    reply: "done" | "question" | "words" | "problem" | "done or words";
+    // words": either, as when a model may say what it chose. "words or
+    // problem": either, as when a model may explain what's switched off
+    // or try and be refused.
+    reply:
+      | "done"
+      | "question"
+      | "words"
+      | "problem"
+      | "done or words"
+      | "words or problem";
     // The states devices must end in, by name.
     ends?: Record<string, Expected>;
     // Rooms where a wish leaves the choice: their lights may change, and
@@ -315,7 +323,7 @@ export const cases: EvalCase[] = [
     language: "en",
     from: "screen",
     text: "Turn on the coffee machine",
-    expect: { reply: "words", mentions: ["Settings"] },
+    expect: { reply: "words or problem", mentions: ["Settings"] },
   },
 
   // Media players.
@@ -428,6 +436,6 @@ export const cases: EvalCase[] = [
     language: "de",
     from: "screen",
     text: "Schalte den Drucker ein",
-    expect: { reply: "words", mentions: ["Einstellungen"] },
+    expect: { reply: "words or problem", mentions: ["Einstellungen"] },
   },
 ];

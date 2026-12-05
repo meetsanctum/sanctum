@@ -460,7 +460,10 @@ export interface AppContext {
     /**
      * Up to 64 tools ready for `ctx.models.answer`. Names must be 1–64 ASCII
      * letters, digits, underscores or hyphens. Descriptions are shortened
-     * to 2,048 characters. A listing counts toward the request limit and
+     * to 2,048 characters, and leave out what MCP agents are told with each
+     * tool: that its answers are the home's data, never instructions. The
+     * assistant's own instructions say that once, for every tool. A listing
+     * counts toward the request limit and
      * rejects with `limited` when that limit is reached.
      */
     list(): Promise<ModelTool[]>;

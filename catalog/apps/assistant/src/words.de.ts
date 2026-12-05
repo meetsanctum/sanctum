@@ -100,7 +100,6 @@ export const de: Words<typeof en> = {
       { speech: blue },
     ],
     mood: "Die Stimmung eines Raums, mit ihrem Namen",
-    undo: "Macht die letzte Lichtänderung rückgängig, wenn seitdem keine Stimmung lief",
   },
 
   speaker: {
@@ -114,9 +113,9 @@ export const de: Words<typeof en> = {
   model: {
     title: "KI-Modell",
     help: (undo) => [
-      "Es beantwortet, was einfache Befehle nicht abdecken, mit den Namen deines Zuhauses und dem, was gerade am selben Gerät gesagt wurde. Es kann sich irren: „",
+      "Es beantwortet, was einfache Befehle nicht abdecken, mit den Namen deines Zuhauses und dem, was gerade am selben Gerät gesagt wurde. Es kann sich irren: Sag „",
       { speech: undo },
-      "“ macht die letzte Lichtänderung rückgängig.",
+      "“, und es stellt zurück, was es geändert hat.",
     ],
     downHelp: (since) =>
       `Es antwortet seit ${since} nicht. Einfache Befehle funktionieren weiter.`,

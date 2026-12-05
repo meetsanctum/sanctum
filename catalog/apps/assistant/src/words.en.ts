@@ -106,7 +106,6 @@ export const en = {
       { speech: blue },
     ],
     mood: "A room's mood, by its name",
-    undo: "Undoes the last light change if no mood has run since",
   },
 
   /** A smart speaker's line under its name: its room, and what stops it. */
@@ -121,9 +120,9 @@ export const en = {
   model: {
     title: "AI model",
     help: (undo: string): SpokenLine => [
-      "It answers what simple commands don't cover, with your home's names and what was just said on the same device. It can get things wrong: “",
+      "It answers what simple commands don't cover, with your home's names and what was just said on the same device. It can get things wrong: say “",
       { speech: undo },
-      "” undoes the last light change.",
+      "” and it sets back what it changed.",
     ],
     downHelp: (since: string) =>
       `It hasn't answered since ${since}. Simple commands still work.`,

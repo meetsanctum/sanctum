@@ -112,7 +112,5 @@ export function assembleHearing(options: {
       },
     },
     spoken,
-    /** Whether a device is a smart speaker that listens. */
-    isSpeaker: (id: string) => hasListeningPart(devices.get(id)),
   };
 }

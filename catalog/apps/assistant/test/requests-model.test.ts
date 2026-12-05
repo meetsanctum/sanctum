@@ -38,7 +38,12 @@ describe("the Assistant with a model", () => {
     // A question back is said as it is.
     expect(replies).toEqual([{ text: "Welcher Raum?" }]);
     const [question] = asked;
-    expect(question?.tools).toEqual([deviceCommand]);
+    // The core's tools, then the loop's own question back.
+    expect(question?.tools?.map(({ name }) => name)).toEqual([
+      "device_command",
+      "ask",
+    ]);
+    expect(question?.tools?.[0]).toEqual(deviceCommand);
     const messages = question!.messages;
     // Fixed instructions first, so a model in the home can reuse them, and
     // the only ones: the home's names come as data.
@@ -53,11 +58,18 @@ describe("the Assistant with a model", () => {
     // the home's names and what's switched off to what matters.
     for (const rule of [
       "without first asking whether you should",
-      "ask back in one short question",
-      "choose a look that fits and set it",
+      "ask back once with the ask tool",
+      "Never do more than was asked",
+      "never the whole home unless they say so",
+      "whatever it takes in that room",
       "set the room as a whole",
-      "keep to any limit the person gives",
+      "If there are no exclusions",
+      "target only the allowed devices explicitly",
+      "to any limit they give",
       "set only a brightness",
+      "each change's answer gives every device's state before it",
+      "light by light where they differ",
+      "and don't guess",
       '"du" in German',
       "never translated",
       'a mood is a "Stimmung"',
@@ -66,17 +78,24 @@ describe("the Assistant with a model", () => {
       expect(messages[0]!.content).toContain(rule);
     }
     // The home by names and ids, without states.
-    const home = JSON.parse(messages[1]!.content.split("\n").at(-1)!);
-    expect(home.rooms).toEqual([
+    type Room = { id: string; name: string; floor?: string };
+    const home = JSON.parse(messages[1]!.content.split("\n").at(-1)!) as {
+      rooms: (Room & { devices: unknown[] })[];
+      devices?: unknown;
+    };
+    // Devices under their rooms, so each room's id is given once.
+    expect(
+      home.rooms.map(({ id, name, floor }: Room) => ({ id, name, floor })),
+    ).toEqual([
       { id: "room-office", name: "Office", floor: "floor-ground" },
       { id: "room-kitchen", name: "Kitchen", floor: "floor-ground" },
     ]);
-    expect(home.devices[0]).toEqual({
+    expect(home.rooms[0]!.devices[0]).toEqual({
       id: "device-desk",
       name: "Desk Lamp",
-      room: "room-office",
-      capabilities: [{ id: "light", kind: "light" }],
+      capabilities: ["light"],
     });
+    expect(home.devices).toBeUndefined();
     expect(messages[1]!.content).not.toContain("online");
     expect(messages[2]!.content).toBe(
       'The request\'s details, as data. Reply in German. It was said to the smart speaker "Office Speaker", in the room "Office" (room-office). In the home it is Thursday, 3 December, 14:05.',
@@ -162,6 +181,47 @@ describe("the Assistant with a model", () => {
     ]);
   });
 
+  it("replays a large batch of previous light states without cutting it short", async () => {
+    const text = JSON.stringify({
+      lights: Array.from({ length: 60 }, (_, index) => ({
+        device: `12345678-1234-5678-9012-${String(index).padStart(12, "0")}`,
+        capability: "light",
+        before: {
+          on: true,
+          brightness: 45,
+          colorMode: "color",
+          hue: index,
+          saturation: 100,
+        },
+      })),
+    });
+    expect(text.length).toBeGreaterThan(8_000);
+    const asked: ModelQuestion[] = [];
+    await ask("Put it back", {
+      earlier: [
+        {
+          asked: "Make the room purple",
+          at: "2026-12-03T13:04:00Z",
+          tools: [
+            {
+              name: "lights",
+              input: {},
+              outcome: "answered",
+              text,
+              isError: false,
+            },
+          ],
+          reply: "The lights are purple.",
+          cutOff: false,
+        },
+      ],
+      model: { answers: [answer("Which lights?")], asked },
+    });
+    expect(
+      asked[0]?.messages.find(({ role }) => role === "tool")?.content,
+    ).toBe(text);
+  });
+
   it("calls the tools the model asks for, then gives it their answers", async () => {
     const asked: ModelQuestion[] = [];
     const { calls, replies } = await ask("make it cosy in here", {
@@ -194,7 +254,7 @@ describe("the Assistant with a model", () => {
       {
         role: "tool",
         toolCallId: "call-1",
-        content: JSON.stringify({ change: "c1", lights: [lit("Desk Lamp")] }),
+        content: JSON.stringify({ lights: [lit("Desk Lamp")] }),
       },
       {
         role: "tool",
@@ -471,7 +531,7 @@ describe("the Assistant with a model", () => {
         asked: "make it cosy",
         at: "2026-12-03T13:04:00Z",
         tools: Array.from({ length: 70 }, (_, index) => ({
-          name: "lights",
+          name: "history",
           input: { index },
           outcome: "answered" as const,
           text: "y".repeat(10_000),
@@ -550,10 +610,172 @@ describe("the Assistant with a model", () => {
           ),
         },
       },
-      tooLong,
+      // What it had changed by then is said.
+      {
+        text: "That took too long, so I stopped. I had already changed Desk Lamp.",
+        problem: true,
+      },
     ],
   ])("says so when the model %s", async (_case, options, reply) => {
     expect((await ask("make it cosy", options)).replies).toEqual([reply]);
+  });
+
+  it("says what it had changed when the model stops partway", async () => {
+    const stops = [
+      { type: "end", stop: "unavailable", tokens: { read: 0, written: 0 } },
+    ] as const;
+    const { replies } = await ask("make it cosy", {
+      model: { answers: [answer(lights), [...stops]] },
+    });
+    expect(replies).toEqual([
+      {
+        text: "The AI model stopped partway. It had already changed Desk Lamp.",
+        problem: true,
+      },
+    ]);
+    const german = await ask("mach es gemütlich", {
+      language: "de",
+      model: { answers: [answer(lights), [...stops]] },
+    });
+    expect(german.replies).toEqual([
+      {
+        text: "Das KI-Modell hat mittendrin aufgehört. Geändert hatte es schon Desk Lamp.",
+        problem: true,
+      },
+    ]);
+  });
+
+  it("names the lights changed before the command limit stopped a batch", async () => {
+    const limited = {
+      ...refused({ code: "limited", what: "device_commands" }),
+      text: JSON.stringify({
+        error: "limited",
+        lights: [lit("Desk Lamp"), lit("Floor Lamp", "failed", "limited")],
+      }),
+    };
+    const { replies } = await ask("make it cosy", {
+      tools: { lights: () => limited },
+      model: {
+        answers: [
+          answer(lights),
+          [
+            {
+              type: "end",
+              stop: "unavailable",
+              tokens: { read: 0, written: 0 },
+            },
+          ],
+        ],
+      },
+    });
+    expect(replies).toEqual([
+      {
+        text: "The AI model stopped partway. It had already changed Desk Lamp.",
+        problem: true,
+      },
+    ]);
+  });
+
+  it("asks back with the answers to pick, and ends the turn there", async () => {
+    const asked: ModelQuestion[] = [];
+    const question = {
+      tool: "ask",
+      input: {
+        question: "Which lamp?",
+        detail: "There are two.",
+        options: [
+          { label: "Desk Lamp", detail: "Office" },
+          { label: "Floor Lamp", detail: "Living Room" },
+        ],
+      },
+    };
+    const { calls, replies } = await ask("turn on the lamp please", {
+      how: "typed",
+      model: { answers: [answer(lights, question), answer("Done.")], asked },
+    });
+    expect(replies).toEqual([
+      {
+        text: "Which lamp?",
+        ask: {
+          question: "Which lamp?",
+          detail: "There are two.",
+          several: false,
+          options: [
+            { label: "Desk Lamp", detail: "Office" },
+            { label: "Floor Lamp", detail: "Living Room" },
+          ],
+        },
+      },
+    ]);
+    // Only the Assistant's lookups run. The model's light command waits.
+    expect(calls.map(({ name }) => name)).toEqual([
+      "home_overview",
+      "entities",
+    ]);
+    expect(asked).toHaveLength(1);
+  });
+
+  it.each([
+    ["en", false, "Which lamp? Desk Lamp (Office) or Floor Lamp."],
+    ["de", false, "Which lamp? Desk Lamp (Office) oder Floor Lamp."],
+    ["en", true, "Which lamp? Desk Lamp (Office) and Floor Lamp."],
+  ] as const)(
+    "says the answers it offers when asked aloud (%s, several: %s)",
+    async (language, several, text) => {
+      const question = {
+        tool: "ask",
+        input: {
+          question: "Which lamp?",
+          several,
+          options: [
+            { label: "Desk Lamp", detail: "Office" },
+            { label: "Floor Lamp" },
+          ],
+        },
+      };
+      const { replies } = await ask("turn on the lamp please", {
+        how: "spoken",
+        language,
+        model: { answers: [answer(question)] },
+      });
+      expect(replies).toMatchObject([{ text, ask: { several } }]);
+    },
+  );
+
+  it("asks in words when the answers don't fit a card", async () => {
+    const options = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({ label: `Lamp ${index}` }));
+    for (const count of [1, 6]) {
+      const { replies } = await ask("turn on the lamp please", {
+        model: {
+          answers: [
+            answer({
+              tool: "ask",
+              input: { question: "Which lamp?", options: options(count) },
+            }),
+          ],
+        },
+      });
+      expect(replies).toEqual([{ text: "Which lamp?" }]);
+    }
+  });
+
+  it("tells the model a question without words is wrong", async () => {
+    const asked: ModelQuestion[] = [];
+    const { replies } = await ask("turn on the lamp please", {
+      model: {
+        answers: [
+          answer({ tool: "ask", input: { options: [] } }),
+          answer("Which lamp?"),
+        ],
+        asked,
+      },
+    });
+    expect(replies).toEqual([{ text: "Which lamp?" }]);
+    expect(asked[1]!.messages.at(-1)).toMatchObject({
+      role: "tool",
+      content: "Give the question, and the answers it offers.",
+    });
   });
 
   it("doesn't answer when the turn ended", async () => {

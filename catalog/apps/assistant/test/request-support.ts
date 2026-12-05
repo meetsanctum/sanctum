@@ -11,6 +11,7 @@ import {
   type ModelTool,
   type RequestContext,
   type SpeechLanguage,
+  type RequestHow,
   type RequestReply,
 } from "@meetsanctum/app-sdk";
 
@@ -18,7 +19,7 @@ import { app } from "../src/index.js";
 
 // The Assistant answering requests in a turn, against tools that answer as
 // the core's do: home_overview's names and ids, the lights tool's outcome
-// for each light, and restore's.
+// for each light.
 
 export const overview = {
   agent: { name: "Assistant" },
@@ -146,6 +147,8 @@ export async function ask(
   options: {
     language?: SpeechLanguage;
     from?: "speaker" | "client";
+    /** Said aloud or typed: aloud on a speaker, typed on a screen, unless given. */
+    how?: RequestHow;
     room?: { id: string; name: string } | null;
     tools?: Tools;
     aborted?: boolean;
@@ -161,9 +164,7 @@ export async function ask(
   const answers = [...(options.model?.answers ?? [])];
   const tools: Tools = {
     home_overview: () => json(overview),
-    lights: () => json({ change: "c1", lights: [lit("Desk Lamp")] }),
-    restore: () =>
-      json({ change: "c1", changed: [{ name: "Desk Lamp", result: "sent" }] }),
+    lights: () => json({ lights: [lit("Desk Lamp")] }),
     entities: () => json({ entities: moods }),
     run: () => json({ type: "mood", result: { switched: 2, failed: [] } }),
     ...options.tools,
@@ -210,6 +211,8 @@ export async function ask(
   const request = {
     text,
     language: options.language ?? "en",
+    how: options.how ?? (from === "speaker" ? "spoken" : "typed"),
+    thread: "00000000-0000-4000-8000-000000000001",
     earlier: options.earlier ?? [],
     ...(from === "speaker"
       ? {

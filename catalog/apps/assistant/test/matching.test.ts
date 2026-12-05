@@ -179,9 +179,9 @@ describe("matching English", () => {
     });
   });
 
-  it("puts back and knows timers", () => {
-    expect(en("put it back")?.intent).toEqual({ do: "restore" });
-    expect(en("Undo that!")?.intent).toEqual({ do: "restore" });
+  it("leaves putting back to the model, and knows timers", () => {
+    expect(en("put it back")).toBeNull();
+    expect(en("Undo that!")).toBeNull();
     expect(en("set a timer for ten minutes")?.intent).toEqual({ do: "timer" });
     expect(en("set a five minute timer")?.intent).toEqual({ do: "timer" });
   });
@@ -410,7 +410,7 @@ describe("matching German", () => {
     expect(de("stell das Licht auf 40 %")).toMatchObject({
       choices: { percent: 40 },
     });
-    expect(de("mach das rückgängig")?.intent).toEqual({ do: "restore" });
+    expect(de("mach das rückgängig")).toBeNull();
     expect(de("stell einen Timer auf zehn Minuten")?.intent).toEqual({
       do: "timer",
     });
