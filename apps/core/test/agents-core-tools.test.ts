@@ -317,6 +317,23 @@ describe("the core's tools for AI agents", () => {
           "There's no such device in the home. Use the device's id, not its name.",
       },
     });
+    // A capability it doesn't have, such as an id with its kind joined on:
+    // the answer names the ids it has.
+    const named = await call(client, "device_command", {
+      device: lamp,
+      capability: "light:light",
+      command: { on: true },
+    });
+    expect(named).toMatchObject({
+      isError: true,
+      content: {
+        error: "not_found",
+        message: expect.stringMatching(
+          /has no capability “light:light”\. Use one of its capabilities' ids: “light”\.$/u,
+        ),
+      },
+    });
+    expect(named).not.toHaveProperty("content.thing");
   });
 
   it("reports an unknown previous state for a switch that has only reported availability", async () => {
