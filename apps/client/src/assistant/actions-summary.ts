@@ -49,8 +49,8 @@ export function summarize(steps: readonly RequestStep[]): ActionsSummary {
     }
     changed +=
       devices.length > 0
-        ? devices.length - missed
-        : step.state === "done"
+        ? devices.length - missed || (step.changed ? 1 : 0)
+        : step.state === "done" || step.changed
           ? 1
           : 0;
   }

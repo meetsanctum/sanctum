@@ -1,5 +1,10 @@
 // @vitest-environment jsdom
-import type { AppInfo, RequestEvent, RequestStep } from "@meetsanctum/app-sdk";
+import type {
+  AppInfo,
+  RequestEvent,
+  RequestStep,
+  RequestAsk,
+} from "@meetsanctum/app-sdk";
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -168,8 +173,14 @@ it("lists what it does while it works, then sums it up above the reply", async (
   const entry = [...log().querySelectorAll("li button")].find((button) =>
     button.textContent?.includes("Turned off the Kitchen lights"),
   ) as HTMLButtonElement;
+  const details = document.getElementById(
+    entry.getAttribute("aria-controls")!,
+  )!;
   expect(entry.getAttribute("aria-expanded")).toBe("false");
+  expect(details.hidden).toBe(true);
   await act(async () => entry.click());
+  expect(entry.getAttribute("aria-expanded")).toBe("true");
+  expect(details.hidden).toBe(false);
   expect(log().textContent).toContain("Kitchen Ceiling: on → off");
   expect(log().textContent).toContain("Kitchen Spots: on → off");
 });
@@ -202,6 +213,15 @@ it("marks a fast command, and keeps what failed open", async () => {
     "Changed 2 things·Fast·1 didn't work",
   );
   expect(summaryLine()?.getAttribute("aria-expanded")).toBe("true");
+  const failed = [
+    ...log().querySelectorAll<HTMLButtonElement>("li button"),
+  ].find((button) =>
+    button.textContent?.includes("Turned off the Hall lights"),
+  )!;
+  expect(failed.getAttribute("aria-expanded")).toBe("true");
+  expect(
+    document.getElementById(failed.getAttribute("aria-controls")!)!.hidden,
+  ).toBe(false);
   expect(log().textContent).toContain("Hall Light: didn't answer");
   expect(log().textContent).toContain("Done at once, without the AI model");
   expect(log().querySelector('[aria-label="Didn\'t work"]')).not.toBeNull();
@@ -263,7 +283,7 @@ it("answers a question back with a press, and shows the pick ticked", async () =
   expect(card.getAttribute("aria-labelledby")).toBeTruthy();
   const [desk] = card.querySelectorAll("button");
   await act(async () => desk!.click());
-  expect(asked[1]).toEqual({ text: "Desk Lamp", thread });
+  expect(asked[1]).toEqual({ text: "Desk Lamp (Office)", thread });
   expect(card.querySelectorAll("button")).toHaveLength(0);
   expect(card.querySelectorAll("svg")).toHaveLength(1);
 });
@@ -294,6 +314,98 @@ it("takes several answers with Done, which waits for a tick", async () => {
   await act(async () => done.click());
   expect(asked[1]).toEqual({ text: "Kitchen and Office", thread });
 });
+
+it("sends the detail that distinguishes choices with the same label", async () => {
+  await openChat();
+  await send("Start Evening");
+  await hear("r1", {
+    kind: "reply",
+    reply: {
+      text: "Which Evening?",
+      ask: {
+        question: "Which Evening?",
+        several: false,
+        options: [
+          { label: "Evening", detail: "Office" },
+          { label: "Evening", detail: "Kitchen" },
+        ],
+      },
+    },
+  });
+  await hear("r1", { kind: "ended", why: "done" });
+  const card = log().querySelector<HTMLElement>('[role="group"]')!;
+  await act(async () => card.querySelectorAll("button")[1]!.click());
+  expect(asked[1]).toEqual({ text: "Evening (Kitchen)", thread });
+  expect(card.querySelectorAll("svg")).toHaveLength(1);
+  expect(card.querySelector("svg")!.parentElement!.textContent).toBe(
+    "EveningKitchen",
+  );
+});
+
+it.each([
+  {
+    options: [{ label: "Hall" }, { label: "Main Hall" }],
+    index: 1,
+    text: "Main Hall",
+  },
+  {
+    options: [
+      { label: "Hall and Office" },
+      { label: "Hall" },
+      { label: "Office" },
+    ],
+    index: 0,
+    text: "Hall and Office",
+  },
+])(
+  "keeps only the submitted choice ticked for $text",
+  async ({ options, index, text }) => {
+    await openChat();
+    await send("Turn everything off");
+    await hear("r1", {
+      kind: "reply",
+      reply: {
+        text: "Which rooms?",
+        ask: {
+          question: "Which rooms?",
+          several: true,
+          options,
+        },
+      },
+    });
+    await hear("r1", { kind: "ended", why: "done" });
+    const card = log().querySelector<HTMLElement>('[role="group"]')!;
+    await act(async () =>
+      card
+        .querySelectorAll<HTMLButtonElement>('[role="checkbox"]')
+        [index]!.click(),
+    );
+    await act(async () => [...card.querySelectorAll("button")].at(-1)!.click());
+    expect(asked[1]).toEqual({ text, thread });
+    expect(card.querySelectorAll("svg")).toHaveLength(1);
+    expect(card.querySelector("svg")!.parentElement!.textContent).toBe(text);
+  },
+);
+
+it.each([true, undefined] as const)(
+  "counts a partly failed mood's success when changed is %s",
+  (changed) => {
+    expect(
+      summarize([
+        {
+          kind: "action",
+          does: "change",
+          state: "failed",
+          text: "Started the Evening mood",
+          ...(changed ? { changed } : {}),
+          devices: [
+            { name: "Hall Light", after: "didn't answer", failed: true },
+          ],
+        },
+      ]),
+    ).toMatchObject({ changed: changed ? 1 : 0, failed: 1 });
+  },
+);
 
 it("counts devices changed, what failed, and each icon once", () => {
   expect(
@@ -340,6 +452,35 @@ it("reads which answers an answer picked", () => {
   expect([...picked(ask, "Kitchen and Office")]).toEqual([0, 2]);
   expect([...picked({ ...ask, several: false }, "hall")]).toEqual([1]);
   expect([...picked({ ...ask, several: false }, "the hall")]).toEqual([]);
+});
+
+it("matches whole choices in typed lists, in either language", () => {
+  const ask: RequestAsk = {
+    question: "Which rooms?",
+    several: true,
+    options: [{ label: "Hall" }, { label: "Main Hall" }, { label: "Office" }],
+  };
+  expect([...picked(ask, "Main Hall")]).toEqual([1]);
+  expect([...picked(ask, "Main Hall and Office")]).toEqual([1, 2]);
+  expect([...picked(ask, "Main Hall und Office", "de")]).toEqual([1, 2]);
+  expect([...picked(ask, "Hallway")]).toEqual([]);
+  const moods: RequestAsk = {
+    ...ask,
+    several: false,
+    options: [
+      { label: "Evening", detail: "Office" },
+      { label: "Evening", detail: "Kitchen" },
+    ],
+  };
+  expect([...picked(moods, "Evening (Kitchen)")]).toEqual([1]);
+  expect([...picked(moods, "Evening")]).toEqual([]);
+  const separators = {
+    ...ask,
+    options: [{ label: "Hall and Office" }, { label: "Kitchen" }],
+  };
+  expect([...picked(separators, "Hall and Office and Kitchen")]).toEqual([
+    0, 1,
+  ]);
 });
 
 it("words all of it in German", () => {

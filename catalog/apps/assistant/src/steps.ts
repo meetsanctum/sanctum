@@ -5,13 +5,14 @@ import {
   type AiToolAnswer,
   type DeviceCategory,
   type Language,
+  type ModelTool,
   type RequestStep,
   type RequestStepDevice,
 } from "@meetsanctum/app-sdk";
 
 import { de } from "./step-words.de.js";
 import { en } from "./step-words.en.js";
-import type { Overview } from "./tools.js";
+import { isRecoverableRefusal, type Overview } from "./tools.js";
 
 // What the Assistant does for a request, step by step, for a screen to list
 // above its reply: each tool call that changed something or looked at it,
@@ -28,9 +29,6 @@ const stepWords = { en, de } as const;
 type StepWords = (typeof stepWords)[Language];
 
 type Action = Extract<RequestStep, { kind: "action" }>;
-
-// The calls a model gets wrong and puts right itself.
-const ownMistakes = new Set(["invalid_input", "unknown_tool", "not_found"]);
 
 // What the lights tool says of each light: done, or left as it was because
 // that was what was asked, or all the room's rule or the light allows.
@@ -53,6 +51,7 @@ type LightState = {
   on?: unknown;
   brightness?: unknown;
   colorTemperature?: unknown;
+  colorMode?: unknown;
   hue?: unknown;
   saturation?: unknown;
 };
@@ -74,7 +73,14 @@ const warmFrom = 333;
 const coolTo = 200;
 
 function lightLook(state: LightState, words: StepWords): string | undefined {
-  if (typeof state.hue === "number" && typeof state.saturation === "number") {
+  if (
+    !(
+      state.colorMode === "temperature" &&
+      typeof state.colorTemperature === "number"
+    ) &&
+    typeof state.hue === "number" &&
+    typeof state.saturation === "number"
+  ) {
     if (state.saturation >= 20) {
       const hue = ((state.hue % 360) + 360) % 360;
       const nearest = lightColours.reduce((best, colour) => {
@@ -217,6 +223,7 @@ export function createSteps(options: {
   // What the entities tool named, for `run` and for apps' names.
   const entities = new Map<string, { name: string; type: string }>();
   const appNames = new Map<string, string>();
+  const readOnly = new Set<string>();
 
   function list(): RequestStep[] {
     const actions = entries.flatMap((entry) =>
@@ -275,26 +282,39 @@ export function createSteps(options: {
     return words.lights.some(0);
   }
 
+  function lightsSentence(
+    input: Record<string, unknown>,
+    say: (what: string) => string,
+  ): string {
+    const text = say(lightsSubject(input));
+    if (text.length <= requestStepLimits.text) return text;
+    const place = isRecord(input.place) ? input.place : {};
+    return say(
+      words.lights.some(Array.isArray(place.lights) ? place.lights.length : 0),
+    );
+  }
+
   function lightsText(input: Record<string, unknown>): string {
-    const what = lightsSubject(input);
-    switch (input.to) {
-      case "on":
-        return words.turnedOn(what);
-      case "off":
-        return words.turnedOff(what);
-      case "brighter":
-        return words.brightened(what);
-      case "dimmer":
-        return words.dimmed(what);
-    }
-    const set = isRecord(input.set) ? (input.set as LightState) : {};
-    const look = lightLook(set, words);
-    const brightness =
-      typeof set.brightness === "number"
-        ? words.percent(number.format(set.brightness))
-        : undefined;
-    const to = [look, brightness].filter(Boolean).join(", ");
-    return to ? words.setTo(what, to) : words.changed(what);
+    return lightsSentence(input, (what) => {
+      switch (input.to) {
+        case "on":
+          return words.turnedOn(what);
+        case "off":
+          return words.turnedOff(what);
+        case "brighter":
+          return words.brightened(what);
+        case "dimmer":
+          return words.dimmed(what);
+      }
+      const set = isRecord(input.set) ? (input.set as LightState) : {};
+      const look = lightLook(set, words);
+      const brightness =
+        typeof set.brightness === "number"
+          ? words.percent(number.format(set.brightness))
+          : undefined;
+      const to = [look, brightness].filter(Boolean).join(", ");
+      return to ? words.setTo(what, to) : words.changed(what);
+    });
   }
 
   // The lights' answer, light by light: those it changed with their states
@@ -329,7 +349,7 @@ export function createSteps(options: {
     if (devices.length === 0 && !failed) {
       // Already as asked: it looked, and there was nothing to change.
       step.does = "check";
-      step.text = words.checked(lightsSubject(input));
+      step.text = lightsSentence(input, words.checked);
     }
     step.state = failed ? "failed" : "done";
     if (devices.length > 0) {
@@ -426,7 +446,7 @@ export function createSteps(options: {
         const appName = appNames.get(app);
         return {
           ...base,
-          does: "change",
+          does: readOnly.has(name) ? "check" : "change",
           text: appName ? words.checkedApp(appName) : words.usedApp,
           icon: { kind: "app", app },
         };
@@ -500,6 +520,12 @@ export function createSteps(options: {
     if (name === "run" && value && isRecord(value.result)) {
       const failed = value.result.failed;
       if (Array.isArray(failed) && failed.length > 0) {
+        if (
+          typeof value.result.switched === "number" &&
+          value.result.switched > 0
+        ) {
+          step.changed = true;
+        }
         step.devices = failed
           .flatMap((each: unknown) => {
             const device = isRecord(each)
@@ -518,6 +544,13 @@ export function createSteps(options: {
   }
 
   return {
+    /** Which of the tools offered to the model only read. */
+    tools(tools: readonly ModelTool[]) {
+      readOnly.clear();
+      for (const tool of tools) {
+        if (tool.readOnly) readOnly.add(tool.name);
+      }
+    },
     /** A tool call as it starts; its answer, or null for none, as it ends. */
     tool(name: string, input: Record<string, unknown>) {
       const step = started(name, input);
@@ -533,9 +566,8 @@ export function createSteps(options: {
         if (!entry) return;
         if (answer === null) entry.step.state = "failed";
         else if (
-          answer.isError &&
-          name !== "lights" &&
-          ownMistakes.has(answer.refusal?.code ?? "")
+          isRecoverableRefusal(answer) &&
+          !(name === "lights" && Array.isArray(parsed(answer)?.lights))
         ) {
           entry.dropped = true;
         } else finished(name, entry.step, input, answer);

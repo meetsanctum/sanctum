@@ -74,14 +74,13 @@ export function TurnActions(props: {
     summary.failed > 0 &&
     (summary.changed > 0 || summary.checked.length > 0);
   return (
-    <div className="flex flex-col items-start gap-0.5 self-stretch">
+    <div className="flex flex-col items-start gap-0.5 self-stretch text-[13px] leading-[18px]">
       <Button
         variant="ghost"
         size="line"
         aria-expanded={open}
         aria-controls={list}
         onClick={() => setChosen(!open)}
-        className="text-[13px] leading-[18px]"
       >
         {summary.icons.length > 0 && (
           <span aria-hidden="true" className="flex items-center gap-0.75">
@@ -135,7 +134,7 @@ export function TurnActions(props: {
           <li className="flex min-h-9 items-center gap-2.5 py-1">
             <span
               aria-hidden="true"
-              className="flex size-6 shrink-0 items-center justify-center rounded-[7px] bg-foreground/8 [&_svg]:size-3.5"
+              className="flex size-6 shrink-0 items-center justify-center rounded-[calc(var(--radius)*7/15)] bg-foreground/8 [&_svg]:size-3.5"
             >
               <Zap />
             </span>
@@ -168,8 +167,8 @@ function StepIcon(props: {
   const apps = useContext(ChatApps);
   const box =
     props.size === "small"
-      ? "size-5.5 rounded-[6px] [&_svg]:size-3.25"
-      : "size-6 rounded-[7px] [&_svg]:size-3.5";
+      ? "size-5.5 rounded-xs [&_svg]:size-3.25"
+      : "size-6 rounded-[calc(var(--radius)*7/15)] [&_svg]:size-3.5";
   const { icon } = props;
   if (icon && icon !== "thinking" && icon.kind === "app") {
     const app = apps.find((each) => each.id === icon.app);
@@ -262,11 +261,10 @@ function Entry(props: { step: RequestStep; running: boolean }) {
     <li className="flex flex-col">
       <Button
         variant="ghost"
-        size="line"
+        size="line-wide"
         aria-expanded={open}
         aria-controls={details}
         onClick={() => setChosen(!open)}
-        className="gap-2.5"
       >
         {icon}
         {text}

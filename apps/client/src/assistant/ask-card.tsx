@@ -1,4 +1,8 @@
-import type { Language, RequestAsk } from "@meetsanctum/app-sdk";
+import type {
+  Language,
+  RequestAsk,
+  RequestAskOption,
+} from "@meetsanctum/app-sdk";
 import { list } from "@meetsanctum/app-sdk/words";
 import { Button, useWords } from "@meetsanctum/ui-sdk";
 import { Check } from "lucide-react";
@@ -13,15 +17,49 @@ import { actionsWords } from "./actions-words";
 // action, sends those ticked. Answered, by the card or in the field, the
 // pick is ticked, the rest fade and nothing is left to press.
 
-/** The answers an answer names: one's label, or several's in a list. */
-export function picked(ask: RequestAsk, answer: string): Set<number> {
-  const said = answer.trim().toLocaleLowerCase();
-  const found = new Set<number>();
-  ask.options.forEach((option, index) => {
-    const label = option.label.toLocaleLowerCase();
-    if (ask.several ? said.includes(label) : said === label) found.add(index);
-  });
-  return found;
+const choiceText = ({ label, detail }: RequestAskOption) =>
+  detail ? `${label} (${detail})` : label;
+
+/** Match whole choices and lists, including labels that contain list separators. */
+export function picked(
+  ask: RequestAsk,
+  answer: string,
+  language: Language = "en",
+): Set<number> {
+  const normalized = (text: string) => text.trim().toLocaleLowerCase(language);
+  const said = normalized(answer);
+  const matches: number[][] = [];
+  // At most five choices: try each complete list so a longer label cannot
+  // select a shorter one inside it.
+  for (let mask = 1; mask < 2 ** ask.options.length; mask++) {
+    const indexes = ask.options.flatMap((_, index) =>
+      mask & (1 << index) ? [index] : [],
+    );
+    if (!ask.several && indexes.length !== 1) continue;
+    const options = indexes.map((index) => ask.options[index]!);
+    const full = list(language, options.map(choiceText));
+    // A typed label alone identifies a choice only when no other has it.
+    const unique = options.every(
+      (option) =>
+        ask.options.filter(
+          (each) => normalized(each.label) === normalized(option.label),
+        ).length === 1,
+    );
+    if (
+      said === normalized(full) ||
+      (unique &&
+        said ===
+          normalized(
+            list(
+              language,
+              options.map(({ label }) => label),
+            ),
+          ))
+    ) {
+      matches.push(indexes);
+    }
+  }
+  return new Set(matches.length === 1 ? matches[0] : []);
 }
 
 export function AskCard(props: {
@@ -35,17 +73,25 @@ export function AskCard(props: {
   const { ask } = props;
   const question = useId();
   const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set());
+  const [submitted, setSubmitted] = useState<{
+    text: string;
+    indexes: ReadonlySet<number>;
+  }>();
   const answered =
-    props.answered === undefined ? undefined : picked(ask, props.answered);
-  const send = (indexes: Iterable<number>) =>
-    props.onAnswer(
-      list(
-        props.language,
-        [...indexes]
-          .sort((a, b) => a - b)
-          .map((index) => ask.options[index]!.label),
-      ),
+    props.answered === undefined
+      ? undefined
+      : props.answered === submitted?.text
+        ? submitted.indexes
+        : picked(ask, props.answered, props.language);
+  const send = (indexes: Iterable<number>) => {
+    const chosen = [...indexes].sort((a, b) => a - b);
+    const text = list(
+      props.language,
+      chosen.map((index) => choiceText(ask.options[index]!)),
     );
+    setSubmitted({ text, indexes: new Set(chosen) });
+    props.onAnswer(text);
+  };
   return (
     <div
       role="group"
@@ -115,7 +161,7 @@ export function AskCard(props: {
           >
             <span
               aria-hidden="true"
-              className={`flex size-4.5 shrink-0 items-center justify-center rounded-[5px] ${isTicked ? "bg-primary text-primary-foreground" : "border-[1.5px] border-foreground/50"}`}
+              className={`flex size-4.5 shrink-0 items-center justify-center rounded-[calc(var(--radius)/3)] ${isTicked ? "bg-primary text-primary-foreground" : "border-[1.5px] border-foreground/50"}`}
             >
               {isTicked && <Check className="size-3.5" strokeWidth={3} />}
             </span>

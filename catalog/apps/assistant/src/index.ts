@@ -67,7 +67,11 @@ function recordingContext(
   model: string | undefined,
 ): RequestContext {
   const ai: RequestContext["ai"] = {
-    list: () => ctx.ai.list(),
+    async list() {
+      const tools = await ctx.ai.list();
+      steps.tools(tools);
+      return tools;
+    },
     async call(name, input = {}) {
       const answered = recording.tool(name, input);
       const done = steps.tool(name, input);

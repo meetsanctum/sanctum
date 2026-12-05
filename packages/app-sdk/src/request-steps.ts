@@ -52,10 +52,12 @@ export type RequestStep =
       text: string;
       icon?: RequestStepIcon;
       devices?: RequestStepDevice[];
+      /** Something changed, even when only failed devices are listed. */
+      changed?: true;
     };
 
-/** How many steps a request lists, and devices a step does. */
-export const requestStepLimits = { steps: 32, devices: 64 };
+/** Bounds on a request's steps, their devices and text. */
+export const requestStepLimits = { steps: 32, devices: 64, text: 200 };
 
 const words = (max: number) => z.string().trim().min(1).max(max);
 
@@ -74,7 +76,8 @@ export const requestStepSchema = z.discriminatedUnion("kind", [
     kind: z.literal("action"),
     does: z.enum(["change", "check"]),
     state: z.enum(requestStepStates),
-    text: words(200),
+    text: words(requestStepLimits.text),
+    changed: z.literal(true).optional(),
     icon: z
       .discriminatedUnion("kind", [
         z.strictObject({

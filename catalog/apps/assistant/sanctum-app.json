@@ -570,6 +570,10 @@
                                         "minLength": 1,
                                         "maxLength": 200
                                       },
+                                      "changed": {
+                                        "type": "boolean",
+                                        "const": true
+                                      },
                                       "icon": {
                                         "oneOf": [
                                           {
@@ -741,6 +745,10 @@
                                         "type": "string",
                                         "minLength": 1,
                                         "maxLength": 200
+                                      },
+                                      "changed": {
+                                        "type": "boolean",
+                                        "const": true
                                       },
                                       "icon": {
                                         "oneOf": [
