@@ -132,7 +132,9 @@ describe("Playing's built CSS", () => {
   const forClass = (selector: string) =>
     rules.filter(({ selectors }) => selectors.includes(selector));
 
-  it("stacks Playing and splits it 60/40 on a wide landscape page", () => {
+  const wide = "@media(width>=720px)@media(orientation:landscape)";
+
+  it("stacks Playing and splits it 60/40 in a landscape window 720 px wide", () => {
     expect(forClass(".grid-cols-1")).toContainEqual(
       expect.objectContaining({
         media: "",
@@ -142,50 +144,32 @@ describe("Playing's built CSS", () => {
     );
     expect(
       forClass(
-        ".\\@min-\\[880px\\]\\:landscape\\:grid-cols-\\[minmax\\(0\\,3fr\\)_minmax\\(0\\,2fr\\)\\]",
+        ".min-\\[720px\\]\\:landscape\\:grid-cols-\\[minmax\\(0\\,3fr\\)_minmax\\(0\\,2fr\\)\\]",
       ),
     ).toContainEqual(
       expect.objectContaining({
-        media: "@media(orientation:landscape)",
-        container: "@container(width>=880px)",
+        media: wide,
+        container: "",
         declarations: ["grid-template-columns:minmax(0,3fr) minmax(0,2fr)"],
       }),
     );
   });
 
-  it("gives a stacked picture the room the controls leave, and a side-by-side one the screen's", () => {
-    // Found by its declaration: the rules are split on commas, and this
-    // class's name has one.
-    expect(rules).toContainEqual(
+  it("holds the side-by-side picture still, as tall as the page, while the page scrolls", () => {
+    expect(forClass(".min-\\[720px\\]\\:landscape\\:sticky")).toContainEqual(
       expect.objectContaining({
-        media: "",
+        media: wide,
         container: "",
-        declarations: [
-          "grid-template-rows:minmax(var(--artwork-min),var(--artwork-fit)) auto",
-        ],
-      }),
-    );
-    expect(rules.flatMap(({ declarations }) => declarations)).toContain(
-      "--artwork-min:min(120px, var(--artwork-fit))",
-    );
-    expect(
-      forClass(".\\@min-\\[880px\\]\\:landscape\\:grid-rows-none"),
-    ).toContainEqual(
-      expect.objectContaining({
-        media: "@media(orientation:landscape)",
-        container: "@container(width>=880px)",
-        declarations: ["grid-template-rows:none"],
+        declarations: ["position:sticky"],
       }),
     );
     expect(
-      forClass(
-        ".\\@min-\\[880px\\]\\:landscape\\:\\[container-type\\:normal\\]",
-      ),
+      forClass(".min-\\[720px\\]\\:landscape\\:h-\\[calc\\(100cqh-5rem\\)\\]"),
     ).toContainEqual(
       expect.objectContaining({
-        media: "@media(orientation:landscape)",
-        container: "@container(width>=880px)",
-        declarations: ["container-type:normal"],
+        media: wide,
+        container: "",
+        declarations: ["height:calc(100cqh - 5rem)"],
       }),
     );
   });
@@ -199,20 +183,20 @@ describe("Playing's built CSS", () => {
       }),
     );
     expect(
-      forClass(".\\@min-\\[880px\\]\\:landscape\\:text-start"),
+      forClass(".min-\\[720px\\]\\:landscape\\:text-start"),
     ).toContainEqual(
       expect.objectContaining({
-        media: "@media(orientation:landscape)",
-        container: "@container(width>=880px)",
+        media: wide,
+        container: "",
         declarations: ["text-align:start"],
       }),
     );
   });
 
-  it("caps the stacked grid so a taller heading leaves less height for artwork", () => {
-    expect(
-      declarationsOf(".max-h-\\[calc\\(100cqh-2\\.5rem\\)\\]"),
-    ).toContainEqual(["max-height", "calc(100cqh - 2.5rem)"]);
+  it("lays a stacked picture across the whole window's width", () => {
+    expect(rules.flatMap(({ declarations }) => declarations)).toContain(
+      "--art:calc(100vw / var(--artwork-shape))",
+    );
   });
 
   it.each([

@@ -332,6 +332,11 @@ export function DeviceDetail(props: {
         ? 1
         : a.name.localeCompare(b.name, language),
   );
+  const playingTint: VeilTint | null = artwork?.field
+    ? { kind: "field", value: artwork.field }
+    : isArtworkMissing
+      ? { kind: "colour", value: missingArtworkTint }
+      : null;
   // Every page after its controls'.
   const after = device
     ? [
@@ -350,6 +355,7 @@ export function DeviceDetail(props: {
                     isArtworkMissing={isArtworkMissing}
                     onArtworkError={setFailedArtworkUrl}
                     together={together}
+                    veil={playingTint}
                   />
                 ),
               },
@@ -448,11 +454,6 @@ export function DeviceDetail(props: {
   const selected = selection?.detailKey === detailKey ? selection : null;
   const openingPage = initial ?? (controlTile ? undefined : after[0]?.id);
   const page = selected?.page ?? openingPage;
-  const playingTint: VeilTint | null = artwork?.field
-    ? { kind: "field", value: artwork.field }
-    : isArtworkMissing
-      ? { kind: "colour", value: missingArtworkTint }
-      : null;
   // A player's Remote keeps Playing's colour, so the two read as one
   // player's; its History and Activity are on the plain veil.
   const tint = page === "playing" || page === "remote" ? playingTint : null;
