@@ -214,9 +214,8 @@ const toolContent = (answer: AiToolAnswer) =>
 const sentTextLimit = 2_000;
 
 /**
- * The error for input that isn't an object, with what was sent: the provider
- * is given such a call back with empty input, so the model sees here what it
- * wrote, such as JSON with a stray brace, which the core passes on as text.
+ * The error for input that isn't an object, with what the model sent.
+ * Malformed JSON comes back as the original text, such as a stray brace.
  */
 function notAnObject(input: unknown): string {
   const sent =
@@ -272,7 +271,8 @@ async function answerOnce(
     for await (const piece of answer) {
       if (piece.type === "text") text += piece.text;
       else if (piece.type === "tool") {
-        calls.push({ id: piece.id, name: piece.name, input: piece.input });
+        const { type: _type, ...call } = piece;
+        calls.push(call);
       } else stop = piece.stop;
     }
     return { text, calls, stop };
@@ -362,6 +362,7 @@ export async function askModel(
       for (const call of answered.calls) {
         const input = call.input;
         if (
+          call.unparsed ||
           typeof input !== "object" ||
           input === null ||
           Array.isArray(input)

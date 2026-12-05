@@ -58,6 +58,7 @@ const question = z.object({
                 id: z.string().min(1).max(128),
                 name: toolName,
                 input: z.unknown(),
+                unparsed: z.literal(true).optional(),
               }),
             )
             .max(maxToolCalls)

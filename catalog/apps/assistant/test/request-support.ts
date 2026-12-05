@@ -85,7 +85,9 @@ export const lit = (name: string, result = "sent", why?: string) => ({
 
 /** A model's answer that ends as it should: done, or with its tool calls. */
 export const answer = (
-  ...pieces: (string | { tool: string; input: unknown; id?: string })[]
+  ...pieces: (
+    string | { tool: string; input: unknown; id?: string; unparsed?: true }
+  )[]
 ): ModelAnswerPiece[] => {
   const parts = pieces.map((piece, index): ModelAnswerPiece =>
     typeof piece === "string"
@@ -95,6 +97,7 @@ export const answer = (
           id: piece.id ?? `call-${index}`,
           name: piece.tool,
           input: piece.input,
+          ...(piece.unparsed ? { unparsed: true } : {}),
         },
   );
   const calls = parts.some(({ type }) => type === "tool");
