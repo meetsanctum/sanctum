@@ -124,6 +124,18 @@ events, settings or widgets, run `pnpm manifest` and commit the regenerated
 CI runs `pnpm test:containers` for covered changes. See
 [Verification in AGENTS.md](AGENTS.md#verification) for when to run it locally.
 
+The Assistant's behaviour eval asks a real model about 40 requests in the
+seeded home and judges what it did. It runs only on demand, never in CI.
+Run it before and after changing what the Assistant tells the model:
+
+```sh
+SANCTUM_EVAL_SOURCE=computer SANCTUM_EVAL_ADDRESS=192.168.1.40 \
+  SANCTUM_EVAL_MODEL=qwen3:8b pnpm --filter @meetsanctum/core eval:assistant
+```
+
+`apps/core/eval/assistant.eval.ts` says which models it takes and where it
+writes each run, and `assistant-cases.ts` holds the requests.
+
 ## How it fits together
 
 ```

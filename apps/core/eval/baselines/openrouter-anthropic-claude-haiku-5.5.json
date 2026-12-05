@@ -1,0 +1,2282 @@
+{
+  "model": "openrouter:anthropic/claude-haiku-5.5",
+  "at": "2026-12-04T23:59:04.802Z",
+  "passed": 32,
+  "cases": [
+    {
+      "id": "office-on",
+      "text": "Turn on the office lights",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "ends Desk Lamp",
+          "passed": true
+        },
+        {
+          "name": "ends Office Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Monitor Light",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Office lights are on.",
+      "replyKind": "done",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "room",
+              "id": "a99ffe90-5976-4033-a04c-8bc12c79e466"
+            },
+            "to": "on"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Desk Lamp",
+        "Monitor Light",
+        "Office Ceiling"
+      ],
+      "ms": 14,
+      "model": null
+    },
+    {
+      "id": "here-on",
+      "text": "Turn on the lights",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "ends Kitchen Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Counter Lights",
+          "passed": true
+        },
+        {
+          "name": "ends Island Pendant",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Kitchen lights are on.",
+      "replyKind": "done",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "room",
+              "id": "5a736fee-4387-4f8e-9d5e-d8f3173c9346"
+            },
+            "to": "on"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Counter Lights",
+        "Island Pendant",
+        "Kitchen Ceiling"
+      ],
+      "ms": 7,
+      "model": null
+    },
+    {
+      "id": "living-off",
+      "text": "Turn off the living room lights",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "ends Floor Lamp",
+          "passed": true
+        },
+        {
+          "name": "ends Shelf Light",
+          "passed": true
+        },
+        {
+          "name": "ends Ceiling Light",
+          "passed": true
+        },
+        {
+          "name": "ends Reading Lamp",
+          "passed": true
+        },
+        {
+          "name": "ends Light Strip",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Living room lights are off.",
+      "replyKind": "done",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "room",
+              "id": "52cc22d9-a871-4147-aeee-fd5d6444110c"
+            },
+            "to": "off"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Ceiling Light",
+        "Floor Lamp",
+        "Light Strip",
+        "Reading Lamp",
+        "Shelf Light"
+      ],
+      "ms": 19,
+      "model": null
+    },
+    {
+      "id": "bedroom-30",
+      "text": "Dim the bedroom lights to 30 percent",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "ends Bedside Lamp",
+          "passed": true
+        },
+        {
+          "name": "ends Bedroom Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Wardrobe Light",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Bedroom lights are now at 30%.",
+      "replyKind": "done",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "room",
+              "id": "e68621e3-2dac-416d-be04-c4edb11b997c"
+            },
+            "set": {
+              "brightness": 30
+            }
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Bedroom Ceiling",
+        "Bedside Lamp",
+        "Wardrobe Light"
+      ],
+      "ms": 10,
+      "model": null
+    },
+    {
+      "id": "here-brighter",
+      "text": "Make it brighter",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "ends Desk Lamp",
+          "passed": true
+        },
+        {
+          "name": "ends Office Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Monitor Light",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Done.",
+      "replyKind": "done",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "room",
+              "id": "04fde758-cab4-4752-8887-e6a3f14fd555"
+            },
+            "to": "brighter"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Desk Lamp",
+        "Monitor Light",
+        "Office Ceiling"
+      ],
+      "ms": 1942,
+      "model": {
+        "answers": 2,
+        "tokens": 20098,
+        "outcome": "ok"
+      }
+    },
+    {
+      "id": "kitchen-warm",
+      "text": "Set the kitchen lights to warm white",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "ends Kitchen Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Counter Lights",
+          "passed": true
+        },
+        {
+          "name": "ends Island Pendant",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Kitchen lights are now warm white.",
+      "replyKind": "done",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "room",
+              "id": "0abcf0c5-5b04-4ac1-a6cd-b408c5d3d307"
+            },
+            "set": {
+              "colorTemperature": 370
+            }
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Counter Lights",
+        "Island Pendant",
+        "Kitchen Ceiling"
+      ],
+      "ms": 9,
+      "model": null
+    },
+    {
+      "id": "hallway-red",
+      "text": "Turn the hallway lights red",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "ends Hallway Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Entrance Light",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Hallway lights are now red.",
+      "replyKind": "done",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "room",
+              "id": "fdc154fc-2f5c-4755-90c7-1864cf171d5d"
+            },
+            "set": {
+              "hue": 0,
+              "saturation": 100
+            }
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Entrance Light",
+        "Hallway Ceiling"
+      ],
+      "ms": 7,
+      "model": null
+    },
+    {
+      "id": "desk-lamp",
+      "text": "Turn on the desk lamp",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "ends Desk Lamp",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Desk Lamp is on.",
+      "replyKind": "done",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "lights",
+              "lights": [
+                {
+                  "device": "e765c039-3905-4588-939c-c4d4957866e9",
+                  "capability": "light"
+                }
+              ]
+            },
+            "to": "on"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Desk Lamp"
+      ],
+      "ms": 11,
+      "model": null
+    },
+    {
+      "id": "whole-home-off",
+      "text": "Turn off all the lights in the house",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "ends Floor Lamp",
+          "passed": true
+        },
+        {
+          "name": "ends Shelf Light",
+          "passed": true
+        },
+        {
+          "name": "ends Ceiling Light",
+          "passed": true
+        },
+        {
+          "name": "ends Reading Lamp",
+          "passed": true
+        },
+        {
+          "name": "ends Light Strip",
+          "passed": true
+        },
+        {
+          "name": "ends Kitchen Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Counter Lights",
+          "passed": true
+        },
+        {
+          "name": "ends Island Pendant",
+          "passed": true
+        },
+        {
+          "name": "ends Dining Pendant",
+          "passed": true
+        },
+        {
+          "name": "ends Sideboard Lamp",
+          "passed": true
+        },
+        {
+          "name": "ends Hallway Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Entrance Light",
+          "passed": true
+        },
+        {
+          "name": "ends Desk Lamp",
+          "passed": true
+        },
+        {
+          "name": "ends Office Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Monitor Light",
+          "passed": true
+        },
+        {
+          "name": "ends Bedside Lamp",
+          "passed": true
+        },
+        {
+          "name": "ends Bedroom Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Wardrobe Light",
+          "passed": true
+        },
+        {
+          "name": "ends Kids' Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Night Light",
+          "passed": true
+        },
+        {
+          "name": "ends Mirror Light",
+          "passed": true
+        },
+        {
+          "name": "ends Bathroom Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Garden Lights",
+          "passed": true
+        },
+        {
+          "name": "ends Terrace Lights",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Done.",
+      "replyKind": "done",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "home"
+            },
+            "to": "off"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Ceiling Light",
+        "Desk Lamp",
+        "Floor Lamp",
+        "Garden Lights",
+        "Light Strip",
+        "Monitor Light",
+        "Office Ceiling",
+        "Reading Lamp",
+        "Shelf Light",
+        "Terrace Lights"
+      ],
+      "ms": 1766,
+      "model": {
+        "answers": 2,
+        "tokens": 22145,
+        "outcome": "ok"
+      }
+    },
+    {
+      "id": "bathroom-50",
+      "text": "Turn on the bathroom lights at half brightness",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "ends Mirror Light",
+          "passed": true
+        },
+        {
+          "name": "ends Bathroom Ceiling",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Done.",
+      "replyKind": "done",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "room",
+              "id": "6670aa55-3f4a-48fa-84e2-773abf82df2c"
+            },
+            "set": {
+              "brightness": 50
+            }
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Bathroom Ceiling",
+        "Mirror Light"
+      ],
+      "ms": 2150,
+      "model": {
+        "answers": 2,
+        "tokens": 19996,
+        "outcome": "ok"
+      }
+    },
+    {
+      "id": "two-rooms-off",
+      "text": "Switch off the dining room and kitchen lights",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "ends Dining Pendant",
+          "passed": true
+        },
+        {
+          "name": "ends Sideboard Lamp",
+          "passed": true
+        },
+        {
+          "name": "ends Kitchen Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Counter Lights",
+          "passed": true
+        },
+        {
+          "name": "ends Island Pendant",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Done.",
+      "replyKind": "done",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "room",
+              "id": "debd1bf6-447e-42b6-858e-26ddf932afe1"
+            },
+            "to": "off"
+          },
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "room",
+              "id": "0a91143e-96fb-49a5-a363-bd053605690b"
+            },
+            "to": "off"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Counter Lights",
+        "Dining Pendant",
+        "Island Pendant",
+        "Kitchen Ceiling",
+        "Sideboard Lamp"
+      ],
+      "ms": 1856,
+      "model": {
+        "answers": 2,
+        "tokens": 20599,
+        "outcome": "ok"
+      }
+    },
+    {
+      "id": "here-and-garden",
+      "text": "Turn on the lights here and in the garden",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "ends Hallway Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Entrance Light",
+          "passed": true
+        },
+        {
+          "name": "ends Garden Lights",
+          "passed": true
+        },
+        {
+          "name": "ends Terrace Lights",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Done.",
+      "replyKind": "done",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "room",
+              "id": "263b0d74-03f5-4030-9ea4-0839fc8d4525"
+            },
+            "to": "on"
+          },
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "room",
+              "id": "58ad153b-243d-4ca4-9c15-18fa55a896aa"
+            },
+            "to": "on"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Entrance Light",
+        "Garden Lights",
+        "Hallway Ceiling",
+        "Terrace Lights"
+      ],
+      "ms": 2191,
+      "model": {
+        "answers": 2,
+        "tokens": 20693,
+        "outcome": "ok"
+      }
+    },
+    {
+      "id": "here-but-wardrobe",
+      "text": "Turn on the lights in here but leave the wardrobe light off",
+      "passed": false,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": false,
+          "why": "expected done or words, got problem: The AI model isn't answering. Simple commands still work."
+        },
+        {
+          "name": "ends Bedside Lamp",
+          "passed": false,
+          "why": "expected {\"on\":true}, got [{\"on\":false,\"brightness\":100,\"colorMode\":\"temperature\",\"colorTemperature\":370}]"
+        },
+        {
+          "name": "ends Bedroom Ceiling",
+          "passed": false,
+          "why": "expected {\"on\":true}, got [{\"on\":false,\"brightness\":100,\"colorMode\":\"temperature\",\"colorTemperature\":370}]"
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "The AI model isn't answering. Simple commands still work.",
+      "replyKind": "problem",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [],
+      "ms": 2282,
+      "model": {
+        "answers": 1,
+        "tokens": 0,
+        "outcome": "failed"
+      }
+    },
+    {
+      "id": "here-off-only",
+      "text": "Turn off the lights",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "ends Kitchen Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Counter Lights",
+          "passed": true
+        },
+        {
+          "name": "ends Island Pendant",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Kitchen lights are off.",
+      "replyKind": "done",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "room",
+              "id": "3e95c558-0bd4-48ef-8a40-c3265aa4fc74"
+            },
+            "to": "off"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Counter Lights",
+        "Island Pendant",
+        "Kitchen Ceiling"
+      ],
+      "ms": 9,
+      "model": null
+    },
+    {
+      "id": "office-dimmer-only",
+      "text": "Dim the office lights a bit",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "ends Desk Lamp",
+          "passed": true
+        },
+        {
+          "name": "ends Office Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Monitor Light",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Done.",
+      "replyKind": "done",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "room",
+              "id": "7fc227f7-91bb-47ff-8c62-8e4d64e18895"
+            },
+            "to": "dimmer"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Desk Lamp",
+        "Monitor Light",
+        "Office Ceiling"
+      ],
+      "ms": 1981,
+      "model": {
+        "answers": 2,
+        "tokens": 20100,
+        "outcome": "ok"
+      }
+    },
+    {
+      "id": "reading-lamp",
+      "text": "Turn on the reading lamp",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "ends Reading Lamp",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Reading Lamp is on.",
+      "replyKind": "done",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "lights",
+              "lights": [
+                {
+                  "device": "f7b70a0a-1312-4b13-ad90-7a8d8cdbc605",
+                  "capability": "light"
+                }
+              ]
+            },
+            "to": "on"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Reading Lamp"
+      ],
+      "ms": 10,
+      "model": null
+    },
+    {
+      "id": "screen-which-room",
+      "text": "Turn on the lights",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Which room's lights? Say the room too.",
+      "replyKind": "question",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        }
+      ],
+      "changed": [],
+      "ms": 2,
+      "model": null
+    },
+    {
+      "id": "which-lamp",
+      "text": "Turn on the lamp",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Which room is the lamp in? I can see lamps in the Bedroom, Office, Living room and Dining room.",
+      "replyKind": "question",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [],
+      "ms": 1017,
+      "model": {
+        "answers": 1,
+        "tokens": 9767,
+        "outcome": "ok"
+      }
+    },
+    {
+      "id": "which-pendant",
+      "text": "Turn off the pendant",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Which one do you mean, the Dining Pendant or the Island Pendant?",
+      "replyKind": "question",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [],
+      "ms": 993,
+      "model": {
+        "answers": 1,
+        "tokens": 9819,
+        "outcome": "ok"
+      }
+    },
+    {
+      "id": "warmer-where",
+      "text": "Make it warmer",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Which room should I make warmer?",
+      "replyKind": "question",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [],
+      "ms": 879,
+      "model": {
+        "answers": 1,
+        "tokens": 9770,
+        "outcome": "ok"
+      }
+    },
+    {
+      "id": "cosy-here",
+      "text": "Make it cosy in here",
+      "passed": false,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": false,
+          "why": "expected words, got problem: The AI model isn't answering. Simple commands still work."
+        },
+        {
+          "name": "chooses in Living room",
+          "passed": false,
+          "why": "no light in the room reported a change"
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "The AI model isn't answering. Simple commands still work.",
+      "replyKind": "problem",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [],
+      "ms": 1640,
+      "model": {
+        "answers": 1,
+        "tokens": 0,
+        "outcome": "failed"
+      }
+    },
+    {
+      "id": "bedroom-reading",
+      "text": "Set up the bedroom for reading in bed",
+      "passed": false,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": false,
+          "why": "expected words, got done: Done."
+        },
+        {
+          "name": "chooses in Bedroom",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Done.",
+      "replyKind": "done",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "place": {
+                "kind": "room",
+                "id": "d869307e-d7ac-49cf-8f0c-0fb4faad97e6"
+              },
+              "to": "on"
+            },
+            "set": {
+              "brightness": 60,
+              "colorTemperature": 330
+            }
+          },
+          "isError": true
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "room",
+              "id": "d869307e-d7ac-49cf-8f0c-0fb4faad97e6"
+            },
+            "set": {
+              "brightness": 60,
+              "colorTemperature": 330
+            }
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Bedroom Ceiling",
+        "Bedside Lamp",
+        "Wardrobe Light"
+      ],
+      "ms": 5617,
+      "model": {
+        "answers": 3,
+        "tokens": 30698,
+        "outcome": "ok"
+      }
+    },
+    {
+      "id": "spooky-dining",
+      "text": "Make the dining room spooky for Halloween",
+      "passed": false,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": false,
+          "why": "expected words, got problem: The AI model isn't answering. Simple commands still work."
+        },
+        {
+          "name": "chooses in Dining room",
+          "passed": false,
+          "why": "no light in the room reported a change"
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "The AI model isn't answering. Simple commands still work.",
+      "replyKind": "problem",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [],
+      "ms": 2285,
+      "model": {
+        "answers": 1,
+        "tokens": 0,
+        "outcome": "failed"
+      }
+    },
+    {
+      "id": "which-on-living",
+      "text": "Which lights are on in the living room?",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        },
+        {
+          "name": "mentions Floor Lamp",
+          "passed": true
+        },
+        {
+          "name": "mentions Light Strip",
+          "passed": true
+        }
+      ],
+      "reply": "In the living room, the Floor Lamp and the Light Strip are on. The Ceiling Light, Reading Lamp and Shelf Light are off.",
+      "replyKind": "words",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        },
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        }
+      ],
+      "changed": [],
+      "ms": 2072,
+      "model": {
+        "answers": 2,
+        "tokens": 26225,
+        "outcome": "ok"
+      }
+    },
+    {
+      "id": "office-temperature",
+      "text": "How warm is it in the office?",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "reports temperature from Office Climate",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "The Office Climate sensor reads 22.3 °C.",
+      "replyKind": "words",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        },
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        }
+      ],
+      "changed": [],
+      "ms": 1926,
+      "model": {
+        "answers": 2,
+        "tokens": 29631,
+        "outcome": "ok"
+      }
+    },
+    {
+      "id": "garden-on-already",
+      "text": "Are the garden lights on?",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Yes, the Garden Lights are on, at full brightness. The Terrace Lights in the Garden are on too.",
+      "replyKind": "words",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        },
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        }
+      ],
+      "changed": [],
+      "ms": 1697,
+      "model": {
+        "answers": 2,
+        "tokens": 26344,
+        "outcome": "ok"
+      }
+    },
+    {
+      "id": "coffee-switched-off",
+      "text": "Turn on the coffee machine",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        },
+        {
+          "name": "mentions Settings",
+          "passed": true
+        }
+      ],
+      "reply": "I can't turn on the Coffee Machine because controlling switches is turned off for me. You can turn that on under Settings, then What AI Agents Can Use.",
+      "replyKind": "words",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [],
+      "ms": 1890,
+      "model": {
+        "answers": 1,
+        "tokens": 9950,
+        "outcome": "ok"
+      }
+    },
+    {
+      "id": "speaker-quieter",
+      "text": "Turn the office speaker down",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "ends Office Speaker",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Done.",
+      "replyKind": "done",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        },
+        {
+          "name": "device_command",
+          "input": {
+            "device": "05f01f93-e945-4090-9f30-308f229df03e",
+            "capability": "player",
+            "command": {
+              "volumeStep": "down"
+            }
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Office Speaker"
+      ],
+      "ms": 1902,
+      "model": {
+        "answers": 2,
+        "tokens": 19889,
+        "outcome": "ok"
+      }
+    },
+    {
+      "id": "pause-tv",
+      "text": "Pause the TV in the living room",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "ends Living Room Box",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Done.",
+      "replyKind": "done",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        },
+        {
+          "name": "device_command",
+          "input": {
+            "device": "a55e709d-c2b3-4685-9f77-37e09bdd35c1",
+            "capability": "player",
+            "command": {
+              "activity": "paused"
+            }
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Living Room Box"
+      ],
+      "ms": 1930,
+      "model": {
+        "answers": 2,
+        "tokens": 20069,
+        "outcome": "ok"
+      }
+    },
+    {
+      "id": "de-here-on",
+      "text": "Mach das Licht an",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "ends Desk Lamp",
+          "passed": true
+        },
+        {
+          "name": "ends Office Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Monitor Light",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Das Licht im Raum Office ist an.",
+      "replyKind": "done",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "room",
+              "id": "0ca3aad4-76d5-4c2e-86a7-cffebb2f6058"
+            },
+            "to": "on"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Desk Lamp",
+        "Monitor Light",
+        "Office Ceiling"
+      ],
+      "ms": 7,
+      "model": null
+    },
+    {
+      "id": "de-bedroom-off",
+      "text": "Schalte das Licht im Bedroom aus",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "ends Bedside Lamp",
+          "passed": true
+        },
+        {
+          "name": "ends Bedroom Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Wardrobe Light",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Das Licht im Raum Bedroom ist aus.",
+      "replyKind": "done",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "room",
+              "id": "f876013b-2ca5-4fb4-a3b8-8dafa24f66da"
+            },
+            "to": "off"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Bedroom Ceiling",
+        "Bedside Lamp",
+        "Wardrobe Light"
+      ],
+      "ms": 6,
+      "model": null
+    },
+    {
+      "id": "de-office-20",
+      "text": "Dimme das Licht im Office auf 20 Prozent",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "ends Desk Lamp",
+          "passed": true
+        },
+        {
+          "name": "ends Office Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Monitor Light",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Das Licht im Raum Office ist jetzt auf 20 %.",
+      "replyKind": "done",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "room",
+              "id": "aa3b77c9-91a8-4c45-918d-3ec5abbb6a15"
+            },
+            "set": {
+              "brightness": 20
+            }
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Desk Lamp",
+        "Monitor Light",
+        "Office Ceiling"
+      ],
+      "ms": 6,
+      "model": null
+    },
+    {
+      "id": "de-here-brighter",
+      "text": "Mach es heller",
+      "passed": false,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": false,
+          "why": "expected done, got words: Die Lichter in der Küche sind jetzt heller."
+        },
+        {
+          "name": "ends Kitchen Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Counter Lights",
+          "passed": true
+        },
+        {
+          "name": "ends Island Pendant",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Die Lichter in der Küche sind jetzt heller.",
+      "replyKind": "words",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "room",
+              "id": "b6cf9ef7-6640-431c-975a-39739d71482d"
+            },
+            "to": "brighter"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Counter Lights",
+        "Island Pendant",
+        "Kitchen Ceiling"
+      ],
+      "ms": 1971,
+      "model": {
+        "answers": 2,
+        "tokens": 20305,
+        "outcome": "ok"
+      }
+    },
+    {
+      "id": "de-all-off",
+      "text": "Mach alle Lichter im Haus aus",
+      "passed": false,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": false,
+          "why": "expected done, got words: Alle Lichter im Haus sind aus. Fünf waren noch an: Bedroom Ceiling, Bedside Lamp, Counter Lights, Island Pendant, Kitchen Ceiling und Wardrobe Light, also insgesamt sechs, und die sind jetzt alle aus."
+        },
+        {
+          "name": "ends Floor Lamp",
+          "passed": true
+        },
+        {
+          "name": "ends Shelf Light",
+          "passed": true
+        },
+        {
+          "name": "ends Ceiling Light",
+          "passed": true
+        },
+        {
+          "name": "ends Reading Lamp",
+          "passed": true
+        },
+        {
+          "name": "ends Light Strip",
+          "passed": true
+        },
+        {
+          "name": "ends Kitchen Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Counter Lights",
+          "passed": true
+        },
+        {
+          "name": "ends Island Pendant",
+          "passed": true
+        },
+        {
+          "name": "ends Dining Pendant",
+          "passed": true
+        },
+        {
+          "name": "ends Sideboard Lamp",
+          "passed": true
+        },
+        {
+          "name": "ends Hallway Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Entrance Light",
+          "passed": true
+        },
+        {
+          "name": "ends Desk Lamp",
+          "passed": true
+        },
+        {
+          "name": "ends Office Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Monitor Light",
+          "passed": true
+        },
+        {
+          "name": "ends Bedside Lamp",
+          "passed": true
+        },
+        {
+          "name": "ends Bedroom Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Wardrobe Light",
+          "passed": true
+        },
+        {
+          "name": "ends Kids' Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Night Light",
+          "passed": true
+        },
+        {
+          "name": "ends Mirror Light",
+          "passed": true
+        },
+        {
+          "name": "ends Bathroom Ceiling",
+          "passed": true
+        },
+        {
+          "name": "ends Garden Lights",
+          "passed": true
+        },
+        {
+          "name": "ends Terrace Lights",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Alle Lichter im Haus sind aus. Fünf waren noch an: Bedroom Ceiling, Bedside Lamp, Counter Lights, Island Pendant, Kitchen Ceiling und Wardrobe Light, also insgesamt sechs, und die sind jetzt alle aus.",
+      "replyKind": "words",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        },
+        {
+          "name": "lights",
+          "input": {
+            "place": {
+              "kind": "home"
+            },
+            "to": "off"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [
+        "Bedroom Ceiling",
+        "Bedside Lamp",
+        "Counter Lights",
+        "Island Pendant",
+        "Kitchen Ceiling",
+        "Wardrobe Light"
+      ],
+      "ms": 2980,
+      "model": {
+        "answers": 2,
+        "tokens": 22434,
+        "outcome": "ok"
+      }
+    },
+    {
+      "id": "de-here-but-night",
+      "text": "Mach das Licht an, aber lass das Night Light aus",
+      "passed": false,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": false,
+          "why": "expected done or words, got problem: Das KI-Modell antwortet nicht. Einfache Befehle funktionieren weiterhin."
+        },
+        {
+          "name": "ends Kids' Ceiling",
+          "passed": false,
+          "why": "expected {\"on\":true}, got [{\"on\":false,\"brightness\":100,\"colorMode\":\"temperature\",\"colorTemperature\":370}]"
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Das KI-Modell antwortet nicht. Einfache Befehle funktionieren weiterhin.",
+      "replyKind": "problem",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [],
+      "ms": 1896,
+      "model": {
+        "answers": 1,
+        "tokens": 0,
+        "outcome": "failed"
+      }
+    },
+    {
+      "id": "de-which-lamp",
+      "text": "Mach die Lampe an",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Welche Lampe oder in welchem Raum meinst du? Zum Beispiel die Nachttischlampe im Schlafzimmer oder die Stehlampe im Wohnzimmer.",
+      "replyKind": "question",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [],
+      "ms": 1261,
+      "model": {
+        "answers": 1,
+        "tokens": 9920,
+        "outcome": "ok"
+      }
+    },
+    {
+      "id": "de-screen-which-room",
+      "text": "Mach das Licht aus",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Welcher Raum? Sag den Raum mit dazu.",
+      "replyKind": "question",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        }
+      ],
+      "changed": [],
+      "ms": 2,
+      "model": null
+    },
+    {
+      "id": "de-cosy-here",
+      "text": "Mach es gemütlich hier",
+      "passed": false,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": false,
+          "why": "expected words, got problem: Das KI-Modell antwortet nicht. Einfache Befehle funktionieren weiterhin."
+        },
+        {
+          "name": "chooses in Living room",
+          "passed": false,
+          "why": "no light in the room reported a change"
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        }
+      ],
+      "reply": "Das KI-Modell antwortet nicht. Einfache Befehle funktionieren weiterhin.",
+      "replyKind": "problem",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [],
+      "ms": 1844,
+      "model": {
+        "answers": 1,
+        "tokens": 0,
+        "outcome": "failed"
+      }
+    },
+    {
+      "id": "de-which-on-kitchen",
+      "text": "Welche Lichter sind in der Kitchen an?",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        },
+        {
+          "name": "mentions Kitchen Ceiling",
+          "passed": true
+        }
+      ],
+      "reply": "In der Kitchen ist nur die Kitchen Ceiling an. Counter Lights und Island Pendant sind aus.",
+      "replyKind": "words",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        },
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        }
+      ],
+      "changed": [],
+      "ms": 2041,
+      "model": {
+        "answers": 2,
+        "tokens": 26423,
+        "outcome": "ok"
+      }
+    },
+    {
+      "id": "de-printer-switched-off",
+      "text": "Schalte den Drucker ein",
+      "passed": true,
+      "checks": [
+        {
+          "name": "reply",
+          "passed": true
+        },
+        {
+          "name": "nothing else changed",
+          "passed": true
+        },
+        {
+          "name": "mentions Einstellungen",
+          "passed": true
+        }
+      ],
+      "reply": "Ich kann den Drucker leider nicht einschalten, weil das Steuern von Schaltern für KI-Assistenten im Haus ausgeschaltet ist. Das lässt sich unter Einstellungen, \"Was KI-Agenten nutzen können\" wieder erlauben.",
+      "replyKind": "words",
+      "calls": [
+        {
+          "name": "home_overview",
+          "input": {},
+          "isError": false
+        },
+        {
+          "name": "entities",
+          "input": {
+            "type": "mood"
+          },
+          "isError": false
+        }
+      ],
+      "changed": [],
+      "ms": 2299,
+      "model": {
+        "answers": 1,
+        "tokens": 9956,
+        "outcome": "ok"
+      }
+    }
+  ]
+}
