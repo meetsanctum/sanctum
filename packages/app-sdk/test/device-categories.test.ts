@@ -50,7 +50,7 @@ describe("the device categories", () => {
       if (type.id === "unknown") expect(category).toBeUndefined();
       else expect(category, type.id).toBe(deviceCategoryOf(type.needs[0]!));
     }
-    expect(deviceCategoryOfType("motion")?.id).toBe("presence");
+    expect(deviceCategoryOfType("motion")?.id).toBe("security");
     expect(deviceCategoryOfType("plug")?.id).toBe("switches");
     expect(deviceCategoryOfType("window")?.id).toBe("security");
     expect(deviceCategoryOfType("smart-speaker")?.id).toBe("media");

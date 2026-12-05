@@ -4,6 +4,7 @@ import {
   deviceCategoryTitle,
   deviceTypes,
   maintenanceOf,
+  pressParts,
   type CapabilityInfo,
   type DeviceCategory,
   type DeviceInfo,
@@ -14,8 +15,10 @@ import {
 } from "@meetsanctum/app-sdk";
 import { homeClock, type HomeClock } from "@meetsanctum/app-sdk/clock";
 import {
+  buttonLabel,
   lightColour,
   pressLabel,
+  pressPhrase,
   type Tile,
   type TileSection,
 } from "@meetsanctum/ui-sdk";
@@ -96,6 +99,7 @@ const offline = (words: TileWords, device: DeviceInfo) =>
 
 export type DeviceTile = Tile & {
   driverStatus?: AppBrief;
+  groupedButtonStatus?: string;
   powerUnknown?: true;
   commandConflict?: true;
 };
@@ -206,7 +210,15 @@ function buttonTile(
   roomId: string | null,
   pressed: string | undefined,
   isQuiet: boolean,
-): Tile {
+): DeviceTile {
+  const words = tileWords[language];
+  const disabled = device.availability === "offline";
+  // A grouped tile goes by the remote's name, so its press names the
+  // button when the action itself leaves it out.
+  const groupedButtonStatus =
+    !disabled && several && pressed && pressParts(pressed).button === null
+      ? `${buttonLabel(capabilityId, language)}, ${pressPhrase(pressed, language)}`
+      : undefined;
   return {
     key: tileKey(device.id, capabilityId),
     deviceId: device.id,
@@ -215,18 +227,18 @@ function buttonTile(
     roomId,
     // A device with several buttons names each, as a double switch does.
     name: several ? `${device.name} ${capabilityId}` : device.name,
-    status:
-      device.availability === "offline"
-        ? offline(tileWords[language], device)
-        : pressed
-          ? pressLabel(pressed, language)
-          : isQuiet
-            ? tileWords[language].quiet
-            : tileWords[language].idle,
+    status: disabled
+      ? offline(words, device)
+      : pressed
+        ? pressLabel(pressed, language)
+        : isQuiet
+          ? words.quiet
+          : words.idle,
+    ...(groupedButtonStatus ? { groupedButtonStatus } : {}),
     look: pressed ? "on" : "off",
     on: pressed !== undefined,
     dims: false,
-    disabled: device.availability === "offline",
+    disabled,
   };
 }
 
@@ -607,7 +619,7 @@ type PerDeviceTile = { tile: Tile; category: DeviceCategory | undefined };
  * tile for all a device does, built from its tiles, so a smart speaker's
  * button has no tile beside its player's. It says the device's main state,
  * from its type, and sits in its type's category: a motion sensor that
- * measures says whether it sees motion, under Presence. It switches and
+ * measures says whether it sees motion, under Security. It switches and
  * dims the device's light or switch of its type's kind, a light's first
  * light even where a switch comes before it, and otherwise its first light
  * or switch, with that tile's key, so a command waiting or failed shows on
@@ -651,14 +663,20 @@ export function oneTilePerDevice(
       ? first
       : (ofKind.find((tile) => tile.on) ?? first);
     const control = isControlTile(active) ? active : controls[0];
+    const status = active.groupedButtonStatus ?? active.status;
     const one: Tile = control
       ? {
           ...control,
-          status: control.commandConflict ? control.status : active.status,
+          status: control.commandConflict ? control.status : status,
           look: active.kind === "button" && active.on ? "on" : control.look,
         }
       : // A device with several motions or contacts goes by its own name.
-        { ...active, key: first.key, name: device?.name ?? active.name };
+        {
+          ...active,
+          key: first.key,
+          name: device?.name ?? active.name,
+          status,
+        };
     return [
       { tile: one, category: deviceCategoryOf(active.kind)?.id },
       ...controls

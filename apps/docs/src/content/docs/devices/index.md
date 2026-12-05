@@ -48,9 +48,9 @@ Take a motion sensor that also measures the light level, in the Office:
 
 - **Its parts** are a motion part and a sensor part for the light level.
 - **Its type** is motion sensor, so Sanctum names it "Office Motion Sensor".
-- **On the Office's page** it is one tile under Presence, saying "Quiet for 5
+- **On the Office's page** it is one tile under Security, saying "Quiet for 5
   min" or "Motion now".
-- **In the categories**, it is under Presence for its motion and under
+- **In the categories**, it is under Security for its motion and under
   Environment for its light level, since each category gathers every part
   that fits it.
 - **Opened**, it shows its Motion, Readings and Activity pages, one tab

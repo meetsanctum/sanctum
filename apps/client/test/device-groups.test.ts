@@ -21,14 +21,14 @@ describe("Settings → Devices' groups", () => {
   it("put each device in the category of its type, once", () => {
     expect(deviceGroupOf(device("a", "light"))).toBe("lights");
     expect(deviceGroupOf(device("b", "plug"))).toBe("switches");
-    // A motion sensor that measures too is under Presence alone.
-    expect(deviceGroupOf(device("c", "motion"))).toBe("presence");
+    // A motion sensor that measures too is under Security alone.
+    expect(deviceGroupOf(device("c", "motion"))).toBe("security");
     expect(deviceGroupOf(device("d", "window"))).toBe("security");
     expect(deviceGroupOf(device("e", "smart-speaker"))).toBe("media");
     expect(deviceGroupOf(device("f", "unknown"))).toBe("unknown");
   });
 
-  it("come in the sidebar's order, Unknown Devices last, leaving out empty ones", () => {
+  it("come in the categories' order, Buttons too, Unknown Devices last, leaving out empty ones", () => {
     const groups = deviceGroups("en", [
       device("x", "unknown"),
       device("remote", "button"),
@@ -43,7 +43,6 @@ describe("Settings → Devices' groups", () => {
       "Lights",
       "Environment",
       "Security",
-      "Presence",
       "Switches",
       "Buttons",
       "Unknown Devices",
@@ -130,7 +129,7 @@ describe("Settings → Devices' groups", () => {
   });
 
   it("are named for Back", () => {
-    expect(deviceGroupTitle("en", "presence")).toBe("Presence");
+    expect(deviceGroupTitle("en", "security")).toBe("Security");
     expect(deviceGroupTitle("en", "unknown")).toBe("Unknown Devices");
     expect(deviceGroupTitle("en", "curtains")).toBeUndefined();
     expect(settingsPageTitle("en", "device-group", { id: "lights" }, [])).toBe(

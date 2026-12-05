@@ -247,7 +247,7 @@ describe("Settings → Devices' motion settings", () => {
   });
 
   // A category's page of Settings → Devices.
-  async function show(group = "presence") {
+  async function show(group = "security") {
     await act(async () =>
       root.render(
         <SettingsPage

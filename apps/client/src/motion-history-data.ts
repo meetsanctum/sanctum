@@ -40,7 +40,7 @@ export function motionSentence(
 }
 
 /**
- * A room's spans from its motion sensors' (Presence's overview): motion
+ * A room's spans from its motion sensors' (Security's overview): motion
  * while any of them saw it, quiet while any was known and none saw motion,
  * and nothing known while none was, offline while all of them were.
  */

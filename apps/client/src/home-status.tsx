@@ -1,8 +1,6 @@
 import {
-  deviceCategories,
   deviceCategoryTitle,
   type AppInfo,
-  type DeviceCategory,
   type Language,
 } from "@meetsanctum/app-sdk";
 import { icons, useHomeClock, useWords, type Tile } from "@meetsanctum/ui-sdk";
@@ -11,14 +9,17 @@ import { useLayoutEffect, useRef } from "react";
 import { useAppsUpdating } from "./apps-updating";
 import { appStateWords } from "./app-state-words";
 import { appsNotRunning, attentionTile, needingAttention } from "./attention";
-import { categoryLooks, categoryOrder } from "./category-looks";
+import {
+  categoryLooks,
+  sidebarCategories,
+  type SidebarCategory,
+} from "./category-looks";
 import { contactsOf, contactsStatus } from "./contact";
 import { appWordOf, tilesIn, type DeviceTile } from "./device-tiles";
 import { useEdgeFade } from "./edge-fade";
 import { appsStatusTile } from "./home-apps-status";
 import { LightsCard, lightsStatus } from "./lights-card";
 import { batteriesTile } from "./maintenance";
-import { homeMotion, motionWhere } from "./motion";
 import { placeWords } from "./place-words";
 import {
   climateMeasures,
@@ -34,27 +35,17 @@ import type { Devices } from "./use-devices";
 // The home's status on the dashboard, and the categories' status, which
 // the sidebar shows too (place-pages.tsx).
 
-/** The categories in the sidebar's order. */
-export const sidebarCategories = categoryOrder.map((id) =>
-  deviceCategories.find((each) => each.id === id)!,
-);
-
-// A remote has nothing to say in the home's status.
-const statusCategories = sidebarCategories.filter(
-  (category) => category.id !== "buttons",
-);
-
 type StatusItem =
   StatusTile | { key: "lights"; tiles: Tile[]; open: () => void };
 
 /**
  * The home's status on the dashboard: Lights' card, with its switch
  * (lights-card.tsx), then a tile for what the sensors read, how many
- * contact sensors are open, where there is motion and how many switches
- * are on, each opening its category. While Sanctum, an app or any device
- * needs attention, a tile opens Settings, where they show first, or Status
- * when only Sanctum does: first, in red, while something is wrong, so a
- * problem is the first thing seen, and otherwise last, in Graphite, where it
+ * contact sensors are open, how many switches are on and how many media
+ * players are playing, each opening its category. While Sanctum, an app
+ * or any device needs attention, a tile opens Settings, where they show
+ * first, or Status when only Sanctum does. It comes first in red while
+ * something is wrong, and otherwise comes last, in Graphite, where it
  * moves nothing as it comes and goes. Last of all, while a battery is to
  * replace, comes Batteries, in Graphite, which opens Maintenance. While apps
  * update together, as after the system's own update, Apps leads the row,
@@ -68,7 +59,7 @@ export function HomeStatus(props: {
   // The services the home never set up, whose apps wait for nothing wrong.
   notSetUp?: readonly ServiceNotSetUp[];
   apps: readonly AppInfo[];
-  openCategory: (id: DeviceCategory) => void;
+  openCategory: (id: SidebarCategory) => void;
   openAttention: () => void;
   openStatus?: () => void;
   openMaintenance: () => void;
@@ -80,7 +71,8 @@ export function HomeStatus(props: {
   const row = useRef<HTMLElement>(null);
   useEdgeFade(row);
   const unit = unitOf(devices);
-  const shown = statusCategories.flatMap((category): StatusItem[] => {
+  // Home follows the sidebar's order and shows the categories with status.
+  const shown = sidebarCategories.flatMap((category): StatusItem[] => {
     const { id } = category;
     const own = tilesIn(category, devices.tiles);
     if (own.length === 0) return [];
@@ -186,23 +178,27 @@ export function HomeStatus(props: {
 /**
  * Status for Home's category tiles and the sidebar, with words for a screen
  * reader. The sidebar leaves out idle statuses such as "All off" and
- * "Quiet", but keeps hints such as "Offline" and "No readings". It names
- * at most one room with motion so its words fit and change less as people
- * move about. Buttons have nothing to say.
+ * "All closed", but keeps hints such as "Offline" and "No readings".
+ * Security says only whether anything is open, so a home whose Security
+ * has only motion sensors has nothing to say there: motion shows room by
+ * room, on Security's page and in each room's line.
  */
 export function categoryStatus(
   language: Language,
-  id: DeviceCategory,
+  id: SidebarCategory,
   own: readonly DeviceTile[],
   devices: Devices,
   where: "home" | "sidebar" = "home",
 ): { value: string; spoken: string } | undefined {
   const words = placeWords[language];
+  const told =
+    id === "security" ? own.filter((tile) => tile.kind === "contact") : own;
+  if (told.length === 0) return undefined;
   const said = (value: string) => ({ value, spoken: value });
   const atRest = where === "sidebar" ? undefined : said;
   // None answers while the apps that bring them aren't running: what
   // they're doing, as "Restarting", rather than "No readings".
-  const appWord = id === "buttons" ? undefined : appWordOf(language, own);
+  const appWord = appWordOf(language, told);
   if (appWord) return said(appWord);
   switch (id) {
     case "lights": {
@@ -221,15 +217,8 @@ export function categoryStatus(
         ? { value: reading.text, spoken: reading.spoken }
         : said(words.noReadings);
     }
-    case "presence": {
-      const motion = homeMotion(own, devices.places);
-      if (!motion.answering) return said(words.noReadings);
-      const value = motionWhere(language, motion, where === "sidebar" ? 1 : 2);
-      const quiet = motion.rooms.length === 0 && !motion.elsewhere;
-      return quiet ? atRest?.(value) : said(value);
-    }
     case "security": {
-      const contacts = contactsOf(own);
+      const contacts = contactsOf(told);
       if (!contacts) return said(words.noReadings);
       const value = contactsStatus(language, contacts);
       const allClosed =
@@ -249,8 +238,6 @@ export function categoryStatus(
         ? said(words.notPlaying)
         : offlineStatus(language, own);
     }
-    case "buttons":
-      return undefined;
   }
 }
 

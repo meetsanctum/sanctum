@@ -15,8 +15,6 @@ export const de: Words<typeof en> = {
   quietForMinutes: (minutes) => `Seit ${number("de", minutes)} Min. ruhig`,
   quietSince: (when) => `Seit ${when} ruhig`,
   quietSinceYesterday: "Seit gestern ruhig",
-  twoRooms: (first, second) => `${first} und ${second}`,
-  rooms: (count) => plural("de", count, { one: "# Raum", other: "# Räume" }),
 
   offline: "Offline",
   waiting: "Wartet auf einen Messwert",

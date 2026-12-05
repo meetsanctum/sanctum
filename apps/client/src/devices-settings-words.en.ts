@@ -27,13 +27,9 @@ export const en = {
       title: "No sensors any more",
       detail: "Sensors you add show here",
     },
-    presence: {
-      title: "No motion sensors any more",
-      detail: "Motion sensors you add show here",
-    },
     security: {
-      title: "No contact sensors any more",
-      detail: "Contact sensors you add show here",
+      title: "No security devices any more",
+      detail: "Contact and motion sensors you add show here",
     },
     media: {
       title: "No media players any more",

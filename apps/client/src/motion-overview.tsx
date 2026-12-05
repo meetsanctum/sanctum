@@ -30,9 +30,9 @@ import { placeWords } from "./place-words";
 import type { Devices } from "./use-devices";
 import { everyWhileShown } from "./while-shown";
 
-// Presence's overview, at the top of its page above its sensors by room:
-// under "Last 24 hours", a row for each room with a motion sensor, in the
-// home's order, with what the room says now and its day as a band, motion
+// Security's overview of motion, on its page under the summary cards and
+// above its sensors by room: under "Motion in the last 24 hours", a row for
+// each room with a motion sensor, in the home's order, with what the room says now and its day as a band, motion
 // while any of its sensors saw it. Rooms without one are left out, and so are
 // sensors in no room. A row opens its room's page.
 
@@ -186,7 +186,7 @@ function roomStatus(
     : placeWords[language].noReadings;
 }
 
-export function PresenceOverview(props: {
+export function MotionOverview(props: {
   devices: Devices;
   openRoom: (roomId: string) => void;
 }) {
@@ -242,7 +242,7 @@ export function PresenceOverview(props: {
     >
       <div className="flex flex-col gap-2 @lg/day:flex-row @lg/day:items-end">
         <div className="@lg/day:w-[242px] @lg/day:shrink-0">
-          <SectionHeading id={headingId}>{words.lastDay}</SectionHeading>
+          <SectionHeading id={headingId}>{words.motionLastDay}</SectionHeading>
         </div>
         <div className="px-3.5 @lg/day:flex-1 @lg/day:ps-0">
           <DayTimeAxis
@@ -290,7 +290,7 @@ function RoomRow(props: {
   return (
     <button
       type="button"
-      aria-label={words.presenceRow(
+      aria-label={words.motionRow(
         props.name,
         props.status,
         motionSentence(clock, spans, from, to),
