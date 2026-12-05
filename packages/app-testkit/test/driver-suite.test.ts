@@ -1,12 +1,17 @@
 import {
   ActionError,
   defineApp,
+  takesTarget,
   type AppContext,
   type CapabilityKind,
 } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
-import { createDriverCore, describeDriver } from "../src/index.js";
+import {
+  createDriverCore,
+  describeDriver,
+  sampleCommands,
+} from "../src/index.js";
 
 // The smallest driver that meets the contract: its devices live in memory
 // and answer at once.
@@ -14,6 +19,7 @@ import { createDriverCore, describeDriver } from "../src/index.js";
 type Thing = { kind: CapabilityKind; state: Record<string, unknown> };
 const things = new Map<string, Thing>();
 let ctx: AppContext | undefined;
+const targetRange = { min: 5, max: 30, step: 0.29 };
 
 const memory = defineApp({
   id: "test.memory",
@@ -40,6 +46,12 @@ const memory = defineApp({
         string,
         unknown
       >;
+      if (thing.kind === "thermostat" && typeof fields.target === "number") {
+        if (!takesTarget(targetRange, fields.target)) {
+          throw new Error("Unsupported thermostat target");
+        }
+        fields.target = Number(fields.target.toFixed(2));
+      }
       Object.assign(thing.state, fields);
       if ("colorTemperature" in fields) {
         thing.state.colorMode = "temperature";
@@ -54,6 +66,28 @@ const memory = defineApp({
 
 async function add(kind: CapabilityKind) {
   const key = `${kind}-${things.size + 1}`;
+  if (kind === "thermostat") {
+    const state = { mode: "heat", target: 5, current: null, heating: null };
+    things.set(key, { kind, state });
+    await ctx!.devices.register({
+      key,
+      name: key,
+      type: kind,
+      capabilities: [
+        {
+          id: kind,
+          kind,
+          features: { modes: ["off", "heat"], target: targetRange },
+        },
+      ],
+    });
+    await ctx!.devices.report({
+      key,
+      availability: "online",
+      states: { [kind]: state },
+    });
+    return key;
+  }
   things.set(key, { kind, state: { on: false } });
   if (kind === "button") {
     await ctx!.devices.register({
@@ -86,7 +120,7 @@ async function add(kind: CapabilityKind) {
 
 describeDriver({
   app: memory,
-  kinds: ["light", "switch", "button"],
+  kinds: ["light", "switch", "button", "thermostat"],
   add,
   async unplug(key) {
     await ctx!.devices.report({ key, availability: "offline" });
@@ -94,6 +128,15 @@ describeDriver({
   async press(key, action) {
     await ctx!.devices.press({ key, capability: "button", action });
   },
+});
+
+it("samples the highest supported thermostat target below the maximum", () => {
+  expect(
+    sampleCommands("thermostat", {
+      modes: ["heat"],
+      target: { min: 5, max: 30, step: 2 },
+    }),
+  ).toEqual([{ target: 29 }, { target: 5 }]);
 });
 
 describe("the suite's core", () => {

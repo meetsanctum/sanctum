@@ -2,7 +2,7 @@
 // what the client draws and what changes in it can be timed as it would be
 // there. Lights and plugs do what they're told; contact and motion sensors
 // change by the clock, each at its own pace; climate sensors drift through
-// the day. The seed (deploy/dev/seed.mjs) puts each in its room.
+// the day, and thermostats heat their rooms by them. The seed (deploy/dev/seed.mjs) puts each in its room.
 
 const minute = 60_000;
 
@@ -122,6 +122,14 @@ export const climateSensors = [
   phase: index * 0.7,
 }));
 
+// Key, driver name, room, target and mode: the bedroom's is off.
+export const thermostatNames = [
+  ["living-thermostat", "Living room thermostat", "Living room", 21.5, "heat"],
+  ["office-thermostat", "Office thermostat", "Office", 22, "heat"],
+  ["bedroom-thermostat", "Bedroom thermostat", "Bedroom", 18, "off"],
+  ["bathroom-thermostat", "Bathroom thermostat", "Bathroom", 23.5, "heat"],
+];
+
 export const playerNames = [
   ["tv-box", "Living room box", "Living room"],
   ["office-speaker", "Office speaker", "Office"],
@@ -134,6 +142,7 @@ const inRooms = Object.groupBy(
     ...contactSensors,
     ...motionSensors,
     ...climateSensors,
+    ...thermostatNames.map(([, name, room]) => ({ name, room })),
     ...playerNames.map(([, name, room]) => ({ name, room })),
   ],
   ({ room }) => room,

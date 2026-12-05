@@ -1,6 +1,6 @@
 ---
 title: What each part does
-description: The seven parts a device can have, what each one says and what it can be asked to do.
+description: The nine parts a device can have, what each one says and what it can be asked to do.
 sidebar:
   order: 4
 ---
@@ -13,16 +13,17 @@ Every part says what it can do when its device joins, such as whether a
 light dims. Sanctum offers only what the part can do, so a light that can't
 change colour has no colours to choose.
 
-| Part        | Id        | It says                                                | It can be asked to                 |
-| ----------- | --------- | ------------------------------------------------------ | ---------------------------------- |
-| Light       | `light`   | On or off, brightness, colour                          | Turn on or off, dim, change colour |
-| Switch      | `switch`  | On or off                                              | Turn on or off                     |
-| Sensor      | `sensor`  | One reading                                            | Nothing                            |
-| Motion      | `motion`  | Motion or none                                         | Change its settings                |
-| Contact     | `contact` | Open or closed                                         | Nothing                            |
-| Media       | `media`   | What it plays, and how loud                            | Play, pause, skip, set its volume  |
-| Microphones | `audio`   | Whether they're muted, and when it heard its wake word | Mute or unmute them; announce      |
-| Button      | `button`  | That it was pressed, and how                           | Nothing                            |
+| Part        | Id           | It says                                                  | It can be asked to                 |
+| ----------- | ------------ | -------------------------------------------------------- | ---------------------------------- |
+| Light       | `light`      | On or off, brightness, colour                            | Turn on or off, dim, change colour |
+| Switch      | `switch`     | On or off                                                | Turn on or off                     |
+| Sensor      | `sensor`     | One reading                                              | Nothing                            |
+| Motion      | `motion`     | Motion or none                                           | Change its settings                |
+| Contact     | `contact`    | Open or closed                                           | Nothing                            |
+| Media       | `media`      | What it plays, and how loud                              | Play, pause, skip, set its volume  |
+| Thermostat  | `thermostat` | On or off, its target, its temperature, whether it heats | Turn on or off, set a target       |
+| Microphones | `audio`      | Whether they're muted, and when it heard its wake word   | Mute or unmute them; announce      |
+| Button      | `button`     | That it was pressed, and how                             | Nothing                            |
 
 ## Light
 
@@ -106,6 +107,32 @@ player can confirm, so each is done once its driver takes it.
 
 History keeps when a media player played and when it was on, never what it
 played or how loud.
+
+## Thermostat
+
+A thermostat part heats: it holds a target and turns the heat on and off to
+reach it, as a wall thermostat or a radiator valve does. It says:
+
+- **its mode**, heat or off;
+- **its target**, which it keeps while it is off;
+- **the temperature it goes by**, where it measures one;
+- **whether it is heating now**, where it can tell.
+
+When it joins it says the modes it has, since some can't be turned off, and
+the targets it takes: a range and a step, such as 5 °C to 30 °C in half
+degrees. Sanctum sends only a target within that range and on one of its
+steps, and waits for the thermostat to confirm its mode and target.
+
+Temperatures are in degrees Celsius whatever the device uses, as a
+sensor's are. A target is always a temperature, never "two degrees
+warmer", so a command sent twice lands in the same place.
+
+The temperature a thermostat goes by is its own, not the room's: a radiator
+valve measures beside the radiator. A device that also measures the room
+has a sensor part for it, which is the room's reading.
+
+History keeps whether a thermostat was on and heating, its target while it
+was on, and the temperature it went by.
 
 ## Microphones
 

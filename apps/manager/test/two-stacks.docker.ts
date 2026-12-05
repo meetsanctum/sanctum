@@ -384,7 +384,7 @@ describe("two stacks on one Docker", () => {
       );
     // Seed the HTTPS core from a new shell without the flag used to start it.
     expect(await other.script("seed", http)).toContain(
-      "Seeded: 9 rooms and 60 fake devices.",
+      "Seeded: 9 rooms and 64 fake devices.",
     );
     await other.script("up", { ...http, CORE_ALLOWED_ORIGINS: origins });
     expect(await coreEnv()).toContain(`CORE_ALLOWED_ORIGINS=${origins}`);

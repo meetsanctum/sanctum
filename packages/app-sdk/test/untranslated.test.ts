@@ -11,7 +11,7 @@ import { pressWords } from "../src/press-words.js";
 // The types require entries in both languages. This checks that German
 // entries contain words and that only the listed words match English.
 
-const sameInBoth = ["Sensor"];
+const sameInBoth = ["Sensor", "Thermostat"];
 const translationProblems = (en: unknown, de: unknown) =>
   untranslatedEntries(en, de, sameInBoth);
 

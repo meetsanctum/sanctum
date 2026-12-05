@@ -1,9 +1,12 @@
 import {
   capabilityOf,
   light,
+  sameThermostatTarget,
   type CapabilityKind,
   type LightCommand,
   type SyncStatus,
+  type ThermostatFeatures,
+  type ThermostatMode,
 } from "@meetsanctum/app-sdk";
 
 // Desired and observed state, and how they are reconciled. A command
@@ -15,8 +18,8 @@ import {
 // Commands go out in order, but a device can still report the state it was
 // in before an earlier one: Zigbee2MQTT publishes a light's previous state
 // before the new one for every command. A pending command therefore awaits
-// the on or off of the earlier commands still on their way, and until the
-// device has shown them, its reports confirm nothing (reconcile()).
+// the power or thermostat mode changes of earlier commands still on their
+// way. Until the device has shown them, its reports confirm nothing.
 
 type State = Record<string, unknown>;
 
@@ -26,9 +29,9 @@ export type CapabilitySync = {
   observed: State | null;
   desired: State | null;
   sync: SyncStatus;
-  // While pending: the on and off of earlier commands, in order, that the
-  // device has yet to show before this command's.
-  awaiting?: boolean[] | null;
+  // While pending: the power or mode of earlier commands, in order, that
+  // the device has yet to show before this command's.
+  awaiting?: (boolean | ThermostatMode)[] | null;
 };
 
 export type Settled = Pick<CapabilitySync, "desired" | "sync" | "awaiting">;
@@ -132,17 +135,22 @@ export function shownState(capability: CapabilitySync): State | null {
 }
 
 /** Whether a reported field matches what was set, at the report's precision. */
-export function matchesField(observed: State, desired: State, field: string) {
+export function matchesField(
+  observed: State,
+  desired: State,
+  field: string,
+  targetStep?: number,
+) {
   const reported = observed[field];
   const asked = desired[field];
   if (reported === asked) return true;
-  if (
-    (field !== "hue" && field !== "saturation") ||
-    typeof reported !== "number" ||
-    typeof asked !== "number"
-  ) {
+  if (typeof reported !== "number" || typeof asked !== "number") {
     return false;
   }
+  if (field === "target" && targetStep !== undefined) {
+    return sameThermostatTarget(targetStep, reported, asked);
+  }
+  if (field !== "hue" && field !== "saturation") return false;
   // At zero saturation the light has no hue. Some drivers report colour in
   // whole degrees and percentages, and hue wraps around at 360 degrees.
   if (
@@ -167,18 +175,32 @@ export function matchesField(observed: State, desired: State, field: string) {
 export function confirms(
   observed: State,
   desired: State,
-  options: { reported?: boolean } = {},
+  options: { reported?: boolean; targetStep?: number } = {},
 ) {
   return Object.keys(desired).every((field) =>
     field in observed
-      ? matchesField(observed, desired, field)
+      ? matchesField(observed, desired, field, options.targetStep)
       : !options.reported,
   );
 }
 
-/** Whether confirmation needs an explicit reading for every requested field. */
-export const requiresReportedFields = (kind: CapabilityKind) =>
-  kind === "media" || kind === "audio";
+/** Whether a device's report confirms a command for this capability. */
+export function confirmsCommand(
+  capability: Pick<CapabilitySync, "kind" | "features">,
+  observed: State,
+  desired: State,
+) {
+  const { kind, features } = capability;
+  // Playback, wake-word and temperature updates can omit fields a command
+  // asked for, so those kinds confirm only by fields their report says.
+  return confirms(observed, desired, {
+    reported: kind === "media" || kind === "audio" || kind === "thermostat",
+    targetStep:
+      kind === "thermostat"
+        ? (features as ThermostatFeatures).target.step
+        : undefined,
+  });
+}
 
 /**
  * Prepares a command, already checked against its kind's schema, for a
@@ -203,23 +225,28 @@ export function prepare(
     : prepared;
 }
 
-// The on and off a command awaits: those its pending predecessor awaited,
-// then that one's own. Only a change can be told from the state before it,
-// so an on or off that leaves the device as it was is not awaited, and
-// neither is a last one this command asks too.
+const orderedField = (kind: CapabilityKind) =>
+  kind === "thermostat" ? "mode" : "on";
+
+// The transitions a command awaits: those its pending predecessor awaited,
+// then that one's own. A command only adds a transition if it changes the
+// state. The last transition can also confirm the new command if they agree.
 function awaitingBefore(capability: CapabilitySync, desired: State | null) {
   if (capability.sync !== "pending") {
     return undefined;
   }
   const awaiting = [...(capability.awaiting ?? [])];
-  const on = capability.desired?.on;
+  const field = orderedField(capability.kind);
+  const previous = capability.desired?.[field];
   if (
-    typeof on === "boolean" &&
-    on !== (awaiting.at(-1) ?? capability.observed?.on)
+    (typeof previous === "boolean" ||
+      previous === "off" ||
+      previous === "heat") &&
+    previous !== (awaiting.at(-1) ?? capability.observed?.[field])
   ) {
-    awaiting.push(on);
+    awaiting.push(previous);
   }
-  if (awaiting.at(-1) === desired?.on) {
+  if (awaiting.at(-1) === desired?.[field]) {
     awaiting.pop();
   }
   return awaiting.length > 0 ? awaiting : undefined;
@@ -320,12 +347,14 @@ function prepareLight(
   return { desired, sync: "pending", send };
 }
 
-// What a report leaves of the on and off a command awaits: the next one is
-// shown once the device reports it.
+// Clear the next transition a command awaits once the device reports it.
 function stillAwaiting(capability: CapabilitySync, observed: State) {
   const awaiting =
     capability.sync === "pending" ? (capability.awaiting ?? []) : [];
-  const left = awaiting[0] === observed.on ? awaiting.slice(1) : awaiting;
+  const left =
+    awaiting[0] === observed[orderedField(capability.kind)]
+      ? awaiting.slice(1)
+      : awaiting;
   return left.length > 0 ? left : undefined;
 }
 
@@ -355,14 +384,10 @@ export function reconcile(
   if (desired?.on === false && sync === "pending" && observed.on === false) {
     return settleOffLook(desired, observed);
   }
-  // Playback and wake-word updates can omit fields a command asked for.
-  // Confirm the command only when the device reports those fields.
   if (
     desired &&
     sync === "pending" &&
-    !confirms(observed, desired, {
-      reported: requiresReportedFields(capability.kind),
-    })
+    !confirmsCommand(capability, observed, desired)
   ) {
     return { desired, sync, awaiting };
   }

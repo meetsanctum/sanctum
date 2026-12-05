@@ -38,9 +38,10 @@ export type HistoryPeriod = (typeof historyPeriods)[number];
  * The values each capability kind rolls up: whether a light or a switch was
  * on, as 1 or 0, a light's brightness while it was on, a sensor's reading
  * in its measure's standard unit, whether a motion sensor saw motion,
- * whether a contact sensor was open, and whether a media player was playing
- * and, where it has power, on, each as 1 or 0. A smart speaker's
- * microphones keep no history.
+ * whether a contact sensor was open, whether a media player was playing
+ * and, where it has power, on, each as 1 or 0, and whether a thermostat was
+ * heating and on, each as 1 or 0, with its target while it was on and the
+ * temperature it went by. A smart speaker's microphones keep no history.
  */
 export const historyFields = {
   light: ["on", "brightness"],
@@ -51,6 +52,7 @@ export const historyFields = {
   contact: ["open"],
   media: ["playing", "on"],
   audio: [],
+  thermostat: ["heating", "on", "target", "current"],
 } as const satisfies Record<CapabilityKind, readonly string[]>;
 export type HistoryField = (typeof historyFields)[CapabilityKind][number];
 

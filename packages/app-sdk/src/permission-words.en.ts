@@ -22,6 +22,7 @@ export const en = {
       detail:
         "Whether their microphones are muted and when they last heard their wake word",
     },
+    thermostat: { title: "See your thermostats" },
   } satisfies Record<CapabilityKind, { title: string; detail?: string }>,
   /** Controlling devices of each capability kind. */
   controls: {
@@ -37,6 +38,7 @@ export const en = {
       detail:
         "See whether the microphones are muted and when they last heard their wake word",
     },
+    thermostat: { title: "Control your thermostats" },
   } satisfies Record<CapabilityKind, { title: string; detail?: string }>,
   places: "See your rooms",
   location: "Know where your home is",

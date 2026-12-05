@@ -19,6 +19,20 @@ import {
   type MediaFeatures,
   type MediaState,
 } from "./media.js";
+import {
+  motion,
+  motionFeatures,
+  type MotionCommand,
+  type MotionFeatures,
+  type MotionState,
+} from "./motion.js";
+import {
+  thermostat,
+  thermostatFeatures,
+  type ThermostatCommand,
+  type ThermostatFeatures,
+  type ThermostatState,
+} from "./thermostat.js";
 
 // Devices and their typed capabilities: the core's contract with driver
 // apps, which bring devices in, and with the apps that use them. A light
@@ -148,77 +162,6 @@ const sensorFeatures = z.strictObject({ measures: z.enum(sensorMeasures) });
 const sensorState = z.strictObject({ value: z.number() });
 const sensorCommand = z.never();
 
-/**
- * How readily a motion sensor sees motion, lowest first. A sensor declares
- * the levels it has, in this order, such as low, medium and high.
- */
-export const motionSensitivities = [
-  "low",
-  "medium",
-  "high",
-  "very_high",
-  "max",
-] as const;
-export type MotionSensitivity = (typeof motionSensitivities)[number];
-
-const sensitivity = z.enum(motionSensitivities);
-// How long after the last movement it says no motion, in seconds.
-const clearAfter = z.number().int().min(0).max(65_535);
-
-// A motion sensor's settings are the device's own, each only where the
-// sensor has it: its sensitivity's levels, the range of how long it waits
-// after the last movement before it says no motion, and whether its light
-// blinks when it sees motion.
-const motionFeatures = z.strictObject({
-  sensitivity: z
-    .array(sensitivity)
-    .min(2)
-    .max(motionSensitivities.length)
-    .refine(
-      (levels) =>
-        levels.every(
-          (level, index) =>
-            index === 0 ||
-            motionSensitivities.indexOf(level) >
-              motionSensitivities.indexOf(levels[index - 1]!),
-        ),
-      "each level once, lowest first",
-    )
-    .nullable()
-    .default(null),
-  clearAfter: z
-    .strictObject({ min: clearAfter, max: clearAfter })
-    .refine((range) => range.min <= range.max, "min must not exceed max")
-    .nullable()
-    .default(null),
-  indicator: z.boolean().default(false),
-});
-
-// Whether it sees motion now, with its settings as it last reported them.
-// Motion is movement: no motion says nothing moved for its wait, not that
-// nobody is there.
-const motionState = z.strictObject({
-  motion: z.boolean(),
-  sensitivity: sensitivity.optional(),
-  clearAfter: clearAfter.optional(),
-  indicator: z.boolean().optional(),
-});
-
-// A command changes its settings, never whether it sees motion.
-const motionCommand = z
-  .strictObject({
-    sensitivity: sensitivity.optional(),
-    clearAfter: clearAfter.optional(),
-    indicator: z.boolean().optional(),
-  })
-  .refine(
-    (command) =>
-      command.sensitivity !== undefined ||
-      command.clearAfter !== undefined ||
-      command.indicator !== undefined,
-    "a command asks for something",
-  );
-
 // A contact sensor's parts, described where the kind is defined below.
 const contactFeatures = z.strictObject({});
 const contactState = z.strictObject({ open: z.boolean() });
@@ -233,9 +176,6 @@ export type SwitchCommand = z.output<typeof switchCommand>;
 export type ButtonFeatures = z.output<typeof buttonFeatures>;
 export type SensorFeatures = z.output<typeof sensorFeatures>;
 export type SensorState = z.output<typeof sensorState>;
-export type MotionFeatures = z.output<typeof motionFeatures>;
-export type MotionState = z.output<typeof motionState>;
-export type MotionCommand = z.output<typeof motionCommand>;
 export type ContactFeatures = z.output<typeof contactFeatures>;
 export type ContactState = z.output<typeof contactState>;
 
@@ -367,53 +307,6 @@ export const sensor = {
 >;
 
 /**
- * Whether a motion sensor sees movement: its features say which settings it
- * has, its state whether it sees motion now, and its commands change those
- * settings, which its report confirms.
- */
-export const motion = {
-  kind: "motion",
-  version: 1,
-  features: motionFeatures,
-  state: motionState,
-  command: motionCommand,
-  desired(command) {
-    const desired: Partial<MotionState> = {};
-    if (command.sensitivity !== undefined)
-      desired.sensitivity = command.sensitivity;
-    if (command.clearAfter !== undefined)
-      desired.clearAfter = command.clearAfter;
-    if (command.indicator !== undefined) desired.indicator = command.indicator;
-    return desired;
-  },
-  supports(features, command) {
-    if (
-      command.sensitivity !== undefined &&
-      !features.sensitivity?.includes(command.sensitivity)
-    ) {
-      return false;
-    }
-    if (command.clearAfter !== undefined) {
-      const range = features.clearAfter;
-      if (
-        !range ||
-        command.clearAfter < range.min ||
-        command.clearAfter > range.max
-      ) {
-        return false;
-      }
-    }
-    return command.indicator === undefined || features.indicator;
-  },
-  tier: "write",
-} as const satisfies CapabilityDefinition<
-  "motion",
-  MotionFeatures,
-  MotionState,
-  MotionCommand
->;
-
-/**
  * Whether what a contact sensor sits on is open, such as a door or a
  * window: its state says so, it has no features, and it takes no commands.
  */
@@ -434,7 +327,7 @@ export const contact = {
   never
 >;
 
-/** Every capability kind the core knows. Climate, cover and the rest join here. */
+/** Every capability kind the core knows. */
 export const capabilities = {
   light,
   switch: switchCapability,
@@ -444,6 +337,7 @@ export const capabilities = {
   contact,
   media,
   audio,
+  thermostat,
 } as const;
 
 export type CapabilityKind = keyof typeof capabilities;
@@ -466,6 +360,11 @@ type Kinds = {
   contact: { features: ContactFeatures; state: ContactState; command: never };
   media: { features: MediaFeatures; state: MediaState; command: MediaCommand };
   audio: { features: AudioFeatures; state: AudioState; command: AudioCommand };
+  thermostat: {
+    features: ThermostatFeatures;
+    state: ThermostatState;
+    command: ThermostatCommand;
+  };
 };
 export type FeaturesOf<K extends CapabilityKind> = Kinds[K]["features"];
 export type StateOf<K extends CapabilityKind> = Kinds[K]["state"];
@@ -682,6 +581,11 @@ export const capabilityRegistration = z.discriminatedUnion("kind", [
     id: capabilityId,
     kind: z.literal("audio"),
     features: audioFeatures.default(() => audioFeatures.parse({})),
+  }),
+  z.strictObject({
+    id: capabilityId,
+    kind: z.literal("thermostat"),
+    features: thermostatFeatures,
   }),
 ]);
 

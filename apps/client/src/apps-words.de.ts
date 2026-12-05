@@ -115,6 +115,11 @@ export const de: Words<typeof en> = {
         other: "smarte Lautsprecher",
         first: "Smarte Lautsprecher",
       },
+      thermostat: {
+        one: "Thermostat",
+        other: "Thermostate",
+        first: "Thermostate",
+      },
     },
     devicesItBrings: "Mitgebrachte Geräte",
     addThem: "Füge sie unter Einstellungen → Geräte hinzu",

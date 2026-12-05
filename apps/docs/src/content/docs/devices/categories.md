@@ -9,14 +9,14 @@ Categories gather what's alike across the home: every light, every
 sensor's reading, every door. Sanctum has six, and each holds one or two
 kinds of part:
 
-| Category    | Id            | Holds                    | Its page also has                                                         |
-| ----------- | ------------- | ------------------------ | ------------------------------------------------------------------------- |
-| Lights      | `lights`      | Light parts              | How many are on, with **Turn all off**                                    |
-| Environment | `environment` | Sensor parts             | Ranges for temperature and humidity                                       |
-| Security    | `security`    | Contact and motion parts | A summary of what is open, then the last 24 hours of motion, room by room |
-| Switches    | `switches`    | Switch parts             | How many plugs and other switches are on                                  |
-| Media       | `media`       | Media parts              | How many TVs, speakers and others are playing                             |
-| Buttons     | `buttons`     | Button parts             | No page: remotes are on their rooms' pages and in **Settings → Devices**  |
+| Category    | Id            | Holds                       | Its page also has                                                         |
+| ----------- | ------------- | --------------------------- | ------------------------------------------------------------------------- |
+| Lights      | `lights`      | Light parts                 | How many are on, with **Turn all off**                                    |
+| Environment | `environment` | Sensor and thermostat parts | Ranges for temperature and humidity                                       |
+| Security    | `security`    | Contact and motion parts    | A summary of what is open, then the last 24 hours of motion, room by room |
+| Switches    | `switches`    | Switch parts                | How many plugs and other switches are on                                  |
+| Media       | `media`       | Media parts                 | How many TVs, speakers and others are playing                             |
+| Buttons     | `buttons`     | Button parts                | No page: remotes are on their rooms' pages and in **Settings → Devices**  |
 
 The sidebar lists the categories in this order under Categories, all but
 Buttons, while they have at least one part. Beside the name it shows the

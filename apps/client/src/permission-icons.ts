@@ -4,6 +4,7 @@ import {
   Bot,
   CircleDot,
   DoorClosed,
+  Flame,
   Globe,
   History,
   Lightbulb,
@@ -51,4 +52,5 @@ export const permissionIconOf: Record<PermissionIcon, LucideIcon> = {
   mic: Mic,
   bot: Bot,
   megaphone: Megaphone,
+  flame: Flame,
 };

@@ -17,6 +17,7 @@ import {
   ChevronDown,
   CircleDot,
   DoorClosed,
+  Flame,
   Footprints,
   Lightbulb,
   Power,
@@ -46,6 +47,7 @@ import { devicePageWords } from "./device-page-words";
 
 const typeIcons: Record<DeviceType, LucideIcon> = {
   light: Lightbulb,
+  thermostat: Flame,
   plug: Power,
   switch: Power,
   button: CircleDot,

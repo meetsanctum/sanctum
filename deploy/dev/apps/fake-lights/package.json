@@ -11,6 +11,7 @@
     "index.js",
     "home.js",
     "pairing.js",
+    "thermostats.js",
     "sanctum-app.json"
   ],
   "scripts": {

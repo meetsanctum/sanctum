@@ -29,6 +29,7 @@ test("brings its lights, plugs and sensors as what they are", () => {
   assert.equal(typeOf("balcony-door"), "contact");
   assert.equal(typeOf("hallway-motion"), "motion");
   assert.equal(typeOf("office-climate"), "sensor");
+  assert.equal(typeOf("office-thermostat"), "thermostat");
   assert.deepEqual(core.refused, []);
 });
 
@@ -37,7 +38,7 @@ test("brings every device the seed puts in a room, and no other", () => {
   const brought = [...core.registered.values()]
     .map((device) => device.name)
     .sort();
-  assert.equal(seeded.length, 60);
+  assert.equal(seeded.length, 64);
   assert.equal(Object.keys(seedRooms).length, 9);
   assert.deepEqual(brought, seeded);
 });
@@ -250,4 +251,22 @@ test("a smart speaker has microphones, which it mutes when asked", async () => {
   assert.deepEqual(reports, [
     { key: "office-speaker", states: { microphones: { muted: true } } },
   ]);
+});
+
+test("sets a thermostat's target and turns it off, its heating following", async () => {
+  await core.command("office-thermostat", "thermostat", "thermostat", {
+    target: 30,
+  });
+  assert.equal(core.latest("office-thermostat", "thermostat").target, 30);
+  assert.equal(core.latest("office-thermostat", "thermostat").heating, true);
+  await core.command("office-thermostat", "thermostat", "thermostat", {
+    mode: "off",
+  });
+  assert.deepEqual(
+    {
+      mode: core.latest("office-thermostat", "thermostat").mode,
+      heating: core.latest("office-thermostat", "thermostat").heating,
+    },
+    { mode: "off", heating: false },
+  );
 });

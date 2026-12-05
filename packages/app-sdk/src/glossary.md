@@ -38,6 +38,7 @@ calls a thing the same. Where Apple's German has a term, Sanctum uses it.
 | English            | German                  | Gender, plural                       |
 | ------------------ | ----------------------- | ------------------------------------ |
 | Light              | Licht                   | neuter, Lichter                      |
+| Thermostat         | Thermostat              | masculine, Thermostate               |
 | Smart speaker      | Smarter Lautsprecher    | masculine, Lautsprecher              |
 | Speaker            | Lautsprecher            | masculine, Lautsprecher              |
 | Media player       | Mediaplayer             | masculine, Mediaplayer               |
