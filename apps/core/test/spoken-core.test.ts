@@ -27,7 +27,8 @@ import { claimed, deferredResult, post, testCore } from "./support.js";
 useCleanUps();
 
 it("answers a smart speaker's request through the Assistant, for the speaker, in its room", async () => {
-  const asked: Omit<AssistantRequestCall, "reply" | "signal">[] = [];
+  const asked: Omit<AssistantRequestCall, "reply" | "signal" | "progress">[] =
+    [];
   const afterPlayback = deferredResult<void>();
   const commandResult = deferredResult<unknown>();
   const finishCommand = deferredResult<void>();
