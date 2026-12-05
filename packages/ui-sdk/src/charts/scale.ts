@@ -54,28 +54,43 @@ export function scaleOf(min: number, max: number): ChartScale {
  * of what it shows as they can.
  */
 export function evenScaleOf(min: number, max: number): ChartScale {
-  const span = Math.max(0, max - min);
-  let unit = 10 ** Math.floor(Math.log10(Math.max(span / 3, 0.5)));
-  for (let tries = 0; tries < 64; tries++, unit *= 10) {
+  const span = max - min;
+  const needed = Math.max(
+    0.5,
+    Number.isFinite(span) ? span / 3 : max / 3 - min / 3,
+    Math.max(Math.abs(min), Math.abs(max)) * Number.EPSILON,
+  );
+  let unit = 10 ** Math.floor(Math.log10(needed));
+  for (
+    let tries = 0;
+    tries < 64 && Number.isFinite(unit);
+    tries++, unit *= 10
+  ) {
     for (const multiple of [1, 2, 5]) {
       const step = multiple * unit;
       if (step < 0.5) continue;
       // The middle line nearest the middle of what it shows, where the
       // three then take it in; else the lowest lines that do.
-      const centred = Math.round((min + max) / 2 / step) - 1;
+      const centred = Math.round((min / 2 + max / 2) / step) - 1;
       const covers = (from: number) =>
         (from - 0.5) * step <= min + 1e-9 && (from + 2.5) * step >= max - 1e-9;
       const lowest = Math.ceil((min - step / 2) / step - 1e-9);
       const first = covers(centred) ? centred : lowest;
-      if (covers(first)) {
-        const lines = [first, first + 1, first + 2].map(
-          (tick) => tick * step || 0,
-        );
-        return {
-          lines,
-          min: (first - 0.5) * step,
-          max: (first + 2.5) * step,
-        };
+      if (!covers(first)) continue;
+      const bottom = (first - 0.5) * step;
+      const top = (first + 2.5) * step;
+      const low = first * step || 0;
+      const middle = (first + 1) * step || 0;
+      const high = (first + 2) * step || 0;
+      if (
+        Number.isFinite(bottom) &&
+        Number.isFinite(top) &&
+        bottom < low &&
+        low < middle &&
+        middle < high &&
+        high < top
+      ) {
+        return { lines: [low, middle, high], min: bottom, max: top };
       }
     }
   }

@@ -34,7 +34,7 @@ import {
   sectionsOfRoom,
   switchesSummary,
   tilesIn,
-} from "./device-tiles";
+} from "./device-tile-sections";
 import { byFloor, FloorSection } from "./floor-groups";
 import { categoryStatus } from "./home-status";
 import { useKeyedHandlers } from "./keyed-handlers";
@@ -273,6 +273,8 @@ export function RoomPage(props: {
   entities: SectionEntities;
   /** Opens a device's detail from its tile. */
   openDevice: (tile: Tile) => void;
+  /** Opens the thermostat's own tab from the room's heating line. */
+  openThermostat: (tile: Tile) => void;
   back: () => void;
 }) {
   const { roomId, devices, entities, back } = props;
@@ -295,7 +297,7 @@ export function RoomPage(props: {
       <PlaceHeader
         title={room.name}
         thermostat={roomLineThermostat(language, own)}
-        onOpenThermostat={props.openDevice}
+        onOpenThermostat={props.openThermostat}
         motion={placeMotionText(clock, own, Date.now())}
         contact={placeContacts(language, own)}
         readings={readingsOf(language, sensorReadings(own), unitOf(devices))}

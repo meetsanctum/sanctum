@@ -1,0 +1,216 @@
+// @vitest-environment jsdom
+import type { DeviceStatistics, ThermostatState } from "@meetsanctum/app-sdk";
+import { act } from "react";
+import { expect, it, vi } from "vitest";
+
+import { coreJson } from "../src/core-fetch";
+import { deviceDetailFixture } from "./device-detail-fixture";
+import {
+  device,
+  plug,
+  reading,
+  thermostat,
+  thermostatCapability,
+} from "./device-tiles-fixtures";
+
+vi.mock("../src/core-fetch", () => ({
+  coreJson: vi.fn(),
+  currentCredential: () => ({ token: "client" }),
+}));
+vi.mock("../src/artwork", () => ({ useArtwork: vi.fn(() => null) }));
+
+const state: ThermostatState = {
+  mode: "heat",
+  target: 21,
+  current: 17.5,
+  heating: true,
+};
+const view = deviceDetailFixture({
+  devices: [thermostat("radiator", "Office Radiator", "office", state)],
+});
+
+const slider = () => view.dialog().querySelector('[role="slider"]')!;
+const target = () => slider().getAttribute("aria-valuenow");
+const labelled = (label: string) =>
+  view
+    .dialog()
+    .querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+const press = (label: string) => act(async () => labelled(label).click());
+
+it("sends the target for the thermostat and restores the report if refused", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  view.devices = [
+    device("radiator", "Office Radiator", "office", [
+      plug("relay", false),
+      thermostatCapability(state),
+    ]),
+  ];
+  const original = vi.mocked(coreJson).getMockImplementation()!;
+  vi.mocked(coreJson).mockImplementation(async (path, init) => {
+    if (path === "/api/devices/command") throw new Error("Command refused");
+    return original(path, init);
+  });
+  await view.open("radiator/thermostat");
+
+  await press("Raise the target to 21.5°");
+  expect(target()).toBe("21.5");
+  await act(async () => vi.advanceTimersByTime(500));
+
+  expect(view.posted()).toEqual([
+    { device: "radiator", capability: "thermostat", command: { target: 21.5 } },
+  ]);
+  expect(target()).toBe("21");
+  expect(view.dialog().querySelector('[role="alert"]')?.textContent).toBe(
+    "Office Radiator didn't take 21.5°.",
+  );
+});
+
+it("previews a drag and sends it once on release without switching tabs", async () => {
+  await view.open("radiator/thermostat");
+  slider().parentElement!.getBoundingClientRect = () =>
+    new DOMRect(0, 0, 300, 284);
+  const pointer = (type: string, clientX: number, clientY: number) =>
+    act(async () => {
+      slider().dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          button: 0,
+          clientX,
+          clientY,
+          pointerId: 1,
+          pointerType: "touch",
+          isPrimary: true,
+        }),
+      );
+    });
+
+  await pointer("pointerdown", 224, 55);
+  await pointer("pointermove", 150, 30);
+  expect(target()).toBe("17.5");
+  expect(view.posted()).toEqual([]);
+
+  await pointer("pointerup", 150, 30);
+  expect(view.posted()).toEqual([
+    { device: "radiator", capability: "thermostat", command: { target: 17.5 } },
+  ]);
+  expect(view.tabs()).toContainEqual(["Thermostat", "true"]);
+});
+
+const now = new Date("2026-10-31T12:00:00.000Z");
+const statistics = (
+  query: URLSearchParams,
+  kind: DeviceStatistics["kind"],
+  fields: DeviceStatistics["fields"],
+): DeviceStatistics => ({
+  device: query.get("device")!,
+  capability: query.get("capability")!,
+  kind,
+  period: query.get("period") === "hour" ? "hour" : "5m",
+  from: query.get("from")!,
+  to: query.get("to")!,
+  kept: true,
+  fields,
+});
+
+function answerStatistics(
+  answer: (query: URLSearchParams) => DeviceStatistics,
+) {
+  const original = vi.mocked(coreJson).getMockImplementation()!;
+  vi.mocked(coreJson).mockImplementation((path, init) =>
+    path.startsWith("/api/history/statistics?")
+      ? Promise.resolve().then(() =>
+          answer(new URL(path, "http://core").searchParams),
+        )
+      : original(path, init),
+  );
+}
+
+it("charts the selected thermostat's recorded temperatures when there is no separate sensor", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(now);
+  view.devices = [
+    device("radiator", "Office Radiator", "office", [
+      thermostatCapability({ ...state, current: 25 }),
+      { ...thermostatCapability(state), id: "bedroom" },
+    ]),
+  ];
+  answerStatistics((query) => {
+    const hourly = query.get("period") === "hour";
+    const value = hourly ? 18 : 19;
+    return statistics(query, "thermostat", {
+      current:
+        query.get("capability") === "bedroom"
+          ? [
+              {
+                start: hourly
+                  ? "2026-10-30T13:00:00.000Z"
+                  : "2026-10-31T10:55:00.000Z",
+                mean: value,
+                min: value,
+                max: value,
+                seconds: hourly ? 3_600 : 300,
+              },
+            ]
+          : [],
+    });
+  });
+
+  await view.open("radiator/bedroom");
+  await press("Readings");
+
+  const chart = (label: string) =>
+    view.dialog().querySelector(`[role="group"][aria-label="${label}"]`);
+  expect(
+    chart("Temperature over the last 24 hours")?.parentElement?.querySelector(
+      "ul",
+    )?.textContent,
+  ).toContain("19°");
+  expect(
+    chart(
+      "Temperature, each day's lowest and highest",
+    )?.parentElement?.querySelector("ul")?.textContent,
+  ).toContain("18°");
+});
+
+it("loads separate heating history only on Readings and reports a failed request", async () => {
+  vi.useFakeTimers();
+  view.devices = [
+    device("radiator", "Office Radiator", "office", [
+      thermostatCapability(state),
+      reading("temperature", 18.5),
+    ]),
+  ];
+  const heating = vi.fn(() => {
+    throw new Error("History unavailable");
+  });
+  answerStatistics((query) => {
+    if (query.get("capability") === "thermostat") heating();
+    return statistics(query, "sensor", { value: [] });
+  });
+
+  await view.open("radiator/thermostat");
+  // Readings mounts after the first paint even while it is hidden.
+  await act(async () => vi.advanceTimersByTime(20));
+  const readings = view
+    .dialog()
+    .querySelector('[role="tabpanel"][id$="-readings"]');
+  expect(
+    readings?.querySelector(
+      '[aria-label="Temperature over the last 24 hours"]',
+    ),
+  ).toBeTruthy();
+  await act(async () => vi.advanceTimersByTime(300_000));
+  expect(heating).not.toHaveBeenCalled();
+
+  await press("Readings");
+  expect(heating).toHaveBeenCalledTimes(1);
+  expect(readings?.textContent).toContain(
+    "Its history can't be read right now.",
+  );
+  await act(async () => vi.advanceTimersByTime(300_000));
+  expect(heating).toHaveBeenCalledTimes(2);
+
+  await press("Thermostat");
+  await act(async () => vi.advanceTimersByTime(300_000));
+  expect(heating).toHaveBeenCalledTimes(2);
+});

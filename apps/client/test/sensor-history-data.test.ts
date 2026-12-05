@@ -161,7 +161,8 @@ describe("a thermostat's day", () => {
   const of = (
     heating: HistoryStatistic[],
     target: HistoryStatistic[] = [],
-  ) => ({ fields: { heating, target } });
+    through = now,
+  ) => ({ fields: { heating, target }, to: new Date(through).toISOString() });
 
   it("heated in spans, late in the first 5 minutes and early out of the last", () => {
     const start = now - 60 * minute;
@@ -192,9 +193,25 @@ describe("a thermostat's day", () => {
       ),
     ).toEqual([{ from: start + 5 * minute, to: now }]);
     // From the end of what was rolled up, when it started since.
-    expect(heatingSpans(of([heated(start, 0)]), now, true)).toEqual([
-      { from: start + 5 * minute, to: now },
+    expect(
+      heatingSpans(of([heated(start, 0)], [], start + 5 * minute), now, true),
+    ).toEqual([{ from: start + 5 * minute, to: now }]);
+  });
+
+  it("leaves a gap between the last recorded heat and the live span", () => {
+    const snapshot = of([heated(now - 15 * minute, 1)]);
+    expect(heatingSpans(snapshot, now + 2 * minute, true)).toEqual([
+      { from: now - 15 * minute, to: now - 10 * minute },
+      { from: now, to: now + 2 * minute },
     ]);
+  });
+
+  it("shades only the time spent heating in a partially known period", () => {
+    const snapshot = of([{ ...heated(now - 5 * minute, 1), seconds: 60 }]);
+    expect(heatingSpans(snapshot, now, false)).toEqual([
+      { from: now - minute, to: now },
+    ]);
+    expect(heatedSeconds(snapshot, now)).toBe(60);
   });
 
   it("counts how long it heated", () => {
@@ -240,5 +257,31 @@ describe("a thermostat's day", () => {
 
   it("has no target while it is off", () => {
     expect(targetSteps(of([], []), now, null)).toEqual([]);
+  });
+
+  it("starts a separate live target after missing completed periods", () => {
+    const start = now - 15 * minute;
+    const snapshot = of([], [period(start, 20, 19, 21)]);
+    expect(targetSteps(snapshot, now + 2 * minute, 22)).toEqual([
+      [
+        { at: start, value: 20 },
+        { at: start + 5 * minute, value: 20 },
+      ],
+      [
+        { at: now, value: 22 },
+        { at: now + 2 * minute, value: 22 },
+      ],
+    ]);
+  });
+
+  it("joins the latest target through periods that have not been requested", () => {
+    const snapshot = of([], [period(now - 5 * minute, 21)]);
+    expect(targetSteps(snapshot, now + 7 * minute, 22)).toEqual([
+      [
+        { at: now - 5 * minute, value: 21 },
+        { at: now, value: 22 },
+        { at: now + 7 * minute, value: 22 },
+      ],
+    ]);
   });
 });

@@ -8,7 +8,7 @@ import { historyWords } from "./device-history-words";
 export const en = {
   /** While it heats: "Heating to 21°". */
   heatingTo: (target: string) => `Heating to ${target}`,
-  /** While it is on and holds its target: "Set to 21°". */
+  /** While it is on without reporting heat: "Set to 21°". */
   setTo: (target: string) => `Set to ${target}`,
   off: "Off",
   /** A room's line while its thermostat is off. */
@@ -22,6 +22,7 @@ export const en = {
   // Its Thermostat page.
   heating: "Heating",
   idle: "Idle",
+  on: "On",
   offline: "Offline",
   /** Over a target being set, in the dial's middle. */
   newTarget: "Set to",
@@ -54,4 +55,5 @@ export const en = {
   offCount: (count: number) => `${count} off`,
   /** None heats and none is off. */
   notHeating: "Not heating",
+  unknownHeating: "Heating status unknown",
 };

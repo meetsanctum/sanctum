@@ -15,7 +15,8 @@ import {
   type SidebarCategory,
 } from "./category-looks";
 import { contactsOf, contactsStatus } from "./contact";
-import { appWordOf, tilesIn, type DeviceTile } from "./device-tiles";
+import { tilesIn } from "./device-tile-sections";
+import { appWordOf, type DeviceTile } from "./device-tiles";
 import { useEdgeFade } from "./edge-fade";
 import { appsStatusTile } from "./home-apps-status";
 import { LightsCard, lightsStatus } from "./lights-card";

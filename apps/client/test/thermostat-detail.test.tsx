@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import type { ThermostatCommand, ThermostatState } from "@meetsanctum/app-sdk";
+import {
+  takesTarget,
+  type ThermostatCommand,
+  type ThermostatState,
+} from "@meetsanctum/app-sdk";
 import { LanguageProvider } from "@meetsanctum/ui-sdk";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -89,16 +93,48 @@ describe("a thermostat's page", () => {
     vi.useFakeTimers();
     await render(heating);
     await press("Raise the target to 21.5°");
+    await act(async () => vi.advanceTimersByTime(250));
     await press("Raise the target to 22°");
     // The new target shows at once, the temperature under it.
     expect(middle()).toBe("Set to22°17.5°");
-    await act(async () => vi.advanceTimersByTime(400));
+    await act(async () => vi.advanceTimersByTime(250));
     expect(sent).toEqual([]);
-    await act(async () => vi.advanceTimersByTime(100));
+    await act(async () => vi.advanceTimersByTime(250));
     expect(sent).toEqual([{ target: 22 }]);
     // The temperature takes the middle back a moment later.
     await act(async () => vi.advanceTimersByTime(1_000));
     expect(middle()).toBe("Heating17°.522°");
+  });
+
+  it("keeps stepping from a new target when the previous one would expire", async () => {
+    vi.useFakeTimers();
+    await render(heating);
+    await press("Raise the target to 21.5°");
+    await act(async () => vi.advanceTimersByTime(3_300));
+    expect(sent).toEqual([{ target: 21.5 }]);
+
+    await press("Raise the target to 22°");
+    await act(async () => vi.advanceTimersByTime(250));
+    await press("Raise the target to 22.5°");
+    await act(async () => vi.advanceTimersByTime(500));
+    expect(sent).toEqual([{ target: 21.5 }, { target: 22.5 }]);
+  });
+
+  it("does not resend a target that already matches the report", async () => {
+    vi.useFakeTimers();
+    await render({ ...heating, target: 21.500000000000004 });
+    await press("Raise the target to 22°");
+    await press("Lower the target to 21.5°");
+    await act(async () => vi.advanceTimersByTime(500));
+    expect(sent).toEqual([]);
+  });
+
+  it("says it is on when its heating activity is unknown", async () => {
+    await render({ ...heating, heating: null });
+    expect(middle()).toBe("On17°.521°");
+    expect(slider()?.getAttribute("aria-valuetext")).toBe(
+      "17.5° now, set to 21°",
+    );
   });
 
   it("steps with the arrow keys on its knob", async () => {
@@ -184,6 +220,21 @@ describe("a thermostat's dial", () => {
     expect(snapTarget(range, 31)).toBe(30);
     expect(snapTarget(range, 2)).toBe(5);
     expect(snapTarget({ min: 4.5, max: 30, step: 1 }, 30)).toBe(29.5);
+  });
+
+  it("keeps the precision of steps converted from Fahrenheit", () => {
+    const range = { min: 5, max: 30, step: 5 / 18 };
+    const target = snapTarget(range, 20.56);
+    expect(target).toBeCloseTo(20.555555555555557, 14);
+    expect(takesTarget(range, target)).toBe(true);
+    expect(snapTarget({ min: 0, max: 0.3, step: 0.1 }, 0.3)).toBe(0.3);
+  });
+
+  it("keeps valid targets finer than a millionth of a degree", () => {
+    const range = { min: 0, max: 1, step: 1e-7 };
+    const target = snapTarget(range, 4.2e-7);
+    expect(target).toBe(4e-7);
+    expect(takesTarget(range, target)).toBe(true);
   });
 
   it("reads a point on its ring as a target, the opening's halves as its ends", () => {

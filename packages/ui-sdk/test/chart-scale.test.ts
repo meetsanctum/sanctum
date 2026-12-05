@@ -80,6 +80,24 @@ describe("an even chart's gridlines", () => {
     expect(evenScaleOf(0, 1200).lines).toEqual([0, 500, 1000]);
   });
 
+  it.each([1e16, 1e20])(
+    "keeps three distinct gridlines around %s",
+    (reading) => {
+      const scale = evenScaleOf(reading, reading);
+      expect(scale.min).toBeLessThan(reading);
+      expect(scale.max).toBeGreaterThan(reading);
+      expect(new Set(scale.lines).size).toBe(3);
+      expect(scaleFraction(scale, reading)).toBeGreaterThan(0);
+      expect(scaleFraction(scale, reading)).toBeLessThan(1);
+    },
+  );
+
+  it("keeps finite bounds when a three-line scale cannot fit", () => {
+    const scale = evenScaleOf(-Number.MAX_VALUE, Number.MAX_VALUE);
+    expect(scale).toEqual(scaleOf(-Number.MAX_VALUE, Number.MAX_VALUE));
+    expect(scaleFraction(scale, 0)).toBe(0.5);
+  });
+
   it("keep half a step either side, so every such chart has its lines at the same heights", () => {
     for (const [min, max] of [
       [18, 18],

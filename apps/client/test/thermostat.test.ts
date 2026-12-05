@@ -2,14 +2,22 @@ import type { ThermostatState } from "@meetsanctum/app-sdk";
 import { untranslatedEntries } from "@meetsanctum/app-sdk/words";
 import { describe, expect, it } from "vitest";
 
-import { sectionsByRoom, tilesOf } from "../src/device-tiles";
+import { oneTilePerDevice, sectionsByRoom } from "../src/device-tile-sections";
+import { tilesOf } from "../src/device-tiles";
 import {
   heatingCount,
   roomLineThermostat,
   thermostatsText,
 } from "../src/thermostat";
 import { thermostatWords } from "../src/thermostat-words";
-import { climate, places, thermostat } from "./device-tiles-fixtures";
+import {
+  climate,
+  device,
+  places,
+  plug,
+  thermostat,
+  thermostatCapability,
+} from "./device-tiles-fixtures";
 
 // What thermostats say (thermostat.ts): on their tiles, at the start of
 // their room's line, on Environment's card and in the home's status, in
@@ -94,6 +102,30 @@ describe("a thermostat's tile", () => {
       "a sensor",
     ]);
   });
+  it("keeps the thermostat's flame and its relay on separate tiles", () => {
+    const devices = [
+      device("t", "Thermostat", "living", [
+        plug("relay", false),
+        thermostatCapability(heating),
+      ]),
+    ];
+    const tiles = tilesOf("en", devices, places);
+    expect(oneTilePerDevice(tiles, devices)).toMatchObject([
+      {
+        category: "environment",
+        tile: {
+          kind: "thermostat",
+          capabilityId: "thermostat",
+          heating: true,
+          status: "17.5° · Heating to 21°",
+        },
+      },
+      {
+        category: "switches",
+        tile: { kind: "switch", capabilityId: "relay", status: "Off" },
+      },
+    ]);
+  });
 });
 
 describe("a room's line", () => {
@@ -158,6 +190,15 @@ describe("thermostats together", () => {
       (tile) => tile.thermostat?.doing === "idle",
     );
     expect(thermostatsText("en", holdingOnly)).toBe("Not heating");
+  });
+
+  it("says when heating activity is unknown", () => {
+    expect(
+      thermostatsText("en", [
+        tileOf(holding),
+        tileOf({ ...holding, heating: null }),
+      ]),
+    ).toBe("Heating status unknown");
   });
 
   it("say nothing without any", () => {

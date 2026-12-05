@@ -48,7 +48,8 @@ import type { OnHome } from "./dashboards";
 import { useMinuteClock } from "./device-firmware";
 import { historyPage } from "./device-history";
 import { devicePageWords, updatedText } from "./device-page-words";
-import { isSwitchable, primaryKindOf, tileKey } from "./device-tiles";
+import { primaryKindOf } from "./device-tile-sections";
+import { isSwitchable, tileKey } from "./device-tiles";
 import { MotionPage } from "./motion-detail";
 import { Overlay } from "./overlay";
 import { SensorDetail } from "./sensor-detail";
@@ -469,7 +470,9 @@ export function DeviceDetail(props: {
                   : Thermometer,
                 content: (
                   <SensorDetail
+                    key={`${device.id}/${thermostat?.id ?? ""}`}
                     device={device}
+                    thermostat={thermostat}
                     unit={unit}
                     // The Motion or Contact page has its battery.
                     battery={!motion && !contact}

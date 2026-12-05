@@ -22,7 +22,7 @@ import type { Language } from "@meetsanctum/app-sdk";
 import { compare } from "@meetsanctum/app-sdk/words";
 
 import { placeContacts } from "./contact";
-import { oneTilePerDevice } from "./device-tiles";
+import { oneTilePerDevice } from "./device-tile-sections";
 import { byFloor, FloorSection } from "./floor-groups";
 import { homeWords } from "./home-words";
 import { placeMotionText } from "./motion";

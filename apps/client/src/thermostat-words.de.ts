@@ -15,6 +15,7 @@ export const de: Words<typeof en> = {
 
   heating: "Heizt",
   idle: "Im Leerlauf",
+  on: "Ein",
   offline: "Offline",
   newTarget: "Ziel",
   target: "Zieltemperatur",
@@ -43,4 +44,5 @@ export const de: Words<typeof en> = {
     }),
   offCount: (count) => `${number("de", count)} aus`,
   notHeating: "Heizen nicht",
+  unknownHeating: "Heizstatus unbekannt",
 };

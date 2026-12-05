@@ -18,6 +18,7 @@ import {
   icons,
   useHomeClock,
   useLanguage,
+  useSwipePageSelected,
   useWords,
 } from "@meetsanctum/ui-sdk";
 import {
@@ -44,7 +45,7 @@ import {
   weekRanges,
 } from "./sensor-history-data";
 import { sensorWords } from "./sensor-words";
-import { isThermostat, type Thermostat } from "./thermostat";
+import type { Thermostat } from "./thermostat";
 import { thermostatWords } from "./thermostat-words";
 import { useChartClock } from "./use-chart-clock";
 import { everyWhileShown } from "./while-shown";
@@ -143,17 +144,17 @@ type Column = {
 
 export function SensorDetail(props: {
   device: DeviceInfo;
+  thermostat?: Thermostat;
   unit: TemperatureUnit;
   /** Whether its battery shows at the foot: not where another page has it. */
   battery?: boolean;
 }) {
-  const { device, unit } = props;
+  const { device, thermostat, unit } = props;
   const language = useLanguage();
   const offline = device.availability === "offline";
   const sensors = device.capabilities.filter(
     (each): each is Sensor => each.kind === "sensor",
   );
-  const thermostat = device.capabilities.find(isThermostat);
   // Its heating goes behind the device's first temperature.
   const warmed = thermostat
     ? sensors.find((each) => each.features.measures === "temperature")
@@ -237,6 +238,7 @@ function useStatistics(
   capability: string | null,
   week: boolean,
   onLoaded: () => void,
+  enabled = true,
 ) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
@@ -244,7 +246,7 @@ function useStatistics(
   const loadedNow = useRef(onLoaded);
   loadedNow.current = onLoaded;
   useEffect(() => {
-    if (capability === null) return;
+    if (!enabled || capability === null) return;
     let current = true;
     const load = async () => {
       const to = Date.now();
@@ -291,7 +293,7 @@ function useStatistics(
       current = false;
       stopReloads();
     };
-  }, [device, capability, week, timeZone]);
+  }, [device, capability, week, timeZone, enabled]);
   return { loaded, failed };
 }
 
@@ -311,6 +313,7 @@ function SensorReading(props: { device: DeviceInfo; column: Column }) {
   const { language, words } = useWords(sensorWords);
   const history = historyWords[language];
   const titleId = useId();
+  const selected = useSwipePageSelected();
   const onLoaded = () => setNow(Date.now());
   const { loaded, failed } = useStatistics(
     device.id,
@@ -325,6 +328,7 @@ function SensorReading(props: { device: DeviceInfo; column: Column }) {
     heats && !own ? heats.id : null,
     false,
     onLoaded,
+    selected,
   );
   const heatingDay = own ? loaded?.day : heating.loaded?.day;
 
@@ -411,6 +415,7 @@ function SensorReading(props: { device: DeviceInfo; column: Column }) {
                   : heatedSeconds(heatingDay, now)
               }
               target={(steps?.length ?? 0) > 0}
+              unavailable={heating.failed && !heatingDay}
             />
           ) : (
             <div />
@@ -450,9 +455,15 @@ function Rest(props: { children: ReactNode }) {
  * Under a temperature with a thermostat's heating: how long it heated, by
  * the span's colour, where it can tell, and its target, by the dash.
  */
-function HeatingLegend(props: { heated: number | null; target: boolean }) {
+function HeatingLegend(props: {
+  heated: number | null;
+  target: boolean;
+  unavailable: boolean;
+}) {
   const { language, words } = useWords(thermostatWords);
-  if (props.heated === null && !props.target) return <div />;
+  if (props.heated === null && !props.target && !props.unavailable) {
+    return <div />;
+  }
   return (
     <div
       lang={language}
@@ -462,7 +473,7 @@ function HeatingLegend(props: { heated: number | null; target: boolean }) {
         <span className="inline-flex items-center gap-1.5">
           <span
             aria-hidden="true"
-            className="size-3 rounded-[3px] bg-(--ember)/22"
+            className="size-3 rounded-[calc(var(--radius)/5)] bg-(--ember)/22"
           />
           {words.heated(props.heated)}
         </span>
@@ -479,6 +490,9 @@ function HeatingLegend(props: { heated: number | null; target: boolean }) {
           </svg>
           {words.target}
         </span>
+      )}
+      {props.unavailable && (
+        <span className="basis-full">{historyWords[language].cantRead}</span>
       )}
     </div>
   );

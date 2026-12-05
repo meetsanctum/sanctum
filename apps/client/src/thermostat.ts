@@ -13,7 +13,8 @@ import { tileWords } from "./tile-words";
 
 // What thermostats say, in words: on a thermostat's tile, at the start of a
 // room's line, on its dial, on Environment's card and in the home's status.
-// A thermostat is heating, holding its target (idle) or off. What it heats
+// A thermostat is heating, holding its target (idle), on without reporting
+// its activity, or off. What it heats
 // to is its target, and the temperature it goes by its own, which is not
 // the room's: a room's line keeps its sensors' temperature. Temperatures
 // are in degrees Celsius until they are shown, in the home's unit.
@@ -24,11 +25,14 @@ export const isThermostat = (
   capability: CapabilityInfo,
 ): capability is Thermostat => capability.kind === "thermostat";
 
-/** What a thermostat is doing: heating, on and holding its target, or off. */
-export type Doing = "heating" | "idle" | "off";
+/** What a thermostat can report about its activity. */
+export type Doing = "heating" | "idle" | "on" | "off";
 
-export const doingOf = (state: ThermostatState): Doing =>
-  state.mode === "off" ? "off" : state.heating === true ? "heating" : "idle";
+export function doingOf(state: ThermostatState): Doing {
+  if (state.mode === "off") return "off";
+  if (state.heating === null) return "on";
+  return state.heating ? "heating" : "idle";
+}
 
 /** A temperature as a thermostat shows it, in the home's unit: "21°", "21.5°". */
 export const degreesText = (
@@ -49,6 +53,7 @@ export function doingText(
     case "heating":
       return words.heatingTo(target);
     case "idle":
+    case "on":
       return words.setTo(target);
     case "off":
       return words.off;
@@ -166,8 +171,8 @@ const answering = <T extends ThermostatTile>(tiles: readonly T[]) =>
 
 /**
  * What some thermostats are doing, as Environment's card and the home's
- * status say it: "2 heating · 1 off", or "Not heating" while none heats and
- * none is off. Those that don't answer aren't counted.
+ * status say it: "2 heating · 1 off", or "Not heating" when all report idle.
+ * Those that don't answer aren't counted.
  */
 export function thermostatsText(
   language: Language,
@@ -184,7 +189,8 @@ export function thermostatsText(
     ...(heating > 0 ? [words.heatingCount(heating)] : []),
     ...(off > 0 ? [words.offCount(off)] : []),
   ];
-  return parts.length > 0 ? parts.join(" · ") : words.notHeating;
+  if (parts.length > 0) return parts.join(" · ");
+  return count("on") > 0 ? words.unknownHeating : words.notHeating;
 }
 
 /** How many of some thermostats heat now, for the home's status. */

@@ -11,8 +11,8 @@ import {
   oneTilePerDevice,
   sectionsByRoom,
   sectionsOfRoom,
-  tilesOf,
-} from "../src/device-tiles";
+} from "../src/device-tile-sections";
+import { tilesOf } from "../src/device-tiles";
 import {
   climateMeasures,
   readingsOf,

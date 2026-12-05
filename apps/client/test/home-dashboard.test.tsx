@@ -17,6 +17,7 @@ import { EditHome } from "../src/edit-home";
 import { HomeRooms } from "../src/home-dashboard";
 import { useSectionEntities } from "../src/room-sections";
 import { useDevices } from "../src/use-devices";
+import { thermostat } from "./device-tiles-fixtures";
 
 vi.mock("../src/core-fetch", () => ({ coreJson: vi.fn() }));
 
@@ -169,6 +170,7 @@ let devices: DeviceInfo[];
 let onHome: string[];
 const openRoom = vi.fn();
 const openNoRoom = vi.fn();
+const openDevice = vi.fn();
 const onEdit = vi.fn();
 
 function Harness(props: { editing: boolean }) {
@@ -186,7 +188,7 @@ function Harness(props: { editing: boolean }) {
       entities={entities}
       openRoom={openRoom}
       openNoRoom={openNoRoom}
-      openDevice={() => {}}
+      openDevice={openDevice}
       onEdit={onEdit}
     />
   );
@@ -244,6 +246,7 @@ beforeEach(() => {
   onHome = ["desk", "lamp", "loose"];
   openRoom.mockReset();
   openNoRoom.mockReset();
+  openDevice.mockReset();
   onEdit.mockReset();
   vi.mocked(coreJson).mockReset();
   vi.mocked(coreJson).mockImplementation(async (path, init) => {
@@ -424,6 +427,31 @@ describe("Home", () => {
     await show();
     await act(async () => button("Office").click());
     expect(openRoom).toHaveBeenCalledWith("office");
+  });
+
+  it("shows a room with only a thermostat and opens it from the heating line", async () => {
+    devices.push(
+      thermostat("radiator", "Attic Radiator", "attic", {
+        mode: "heat",
+        target: 21,
+        current: 17.5,
+        heating: true,
+      }),
+    );
+    await show();
+
+    const heating = button("Attic Radiator, Heating to 21°");
+    expect(heating.closest("section")?.querySelector("h2")?.textContent).toBe(
+      "Attic",
+    );
+    expect(heating.closest("section")?.querySelector(".tile-grid")).toBeNull();
+    await act(async () => heating.click());
+    expect(openDevice).toHaveBeenCalledWith(
+      expect.objectContaining({
+        deviceId: "radiator",
+        capabilityId: "thermostat",
+      }),
+    );
   });
 
   it("opens the page of the devices in no room from their name", async () => {

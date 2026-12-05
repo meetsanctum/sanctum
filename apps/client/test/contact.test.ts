@@ -15,7 +15,8 @@ import {
   contactText,
   placeContacts,
 } from "../src/contact";
-import { sectionsOfRoom, tilesIn, tilesOf } from "../src/device-tiles";
+import { sectionsOfRoom, tilesIn } from "../src/device-tile-sections";
+import { tilesOf } from "../src/device-tiles";
 import { contactSensor, places, sensor } from "./place-pages-fixtures";
 
 // The device's own zone, which the expectations here are worked out in.

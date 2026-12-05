@@ -5,7 +5,8 @@ import { expect, it, vi } from "vitest";
 
 import { useArtwork } from "../src/artwork";
 import { coreJson } from "../src/core-fetch";
-import { sectionsOfRoom, tilesOf } from "../src/device-tiles";
+import { sectionsOfRoom } from "../src/device-tile-sections";
+import { tilesOf } from "../src/device-tiles";
 import { missingArtworkTint } from "../src/media-detail";
 import { button, deviceDetailFixture } from "./device-detail-fixture";
 import { mediaPlayer, places, plug } from "./place-pages-fixtures";

@@ -18,6 +18,7 @@ import { dayMs } from "./device-history-data";
 // heated to while it was on, as a line held from each value to the next.
 
 const fiveMinutes = 5 * 60_000;
+type DayStatistics = Pick<DeviceStatistics, "fields" | "to">;
 
 /** One reading on the day's line: a 5 minutes' mean at its middle, or what it reads now. */
 export type Point = { at: number; value: number };
@@ -34,13 +35,19 @@ const statisticsOf = (
   field: HistoryField = "value",
 ) => statistics?.fields[field] ?? [];
 
+// Only a completed period covered by the snapshot can be missing.
+const rolledThrough = (statistics: DayStatistics | null, now: number) => {
+  const through = statistics ? Math.min(now, Date.parse(statistics.to)) : now;
+  return Math.floor(through / fiveMinutes) * fiveMinutes;
+};
+
 /**
  * The line from the 5-minute roll-ups since `now` less a day, and what it
  * reads now, if anything: a run ends where a 5 minutes went unknown, as
  * while the sensor was offline.
  */
 export function dayLine(
-  statistics: Pick<DeviceStatistics, "fields" | "to"> | null,
+  statistics: DayStatistics | null,
   now: number,
   current: number | null,
   field: HistoryField = "value",
@@ -67,11 +74,7 @@ export function dayLine(
   if (current !== null) {
     // What it reads now joins the line when the last 5 minutes it was
     // known were the latest ended; otherwise it starts a run of its own.
-    // Only a completed period covered by the snapshot can be missing.
-    // Between refreshes, later periods have not been requested yet.
-    const through = statistics ? Math.min(now, Date.parse(statistics.to)) : now;
-    const currentPeriod = Math.floor(through / fiveMinutes) * fiveMinutes;
-    if (last !== null && last + fiveMinutes < currentPeriod) {
+    if (last !== null && last + fiveMinutes < rolledThrough(statistics, now)) {
       runs.push(run);
       run = [];
     }
@@ -139,15 +142,28 @@ const dayOf = (
     (each) => Date.parse(each.start) + fiveMinutes > now - dayMs,
   );
 
+const liveFrom = (
+  statistics: DayStatistics | null,
+  now: number,
+  latest: HistoryStatistic | undefined,
+) =>
+  Math.max(
+    rolledThrough(statistics, now),
+    latest ? Date.parse(latest.start) + fiveMinutes : -Infinity,
+  );
+
+const secondsHeated = (period: HistoryStatistic) =>
+  period.mean * period.seconds;
+
 /**
  * When a thermostat heated over the last 24 hours, from the share of each
  * 5 minutes it heated: a run of such 5 minutes is one span, which starts
  * late in its first and ends early in its last by the share it didn't
- * heat, as a single start or stop in each does. One that heats now runs on
- * to now.
+ * heat, as a single start or stop in each does. A live span starts after
+ * the last completed period the snapshot covers.
  */
 export function heatingSpans(
-  statistics: Pick<DeviceStatistics, "fields"> | null,
+  statistics: DayStatistics | null,
   now: number,
   heatingNow: boolean,
 ): LineSpan[] {
@@ -156,7 +172,7 @@ export function heatingSpans(
   for (const period of periods) {
     if (period.mean <= 0) continue;
     const start = Date.parse(period.start);
-    const heated = period.mean * fiveMinutes;
+    const heated = secondsHeated(period) * 1_000;
     const last = spans.at(-1);
     // A span heated to the end of the 5 minutes before goes on from the
     // start of these; any other starts late in them.
@@ -168,11 +184,7 @@ export function heatingSpans(
       });
   }
   if (heatingNow) {
-    // Since the end of the last 5 minutes rolled up.
-    const latest = periods.at(-1);
-    const end = latest
-      ? Date.parse(latest.start) + fiveMinutes
-      : Math.floor(now / fiveMinutes) * fiveMinutes;
+    const end = liveFrom(statistics, now, periods.at(-1));
     const last = spans.at(-1);
     if (last && last.to === end) last.to = now;
     else spans.push({ from: end, to: now });
@@ -193,7 +205,7 @@ export function heatedSeconds(
 ) {
   return Math.round(
     dayOf(statistics, "heating", now).reduce(
-      (sum, period) => sum + period.mean * period.seconds,
+      (sum, period) => sum + secondsHeated(period),
       0,
     ),
   );
@@ -206,42 +218,44 @@ export function heatedSeconds(
  * next's, or at the target now; one that is on now holds its target to now.
  */
 export function targetSteps(
-  statistics: Pick<DeviceStatistics, "fields"> | null,
+  statistics: DayStatistics | null,
   now: number,
   targetNow: number | null,
 ): Point[][] {
   const from = now - dayMs;
   const periods = dayOf(statistics, "target", now);
+  const tail = liveFrom(statistics, now, periods.at(-1));
   const runs: Point[][] = [];
   let run: Point[] = [];
+  let joinedLive = false;
   periods.forEach((period, index) => {
     const start = Date.parse(period.start);
+    const end = start + fiveMinutes;
     const next = periods[index + 1];
-    const goesOn =
-      next !== undefined && Date.parse(next.start) === start + fiveMinutes;
+    const goesOn = next !== undefined && Date.parse(next.start) === end;
+    const live = next === undefined && end === tail ? targetNow : null;
     const value =
       period.min === period.max
         ? period.min
         : goesOn
           ? next.min
-          : (targetNow ?? period.mean);
+          : (live ?? period.mean);
     if (run.at(-1)?.value !== value) {
       run.push({ at: Math.max(from, start), value });
     }
     if (!goesOn) {
-      const end = start + fiveMinutes;
-      const last = index === periods.length - 1;
-      if (last && targetNow !== null) {
-        if (targetNow !== value) run.push({ at: end, value: targetNow });
-        run.push({ at: now, value: targetNow });
+      if (live !== null) {
+        if (live !== value) run.push({ at: end, value: live });
+        run.push({ at: now, value: live });
+        joinedLive = true;
       } else run.push({ at: end, value });
       runs.push(run);
       run = [];
     }
   });
-  if (periods.length === 0 && targetNow !== null) {
+  if (!joinedLive && targetNow !== null) {
     runs.push([
-      { at: Math.floor(now / fiveMinutes) * fiveMinutes, value: targetNow },
+      { at: tail, value: targetNow },
       { at: now, value: targetNow },
     ]);
   }

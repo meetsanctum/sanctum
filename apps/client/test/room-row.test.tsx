@@ -75,6 +75,7 @@ function Harness(props: { page: "room" | "home"; apps: AppInfo[] }) {
       apps={props.apps}
       entities={sectionEntities}
       openDevice={() => {}}
+      openThermostat={() => {}}
       back={() => {}}
     />
   ) : (

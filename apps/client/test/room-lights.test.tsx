@@ -135,6 +135,7 @@ function Harness() {
         apps={[]}
         entities={entities}
         openDevice={(tile) => setOpened(tile.key)}
+        openThermostat={(tile) => setOpened(tile.key)}
         back={() => {}}
       />
       {place && (

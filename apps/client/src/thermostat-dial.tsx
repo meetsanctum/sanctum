@@ -1,8 +1,10 @@
-import type {
-  Language,
-  TemperatureUnit,
-  ThermostatFeatures,
-  ThermostatState,
+import {
+  sameThermostatTarget,
+  takesTarget,
+  type Language,
+  type TemperatureUnit,
+  type ThermostatFeatures,
+  type ThermostatState,
 } from "@meetsanctum/app-sdk";
 import {
   Button,
@@ -79,10 +81,18 @@ function arc(range: Range, from: number, to: number) {
 
 /** The nearest target the device takes to a value, within its range. */
 export function snapTarget(range: Range, value: number) {
-  const steps = Math.round((value - range.min) / range.step);
-  const snapped = Number((range.min + steps * range.step).toFixed(6));
-  if (snapped > range.max) return snapTarget(range, snapped - range.step);
-  return Math.max(range.min, snapped);
+  const { min, max, step } = range;
+  const last = (max - min) / step;
+  if (!Number.isSafeInteger(Math.ceil(last))) return min;
+  // A declared endpoint can be a valid step even when adding the steps
+  // in floating point lands just above it.
+  const maxIsTarget = takesTarget(range, max);
+  const limit = maxIsTarget ? Math.round(last) : Math.floor(last);
+  const index = Math.max(0, Math.min(limit, Math.round((value - min) / step)));
+  if (index === 0) return min;
+  if (maxIsTarget && index === limit) return max;
+  const target = min + index * step;
+  return target <= max ? target : min + (index - 1) * step;
 }
 
 /** The value on the ring nearest a point in the dial's own px. */
@@ -171,15 +181,32 @@ export function ThermostatDial(props: {
   }, []);
   // Once the device's target is the one set here, it shows its own.
   const reported = state?.target;
+  const latestReport = useRef(reported);
+  latestReport.current = reported;
   useEffect(() => {
-    if (draft !== null && reported === draft && !timers.current.send) {
+    if (
+      draft !== null &&
+      reported !== undefined &&
+      sameThermostatTarget(range.step, reported, draft) &&
+      !timers.current.send &&
+      !dragging
+    ) {
+      clearTimeout(timers.current.hold);
       setDraft(null);
     }
-  }, [draft, reported]);
+  }, [draft, reported, range.step, dragging]);
 
   const doing: Doing | null = state ? doingOf(state) : null;
   const isOff = doing === "off";
-  const canSet = !props.offline && state !== null && !isOff;
+  // The steps must stay within the device's matching tolerance even at
+  // the largest magnitude in the range.
+  const rounding = (Math.abs(range.min) + Math.abs(range.max)) * Number.EPSILON;
+  const canSet =
+    !props.offline &&
+    state !== null &&
+    !isOff &&
+    Number.isSafeInteger(Math.ceil((range.max - range.min) / range.step)) &&
+    sameThermostatTarget(range.step, 0, rounding);
   const target = draft ?? state?.target ?? range.min;
   // The target the last press left, before React draws it, so presses in
   // quick succession each take a step.
@@ -189,7 +216,15 @@ export function ThermostatDial(props: {
   const send = (to: number) => {
     clearTimeout(timers.current.send);
     timers.current.send = undefined;
-    if (to !== state?.target) onTarget.current(to);
+    const current = latestReport.current;
+    if (
+      current !== undefined &&
+      sameThermostatTarget(range.step, current, to)
+    ) {
+      setDraft(null);
+      return;
+    }
+    if (takesTarget(range, to)) onTarget.current(to);
     // A target the device never takes gives way to its own.
     clearTimeout(timers.current.hold);
     timers.current.hold = setTimeout(() => setDraft(null), holdFor);
@@ -198,6 +233,7 @@ export function ThermostatDial(props: {
   // stop, unless a drag sends it when the knob is let go.
   const change = (to: number, sendLater = true) => {
     if (!canSet) return;
+    clearTimeout(timers.current.hold);
     latest.current = to;
     setDraft(to);
     setIsSetting(true);
@@ -271,13 +307,9 @@ export function ThermostatDial(props: {
     ? words.offline
     : showsNew
       ? words.newTarget
-      : doing === "heating"
-        ? words.heating
-        : doing === "idle"
-          ? words.idle
-          : doing === "off"
-            ? words.off
-            : "";
+      : doing === null
+        ? ""
+        : words[doing];
   const spoken =
     state === null
       ? label

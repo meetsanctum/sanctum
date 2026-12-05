@@ -9,7 +9,12 @@ import { coreJson } from "../src/core-fetch";
 import { CategoryPage, RoomPage } from "../src/place-pages";
 import { useSectionEntities } from "../src/room-sections";
 import { useDevices } from "../src/use-devices";
-import { thermostat } from "./device-tiles-fixtures";
+import {
+  device,
+  plug,
+  thermostat,
+  thermostatCapability,
+} from "./device-tiles-fixtures";
 import { places, sensor } from "./place-pages-fixtures";
 
 vi.mock("../src/core-fetch", () => ({ coreJson: vi.fn() }));
@@ -23,6 +28,7 @@ let container: HTMLDivElement;
 let live: ReturnType<typeof createLiveFeed>;
 let devices: DeviceInfo[];
 const openDevice = vi.fn();
+const openThermostat = vi.fn();
 
 const heating: ThermostatState = {
   mode: "heat",
@@ -41,6 +47,7 @@ function Harness(props: { page: "room" | "category"; id: string }) {
       apps={[]}
       entities={entities}
       openDevice={openDevice}
+      openThermostat={openThermostat}
       back={() => {}}
     />
   ) : (
@@ -66,6 +73,7 @@ beforeEach(() => {
   live = createLiveFeed();
   devices = [];
   openDevice.mockReset();
+  openThermostat.mockReset();
   vi.mocked(coreJson).mockReset();
   vi.mocked(coreJson).mockImplementation(async (path) => {
     if (path === "/api/devices") return devices;
@@ -87,7 +95,10 @@ describe("a room's line", () => {
   it("opens with what its thermostat is doing, before the sensors' temperature", async () => {
     devices = [
       sensor("climate", "office", 19.5, 50),
-      thermostat("radiator", "Office Radiator", "office", heating),
+      device("radiator", "Office Radiator", "office", [
+        plug("relay", false),
+        thermostatCapability(heating),
+      ]),
     ];
     await show("room", "office");
 
@@ -98,9 +109,14 @@ describe("a room's line", () => {
     // The temperature after it is the room's, not the thermostat's 17.5°.
     expect(line()!.textContent).toMatch(/^Heating to 21°Temperature 19\.5°/);
     await act(async () => opener.click());
-    expect(openDevice).toHaveBeenCalledWith(
-      expect.objectContaining({ deviceId: "radiator", kind: "thermostat" }),
+    expect(openThermostat).toHaveBeenCalledWith(
+      expect.objectContaining({
+        deviceId: "radiator",
+        kind: "thermostat",
+        capabilityId: "thermostat",
+      }),
     );
+    expect(openDevice).not.toHaveBeenCalled();
   });
 
   it("leaves out a thermostat that doesn't answer", async () => {
