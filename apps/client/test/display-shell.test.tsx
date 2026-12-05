@@ -66,6 +66,7 @@ beforeEach(() => {
     },
   );
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 afterEach(async () => {
@@ -121,6 +122,39 @@ describe("a shell the core served", () => {
     noteCoreVersion("0.5.0", reload);
     expect(reload).toHaveBeenCalledOnce();
   });
+
+  it("keeps the page usable if a reload brings back the same build", async () => {
+    const reload = vi.fn();
+    noteCoreVersion("0.5.0", reload);
+    expect(reload).toHaveBeenCalledOnce();
+
+    // A fresh module starts with no memory except the window's session.
+    vi.resetModules();
+    const { noteCoreVersion: afterReload } =
+      await import("../src/served-version");
+    afterReload("0.5.0", reload);
+    afterReload("0.5.0", reload);
+    expect(reload).toHaveBeenCalledOnce();
+
+    afterReload("0.6.0", reload);
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["getItem", "setItem"])(
+    "keeps the page loaded if session storage's %s fails",
+    (method) => {
+      vi.stubGlobal("sessionStorage", {
+        getItem: () => null,
+        setItem: () => undefined,
+        [method]: () => {
+          throw new DOMException("denied", "SecurityError");
+        },
+      });
+      const reload = vi.fn();
+      expect(() => noteCoreVersion("0.5.0", reload)).not.toThrow();
+      expect(reload).not.toHaveBeenCalled();
+    },
+  );
 
   it("checks versions on live reconnects and loads again only after an update", async () => {
     const reload = vi.fn();

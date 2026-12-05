@@ -7,6 +7,8 @@ import { getShell } from "./shell";
 // A desktop app carries its own build, and a development server its own,
 // so neither reloads.
 
+const reloadedFor = "sanctum.reloadedForCoreVersion";
+
 /** Notes the core's version, and loads the page again once it changes. */
 export function noteCoreVersion(
   version: string,
@@ -17,6 +19,15 @@ export function noteCoreVersion(
     return;
   }
   if (version !== builtWith) {
+    // A reload may bring back the same build. Remember the attempt across
+    // reloads so a persistent version mismatch leaves the page usable.
+    try {
+      if (sessionStorage.getItem(reloadedFor) === version) return;
+      sessionStorage.setItem(reloadedFor, version);
+    } catch {
+      // Without somewhere to remember it, the page never reloads.
+      return;
+    }
     reload();
   }
 }
