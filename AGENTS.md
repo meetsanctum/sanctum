@@ -233,6 +233,8 @@ What is under which licence, and what neither covers, is in
   that shows it (`words.en.ts`, `words.de.ts`), and every entry has its
   German, in the glossary's terms. AI agents get tool descriptions and
   schemas in English, and names in the home's language.
+  `packages/app-sdk/src/languages.md` says which language a text takes,
+  what goes wrong across languages and how to add one.
 - UI text never names the machine: it says Sanctum, and a home where a
   sentence counts or picks one, never box, host or core. Docs and code call
   the machine the host and the service the core; home in code means only the

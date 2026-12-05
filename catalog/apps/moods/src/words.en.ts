@@ -389,4 +389,13 @@ export const en = {
       ? `Presses you haven't chosen switch ${lights} on or off, and a hold brightens or dims them.`
       : `Presses you haven't chosen switch ${lights} on or off.`;
   },
+
+  // The names of the automations Moods keeps for remotes and motion, in the
+  // home's language; a press's own name comes from app-sdk's press words.
+  workflowNames: {
+    otherPresses: (remote: string) => `${remote}: presses not chosen`,
+    lightsOnWithMotion: (room: string) => `${room} lights on with motion`,
+    lightsOffWithNoMotion: (room: string) =>
+      `${room} lights off with no motion`,
+  },
 };

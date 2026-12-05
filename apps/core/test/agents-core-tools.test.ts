@@ -4,15 +4,15 @@ import {
   defineApp,
   defineEntityType,
 } from "@meetsanctum/app-sdk";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { createDeviceLog } from "../src/devices/activity.js";
 import { createLimitedLog } from "../src/agents/limits.js";
-import { connect, names } from "./agents-support.js";
+import { call, connect, names } from "./agents-support.js";
 import { command, lampsCore, radio, settled } from "./devices-support.js";
 import type { AppPackage } from "./runner-apps.js";
-import { get, post, testCore, type TestCore } from "./support.js";
+import { claimed, post, testCore, type TestCore } from "./support.js";
 
 // The core's own tools for AI agents: lights, device commands, what apps
 // bring, activity and history. Each is listed while its area is on, answers
@@ -121,18 +121,6 @@ async function household(options: Parameters<typeof lampsCore>[0] = {}) {
 
 type Client = Awaited<ReturnType<typeof household>>["client"];
 
-async function call(
-  client: Client,
-  name: string,
-  input: Record<string, unknown> = {},
-) {
-  const result = await client.callTool({ name, arguments: input });
-  return {
-    isError: result.isError === true,
-    content: result.structuredContent as Record<string, unknown>,
-  };
-}
-
 function entries(core: TestCore, action?: string) {
   return core.db.$client
     .prepare(
@@ -196,6 +184,13 @@ describe("the core's tools for AI agents", () => {
             capability: "light",
             name: expect.any(String),
             result: expect.stringMatching(/^(sent|confirmed)$/),
+            // How it was, beside how it is: enough to set it back.
+            before: {
+              on: false,
+              brightness: 100,
+              colorMode: "temperature",
+              colorTemperature: 370,
+            },
             state: expect.objectContaining({ on: true }),
           },
         ],
@@ -281,7 +276,13 @@ describe("the core's tools for AI agents", () => {
     });
     expect(switched).toMatchObject({
       isError: false,
-      content: { device: plug, capability: "power", kind: "switch" },
+      content: {
+        device: plug,
+        capability: "power",
+        kind: "switch",
+        before: { on: false },
+        state: { on: true },
+      },
     });
     await settled();
 
@@ -304,6 +305,44 @@ describe("the core's tools for AI agents", () => {
     ).toMatchObject({ isError: true, content: { error: "not_found" } });
   });
 
+  it("reports an unknown previous state for a switch that has only reported availability", async () => {
+    const core = await testCore();
+    const maya = await claimed(core);
+    const agent = core.auth.clients.createAgent({
+      name: "Office agent",
+      platform: "macos",
+      addedBy: { kind: "person", id: maya.person.id },
+    });
+    const client = await connect(core, agent.token);
+    const driver = "sanctum.example";
+    const key = "new-switch";
+    const { id: device } = core.devices.register(driver, {
+      key,
+      name: "Wall switch",
+      type: "switch",
+      capabilities: [{ id: "power", kind: "switch" }],
+    });
+    core.devices.report(driver, { key, availability: "online" });
+    await post(
+      core,
+      "/api/agents/can-use/area",
+      { id: controlPermission("switch"), on: true },
+      { token: maya.token },
+    );
+    vi.spyOn(core.apps, "deliver").mockResolvedValueOnce(undefined);
+
+    expect(
+      await call(client, "device_command", {
+        device,
+        capability: "power",
+        command: { on: true },
+      }),
+    ).toMatchObject({
+      isError: false,
+      content: { device, before: null, state: { on: true } },
+    });
+  });
+
   it("lists the command each kind takes in its input schema", async () => {
     const { client, area } = await household();
     const schemaOf = async () =>
@@ -323,88 +362,6 @@ describe("the core's tools for AI agents", () => {
     expect(
       (await schemaOf()).properties!.command as { anyOf: unknown[] },
     ).toMatchObject({ anyOf: [{}, {}] });
-  });
-
-  it("advertises play, pause, volume and mute as the media commands", async () => {
-    const core = await testCore();
-    core.agentsCanUse.setArea(controlPermission("light"), false, {
-      clientId: "client",
-    });
-    const schema = core.agentTools
-      .list()
-      .find((tool) => tool.name === "device_command")!.inputSchema;
-    const shapes = [
-      ["activity", { type: "string", enum: ["playing", "paused"] }],
-      ["volume", { type: "integer", minimum: 0, maximum: 100 }],
-      ["volumeStep", { type: "string", enum: ["up", "down"] }],
-      ["muted", { type: "boolean" }],
-    ] as const;
-
-    expect(schema.properties!.command).toEqual({
-      anyOf: shapes.map(([property, value]) => ({
-        type: "object",
-        properties: { [property]: value },
-        required: [property],
-        additionalProperties: false,
-      })),
-    });
-  });
-
-  it("plays, pauses and sets a media player's volume, and leaves the rest to people", async () => {
-    const { core, client, token, area } = await household();
-    await radio.add("box-1", "media", "Living room box");
-    await settled();
-    const player = (await get(core, "/api/devices", { token }))
-      .json()
-      .find(
-        (device: { driverName: string }) =>
-          device.driverName === "Living room box",
-      ).id as string;
-    const send = (command: Record<string, unknown>) =>
-      call(client, "device_command", {
-        device: player,
-        capability: "media",
-        command,
-      });
-
-    const shown = () => radio.gadgets.get("box-1")?.state;
-    expect(
-      (await call(client, "home_overview")).content.devices,
-    ).toContainEqual(expect.objectContaining({ id: player }));
-    for (const [command, state] of [
-      [{ volume: 40 }, { volume: 40 }],
-      [{ volumeStep: "down" }, { volume: 35 }],
-      [{ muted: true }, { muted: true }],
-      [{ activity: "playing" }, { activity: "playing" }],
-      [{ activity: "paused" }, { activity: "paused" }],
-    ] as const) {
-      expect(await send(command), JSON.stringify(command)).toMatchObject({
-        isError: false,
-        content: { device: player, kind: "media", change: null },
-      });
-      await settled();
-      expect(shown()).toMatchObject(state);
-    }
-    for (const command of [
-      { on: false },
-      { playback: "next" },
-      { position: 60 },
-    ]) {
-      expect(await send(command), JSON.stringify(command)).toMatchObject({
-        isError: true,
-        content: { error: "invalid_input" },
-      });
-    }
-    await area(controlPermission("media"), false);
-    expect(
-      (await call(client, "home_overview")).content.devices,
-    ).not.toContainEqual(expect.objectContaining({ id: player }));
-    expect(await names(client)).toContain("device_command");
-    expect(await send({ volume: 20 })).toMatchObject({
-      isError: true,
-      content: { error: "not_found" },
-    });
-    expect(shown()).toMatchObject({ volume: 35 });
   });
 
   it("holds an agent's device commands to a limit, those an app sends for it too", async () => {

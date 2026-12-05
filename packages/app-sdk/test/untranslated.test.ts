@@ -6,6 +6,7 @@ import { de as deviceDe } from "../src/device-words.de.js";
 import { en as deviceEn } from "../src/device-words.en.js";
 import { de as permissionDe } from "../src/permission-words.de.js";
 import { en as permissionEn } from "../src/permission-words.en.js";
+import { pressWords } from "../src/press-words.js";
 
 // The types require entries in both languages. This checks that German
 // entries contain words and that only the listed words match English.
@@ -32,6 +33,10 @@ describe("Sanctum's shared words in German", () => {
       categories: deviceEn.categories,
     };
     expect(translationProblems(english, deviceDe)).toEqual([]);
+  });
+
+  it("translate what a remote's presses and buttons are called", () => {
+    expect(translationProblems(pressWords.en, pressWords.de)).toEqual([]);
   });
 
   it("finds an entry left in English, and lets the listed ones be", () => {

@@ -45,6 +45,22 @@ export async function connect(
   return client;
 }
 
+export async function call(
+  client: Client,
+  name: string,
+  input: Record<string, unknown> = {},
+) {
+  const result = await client.callTool({ name, arguments: input });
+  return {
+    isError: result.isError === true,
+    content: result.structuredContent as Record<string, unknown> & {
+      change?: string | null;
+      lights?: Record<string, unknown>[];
+      changed?: Record<string, unknown>[];
+    },
+  };
+}
+
 export const names = async (client: Client) =>
   (await client.listTools(undefined, { cacheMode: "bypass" })).tools.map(
     (tool) => tool.name,

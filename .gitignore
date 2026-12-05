@@ -17,6 +17,8 @@ coverage
 
 # Local runtime data
 apps/*/data
+# The Assistant eval's runs; a baseline is kept in apps/core/eval/baselines.
+apps/core/eval/runs
 *.db
 *.db-shm
 *.db-wal

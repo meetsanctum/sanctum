@@ -18,13 +18,7 @@ import { HomeTimeZoneProvider } from "../src/home-clock";
 import { LanguageProvider } from "../src/language";
 import { LightControls } from "../src/light-controls";
 import { lightWords } from "../src/light-words";
-import { pressWords } from "../src/press-words";
-import {
-  buttonLabel,
-  pressGroups,
-  pressLabel,
-  pressTitle,
-} from "../src/presses";
+import { buttonLabel, pressGroups, pressLabel, pressTitle } from "../src/kit";
 
 // ui-sdk's components and charts on a screen in German: their own words,
 // the home's days and dates, and a remote's presses.
@@ -39,7 +33,6 @@ describe("ui-sdk's words in German", () => {
     expect(
       untranslatedEntries(lightWords.en, lightWords.de, sameInBoth),
     ).toEqual([]);
-    expect(untranslatedEntries(pressWords.en, pressWords.de)).toEqual([]);
   });
 });
 
@@ -51,6 +44,15 @@ describe("a remote's presses in German", () => {
       "Taste 1, lange drücken",
     );
     expect(pressLabel("hold", "de")).toBe("Gedrückt halten");
+    // A press of a named button says the button and the press.
+    expect(pressLabel("on_press", "de")).toBe("Ein-Taste drücken");
+    expect(pressLabel("up_hold", "de")).toBe("Hoch-Taste gedrückt halten");
+    expect(pressLabel("left_press", "de")).toBe("Linke Taste drücken");
+    expect(pressLabel("right_hold", "de")).toBe("Rechte Taste gedrückt halten");
+    expect(pressLabel("up_long_press", "de")).toBe("Hoch-Taste lange drücken");
+    expect(pressLabel("middle_double", "de")).toBe(
+      "Taste „Middle“ zweimal drücken",
+    );
     expect(buttonLabel("on", "de")).toBe("Ein-Taste");
     expect(buttonLabel("2", "de")).toBe("Taste 2");
     const actions = ["on_press", "on_hold", "off_press"];
@@ -70,7 +72,20 @@ describe("a remote's presses in German", () => {
   it("stays English when no language is given", () => {
     expect(pressLabel("double")).toBe("Double press");
     expect(pressLabel("button_1_long_press")).toBe("1 long press");
+    expect(pressLabel("on_press")).toBe("On press");
     expect(buttonLabel("on")).toBe("On button");
+  });
+
+  it("uses the driver's wording for hyphenated actions without named buttons", () => {
+    expect(pressGroups(["left-press", "on-press"], "de")).toEqual([
+      {
+        button: null,
+        presses: [
+          { action: "left-press", label: "Left press" },
+          { action: "on-press", label: "On press" },
+        ],
+      },
+    ]);
   });
 });
 

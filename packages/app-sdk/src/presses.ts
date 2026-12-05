@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import type { Language } from "./languages.js";
+import { pressWords } from "./press-words.js";
+
 // What a remote's presses are called: an action's name as its driver says it,
 // and the button and the press that name tells.
 
@@ -15,7 +18,7 @@ export const buttonAction = z
   );
 
 // The words for a kind of press at the end of an action's name.
-const pressWords = new Set([
+const pressKinds = new Set([
   "press",
   "hold",
   "click",
@@ -45,14 +48,110 @@ export function pressParts(action: string): {
     last === "press" &&
     before !== undefined &&
     before !== "press" &&
-    pressWords.has(before)
+    pressKinds.has(before)
       ? 2
       : 1;
-  if (words.length <= length || !pressWords.has(last)) {
+  if (words.length <= length || !pressKinds.has(last)) {
     return { button: null, press: action };
   }
   return {
     button: words.slice(0, -length).join("_"),
     press: words.slice(-length).join("_"),
   };
+}
+
+// What a remote's actions and buttons are called on screen and in the names
+// apps give what they keep, in the language asked for. Apps' pages read
+// these through ui-sdk.
+
+// The common actions, by the ids remotes give them.
+type CommonPress = keyof (typeof pressWords)["en"]["presses"];
+const common = new Map<string, CommonPress>([
+  ["press", "press"],
+  ["click", "single"],
+  ["single", "single"],
+  ["double", "double"],
+  ["triple", "triple"],
+  ["quadruple", "quadruple"],
+  ["hold", "hold"],
+  ["long", "long"],
+  ["on", "on"],
+  ["off", "off"],
+]);
+
+const wordsIn = (language: Language) => pressWords[language] ?? pressWords.en;
+
+const wordsOf = (id: string) => id.split(/[_\s-]+/).filter(Boolean);
+
+// An action or a button the remote names itself, in its driver's words:
+// "Brightness step up" to start a line, "brightness step up" inside one.
+function asLabel(words: readonly string[]) {
+  const text = words.join(" ").toLowerCase();
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+}
+
+function worded(language: Language, action: string, form: "label" | "phrase") {
+  const words = wordsOf(action.replace(/^button_(\d+)_/, "$1_"));
+  const [first = action, second] = words;
+  const say = wordsIn(language);
+  const numbered = /^\d+$/.test(first) && second !== undefined;
+  const id = (numbered ? words.slice(1) : words).join("_");
+  const parts = pressParts(action);
+  // Use the same button identity as the press groups, before cleaning up
+  // separators for display.
+  if (say.buttonPress && !numbered && parts.button !== null) {
+    const kind = common.get(parts.press.replace(/_press$/, ""));
+    if (kind) {
+      return say.buttonPress(
+        buttonLabel(parts.button, language),
+        say.presses[kind].phrase,
+        form,
+      );
+    }
+  }
+  const withoutPress = id.replace(/_press$/, "");
+  const bare =
+    language !== "en" && pressKinds.has(withoutPress) ? withoutPress : id;
+  const press = common.get(bare);
+  if (numbered && (press || words.length === 2)) {
+    return say.numbered(
+      first,
+      press ? say.presses[press].phrase : second.toLowerCase(),
+    );
+  }
+  if (press) return say.presses[press][form];
+  return form === "label" ? asLabel(words) : words.join(" ").toLowerCase();
+}
+
+/**
+ * What to call one of a remote's actions, to start a line: "Single press"
+ * for single, "On press" for on_press or "1 double press" for
+ * button_1_double. English unless a language is given.
+ */
+export function pressLabel(action: string, language: Language = "en") {
+  return worded(language, action, "label");
+}
+
+/**
+ * What to call one of a remote's actions inside a line, as in "Office
+ * Remote, double press". English unless a language is given.
+ */
+export function pressPhrase(action: string, language: Language = "en") {
+  return worded(language, action, "phrase");
+}
+
+/**
+ * What to call one of a remote's buttons, such as "Up button" or "Button 1".
+ * English unless a language is given.
+ */
+export function buttonLabel(button: string, language: Language = "en") {
+  const words = wordsOf(button.replace(/^button_/, ""));
+  const say = wordsIn(language);
+  if (words.length === 1 && /^\d+$/.test(words[0]!)) {
+    return say.button(words[0]!);
+  }
+  const name = words.join(" ").toLowerCase();
+  return Object.hasOwn(say.buttons, name)
+    ? say.buttons[name as keyof typeof say.buttons]
+    : say.namedButton(asLabel(words));
 }

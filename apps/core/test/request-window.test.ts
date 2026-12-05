@@ -104,6 +104,31 @@ describe("a thread's request window", () => {
     );
   });
 
+  it("keeps longer lights answers within the replay limit", () => {
+    const windows = createRequestWindows();
+    const { exchange } = windows.begin("tablet", 1, "Dim the lights");
+    const text = "x".repeat(4_700);
+    windows.tool(exchange, "lights", {})({ text, isError: false });
+    windows.tool(
+      exchange,
+      "lights",
+      {},
+    )({
+      text: "x".repeat(8_001),
+      isError: false,
+    });
+
+    const [shown] = windows.begin(
+      "tablet",
+      1,
+      "Which lights did you dim?",
+    ).earlier;
+    expect(shown?.tools).toEqual([
+      { name: "lights", input: {}, outcome: "answered", text, isError: false },
+      { name: "lights", input: {}, outcome: "too_long", isError: false },
+    ]);
+  });
+
   it("bounds tool inputs and answers as they are recorded", () => {
     const windows = createRequestWindows();
     const { exchange } = windows.begin("tablet", 1, "Look around");

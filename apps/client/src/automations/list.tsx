@@ -73,17 +73,16 @@ export function stepsLine(
       .filter((node) => node.kind === "step")
       .map((node) => {
         const piece = pieceOf(pieces, node);
-        return piece
-          ? plain(nodeParts(language, piece, node, names))
-          : node.piece;
+        return piece ? nodeParts(language, piece, node, names) : [node.piece];
       })
-      .reduce<string | undefined>(
-        (line, step) =>
-          line === undefined
-            ? step
-            : automationsWords[language].andThen(line, step),
-        undefined,
-      ) ?? ""
+      .reduce<string | undefined>((line, step) => {
+        if (line === undefined) return plain(step);
+        const [first, ...rest] = step;
+        const { andThen } = automationsWords[language];
+        return typeof first === "string"
+          ? andThen(line, first, plain(rest))
+          : andThen(line, "", plain(step));
+      }, undefined) ?? ""
   );
 }
 
