@@ -266,6 +266,44 @@ describe("a thermostat's pieces", () => {
     );
   });
 
+  it("snaps every temperature the device field sends, by its own key", () => {
+    const target = fieldsOf(temperatureStep.config).target!;
+    const piece: PieceInfo = {
+      ...temperatureStep,
+      config: {
+        type: "object",
+        properties: {
+          device: {
+            type: "string",
+            names: "device",
+            sends: { mode: "heat", temperature: 20, other: 18 },
+          },
+          capability: { type: "string", partOf: "device" },
+          temperature: target,
+          other: target,
+          target,
+        },
+      },
+    };
+    const device = officeWithRange({ min: 4.5, max: 30, step: 1 });
+    expect(deviceCommandFor(piece)).toEqual({ mode: "heat" });
+    expect(withDevice(piece, {}, device)).toEqual({
+      device: office.id,
+      capability: "thermostat",
+      temperature: 20.5,
+      other: 18.5,
+    });
+    expect(
+      withDevice(piece, { temperature: 22, other: 0, target: 13 }, device),
+    ).toEqual({
+      device: office.id,
+      capability: "thermostat",
+      temperature: 22.5,
+      other: 4.5,
+      target: 13,
+    });
+  });
+
   it("read a temperature in the home's unit", () => {
     const field = fieldsOf(temperatureStep.config).target!;
     expect(fieldKind("en", field)).toEqual({ kind: "temperature" });
@@ -463,6 +501,45 @@ describe("a thermostat's command in Activity", () => {
     );
     expect(words({ target: 22 }, { outcome: "failed" }, "de")).toBe(
       "Office Thermostat: Einstellen auf 22° fehlgeschlagen",
+    );
+  });
+
+  it.each([
+    [
+      { outcome: "failed" },
+      "didn't heat to 21.5°",
+      "Heizen auf 21,5° fehlgeschlagen",
+    ],
+    [
+      { outcome: "failed", reason: "no_answer" },
+      "didn't heat to 21.5°: it didn't answer",
+      "Heizen auf 21,5° fehlgeschlagen, keine Antwort",
+    ],
+    [
+      { outcome: "refused" },
+      "couldn't heat to 21.5°",
+      "Heizen auf 21,5° nicht möglich",
+    ],
+  ] as const)("keeps the heating target when %j", (more, en, de) => {
+    const asked = { mode: "heat", target: 21.5 };
+    expect(words(asked, more)).toBe(`Office Thermostat ${en}`);
+    expect(words(asked, more, "de")).toBe(`Office Thermostat: ${de}`);
+  });
+
+  it("keeps a failed heating target in the home's unit", () => {
+    const asked = { mode: "heat", target: 21.5 };
+    const failed = { outcome: "failed" } as const;
+    expect(words(asked, failed, "en", "fahrenheit")).toBe(
+      "Office Thermostat didn't heat to 70.7°",
+    );
+    expect(words(asked, failed, "de", "fahrenheit")).toBe(
+      "Office Thermostat: Heizen auf 70,7° fehlgeschlagen",
+    );
+    expect(words({ mode: "heat" }, failed)).toBe(
+      "Office Thermostat didn't turn on",
+    );
+    expect(words({ mode: "heat" }, failed, "de")).toBe(
+      "Office Thermostat: Einschalten fehlgeschlagen",
     );
   });
 });

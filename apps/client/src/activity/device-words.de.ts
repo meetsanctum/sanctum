@@ -65,6 +65,8 @@ export const de: Words<typeof en> = {
     stop: failed("Anhalten"),
     setTo: (target, how, device) =>
       failed(`Einstellen auf ${target}`)(how, device),
+    heatTo: (target, how, device) =>
+      failed(`Heizen auf ${target}`)(how, device),
     mute: failed("Stummschalten der Mikrofone"),
     unmute: failed("Einschalten der Mikrofone"),
     motionSettings: failed("Ändern der Bewegungseinstellungen"),

@@ -169,17 +169,20 @@ export function withDevice(
   );
   const fields = fieldsOf(piece.config);
   const sends = fields[field]?.sends;
-  const target = config.target ?? (isRecord(sends) ? sends.target : undefined);
+  const temperatures: Record<string, number> = {};
+  if (capability && isThermostat(capability) && isRecord(sends)) {
+    for (const [key, value] of Object.entries(sends)) {
+      const target = config[key] ?? value;
+      if (fields[key]?.temperature === true && typeof target === "number") {
+        temperatures[key] = snapTarget(capability.features.target, target);
+      }
+    }
+  }
   return {
     ...config,
     [field]: device.id,
     ...(part && capability && { [part]: capability.id }),
-    ...(capability &&
-      isThermostat(capability) &&
-      fields.target?.temperature === true &&
-      typeof target === "number" && {
-        target: snapTarget(capability.features.target, target),
-      }),
+    ...temperatures,
   };
 }
 

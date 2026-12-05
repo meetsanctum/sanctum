@@ -122,9 +122,13 @@ function didntOf(
   unit: TemperatureUnit,
 ): Didnt {
   const didnt = wordsIn(language).didnt;
+  const heating = heatingAsked(language, asked, unit);
+  if (heating?.mode === "heat" && heating.target) {
+    const target = heating.target;
+    return (how, device) => didnt.heatTo(target, how, device);
+  }
   if (asked.on === true || asked.mode === "heat") return didnt.turnOn;
   if (asked.on === false || asked.mode === "off") return didnt.turnOff;
-  const heating = heatingAsked(language, asked, unit);
   if (heating?.target) {
     const target = heating.target;
     return (how, device) => didnt.setTo(target, how, device);

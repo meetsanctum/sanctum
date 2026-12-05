@@ -89,6 +89,8 @@ export const en = {
     /** A thermostat's target. */
     setTo: (target: string, how: Failure, device?: string) =>
       failed(`set to ${target}`)(how, device),
+    heatTo: (target: string, how: Failure, device?: string) =>
+      failed(`heat to ${target}`)(how, device),
     mute: failed("mute its microphones"),
     unmute: failed("turn on its microphones"),
     motionSettings: failed("change its motion settings"),
