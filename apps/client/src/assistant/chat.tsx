@@ -15,6 +15,7 @@ import {
 } from "react";
 
 import { AppIcon } from "../app-icon";
+import { Textarea } from "../components/ui/textarea";
 import { coreJson } from "../core-fetch";
 import { Overlay } from "../overlay";
 import { useOverlayHost } from "../overlay-host";
@@ -305,7 +306,7 @@ function Composer(props: {
   return (
     <div className="shrink-0 pt-2 pb-[calc(24px+env(safe-area-inset-bottom))]">
       <div className="flex items-end gap-1 rounded-lg bg-foreground/8 py-1.5 ps-4 pe-1.5 ring-1 ring-foreground/14 ring-inset focus-within:ring-foreground/32">
-        <textarea
+        <Textarea
           ref={props.field}
           rows={1}
           value={props.draft}
@@ -315,7 +316,7 @@ function Composer(props: {
           maxLength={requestTextMaxLength}
           onChange={(event) => props.onDraft(event.target.value)}
           onKeyDown={onKeyDown}
-          className="max-h-40 min-h-9 flex-1 resize-none bg-transparent py-1.5 text-[15px] leading-[22px] outline-none [field-sizing:content] placeholder:text-(--silver)"
+          className="max-h-40 min-h-9 flex-1 resize-none rounded-none border-0 bg-transparent px-0 py-1.5 text-[15px] leading-[22px] shadow-none placeholder:text-(--silver) focus-visible:ring-0 md:text-[15px] dark:bg-transparent"
         />
         {props.isRunning && !hasWords ? (
           <Button
