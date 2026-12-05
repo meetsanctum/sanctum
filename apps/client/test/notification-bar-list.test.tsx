@@ -85,6 +85,9 @@ describe("several items on the notification bar", () => {
       observe: ReturnType<typeof vi.fn>;
       disconnect: ReturnType<typeof vi.fn>;
     }[] = [];
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
     vi.stubGlobal(
       "ResizeObserver",
       class {
