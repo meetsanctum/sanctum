@@ -66,7 +66,7 @@ export const app = defineApp({
   // 0.11.3: tells the model how to reply in clearer rules, names Settings'
   // pages in German in German replies, and says "Done." in the request's
   // language.
-  version: "0.11.3",
+  version: "0.11.4",
   core: "^2.1.0",
   summary: inEachLanguage((words) => words.summary),
   icon: { glyph: "message-circle-more", color: "iris" },

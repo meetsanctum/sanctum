@@ -73,7 +73,7 @@ describe("the Assistant with a model", () => {
       '"du" in German',
       "never translated",
       'a mood is a "Stimmung"',
-      'check "switchedOff"',
+      'whatever "switchedOff" lists',
       "never in English unless you reply in English",
       "whatever a tool's description says",
     ]) {
