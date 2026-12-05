@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
-import type { CapabilityInfo, PieceInfo } from "@meetsanctum/app-sdk";
+import type {
+  CapabilityInfo,
+  DeviceInfo,
+  PieceInfo,
+  ThermostatFeatures,
+} from "@meetsanctum/app-sdk";
 import { homeClock } from "@meetsanctum/app-sdk/clock";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { activityWords } from "../src/activity/entries";
@@ -157,6 +162,15 @@ const alwaysOn = thermostatCapability(state, ["heat"]);
 const lamp = { id: "light", kind: "light", features: {} } as CapabilityInfo;
 const office = device("office-stat", "Office Thermostat", "office", [stat]);
 
+const officeWithRange = (target: ThermostatFeatures["target"]): DeviceInfo => ({
+  ...office,
+  capabilities: office.capabilities.map((capability) =>
+    capability.kind === "thermostat"
+      ? { ...capability, features: { ...capability.features, target } }
+      : capability,
+  ),
+});
+
 function offers(piece: PieceInfo, title: string, capability: CapabilityInfo) {
   const config = piece.presets.find((each) => each.title === title)!.config;
   return matchesCapability(
@@ -202,7 +216,6 @@ describe("a thermostat's pieces", () => {
     ]);
     expect(deviceCommandFor(temperatureStep, { target: 21.5 })).toEqual({
       mode: "heat",
-      target: 21.5,
     });
     expect(offers(temperatureStep, "Heat to a temperature", stat)).toBe(true);
     expect(offers(temperatureStep, "Heat to a temperature", lamp)).toBe(false);
@@ -216,6 +229,41 @@ describe("a thermostat's pieces", () => {
         },
       ),
     ).toMatchObject({ device: "office-stat", capability: "thermostat" });
+  });
+
+  it.each([
+    [{ min: 4.5, max: 30, step: 1 }, 20.5],
+    [{ min: 22, max: 30, step: 1 }, 22],
+    [{ min: 5, max: 18, step: 1 }, 18],
+  ])(
+    "offers a thermostat with range %j and snaps its initial target",
+    (range, target) => {
+      const device = officeWithRange(range);
+      expect(
+        offers(
+          temperatureStep,
+          "Heat to a temperature",
+          device.capabilities[0]!,
+        ),
+      ).toBe(true);
+      for (const config of [{}, { target: 20 }]) {
+        expect(withDevice(temperatureStep, config, device)).toEqual({
+          device: office.id,
+          capability: "thermostat",
+          target,
+        });
+      }
+    },
+  );
+
+  it("keeps a chosen target on the selected thermostat's steps", () => {
+    const device = officeWithRange({ min: 4.5, max: 30, step: 1 });
+    expect(withDevice(temperatureStep, { target: 21.5 }, device).target).toBe(
+      21.5,
+    );
+    expect(withDevice(temperatureStep, { target: 22 }, device).target).toBe(
+      22.5,
+    );
   });
 
   it("read a temperature in the home's unit", () => {
@@ -240,18 +288,26 @@ describe("a thermostat's pieces", () => {
 });
 
 describe("a temperature's control", () => {
+  const roots: Root[] = [];
   afterEach(() => {
+    act(() => roots.splice(0).forEach((root) => root.unmount()));
     document.body.replaceChildren();
     vi.unstubAllGlobals();
   });
 
-  async function render(unit: "celsius" | "fahrenheit", value: number) {
+  async function render(
+    unit: "celsius" | "fahrenheit",
+    value: number,
+    device = office,
+  ) {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const container = document.createElement("div");
     document.body.append(container);
     const changed: unknown[] = [];
+    const root = createRoot(container);
+    roots.push(root);
     await act(async () =>
-      createRoot(container).render(
+      root.render(
         <TemperatureControl
           field={fieldsOf(temperatureStep.config).target!}
           value={value}
@@ -261,7 +317,7 @@ describe("a temperature's control", () => {
                 ...places,
                 home: { ...places.home, temperatureUnit: unit },
               },
-              devices: [office],
+              devices: [device],
               entities: [],
             },
             config: { device: "office-stat", capability: "thermostat" },
@@ -308,6 +364,44 @@ describe("a temperature's control", () => {
     await press("68°");
     expect(changed).toEqual([20]);
   });
+
+  it("uses different limits and snaps the usual temperatures to the device's steps", async () => {
+    const device = officeWithRange({ min: 16, max: 24, step: 2 });
+    const { container, changed, press } = await render("celsius", 20, device);
+    expect(
+      [...container.querySelectorAll("[role=radio]")].map(
+        (each) => each.textContent,
+      ),
+    ).toEqual(["18°", "20°", "22°"]);
+    await press("Raise to 22°");
+    await press("Lower to 18°");
+    await press("22°");
+    expect(changed).toEqual([22, 18, 22]);
+  });
+
+  it.each([
+    [16, "Lower to 16°", "Raise to 18°", 18],
+    [24, "Raise to 24°", "Lower to 22°", 22],
+  ] as const)(
+    "stops at the device's limit of %s°",
+    async (value, blocked, allowed, next) => {
+      const device = officeWithRange({ min: 16, max: 24, step: 2 });
+      const { container, changed, press } = await render(
+        "celsius",
+        value,
+        device,
+      );
+      expect(
+        container.querySelector<HTMLButtonElement>(
+          `button[aria-label="${blocked}"]`,
+        )?.disabled,
+      ).toBe(true);
+      await press(blocked);
+      expect(changed).toEqual([]);
+      await press(allowed);
+      expect(changed).toEqual([next]);
+    },
+  );
 });
 
 describe("a thermostat's command in Activity", () => {

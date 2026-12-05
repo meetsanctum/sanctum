@@ -177,6 +177,26 @@ describe("changeFires", () => {
     expect(changeFires(predicate, now, { ...now })).toBe(false);
   });
 
+  it.each([
+    ["is_on", false, true],
+    ["is_off", true, false],
+  ] as const)(
+    "requires known heating activity for %s",
+    (operator, before, after) => {
+      const predicate = { field: "heating", operator, fromKnown: true };
+      expect(
+        changeFires(predicate, { heating: null }, { heating: after }),
+      ).toBe(false);
+      expect(changeFires(predicate, {}, { heating: after })).toBe(false);
+      expect(
+        changeFires(predicate, { heating: before }, { heating: after }),
+      ).toBe(true);
+      expect(
+        changeFires(predicate, { heating: after }, { heating: after }),
+      ).toBe(false);
+    },
+  );
+
   it("fires below and above as a number crosses into them, not on every reading past it", () => {
     const below = { field: "value", operator: "below", value: 30 } as const;
     const above = { field: "value", operator: "above", value: 30 } as const;
