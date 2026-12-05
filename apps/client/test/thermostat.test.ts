@@ -1,16 +1,23 @@
-import type { ThermostatState } from "@meetsanctum/app-sdk";
+import { deviceCategories, type ThermostatState } from "@meetsanctum/app-sdk";
 import { untranslatedEntries } from "@meetsanctum/app-sdk/words";
 import { describe, expect, it } from "vitest";
 
-import { oneTilePerDevice, sectionsByRoom } from "../src/device-tile-sections";
+import {
+  onePerDeviceIn,
+  oneTilePerDevice,
+  sectionsByRoom,
+  tilesIn,
+} from "../src/device-tile-sections";
 import { tilesOf } from "../src/device-tiles";
 import { roomLineThermostat, thermostatsText } from "../src/thermostat";
 import { thermostatWords } from "../src/thermostat-words";
 import {
   climate,
   device,
+  motionCapability,
   places,
   plug,
+  reading,
   thermostat,
   thermostatCapability,
 } from "./device-tiles-fixtures";
@@ -139,6 +146,41 @@ describe("a thermostat's tile", () => {
         tile: { kind: "switch", capabilityId: "relay", status: "Off" },
       },
     ]);
+  });
+});
+
+describe("Environment's page", () => {
+  const environment = deviceCategories.find(
+    (category) => category.id === "environment",
+  )!;
+  const shown = (devices: Parameters<typeof tilesOf>[1]) =>
+    onePerDeviceIn(
+      tilesIn(environment, tilesOf("en", devices, places)),
+      devices,
+    ).map((tile) => `${tile.name}: ${tile.kind}`);
+
+  it("shows a thermostat that measures by its thermostat's tile alone", () => {
+    expect(
+      shown([
+        device("t", "Hall Display", "living", [
+          thermostatCapability(holding),
+          reading("temperature", 19.2),
+          reading("humidity", 48),
+        ]),
+        climate("c", "living", 19, 50),
+      ]),
+    ).toEqual(["Hall Display: thermostat", "c sensor: sensor"]);
+  });
+
+  it("keeps the readings of a motion sensor, whose own tile is under Security", () => {
+    expect(
+      shown([
+        device("m", "Hall Motion", "living", [
+          motionCapability(false),
+          reading("illuminance", 40),
+        ]),
+      ]),
+    ).toEqual(["Hall Motion: sensor"]);
   });
 });
 

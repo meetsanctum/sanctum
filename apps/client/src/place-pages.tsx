@@ -30,6 +30,7 @@ import {
 } from "./contact";
 import {
   noRoomSection,
+  onePerDeviceIn,
   sectionsByRoom,
   sectionsOfRoom,
   switchesSummary,
@@ -527,7 +528,11 @@ export function CategoryPage(props: {
         />
       )}
       <CategorySections
-        sections={sectionsByRoom(language, own, devices.places)}
+        sections={sectionsByRoom(
+          language,
+          onePerDeviceIn(own, devices.devices),
+          devices.places,
+        )}
         devices={devices}
         onOpen={props.openDevice}
         isLights={category.id === "lights"}

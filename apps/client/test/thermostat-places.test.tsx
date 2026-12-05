@@ -12,6 +12,7 @@ import { useDevices } from "../src/use-devices";
 import {
   device,
   plug,
+  reading,
   thermostat,
   thermostatCapability,
 } from "./device-tiles-fixtures";
@@ -130,6 +131,43 @@ describe("a room's line", () => {
 });
 
 describe("Environment", () => {
+  it("shows one thermostat tile for a device that also measures, beside a separate sensor", async () => {
+    devices = [
+      device("radiator", "Office Radiator", "office", [
+        thermostatCapability(heating),
+        reading("temperature", 17.5),
+        reading("humidity", 45),
+      ]),
+      sensor("climate", "office", 19.5, 50),
+    ];
+    await show("category", "environment");
+
+    const room = container.querySelector(
+      'section[aria-labelledby="room-office"]',
+    )!;
+    const tiles = [...room.querySelectorAll<HTMLButtonElement>("button")];
+    expect(tiles).toHaveLength(2);
+    const radiator = tiles.filter((tile) =>
+      tile.getAttribute("aria-label")?.startsWith("Office Radiator,"),
+    );
+    expect(radiator).toHaveLength(1);
+    expect(radiator[0]!.getAttribute("aria-label")).toContain("Heating to 21°");
+    expect(
+      tiles.filter((tile) =>
+        tile.getAttribute("aria-label")?.startsWith("climate sensor,"),
+      ),
+    ).toHaveLength(1);
+
+    await act(async () => radiator[0]!.click());
+    expect(openDevice).toHaveBeenCalledWith(
+      expect.objectContaining({
+        deviceId: "radiator",
+        kind: "thermostat",
+        capabilityId: "thermostat",
+      }),
+    );
+  });
+
   it("counts its thermostats on a card of their own, its temperature the sensors' alone", async () => {
     devices = [
       sensor("climate", "office", 19.5, 50),
