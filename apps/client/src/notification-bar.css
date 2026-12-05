@@ -65,6 +65,37 @@
   }
 }
 
+/* A thin line under the words of an item with a share to show, filled as
+   far as it has come. It sits above the frame, which the tab's foot runs
+   into, and moves only by transform. */
+.notification-bar-progress {
+  position: absolute;
+  right: 14px;
+  bottom: calc(var(--frame) + 5px);
+  left: 14px;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: rgb(255 255 255 / 20%);
+}
+
+.notification-bar-progress i {
+  display: block;
+  height: 100%;
+  background: #fff;
+  transform-origin: left;
+}
+
+:where(:root:not([data-motion="reduced"])) .notification-bar-progress i {
+  transition: transform 300ms ease;
+}
+
+@media (width < 40rem) {
+  .notification-bar-progress {
+    bottom: 5px;
+  }
+}
+
 /* The page leaves room at its foot, so its last row can scroll clear of
    the tab. */
 .home-screen[data-bar] .page {

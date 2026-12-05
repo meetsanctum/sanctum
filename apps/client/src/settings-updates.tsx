@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from "./components/ui/dialog";
 import type { CoreStatus } from "./core-status";
+import { markUpdateSeen } from "./notification-bar-items";
 import { Fact, Facts } from "./settings-status-facts";
 import {
   isAway,
@@ -35,7 +36,7 @@ import {
   type UpdateStep,
 } from "./system-update";
 import { updatesWords } from "./updates-words";
-import { isShown } from "./while-shown";
+import { isShown, onShown } from "./while-shown";
 
 // System's Updates, for every client (settings-status.tsx): the core's
 // running version, the last update, and the versions the host can update to; on
@@ -60,6 +61,19 @@ export function UpdatesSection(props: {
 }) {
   const { core } = props;
   const { words } = useWords(updatesWords);
+  // A failed update stays on the notification bar until someone has seen
+  // here what happened.
+  const update = props.system.update;
+  const hasFailed =
+    update?.outcome === "failed" || update?.outcome === "rolled-back";
+  useEffect(() => {
+    if (core.state !== "online" || !hasFailed) return;
+    const markSeen = () => {
+      if (isShown()) void markUpdateSeen();
+    };
+    markSeen();
+    return onShown(markSeen);
+  }, [core.state, hasFailed, update?.id]);
   const version =
     core.state === "online" || core.state === "updating"
       ? core.version

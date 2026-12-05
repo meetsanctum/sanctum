@@ -8,7 +8,11 @@
   --frame: 7px;
   position: fixed;
   inset: 0;
+  /* Clipped, not hidden, so that nothing scrolls the screen itself: a page
+     brought into view while it still slides in, as when the notification
+     bar opens a Settings card from a place, would shift the whole screen. */
   overflow: hidden;
+  overflow: clip;
 }
 
 @media (width < 40rem) {

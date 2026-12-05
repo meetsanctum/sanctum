@@ -4,7 +4,7 @@ import type {
   NotificationBarPlaying,
 } from "@meetsanctum/app-sdk";
 import { act } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   container,
@@ -20,7 +20,12 @@ import { barPageOf, showsPlayback } from "../src/notification-bar-items";
 
 // The notification bar: something playing shows on Home and its rooms'
 // pages as one tab, named by its room or by a count, and pressing it
-// opens the player's page.
+// opens the player's page. Sanctum's apps starting and its update show on
+// every page, and open Settings.
+
+// Settings loads when first opened (Home.tsx): loaded here first, it opens
+// as quickly as the tests look for it.
+beforeAll(() => import("../src/settings"));
 
 const playing = (
   rooms: string[],
@@ -39,6 +44,11 @@ const tab = () =>
 const screen = () => container.querySelector(".home-screen");
 const dialog = () => container.querySelector('[role="dialog"]');
 const announce = () => container.querySelector(".home-screen > [aria-live]");
+const urgent = () =>
+  container.querySelector('.home-screen > [aria-live="assertive"]');
+const progress = () =>
+  tab()?.querySelector<HTMLElement>(".notification-bar-progress i")?.style
+    .transform;
 
 const pushItems = (items: NotificationBarItem[]) =>
   act(async () => pushLive({ type: "notificationBar", items }));
@@ -310,6 +320,110 @@ describe("the notification bar", () => {
     );
     expect(tab()?.hasAttribute("data-leaving")).toBe(true);
     expect(tab()?.hasAttribute("data-glass")).toBe(false);
+  });
+});
+
+describe("Sanctum's items on the notification bar", () => {
+  const starting = (started: number, total: number): NotificationBarItem => ({
+    kind: "starting",
+    id: "starting",
+    started,
+    total,
+  });
+  const updating = (
+    step: "downloading" | "backingUp" | "goingBack" | "updated" | "failed",
+    share?: number,
+  ): NotificationBarItem => ({ kind: "updating", id: "update", step, share });
+
+  it("counts the app under way as Sanctum starts them, and opens Settings → Apps", async () => {
+    homeData.bar = [starting(2, 7)];
+    await refresh();
+
+    expect(tab()?.textContent).toBe("Starting apps3 of 7");
+    expect(tab()?.getAttribute("aria-label")).toBe("Starting apps, 3 of 7");
+    expect(progress()).toMatch(/^scaleX\(0\.285/);
+    expect(announce()?.textContent).toBe("Starting apps, 3 of 7");
+
+    // A screen reader doesn't hear every count.
+    await pushItems([starting(3, 7)]);
+    expect(tab()?.textContent).toBe("Starting apps4 of 7");
+    expect(announce()?.textContent).toBe("Starting apps, 3 of 7");
+
+    await pushItems([starting(7, 7)]);
+    expect(tab()?.textContent).toBe("Everything is running");
+    expect(progress()).toBeUndefined();
+    expect(announce()?.textContent).toBe("Everything is running");
+
+    await act(async () => tab()!.click());
+    expect(pageTitle()).toBe("Apps");
+    // It stays on Settings' pages, where playback doesn't show.
+    expect(tab()?.textContent).toBe("Everything is running");
+    expect(tab()?.hasAttribute("data-leaving")).toBe(false);
+  });
+
+  it("says how far the download has come, then that it updates", async () => {
+    homeData.bar = [updating("downloading", 0.42)];
+    await refresh();
+    expect(tab()?.textContent).toBe("Updating42%");
+    expect(progress()).toBe("scaleX(0.42)");
+
+    await pushItems([updating("downloading", 0.29)]);
+    expect(tab()?.textContent).toBe("Updating29%");
+
+    await pushItems([updating("downloading", 0.996)]);
+    expect(tab()?.textContent).toBe("Updating99%");
+    expect(progress()).toBe("scaleX(0.996)");
+
+    await pushItems([updating("backingUp")]);
+    expect(tab()?.textContent).toBe("Updating");
+    expect(progress()).toBeUndefined();
+
+    await pushItems([updating("updated")]);
+    expect(tab()?.textContent).toBe("Updated");
+    expect(announce()?.textContent).toBe("Updated");
+  });
+
+  it("shows the update ahead of what plays on pages playback doesn't reach", async () => {
+    homeData.devices = [mediaPlayer("pod", "Kitchen Speaker", "kitchen", null)];
+    homeData.bar = [
+      playing(["kitchen"], ["pod"]),
+      updating("downloading", 0.1),
+    ];
+    await refresh();
+    expect(tab()?.textContent).toContain("Kitchen");
+
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>('aside button[aria-label="Apps"]')!
+        .click(),
+    );
+    expect(tab()?.textContent).toBe("Updating10%");
+    expect(tab()?.hasAttribute("data-leaving")).toBe(false);
+  });
+
+  it("tells a screen reader at once that the update didn't work, and opens Updates", async () => {
+    homeData.bar = [updating("goingBack")];
+    await refresh();
+    expect(tab()?.textContent).toBe("Update didn't workGoing back");
+    expect(urgent()?.textContent).toBe("Update didn't work, Going back");
+    expect(announce()?.textContent).toBe("");
+
+    await pushItems([updating("failed")]);
+    expect(tab()?.textContent).toBe("Update didn't work");
+    expect(urgent()?.textContent).toBe("Update didn't work");
+
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function () {
+      scrolled.push(this);
+    };
+    onTestFinished(() => {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    });
+    await act(async () => tab()!.click());
+    expect(pageTitle()).toBe("System");
+    expect(scrolled).toEqual([
+      container.querySelector('section[aria-labelledby="status-updates"]'),
+    ]);
   });
 });
 

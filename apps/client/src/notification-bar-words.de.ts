@@ -12,4 +12,11 @@ export const de: Words<typeof en> = {
     [title, where, state].filter(Boolean).join(", "),
   playing: "Läuft",
   paused: "Pausiert",
+  startingApps: "Apps werden gestartet",
+  appsCount: (count, total) => `${count} von ${total}`,
+  allRunning: "Alles läuft",
+  updating: "Wird aktualisiert",
+  updated: "Aktualisiert",
+  didntWork: "Update hat nicht funktioniert",
+  goingBack: "Wird zurückgenommen",
 };
