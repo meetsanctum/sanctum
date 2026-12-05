@@ -10,6 +10,9 @@ export const de: Words<typeof en> = {
   rooms: (count) => `${count} Räume`,
   item: (title, where, state) =>
     [title, where, state].filter(Boolean).join(", "),
+  several: (labels) =>
+    `${labels.length} Dinge laufen gerade: ${labels.join("; ")}. Alle zeigen`,
+  list: "Läuft gerade",
   playing: "Läuft",
   paused: "Pausiert",
   startingApps: "Apps werden gestartet",
