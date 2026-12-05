@@ -67,7 +67,7 @@ export function sanctumView(
         value: new Intl.NumberFormat(language, {
           style: "percent",
           maximumFractionDigits: 0,
-        }).format(share),
+        }).format(Math.floor(share * 100) / 100),
         progress: share,
         isUrgent: false,
       };
