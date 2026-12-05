@@ -44,8 +44,9 @@ export function placeDetail(language: Language, place: Place) {
 
 /**
  * Whether a model runs in the home or online, as Settings marks it: Local
- * runs on Sanctum or a computer in the home, Cloud with a provider online. Only these two, since what a provider keeps differs by provider
- * and model.
+ * runs on Sanctum or a computer in the home, Cloud with a provider online.
+ * Only these two, since what a provider keeps differs by provider and
+ * model.
  */
 export type LocalOrCloud = "local" | "cloud";
 
