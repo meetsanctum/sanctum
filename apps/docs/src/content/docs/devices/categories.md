@@ -92,9 +92,10 @@ same device get their own tiles.
 
 The main tile shows the state for the device's type. A summary of the
 room's readings sits under the room name, on its page and on Home. It
-opens with what the room's thermostat is doing, such as "Heating to 21°",
-"Set to 21°" or "Heating off", in orange while it heats; pressing it opens
-the thermostat. A room with more than one takes the first by name, and
+opens with the room's thermostat while it heats: a flame and the
+temperature it heats to, such as "21°", in orange; pressing it opens the
+thermostat. A thermostat that is off or holds its target shows nothing
+there. A room with more than one takes the first by name that heats, and
 leaves out one that is offline. The temperature after it is the sensors'.
 
 | Type                         | Its tile says                                                                                     |

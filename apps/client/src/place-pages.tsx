@@ -160,12 +160,12 @@ export type PlaceContact = {
 /**
  * What a place's sensors read, whether its contact sensors are open and its
  * motion, in a line: under a room page's name, and under a room's name on
- * Home. It opens with what the room's first thermostat by name is doing
- * ("Heating to 21°"), in Ember while it heats, which opens the
- * thermostat's detail as a room's name opens its page; the temperature
- * after it is the sensors', not the thermostat's own. Environment's
- * temperature, humidity and light level come next, then Security's contact
- * sensors and last its motion. Nothing without any.
+ * Home. While a thermostat in the room heats, it opens with the first's
+ * flame and target ("21°") in Ember, which opens the thermostat's detail
+ * as a room's name opens its page; the temperature after it is the
+ * sensors', not the thermostat's own. Environment's temperature, humidity
+ * and light level come next, then Security's contact sensors and last its
+ * motion. Nothing without any.
  */
 export function PlaceReadings(props: {
   thermostat?: RoomLineThermostat | null;
@@ -196,15 +196,8 @@ export function PlaceReadings(props: {
           aria-label={thermostat.label}
           onClick={() => onOpenThermostat(thermostat.tile)}
         >
-          <span
-            data-heating={thermostat.heating ? "" : undefined}
-            className="inline-flex items-center gap-1.5 tabular-nums data-heating:text-(--ember-on-carbon)"
-          >
-            <icons.Flame
-              aria-hidden="true"
-              data-heating={thermostat.heating ? "" : undefined}
-              className="text-white/65 data-heating:text-(--ember-on-carbon)"
-            />
+          <span className="inline-flex items-center gap-1.5 text-(--ember-on-carbon) tabular-nums">
+            <icons.Flame aria-hidden="true" />
             {thermostat.text}
           </span>
         </Button>
