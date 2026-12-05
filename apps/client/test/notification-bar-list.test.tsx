@@ -50,6 +50,7 @@ const rows = () => [...(list()?.querySelectorAll("button") ?? [])];
 const veil = () => container.querySelector(".notification-bar-veil");
 const outside = () =>
   container.querySelector<HTMLElement>(".notification-bar-catch");
+const fill = () => list()?.querySelector(".notification-bar-fill");
 const isOpen = () => list()?.hasAttribute("data-open") ?? false;
 
 // A press with a pointer, which counts its clicks; a key's has none.
@@ -84,7 +85,7 @@ describe("several items on the notification bar", () => {
     await press(tab()!);
     expect(isOpen()).toBe(true);
     expect(rows()).toHaveLength(2);
-    expect(list()?.classList.contains("frosted")).toBe(true);
+    expect(fill()?.classList.contains("frosted")).toBe(true);
 
     await press(outside()!);
     await act(async () =>
@@ -96,7 +97,7 @@ describe("several items on the notification bar", () => {
     expect(pageTitle()).toBe("Apps");
     expect(isOpen()).toBe(true);
     expect(rows()).toHaveLength(2);
-    expect(list()?.classList.contains("frosted")).toBe(false);
+    expect(fill()?.classList.contains("frosted")).toBe(false);
   });
 
   it("shows the front item in full, two squares and a count", async () => {
@@ -112,8 +113,8 @@ describe("several items on the notification bar", () => {
     expect(tab()?.textContent).toBe("Starting apps3 of 7+1");
     // Two squares: the players' pictures, with no words of their own.
     expect(tab()?.querySelectorAll(".playing-bars")).toHaveLength(2);
-    // No progress line and no ›: the tab opens the list, not one page.
-    expect(tab()?.querySelector(".notification-bar-progress")).toBeNull();
+    // No ›: the tab opens the list, not one page.
+    expect(tab()?.querySelector("svg.lucide-chevron-right")).toBeNull();
     expect(tab()?.getAttribute("aria-label")).toBe(
       "4 things under way: Starting apps, 3 of 7; Midnight City, Kitchen, Playing; Severance, Office, Playing; Updating, 42%. Show them",
     );
@@ -141,6 +142,8 @@ describe("several items on the notification bar", () => {
       "Midnight CityKitchen",
       "Updating42%",
     ]);
+    // Each row opens its page, so it ends in a ›.
+    expect(rows()[0]?.querySelector("svg.lucide-chevron-right")).not.toBeNull();
     // A pointer leaves focus where it was.
     expect(list()?.contains(document.activeElement)).toBe(false);
 
@@ -154,6 +157,24 @@ describe("several items on the notification bar", () => {
     expect(list()).toBeNull();
     expect(veil()).toBeNull();
     expect(outside()).toBeNull();
+  });
+
+  it("draws the tab with the list's surface until it has closed into it", async () => {
+    homeData.bar = [starting, downloading];
+    await refresh();
+    const morphing = () =>
+      [tab(), list()].map((each) => each?.hasAttribute("data-morph"));
+    expect(morphing()).toEqual([false, false]);
+
+    await press(tab()!);
+    expect(morphing()).toEqual([true, true]);
+
+    // Closing, the surface shrinks back into the tab and still draws it.
+    await press(outside()!);
+    expect(isOpen()).toBe(false);
+    expect(morphing()).toEqual([true, true]);
+    await act(() => new Promise((done) => setTimeout(done, 600)));
+    expect(morphing()).toEqual([false, false]);
   });
 
   it("closes on a press outside, which reaches nothing under it", async () => {

@@ -71,41 +71,15 @@
     --bar-gutters: 32px;
   }
 }
-
-/* A thin line under the words of an item with a share to show, filled as
-   far as it has come. It moves only by transform. */
-.notification-bar-progress {
-  position: absolute;
-  right: 14px;
-  bottom: 5px;
-  left: 14px;
-  height: 2px;
-  overflow: hidden;
-  border-radius: 1px;
-  background: rgb(255 255 255 / 20%);
-}
-
-.notification-bar-progress i {
-  display: block;
-  height: 100%;
-  background: #fff;
-  transform-origin: left;
-}
-
-:where(:root:not([data-motion="reduced"])) .notification-bar-progress i {
-  transition: transform 300ms ease;
-}
-
-/* With several items the tab opens them as a list, which takes its place:
-   the tab fades as the list grows out of it. */
-.notification-bar-tab[data-open] {
-  opacity: 0;
-}
-
-/* The list: the same tab grown upward, on the same surface, as wide as
-   its longest item allows, with a row for each. It grows from the tab and
-   its rows slide up into their places; under Reduce motion it only fades.
-   Closed, it is hidden once it has faded, so it draws nothing. */
+/* With several items the tab opens them as a list, and the tab's glass
+   becomes the list's: one surface that grows from the tab's size and place
+   to the list's, its corners round all the way, while the tab's words fade
+   out and the rows fade in. Closing runs the same path back into the tab.
+   Under Reduce motion nothing moves: the tab fades out where it is and the
+   list fades in at its own size. The bar's script measures the tab and the
+   list into --bar-shift-x (how far each side of the list is in from the
+   tab's), --bar-shift-y (how far its top is above the tab's) and
+   --bar-scale-x and -y (the tab's size against the list's). */
 .home-screen {
   --bar-bottom: calc(var(--frame) + 8px + env(safe-area-inset-bottom));
   --bar-row: 48px;
@@ -117,101 +91,307 @@
   }
 }
 
+.notification-bar {
+  --bar-curve: cubic-bezier(0.32, 0.72, 0, 1);
+  --bar-opening: 680ms;
+  /* As closeMs in notification-bar.tsx, which then shows the tab's own
+     surface again. */
+  --bar-closing: 520ms;
+}
+
+/* While the list is open or closing, the surface that grows draws the tab
+   too: the tab's own glass, hairline and shadow give way to it, and its
+   words, over the surface, fade out and travel with its leading edge. Open,
+   the tab is inert, so a press reaches the rows under it. */
+.notification-bar-tab[data-morph] {
+  z-index: 1;
+}
+
+.notification-bar-tab[data-open] {
+  pointer-events: none;
+}
+
+/* It is never wider than the list, so the surface only grows. */
+.notification-bar-tab[aria-expanded] {
+  max-width: min(440px, 100% - var(--bar-gutters) - var(--bar-sidebar-space));
+}
+
+:where(:root:not([data-motion="reduced"])) .notification-bar-tab[data-morph] {
+  background-color: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+:where(:root:not([data-motion="reduced"])) .notification-bar-tab-content {
+  transition:
+    opacity 320ms ease 200ms,
+    transform var(--bar-closing) var(--bar-curve);
+}
+
+:where(:root:not([data-motion="reduced"]))
+  .notification-bar-tab[data-open]
+  .notification-bar-tab-content {
+  opacity: 0;
+  transform: translateX(calc(var(--bar-shift-x, 0px) * -1));
+  transition:
+    opacity 160ms ease,
+    transform var(--bar-opening) var(--bar-curve);
+}
+
+:where([data-motion="reduced"]) .notification-bar-tab[data-open] {
+  opacity: 0;
+}
+
+/* The list: as wide as its longest item allows, a row high for each item
+   and scrolling only where the window is shorter. It is drawn while it is
+   open or closing, so closed it draws nothing. */
 .notification-bar-list {
+  --bar-list-height: calc(var(--bar-rows) * (var(--bar-row) + 2px) + 10px);
   position: absolute;
   right: 0;
   bottom: 0;
   left: 0;
-  display: flex;
-  flex-direction: column;
   width: min(440px, 100% - var(--bar-gutters) - var(--bar-sidebar-space));
-  max-height: calc(
+  height: min(
+    var(--bar-list-height),
     100vh - var(--bar-bottom) - var(--frame) - env(safe-area-inset-top)
   );
   margin-inline: auto;
-  padding: 6px;
-  border-radius: var(--radius-md);
-  background: var(--bar-glass, var(--card));
-  box-shadow:
-    inset 0 0 0 1px var(--hairline),
-    0 8px 24px rgb(0 0 0 / 28%);
   color: #fff;
   pointer-events: auto;
-  opacity: 0;
   visibility: hidden;
-  transform-origin: 50% 100%;
-  transition:
-    opacity 180ms ease,
-    transform 260ms cubic-bezier(0.32, 0.72, 0, 1),
-    visibility 0s 260ms;
 }
 
 @supports (height: 100dvh) {
   .notification-bar-list {
-    max-height: calc(
+    height: min(
+      var(--bar-list-height),
       100dvh - var(--bar-bottom) - var(--frame) - env(safe-area-inset-top)
     );
   }
 }
 
-/* Only the rows scroll, inside the list's padding. */
-.notification-bar-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.notification-bar-list[data-open] {
-  opacity: 1;
+.notification-bar-list[data-morph] {
   visibility: visible;
-  transition:
-    opacity 180ms ease,
-    transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-/* Under Reduce effects it is solid and keeps its hairline without the
-   shadow, as the tab does. */
-[data-effects="reduced"] .notification-bar-list {
-  background: var(--card);
-  box-shadow: inset 0 0 0 1px var(--hairline);
-}
-
-:where(:root:not([data-motion="reduced"]))
-  .notification-bar-list:not([data-open]) {
-  transform: translateY(24px) scale(0.96);
-}
-
-:where(:root:not([data-motion="reduced"])) .notification-bar-rows > * {
-  transition: transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-:where(:root:not([data-motion="reduced"]))
-  .notification-bar-list:not([data-open])
-  .notification-bar-rows
-  > * {
-  transform: translateY(10px);
-}
-
-:where(:root:not([data-motion="reduced"]))
-  .notification-bar-list[data-open]
-  .notification-bar-rows
-  > :nth-child(2) {
-  transition-delay: 30ms;
-}
-
-:where(:root:not([data-motion="reduced"]))
-  .notification-bar-list[data-open]
-  .notification-bar-rows
-  > :nth-child(n + 3) {
-  transition-delay: 60ms;
 }
 
 @media (width < 40rem) {
   .notification-bar-list {
     width: calc(100% - var(--bar-gutters));
   }
+}
+
+/* The surface is cut by four nested layers with round corners, one for
+   each corner of the list, each twice its size and reaching away from its
+   corner. Each only slides, so the four always meet as one round-cornered
+   shape: the tab's when closed, the list's when open. The content inside
+   slides back by as much, so it stays where it will be. */
+.notification-bar-corner {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+}
+
+.notification-bar-corner[data-corner="top-left"] {
+  top: 0;
+  left: 0;
+  width: 200%;
+  height: 200%;
+}
+
+.notification-bar-corner[data-corner="top-right"] {
+  top: 0;
+  left: -50%;
+}
+
+.notification-bar-corner[data-corner="bottom-left"] {
+  top: -50%;
+  left: 50%;
+}
+
+.notification-bar-corner[data-corner="bottom-right"] {
+  top: 0;
+  left: -50%;
+}
+
+/* What the layers cut: the list's own box, the fill, its glass or its
+   card, as large as the list, the rows, and the hairline. */
+.notification-bar-content {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 50%;
+  height: 50%;
+}
+
+.notification-bar-fill {
+  --frosted-extra-filter: saturate(1.4);
+  position: absolute;
+  inset: 0;
+  background: var(--bar-glass, var(--card));
+}
+
+[data-effects="reduced"] .notification-bar-fill {
+  background: var(--card);
+}
+
+/* The hairline: the top left layer's shape draws the top and left edges,
+   the bottom right layer's the bottom and right ones, and two arcs the
+   corners between. */
+.notification-bar-edge {
+  position: absolute;
+  width: 200%;
+  height: 200%;
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  pointer-events: none;
+}
+
+.notification-bar-edge[data-corner="top-left"] {
+  top: 0;
+  left: 0;
+}
+
+.notification-bar-edge[data-corner="bottom-right"] {
+  top: -100%;
+  left: -100%;
+}
+
+.notification-bar-arc {
+  position: absolute;
+  width: var(--radius-md);
+  height: var(--radius-md);
+  border: 0 solid var(--hairline);
+  pointer-events: none;
+}
+
+.notification-bar-arc[data-corner="top-right"] {
+  top: 0;
+  right: 0;
+  border-top-width: 1px;
+  border-right-width: 1px;
+  border-top-right-radius: var(--radius-md);
+}
+
+.notification-bar-arc[data-corner="bottom-left"] {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 1px;
+  border-left-width: 1px;
+  border-bottom-left-radius: var(--radius-md);
+}
+
+.notification-bar-shadow {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+  transform-origin: 50% 100%;
+}
+
+[data-effects="reduced"] .notification-bar-shadow {
+  box-shadow: none;
+}
+
+/* Only the rows scroll, inside the list's padding. They move as one with
+   their box, never inside it, so nothing reaches past its edge while the
+   list opens and no scroll bar shows. */
+.notification-bar-rows {
+  position: absolute;
+  inset: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+}
+
+/* Closed, each layer sits where the tab is. Every layer moves on the same
+   curve for the same time, so they stay together, and a press while they
+   move turns them all around from where they are. */
+:where(:root:not([data-motion="reduced"])) .notification-bar-list {
+  &
+    :is(
+      .notification-bar-corner,
+      .notification-bar-content,
+      .notification-bar-edge,
+      .notification-bar-arc,
+      .notification-bar-shadow,
+      .notification-bar-rows
+    ) {
+    transition:
+      transform var(--bar-closing) var(--bar-curve),
+      opacity 120ms ease;
+  }
+
+  &[data-open]
+    :is(
+      .notification-bar-corner,
+      .notification-bar-content,
+      .notification-bar-edge,
+      .notification-bar-arc,
+      .notification-bar-shadow,
+      .notification-bar-rows
+    ) {
+    transition:
+      transform var(--bar-opening) var(--bar-curve),
+      opacity 300ms ease 40ms;
+  }
+
+  &:not([data-open]) {
+    & .notification-bar-corner[data-corner="top-left"],
+    & .notification-bar-edge[data-corner="top-left"] {
+      transform: translate(var(--bar-shift-x), var(--bar-shift-y));
+    }
+
+    & .notification-bar-corner[data-corner="top-right"],
+    & .notification-bar-corner[data-corner="bottom-right"] {
+      transform: translateX(calc(var(--bar-shift-x) * -2));
+    }
+
+    & .notification-bar-corner[data-corner="bottom-left"] {
+      transform: translate(
+        calc(var(--bar-shift-x) * 2),
+        calc(var(--bar-shift-y) * -1)
+      );
+    }
+
+    & .notification-bar-content {
+      transform: translateX(var(--bar-shift-x));
+    }
+
+    & .notification-bar-arc[data-corner="top-right"] {
+      transform: translate(calc(var(--bar-shift-x) * -1), var(--bar-shift-y));
+    }
+
+    & .notification-bar-arc[data-corner="bottom-left"] {
+      transform: translateX(var(--bar-shift-x));
+    }
+
+    & .notification-bar-edge[data-corner="bottom-right"] {
+      transform: translateX(calc(var(--bar-shift-x) * -1));
+    }
+
+    & .notification-bar-shadow {
+      transform: scale(var(--bar-scale-x), var(--bar-scale-y));
+    }
+
+    & .notification-bar-rows {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+}
+
+:where([data-motion="reduced"]) .notification-bar-list {
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+:where([data-motion="reduced"]) .notification-bar-list[data-open] {
+  opacity: 1;
 }
 
 /* Where a press outside the open list closes it, over the whole screen,
@@ -250,14 +430,15 @@
     transparent 100%
   );
   transition:
-    opacity 220ms ease,
-    visibility 0s 220ms;
+    opacity 360ms ease,
+    visibility 0s 360ms;
 }
 
+/* It fades in about as the list's surface grows. */
 .notification-bar-veil[data-open] {
   opacity: 1;
   visibility: visible;
-  transition: opacity 220ms ease;
+  transition: opacity 400ms ease;
 }
 
 .home-screen[data-sidebar="docked"] .notification-bar-veil {

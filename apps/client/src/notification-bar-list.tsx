@@ -18,10 +18,10 @@ import type { en } from "./notification-bar-words.en";
 // Several items on the notification bar. They share the one tab, set apart
 // by space alone: the front item in full, the next two as squares, and the
 // rest as a count. The whole tab is then one target, which opens the list:
-// the same tab grown upward, with a row for each item in the order they had
-// on the bar, the item in full and a › since a row opens its page. Under
-// the list a light veil blurs the page's foot, so what is behind it and
-// beside it doesn't compete with it.
+// the tab's surface grown upward and outward, with a row for each item in
+// the order they had on the bar, the item in full and a › since a row opens
+// its page. Under the list a light veil blurs the page's foot, so what is
+// behind it and beside it doesn't compete with it.
 
 /** An item as the bar shows it. */
 export type BarView = PlayingView | SanctumView;
@@ -68,11 +68,13 @@ export function SeveralContent(props: { views: readonly BarView[] }) {
   );
 }
 
-export function BarList(props: {
+type BarListProps = {
   id: string;
   listRef: Ref<HTMLDivElement>;
   views: readonly BarView[];
   isOpen: boolean;
+  /** Open, or still closing back into the tab, which it then draws. */
+  isMorphing: boolean;
   label: string;
   words: typeof en;
   /** Frosted over a place, solid over an app's page, as the tab is. */
@@ -80,43 +82,90 @@ export function BarList(props: {
   /** What pressing a row does, if it can open anything yet. */
   pressOf: (view: BarView) => (() => void) | undefined;
   close: () => void;
-}) {
+};
+
+export function BarList(props: BarListProps) {
+  // The surface is cut by four nested layers, one for each corner, so it
+  // grows from the tab's shape to the list's with its corners round
+  // (notification-bar.css).
   return (
     <div
       id={props.id}
       ref={props.listRef}
       role="group"
       aria-label={props.label}
-      className={`notification-bar-list ${props.isGlass ? "frosted" : ""}`}
+      className="notification-bar-list"
       data-open={props.isOpen ? "" : undefined}
+      data-morph={props.isMorphing ? "" : undefined}
       inert={!props.isOpen}
+      style={{ "--bar-rows": props.views.length } as CSSProperties}
     >
-      <div className="notification-bar-rows">
-        {props.views.map((view) => {
-          const press = props.pressOf(view);
-          return (
-            <Button
-              key={view.id}
-              type="button"
-              variant="notification-row"
-              size="notification-row"
-              aria-label={labelOf(view, props.words)}
-              aria-disabled={press ? undefined : true}
-              onClick={() => {
-                if (!press) return;
-                props.close();
-                press();
-              }}
-            >
-              {view.kind === "sanctum" ? (
-                <SanctumContent view={view} layout="row" />
-              ) : (
-                <PlayingContent view={view} layout="row" />
-              )}
-            </Button>
-          );
-        })}
+      <div aria-hidden="true" className="notification-bar-shadow" />
+      <div className="notification-bar-corner" data-corner="top-left">
+        <div className="notification-bar-corner" data-corner="top-right">
+          <div className="notification-bar-corner" data-corner="bottom-left">
+            <div className="notification-bar-corner" data-corner="bottom-right">
+              <div className="notification-bar-content">
+                <div
+                  className={`notification-bar-fill ${props.isGlass ? "frosted" : ""}`}
+                />
+                <BarRows {...props} />
+                <div
+                  aria-hidden="true"
+                  className="notification-bar-edge"
+                  data-corner="top-left"
+                />
+                <div
+                  aria-hidden="true"
+                  className="notification-bar-edge"
+                  data-corner="bottom-right"
+                />
+                <div
+                  aria-hidden="true"
+                  className="notification-bar-arc"
+                  data-corner="top-right"
+                />
+                <div
+                  aria-hidden="true"
+                  className="notification-bar-arc"
+                  data-corner="bottom-left"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
+    </div>
+  );
+}
+
+function BarRows(props: BarListProps) {
+  return (
+    <div className="notification-bar-rows">
+      {props.views.map((view) => {
+        const press = props.pressOf(view);
+        return (
+          <Button
+            key={view.id}
+            type="button"
+            variant="notification-row"
+            size="notification-row"
+            aria-label={labelOf(view, props.words)}
+            aria-disabled={press ? undefined : true}
+            onClick={() => {
+              if (!press) return;
+              props.close();
+              press();
+            }}
+          >
+            {view.kind === "sanctum" ? (
+              <SanctumContent view={view} layout="row" />
+            ) : (
+              <PlayingContent view={view} layout="row" />
+            )}
+          </Button>
+        );
+      })}
     </div>
   );
 }

@@ -46,9 +46,6 @@ const dialog = () => container.querySelector('[role="dialog"]');
 const announce = () => container.querySelector(".home-screen > [aria-live]");
 const urgent = () =>
   container.querySelector('.home-screen > [aria-live="assertive"]');
-const progress = () =>
-  tab()?.querySelector<HTMLElement>(".notification-bar-progress i")?.style
-    .transform;
 
 const pushItems = (items: NotificationBarItem[]) =>
   act(async () => pushLive({ type: "notificationBar", items }));
@@ -341,7 +338,8 @@ describe("Sanctum's items on the notification bar", () => {
 
     expect(tab()?.textContent).toBe("Starting apps3 of 7");
     expect(tab()?.getAttribute("aria-label")).toBe("Starting apps, 3 of 7");
-    expect(progress()).toMatch(/^scaleX\(0\.285/);
+    // The count says how far it has come, with no line under it.
+    expect(tab()?.querySelector(".notification-bar-progress")).toBeNull();
     expect(announce()?.textContent).toBe("Starting apps, 3 of 7");
 
     // A screen reader doesn't hear every count.
@@ -351,7 +349,6 @@ describe("Sanctum's items on the notification bar", () => {
 
     await pushItems([starting(7, 7)]);
     expect(tab()?.textContent).toBe("Everything is running");
-    expect(progress()).toBeUndefined();
     expect(announce()?.textContent).toBe("Everything is running");
 
     await act(async () => tab()!.click());
@@ -365,18 +362,15 @@ describe("Sanctum's items on the notification bar", () => {
     homeData.bar = [updating("downloading", 0.42)];
     await refresh();
     expect(tab()?.textContent).toBe("Updating42%");
-    expect(progress()).toBe("scaleX(0.42)");
 
     await pushItems([updating("downloading", 0.29)]);
     expect(tab()?.textContent).toBe("Updating29%");
 
     await pushItems([updating("downloading", 0.996)]);
     expect(tab()?.textContent).toBe("Updating99%");
-    expect(progress()).toBe("scaleX(0.996)");
 
     await pushItems([updating("backingUp")]);
     expect(tab()?.textContent).toBe("Updating");
-    expect(progress()).toBeUndefined();
 
     await pushItems([updating("updated")]);
     expect(tab()?.textContent).toBe("Updated");
