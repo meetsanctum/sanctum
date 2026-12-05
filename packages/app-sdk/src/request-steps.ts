@@ -16,8 +16,7 @@ import { deviceCategories, type DeviceCategory } from "./device-categories.js";
 
 /** What a step touched: devices of a category, or an app's own work. */
 export type RequestStepIcon =
-  | { kind: "category"; category: DeviceCategory }
-  | { kind: "app"; app: string };
+  { kind: "category"; category: DeviceCategory } | { kind: "app"; app: string };
 
 /**
  * A device a step changed or tried to: its state before, where the step set
