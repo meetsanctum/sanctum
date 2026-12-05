@@ -345,6 +345,16 @@ describe("the window's sidebar", () => {
     );
   });
 
+  it("sends View's Ask the Assistant to the page on show", () => {
+    const { pages } = setUp(Promise.resolve(accept));
+    pages.askAssistant();
+    const window = vi.mocked(BrowserWindow).mock.results[0]!
+      .value as BrowserWindow;
+    expect(window.webContents.send).toHaveBeenCalledWith(
+      "window:ask-assistant",
+    );
+  });
+
   it.runIf(process.platform === "darwin")(
     "shows and hides the traffic lights with it on macOS, in their place",
     () => {

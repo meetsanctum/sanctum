@@ -81,6 +81,15 @@ function exposeShell() {
           ipcRenderer.off("window:toggle-sidebar", toggle);
         };
       },
+      setAssistant: (available: boolean) =>
+        ipcRenderer.invoke("window:assistant", available),
+      onAskAssistant(listener: () => void) {
+        const ask = () => listener();
+        ipcRenderer.on("window:ask-assistant", ask);
+        return () => {
+          ipcRenderer.off("window:ask-assistant", ask);
+        };
+      },
       drawn: () => ipcRenderer.invoke("window:drawn"),
     },
   });

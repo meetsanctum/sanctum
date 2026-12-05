@@ -11,13 +11,16 @@ import type { DesktopWords } from "./words.js";
 // the app was built from (src/main.ts). Only an unpackaged app reloads and
 // has the developer tools. View starts with Show sidebar or Hide sidebar,
 // ⌃⌘S as in Apple's apps, dimmed on the screens before the home, which have
-// none.
+// none, then Ask the Assistant, ⌘K, which opens the chat, dimmed while it
+// can't open.
 export function menuTemplate(options: {
   name: string;
   words: DesktopWords;
   isPackaged: boolean;
   sidebar?: SidebarState;
   toggleSidebar?: () => void;
+  assistant?: boolean;
+  askAssistant?: () => void;
 }): MenuItemConstructorOptions[] {
   const { name, words } = options;
   const { app, edit, view, window } = words;
@@ -66,6 +69,12 @@ export function menuTemplate(options: {
           accelerator: "Ctrl+Cmd+S",
           enabled: !!options.sidebar,
           click: () => options.toggleSidebar?.(),
+        },
+        {
+          label: view.askAssistant,
+          accelerator: "Cmd+K",
+          enabled: options.assistant === true,
+          click: () => options.askAssistant?.(),
         },
         { type: "separator" },
         ...development,
