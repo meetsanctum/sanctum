@@ -117,6 +117,8 @@ export function createCore(
   let reportAgain: NodeJS.Timeout | undefined;
   let askAgain: NodeJS.Timeout | undefined;
   let server: ReturnType<typeof createServer> | undefined;
+  // The display port's server, while wall displays are on.
+  let displayServer: ReturnType<typeof createServer> | undefined;
   let local: ReturnType<typeof createLocalAccess> | undefined;
   let shipped: string[] = [];
   const started = new Set<string>();
@@ -300,6 +302,14 @@ export function createCore(
                     publishedPort:
                       config.speakerPublishedPort ?? config.speakerPort,
                   }),
+            display:
+              config.displayPort === undefined
+                ? undefined
+                : {
+                    port: config.displayPort,
+                    publishedPort:
+                      config.displayPublishedPort ?? config.displayPort,
+                  },
             log,
             now: replaced.now,
           });
@@ -477,6 +487,21 @@ export function createCore(
           certificates?.watch((next) =>
             renewCertificate(server!, { key: next.key, cert: next.cert }),
           );
+          // Wall displays' own, over plain HTTP, while the household has
+          // them on: the same routes behind the display port's rules.
+          if (config.displayPort !== undefined) {
+            displayServer = createServer(
+              { allowedOrigins: [], version: config.version },
+              {
+                ...modules!,
+                lifecycle,
+                startedAfterUpdate,
+                now: replaced.now,
+                transport: "display",
+                clientDir: config.clientDir,
+              },
+            );
+          }
         },
       ],
       [
@@ -487,6 +512,19 @@ export function createCore(
           log(
             `core ${config.version} listening on ${certificate ? "https" : "http"}://${config.host}:${config.port}${onTrial() ? ", waiting for the update to commit" : ""}`,
           );
+        },
+      ],
+      // On every IPv4 address, as the host publishes the port on IPv4 only;
+      // the display port's rules answer only the home's own networks.
+      [
+        "listen on the display port",
+        async () => {
+          if (replaced.listens === false || !displayServer) return;
+          await displayServer.listen({
+            host: "0.0.0.0",
+            port: config.displayPort!,
+          });
+          log(`wall displays connect on http://0.0.0.0:${config.displayPort}`);
         },
       ],
       // Commands run on the host, inside this container, reach the core
@@ -534,6 +572,7 @@ export function createCore(
         ["stop the manager link", () => manager?.close()],
         ["stop the update's watch", () => updatePending?.close()],
         ["close the local socket", () => local?.close()],
+        ["close the display server", () => displayServer?.close()],
         ["close the server", () => server?.close()],
         [
           "stop the activity log",
@@ -565,6 +604,10 @@ export function createCore(
     // Made in starting, from "create the server" on.
     get server() {
       return server;
+    },
+    // Made with it while wall displays are on.
+    get displayServer() {
+      return displayServer;
     },
     // Runs starting's steps; resolves once the core runs, or stopping began.
     start: () => lifecycle.start(steps),

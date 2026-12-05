@@ -35,6 +35,9 @@ export const corePort = 4100;
 // published on IPv4 only, so the home's network reaches it and a public IPv6
 // address doesn't.
 export const speakerPort = 4180;
+// Wall displays load the shell and pair over plain HTTP here, while the
+// household has them turned on; IPv4 only, as the speakers' port.
+export const displayPort = 4140;
 // The manager's socket lives in this volume, which Compose creates and mounts
 // into the manager; the core is the only other container that mounts it.
 export const socketVolumeName = stacked("sanctum-manager-socket");
@@ -57,19 +60,41 @@ function publishedSpeakerPort() {
   return stackCore ? (stackCore.speakerPort ?? null) : speakerPort;
 }
 
+// And the display port's: 4140 on a host, a stack's own where it has one.
+export function publishedDisplayPort() {
+  return stackCore ? (stackCore.displayPort ?? null) : displayPort;
+}
+
 const speakerPortFallback = "sanctum.core.speaker-port-unavailable";
+const displayPortFallback = "sanctum.core.display-port-unavailable";
+
+export type CoreContainerChoices = {
+  // Another program holds the speakers' port.
+  withoutSpeakers?: boolean;
+  // The household turned wall displays on.
+  displays?: boolean;
+  // They're on, but another program holds the display port.
+  withoutDisplays?: boolean;
+};
 
 export function coreContainerOptions(
   image: string,
-  withoutSpeakers = false,
+  choices: CoreContainerChoices = {},
 ): ContainerCreateOptions {
+  const { withoutSpeakers = false } = choices;
   const published = withoutSpeakers ? null : publishedSpeakerPort();
+  const display =
+    choices.displays && !choices.withoutDisplays
+      ? publishedDisplayPort()
+      : null;
   return {
     name: coreContainerName,
     Image: image,
     Labels: {
       ...managedLabels(coreRole),
       ...(withoutSpeakers && { [speakerPortFallback]: "true" }),
+      ...(choices.displays &&
+        choices.withoutDisplays && { [displayPortFallback]: "true" }),
       // Keep the requested mounts: Docker Desktop rewrites their source
       // paths inside its VM, so its inspected Binds cannot be compared to
       // paths on the Mac when the stack starts again.
@@ -86,12 +111,20 @@ export function coreContainerOptions(
             // The port in the addresses it gives speakers.
             `CORE_SPEAKER_PUBLISHED_PORT=${published}`,
           ]),
+      ...(display === null
+        ? []
+        : [
+            `CORE_DISPLAY_PORT=${displayPort}`,
+            // The port in the address Settings shows for displays.
+            `CORE_DISPLAY_PUBLISHED_PORT=${display}`,
+          ]),
       ...(stackCore?.env ?? []),
       ...(withoutSpeakers ? ["CORE_SPEAKER_PORT=0"] : []),
     ],
     ExposedPorts: {
       [`${corePort}/tcp`]: {},
       ...(published === null ? {} : { [`${speakerPort}/tcp`]: {} }),
+      ...(display === null ? {} : { [`${displayPort}/tcp`]: {} }),
     },
     // Docker's own liveness check, inside the container: the core serves only
     // HTTPS, and the update path checks it against the host CA instead. A
@@ -149,6 +182,13 @@ export function coreContainerOptions(
                 { HostIp: "0.0.0.0", HostPort: String(published) },
               ],
             }),
+        ...(display === null
+          ? {}
+          : {
+              [`${displayPort}/tcp`]: [
+                { HostIp: "0.0.0.0", HostPort: String(display) },
+              ],
+            }),
       },
       RestartPolicy: restartPolicy,
       LogConfig: {
@@ -160,8 +200,7 @@ export function coreContainerOptions(
   };
 }
 
-function speakerPortConflict(error: unknown) {
-  const port = publishedSpeakerPort();
+function portConflict(error: unknown, port: number | null) {
   if (port === null) return false;
   const message = errorMessage(error);
   return (
@@ -170,7 +209,11 @@ function speakerPortConflict(error: unknown) {
   );
 }
 
-async function speakerPortAvailable(docker: DockerClientLike, port: number) {
+const speakerPortConflict = (error: unknown) =>
+  portConflict(error, publishedSpeakerPort());
+
+// Whether a port is free on the host, for the core to publish.
+export async function portAvailable(docker: DockerClientLike, port: number) {
   // Docker can reserve a published port without a userspace listener.
   const containers = await docker.listContainers();
   if (
@@ -191,25 +234,48 @@ async function speakerPortAvailable(docker: DockerClientLike, port: number) {
   });
 }
 
-export async function startCoreContainer(options: {
-  docker: DockerClientLike;
-  image: string;
-  log: Log;
-  withoutSpeakers?: boolean;
-}) {
-  const { docker, image, log, withoutSpeakers = false } = options;
-  const container = docker.getContainer(coreContainerName);
-  await docker.createContainer(coreContainerOptions(image, withoutSpeakers));
-  try {
-    await container.start();
-  } catch (error) {
-    if (withoutSpeakers || !speakerPortConflict(error)) throw error;
-    log(
-      `The speaker port is in use. Starting ${coreContainerName} without announcements.`,
-    );
-    await container.remove({ force: true });
-    await docker.createContainer(coreContainerOptions(image, true));
-    await docker.getContainer(coreContainerName).start();
+// Creates and starts the core. Should another program hold the speakers' or
+// the display port, the core starts without it rather than not at all, and
+// says so on its container, so reconciling tries the port again only once
+// it's free.
+export async function startCoreContainer(
+  options: {
+    docker: DockerClientLike;
+    image: string;
+    log: Log;
+  } & CoreContainerChoices,
+) {
+  const { docker, image, log } = options;
+  const choices: CoreContainerChoices = {
+    withoutSpeakers: options.withoutSpeakers ?? false,
+    displays: options.displays ?? false,
+    withoutDisplays: options.withoutDisplays ?? false,
+  };
+  for (;;) {
+    await docker.createContainer(coreContainerOptions(image, choices));
+    try {
+      await docker.getContainer(coreContainerName).start();
+      return;
+    } catch (error) {
+      if (!choices.withoutSpeakers && speakerPortConflict(error)) {
+        log(
+          `The speaker port is in use. Starting ${coreContainerName} without announcements.`,
+        );
+        choices.withoutSpeakers = true;
+      } else if (
+        choices.displays &&
+        !choices.withoutDisplays &&
+        portConflict(error, publishedDisplayPort())
+      ) {
+        log(
+          `The display port is in use. Starting ${coreContainerName} without wall displays.`,
+        );
+        choices.withoutDisplays = true;
+      } else {
+        throw error;
+      }
+      await docker.getContainer(coreContainerName).remove({ force: true });
+    }
   }
 }
 
@@ -243,6 +309,16 @@ export function hasSpeakerPort(core: ContainerInfo) {
   return (bindings[`${speakerPort}/tcp`]?.length ?? 0) > 0;
 }
 
+// Whether a core's container publishes the display port, which it does just
+// while the household has wall displays on.
+export function hasDisplayPort(core: ContainerInfo) {
+  const bindings = (core.HostConfig.PortBindings ?? {}) as Record<
+    string,
+    unknown[] | null
+  >;
+  return (bindings[`${displayPort}/tcp`]?.length ?? 0) > 0;
+}
+
 // And only those folders: a Docker too old to know subpaths ignores them and
 // mounts the manager's whole volume there. Recreating wouldn't help, so this
 // only decides whether the manager says it can run apps.
@@ -265,15 +341,22 @@ export async function reconcileCore(options: {
   docker: DockerClientLike;
   image: string;
   log: Log;
+  // Whether the household has wall displays on, which publishes their port.
+  displays?: boolean;
   portAvailable?: (port: number) => Promise<boolean>;
 }) {
   const { docker, image, log } = options;
+  const displays =
+    (options.displays ?? false) && publishedDisplayPort() !== null;
+  const available =
+    options.portAvailable ?? ((port: number) => portAvailable(docker, port));
   await ensureNetwork(docker, sanctumNetworkName);
   await ensureVolume(docker, coreVolumeName);
   await ensureVolume(docker, socketVolumeName);
 
   const existing = await inspectContainer(docker, coreContainerName);
   let withoutSpeakers = false;
+  let withoutDisplays = false;
   if (existing) {
     assertManaged(
       { labels: existing.Config.Labels, name: coreContainerName },
@@ -284,8 +367,6 @@ export async function reconcileCore(options: {
       published !== null &&
       existing.Config.Labels?.[speakerPortFallback] === "true"
     ) {
-      const available =
-        options.portAvailable ?? ((port) => speakerPortAvailable(docker, port));
       try {
         withoutSpeakers = !(await available(published));
       } catch (error) {
@@ -293,13 +374,31 @@ export async function reconcileCore(options: {
         withoutSpeakers = true;
       }
     }
+    // Turned on while another program held the port: tried again once it's
+    // free.
+    if (
+      displays &&
+      !hasDisplayPort(existing) &&
+      existing.Config.Labels?.[displayPortFallback] === "true"
+    ) {
+      try {
+        withoutDisplays = !(await available(publishedDisplayPort()!));
+      } catch (error) {
+        log(`Could not check the display port: ${errorMessage(error)}`);
+        withoutDisplays = true;
+      }
+    }
     const lacks = !hasAppFolders(existing)
-      ? "the folders apps need"
+      ? "with the folders apps need"
       : !hasInit(existing)
-        ? "an init process"
+        ? "with an init process"
         : !withoutSpeakers && !hasSpeakerPort(existing)
-          ? "the port speakers fetch sound from"
-          : null;
+          ? "with the port speakers fetch sound from"
+          : displays && !withoutDisplays && !hasDisplayPort(existing)
+            ? "with the port wall displays connect to"
+            : !displays && hasDisplayPort(existing)
+              ? "without the port wall displays connect to"
+              : null;
     if (!lacks) {
       try {
         const started = await startExistingContainer({
@@ -310,16 +409,27 @@ export async function reconcileCore(options: {
         });
         if (started) return existing.Image;
       } catch (error) {
-        if (withoutSpeakers || !speakerPortConflict(error)) throw error;
-        log(
-          `The speaker port is in use. Starting ${coreContainerName} without announcements.`,
-        );
+        if (!withoutSpeakers && speakerPortConflict(error)) {
+          log(
+            `The speaker port is in use. Starting ${coreContainerName} without announcements.`,
+          );
+          withoutSpeakers = true;
+        } else if (
+          hasDisplayPort(existing) &&
+          portConflict(error, publishedDisplayPort())
+        ) {
+          log(
+            `The display port is in use. Starting ${coreContainerName} without wall displays.`,
+          );
+          withoutDisplays = true;
+        } else {
+          throw error;
+        }
         await docker.getContainer(existing.Id).remove({ force: true });
-        withoutSpeakers = true;
       }
     } else {
       // Once, and with the image it has. Its data is in its volume.
-      log(`Recreating ${coreContainerName} with ${lacks}`);
+      log(`Recreating ${coreContainerName} ${lacks}`);
       const container = docker.getContainer(existing.Id);
       await container.stop({ t: 30 }).catch(() => undefined);
       await container.remove({ force: true });
@@ -334,6 +444,8 @@ export async function reconcileCore(options: {
     image: desiredImage,
     log,
     withoutSpeakers,
+    displays,
+    withoutDisplays,
   });
   return (await inspectContainer(docker, coreContainerName))!.Image;
 }

@@ -54,6 +54,9 @@ export type HostState = {
   // Whether the host is claimed, as the core last reported it, so a restarted
   // manager announces it right away.
   claimed?: boolean;
+  // Whether the household turned wall displays on, which publishes their
+  // port on the core's container. Off unless they did.
+  displays?: boolean;
 };
 
 // Merge each change with the last successfully saved state, inside the queue.

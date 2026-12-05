@@ -62,6 +62,7 @@ function client(changes: Partial<ClientInfo>): ClientInfo {
     name: "Maya's iPhone",
     kind: "personal",
     platform: "ios",
+    transport: "pinned",
     personId: "maya",
     createdAt: "2026-11-01T10:00:00Z",
     lastSeenAt: new Date().toISOString(),

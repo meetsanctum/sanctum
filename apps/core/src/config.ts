@@ -19,6 +19,19 @@ const envSchema = z.object({
     .min(1)
     .max(65535)
     .optional(),
+  // Where wall displays connect, over plain HTTP, while the household has
+  // them on: the manager sets it then, and the port the host publishes,
+  // which goes in the address Settings shows. 0, or none, while they're off.
+  CORE_DISPLAY_PORT: z.coerce.number().int().min(0).max(65535).default(0),
+  CORE_DISPLAY_PUBLISHED_PORT: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(65535)
+    .optional(),
+  // The shell built into the core's image, which wall displays load from
+  // the display port.
+  CORE_CLIENT_DIR: z.string().min(1).default("/app/client"),
   // Comma-separated origins that may call the core from a browser, such as
   // http://localhost:5173.
   CORE_ALLOWED_ORIGINS: z.string().default(""),
@@ -58,6 +71,12 @@ export type CoreConfig = {
   // Left out, as by tests that make their own, the core serves no speakers.
   speakerPort?: number;
   speakerPublishedPort?: number;
+  // None while wall displays are off.
+  displayPort?: number;
+  displayPublishedPort?: number;
+  // Left out, as by tests that make their own, the display port serves no
+  // shell.
+  clientDir?: string;
   allowedOrigins: string[];
   dataDir: string;
   plainHttp: boolean;
@@ -79,6 +98,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CoreConfig {
     speakerPublishedPort:
       parsed.CORE_SPEAKER_PUBLISHED_PORT ??
       (parsed.CORE_SPEAKER_PORT || undefined),
+    displayPort: parsed.CORE_DISPLAY_PORT || undefined,
+    displayPublishedPort:
+      parsed.CORE_DISPLAY_PUBLISHED_PORT ??
+      (parsed.CORE_DISPLAY_PORT || undefined),
+    clientDir: parsed.CORE_CLIENT_DIR,
     allowedOrigins: parsed.CORE_ALLOWED_ORIGINS.split(",")
       .map((origin) => origin.trim())
       .filter((origin) => origin.length > 0),

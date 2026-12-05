@@ -65,6 +65,8 @@ describe("pairing a shared device", () => {
       request: {
         platform: "android",
         suggestedName: "Lenovo Tab",
+        transport: "pinned",
+        address: "192.168.7.50",
         createdAt: "2026-10-26T12:00:00.000Z",
         expiresAt: "2026-10-26T12:10:00.000Z",
       },

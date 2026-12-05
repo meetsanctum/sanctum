@@ -86,6 +86,7 @@ describe("Settings' words in German", () => {
       name: "Kitchen tablet",
       kind: "shared",
       platform: "web",
+      transport: "pinned",
       personId: null,
       createdAt: "2026-10-26T12:00:00Z",
       lastSeenAt: null,

@@ -13,6 +13,7 @@ import { mdnsService, type Discovery } from "./discovery.js";
 import type { HostAuthority } from "./certificates/host-ca.js";
 import { registerCertificateRoutes } from "./certificates/routes.js";
 import type { ManagerConfig } from "./config.js";
+import { DisplaysError, type Displays } from "./displays.js";
 import type { DockerClientLike } from "./docker.js";
 import type { HostHistory } from "./host/history.js";
 import { PowerConflictError, type Power } from "./host/power.js";
@@ -24,6 +25,8 @@ import type { Services } from "./services/services.js";
 import { UpdateConflictError, type UpdateService } from "./update/service.js";
 import { RegistryError } from "./update/registry.js";
 import type { VersionList } from "./update/versions.js";
+
+const displaysBody = z.object({ on: z.boolean() });
 
 const updateBody = z
   .object({ version: z.string().min(1).max(128).optional() })
@@ -73,6 +76,8 @@ export type ServerOptions = {
     power?: Power;
     // Free up space (host/space.ts).
     space?: Space;
+    // Wall displays on or off (displays.ts).
+    displays?: Displays;
   };
   // Keeps and announces the home's id and whether the host is claimed.
   setClaimed?: (report: z.output<typeof claimedBody>) => Promise<void>;
@@ -309,6 +314,29 @@ export function createServer(
       return reply.code(202).send({ action });
     });
   }
+
+  // Turns wall displays on or off: the core restarts with their port, or
+  // without it, a moment after the answer.
+  app.put("/api/displays", async (request, reply) => {
+    const body = displaysBody.safeParse(request.body);
+    if (!body.success) {
+      return reply.code(400).send({ error: "Invalid displays choice" });
+    }
+    if (!host?.displays) {
+      return reply.code(503).send({ error: "This manager supervises no host" });
+    }
+    try {
+      await host.displays.set(body.data.on);
+    } catch (error) {
+      if (error instanceof DisplaysError) {
+        return reply
+          .code(error.code === "unavailable" ? 503 : 409)
+          .send({ error: error.message, code: error.code });
+      }
+      throw error;
+    }
+    return reply.code(202).send({ on: body.data.on });
+  });
 
   // What Free up space would remove and keep, and doing it.
   app.get("/api/host/space", async (_request, reply) => {
