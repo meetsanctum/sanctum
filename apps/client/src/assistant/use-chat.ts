@@ -25,6 +25,10 @@ export function useChat(live: LiveFeed) {
   const [state, setState] = useState<Turns>(noTurns);
   const current = useRef(state);
   current.current = state;
+  const nextKey = useRef(1);
+  // Sends wait for the preceding acceptance, which gives them their thread.
+  // They don't wait for the request to end: a correction can take over.
+  const accepted = useRef(Promise.resolve<string | undefined>(undefined));
 
   useEffect(
     () =>
@@ -48,14 +52,17 @@ export function useChat(live: LiveFeed) {
 
   const send = useCallback(
     (text: string) => {
-      const key = current.current.next;
+      const key = nextKey.current++;
       setState((before) => sent(before, text, Date.now()));
-      const thread = current.current.thread;
-      void coreJson<{ request: string; thread: string }>("/api/assistant/ask", {
-        method: "POST",
-        json: thread ? { text, thread } : { text },
-      }).then(
-        (answer) => {
+      accepted.current = accepted.current.then(async (thread) => {
+        try {
+          const answer = await coreJson<{ request: string; thread: string }>(
+            "/api/assistant/ask",
+            {
+              method: "POST",
+              json: thread ? { text, thread } : { text },
+            },
+          );
           setState((before) =>
             taken(before, key, answer.request, answer.thread),
           );
@@ -65,16 +72,18 @@ export function useChat(live: LiveFeed) {
           ) {
             stopRequest(answer.request);
           }
-        },
-        (error: unknown) =>
+          return answer.thread;
+        } catch (error: unknown) {
           setState((before) =>
             notSent(
               before,
               key,
               error instanceof CoreError ? error.code : "unreachable",
             ),
-          ),
-      );
+          );
+          return thread;
+        }
+      });
     },
     [stopRequest],
   );

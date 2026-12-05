@@ -1,7 +1,8 @@
-import type {
-  RequestEnd,
-  RequestEvent,
-  RequestReply,
+import {
+  turnLimits,
+  type RequestEnd,
+  type RequestEvent,
+  type RequestReply,
 } from "@meetsanctum/app-sdk";
 
 // The chat's exchanges, each a request and what came back for it, as the
@@ -126,9 +127,9 @@ export function heard(
   return { ...state, early };
 }
 
-// A request runs 180 s at most. One this screen hasn't heard end by then,
-// as when the connection dropped meanwhile, is taken as ended.
-export const givenUpAfterMs = 190_000;
+// Allow ten seconds beyond the request limit for its ended event to arrive,
+// as when the connection dropped meanwhile.
+export const givenUpAfterMs = turnLimits.turnMs + 10_000;
 
 /** Ends what runs past its time by `now`. */
 export function gaveUp(state: Turns, now: number): Turns {

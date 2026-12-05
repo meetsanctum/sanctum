@@ -3,6 +3,8 @@ import type { AppInfo, RequestEvent } from "@meetsanctum/app-sdk";
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { givenUpAfterMs } from "../src/assistant/turns";
+import * as shell from "../src/shell";
 import { moods } from "./home-shell-fixtures";
 import {
   container,
@@ -10,6 +12,7 @@ import {
   mockCoreJson,
   pageTitle,
   pushLive,
+  publishCoreStatus,
   remountHome,
 } from "./home-shell-harness";
 
@@ -116,6 +119,22 @@ async function pressReturn(shiftKey = false) {
 
 async function hear(request: string, event: RequestEvent) {
   await act(async () => pushLive({ type: "request", thread, request, event }));
+}
+
+function deferFirstAsk() {
+  let accept!: (answer: { request: string; thread: string }) => void;
+  const answer = new Promise<{ request: string; thread: string }>((resolve) => {
+    accept = resolve;
+  });
+  const original = mockCoreJson.getMockImplementation()!;
+  mockCoreJson.mockImplementation(async (path, init) => {
+    if (path === "/api/assistant/ask" && asked.length === 0) {
+      asked.push(init!.json as { text: string; thread?: string });
+      return answer;
+    }
+    return original(path, init);
+  });
+  return () => accept({ request: "r1", thread });
 }
 
 it("asks from the sidebar's foot, alone on a shared device, and shows what comes back", async () => {
@@ -242,4 +261,151 @@ it("says why a send didn't get through, with Try again", async () => {
       .click(),
   );
   expect(asked).toEqual([{ text: "Hello" }]);
+});
+
+it("shows a follow-up question's details and offered answers", async () => {
+  await openChat();
+  await type("Turn on the lamp");
+  await pressReturn();
+  await hear("r1", {
+    kind: "reply",
+    reply: {
+      text: "Which lamp?",
+      ask: {
+        question: "Which lamp?",
+        detail: "There are two lamps nearby.",
+        several: false,
+        options: [
+          { label: "Desk Lamp", detail: "Office" },
+          { label: "Floor Lamp", detail: "Living Room" },
+        ],
+      },
+    },
+  });
+  await hear("r1", { kind: "ended", why: "done" });
+  const log = dialog()!.querySelector('[role="log"]')!;
+  expect(log.textContent).toContain("Which lamp?");
+  expect(log.textContent).toContain("There are two lamps nearby.");
+  expect(
+    [...log.querySelectorAll("li")].map((item) => item.textContent),
+  ).toEqual(["Desk LampOffice", "Floor LampLiving Room"]);
+  expect(document.activeElement).toBe(field());
+  await type("Desk Lamp");
+  await pressReturn();
+  expect(asked[1]).toEqual({ text: "Desk Lamp", thread });
+});
+
+it("waits for the first thread before sending a correction", async () => {
+  const accept = deferFirstAsk();
+  await openChat();
+  await type("Turn on the lamp");
+  await pressReturn();
+  await type("The Desk Lamp");
+  await pressReturn();
+  expect(asked).toEqual([{ text: "Turn on the lamp" }]);
+
+  // The correction's events can beat its acceptance response.
+  const original = mockCoreJson.getMockImplementation()!;
+  mockCoreJson.mockImplementation(async (path, init) => {
+    if (path === "/api/assistant/ask") {
+      pushLive({
+        type: "request",
+        thread,
+        request: "r2",
+        event: { kind: "reply", reply: { text: "The Desk Lamp is on." } },
+      });
+      pushLive({
+        type: "request",
+        thread,
+        request: "r2",
+        event: { kind: "ended", why: "done" },
+      });
+    }
+    return original(path, init);
+  });
+  await act(async () => accept());
+  expect(asked).toEqual([
+    { text: "Turn on the lamp" },
+    { text: "The Desk Lamp", thread },
+  ]);
+  await hear("r1", { kind: "ended", why: "taken_over" });
+  expect(dialog()?.textContent).toContain("The Desk Lamp is on.");
+  expect(button("Stop")).toBeNull();
+});
+
+it("stops a request whose acceptance has not arrived", async () => {
+  const accept = deferFirstAsk();
+  await openChat();
+  await type("Turn on the lamp");
+  await pressReturn();
+  await act(async () => button("Stop")!.click());
+  expect(stopped).toEqual([]);
+  await act(async () => accept());
+  expect(stopped).toEqual(["r1"]);
+});
+
+it("times out requests without ended events and schedules the next deadline", async () => {
+  await openChat();
+  vi.useFakeTimers();
+  try {
+    await type("One");
+    await pressReturn();
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    await type("Two");
+    await pressReturn();
+    await act(async () => vi.advanceTimersByTimeAsync(givenUpAfterMs - 1_001));
+    expect(dialog()?.textContent).not.toContain("Stopped, as it took too long");
+    expect(button("Stop")).not.toBeNull();
+
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+    expect(dialog()?.textContent).toContain("Stopped, as it took too long");
+    expect(button("Stop")).not.toBeNull();
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    expect(
+      dialog()?.textContent?.match(/Stopped, as it took too long/g),
+    ).toHaveLength(2);
+    expect(button("Stop")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("opens from the desktop shortcut and updates its availability and subscription", async () => {
+  let ask = () => {};
+  const unsubscribe = vi.fn();
+  const nativeWindow = {
+    setControls: vi.fn(async () => {}),
+    setSidebar: vi.fn(async () => {}),
+    drawn: vi.fn(async () => {}),
+    onToggleSidebar: () => () => {},
+    setAssistant: vi.fn(async () => {}),
+    onAskAssistant: vi.fn((listener: () => void) => {
+      ask = listener;
+      return unsubscribe;
+    }),
+  };
+  const spy = vi.spyOn(shell, "getShell").mockReturnValue({
+    ...shell.getShell(),
+    window: nativeWindow,
+  });
+  try {
+    await remountHome();
+    expect(nativeWindow.onAskAssistant).toHaveBeenCalledTimes(1);
+    expect(nativeWindow.setAssistant).toHaveBeenLastCalledWith(true);
+    await act(async () => ask());
+    expect(dialog()?.querySelector("h2")?.textContent).toBe("Assistant");
+
+    await act(async () => publishCoreStatus({ state: "offline" }));
+    expect(nativeWindow.setAssistant).toHaveBeenLastCalledWith(false);
+    await remountHome();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(nativeWindow.setAssistant).toHaveBeenLastCalledWith(true);
+
+    homeData.installed = [moods, { ...assistant, state: "off" }];
+    await remountHome();
+    expect(unsubscribe).toHaveBeenCalledTimes(2);
+    expect(nativeWindow.setAssistant).toHaveBeenLastCalledWith(false);
+  } finally {
+    spy.mockRestore();
+  }
 });

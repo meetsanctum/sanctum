@@ -219,9 +219,32 @@ function Exchange(props: { turn: Turn; onTryAgain: () => void }) {
       </p>
       <div className="flex max-w-[85%] flex-col items-start gap-2 self-start">
         {turn.reply ? (
-          <p className="m-0 text-[15px] leading-[22px] break-words whitespace-pre-wrap">
-            {turn.reply.text}
-          </p>
+          <>
+            <p className="m-0 text-[15px] leading-[22px] break-words whitespace-pre-wrap">
+              {turn.reply.text}
+            </p>
+            {turn.reply.ask && (
+              <>
+                {turn.reply.ask.detail && (
+                  <p className="m-0 text-[13px] leading-[18px] text-(--silver)">
+                    {turn.reply.ask.detail}
+                  </p>
+                )}
+                <ul className="m-0 list-disc space-y-2 ps-5 text-[15px] leading-[22px] break-words whitespace-pre-wrap">
+                  {turn.reply.ask.options.map((option, index) => (
+                    <li key={index}>
+                      {option.label}
+                      {option.detail && (
+                        <p className="m-0 text-[13px] leading-[18px] text-(--silver)">
+                          {option.detail}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </>
         ) : isRunning(turn) ? (
           <p className="m-0 flex items-center gap-2 text-[13px] leading-[18px] text-(--silver)">
             <LoaderCircle
