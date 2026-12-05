@@ -34,6 +34,10 @@ export function ShellFrame(props: {
   deviceMode: "day" | "evening";
   panelBackground: string | undefined;
   isVeiled: boolean;
+  /** Whether the notification bar shows something on this page. */
+  hasBar?: boolean;
+  /** The notification bar, over the page's foot and under what covers it. */
+  bar?: ReactNode;
   /** The sidebar's content, docked or floating. */
   sidebar: (isFloating: boolean) => ReactNode;
   /** Where focus goes when the floating sidebar closes: the top bar's toggle. */
@@ -57,6 +61,7 @@ export function ShellFrame(props: {
       data-sliding={layout.isSliding ? "" : undefined}
       // What covers it and what is under it, for shell-frame.css.
       data-veiled={props.isVeiled ? "" : undefined}
+      data-bar={props.hasBar ? "" : undefined}
       data-day-page={
         !props.isPlace && props.deviceMode === "day" ? "" : undefined
       }
@@ -99,6 +104,7 @@ export function ShellFrame(props: {
       >
         {props.panel}
       </div>
+      {props.bar}
       {layout.edge && (
         <div aria-hidden="true" className="sidebar-edge" {...layout.edge} />
       )}

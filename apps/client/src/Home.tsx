@@ -40,6 +40,8 @@ import { useInstalledApps } from "./installed-apps";
 import { followHost, forgetHost, moveHost } from "./auth/session";
 import { usePrefersDark } from "./color-scheme";
 import { ConnectionVeil, type ConnectionState } from "./connection-veil";
+import { hasBarItem, NotificationBar } from "./notification-bar";
+import { barPageOf, useNotificationBarItems } from "./notification-bar-items";
 import { useGoing } from "./power-notice";
 import { coreJson } from "./core-fetch";
 import { chooseLanguage } from "./language";
@@ -172,6 +174,11 @@ function HomeScreen(
     read: readProgress,
     stop: stopProgress,
   } = useAppUpdateProgress(live);
+  const {
+    items: barItems,
+    read: readBar,
+    stop: stopBar,
+  } = useNotificationBarItems(live);
   const refreshId = useRef(0);
   const { dashboards, rename, home } = useDashboards(live);
   const { pins, change: changePins } = usePins(live);
@@ -259,10 +266,11 @@ function HomeScreen(
       coreJson<Me>("/api/auth/me"),
       readApps(),
       readProgress(),
+      readBar(),
     ]);
     if (requestId !== refreshId.current) return;
     if (nextMe.status === "fulfilled") setMe(nextMe.value);
-  }, [readApps, readProgress]);
+  }, [readApps, readProgress, readBar]);
 
   // Only Me, when the core says this client's own record changed, such as
   // how it draws: nothing else needs reading again for that.
@@ -344,6 +352,7 @@ function HomeScreen(
       refreshId.current += 1;
       stopApps();
       stopProgress();
+      stopBar();
       clearInterval(timer);
       stopShown();
       window.removeEventListener("focus", focus);
@@ -356,6 +365,7 @@ function HomeScreen(
     readMe,
     stopApps,
     stopProgress,
+    stopBar,
     live,
     host.url,
     host.token,
@@ -556,6 +566,7 @@ function HomeScreen(
   useEffect(() => {
     if (isVeiled) closeDevice();
   }, [isVeiled, closeDevice]);
+  const barPage = barPageOf(route);
 
   return (
     // How the household reads things, for the shell's pages and apps' alike.
@@ -580,6 +591,15 @@ function HomeScreen(
                   : dashboard && dashboardBackground[dashboard.background]
             }
             isVeiled={isVeiled}
+            hasBar={hasBarItem(barItems, barPage)}
+            bar={
+              <NotificationBar
+                items={barItems}
+                page={barPage}
+                isVeiled={isVeiled}
+                open={openRoomDevice}
+              />
+            }
             triggerRef={sidebarTrigger}
             sidebar={(isFloating) => (
               <HomeSidebar

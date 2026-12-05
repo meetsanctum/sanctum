@@ -1,0 +1,227 @@
+/* The notification bar (src/notification-bar.tsx): a tab of solid Carbon
+   in either mode, centred under the page, that rises out of the window's
+   frame, its top corners rounded and its foot running into the frame with
+   inward curves. It rises and sinks by transform, and only fades under
+   Reduce motion. On a phone, with no frame, it floats over the page's
+   foot as frosted glass instead (`frosted` on the tab while `usePhone` says so). */
+.notification-bar {
+  position: absolute;
+  right: var(--frame);
+  bottom: 0;
+  left: var(--frame);
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.home-screen[data-sidebar="docked"] .notification-bar {
+  left: var(--sidebar-width);
+}
+
+/* It keeps to the middle of the page as the sidebar docks or collapses. */
+@media (width >= 960px) {
+  :where(:root:not([data-motion="reduced"]))
+    .home-screen[data-sliding]
+    .notification-bar {
+    transition: left 300ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+}
+
+.notification-bar-tab {
+  --tab: var(--carbon);
+  position: relative;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: calc(100% - 192px);
+  height: calc(51px + var(--frame));
+  padding: 0 12px var(--frame);
+  border-radius: 15px 15px 0 0;
+  color: #fff;
+  background: var(--tab);
+  pointer-events: auto;
+  transition:
+    transform 300ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 300ms ease;
+}
+
+.notification-bar-tab:hover {
+  --tab: color-mix(in srgb, #fff 6%, var(--carbon));
+}
+
+.notification-bar-tab:active {
+  --tab: color-mix(in srgb, #fff 10%, var(--carbon));
+}
+
+.notification-bar-tab:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.notification-bar-tab::before,
+.notification-bar-tab::after {
+  content: "";
+  position: absolute;
+  bottom: var(--frame);
+  width: 12px;
+  height: 12px;
+}
+
+.notification-bar-tab::before {
+  left: -12px;
+  background: radial-gradient(
+    circle at 0 0,
+    transparent 11.5px,
+    var(--tab) 12px
+  );
+}
+
+.notification-bar-tab::after {
+  right: -12px;
+  background: radial-gradient(
+    circle at 100% 0,
+    transparent 11.5px,
+    var(--tab) 12px
+  );
+}
+
+.notification-bar-tab[data-leaving] {
+  transform: translateY(100%);
+  pointer-events: none;
+}
+
+@starting-style {
+  .notification-bar-tab {
+    transform: translateY(100%);
+  }
+}
+
+:where([data-motion="reduced"]) .notification-bar-tab,
+:where([data-motion="reduced"]) .notification-bar-tab[data-leaving] {
+  transform: none;
+}
+
+:where([data-motion="reduced"]) .notification-bar-tab[data-leaving] {
+  opacity: 0;
+}
+
+@starting-style {
+  :where([data-motion="reduced"]) .notification-bar-tab {
+    opacity: 0;
+  }
+}
+
+/* On a phone it floats over the page's foot, as frosted glass with all
+   four corners rounded, and solid Carbon under Reduce effects. The
+   screen is too narrow to keep 96 px beside it, so it keeps 16. */
+@media (width < 40rem) {
+  .notification-bar {
+    bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+
+  .notification-bar-tab {
+    --tab: color-mix(in srgb, var(--carbon) 80%, transparent);
+    max-width: calc(100% - 32px);
+    height: 52px;
+    padding: 0 12px;
+    border-radius: 15px;
+    --frosted-extra-filter: saturate(1.4);
+  }
+
+  .notification-bar-tab::before,
+  .notification-bar-tab::after {
+    content: none;
+  }
+
+  .notification-bar-tab[data-leaving] {
+    transform: translateY(calc(100% + 8px + env(safe-area-inset-bottom)));
+  }
+
+  @starting-style {
+    .notification-bar-tab {
+      transform: translateY(calc(100% + 8px + env(safe-area-inset-bottom)));
+    }
+  }
+
+  [data-effects="reduced"] .notification-bar-tab {
+    --tab: var(--carbon);
+  }
+}
+
+/* The page leaves room at its foot, so its last row can scroll clear of
+   the tab. */
+.home-screen[data-bar] .page {
+  padding-bottom: calc(24px + 51px + env(safe-area-inset-bottom));
+}
+
+@media (width < 40rem) {
+  .home-screen[data-bar] .page {
+    padding-bottom: calc(24px + 60px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Four thin bars moving over the picture of what plays, on a wash so they
+   read on any picture. They aren't the sound's levels. Under Reduce motion
+   they stand still at mixed heights. */
+.playing-bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: rgb(0 0 0 / 34%);
+}
+
+.playing-bars i {
+  display: block;
+  width: 2px;
+  height: 13px;
+  border-radius: 1px;
+  background: #fff;
+  transform: scaleY(0.35);
+  animation: playing-bar 0.9s ease-in-out infinite alternate;
+}
+
+.playing-bars i:nth-child(2) {
+  animation-duration: 0.7s;
+  animation-delay: -0.2s;
+}
+
+.playing-bars i:nth-child(3) {
+  animation-duration: 1.1s;
+  animation-delay: -0.5s;
+}
+
+.playing-bars i:nth-child(4) {
+  animation-duration: 0.8s;
+  animation-delay: -0.35s;
+}
+
+@keyframes playing-bar {
+  from {
+    transform: scaleY(0.3);
+  }
+
+  to {
+    transform: scaleY(1);
+  }
+}
+
+:where([data-motion="reduced"]) .playing-bars i {
+  animation: none;
+  transform: scaleY(0.55);
+}
+
+:where([data-motion="reduced"]) .playing-bars i:nth-child(2) {
+  transform: scaleY(0.9);
+}
+
+:where([data-motion="reduced"]) .playing-bars i:nth-child(3) {
+  transform: scaleY(0.65);
+}
+
+:where([data-motion="reduced"]) .playing-bars i:nth-child(4) {
+  transform: scaleY(0.8);
+}
