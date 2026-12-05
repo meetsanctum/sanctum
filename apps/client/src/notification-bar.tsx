@@ -203,10 +203,14 @@ export function NotificationBar(props: {
       {opensList && (
         <BarVeil rows={rows.length} isOpen={isOpen} close={() => close()} />
       )}
+      {/* Dark on every page, as Carbon is by day, and in dark glass over a
+          place. */}
       <section
         lang={language}
         aria-label={words.bar}
         className="notification-bar"
+        data-mode="evening"
+        data-glass={props.isPlace ? "" : undefined}
         inert={props.isVeiled}
       >
         {front && (
@@ -249,6 +253,7 @@ export function NotificationBar(props: {
             isOpen={isOpen}
             label={words.list}
             words={words}
+            isGlass={props.isPlace}
             pressOf={pressOf}
             close={() => close()}
           />

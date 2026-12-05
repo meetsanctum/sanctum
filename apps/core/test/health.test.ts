@@ -28,6 +28,10 @@ describe("loadConfig", () => {
       // Smart speakers fetch announcements here.
       speakerPort: 4180,
       speakerPublishedPort: 4180,
+      // Wall displays connect only once someone lets them.
+      displayPort: undefined,
+      displayPublishedPort: undefined,
+      clientDir: "/app/client",
       allowedOrigins: [],
       dataDir: "./data",
       // HTTPS unless `pnpm dev` asks for plain HTTP.
@@ -46,6 +50,19 @@ describe("loadConfig", () => {
       version: "dev",
     });
     expect(loadConfig({ CORE_PLAIN_HTTP: "true" }).plainHttp).toBe(true);
+  });
+
+  it("listens for wall displays on the port the manager gives", () => {
+    expect(
+      loadConfig({
+        CORE_DISPLAY_PORT: "4140",
+        CORE_DISPLAY_PUBLISHED_PORT: "42071",
+      }),
+    ).toMatchObject({ displayPort: 4140, displayPublishedPort: 42071 });
+    expect(loadConfig({ CORE_DISPLAY_PORT: "4140" })).toMatchObject({
+      displayPort: 4140,
+      displayPublishedPort: 4140,
+    });
   });
 
   it("reads where the image keeps its apps and which more to run", () => {

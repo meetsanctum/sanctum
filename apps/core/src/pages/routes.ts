@@ -1,6 +1,7 @@
 import type {
   AppPages,
   AppPagesMisfit,
+  ClientTransport,
   PageTicket,
 } from "@meetsanctum/auth-protocol";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -47,9 +48,12 @@ export function registerPageRoutes(
     // Who may show a page in a frame: the desktop app's shell, and the
     // shells a development stack allows.
     frameAncestors: readonly string[];
+    // The listener these routes answer on, which a ticket's client must
+    // have paired on.
+    transport: ClientTransport;
   },
 ) {
-  const { pages, frameAncestors } = options;
+  const { pages, frameAncestors, transport } = options;
   const open = { config: { public: true } };
 
   app.post("/api/pages/ticket", async (request): Promise<PageTicket> => {
@@ -101,7 +105,7 @@ export function registerPageRoutes(
   function admitted(request: FastifyRequest, ticket: string) {
     const address = addressOf(request);
     if (pages.turnedAway(address)) return "turned away";
-    if (pages.tickets.holder(ticket)) return "admitted";
+    if (pages.tickets.holder(ticket, transport)) return "admitted";
     pages.failed(address);
     return "refused";
   }

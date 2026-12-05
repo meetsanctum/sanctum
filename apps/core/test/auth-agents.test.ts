@@ -87,6 +87,7 @@ describe("an agent's token", () => {
       auth: core.auth,
       people: core.people,
       languageOf: () => "en",
+      transport: "pinned",
     });
     server.post(
       "/api/mcp",

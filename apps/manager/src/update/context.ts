@@ -19,4 +19,7 @@ export type UpdateContext = {
   // Replaces the requests to both health checks in tests.
   fetch?: Fetch;
   log: (message: string) => void;
+  // Whether the household has wall displays on, so the new core publishes
+  // their port as the one before it did.
+  displays?: () => boolean;
 };

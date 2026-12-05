@@ -101,11 +101,20 @@ export type ChangePerson = { id: string } & Partial<
 >;
 export type RemovePerson = { id: string };
 
+/**
+ * How a client reaches the core: over HTTPS checked against the host CA's
+ * pin, or as a wall display over plain HTTP on the display port, which its
+ * token works on alone.
+ */
+export const clientTransports = ["pinned", "display"] as const;
+export type ClientTransport = (typeof clientTransports)[number];
+
 export type ClientInfo = {
   id: string;
   name: string;
   kind: ClientKind;
   platform: Platform;
+  transport: ClientTransport;
   personId: string | null;
   createdAt: string;
   lastSeenAt: string | null;
@@ -118,6 +127,12 @@ export type ClientInfo = {
   /** Whether it draws with Reduce motion, set on its own as Reduce effects is. */
   reduceMotion: boolean;
 };
+
+/**
+ * Whether wall displays may connect, over plain HTTP on the display port,
+ * and the port the host serves them on while they may.
+ */
+export type WallDisplays = { on: boolean; port: number | null };
 
 /** Turns a client's Reduce effects or Reduce motion on or off; one left out stays as it is. */
 export type SetClientDrawing = {
@@ -213,6 +228,10 @@ export type PairExchangeStatus =
 export type PairingRequestInfo = {
   platform: Platform;
   suggestedName: string;
+  /** How the device would connect: a wall display's isn't encrypted. */
+  transport: ClientTransport;
+  /** The address the device asked from. */
+  address: string;
   createdAt: string;
   expiresAt: string;
 };

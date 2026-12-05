@@ -19,6 +19,8 @@
 # manager and the core mount. Clients only talk to the core, on port 4100.
 # Smart speakers fetch the announcements they play from the core on port
 # 4180, over plain HTTP on the home's network, at addresses that work once.
+# Wall displays connect on 4140, over plain HTTP on the home's network, only
+# while the household has them on: the manager publishes that port then.
 # The services the manager runs for apps and the core, such as the MQTT
 # broker and Piper, have no port either: they are on the `sanctum` network
 # only.

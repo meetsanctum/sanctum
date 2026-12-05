@@ -1,11 +1,14 @@
 import { ManagerRefusal, ManagerUnavailable } from "../manager.js";
 
-// System's refusals (updates, Restart and Shut down, Free up space), and the
-// manager's answers as them.
+// System's refusals (updates, Restart and Shut down, Free up space, wall
+// displays), and the manager's answers as them.
 
 export const systemErrorCodes = {
   invalid_version: 400,
   busy: 409,
+  // Another program holds a port the core would open, such as the display
+  // port.
+  port_taken: 409,
   manager_unavailable: 503,
 } as const;
 export type SystemErrorCode = keyof typeof systemErrorCodes;
@@ -28,6 +31,7 @@ export async function relay<T>(call: () => Promise<T>) {
       throw new SystemError("manager_unavailable");
     }
     if (error instanceof ManagerRefusal) {
+      if (error.code === "port_taken") throw new SystemError("port_taken");
       if (error.status === 409) throw new SystemError("busy");
       if (error.status === 400) throw new SystemError("invalid_version");
       // An answer the core cannot read or a call the manager does not know:

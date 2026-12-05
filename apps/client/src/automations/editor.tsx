@@ -105,7 +105,9 @@ function draftOf(workflow: WorkflowInfo | undefined): Draft {
 }
 
 function newId(kind: PieceKind) {
-  return `${kind}-${crypto.randomUUID().slice(0, 8)}`;
+  const bytes = crypto.getRandomValues(new Uint8Array(4));
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, "0"));
+  return `${kind}-${hex.join("")}`;
 }
 
 function changeField(

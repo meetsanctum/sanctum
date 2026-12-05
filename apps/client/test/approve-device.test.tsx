@@ -24,6 +24,8 @@ const started = { requestId: "request-1", exchangeId: "exchange-1" };
 const lenovo = {
   platform: "android",
   suggestedName: "Lenovo Tab",
+  transport: "pinned",
+  address: "192.168.7.50",
   createdAt: "2026-10-28T11:58:00Z",
   expiresAt: "2026-10-28T12:08:00Z",
 } as const;

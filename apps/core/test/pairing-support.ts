@@ -28,9 +28,15 @@ const { identifiers, userIdentifier, keyStretching } = pairingOpaque;
 
 export type TestDevice = Awaited<ReturnType<typeof device>>;
 
-export async function device(core: TestCore, remoteAddress = tabletAddress) {
+// A wall display asks on the display port, and makes every call there.
+export async function device(
+  core: TestCore,
+  remoteAddress = tabletAddress,
+  display = false,
+) {
   const response = await post(core, "/api/auth/pair/request", tablet, {
     remoteAddress,
+    display,
   });
   expect(response.statusCode).toBe(200);
   const requested = response.json<PairRequested>();
@@ -50,7 +56,7 @@ export async function device(core: TestCore, remoteAddress = tabletAddress) {
     identifiers,
     keyStretching,
   });
-  const call = { remoteAddress };
+  const call = { remoteAddress, display };
   let sessionKey: string | undefined;
   let exchangeId: string | undefined;
 

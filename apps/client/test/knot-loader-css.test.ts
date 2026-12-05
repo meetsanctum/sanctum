@@ -149,18 +149,11 @@ it("bounds the notification list by the viewport and scrolls its rows", () => {
   expect(
     Object.fromEntries(declarationsOf(".notification-bar-rows")),
   ).toMatchObject({ "min-height": "0", "overflow-y": "auto" });
-  expect(declarationsOf(".notification-bar")).toContainEqual([
+  // The veil is the bar's sibling, so both inherit their offset here.
+  expect(declarationsOf(".home-screen")).toContainEqual([
     "--bar-bottom",
-    "0px",
+    normalise("calc(var(--frame) + 8px + env(safe-area-inset-bottom))"),
   ]);
-  expect(
-    rules
-      .filter(
-        ({ media, selectors }) =>
-          media && selectors.includes(".notification-bar"),
-      )
-      .flatMap(({ declarations }) => declarations),
-  ).toContain("--bar-bottom:calc(8px + env(safe-area-inset-bottom))");
 });
 
 // A pseudo-element inside :is() makes the whole rule invalid, which would
@@ -564,11 +557,7 @@ describe("Reduce effects in the built CSS", () => {
     // Tailwind emits its default blur utility from the frame's class selector.
     expect(
       liveFilters.filter((selector) => selector !== ".backdrop-blur"),
-    ).toEqual([
-      ".frosted",
-      ".max-sm\\:frosted",
-      ".max-sm\\:data-glass\\:frosted[data-glass]",
-    ]);
+    ).toEqual([".frosted", ".data-glass\\:frosted[data-glass]"]);
   });
 
   it("makes the veil solid Carbon, over a page in Day too", () => {

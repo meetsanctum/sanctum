@@ -120,6 +120,7 @@ export async function updateCore(
     docker,
     image: target.imageId!,
     log: context.log,
+    displays: context.displays?.() ?? false,
   });
 
   await step(context, journal, "checking", "Checking the new core's health");

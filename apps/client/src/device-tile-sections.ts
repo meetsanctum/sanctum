@@ -17,9 +17,10 @@ import { tileWords } from "./tile-words";
 
 // The home's tiles (device-tiles.ts) grouped for its pages: in a section
 // for each room, in the home's order, or for each category, each by name
-// with a room's thermostats before its sensors; for a room's page and
-// Home, one tile per device, the one for its type; and what Switches'
-// page says of its plugs and switches.
+// with a room's thermostats before its sensors; one tile per device, the
+// one for its type, for a room's page and Home, and for a category's page
+// among that category's; and what Switches' page says of its plugs and
+// switches.
 
 /** The tiles a category holds: those of the kinds of capability it does. */
 export const tilesIn = <T extends Tile>(
@@ -76,6 +77,32 @@ export const primaryKindOf = (type: DeviceType) =>
 
 const isControlTile = (tile: Tile) =>
   tile.kind === "light" || tile.kind === "switch";
+
+/**
+ * A category's tiles as its page shows them, one for each device: where a
+ * device has its type's tile in the category, its tiles of other kinds
+ * there go, so a thermostat that measures shows only its thermostat's
+ * tile under Environment, as on its room's page. A device's further tiles
+ * of its type's kind stay, as does a motion sensor's readings tile, its
+ * motion's being under Security.
+ */
+export function onePerDeviceIn<T extends DeviceTile>(
+  tiles: readonly T[],
+  devices: readonly DeviceInfo[],
+): T[] {
+  const kindOf = new Map(
+    devices.map((device) => [device.id, primaryKindOf(device.type)]),
+  );
+  const withOwn = new Set(
+    tiles
+      .filter((tile) => tile.kind === kindOf.get(tile.deviceId))
+      .map((tile) => tile.deviceId),
+  );
+  return tiles.filter(
+    (tile) =>
+      !withOwn.has(tile.deviceId) || tile.kind === kindOf.get(tile.deviceId),
+  );
+}
 
 /** A device's tile, and the category whose section it is in on a room's page: none for a device Sanctum cannot use. */
 type PerDeviceTile = { tile: Tile; category: DeviceCategory | undefined };
