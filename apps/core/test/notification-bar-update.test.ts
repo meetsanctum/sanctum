@@ -211,13 +211,40 @@ describe("Sanctum updating", () => {
     expect(bar.items()).toEqual([]);
   });
 
-  it("doesn't say an update is done that finished before the core started", async () => {
+  it.each(["2026-12-05T09:58:00Z", "2026-12-05T09:59:59Z"])(
+    "says an update finished at %s is done after the apps start, from its first report",
+    async (finishedAt) => {
+      const { bar, apps } = home({
+        report: {
+          update: update({ step: "done", outcome: "updated", finishedAt }),
+          download: null,
+        },
+        apps: [{ state: "starting" }],
+      });
+      await bar.start();
+      await settle();
+      expect(updating(bar.items())).toEqual([]);
+
+      apps([{ state: "running" }]);
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(bar.items()).toEqual([
+        { kind: "updating", id: "update", step: "updated" },
+      ]);
+      await vi.advanceTimersByTimeAsync(3_999);
+      expect(bar.items()).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(bar.items()).toEqual([]);
+      bar.close();
+    },
+  );
+
+  it("doesn't say an update is done that finished long before the core started", async () => {
     const { bar } = home({
       report: {
         update: update({
           step: "done",
           outcome: "updated",
-          finishedAt: "2026-12-05T09:59:00Z",
+          finishedAt: "2026-12-05T09:57:59Z",
         }),
         download: null,
       },

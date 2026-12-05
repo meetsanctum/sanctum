@@ -27,8 +27,8 @@ const pollMs = 2_000;
 /** How long it waits after the manager didn't answer. */
 const retryMs = 5_000;
 /**
- * How long before the core's start an update may have failed for the bar
- * to show it: the version before returns only once the rollback is done.
+ * How long before the core's start an update may have finished for the bar
+ * to show it: the manager may finish before the core asks for its report.
  */
 const recentMs = 2 * 60_000;
 
@@ -39,7 +39,7 @@ export function createUpdateItem(options: {
 }) {
   let startedAt: number | undefined;
   let retryFrom: number | undefined;
-  // The update this core followed while it ran, or one that failed just
+  // The update this core followed while it ran, or one that finished just
   // before it started.
   let followed: string | undefined;
   let report: UpdateReport = { update: null, download: null };
@@ -94,7 +94,10 @@ export function createUpdateItem(options: {
     if (update) {
       if (update.step !== "done") {
         followed = update.id;
-      } else if (followed !== update.id && failed(update)) {
+      } else if (
+        followed !== update.id &&
+        (failed(update) || update.outcome === "updated")
+      ) {
         const finishedAt = update.finishedAt
           ? Date.parse(update.finishedAt)
           : NaN;
