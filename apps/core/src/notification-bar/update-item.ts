@@ -38,6 +38,7 @@ export function createUpdateItem(options: {
   now: () => number;
 }) {
   let startedAt: number | undefined;
+  let retryFrom: number | undefined;
   // The update this core followed while it ran, or one that failed just
   // before it started.
   let followed: string | undefined;
@@ -70,9 +71,9 @@ export function createUpdateItem(options: {
       }
     } catch {
       // The manager may be busy or restarting: ask again while an update
-      // runs, and for a while after the core's start, which may follow a
-      // rollback the manager is still finishing.
-      const isEarly = options.now() - (startedAt ?? 0) < recentMs;
+      // runs, and for a while after the core or an accepted update starts.
+      // The core may return while the manager still finishes a rollback.
+      const isEarly = options.now() - (retryFrom ?? 0) < recentMs;
       next = isRunning() || isEarly ? retryMs : undefined;
     } finally {
       asking = false;
@@ -118,12 +119,14 @@ export function createUpdateItem(options: {
     start() {
       if (startedAt !== undefined || isClosed) return;
       startedAt = options.now();
+      retryFrom = startedAt;
       void ask();
     },
 
     /** Someone started an update. */
     started() {
       if (startedAt === undefined || isClosed) return;
+      retryFrom = options.now();
       void ask();
     },
 

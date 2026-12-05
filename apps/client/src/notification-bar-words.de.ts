@@ -12,4 +12,13 @@ export const de: Words<typeof en> = {
     [title, where, state].filter(Boolean).join(", "),
   playing: "Läuft",
   paused: "Pausiert",
+  updating: {
+    downloading: "Wird aktualisiert",
+    backingUp: "Wird aktualisiert",
+    goingBack: "Update fehlgeschlagen",
+    updated: "Aktualisiert",
+    failed: "Update fehlgeschlagen",
+  },
+  goingBack: "Vorherige Version wird wiederhergestellt",
+  percent: (value) => `${value} %`,
 };

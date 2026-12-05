@@ -136,6 +136,32 @@ describe("Sanctum updating", () => {
     ]);
   });
 
+  it("retries an accepted update's first report after prolonged idle time", async () => {
+    const { bar, status, report } = home();
+    await bar.start();
+    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    expect(status).toHaveBeenCalledTimes(1);
+
+    report(new Error("manager_unavailable"));
+    bar.updateStarted();
+    await settle();
+    expect(status).toHaveBeenCalledTimes(2);
+
+    report({ update: update(), download: 0.42 });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(status).toHaveBeenCalledTimes(3);
+    expect(bar.items()).toEqual([
+      { kind: "updating", id: "update", step: "downloading", share: 0.42 },
+    ]);
+
+    report({ update: update({ step: "backup" }), download: null });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(bar.items()).toEqual([
+      { kind: "updating", id: "update", step: "backingUp" },
+    ]);
+    bar.close();
+  });
+
   it("shows nothing while the core restarts, checks and the manager finishes", async () => {
     for (const step of ["restart", "check", "finish"] as const) {
       const { bar } = home({
