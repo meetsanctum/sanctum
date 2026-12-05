@@ -148,6 +148,7 @@ export function createAgentAccess(
         const name = apps().manifest(appId)?.name;
         return name && picked(name, options.language());
       },
+      appVersion: (appId) => apps().manifest(appId)?.version,
       canActFor,
       limiter: createAgentLimiter(undefined, ticks),
       logLimited,
@@ -170,7 +171,8 @@ export function assembleAgentTools(
     activityViews: ActivityViews;
     history: History;
     speech?: Speech;
-    // The language agents get apps' names in, the home's.
+    // The home's language, used for app names unless they label Settings
+    // for a request in another language.
     language: () => Language;
     now?: () => Date;
   },
@@ -187,9 +189,9 @@ export function assembleAgentTools(
     now,
   } = options;
   const readableDeviceKinds = () => canUse.readableDeviceKinds();
-  const appName = (appId: string) => {
+  const appName = (appId: string, language = options.language()) => {
     const name = apps.manifest(appId)?.name;
-    return name && picked(name, options.language());
+    return name && picked(name, language);
   };
   return createAgentTools({
     canUse: (language) => canUse.list(language),

@@ -53,7 +53,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const slug = modelName(model).replace(/[^a-z0-9.-]+/giu, "-");
 
 async function run(asked: EvalCase): Promise<CaseResult> {
-  const home = await evalHome(model, asked.language);
+  const home = await evalHome(model, asked.homeLanguage ?? asked.language);
   await home.setUp(asked);
   const before = await home.shown();
   const temperature = asked.expect.temperatureFrom

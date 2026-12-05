@@ -1,11 +1,13 @@
 import {
   ActionError,
   aiToolRefusalSchema,
+  assistantAppId,
   type Actor,
   type AiToolAnswer,
   type ModelTool,
   type Language,
 } from "@meetsanctum/app-sdk";
+import semver from "semver";
 
 import { bindAgentToTurn, type AgentCaller } from "../app-host/gate.js";
 import { modelToolLimits } from "../models/turns.js";
@@ -108,6 +110,7 @@ function answerOf(result: {
 export function createAssistantCalls(options: {
   tools: () => AgentTools;
   appName: (appId: string) => string | undefined;
+  appVersion: (appId: string) => string | undefined;
   canActFor: (who: TurnOpener) => boolean;
   limiter: AgentLimiter;
   logLimited: LimitedLog;
@@ -178,10 +181,18 @@ export function createAssistantCalls(options: {
       }
       try {
         bindAgentToTurn(agent, ended);
+        // Older Assistant versions recognize disabled light control by its
+        // overview labels. Keep those in the home's language for them.
+        const legacyOverview =
+          appId === assistantAppId &&
+          name === "home_overview" &&
+          semver.satisfies(options.appVersion(appId) ?? "", "<0.11.3", {
+            includePrerelease: true,
+          });
         const result = await options.duringCall(options.newCallId(), () =>
           options.tools().call(agent, name, input, {
             apart: appId,
-            ...(language ? { language } : {}),
+            ...(language && !legacyOverview ? { language } : {}),
           }),
         );
         return result ? answerOf(result) : unknownTool(name);

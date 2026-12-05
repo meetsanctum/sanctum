@@ -61,8 +61,8 @@ type AgentToolsOptions = {
   devices: Pick<Devices, "list">;
   entities: Pick<Entities, "get">;
   apps: {
-    /** An installed app's name. */
-    name: (appId: string) => string | undefined;
+    /** An installed app's name as it appears in Settings. */
+    name: (appId: string, language: Language) => string | undefined;
     action: (appId: string, actionId: string) => DeclaredAction | undefined;
     /** The app's action that runs its entities of a type. */
     runner: (appId: string, typeId: string) => DeclaredAction | undefined;
@@ -154,11 +154,11 @@ const isUsable = (offer: AiOfferInfo) => offer.on && offer.missing.length === 0;
 function notAllowed(
   canUse: AiCanUse,
   offer: AiOfferInfo,
-  appName: (appId: string) => string | undefined,
+  appName: AgentToolsOptions["apps"]["name"],
   language: Language,
 ) {
   const { app, id: item } = offer;
-  const where = pagesIn(language).appSettings(appName(app) ?? app);
+  const where = pagesIn(language).appSettings(appName(app, language) ?? app);
   if (!offer.on) {
     return toolError(
       { code: "offer_off", app, item },

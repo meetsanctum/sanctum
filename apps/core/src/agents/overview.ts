@@ -93,7 +93,7 @@ export const areaTitle = (id: string, language: Language) =>
 
 export function notAllowedOf(
   canUse: AiCanUse,
-  appName: (appId: string) => string | undefined,
+  appName: (appId: string, language: Language) => string | undefined,
   language: Language,
 ): NotAllowed[] {
   const pages = pagesIn(language);
@@ -106,7 +106,7 @@ export function notAllowedOf(
     }));
   const offers = canUse.offers.flatMap((offer): NotAllowed[] => {
     if (offer.on && offer.missing.length === 0) return [];
-    const name = appName(offer.app);
+    const name = appName(offer.app, language);
     if (name === undefined) return [];
     const item: NotAllowed = {
       title: offer.title,
