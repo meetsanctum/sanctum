@@ -45,7 +45,7 @@ async function home({
   if (imageIsLocal) {
     docker.load(speechToPhraseImage, {
       title: containerName,
-      version: "2.3.0",
+      version: "2.4.0",
     });
   }
   const dataDir = await mkdtemp(join(tmpdir(), "sanctum-stp-"));
@@ -177,10 +177,10 @@ describe("Speech-to-Phrase", () => {
 
   it("pulls the published image when it is missing locally", async () => {
     const { changed, docker, services } = await home({ imageIsLocal: false });
-    const ref = "ghcr.io/meetsanctum/sanctum-speech-to-phrase:2.3.0";
+    const ref = "ghcr.io/meetsanctum/sanctum-speech-to-phrase:2.4.0";
     const image = docker.publish(ref, {
       title: containerName,
-      version: "2.3.0",
+      version: "2.4.0",
     });
     await services.wantForCore(name);
     changed.mockClear();
