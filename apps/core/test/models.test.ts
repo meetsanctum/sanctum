@@ -79,9 +79,7 @@ describe("AI models", () => {
     const display = sharedClient(core);
     const messages: unknown[] = [];
     core.auth.connections.add(core.auth.clients.authenticate(display.token)!, {
-      bufferedAmount: 0,
       close() {},
-      terminate() {},
       send(raw) {
         const message = JSON.parse(String(raw));
         if (message.type === "models.source") messages.push(message);

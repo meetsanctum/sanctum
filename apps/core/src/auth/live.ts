@@ -23,14 +23,7 @@ import type { Principal } from "./clients.js";
 
 const authMessage = z.object({ type: z.literal("auth"), token: z.string() });
 
-const maxQueuedBytes = 1024 * 1024;
-// Maximum header for an unmasked server frame.
-const serverFrameBytes = 10;
-
-type Socket = Pick<
-  WebSocket,
-  "bufferedAmount" | "close" | "send" | "terminate"
->;
+type Socket = Pick<WebSocket, "close" | "send">;
 
 export function createConnections(options: { now?: () => Date } = {}) {
   const now = options.now ?? (() => new Date());
@@ -52,20 +45,7 @@ export function createConnections(options: { now?: () => Date } = {}) {
       const built = message(principal);
       if (built) {
         try {
-          const payload = JSON.stringify(built);
-          // A stalled connection cannot make progress through a close handshake
-          // queued behind its updates. Drop it so it can reconnect and resync.
-          if (
-            socket.bufferedAmount +
-              Buffer.byteLength(payload) +
-              serverFrameBytes >
-            maxQueuedBytes
-          ) {
-            open.delete(socket);
-            socket.terminate();
-          } else {
-            socket.send(payload);
-          }
+          socket.send(JSON.stringify(built));
         } catch {
           // A connection on its way out; its close event releases it.
         }

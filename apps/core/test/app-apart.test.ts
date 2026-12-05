@@ -633,9 +633,7 @@ describe("an app that runs apart", () => {
       const unsubscribe = core.auth.connections.add(
         core.auth.clients.authenticate(maya.token)!,
         {
-          bufferedAmount: 0,
           close() {},
-          terminate() {},
           send(message) {
             const update = JSON.parse(String(message));
             if (update.type === "app" && update.app.id === "test.conn") {

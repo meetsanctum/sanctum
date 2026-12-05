@@ -149,16 +149,12 @@ describe("clients", () => {
     // The display hears the change at once over its live connection.
     const heard: unknown[] = [];
     core.auth.connections.add(core.auth.clients.authenticate(display.token)!, {
-      bufferedAmount: 0,
       close() {},
-      terminate() {},
       send: (message) => heard.push(JSON.parse(String(message))),
     });
     const heardByEditor: unknown[] = [];
     core.auth.connections.add(core.auth.clients.authenticate(claim.token)!, {
-      bufferedAmount: 0,
       close() {},
-      terminate() {},
       send: (message) => heardByEditor.push(JSON.parse(String(message))),
     });
     const me = async () =>

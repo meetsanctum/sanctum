@@ -1,7 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { Principal } from "../src/auth/clients.js";
-import { createConnections } from "../src/auth/live.js";
 import {
   lampsCore,
   openLive,
@@ -29,11 +28,7 @@ function listen(core: TestCore, principal: Principal) {
   const heard: { type: string; [field: string]: unknown }[] = [];
   const state = { heard, closed: false };
   core.auth.connections.add(principal, {
-    bufferedAmount: 0,
     close() {
-      state.closed = true;
-    },
-    terminate() {
       state.closed = true;
     },
     send(message) {
@@ -67,44 +62,6 @@ async function household() {
 }
 
 describe("a live connection", () => {
-  it("drops a stalled connection before an update exceeds its byte limit", () => {
-    const connections = createConnections();
-    const socket = (bufferedAmount: number) => ({
-      bufferedAmount,
-      close: vi.fn(),
-      send: vi.fn(),
-      terminate: vi.fn(),
-    });
-    const stalled = socket(1024 * 1024 - 128);
-    const ready = socket(0);
-    connections.add(
-      {
-        client: { id: "slow", kind: "shared", name: "Display" },
-        scope: "full",
-      },
-      stalled,
-    );
-    connections.add(
-      {
-        client: { id: "ready", kind: "shared", name: "Tablet" },
-        scope: "full",
-      },
-      ready,
-    );
-    const update = { type: "device", name: "ü".repeat(75) };
-
-    connections.publish(() => update);
-
-    expect(stalled.terminate).toHaveBeenCalledOnce();
-    expect(stalled.send).not.toHaveBeenCalled();
-    expect(connections.connectedSince("slow")).toBeNull();
-    expect(ready.send).toHaveBeenCalledWith(JSON.stringify(update));
-
-    connections.publish(() => update);
-    expect(stalled.terminate).toHaveBeenCalledOnce();
-    expect(ready.send).toHaveBeenCalledTimes(2);
-  });
-
   it("closes as its person is removed, whoever removes them, and hears nothing after", async () => {
     const { core, maya, ben, change, places } = await household();
     const theirs = await openLive(core, ben.token);
