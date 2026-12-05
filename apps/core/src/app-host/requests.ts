@@ -462,10 +462,12 @@ export function createRequests(options: {
 
     /**
      * The model changed or access to AI tools shrank: end requests under
-     * way and exclude earlier exchanges from subsequent model prompts.
+     * way. Access shrinking also changes the history key, so no model gets
+     * the exchanges from before it again; a new model goes on with them,
+     * as the Assistant gives one online only what was answered online.
      */
-    revoke() {
-      options.history.revoke();
+    revoke(cause: "model" | "access") {
+      if (cause === "access") options.history.revoke();
       for (const head of runs.values()) discardRuns(head);
     },
 

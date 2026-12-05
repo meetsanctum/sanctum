@@ -171,7 +171,7 @@ export const appsRemoved = sqliteTable("apps_removed", {
 });
 
 // A model may receive saved exchanges only from the current key. Kept
-// across restarts and replaced when AI access shrinks or the model changes.
+// across restarts and replaced when AI access shrinks.
 export const requestHistory = sqliteTable("request_history", {
   id: text("id").primaryKey(),
   key: text("key").notNull(),

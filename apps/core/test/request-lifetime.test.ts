@@ -182,7 +182,7 @@ describe("Assistant request admission and lifetime", () => {
 
     const answered = ask();
     await entered.promise;
-    requests.revoke();
+    requests.revoke("model");
 
     await expect(answered).resolves.toBeNull();
     expect(aborted).toHaveBeenCalledOnce();

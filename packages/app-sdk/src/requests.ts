@@ -52,9 +52,9 @@ export type AssistantRequest = {
   /** The conversation it belongs to, by the id the core gave it. */
   thread: string;
   /**
-   * The core's key for exchanges a model may receive again. Changes when
-   * AI access shrinks or the model changes. Without a
-   * key, saved exchanges must not be sent to a model.
+   * The core's key for exchanges a model may receive again. It changes
+   * when the household switches off something AI may use, so nothing
+   * from before reaches a model. Without a key, no saved exchange may.
    */
   historyKey?: string;
 } & (

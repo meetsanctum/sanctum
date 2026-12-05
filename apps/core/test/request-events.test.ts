@@ -389,7 +389,7 @@ describe("how a request ends", () => {
 });
 
 describe("a request the core ends itself", () => {
-  it("changes the model history key on revocation, including between completed requests", async () => {
+  it("changes the history key when access shrinks, not when the model changes", async () => {
     const keys: (string | undefined)[] = [];
     const { ask, requests } = setUp(async (_ctx, request) => {
       keys.push(request.historyKey);
@@ -399,12 +399,15 @@ describe("a request the core ends itself", () => {
     await ask();
     expect(keys[0]).toEqual(expect.any(String));
     expect(keys[1]).toBe(keys[0]);
-    requests.revoke();
+    requests.revoke("model");
     await ask();
-    expect(keys[2]).toEqual(expect.any(String));
-    expect(keys[2]).not.toBe(keys[0]);
+    expect(keys[2]).toBe(keys[0]);
+    requests.revoke("access");
     await ask();
-    expect(keys[3]).toBe(keys[2]);
+    expect(keys[3]).toEqual(expect.any(String));
+    expect(keys[3]).not.toBe(keys[0]);
+    await ask();
+    expect(keys[4]).toBe(keys[3]);
   });
 
   it("is unavailable, not taken over, when the model changes under it", async () => {
@@ -416,7 +419,7 @@ describe("a request the core ends itself", () => {
 
     const answered = ask();
     await entered.promise;
-    requests.revoke();
+    requests.revoke("model");
 
     await expect(answered).resolves.toBeNull();
     expect(endsOf(announced).map(({ why }) => why)).toEqual(["unavailable"]);
