@@ -108,7 +108,7 @@ export function NotificationBar(props: {
     return () => clearTimeout(gone);
   }, [viewKey]);
   const shown = view ?? kept;
-  const artwork = useArtwork(shown?.artwork, "serial");
+  const artwork = useArtwork(shown?.artwork);
   const opens = view?.opens;
   const tile =
     opens &&

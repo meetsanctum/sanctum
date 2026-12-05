@@ -256,43 +256,6 @@ describe("the notification bar", () => {
     ).toContain("gradient");
   });
 
-  it("loads only the latest artwork after a pending load finishes", async () => {
-    const { fetch, response } = stubArtwork();
-    let finishLoad!: (response: Response) => void;
-    fetch.mockImplementationOnce(
-      () =>
-        new Promise<Response>((resolve) => {
-          finishLoad = resolve;
-        }),
-    );
-    const player = (id: string, artwork: string) =>
-      mediaPlayer(id, "Kitchen Speaker", "kitchen", {
-        activity: "playing",
-        media: { title: "Track", artwork },
-      });
-    const first = "b".repeat(64);
-    const superseded = "c".repeat(64);
-    const latest = "d".repeat(64);
-    homeData.devices = [
-      player("first", first),
-      player("superseded", superseded),
-      player("latest", latest),
-    ];
-    homeData.bar = [playing(["kitchen"], ["first"])];
-    await refresh();
-    expect(fetch).toHaveBeenCalledOnce();
-
-    await pushItems([playing(["kitchen"], ["superseded"])]);
-    await pushItems([playing(["kitchen"], ["latest"])]);
-    expect(fetch).toHaveBeenCalledOnce();
-    await act(async () => finishLoad(response()));
-    expect(fetch.mock.calls.map(([url]) => url.pathname)).toEqual([
-      `/api/blobs/${first}`,
-      `/api/blobs/${latest}`,
-    ]);
-    expect(tab()?.querySelector("img")).not.toBeNull();
-  });
-
   it("drops the glass as the tab leaves over an app page", async () => {
     homeData.devices = [mediaPlayer("pod", "Kitchen Speaker", "kitchen", null)];
     homeData.bar = [playing(["kitchen"], ["pod"])];
