@@ -1,4 +1,8 @@
-import type { ListenStep, RequestReply } from "@meetsanctum/app-sdk";
+import type {
+  ListenStep,
+  RequestReply,
+  SpeechLanguage,
+} from "@meetsanctum/app-sdk";
 import { expect, vi } from "vitest";
 
 import type { NewActivityEntry } from "../src/activity/activity.js";
@@ -41,6 +45,10 @@ export function setup(
     speakerConversation?: Parameters<
       typeof createSpokenRequests
     >[0]["requests"]["speakerConversation"];
+    // The core's own requests in place of the fake Assistant's.
+    requests?: Parameters<typeof createSpokenRequests>[0]["requests"];
+    // The home's language.
+    language?: SpeechLanguage;
   } = {},
 ) {
   const recorded: NewActivityEntry[] = [];
@@ -102,11 +110,11 @@ export function setup(
         ? "turn off the lights"
         : options.heard;
     },
-    language: () => "en",
+    language: () => options.language ?? "en",
     notUnderstood: () => options.notUnderstood ?? null,
     speaker: (device) => speakers[device] ?? null,
     drives: (by, device) => drives && by === driver && device in speakers,
-    requests: {
+    requests: options.requests ?? {
       answers: () => answers,
       hasRoom: () => room,
       speakerConversation: (key, heardAt) =>
