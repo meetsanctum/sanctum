@@ -4,7 +4,6 @@
    sinks back; under Reduce motion it only fades. */
 .notification-bar {
   --bar-sidebar-space: 0px;
-  --bar-bottom: calc(var(--frame) + 8px + env(safe-area-inset-bottom));
   --bar-sink: calc(100% + var(--bar-bottom) + 24px);
   --bar-gutters: 192px;
   position: absolute;
@@ -108,6 +107,7 @@
    its rows slide up into their places; under Reduce motion it only fades.
    Closed, it is hidden once it has faded, so it draws nothing. */
 .home-screen {
+  --bar-bottom: calc(var(--frame) + 8px + env(safe-area-inset-bottom));
   --bar-row: 48px;
 }
 

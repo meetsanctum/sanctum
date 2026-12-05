@@ -149,7 +149,8 @@ it("bounds the notification list by the viewport and scrolls its rows", () => {
   expect(
     Object.fromEntries(declarationsOf(".notification-bar-rows")),
   ).toMatchObject({ "min-height": "0", "overflow-y": "auto" });
-  expect(declarationsOf(".notification-bar")).toContainEqual([
+  // The veil is the bar's sibling, so both inherit their offset here.
+  expect(declarationsOf(".home-screen")).toContainEqual([
     "--bar-bottom",
     normalise("calc(var(--frame) + 8px + env(safe-area-inset-bottom))"),
   ]);
