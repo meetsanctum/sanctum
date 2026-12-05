@@ -275,6 +275,23 @@ it("lets a vertical touch scroll cancel the row's volume preview without sending
   ]);
 });
 
+it("sends a row's drag across that its host reports as cancelled", async () => {
+  view.devices = [groupSpeaker("alpha", "Alpha"), groupSpeaker("beta", "Beta")];
+  await open("alpha/player");
+  const slider = volumeOf("Beta");
+  slider.parentElement!.getBoundingClientRect = () =>
+    new DOMRect(0, 0, 200, 48);
+  await act(async () => {
+    touchRow(slider, "pointerdown", 100);
+    touchRow(slider, "pointermove", 160);
+    touchRow(slider, "pointercancel", 160);
+    touchRow(slider, "lostpointercapture", 160);
+  });
+  expect(view.posted()).toEqual([
+    { device: "beta", capability: "player", command: { volume: 80 } },
+  ]);
+});
+
 it("repeats a held volume step on a grouped player's row", async () => {
   const tv = mediaPlayer("tv", "TV", "office", {
     activity: "playing",

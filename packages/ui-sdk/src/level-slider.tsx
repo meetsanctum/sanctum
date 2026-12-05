@@ -60,7 +60,14 @@ export function LevelSlider(
   // A bar and a row fill from the start, a tall slider from the bottom.
   const isAcross = isBar || isRow;
   const preview = usePreview<number>(String(props.level), props.failures);
-  const drag = useRef<{ pointerId: number; value: number } | null>(null);
+  // Where the drag started and last moved, so a row can tell a scroll the
+  // browser took over from a drag a host reports as cancelled.
+  const drag = useRef<{
+    pointerId: number;
+    value: number;
+    from: { x: number; y: number };
+    to: { x: number; y: number };
+  } | null>(null);
   const [isDragging, setDragging] = useState(false);
   const keys = useThrottledSend(props.onLevel, !disabled);
   const shown = preview.value ?? props.level;
@@ -120,7 +127,8 @@ export function LevelSlider(
         keys.flush();
         event.currentTarget.setPointerCapture?.(event.pointerId);
         const value = at(event);
-        drag.current = { pointerId: event.pointerId, value };
+        const from = { x: event.clientX, y: event.clientY };
+        drag.current = { pointerId: event.pointerId, value, from, to: from };
         setDragging(true);
         preview.drag(value);
       }}
@@ -128,6 +136,7 @@ export function LevelSlider(
         const active = drag.current;
         if (active?.pointerId !== event.pointerId) return;
         active.value = at(event);
+        active.to = { x: event.clientX, y: event.clientY };
         preview.drag(active.value);
       }}
       onPointerUp={(event) => {
@@ -135,9 +144,19 @@ export function LevelSlider(
       }}
       onPointerCancel={(event) => {
         // A row lets the browser take over a vertical touch to scroll its
-        // list. The other shapes finish where they were if the host cancels.
-        if (isRow) {
-          if (drag.current?.pointerId !== event.pointerId) return;
+        // list, which it cancels before or soon after the first move: unless
+        // the touch had already moved across, more than up or down, the level
+        // stays as it was. Any other cancel comes from around the page, such
+        // as a host app that reports a lifted finger as cancelled, and the
+        // drag ends where it was.
+        const active = drag.current;
+        const across = active && Math.abs(active.to.x - active.from.x);
+        const upOrDown = active && Math.abs(active.to.y - active.from.y);
+        if (
+          isRow &&
+          active?.pointerId === event.pointerId &&
+          !(across! >= 4 && across! > upOrDown!)
+        ) {
           drag.current = null;
           setDragging(false);
           preview.clear();
