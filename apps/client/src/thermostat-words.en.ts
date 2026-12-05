@@ -11,8 +11,6 @@ export const en = {
   /** While it is on without reporting heat: "Set to 21°". */
   setTo: (target: string) => `Set to ${target}`,
   off: "Off",
-  /** A room's line while its thermostat is off. */
-  heatingOff: "Heating off",
   /** A tile's line, the temperature it goes by first: "17.5° · Heating to 21°". */
   withTemperature: (temperature: string, doing: string) =>
     `${temperature} · ${doing}`,

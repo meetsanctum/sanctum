@@ -8,10 +8,13 @@ export const de: Words<typeof en> = {
   bar: "Benachrichtigungsleiste",
   somethingPlaying: "Es läuft etwas",
   rooms: (count) => `${count} Räume`,
+  speakers: (count) => `${count} Lautsprecher`,
+  players: (count) => `${count} Mediaplayer`,
   item: (title, where, state) =>
     [title, where, state].filter(Boolean).join(", "),
   several: (labels) =>
     `${labels.length} Dinge laufen gerade: ${labels.join("; ")}. Alle zeigen`,
+  showPlayers: (label) => `${label}. Alle zeigen`,
   list: "Läuft gerade",
   playing: "Läuft",
   paused: "Pausiert",

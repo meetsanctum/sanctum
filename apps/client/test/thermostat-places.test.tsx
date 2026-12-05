@@ -20,9 +20,10 @@ import { places, sensor } from "./place-pages-fixtures";
 
 vi.mock("../src/core-fetch", () => ({ coreJson: vi.fn() }));
 
-// Thermostats on the shell's pages: a room's line opens with what its
-// thermostat is doing, which opens its detail, and Environment counts
-// them on a card of their own beside the sensors' readings.
+// Thermostats on the shell's pages: a room's line opens with its
+// thermostat's flame and target while it heats, which opens its detail,
+// and Environment counts them on a card of their own beside the sensors'
+// readings.
 
 let root: Root;
 let container: HTMLDivElement;
@@ -93,7 +94,7 @@ afterEach(async () => {
 });
 
 describe("a room's line", () => {
-  it("opens with what its thermostat is doing, before the sensors' temperature", async () => {
+  it("opens with its thermostat's target while it heats, before the sensors' temperature", async () => {
     devices = [
       sensor("climate", "office", 19.5, 50),
       device("radiator", "Office Radiator", "office", [
@@ -108,7 +109,7 @@ describe("a room's line", () => {
       "Office Radiator, Heating to 21°",
     );
     // The temperature after it is the room's, not the thermostat's 17.5°.
-    expect(line()!.textContent).toMatch(/^Heating to 21°Temperature 19\.5°/);
+    expect(line()!.textContent).toMatch(/^21°Temperature 19\.5°/);
     await act(async () => opener.click());
     expect(openThermostat).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -118,6 +119,22 @@ describe("a room's line", () => {
       }),
     );
     expect(openDevice).not.toHaveBeenCalled();
+  });
+
+  it("leaves out a thermostat that doesn't report heating", async () => {
+    for (const state of [
+      { ...heating, mode: "off" as const, heating: false },
+      { ...heating, heating: false },
+      { ...heating, heating: null },
+    ]) {
+      devices = [
+        sensor("climate", "office", 19.5, 50),
+        thermostat("radiator", "Office Radiator", "office", state),
+      ];
+      await show("room", "office");
+      expect(line()!.querySelector("button")).toBeNull();
+      expect(line()!.textContent).toMatch(/^Temperature 19\.5°/);
+    }
   });
 
   it("leaves out a thermostat that doesn't answer", async () => {

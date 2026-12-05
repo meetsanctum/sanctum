@@ -22,6 +22,14 @@ export const en = {
   // The detail's header: where the device is and how it is.
   /** Its room and its status: "Office · On". */
   subtitle: (room: string, status: string) => `${room} · ${status}`,
+  /**
+   * A player's status while others share what it plays, since pausing it
+   * pauses them too: "Playing with Office Mini", "Paused with 2 others".
+   */
+  sharedWith: (status: string, others: readonly string[]) =>
+    others.length === 1
+      ? `${status} with ${others[0]}`
+      : `${status} with ${others.length} others`,
   /** Offline, with when it was last seen: "Offline · Seen 5 minutes ago". */
   offlineSeen: (seen: string) => `Offline · ${seen}`,
   // When a sensor last said something.

@@ -196,18 +196,17 @@ describe("a room's line", () => {
       places,
     );
 
-  it("opens with its first thermostat by name that answers", () => {
+  it("opens with its first thermostat by name that heats, with its target", () => {
     expect(roomLineThermostat("en", tiles())).toMatchObject({
-      text: "Heating off",
-      label: "Floor Heating, Heating off",
-      heating: false,
+      text: "21°",
+      label: "Radiator, Heating to 21°",
     });
     expect(
       roomLineThermostat(
         "en",
-        tiles().filter((tile) => tile.name !== "Floor Heating"),
+        tiles().filter((tile) => tile.name !== "Radiator"),
       ),
-    ).toMatchObject({ text: "Heating to 21°", heating: true });
+    ).toBeNull();
   });
 
   it("has none where no thermostat answers", () => {
@@ -220,7 +219,10 @@ describe("a room's line", () => {
   });
 
   it("says it in German", () => {
-    expect(roomLineThermostat("de", tiles("de"))?.text).toBe("Heizung aus");
+    expect(roomLineThermostat("de", tiles("de"))).toMatchObject({
+      text: "21°",
+      label: "Radiator, Heizt auf 21°",
+    });
   });
 });
 
