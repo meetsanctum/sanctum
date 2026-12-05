@@ -22,8 +22,10 @@ export function createAnnouncementDelivery(options: {
     deviceId: string,
     url: string,
     actor: Actor,
-    fetched = false,
+    // Told once its speaker fetched it, or else what it does once played.
+    after: { fetched: true } | { listensAgain?: true } = {},
   ) => {
+    const fetched = "fetched" in after;
     if (options.stopping()) throw new ActionCallError("unavailable");
     const device = options.load(deviceId);
     const capability = announcementCapability(device);
@@ -42,7 +44,14 @@ export function createAnnouncementDelivery(options: {
         kind: "audio",
         command: fetched
           ? { announcementFetched: { url } }
-          : { announce: { url } },
+          : {
+              announce: {
+                url,
+                ...("listensAgain" in after && after.listensAgain
+                  ? { listensAgain: true as const }
+                  : {}),
+              },
+            },
       },
       actor,
     );

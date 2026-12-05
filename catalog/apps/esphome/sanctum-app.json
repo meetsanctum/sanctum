@@ -4,7 +4,7 @@
     "en": "ESPHome",
     "de": "ESPHome"
   },
-  "version": "0.12.0",
+  "version": "0.13.0",
   "core": "^2.1.0",
   "protocol": 42,
   "summary": {

@@ -36,7 +36,7 @@ export function setupSpeech(options: {
   log?: (message: string) => void;
 }) {
   const calls: string[] = [];
-  const told: { device: string; url: string }[] = [];
+  const told: { device: string; url: string; listensAgain?: true }[] = [];
   let areaOn = options.areaOn ?? true;
   const announcements = createAnnouncements({
     host: "127.0.0.1",
@@ -68,8 +68,13 @@ export function setupSpeech(options: {
     },
     devices: {
       list: () => options.devices,
-      announce: async (device, url, _actor, fetched) => {
-        if (!fetched) told.push({ device, url });
+      announce: async (device, url, _actor, after) => {
+        if (after && "fetched" in after) return;
+        told.push({
+          device,
+          url,
+          ...(after?.listensAgain ? { listensAgain: true } : {}),
+        });
       },
     },
     areaOn: () => areaOn,

@@ -1,11 +1,13 @@
 import type {
   ListenStep,
+  RequestEnd,
   RequestReply,
   SpeechLanguage,
 } from "@meetsanctum/app-sdk";
 import { expect, vi } from "vitest";
 
 import type { NewActivityEntry } from "../src/activity/activity.js";
+import { ActionCallError } from "../src/app-host/errors.js";
 import { createListening, type HeardRun } from "../src/speech/listening.js";
 import type { Speech } from "../src/speech/speech.js";
 import {
@@ -17,14 +19,26 @@ import { deferredResult } from "./support.js";
 
 // A smart speaker's requests with a fake Assistant and fake speech: a test
 // wakes a speaker, answers what it asked, and reads the run's steps as its
-// driver does.
+// driver does. The fake Assistant's requests tell the speaker their events
+// as the core's do: acting when a test says so, the reply, and how it ended,
+// once its turn is over.
 
 export const driver = "sanctum.example";
 const chunk = Buffer.alloc(3_200).toString("base64");
 
 type Asked = Parameters<
-  Parameters<typeof createSpokenRequests>[0]["requests"]["ask"]
+  Parameters<typeof createSpokenRequests>[0]["requests"]["start"]
 >[0];
+
+// How a request the fake Assistant failed ends, as the core says it.
+function endOf(error: unknown): RequestEnd {
+  if (error instanceof ActionCallError) {
+    if (error.code === "unavailable" || error.code === "limited") {
+      return error.code;
+    }
+  }
+  return "failed";
+}
 
 export function setup(
   options: {
@@ -56,6 +70,8 @@ export function setup(
     request: Asked;
     answer: ReturnType<typeof deferredResult<RequestReply | null>>;
     fail: (error: unknown) => void;
+    // Its first change goes to a device.
+    act: () => void;
   }[] = [];
   const spokenLate: unknown[] = [];
   const replied: { text: string; confirmation?: boolean; problem?: boolean }[] =
@@ -122,13 +138,33 @@ export function setup(
           thread: key,
           followsModel: false,
         },
-      ask(request) {
-        if (options.turnFinished) request.onTurnStarted?.(options.turnFinished);
+      start(request) {
+        const watch = request.watch ?? (() => {});
+        let over = false;
+        const end = (why: RequestEnd) => {
+          if (over) return;
+          over = true;
+          watch({ kind: "ended", why });
+        };
         const answer = deferredResult<RequestReply | null>();
         let fail!: (error: unknown) => void;
         const failed = new Promise<never>((_, reject) => (fail = reject));
-        asked.push({ request, answer, fail });
-        return Promise.race([answer.promise, failed]);
+        void answer.promise.then(async (reply) => {
+          if (over) return;
+          if (reply) watch({ kind: "reply", reply });
+          await options.turnFinished;
+          end("done");
+        });
+        failed.catch((error: unknown) => end(endOf(error)));
+        asked.push({
+          request,
+          answer,
+          fail,
+          act: () => {
+            if (!over) watch({ kind: "acting" });
+          },
+        });
+        return { reply: Promise.race([answer.promise, failed]) };
       },
       forget: (key) => void forgotten.push(key),
     },

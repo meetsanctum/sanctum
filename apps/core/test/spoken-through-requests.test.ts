@@ -151,8 +151,9 @@ describe("a smart speaker's request through the core", () => {
   });
 
   it("says it didn't work once the request's time runs out", async () => {
-    const { wake, steps, events, announced, spokenLate, listening, recorded } =
-      speaker(() => new Promise(() => {}));
+    const { wake, steps, announced, spokenLate, listening, recorded } = speaker(
+      () => new Promise(() => {}),
+    );
     const opened = await wake();
     if (!opened.accepted) throw new Error(opened.refusal);
     await vi.advanceTimersByTimeAsync(oneMomentAfterMs);
@@ -244,7 +245,35 @@ describe("a smart speaker's request through the core", () => {
     expect(errorChimes).toEqual([]);
   });
 
-  it("says a question back with the answers it offers", async () => {
+  it("listens again after a question back that comes after one moment", async () => {
+    const answer = deferredDelivery();
+    const { wake, steps, spokenLate, listening } = speaker(
+      async (_ctx, request) => {
+        await answer.promise;
+        await request.reply({
+          text: "Which lamp? Desk Lamp or Floor Lamp.",
+          ask: {
+            question: "Which lamp?",
+            several: false,
+            options: [{ label: "Desk Lamp" }, { label: "Floor Lamp" }],
+          },
+        });
+      },
+    );
+    const opened = await wake();
+    if (!opened.accepted) throw new Error(opened.refusal);
+    await vi.advanceTimersByTimeAsync(oneMomentAfterMs);
+    expect(steps(opened.run).at(-1)).toMatchObject({ text: "One moment" });
+    listening.close(driver, { run: opened.run, end: "played" });
+
+    answer.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(spokenLate).toMatchObject([
+      { text: "Which lamp? Desk Lamp or Floor Lamp.", listensAgain: true },
+    ]);
+  });
+
+  it("says a question back with the answers it offers, then listens again", async () => {
     const { wake, steps } = speaker(async (_ctx, request) => {
       await request.reply({
         text: "Which lamp? Desk Lamp or Floor Lamp.",
@@ -263,6 +292,7 @@ describe("a smart speaker's request through the core", () => {
       step: "reply",
       url: expect.any(String),
       text: "Which lamp? Desk Lamp or Floor Lamp.",
+      listensAgain: true,
     });
   });
 });

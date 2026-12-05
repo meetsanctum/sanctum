@@ -264,6 +264,45 @@ describe("a smart speaker", () => {
     );
   });
 
+  it("has its voice assistant play an announcement that asks back, then listen", async () => {
+    home = await startHome();
+    const device = await voicePe(home, { startsConversation: true });
+    const key = await add(home.core, device);
+    await home.core.until(() => device.voiceFollowed, "its requests followed");
+
+    const url = "http://192.168.1.20:4180/a/which.flac";
+    await home.core.command(key, "audio", "audio", {
+      announce: { url, listensAgain: true },
+    });
+    await home.core.until(
+      () => device.voiceMessages.some((message) => message.type === "announce"),
+      "its voice assistant received the announcement",
+    );
+    expect(device.voiceMessages).toEqual([
+      { type: "announce", mediaId: url, startConversation: true },
+    ]);
+    expect(device.commands.some((each) => each.fields.mediaUrl === url)).toBe(
+      false,
+    );
+  });
+
+  it("plays an announcement that asks back as any, where it can't listen after one", async () => {
+    home = await startHome();
+    const device = await voicePe(home);
+    const key = await add(home.core, device);
+    await home.core.until(() => device.voiceFollowed, "its requests followed");
+
+    const url = "http://192.168.1.20:4180/a/which.flac";
+    await home.core.command(key, "audio", "audio", {
+      announce: { url, listensAgain: true },
+    });
+    await home.core.until(
+      () => device.commands.some((each) => each.fields.mediaUrl === url),
+      "its player received the announcement",
+    );
+    expect(device.voiceMessages).toEqual([]);
+  });
+
   it("reports ordinary playback after reconnecting during an announcement", async () => {
     home = await startHome();
     const device = await speaker();

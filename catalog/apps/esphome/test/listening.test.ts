@@ -191,6 +191,60 @@ describe("a smart speaker's request", () => {
     );
   });
 
+  it("has the speaker listen again after a reply that asks back, its run already ended", async () => {
+    const { device, run } = await taken();
+    const { listening } = home.core;
+    listening.step(run.id, { step: "stopped" });
+    listening.step(run.id, {
+      step: "reply",
+      url: "http://192.168.1.2:4180/r/abc.flac",
+      text: "Which lamp? Desk Lamp or Floor Lamp.",
+      listensAgain: true,
+    });
+    await waitForRunEnd(device);
+    expect(device.voiceMessages.slice(3)).toEqual([
+      { type: "event", eventType: VoiceAssistantEvent.STT_VAD_END },
+      { type: "event", eventType: VoiceAssistantEvent.INTENT_START },
+      {
+        type: "event",
+        eventType: VoiceAssistantEvent.INTENT_END,
+        data: { conversation_id: "", continue_conversation: "1" },
+      },
+      {
+        type: "event",
+        eventType: VoiceAssistantEvent.TTS_START,
+        data: { text: "Which lamp? Desk Lamp or Floor Lamp." },
+      },
+      {
+        type: "event",
+        eventType: VoiceAssistantEvent.TTS_END,
+        data: { url: "http://192.168.1.2:4180/r/abc.flac" },
+      },
+      { type: "event", eventType: VoiceAssistantEvent.RUN_END },
+    ]);
+
+    // Once it has played the question, it asks for a run of its own, which
+    // ends the first as played, and no second end reaches it.
+    const before = device.voiceMessages.length;
+    device.wake(null);
+    await home.core.until(
+      () => home.core.listening.runs.size === 2,
+      "the run it listens again in",
+    );
+    await home.core.until(() => run.end === "played", "the first run closed");
+    listening.step(run.id, { step: "done" });
+    await home.core.until(
+      () => device.voiceMessages.length >= before + 3,
+      "its second run accepted",
+    );
+    expect(device.voiceMessages.slice(before)).toEqual([
+      { type: "response", isDeclined: false },
+      { type: "event", eventType: VoiceAssistantEvent.RUN_START },
+      { type: "event", eventType: VoiceAssistantEvent.STT_START },
+    ]);
+    expect(home.core.listening.latest()!.open.wakeWord).toBeNull();
+  });
+
   it("closes the voice run when the reply's player finishes", async () => {
     const { device, run } = await taken();
     home.core.listening.step(run.id, {

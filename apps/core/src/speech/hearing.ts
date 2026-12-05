@@ -70,7 +70,7 @@ export function assembleHearing(options: {
       hasRoom: (key) => apps().hasRequestRoom(key),
       speakerConversation: (key, heardAt) =>
         apps().speakerConversation(key, heardAt),
-      ask: (request) => apps().ask(request),
+      start: (request) => apps().startRequest(request),
       forget: (key) => apps().forgetRequests(key),
     },
     speech: options.speech,

@@ -278,6 +278,30 @@ describe("createSpeech", () => {
     speech.stop();
   });
 
+  it("tells the speaker to listen again after a reply that asks back", async () => {
+    const { server, url } = await fakePiper([]);
+    piper = server;
+    const { speech, told } = setup({
+      devices: [speaker("a", true)],
+      serviceUrl: url,
+    });
+    await announcements!.start();
+    speech.start();
+    const said = await speech.speak({
+      device: "a",
+      text: "Which lamp? Desk Lamp or Floor Lamp.",
+      language: "en",
+      actor: { kind: "app", id: "sanctum.assistant" },
+      finishing: true,
+      listensAgain: true,
+    });
+    await said.encoded;
+    expect(told).toEqual([
+      { device: "a", url: expect.any(String), listensAgain: true },
+    ]);
+    speech.stop();
+  });
+
   it("tells the speaker only once there is sound to play", async () => {
     const loading = deferredDelivery();
     const finishing = deferredDelivery();
