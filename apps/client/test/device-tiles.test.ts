@@ -5,14 +5,12 @@ import type {
   Places,
   SyncStatus,
 } from "@meetsanctum/app-sdk";
-import { deviceCategories } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
 import {
   oneTilePerDevice,
   sectionsByRoom,
   sectionsOfRoom,
-  tilesIn,
   tilesOf,
 } from "../src/device-tiles";
 import {
@@ -260,44 +258,6 @@ describe("a device with several buttons", () => {
 });
 
 describe("sectionsOfRoom", () => {
-  it("shows a thermostat under Environment in its room and category", () => {
-    const state = {
-      mode: "heat",
-      target: 21,
-      current: 19.5,
-      heating: true,
-    } as const;
-    const devices = [
-      device("thermostat", "Office Thermostat", "living", [
-        {
-          id: "heating",
-          kind: "thermostat",
-          features: {
-            modes: ["off", "heat"],
-            target: { min: 5, max: 30, step: 0.5 },
-          },
-          state,
-          observed: state,
-          desired: null,
-          sync: "synced",
-          setBy: null,
-          changedAt: null,
-        },
-      ]),
-    ];
-    const tiles = tilesOf("en", devices, places);
-    const environment = deviceCategories.find(
-      ({ id }) => id === "environment",
-    )!;
-    expect(tilesIn(environment, tiles)).toMatchObject([
-      { kind: "thermostat", capabilityId: "heating", status: "19.5°" },
-    ]);
-    expect(sectionsOfRoom("en", tiles, devices)).toEqual([
-      { id: "environment", title: "Environment", tiles },
-    ]);
-    expect(sensorReadings(tiles)).toEqual([]);
-  });
-
   it("groups a room's tiles by category, lights first", () => {
     const devices = [
       device("a", "TV plug", "living", [plug("switch", true)]),

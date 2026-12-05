@@ -16,8 +16,7 @@ export type Tile = {
    * A remote's tile switches nothing: it shows its latest press. Nor does a
    * sensor's, one for each device, which shows its readings, or a motion
    * sensor's, which says whether it sees motion, or a contact
-   * sensor's, which says whether what it sits on is open, or a thermostat's,
-   * which shows the temperature it measures. A media
+   * sensor's, which says whether what it sits on is open. A media
    * player's plays or pauses with its round button. An unknown
    * device's, one for a device with nothing Sanctum can use, says what its
    * driver calls it; its `capabilityId` is empty.
@@ -27,7 +26,6 @@ export type Tile = {
     | "switch"
     | "button"
     | "sensor"
-    | "thermostat"
     | "motion"
     | "contact"
     | "media"

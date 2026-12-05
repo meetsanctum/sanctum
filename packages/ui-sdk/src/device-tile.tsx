@@ -1,6 +1,5 @@
 import {
   CircleDot,
-  Flame,
   Footprints,
   Lightbulb,
   LightbulbOff,
@@ -276,11 +275,9 @@ export const DeviceTile = memo(function DeviceTile(props: {
                   : Play
                 : tile.kind === "switch"
                   ? Plug
-                  : tile.kind === "thermostat"
-                    ? Flame
-                    : on
-                      ? Lightbulb
-                      : LightbulbOff);
+                  : on
+                    ? Lightbulb
+                    : LightbulbOff);
   const statusLook =
     "text-[13px] font-medium text-(--tile-secondary) group-data-[look=lit]:text-(--carbon)/65 group-data-[look=on]:text-(--tile-on-ink)/65";
   const dashed = tile.kind === "contact" && !tile.contact ? "3 3" : undefined;

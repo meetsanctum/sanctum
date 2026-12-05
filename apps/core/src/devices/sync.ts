@@ -191,6 +191,8 @@ export function confirmsCommand(
   desired: State,
 ) {
   const { kind, features } = capability;
+  // Playback, wake-word and temperature updates can omit fields a command
+  // asked for, so those kinds confirm only by fields their report says.
   return confirms(observed, desired, {
     reported: kind === "media" || kind === "audio" || kind === "thermostat",
     targetStep:
