@@ -56,6 +56,7 @@ const remote: DeviceInfo = {
       sync: "synced",
       setBy: null,
       changedAt: null,
+      readingError: false,
     },
   ]),
   name: "Office button",

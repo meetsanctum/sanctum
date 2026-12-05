@@ -41,6 +41,7 @@ export function light(
     sync,
     setBy: null,
     changedAt: null,
+    readingError: false,
   };
 }
 
@@ -56,6 +57,7 @@ export function plug(id: string, on: boolean): CapabilityInfo {
     sync: "synced",
     setBy: null,
     changedAt: null,
+    readingError: false,
   };
 }
 
@@ -102,6 +104,7 @@ export function remote(id: string, name: string, roomId: string | null) {
       sync: "synced",
       setBy: null,
       changedAt: null,
+      readingError: false,
     },
   ]);
 }
@@ -121,6 +124,7 @@ export function reading(
     sync: "synced",
     setBy: null,
     changedAt: null,
+    readingError: false,
   };
 }
 
@@ -158,6 +162,7 @@ export function motionCapability(
     sync: "synced",
     setBy: null,
     changedAt,
+    readingError: false,
   };
 }
 
@@ -176,6 +181,7 @@ export function thermostatCapability(
     sync: "synced",
     setBy: null,
     changedAt: null,
+    readingError: false,
   };
 }
 

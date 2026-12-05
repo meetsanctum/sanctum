@@ -52,6 +52,7 @@ const capability = (
     sync: "synced",
     setBy: null,
     changedAt,
+    readingError: false,
   }) as CapabilityInfo;
 
 // A Hue motion sensor that last said something 2 minutes ago, quiet for

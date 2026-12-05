@@ -52,6 +52,7 @@ export function lightCapability(
     sync: options.sync ?? "synced",
     setBy: null,
     changedAt: null,
+    readingError: false,
   };
 }
 
@@ -114,6 +115,7 @@ export function motionCapability(motion: boolean | null): CapabilityInfo {
     sync: "synced",
     setBy: null,
     changedAt: null,
+    readingError: false,
   };
 }
 
@@ -130,5 +132,6 @@ export function illuminanceCapability(lux: number | null): CapabilityInfo {
     sync: "synced",
     setBy: null,
     changedAt: null,
+    readingError: false,
   };
 }

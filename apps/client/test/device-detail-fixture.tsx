@@ -24,6 +24,7 @@ export const button: CapabilityInfo = {
   sync: "synced",
   setBy: null,
   changedAt: null,
+  readingError: false,
 };
 
 type DetailOptions = {

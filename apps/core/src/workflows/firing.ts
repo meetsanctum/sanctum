@@ -59,6 +59,35 @@ export function createFiring(options: {
   // Each pending trigger is tracked per capability. Matches from one report
   // that are due together share a timer and start one run.
   const pending = new Map<string, Match>();
+  // A reading a part can't have is no change to a trigger: while a part is
+  // in a reading error, what it says to triggers keeps its last good
+  // reading, so the reading after the error is compared with the one
+  // before it. Kept by device and part only while the error lasts.
+  const beforeErrors = new Map<string, Map<string, unknown>>();
+
+  // What a part says to triggers: what it reports, with a reading it can't
+  // have replaced by the last good one. A sensor reports nothing else; a
+  // thermostat's mode, target and heating still count.
+  function triggerState(
+    capability: { observed: unknown; readingError: boolean },
+    lastGood: unknown,
+  ) {
+    if (!capability.readingError) return capability.observed;
+    if (capability.observed === null) return lastGood;
+    const last = lastGood as { current?: unknown } | null;
+    return {
+      ...(capability.observed as Record<string, unknown>),
+      current: last?.current ?? null,
+    };
+  }
+
+  function lastStateOf(change: DeviceChange, device: string, part: string) {
+    const remembered = beforeErrors.get(device);
+    return remembered?.has(part)
+      ? remembered.get(part)
+      : (change.before?.capabilities.find((each) => each.id === part)
+          ?.observed ?? null);
+  }
   let started = false;
 
   function letGo(key: string, { hold }: Match) {
@@ -227,7 +256,10 @@ export function createFiring(options: {
             held.config,
             comparedState(
               capability.kind,
-              capability.observed,
+              triggerState(
+                capability,
+                lastStateOf(change, held.data.device, capability.id),
+              ),
               held.config.loadingIsPlaying,
             ),
           )
@@ -236,16 +268,18 @@ export function createFiring(options: {
         }
       }
       if (!after) {
+        if (id) beforeErrors.delete(id);
         return;
       }
+      const errors = new Map<string, unknown>();
       const changed = after.capabilities.flatMap((capability) => {
-        const before =
-          change.before?.capabilities.find((each) => each.id === capability.id)
-            ?.observed ?? null;
-        return sameValue(before, capability.observed)
-          ? []
-          : [{ capability, before }];
+        const before = lastStateOf(change, after.id, capability.id);
+        const now = triggerState(capability, before);
+        if (capability.readingError) errors.set(capability.id, now);
+        return sameValue(before, now) ? [] : [{ capability, before, now }];
       });
+      if (errors.size > 0) beforeErrors.set(after.id, errors);
+      else beforeErrors.delete(after.id);
       if (changed.length === 0) {
         return;
       }
@@ -259,26 +293,26 @@ export function createFiring(options: {
         if (!config || (config.device && config.device !== after.id)) {
           return false;
         }
-        const matches = ({ capability, before }: (typeof changed)[number]) =>
+        const matches = ({
+          capability,
+          before,
+          now,
+        }: (typeof changed)[number]) =>
           (!config.capability || config.capability === capability.id) &&
           (!config.kind || config.kind === capability.kind) &&
           changeFires(
             config,
             comparedState(capability.kind, before, config.loadingIsPlaying),
-            comparedState(
-              capability.kind,
-              capability.observed,
-              config.loadingIsPlaying,
-            ),
+            comparedState(capability.kind, now, config.loadingIsPlaying),
           );
         if (config.forSeconds !== undefined) {
-          for (const { capability, before } of changed.filter(matches)) {
+          for (const { capability, before, now } of changed.filter(matches)) {
             waitFor(groups, workflow, node, config, config.forSeconds, {
               device: after.id,
               capability: capability.id,
               kind: capability.kind,
               before,
-              after: capability.observed,
+              after: now,
             });
           }
           return false;
@@ -290,7 +324,7 @@ export function createFiring(options: {
         return hit !== undefined;
       });
       for (const { workflow, nodes } of fired) {
-        const { capability, before } = seen.get(workflow.id)!;
+        const { capability, before, now } = seen.get(workflow.id)!;
         engine.fire(workflow, {
           nodes: nodes.map((node) => node.id),
           key: null,
@@ -299,7 +333,7 @@ export function createFiring(options: {
             capability: capability.id,
             kind: capability.kind,
             before,
-            after: capability.observed,
+            after: now,
           },
         });
       }
@@ -349,6 +383,7 @@ export function createFiring(options: {
     /** Lets every held trigger go, as workflows stop. */
     stop() {
       started = false;
+      beforeErrors.clear();
       for (const [key, match] of pending) {
         letGo(key, match);
       }

@@ -669,6 +669,7 @@ describe("a device from a core newer than this build", () => {
     sync: "synced",
     setBy: null,
     changedAt: null,
+    readingError: false,
   };
   // A kind this build has not heard of, as a later core might serve it.
   const valve = {

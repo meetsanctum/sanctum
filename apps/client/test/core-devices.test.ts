@@ -20,6 +20,7 @@ const power: CapabilityInfo = {
   sync: "synced",
   setBy: null,
   changedAt: null,
+  readingError: false,
 };
 const valve = {
   ...power,

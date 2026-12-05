@@ -464,6 +464,7 @@ describe("Automations' words for motion and light", () => {
       sync: "synced",
       setBy: null,
       changedAt: null,
+      readingError: false,
     } satisfies CapabilityInfo;
     const tv = {
       ...speaker,

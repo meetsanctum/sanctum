@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { CapabilityDefinition } from "./devices.js";
+import { readingRanges } from "./readings.js";
 
 // A thermostat: one heating control, such as a wall thermostat or a
 // radiator valve. It holds a target and turns the heat on and off to reach
@@ -15,9 +16,13 @@ import type { CapabilityDefinition } from "./devices.js";
 // new target out from the state, so a command sent twice lands in the same
 // place.
 
-// Far beyond any room, floor or radiator, and below freezing for a
-// reading outdoors or in a cold garage.
-const celsius = z.number().min(-50).max(100);
+// The temperatures a reading can be, for its targets too (readings.ts). A
+// temperature it goes by beyond them is one its sensor got wrong, which the
+// core takes out of a report as an error.
+const celsius = z
+  .number()
+  .min(readingRanges.temperature.min)
+  .max(readingRanges.temperature.max);
 
 /** What a thermostat can be set to do: nothing, or heat. */
 export const thermostatModes = ["off", "heat"] as const;

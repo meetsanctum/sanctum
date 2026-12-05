@@ -3,6 +3,7 @@ import {
   capabilityOf,
   deviceRegistrationForProtocol,
   deviceReport,
+  withoutImpossibleReadings,
   type CapabilityKind,
 } from "@meetsanctum/app-sdk";
 import { and, eq } from "drizzle-orm";
@@ -269,7 +270,19 @@ export function createDriverReports(
               `${driver}'s device ${key} has no capability ${capabilityId}`,
             );
           }
-          const observed = capabilityOf(capability.kind).state.safeParse(state);
+          // A reading it can't have is taken out before the state is
+          // judged, so the rest of the report still counts.
+          const checked = withoutImpossibleReadings(
+            capability.kind,
+            capability.features,
+            state,
+          );
+          if (checked.readingError && checked.state === null) {
+            return { capability, observed: null, readingError: true };
+          }
+          const observed = capabilityOf(capability.kind).state.safeParse(
+            checked.state,
+          );
           if (!observed.success) {
             throw invalid(
               `${driver} reported a ${capability.kind} state the core cannot take`,
@@ -279,12 +292,18 @@ export function createDriverReports(
           return {
             capability,
             observed: observed.data as Record<string, unknown>,
+            readingError: checked.readingError,
           };
         },
       );
       const learned = new Set<string>();
       for (const observation of observations) {
-        if (observation.capability.kind !== "media") continue;
+        if (
+          observation.capability.kind !== "media" ||
+          observation.observed === null
+        ) {
+          continue;
+        }
         observation.observed = withArtwork(
           driver,
           observation.observed,
@@ -300,7 +319,29 @@ export function createDriverReports(
       changing(device.id, () =>
         db.transaction(() => {
           const at = now();
-          for (const { capability, observed: reported } of observations) {
+          for (const {
+            capability,
+            observed: reported,
+            readingError,
+          } of observations) {
+            const where = and(
+              eq(deviceCapabilities.deviceId, device.id),
+              eq(deviceCapabilities.id, capability.id),
+            );
+            if (reported === null) {
+              // A sensor whose only reading was impossible reads nothing
+              // now. It takes no commands, so there is nothing to settle.
+              db.update(deviceCapabilities)
+                .set({
+                  observed: null,
+                  readingError,
+                  ...(capability.observed !== null && { changedAt: at }),
+                  updatedAt: at,
+                })
+                .where(where)
+                .run();
+              continue;
+            }
             const observed = observe(capability, reported);
             deviceLog.reported(
               device.id,
@@ -315,15 +356,11 @@ export function createDriverReports(
                 observed,
                 ...settled,
                 awaiting: settled.awaiting ?? null,
+                readingError,
                 ...(changedFields(capability, observed) && { changedAt: at }),
                 updatedAt: at,
               })
-              .where(
-                and(
-                  eq(deviceCapabilities.deviceId, device.id),
-                  eq(deviceCapabilities.id, capability.id),
-                ),
-              )
+              .where(where)
               .run();
             commands.reported(device.id, capability.id, capability, observed);
           }

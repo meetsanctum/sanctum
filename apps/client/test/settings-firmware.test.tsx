@@ -95,6 +95,7 @@ function light(id: string, name: string, extra: Partial<DeviceInfo> = {}) {
         sync: "synced",
         setBy: null,
         changedAt: null,
+        readingError: false,
       },
     ],
     ...extra,
@@ -127,6 +128,7 @@ const button = {
       sync: "synced",
       setBy: null,
       changedAt: null,
+      readingError: false,
     },
   ],
 } satisfies DeviceInfo;
@@ -317,6 +319,7 @@ describe("a device's line", () => {
           sync: "synced" as const,
           setBy: null,
           changedAt: null,
+          readingError: false,
         },
       ],
     };

@@ -43,6 +43,12 @@ const number = (value: unknown, min = -50, max = 100) =>
     ? value
     : null;
 
+// A reading goes to the core as the device says it, as a temperature
+// below absolute zero where its sensor has failed: the core takes out one
+// it can't have and shows a sensor error in its place.
+const reading = (value: unknown) =>
+  typeof value === "number" && Number.isFinite(value) ? value : null;
+
 /** A component's key split into its type and number: switch:1 is ["switch", 1]. */
 function keyOf(key: string): [string, number] | null {
   const match = /^([a-z0-9]+):(\d{1,3})$/.exec(key);
@@ -90,7 +96,7 @@ function thermostatState(status: Component, config: Component) {
   return {
     mode: enabled ? "heat" : "off",
     target,
-    current: number(status.current_C),
+    current: reading(status.current_C),
     // Off, it never heats; on, its relay's output says whether it does.
     heating: !enabled
       ? false
@@ -131,7 +137,7 @@ export function partsOf(snapshot: Snapshot): Part[] {
       });
     } else if (name in measures && measuresRoom(app)) {
       const [measure, field] = measures[name]!;
-      const value = number(status[field], -50, 200_000);
+      const value = reading(status[field]);
       sensors.push({
         capability: {
           id: idOf(name, id),

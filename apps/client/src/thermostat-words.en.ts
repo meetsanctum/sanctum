@@ -34,6 +34,10 @@ export const en = {
   dialOff: (now: string) => `${now} now, heating off`,
   /** One that measures nothing: "Heating to 21°". */
   dialTargetOnly: (doing: string) => doing,
+  /** One whose temperature is one it can't have: "Sensor error, heating to 21°". */
+  dialErrorHeating: (target: string) => `Sensor error, heating to ${target}`,
+  dialErrorIdle: (target: string) => `Sensor error, set to ${target}`,
+  dialErrorOff: "Sensor error, heating off",
   lower: (to: string) => `Lower the target to ${to}`,
   raise: (to: string) => `Raise the target to ${to}`,
   turnOn: (name: string) => `Turn on ${name}`,

@@ -1,74 +1,25 @@
 // @vitest-environment jsdom
-import type { DeviceInfo, LivePress, Places } from "@meetsanctum/app-sdk";
+import type { DeviceInfo, LivePress } from "@meetsanctum/app-sdk";
 import { AppScope, type PressCaptureListener } from "@meetsanctum/ui-sdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PressChoice } from "../../src/presses/presses";
-import type { Mood } from "../../src/ui/mood-draft";
 import { PressesPage } from "../../src/ui/presses";
 import { MoodsProvider } from "../../src/ui/state";
+import {
+  dimmer,
+  evening,
+  home,
+  lights,
+  places,
+  remote,
+} from "./presses-support";
 import { fakeClient } from "./support";
 
 // The Presses page Moods adds to a remote's detail: what each press does,
 // choosing it, and finding a press.
-
-const places: Places = {
-  home: {
-    name: "Home",
-    timeZone: "UTC",
-    temperatureUnit: "celsius",
-    hourCycle: "24h",
-    language: "en",
-  },
-  floors: [],
-  rooms: [{ id: "office", name: "Office", floorId: null }],
-  zones: [{ id: "upstairs", name: "Upstairs", roomIds: ["office"] }],
-};
-
-const remote: DeviceInfo = {
-  id: "remote",
-  name: "Office button",
-  driverName: "Wireless mini switch",
-  type: "button",
-  driver: "sanctum.zigbee",
-  manufacturer: "Aqara",
-  model: "WXKG11LM",
-  roomId: "office",
-  availability: "online",
-  lastSeenAt: null,
-  firmware: null,
-  probe: false,
-  identify: false,
-  battery: null,
-  batteryLow: null,
-  shownAs: null,
-  leftAt: null,
-  problem: null,
-  capabilities: [
-    {
-      id: "button",
-      kind: "button",
-      features: { actions: ["single", "double", "hold"], holds: ["hold"] },
-      state: null,
-      observed: null,
-      desired: null,
-      sync: "synced",
-      setBy: null,
-      changedAt: null,
-    },
-  ],
-};
-
-const evening: Mood = {
-  id: "evening",
-  roomId: "office",
-  name: "Evening",
-  icon: "armchair",
-  smart: null,
-  lights: [],
-};
 
 let root: Root;
 let container: HTMLDivElement;
@@ -499,78 +450,6 @@ describe("a remote's presses", () => {
     );
   });
 });
-
-// An office dimmer, a Hue dimmer switch gen 1, and the lights it can
-// choose from: two in the office, one that cannot dim, and one in the
-// living room.
-const dimmer: DeviceInfo = {
-  ...remote,
-  id: "dimmer",
-  name: "Office dimmer",
-  driverName: "Hue dimmer switch",
-  model: "RWL021",
-  capabilities: [
-    {
-      id: "button",
-      kind: "button",
-      features: {
-        actions: ["on", "up", "down", "off"].flatMap((each) => [
-          `${each}_press`,
-          `${each}_hold`,
-        ]),
-        holds: ["on_hold", "up_hold", "down_hold", "off_hold"],
-      },
-      state: null,
-      observed: null,
-      desired: null,
-      sync: "synced",
-      setBy: null,
-      changedAt: null,
-    },
-  ],
-};
-
-function light(
-  id: string,
-  name: string,
-  roomId: string,
-  state: { on: boolean; brightness?: number },
-  brightness = true,
-): DeviceInfo {
-  return {
-    ...remote,
-    id,
-    name,
-    roomId,
-    capabilities: [
-      {
-        id: "light",
-        kind: "light",
-        features: { brightness, colorTemperature: null, color: false },
-        state,
-        observed: state,
-        desired: null,
-        sync: "synced",
-        setBy: null,
-        changedAt: null,
-      },
-    ],
-  };
-}
-
-const lights = [
-  light("desk", "Desk lamp", "office", { on: true, brightness: 45 }),
-  light("ceiling", "Office light", "office", { on: true, brightness: 80 }),
-  light("shelf", "Shelf", "office", { on: false }, false),
-  light("floor", "Floor lamp", "living", { on: false, brightness: 100 }),
-];
-const home: Places = {
-  ...places,
-  rooms: [
-    { id: "living", name: "Living room", floorId: null },
-    ...places.rooms,
-  ],
-};
 
 const officeTo = (to: string) => ({
   kind: "lights" as const,

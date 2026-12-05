@@ -57,6 +57,7 @@ const light = (colorTemperature: boolean): CapabilityInfo => ({
   sync: "synced",
   setBy: null,
   changedAt: null,
+  readingError: false,
 });
 export const device = (
   id: string,

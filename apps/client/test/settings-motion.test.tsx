@@ -67,6 +67,7 @@ function motionCapability(
     sync: "synced",
     setBy: null,
     changedAt: null,
+    readingError: false,
     ...extra,
   } satisfies CapabilityInfo;
 }
@@ -113,6 +114,7 @@ function sensor(
         sync: "synced",
         setBy: null,
         changedAt: null,
+        readingError: false,
       },
     ],
     ...extra,
@@ -142,6 +144,7 @@ const lamp: DeviceInfo = {
       sync: "synced",
       setBy: null,
       changedAt: null,
+      readingError: false,
     },
   ],
 };

@@ -265,7 +265,8 @@ const isSensor = (capability: CapabilityInfo): capability is Sensor =>
 // A sensor's tile, one for each device whatever it measures: what it reads
 // now. Nothing is known of one that is offline, and one that has just
 // joined waits for its first reading, which can take a while: sensors on a
-// battery say something only every few minutes.
+// battery say something only every few minutes. A reading it can't have
+// shows as a sensor error ahead of those it reads well.
 function sensorTile(
   language: Language,
   device: DeviceInfo,
@@ -296,7 +297,16 @@ function sensorTile(
   for (const sensor of sensors) {
     readings[sensor.features.measures] ??= sensor.state?.value;
   }
-  const status = readingsText(language, [readings], unit);
+  const wrong = sensors.some(
+    (sensor) =>
+      sensor.readingError && readings[sensor.features.measures] === undefined,
+  );
+  const status = [
+    ...(wrong ? [words.sensorError] : []),
+    readingsText(language, [readings], unit),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return status
     ? { ...base, status, readings }
     : { ...base, status: words.waitingForReading };

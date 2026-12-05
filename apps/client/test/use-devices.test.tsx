@@ -54,6 +54,7 @@ describe("failed commands", () => {
     sync: "pending",
     setBy: null,
     changedAt: null,
+    readingError: false,
   } as CapabilityInfo;
   const unanswered: CapabilityInfo = { ...capability(false), sync: "conflict" };
   const live = (each: CapabilityInfo) => ({
