@@ -347,7 +347,7 @@ function usePlacement(
       observer?.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [page, heading, rest, backdrop, shape, isSideBySide]);
+  }, [page, heading, rest, backdrop, shape, isSideBySide, placement]);
   return placement;
 }
 

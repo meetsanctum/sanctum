@@ -7,6 +7,7 @@ import { useArtwork } from "./artwork";
 import { isMedia } from "./media";
 import { missingArtwork } from "./media-detail";
 import type { BarPage } from "./notification-bar-items";
+import type { BarView } from "./notification-bar-list";
 import type { en } from "./notification-bar-words.en";
 import type { Devices } from "./use-devices";
 
@@ -108,11 +109,9 @@ export function playingView(
  * play gives a row to each of them, named by the player, which opens its
  * page.
  */
-export function rowsOf<View extends { kind: string }>(
-  views: readonly View[],
-): (View | PlayingView)[] {
-  return views.flatMap((view) => {
-    if (!isPlayingView(view) || view.players.length === 0) return [view];
+export function rowsOf(views: readonly BarView[]): BarView[] {
+  return views.flatMap<BarView>((view) => {
+    if (view.kind !== "playing" || view.players.length === 0) return [view];
     return view.players.map((player) => ({
       ...view,
       id: `${view.id}/${player.opens.device}/${player.opens.capability}`,
@@ -123,9 +122,6 @@ export function rowsOf<View extends { kind: string }>(
     }));
   });
 }
-
-const isPlayingView = (view: { kind: string }): view is PlayingView =>
-  view.kind === "playing";
 
 /** What a screen reader hears of it: "Midnight City, Kitchen, Playing". */
 export const playingLabel = (view: PlayingView, words: typeof en) =>

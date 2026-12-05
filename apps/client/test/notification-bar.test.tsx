@@ -131,6 +131,10 @@ describe("the notification bar", () => {
     // Pressed, it lists each player, the one that started first, and a
     // row opens that player's page.
     await act(async () => tab()!.click());
+    expect(tab()?.getAttribute("aria-expanded")).toBe("true");
+    const list = container.querySelector(".notification-bar-list")!;
+    expect(list.hasAttribute("data-open")).toBe(true);
+    expect(list.hasAttribute("inert")).toBe(false);
     const rows = [
       ...container.querySelectorAll<HTMLButtonElement>(
         ".notification-bar-list button",
