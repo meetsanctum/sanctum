@@ -343,6 +343,31 @@ describe("the display port", () => {
     expect(plain.headers["content-encoding"]).toBeUndefined();
     expect(plain.body).toBe(script);
 
+    for (const [encoding, compressed] of [
+      ["gzip;q=0, identity", false],
+      ["gzip;q=0.000, identity", false],
+      ["*;q=1, gzip;q=0", false],
+      ["gzip;q=0, *;q=1", false],
+      ["*;q=0, identity", false],
+      ["deflate, identity", false],
+      ["gzip;q=0.5, identity", true],
+      ["GZIP;Q=1.000, identity", true],
+      ["*;q=0.5", true],
+      ["*;q=0, gzip;q=1", true],
+    ] as const) {
+      const asset = await get(core, "/assets/index-abc123.js", {
+        ...onDisplay,
+        headers: { "accept-encoding": encoding },
+      });
+      expect(asset.statusCode).toBe(200);
+      expect(asset.headers["content-encoding"]).toBe(
+        compressed ? "gzip" : undefined,
+      );
+      expect(asset.rawPayload).toEqual(
+        compressed ? gzipSync(script) : Buffer.from(script),
+      );
+    }
+
     expect((await get(core, "/assets/missing.js", onDisplay)).statusCode).toBe(
       404,
     );

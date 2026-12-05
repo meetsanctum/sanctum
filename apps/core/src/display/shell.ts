@@ -51,8 +51,22 @@ async function indexShell(dir: string) {
   return files;
 }
 
-const takesGzip = (request: FastifyRequest) =>
-  /\bgzip\b/.test(String(request.headers["accept-encoding"] ?? ""));
+function takesGzip(request: FastifyRequest) {
+  let wildcard = false;
+  for (const coding of String(request.headers["accept-encoding"] ?? "").split(
+    ",",
+  )) {
+    const match =
+      /^\s*(gzip|\*)\s*(?:;\s*q=(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?\s*$/i.exec(
+        coding,
+      );
+    if (!match) continue;
+    const accepted = Number(match[2] ?? 1) > 0;
+    if (match[1]!.toLowerCase() === "gzip") return accepted;
+    wildcard = accepted;
+  }
+  return wildcard;
+}
 
 export function registerShell(app: FastifyInstance, options: { dir: string }) {
   let index: Promise<Map<string, ShellFile>> | undefined;
