@@ -112,6 +112,29 @@ it("leaves sideways scrollbar drags with the scrollbar until release", async () 
   expect(scrollbar.releasePointerCapture).toHaveBeenCalledWith(1);
 });
 
+it("fades the pages' sides only while they move", async () => {
+  vi.useFakeTimers();
+  const touched = await renderPages();
+  const pages = container.querySelector<HTMLElement>(
+    "[data-slot=swipe-pages-grid]",
+  )!.parentElement!;
+  const fades = () => pages.className.includes("mask-image");
+  expect(fades()).toBe(false);
+
+  await act(async () => {
+    pointer(touched, "pointerdown", 300);
+    pointer(touched, "pointermove", 280);
+  });
+  expect(fades()).toBe(true);
+
+  // Let go short of turning: the pages slide back, and are still after.
+  await act(async () => pointer(touched, "pointerup", 290));
+  expect(fades()).toBe(true);
+  await act(async () => vi.advanceTimersByTime(300));
+  expect(fades()).toBe(false);
+  vi.useRealTimers();
+});
+
 it("keeps a finger's swipe when the touched element's capture ends", async () => {
   const touched = await renderPages();
   await act(async () => {
