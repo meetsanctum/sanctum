@@ -4,6 +4,8 @@ import {
   mediaFeatures,
   permissionIds,
   registerPermission,
+  sameThermostatTarget,
+  takesTarget,
   thermostatFeatures,
   type AppDefinition,
   type CapabilityKind,
@@ -87,10 +89,14 @@ export function sampleCommands(
     // Off and back where it can be off, and a target at each end of its
     // range, each on one of its steps.
     const { modes, target } = thermostatFeatures.parse(features);
+    const { min, max, step } = target;
+    const upper = takesTarget(target, max)
+      ? max
+      : Math.min(max, min + Math.floor((max - min) / step) * step);
     return [
       ...(modes.includes("off") ? [{ mode: "off" }, { mode: "heat" }] : []),
-      { target: target.max },
-      { target: target.min },
+      ...(upper > min && takesTarget(target, upper) ? [{ target: upper }] : []),
+      { target: min },
     ];
   }
   if (kind === "audio") {
@@ -148,10 +154,19 @@ export function sampleCommands(
 function confirms(
   state: Record<string, unknown> | undefined,
   desired: Record<string, unknown>,
+  targetStep?: number,
 ) {
   return (
     !!state &&
-    Object.entries(desired).every(([field, value]) => state[field] === value)
+    Object.entries(desired).every(([field, value]) => {
+      const reported = state[field];
+      return field === "target" &&
+        targetStep !== undefined &&
+        typeof reported === "number" &&
+        typeof value === "number"
+        ? sameThermostatTarget(targetStep, reported, value)
+        : reported === value;
+    })
   );
 }
 
@@ -251,6 +266,10 @@ export function describeDriver(harness: DriverHarness) {
           it("accepts commands and confirms those that ask for state", async () => {
             const { key, capability } = await bring();
             const commands = sampleCommands(kind, capability.features);
+            const targetStep =
+              kind === "thermostat"
+                ? thermostatFeatures.parse(capability.features).target.step
+                : undefined;
             const [first] = commands;
             if (first) {
               await expect(
@@ -277,7 +296,11 @@ export function describeDriver(harness: DriverHarness) {
                     .some(
                       (report) =>
                         report.key === key &&
-                        confirms(report.states[capability.id], desired),
+                        confirms(
+                          report.states[capability.id],
+                          desired,
+                          targetStep,
+                        ),
                     ),
                 `${key} confirmed ${JSON.stringify(command)}`,
                 timeoutMs,

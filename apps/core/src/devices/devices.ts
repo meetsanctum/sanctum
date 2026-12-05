@@ -45,9 +45,8 @@ import { createTurns } from "./turns.js";
 import { deviceCapabilities, devices, type StoredSetBy } from "./schema.js";
 import {
   confirmMs as defaultConfirmMs,
-  confirms,
+  confirmsCommand,
   prepare,
-  requiresReportedFields,
   settle,
   shownState,
   type Settled,
@@ -502,9 +501,7 @@ export function createDevices(
       const isConfirmed =
         (after.sync === "synced" || after.sync === "held") &&
         after.state !== null &&
-        confirms(after.state, prepared.desired, {
-          reported: requiresReportedFields(row.kind),
-        });
+        confirmsCommand(row, after.state, prepared.desired);
       hooks.accepted(
         { asked: prepared.desired, before: shownState(row), at },
         isConfirmed,

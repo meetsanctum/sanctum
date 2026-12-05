@@ -164,8 +164,8 @@ export function createCommandTracking(options: {
   }
 
   // Sends the current command once more, still pending: by now no report
-  // is from before an earlier command, so it awaits none of their on and
-  // off, and its deadline starts again once it has gone. One that cannot
+  // is from before an earlier command, so it awaits none of their
+  // transitions, and its deadline starts again once it has gone. One that cannot
   // go fails then, with why; it never restores an earlier target, and one
   // that finishes after a newer command changes nothing of it.
   async function resend(

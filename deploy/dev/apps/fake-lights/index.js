@@ -614,7 +614,7 @@ export default defineApp({
       for (const sensor of climateSensors) {
         void reportSensor(climateReading(sensor)).catch(() => undefined);
       }
-      thermostats.tick(ctx);
+      void thermostats.tick(ctx);
     }, 5_000);
   },
   async stop() {

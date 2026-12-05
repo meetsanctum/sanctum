@@ -67,6 +67,17 @@ export type ThermostatFeatures = z.output<typeof thermostatFeatures>;
 export type ThermostatState = z.output<typeof thermostatState>;
 export type ThermostatCommand = z.output<typeof thermostatCommand>;
 
+const stepTolerance = 1e-6;
+
+/** Whether two targets differ only by floating-point error at this step size. */
+export function sameThermostatTarget(
+  step: number,
+  reported: number,
+  requested: number,
+): boolean {
+  return Math.abs(reported - requested) / step < stepTolerance;
+}
+
 /**
  * Whether a thermostat with this range takes a target: within its range
  * and on one of its steps, so a device that rounds what it is sent never
@@ -78,7 +89,7 @@ export function takesTarget(
 ): boolean {
   if (target < range.min || target > range.max) return false;
   const steps = (target - range.min) / range.step;
-  return Math.abs(steps - Math.round(steps)) < 1e-6;
+  return Math.abs(steps - Math.round(steps)) < stepTolerance;
 }
 
 /**

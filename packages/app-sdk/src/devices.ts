@@ -327,7 +327,7 @@ export const contact = {
   never
 >;
 
-/** Every capability kind the core knows. Cooling, covers and the rest join here. */
+/** Every capability kind the core knows. */
 export const capabilities = {
   light,
   switch: switchCapability,

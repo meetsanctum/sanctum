@@ -34,9 +34,8 @@ import { motionText } from "./motion";
 import { readingsText } from "./readings";
 import { tileWords } from "./tile-words";
 
-// The home's lights, switches, remotes and sensors as tiles: one tile for
-// each light, switch, button, motion sensor, contact sensor or media player
-// a device has,
+// One tile for each light, switch, button, motion sensor, contact sensor,
+// thermostat or media player a device has,
 // and one for each device with sensors, grouped in sections by room or by
 // category; a room's page and Home join a device's into one
 // (oneTilePerDevice). Each
@@ -304,6 +303,44 @@ function sensorTile(
     : { ...base, status: words.waitingForReading };
 }
 
+function thermostatTile(
+  language: Language,
+  device: DeviceInfo,
+  capability: Extract<CapabilityInfo, { kind: "thermostat" }>,
+  roomId: string | null,
+  unit: TemperatureUnit,
+  isQuiet: boolean,
+): Tile {
+  const words = tileWords[language];
+  const { state, sync } = capability;
+  const disabled = device.availability === "offline";
+  let status = words.waitingForReading;
+  if (disabled) status = offline(words, device);
+  else if (isQuiet) status = words.quiet;
+  else if (sync === "conflict") status = words.notResponding;
+  else if (state) {
+    status =
+      state.current === null
+        ? state.mode === "off"
+          ? words.off
+          : words.on
+        : readingsText(language, [{ temperature: state.current }], unit);
+  }
+  return {
+    key: tileKey(device.id, capability.id),
+    deviceId: device.id,
+    capabilityId: capability.id,
+    kind: "thermostat",
+    roomId,
+    name: device.name,
+    status,
+    look: "off",
+    on: false,
+    dims: false,
+    disabled,
+  };
+}
+
 type Motion = Extract<CapabilityInfo, { kind: "motion" }>;
 
 const isMotion = (capability: CapabilityInfo): capability is Motion =>
@@ -445,8 +482,7 @@ function contactTile(
 }
 
 /**
- * Every light, switch, button, sensor, motion sensor and contact sensor
- * the devices have, as tiles, and one for each device with none of them,
+ * Tiles for the parts that can be shown, and one for each device with none,
  * with each button's press of the last few seconds by its tile's key, and
  * how long motion sensors have been quiet and contact sensors open by
  * `now` on the home clock, which also says which devices on a battery have
@@ -491,6 +527,9 @@ export function tilesOf(
     const motion = device.capabilities.filter(isMotion);
     const contacts = device.capabilities.filter(isContact);
     const players = device.capabilities.filter(isMedia);
+    const thermostats = device.capabilities.filter(
+      (each) => each.kind === "thermostat",
+    );
     const tiles = [
       ...controls.map((capability) =>
         tileOf(words, device, capability, controls.length > 1, roomId),
@@ -533,6 +572,9 @@ export function tilesOf(
       ),
       ...players.map((capability) =>
         mediaTile(language, device, capability, players.length > 1, roomId),
+      ),
+      ...thermostats.map((capability) =>
+        thermostatTile(language, device, capability, roomId, unit, isQuiet),
       ),
       ...(sensors.length > 0
         ? [sensorTile(language, device, sensors, roomId, unit, isQuiet)]

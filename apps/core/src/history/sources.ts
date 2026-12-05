@@ -20,7 +20,7 @@ const changes: Partial<Record<CapabilityKind, readonly string[]>> = {
  * The state fields whose change is a change in what a capability says
  * (CapabilityInfo.changedAt).
  */
-export function historySourcesOf(kind: CapabilityKind): readonly string[] {
+export function changedStateFieldsOf(kind: CapabilityKind): readonly string[] {
   return changes[kind] ?? sources[kind] ?? historyFields[kind];
 }
 

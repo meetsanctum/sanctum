@@ -6,6 +6,7 @@ import type {
   FirmwareInfo,
   Localized,
   SyncStatus,
+  ThermostatMode,
 } from "@meetsanctum/app-sdk";
 import {
   index,
@@ -110,15 +111,16 @@ export const deviceCapabilities = sqliteTable(
     >(),
     desired: text("desired", { mode: "json" }).$type<Record<string, unknown>>(),
     sync: text("sync").$type<SyncStatus>().notNull(),
-    // While a command is pending, the on and off of earlier commands that
-    // the device has yet to report (sync.ts).
-    awaiting: text("awaiting", { mode: "json" }).$type<boolean[]>(),
+    // While a command is pending, the power or mode of earlier commands
+    // that the device has yet to report (sync.ts).
+    awaiting: text("awaiting", { mode: "json" }).$type<
+      (boolean | ThermostatMode)[]
+    >(),
     // The last command the core carried out for it: the app that sent it,
     // if any, the actor behind it, the fields it asked for and when.
     setBy: text("set_by", { mode: "json" }).$type<StoredSetBy>(),
-    // When what it reports last changed: its kind's history fields, such as
-    // whether a motion sensor sees motion. Commands, settings and reports
-    // that say the same again leave it, unlike updatedAt.
+    // When the device last reported a change in a tracked field, such as
+    // whether a sensor sees motion or a thermostat is heating.
     changedAt: integer("changed_at", { mode: "timestamp_ms" }),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   },

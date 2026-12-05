@@ -11,9 +11,10 @@ import { get, type TestCore } from "./support.js";
 // still keeps.
 
 const minute = 60_000;
+const lampAppId = "sanctum.example";
 
 async function thermostatCore(options: { confirmMs?: number } = {}) {
-  const home = await lampsCore(options);
+  const home = await lampsCore({ ...options, lampAppId });
   await radio.add("stat-1", "thermostat", "Office thermostat");
   await settled();
   const devices = (
@@ -104,6 +105,40 @@ describe("a thermostat", () => {
     });
   });
 
+  it("waits for both the mode and the equivalent target of a combined command", async () => {
+    const { core, maya, thermostat } = await thermostatCore();
+    radio.confirms = false;
+    const asked = { mode: "off", target: 21.500000000000004 };
+    const answer = await command(
+      core,
+      maya.token,
+      thermostat,
+      "thermostat",
+      asked,
+    );
+    expect(answer.statusCode).toBe(200);
+
+    for (const report of [
+      { mode: "off", target: 20, heating: false },
+      { mode: "heat", target: 21.5, heating: true },
+    ]) {
+      await radio.press("stat-1", report);
+      await settled();
+      expect(await partOf(core, maya.token, thermostat)).toMatchObject({
+        sync: "pending",
+        desired: asked,
+        observed: report,
+      });
+    }
+    await radio.press("stat-1", { mode: "off", target: 21.5, heating: false });
+    await settled();
+    expect(await partOf(core, maya.token, thermostat)).toMatchObject({
+      sync: "synced",
+      desired: null,
+      state: { mode: "off", target: 21.5 },
+    });
+  });
+
   it("refuses a target outside its range or off its steps, and sends nothing", async () => {
     const { core, maya, thermostat } = await thermostatCore();
     for (const target of [31, 4.5, 21.25]) {
@@ -147,8 +182,11 @@ describe("a thermostat", () => {
   it("keeps whether it heated, was on, its target and its temperature in its history", async () => {
     const { core, maya, thermostat } = await thermostatCore();
     const noon = core.now().getTime();
-    core.advance(2 * minute);
-    await radio.press("stat-1", { current: 20.1, heating: false });
+    core.advance(minute);
+    await radio.press("stat-1", { current: 19.8 });
+    await settled();
+    core.advance(minute);
+    await radio.press("stat-1", { heating: false });
     await settled();
     core.advance(minute);
     await radio.press("stat-1", { mode: "off" });
@@ -168,8 +206,9 @@ describe("a thermostat", () => {
       recorded.states.map((each: { state: unknown }) => each.state),
     ).toEqual([
       { mode: "heat", target: 20, current: 19.5, heating: true },
-      { mode: "heat", target: 20, current: 20.1, heating: false },
-      { mode: "off", target: 20, current: 20.1, heating: false },
+      { mode: "heat", target: 20, current: 19.8, heating: true },
+      { mode: "heat", target: 20, current: 19.8, heating: false },
+      { mode: "off", target: 20, current: 19.8, heating: false },
     ]);
 
     params.set("period", "5m");
@@ -191,7 +230,7 @@ describe("a thermostat", () => {
     ]);
     expect(rolled.fields.current[0]).toMatchObject({
       min: 19.5,
-      max: 20.1,
+      max: 19.8,
       seconds: 300,
     });
   });
@@ -199,7 +238,7 @@ describe("a thermostat", () => {
   it("refuses a report the kind has no shape for", async () => {
     const { core } = await thermostatCore();
     expect(() =>
-      core.devices.report("test.lamps", {
+      core.devices.report(lampAppId, {
         key: "stat-1",
         states: { thermostat: { mode: "cool", target: 20 } },
       }),

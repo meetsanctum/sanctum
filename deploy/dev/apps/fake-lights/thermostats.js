@@ -5,7 +5,8 @@ import { climateOf, climateSensors, thermostatNames } from "./home.js";
 // The development home's thermostats: each goes by the temperature of its
 // room's climate sensor, a little cooler where it sits, and heats while that
 // is below its target. They take a mode and a target at once, as a wall
-// thermostat does, and report only when what they say changes.
+// thermostat does. A command always gets a report, and periodic readings
+// go out only when they change.
 
 const features = {
   modes: ["off", "heat"],
@@ -25,6 +26,7 @@ export function createThermostats() {
     ]),
   );
   const reported = new Map();
+  const reporting = new Map();
 
   function stateOf(thermostat, now) {
     const current = thermostat.climate
@@ -43,16 +45,30 @@ export function createThermostats() {
     };
   }
 
-  async function report(ctx, key, now = Date.now()) {
+  async function report(ctx, key, now, periodic = false) {
     const state = stateOf(thermostats.get(key), now);
     const value = JSON.stringify(state);
-    if (reported.get(key) === value) return;
-    reported.set(key, value);
-    await ctx.devices.report({
-      key,
-      availability: "online",
-      states: { thermostat: state },
-    });
+    const previous = reporting.get(key);
+    if (periodic && (previous || reported.get(key) === value)) return;
+
+    // Keep command reports in order with a reading already on its way.
+    async function send() {
+      await ctx.devices.report({
+        key,
+        availability: "online",
+        states: { thermostat: state },
+      });
+      reported.set(key, value);
+    }
+    const pending = previous
+      ? previous.catch(() => undefined).then(send)
+      : send();
+    reporting.set(key, pending);
+    try {
+      await pending;
+    } finally {
+      if (reporting.get(key) === pending) reporting.delete(key);
+    }
   }
 
   return {
@@ -69,18 +85,20 @@ export function createThermostats() {
           type: "thermostat",
           capabilities: [{ id: "thermostat", kind: "thermostat", features }],
         });
-        await report(ctx, key);
+        await report(ctx, key, Date.now());
       }
     },
     // A mode, a target or both, at once.
     async command(ctx, key, command) {
       Object.assign(thermostats.get(key), thermostatKind.desired(command));
-      await report(ctx, key);
+      await report(ctx, key, Date.now());
     },
-    tick(ctx) {
-      for (const key of thermostats.keys()) {
-        void report(ctx, key).catch(() => undefined);
-      }
+    tick(ctx, now = Date.now()) {
+      return Promise.all(
+        [...thermostats.keys()].map((key) =>
+          report(ctx, key, now, true).catch(() => undefined),
+        ),
+      );
     },
   };
 }
