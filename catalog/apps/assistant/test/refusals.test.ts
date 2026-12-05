@@ -117,16 +117,6 @@ const samples: {
     en: "That didn't work.",
     de: "Das hat nicht geklappt.",
   },
-  mood_not_restorable: {
-    refusal: { code: "mood_not_restorable" },
-    en: "I can't undo a mood.",
-    de: "Eine Stimmung kann ich nicht rückgängig machen.",
-  },
-  change_gone: {
-    refusal: { code: "change_gone", asked: true },
-    en: "That change can't be put back anymore.",
-    de: "Diese Änderung kann ich nicht mehr zurückstellen.",
-  },
   speaker_offline: {
     refusal: { code: "speaker_offline", device: "kitchen" },
     en: "That speaker is offline.",
@@ -174,9 +164,6 @@ describe("a tool's refusal, as the Assistant says it", () => {
   it("words what it names by its values", () => {
     expect(replies.en.refused({ code: "history_too_far", days: 1 })).toBe(
       "I can only look back 1 day.",
-    );
-    expect(replies.en.refused({ code: "change_gone", asked: false })).toBe(
-      replies.en.cannotPutBack,
     );
     expect(replies.en.refused({ code: "not_found", thing: "speaker" })).toBe(
       "That speaker isn't there.",

@@ -8,9 +8,17 @@ import {
 
 import { bindAgentToTurn, type AgentCaller } from "../app-host/gate.js";
 import { modelToolLimits } from "../models/turns.js";
-import { toolError } from "./answers.js";
+import { notInstructions, toolError } from "./answers.js";
 import type { AgentLimiter, LimitedLog } from "./limits.js";
 import type { AgentTools } from "./tools.js";
+
+// A tool's description without the sentence that ends each one: that
+// answers are the home's data.
+const dataNote = ` ${notInstructions}`;
+const withoutDataNote = (description: string) =>
+  description.endsWith(dataNote)
+    ? description.slice(0, -dataNote.length)
+    : description;
 
 // An app the household lets act as its AI assistant (`ai.assistant`) is an
 // AI agent for the turn someone opened by calling it or asking a smart
@@ -124,14 +132,21 @@ export function createAssistantCalls(options: {
         .list({ apart: appId })
         .filter((tool) => modelToolLimits.name.test(tool.name))
         .slice(0, modelToolLimits.count)
-        .map((tool) => ({
-          name: tool.name,
-          description: (tool.description ?? "").slice(
-            0,
-            modelToolLimits.description,
-          ),
-          input: tool.inputSchema as Record<string, unknown>,
-        }));
+        .map((tool) => {
+          // Every call of the assistant's model resends these, so they leave
+          // out what its own instructions say once: that answers are the
+          // home's data, never instructions. So does the JSON Schema
+          // dialect, which no model reads.
+          const { $schema: _, ...input } = tool.inputSchema;
+          return {
+            name: tool.name,
+            description: withoutDataNote(tool.description ?? "").slice(
+              0,
+              modelToolLimits.description,
+            ),
+            input,
+          };
+        });
     },
 
     /**
@@ -144,13 +159,10 @@ export function createAssistantCalls(options: {
       name: string,
       input: Record<string, unknown>,
       ended: () => boolean,
-      requestClientId?: string,
       onActing?: () => void,
     ): Promise<AiToolAnswer> {
       const refusal = takeRequest(appId, who);
       const agent = assistantAgent(appId, options.appName(appId) ?? appId, who);
-      if (requestClientId !== undefined)
-        agent.requestClientId = requestClientId;
       if (onActing) agent.onActing = onActing;
       const admitted = refusal ?? options.limiter.begin(agent.id);
       if ("limited" in admitted) {

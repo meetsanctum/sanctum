@@ -1,6 +1,5 @@
 import {
   appManifestSchema,
-  moodType,
   picked,
   pickSchemaWords,
   standardEntityTypes,
@@ -26,7 +25,6 @@ import {
   notInstructions,
   toolError,
 } from "./answers.js";
-import type { AgentChanges } from "./changes.js";
 import { inputSchemaOf } from "./core-tool.js";
 import type { CoreTools } from "./core-tools.js";
 import {
@@ -58,7 +56,6 @@ type AgentToolsOptions = {
   language?: () => Language;
   /** The core's own tools (core-tools.ts). */
   core: CoreTools;
-  changes: Pick<AgentChanges, "recordUnrestorable">;
   readableDeviceKinds: () => ReadonlySet<CapabilityKind>;
   places: () => Places;
   devices: Pick<Devices, "list">;
@@ -254,9 +251,7 @@ export function createAgentTools(options: AgentToolsOptions) {
     list(within: { apart?: string } = {}): Tool[] {
       const canUse = canUseApart(within.apart, "en");
       const tools = [overviewTool];
-      tools.push(
-        ...options.core.list(canUse, { assistant: within.apart !== undefined }),
-      );
+      tools.push(...options.core.list(canUse));
       const runs = typesRun(runnersOf(canUse).filter(isUsable));
       if (runs.length > 0) tools.push(runToolOf(runs));
       for (const [name, offer] of ownTools(canUse)) {
@@ -409,10 +404,6 @@ export function createAgentTools(options: AgentToolsOptions) {
     const offer = runner && ofApp.find((each) => each.id === runner.id);
     if (!entity || !type || !offer || !isUsable(offer)) return notRunnable();
     const ran = (entity.state as { input?: unknown }).input;
-    // A mood can change lights before its runner answers or times out.
-    if (type.id === moodType.id && agent.requestClientId !== undefined) {
-      options.changes.recordUnrestorable(agent, "mood");
-    }
     return callOffer(agent, canUse, offer, language, ran, (result) => ({
       type: type.id,
       result,

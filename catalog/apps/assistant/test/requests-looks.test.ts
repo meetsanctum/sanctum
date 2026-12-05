@@ -146,7 +146,7 @@ describe("the Assistant's whites and colours", () => {
     (
       await ask(text, {
         language,
-        tools: { lights: () => json({ change: "c1", lights }) },
+        tools: { lights: () => json({ lights }) },
       })
     ).replies;
 

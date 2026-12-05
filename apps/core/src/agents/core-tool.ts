@@ -10,13 +10,9 @@ import { pagesIn } from "./page-words.js";
 // What each of the core's own tools is (core-tools.ts, announce-tool.ts):
 // how it's listed, whether what it needs is switched on, and how it runs.
 
-// Who lists the tools: an MCP client, or an assistant app acting within a
-// turn, for which some tools take less.
-export type Listing = { assistant: boolean };
-
 export type CoreTool = {
   /** As listed, from what's switched on now. */
-  tool: (canUse: AiCanUse, listing: Listing) => Tool;
+  tool: (canUse: AiCanUse) => Tool;
   /** Whether it's listed: what it needs is on. */
   usable: (canUse: AiCanUse) => boolean;
   /** Whether a call may run when listing also requires a device. */

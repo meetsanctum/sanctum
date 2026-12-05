@@ -210,7 +210,9 @@ async function listed(core: TestCore, token: string) {
     { token },
   );
   expect(response.statusCode).toBe(200);
-  return response.json<Attempt<{ name: string; input: object }[]>>();
+  return response.json<
+    Attempt<{ name: string; description: string; input: object }[]>
+  >();
 }
 
 async function used(
@@ -267,7 +269,7 @@ describe("an assistant app's tools", () => {
     );
   });
 
-  it("run for the person who opened the turn, and can be put back", async () => {
+  it("run for the person who opened the turn, and say how it was before", async () => {
     const { core, maya, lamp } = await household();
 
     const [switched] = await used(core, maya.token, [
@@ -279,10 +281,15 @@ describe("an assistant app's tools", () => {
 
     expect(switched).toMatchObject({
       isError: false,
-      json: { device: lamp, capability: "light", kind: "light" },
+      json: {
+        device: lamp,
+        capability: "light",
+        kind: "light",
+        before: { on: false },
+        state: { on: true },
+      },
     });
-    const { change } = switched!.json as { change: string };
-    expect(change).toEqual(expect.any(String));
+    expect(switched!.json).not.toHaveProperty("change");
     await vi.waitFor(() =>
       expect(core.devices.get(lamp)?.capabilities[0]?.state).toMatchObject({
         on: true,
@@ -302,64 +309,22 @@ describe("an assistant app's tools", () => {
       askedBy: { kind: "person", id: maya.person.id, name: "Maya" },
     });
 
-    const restore = [{ name: "restore", input: { change } }];
-    const tablet = sharedClient(core);
-    const [refused] = await used(core, tablet.token, restore);
-    expect(refused).toMatchObject({ isError: true });
-    expect(core.devices.get(lamp)?.capabilities[0]?.state).toMatchObject({
-      on: true,
+    // Putting it back is an ordinary command, from the state before.
+    const [restored] = await used(core, maya.token, [
+      {
+        name: "device_command",
+        input: { device: lamp, capability: "light", command: { on: false } },
+      },
+    ]);
+    expect(restored).toMatchObject({
+      isError: false,
+      json: { before: { on: true } },
     });
-
-    const [restored] = await used(core, maya.token, restore);
-    expect(restored).toMatchObject({ isError: false });
     await vi.waitFor(() =>
       expect(core.devices.get(lamp)?.capabilities[0]?.state).toMatchObject({
         on: false,
       }),
     );
-  });
-
-  it("does not implicitly undo a light change after a media command", async () => {
-    const { core, maya, lamp } = await household();
-    await radio.add("box-1", "media");
-    const player = core.devices
-      .list()
-      .find(({ driverName }) => driverName === "box-1")!;
-    const [switched] = await used(core, maya.token, [
-      {
-        name: "device_command",
-        input: { device: lamp, capability: "light", command: { on: true } },
-      },
-    ]);
-    expect(switched).toMatchObject({
-      isError: false,
-      json: { change: expect.any(String) },
-    });
-    const { change } = switched!.json as { change: string };
-    await settled();
-
-    const [volume, implicit] = await used(core, maya.token, [
-      {
-        name: "device_command",
-        input: {
-          device: player.id,
-          capability: "media",
-          command: { volumeStep: "down" },
-        },
-      },
-      { name: "restore", input: {} },
-    ]);
-    expect(volume).toMatchObject({ isError: false });
-    expect(implicit).toMatchObject({
-      isError: true,
-      text: "I can't undo a media command.",
-    });
-    expect(radio.gadgets.get("lamp-1")?.state).toMatchObject({ on: true });
-
-    expect(
-      await used(core, maya.token, [{ name: "restore", input: { change } }]),
-    ).toMatchObject([{ isError: false }]);
-    expect(radio.gadgets.get("lamp-1")?.state).toMatchObject({ on: false });
   });
 
   it("hold to the household's switches, and never reach its own", async () => {
@@ -608,6 +573,14 @@ describe("an assistant app's tools", () => {
       (await listed(core, maya.token)).got?.map((tool) => tool.name),
     ).toContain(name);
 
+    // What the assistant's own instructions say once, and the JSON Schema
+    // dialect, are left out of every tool.
+    const tools = (await listed(core, maya.token)).got ?? [];
+    for (const tool of tools) {
+      expect(tool).not.toHaveProperty("input.$schema");
+      expect(JSON.stringify(tool)).not.toContain("typed by the people");
+    }
+
     const [answer] = await used(core, maya.token, [{ name, input: {} }]);
     expect(answer).toMatchObject({
       isError: false,
@@ -689,7 +662,6 @@ describe("an assistant app's tools", () => {
       what: "device_commands",
     });
     expect(answer?.json).toMatchObject({
-      change: expect.any(String),
       lights: expect.arrayContaining([
         expect.objectContaining({
           result: expect.stringMatching(/^(sent|confirmed)$/),

@@ -102,6 +102,19 @@ describe("the eval's judging", () => {
     expect(failures(graded)).toEqual(["ends Desk Lamp"]);
   });
 
+  it("takes words or a problem where either may come", () => {
+    const expect_ = asked({ reply: "words or problem" });
+    const text = "Control your switches is off in Settings.";
+    for (const reply of [{ text }, { text, problem: true }]) {
+      expect(failures(grade(expect_, before, before, reply))).toEqual([]);
+    }
+    expect(
+      failures(
+        grade(expect_, before, before, { text: "Done.", confirmation: true }),
+      ),
+    ).toEqual(["reply"]);
+  });
+
   it("takes one question back with nothing changed as a question", () => {
     const graded = grade(asked({ reply: "question" }), before, before, {
       text: "Which room's lights? Say the room too.",

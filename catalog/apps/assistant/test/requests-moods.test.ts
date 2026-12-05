@@ -46,7 +46,9 @@ describe("the Assistant's moods", () => {
     const whichRoom =
       "Which room? Several have a mood called Evening. Say the room too.";
     const typed = await ask("turn on evening", { from: "client" });
-    expect(typed.replies).toEqual([{ text: whichRoom }]);
+    expect(typed.replies).toEqual([
+      { text: "Which room? Several have a mood called Evening." },
+    ]);
     expect(typed.calls.map(({ name }) => name)).not.toContain("run");
     const speaker = await ask("turn on evening", {
       room: { id: "room-loft", name: "Loft" },

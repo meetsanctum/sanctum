@@ -21,7 +21,6 @@ import { createBlobs } from "./blobs/blobs.js";
 import { createRemovedApps } from "./app-host/removed.js";
 import { createAddedApps } from "./app-host/added.js";
 import { createAppList } from "./app-host/app-list.js";
-import { ActionCallError } from "./app-host/errors.js";
 import { createGate } from "./app-host/gate.js";
 import type { JobCalls, KeptWorkflowCalls } from "./app-host/app-work.js";
 import { createAppHost } from "./app-host/host.js";
@@ -241,7 +240,6 @@ export async function createModules(
     onAreaChanged: () => speech?.areaChanged(),
     speakers: {
       actsFor: (id) => spoken.actsFor(id),
-      isSpeaker: (id) => isSpeaker(id),
       name: (id) => devices.get(id)?.name ?? null,
     },
     now,
@@ -301,11 +299,10 @@ export async function createModules(
       asking.endWithin(device, "removed", actor, hold),
     language: screenLanguage,
     onReport: (id) => firmware.reported(id),
-    beforeCommand(device, capability, actor, shouldLeaveMoving) {
+    beforeCommand(device, capability, actor) {
       if (holds.isMoving(device, capability)) {
-        // Restoring must leave a remote's ongoing changes alone, as must a
-        // command already over the agent's limit.
-        if (shouldLeaveMoving) throw new ActionCallError("conflict");
+        // A command already over the agent's limit leaves a remote's ongoing
+        // changes alone.
         if (actor.kind === "assistant-run") checkAgentCommand(actor.id, false);
       }
       return holds.interrupt(device, capability);
@@ -479,7 +476,6 @@ export async function createModules(
     stopSpeech,
     listening,
     spoken,
-    isSpeaker,
     learning,
     hearing,
     languageChanged,

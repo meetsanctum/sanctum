@@ -71,7 +71,7 @@ function chosen(
     const place = overview.rooms.find((each) => each.id === placeId);
     return { reply: words.duplicateMood(name, place?.name ?? null) };
   }
-  return { reply: words.whichMoodRoom(name) };
+  return { reply: words.whichMoodRoom(name, request.how) };
 }
 
 /** Runs the mood a request names, and says what it did. */

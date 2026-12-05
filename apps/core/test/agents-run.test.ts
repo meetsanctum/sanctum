@@ -11,7 +11,6 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { createAgentChanges } from "../src/agents/changes.js";
 import { contractOf } from "../src/app-host/contract.js";
 import { connect, names } from "./agents-support.js";
 import { askAssistant, chatOn } from "./ask-support.js";
@@ -311,7 +310,7 @@ describe("the run tool", () => {
   });
 });
 
-it("runs a named mood through the Assistant without leaving the previous light change as its implicit undo", async () => {
+it("runs a named mood through the Assistant", async () => {
   const { core, token } = await household({
     app: assistant,
     origin: "official",
@@ -356,17 +355,6 @@ it("runs a named mood through the Assistant without leaving the previous light c
     on: true,
     brightness: 40,
   });
-  const sent = radio.received.length;
-  expect(await ask("Undo that")).toBe("I can't undo a mood.");
-  expect(radio.received).toHaveLength(sent);
-  expect(radio.gadgets.get("lamp-2")?.state).toMatchObject({ on: true });
-
-  expect(await ask("Turn off the Kitchen lights")).toBe(
-    "Kitchen lights are off.",
-  );
-  expect(await ask("Put it back")).toBe(
-    "I've set the lights back to how they were.",
-  );
   expect(radio.gadgets.get("lamp-2")?.state).toMatchObject({ on: true });
 });
 
@@ -386,80 +374,6 @@ it("answers a mood request when no entity offers are on", async () => {
   expect(asked.reply).toEqual(
     "That needs an AI model. You can choose one in Settings, AI Models.",
   );
-});
-
-it.each(["mood", "media"] as const)(
-  "blocks implicit undo for %s only on the device that asked",
-  (kind) => {
-    const changes = createAgentChanges({ isActiveAgent: () => true });
-    const tablet = { id: assistant.id, requestClientId: "tablet" };
-    const phone = { id: assistant.id, requestClientId: "phone" };
-    const light = {
-      device: "lamp",
-      capability: "light",
-      kind: "light" as const,
-      at: new Date(),
-      before: { on: false },
-      asked: { on: true },
-    };
-    const tabletChange = changes.record(tablet, [light]);
-    const phoneChange = changes.record(phone, [light]);
-
-    changes.recordUnrestorable(tablet, kind);
-    expect(changes.last(tablet)).toBe(kind);
-    expect(changes.last(phone)).toMatchObject({ id: phoneChange });
-    expect(changes.find(tablet, tabletChange!)).toMatchObject({
-      changed: [light],
-    });
-
-    const next = changes.record(tablet, [light]);
-    expect(changes.last(tablet)).toMatchObject({ id: next });
-  },
-);
-
-it("lets a mood stop an implicit undo only for the hour changes are kept", () => {
-  let at = new Date("2026-11-27T12:00:00Z");
-  const changes = createAgentChanges({
-    isActiveAgent: () => true,
-    now: () => at,
-  });
-  const tablet = { id: assistant.id, requestClientId: "tablet" };
-  const light = {
-    device: "lamp",
-    capability: "light",
-    kind: "light" as const,
-    at,
-    before: { on: false },
-    asked: { on: true },
-  };
-  changes.record(tablet, [light]);
-  at = new Date("2026-11-27T12:30:00Z");
-  changes.recordUnrestorable(tablet, "mood");
-  expect(changes.last(tablet)).toBe("mood");
-
-  // An hour after the mood, nothing of it or before it is kept.
-  at = new Date("2026-11-27T13:31:00Z");
-  expect(changes.last(tablet)).toBeUndefined();
-});
-
-it("leaves an MCP agent's own changes to put back after it runs a mood", async () => {
-  const { client } = await household();
-  const lit = await call(client, "lights", {
-    place: { kind: "home" },
-    set: { brightness: 10 },
-  });
-  expect(lit.isError).toBe(false);
-  const change = lit.content.change as string;
-  expect(change).toEqual(expect.any(String));
-  await settled();
-  const [relax] = await moodsSeen(client);
-  const ran = await call(client, "run", { app: relax!.app, key: relax!.key });
-  expect(ran.isError).toBe(false);
-  await settled();
-
-  const restored = await call(client, "restore", { change });
-  expect(restored.isError).toBe(false);
-  expect(restored.content).toMatchObject({ change });
 });
 
 describe("an app's action that runs moods", () => {

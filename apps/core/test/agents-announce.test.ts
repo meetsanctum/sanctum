@@ -119,7 +119,7 @@ describe("the announce tool", () => {
     const { tool } = setup();
     expect(tool.usable(canUse(true))).toBe(true);
     expect(tool.usable(canUse(false))).toBe(false);
-    const listed = tool.tool(canUse(true), { assistant: false });
+    const listed = tool.tool(canUse(true));
     expect(listed.name).toBe("announce");
     expect(listed.description).toContain('speaker ("Office Speaker")');
     expect(
@@ -163,7 +163,7 @@ describe("the announce tool", () => {
   it("says it in the home's language unless asked for another", async () => {
     const { tool, run, said, speakIn } = setup();
     speakIn("de");
-    expect(tool.tool(canUse(true), { assistant: false }).description).toContain(
+    expect(tool.tool(canUse(true)).description).toContain(
       "the home's, German, unless the person speaks English",
     );
     await run({ speaker: "speaker", text: "Essen ist fertig." });

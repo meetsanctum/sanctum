@@ -148,7 +148,6 @@ describe("the core's tools for AI agents", () => {
       "home_overview",
       "lights",
       "device_command",
-      "restore",
       "entities",
       "sanctum_example_glow",
     ]);
@@ -177,7 +176,6 @@ describe("the core's tools for AI agents", () => {
     expect(result).toEqual({
       isError: false,
       content: {
-        change: expect.any(String),
         lights: [
           {
             device: lamp,

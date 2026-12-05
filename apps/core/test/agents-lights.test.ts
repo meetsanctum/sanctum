@@ -91,7 +91,7 @@ describe("AI agents' lights", () => {
       state: { on: true, brightness: 30 },
     });
     expect(left).not.toHaveProperty("before");
-    expect(answer.content.change).toEqual(expect.any(String));
+    expect(answer.content).not.toHaveProperty("change");
   });
 
   it("sets a lit light's brightness alone, and leaves an off one off while one is on", async () => {
@@ -367,16 +367,26 @@ describe("AI agents' lights", () => {
     expect(changeLights).not.toHaveBeenCalled();
   });
 
-  it("gives no change when nothing was sent", async () => {
-    const { client, room } = await household();
+  it("gives no state before when nothing was sent", async () => {
+    const { client, room, lamp, reading } = await household();
 
     const answer = await call(client, "lights", { place: room, to: "off" });
 
-    expect(answer.content.change).toBeNull();
-    expect(
-      (answer.content.lights ?? []).every(
-        (light) => light.result === "skipped" && light.why === "already",
+    expect(answer.isError).toBe(false);
+    expect(answer.content.lights).toHaveLength(2);
+    expect(answer.content.lights).toEqual(
+      expect.arrayContaining(
+        [lamp, reading].map((device) =>
+          expect.objectContaining({
+            device,
+            result: "skipped",
+            why: "already",
+          }),
+        ),
       ),
-    ).toBe(true);
+    );
+    for (const light of answer.content.lights!) {
+      expect(light).not.toHaveProperty("before");
+    }
   });
 });

@@ -63,8 +63,8 @@ import type { View } from "./views.js";
 // lights that cannot dim are left alone by both. An AI agent turns a
 // place's lights on or off, steps them, or sets a brightness, a white or a
 // colour as the room's Lights tile does, and hears of every light it may
-// see there, offline ones too, with how each sent one was before, so its
-// change can be put back.
+// see there, offline ones too, with how each sent one was before, so it
+// can set them back as an ordinary ask.
 
 // A place's schema says `place`, so Automations' editor offers one picker
 // for the room, the floor, the zone or the home rather than a field for
@@ -157,8 +157,7 @@ export type LightOutcome = {
   why?: string;
   // What was asked that the light can't do, while the rest was sent.
   ignored?: SetField[];
-  // For a light sent a command: the fields it asked for, and how the light
-  // was before, which putting the change back goes by.
+  // For a light sent a command: how the light was before.
   change?: CommandChange;
   state: LightState | null;
 };
@@ -560,8 +559,8 @@ export function createLights(options: {
     // room's Lights tile sets them (planFor). The gate admits the agent as
     // for any household write, and again for each light's command. Every
     // light the agent may see there is answered for: as sent or confirmed,
-    // with what it asked and how the light was before, so the agent's
-    // change can be put back; or left alone, and why; or offline.
+    // with how the light was before, so the agent can set it back as an
+    // ordinary ask; or left alone, and why; or offline.
     async changeFor(
       agent: AgentCaller,
       place: LightsPlace,

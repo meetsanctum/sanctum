@@ -152,7 +152,6 @@ export function createRequests(options: {
       recordTool: ToolRecorder;
       onActing?: () => void;
       opener: TurnOpener;
-      requestClientId: string;
     },
   ) => RequestContext;
   coreOf: (ctx: RequestContext) => {
@@ -291,10 +290,12 @@ export function createRequests(options: {
     const app = entry.app;
     const { signal } = run.steering;
     const opened = options.turnFor(entry, request.who);
-    // The Assistant reads one model answer at a time. Only a final answer
-    // with words can supply the reply that the speaker may follow up on.
+    // A reply comes from the model when its last answer ended in words, or
+    // in the loop's own `ask` tool, whose question may come with no answers
+    // to pick: either way a speaker's follow-up goes to open speech.
     let handle: string | undefined;
     let hasText = false;
+    let askedBack = false;
     let modelAnswered = false;
     let asking = false;
     const turn: Turn = {
@@ -309,6 +310,7 @@ export function createRequests(options: {
         }
         handle = opened.open(question, watch);
         hasText = false;
+        askedBack = false;
         modelAnswered = false;
         return handle;
       },
@@ -317,8 +319,12 @@ export function createRequests(options: {
         if (answerHandle === handle) {
           for (const piece of pieces) {
             if (piece.type === "text") hasText ||= piece.text.trim() !== "";
-            else if (piece.type === "end") {
-              modelAnswered = piece.stop === "done" && hasText;
+            else if (piece.type === "tool" && piece.name === "ask") {
+              askedBack = true;
+            } else if (piece.type === "end") {
+              modelAnswered =
+                (piece.stop === "done" && hasText) ||
+                (piece.stop === "tool" && askedBack);
             }
           }
         }
@@ -353,11 +359,14 @@ export function createRequests(options: {
         withinMs: turnLimits.turnMs,
         turn,
         opener,
-        requestClientId: run.device,
         reply(answer) {
           if (answered) throw new Error("A request is answered once");
           answered = true;
-          windows.reply(exchange, answer.text, modelAnswered);
+          windows.reply(
+            exchange,
+            answer.text,
+            modelAnswered || answer.ask !== undefined,
+          );
           clearWorking();
           announce(run, { kind: "reply", reply: answer });
           resolveReply(answer);

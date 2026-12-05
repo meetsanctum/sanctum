@@ -23,7 +23,6 @@ import {
   type TurnOpener,
 } from "./assistants.js";
 import { createAgentsCanUse } from "./can-use.js";
-import { createAgentChanges } from "./changes.js";
 import { createCoreTools } from "./core-tools.js";
 import {
   createAgentCommandLimiter,
@@ -50,9 +49,6 @@ export function createAgentAccess(
     // its request lasts (speech/spoken.ts).
     speakers?: {
       actsFor(device: string): boolean;
-      // Whether it's still a smart speaker of the home's, whose "put it
-      // back" stays for its next request.
-      isSpeaker(device: string): boolean;
       name(device: string): string | null;
     };
     now?: () => Date;
@@ -90,19 +86,14 @@ export function createAgentAccess(
     });
   }
 
-  // A speaker's assistant acts only while its request lasts, but its
-  // changes stay for the speaker's next one.
+  // A speaker's assistant acts only while its request lasts.
   function canUseAssistant(
     assistant: NonNullable<ReturnType<typeof assistantOf>>,
-    { retained = false } = {},
   ) {
-    const { who } = assistant;
     return (
       (apps().holds(assistant.appId)?.granted.includes(aiAssistantPermission) ??
         false) &&
-      (retained && who.kind === "device"
-        ? (options.speakers?.isSpeaker(who.id) ?? false)
-        : canActFor(who))
+      canActFor(assistant.who)
     );
   }
 
@@ -138,13 +129,6 @@ export function createAgentAccess(
   return {
     canUse,
     logLimited,
-    // Temporary stops leave an assistant's changes available once it resumes.
-    isRetained(id: string) {
-      const assistant = assistantOf(id);
-      return assistant
-        ? canUseAssistant(assistant, { retained: true })
-        : auth.clients.isActiveAgent(id);
-    },
     isActive(id: string) {
       const assistant = assistantOf(id);
       return assistant
@@ -175,7 +159,7 @@ export function createAgentAccess(
 
 /** The tools shared by MCP clients and assistant apps. */
 export function assembleAgentTools(
-  { canUse, isRetained }: ReturnType<typeof createAgentAccess>,
+  { canUse }: ReturnType<typeof createAgentAccess>,
   options: {
     apps: AppHost;
     places: PlacesModule;
@@ -207,7 +191,6 @@ export function assembleAgentTools(
     const name = apps.manifest(appId)?.name;
     return name && picked(name, options.language());
   };
-  const changes = createAgentChanges({ isActiveAgent: isRetained, now });
   return createAgentTools({
     canUse: (language) => canUse.list(language),
     language: options.language,
@@ -216,7 +199,6 @@ export function assembleAgentTools(
       appName,
       devices,
       lights,
-      changes,
       entities,
       activity,
       activityViews,
@@ -228,7 +210,6 @@ export function assembleAgentTools(
       language: () => speechLanguage(places.language()),
       homeLanguage: options.language,
     }),
-    changes,
     readableDeviceKinds,
     places: () => places.list(),
     devices,

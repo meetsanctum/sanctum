@@ -68,9 +68,6 @@
       "{mood} in [the] {room}",
       "(set|start|turn on) [the] {mood} [mood]",
       "set the mood to {mood}",
-      "(put|change|set) it back",
-      "(put|turn) [the] lights back",
-      "undo [(that|it)]",
       "(set|start) a timer [for (one|two|three|five|ten|fifteen|twenty|thirty|forty five|sixty) (second|seconds|minute|minutes|hour|hours)]",
       "(set|start) a (one|two|three|five|ten|fifteen|twenty|thirty|forty five|sixty) (second|minute|hour) timer"
     ],
@@ -115,9 +112,6 @@
       "{mood} (im|in der|in den|in|auf dem|auf der) {room}",
       "(starte|aktiviere) [die Stimmung] {mood}",
       "(stell|stelle|setz|setze) die Stimmung auf {mood}",
-      "(mach|mache) das rückgängig",
-      "(stell|stelle) [(es|das)] [wieder] zurück",
-      "rückgängig",
       "(stell|stelle|setz|setze|starte) [einen] (Timer|Wecker) [(auf|für) (eine|einer|zwei|drei|fünf|zehn|fünfzehn|zwanzig|dreißig|sechzig) (Sekunde|Sekunden|Minute|Minuten|Stunde|Stunden)]"
     ]
   },

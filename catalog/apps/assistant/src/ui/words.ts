@@ -70,7 +70,6 @@ export function examples(
     { say: say.level, what: what.brighter(say.brighter, say.dimmer) },
     { say: say.white, what: what.colour(say.bright, say.blue) },
     { say: say.mood(room), what: what.mood },
-    { say: say.undo, what: what.undo },
   ];
 }
 
@@ -89,7 +88,7 @@ export const leavesRoomOut = (language: SpeechLanguage) =>
 export const modelTry = (language: SpeechLanguage, room: string | null) =>
   spoken[language].modelTry(room);
 
-/** What undoes a light change, said in a speech language. */
+/** What asks the AI model to put a change back, in a speech language. */
 export const undoSaid = (language: SpeechLanguage) => spoken[language].undo;
 
 /** What a speaker says when an answer takes a while. */

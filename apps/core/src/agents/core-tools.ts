@@ -50,8 +50,6 @@ import {
 } from "./answers.js";
 import type { Speech } from "../speech/speech.js";
 import { createAnnounceTool } from "./announce-tool.js";
-import { assistantOf } from "./assistants.js";
-import type { AgentChanges } from "./changes.js";
 import {
   areasOff,
   inputSchemaOf,
@@ -59,15 +57,12 @@ import {
   readInput,
   Refused,
   type CoreTool,
-  type Listing,
 } from "./core-tool.js";
 import { pagesIn } from "./page-words.js";
-import { createRestoreCapability } from "./restore.js";
 
 // The core's own tools, each listed while what it needs is switched on in
 // What AI agents can use: `lights` and `device_command` for the kinds AI
-// agents may control, with `restore`, which puts an agent's own change of
-// either back, `entities` for what apps bring that's switched on,
+// agents may control, `entities` for what apps bring that's switched on,
 // `activity` and `history` for their areas, and `announce`, which says
 // something on a smart speaker (announce-tool.ts). Each answers with what AI agents
 // may see only: devices of the kinds they may read, and the names of people
@@ -80,7 +75,6 @@ type CoreToolsOptions = {
   appName: (appId: string) => string | undefined;
   devices: Pick<Devices, "get" | "list" | "commandFor">;
   lights: Pick<Lights, "changeFor">;
-  changes: AgentChanges;
   entities: Pick<Entities, "list">;
   activity: Pick<Activity, "page">;
   activityViews: Pick<ActivityViews, "info">;
@@ -131,7 +125,6 @@ const deviceCommandAreas = capabilityKinds
 function batchAnswer(
   result: Record<string, unknown>,
   outcomes: readonly { why?: string }[],
-  limitedMessage?: string,
 ): CallToolResult {
   if (outcomes.some(({ why }) => why === "forbidden")) {
     throw new ActionCallError("forbidden");
@@ -140,9 +133,7 @@ function batchAnswer(
     throw new ActionCallError("needs_approval");
   }
   if (outcomes.some(({ why }) => why === "limited")) {
-    const refusal = limitedMessage
-      ? toolError({ code: "limited", what: "device_commands" }, limitedMessage)
-      : errorAnswer(new ActionCallError("limited"));
+    const refusal = errorAnswer(new ActionCallError("limited"));
     return {
       ...answer(Object.assign({}, refusal.structuredContent, result)),
       isError: true,
@@ -194,7 +185,7 @@ export function createCoreTools(options: CoreToolsOptions) {
         "A colour reaches lights that can show it, even those that are off. A white also turns on fixed-white lights. The lights come on at the level asked or else at the level of the lights that are on, even if the room's rule would keep them off.",
         "A brightness alone adjusts the look the place has: while any light is on, only those change, so a mood's other lights stay off; while none is, the place comes on as turning on does, at that level. To light every light brightly, set a white with the brightness.",
         "Turning on goes by the room's own rule, as its lights button does, such as a mood's look or natural light's.",
-        "The answer lists every light: sent, confirmed, skipped with why, or offline, with its `state` now and, for one sent a command, its state `before`, and a `change` that restore puts back.",
+        "The answer lists every light: sent, confirmed, skipped with why, or offline, with its `state` now and, for one sent a command, its state `before`.",
         "Ask which room when the person names none or two match, and change the whole home only when the person said so.",
         notInstructions,
       ].join(" "),
@@ -221,16 +212,7 @@ export function createCoreTools(options: CoreToolsOptions) {
         action,
         view(),
       );
-      const change = options.changes.record(
-        agent,
-        outcomes.flatMap(({ device, capability, change }) =>
-          change ? [{ device, capability, kind: "light", ...change }] : [],
-        ),
-      );
-      return batchAnswer(
-        { change, lights: outcomes.map(lightAnswer) },
-        outcomes,
-      );
+      return batchAnswer({ lights: outcomes.map(lightAnswer) }, outcomes);
     },
   };
 
@@ -308,14 +290,7 @@ export function createCoreTools(options: CoreToolsOptions) {
           },
         },
       );
-      const { kind } = capability;
-      if (kind === "media") options.changes.recordUnrestorable(agent, "media");
-      const change =
-        accepted && (kind === "light" || kind === "switch")
-          ? options.changes.record(agent, [{ ...address, kind, ...accepted }])
-          : null;
       return answer({
-        change,
         device: device.id,
         capability: after.id,
         kind: after.kind,
@@ -327,100 +302,6 @@ export function createCoreTools(options: CoreToolsOptions) {
         // What the device has yet to confirm.
         waitingFor: after.sync === "pending" ? after.desired : null,
       });
-    },
-  };
-
-  const changeId = z.string().min(1).max(64);
-  const restoreInput = z.strictObject({ change: changeId });
-  // An assistant app may leave the change out, for the last one it made for
-  // this device: a person says "put it back" after the window of its earlier
-  // exchanges has gone.
-  const assistantRestoreInput = z.strictObject({ change: changeId.optional() });
-
-  const putBack = createRestoreCapability({
-    devices: options.devices,
-    appName: options.appName,
-    view,
-  });
-
-  const restore: CoreTool = {
-    tool: (_canUse, { assistant }) => ({
-      name: "restore",
-      title: "Put back",
-      description: [
-        assistant
-          ? "Put back one of your own changes: the `change` a lights or device_command call answered with, or, left out, your last change if you haven't run a mood or commanded a media player since."
-          : "Put back one of your own changes: the `change` a lights or device_command call answered with.",
-        "Each light or switch that still shows what you set goes back to how it was. One changed since, by a person, a switch or an app, is left as it is and named, with the app where one changed it; one whose command is still on its way is uncertain.",
-        "Only your last 5 changes are kept, for an hour. Putting back a change twice answers the same. A mood's run can't be put back this way.",
-        notInstructions,
-      ].join(" "),
-      inputSchema: inputSchemaOf(
-        assistant ? assistantRestoreInput : restoreInput,
-      ),
-      annotations: {},
-    }),
-    usable: (canUse) => controlKinds(canUse).length > 0,
-    refusal: () => off(deviceCommandAreas),
-    async run(agent, input, canUse) {
-      const parsed = readInput(
-        assistantOf(agent.id) ? assistantRestoreInput : restoreInput,
-        input,
-      );
-      if (!parsed.ok) return parsed.answer;
-      const asked = parsed.data.change;
-      const change =
-        asked === undefined
-          ? options.changes.last(agent)
-          : options.changes.find(agent, asked);
-      if (change === "mood") {
-        return toolError(
-          { code: "mood_not_restorable" },
-          "I can't undo a mood.",
-        );
-      }
-      if (change === "media") {
-        return toolError(
-          { code: "change_gone", asked: false },
-          "I can't undo a media command.",
-        );
-      }
-      if (!change) {
-        return toolError(
-          { code: "change_gone", asked: asked !== undefined },
-          asked === undefined
-            ? "There's no change of yours to put back: only your last 5 changes are kept, for an hour."
-            : "That change can't be put back: only your last 5 changes are kept, for an hour.",
-        );
-      }
-      const switchedOff = [
-        ...new Set(change.changed.map((item) => controlPermission(item.kind))),
-      ].filter((area) => !isOn(canUse, area));
-      if (switchedOff.length > 0) throw off(switchedOff);
-      change.restored ??= Promise.all(
-        change.changed.map((item) => putBack(agent, item)),
-      )
-        .then((changed) => {
-          // A wholly refused restore can be tried again after the limit resets.
-          if (
-            changed.some(({ why }) => why === "limited") &&
-            !changed.some(
-              ({ result }) => result === "sent" || result === "confirmed",
-            )
-          ) {
-            throw new ActionCallError("limited");
-          }
-          return batchAnswer(
-            { change: change.id, changed },
-            changed,
-            "The device command limit stopped some lights or switches from being put back.",
-          );
-        })
-        .catch((error: unknown) => {
-          delete change.restored;
-          throw error;
-        });
-      return change.restored;
     },
   };
 
@@ -657,7 +538,6 @@ export function createCoreTools(options: CoreToolsOptions) {
   const tools: Record<string, CoreTool> = {
     lights,
     device_command: deviceCommand,
-    restore,
     entities,
     activity,
     history,
@@ -687,10 +567,10 @@ export function createCoreTools(options: CoreToolsOptions) {
 
   return {
     /** Those listed now, from what's switched on. */
-    list: (canUse: AiCanUse, listing: Listing = { assistant: false }) =>
+    list: (canUse: AiCanUse) =>
       Object.values(tools)
         .filter((tool) => tool.usable(canUse))
-        .map((tool) => tool.tool(canUse, listing)),
+        .map((tool) => tool.tool(canUse)),
 
     /** Runs one, answering its refusals and failures by their code. */
     async call(

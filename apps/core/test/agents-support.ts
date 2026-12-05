@@ -54,9 +54,7 @@ export async function call(
   return {
     isError: result.isError === true,
     content: result.structuredContent as Record<string, unknown> & {
-      change?: string | null;
       lights?: Record<string, unknown>[];
-      changed?: Record<string, unknown>[];
     },
   };
 }

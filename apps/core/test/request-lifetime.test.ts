@@ -2,6 +2,7 @@ import { turnLimits, type AssistantRequestCall } from "@meetsanctum/app-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ActionCallError } from "../src/app-host/errors.js";
+import { withOpenSpeech } from "../src/speech/open-speech.js";
 import { setUp } from "./requests-support.js";
 import { deferredDelivery, deferredResult } from "./support.js";
 
@@ -99,6 +100,59 @@ describe("Assistant request admission and lifetime", () => {
     await expect(reply).resolves.toMatchObject({ problem: true });
     expect(requests.speakerConversation("speaker").followsModel).toBe(false);
   });
+
+  it.each([true, false])(
+    "checks open speech after a question from the ask tool, with answers to pick: %s",
+    async (structured) => {
+      const question = "Which lamp?";
+      const options = structured
+        ? [
+            { label: "Desk Lamp", detail: "Office" },
+            { label: "Desk Lamp", detail: "Living Room" },
+          ]
+        : [];
+      const seen: AssistantRequestCall["earlier"][] = [];
+      const { speak, requests, turn, turnOf } = setUp(async (ctx, request) => {
+        seen.push(request.earlier);
+        const model = turnOf(ctx);
+        const handle = model.open({}, vi.fn());
+        await model.read(handle, 0);
+        await request.reply({
+          text: question,
+          ...(structured ? { ask: { question, options, several: false } } : {}),
+        });
+      });
+      turn.read.mockResolvedValue([
+        {
+          type: "tool",
+          id: "ask-1",
+          name: "ask",
+          input: { question, options },
+        },
+        { type: "end", stop: "tool", tokens: { read: 1, written: 1 } },
+      ]);
+      await speak();
+      const { thread, followsModel } = requests.speakerConversation("speaker");
+      const transcribe = withOpenSpeech(
+        async () => ({ text: "turn off the lights" }),
+        { hear: async () => "the second one" },
+        () => {},
+      );
+      await expect(
+        transcribe({
+          sound: (async function* () {
+            yield Buffer.alloc(32);
+          })(),
+          language: "en",
+          signal: new AbortController().signal,
+          stopListening: () => {},
+          followsModel,
+        }),
+      ).resolves.toMatchObject({ text: "the second one" });
+      await speak("speaker", Date.now(), thread);
+      expect(seen[1]?.[0]?.reply).toBe(question);
+    },
+  );
 
   it("keeps the online conversation recent at the wake even after slow recognition", async () => {
     const seen: AssistantRequestCall["earlier"][] = [];

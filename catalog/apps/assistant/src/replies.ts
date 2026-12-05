@@ -1,6 +1,7 @@
 import {
   replyTextMaxLength,
   type AiToolRefusal,
+  type RequestHow,
   type SpeechLanguage,
 } from "@meetsanctum/app-sdk";
 import { plural } from "@meetsanctum/app-sdk/words";
@@ -26,8 +27,6 @@ export type LightsState =
   | { is: "at"; percent: number }
   | { is: "look"; look: Look };
 
-type RestoreIssue = "changed" | "offline" | "uncertain" | "limited" | "failed";
-
 type ColourWarning = {
   minimumLength: number;
   appendTo(summary: string): string;
@@ -52,23 +51,14 @@ export type Replies = {
     reserved?: number,
   ): string;
   nothingChanged: string;
-  putBack: string;
-  somePutBack: string;
-  nothingPutBack: string;
-  restoreIssues: Record<RestoreIssue, string>;
-  /**
-   * Nothing put back since every light was changed after: by the app
-   * named, or else by someone, a switch or the light itself.
-   */
-  changedSince(by: string | null, lights: number): string;
-  cannotPutBack: string;
   /** A mood that ran, by its name and its room's. */
   moodSet(mood: string, room: string): string;
   /** No mood of that name where it was asked for. */
   noSuchMood(mood: string, room: string | null): string;
   duplicateMood(mood: string, room: string | null): string;
   /** Several rooms have a mood of that name, and none was said. */
-  whichMoodRoom(mood: string): string;
+  /** Said aloud, it asks to hear the room too; typed, the question is enough. */
+  whichMoodRoom(mood: string, how: RequestHow): string;
   noTimers: string;
   /**
    * Spoken words no sentence matches, with no AI model chosen: said back
@@ -85,8 +75,14 @@ export type Replies = {
   tooLong: string;
   /** The model said it was done, but something it tried didn't work. */
   partlyFailed: string;
+  /**
+   * The turn ended after it had changed something: the model stopped
+   * answering, or time ran out. It names the lights it changed, where it
+   * knows them.
+   */
+  stoppedAfter(why: "model" | "time", names: readonly string[]): string;
   notInARoom: string;
-  whichRoom: string;
+  whichRoom(how: RequestHow): string;
   whichNamed(kind: "room" | "floor" | "light", name: string): string;
   notAllowed: string;
   /** A tool's refusal, by its code. */
@@ -193,7 +189,6 @@ const enVerb = (subject: Subject) => (subject.kind === "light" ? "is" : "are");
 
 const enNotAllowed = "I'm not allowed to do that.";
 const enChooseModel = "You can choose one in Settings, AI Models.";
-const enCannotPutBack = "There's nothing I can put back.";
 const enTryInAMinute = "Try again in a minute.";
 const enTooMany = (what: string) =>
   `There have been too many ${what} just now.`;
@@ -256,12 +251,6 @@ function enRefused(refusal: AiToolRefusal): string {
       return "The app isn't running just now. Try again in a while.";
     case "timeout":
       return "The app didn't answer in time.";
-    case "mood_not_restorable":
-      return "I can't undo a mood.";
-    case "change_gone":
-      return refusal.asked
-        ? "That change can't be put back anymore."
-        : enCannotPutBack;
     case "speaker_offline":
       return "That speaker is offline.";
     case "speaker_muted":
@@ -317,19 +306,6 @@ const en: Replies = {
       reserved,
     ),
   nothingChanged: "Nothing changed.",
-  putBack: "I've set the lights back to how they were.",
-  somePutBack: "Some lights were put back.",
-  nothingPutBack: "Nothing was put back.",
-  restoreIssues: {
-    changed: "Someone else has changed a light since.",
-    offline: "A light is offline.",
-    uncertain: "A light still has a command pending.",
-    limited: "The device command limit blocked a restore.",
-    failed: "A light couldn't be restored.",
-  },
-  changedSince: (by, lights) =>
-    `I can't undo that: ${by ?? "someone else"} has changed ${lights === 1 ? "that light" : "the lights"} since, and I only undo my own changes.`,
-  cannotPutBack: enCannotPutBack,
   moodSet: (mood, room) => `${room} is now in the ${mood} mood.`,
   noSuchMood: (mood, room) =>
     room
@@ -341,8 +317,8 @@ const en: Replies = {
     room
       ? `More than one mood in ${room} is called ${mood}.`
       : `More than one mood in the same room is called ${mood}.`,
-  whichMoodRoom: (mood) =>
-    `Which room? Several have a mood called ${mood}. Say the room too.`,
+  whichMoodRoom: (mood, how) =>
+    `Which room? Several have a mood called ${mood}.${how === "spoken" ? " Say the room too." : ""}`,
   noTimers: "I can't set timers yet.",
   needsModel: (heard) =>
     `I heard “${heard}”, but that needs an AI model. ${enChooseModel}`,
@@ -351,8 +327,27 @@ const en: Replies = {
   modelDown: "The AI model isn't answering. Simple commands still work.",
   tooLong: "That took too long, so I stopped.",
   partlyFailed: "Some of that didn't work.",
+  stoppedAfter: (why, names) => {
+    const stopped =
+      why === "model"
+        ? "The AI model stopped partway."
+        : "That took too long, so I stopped.";
+    const who = why === "model" ? "It" : "I";
+    return names.length === 0
+      ? `${stopped} ${who} had already changed something.`
+      : withNames(
+          `${stopped} ${who} had already changed`,
+          names,
+          "and",
+          (count) => `${count} more`,
+          ".",
+        );
+  },
   notInARoom: "I'm not in a room yet. Choose my room in Settings, Devices.",
-  whichRoom: "Which room's lights? Say the room too.",
+  whichRoom: (how) =>
+    how === "spoken"
+      ? "Which room's lights? Say the room too."
+      : "Which room's lights?",
   whichNamed: (kind, name) => `Which ${kind}? More than one is named ${name}.`,
   notAllowed: enNotAllowed,
   refused: enRefused,
@@ -407,7 +402,6 @@ const deBe = { one: "ist", many: "sind" };
 const deNotAllowed = "Das darf ich nicht.";
 const deChooseModel =
   "Du kannst eins in den Einstellungen unter KI-Modelle wählen.";
-const deCannotPutBack = "Da kann ich nichts zurückstellen.";
 const deTryInAMinute = "Versuch es in einer Minute noch einmal.";
 const deTooMany = (what: string) => `Gerade gab es zu viele ${what}.`;
 
@@ -471,12 +465,6 @@ function deRefused(refusal: AiToolRefusal): string {
       return "Die App läuft gerade nicht. Versuch es später noch einmal.";
     case "timeout":
       return "Die App hat nicht rechtzeitig geantwortet.";
-    case "mood_not_restorable":
-      return "Eine Stimmung kann ich nicht rückgängig machen.";
-    case "change_gone":
-      return refusal.asked
-        ? "Diese Änderung kann ich nicht mehr zurückstellen."
-        : deCannotPutBack;
     case "speaker_offline":
       return "Dieser Lautsprecher ist offline.";
     case "speaker_muted":
@@ -547,20 +535,6 @@ const de: Replies = {
       reserved,
     ),
   nothingChanged: "Es hat sich nichts geändert.",
-  putBack: "Ich habe das Licht wieder so eingestellt wie vorher.",
-  somePutBack: "Einige Lichter wurden zurückgestellt.",
-  nothingPutBack: "Nichts wurde zurückgestellt.",
-  restoreIssues: {
-    changed: "Jemand anderes hat inzwischen ein Licht geändert.",
-    offline: "Ein Licht ist offline.",
-    uncertain: "Bei einem Licht steht noch ein Befehl aus.",
-    limited:
-      "Das Limit für Gerätebefehle hat eine Wiederherstellung verhindert.",
-    failed: "Ein Licht konnte nicht zurückgestellt werden.",
-  },
-  changedSince: (by, lights) =>
-    `Das kann ich nicht rückgängig machen: ${by ?? "Jemand anderes"} hat ${lights === 1 ? "diese Lampe" : "das Licht"} inzwischen geändert, und ich mache nur meine eigenen Änderungen rückgängig.`,
-  cannotPutBack: deCannotPutBack,
   moodSet: (mood, room) =>
     `Im Raum ${room} läuft jetzt die Stimmung „${mood}“.`,
   noSuchMood: (mood, room) =>
@@ -573,8 +547,8 @@ const de: Replies = {
     room
       ? `Im Raum ${room} heißen mehrere Stimmungen „${mood}“.`
       : `Mehrere Stimmungen im selben Raum heißen „${mood}“.`,
-  whichMoodRoom: (mood) =>
-    `Welcher Raum? Mehrere haben die Stimmung „${mood}“. Sag den Raum mit dazu.`,
+  whichMoodRoom: (mood, how) =>
+    `Welcher Raum? Mehrere haben die Stimmung „${mood}“.${how === "spoken" ? " Sag den Raum mit dazu." : ""}`,
   noTimers: "Ich kann noch keine Timer stellen.",
   needsModel: (heard) =>
     `Ich habe „${heard}“ gehört, aber dafür brauche ich ein KI-Modell. ${deChooseModel}`,
@@ -584,9 +558,26 @@ const de: Replies = {
     "Das KI-Modell antwortet nicht. Einfache Befehle funktionieren weiterhin.",
   tooLong: "Das hat zu lange gedauert, darum habe ich aufgehört.",
   partlyFailed: "Einiges davon hat nicht geklappt.",
+  stoppedAfter: (why, names) => {
+    const stopped =
+      why === "model"
+        ? "Das KI-Modell hat mittendrin aufgehört."
+        : "Das hat zu lange gedauert, darum habe ich aufgehört.";
+    const who = why === "model" ? "es" : "ich";
+    return names.length === 0
+      ? `${stopped} ${who === "es" ? "Es" : "Ich"} hatte schon etwas geändert.`
+      : withNames(
+          `${stopped} Geändert hatte ${who} schon`,
+          names,
+          "und",
+          (count) => `${count} weitere`,
+          ".",
+        );
+  },
   notInARoom:
     "Ich bin noch in keinem Raum. Wähle meinen Raum unter Settings, Devices.",
-  whichRoom: "Welcher Raum? Sag den Raum mit dazu.",
+  whichRoom: (how) =>
+    how === "spoken" ? "Welcher Raum? Sag den Raum mit dazu." : "Welcher Raum?",
   whichNamed: (kind, name) =>
     `Mehrere ${{ room: "Räume", floor: "Etagen", light: "Lampen" }[kind]} heißen „${name}“. Welche davon meinst du?`,
   notAllowed: deNotAllowed,

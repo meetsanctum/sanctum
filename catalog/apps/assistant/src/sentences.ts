@@ -28,7 +28,6 @@ export type Intent =
   | { do: "set"; where: Where }
   | { do: "look"; where: Where }
   | { do: "mood" }
-  | { do: "restore" }
   | { do: "timer" };
 
 export type ChoiceName = "switch" | "step" | "percent" | "look";
@@ -301,10 +300,6 @@ const en: LanguageSentences = {
       template: "set the mood to {mood}",
       intent: { do: "mood" },
     },
-    // Putting back what it did.
-    { template: "(put|change|set) it back", intent: { do: "restore" } },
-    { template: "(put|turn) [the] lights back", intent: { do: "restore" } },
-    { template: "undo [(that|it)]", intent: { do: "restore" } },
     // Timers, which it can't set.
     {
       template:
@@ -550,13 +545,6 @@ const de: LanguageSentences = {
       template: "(stell|stelle|setz|setze) die Stimmung auf {mood}",
       intent: { do: "mood" },
     },
-    // Zurück.
-    { template: "(mach|mache) das rückgängig", intent: { do: "restore" } },
-    {
-      template: "(stell|stelle) [(es|das)] [wieder] zurück",
-      intent: { do: "restore" },
-    },
-    { template: "rückgängig", intent: { do: "restore" } },
     // Timer, die es nicht stellen kann.
     {
       template:
