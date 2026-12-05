@@ -36,7 +36,8 @@ in the category appear under **No room**.
 A device with parts of two kinds shows in two categories. A motion sensor
 that measures the light level is under Security for its motion and under
 Environment for its light level. Environment shows a device's sensor
-readings together on one tile.
+readings together on one tile. A thermostat that also measures shows only
+its thermostat tile, with its readings on its device page.
 
 Environment's page has a card for each reading, such as "Temperature
 16.8–20.1°", and a **Thermostats** card while the home has any that
