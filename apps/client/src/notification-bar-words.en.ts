@@ -17,8 +17,8 @@ export const en = {
   startingApps: "Starting apps",
   /** The app under way, counted: "3 of 7". */
   appsCount: (count: number, total: number) => `${count} of ${total}`,
-  /** Every app has finished starting, including those that failed or wait. */
-  startupFinished: "Startup finished",
+  /** Every app has started. */
+  allRunning: "Everything is running",
   /** Sanctum's update downloads or backs up. */
   updating: "Updating",
   updated: "Updated",

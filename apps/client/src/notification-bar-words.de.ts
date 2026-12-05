@@ -14,7 +14,7 @@ export const de: Words<typeof en> = {
   paused: "Pausiert",
   startingApps: "Apps werden gestartet",
   appsCount: (count, total) => `${count} von ${total}`,
-  startupFinished: "Start abgeschlossen",
+  allRunning: "Alles läuft",
   updating: "Wird aktualisiert",
   updated: "Aktualisiert",
   didntWork: "Update hat nicht funktioniert",

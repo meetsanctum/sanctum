@@ -350,14 +350,14 @@ describe("Sanctum's items on the notification bar", () => {
     expect(announce()?.textContent).toBe("Starting apps, 3 of 7");
 
     await pushItems([starting(7, 7)]);
-    expect(tab()?.textContent).toBe("Startup finished");
+    expect(tab()?.textContent).toBe("Everything is running");
     expect(progress()).toBeUndefined();
-    expect(announce()?.textContent).toBe("Startup finished");
+    expect(announce()?.textContent).toBe("Everything is running");
 
     await act(async () => tab()!.click());
     expect(pageTitle()).toBe("Apps");
     // It stays on Settings' pages, where playback doesn't show.
-    expect(tab()?.textContent).toBe("Startup finished");
+    expect(tab()?.textContent).toBe("Everything is running");
     expect(tab()?.hasAttribute("data-leaving")).toBe(false);
   });
 
