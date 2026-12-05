@@ -3,6 +3,7 @@ import type {
   DashboardInfo,
   EntityInfo,
   LiveMessage,
+  NotificationBarItem,
   Places,
 } from "@meetsanctum/app-sdk";
 import { act, type ReactNode } from "react";
@@ -83,6 +84,7 @@ export const homeData = {
   entities: [] as EntityInfo[],
   devices: [] as unknown[],
   pins: [] as string[],
+  bar: [] as NotificationBarItem[],
 };
 
 export function placesSnapshot(): Places {
@@ -124,6 +126,7 @@ beforeEach(async () => {
   homeData.devices = [];
   homeData.rooms = [kitchen];
   homeData.pins = [];
+  homeData.bar = [];
   mockCoreJson.mockReset();
   mockCoreJson.mockImplementation(async (path, init) => {
     const manifest = /^\/api\/apps\/([^/]+)\/manifest$/.exec(path);
@@ -165,6 +168,8 @@ beforeEach(async () => {
         return null;
       case "/api/places":
         return placesSnapshot();
+      case "/api/notification-bar":
+        return { items: homeData.bar };
       default:
         throw new Error(`Unexpected request: ${path}`);
     }

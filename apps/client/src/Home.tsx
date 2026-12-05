@@ -1,13 +1,10 @@
-import type { Language, TemperatureUnit } from "@meetsanctum/app-sdk";
-import type { HourCycle } from "@meetsanctum/app-sdk/clock";
+import type { Language } from "@meetsanctum/app-sdk";
 import type { Me } from "@meetsanctum/auth-protocol";
 import {
   createLiveFeed,
-  HomeTimeZoneProvider,
   mainPage,
   PageBarSlot,
   PageBarTitleHidden,
-  TemperatureUnitProvider,
   useLanguage,
   type CoreBridge,
   type PageParams,
@@ -19,7 +16,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ReactNode,
 } from "react";
 
 import { usePermissionSheet } from "./permission-sheet";
@@ -40,6 +36,8 @@ import { useInstalledApps } from "./installed-apps";
 import { followHost, forgetHost, moveHost } from "./auth/session";
 import { usePrefersDark } from "./color-scheme";
 import { ConnectionVeil, type ConnectionState } from "./connection-veil";
+import { hasBarItem, NotificationBar } from "./notification-bar";
+import { barPageOf, useNotificationBarItems } from "./notification-bar-items";
 import { useGoing } from "./power-notice";
 import { coreJson } from "./core-fetch";
 import { chooseLanguage } from "./language";
@@ -55,6 +53,7 @@ import { HomePage, usePreloadSystemPages } from "./home-page";
 import { HomeDevicesProvider, useDevicesSummary } from "./home-devices";
 import { HomeSidebar } from "./home-sidebar";
 import { useWidgetCards } from "./home-widgets";
+import { Household } from "./household";
 import { OpenDeviceDetail, useOpenDevice } from "./open-device";
 import { OverlayHostProvider } from "./overlay-host";
 import { SettingsOpenerProvider } from "./settings-opener";
@@ -172,6 +171,11 @@ function HomeScreen(
     read: readProgress,
     stop: stopProgress,
   } = useAppUpdateProgress(live);
+  const {
+    items: barItems,
+    read: readBar,
+    stop: stopBar,
+  } = useNotificationBarItems(live);
   const refreshId = useRef(0);
   const { dashboards, rename, home } = useDashboards(live);
   const { pins, change: changePins } = usePins(live);
@@ -259,10 +263,11 @@ function HomeScreen(
       coreJson<Me>("/api/auth/me"),
       readApps(),
       readProgress(),
+      readBar(),
     ]);
     if (requestId !== refreshId.current) return;
     if (nextMe.status === "fulfilled") setMe(nextMe.value);
-  }, [readApps, readProgress]);
+  }, [readApps, readProgress, readBar]);
 
   // Only Me, when the core says this client's own record changed, such as
   // how it draws: nothing else needs reading again for that.
@@ -344,6 +349,7 @@ function HomeScreen(
       refreshId.current += 1;
       stopApps();
       stopProgress();
+      stopBar();
       clearInterval(timer);
       stopShown();
       window.removeEventListener("focus", focus);
@@ -356,6 +362,7 @@ function HomeScreen(
     readMe,
     stopApps,
     stopProgress,
+    stopBar,
     live,
     host.url,
     host.token,
@@ -556,6 +563,7 @@ function HomeScreen(
   useEffect(() => {
     if (isVeiled) closeDevice();
   }, [isVeiled, closeDevice]);
+  const barPage = barPageOf(route);
 
   return (
     // How the household reads things, for the shell's pages and apps' alike.
@@ -580,6 +588,16 @@ function HomeScreen(
                   : dashboard && dashboardBackground[dashboard.background]
             }
             isVeiled={isVeiled}
+            hasBar={hasBarItem(barItems, barPage)}
+            bar={
+              <NotificationBar
+                items={barItems}
+                page={barPage}
+                isPlace={!appPage}
+                isVeiled={isVeiled}
+                open={openDevice}
+              />
+            }
             triggerRef={sidebarTrigger}
             sidebar={(isFloating) => (
               <HomeSidebar
@@ -759,25 +777,5 @@ function HomeScreen(
         </SettingsOpenerProvider>
       </OverlayHostProvider>
     </Household>
-  );
-}
-
-// The unit the household shows temperatures in, and the home clock, in
-// which the shell and widgets' cards work out and write days and times.
-function Household(props: {
-  temperatureUnit: TemperatureUnit | undefined;
-  timeZone: string | undefined;
-  hourCycle: HourCycle | undefined;
-  children: ReactNode;
-}) {
-  return (
-    <TemperatureUnitProvider unit={props.temperatureUnit}>
-      <HomeTimeZoneProvider
-        timeZone={props.timeZone}
-        hourCycle={props.hourCycle}
-      >
-        {props.children}
-      </HomeTimeZoneProvider>
-    </TemperatureUnitProvider>
   );
 }

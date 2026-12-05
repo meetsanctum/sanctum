@@ -105,7 +105,7 @@ function aboutWhatPlays(words: Words, capability: Media): string | null {
 // colour, violet to magenta and lighter towards the bottom, so it reads as
 // something playing, not as nothing. The veil takes its colour as it would
 // one taken from a picture.
-const missingArtwork =
+export const missingArtwork =
   "linear-gradient(180deg, rgb(24 8 40 / 60%) 0%, rgb(24 8 40 / 0%) 100%), linear-gradient(90deg, hsl(268 55% 55%) 0%, hsl(308 55% 55%) 100%)";
 export const missingArtworkTint = "oklch(0.52 0.18 322)";
 

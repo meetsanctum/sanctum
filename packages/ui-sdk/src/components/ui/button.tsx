@@ -122,6 +122,9 @@ const buttonVariants = cva(
         // sits among that only tell.
         status:
           "border-0 bg-(--tile) text-(--tile-ink) frosted motion-safe:active:not-aria-[haspopup]:translate-y-0",
+        // The playback tab rises from the frame, with a curved foot.
+        notification:
+          "notification-tab-surface shrink border-0 bg-(--tab) bg-clip-border font-normal whitespace-normal text-white select-auto focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-(--ring) motion-safe:active:not-aria-[haspopup]:translate-y-0 disabled:opacity-100 max-sm:data-glass:frosted",
       },
       size: {
         // Words, with or without an icon, such as Done.
@@ -211,6 +214,8 @@ const buttonVariants = cva(
         // start.
         status:
           "h-(--cell) w-max min-w-[calc(var(--cell)*2+var(--cell-gap))] justify-start gap-2.5 rounded-lg px-3.5 py-3 text-left max-sm:min-w-[calc(50%-var(--cell-gap)/2)]",
+        notification:
+          "h-[calc(51px+var(--frame,0px))] justify-start rounded-t-[var(--radius)] rounded-b-none px-3 pb-[var(--frame,0px)] max-sm:h-[52px] max-sm:rounded-[var(--radius)] max-sm:pb-0",
       },
     },
     defaultVariants: {

@@ -1,15 +1,13 @@
-import type { AppInfo, AppUpdateProgress } from "@meetsanctum/app-sdk";
+import type {
+  AppInfo,
+  AppUpdateProgress,
+  LiveMessage,
+} from "@meetsanctum/app-sdk";
 import type { LiveFeed } from "@meetsanctum/ui-sdk";
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { createContext, useContext } from "react";
 
 import { coreJson } from "./core-fetch";
+import { useLiveSnapshot } from "./live-snapshot";
 
 // Apps that update together, as every app does after the system's own
 // update: how far they've got, as the core keeps it for the whole home
@@ -44,37 +42,21 @@ export function appsUpdatingOf(
   };
 }
 
-export function useAppUpdateProgress(live: LiveFeed) {
-  const [progress, setProgress] = useState<AppUpdateProgress | null>(null);
-  const revision = useRef(0);
-
-  const stop = useCallback(() => {
-    revision.current += 1;
-  }, []);
-
-  const read = useCallback(async () => {
-    const id = ++revision.current;
-    try {
-      const result = await coreJson<{ progress: AppUpdateProgress | null }>(
-        "/api/apps/updating",
-      );
-      if (id === revision.current) setProgress(result.progress);
-    } catch {
-      // The live feed or the next read brings the current progress.
-    }
-  }, []);
-
-  useEffect(
-    () =>
-      live.subscribe({
-        message(message) {
-          if (message.type !== "apps.updating") return;
-          stop();
-          setProgress(message.progress);
-        },
-      }),
-    [live, stop],
+async function readProgress() {
+  const { progress } = await coreJson<{ progress: AppUpdateProgress | null }>(
+    "/api/apps/updating",
   );
+  return progress;
+}
 
+const progressFromMessage = (message: LiveMessage) =>
+  message.type === "apps.updating" ? message.progress : undefined;
+
+export function useAppUpdateProgress(live: LiveFeed) {
+  const {
+    value: progress,
+    read,
+    stop,
+  } = useLiveSnapshot(live, null, readProgress, progressFromMessage);
   return { progress, read, stop };
 }
