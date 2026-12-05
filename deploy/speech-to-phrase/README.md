@@ -29,6 +29,10 @@ Home Assistant's add-on. That runs upstream's Wyoming server only, on port
   speech. Its detector ends the utterance after 0.7 s of silence and sends
   the transcript.
 
+A decode counts as a taught sentence only at or under a score gate, 3.8 for
+both English's and German's model. Upstream leaves German's at 5.0, which
+took requests outside the grammar for the nearest command.
+
 The server limits lessons by input size and by the expansion work the
 grammar compiler performs. Each Wyoming event can carry a JSON body of up
 to 4 MiB and a binary payload of up to 1 MiB.
