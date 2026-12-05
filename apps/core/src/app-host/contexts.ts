@@ -9,6 +9,7 @@ import {
   type CoreCalls,
   type RequestContext,
   type RequestReply,
+  type RequestStep,
   type HostResources,
   type ModelSourceShown,
   type Language,
@@ -64,6 +65,8 @@ type ContextOptions = {
   // are kept for the next requests where it was asked, and who opened it
   // when that isn't the actor, as a smart speaker never is.
   reply?: (reply: RequestReply) => void;
+  // What it does so far, for every screen showing it.
+  progress?: (steps: RequestStep[]) => void;
   recordTool?: ToolRecorder;
   onActing?: () => void;
   opener?: TurnOpener;
@@ -195,6 +198,7 @@ export function createAppContexts(options: {
       withinMs,
       turn,
       reply,
+      progress,
       recordTool,
       onActing,
       opener,
@@ -275,6 +279,7 @@ export function createAppContexts(options: {
       models: { source: options.modelSource, ...(turn ? { turn } : {}) },
       assistant: options.assistant,
       ...(reply ? { reply } : {}),
+      ...(progress ? { progress } : {}),
       ...(recordTool ? { recordTool } : {}),
       ...(onActing ? { onActing } : {}),
       ...(opener ? { opener } : {}),

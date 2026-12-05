@@ -96,3 +96,61 @@ it("explains why a follow-up question with too few options is refused", async ()
   ).rejects.toThrow("2 to 5 labeled options");
   expect(reply).not.toHaveBeenCalled();
 });
+
+describe("the steps an Assistant lists", () => {
+  const step = {
+    kind: "action",
+    does: "change",
+    state: "done",
+    text: "Turned off the Office lights",
+  } as const;
+
+  it("go with a reply from protocol 43, and are refused before it", async () => {
+    const reply = vi.fn();
+    const newer = await callsFor({
+      appId: assistantAppId,
+      actor: { kind: "user", id: "person" },
+      protocol: 43,
+      reply,
+    });
+    await newer.replyRequest({ text: "Done.", steps: [step] });
+    expect(reply).toHaveBeenCalledWith({ text: "Done.", steps: [step] });
+
+    const older = await callsFor({
+      appId: assistantAppId,
+      actor: { kind: "user", id: "person" },
+      protocol: 42,
+      reply,
+    });
+    await expect(
+      older.replyRequest({ text: "Done.", steps: [step] }),
+    ).rejects.toThrow("A reply needs text");
+  });
+
+  it("pass on as they go, checked", async () => {
+    const progress = vi.fn();
+    const calls = await callsFor({
+      appId: assistantAppId,
+      actor: { kind: "user", id: "person" },
+      progress,
+    });
+    await calls.progressRequest([step, { kind: "thinking", state: "running" }]);
+    expect(progress).toHaveBeenCalledWith([
+      step,
+      { kind: "thinking", state: "running" },
+    ]);
+    await expect(
+      calls.progressRequest([{ ...step, text: "" }]),
+    ).rejects.toThrow("Steps are a list");
+    await expect(
+      calls.progressRequest(Array.from({ length: 33 }, () => step)),
+    ).rejects.toThrow("at most 32");
+  });
+
+  it("are for a request's call only", async () => {
+    const calls = await callsFor({ appId: assistantAppId });
+    await expect(calls.progressRequest([step])).rejects.toThrow(
+      "answers no request",
+    );
+  });
+});

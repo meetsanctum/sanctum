@@ -2,6 +2,8 @@ import {
   aiAssistantPermission,
   aiToolCallSchema,
   requestReplySchema,
+  requestStepsSchema,
+  unsteppedRequestReplySchema,
   unstructuredRequestReplySchema,
   blobOf,
   ActionError,
@@ -24,6 +26,7 @@ import {
   type Actor,
   type AiToolAnswer,
   type RequestReply,
+  type RequestStep,
   type AppSettings,
   type CoreCalls,
   type CoreEventName,
@@ -62,6 +65,9 @@ const confirmationFrom = 26;
 const problemFrom = 32;
 // The protocol whose runners may ask back in a reply.
 const askFrom = 39;
+// The protocol whose runners may list what they did, as they go and in a
+// reply.
+const stepsFrom = 43;
 
 const isTurnOpener = (
   actor: Actor,
@@ -224,6 +230,8 @@ export function createCoreCalls(options: {
   opener?: TurnOpener;
   // How a request's reply reaches whoever asked, for the call that runs it.
   reply?: (reply: RequestReply) => void;
+  // What the request's Assistant does so far, for every screen showing it.
+  progress?: (steps: RequestStep[]) => void;
   // Keeps a request's tool call as it starts, and its answer, or null for a
   // refusal, as it ends.
   recordTool?: (
@@ -708,16 +716,18 @@ export function createCoreCalls(options: {
       if (!options.reply) {
         throw new Error(`This call to ${appId} answers no request`);
       }
-      // A confirmation is an app's from protocol 26, a problem from 32 and
-      // a question back from 39, as it knows the field.
-      const protocol = options.protocol ?? askFrom;
+      // A confirmation is an app's from protocol 26, a problem from 32, a
+      // question back from 39 and its steps from 43, as it knows the field.
+      const protocol = options.protocol ?? stepsFrom;
       const schema =
         protocol < askFrom
           ? unstructuredRequestReplySchema.omit({
               ...(protocol < confirmationFrom ? { confirmation: true } : {}),
               ...(protocol < problemFrom ? { problem: true } : {}),
             } as const)
-          : requestReplySchema;
+          : protocol < stepsFrom
+            ? unsteppedRequestReplySchema
+            : requestReplySchema;
       const parsed = schema.safeParse(reply);
       if (!parsed.success) {
         throw new Error(
@@ -727,6 +737,22 @@ export function createCoreCalls(options: {
         );
       }
       options.reply(parsed.data);
+    },
+
+    // What the Assistant does for its request so far. Nothing hears it once
+    // the request is answered or over, so it's let go quietly then.
+    async progressRequest(steps) {
+      open();
+      if (!options.progress) {
+        throw new Error(`This call to ${appId} answers no request`);
+      }
+      const parsed = requestStepsSchema.safeParse(steps);
+      if (!parsed.success) {
+        throw new Error(
+          "Steps are a list of at most 32, each thinking with its seconds or an action with its words, of up to 200 characters, and up to 64 devices",
+        );
+      }
+      options.progress(parsed.data);
     },
 
     // An assistant app's tools, as for an AI agent acting for whoever opened

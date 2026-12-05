@@ -4,9 +4,9 @@
     "en": "Assistant",
     "de": "Assistent"
   },
-  "version": "0.12.0",
-  "core": "^2.1.0",
-  "protocol": 42,
+  "version": "0.13.0",
+  "core": "^2.5.0",
+  "protocol": 43,
   "summary": {
     "en": "Controls lights by voice or typed request.",
     "de": "Steuert das Licht per Sprache oder getippter Anfrage."
@@ -511,6 +511,157 @@
                             },
                             "problem": {
                               "type": "boolean"
+                            },
+                            "steps": {
+                              "maxItems": 32,
+                              "type": "array",
+                              "items": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "thinking"
+                                      },
+                                      "state": {
+                                        "type": "string",
+                                        "enum": [
+                                          "running",
+                                          "done"
+                                        ]
+                                      },
+                                      "seconds": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 3600
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "state"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "action"
+                                      },
+                                      "does": {
+                                        "type": "string",
+                                        "enum": [
+                                          "change",
+                                          "check"
+                                        ]
+                                      },
+                                      "state": {
+                                        "type": "string",
+                                        "enum": [
+                                          "running",
+                                          "done",
+                                          "failed"
+                                        ]
+                                      },
+                                      "text": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      },
+                                      "icon": {
+                                        "oneOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "const": "category"
+                                              },
+                                              "category": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "lights",
+                                                  "switches",
+                                                  "environment",
+                                                  "security",
+                                                  "media",
+                                                  "buttons"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "kind",
+                                              "category"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "const": "app"
+                                              },
+                                              "app": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 128
+                                              }
+                                            },
+                                            "required": [
+                                              "kind",
+                                              "app"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        ]
+                                      },
+                                      "devices": {
+                                        "maxItems": 64,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "name": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 128
+                                            },
+                                            "before": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 64
+                                            },
+                                            "after": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 64
+                                            },
+                                            "failed": {
+                                              "type": "boolean",
+                                              "const": true
+                                            }
+                                          },
+                                          "required": [
+                                            "name",
+                                            "after"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "does",
+                                      "state",
+                                      "text"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                ]
+                              }
                             }
                           },
                           "required": [
@@ -532,6 +683,157 @@
                             },
                             "problem": {
                               "type": "boolean"
+                            },
+                            "steps": {
+                              "maxItems": 32,
+                              "type": "array",
+                              "items": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "thinking"
+                                      },
+                                      "state": {
+                                        "type": "string",
+                                        "enum": [
+                                          "running",
+                                          "done"
+                                        ]
+                                      },
+                                      "seconds": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 3600
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "state"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "action"
+                                      },
+                                      "does": {
+                                        "type": "string",
+                                        "enum": [
+                                          "change",
+                                          "check"
+                                        ]
+                                      },
+                                      "state": {
+                                        "type": "string",
+                                        "enum": [
+                                          "running",
+                                          "done",
+                                          "failed"
+                                        ]
+                                      },
+                                      "text": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      },
+                                      "icon": {
+                                        "oneOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "const": "category"
+                                              },
+                                              "category": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "lights",
+                                                  "switches",
+                                                  "environment",
+                                                  "security",
+                                                  "media",
+                                                  "buttons"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "kind",
+                                              "category"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "const": "app"
+                                              },
+                                              "app": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 128
+                                              }
+                                            },
+                                            "required": [
+                                              "kind",
+                                              "app"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        ]
+                                      },
+                                      "devices": {
+                                        "maxItems": 64,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "name": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 128
+                                            },
+                                            "before": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 64
+                                            },
+                                            "after": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 64
+                                            },
+                                            "failed": {
+                                              "type": "boolean",
+                                              "const": true
+                                            }
+                                          },
+                                          "required": [
+                                            "name",
+                                            "after"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "does",
+                                      "state",
+                                      "text"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                ]
+                              }
                             },
                             "ask": {
                               "type": "object",

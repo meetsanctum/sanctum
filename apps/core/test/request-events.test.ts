@@ -95,6 +95,38 @@ describe("a request's events", () => {
     expect(new Set(announced.map(({ thread }) => thread)).size).toBe(1);
   });
 
+  it("pass on the steps the Assistant lists as it goes, until its reply", async () => {
+    const thinking = { kind: "thinking", state: "running" } as const;
+    const turnedOff = {
+      kind: "action",
+      does: "change",
+      state: "done",
+      text: "Turned off the Office lights",
+      icon: { kind: "category", category: "lights" },
+      devices: [{ name: "Desk Lamp", before: "on", after: "off" }],
+    } as const;
+    const { ask, announced } = setUp(async (_ctx, request) => {
+      await request.progress([thinking]);
+      await request.progress([turnedOff]);
+      await request.reply({ text: "Done.", steps: [turnedOff] });
+      // Nothing hears it after the reply.
+      await request.progress([thinking]);
+    });
+
+    await expect(ask()).resolves.toEqual({
+      text: "Done.",
+      steps: [turnedOff],
+    });
+    await vi.waitFor(() => expect(kinds(announced)).toContain("ended"));
+    expect(announced.map(({ event }) => event)).toEqual([
+      expect.objectContaining({ kind: "taken" }),
+      { kind: "steps", steps: [thinking] },
+      { kind: "steps", steps: [turnedOff] },
+      { kind: "reply", reply: { text: "Done.", steps: [turnedOff] } },
+      { kind: "ended", why: "done" },
+    ]);
+  });
+
   it("announce asking once a model name is available", async () => {
     let source: typeof qwen | null = null;
     const { ask, announced, turnOf } = setUp(

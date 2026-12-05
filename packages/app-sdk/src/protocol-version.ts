@@ -89,6 +89,9 @@
 // changed when AI access shrinks, so saved exchanges from before it are
 // excluded from model prompts. The core refuses an exchange answered
 // in the home on its way to a model online.
-export const protocolVersion = 42;
+// 43 lets the Assistant say what it does for a request as it goes (a
+// `progressRequest` call, which the core passes on as the request's `steps`
+// event) and list the finished steps in its reply (a reply's `steps`).
+export const protocolVersion = 43;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;

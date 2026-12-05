@@ -44,6 +44,16 @@ async function run(
 const rows = (assistant: StartedAssistant) =>
   assistant.db.select().from(exchanges).orderBy(exchanges.id);
 
+// What turning on the Office lights lists, as the fake core answers it.
+const officeLightsOn = {
+  kind: "action",
+  does: "change",
+  state: "done",
+  text: "Turned on the Office lights",
+  icon: { kind: "category", category: "lights" },
+  devices: [{ name: "Desk Lamp", after: "on" }],
+};
+
 describe("the Assistant's threads", () => {
   it("keeps each exchange, and gives the next request in its thread what came before", async () => {
     const assistant = await startAssistant();
@@ -72,8 +82,17 @@ describe("the Assistant's threads", () => {
       "lights",
     ]);
     expect(second).toMatchObject({ model: "Qwen3 8B", answeredIn: "local" });
-    // Only the reply's words are kept of what the model said.
-    expect(second!.reply).toEqual({ text: "Done.", confirmation: true });
+    // Only the reply's words are kept of what the model said, with what
+    // it did and how long it thought, never its thoughts.
+    expect(second!.reply).toEqual({
+      text: "Done.",
+      confirmation: true,
+      steps: [
+        { kind: "thinking", state: "done", seconds: 1 },
+        officeLightsOn,
+        { kind: "thinking", state: "done", seconds: 1 },
+      ],
+    });
 
     const messages = asked[0]!.messages;
     expect(messages).toContainEqual({
@@ -471,7 +490,11 @@ describe("the Assistant's threads", () => {
           from: "Kitchen Tablet",
           answeredIn: "local",
           model: null,
-          reply: { text: "Office lights are on.", confirmation: true },
+          reply: {
+            text: "Office lights are on.",
+            confirmation: true,
+            steps: [officeLightsOn],
+          },
           cutOff: false,
         },
       ],

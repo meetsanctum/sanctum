@@ -265,7 +265,7 @@ it("says why a send didn't get through and retries without clearing a matching d
   expect(field()!.value).toBe(" Hello ");
 });
 
-it("shows a follow-up question's details and offered answers", async () => {
+it("shows a follow-up question in its card, and an answer typed in the field answers it", async () => {
   await openChat();
   await type("Turn on the lamp");
   await pressReturn();
@@ -288,13 +288,16 @@ it("shows a follow-up question's details and offered answers", async () => {
   const log = dialog()!.querySelector('[role="log"]')!;
   expect(log.textContent).toContain("Which lamp?");
   expect(log.textContent).toContain("There are two lamps nearby.");
+  const card = log.querySelector('[role="group"]')!;
   expect(
-    [...log.querySelectorAll("li")].map((item) => item.textContent),
+    [...card.querySelectorAll("button")].map((item) => item.textContent),
   ).toEqual(["Desk LampOffice", "Floor LampLiving Room"]);
   expect(document.activeElement).toBe(field());
   await type("Desk Lamp");
   await pressReturn();
   expect(asked[1]).toEqual({ text: "Desk Lamp", thread });
+  // Answered: nothing is left to press.
+  expect(card.querySelectorAll("button")).toHaveLength(0);
 });
 
 it("waits for the first thread before sending a correction", async () => {

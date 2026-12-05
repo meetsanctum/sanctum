@@ -169,6 +169,7 @@ export function fakeCore(app: AppDefinition, clock: () => Date) {
       aiTools: absent,
       callAiTool: absent,
       replyRequest: absent,
+      progressRequest: absent,
       openListen: absent,
       sendListen: absent,
       readListen: absent,
