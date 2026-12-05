@@ -542,10 +542,15 @@ describe("Settings → System", () => {
       error: "sanctum-core stopped",
       finishedAt: "2026-10-28T10:02:00.000Z",
     });
+    expect(asked).not.toContain("/api/notification-bar/seen");
     await report({ state: "online", version: from });
 
     expect(veil()).toBeNull();
     expect(system().textContent).toContain("The update was rolled back");
+    // Seen here, so the notification bar no longer says it didn't work.
+    expect(
+      asked.filter((path) => path === "/api/notification-bar/seen"),
+    ).toHaveLength(1);
     const notice = system().querySelector(
       '[aria-labelledby="status-updates"] [role="status"]',
     )!;

@@ -73,6 +73,7 @@ import { TopBar } from "./top-bar";
 import { isShown, onShown } from "./while-shown";
 import {
   activitySettingsPage,
+  appsSettingsPage,
   automationsApp,
   settingsApp,
   settingsPageTitle,
@@ -596,6 +597,10 @@ function HomeScreen(
                 isPlace={!appPage}
                 isVeiled={isVeiled}
                 open={openDevice}
+                openUpdates={() =>
+                  openSettingsPage(systemSettingsPage, { card: "updates" })
+                }
+                openApps={() => openSettingsPage(appsSettingsPage)}
               />
             }
             triggerRef={sidebarTrigger}

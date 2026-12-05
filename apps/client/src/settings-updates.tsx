@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from "./components/ui/dialog";
 import type { CoreStatus } from "./core-status";
+import { markUpdateSeen } from "./notification-bar-items";
 import { Fact, Facts } from "./settings-status-facts";
 import {
   isAway,
@@ -60,6 +61,14 @@ export function UpdatesSection(props: {
 }) {
   const { core } = props;
   const { words } = useWords(updatesWords);
+  // A failed update stays on the notification bar until someone has seen
+  // here what happened.
+  const update = props.system.update;
+  const hasFailed =
+    update?.outcome === "failed" || update?.outcome === "rolled-back";
+  useEffect(() => {
+    if (core.state === "online" && hasFailed) void markUpdateSeen();
+  }, [core.state, hasFailed, update?.id]);
   const version =
     core.state === "online" || core.state === "updating"
       ? core.version

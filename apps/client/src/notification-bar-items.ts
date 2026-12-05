@@ -55,6 +55,15 @@ export function barPageOf(route: Route | undefined): BarPage {
 }
 
 /**
+ * Whether an item shows on a page. Sanctum's own, its apps starting and its
+ * update, show on every page; something playing on dashboards, Media's
+ * page and the pages of the rooms it plays in.
+ */
+export function isShownOn(item: NotificationBarItem, page: BarPage): boolean {
+  return item.kind !== "playing" || showsPlayback(item, page);
+}
+
+/**
  * Playback appears on dashboards, Media and the rooms where it plays.
  */
 export function showsPlayback(
@@ -71,4 +80,16 @@ export function showsPlayback(
     case "other":
       return false;
   }
+}
+
+/**
+ * Someone opened Updates, where a failed update says what happened, so the
+ * bar no longer needs to. Nothing is lost if the core doesn't hear it: the
+ * next time Updates opens says so again.
+ */
+export function markUpdateSeen() {
+  return coreJson<void>("/api/notification-bar/seen", {
+    method: "POST",
+    json: { id: "update" },
+  }).catch(() => undefined);
 }
