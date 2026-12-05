@@ -21,6 +21,7 @@ export function assembleSystem(
     signOutEveryone: (at: Date) => number;
     appIds: () => readonly string[];
     announce: (going: PowerAction) => void;
+    onUpdateStarted?: () => void;
     log: (message: string) => void;
     now?: () => Date;
   },
@@ -38,7 +39,12 @@ export function assembleSystem(
   restores.applyMarker();
   return {
     restores,
-    updates: createUpdates({ manager, version, record }),
+    updates: createUpdates({
+      manager,
+      version,
+      record,
+      onStarted: options.onUpdateStarted,
+    }),
     status: createStatus({
       manager,
       dataDir,

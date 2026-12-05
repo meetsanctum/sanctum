@@ -10,6 +10,7 @@ import type {
   DockerClientLike,
   Labels,
 } from "../src/docker.js";
+import type { PullEvent } from "../src/update/pull-progress.js";
 
 // An in-memory Docker: containers by id and name, images that tags move
 // between on pull, networks and volumes, and a health endpoint per image so
@@ -146,6 +147,7 @@ export class FakeDocker implements DockerClientLike {
     followProgress: (
       _stream: unknown,
       callback: (error: Error | null) => void,
+      _onProgress?: (event: PullEvent) => void,
     ) => callback(null),
   };
 

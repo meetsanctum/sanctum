@@ -3,6 +3,7 @@ import type { Readable } from "node:stream";
 import Docker from "dockerode";
 
 import type { SpaceDockerLike } from "./host/space.js";
+import type { PullEvent } from "./update/pull-progress.js";
 
 // The narrow slice of the Docker API the manager uses, shaped like dockerode
 // so tests can pass a fake.
@@ -125,6 +126,7 @@ export type DockerClientLike = {
     followProgress: (
       stream: unknown,
       callback: (error: Error | null) => void,
+      onProgress?: (event: PullEvent) => void,
     ) => void;
   };
   createNetwork: (options: {
@@ -311,16 +313,24 @@ export async function inspectImage(
   }
 }
 
-export async function pullImage(docker: DockerClientLike, imageName: string) {
+export async function pullImage(
+  docker: DockerClientLike,
+  imageName: string,
+  onProgress?: (event: PullEvent) => void,
+) {
   const stream = await docker.pull(imageName);
   await new Promise<void>((resolve, reject) => {
-    docker.modem.followProgress(stream, (error) => {
-      if (error) {
-        reject(error);
-        return;
-      }
-      resolve();
-    });
+    docker.modem.followProgress(
+      stream,
+      (error) => {
+        if (error) {
+          reject(error);
+          return;
+        }
+        resolve();
+      },
+      onProgress,
+    );
   });
 }
 

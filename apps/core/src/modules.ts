@@ -225,6 +225,7 @@ export async function createModules(
     signOutEveryone: auth.signOutEveryone,
     appIds: () => apps.list().map((app) => app.id),
     announce: (going) => live.system(going),
+    onUpdateStarted: () => notificationBar.updateStarted(),
     log,
     now,
   });
@@ -512,6 +513,7 @@ export async function createModules(
       runStates: () => apps.runStates(),
       whenInstalled: () => apps.whenInstalled(),
     },
+    update: { status: () => system.updates.status() },
     publish: live.notificationBar,
     now: now ?? (() => new Date()),
   });

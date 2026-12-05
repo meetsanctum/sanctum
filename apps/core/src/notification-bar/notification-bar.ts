@@ -7,12 +7,16 @@ import type {
   NotificationBarStarting,
 } from "@meetsanctum/app-sdk";
 
+import { createUpdateItem, type UpdateReport } from "./update-item.js";
+
 // The notification bar's items, which the core keeps for every screen: what
-// plays, one item per shared stream, and Sanctum starting its apps. The list
-// belongs to the home, so a screen that opens later sees what one already
-// open sees. Its order is the bar's: apps starting in front, since they
-// explain tiles that still say Starting, then what plays, the most recently
-// started first.
+// plays, one item per shared stream, Sanctum starting its apps, and its
+// update (update-item.ts). The list belongs to the home, so a screen that
+// opens later sees what one already open sees. Its order is the bar's: apps
+// starting in front, since they explain tiles that still say Starting, then
+// the update where it changes something for the home (going back, done or
+// failed), then what plays, the most recently started first, and last an
+// update that only downloads or backs up, which changes nothing yet.
 
 /** How long an item whose players all paused stays on the bar. */
 const pausedStaysMs = 10 * 60_000;
@@ -47,6 +51,8 @@ export function createNotificationBar(options: {
     runStates(): AppRunState[];
     whenInstalled(): Promise<void>;
   };
+  /** The manager's report on the last update, when the core has one. */
+  update?: { status(): Promise<UpdateReport> };
   publish?: (items: NotificationBarItem[]) => void;
   now: () => Date;
 }) {
@@ -65,6 +71,9 @@ export function createNotificationBar(options: {
   let expiry: ReturnType<typeof setTimeout> | undefined;
 
   const now = () => options.now().getTime();
+  const update =
+    options.update &&
+    createUpdateItem({ status: options.update.status, changed, now });
 
   // `began` uses the saved report time for a player found at startup.
   function see(
@@ -219,7 +228,8 @@ export function createNotificationBar(options: {
     const at = now();
     const start = startingItem(at);
     const playing = playingItems(at);
-    const ends = [start.expires, playing.expires].filter(
+    const updating = update?.item(at, starting === "over") ?? {};
+    const ends = [start.expires, playing.expires, updating.expires].filter(
       (each) => each !== undefined,
     );
     clearTimeout(expiry);
@@ -227,7 +237,15 @@ export function createNotificationBar(options: {
     if (ends.length > 0 && !isClosed) {
       expiry = setTimeout(changed, Math.max(0, Math.min(...ends) - at));
     }
-    return [...(start.item ? [start.item] : []), ...playing.items];
+    const quiet =
+      updating.item?.step === "downloading" ||
+      updating.item?.step === "backingUp";
+    return [
+      ...(start.item ? [start.item] : []),
+      ...(updating.item && !quiet ? [updating.item] : []),
+      ...playing.items,
+      ...(updating.item && quiet ? [updating.item] : []),
+    ];
   }
 
   function changed() {
@@ -251,12 +269,13 @@ export function createNotificationBar(options: {
     items: () => items,
 
     /**
-     * Begins with every player as it stands, and Sanctum starting its apps
-     * once they're installed.
+     * Begins with every player as it stands, the update the manager reports,
+     * and Sanctum starting its apps once they're installed.
      */
     async start() {
       if (hasStarted || isClosed) return;
       hasStarted = true;
+      update?.start();
       const at = now();
       for (const device of options.devices.list()) {
         // One already playing began when it last changed, near enough.
@@ -291,8 +310,24 @@ export function createNotificationBar(options: {
       if (starting === "under way") changed();
     },
 
+    /** Someone started an update, which the bar follows from now. */
+    updateStarted() {
+      update?.started();
+    },
+
+    /**
+     * Someone has seen an item that stays until then: a failed update,
+     * once they opened Updates. Returns whether the item was one.
+     */
+    seen(id: string) {
+      if (id !== "update" || !update) return false;
+      update.seen();
+      return true;
+    },
+
     close() {
       isClosed = true;
+      update?.close();
       clearTimeout(expiry);
       expiry = undefined;
     },

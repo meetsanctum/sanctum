@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { personWithClient } from "./devices-support.js";
 import { managerSocket, type SocketRequest } from "./manager-support.js";
@@ -45,6 +45,7 @@ const journal = (changes: object = {}) => ({
 async function host(
   state: {
     journal?: object | null;
+    download?: number | null;
     start?: { status: number; body: object };
     versions?: { status: number; body: object };
   } = {},
@@ -53,7 +54,11 @@ async function host(
     if (request.method === "GET" && request.url === "/api/update") {
       return {
         status: 200,
-        body: { channel: "dev", update: state.journal ?? null },
+        body: {
+          channel: "dev",
+          update: state.journal ?? null,
+          download: state.download,
+        },
       };
     }
     if (request.url === "/api/update/versions") {
@@ -118,6 +123,7 @@ describe("updates from the UI", () => {
         error: null,
         log: journal().log,
       },
+      download: null,
     });
   });
 
@@ -306,5 +312,65 @@ describe("updates from the UI", () => {
         subjectId: "dev-5e6f7a8",
       },
     ]);
+  });
+});
+
+describe("the update on the notification bar", () => {
+  it("follows an update someone starts as it downloads", async () => {
+    const state: { journal?: object | null; download?: number | null } = {};
+    const { core, admin } = await host(state);
+    expect((await get(core, "/api/notification-bar", admin)).json()).toEqual({
+      items: [],
+    });
+
+    state.journal = journal({ phase: "pulling", core: { status: "pending" } });
+    state.download = 0.42;
+    await post(
+      core,
+      "/api/system/update/start",
+      { version: "dev-5e6f7a8" },
+      admin,
+    );
+    await vi.waitFor(async () =>
+      expect((await get(core, "/api/notification-bar", admin)).json()).toEqual({
+        items: [
+          {
+            kind: "updating",
+            id: "update",
+            step: "downloading",
+            share: 0.42,
+          },
+        ],
+      }),
+    );
+  });
+
+  it("says an update didn't work until someone has seen it", async () => {
+    const { core, admin } = await host({
+      journal: journal({
+        phase: "done",
+        outcome: "failed",
+        finishedAt: new Date().toISOString(),
+      }),
+    });
+    const items = async () =>
+      (await get(core, "/api/notification-bar", admin)).json().items;
+    await vi.waitFor(async () =>
+      expect(await items()).toEqual([
+        { kind: "updating", id: "update", step: "failed" },
+      ]),
+    );
+
+    const seen = await post(
+      core,
+      "/api/notification-bar/seen",
+      { id: "update" },
+      admin,
+    );
+    expect(seen.statusCode).toBe(204);
+    await vi.waitFor(async () => expect(await items()).toEqual([]));
+    expect(
+      (await post(core, "/api/notification-bar/seen", {}, admin)).statusCode,
+    ).toBe(400);
   });
 });

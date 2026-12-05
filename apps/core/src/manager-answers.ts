@@ -40,6 +40,9 @@ export type UpdateJournal = z.infer<typeof updateJournal>;
 export const updateStatus = z.object({
   channel,
   update: updateJournal.nullable(),
+  // While the update downloads, how much of it is on the host, 0 to 1. A
+  // manager that doesn't say leaves it out.
+  download: z.number().min(0).max(1).nullable().optional(),
 });
 export const startedUpdate = z.object({ update: updateJournal });
 // The manager's audit (apps/manager/src/audit.ts): its id, and its entries

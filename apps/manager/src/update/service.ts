@@ -9,6 +9,7 @@ import { resumeCore, rollbackCore, updateCore } from "./core-update.js";
 import { pullServiceImage } from "./images.js";
 import { finish, isFinished, note, type UpdateJournal } from "./journal.js";
 import { handOverManager, resumeManager } from "./manager-update.js";
+import { createPullProgress } from "./pull-progress.js";
 
 export class UpdateConflictError extends Error {}
 
@@ -30,6 +31,10 @@ export function createUpdateService(
 ) {
   let running: Promise<void> | null = null;
   let isStarting = false;
+  // How much of the new release is on the host while it downloads, between
+  // 0 and 1, each of its two images half; null at every other time. It is
+  // kept here and not in the journal, which would be written for every step.
+  let download: number | null = null;
   context.operations.heldBy(async () => {
     const journal = await context.journal.read();
     return journal && !isFinished(journal)
@@ -45,8 +50,20 @@ export function createUpdateService(
   async function run(journal: UpdateJournal) {
     try {
       await context.waitForReconcile?.();
-      for (const service of ["core", "manager"] as const) {
-        await pullServiceImage(context.docker, service, journal[service]);
+      download = 0;
+      const services = ["core", "manager"] as const;
+      for (const [index, service] of services.entries()) {
+        const progress = createPullProgress();
+        await pullServiceImage(
+          context.docker,
+          service,
+          journal[service],
+          (event) => {
+            progress.see(event);
+            download = (index + progress.share()) / services.length;
+          },
+        );
+        download = (index + 1) / services.length;
       }
       await note(
         context.journal,
@@ -55,6 +72,7 @@ export function createUpdateService(
         context.log,
       );
     } catch (error) {
+      download = null;
       journal.error = errorMessage(error);
       await finish(
         context.journal,
@@ -66,6 +84,7 @@ export function createUpdateService(
       return;
     }
 
+    download = null;
     journal.phase = "core";
     let committed: boolean;
     try {
@@ -175,6 +194,8 @@ export function createUpdateService(
     busy,
     channel: context.config.channel,
     status: () => context.journal.read(),
+    /** How much of the release has downloaded, or null when none is. */
+    download: () => download,
 
     // Validates the request and starts the update in the background; the
     // journal reports its progress.
