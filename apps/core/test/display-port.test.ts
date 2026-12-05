@@ -2,7 +2,10 @@ import type {
   PairExchangeStarted,
   WallDisplays,
 } from "@meetsanctum/auth-protocol";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { defineApp } from "@meetsanctum/app-sdk";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -15,7 +18,9 @@ import {
   isHostName,
 } from "../src/display/rules.js";
 import { ManagerRefusal } from "../src/manager.js";
+import { digestOf } from "../src/pages/files.js";
 import { testCa } from "./certificates.js";
+import { openLive, settled } from "./devices-support.js";
 import { fakeManager } from "./manager-support.js";
 import { approve, device, lookUp } from "./pairing-support.js";
 import {
@@ -23,6 +28,7 @@ import {
   get,
   hostId,
   post,
+  sharedClient,
   testCore,
   type TestCore,
 } from "./support.js";
@@ -47,7 +53,92 @@ async function pairedDisplay(core: TestCore, approverToken: string) {
   return { shown, started, ...collected };
 }
 
+// Upgrade through the listener's own hooks, including its source and Host rules.
+async function liveOn(core: TestCore, display: boolean, token: string) {
+  const server = display ? core.displayServer! : core.server;
+  await server.ready();
+  const source = new Socket();
+  Object.defineProperty(source, "remoteAddress", { value: displayAddress });
+  const socket = await server.injectWS("/api/live", {
+    socket: source,
+    headers: { host: "localhost" },
+  });
+  const messages: { type: string; [field: string]: unknown }[] = [];
+  const closed = new Promise<{ code: number; reason: string }>((resolve) =>
+    socket.on("close", (code, reason) =>
+      resolve({ code, reason: reason.toString() }),
+    ),
+  );
+  const ready = new Promise<boolean>((resolve) =>
+    socket.on("message", (data) => {
+      const message = JSON.parse(String(data));
+      messages.push(message);
+      if (message.type === "ready") resolve(true);
+    }),
+  );
+  socket.send(JSON.stringify({ type: "auth", token }));
+  const authenticated = await Promise.race([ready, closed.then(() => false)]);
+  return { socket, messages, closed, authenticated };
+}
+
 describe("the display port", () => {
+  it("answers the sign-in form Shelly checks before opening the shell", async () => {
+    const core = await testCore({ displayPort: 4140 });
+    const response = await post(
+      core,
+      "/auth/login_flow",
+      {
+        client_id: "http://localhost/",
+        handler: ["homeassistant", null],
+        redirect_uri: "http://localhost/",
+      },
+      onDisplay,
+    );
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.json()).toEqual({
+      type: "form",
+      flow_id: "0".repeat(32),
+      handler: ["homeassistant", null],
+      step_id: "init",
+      data_schema: [
+        { type: "string", name: "username", required: true },
+        { type: "string", name: "password", required: true },
+      ],
+      errors: {},
+      description_placeholders: null,
+      last_step: null,
+      preview: null,
+    });
+    expect((await post(core, "/auth/login_flow", {})).statusCode).toBe(401);
+    expect(
+      (
+        await post(
+          core,
+          "/auth/login_flow",
+          {},
+          {
+            display: true,
+            remoteAddress: "203.0.113.9",
+          },
+        )
+      ).statusCode,
+    ).toBe(403);
+    expect(
+      (
+        await post(
+          core,
+          "/auth/login_flow",
+          {},
+          {
+            ...onDisplay,
+            headers: { host: "rebind.example" },
+          },
+        )
+      ).statusCode,
+    ).toBe(421);
+  });
+
   it("pairs a wall display there, whose token works there alone", async () => {
     const core = await testCore({ displayPort: 4140 });
     const maya = await claimed(core);
@@ -93,6 +184,51 @@ describe("the display port", () => {
       transport: "display",
       address: displayAddress,
     });
+  });
+
+  it("authenticates display WebSockets only there and sends live changes", async () => {
+    const core = await testCore({ displayPort: 4140 });
+    const maya = await claimed(core);
+    const display = await pairedDisplay(core, maya.token);
+    const watching = await liveOn(core, true, display.token);
+    expect(watching.authenticated).toBe(true);
+    try {
+      const added = await post(
+        core,
+        "/api/places/rooms/add",
+        {
+          name: "Office",
+        },
+        { token: maya.token },
+      );
+      expect(added.statusCode).toBe(200);
+      await settled();
+      expect(watching.messages).toContainEqual(
+        expect.objectContaining({
+          type: "places",
+          places: expect.objectContaining({
+            rooms: expect.arrayContaining([
+              expect.objectContaining({ name: "Office" }),
+            ]),
+          }),
+        }),
+      );
+
+      for (const [onDisplay, token] of [
+        [false, display.token],
+        [true, maya.token],
+      ] as const) {
+        const refused = await liveOn(core, onDisplay, token);
+        expect(refused.authenticated).toBe(false);
+        expect(await refused.closed).toEqual({
+          code: 4401,
+          reason: "invalid_client_token",
+        });
+        expect(refused.messages).toEqual([]);
+      }
+    } finally {
+      watching.socket.terminate();
+    }
   });
 
   it("keeps a device's calls on the listener it asked on", async () => {
@@ -222,6 +358,7 @@ describe("the display port", () => {
     const html = "<!doctype html><title>Sanctum</title>";
     const script = "console.log('shell');";
     await writeFile(join(clientDir, "index.html"), html);
+    await writeFile(join(clientDir, "index.html.gz"), gzipSync(html));
     await writeFile(join(clientDir, "assets", "index-abc123.js"), script);
     await writeFile(
       join(clientDir, "assets", "index-abc123.js.gz"),
@@ -234,8 +371,22 @@ describe("the display port", () => {
     expect(entry.headers["content-type"]).toBe("text/html; charset=utf-8");
     expect(entry.headers["cache-control"]).toBe("no-cache");
     expect(entry.body).toBe(html);
-    // A page of the shell's own loads the shell.
-    expect((await get(core, "/settings/devices", onDisplay)).body).toBe(html);
+    // Every HTML path refuses framing, including gzip and shell routes.
+    for (const path of ["/", "/index.html", "/settings/devices"]) {
+      for (const encoding of ["identity", "gzip"]) {
+        const page = await get(core, path, {
+          ...onDisplay,
+          headers: { "accept-encoding": encoding },
+        });
+        expect(page.statusCode).toBe(200);
+        expect(page.headers["content-security-policy"]).toBe(
+          "frame-ancestors 'none'",
+        );
+        expect(page.headers["x-frame-options"]).toBe("DENY");
+        if (encoding === "identity") expect(page.body).toBe(html);
+        else expect(page.headers["content-encoding"]).toBe("gzip");
+      }
+    }
 
     const zipped = await get(core, "/assets/index-abc123.js", {
       ...onDisplay,
@@ -261,8 +412,70 @@ describe("the display port", () => {
     expect((await get(core, "/")).statusCode).toBe(401);
   });
 
-  it("lets app pages' frames be shown by its own shell alone", async () => {
-    const core = await testCore({ displayPort: 4140 });
+  it("lets app pages' frames be shown by its own shell alone", async ({
+    onTestFinished,
+  }) => {
+    const kitDir = await mkdtemp(join(tmpdir(), "sanctum-display-kit-"));
+    onTestFinished(() => rm(kitDir, { recursive: true, force: true }));
+    const filesIn = async (dir: string, files: Record<string, string>) => {
+      await mkdir(dir, { recursive: true });
+      const listed: Record<string, { size: number; sha256: string }> = {};
+      for (const [name, body] of Object.entries(files)) {
+        await writeFile(join(dir, name), body);
+        listed[name] = {
+          size: Buffer.byteLength(body),
+          sha256: createHash("sha256").update(body).digest("hex"),
+        };
+      }
+      return { files: listed, digest: digestOf(Object.entries(listed)) };
+    };
+    const kit = await filesIn(kitDir, {
+      "ui-sdk.js": "export const startFrame = () => {};",
+      "kit.css": ":root{color:black}",
+    });
+    await writeFile(
+      join(kitDir, "kit.json"),
+      JSON.stringify({
+        version: "0.1.0",
+        bridge: 1,
+        digest: kit.digest,
+        stylesheet: "kit.css",
+        imports: { "@meetsanctum/ui-sdk": "ui-sdk.js" },
+      }),
+    );
+    const core = await testCore({
+      displayPort: 4140,
+      kitDir,
+      apps: [
+        {
+          origin: "official",
+          app: defineApp({
+            id: "sanctum.example",
+            name: "Example",
+            version: "1.0.0",
+            core: "^2.0.0",
+            permissions: [],
+            actions: [],
+            events: [],
+          }),
+        },
+      ],
+    });
+    const pagesDir = join(
+      core.dataDir,
+      "no-packages/sanctum.example/1.0.0+test/pages",
+    );
+    const pages = await filesIn(pagesDir, {
+      "index.js": "export default () => null;",
+    });
+    await writeFile(
+      join(pagesDir, "pages.json"),
+      JSON.stringify({
+        ...pages,
+        kit: "0.1.0",
+        entry: "index.js",
+      }),
+    );
     const maya = await claimed(core);
     const display = await pairedDisplay(core, maya.token);
     const { ticket } = (
@@ -273,12 +486,23 @@ describe("the display port", () => {
     ).json<{ ticket: string }>();
     const page = await get(
       core,
-      `/pages/${ticket}/apps/sanctum.example/0/`,
+      `/pages/${ticket}/apps/sanctum.example/${pages.digest}/`,
       onDisplay,
     );
-    // No such page here, but the ticket opened the way to it.
-    expect(page.statusCode).toBe(404);
-    expect(core.pages.turnedAway(displayAddress)).toBe(false);
+    expect(page.statusCode).toBe(200);
+    expect(page.headers["content-security-policy"]?.split("; ")).toContain(
+      "frame-ancestors 'self'",
+    );
+    expect(page.body).toContain(`<title>Example</title>`);
+    for (const path of [
+      `/pages/${ticket}/apps/sanctum.example/${pages.digest}/`,
+      `/pages/${ticket}/apps/sanctum.example/${pages.digest}/index.js`,
+      `/pages/${ticket}/kit/${kit.digest}/ui-sdk.js`,
+      `/pages/${ticket}/kit/${kit.digest}/kit.css`,
+    ]) {
+      expect((await get(core, path, onDisplay)).statusCode).toBe(200);
+      expect((await get(core, path)).statusCode).toBe(404);
+    }
   });
 });
 
@@ -305,22 +529,55 @@ describe("wall displays on or off", () => {
     ).toEqual({ on: true, port: 4140 } satisfies WallDisplays);
   });
 
-  it("asks the manager, logs who turned them on and tells every client", async () => {
-    const { manager, calls } = fakeManager();
-    const core = await testCore({ manager });
-    const maya = await claimed(core);
-    const put = await core.server.inject({
-      method: "PUT",
-      url: "/api/displays",
-      payload: { on: true },
-      headers: { authorization: `Bearer ${maya.token}` },
-    });
-    expect(put.statusCode).toBe(202);
-    expect(calls).toContain("PUT displays true");
-    expect(await displaysEntry(core, maya.token)).toMatchObject({
-      outcome: "ok",
-    });
-  });
+  it.each([true, false])(
+    "asks the manager and tells every client when displays become %s",
+    async (on) => {
+      const { manager, calls } = fakeManager();
+      const core = await testCore({
+        manager,
+        ...(!on && { displayPort: 4140 }),
+      });
+      const maya = await claimed(core);
+      const personal = await openLive(core, maya.token);
+      const shared = await openLive(core, sharedClient(core).token);
+      const display = on ? undefined : await pairedDisplay(core, maya.token);
+      const wall = display
+        ? await liveOn(core, true, display.token)
+        : undefined;
+      if (wall) expect(wall.authenticated).toBe(true);
+      try {
+        const put = await core.server.inject({
+          method: "PUT",
+          url: "/api/displays",
+          payload: { on },
+          headers: { authorization: `Bearer ${maya.token}` },
+        });
+        expect(put.statusCode).toBe(202);
+        expect(calls).toContain(`PUT displays ${on}`);
+        const entries = (
+          await get(core, "/api/activity", { token: maya.token })
+        ).json().entries;
+        expect(
+          entries.find(
+            (entry: { action: string }) =>
+              entry.action === `displays.${on ? "on" : "off"}`,
+          ),
+        ).toMatchObject({
+          outcome: "ok",
+        });
+        await settled();
+        for (const watching of [personal, shared, ...(wall ? [wall] : [])]) {
+          expect(
+            watching.messages.filter(({ type }) => type === "system"),
+          ).toEqual([{ type: "system", going: "restart" }]);
+        }
+      } finally {
+        personal.socket.terminate();
+        shared.socket.terminate();
+        wall?.socket.terminate();
+      }
+    },
+  );
 
   it("logs a refusal when another program holds the port", async () => {
     const { manager } = fakeManager();
@@ -329,19 +586,56 @@ describe("wall displays on or off", () => {
     };
     const core = await testCore({ manager });
     const maya = await claimed(core);
-    const put = await core.server.inject({
-      method: "PUT",
-      url: "/api/displays",
-      payload: { on: true },
-      headers: { authorization: `Bearer ${maya.token}` },
-    });
-    expect(put.statusCode).toBe(409);
-    expect(put.json()).toEqual({ error: "port_taken" });
-    expect(await displaysEntry(core, maya.token)).toMatchObject({
-      outcome: "refused",
-      reason: "port_taken",
-    });
+    const watching = await openLive(core, maya.token);
+    try {
+      const put = await core.server.inject({
+        method: "PUT",
+        url: "/api/displays",
+        payload: { on: true },
+        headers: { authorization: `Bearer ${maya.token}` },
+      });
+      expect(put.statusCode).toBe(409);
+      expect(put.json()).toEqual({ error: "port_taken" });
+      expect(await displaysEntry(core, maya.token)).toMatchObject({
+        outcome: "refused",
+        reason: "port_taken",
+      });
+      await settled();
+      expect(watching.messages.filter(({ type }) => type === "system")).toEqual(
+        [],
+      );
+    } finally {
+      watching.socket.terminate();
+    }
   });
+
+  it.each([true, false])(
+    "sends no restart notice when displays stay %s",
+    async (on) => {
+      const { manager } = fakeManager();
+      const core = await testCore({
+        manager,
+        ...(on && { displayPort: 4140 }),
+      });
+      const maya = await claimed(core);
+      const watching = await openLive(core, maya.token);
+      try {
+        const put = await core.server.inject({
+          method: "PUT",
+          url: "/api/displays",
+          payload: { on },
+          headers: { authorization: `Bearer ${maya.token}` },
+        });
+        expect(put.statusCode).toBe(202);
+        await settled();
+        expect(
+          watching.messages.filter(({ type }) => type === "system"),
+        ).toEqual([]);
+      } finally {
+        watching.socket.terminate();
+      }
+    },
+  );
 });
 
 describe("the display port's rules", () => {

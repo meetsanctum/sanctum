@@ -26,7 +26,7 @@ import { registerDashboardRoutes } from "./dashboards/routes.js";
 import { registerDeviceRoutes } from "./devices/routes.js";
 import { registerDisplayRoutes } from "./display/routes.js";
 import { registerDisplayRules } from "./display/rules.js";
-import { registerShell } from "./display/shell.js";
+import { registerDisplayHandshake, registerShell } from "./display/shell.js";
 import { registerEntityRoutes } from "./entities/routes.js";
 import { registerHistoryRoutes } from "./history/routes.js";
 import type { CoreLifecycle } from "./lifecycle.js";
@@ -295,8 +295,9 @@ export function createServer(
           : ["app://sanctum", ...config.allowedOrigins],
         transport,
       });
-      if (display && options.clientDir) {
-        registerShell(core, { dir: options.clientDir });
+      if (display) {
+        registerDisplayHandshake(core);
+        if (options.clientDir) registerShell(core, { dir: options.clientDir });
       }
     }),
   );
