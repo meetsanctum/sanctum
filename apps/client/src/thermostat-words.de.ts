@@ -1,0 +1,46 @@
+import { number, plural, type Words } from "@meetsanctum/app-sdk/words";
+
+import { historyWords } from "./device-history-words";
+import type { en } from "./thermostat-words.en";
+
+// What thermostats say in German: der Thermostat, die Zieltemperatur.
+
+export const de: Words<typeof en> = {
+  heatingTo: (target) => `Heizt auf ${target}`,
+  setTo: (target) => `Auf ${target} gestellt`,
+  off: "Aus",
+  heatingOff: "Heizung aus",
+  withTemperature: (temperature, doing) => `${temperature} · ${doing}`,
+  roomLineLabel: (name, doing) => `${name}, ${doing}`,
+
+  heating: "Heizt",
+  idle: "Im Leerlauf",
+  offline: "Offline",
+  newTarget: "Ziel",
+  target: "Zieltemperatur",
+  dialHeating: (now, target) => `Jetzt ${now}, heizt auf ${target}`,
+  dialIdle: (now, target) => `Jetzt ${now}, auf ${target} gestellt`,
+  dialOff: (now) => `Jetzt ${now}, Heizung aus`,
+  dialTargetOnly: (doing) => doing,
+  lower: (to) => `Zieltemperatur auf ${to} senken`,
+  raise: (to) => `Zieltemperatur auf ${to} erhöhen`,
+  turnOn: (name) => `${name} einschalten`,
+  turnOff: (name) => `${name} ausschalten`,
+  didntTurnOn: (name) => `${name} wurde nicht eingeschaltet.`,
+  didntTurnOff: (name) => `${name} wurde nicht ausgeschaltet.`,
+  didntSet: (name, target) => `${name} hat ${target} nicht übernommen.`,
+
+  heated: (seconds) =>
+    seconds > 0
+      ? `${historyWords.de.durationAlone(seconds)} geheizt`
+      : "Nicht geheizt",
+
+  thermostats: "Thermostate",
+  heatingCount: (count) =>
+    plural("de", count, {
+      one: "1 heizt",
+      other: `${number("de", count)} heizen`,
+    }),
+  offCount: (count) => `${number("de", count)} aus`,
+  notHeating: "Heizen nicht",
+};

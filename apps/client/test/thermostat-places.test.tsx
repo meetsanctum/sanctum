@@ -1,0 +1,140 @@
+// @vitest-environment jsdom
+import type { DeviceInfo, ThermostatState } from "@meetsanctum/app-sdk";
+import { createLiveFeed } from "@meetsanctum/ui-sdk";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { coreJson } from "../src/core-fetch";
+import { CategoryPage, RoomPage } from "../src/place-pages";
+import { useSectionEntities } from "../src/room-sections";
+import { useDevices } from "../src/use-devices";
+import { thermostat } from "./device-tiles-fixtures";
+import { places, sensor } from "./place-pages-fixtures";
+
+vi.mock("../src/core-fetch", () => ({ coreJson: vi.fn() }));
+
+// Thermostats on the shell's pages: a room's line opens with what its
+// thermostat is doing, which opens its detail, and Environment counts
+// them on a card of their own beside the sensors' readings.
+
+let root: Root;
+let container: HTMLDivElement;
+let live: ReturnType<typeof createLiveFeed>;
+let devices: DeviceInfo[];
+const openDevice = vi.fn();
+
+const heating: ThermostatState = {
+  mode: "heat",
+  target: 21,
+  current: 17.5,
+  heating: true,
+};
+
+function Harness(props: { page: "room" | "category"; id: string }) {
+  const shown = useDevices(live);
+  const entities = useSectionEntities(live, [], shown.fail);
+  return props.page === "room" ? (
+    <RoomPage
+      roomId={props.id}
+      devices={shown}
+      apps={[]}
+      entities={entities}
+      openDevice={openDevice}
+      back={() => {}}
+    />
+  ) : (
+    <CategoryPage
+      id={props.id}
+      devices={shown}
+      openDevice={openDevice}
+      openRoom={() => {}}
+      back={() => {}}
+    />
+  );
+}
+
+async function show(page: "room" | "category", id: string) {
+  await act(async () => root.render(<Harness page={page} id={id} />));
+  await act(async () => live.refresh());
+}
+
+const line = () => container.querySelector("[data-slot=readings]");
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  live = createLiveFeed();
+  devices = [];
+  openDevice.mockReset();
+  vi.mocked(coreJson).mockReset();
+  vi.mocked(coreJson).mockImplementation(async (path) => {
+    if (path === "/api/devices") return devices;
+    if (path === "/api/places") return places;
+    throw new Error(`Unexpected ${path}`);
+  });
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+  vi.unstubAllGlobals();
+});
+
+describe("a room's line", () => {
+  it("opens with what its thermostat is doing, before the sensors' temperature", async () => {
+    devices = [
+      sensor("climate", "office", 19.5, 50),
+      thermostat("radiator", "Office Radiator", "office", heating),
+    ];
+    await show("room", "office");
+
+    const opener = line()!.querySelector("button")!;
+    expect(opener.getAttribute("aria-label")).toBe(
+      "Office Radiator, Heating to 21°",
+    );
+    // The temperature after it is the room's, not the thermostat's 17.5°.
+    expect(line()!.textContent).toMatch(/^Heating to 21°Temperature 19\.5°/);
+    await act(async () => opener.click());
+    expect(openDevice).toHaveBeenCalledWith(
+      expect.objectContaining({ deviceId: "radiator", kind: "thermostat" }),
+    );
+  });
+
+  it("leaves out a thermostat that doesn't answer", async () => {
+    devices = [
+      sensor("climate", "office", 19.5, 50),
+      thermostat("radiator", "Office Radiator", "office", heating, "offline"),
+    ];
+    await show("room", "office");
+    expect(line()!.querySelector("button")).toBeNull();
+  });
+});
+
+describe("Environment", () => {
+  it("counts its thermostats on a card of their own, its temperature the sensors' alone", async () => {
+    devices = [
+      sensor("climate", "office", 19.5, 50),
+      thermostat("radiator", "Office Radiator", "office", heating),
+      thermostat("valve", "Hall Valve", "hall", {
+        ...heating,
+        mode: "off",
+        current: 30,
+      }),
+    ];
+    await show("category", "environment");
+
+    const cards = [...container.querySelectorAll("ul[role=list] > li")].map(
+      (each) => each.textContent,
+    );
+    // Each with what a screen reader hears before what it shows; the
+    // valve's 30° stays out of the temperature.
+    expect(cards).toEqual([
+      "Temperature, 19.5°19.5°",
+      "Humidity, 50%50%",
+      "Thermostats, 1 heating · 1 off",
+    ]);
+  });
+});

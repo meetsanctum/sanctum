@@ -6,6 +6,7 @@ import {
   type Language,
 } from "@meetsanctum/app-sdk";
 import {
+  Button,
   contactIcon,
   DeviceSections,
   icons,
@@ -38,6 +39,12 @@ import { byFloor, FloorSection } from "./floor-groups";
 import { categoryStatus } from "./home-status";
 import { useKeyedHandlers } from "./keyed-handlers";
 import { LightsCard } from "./lights-card";
+import {
+  roomLineThermostat,
+  thermostatsText,
+  type RoomLineThermostat,
+} from "./thermostat";
+import { thermostatWords } from "./thermostat-words";
 import { mediaSummary } from "./media";
 import { placeMotionText } from "./motion";
 import { placeWords } from "./place-words";
@@ -102,23 +109,32 @@ const readingIcons: Record<Reading["measure"], LucideIcon> = {
 
 // A room's or a category's page has its name in the top bar, as a
 // dashboard and an app's page do, and on a phone opening the page
-// (PageBar). A room's opens with what its sensors read, offline ones left
-// out, its contact sensors and its motion; a category's has only its name.
+// (PageBar). A room's opens with its thermostat, then what its sensors
+// read, offline ones left out, its contact sensors and its motion; a
+// category's has only its name.
 function PlaceHeader(props: {
   title: string;
+  thermostat?: RoomLineThermostat | null;
+  onOpenThermostat?: (tile: Tile) => void;
   /** Its motion in words, last in the line of readings. */
   motion?: string | null;
   /** Its contact sensors in words, before its motion. */
   contact?: PlaceContact | null;
   readings?: Reading[];
 }) {
-  const hasLine = !!props.motion || !!props.contact || !!props.readings?.length;
+  const hasLine =
+    !!props.thermostat ||
+    !!props.motion ||
+    !!props.contact ||
+    !!props.readings?.length;
   if (!hasLine) return <PageBar title={props.title} />;
   return (
     <header className="flex shrink-0 flex-col gap-2.5">
       <PageBar title={props.title} />
       <div className="flex flex-col gap-0.5 empty:hidden">
         <PlaceReadings
+          thermostat={props.thermostat}
+          onOpenThermostat={props.onOpenThermostat}
           motion={props.motion}
           contact={props.contact}
           readings={props.readings}
@@ -143,11 +159,16 @@ export type PlaceContact = {
 /**
  * What a place's sensors read, whether its contact sensors are open and its
  * motion, in a line: under a room page's name, and under a room's name on
- * Home. Environment's temperature, humidity and light level come first,
- * then Security's contact sensors and last its motion. Nothing without
- * any.
+ * Home. It opens with what the room's first thermostat by name is doing
+ * ("Heating to 21°"), in Ember while it heats, which opens the
+ * thermostat's detail as a room's name opens its page; the temperature
+ * after it is the sensors', not the thermostat's own. Environment's
+ * temperature, humidity and light level come next, then Security's contact
+ * sensors and last its motion. Nothing without any.
  */
 export function PlaceReadings(props: {
+  thermostat?: RoomLineThermostat | null;
+  onOpenThermostat?: (tile: Tile) => void;
   motion?: string | null;
   contact?: PlaceContact | null;
   readings?: Reading[];
@@ -155,14 +176,38 @@ export function PlaceReadings(props: {
 }) {
   const { contact } = props;
   const { language, words } = useWords(tileWords);
+  const { thermostat, onOpenThermostat } = props;
   const Contact = contactIcon(contact?.shownAs, contact?.open === true);
-  if (!props.motion && !contact && !props.readings?.length) return null;
+  if (!thermostat && !props.motion && !contact && !props.readings?.length) {
+    return null;
+  }
   return (
     <p
       data-slot="readings"
       lang={language}
       className={`m-0 flex flex-wrap gap-x-4 gap-y-1 ${props.className}`}
     >
+      {thermostat && onOpenThermostat && (
+        <Button
+          variant="ghost"
+          size="heading"
+          type="button"
+          aria-label={thermostat.label}
+          onClick={() => onOpenThermostat(thermostat.tile)}
+        >
+          <span
+            data-heating={thermostat.heating ? "" : undefined}
+            className="inline-flex items-center gap-1.5 tabular-nums data-heating:text-(--ember-on-carbon)"
+          >
+            <icons.Flame
+              aria-hidden="true"
+              data-heating={thermostat.heating ? "" : undefined}
+              className="text-white/65 data-heating:text-(--ember-on-carbon)"
+            />
+            {thermostat.text}
+          </span>
+        </Button>
+      )}
       {props.readings?.map((each) => {
         const Icon = readingIcons[each.measure];
         return (
@@ -249,6 +294,8 @@ export function RoomPage(props: {
     <div lang={language} className="contents">
       <PlaceHeader
         title={room.name}
+        thermostat={roomLineThermostat(language, own)}
+        onOpenThermostat={props.openDevice}
         motion={placeMotionText(clock, own, Date.now())}
         contact={placeContacts(language, own)}
         readings={readingsOf(language, sensorReadings(own), unitOf(devices))}
@@ -323,7 +370,19 @@ function environmentCards(
   unit: ReturnType<typeof unitOf>,
 ): Summary[] {
   const words = placeWords[language];
-  return climateMeasures.flatMap((measure) => {
+  const heating = thermostatsText(language, tiles);
+  const thermostats: Summary[] = heating
+    ? [
+        {
+          id: "thermostats",
+          icon: icons.Flame,
+          title: thermostatWords[language].thermostats,
+          status: heating,
+          note: null,
+        },
+      ]
+    : [];
+  const readings = climateMeasures.flatMap((measure) => {
     const own = tiles.filter((tile) => tile.measures?.includes(measure));
     if (own.length === 0) return [];
     const [reading] = readingsOf(language, sensorReadings(own), unit, [
@@ -346,6 +405,9 @@ function environmentCards(
       },
     ];
   });
+  // A thermostat's own temperature isn't the room's, so the readings are
+  // the sensors' alone, and the thermostats have a card of their own.
+  return [...readings, ...thermostats];
 }
 
 // What Security's page opens with: a card for each type of contact sensor

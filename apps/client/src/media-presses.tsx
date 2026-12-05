@@ -10,16 +10,17 @@ import {
 
 import type { Media } from "./media";
 
-// Presses on a media player's pages (media-detail.tsx) that didn't work.
+// Presses on a device's page, such as a media player's (media-detail.tsx)
+// or a thermostat's (thermostat-detail.tsx), that didn't work.
 // Each shows on the button pressed, as a tile's does: a red wash in its
 // shape and a shake, never a message. A screen reader hears it, naming the
-// player first and which way it didn't go. A press the player has meanwhile
+// device first and which way it didn't go. A press the device has meanwhile
 // reported as done shows nothing. Each press is followed on its own, so a
 // refused power on Remote never shakes a button on Playing.
 
 /** Sends a command, and calls `onFailure` if it didn't work. */
-export type SendCommand = (
-  command: MediaCommand,
+export type SendCommand<Command = MediaCommand> = (
+  command: Command,
   onFailure?: () => void,
 ) => void;
 
@@ -29,10 +30,11 @@ export type SendCommand = (
  * shows on `which` if it fails, unless `done` says the player has reported
  * it done since.
  */
-export function useFailedPresses<Which extends string>(
-  capability: Media,
-  onCommand: SendCommand,
-) {
+export function useFailedPresses<
+  Which extends string,
+  Part extends { observed: unknown } = Media,
+  Command = MediaCommand,
+>(capability: Part, onCommand: SendCommand<Command>) {
   const [failed, setFailed] = useState<{
     counts: Partial<Record<Which, number>>;
     said?: { count: number; words: string };
@@ -47,9 +49,9 @@ export function useFailedPresses<Which extends string>(
   const press = useCallback(
     (
       which: Which,
-      command: MediaCommand,
+      command: Command,
       words: string,
-      done?: (observed: Media["observed"]) => boolean,
+      done?: (observed: Part["observed"]) => boolean,
     ) => {
       // A reversal can already match the report from before the first press.
       const matchedAtPress = done?.(latest.current.observed);

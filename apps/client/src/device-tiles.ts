@@ -35,11 +35,16 @@ import {
 } from "./media";
 import { motionText } from "./motion";
 import { readingsText } from "./readings";
+import {
+  isThermostat,
+  thermostatTile,
+  type ThermostatTile,
+} from "./thermostat";
 import { tileWords } from "./tile-words";
 
 // The home's lights, switches, remotes and sensors as tiles: one tile for
-// each light, switch, button, motion sensor, contact sensor or media player
-// a device has,
+// each light, switch, button, motion sensor, contact sensor, thermostat or
+// media player a device has (a thermostat's is thermostat.ts'),
 // and one for each device with sensors, grouped in sections by room or by
 // category; a room's page and Home join a device's into one
 // (oneTilePerDevice). Each
@@ -97,7 +102,7 @@ function statusOf(words: TileWords, capability: Switchable, onText: string) {
 const offline = (words: TileWords, device: DeviceInfo) =>
   device.leftAt === null ? words.offline : words.notPaired;
 
-export type DeviceTile = Tile & {
+export type DeviceTile = ThermostatTile & {
   driverStatus?: AppBrief;
   groupedButtonStatus?: string;
   powerUnknown?: true;
@@ -457,8 +462,8 @@ function contactTile(
 }
 
 /**
- * Every light, switch, button, sensor, motion sensor and contact sensor
- * the devices have, as tiles, and one for each device with none of them,
+ * Every light, switch, button, sensor, motion sensor, contact sensor,
+ * media player and thermostat the devices have, as tiles, and one for each device with none of them,
  * with each button's press of the last few seconds by its tile's key, and
  * how long motion sensors have been quiet and contact sensors open by
  * `now` on the home clock, which also says which devices on a battery have
@@ -503,6 +508,7 @@ export function tilesOf(
     const motion = device.capabilities.filter(isMotion);
     const contacts = device.capabilities.filter(isContact);
     const players = device.capabilities.filter(isMedia);
+    const thermostats = device.capabilities.filter(isThermostat);
     const tiles = [
       ...controls.map((capability) =>
         tileOf(words, device, capability, controls.length > 1, roomId),
@@ -546,6 +552,26 @@ export function tilesOf(
       ...players.map((capability) =>
         mediaTile(language, device, capability, players.length > 1, roomId),
       ),
+      ...thermostats.map((capability) =>
+        thermostatTile(
+          language,
+          device,
+          capability,
+          {
+            key: tileKey(device.id, capability.id),
+            deviceId: device.id,
+            capabilityId: capability.id,
+            roomId,
+            // A device with several thermostats names each.
+            name:
+              thermostats.length > 1
+                ? `${device.name} ${capability.id}`
+                : device.name,
+          },
+          unit,
+          { offline: offline(words, device), isQuiet },
+        ),
+      ),
       ...(sensors.length > 0
         ? [sensorTile(language, device, sensors, roomId, unit, isQuiet)]
         : []),
@@ -567,10 +593,13 @@ export function tilesOf(
   });
 }
 
-// Tiles by name, as the language orders names.
+// Tiles by name, as the language orders names, thermostats before the
+// rest: under Environment, what heats a room comes before what reads it.
 const byNameIn = (language: Language) => {
   const compareNames = compare(language);
-  return (a: Tile, b: Tile) => compareNames(a.name, b.name);
+  const rank = (tile: Tile) => (tile.kind === "thermostat" ? 0 : 1);
+  return (a: Tile, b: Tile) =>
+    rank(a) - rank(b) || compareNames(a.name, b.name);
 };
 
 /** Tiles in a section for each room, in the order of the home's rooms; those without a room come last. */

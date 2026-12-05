@@ -28,6 +28,7 @@ import { homeWords } from "./home-words";
 import { placeMotionText } from "./motion";
 import { PlaceReadings } from "./place-pages";
 import { readingsOf, sensorReadings, unitOf } from "./readings";
+import { roomLineThermostat } from "./thermostat";
 import {
   floorLightsKey,
   floorLightsTile,
@@ -105,7 +106,9 @@ export function HomeRooms(props: {
     const readings = room
       ? readingsOf(language, sensorReadings(own), unit)
       : [];
-    const hasLine = !!motion || !!contact || readings.length > 0;
+    const thermostat = room ? roomLineThermostat(language, own) : null;
+    const hasLine =
+      !!thermostat || !!motion || !!contact || readings.length > 0;
     const hasRow = row !== null && !isRowEmpty(row);
     return hasLine || hasRow || onHome.length > 0 || lightsTile
       ? [
@@ -116,6 +119,7 @@ export function HomeRooms(props: {
             onHome,
             lightsTile,
             row: hasRow ? row : null,
+            thermostat,
             motion,
             contact,
             readings,
@@ -210,6 +214,7 @@ type HomeRoomProps = {
     /** Its Lights tile, for a room with lights. */
     lightsTile: Tile | undefined;
     row: ReturnType<typeof roomRowOf> | null;
+    thermostat: ReturnType<typeof roomLineThermostat>;
     motion: string | null;
     contact: ReturnType<typeof placeContacts> | null;
     readings: ReturnType<typeof readingsOf>;
@@ -272,6 +277,8 @@ const HomeRoom = memo(function HomeRoom(props: HomeRoomProps) {
       </Heading>
       {place.hasLine && (
         <PlaceReadings
+          thermostat={place.thermostat}
+          onOpenThermostat={props.openDevice}
           motion={place.motion}
           contact={place.contact}
           readings={place.readings}

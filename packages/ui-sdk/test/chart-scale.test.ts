@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { hourlyMeans } from "../src/charts/line";
-import { scaleFraction, scaleOf } from "../src/charts/scale";
+import { evenScaleOf, scaleFraction, scaleOf } from "../src/charts/scale";
 
 // What the charts work out from what they're given: a line's hourly means
 // for a screen reader, and round values for a chart's gridlines.
@@ -58,5 +58,43 @@ describe("a chart's gridlines", () => {
     expect(wide.lines).toEqual([-Number.MAX_VALUE, 0, Number.MAX_VALUE]);
     expect(scaleFraction(wide, 0)).toBe(0.5);
     expect(scaleFraction(wide, Number.MAX_VALUE)).toBe(1);
+  });
+});
+
+describe("an even chart's gridlines", () => {
+  it("are three round values a step apart, around the middle of what it shows", () => {
+    expect(evenScaleOf(20.3, 20.7)).toEqual({
+      lines: [20, 20.5, 21],
+      min: 19.75,
+      max: 21.25,
+    });
+    expect(evenScaleOf(20.2, 22)).toEqual({
+      lines: [20, 21, 22],
+      min: 19.5,
+      max: 22.5,
+    });
+  });
+
+  it("take a larger step where three of a smaller don't reach", () => {
+    expect(evenScaleOf(30, 65).lines).toEqual([20, 40, 60]);
+    expect(evenScaleOf(0, 1200).lines).toEqual([0, 500, 1000]);
+  });
+
+  it("keep half a step either side, so every such chart has its lines at the same heights", () => {
+    for (const [min, max] of [
+      [18, 18],
+      [17.4, 24.9],
+      [-3, 4],
+      [40, 60],
+    ] as const) {
+      const scale = evenScaleOf(min, max);
+      const step = scale.lines[1]! - scale.lines[0]!;
+      expect(scale.lines).toHaveLength(3);
+      expect(scale.lines[2]! - scale.lines[1]!).toBeCloseTo(step);
+      expect(scale.lines[0]! - scale.min).toBeCloseTo(step / 2);
+      expect(scale.max - scale.lines[2]!).toBeCloseTo(step / 2);
+      expect(scale.min).toBeLessThanOrEqual(min);
+      expect(scale.max).toBeGreaterThanOrEqual(max);
+    }
   });
 });

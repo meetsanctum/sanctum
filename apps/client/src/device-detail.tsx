@@ -3,6 +3,7 @@ import type {
   DeviceInfo,
   LightFeatures,
   MediaCommand,
+  ThermostatCommand,
 } from "@meetsanctum/app-sdk";
 import { registerPermission } from "@meetsanctum/app-sdk";
 import {
@@ -18,6 +19,7 @@ import {
 } from "@meetsanctum/ui-sdk";
 import {
   Blocks,
+  Flame,
   Footprints,
   House,
   Play,
@@ -49,6 +51,9 @@ import { isSwitchable, primaryKindOf, tileKey } from "./device-tiles";
 import { MotionPage } from "./motion-detail";
 import { Overlay } from "./overlay";
 import { SensorDetail } from "./sensor-detail";
+import { doingOf, isThermostat } from "./thermostat";
+import { ThermostatPage } from "./thermostat-detail";
+import { thermostatWords } from "./thermostat-words";
 import { seenText } from "./linked-devices-words";
 import type { Devices } from "./use-devices";
 import type { VeilTint } from "./veil";
@@ -57,10 +62,11 @@ import type { VeilTint } from "./veil";
 // controls straight on its glass and no card. Its name, room and status sit
 // in the header with Done, and opposite Done, Add to Home, which says On
 // Home while it is. Its pages are the device's, in one order whichever
-// tile opened it: its light's or switch's controls, a media player's
+// tile opened it: its light's or switch's controls, a thermostat's own
+// page with its dial (thermostat-detail.tsx), a media player's
 // Playing and, with power, its Remote (media-detail.tsx), its Motion
 // (motion-detail.tsx), its Contact (contact-detail.tsx), its Readings and
-// their history (sensor-detail.tsx), the pages apps add for its kinds, each
+// their history, with a thermostat's heating (sensor-detail.tsx), the pages apps add for its kinds, each
 // drawn by its app in the app's scope, such as Moods' Presses, its light's
 // or switch's History (device-history.tsx) or a media player's
 // (media-history.tsx), and last its Activity: who did what to it
@@ -74,7 +80,7 @@ import type { VeilTint } from "./veil";
 // connection's veil, as it closes the sidebar. It is the same on every
 // device: lights and switches are household things. A device with nothing
 // to switch says in its header when it last said something, since sensors
-// on a battery say little. For a device Sanctum cannot use, Activity is the
+// on a battery say little, and a thermostat what it is doing. For a device Sanctum cannot use, Activity is the
 // only page unless its driver adds one.
 
 type Motion = Extract<DeviceInfo["capabilities"][number], { kind: "motion" }>;
@@ -85,6 +91,7 @@ const pageOf: Partial<Record<CapabilityKind, string>> = {
   motion: "motion",
   contact: "contact",
   sensor: "readings",
+  thermostat: "thermostat",
   media: "playing",
 };
 
@@ -196,8 +203,21 @@ export function DeviceDetail(props: {
     device?.shownAs === "door" || device?.shownAs === "window"
       ? device.shownAs
       : undefined;
+  // The thermostat whose tile opened it, or the device's first.
+  const thermostat =
+    capability?.kind === "thermostat"
+      ? capability
+      : device?.capabilities.find(isThermostat);
+  const thermostatTile =
+    device &&
+    thermostat &&
+    devices.tiles.find(
+      (each) => each.key === tileKey(device.id, thermostat.id),
+    );
+  // A thermostat's heating shows over its temperature, which for a valve
+  // with no sensor is its own.
   const hasReadings = device?.capabilities.some(
-    (each) => each.kind === "sensor",
+    (each) => each.kind === "sensor" || each.kind === "thermostat",
   );
   const pages = device && hasDetail ? devicePages(props.apps, device) : [];
   const buttonPage =
@@ -237,11 +257,13 @@ export function DeviceDetail(props: {
       ? words.offlineSeen(seenText(clock, device.lastSeenAt, now, language))
       : openedPlayer
         ? mediaText(language, openedPlayer)
-        : controlTile
-          ? controlTile.status
-          : (motion || contact || hasReadings) && device?.lastSeenAt
-            ? updatedText(clock, device.lastSeenAt, now)
-            : tile?.status;
+        : thermostat?.state && !controlTile
+          ? thermostatWords[language][doingOf(thermostat.state)]
+          : controlTile
+            ? controlTile.status
+            : (motion || contact || hasReadings) && device?.lastSeenAt
+              ? updatedText(clock, device.lastSeenAt, now)
+              : tile?.status;
   // The pages apps add, as one page of the detail.
   const fromApps =
     pages.length > 0
@@ -296,9 +318,37 @@ export function DeviceDetail(props: {
           .command(playerTile, command, onFailure)
           .catch(() => undefined),
     };
+  const unit = devices.places?.home.temperatureUnit ?? "celsius";
   // Every page after its controls'.
   const after = device
     ? [
+        ...(thermostat && thermostatTile
+          ? [
+              {
+                id: "thermostat",
+                label: words.pages.thermostat,
+                labelLang: language,
+                icon: Flame,
+                content: (
+                  <ThermostatPage
+                    key={`${device.id}/${thermostat.id}`}
+                    name={thermostatTile.name}
+                    capability={thermostat}
+                    disabled={thermostatTile.disabled}
+                    unit={unit}
+                    onCommand={(
+                      command: ThermostatCommand,
+                      onFailure?: () => void,
+                    ) =>
+                      void devices
+                        .command(thermostatTile, command, onFailure)
+                        .catch(() => undefined)
+                    }
+                  />
+                ),
+              },
+            ]
+          : []),
         ...(mediaProps
           ? [
               {
@@ -375,15 +425,16 @@ export function DeviceDetail(props: {
                 // its tile has.
                 icon: device.capabilities.every(
                   (each) =>
-                    each.kind !== "sensor" ||
-                    each.features.measures === "illuminance",
+                    (each.kind !== "sensor" && each.kind !== "thermostat") ||
+                    (each.kind === "sensor" &&
+                      each.features.measures === "illuminance"),
                 )
                   ? Sun
                   : Thermometer,
                 content: (
                   <SensorDetail
                     device={device}
-                    unit={devices.places?.home.temperatureUnit ?? "celsius"}
+                    unit={unit}
                     // The Motion or Contact page has its battery.
                     battery={!motion && !contact}
                   />

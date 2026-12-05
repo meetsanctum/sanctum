@@ -17,7 +17,10 @@ import { dayMs, hourMs } from "./time";
 // their values at the right, a hairline along its foot and the hours every 6
 // below, and shows its value under a mouse or where a tap or the arrow keys
 // pin it; screen readers get each hour's mean as a list. On glass it is drawn
-// in White; on a page, in the page's ink.
+// in White; on a page, in the page's ink. Behind it, spans of the day can
+// show in faint Ember, such as while a thermostat heated, and a second line
+// can step along it in dashed Ember, such as the target it heated to; a
+// legend under the chart names both.
 
 const slots = 24 * 12;
 const slotMs = dayMs / slots;
@@ -26,6 +29,9 @@ const atNow = Number.POSITIVE_INFINITY;
 
 /** One reading on a line: a 5 minutes' mean at its middle, or what it reads now. */
 export type LinePoint = { at: number; value: number };
+
+/** A stretch of the day shown behind the line, such as while a thermostat heated. */
+export type LineSpan = { from: number; to: number };
 
 /** How a chart shows its values: in the unit shown, its gridlines' labels, and the gutter they take. */
 export type ChartFormat = {
@@ -58,6 +64,8 @@ const LineMarks = memo(function LineMarks(props: {
   scale: ChartScale | null;
   shown: (value: number) => number;
   above?: number;
+  spans?: readonly LineSpan[];
+  steps?: readonly (readonly LinePoint[])[];
   page: boolean;
 }) {
   const { from, plot, height, scale, shown, page } = props;
@@ -81,9 +89,48 @@ const LineMarks = memo(function LineMarks(props: {
       />
     );
   });
+  // A step line holds each value until the next, as a target does.
+  const steps = props.steps?.map((run) => {
+    const first = run[0];
+    if (!first) return null;
+    const path = run
+      .map((each, index) =>
+        index === 0
+          ? `M${x(each.at)} ${y(each.value)}`
+          : `H${x(each.at)}V${y(each.value)}`,
+      )
+      .join("");
+    return <path key={first.at} d={path} />;
+  });
   return (
     <>
+      {props.spans?.map((span) => {
+        const left = Math.max(0, x(span.from));
+        const right = Math.min(plot, x(span.to));
+        return right > left ? (
+          <rect
+            key={span.from}
+            x={left}
+            y={0}
+            width={right - left}
+            height={height}
+            className="fill-(--ember)/22"
+          />
+        ) : null;
+      })}
       <LineGridMarks scale={scale} height={height} page={page} plot={plot} />
+      {steps && (
+        <g
+          fill="none"
+          strokeWidth={2}
+          strokeDasharray="4 4"
+          className={
+            page ? "stroke-(--ember-text)" : "stroke-(--ember-on-carbon)"
+          }
+        >
+          {steps}
+        </g>
+      )}
       <g
         className={cn(
           page ? "stroke-foreground/85" : "stroke-white/85",
@@ -153,6 +200,10 @@ export type LineChartProps = {
   scale?: ChartScale;
   /** Past this value, in the unit shown, the line turns the danger colour. */
   above?: number;
+  /** Stretches of the day in faint Ember behind the line, such as while a thermostat heated. */
+  spans?: readonly LineSpan[];
+  /** A second line in dashed Ember, holding each value until the next, such as a target. */
+  steps?: readonly (readonly LinePoint[])[];
   /** On a device's glass, in White, or on a page, in its ink. */
   tone?: "glass" | "page";
   /** The hours under it; charts stacked on one time axis show them once. */
@@ -237,11 +288,13 @@ function DayLineChart(props: LineChartProps) {
   const given = props.scale;
   const scale = useMemo(() => {
     if (given) return given;
-    const shown = points.map((each) => format.shown(each.value));
+    const shown = [...points, ...(props.steps?.flat() ?? [])].map((each) =>
+      format.shown(each.value),
+    );
     return shown.length > 0
       ? scaleOf(Math.min(...shown), Math.max(...shown))
       : null;
-  }, [given, points, format]);
+  }, [given, points, props.steps, format]);
   const means = useMemo(() => hourlyMeans(runs), [runs]);
   const x = (at: number) => ((at - from) / dayMs) * plot;
   const y = (value: number) => yOn(scale, height, format.shown(value));
@@ -291,6 +344,8 @@ function DayLineChart(props: LineChartProps) {
               scale={scale}
               shown={format.shown}
               above={props.above}
+              spans={props.spans}
+              steps={props.steps}
               page={page}
             />
           )}

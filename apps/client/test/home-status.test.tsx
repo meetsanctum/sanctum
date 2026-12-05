@@ -9,6 +9,7 @@ import { coreJson } from "../src/core-fetch";
 import { HomeStatus } from "../src/home-status";
 import { SidebarPlaces } from "../src/place-pages";
 import { useDevices } from "../src/use-devices";
+import { thermostat } from "./device-tiles-fixtures";
 import {
   contactSensor,
   copyWithoutScreenReaderText,
@@ -147,6 +148,23 @@ describe("the home's status", () => {
     );
     await click(tiles()[1] as HTMLElement);
     expect(openCategory).toHaveBeenCalledWith("environment");
+  });
+
+  it("adds how many thermostats heat to what the sensors read", async () => {
+    devices = [
+      sensor("desk", "office", 21.5, 48),
+      thermostat("radiator", "Radiator", "office", {
+        mode: "heat",
+        target: 22,
+        current: 19,
+        heating: true,
+      }),
+    ];
+    await showStatus();
+    expect(tiles().map(shown)).toEqual(["Environment21.5° · 1 heating"]);
+    expect(tiles()[0]?.getAttribute("aria-label")).toBe(
+      "Environment, 21.5°, 1 heating",
+    );
   });
 
   it("shows idle Media and Switches on Home and playback in the sidebar", async () => {

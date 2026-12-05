@@ -12,7 +12,11 @@ vi.mock(
   import("../../../packages/ui-sdk/src/show-failed"),
   async (original) => {
     const actual = await original();
-    return { ...actual, useShowFailed: vi.fn(actual.useShowFailed) };
+    // A spy keeps the hook's own type, which is generic in its element.
+    const useShowFailed = vi.fn(
+      actual.useShowFailed,
+    ) as unknown as typeof actual.useShowFailed;
+    return { ...actual, useShowFailed };
   },
 );
 

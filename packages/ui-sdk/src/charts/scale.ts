@@ -45,6 +45,43 @@ export function scaleOf(min: number, max: number): ChartScale {
   };
 }
 
+/**
+ * Three gridlines a round step apart, with half a step above the highest
+ * and below the lowest, so every chart drawn with such a scale has its
+ * gridlines at the same heights whatever it shows, as charts side by side
+ * need. The step is the least of 0.5, 1, 2 and 5 times a power of ten
+ * whose lines take in `min` to `max`, and the lines sit as near the middle
+ * of what it shows as they can.
+ */
+export function evenScaleOf(min: number, max: number): ChartScale {
+  const span = Math.max(0, max - min);
+  let unit = 10 ** Math.floor(Math.log10(Math.max(span / 3, 0.5)));
+  for (let tries = 0; tries < 64; tries++, unit *= 10) {
+    for (const multiple of [1, 2, 5]) {
+      const step = multiple * unit;
+      if (step < 0.5) continue;
+      // The middle line nearest the middle of what it shows, where the
+      // three then take it in; else the lowest lines that do.
+      const centred = Math.round((min + max) / 2 / step) - 1;
+      const covers = (from: number) =>
+        (from - 0.5) * step <= min + 1e-9 && (from + 2.5) * step >= max - 1e-9;
+      const lowest = Math.ceil((min - step / 2) / step - 1e-9);
+      const first = covers(centred) ? centred : lowest;
+      if (covers(first)) {
+        const lines = [first, first + 1, first + 2].map(
+          (tick) => tick * step || 0,
+        );
+        return {
+          lines,
+          min: (first - 0.5) * step,
+          max: (first + 2.5) * step,
+        };
+      }
+    }
+  }
+  return scaleOf(min, max);
+}
+
 /** A value's position between the bounds, even when the span overflows. */
 export function scaleFraction({ min, max }: ChartScale, value: number) {
   const span = max - min;

@@ -40,6 +40,7 @@ export const en = {
   updatedOn: (day: string) => `Updated on ${day}`,
   // The detail's pages.
   pages: {
+    thermostat: "Thermostat",
     playing: "Playing",
     remote: "Remote",
     motion: "Motion",

@@ -3,7 +3,14 @@ import type { HistoryStatistic } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
 import { dayMs } from "../src/device-history-data";
-import { dayLine, weekRange, weekRanges } from "../src/sensor-history-data";
+import {
+  dayLine,
+  heatedSeconds,
+  heatingSpans,
+  targetSteps,
+  weekRange,
+  weekRanges,
+} from "../src/sensor-history-data";
 
 // The device's own zone, which the expectations here are worked out in.
 const clock = homeClock();
@@ -145,5 +152,93 @@ describe("a sensor's week", () => {
     });
     expect(weekRange(days)).toEqual({ min: 18.9, max: 23.1 });
     expect(weekRange(weekRanges(clock, null, now, null))).toBeNull();
+  });
+});
+
+describe("a thermostat's day", () => {
+  const heated = (start: number, share: number) =>
+    period(start, share, share < 1 ? 0 : 1, share > 0 ? 1 : 0);
+  const of = (
+    heating: HistoryStatistic[],
+    target: HistoryStatistic[] = [],
+  ) => ({ fields: { heating, target } });
+
+  it("heated in spans, late in the first 5 minutes and early out of the last", () => {
+    const start = now - 60 * minute;
+    const spans = heatingSpans(
+      of([
+        heated(start, 0.4),
+        heated(start + 5 * minute, 1),
+        heated(start + 10 * minute, 0.2),
+        heated(start + 15 * minute, 0),
+        heated(start + 20 * minute, 1),
+      ]),
+      now,
+      false,
+    );
+    expect(spans).toEqual([
+      { from: start + 3 * minute, to: start + 11 * minute },
+      { from: start + 20 * minute, to: start + 25 * minute },
+    ]);
+  });
+
+  it("heats on to now while it heats", () => {
+    const start = now - 10 * minute;
+    expect(
+      heatingSpans(
+        of([heated(start, 0), heated(start + 5 * minute, 1)]),
+        now,
+        true,
+      ),
+    ).toEqual([{ from: start + 5 * minute, to: now }]);
+    // From the end of what was rolled up, when it started since.
+    expect(heatingSpans(of([heated(start, 0)]), now, true)).toEqual([
+      { from: start + 5 * minute, to: now },
+    ]);
+  });
+
+  it("counts how long it heated", () => {
+    const start = now - 60 * minute;
+    expect(
+      heatedSeconds(
+        of([heated(start, 0.5), heated(start + 5 * minute, 1)]),
+        now,
+      ),
+    ).toBe(450);
+  });
+
+  it("held each target until the next, broken while it was off", () => {
+    const start = now - 30 * minute;
+    const steps = targetSteps(
+      of(
+        [],
+        [
+          period(start, 20),
+          period(start + 5 * minute, 20.6, 20, 21),
+          period(start + 10 * minute, 21),
+          // Off for 5 minutes, then on again at 19.
+          period(start + 20 * minute, 19),
+          period(start + 25 * minute, 19),
+        ],
+      ),
+      now,
+      19,
+    );
+    expect(steps).toEqual([
+      [
+        { at: start, value: 20 },
+        // The 5 minutes it changed in ends at the next's.
+        { at: start + 5 * minute, value: 21 },
+        { at: start + 15 * minute, value: 21 },
+      ],
+      [
+        { at: start + 20 * minute, value: 19 },
+        { at: now, value: 19 },
+      ],
+    ]);
+  });
+
+  it("has no target while it is off", () => {
+    expect(targetSteps(of([], []), now, null)).toEqual([]);
   });
 });

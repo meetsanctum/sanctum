@@ -4,6 +4,8 @@ import type {
   LightState,
   Places,
   SyncStatus,
+  ThermostatFeatures,
+  ThermostatState,
 } from "@meetsanctum/app-sdk";
 import { deviceTypeOf } from "@meetsanctum/app-sdk";
 
@@ -158,3 +160,29 @@ export function motionCapability(
     changedAt,
   };
 }
+
+// A thermostat that takes 5 to 30 degrees in halves, and can be turned off.
+export function thermostatCapability(
+  state: ThermostatState | null,
+  modes: ThermostatFeatures["modes"] = ["off", "heat"],
+): CapabilityInfo {
+  return {
+    id: "thermostat",
+    kind: "thermostat",
+    features: { modes, target: { min: 5, max: 30, step: 0.5 } },
+    state,
+    observed: state,
+    desired: null,
+    sync: "synced",
+    setBy: null,
+    changedAt: null,
+  };
+}
+
+export const thermostat = (
+  id: string,
+  name: string,
+  roomId: string | null,
+  state: ThermostatState | null,
+  availability: DeviceInfo["availability"] = "online",
+) => device(id, name, roomId, [thermostatCapability(state)], availability);
