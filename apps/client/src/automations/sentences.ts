@@ -23,8 +23,8 @@ import { automationsWords } from "./words";
  * value it compares it with where it can't have every one, and the command
  * a step sends, which it must be able to do by the features its device
  * registered, as the core checks when the step is saved. A thermostat
- * that can't be turned off is never off, so "Its heating is off" passes it
- * by.
+ * that can't be turned off is never off, so an equality comparison for
+ * "Its heating is off" passes it by.
  */
 export function matchesCapability(
   capability: CapabilityInfo,
@@ -32,6 +32,7 @@ export function matchesCapability(
   field: unknown,
   command?: Record<string, unknown>,
   value?: unknown,
+  operator?: unknown,
 ): boolean {
   if (!kinds.includes(capability.kind)) return false;
   if (field === "on" && capability.kind === "media") {
@@ -39,6 +40,7 @@ export function matchesCapability(
   }
   if (
     field === "mode" &&
+    operator === "equals" &&
     capability.kind === "thermostat" &&
     typeof value === "string" &&
     !(capability.features.modes as readonly string[]).includes(value)

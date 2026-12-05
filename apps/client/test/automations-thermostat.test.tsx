@@ -17,6 +17,7 @@ import {
   withDevice,
 } from "../src/automations/chooser";
 import { namesOf } from "../src/automations/data";
+import { EditorPage } from "../src/automations/editor";
 import { TemperatureControl } from "../src/automations/number-fields";
 import {
   fieldKind,
@@ -179,6 +180,7 @@ function offers(piece: PieceInfo, title: string, capability: CapabilityInfo) {
     config.field,
     deviceCommandFor(piece, config),
     config.value,
+    config.operator,
   );
 }
 
@@ -216,6 +218,111 @@ describe("a thermostat's pieces", () => {
     expect(offers(deviceCondition, "Heating is off", alwaysOn)).toBe(false);
     expect(offers(deviceCondition, "Is heating", alwaysOn)).toBe(true);
   });
+
+  it.each(["equals", "not_equals", undefined])(
+    "selects a matching part for a mode comparison with %s",
+    (operator) => {
+      const heatOnly = { ...alwaysOn, id: "heat-only" };
+      expect(
+        withDevice(
+          deviceCondition,
+          { field: "mode", operator, value: "off" },
+          { ...office, capabilities: [heatOnly, stat] },
+        ),
+      ).toMatchObject({
+        capability: operator === "equals" ? stat.id : heatOnly.id,
+      });
+    },
+  );
+
+  it.each(["equals", "not_equals"])(
+    "filters thermostats in the condition chooser and device picker for %s",
+    async (operator) => {
+      const heatOnly = device("heat-only", "Heat Only Thermostat", "office", [
+        alwaysOn,
+      ]);
+      const devices = [office, heatOnly];
+      const piece: PieceInfo = {
+        ...deviceCondition,
+        presets: deviceCondition.presets.map((preset) => ({
+          ...preset,
+          config: { ...preset.config, operator },
+        })),
+      };
+      vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+      const container = document.createElement("div");
+      document.body.append(container);
+      const root = createRoot(container);
+      const buttons = (within: ParentNode) =>
+        [...within.querySelectorAll("button")].map((button) =>
+          button.textContent?.trim(),
+        );
+      const press = async (label: string, within: ParentNode = document) => {
+        const button = [...within.querySelectorAll("button")].find(
+          (each) => each.textContent?.trim() === label,
+        );
+        expect(button).toBeDefined();
+        await act(async () => button!.click());
+      };
+
+      try {
+        await act(async () =>
+          root.render(
+            <EditorPage
+              id={undefined}
+              automations={{
+                workflows: [],
+                pieces: [piece],
+                entities: [],
+                people: [],
+                problem: undefined,
+                load: vi.fn(),
+                add: vi.fn(),
+                update: vi.fn(),
+                remove: vi.fn(),
+                run: vi.fn(),
+                runs: vi.fn(),
+              }}
+              apps={[]}
+              home={{ places, devices, entities: [] }}
+              names={namesOf(
+                places,
+                devices,
+                [],
+                [],
+                (wall) => wall,
+                (celsius) => degreesText("en", "celsius", celsius),
+              )}
+              back={vi.fn()}
+              ask={vi.fn()}
+            />,
+          ),
+        );
+        await press("Add a condition");
+        const chooser = document.querySelector('[role="dialog"]')!;
+        expect(buttons(chooser)).toContain(
+          "Office Thermostat's heating is off",
+        );
+        expect(
+          buttons(chooser).includes("Heat Only Thermostat's heating is off"),
+        ).toBe(operator === "not_equals");
+        await press("Office Thermostat's heating is off", chooser);
+        await press("Office Thermostat", container);
+        const picker = document.querySelector(
+          '[role="listbox"][aria-label="Device"]',
+        )!;
+        expect(buttons(picker)).toEqual(
+          operator === "equals"
+            ? ["Office Thermostat"]
+            : ["Heat Only Thermostat", "Office Thermostat"],
+        );
+      } finally {
+        act(() => root.unmount());
+        container.remove();
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 
   it("heat a thermostat to a temperature, turning it on", () => {
     expect(deviceKindsFor(temperatureStep, { target: 20 })).toEqual([

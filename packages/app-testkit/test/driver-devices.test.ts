@@ -8,6 +8,63 @@ import { createDriverCore } from "../src/index.js";
 // their battery, whatever it said after.
 
 describe("the suite's driver devices", () => {
+  it("keep inferred heating until the reported temperature reaches the target", async () => {
+    let context!: AppContext;
+    const core = createDriverCore(
+      defineApp({
+        id: "sanctum.example",
+        name: "Devices",
+        version: "0.1.0",
+        core: "^2.0.0",
+        permissions: [{ id: "devices.register", reason: "For the test." }],
+        actions: [],
+        events: [],
+        async start(ctx) {
+          context = ctx;
+        },
+        driver: { command: async () => {} },
+      }),
+    );
+    await core.start();
+    await context.devices.register({
+      key: "stat",
+      name: "Thermostat",
+      type: "thermostat",
+      capabilities: [
+        {
+          id: "thermostat",
+          kind: "thermostat",
+          features: {
+            modes: ["off", "heat"],
+            target: { min: 5, max: 30, step: 0.5 },
+          },
+        },
+      ],
+    });
+
+    for (const [current, heating] of [
+      [21, false],
+      [20.7, true],
+      [20.9, true],
+      [21, false],
+    ] as const) {
+      await context.devices.report({
+        key: "stat",
+        states: {
+          thermostat: { mode: "heat", target: 21, current, heating: null },
+        },
+      });
+      expect(await context.devices.list()).toMatchObject([
+        {
+          key: "stat",
+          capabilities: [
+            { id: "thermostat", state: { current, target: 21, heating } },
+          ],
+        },
+      ]);
+    }
+  });
+
   it("are read whole, with their keys and the battery last said", async () => {
     let context!: AppContext;
     const core = createDriverCore(
