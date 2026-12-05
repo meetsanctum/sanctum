@@ -227,6 +227,55 @@ it("marks a fast command, and keeps what failed open", async () => {
   expect(log().querySelector('[aria-label="Didn\'t work"]')).not.toBeNull();
 });
 
+it("keeps thinking and opened device entries when earlier steps disappear", async () => {
+  await openChat();
+  await send("Turn off the lights");
+  await hear("r1", { kind: "asking", model: "Qwen3 8B" });
+  const first: RequestStep = {
+    id: 0,
+    kind: "thinking",
+    state: "done",
+    seconds: 2,
+  };
+  const checked: RequestStep = {
+    id: 1,
+    kind: "action",
+    does: "check",
+    state: "done",
+    text: "Checked Moods",
+  };
+  const thinking: RequestStep = { id: 2, kind: "thinking", state: "running" };
+  await hear("r1", { kind: "steps", steps: [first, checked, thinking] });
+  const thinkingEntry = [...log().querySelectorAll("li")].find(
+    (entry) => entry.textContent === "Thinking1 second",
+  )!;
+
+  const kitchen = { ...turnedOff, id: 3 };
+  const hall = { ...turnedOff, id: 4, text: "Turned off the Hall lights" };
+  const entryButton = (text: string) =>
+    [...log().querySelectorAll<HTMLButtonElement>("li button")].find(
+      (button) => button.textContent === text,
+    )!;
+  await hear("r1", {
+    kind: "steps",
+    steps: [first, thinking, kitchen, hall],
+  });
+  expect(thinkingEntry.isConnected).toBe(true);
+  const opened = entryButton(kitchen.text);
+  await act(async () => opened.click());
+  expect(opened.getAttribute("aria-expanded")).toBe("true");
+
+  // A completed thought is also removed when the list reaches its limit.
+  await hear("r1", { kind: "steps", steps: [thinking, kitchen, hall] });
+  expect(thinkingEntry.isConnected).toBe(true);
+  expect(entryButton(kitchen.text)).toBe(opened);
+  expect(opened.getAttribute("aria-expanded")).toBe("true");
+  expect(entryButton(hall.text).getAttribute("aria-expanded")).toBe("false");
+  expect(
+    document.getElementById(opened.getAttribute("aria-controls")!)!.hidden,
+  ).toBe(false);
+});
+
 it("shows no line for an answer that did nothing, and one look by its words", async () => {
   await openChat();
   await send("What's a lumen?");

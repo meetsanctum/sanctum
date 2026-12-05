@@ -39,12 +39,16 @@ export type RequestStepState = (typeof requestStepStates)[number];
 export type RequestStep =
   | {
       kind: "thinking";
+      /** Stable within this request, including when other steps disappear. */
+      id?: number;
       state: Exclude<RequestStepState, "failed">;
       /** How long it took, in whole seconds, once it's done. */
       seconds?: number;
     }
   | {
       kind: "action";
+      /** Stable within this request, including when other steps disappear. */
+      id?: number;
       /** Whether it changed something, or only looked. */
       does: "change" | "check";
       state: RequestStepState;
@@ -56,8 +60,15 @@ export type RequestStep =
       changed?: true;
     };
 
-/** Bounds on a request's steps, their devices and text. */
-export const requestStepLimits = { steps: 32, devices: 64, text: 200 };
+/** Bounds on a request's steps, their IDs, devices and text. */
+export const requestStepLimits = {
+  steps: 32,
+  id: Number.MAX_SAFE_INTEGER,
+  devices: 64,
+  text: 200,
+};
+
+const stepId = z.number().int().min(0).max(requestStepLimits.id).optional();
 
 const words = (max: number) => z.string().trim().min(1).max(max);
 
@@ -69,11 +80,13 @@ const categoryIds = deviceCategories.map(({ id }) => id) as [
 export const requestStepSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("thinking"),
+    id: stepId,
     state: z.enum(["running", "done"]),
     seconds: z.number().int().min(0).max(3_600).optional(),
   }),
   z.strictObject({
     kind: z.literal("action"),
+    id: stepId,
     does: z.enum(["change", "check"]),
     state: z.enum(requestStepStates),
     text: words(requestStepLimits.text),

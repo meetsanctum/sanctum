@@ -124,8 +124,7 @@ export function TurnActions(props: {
       >
         {props.steps.map((step, index) => (
           <Entry
-            // Steps only grow, so each keeps its place.
-            key={index}
+            key={step.id === undefined ? `index-${index}` : `step-${step.id}`}
             step={step}
             running={props.running}
           />

@@ -209,7 +209,7 @@ export function createSteps(options: {
   const names = new Intl.ListFormat(options.language, { type: "conjunction" });
   const now = options.now ?? Date.now;
   type Entry =
-    | { kind: "thinking"; startedAt: number; seconds?: number }
+    | { kind: "thinking"; id: number; startedAt: number; seconds?: number }
     | {
         kind: "action";
         step: Action;
@@ -230,12 +230,17 @@ export function createSteps(options: {
       entry.kind === "action" && !entry.dropped ? [entry.step] : [],
     );
     const changed = actions.some((step) => step.does === "change");
-    const steps = entries.flatMap((entry): RequestStep[] => {
+    let steps = entries.flatMap((entry): RequestStep[] => {
       if (entry.kind === "thinking") {
         return [
           entry.seconds === undefined
-            ? { kind: "thinking", state: "running" }
-            : { kind: "thinking", state: "done", seconds: entry.seconds },
+            ? { kind: "thinking", id: entry.id, state: "running" }
+            : {
+                kind: "thinking",
+                id: entry.id,
+                state: "done",
+                seconds: entry.seconds,
+              },
         ];
       }
       if (entry.dropped) return [];
@@ -244,7 +249,21 @@ export function createSteps(options: {
       // A copy, as the step goes on changing.
       return [{ ...entry.step }];
     });
-    return steps.slice(0, requestStepLimits.steps);
+    let excess = steps.length - requestStepLimits.steps;
+    if (excess <= 0) return steps;
+    // Keep failures and work under way, removing the oldest completed
+    // thinking first, then the oldest completed actions.
+    for (const kind of ["thinking", "action"] as const) {
+      steps = steps.filter((step) => {
+        if (excess > 0 && step.kind === kind && step.state === "done") {
+          excess--;
+          return false;
+        }
+        return true;
+      });
+    }
+    // If failures and work under way alone fill the limit, keep the latest.
+    return steps.slice(-requestStepLimits.steps);
   }
 
   const changes = () => options.onChange(list());
@@ -558,6 +577,7 @@ export function createSteps(options: {
         ? { kind: "action", step, input }
         : undefined;
       if (entry) {
+        entry.step.id = entries.length;
         entries.push(entry);
         changes();
       }
@@ -577,7 +597,11 @@ export function createSteps(options: {
 
     /** The model starts working out an answer; it ends when its answer does. */
     thinking() {
-      const entry: Entry = { kind: "thinking", startedAt: now() };
+      const entry: Entry = {
+        kind: "thinking",
+        id: entries.length,
+        startedAt: now(),
+      };
       entries.push(entry);
       changes();
       let ended = false;
@@ -597,7 +621,7 @@ export function createSteps(options: {
       return list().map((step) => {
         if (step.state !== "running") return { ...step };
         return step.kind === "thinking"
-          ? { kind: "thinking", state: "done", seconds: 1 }
+          ? { ...step, state: "done", seconds: 1 }
           : { ...step, state: "done" };
       });
     },

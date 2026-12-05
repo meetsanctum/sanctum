@@ -88,9 +88,9 @@ describe("the Assistant's threads", () => {
       text: "Done.",
       confirmation: true,
       steps: [
-        { kind: "thinking", state: "done", seconds: 1 },
-        officeLightsOn,
-        { kind: "thinking", state: "done", seconds: 1 },
+        { kind: "thinking", id: 0, state: "done", seconds: 1 },
+        { ...officeLightsOn, id: 1 },
+        { kind: "thinking", id: 2, state: "done", seconds: 1 },
       ],
     });
 
@@ -493,7 +493,7 @@ describe("the Assistant's threads", () => {
           reply: {
             text: "Office lights are on.",
             confirmation: true,
-            steps: [officeLightsOn],
+            steps: [{ ...officeLightsOn, id: 0 }],
           },
           cutOff: false,
         },

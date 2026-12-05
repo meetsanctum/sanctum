@@ -524,6 +524,11 @@
                                         "type": "string",
                                         "const": "thinking"
                                       },
+                                      "id": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
                                       "state": {
                                         "type": "string",
                                         "enum": [
@@ -549,6 +554,11 @@
                                       "kind": {
                                         "type": "string",
                                         "const": "action"
+                                      },
+                                      "id": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
                                       },
                                       "does": {
                                         "type": "string",
@@ -700,6 +710,11 @@
                                         "type": "string",
                                         "const": "thinking"
                                       },
+                                      "id": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
                                       "state": {
                                         "type": "string",
                                         "enum": [
@@ -725,6 +740,11 @@
                                       "kind": {
                                         "type": "string",
                                         "const": "action"
+                                      },
+                                      "id": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
                                       },
                                       "does": {
                                         "type": "string",

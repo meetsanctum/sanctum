@@ -56,6 +56,7 @@ describe("the Assistant's steps", () => {
     expect(steps).toEqual([
       {
         kind: "action",
+        id: 0,
         does: "change",
         state: "done",
         text: "Turned off the Office lights",
@@ -186,28 +187,31 @@ describe("the Assistant's steps", () => {
     });
     // What it read before the change was looking around.
     expect(steps).toEqual([
-      { kind: "thinking", state: "done", seconds: 2 },
-      { kind: "thinking", state: "done", seconds: 2 },
+      { kind: "thinking", id: 0, state: "done", seconds: 2 },
+      { kind: "thinking", id: 2, state: "done", seconds: 2 },
       {
         kind: "action",
+        id: 3,
         does: "change",
         state: "done",
         text: "Started the Evening mood",
         icon: { kind: "app", app: "sanctum.moods" },
       },
-      { kind: "thinking", state: "done", seconds: 2 },
+      { kind: "thinking", id: 4, state: "done", seconds: 2 },
     ]);
     // While it worked, thinking was under way before it was done.
-    expect(progress[0]).toEqual([{ kind: "thinking", state: "running" }]);
+    expect(progress[0]).toEqual([
+      { kind: "thinking", id: 0, state: "running" },
+    ]);
     // What it read showed until it changed something.
     expect(progress).toContainEqual([
-      { kind: "thinking", state: "done", seconds: 2 },
+      { kind: "thinking", id: 0, state: "done", seconds: 2 },
       expect.objectContaining({
         does: "check",
         text: "Checked Moods",
         icon: { kind: "app", app: "sanctum.moods" },
       }),
-      { kind: "thinking", state: "running" },
+      { kind: "thinking", id: 2, state: "running" },
     ]);
   });
 
@@ -231,6 +235,7 @@ describe("the Assistant's steps", () => {
     expect(steps?.filter((step) => step.kind === "action")).toEqual([
       {
         kind: "action",
+        id: 3,
         does: "check",
         state: "done",
         text: "Checked Moods",
@@ -269,6 +274,7 @@ describe("the Assistant's steps", () => {
     });
     expect(steps?.[1]).toEqual({
       kind: "action",
+      id: 1,
       does: "change",
       state: "done",
       text: "Turned off Kettle",
