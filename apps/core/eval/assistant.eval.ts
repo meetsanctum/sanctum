@@ -61,14 +61,7 @@ async function run(asked: EvalCase): Promise<CaseResult> {
     : undefined;
   const answer = await home.ask(asked);
   const after = await home.shown();
-  const graded = grade(
-    asked,
-    before,
-    after,
-    answer.reply,
-    temperature,
-    answer.calls,
-  );
+  const graded = grade(asked, before, after, answer.reply, temperature);
   return {
     id: asked.id,
     text: asked.text,
