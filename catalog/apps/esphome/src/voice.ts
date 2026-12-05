@@ -157,8 +157,10 @@ export function followRequests(
     pending = opening;
     const older = current;
     current = null;
-    // The device listening again has played the reply before it.
-    const played = wakeWord === null && older !== null && older === continuing;
+    // The device listening again has played the reply before it. Its
+    // request carries the wake phrase of the conversation's first, so the
+    // phrase can't tell it from a new wake.
+    const played = older !== null && older === continuing;
     continuing = null;
     if (older) {
       void older.close(played ? "played" : "stopped").catch(() => undefined);
