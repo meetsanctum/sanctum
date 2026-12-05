@@ -150,7 +150,7 @@ describe("the home's status", () => {
     expect(openCategory).toHaveBeenCalledWith("environment");
   });
 
-  it("adds how many thermostats heat to what the sensors read", async () => {
+  it("shows only what the sensors read while a thermostat heats", async () => {
     devices = [
       sensor("desk", "office", 21.5, 48),
       thermostat("radiator", "Radiator", "office", {
@@ -161,10 +161,11 @@ describe("the home's status", () => {
       }),
     ];
     await showStatus();
-    expect(tiles().map(shown)).toEqual(["Environment21.5° · 1 heating"]);
-    expect(tiles()[0]?.getAttribute("aria-label")).toBe(
-      "Environment, 21.5°, 1 heating",
-    );
+    expect(tiles().map(shown)).toEqual(["Environment21.5°"]);
+    expect(tiles()[0]?.getAttribute("aria-label")).toBe("Environment, 21.5°");
+    devices = devices.slice(1);
+    await showStatus();
+    expect(tiles().map(shown)).toEqual(["EnvironmentNo readings"]);
   });
 
   it("shows idle Media and Switches on Home and playback in the sidebar", async () => {

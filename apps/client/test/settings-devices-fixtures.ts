@@ -53,6 +53,7 @@ export function light(
         sync: "synced",
         setBy: null,
         changedAt: null,
+        readingError: false,
       },
     ],
     ...extra,
@@ -76,6 +77,7 @@ export const remote = {
       sync: "synced",
       setBy: null,
       changedAt: null,
+      readingError: false,
     },
   ],
 } satisfies DeviceInfo;

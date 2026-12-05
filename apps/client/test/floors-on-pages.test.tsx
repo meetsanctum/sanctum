@@ -76,6 +76,7 @@ const light = (
       sync: "synced",
       setBy: null,
       changedAt: null,
+      readingError: false,
     },
   ] as unknown as DeviceInfo["capabilities"];
   return {

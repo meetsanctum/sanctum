@@ -65,6 +65,7 @@ const device: DeviceInfo = {
       sync: "synced",
       setBy: null,
       changedAt: null,
+      readingError: false,
     },
     {
       id: "switch",
@@ -76,6 +77,7 @@ const device: DeviceInfo = {
       sync: "synced",
       setBy: null,
       changedAt: null,
+      readingError: false,
     },
   ],
 };

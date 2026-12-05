@@ -118,6 +118,38 @@ describe("a Wall Display", () => {
     expect(core.latest(display.key, "temperature")).toEqual({ value: 18.5 });
   });
 
+  it("passes on readings its sensors got wrong, which the core takes out as errors", async () => {
+    const display = await shelly("wall-display-heating");
+    const { core } = await home(display);
+    await added(core, display);
+    await core.until(
+      () => core.latest(display.key, "humidity") !== undefined,
+      "its humidity",
+    );
+    const wrong = (part: string) =>
+      core.reports.some(
+        (report) =>
+          report.key === display.key && report.readingErrors?.includes(part),
+      );
+
+    // What a Wall Display says whose sensors have no driver in its firmware.
+    display.change({
+      "temperature:0": { tC: -275.15 },
+      "humidity:0": { rh: -2 },
+      "thermostat:0": { current_C: -275.1 },
+    });
+    await core.until(
+      () => wrong("temperature") && wrong("humidity") && wrong("thermostat"),
+      "its impossible readings",
+    );
+
+    expect(core.latest(display.key, "humidity")).toBeUndefined();
+    expect(core.latest(display.key, "temperature")).toBeUndefined();
+    expect(core.latest(display.key, "thermostat")).toMatchObject({
+      current: null,
+    });
+  });
+
   it("is added with no question, then reports its thermostat and sensors", async () => {
     const display = await shelly("wall-display-heating");
     const { core } = await home(display);

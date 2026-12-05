@@ -1,0 +1,1 @@
+ALTER TABLE `device_capabilities` ADD `reading_error` integer DEFAULT false NOT NULL;

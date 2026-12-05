@@ -87,6 +87,7 @@ const capability = <T extends DeviceInfo["capabilities"][number]["kind"]>(
     sync: "synced",
     setBy: null,
     changedAt: null,
+    readingError: false,
   }) as unknown as DeviceInfo["capabilities"][number];
 const light = (id: string, name: string, roomId: string | null, on = false) =>
   device(id, name, roomId, [

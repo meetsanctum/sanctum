@@ -43,8 +43,8 @@ Environment's page has a card for each reading, such as "Temperature
 answer, such as "2 heating · 1 off". The temperature ranges over sensors
 only: a thermostat's own temperature is where it sits, such as beside a
 radiator, not the room's. In each room a thermostat comes before the
-sensors. Home's Environment tile adds how many heat, such as "16.8–20.1°
-· 2 heating"; the sidebar keeps to the readings.
+sensors. Home's Environment tile and the sidebar show the readings alone,
+such as "16.8–20.1°".
 
 Home also shows the parts of any device you add to it. The status at the
 top of Home summarises temperature or humidity, contacts, lights,
@@ -111,7 +111,14 @@ leaves out one that is offline. The temperature after it is the sensors'.
 A tile says "Offline" when the device is marked offline, or "Not paired"
 if the device has left its network. Some battery-powered devices that have
 gone quiet say "Not heard from". A light or switch that doesn't confirm a
-change says "Not responding".
+change says "Not responding". A sensor or thermostat that reports a reading
+it can't have, such as a humidity of −2 % or a temperature below absolute
+zero, says "Sensor error" where that reading would be, as in "Sensor error
+· 5 lx", and its page on **Readings** says it under a dash. Such a reading
+is never shown, charted or counted in a room's readings, and the next good
+one clears the error. A reading counts as one it can't have outside
+0–100 % for humidity, 0–200,000 lx for a light level and −50 to 100 °C for
+a temperature.
 
 On a tile that can switch something on or off, press the round icon to
 toggle it. On a media player's tile, the icon plays or pauses where the

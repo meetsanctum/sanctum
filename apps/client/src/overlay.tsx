@@ -10,6 +10,7 @@ import {
   type ComponentProps,
   type ReactNode,
   type Ref,
+  type RefObject,
 } from "react";
 
 import { shellWords } from "./shell-words";
@@ -182,6 +183,10 @@ type OverlayProps = {
   onCovering: (covering: boolean) => void;
   title: string;
   titleLang?: Language;
+  /** Before the title, such as an app's icon. */
+  titleIcon?: ReactNode;
+  /** What takes focus as it opens, in place of its first button. */
+  initialFocus?: RefObject<HTMLElement | null>;
   /** The line under the title, in Silver. */
   subtitle?: ReactNode;
   /** Uses the primary button style when closing is the main action. */
@@ -299,11 +304,16 @@ export function Overlay(props: OverlayProps) {
             }
             props.onEscapeKeyDown?.(event);
           }}
-          onOpenAutoFocus={() => {
+          onOpenAutoFocus={(event) => {
             opener.current =
               document.activeElement instanceof HTMLElement
                 ? document.activeElement
                 : null;
+            const first = props.initialFocus?.current;
+            if (first) {
+              event.preventDefault();
+              first.focus();
+            }
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
@@ -354,12 +364,24 @@ export function Overlay(props: OverlayProps) {
                 )}
               </div>
               <div className="flex min-w-0 flex-col items-center gap-0.5 text-center">
-                <DialogPrimitive.Title
-                  lang={props.titleLang}
-                  className={`m-0 max-w-full truncate ${titleType}`}
-                >
-                  {props.title}
-                </DialogPrimitive.Title>
+                {props.titleIcon ? (
+                  <div className="flex max-w-full min-w-0 items-center gap-2.5">
+                    {props.titleIcon}
+                    <DialogPrimitive.Title
+                      lang={props.titleLang}
+                      className={`m-0 min-w-0 truncate ${titleType}`}
+                    >
+                      {props.title}
+                    </DialogPrimitive.Title>
+                  </div>
+                ) : (
+                  <DialogPrimitive.Title
+                    lang={props.titleLang}
+                    className={`m-0 max-w-full truncate ${titleType}`}
+                  >
+                    {props.title}
+                  </DialogPrimitive.Title>
+                )}
                 {props.subtitle && (
                   <p className="m-0 text-[13px] leading-[18px] font-medium text-(--silver)">
                     {props.subtitle}

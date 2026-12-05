@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "1da09732-925c-4ec9-8ddb-84469a5f36e8",
+  "id": "1c35c004-91aa-4997-aeb4-d6ae3396099d",
   "prevId": "ffb9bbee-9472-4b97-aa06-0828d3ddd070",
   "tables": {
     "activity": {
@@ -986,14 +986,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "transport": {
-          "name": "transport",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'pinned'"
-        },
         "created_at": {
           "name": "created_at",
           "type": "integer",
@@ -1344,14 +1336,6 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
-        },
-        "transport": {
-          "name": "transport",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'pinned'"
         },
         "created_at": {
           "name": "created_at",
@@ -1721,6 +1705,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "reading_error": {
+          "name": "reading_error",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "updated_at": {
           "name": "updated_at",

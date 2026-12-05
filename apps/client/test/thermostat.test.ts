@@ -4,11 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { oneTilePerDevice, sectionsByRoom } from "../src/device-tile-sections";
 import { tilesOf } from "../src/device-tiles";
-import {
-  heatingCount,
-  roomLineThermostat,
-  thermostatsText,
-} from "../src/thermostat";
+import { roomLineThermostat, thermostatsText } from "../src/thermostat";
 import { thermostatWords } from "../src/thermostat-words";
 import {
   climate,
@@ -67,6 +63,24 @@ describe("a thermostat's tile", () => {
 
   it("says only what it is doing where it measures nothing", () => {
     expect(tileOf({ ...holding, current: null }).status).toBe("Set to 20°");
+  });
+
+  it("says a sensor error where the temperature it goes by is one it can't have", () => {
+    const wrong = (language: "en" | "de") =>
+      tilesOf(
+        language,
+        [
+          device("t", "Office Thermostat", "living", [
+            {
+              ...thermostatCapability({ ...off, current: null }),
+              readingError: true,
+            },
+          ]),
+        ],
+        places,
+      )[0]!.status;
+    expect(wrong("en")).toBe("Sensor error · Off");
+    expect(wrong("de")).toBe("Sensorfehler · Aus");
   });
 
   it("says it is offline, and switches nothing", () => {
@@ -182,7 +196,6 @@ describe("thermostats together", () => {
   it("say how many heat and how many are off", () => {
     expect(thermostatsText("en", tiles())).toBe("2 heating · 1 off");
     expect(thermostatsText("de", tiles("de"))).toBe("2 heizen · 1 aus");
-    expect(heatingCount(tiles())).toBe(2);
   });
 
   it("say none heats while all hold their targets", () => {

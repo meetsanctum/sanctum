@@ -33,6 +33,7 @@ const fan = (on: boolean): CapabilityInfo => ({
   sync: "synced",
   setBy: null,
   changedAt: null,
+  readingError: false,
 });
 
 const homeDevices = () => [

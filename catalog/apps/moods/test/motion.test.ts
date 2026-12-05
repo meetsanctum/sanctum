@@ -407,6 +407,7 @@ describe("the workflows motion runs", () => {
         sync: "synced",
         setBy: null,
         changedAt: null,
+        readingError: false,
       },
     ]);
     const { start, call, keys } = home([
@@ -434,6 +435,7 @@ describe("motion while a permission is off", () => {
         sync: "synced",
         setBy: null,
         changedAt: null,
+        readingError: false,
       },
     ]);
     const { start, call, state, grant, keys } = home([

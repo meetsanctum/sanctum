@@ -2,6 +2,7 @@ import { Button, useWords } from "@meetsanctum/ui-sdk";
 import { House, PanelLeft } from "lucide-react";
 import type { ComponentProps, ReactNode, Ref } from "react";
 
+import { AskButton } from "./assistant/ask-button";
 import { getShell } from "./shell";
 import { SidebarHeading, SidebarItem } from "./sidebar-item";
 import { sidebarWords } from "./sidebar-words";
@@ -41,7 +42,8 @@ export function SidebarToggle({
 // last (sidebar-pins.tsx); the home's dashboards under Dashboards, Home
 // first with its house and the others with their background as a swatch;
 // then the categories and the rooms (place-pages.tsx), each under its own
-// heading; and on personal devices the person's avatar at the foot.
+// heading; and at the foot, on personal devices the person's avatar and,
+// while the Assistant is on, Ask the Assistant at its right end.
 export function SidebarContent(props: {
   /** The floating sidebar's own toggle. */
   toggle?: { label: string; onClick: () => void };
@@ -54,6 +56,8 @@ export function SidebarContent(props: {
   isInert?: boolean;
   /** The account's menu opened or closed, which keeps a floating sidebar in. */
   onMenuOpenChange?: (open: boolean) => void;
+  /** Opens the chat with the Assistant, while it's on. */
+  onAsk?: () => void;
   navRef?: Ref<HTMLElement>;
 }) {
   const { language, words } = useWords(sidebarWords);
@@ -91,12 +95,17 @@ export function SidebarContent(props: {
         ))}
         {props.children}
       </nav>
-      {props.account && (
-        <UserMenu
-          {...props.account}
-          isInert={props.isInert}
-          onOpenChange={props.onMenuOpenChange}
-        />
+      {(props.account || props.onAsk) && (
+        <div className="mt-2 flex shrink-0 items-center">
+          {props.account && (
+            <UserMenu
+              {...props.account}
+              isInert={props.isInert}
+              onOpenChange={props.onMenuOpenChange}
+            />
+          )}
+          {props.onAsk && <AskButton onAsk={props.onAsk} />}
+        </div>
       )}
     </>
   );

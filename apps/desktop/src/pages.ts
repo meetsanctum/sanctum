@@ -403,6 +403,11 @@ export function createPages(options: {
     toggleSidebar() {
       current?.window.webContents.send(channels.toggleSidebar);
     },
+
+    // The View menu's Ask the Assistant, for the page to open its chat.
+    askAssistant() {
+      current?.window.webContents.send(channels.askAssistant);
+    },
   };
 }
 

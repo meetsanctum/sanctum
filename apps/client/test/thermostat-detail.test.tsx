@@ -51,12 +51,18 @@ async function render(
     disabled?: boolean;
     modes?: ("off" | "heat")[];
     language?: "en" | "de";
+    readingError?: boolean;
   } = {},
 ) {
   const page: ReactNode = (
     <ThermostatPage
       name="Office Thermostat"
-      capability={thermostatCapability(state, options.modes) as Thermostat}
+      capability={
+        {
+          ...thermostatCapability(state, options.modes),
+          readingError: options.readingError ?? false,
+        } as Thermostat
+      }
       disabled={options.disabled ?? false}
       unit="celsius"
       onCommand={(command) => sent.push(command)}
@@ -81,6 +87,26 @@ async function press(label: string) {
 }
 
 describe("a thermostat's page", () => {
+  it("says a sensor error where the temperature it goes by would be", async () => {
+    await render(
+      { mode: "off", target: 24, current: null, heating: false },
+      { readingError: true },
+    );
+    expect(middle()).toBe("Off24°Sensor error");
+    expect(
+      container.querySelector('[role="status"]')!.getAttribute("aria-label"),
+    ).toBe("Sensor error, heating off");
+
+    await render(
+      { ...heating, current: null },
+      { readingError: true, language: "de" },
+    );
+    expect(middle()).toBe("Heizt21°Sensorfehler");
+    expect(slider()?.getAttribute("aria-valuetext")).toBe(
+      "Sensorfehler, heizt auf 21°",
+    );
+  });
+
   it("says what it is doing, the temperature it goes by and its target", async () => {
     await render(heating);
     expect(middle()).toBe("Heating17°.521°");

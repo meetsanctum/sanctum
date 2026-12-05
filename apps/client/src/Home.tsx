@@ -19,6 +19,7 @@ import {
 } from "react";
 
 import { usePermissionSheet } from "./permission-sheet";
+import { AssistantChatHost, useAssistantChat } from "./assistant/chat-host";
 import { hasDefaultPage, hostedApps, showsPage, type Route } from "./apps";
 import { appsPage, listedApps } from "./apps-page";
 import {
@@ -75,6 +76,7 @@ import {
   activitySettingsPage,
   appsSettingsPage,
   automationsApp,
+  modelsSettingsPage,
   settingsApp,
   settingsPageTitle,
   systemSettingsPage,
@@ -565,6 +567,7 @@ function HomeScreen(
     if (isVeiled) closeDevice();
   }, [isVeiled, closeDevice]);
   const barPage = barPageOf(route);
+  const assistantChat = useAssistantChat(installed, isVeiled);
 
   return (
     // How the household reads things, for the shell's pages and apps' alike.
@@ -616,6 +619,7 @@ function HomeScreen(
                 shown={dashboard}
                 showDashboard={showDashboard}
                 go={go}
+                onAsk={assistantChat.onAsk}
                 account={
                   signedIn
                     ? {
@@ -761,6 +765,11 @@ function HomeScreen(
                 closeDevice();
                 opener(settingsApp.id)(systemSettingsPage);
               }}
+            />
+            <AssistantChatHost
+              chat={assistantChat}
+              live={live}
+              onAddModel={() => openSettingsPage(modelsSettingsPage)}
             />
             {permissionSheet.sheet}
             <StickOffer

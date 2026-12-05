@@ -443,6 +443,12 @@ type CapabilityInfoOf<K extends CapabilityKind> = {
    * before its first report: "No motion for 12 min".
    */
   changedAt: string | null;
+  /**
+   * Whether its last report held a reading it can't have, such as a
+   * humidity of −2 %: the reading is left out of its state, and the part
+   * shows a sensor error until a good one comes (readings.ts).
+   */
+  readingError: boolean;
 };
 
 export type CapabilityInfo = {

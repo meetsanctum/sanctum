@@ -163,6 +163,7 @@ describe("sectionsByRoom", () => {
       sync: "synced",
       setBy: null,
       changedAt: null,
+      readingError: false,
     };
     const [section] = roomSections(
       [
@@ -374,6 +375,38 @@ describe("a sensor's tile", () => {
     });
 
     expect(tile?.status).toBe("70.7°");
+  });
+
+  it("says a sensor error ahead of what it reads well", () => {
+    const wrong = (measure: "temperature" | "humidity") => ({
+      ...reading(measure, null),
+      readingError: true,
+    });
+    const tiles = (language: "en" | "de") =>
+      tilesOf(
+        language,
+        [
+          device("hall", "Hall sensor", "living", [
+            wrong("temperature"),
+            wrong("humidity"),
+            reading("illuminance", 5),
+          ]),
+          device("attic", "Attic sensor", "living", [
+            wrong("temperature"),
+            wrong("humidity"),
+          ]),
+        ],
+        places,
+      );
+
+    expect(tiles("en").map((tile) => [tile.status, tile.readings])).toEqual([
+      ["Sensor error · 5 lx", { illuminance: 5 }],
+      ["Sensor error", {}],
+    ]);
+    expect(tiles("de").map((tile) => tile.status)).toEqual([
+      "Sensorfehler · 5 lx",
+      "Sensorfehler",
+    ]);
   });
 
   it("waits for its first reading, and says when it is offline", () => {

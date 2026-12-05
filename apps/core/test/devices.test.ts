@@ -53,6 +53,7 @@ describe("a driver app's devices", () => {
             sync: "synced",
             setBy: null,
             changedAt: expect.any(String),
+            readingError: false,
           },
         ],
         firmware: {

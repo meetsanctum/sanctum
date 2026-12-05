@@ -30,8 +30,6 @@ import {
 } from "./readings";
 import { statusRow, StatusTileButton, type StatusTile } from "./status-tile";
 import type { HostProblem, ServiceNotSetUp } from "./system-status";
-import { heatingCount } from "./thermostat";
-import { thermostatWords } from "./thermostat-words";
 import { tileWords } from "./tile-words";
 import type { Devices } from "./use-devices";
 
@@ -216,19 +214,10 @@ export function categoryStatus(
         unitOf(devices),
         climateMeasures,
       );
-      // What its sensors read and, on Home, how many thermostats heat:
-      // "16.8–20.1° · 2 heating". The sidebar's narrow line has the
-      // readings alone.
-      const heating = where === "home" ? heatingCount(own) : 0;
-      const heats =
-        heating > 0 ? thermostatWords[language].heatingCount(heating) : null;
-      if (!reading) return heats ? said(heats) : said(words.noReadings);
-      return heats
-        ? {
-            value: `${reading.text} · ${heats}`,
-            spoken: `${reading.spoken}, ${heats}`,
-          }
-        : { value: reading.text, spoken: reading.spoken };
+      // What its sensors read, on Home as in the sidebar: "16.8–20.1°".
+      // Thermostats say what they do on Environment's page and in rooms.
+      if (!reading) return said(words.noReadings);
+      return { value: reading.text, spoken: reading.spoken };
     }
     case "security": {
       const contacts = contactsOf(told);

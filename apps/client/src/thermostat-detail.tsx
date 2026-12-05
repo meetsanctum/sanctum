@@ -45,6 +45,7 @@ export function ThermostatPage(props: {
       <ThermostatDial
         features={features}
         state={state}
+        readingError={capability.readingError}
         offline={props.disabled}
         unit={unit}
         failures={failed.counts.target}

@@ -30,6 +30,11 @@ export const en = {
   /** A remote or sensor on a battery that has gone quiet. */
   quiet: "Not heard from",
   waitingForReading: "Waiting for a reading",
+  /**
+   * Where a reading would be, while the sensor reports one it can't have,
+   * such as a humidity of −2 %: "Sensor error · 5 lx".
+   */
+  sensorError: "Sensor error",
   /** What each measure is called, as a screen reader says a reading. */
   measures: {
     temperature: "Temperature",

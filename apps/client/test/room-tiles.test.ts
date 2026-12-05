@@ -34,6 +34,7 @@ function contact(open: boolean): CapabilityInfo {
     sync: "synced",
     setBy: null,
     changedAt: ago(30),
+    readingError: false,
   };
 }
 

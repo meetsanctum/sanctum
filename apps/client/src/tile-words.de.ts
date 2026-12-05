@@ -21,6 +21,7 @@ export const de: Words<typeof en> = {
   idle: "Bereit",
   quiet: "Meldet sich nicht",
   waitingForReading: "Wartet auf einen Messwert",
+  sensorError: "Sensorfehler",
   measures: {
     temperature: "Temperatur",
     humidity: "Luftfeuchtigkeit",

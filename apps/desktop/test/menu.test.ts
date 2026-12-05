@@ -76,6 +76,28 @@ describe("menuTemplate", () => {
     expect(toggleSidebar).toHaveBeenCalledTimes(1);
   });
 
+  it("follows it with Ask the Assistant, ⌘K, dimmed while the chat can't open", () => {
+    const askAssistant = vi.fn();
+    const second = (assistant?: boolean) =>
+      items([
+        menuTemplate({
+          ...english,
+          isPackaged: true,
+          assistant,
+          askAssistant,
+        }).find((menu) => menu.label === "View")!,
+      ])[1]!;
+    expect(second(true)).toMatchObject({
+      label: "Ask the Assistant",
+      accelerator: "Cmd+K",
+      enabled: true,
+    });
+    expect(second(false).enabled).toBe(false);
+    expect(second(undefined).enabled).toBe(false);
+    (second(true).click as () => void)();
+    expect(askAssistant).toHaveBeenCalledTimes(1);
+  });
+
   it("has no Help menu leading to Electron's site", () => {
     const menus = menuTemplate({ ...english, isPackaged: true });
     expect(menus.map((menu) => menu.role ?? menu.label)).toEqual([
@@ -86,10 +108,14 @@ describe("menuTemplate", () => {
     ]);
   });
 
-  it("sets its labels in sentence case, the app's name apart", () => {
+  it("sets its labels in sentence case, names apart", () => {
+    // Its own name, and the Assistant's, an app's name.
     for (const item of items(menuTemplate({ ...english, isPackaged: false }))) {
       if (item.label) {
-        const label = item.label.replace(english.name, "").trim();
+        const label = item.label
+          .replace(english.name, "")
+          .replace("Assistant", "assistant")
+          .trim();
         expect(label.slice(1)).toBe(label.slice(1).toLowerCase());
       }
     }

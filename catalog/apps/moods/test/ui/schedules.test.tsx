@@ -70,6 +70,7 @@ function lightDevice(id: string, name: string, state: LightState): DeviceInfo {
         sync: "synced",
         setBy: null,
         changedAt: null,
+        readingError: false,
       },
     ],
   };

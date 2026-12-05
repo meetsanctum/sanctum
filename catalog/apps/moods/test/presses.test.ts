@@ -27,6 +27,7 @@ const remote = () =>
       sync: "synced",
       setBy: null,
       changedAt: null,
+      readingError: false,
     },
   ]);
 
@@ -52,6 +53,7 @@ describe("syncing a remote's choices", () => {
       sync: "synced" as const,
       setBy: null,
       changedAt: null,
+      readingError: false,
     };
     const remote = device("remote", "office", [
       {
@@ -83,6 +85,7 @@ describe("syncing a remote's choices", () => {
         sync: "synced",
         setBy: null,
         changedAt: null,
+        readingError: false,
       },
     ]);
     const home = startableHome({ devices: [remote] });
@@ -315,6 +318,7 @@ const dimmer = () =>
       sync: "synced",
       setBy: null,
       changedAt: null,
+      readingError: false,
     } satisfies CapabilityInfo,
   ]);
 const lamp = (id: string) =>
@@ -398,6 +402,7 @@ describe("a remote's defaults", () => {
             sync: "synced",
             setBy: null,
             changedAt: null,
+            readingError: false,
           },
         ]),
       ],

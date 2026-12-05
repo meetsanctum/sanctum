@@ -45,6 +45,7 @@ function speaker(id: string, name: string): DeviceInfo {
         sync: "synced",
         setBy: null,
         changedAt: null,
+        readingError: false,
       },
     ],
   });
