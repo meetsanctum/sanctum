@@ -38,7 +38,10 @@ the song did. So Sanctum shows **Live** under the bar in place of how far
 along the song is.
 
 HomePods playing together, as when the same music goes to several of them
-from an iPhone, pause, play and skip together. Each keeps its own volume.
+from an iPhone, pause, play and skip together. Each keeps its own volume,
+on its own page, and the line under its name says which others play with
+it. The notification bar shows the music once, with how many speakers
+play it; pressing it lists them one by one, each opening its page.
 A HomePod that can't give its picture, as the one that receives the music
 for the group can't, shows the one another HomePod or Apple TV playing the
 same item gave.

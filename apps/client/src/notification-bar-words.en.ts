@@ -8,6 +8,10 @@ export const en = {
   somethingPlaying: "Something is playing",
   /** Where it plays, from two rooms on: "2 rooms". */
   rooms: (count: number) => `${count} rooms`,
+  /** How many speakers play it, from two on: "2 speakers". */
+  speakers: (count: number) => `${count} speakers`,
+  /** How many players play it, a TV among them: "3 players". */
+  players: (count: number) => `${count} players`,
   /** What a screen reader hears of the item: "Midnight City, 2 rooms, Playing". */
   item: (title: string, where: string | null, state: string) =>
     [title, where, state].filter(Boolean).join(", "),
@@ -18,6 +22,12 @@ export const en = {
    */
   several: (labels: readonly string[]) =>
     `${labels.length} things under way: ${labels.join("; ")}. Show them`,
+  /**
+   * What a screen reader hears of the bar with one item that several
+   * players play, which opens them as a list: "Midnight City, Office, 2
+   * speakers, Playing. Show them".
+   */
+  showPlayers: (label: string) => `${label}. Show them`,
   /** The list of everything on the bar, for a screen reader. */
   list: "Under way",
   playing: "Playing",

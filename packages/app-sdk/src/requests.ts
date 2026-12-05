@@ -102,16 +102,18 @@ export const askOptionsMax = 5;
  * error chime replaces the words when it can play. Omit `confirmation`
  * when the speaker should say the problem details. A reply that asks back
  * says its question in `text` and its answers in `ask`, without a
- * confirmation chime in place of the words. Its `steps` are what it did for
- * the request, all finished, which a screen lists above the words.
+ * confirmation chime in place of the words. Without offered answers,
+ * `question` marks words that ask back so a speaker listens again. Its
+ * `steps` are what it did for the request, all finished, which a screen
+ * lists above the words.
  */
 export type RequestReply = {
   text: string;
   problem?: boolean;
   steps?: RequestStep[];
 } & (
-  | { confirmation?: boolean; ask?: undefined }
-  | { confirmation?: false; ask: RequestAsk }
+  | { confirmation?: boolean; ask?: undefined; question?: undefined }
+  | { confirmation?: false; ask?: RequestAsk; question?: true }
 );
 
 /**
@@ -254,23 +256,30 @@ export const unstructuredRequestReplySchema = z.strictObject({
   problem: z.boolean().optional(),
 });
 
-/** A reply from protocol 39 to 42, which lists no steps. */
-export const unsteppedRequestReplySchema = z.union([
-  unstructuredRequestReplySchema.extend({ ask: z.undefined().optional() }),
-  unstructuredRequestReplySchema.extend({
-    ask: requestAskSchema,
-    confirmation: z.literal(false).optional(),
-  }),
-]);
+// What a reply takes from protocol 39: words alone, a question back with
+// answers to pick, or words that ask back without them.
+const words = unstructuredRequestReplySchema.extend({
+  ask: z.undefined().optional(),
+  question: z.undefined().optional(),
+});
+const asks = unstructuredRequestReplySchema.extend({
+  ask: requestAskSchema,
+  question: z.literal(true).optional(),
+  confirmation: z.literal(false).optional(),
+});
+const asksInWords = unstructuredRequestReplySchema.extend({
+  ask: z.undefined().optional(),
+  question: z.literal(true),
+  confirmation: z.literal(false).optional(),
+});
+
+/** A reply from protocol 39 to 43, which lists no steps. */
+export const unsteppedRequestReplySchema = z.union([words, asks, asksInWords]);
+
+const steps = { steps: requestStepsSchema.optional() };
 
 export const requestReplySchema = z.union([
-  unstructuredRequestReplySchema.extend({
-    steps: requestStepsSchema.optional(),
-    ask: z.undefined().optional(),
-  }),
-  unstructuredRequestReplySchema.extend({
-    steps: requestStepsSchema.optional(),
-    ask: requestAskSchema,
-    confirmation: z.literal(false).optional(),
-  }),
+  words.extend(steps),
+  asks.extend(steps),
+  asksInWords.extend(steps),
 ]) satisfies z.ZodType<RequestReply>;

@@ -105,12 +105,12 @@ describe("the steps an Assistant lists", () => {
     text: "Turned off the Office lights",
   } as const;
 
-  it("go with a reply from protocol 43, and are refused before it", async () => {
+  it("go with a reply from protocol 44, and are refused before it", async () => {
     const reply = vi.fn();
     const newer = await callsFor({
       appId: assistantAppId,
       actor: { kind: "user", id: "person" },
-      protocol: 43,
+      protocol: 44,
       reply,
     });
     await newer.replyRequest({ text: "Done.", steps: [step] });
@@ -119,7 +119,7 @@ describe("the steps an Assistant lists", () => {
     const older = await callsFor({
       appId: assistantAppId,
       actor: { kind: "user", id: "person" },
-      protocol: 42,
+      protocol: 43,
       reply,
     });
     await expect(

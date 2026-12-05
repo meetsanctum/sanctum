@@ -200,23 +200,12 @@ describe("Playing's built CSS", () => {
   const forClass = (selector: string) =>
     rules.filter(({ selectors }) => selectors.includes(selector));
 
-  const wide = "@media(width>=720px)@media(orientation:landscape)";
-
-  it("stacks Playing and splits it 60/40 in a landscape window 720 px wide", () => {
-    expect(forClass(".grid-cols-1")).toContainEqual(
-      expect.objectContaining({
-        media: "",
-        container: "",
-        declarations: ["grid-template-columns:repeat(1,minmax(0,1fr))"],
-      }),
-    );
+  it("splits Playing 60/40 side by side", () => {
     expect(
-      forClass(
-        ".min-\\[720px\\]\\:landscape\\:grid-cols-\\[minmax\\(0\\,3fr\\)_minmax\\(0\\,2fr\\)\\]",
-      ),
+      forClass(".grid-cols-\\[minmax\\(0\\,3fr\\)_minmax\\(0\\,2fr\\)\\]"),
     ).toContainEqual(
       expect.objectContaining({
-        media: wide,
+        media: "",
         container: "",
         declarations: ["grid-template-columns:minmax(0,3fr) minmax(0,2fr)"],
       }),
@@ -224,47 +213,45 @@ describe("Playing's built CSS", () => {
   });
 
   it("holds the side-by-side picture still, as tall as the page, while the page scrolls", () => {
-    expect(forClass(".min-\\[720px\\]\\:landscape\\:sticky")).toContainEqual(
+    expect(forClass(".h-\\[calc\\(100cqh-5rem\\)\\]")).toContainEqual(
       expect.objectContaining({
-        media: wide,
-        container: "",
-        declarations: ["position:sticky"],
-      }),
-    );
-    expect(
-      forClass(".min-\\[720px\\]\\:landscape\\:h-\\[calc\\(100cqh-5rem\\)\\]"),
-    ).toContainEqual(
-      expect.objectContaining({
-        media: wide,
+        media: "",
         container: "",
         declarations: ["height:calc(100cqh - 5rem)"],
       }),
     );
   });
 
-  it("centres what plays when stacked and starts it with the bar side by side", () => {
-    expect(forClass(".text-center")).toContainEqual(
+  it("holds the stacked controls at the foot of the page's room", () => {
+    expect(forClass(".min-h-\\[calc\\(100cqh-5rem\\)\\]")).toContainEqual(
       expect.objectContaining({
-        media: "",
-        container: "",
-        declarations: ["text-align:center"],
-      }),
-    );
-    expect(
-      forClass(".min-\\[720px\\]\\:landscape\\:text-start"),
-    ).toContainEqual(
-      expect.objectContaining({
-        media: wide,
-        container: "",
-        declarations: ["text-align:start"],
+        declarations: ["min-height:calc(100cqh - 5rem)"],
       }),
     );
   });
 
-  it("lays a stacked picture across the whole window's width", () => {
-    expect(rules.flatMap(({ declarations }) => declarations)).toContain(
-      "--art:calc(100vw / var(--artwork-shape))",
+  it("sizes an inset picture and a picture in a row to the room left", () => {
+    const declared = rules.flatMap(({ declarations }) => declarations);
+    expect(declared).toContainEqual(
+      expect.stringMatching(
+        /^--artwork-room:calc\(100cqh - 5rem - var\(--controls/,
+      ),
     );
+    expect(declared).toContainEqual(
+      expect.stringMatching(
+        /^width:clamp\(72px, calc\(100cqh - 5rem - var\(--controls/,
+      ),
+    );
+  });
+
+  it("fades the picture behind the header by a mask, and not under Reduce effects", () => {
+    expect(declarationsOf(".playing-picture")).toContainEqual([
+      "mask-image",
+      expect.stringMatching(/^linear-gradient/),
+    ]);
+    expect(
+      declarationsOf("[data-effects=reduced] .playing-picture"),
+    ).toContainEqual(["mask-image", "none"]);
   });
 
   it.each([

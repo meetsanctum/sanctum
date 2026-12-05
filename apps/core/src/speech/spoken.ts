@@ -12,26 +12,34 @@ import { minuteWindows } from "../agents/limits.js";
 import { ActionCallError } from "../app-host/errors.js";
 import type { RequestToStart } from "../app-host/requests.js";
 import type { Hearer, HeardRun, RunMoments } from "./listening.js";
+import { followedRequest } from "./request-events.js";
 import type { Speech } from "./speech.js";
 import type { SpeechTranscript } from "./words.js";
 
 // A smart speaker someone asks: its run (listening.ts) becomes a request to
 // Sanctum's Assistant, opened by the core for the speaker, never by an app.
-// The speaker's words are heard from its sound, the Assistant gets them as
-// a typed request's, and its reply is said on the speaker as the run's
-// reply. The Assistant acts for the speaker only while its request lasts,
-// and only while the driver that opened the run still drives it.
+// The speaker's words are heard from its sound and handed in as a spoken
+// request, and the speaker plays what the request's events say, the same
+// events every screen hears: a chime as the Assistant acts, "One moment"
+// while it's still working, the reply as the run's reply, and how it ended.
+// The Assistant acts for the speaker only while its request lasts, and only
+// while the driver that opened the run still drives it.
+//
+// A reply that asks something back has the speaker listen again once it
+// has played, without its wake word, where the speaker can: the answer
+// then goes on in the speaker's thread, to the model.
 //
 // A reply that only confirms an action that worked plays the speaker's
 // success chime in place of its words, or says them where the chime can't.
 // A request that fails without words to say ends in the error the speaker
 // shows, then plays its error chime.
-// Once words are heard, a reply not ready 5 s after listening stops gets
-// "One moment". The reply follows through the speaker's announcement queue,
-// whether or not AI agents may speak there, since it finishes what someone
-// asked. A newer request from the speaker drops it. Activity keeps a request's
-// moments without its words. Speech the speaker couldn't understand gets an
-// informational entry without an Assistant turn, and a refused run records why.
+// Once words are heard, a request still working 5 s after listening stops,
+// or a reply whose sound isn't ready by then, gets "One moment". The reply
+// follows through the speaker's announcement queue, whether or not AI agents
+// may speak there, since it finishes what someone asked. A newer request
+// from the speaker drops it. Activity keeps a request's moments without its
+// words. Speech the speaker couldn't understand gets an informational entry
+// without an Assistant turn, and a refused run records why.
 
 /** How long after listening stops a reply may take before "One moment". */
 export const oneMomentAfterMs = 5_000;
@@ -133,7 +141,8 @@ export function createSpokenRequests(options: {
       key: string,
       heardAt: number,
     ): { thread: string; followsModel: boolean };
-    ask(request: RequestToStart): Promise<RequestReply | null>;
+    // Takes the request; the speaker follows it by its `watch`.
+    start(request: RequestToStart): { reply: Promise<unknown> };
     forget(key: string): void;
   };
   speech: () =>
@@ -149,6 +158,7 @@ export function createSpokenRequests(options: {
           finishing: true;
           confirmation?: boolean;
           problem?: boolean;
+          listensAgain?: true;
           beforeTelling: () => void;
           signal: AbortSignal;
         }): Promise<unknown>;
@@ -305,6 +315,7 @@ export function createSpokenRequests(options: {
         },
         ...(reply.confirmation ? { confirmation: true } : {}),
         ...(reply.problem ? { problem: true } : {}),
+        ...(reply.ask || reply.question ? { listensAgain: true } : {}),
       });
       return true;
     } catch (error) {
@@ -488,14 +499,10 @@ export function createSpokenRequests(options: {
       }
       asked = true;
       const stopped = run.moments.stoppedListening ?? now();
-      wait = delay(Math.max(0, stopped + oneMomentAfterMs - now()));
-      const deadline = wait.waited.then(() => "late" as const);
-      let actingNow!: () => void;
-      const acting = new Promise<"acting">((resolve) => {
-        actingNow = () => resolve("acting");
-      });
-      const answer = async () => {
-        const reply = await options.requests.ask({
+      const events = followedRequest();
+      turnFinished = events.ended;
+      try {
+        const started = options.requests.start({
           actor: { kind: "device", id: key },
           key,
           thread,
@@ -513,14 +520,20 @@ export function createSpokenRequests(options: {
             if (!isCurrent(request)) throw new ActionCallError("unavailable");
           },
           signal,
-          onTurnStarted(finished) {
-            turnFinished = finished;
-          },
-          onActing: () => actingNow(),
+          watch: events.watch,
         });
-        return { reply };
-      };
-      const answered = answer().catch((error: unknown) => ({ error }));
+        // The events say how it ended.
+        started.reply.catch(() => undefined);
+      } catch (error) {
+        events.refused(error);
+      }
+      // "Still working" comes 5 s after listening stopped, unless the reply
+      // came first: its sound must be ready by then too.
+      wait = delay(Math.max(0, stopped + oneMomentAfterMs - now()));
+      const deadline = Promise.race([wait.waited, events.working]).then(
+        () => "late" as const,
+      );
+      const { acting, answered } = events;
       const limits = [
         deadline,
         interrupted,
@@ -583,7 +596,7 @@ export function createSpokenRequests(options: {
 
       if (!chime && first !== "late" && first !== "acting") {
         if ("error" in first) {
-          recorded(request, speaker, { ok: false, reason: reasonOf(first) });
+          recorded(request, speaker, { ok: false, reason: first.error });
           void failAloud(run, "failed");
           return;
         }
@@ -593,7 +606,11 @@ export function createSpokenRequests(options: {
             void failAloud(run, "failed");
             return;
           }
-          run.reply(replyUrl, first.reply.text);
+          run.reply(
+            replyUrl,
+            first.reply.text,
+            first.reply.ask !== undefined || first.reply.question === true,
+          );
         } else {
           run.done();
         }
@@ -651,7 +668,7 @@ export function createSpokenRequests(options: {
         recorded(
           request,
           speaker,
-          { ok: false, reason: reasonOf(later) },
+          { ok: false, reason: later.error },
           handedOff,
         );
       } else if (later.reply) {

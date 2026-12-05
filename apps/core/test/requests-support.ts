@@ -117,7 +117,7 @@ export function setUp(
     heardAt?: number,
     thread?: string,
   ) =>
-    requests.ask({
+    requests.start({
       actor: { kind: "device", id: speaker },
       key: speaker,
       heardAt,
@@ -130,7 +130,7 @@ export function setUp(
         room: null,
         from: { kind: "speaker", name: "Speaker" },
       },
-    });
+    }).reply;
   return {
     ask,
     speak,

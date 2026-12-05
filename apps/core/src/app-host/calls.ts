@@ -67,7 +67,7 @@ const problemFrom = 32;
 const askFrom = 39;
 // The protocol whose runners may list what they did, as they go and in a
 // reply.
-const stepsFrom = 43;
+const stepsFrom = 44;
 
 const isTurnOpener = (
   actor: Actor,
@@ -717,7 +717,7 @@ export function createCoreCalls(options: {
         throw new Error(`This call to ${appId} answers no request`);
       }
       // A confirmation is an app's from protocol 26, a problem from 32, a
-      // question back from 39 and its steps from 43, as it knows the field.
+      // question back from 39 and its steps from 44, as it knows the field.
       const protocol = options.protocol ?? stepsFrom;
       const schema =
         protocol < askFrom

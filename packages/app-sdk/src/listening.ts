@@ -10,7 +10,8 @@ import { deviceKey } from "./devices.js";
 // microphone's sound to the core, 16 kHz, 16-bit mono PCM as the speaker
 // sends it, and the core tells the driver each step to show: listening has
 // stopped, what was heard, the reply to play, an error, or that the run is
-// done. The sound goes to the core alone, never to an app, and the core
+// done. A reply that asks something back says the speaker listens again
+// once it has played, without its wake word, where the speaker can. The sound goes to the core alone, never to an app, and the core
 // keeps it only while the run lasts.
 //
 // A run's sound reaches the core as calls, each answered once the core has
@@ -78,8 +79,9 @@ export type ListenStep =
   // What was heard, in words.
   | { step: "heard"; text: string }
   // A reply to play from an address on the home's network, as for an
-  // announcement, with its words.
-  | { step: "reply"; url: string; text: string }
+  // announcement, with its words, and whether the speaker listens again
+  // once it has played, as for a question's answer.
+  | { step: "reply"; url: string; text: string; listensAgain?: true }
   | { step: "error"; error: ListenError }
   // The run is over: nothing more follows.
   | { step: "done" };

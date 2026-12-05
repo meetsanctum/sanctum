@@ -91,7 +91,11 @@ const voicePeEntities: EmulatedEntity[] = [
 /** A Voice PE on the home's network, its microphones on and its ring as it ships. */
 export const voicePe = (
   home: Awaited<ReturnType<typeof startHome>>,
-  options: { streamsOverApi?: boolean; psk?: string | null } = {},
+  options: {
+    streamsOverApi?: boolean;
+    startsConversation?: boolean;
+    psk?: string | null;
+  } = {},
 ) =>
   home.plugIn({
     name: "voice",

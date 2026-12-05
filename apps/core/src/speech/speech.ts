@@ -70,7 +70,7 @@ export function createSpeech(options: {
       device: string,
       url: string,
       actor: Actor,
-      fetched?: true,
+      after?: { fetched: true } | { listensAgain?: true },
     ): Promise<void>;
   };
   // Whether AI agents may speak on smart speakers.
@@ -297,8 +297,14 @@ export function createSpeech(options: {
   }
 
   // How an announcement reaches a speaker: its driver is told the address,
-  // and told again once the speaker fetched it.
-  function announcing(device: string, actor: Actor, finishing?: true) {
+  // and told again once the speaker fetched it. One that asks back has the
+  // speaker listen again once it has played.
+  function announcing(
+    device: string,
+    actor: Actor,
+    finishing?: true,
+    listensAgain?: true,
+  ) {
     return {
       finishing: finishing === true,
       // A finishing reply can queue behind an acknowledgement whose
@@ -308,14 +314,22 @@ export function createSpeech(options: {
         : dispatchWithinMs,
       onFetched: async (url: string) => {
         try {
-          await options.devices.announce(device, url, actor, true);
+          await options.devices.announce(device, url, actor, {
+            fetched: true,
+          });
         } catch (error) {
           options.log(
             `Speech couldn't confirm the speaker's fetch: ${error instanceof Error ? error.message : String(error)}`,
           );
         }
       },
-      tell: (url: string) => options.devices.announce(device, url, actor),
+      tell: (url: string) =>
+        options.devices.announce(
+          device,
+          url,
+          actor,
+          listensAgain ? { listensAgain } : {},
+        ),
     };
   }
 
@@ -473,7 +487,8 @@ export function createSpeech(options: {
      * agents may no longer speak before the speaker is told, and the
      * announcement's own refusal while too many wait. A request's reply
      * that follows its "One moment" is `finishing`: it's said whether or
-     * not AI agents may speak.
+     * not AI agents may speak. One that asks back `listensAgain`: the
+     * speaker listens again once it has played, where it can.
      */
     async speak(input: {
       device: string;
@@ -486,12 +501,18 @@ export function createSpeech(options: {
       confirmation?: boolean;
       // A request's reply that reports a problem: the error chime first.
       problem?: boolean;
+      listensAgain?: true;
       beforeTelling?: () => void;
       onSynthesisStarted?: () => void;
       onDelivery?: (fetched: boolean) => void;
       signal?: AbortSignal;
     }) {
-      const how = announcing(input.device, input.actor, input.finishing);
+      const how = announcing(
+        input.device,
+        input.actor,
+        input.finishing,
+        input.listensAgain,
+      );
       const announcement = await prepareReply(input, replySource(input), how);
       const onDelivery = input.onDelivery;
       if (onDelivery) {

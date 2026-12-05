@@ -288,7 +288,7 @@ function askReply(
     })),
   };
   const checked = requestAskSchema.safeParse(ask);
-  if (!checked.success) return { text: question };
+  if (!checked.success) return { text: question, question: true };
   // Said aloud, the question names the answers it offers, as a screen
   // shows them, in the order it shows them.
   const text =

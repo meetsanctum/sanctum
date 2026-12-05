@@ -725,7 +725,13 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
           state: command.command.on,
         });
       } else if (
-        !(await sendSpeakerCommand(session, entity, command, owned.telemetry))
+        !(await sendSpeakerCommand(
+          session,
+          entity,
+          command,
+          owned.telemetry,
+          (message) => ctx.log(message),
+        ))
       ) {
         // A motion sensor's settings are its configuration's, not Sanctum's.
         throw new ActionError(
