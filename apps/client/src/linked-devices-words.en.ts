@@ -81,6 +81,34 @@ export const en = {
     motionNotOff: "Reduce motion wasn't turned off",
     done: "Done",
   },
+  // Wall displays, which show the home without the app, over plain HTTP.
+  wallDisplays: {
+    title: "Wall Displays",
+    connect: "Let wall displays connect",
+    connectAbout: `Shows ${productName} on displays that can't run the app. Their connection isn't encrypted, so other devices on your home's network could see what they show.`,
+    /** Under the address to type on a display. */
+    fixedAddress: `Give ${productName} a fixed address in your router, so displays keep finding it.`,
+    /** While the switch's change takes effect. */
+    restarting: `${productName} is restarting to apply this. It takes a few seconds.`,
+    /** Under the switch, when another app holds the port. */
+    portTaken:
+      "Another app already uses the port wall displays connect to. Stop it, then try again.",
+    notOn: "Couldn't let wall displays connect",
+    notOff: "Couldn't stop wall displays connecting",
+    /** In a display's line while displays are off. */
+    off: "Wall displays are off",
+    turnOffTitle: "Turn off wall displays?",
+    /** The displays paired, listed. */
+    turnOffAbout: (displays: string, count: number) =>
+      `${displays} ${count === 1 ? "stops" : "stop"} showing ${productName} until you turn this on again.`,
+    /** Added when the dialog is open on a wall display itself. */
+    thisDisplayToo: `This display stops showing ${productName} too.`,
+    turnOff: "Turn off",
+    /** A display's platform, in its line and when approving it. */
+    wallDisplay: "Wall display",
+    notEncrypted: (address: string) =>
+      `Connects without encryption, from ${address}`,
+  },
   platforms: {
     macos: "macOS",
     windows: "Windows",

@@ -107,10 +107,48 @@ describe("the display port", () => {
         .statusCode,
     ).toBe(401);
     // The approver sees how it connects, and from where.
-    const listed = await get(core, "/api/auth/clients", { token: maya.token });
+    const listed = async () =>
+      (await get(core, "/api/auth/clients", { token: maya.token }))
+        .json()
+        .find(({ id }: { id: string }) => id === display.client.id);
+    expect(await listed()).toMatchObject({
+      transport: "display",
+      address: displayAddress,
+    });
+    // A display the router gave a new address keeps working, and the list
+    // follows it; a mapped IPv4 address comes out plain.
+    const moved = await get(core, "/api/auth/me", {
+      display: true,
+      remoteAddress: "::ffff:192.168.3.77",
+      token: display.token,
+    });
+    expect(moved.statusCode).toBe(200);
+    expect(await listed()).toMatchObject({ address: "192.168.3.77" });
+    // Other clients' addresses aren't kept.
     expect(
-      listed.json().find(({ id }: { id: string }) => id === display.client.id),
-    ).toMatchObject({ transport: "display" });
+      (await get(core, "/api/auth/clients", { token: maya.token }))
+        .json()
+        .find(({ id }: { id: string }) => id !== display.client.id),
+    ).toMatchObject({ address: null });
+  });
+
+  it("says it's the display port, and gives the shell the core's version", async () => {
+    const core = await testCore({ displayPort: 4140 });
+    const maya = await claimed(core);
+    const status = await get(core, "/api/auth/status", onDisplay);
+    expect(status.json()).toMatchObject({ claimed: true, display: true });
+    expect((await get(core, "/api/auth/status")).json()).not.toHaveProperty(
+      "display",
+    );
+
+    const display = await pairedDisplay(core, maya.token);
+    const watching = await liveOn(core, true, display.token);
+    try {
+      const { version } = (await get(core, "/api/health")).json();
+      expect(watching.messages[0]).toEqual({ type: "ready", version });
+    } finally {
+      watching.socket.terminate();
+    }
   });
 
   it("tells the approver a display connects without encryption, and from where", async () => {

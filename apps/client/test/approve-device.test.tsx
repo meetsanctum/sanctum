@@ -195,6 +195,28 @@ describe("adding a shared device", () => {
     expect(button("Approve").disabled).toBe(true);
   });
 
+  it("names a wall display so, with the address it connects from without encryption", async () => {
+    statuses = [
+      {
+        status: "verified",
+        request: {
+          ...lenovo,
+          platform: "web",
+          suggestedName: "Web browser",
+          transport: "display",
+          address: "192.168.3.41",
+        },
+      },
+    ];
+    await find("K7QX-M4PD");
+
+    expect(dialog().textContent).toContain("Wall displayCode K7QX-M4PD");
+    expect(dialog().textContent).toContain(
+      "Connects without encryption, from 192.168.3.41",
+    );
+    expect(dialog().textContent).not.toContain("Web browser");
+  });
+
   it("shows the exact pairing code with pseudo-language enabled", async () => {
     await open(true, true);
     await find("K7QX-M4PD");

@@ -70,6 +70,9 @@ export const authClients = sqliteTable(
       { onDelete: "cascade" },
     ),
     lastSeenAt: integer("last_seen_at", { mode: "timestamp_ms" }),
+    // A wall display's last address, which Linked Devices shows, since a
+    // display connects without encryption; none for other clients.
+    address: text("address"),
     revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
     // Reduce effects and Reduce motion, each on or off on its own, set on
     // any client.

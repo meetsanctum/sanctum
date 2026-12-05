@@ -4,10 +4,12 @@ import {
   livePath,
   type LiveAuth,
   type LiveClientChanged,
+  type LiveReady,
 } from "@meetsanctum/auth-protocol";
 
 import { coreFetch, tokenFor } from "./core-fetch";
 import { coreUrl } from "./core-url";
+import { noteCoreVersion } from "./served-version";
 
 // The live-update WebSocket. It authenticates with its first message, with
 // the token the fetch helper would send to the same core, and reconnects
@@ -16,7 +18,8 @@ import { coreUrl } from "./core-url";
 // which hands them to the apps' pages in their frames (frames/bridge.ts),
 // apart from a change to this client's own record, such as how it draws,
 // which goes to onClientChanged, and the language the core picks its words
-// in, which goes to onLanguage.
+// in, which goes to onLanguage. A shell the core served reloads when the
+// core's version changes (served-version.ts).
 
 export type LiveState = "connecting" | "live" | "offline";
 
@@ -45,9 +48,10 @@ export function connectLive(
     socket.onmessage = (event) => {
       if (stopped) return;
       const message = JSON.parse(String(event.data)) as
-        { type: "ready" } | LiveClientChanged | LiveLanguage | LiveMessage;
+        LiveReady | LiveClientChanged | LiveLanguage | LiveMessage;
       if (message.type === "ready") {
         delay = 1_000;
+        if (message.version) noteCoreVersion(message.version);
         onState("live");
       } else if (message.type === "client") {
         onClientChanged();

@@ -22,6 +22,7 @@ import { randomUUID } from "node:crypto";
 
 import type { RecordActivity } from "../activity/activity.js";
 import type { CoreDatabase } from "../database.js";
+import { plainAddress } from "../display/rules.js";
 import { people } from "../people/schema.js";
 import { AuthError } from "./errors.js";
 import { authAgentSetups, authClients, authTokens } from "./schema.js";
@@ -71,6 +72,7 @@ export function clientInfo(
     personId: client.personId,
     createdAt: client.createdAt.toISOString(),
     lastSeenAt: client.lastSeenAt?.toISOString() ?? null,
+    address: client.address,
     connectedSince: connectedSince?.toISOString() ?? null,
     current: client.id === currentId,
     reduceEffects: client.reduceEffects,
@@ -270,12 +272,18 @@ export function createClients(
       transport: ClientTransport;
       // The person who approved it, none on a shared client.
       approvedBy?: string;
+      // Where a wall display asked from.
+      address?: string;
     }) {
       return create({
         name: input.name,
         kind: "shared",
         platform: input.platform,
         transport: input.transport,
+        address:
+          input.transport === "display" && input.address
+            ? plainAddress(input.address)
+            : null,
         createdAt: now(),
         createdBy: input.approvedBy,
       });
@@ -311,7 +319,12 @@ export function createClients(
     // says otherwise, so a display's token is refused wherever it isn't.
     authenticate(
       token: string,
-      options: { transport?: ClientTransport; recordAgentSeen?: boolean } = {},
+      options: {
+        transport?: ClientTransport;
+        recordAgentSeen?: boolean;
+        // Where the request came from: a wall display's is kept.
+        address?: string;
+      } = {},
     ): Principal | undefined {
       const { transport = "pinned", recordAgentSeen = false } = options;
       const found = byToken.get({ tokenHash: hashToken(token) });
@@ -347,6 +360,15 @@ export function createClients(
         return { client: identity, addedBy, scope: "agent" };
       }
       markSeen(client);
+      if (client.transport === "display" && options.address) {
+        const address = plainAddress(options.address);
+        if (address !== client.address) {
+          db.update(authClients)
+            .set({ address })
+            .where(eq(authClients.id, client.id))
+            .run();
+        }
+      }
       return {
         client: identity,
         ...(client.personId ? { person: { id: client.personId } } : {}),

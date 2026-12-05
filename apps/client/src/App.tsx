@@ -139,8 +139,16 @@ export function App() {
     });
   }, [changedHome, changedUrl]);
 
+  // A wall display shows a code: it has no one to sign in, and claiming the
+  // home is refused on the port it loaded from.
   const choose = useCallback((host: FoundHost) => {
-    setView(host.claimed ? { name: "who", host } : { name: "claim", host });
+    setView(
+      host.display
+        ? { name: "pair", host }
+        : host.claimed
+          ? { name: "who", host }
+          : { name: "claim", host },
+    );
   }, []);
   const back = useCallback(() => setView({ name: "choose" }), []);
   const home = useCallback(
@@ -217,7 +225,9 @@ export function App() {
           onBack={
             recheck
               ? () => changed(recheck, host.url, host)
-              : () => setView({ name: "who", host })
+              : host.display
+                ? undefined
+                : () => setView({ name: "who", host })
           }
           onPaired={home}
         />

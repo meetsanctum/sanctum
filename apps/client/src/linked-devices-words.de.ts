@@ -70,6 +70,26 @@ export const de: Words<typeof en> = {
     motionNotOff: "„Bewegung reduzieren“ wurde nicht ausgeschaltet",
     done: "Fertig",
   },
+  wallDisplays: {
+    title: "Wanddisplays",
+    connect: "Wanddisplays verbinden lassen",
+    connectAbout: `Zeigt ${productName} auf Displays, auf denen die App nicht läuft. Ihre Verbindung ist nicht verschlüsselt, daher könnten andere Geräte in deinem Heimnetz sehen, was sie zeigen.`,
+    fixedAddress: `Gib ${productName} in deinem Router eine feste Adresse, damit Displays es immer finden.`,
+    restarting: `${productName} startet neu, um das zu übernehmen. Das dauert ein paar Sekunden.`,
+    portTaken:
+      "Eine andere App nutzt den Port schon, über den sich Wanddisplays verbinden. Beende sie und versuch es noch einmal.",
+    notOn: "Wanddisplays konnten nicht zugelassen werden",
+    notOff: "Wanddisplays konnten nicht getrennt werden",
+    off: "Wanddisplays sind aus",
+    turnOffTitle: "Wanddisplays ausschalten?",
+    turnOffAbout: (displays, count) =>
+      `${displays} ${count === 1 ? "zeigt" : "zeigen"} ${productName} nicht mehr, bis du das wieder einschaltest.`,
+    thisDisplayToo: `Auch dieses Display zeigt ${productName} dann nicht mehr.`,
+    turnOff: "Ausschalten",
+    wallDisplay: "Wanddisplay",
+    notEncrypted: (address) =>
+      `Verbindet sich ohne Verschlüsselung, von ${address}`,
+  },
   platforms: {
     macos: "macOS",
     windows: "Windows",

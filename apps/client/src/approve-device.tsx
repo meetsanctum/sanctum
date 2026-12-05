@@ -291,6 +291,15 @@ export function ApproveDevice(props: {
   };
 
   const named = step.name === "details" && suggestedName(step.request);
+  // A device that asked on the display port is a wall display.
+  const display =
+    step.name === "details" && step.request.transport === "display";
+  const platform =
+    step.name !== "details"
+      ? ""
+      : display
+        ? linkedDevices.wallDisplays.wallDisplay
+        : platformName(language, step.request.platform);
   const codeNote =
     pasteNote ?? (lookAlike && !problem ? words.lookAlike : undefined);
 
@@ -408,17 +417,28 @@ export function ApproveDevice(props: {
             </DialogHeader>
             <div className="flex items-center gap-3 rounded-md bg-foreground/6 p-3">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-foreground/8 text-muted-foreground">
-                <PlatformIcon platform={step.request.platform} />
+                {display ? (
+                  <Tablet aria-hidden="true" className="size-5" />
+                ) : (
+                  <PlatformIcon platform={step.request.platform} />
+                )}
               </span>
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="truncate text-sm font-medium">
-                  {named || platformName(language, step.request.platform)}
+                  {named || platform}
                 </span>
                 <span className="text-[13px] text-muted-foreground tabular-nums">
-                  {named &&
-                    `${platformName(language, step.request.platform)} · `}
+                  {named && `${platform} · `}
                   {words.code} {formatPairingCode(step.code)}
                 </span>
+                {/* A wall display connects without encryption: from where. */}
+                {display && (
+                  <span className="text-[13px] text-muted-foreground tabular-nums">
+                    {linkedDevices.wallDisplays.notEncrypted(
+                      step.request.address,
+                    )}
+                  </span>
+                )}
               </span>
             </div>
             <label className="flex flex-col gap-2">

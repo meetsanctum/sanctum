@@ -31,6 +31,7 @@ const macbook: ClientInfo = {
   kind: "personal",
   platform: "macos",
   transport: "pinned",
+  address: null,
   personId: "maya",
   createdAt: "2026-10-26T12:00:00Z",
   lastSeenAt: "2026-10-28T11:59:30Z",
@@ -52,6 +53,7 @@ const tablet: ClientInfo = {
   kind: "shared",
   platform: "web",
   transport: "pinned",
+  address: null,
   personId: null,
   createdAt: "2026-10-28T11:50:00Z",
   lastSeenAt: null,
@@ -452,7 +454,11 @@ describe("Settings → Linked Devices", () => {
     await act(async () => toggle("Reduce effects").click());
     const reading = new Promise<never>(() => {});
     vi.mocked(coreJson).mockImplementation(async (path, init) => {
-      if (path === "/api/auth/clients" || path === "/api/people") {
+      if (
+        path === "/api/auth/clients" ||
+        path === "/api/people" ||
+        path === "/api/displays"
+      ) {
         return reading;
       }
       drawing.push(init?.json);

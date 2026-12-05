@@ -31,6 +31,7 @@ function client(changes: Partial<ClientInfo>): ClientInfo {
     kind: "personal",
     platform: "ios",
     transport: "pinned",
+    address: null,
     personId: "maya",
     createdAt: "2026-11-01T10:00:00Z",
     lastSeenAt: null,
