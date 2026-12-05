@@ -35,11 +35,10 @@ describe("Settings → AI models", () => {
     await show();
     const text = page.container.textContent ?? "";
     expect(text).toContain("Qwen3 8B on Office Mac");
-    expect(text).toContain("Ollama at 192.168.1.40:11434");
+    expect(text).toContain("Local · Ollama at 192.168.1.40:11434");
     expect(text).not.toContain("in your home");
     expect(text).toContain("Other Sources");
-    expect(text).toContain("Key ending in 4f2a");
-    expect(text).not.toContain("leaves your home");
+    expect(text).toContain("Cloud · Key ending in 4f2a");
     expect(text).toContain("Tokens Used4,500 tokens in the last 30 days");
     expect(text).not.toContain("sk-");
 
@@ -303,9 +302,9 @@ describe("Settings → AI models", () => {
     expect(
       [...group.querySelectorAll("button")].map((each) => each.textContent),
     ).toEqual([
-      "On SanctumWith the Ollama app.What you ask stays in your home",
-      "On a computer in your homeA Mac or PC that runs Ollama.What you ask stays in your home",
-      "With an AI providerOpenRouter, Anthropic or OpenAI, with your own API key.What you ask leaves your home",
+      "On SanctumWith the Ollama app.Local",
+      "On a computer in your homeA Mac or PC that runs Ollama.Local",
+      "With an AI providerOpenRouter, Anthropic or OpenAI, with your own API key.Cloud",
     ]);
   });
 

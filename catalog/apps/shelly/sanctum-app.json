@@ -4,9 +4,9 @@
     "en": "Shelly",
     "de": "Shelly"
   },
-  "version": "0.1.0",
+  "version": "0.1.1",
   "core": "^2.1.0",
-  "protocol": 41,
+  "protocol": 42,
   "summary": {
     "en": "Brings your Shelly thermostats, switches and sensors into your home.",
     "de": "Bringt deine Shelly-Thermostate, -Schalter und -Sensoren in dein Zuhause."

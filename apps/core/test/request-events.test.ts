@@ -267,35 +267,15 @@ describe("threads", () => {
     expect(kitchen).not.toBe(third);
   });
 
-  it("forgets both recent and older conversations when a speaker is removed", async () => {
-    const { speak, requests } = setUp(async (_ctx, request) => {
-      await request.reply({ text: String(request.earlier.length) });
-    });
-    const askIn = (thread: string) =>
-      requests.ask({
-        actor: { kind: "client", id: "tablet" },
-        key: "tablet",
-        thread,
-        who: { clientId: "tablet" },
-        asked: {
-          text: "What did I ask?",
-          language: "en",
-          how: "typed",
-          room: null,
-          from: { kind: "client", name: "Tablet" },
-        },
-      });
+  it("starts a new thread for a speaker heard again after it was removed", async () => {
+    const { speak, requests } = setUp(async () => {});
 
     const first = requests.speakerConversation("speaker").thread;
     await speak("speaker", Date.now(), first);
-    await vi.advanceTimersByTimeAsync(speakerThreadMs + 1);
-    const second = requests.speakerConversation("speaker").thread;
-    await speak("speaker", Date.now(), second);
-    await expect(askIn(first)).resolves.toEqual({ text: "1" });
+    expect(requests.speakerConversation("speaker").thread).toBe(first);
 
     requests.forget("speaker");
-    await expect(askIn(first)).resolves.toEqual({ text: "0" });
-    await expect(askIn(second)).resolves.toEqual({ text: "0" });
+    expect(requests.speakerConversation("speaker").thread).not.toBe(first);
   });
 });
 
@@ -409,6 +389,27 @@ describe("how a request ends", () => {
 });
 
 describe("a request the core ends itself", () => {
+  it("changes the history key when access shrinks, not when the model changes", async () => {
+    const keys: (string | undefined)[] = [];
+    const { ask, requests } = setUp(async (_ctx, request) => {
+      keys.push(request.historyKey);
+      await request.reply({ text: "Hi." });
+    });
+    await ask();
+    await ask();
+    expect(keys[0]).toEqual(expect.any(String));
+    expect(keys[1]).toBe(keys[0]);
+    requests.revoke("model");
+    await ask();
+    expect(keys[2]).toBe(keys[0]);
+    requests.revoke("access");
+    await ask();
+    expect(keys[3]).toEqual(expect.any(String));
+    expect(keys[3]).not.toBe(keys[0]);
+    await ask();
+    expect(keys[4]).toBe(keys[3]);
+  });
+
   it("is unavailable, not taken over, when the model changes under it", async () => {
     const entered = deferredDelivery();
     const { ask, requests, announced } = setUp(async () => {
@@ -418,7 +419,7 @@ describe("a request the core ends itself", () => {
 
     const answered = ask();
     await entered.promise;
-    requests.revoke();
+    requests.revoke("model");
 
     await expect(answered).resolves.toBeNull();
     expect(endsOf(announced).map(({ why }) => why)).toEqual(["unavailable"]);

@@ -49,7 +49,8 @@ export function createAgentsCanUse(
     // The installed apps' offers, read on every listing.
     apps: () => readonly AppOffers[];
     // Something AI agents could use was switched off, or an update raised
-    // its tier, which switches it off.
+    // its tier, which switches it off. Runs in the same transaction so
+    // invalidating saved model context commits with the permission change.
     onRevoked?: () => void;
     // One of the core's areas was switched, once the change has committed.
     onAreaChanged?: () => void;
@@ -182,8 +183,8 @@ export function createAgentsCanUse(
             )
             .run();
         }
+        if (revoked) options.onRevoked?.();
       });
-      if (revoked) options.onRevoked?.();
     },
 
     areaOn,
@@ -248,8 +249,8 @@ export function createAgentsCanUse(
           subjectId: area,
           detail: { item: area, on },
         });
+        if (!on) options.onRevoked?.();
       });
-      if (!on) options.onRevoked?.();
       options.onAreaChanged?.();
       return true;
     },
@@ -286,8 +287,8 @@ export function createAgentsCanUse(
           // Worded by the app's words when shown.
           detail: { app: appId, item: id, offerKind: offer.kind, on },
         });
+        if (!on) options.onRevoked?.();
       });
-      if (!on) options.onRevoked?.();
       return true;
     },
   };

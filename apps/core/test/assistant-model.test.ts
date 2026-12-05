@@ -1,8 +1,9 @@
 import type { AppDefinition, AssistantRequestCall } from "@meetsanctum/app-sdk";
-import assistant from "@meetsanctum/assistant";
+import { createAssistantApp } from "@meetsanctum/assistant";
 import { expect, it, vi } from "vitest";
 
 import { chatOn } from "./ask-support.js";
+import { assistantPackage } from "./assistant-package.js";
 import { command, lampsCore, radio, settled } from "./devices-support.js";
 import {
   fakeSources,
@@ -31,10 +32,10 @@ function answering(
   });
 }
 
-async function household(app: AppDefinition = assistant) {
+async function household(app: AppDefinition = createAssistantApp()) {
   const sources = fakeSources();
   const { core, maya, lamp } = await lampsCore({
-    apps: [{ app, origin: "official" }],
+    apps: [assistantPackage(app)],
     modelFetchers: sources.fetchers,
   });
   const office = (
@@ -265,7 +266,8 @@ it("gives a newly chosen model none of what the one before heard", async () => {
   expect(asked).not.toContain("It's cosy now.");
 });
 
-it("ends a follow-up holding earlier exchanges when the model changes before its first answer", async () => {
+it("ends a follow-up in a thread when the model changes before its first answer", async () => {
+  const assistant = createAssistantApp();
   const entered = deferredResult<AssistantRequestCall>();
   const resume = deferredDelivery();
   const finished = deferredDelivery();
@@ -294,9 +296,6 @@ it("ends a follow-up holding earlier exchanges when the model changes before its
   const pending = ask(followUp);
   try {
     const request = await entered.promise;
-    expect(request.earlier).toMatchObject([
-      { asked: "Make it cosy in the Office", reply: "It's cosy now." },
-    ]);
     expect(
       (await post(core, `/api/models/sources/${provider}/use`, {}, maya))
         .statusCode,

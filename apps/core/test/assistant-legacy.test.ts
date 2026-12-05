@@ -2,7 +2,6 @@ import {
   aiAssistantPermission,
   assistantAppId,
   defineApp,
-  earlierExchangeSchema,
   languageIds,
   toStaticManifest,
 } from "@meetsanctum/app-sdk";
@@ -110,16 +109,15 @@ async function checkTakeover(protocol: number) {
     await connectAssistant(protocol);
   // The second goes on in the first's thread, and takes over from it.
   const ask = chatOn(core, maya.token);
-  // Both runners take the client's name. Protocol 25 also takes history.
+  // Both runners take the client's name. Protocol 25 also takes earlier
+  // exchanges, always none: the Assistant keeps its threads itself.
   const legacy = z.strictObject({
     text: z.string(),
     language: z.enum(languageIds),
     clientName: z.string().min(1),
   });
   const legacyRequestSchema =
-    protocol === 21
-      ? legacy
-      : legacy.extend({ earlier: z.array(earlierExchangeSchema) });
+    protocol === 21 ? legacy : legacy.extend({ earlier: z.tuple([]) });
 
   const first = ask("First");
   await vi.waitFor(() => expect(requests()).toHaveLength(1));
@@ -136,9 +134,7 @@ async function checkTakeover(protocol: number) {
   expect(secondRequest.clientName).toBe(firstRequest.clientName);
   if (protocol === 25) {
     expect(firstRequest).toMatchObject({ earlier: [] });
-    expect(secondRequest).toMatchObject({
-      earlier: [{ asked: "First", reply: null, cutOff: true }],
-    });
+    expect(secondRequest).toMatchObject({ earlier: [] });
   }
   expect((await first).reply).toEqual(null);
 
@@ -326,5 +322,36 @@ it.each([38, 39])(
       protocol === 39 ? answer : { text },
     );
     say({ type: "answer", call: call.id, outcome: { ok: true } });
+  },
+);
+
+it.each([41, 42])(
+  "gives a protocol %i Assistant earlier exchanges only as its schema needs them, always none",
+  async (protocol) => {
+    const { core, maya, say, requests } = await connectAssistant(protocol);
+    const started = core.apps.startRequest({
+      actor: { kind: "user", id: maya.person.id },
+      key: maya.client.id,
+      who: { personId: maya.person.id, clientId: maya.client.id },
+      asked: {
+        text: "Turn on the lamp",
+        language: "en",
+        how: "typed",
+        from: { kind: "client", name: maya.client.name },
+        room: null,
+      },
+    });
+    await vi.waitFor(() => expect(requests()).toHaveLength(1));
+    const [call] = requests();
+    if (call?.body.kind !== "request") throw new Error("Expected a request");
+    if (protocol === 41) {
+      expect(call.body.request).toMatchObject({ earlier: [] });
+    } else {
+      expect(call.body.request).not.toHaveProperty("earlier");
+    }
+    expect(call.body.request).toMatchObject({ thread: started.thread });
+
+    say({ type: "answer", call: call.id, outcome: { ok: true } });
+    await expect(started.reply).resolves.toBeNull();
   },
 );

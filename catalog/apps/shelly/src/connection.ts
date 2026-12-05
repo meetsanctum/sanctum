@@ -275,11 +275,14 @@ export function createConnection(options: {
         () => undefined,
       );
     }, timings.refreshMs);
-    void opened.closed.then(() => {
+    void opened.closed.then((reason) => {
       if (session !== opened) return;
       clearInterval(refresh);
       session = null;
       if (stopped) return;
+      // Why it went, for when a device keeps going: closed on purpose, as
+      // for a new password, it says nothing.
+      if (reason) options.log(`lost its connection (${reason})`);
       awaitOffline();
       schedule();
     });
@@ -373,8 +376,10 @@ export function createConnection(options: {
 
     /** Takes in one component's status, as read after a command. */
     update(key: string, status: unknown) {
-      if (!snapshot || !isRecord(status)) return;
-      snapshot.status[key] = { ...snapshot.status[key], ...status };
+      if (!snapshot) return;
+      if (isRecord(status)) {
+        snapshot.status[key] = { ...snapshot.status[key], ...status };
+      }
       events.changed(snapshot);
     },
 

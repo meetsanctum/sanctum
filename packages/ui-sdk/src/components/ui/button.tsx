@@ -123,6 +123,10 @@ const buttonVariants = cva(
         status:
           "border-0 bg-(--tile) text-(--tile-ink) frosted motion-safe:active:not-aria-[haspopup]:translate-y-0",
         // The playback tab rises from the frame, with a curved foot.
+        // A row in the notification bar's list, on its Carbon: White words,
+        // White at 8% under the pointer, 12% while pressed.
+        "notification-row":
+          "font-normal text-white hover:bg-white/8 hover:text-white active:bg-white/12 aria-disabled:hover:bg-transparent",
         notification:
           "notification-tab-surface shrink border-0 bg-(--tab) bg-clip-border font-normal whitespace-normal text-white select-auto focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-(--ring) motion-safe:active:not-aria-[haspopup]:translate-y-0 disabled:opacity-100 max-sm:data-glass:frosted",
       },
@@ -214,6 +218,10 @@ const buttonVariants = cva(
         // start.
         status:
           "h-(--cell) w-max min-w-[calc(var(--cell)*2+var(--cell-gap))] justify-start gap-2.5 rounded-lg px-3.5 py-3 text-left max-sm:min-w-[calc(50%-var(--cell-gap)/2)]",
+        // A row of the notification bar's list: the item in full, with a ›
+        // at its end, 48 px high, 56 px where a finger presses it.
+        "notification-row":
+          "h-12 w-full justify-start gap-2.5 rounded-sm px-2 text-start text-sm leading-5 pointer-coarse:h-14",
         notification:
           "h-[calc(51px+var(--frame,0px))] justify-start rounded-t-[var(--radius)] rounded-b-none px-3 pb-[var(--frame,0px)] max-sm:h-[52px] max-sm:rounded-[var(--radius)] max-sm:pb-0",
       },

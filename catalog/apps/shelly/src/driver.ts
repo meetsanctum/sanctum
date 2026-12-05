@@ -247,6 +247,7 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
           return { refused: { refusal: "changed" } };
         if (error instanceof PasswordNeeded) return askPassword;
         if (error instanceof WrongPassword) return wrongPassword;
+        ctx.log(`could not add ${key} (${String(error)})`);
         throw new Error("It didn't answer");
       }
       try {
@@ -289,6 +290,7 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
             refused: { question: "password", refusal: "wrongPassword" },
           };
         }
+        ctx.log(`could not repair ${key} (${String(error)})`);
         throw new Error("It didn't answer");
       }
       opened.session.close();
@@ -323,17 +325,28 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
       }
       try {
         await device.connection.call(calls.send.method, calls.send.params);
-        const status = await device.connection.call(
-          calls.read.method,
-          calls.read.params,
-        );
-        device.connection.update(part.component, status);
       } catch (error) {
         if (error instanceof ShellyError) {
           throw new Error(`It refused: ${error.message}`);
         }
         throw error;
       }
+      let status: unknown;
+      try {
+        status = await device.connection.call(
+          calls.read.method,
+          calls.read.params,
+        );
+      } catch (error) {
+        ctx.log(
+          `could not read ${part.component} of ${command.key} after a command (${String(error)})`,
+        );
+      }
+      // Reported even where nothing changed, as when it already had the
+      // target sent: the core waits for a report to confirm a command, and
+      // sends it again without one.
+      device.reported.delete(part.capability.id);
+      device.connection.update(part.component, status);
     },
   };
 }

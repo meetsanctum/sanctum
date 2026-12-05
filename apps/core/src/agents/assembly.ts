@@ -59,7 +59,7 @@ export function createAgentAccess(
   const canUse = createAgentsCanUse(db, {
     record,
     apps: () => apps().offers(),
-    onRevoked: () => apps().revokeRequests(),
+    onRevoked: () => apps().revokeRequests("access"),
     onAreaChanged: options.onAreaChanged,
     now,
   });

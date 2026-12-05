@@ -1,7 +1,13 @@
 import { homeClock } from "@meetsanctum/app-sdk/clock";
 import { describe, expect, it } from "vitest";
 
-import { checkLine, sourceDetail, sourceName } from "../src/models/sentences";
+import {
+  checkLine,
+  placeLocalOrCloud,
+  sourceDetail,
+  sourceLocalOrCloud,
+  sourceName,
+} from "../src/models/sentences";
 import { mac, now, router } from "./settings-models-fixtures";
 
 // The device's own zone, which the expectations here are worked out in.
@@ -24,6 +30,39 @@ describe("the words for AI models", () => {
     expect(sourceName("en", unnamed)).toBe("Qwen3 8B on a computer");
     expect(sourceDetail("en", unnamed)).toBe("Ollama");
   });
+
+  it("says whether a model is Local or Cloud", () => {
+    expect(placeLocalOrCloud("sanctum")).toBe("local");
+    expect(placeLocalOrCloud("computer")).toBe("local");
+    expect(placeLocalOrCloud("provider")).toBe("cloud");
+    expect(sourceLocalOrCloud(mac)).toBe("local");
+    expect(sourceLocalOrCloud({ ...mac, kind: "sanctum" })).toBe("local");
+    expect(sourceLocalOrCloud(router)).toBe("cloud");
+    // Ollama in the home passing the model on to ollama.com.
+    expect(sourceLocalOrCloud({ ...mac, remote: true })).toBe("cloud");
+    expect(sourceLocalOrCloud({ ...mac, kind: "sanctum", remote: true })).toBe(
+      "cloud",
+    );
+  });
+
+  it.each(["computer", "sanctum"] as const)(
+    "uses the saved cloud check for an inactive %s source unless current status overrides it",
+    (kind) => {
+      const source = {
+        ...mac,
+        kind,
+        inUse: false,
+        check: {
+          at: now.toISOString(),
+          outcome: "failed",
+          problem: "remote",
+        } as const,
+      };
+      expect(sourceLocalOrCloud(source)).toBe("cloud");
+      expect(sourceLocalOrCloud({ ...source, remote: false })).toBe("local");
+      expect(sourceLocalOrCloud({ ...source, remote: true })).toBe("cloud");
+    },
+  );
 
   it("says how the last check went", () => {
     // A check that went well leaves the row quiet.

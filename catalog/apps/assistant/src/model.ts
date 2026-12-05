@@ -8,7 +8,6 @@ import {
   type AiToolAnswer,
   type AiToolRefusal,
   type AssistantRequestCall,
-  type EarlierExchange,
   type Language,
   type ModelMessage,
   type ModelStop,
@@ -20,6 +19,7 @@ import {
 } from "@meetsanctum/app-sdk";
 import { z } from "zod";
 
+import type { EarlierExchange } from "./exchanges.js";
 import { isSwitchRefusal, type Replies } from "./replies.js";
 import type { Overview } from "./tools.js";
 
@@ -54,8 +54,9 @@ const instructions = `You are the assistant of a home. The people who live there
 
 /** The home as the model gets it: names and ids, never states, which change. */
 function homeMessage(overview: Overview): string {
-  // A capability by its id, with its kind after a colon where they differ:
-  // most are named for their kind, such as "light".
+  // A capability by its id, or by its id and kind where they differ: most
+  // are named for their kind, such as "light". Ids and kinds stay apart, as
+  // models sent "player:media" back as one id.
   const devicesIn = (roomId: string | null) =>
     overview.devices
       .filter((device) => device.roomId === roomId)
@@ -63,7 +64,7 @@ function homeMessage(overview: Overview): string {
         id,
         name,
         capabilities: capabilities.map(({ id, kind }) =>
-          id === kind ? id : `${id}:${kind}`,
+          id === kind ? id : { id, kind },
         ),
       }));
   const unplaced = devicesIn(null);
@@ -86,7 +87,7 @@ function homeMessage(overview: Overview): string {
         }
       : {}),
   };
-  return `The home's floors, and its rooms with their devices, by id and name, as data. A device's capabilities are given by id, with the kind after a colon where it differs. Tools take the ids here, never the names. Their states aren't here: home_overview gives what each is doing now. Only what you may see is here. "switchedOff" names each switch the household turned off, and where a person switches it on.\n${JSON.stringify(home)}`;
+  return `The home's floors, and its rooms with their devices, by id and name, as data. A device's capabilities are given by id, or by id and kind where they differ. Tools take the ids here, never the names. Their states aren't here: home_overview gives what each is doing now. Only what you may see is here. "switchedOff" names each switch the household turned off, and where a person switches it on.\n${JSON.stringify(home)}`;
 }
 
 /** Where and when it was asked, and the reply's language. */
@@ -114,12 +115,14 @@ async function askedMessage(
 }
 
 /**
- * The last exchanges where it was asked, as the conversation so far. The
- * home's overview is left out: the home is in a message of its own already,
- * and its states then are stale now.
+ * The thread's last exchanges, as the conversation so far, each message
+ * marked with where its exchange was answered. The home's overview is left
+ * out: the home is in a message of its own already, and its states then
+ * are stale now.
  */
 function earlierMessages(earlier: readonly EarlierExchange[]): ModelMessage[] {
   return earlier.flatMap((exchange, index) => {
+    const { answeredIn } = exchange;
     // Its last calls, which fit one answer's with room to spare.
     const tools = exchange.tools
       .filter(({ name }) => name !== "home_overview")
@@ -130,13 +133,14 @@ function earlierMessages(earlier: readonly EarlierExchange[]): ModelMessage[] {
       input,
     }));
     const messages: ModelMessage[] = [
-      { role: "user", content: exchange.asked },
+      { role: "user", content: exchange.asked, answeredIn },
     ];
     if (calls.length > 0) {
       messages.push(
-        { role: "assistant", content: "", toolCalls: calls },
+        { role: "assistant", content: "", toolCalls: calls, answeredIn },
         ...tools.map((tool, call): ModelMessage => ({
           role: "tool",
+          answeredIn,
           toolCallId: calls[call]!.id,
           content:
             tool.outcome === "answered"
@@ -148,7 +152,7 @@ function earlierMessages(earlier: readonly EarlierExchange[]): ModelMessage[] {
       );
     }
     if (exchange.reply) {
-      messages.push({ role: "assistant", content: exchange.reply });
+      messages.push({ role: "assistant", content: exchange.reply, answeredIn });
     }
     return messages;
   });
@@ -445,6 +449,7 @@ export async function askModel(
   request: AssistantRequestCall,
   overview: Overview,
   words: Replies,
+  earlier: readonly EarlierExchange[] = [],
 ): Promise<RequestReply | null> {
   const modelDown = { text: words.modelDown, problem: true };
   const tooLong = { text: words.tooLong, problem: true };
@@ -476,7 +481,7 @@ export async function askModel(
       { role: "system", content: instructions },
       { role: "user", content: homeMessage(overview) },
       { role: "user", content: await askedMessage(ctx, request) },
-      ...earlierMessages(request.earlier),
+      ...earlierMessages(earlier),
       { role: "user", content: request.text },
     ];
     for (let round = 0; round < turnLimits.answers; round += 1) {

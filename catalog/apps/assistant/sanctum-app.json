@@ -4,9 +4,9 @@
     "en": "Assistant",
     "de": "Assistent"
   },
-  "version": "0.11.4",
+  "version": "0.12.0",
   "core": "^2.1.0",
-  "protocol": 41,
+  "protocol": 42,
   "summary": {
     "en": "Controls lights by voice or typed request.",
     "de": "Steuert das Licht per Sprache oder getippter Anfrage."
@@ -15,7 +15,7 @@
     "memory": 128,
     "data": 256
   },
-  "migrations": null,
+  "migrations": "migrations",
   "requests": true,
   "sentences": {
     "en": [
@@ -170,7 +170,84 @@
     "main",
     "setup"
   ],
-  "settings": null,
+  "settings": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "archiveAfter": {
+        "default": "30",
+        "title": {
+          "en": "Archive conversations",
+          "de": "Konversationen archivieren"
+        },
+        "description": {
+          "en": "Moves a conversation to Archived this long after it was last used. Conversations on smart speakers go there at once.",
+          "de": "Verschiebt eine Konversation so lange nach ihrer letzten Nutzung ins Archiv. Konversationen auf smarten Lautsprechern kommen sofort dorthin."
+        },
+        "options": {
+          "30": {
+            "en": "After 30 days",
+            "de": "Nach 30 Tagen"
+          },
+          "60": {
+            "en": "After 60 days",
+            "de": "Nach 60 Tagen"
+          },
+          "90": {
+            "en": "After 90 days",
+            "de": "Nach 90 Tagen"
+          },
+          "never": {
+            "en": "Never",
+            "de": "Nie"
+          }
+        },
+        "type": "string",
+        "enum": [
+          "30",
+          "60",
+          "90",
+          "never"
+        ]
+      },
+      "deleteAfter": {
+        "default": "30",
+        "title": {
+          "en": "Delete archived conversations",
+          "de": "Archivierte Konversationen löschen"
+        },
+        "description": {
+          "en": "Deletes a conversation this long after it moved to Archived.",
+          "de": "Löscht eine Konversation so lange, nachdem sie ins Archiv verschoben wurde."
+        },
+        "options": {
+          "30": {
+            "en": "After 30 days",
+            "de": "Nach 30 Tagen"
+          },
+          "60": {
+            "en": "After 60 days",
+            "de": "Nach 60 Tagen"
+          },
+          "90": {
+            "en": "After 90 days",
+            "de": "Nach 90 Tagen"
+          },
+          "never": {
+            "en": "Never",
+            "de": "Nie"
+          }
+        },
+        "type": "string",
+        "enum": [
+          "30",
+          "60",
+          "90",
+          "never"
+        ]
+      }
+    }
+  },
   "actions": [
     {
       "id": "assistant.model",
@@ -221,6 +298,460 @@
         },
         "required": [
           "source"
+        ],
+        "additionalProperties": false
+      },
+      "assistant": null
+    },
+    {
+      "id": "assistant.threads",
+      "title": {
+        "en": "The conversations",
+        "de": "Die Konversationen"
+      },
+      "tier": "read",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "archived": {
+            "default": false,
+            "type": "boolean"
+          },
+          "after": {
+            "type": "string",
+            "pattern": "^\\d{1,16}\\.[0-9a-f-]{36}$"
+          }
+        }
+      },
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threads": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string",
+                  "enum": [
+                    "speaker",
+                    "client"
+                  ]
+                },
+                "startedAt": {
+                  "type": "string"
+                },
+                "lastAt": {
+                  "type": "string"
+                },
+                "archived": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "from",
+                "startedAt",
+                "lastAt",
+                "archived"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "archivedCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "threads",
+          "archivedCount",
+          "next"
+        ],
+        "additionalProperties": false
+      },
+      "assistant": null
+    },
+    {
+      "id": "assistant.thread",
+      "title": {
+        "en": "A conversation",
+        "de": "Eine Konversation"
+      },
+      "tier": "read",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "thread": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "before": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "thread"
+        ]
+      },
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "thread": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string",
+                "enum": [
+                  "speaker",
+                  "client"
+                ]
+              },
+              "startedAt": {
+                "type": "string"
+              },
+              "lastAt": {
+                "type": "string"
+              },
+              "archived": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "from",
+              "startedAt",
+              "lastAt",
+              "archived"
+            ],
+            "additionalProperties": false
+          },
+          "exchanges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "asked": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "at": {
+                  "type": "string"
+                },
+                "how": {
+                  "type": "string",
+                  "enum": [
+                    "spoken",
+                    "typed"
+                  ]
+                },
+                "from": {
+                  "type": "string"
+                },
+                "answeredIn": {
+                  "type": "string",
+                  "enum": [
+                    "local",
+                    "cloud"
+                  ]
+                },
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reply": {
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "text": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 4000
+                            },
+                            "confirmation": {
+                              "type": "boolean"
+                            },
+                            "problem": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "text"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "text": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 4000
+                            },
+                            "confirmation": {
+                              "type": "boolean",
+                              "const": false
+                            },
+                            "problem": {
+                              "type": "boolean"
+                            },
+                            "ask": {
+                              "type": "object",
+                              "properties": {
+                                "question": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "detail": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "several": {
+                                  "type": "boolean"
+                                },
+                                "options": {
+                                  "minItems": 2,
+                                  "maxItems": 5,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "label": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 128
+                                      },
+                                      "detail": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 128
+                                      }
+                                    },
+                                    "required": [
+                                      "label"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "question",
+                                "several",
+                                "options"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "text",
+                            "ask"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "cutOff": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "asked",
+                "at",
+                "how",
+                "from",
+                "answeredIn",
+                "model",
+                "reply",
+                "cutOff"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "thread",
+          "exchanges",
+          "before"
+        ],
+        "additionalProperties": false
+      },
+      "assistant": null
+    },
+    {
+      "id": "assistant.archiveThread",
+      "title": {
+        "en": "Archive a conversation",
+        "de": "Eine Konversation archivieren"
+      },
+      "tier": "write",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "thread": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "thread",
+          "archived"
+        ]
+      },
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "enum": [
+              "speaker",
+              "client"
+            ]
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "lastAt": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "from",
+          "startedAt",
+          "lastAt",
+          "archived"
+        ],
+        "additionalProperties": false
+      },
+      "assistant": null
+    },
+    {
+      "id": "assistant.deleteThread",
+      "title": {
+        "en": "Delete a conversation",
+        "de": "Eine Konversation löschen"
+      },
+      "tier": "destructive",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "thread": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "thread"
+        ]
+      },
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "assistant": null
+    },
+    {
+      "id": "assistant.deleteThreads",
+      "title": {
+        "en": "Delete all conversations",
+        "de": "Alle Konversationen löschen"
+      },
+      "tier": "destructive",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "deleted"
         ],
         "additionalProperties": false
       },

@@ -99,6 +99,70 @@ it("gives the notification tab a hit area even when unavailable", () => {
   ]);
 });
 
+it("catches outside presses across the screen above the sidebar edge", () => {
+  const catchLayer = Object.fromEntries(
+    declarationsOf(".notification-bar-catch"),
+  );
+  expect(catchLayer).toMatchObject({
+    position: "absolute",
+    inset: "0",
+    "-webkit-app-region": "no-drag",
+  });
+  const edge = Object.fromEntries(declarationsOf(".sidebar-edge"));
+  const bar = Object.fromEntries(declarationsOf(".notification-bar"));
+  expect(Number(catchLayer["z-index"])).toBeGreaterThan(
+    Number(edge["z-index"]),
+  );
+  expect(Number(bar["z-index"])).toBeGreaterThanOrEqual(
+    Number(catchLayer["z-index"]),
+  );
+});
+
+it("fades the reduced notification veil in the page's colour", () => {
+  const veil = "[data-effects=reduced] .notification-bar-veil";
+  expect(Object.fromEntries(declarationsOf(veil))).toMatchObject({
+    "--bar-veil-colour": "var(--carbon)",
+    "mask-image": "none",
+    background: expect.stringContaining(
+      "linear-gradient(to top,var(--bar-veil-colour)",
+    ),
+  });
+  expect(
+    declarationsOf(
+      "[data-effects=reduced] .home-screen[data-day-page] .notification-bar-veil",
+    ),
+  ).toContainEqual(["--bar-veil-colour", "var(--background)"]);
+});
+
+it("bounds the notification list by the viewport and scrolls its rows", () => {
+  const height = (unit: string) =>
+    normalise(
+      `calc(100${unit} - var(--bar-bottom) - var(--frame) - env(safe-area-inset-top))`,
+    );
+  expect(declarationsOf(".notification-bar-list")).toContainEqual([
+    "max-height",
+    height("vh"),
+  ]);
+  expect(
+    declarationsOf(".notification-bar-list", "@supports(height:100dvh)"),
+  ).toContainEqual(["max-height", height("dvh")]);
+  expect(
+    Object.fromEntries(declarationsOf(".notification-bar-rows")),
+  ).toMatchObject({ "min-height": "0", "overflow-y": "auto" });
+  expect(declarationsOf(".notification-bar")).toContainEqual([
+    "--bar-bottom",
+    "0px",
+  ]);
+  expect(
+    rules
+      .filter(
+        ({ media, selectors }) =>
+          media && selectors.includes(".notification-bar"),
+      )
+      .flatMap(({ declarations }) => declarations),
+  ).toContain("--bar-bottom:calc(8px + env(safe-area-inset-bottom))");
+});
+
 // A pseudo-element inside :is() makes the whole rule invalid, which would
 // leave every button in the bars a handle for the window.
 it.each([".top-bar", ".overlay-header", ".sidebar-top"])(
@@ -483,7 +547,8 @@ describe("Reduce effects in the built CSS", () => {
   const reduced = ":where([data-effects=reduced],[data-effects=reduced] *)";
 
   it("blurs frosted glass, and doesn't under Reduce effects or on an app's page", () => {
-    const blur = "blur(24px)var(--frosted-extra-filter,)";
+    // 24 px unless a part asks for less, as the notification bar's veil.
+    const blur = "blur(var(--frosted-blur,24px))var(--frosted-extra-filter,)";
     expect(declarationsOf(".frosted")).toEqual([
       ["-webkit-backdrop-filter", blur],
       ["backdrop-filter", blur],
@@ -512,7 +577,11 @@ describe("Reduce effects in the built CSS", () => {
     // Tailwind emits its default blur utility from the frame's class selector.
     expect(
       liveFilters.filter((selector) => selector !== ".backdrop-blur"),
-    ).toEqual([".frosted", ".max-sm\\:data-glass\\:frosted[data-glass]"]);
+    ).toEqual([
+      ".frosted",
+      ".max-sm\\:frosted",
+      ".max-sm\\:data-glass\\:frosted[data-glass]",
+    ]);
   });
 
   it("makes the veil solid Carbon, over a page in Day too", () => {

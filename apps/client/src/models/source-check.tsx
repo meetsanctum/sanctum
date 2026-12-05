@@ -11,8 +11,8 @@ import {
   Circle,
   CircleAlert,
   CircleCheck,
-  Cloud,
   Cpu,
+  Globe,
   Laptop,
   LoaderCircle,
   TriangleAlert,
@@ -320,13 +320,16 @@ function DoneStep(props: { children: ReactNode }) {
   );
 }
 
-/** A source's icon, as its row and its check show it. */
+/**
+ * A source's icon, as its row and its check show it. A provider is a globe,
+ * since the cloud marks Cloud in the line under its name.
+ */
 export function sourceIconOf(source: ModelSourceInfo) {
   return source.kind === "sanctum"
     ? Cpu
     : source.kind === "computer"
       ? Laptop
-      : Cloud;
+      : Globe;
 }
 
 function SourceIcon(props: { source: ModelSourceInfo }) {

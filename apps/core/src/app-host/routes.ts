@@ -1,4 +1,5 @@
 import {
+  assistantAppId,
   compare,
   assistantPromptSchema,
   threadIdSchema,
@@ -87,6 +88,20 @@ import type { AppHost } from "./host.js";
 //                                             its update; conflict for another id
 //   GET  /api/apps/:appId/running             { running }: how one in its own
 //                                             container is running now, or null
+//   POST /api/assistant/ask                   { text, thread? }: a typed
+//                                             request; { request, thread }
+//   POST /api/assistant/stop                  { request }: { stopped }
+//   GET  /api/assistant/threads               ?archived=true&after=: the
+//                                             household's conversations,
+//                                             newest first, a page at a
+//                                             time, each saying whether a
+//                                             request runs in it
+//   GET  /api/assistant/threads/:thread       ?before=: one, with its
+//                                             exchanges, a page back at a
+//                                             time
+//   POST /api/assistant/threads/archive       { thread, archived }
+//   POST /api/assistant/threads/delete        { thread }
+//   POST /api/assistant/threads/delete-all    { deleted }: every one
 //   POST /api/apps/:appId/permissions/update  { permission, granted }:
 //                                             grants one it asks for or
 //                                             takes it away; answers its
@@ -109,6 +124,16 @@ const askBody = assistantPromptSchema
   .pick({ text: true })
   .extend({ thread: threadIdSchema.toLowerCase().optional() });
 const stopBody = z.strictObject({ request: z.uuid().toLowerCase() });
+const thread = threadIdSchema.toLowerCase();
+const threadsQuery = z.strictObject({
+  archived: z.enum(["true", "false"]).optional(),
+  after: z.string().max(64).optional(),
+});
+const threadQuery = z.strictObject({
+  before: z.coerce.number().int().positive().optional(),
+});
+const archiveBody = z.strictObject({ thread, archived: z.boolean() });
+const threadBody = z.strictObject({ thread });
 const params = appParams.extend({ actionId: z.string().min(1).max(128) });
 const turnOff = z.strictObject({ off: z.boolean() });
 const confirmedId = z.string().min(1).max(64);
@@ -333,6 +358,94 @@ export function registerAppRoutes(
     }
     checkClient(request.headers.authorization, principal.client.id);
     return { stopped: host.stopRequest(parsed.data.request) };
+  });
+
+  // The household's conversations, which the Assistant keeps: every screen
+  // lists, reads, archives and deletes them, the same for everyone, through
+  // its actions, which no AI agent is offered. Whoever asks must be a
+  // person's or a shared device's screen, as for a request.
+  function assistantCaller(request: {
+    principal?: Principal | null;
+    headers: { authorization?: string };
+  }) {
+    const principal = request.principal!;
+    if (principal.scope !== "full") throw new ActionCallError("forbidden");
+    checkClient(request.headers.authorization, principal.client.id);
+    return principal;
+  }
+
+  const callAssistant = (
+    caller: Principal,
+    actionId: string,
+    input: Record<string, unknown>,
+  ) =>
+    host.call({ caller, appId: assistantAppId, actionId, input }) as Promise<
+      Record<string, unknown>
+    >;
+
+  app.get("/api/assistant/threads", async (request) => {
+    const caller = assistantCaller(request);
+    const parsed = threadsQuery.safeParse(request.query);
+    if (!parsed.success) throw new ActionCallError("invalid_request");
+    const { archived, after } = parsed.data;
+    const listed = await callAssistant(caller, "assistant.threads", {
+      archived: archived === "true",
+      ...(after ? { after } : {}),
+    });
+    const threads = (listed.threads ?? []) as { id: string }[];
+    return {
+      ...listed,
+      threads: threads.map((each) => ({
+        ...each,
+        running: host.threadRunning(each.id),
+      })),
+    };
+  });
+
+  app.get("/api/assistant/threads/:thread", async (request) => {
+    const caller = assistantCaller(request);
+    const id = thread.safeParse(
+      (request.params as { thread?: unknown }).thread,
+    );
+    const parsed = threadQuery.safeParse(request.query);
+    if (!id.success) throw new ActionCallError("not_found");
+    if (!parsed.success) throw new ActionCallError("invalid_request");
+    const read = await callAssistant(caller, "assistant.thread", {
+      thread: id.data,
+      ...parsed.data,
+    });
+    return {
+      ...read,
+      thread: {
+        ...(read.thread as object),
+        running: host.threadRunning(id.data),
+      },
+    };
+  });
+
+  app.post("/api/assistant/threads/archive", async (request) => {
+    const caller = assistantCaller(request);
+    const parsed = archiveBody.safeParse(request.body);
+    if (!parsed.success) throw new ActionCallError("invalid_request");
+    return callAssistant(caller, "assistant.archiveThread", parsed.data);
+  });
+
+  app.post("/api/assistant/threads/delete", async (request) => {
+    const caller = assistantCaller(request);
+    const parsed = threadBody.safeParse(request.body);
+    if (!parsed.success) throw new ActionCallError("invalid_request");
+    return callAssistant(caller, "assistant.deleteThread", parsed.data);
+  });
+
+  app.post("/api/assistant/threads/delete-all", async (request) => {
+    const caller = assistantCaller(request);
+    if (
+      request.body !== undefined &&
+      !z.strictObject({}).safeParse(request.body).success
+    ) {
+      throw new ActionCallError("invalid_request");
+    }
+    return callAssistant(caller, "assistant.deleteThreads", {});
   });
 
   // An app's settings are the household's preferences: every client reads

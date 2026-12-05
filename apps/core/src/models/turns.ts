@@ -1,5 +1,6 @@
 import {
   ActionError,
+  modelPlaces,
   turnLimits,
   type Actor,
   type ModelAnswerPiece,
@@ -25,7 +26,9 @@ import type { Models, SourceInUse } from "./models.js";
 // The caps keep a false start or a loop from holding the model: the first
 // piece within 90 s in the home or 30 s with a provider, 4,096 tokens an
 // answer, 8 answers a turn, and the turn's own time. Nothing said is kept:
-// the activity log has one entry a turn, with its tokens and time.
+// the activity log has one entry a turn, with its tokens and time. A message
+// an app carries from an earlier exchange answered in the home is refused
+// on its way to a model online.
 
 /** How long a read waits for a piece, when there's none yet. */
 const readWaitMs = 2_000;
@@ -43,15 +46,18 @@ export const modelToolLimits = {
 
 const toolName = z.string().regex(modelToolLimits.name);
 const content = z.string().max(200_000);
+// Where the earlier exchange a message comes from was answered.
+const answeredIn = z.enum(modelPlaces).optional();
 
 const question = z.object({
   messages: z
     .array(
       z.discriminatedUnion("role", [
-        z.object({ role: z.enum(["system", "user"]), content }),
+        z.object({ role: z.enum(["system", "user"]), content, answeredIn }),
         z.object({
           role: z.literal("assistant"),
           content,
+          answeredIn,
           toolCalls: z
             .array(
               z.object({
@@ -67,6 +73,7 @@ const question = z.object({
           role: z.literal("tool"),
           toolCallId: z.string().min(1).max(128),
           content,
+          answeredIn,
         }),
       ]),
     )
@@ -289,8 +296,19 @@ export function createTurns(options: {
               `${turn.appId} asked the AI model something it can't take: ${z.prettifyError(asked.error)}`,
             );
           }
-          const handle = randomUUID();
           const source = models.inUse();
+          // What a model in the home answered stays in the home, even when
+          // an app hands it on by mistake.
+          if (
+            source &&
+            !source.shown.inHome &&
+            asked.data.messages.some(
+              (message) => message.answeredIn === "local",
+            )
+          ) {
+            throw new ActionError("forbidden");
+          }
+          const handle = randomUUID();
           const answer: Answer = {
             pieces: [],
             ended: false,

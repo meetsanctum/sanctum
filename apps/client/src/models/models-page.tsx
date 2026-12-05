@@ -28,20 +28,27 @@ import { settingsTitles } from "../settings-title-words";
 import { shellWords } from "../shell-words";
 import { AddSource } from "./add-source";
 import { EditSource, type Editing } from "./edit-source";
+import { LocalOrCloudLine } from "./local-or-cloud";
 import { sourceIconOf } from "./source-check";
 import { ollamaAppId } from "./add-sanctum";
 import { NoModel } from "./no-model";
 import { AppsUsing, TokensUsed } from "./usage";
 import { useModels, type ModelsResponse } from "./data";
-import { checkLine, sourceDetail, sourceName, type Place } from "./sentences";
+import {
+  checkLine,
+  sourceDetail,
+  sourceLocalOrCloud,
+  sourceName,
+  type Place,
+} from "./sentences";
 import { modelsWords } from "./words";
 
 // Settings → AI models: the sources of the home's AI model, the one in use
-// first, then the others with Use, each with how its last check went and a
-// menu to check it again, rename it, change its model or key, or remove it
-// (edit-source.tsx); then the tokens used and the apps that use it
-// (usage.tsx). Add a source adds Ollama on Sanctum, or looks at a
-// computer's address or a provider's key before adding it; with no source
+// first, then the others with Use, each Local or Cloud, with how its last
+// check went and a menu to check it again, rename it, change its model or
+// key, or remove it (edit-source.tsx); then the tokens used and the apps
+// that use it (usage.tsx). Add a source adds Ollama on Sanctum, or looks at
+// a computer's address or a provider's key before adding it; with no source
 // yet, the page offers the places it can run instead (no-model.tsx). Every
 // client sees and changes the same.
 
@@ -274,7 +281,10 @@ function SourceRow(props: {
             id={detailId}
             className="text-[13px] leading-[18px] font-medium text-muted-foreground"
           >
-            {sourceDetail(language, source)}
+            <LocalOrCloudLine
+              is={sourceLocalOrCloud(source)}
+              detail={sourceDetail(language, source)}
+            />
           </span>
         </span>
         {!source.inUse && (

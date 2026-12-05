@@ -100,25 +100,42 @@ export function sanctumView(
 export const sanctumLabel = (view: SanctumView) =>
   [view.text, view.value].filter(Boolean).join(", ");
 
-export function SanctumContent(props: { view: SanctumView }) {
-  const { view } = props;
-  return (
+/**
+ * The item alone on the bar: its mark, words, value and a ›, with the
+ * progress line under them. In front of others on the bar it has no ›,
+ * since the bar then opens the list, and no line; in the list's row the ›
+ * sits at the row's end.
+ */
+export function SanctumContent(props: {
+  view: SanctumView;
+  layout: "bar" | "front" | "row";
+}) {
+  const { view, layout } = props;
+  const parts = (
     <>
-      <span className="flex min-w-0 items-center gap-2.5">
-        <MarkIcon mark={view.mark} />
-        <span className="flex min-w-0 items-baseline gap-2 text-sm leading-5">
-          <span className="truncate">{view.text}</span>
-          {view.value && (
-            <span className="shrink-0 text-[var(--graphite-on-carbon)] tabular-nums">
-              {view.value}
-            </span>
-          )}
-        </span>
+      <MarkIcon mark={view.mark} />
+      <span
+        className={`flex min-w-0 items-baseline gap-2 text-sm leading-5 ${layout === "row" ? "grow" : ""}`}
+      >
+        <span className="truncate">{view.text}</span>
+        {view.value && (
+          <span className="shrink-0 text-[var(--graphite-on-carbon)] tabular-nums">
+            {view.value}
+          </span>
+        )}
+      </span>
+      {layout !== "front" && (
         <ChevronRight
           aria-hidden="true"
           className="size-[18px] shrink-0 opacity-60"
         />
-      </span>
+      )}
+    </>
+  );
+  if (layout !== "bar") return parts;
+  return (
+    <>
+      <span className="flex min-w-0 items-center gap-2.5">{parts}</span>
       {view.progress !== undefined && (
         <span aria-hidden="true" className="notification-bar-progress">
           <i style={{ transform: `scaleX(${view.progress})` }} />
@@ -128,7 +145,8 @@ export function SanctumContent(props: { view: SanctumView }) {
   );
 }
 
-function MarkIcon(props: { mark: Mark }) {
+/** The item's mark, 18 px: also what stands for it as a square on the bar. */
+export function MarkIcon(props: { mark: Mark }) {
   const className = "size-[18px] shrink-0";
   switch (props.mark) {
     case "download":

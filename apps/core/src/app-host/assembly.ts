@@ -6,6 +6,7 @@ import type { NotificationBar } from "../notification-bar/notification-bar.js";
 import type { Workflows } from "../workflows/workflows.js";
 import type { JobCalls, KeptWorkflowCalls } from "./app-work.js";
 import { createAppCommits } from "./commits.js";
+import { createRequestHistory } from "./request-history.js";
 import { createAppHost } from "./host.js";
 import { createNet } from "./net.js";
 import { publicInternet } from "./public-internet.js";
@@ -27,6 +28,7 @@ export function assembleAppHost(
     | "onRemoved"
     | "onRequest"
     | "onSettings"
+    | "requestHistory"
     | "secrets"
     | "versions"
     | "workflows"
@@ -72,6 +74,7 @@ export function assembleAppHost(
   };
   return createAppHost({
     ...host,
+    requestHistory: createRequestHistory(db),
     jobs,
     workflows,
     secrets: createAppSecrets(db, { dataDir, log, now }),

@@ -28,10 +28,10 @@ export const en = {
   computerDetail: "A Mac or PC that runs Ollama.",
   /** The providers as one choice: "OpenRouter, Anthropic or OpenAI, with…". */
   providerDetail: (providers: string) => `${providers}, with your own API key.`,
-  staysHome: "What you ask stays in your home",
-  leavesHome: "What you ask leaves your home",
-  /** A place's line in Add a source: its detail, then where what's asked goes. */
-  placeLine: (detail: string, privacy: string) => `${detail} ${privacy}.`,
+  /** Where a model runs: in the home, or with a provider online. */
+  localOrCloud: { local: "Local", cloud: "Cloud" },
+  /** A source's line under its name: Local or Cloud, then what reaches it. */
+  markLine: (mark: string, detail: string) => `${mark} · ${detail}`,
   // What runs a source or reaches it, under its name.
   ollama: "Ollama",
   ollamaAt: (address: string) => `Ollama at ${address}`,

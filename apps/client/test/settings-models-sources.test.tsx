@@ -239,6 +239,15 @@ describe("AI model source dialogs", () => {
     pacedSteps();
     await show();
     await click(button("Add a source"));
+    expect(
+      [
+        ...dialog()!.querySelectorAll<HTMLInputElement>('input[name="where"]'),
+      ].map((input) => input.labels?.[0]?.textContent),
+    ).toEqual([
+      "On SanctumWith the Ollama app.Local",
+      "On a computer in your homeA Mac or PC that runs Ollama.Local",
+      "With an AI providerOpenRouter, Anthropic or OpenAI, with your own API key.Cloud",
+    ]);
     await click(
       [...document.querySelectorAll("input[type=radio]")].at(
         1,

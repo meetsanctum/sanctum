@@ -1,57 +1,38 @@
 import type { NotificationBarItem } from "@meetsanctum/app-sdk";
 import { Button, useWords, type Tile } from "@meetsanctum/ui-sdk";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 
-import { useArtwork } from "./artwork";
 import { useHomeDevices } from "./home-devices";
-import { isMedia } from "./media";
-import { missingArtwork } from "./media-detail";
 import { isShownOn, type BarPage } from "./notification-bar-items";
 import {
-  SanctumContent,
-  sanctumLabel,
-  sanctumView,
-  type SanctumView,
-} from "./notification-bar-sanctum";
+  BarList,
+  BarVeil,
+  labelOf,
+  SeveralContent,
+  type BarView,
+} from "./notification-bar-list";
+import { PlayingContent, playingView } from "./notification-bar-playing";
+import { SanctumContent, sanctumView } from "./notification-bar-sanctum";
 import { notificationBarWords } from "./notification-bar-words";
 
 // The notification bar: a tab that rises out of the window's frame at the
 // bottom of the page when something is under way, and sinks back when
-// nothing is left (notification-bar.css). It shows the front item that
-// belongs to the page, and pressing it only ever opens a page. Something
-// playing shows its picture, with bars moving over it while it plays,
-// what plays and where: its room by name, or from two rooms on a count.
-// Sanctum's own items, its apps starting and its update, say how far they
-// have come (notification-bar-sanctum.tsx). Every veil covers it, as it
-// covers the page.
+// nothing is left (notification-bar.css). It shows the items that belong
+// to the page, front first, and pressing one only ever opens a page.
+// Something playing shows its picture, with bars moving over it while it
+// plays, what plays and where (notification-bar-playing.tsx). Sanctum's
+// own items, its apps starting and its update, say how far they have come
+// (notification-bar-sanctum.tsx). Several items share the tab, which then
+// opens them as a list (notification-bar-list.tsx). Every veil covers it,
+// as it covers the page; the list's own veil is the one under it.
 
 /** Whether the bar has something to show on a page. */
 export function hasBarItem(
   items: readonly NotificationBarItem[],
   page: BarPage,
 ): boolean {
-  return frontItem(items, page) !== undefined;
+  return items.some((item) => isShownOn(item, page));
 }
-
-function frontItem(
-  items: readonly NotificationBarItem[],
-  page: BarPage,
-): NotificationBarItem | undefined {
-  return items.find((item) => isShownOn(item, page));
-}
-
-type PlayingView = {
-  kind: "playing";
-  id: string;
-  title: string;
-  where: string | null;
-  artwork: string | undefined;
-  isPlaying: boolean;
-  /** The player whose page it opens. */
-  opens: { device: string; capability: string } | undefined;
-};
-
-type View = PlayingView | SanctumView;
 
 // How long the tab takes to sink, which keeps what it showed meanwhile.
 const sinkMs = 300;
@@ -70,200 +51,212 @@ export function NotificationBar(props: {
 }) {
   const { language, words } = useWords(notificationBarWords);
   const { devices, tiles, places } = useHomeDevices();
-  const item = frontItem(props.items, props.page);
+  const rooms = places?.rooms ?? [];
+  const views: BarView[] = props.items
+    .filter((item) => isShownOn(item, props.page))
+    .map((item) =>
+      item.kind === "playing"
+        ? playingView(item, { devices, rooms }, props.page, words)
+        : sanctumView(item, language, words),
+    );
+  const [view] = views;
 
-  let view: View | undefined;
-  if (item && item.kind !== "playing") {
-    view = sanctumView(item, language, words);
-  } else if (item) {
-    // On a room's page, that room's player; elsewhere the one that started.
-    const roomId = props.page.kind === "room" ? props.page.id : undefined;
-    const player =
-      item.players.find(
-        ({ device }) =>
-          roomId !== undefined &&
-          devices.find((each) => each.id === device)?.roomId === roomId,
-      ) ?? item.players[0];
-    const starter = item.players[0];
-    const capability = devices
-      .find((each) => each.id === starter?.device)
-      ?.capabilities.find((each) => each.id === starter?.capability);
-    const state =
-      capability && isMedia(capability) ? capability.state : undefined;
-    const [onlyRoom] = item.rooms;
-    view = {
-      kind: "playing",
-      id: item.id,
-      title: state?.media?.title ?? state?.app?.name ?? words.somethingPlaying,
-      where:
-        item.rooms.length > 1
-          ? words.rooms(item.rooms.length)
-          : onlyRoom !== undefined
-            ? (places?.rooms.find((room) => room.id === onlyRoom)?.name ?? null)
-            : null,
-      artwork: state?.media?.artwork,
-      isPlaying: item.playing,
-      opens: player,
-    };
-  }
-
-  // What it showed stays while it sinks. The view is built afresh each
-  // draw, so what it shows is what counts.
-  const [kept, setKept] = useState<View | undefined>(view);
-  const viewKey = view && JSON.stringify(view);
+  // What it showed stays while it sinks. The views are built afresh each
+  // draw, so what they show is what counts.
+  const [kept, setKept] = useState<readonly BarView[]>(views);
+  const viewsKey = JSON.stringify(views);
   useEffect(() => {
-    if (view) {
-      setKept(view);
+    if (views.length > 0) {
+      setKept(views);
       return;
     }
-    const gone = setTimeout(() => setKept(undefined), sinkMs);
+    const gone = setTimeout(() => setKept([]), sinkMs);
     return () => clearTimeout(gone);
-  }, [viewKey]);
-  const shown = view ?? kept;
-  const artwork = useArtwork(
-    shown?.kind === "playing" ? shown.artwork : undefined,
-  );
-  const opens = view?.kind === "playing" ? view.opens : undefined;
-  const tile =
-    opens &&
-    tiles.find(
-      (each) =>
-        each.kind === "media" &&
-        each.deviceId === opens.device &&
-        each.capabilityId === opens.capability,
-    );
+  }, [viewsKey]);
+  const shown = views.length > 0 ? views : kept;
+  const isSeveral = shown.length > 1;
+
+  // Pressing an item opens its page; something playing waits for its
+  // player's tile.
+  const pressOf = (each: BarView) => {
+    if (each.kind === "sanctum") {
+      return each.opens === "apps" ? props.openApps : props.openUpdates;
+    }
+    const opens = each.opens;
+    const tile =
+      opens &&
+      tiles.find(
+        (one) =>
+          one.kind === "media" &&
+          one.deviceId === opens.device &&
+          one.capabilityId === opens.capability,
+      );
+    return tile ? () => props.open(tile) : undefined;
+  };
+
+  // The list is open on the page it was opened on, while there are still
+  // several items and nothing covers the bar.
+  const pageKey = JSON.stringify(props.page);
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const isOpen = openOn === pageKey && views.length > 1 && !props.isVeiled;
+  if (openOn !== null && !isOpen) setOpenOn(null);
+  const listId = useId();
+  const tabRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  // A keyboard opens the list onto its first row. When it closes, focus
+  // inside returns to the tab unless a veil covers it.
+  const focusList = useRef(false);
+  const close = () => setOpenOn(null);
+  useEffect(() => {
+    if (!isOpen) return;
+    const list = listRef.current;
+    if (focusList.current) {
+      focusList.current = false;
+      list?.querySelector<HTMLElement>("button")?.focus();
+    }
+    // Remember focus before rows can unmount and the browser drops it to
+    // the body. A later focus elsewhere belongs to that control instead.
+    let hadFocus = list?.contains(document.activeElement) ?? false;
+    const onFocus = () => {
+      hadFocus = list?.contains(document.activeElement) ?? false;
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      close();
+    };
+    document.addEventListener("focusin", onFocus);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("focusin", onFocus);
+      document.removeEventListener("keydown", onKey);
+      if (!hadFocus) return;
+      requestAnimationFrame(() => {
+        const tab = tabRef.current;
+        if (
+          tab &&
+          !tab.closest("[inert]") &&
+          (document.activeElement === document.body ||
+            list?.contains(document.activeElement))
+        ) {
+          tab.focus();
+        }
+      });
+    };
+  }, [isOpen]);
 
   const label =
-    shown &&
-    (shown.kind === "sanctum"
-      ? sanctumLabel(shown)
-      : words.item(
-          shown.title,
-          shown.where,
-          shown.isPlaying ? words.playing : words.paused,
-        ));
-  // Pressing it opens its page; something playing waits for its player's
-  // tile.
-  const press =
-    view?.kind === "sanctum"
-      ? view.opens === "apps"
-        ? props.openApps
-        : props.openUpdates
-      : tile
-        ? () => props.open(tile)
-        : undefined;
+    shown.length === 0
+      ? undefined
+      : isSeveral
+        ? words.several(shown.map((each) => labelOf(each, words)))
+        : labelOf(shown[0]!, words);
+  const press = !view
+    ? undefined
+    : isSeveral
+      ? (event: MouseEvent) => {
+          // A click from a key has no pointer, and so no count of clicks.
+          focusList.current = event.detail === 0;
+          setOpenOn(pageKey);
+        }
+      : pressOf(view);
 
-  // A screen reader hears each new item once, and each step of Sanctum's
-  // own as it comes, though not every count or share along the way. A
-  // failed update it hears at once. Keep the live regions outside the
-  // inert bar so it can hear an item as soon as the veil lifts.
-  const heardKey =
-    view && (view.kind === "sanctum" ? `${view.id}:${view.mark}` : view.id);
-  const [heard, setHeard] = useState({ key: "", label: "", isUrgent: false });
-  if (!props.isVeiled && view && heardKey !== heard.key && label) {
-    setHeard({
-      key: heardKey!,
-      label,
-      isUrgent: view.kind === "sanctum" && view.isUrgent,
-    });
-  } else if (!view && heard.key) {
-    setHeard({ key: "", label: "", isUrgent: false });
-  } else if (props.isVeiled && heard.label) {
-    setHeard({ ...heard, label: "" });
-  }
+  // A screen reader hears each new item at the front once, and each step
+  // of Sanctum's own as it comes, though not every count or share along
+  // the way. A failed update it hears at once, wherever it stands on the
+  // bar. Keep the live regions outside the inert bar so it can hear an
+  // item as soon as the veil lifts.
+  const urgent = views.find((each) => each.kind === "sanctum" && each.isUrgent);
+  const heard = useHeardItem(
+    view === urgent ? undefined : view,
+    props.isVeiled,
+    words,
+  );
+  const heardUrgent = useHeardItem(urgent, props.isVeiled, words);
 
+  const [front] = shown;
   return (
     <>
       <span lang={language} className="sr-only" aria-live="polite">
-        <span key={heard.key}>{heard.isUrgent ? "" : heard.label}</span>
+        <span key={heard.key}>{heard.label}</span>
       </span>
       <span lang={language} className="sr-only" aria-live="assertive">
-        <span key={heard.key}>{heard.isUrgent ? heard.label : ""}</span>
+        <span key={heardUrgent.key}>{heardUrgent.label}</span>
       </span>
+      {isSeveral && (
+        <BarVeil rows={shown.length} isOpen={isOpen} close={() => close()} />
+      )}
       <section
         lang={language}
         aria-label={words.bar}
         className="notification-bar"
         inert={props.isVeiled}
       >
-        {shown && (
+        {front && (
           <Button
+            ref={tabRef}
             type="button"
             variant="notification"
             size="notification"
             aria-label={label}
+            aria-expanded={isSeveral ? isOpen : undefined}
+            aria-controls={isSeveral ? listId : undefined}
             className="notification-bar-tab"
             data-glass={props.isPlace ? "" : undefined}
-            data-leaving={view ? undefined : ""}
+            data-leaving={views.length > 0 ? undefined : ""}
+            data-open={isOpen ? "" : undefined}
+            inert={isOpen}
             aria-disabled={press ? undefined : true}
             tabIndex={press ? undefined : -1}
             onClick={press}
           >
             <span
-              key={shown.id}
+              key={isSeveral ? "several" : front.id}
               className="flex min-w-0 animate-in items-center gap-2.5 fade-in duration-300"
             >
-              {shown.kind === "sanctum" ? (
-                <SanctumContent view={shown} />
+              {isSeveral ? (
+                <SeveralContent views={shown} />
+              ) : front.kind === "sanctum" ? (
+                <SanctumContent view={front} layout="bar" />
               ) : (
-                <>
-                  <Picture
-                    url={artwork && artwork !== "missing" ? artwork.url : null}
-                    isPlaying={shown.isPlaying}
-                  />
-                  <span className="flex min-w-0 flex-col text-left">
-                    <span className="truncate text-sm leading-5">
-                      {shown.title}
-                    </span>
-                    {shown.where && (
-                      <span className="truncate text-xs leading-4 text-[var(--graphite-on-carbon)]">
-                        {shown.where}
-                      </span>
-                    )}
-                  </span>
-                </>
+                <PlayingContent view={front} layout="bar" />
               )}
             </span>
           </Button>
+        )}
+        {isSeveral && (
+          <BarList
+            id={listId}
+            listRef={listRef}
+            views={shown}
+            isOpen={isOpen}
+            label={words.list}
+            words={words}
+            pressOf={pressOf}
+            close={() => close()}
+          />
         )}
       </section>
     </>
   );
 }
 
-// The picture of what plays, 32 px with small corners, and the playing
-// bars over it on a wash while it plays.
-function Picture({
-  url,
-  isPlaying,
-}: {
-  url: string | null;
-  isPlaying: boolean;
-}) {
-  const [failed, setFailed] = useState<string | null>(null);
-  return (
-    <span className="relative size-8 shrink-0 overflow-hidden rounded-md">
-      {url && url !== failed ? (
-        <img
-          src={url}
-          alt=""
-          onError={() => setFailed(url)}
-          className="size-full object-cover"
-        />
-      ) : (
-        <span
-          className="block size-full"
-          style={{ background: missingArtwork }}
-        />
-      )}
-      {isPlaying && (
-        <span aria-hidden="true" className="playing-bars">
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-      )}
-    </span>
-  );
+// Each live region remembers its own item, including across a veil.
+function useHeardItem(
+  told: BarView | undefined,
+  isVeiled: boolean,
+  words: Parameters<typeof labelOf>[1],
+) {
+  const key =
+    told && (told.kind === "sanctum" ? `${told.id}:${told.mark}` : told.id);
+  const label = told && labelOf(told, words);
+  const [heard, setHeard] = useState({ key: "", label: "" });
+  if (!isVeiled && told && key !== heard.key && label) {
+    setHeard({ key: key!, label });
+  } else if (!told && heard.key) {
+    setHeard({ key: "", label: "" });
+  } else if (isVeiled && heard.label) {
+    setHeard({ ...heard, label: "" });
+  }
+  return heard;
 }

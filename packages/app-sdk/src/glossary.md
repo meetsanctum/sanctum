@@ -19,19 +19,31 @@ calls a thing the same. Where Apple's German has a term, Sanctum uses it.
 
 ## The home
 
-| English    | German           | Gender, plural             |
-| ---------- | ---------------- | -------------------------- |
-| Home       | Zuhause          | neuter                     |
-| Room       | Raum             | masculine, Räume           |
-| Floor      | Etage            | feminine, Etagen           |
-| Device     | Gerät            | neuter, Geräte             |
-| Mood       | Stimmung         | feminine, Stimmungen       |
-| Automation | Automation       | feminine, Automationen     |
-| App        | App              | feminine, Apps             |
-| Settings   | Einstellungen    | plural                     |
-| AI agent   | KI-Agent         | masculine, KI-Agenten      |
-| AI model   | KI-Modell        | neuter, KI-Modelle         |
-| Wake word  | Aktivierungswort | neuter, Aktivierungswörter |
+| English      | German           | Gender, plural             |
+| ------------ | ---------------- | -------------------------- |
+| Home         | Zuhause          | neuter                     |
+| Room         | Raum             | masculine, Räume           |
+| Floor        | Etage            | feminine, Etagen           |
+| Device       | Gerät            | neuter, Geräte             |
+| Mood         | Stimmung         | feminine, Stimmungen       |
+| Automation   | Automation       | feminine, Automationen     |
+| App          | App              | feminine, Apps             |
+| Settings     | Einstellungen    | plural                     |
+| AI agent     | KI-Agent         | masculine, KI-Agenten      |
+| AI model     | KI-Modell        | neuter, KI-Modelle         |
+| Wake word    | Aktivierungswort | neuter, Aktivierungswörter |
+| Conversation | Konversation     | feminine, Konversationen   |
+| Archived     | Archiv           | neuter (the place)         |
+
+## Where an AI model runs
+
+Only these two: Local runs on Sanctum or a computer in the home, Cloud with
+a provider online, an Ollama model passed on to ollama.com included.
+
+| English | German |
+| ------- | ------ |
+| Local   | Lokal  |
+| Cloud   | Cloud  |
 
 ## Device types
 
