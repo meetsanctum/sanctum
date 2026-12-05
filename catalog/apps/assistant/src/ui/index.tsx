@@ -23,6 +23,7 @@ import { version } from "../../sanctum-app.json";
 import type { AssistantModel } from "../index";
 import { assistantWords } from "../words";
 import type { SpokenLine } from "../words.en";
+import { ConversationsSection } from "./conversations";
 import { useAssistant } from "./use-assistant";
 import {
   examples,
@@ -42,7 +43,8 @@ import {
 // speakers, each opening its own detail, with Add a smart speaker; the AI
 // model that answers what the sentences don't, which AI Models chooses; the
 // language they hear and speak, with a link to Household, which sets it;
-// and what you can say.
+// what you can say; and how long conversations are kept, with Delete all
+// conversations.
 // Devices stay the shell's: the page lists them and opens them there. It's
 // the household's, the same on every device, in the screen's language, while
 // what to say is in the language speech uses.
@@ -461,6 +463,7 @@ function MainPage(page: PageProps) {
       <div lang={screen} className="contents">
         {title}
         {hearingCard}
+        <ConversationsSection />
       </div>
     );
   }
@@ -511,6 +514,7 @@ function MainPage(page: PageProps) {
           />
         </div>
       </PageSection>
+      <ConversationsSection />
     </div>
   );
 }

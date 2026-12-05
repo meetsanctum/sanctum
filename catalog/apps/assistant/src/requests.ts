@@ -9,6 +9,7 @@ import {
   type RequestReply,
 } from "@meetsanctum/app-sdk";
 
+import type { EarlierExchange } from "./exchanges.js";
 import { match, normalized, type HomeNames, type Matched } from "./matching.js";
 import {
   replies,
@@ -364,6 +365,7 @@ async function changeLights(
 export async function answerRequest(
   ctx: RequestContext,
   request: AssistantRequestCall,
+  earlier: readonly EarlierExchange[] = [],
 ): Promise<RequestReply | null> {
   const language = languageSentences[request.language];
   const words = replies[request.language];
@@ -389,7 +391,7 @@ export async function answerRequest(
       if (changed) return changed;
       // A name the home doesn't have, such as a room said another way.
       if (await hasModel(ctx)) {
-        return await askModel(ctx, request, overview, words);
+        return await askModel(ctx, request, overview, words, earlier);
       }
       return { text: language.notUnderstood };
     }
@@ -409,7 +411,7 @@ export async function answerRequest(
       return await runMood(ctx, named, moods, overview, request, words);
     }
     if (await hasModel(ctx)) {
-      return await askModel(ctx, request, overview, words);
+      return await askModel(ctx, request, overview, words, earlier);
     }
     const lightsHidden = overview.notAllowed.some(({ title, area, where }) =>
       area === undefined

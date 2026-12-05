@@ -14,6 +14,7 @@ import { eachTranslation, localizedSchema } from "./localized.js";
 import {
   assistantRequestSchema,
   type EarlierAssistantRequest,
+  type KeptAssistantRequest,
   type UnthreadedAssistantRequest,
 } from "./requests.js";
 
@@ -214,12 +215,15 @@ export const callBodySchema = z.discriminatedUnion("kind", [
 ]);
 export type CallBody = z.infer<typeof callBodySchema>;
 
-/** A call sent by the core, which also speaks to runners before 39. */
+/** A call sent by the core, which also speaks to runners before 42. */
 export type OutboundCallBody =
   | CallBody
   | {
       kind: "request";
-      request: UnthreadedAssistantRequest | EarlierAssistantRequest;
+      request:
+        | KeptAssistantRequest
+        | UnthreadedAssistantRequest
+        | EarlierAssistantRequest;
     };
 
 const callMessage = z.object({

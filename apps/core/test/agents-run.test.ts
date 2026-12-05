@@ -5,10 +5,10 @@ import {
   moodType,
   toStaticManifest,
 } from "@meetsanctum/app-sdk";
-import assistant from "@meetsanctum/assistant";
 import moods from "@meetsanctum/moods";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { assistantPackage } from "./assistant-package.js";
 import { z } from "zod";
 
 import { contractOf } from "../src/app-host/contract.js";
@@ -311,10 +311,7 @@ describe("the run tool", () => {
 });
 
 it("runs a named mood through the Assistant", async () => {
-  const { core, token } = await household({
-    app: assistant,
-    origin: "official",
-  });
+  const { core, token } = await household(assistantPackage());
   await radio.add("lamp-2", "light", "Reading lamp");
   const kitchen = await post(
     core,
@@ -359,10 +356,7 @@ it("runs a named mood through the Assistant", async () => {
 });
 
 it("answers a mood request when no entity offers are on", async () => {
-  const { core, token, offer } = await household({
-    app: assistant,
-    origin: "official",
-  });
+  const { core, token, offer } = await household(assistantPackage());
   expect((await offer("mood", false)).statusCode).toBe(200);
 
   const asked = await askAssistant(core, token, {

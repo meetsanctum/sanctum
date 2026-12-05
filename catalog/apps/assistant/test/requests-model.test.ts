@@ -2,7 +2,6 @@ import {
   ActionError,
   replyTextMaxLength,
   turnLimits,
-  type EarlierExchange,
   type ModelAnswer,
   type ModelQuestion,
   type ModelTool,
@@ -13,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import {
   answer,
   ask,
+  type KeptExchange,
   json,
   lit,
   overview,
@@ -205,7 +205,7 @@ describe("the Assistant with a model", () => {
   });
 
   it("gives the earlier exchanges as the conversation so far", async () => {
-    const earlier: EarlierExchange[] = [
+    const earlier: KeptExchange[] = [
       {
         asked: "turn on the lights",
         at: "2026-12-03T13:04:00Z",
@@ -243,10 +243,11 @@ describe("the Assistant with a model", () => {
       model: { answers: [answer("Which lights?")], asked },
     });
     expect(asked[0]!.messages.slice(3)).toEqual([
-      { role: "user", content: "turn on the lights" },
+      { role: "user", content: "turn on the lights", answeredIn: "local" },
       {
         role: "assistant",
         content: "",
+        answeredIn: "local",
         toolCalls: [
           {
             id: "earlier-0-0",
@@ -256,14 +257,24 @@ describe("the Assistant with a model", () => {
           { id: "earlier-0-1", name: "lights", input: {} },
         ],
       },
-      { role: "tool", toolCallId: "earlier-0-0", content: '{"lights":[]}' },
       {
         role: "tool",
+        answeredIn: "local",
+        toolCallId: "earlier-0-0",
+        content: '{"lights":[]}',
+      },
+      {
+        role: "tool",
+        answeredIn: "local",
         toolCallId: "earlier-0-1",
         content: "No answer: a newer request came first.",
       },
-      { role: "assistant", content: "The Office lights are on." },
-      { role: "user", content: "and the kitchen" },
+      {
+        role: "assistant",
+        content: "The Office lights are on.",
+        answeredIn: "local",
+      },
+      { role: "user", content: "and the kitchen", answeredIn: "local" },
       { role: "user", content: "a bit dimmer" },
     ]);
   });
@@ -508,7 +519,7 @@ describe("the Assistant with a model", () => {
         .replies,
     ).toEqual([tooLong]);
     // Earlier exchanges keep their last 16 calls, their answers cut short.
-    const earlier: EarlierExchange[] = [
+    const earlier: KeptExchange[] = [
       {
         asked: "make it cosy",
         at: "2026-12-03T13:04:00Z",
@@ -516,7 +527,7 @@ describe("the Assistant with a model", () => {
           name: "history",
           input: { index },
           outcome: "answered" as const,
-          text: "y".repeat(10_000),
+          text: index === 54 ? "y".repeat(10_000) : "y",
           isError: false,
         })),
         reply: "Done.",

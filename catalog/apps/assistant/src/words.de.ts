@@ -13,6 +13,11 @@ export const de: Words<typeof en> = {
   speakersReason: "Um deine smarten Lautsprecher auf seiner Seite zu zeigen.",
   placesReason: "Um zu zeigen, in welchem Raum jeder smarte Lautsprecher ist.",
   modelAction: "Das KI-Modell, das er fragt",
+  threadsAction: "Die Konversationen",
+  threadAction: "Eine Konversation",
+  archiveThreadAction: "Eine Konversation archivieren",
+  deleteThreadAction: "Eine Konversation löschen",
+  deleteThreadsAction: "Alle Konversationen löschen",
 
   languageNames: { en: "Englisch", de: "Deutsch" },
   quote: { open: "„", close: "“" },
@@ -113,7 +118,7 @@ export const de: Words<typeof en> = {
   model: {
     title: "KI-Modell",
     help: (undo) => [
-      "Es beantwortet, was einfache Befehle nicht abdecken, mit den Namen deines Zuhauses und dem, was gerade am selben Gerät gesagt wurde. Es kann sich irren: Sag „",
+      "Es beantwortet, was einfache Befehle nicht abdecken, mit den Namen deines Zuhauses und dem, was zuvor in der Konversation gesagt wurde. Es kann sich irren: Sag „",
       { speech: undo },
       "“, und es stellt zurück, was es geändert hat.",
     ],
@@ -135,6 +140,33 @@ export const de: Words<typeof en> = {
       "Ein einfacher Befehl wie dieser wird in deinem Zuhause beantwortet, in etwa einer Sekunde.",
     inHome: (name) => `${name} · bleibt in deinem Zuhause`,
     leavesHome: (name) => `${name} · was du fragst, verlässt dein Zuhause`,
+  },
+
+  keeping: {
+    archiveAfter: "Konversationen archivieren",
+    archiveAbout:
+      "Verschiebt eine Konversation so lange nach ihrer letzten Nutzung ins Archiv. Konversationen auf smarten Lautsprechern kommen sofort dorthin.",
+    deleteAfter: "Archivierte Konversationen löschen",
+    deleteAbout:
+      "Löscht eine Konversation so lange, nachdem sie ins Archiv verschoben wurde.",
+    after: (days) => `Nach ${days} Tagen`,
+    never: "Nie",
+    title: "Konversationen",
+    kept: (archive, remove) =>
+      archive === null
+        ? remove === null
+          ? "Konversationen bleiben, bis du sie löschst."
+          : `Konversationen bleiben, bis du sie löschst. Archivierte werden nach ${remove} Tagen gelöscht.`
+        : remove === null
+          ? `Konversationen kommen nach ${archive} Tagen ohne Nutzung ins Archiv und bleiben dort.`
+          : `Konversationen kommen nach ${archive} Tagen ohne Nutzung ins Archiv und werden ${remove} Tage später gelöscht.`,
+    deleteAll: "Alle Konversationen löschen",
+    deleteAllAsk:
+      "Alle Konversationen löschen, auch die archivierten? Das lässt sich nicht rückgängig machen.",
+    delete: "Löschen",
+    keep: "Behalten",
+    deleteFailed:
+      "Die Konversationen wurden nicht gelöscht. Versuch es noch einmal.",
   },
 
   loadFailed: {

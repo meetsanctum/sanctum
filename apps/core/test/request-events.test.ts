@@ -267,35 +267,15 @@ describe("threads", () => {
     expect(kitchen).not.toBe(third);
   });
 
-  it("forgets both recent and older conversations when a speaker is removed", async () => {
-    const { speak, requests } = setUp(async (_ctx, request) => {
-      await request.reply({ text: String(request.earlier.length) });
-    });
-    const askIn = (thread: string) =>
-      requests.ask({
-        actor: { kind: "client", id: "tablet" },
-        key: "tablet",
-        thread,
-        who: { clientId: "tablet" },
-        asked: {
-          text: "What did I ask?",
-          language: "en",
-          how: "typed",
-          room: null,
-          from: { kind: "client", name: "Tablet" },
-        },
-      });
+  it("starts a new thread for a speaker heard again after it was removed", async () => {
+    const { speak, requests } = setUp(async () => {});
 
     const first = requests.speakerConversation("speaker").thread;
     await speak("speaker", Date.now(), first);
-    await vi.advanceTimersByTimeAsync(speakerThreadMs + 1);
-    const second = requests.speakerConversation("speaker").thread;
-    await speak("speaker", Date.now(), second);
-    await expect(askIn(first)).resolves.toEqual({ text: "1" });
+    expect(requests.speakerConversation("speaker").thread).toBe(first);
 
     requests.forget("speaker");
-    await expect(askIn(first)).resolves.toEqual({ text: "0" });
-    await expect(askIn(second)).resolves.toEqual({ text: "0" });
+    expect(requests.speakerConversation("speaker").thread).not.toBe(first);
   });
 });
 

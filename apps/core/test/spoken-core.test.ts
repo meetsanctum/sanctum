@@ -206,7 +206,6 @@ it("answers a smart speaker's request through the Assistant, for the speaker, in
         thread: expect.stringMatching(/^[0-9a-f-]{36}$/),
         room: { id: room.id, name: "Office" },
         from: { kind: "speaker", name: "Office Speaker" },
-        earlier: [],
       },
     ]);
     const reply = steps.at(-1);

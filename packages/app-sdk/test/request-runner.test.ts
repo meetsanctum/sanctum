@@ -15,7 +15,6 @@ it("accepts a room only on a speaker request", () => {
     language: "en",
     how: "spoken",
     thread: "6b0f6f4e-2a52-4f8e-9a51-1d1d1f6e6e73",
-    earlier: [],
   };
   const room = { id: "office", name: "Office" };
   expect(
@@ -38,7 +37,6 @@ it("takes how a request came and its thread, and a reply's question back", () =>
   const request = {
     text: "Turn on the lamp",
     language: "en",
-    earlier: [],
     room: null,
     from: { kind: "client", name: "Tablet" },
   };
@@ -160,7 +158,6 @@ it("runs the Assistant's method and sends its reply without opening app storage"
         thread: "6b0f6f4e-2a52-4f8e-9a51-1d1d1f6e6e73",
         room: null,
         from: { kind: "client", name: "Tablet" },
-        earlier: [],
       },
     }),
   ).toEqual({ ok: true, value: null });
@@ -219,7 +216,6 @@ function startableRunner(
       thread: "6b0f6f4e-2a52-4f8e-9a51-1d1d1f6e6e73",
       room: null,
       from: { kind: "client", name: "Tablet" },
-      earlier: [],
     },
   } satisfies CallBody;
   return {

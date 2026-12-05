@@ -14,9 +14,8 @@ import { languageIds, type Language } from "./languages.js";
 // a smart speaker's request stays in the speaker's thread while it is asked
 // again within 2 minutes. A newer request in the same thread takes over from
 // one still running: the older one's signal aborts and its later calls are
-// refused `turn_ended`. The newer one gets it in `earlier`, with the
-// thread's other exchanges of the last 5 minutes, which the core keeps in
-// memory only. The Assistant must not store them.
+// refused `turn_ended`. The Assistant keeps the threads, each exchange with
+// whether its model was in the home or online, in its own database.
 
 /** The app every request goes to. */
 export const assistantAppId = "sanctum.assistant";
@@ -24,33 +23,6 @@ export const assistantAppId = "sanctum.assistant";
 /** How long a request, or a reply, is at most. */
 export const requestTextMaxLength = 2_000;
 export const replyTextMaxLength = 4_000;
-
-/**
- * A tool the Assistant called in an earlier exchange, with how it ended:
- * its answer, `too_long` for an answer left out to fit the window, or
- * `unknown` for one still running when a newer request cut the exchange off.
- */
-export type EarlierToolCall = {
-  name: string;
-  input: Record<string, unknown>;
-} & (
-  | { outcome: "answered"; text: string; isError: boolean }
-  | { outcome: "too_long"; isError: boolean }
-  | { outcome: "unknown" }
-);
-
-/** One of the exchanges of the last 5 minutes where it was asked, oldest first. */
-export type EarlierExchange = {
-  /** What was asked. */
-  asked: string;
-  /** When, as an ISO 8601 time. */
-  at: string;
-  tools: EarlierToolCall[];
-  /** The reply the Assistant gave, or null for none. */
-  reply: string | null;
-  /** Whether a newer request took over while it was still running. */
-  cutOff: boolean;
-};
 
 /** Where a request was asked: on a smart speaker or a client, by its name. */
 export type RequestFrom<
@@ -68,8 +40,8 @@ export type RequestRoom = { id: string; name: string };
 export const requestHows = ["spoken", "typed"] as const;
 export type RequestHow = (typeof requestHows)[number];
 
-/** A request before the core adds its earlier exchanges. */
-export type AssistantRequestInput = {
+/** What a request carries to the Assistant. */
+export type AssistantRequest = {
   text: string;
   language: Language;
   /**
@@ -90,12 +62,6 @@ export type AssistantRequestInput = {
       room: RequestRoom | null;
     }
 );
-
-/** What a request carries to the Assistant. */
-export type AssistantRequest = AssistantRequestInput & {
-  /** The last exchanges where it was asked, up to 6 and 32 KB, oldest first. */
-  earlier: EarlierExchange[];
-};
 
 /** One answer a question back offers, such as Desk Lamp in the Office. */
 export type RequestAskOption = {
@@ -200,31 +166,6 @@ export const aiToolCallSchema = z.strictObject({
   input: z.record(z.string(), z.unknown()),
 });
 
-export const earlierToolLimit = 512;
-
-export const earlierExchangeSchema = z.strictObject({
-  asked: z.string().max(requestTextMaxLength),
-  at: z.iso.datetime(),
-  tools: z
-    .array(
-      z.discriminatedUnion("outcome", [
-        aiToolCallSchema.extend({
-          outcome: z.literal("answered"),
-          text: z.string(),
-          isError: z.boolean(),
-        }),
-        aiToolCallSchema.extend({
-          outcome: z.literal("too_long"),
-          isError: z.boolean(),
-        }),
-        aiToolCallSchema.extend({ outcome: z.literal("unknown") }),
-      ]),
-    )
-    .max(earlierToolLimit),
-  reply: z.string().max(replyTextMaxLength).nullable(),
-  cutOff: z.boolean(),
-}) satisfies z.ZodType<EarlierExchange>;
-
 const nameSchema = z.string().min(1).max(128);
 
 export const assistantPromptSchema = z.strictObject({
@@ -238,7 +179,6 @@ export const threadIdSchema = z.uuid();
 const requestWordsSchema = assistantPromptSchema.extend({
   how: z.enum(requestHows),
   thread: threadIdSchema,
-  earlier: z.array(earlierExchangeSchema).max(6),
 });
 
 export const assistantRequestSchema = z.union([
@@ -252,9 +192,16 @@ export const assistantRequestSchema = z.union([
   }),
 ]) satisfies z.ZodType<AssistantRequest>;
 
+// Runners from protocol 22 to 41 take a request's earlier exchanges, which
+// the core kept then. It has none to give now, so they get none.
+type NoneEarlier = { earlier: [] };
+
 type WithoutThread<Request> = Request extends AssistantRequest
-  ? Omit<Request, "how" | "thread">
+  ? Omit<Request, "how" | "thread"> & NoneEarlier
   : never;
+
+/** A request as a runner from protocol 39 to 41 takes it. */
+export type KeptAssistantRequest = AssistantRequest & NoneEarlier;
 
 /** A request as a runner before protocol 39 takes it, without how or its thread. */
 export type UnthreadedAssistantRequest = WithoutThread<AssistantRequest>;
@@ -262,8 +209,8 @@ export type UnthreadedAssistantRequest = WithoutThread<AssistantRequest>;
 /** A request as a runner before protocol 26 takes it, by the client's name. */
 export type EarlierAssistantRequest = Omit<
   AssistantRequest,
-  "room" | "from" | "earlier" | "how" | "thread"
-> & { clientName: string; earlier?: EarlierExchange[] };
+  "room" | "from" | "how" | "thread"
+> & { clientName: string; earlier?: [] };
 
 const askWordsSchema = z.string().trim().min(1).max(200);
 

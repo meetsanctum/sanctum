@@ -4,7 +4,7 @@ import {
   type DeviceInfo,
   type RequestReply,
 } from "@meetsanctum/app-sdk";
-import assistant from "@meetsanctum/assistant";
+import { createAssistantApp } from "@meetsanctum/assistant";
 import moods from "@meetsanctum/moods";
 import { createNaturalLightApp } from "@meetsanctum/natural-light";
 import { fileURLToPath } from "node:url";
@@ -125,7 +125,9 @@ export type EvalHome = Awaited<ReturnType<typeof evalHome>>;
 /** A seeded home asking the run's model, ready for one case. */
 export async function evalHome(model: EvalModel, language: "en" | "de") {
   const calls: ToolCall[] = [];
-  // The Assistant as it is, with each of its tool calls written down.
+  // The Assistant as it is, its own for this home, with each of its tool
+  // calls written down.
+  const assistant = createAssistantApp();
   const recording = defineApp({
     ...assistant,
     async requests(ctx, request) {
@@ -153,7 +155,7 @@ export async function evalHome(model: EvalModel, language: "en" | "de") {
   const coreHolder: { core?: TestCore } = {};
   const core = await testCore({
     apps: [
-      { app: recording, origin: "official" },
+      catalogApp(recording, "assistant"),
       lights,
       catalogApp(moods, "moods"),
       catalogApp(

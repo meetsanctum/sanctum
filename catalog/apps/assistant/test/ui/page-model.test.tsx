@@ -53,7 +53,7 @@ describe("the AI model section", () => {
       const props = await show(client);
       expect(sectionText()).toContain(line);
       expect(sectionText()).toContain(
-        "It answers what simple commands don't cover, with your home's names and what was just said on the same device.",
+        "It answers what simple commands don't cover, with your home's names and what was said earlier in the conversation.",
       );
       expect(sectionText()).toContain(
         "It can get things wrong: say “Put it back” and it sets back what it changed.",

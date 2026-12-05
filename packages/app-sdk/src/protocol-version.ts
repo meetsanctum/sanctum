@@ -83,6 +83,10 @@
 // state's `group`), which a core before would refuse in a report.
 // 41 lets a driver register a thermostat (thermostat.ts), which a core
 // before would refuse in a registration.
-export const protocolVersion = 41;
+// 42 hands the Assistant a request without earlier exchanges, which it
+// keeps in its threads, and lets a model's message say where the exchange it
+// comes from was answered (`answeredIn`), so the core refuses one answered
+// in the home on its way to a model online.
+export const protocolVersion = 42;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;

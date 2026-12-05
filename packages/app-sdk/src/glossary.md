@@ -19,19 +19,21 @@ calls a thing the same. Where Apple's German has a term, Sanctum uses it.
 
 ## The home
 
-| English    | German           | Gender, plural             |
-| ---------- | ---------------- | -------------------------- |
-| Home       | Zuhause          | neuter                     |
-| Room       | Raum             | masculine, Räume           |
-| Floor      | Etage            | feminine, Etagen           |
-| Device     | Gerät            | neuter, Geräte             |
-| Mood       | Stimmung         | feminine, Stimmungen       |
-| Automation | Automation       | feminine, Automationen     |
-| App        | App              | feminine, Apps             |
-| Settings   | Einstellungen    | plural                     |
-| AI agent   | KI-Agent         | masculine, KI-Agenten      |
-| AI model   | KI-Modell        | neuter, KI-Modelle         |
-| Wake word  | Aktivierungswort | neuter, Aktivierungswörter |
+| English      | German           | Gender, plural             |
+| ------------ | ---------------- | -------------------------- |
+| Home         | Zuhause          | neuter                     |
+| Room         | Raum             | masculine, Räume           |
+| Floor        | Etage            | feminine, Etagen           |
+| Device       | Gerät            | neuter, Geräte             |
+| Mood         | Stimmung         | feminine, Stimmungen       |
+| Automation   | Automation       | feminine, Automationen     |
+| App          | App              | feminine, Apps             |
+| Settings     | Einstellungen    | plural                     |
+| AI agent     | KI-Agent         | masculine, KI-Agenten      |
+| AI model     | KI-Modell        | neuter, KI-Modelle         |
+| Wake word    | Aktivierungswort | neuter, Aktivierungswörter |
+| Conversation | Konversation     | feminine, Konversationen   |
+| Archived     | Archiv           | neuter (the place)         |
 
 ## Device types
 

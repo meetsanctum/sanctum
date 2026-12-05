@@ -50,6 +50,8 @@ export function fakeClient(options: {
   devices?: DeviceInfo[];
   /** The home's AI model, none unless said. */
   source?: AssistantModel["source"];
+  /** The Assistant's settings, its defaults unless said. */
+  settings?: Record<string, string>;
 }) {
   const app = {
     id: "sanctum.assistant",
@@ -64,6 +66,8 @@ export function fakeClient(options: {
     app,
     call,
     hearing: async () => options.hearing,
+    settings: async () =>
+      options.settings ?? { archiveAfter: "30", deleteAfter: "30" },
     devices: vi.fn(async () => options.devices ?? []),
     places: async () => ({
       home: { name: "Home" },
