@@ -1,0 +1,1733 @@
+{
+  "deviceInfo": {
+    "name": null,
+    "id": "shellypro3em-aabbcc000004",
+    "mac": "AABBCC000004",
+    "slot": 1,
+    "model": "SPEM-003CEBEU",
+    "gen": 2,
+    "fw_id": "20240822-121054/1.4.3-g143ff62",
+    "ver": "1.4.3",
+    "app": "Pro3EM",
+    "auth_en": false,
+    "auth_domain": null,
+    "profile": "triphase"
+  },
+  "status": {
+    "ble": {},
+    "bthome": {
+      "errors": ["bluetooth_disabled"]
+    },
+    "cloud": {
+      "connected": false
+    },
+    "em:0": {
+      "id": 0,
+      "a_current": 0.028,
+      "a_voltage": 236.5,
+      "a_act_power": 0,
+      "a_aprt_power": 6.6,
+      "a_pf": 0,
+      "a_freq": 50,
+      "b_current": 2.414,
+      "b_voltage": 236.7,
+      "b_act_power": 320.9,
+      "b_aprt_power": 573,
+      "b_pf": 0.56,
+      "b_freq": 50,
+      "c_current": 1.656,
+      "c_voltage": 237,
+      "c_act_power": 375,
+      "c_aprt_power": 393.8,
+      "c_pf": 0.95,
+      "c_freq": 50,
+      "n_current": null,
+      "total_current": 4.097,
+      "total_act_power": 695.934,
+      "total_aprt_power": 973.389,
+      "user_calibrated_phase": []
+    },
+    "emdata:0": {
+      "id": 0,
+      "a_total_act_energy": 105.55,
+      "a_total_act_ret_energy": 111.23,
+      "b_total_act_energy": 6847825.93,
+      "b_total_act_ret_energy": 39.45,
+      "c_total_act_energy": 8486801.53,
+      "c_total_act_ret_energy": 0,
+      "total_act": 15334733.01,
+      "total_act_ret": 150.68
+    },
+    "eth": {
+      "ip": null
+    },
+    "modbus": {},
+    "mqtt": {
+      "connected": false
+    },
+    "sys": {
+      "mac": "AABBCC000004",
+      "restart_required": false,
+      "time": "14:48",
+      "unixtime": 1796478501,
+      "uptime": 68626581,
+      "ram_size": 247644,
+      "ram_free": 108648,
+      "fs_size": 524288,
+      "fs_free": 180224,
+      "cfg_rev": 15,
+      "kvs_rev": 0,
+      "schedule_rev": 0,
+      "webhook_rev": 0,
+      "available_updates": {
+        "stable": {
+          "version": "2.1.1"
+        }
+      },
+      "reset_reason": 3
+    },
+    "temperature:0": {
+      "id": 0,
+      "tC": 40.6,
+      "tF": 105
+    },
+    "wifi": {
+      "sta_ip": "192.168.1.23",
+      "status": "got ip",
+      "ssid": "Home",
+      "rssi": -75
+    },
+    "ws": {
+      "connected": false
+    }
+  },
+  "config": {
+    "ble": {
+      "enable": false,
+      "rpc": {
+        "enable": true
+      },
+      "observer": {
+        "enable": false
+      }
+    },
+    "bthome": {},
+    "cloud": {
+      "enable": false,
+      "server": "shelly-api-eu.shelly.cloud:6022/jrpc"
+    },
+    "em:0": {
+      "id": 0,
+      "name": null,
+      "blink_mode_selector": "active_energy",
+      "phase_selector": "all",
+      "monitor_phase_sequence": false,
+      "ct_type": "120A",
+      "reverse": {}
+    },
+    "emdata:0": {},
+    "eth": {
+      "enable": true,
+      "ipv4mode": "dhcp",
+      "ip": null,
+      "netmask": null,
+      "gw": null,
+      "nameserver": null
+    },
+    "modbus": {
+      "enable": true
+    },
+    "mqtt": {
+      "enable": false,
+      "server": null,
+      "client_id": "shellypro3em-aabbcc000004",
+      "user": null,
+      "ssl_ca": null,
+      "topic_prefix": "shellypro3em-aabbcc000004",
+      "rpc_ntf": true,
+      "status_ntf": false,
+      "use_client_cert": false,
+      "enable_rpc": true,
+      "enable_control": true
+    },
+    "sys": {
+      "device": {
+        "name": null,
+        "mac": "AABBCC000004",
+        "fw_id": "20240822-121054/1.4.3-g143ff62",
+        "discoverable": true,
+        "eco_mode": false,
+        "profile": "triphase",
+        "addon_type": null,
+        "sys_btn_toggle": true
+      },
+      "location": {
+        "tz": "Europe/Zurich",
+        "lat": 46.95,
+        "lon": 7.45
+      },
+      "debug": {
+        "level": 2,
+        "file_level": null,
+        "mqtt": {
+          "enable": false
+        },
+        "websocket": {
+          "enable": false
+        },
+        "udp": {
+          "addr": null
+        }
+      },
+      "ui_data": {},
+      "rpc_udp": {
+        "dst_addr": null,
+        "listen_port": null
+      },
+      "sntp": {
+        "server": "time.google.com"
+      },
+      "cfg_rev": 15
+    },
+    "temperature:0": {
+      "id": 0,
+      "name": null,
+      "report_thr_C": 5,
+      "offset_C": 0
+    },
+    "wifi": {
+      "ap": {
+        "ssid": "ShellyPro3EM-AABBCC000004",
+        "is_open": true,
+        "enable": false,
+        "range_extender": {
+          "enable": false
+        }
+      },
+      "sta": {
+        "ssid": "Home",
+        "is_open": false,
+        "enable": true,
+        "ipv4mode": "dhcp",
+        "ip": null,
+        "netmask": null,
+        "gw": null,
+        "nameserver": null
+      },
+      "sta1": {
+        "ssid": null,
+        "is_open": true,
+        "enable": false,
+        "ipv4mode": "dhcp",
+        "ip": null,
+        "netmask": null,
+        "gw": null,
+        "nameserver": null
+      },
+      "roam": {
+        "rssi_thr": -80,
+        "interval": 60
+      }
+    },
+    "ws": {
+      "enable": false,
+      "server": null,
+      "ssl_ca": "ca.pem"
+    }
+  },
+  "methods": [
+    "Shelly.SetProfile",
+    "Shelly.ListProfiles",
+    "EMData.SetConfig",
+    "EMData.GetConfig",
+    "EMData.ResetCounters",
+    "EMData.DeleteAllData",
+    "EMData.GetData",
+    "EMData.GetRecords",
+    "EMData.GetStatus",
+    "EM.GetCTTypes",
+    "EM.PhaseToPhaseCalibReset",
+    "EM.PhaseToPhaseCalib",
+    "EM.SetConfig",
+    "EM.GetConfig",
+    "EM.GetStatus",
+    "Temperature.SetConfig",
+    "Temperature.GetConfig",
+    "Temperature.GetStatus",
+    "Button.SetConfig",
+    "Button.GetConfig",
+    "Button.GetStatus",
+    "Button.Trigger",
+    "Text.SetConfig",
+    "Text.GetConfig",
+    "Text.GetStatus",
+    "Text.Set",
+    "Number.SetConfig",
+    "Number.GetConfig",
+    "Number.GetStatus",
+    "Number.Set",
+    "Group.SetConfig",
+    "Group.GetConfig",
+    "Group.GetStatus",
+    "Group.Set",
+    "Enum.SetConfig",
+    "Enum.GetConfig",
+    "Enum.GetStatus",
+    "Enum.Set",
+    "Boolean.SetConfig",
+    "Boolean.GetConfig",
+    "Boolean.GetStatus",
+    "Boolean.Set",
+    "Virtual.Delete",
+    "Virtual.Add",
+    "Schedule.List",
+    "Schedule.DeleteAll",
+    "Schedule.Delete",
+    "Schedule.Update",
+    "Schedule.Create",
+    "BTHome.GetObjectInfos",
+    "BTHome.DeleteSensor",
+    "BTHome.AddSensor",
+    "BTHome.DeleteDevice",
+    "BTHome.AddDevice",
+    "BTHome.StartDeviceDiscovery",
+    "BTHome.SetConfig",
+    "BTHome.GetConfig",
+    "BTHome.GetStatus",
+    "Webhook.ListSupported",
+    "Webhook.List",
+    "Webhook.DeleteAll",
+    "Webhook.Delete",
+    "Webhook.Update",
+    "Webhook.Create",
+    "Modbus.SetConfig",
+    "Modbus.GetConfig",
+    "Modbus.GetStatus",
+    "Script.Stop",
+    "Script.Start",
+    "Script.Eval",
+    "Script.GetCode",
+    "Script.PutCode",
+    "Script.SetConfig",
+    "Script.GetConfig",
+    "Script.GetStatus",
+    "Script.List",
+    "Script.Delete",
+    "Script.Create",
+    "WS.SetConfig",
+    "WS.GetConfig",
+    "WS.GetStatus",
+    "Mqtt.SetConfig",
+    "Mqtt.GetConfig",
+    "Mqtt.GetStatus",
+    "Cloud.SetConfig",
+    "Cloud.GetConfig",
+    "Cloud.GetStatus",
+    "BLE.CloudRelay.List",
+    "BLE.SetConfig",
+    "BLE.GetConfig",
+    "BLE.GetStatus",
+    "Eth.SetConfig",
+    "Eth.GetConfig",
+    "Eth.GetStatus",
+    "Wifi.Scan",
+    "Wifi.ListAPClients",
+    "Wifi.SetConfig",
+    "Wifi.GetConfig",
+    "Wifi.GetStatus",
+    "Sys.SetConfig",
+    "Sys.GetConfig",
+    "Sys.GetStatus",
+    "KVS.Delete",
+    "KVS.Set",
+    "KVS.GetMany",
+    "KVS.Get",
+    "KVS.List",
+    "HTTP.Request",
+    "HTTP.POST",
+    "HTTP.GET",
+    "Shelly.ListMethods",
+    "Shelly.PutTLSClientKey",
+    "Shelly.PutTLSClientCert",
+    "Shelly.PutUserCA",
+    "Shelly.Reboot",
+    "Shelly.SetAuth",
+    "Shelly.Update",
+    "Shelly.CheckForUpdate",
+    "Shelly.DetectLocation",
+    "Shelly.ListTimezones",
+    "Shelly.GetComponents",
+    "Shelly.GetStatus",
+    "Shelly.FactoryReset",
+    "Shelly.ResetWiFiConfig",
+    "Shelly.GetConfig",
+    "Shelly.GetDeviceInfo",
+    "OTA.Abort",
+    "OTA.Write",
+    "OTA.Data",
+    "OTA.Start",
+    "OTA.Revert",
+    "OTA.Commit",
+    "OTA.Update",
+    "Sys.SetDebug"
+  ],
+  "updates": [
+    {
+      "at": 2,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478491.79,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.5,
+          "a_current": 0.027,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.5,
+          "b_act_power": 314.8,
+          "b_aprt_power": 568.6,
+          "b_current": 2.396,
+          "b_freq": 50,
+          "b_pf": 0.55,
+          "b_voltage": 236.6,
+          "c_act_power": 372.5,
+          "c_aprt_power": 392.6,
+          "c_current": 1.65,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 237.2,
+          "n_current": null,
+          "total_act_power": 687.304,
+          "total_aprt_power": 967.636,
+          "total_current": 4.073
+        }
+      }
+    },
+    {
+      "at": 13,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478503.78,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.6,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.4,
+          "b_act_power": 322.2,
+          "b_aprt_power": 574.1,
+          "b_current": 2.422,
+          "b_freq": 50,
+          "b_pf": 0.56,
+          "b_voltage": 236.3,
+          "c_act_power": 359.6,
+          "c_aprt_power": 383.7,
+          "c_current": 1.613,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 237,
+          "n_current": null,
+          "total_act_power": 681.803,
+          "total_aprt_power": 964.372,
+          "total_current": 4.063
+        }
+      }
+    },
+    {
+      "at": 17,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478514.78,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.6,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.5,
+          "b_act_power": 321.7,
+          "b_aprt_power": 574.3,
+          "b_current": 2.423,
+          "b_freq": 50,
+          "b_pf": 0.56,
+          "b_voltage": 236.3,
+          "c_act_power": 382.2,
+          "c_aprt_power": 403,
+          "c_current": 1.696,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 236.8,
+          "n_current": null,
+          "total_act_power": 703.858,
+          "total_aprt_power": 983.836,
+          "total_current": 4.147
+        }
+      }
+    },
+    {
+      "at": 32,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478518.78,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.4,
+          "a_current": 0.027,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.5,
+          "b_act_power": 319.1,
+          "b_aprt_power": 574.1,
+          "b_current": 2.418,
+          "b_freq": 50,
+          "b_pf": 0.56,
+          "b_voltage": 236.6,
+          "c_act_power": 376,
+          "c_aprt_power": 394.3,
+          "c_current": 1.659,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 236.9,
+          "n_current": null,
+          "total_act_power": 695.076,
+          "total_aprt_power": 974.718,
+          "total_current": 4.104
+        }
+      }
+    },
+    {
+      "at": 37,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478533.78,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.5,
+          "a_current": 0.027,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.4,
+          "b_act_power": 344.2,
+          "b_aprt_power": 589.6,
+          "b_current": 2.483,
+          "b_freq": 50,
+          "b_pf": 0.57,
+          "b_voltage": 236.7,
+          "c_act_power": 377.3,
+          "c_aprt_power": 398.1,
+          "c_current": 1.675,
+          "c_freq": 50,
+          "c_pf": 0.94,
+          "c_voltage": 236.8,
+          "n_current": null,
+          "total_act_power": 721.488,
+          "total_aprt_power": 994.081,
+          "total_current": 4.185
+        }
+      }
+    },
+    {
+      "at": 39,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478538.78,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.6,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.1,
+          "b_act_power": 320.5,
+          "b_aprt_power": 574.2,
+          "b_current": 2.42,
+          "b_freq": 50,
+          "b_pf": 0.56,
+          "b_voltage": 236.5,
+          "c_act_power": 374.1,
+          "c_aprt_power": 394.6,
+          "c_current": 1.66,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 236.9,
+          "n_current": null,
+          "total_act_power": 694.588,
+          "total_aprt_power": 975.391,
+          "total_current": 4.108
+        }
+      }
+    },
+    {
+      "at": 40.1,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478540.84,
+        "emdata:0": {
+          "id": 0,
+          "a_total_act_energy": 105.55,
+          "a_total_act_ret_energy": 111.23,
+          "b_total_act_energy": 6847831.29,
+          "b_total_act_ret_energy": 39.45,
+          "c_total_act_energy": 8486807.81,
+          "c_total_act_ret_energy": 0,
+          "total_act": 15334744.65,
+          "total_act_ret": 150.68
+        }
+      }
+    },
+    {
+      "at": 40.1,
+      "method": "NotifyEvent",
+      "params": {
+        "ts": 1796478540.85,
+        "events": [
+          {
+            "component": "emdata:0",
+            "id": 0,
+            "event": "data",
+            "ts": 1796478480,
+            "data": {
+              "ts": 1796478480,
+              "period": 60,
+              "values": [
+                [
+                  0, 0, 0.0002, 0.0002, 0, 0.0001, 0, 0, 6.9, 6.4, 236.819,
+                  236.114, 236.492, 0.029, 0.027, 0.028, 5.3573, 5.3775, 0, 0,
+                  0, 7.031, 344.2, 303.3, 589.6, 558.7, 236.737, 235.987,
+                  236.416, 2.483, 2.357, 2.42, 6.2833, 6.2907, 0, 0, 0, 0.2491,
+                  387.2, 358.4, 408.6, 382.7, 237.41, 236.602, 236.978, 1.718,
+                  1.611, 1.666, 3.007, 2.913, 2.938
+                ]
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "at": 54,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478540.78,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.7,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.2,
+          "b_act_power": 323.5,
+          "b_aprt_power": 576.9,
+          "b_current": 2.426,
+          "b_freq": 50,
+          "b_pf": 0.56,
+          "b_voltage": 237,
+          "c_act_power": 371,
+          "c_aprt_power": 390.9,
+          "c_current": 1.644,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 236.9,
+          "n_current": null,
+          "total_act_power": 694.538,
+          "total_aprt_power": 974.466,
+          "total_current": 4.099
+        }
+      }
+    },
+    {
+      "at": 64,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478555.77,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.5,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.3,
+          "b_act_power": 320,
+          "b_aprt_power": 572.3,
+          "b_current": 2.41,
+          "b_freq": 50,
+          "b_pf": 0.56,
+          "b_voltage": 236.7,
+          "c_act_power": 357.4,
+          "c_aprt_power": 380.1,
+          "c_current": 1.598,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 237.1,
+          "n_current": null,
+          "total_act_power": 677.48,
+          "total_aprt_power": 958.922,
+          "total_current": 4.036
+        }
+      }
+    },
+    {
+      "at": 66,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478565.77,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.7,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.3,
+          "b_act_power": 321.9,
+          "b_aprt_power": 573.7,
+          "b_current": 2.414,
+          "b_freq": 50,
+          "b_pf": 0.56,
+          "b_voltage": 236.9,
+          "c_act_power": 396.1,
+          "c_aprt_power": 411.9,
+          "c_current": 1.733,
+          "c_freq": 50,
+          "c_pf": 0.96,
+          "c_voltage": 237,
+          "n_current": null,
+          "total_act_power": 717.955,
+          "total_aprt_power": 992.315,
+          "total_current": 4.176
+        }
+      }
+    },
+    {
+      "at": 69,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478567.77,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.7,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.5,
+          "b_act_power": 323.5,
+          "b_aprt_power": 575.9,
+          "b_current": 2.426,
+          "b_freq": 50,
+          "b_pf": 0.56,
+          "b_voltage": 236.7,
+          "c_act_power": 375.1,
+          "c_aprt_power": 395,
+          "c_current": 1.662,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 236.9,
+          "n_current": null,
+          "total_act_power": 698.676,
+          "total_aprt_power": 977.544,
+          "total_current": 4.116
+        }
+      }
+    },
+    {
+      "at": 84,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478570.77,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.6,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.7,
+          "b_act_power": 324.1,
+          "b_aprt_power": 578.1,
+          "b_current": 2.432,
+          "b_freq": 50,
+          "b_pf": 0.56,
+          "b_voltage": 237,
+          "c_act_power": 372,
+          "c_aprt_power": 403.3,
+          "c_current": 1.697,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 236.8,
+          "n_current": null,
+          "total_act_power": 696.086,
+          "total_aprt_power": 988.025,
+          "total_current": 4.157
+        }
+      }
+    },
+    {
+      "at": 85,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478585.77,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.9,
+          "a_current": 0.029,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.5,
+          "b_act_power": 321.4,
+          "b_aprt_power": 574.2,
+          "b_current": 2.419,
+          "b_freq": 50,
+          "b_pf": 0.56,
+          "b_voltage": 236.6,
+          "c_act_power": 398,
+          "c_aprt_power": 420.9,
+          "c_current": 1.772,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 236.7,
+          "n_current": null,
+          "total_act_power": 719.452,
+          "total_aprt_power": 1001.937,
+          "total_current": 4.219
+        }
+      }
+    },
+    {
+      "at": 90,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478586.77,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.5,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.8,
+          "b_act_power": 284.8,
+          "b_aprt_power": 555.6,
+          "b_current": 2.338,
+          "b_freq": 50,
+          "b_pf": 0.55,
+          "b_voltage": 236.8,
+          "c_act_power": 408.3,
+          "c_aprt_power": 433.6,
+          "c_current": 1.824,
+          "c_freq": 50,
+          "c_pf": 0.94,
+          "c_voltage": 237,
+          "n_current": null,
+          "total_act_power": 693.091,
+          "total_aprt_power": 995.73,
+          "total_current": 4.189
+        }
+      }
+    },
+    {
+      "at": 94,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478591.76,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.6,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.7,
+          "b_act_power": 324.6,
+          "b_aprt_power": 576,
+          "b_current": 2.424,
+          "b_freq": 50,
+          "b_pf": 0.55,
+          "b_voltage": 236.9,
+          "c_act_power": 377.1,
+          "c_aprt_power": 397.5,
+          "c_current": 1.67,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 237.2,
+          "n_current": null,
+          "total_act_power": 701.671,
+          "total_aprt_power": 980.034,
+          "total_current": 4.122
+        }
+      }
+    },
+    {
+      "at": 96,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478595.76,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.8,
+          "a_current": 0.029,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.7,
+          "b_act_power": 308,
+          "b_aprt_power": 567.1,
+          "b_current": 2.385,
+          "b_freq": 50,
+          "b_pf": 0.55,
+          "b_voltage": 237,
+          "c_act_power": 394.9,
+          "c_aprt_power": 414.1,
+          "c_current": 1.741,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 237.1,
+          "n_current": null,
+          "total_act_power": 702.916,
+          "total_aprt_power": 987.941,
+          "total_current": 4.154
+        }
+      }
+    },
+    {
+      "at": 99,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478597.76,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.6,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.5,
+          "b_act_power": 300.5,
+          "b_aprt_power": 557.9,
+          "b_current": 2.351,
+          "b_freq": 50,
+          "b_pf": 0.54,
+          "b_voltage": 236.6,
+          "c_act_power": 393.3,
+          "c_aprt_power": 414.1,
+          "c_current": 1.744,
+          "c_freq": 50,
+          "c_pf": 0.96,
+          "c_voltage": 236.8,
+          "n_current": null,
+          "total_act_power": 693.798,
+          "total_aprt_power": 978.621,
+          "total_current": 4.122
+        }
+      }
+    },
+    {
+      "at": 100,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478600.84,
+        "emdata:0": {
+          "id": 0,
+          "a_total_act_energy": 105.55,
+          "a_total_act_ret_energy": 111.23,
+          "b_total_act_energy": 6847836.61,
+          "b_total_act_ret_energy": 39.45,
+          "c_total_act_energy": 8486814.18,
+          "c_total_act_ret_energy": 0,
+          "total_act": 15334756.34,
+          "total_act_ret": 150.68
+        }
+      }
+    },
+    {
+      "at": 100,
+      "method": "NotifyEvent",
+      "params": {
+        "ts": 1796478600.84,
+        "events": [
+          {
+            "component": "emdata:0",
+            "id": 0,
+            "event": "data",
+            "ts": 1796478540,
+            "data": {
+              "ts": 1796478540,
+              "period": 60,
+              "values": [
+                [
+                  0.0002, 0.0003, 0, 0, 0.0002, 0.0002, 0, 0, 6.9, 6.4, 236.853,
+                  236.065, 236.446, 0.029, 0.027, 0.028, 5.3181, 5.338, 0, 0, 0,
+                  7.0587, 331.8, 280.4, 581.3, 541, 237.134, 236.363, 236.79,
+                  2.446, 2.277, 2.41, 6.367, 6.3742, 0, 0, 0, 0.2607, 408.3,
+                  357.4, 433.6, 380.1, 237.212, 236.475, 236.91, 1.824, 1.598,
+                  1.69, 3.007, 2.881, 2.932
+                ]
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "at": 101,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478600.76,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.5,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.6,
+          "b_act_power": 304.9,
+          "b_aprt_power": 563.1,
+          "b_current": 2.372,
+          "b_freq": 50,
+          "b_pf": 0.54,
+          "b_voltage": 236.7,
+          "c_act_power": 423.3,
+          "c_aprt_power": 442.9,
+          "c_current": 1.864,
+          "c_freq": 50,
+          "c_pf": 0.94,
+          "c_voltage": 236.9,
+          "n_current": null,
+          "total_act_power": 728.183,
+          "total_aprt_power": 1012.519,
+          "total_current": 4.263
+        }
+      }
+    },
+    {
+      "at": 105,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478602.76,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.6,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.5,
+          "b_act_power": 310.1,
+          "b_aprt_power": 565.8,
+          "b_current": 2.381,
+          "b_freq": 50,
+          "b_pf": 0.55,
+          "b_voltage": 236.9,
+          "c_act_power": 397.2,
+          "c_aprt_power": 412.2,
+          "c_current": 1.734,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 236.9,
+          "n_current": null,
+          "total_act_power": 707.306,
+          "total_aprt_power": 984.627,
+          "total_current": 4.143
+        }
+      }
+    },
+    {
+      "at": 108,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478606.76,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.7,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.3,
+          "b_act_power": 262.1,
+          "b_aprt_power": 526.5,
+          "b_current": 2.216,
+          "b_freq": 50,
+          "b_pf": 0.51,
+          "b_voltage": 236.8,
+          "c_act_power": 391.2,
+          "c_aprt_power": 419.6,
+          "c_current": 1.767,
+          "c_freq": 50,
+          "c_pf": 0.93,
+          "c_voltage": 236.8,
+          "n_current": null,
+          "total_act_power": 653.306,
+          "total_aprt_power": 952.832,
+          "total_current": 4.011
+        }
+      }
+    },
+    {
+      "at": 115,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478609.76,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.8,
+          "a_current": 0.029,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.4,
+          "b_act_power": 286.9,
+          "b_aprt_power": 543.2,
+          "b_current": 2.29,
+          "b_freq": 50,
+          "b_pf": 0.51,
+          "b_voltage": 236.5,
+          "c_act_power": 392.3,
+          "c_aprt_power": 413.1,
+          "c_current": 1.741,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 236.5,
+          "n_current": null,
+          "total_act_power": 679.145,
+          "total_aprt_power": 963.094,
+          "total_current": 4.059
+        }
+      }
+    },
+    {
+      "at": 117,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478616.76,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.6,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.4,
+          "b_act_power": 281.8,
+          "b_aprt_power": 539.6,
+          "b_current": 2.273,
+          "b_freq": 50,
+          "b_pf": 0.51,
+          "b_voltage": 236.7,
+          "c_act_power": 393.4,
+          "c_aprt_power": 412.6,
+          "c_current": 1.739,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 236.5,
+          "n_current": null,
+          "total_act_power": 675.209,
+          "total_aprt_power": 958.821,
+          "total_current": 4.04
+        }
+      }
+    },
+    {
+      "at": 123,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478618.76,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.7,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.5,
+          "b_act_power": 265.7,
+          "b_aprt_power": 529,
+          "b_current": 2.231,
+          "b_freq": 50,
+          "b_pf": 0.51,
+          "b_voltage": 236.3,
+          "c_act_power": 392.4,
+          "c_aprt_power": 411.3,
+          "c_current": 1.733,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 236.6,
+          "n_current": null,
+          "total_act_power": 658.016,
+          "total_aprt_power": 946.911,
+          "total_current": 3.992
+        }
+      }
+    },
+    {
+      "at": 126,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478624.76,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.6,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.7,
+          "b_act_power": 250.6,
+          "b_aprt_power": 515.9,
+          "b_current": 2.173,
+          "b_freq": 50,
+          "b_pf": 0.49,
+          "b_voltage": 236.7,
+          "c_act_power": 393.2,
+          "c_aprt_power": 412.2,
+          "c_current": 1.738,
+          "c_freq": 50,
+          "c_pf": 0.96,
+          "c_voltage": 236.4,
+          "n_current": null,
+          "total_act_power": 643.784,
+          "total_aprt_power": 934.765,
+          "total_current": 3.939
+        }
+      }
+    },
+    {
+      "at": 131,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478627.75,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.7,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.4,
+          "b_act_power": 220.8,
+          "b_aprt_power": 496.2,
+          "b_current": 2.092,
+          "b_freq": 50,
+          "b_pf": 0.46,
+          "b_voltage": 236.3,
+          "c_act_power": 392.3,
+          "c_aprt_power": 413.1,
+          "c_current": 1.74,
+          "c_freq": 50,
+          "c_pf": 0.96,
+          "c_voltage": 236.7,
+          "n_current": null,
+          "total_act_power": 613.1,
+          "total_aprt_power": 915.923,
+          "total_current": 3.86
+        }
+      }
+    },
+    {
+      "at": 137,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478632.75,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.6,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.5,
+          "b_act_power": 232.4,
+          "b_aprt_power": 502.3,
+          "b_current": 2.115,
+          "b_freq": 50,
+          "b_pf": 0.45,
+          "b_voltage": 236.7,
+          "c_act_power": 400.8,
+          "c_aprt_power": 419.6,
+          "c_current": 1.768,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 236.7,
+          "n_current": null,
+          "total_act_power": 633.219,
+          "total_aprt_power": 928.49,
+          "total_current": 3.912
+        }
+      }
+    },
+    {
+      "at": 139,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478638.75,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.6,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.4,
+          "b_act_power": 214.9,
+          "b_aprt_power": 489.7,
+          "b_current": 2.065,
+          "b_freq": 50,
+          "b_pf": 0.44,
+          "b_voltage": 236.4,
+          "c_act_power": 394.9,
+          "c_aprt_power": 414.7,
+          "c_current": 1.746,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 236.7,
+          "n_current": null,
+          "total_act_power": 609.786,
+          "total_aprt_power": 910.961,
+          "total_current": 3.839
+        }
+      }
+    },
+    {
+      "at": 143,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478640.75,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.7,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.4,
+          "b_act_power": 227.6,
+          "b_aprt_power": 502.4,
+          "b_current": 2.116,
+          "b_freq": 50,
+          "b_pf": 0.45,
+          "b_voltage": 236.6,
+          "c_act_power": 393.5,
+          "c_aprt_power": 421.2,
+          "c_current": 1.771,
+          "c_freq": 50,
+          "c_pf": 0.93,
+          "c_voltage": 237.1,
+          "n_current": null,
+          "total_act_power": 621.124,
+          "total_aprt_power": 930.391,
+          "total_current": 3.916
+        }
+      }
+    },
+    {
+      "at": 151,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478644.75,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.6,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.3,
+          "b_act_power": 243.8,
+          "b_aprt_power": 508.2,
+          "b_current": 2.144,
+          "b_freq": 50,
+          "b_pf": 0.47,
+          "b_voltage": 236.3,
+          "c_act_power": 412.3,
+          "c_aprt_power": 423.6,
+          "c_current": 1.785,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 236.6,
+          "n_current": null,
+          "total_act_power": 656.098,
+          "total_aprt_power": 938.365,
+          "total_current": 3.957
+        }
+      }
+    },
+    {
+      "at": 153,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478652.75,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.7,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.4,
+          "b_act_power": 230.3,
+          "b_aprt_power": 505.8,
+          "b_current": 2.133,
+          "b_freq": 50,
+          "b_pf": 0.47,
+          "b_voltage": 236.3,
+          "c_act_power": 389.9,
+          "c_aprt_power": 422.7,
+          "c_current": 1.779,
+          "c_freq": 50,
+          "c_pf": 0.93,
+          "c_voltage": 236.8,
+          "n_current": null,
+          "total_act_power": 620.165,
+          "total_aprt_power": 935.219,
+          "total_current": 3.941
+        }
+      }
+    },
+    {
+      "at": 157,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478654.75,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.5,
+          "a_current": 0.027,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.4,
+          "b_act_power": 248.5,
+          "b_aprt_power": 513.3,
+          "b_current": 2.166,
+          "b_freq": 50,
+          "b_pf": 0.47,
+          "b_voltage": 236.2,
+          "c_act_power": 400.8,
+          "c_aprt_power": 419,
+          "c_current": 1.767,
+          "c_freq": 50,
+          "c_pf": 0.96,
+          "c_voltage": 236.4,
+          "n_current": null,
+          "total_act_power": 649.302,
+          "total_aprt_power": 938.768,
+          "total_current": 3.961
+        }
+      }
+    },
+    {
+      "at": 160,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478660.82,
+        "emdata:0": {
+          "id": 0,
+          "a_total_act_energy": 105.55,
+          "a_total_act_ret_energy": 111.23,
+          "b_total_act_energy": 6847840.83,
+          "b_total_act_ret_energy": 39.45,
+          "c_total_act_energy": 8486820.77,
+          "c_total_act_ret_energy": 0,
+          "total_act": 15334767.15,
+          "total_act_ret": 150.68
+        }
+      }
+    },
+    {
+      "at": 160.1,
+      "method": "NotifyEvent",
+      "params": {
+        "ts": 1796478660.82,
+        "events": [
+          {
+            "component": "emdata:0",
+            "id": 0,
+            "event": "data",
+            "ts": 1796478600,
+            "data": {
+              "ts": 1796478600,
+              "period": 60,
+              "values": [
+                [
+                  0.0001, 0.0001, 0.0002, 0.0001, 0.0003, 0, 0, 0, 6.8, 6.5,
+                  236.722, 236.264, 236.454, 0.029, 0.027, 0.028, 4.2196, 4.236,
+                  0, 0, 0, 6.965, 310.1, 214.9, 567.1, 489.7, 236.888, 236.127,
+                  236.531, 2.39, 2.065, 2.187, 6.5937, 6.6024, 0, 0, 0, 0.266,
+                  423.3, 386.3, 442.9, 407.2, 237.133, 236.239, 236.702, 1.864,
+                  1.717, 1.762, 2.917, 2.84, 2.896
+                ]
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "at": 160.1,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478658.75,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.5,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.4,
+          "b_act_power": 230.2,
+          "b_aprt_power": 501.3,
+          "b_current": 2.115,
+          "b_freq": 50,
+          "b_pf": 0.46,
+          "b_voltage": 236.3,
+          "c_act_power": 392.2,
+          "c_aprt_power": 412.1,
+          "c_current": 1.738,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 236.3,
+          "n_current": null,
+          "total_act_power": 622.419,
+          "total_aprt_power": 919.944,
+          "total_current": 3.881
+        }
+      }
+    },
+    {
+      "at": 163,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478661.75,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.6,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.6,
+          "b_act_power": 217.5,
+          "b_aprt_power": 492.8,
+          "b_current": 2.077,
+          "b_freq": 50,
+          "b_pf": 0.45,
+          "b_voltage": 236.5,
+          "c_act_power": 388.5,
+          "c_aprt_power": 418.7,
+          "c_current": 1.766,
+          "c_freq": 50,
+          "c_pf": 0.93,
+          "c_voltage": 236.2,
+          "n_current": null,
+          "total_act_power": 606,
+          "total_aprt_power": 918.177,
+          "total_current": 3.871
+        }
+      }
+    },
+    {
+      "at": 166,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478664.75,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.5,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.6,
+          "b_act_power": 239.6,
+          "b_aprt_power": 505.7,
+          "b_current": 2.133,
+          "b_freq": 50,
+          "b_pf": 0.45,
+          "b_voltage": 236.3,
+          "c_act_power": 398.7,
+          "c_aprt_power": 419.4,
+          "c_current": 1.771,
+          "c_freq": 50,
+          "c_pf": 0.96,
+          "c_voltage": 236.1,
+          "n_current": null,
+          "total_act_power": 638.3,
+          "total_aprt_power": 931.602,
+          "total_current": 3.931
+        }
+      }
+    },
+    {
+      "at": 168,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478667.75,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.5,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.4,
+          "b_act_power": 219.1,
+          "b_aprt_power": 492.3,
+          "b_current": 2.076,
+          "b_freq": 50,
+          "b_pf": 0.45,
+          "b_voltage": 236.3,
+          "c_act_power": 401.6,
+          "c_aprt_power": 428.2,
+          "c_current": 1.807,
+          "c_freq": 50,
+          "c_pf": 0.93,
+          "c_voltage": 236.2,
+          "n_current": null,
+          "total_act_power": 620.72,
+          "total_aprt_power": 926.976,
+          "total_current": 3.911
+        }
+      }
+    },
+    {
+      "at": 171,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478669.75,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.7,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.6,
+          "b_act_power": 242,
+          "b_aprt_power": 508.5,
+          "b_current": 2.145,
+          "b_freq": 50,
+          "b_pf": 0.46,
+          "b_voltage": 236.3,
+          "c_act_power": 405.5,
+          "c_aprt_power": 421.1,
+          "c_current": 1.776,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 236.4,
+          "n_current": null,
+          "total_act_power": 647.502,
+          "total_aprt_power": 936.312,
+          "total_current": 3.949
+        }
+      }
+    },
+    {
+      "at": 172,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478672.75,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.5,
+          "a_current": 0.027,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.5,
+          "b_act_power": 227.8,
+          "b_aprt_power": 498.7,
+          "b_current": 2.105,
+          "b_freq": 50,
+          "b_pf": 0.45,
+          "b_voltage": 236.2,
+          "c_act_power": 391.8,
+          "c_aprt_power": 411,
+          "c_current": 1.733,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 236.4,
+          "n_current": null,
+          "total_act_power": 619.576,
+          "total_aprt_power": 916.159,
+          "total_current": 3.865
+        }
+      }
+    },
+    {
+      "at": 176,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478673.75,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.5,
+          "a_current": 0.027,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.3,
+          "b_act_power": 220.8,
+          "b_aprt_power": 495.9,
+          "b_current": 2.094,
+          "b_freq": 50,
+          "b_pf": 0.45,
+          "b_voltage": 236.1,
+          "c_act_power": 422.6,
+          "c_aprt_power": 434.9,
+          "c_current": 1.836,
+          "c_freq": 50,
+          "c_pf": 0.94,
+          "c_voltage": 236.3,
+          "n_current": null,
+          "total_act_power": 643.347,
+          "total_aprt_power": 937.339,
+          "total_current": 3.957
+        }
+      }
+    },
+    {
+      "at": 177,
+      "method": "NotifyStatus",
+      "params": {
+        "ts": 1796478677.75,
+        "em:0": {
+          "id": 0,
+          "a_act_power": 0,
+          "a_aprt_power": 6.6,
+          "a_current": 0.028,
+          "a_freq": 50,
+          "a_pf": 0,
+          "a_voltage": 236.3,
+          "b_act_power": 222.4,
+          "b_aprt_power": 491.4,
+          "b_current": 2.077,
+          "b_freq": 50,
+          "b_pf": 0.45,
+          "b_voltage": 235.8,
+          "c_act_power": 392,
+          "c_aprt_power": 410.9,
+          "c_current": 1.732,
+          "c_freq": 50,
+          "c_pf": 0.95,
+          "c_voltage": 236.4,
+          "n_current": null,
+          "total_act_power": 614.445,
+          "total_aprt_power": 908.908,
+          "total_current": 3.838
+        }
+      }
+    }
+  ]
+}

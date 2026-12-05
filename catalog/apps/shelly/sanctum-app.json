@@ -1,0 +1,131 @@
+{
+  "id": "sanctum.shelly",
+  "name": {
+    "en": "Shelly",
+    "de": "Shelly"
+  },
+  "version": "0.1.0",
+  "core": "^2.1.0",
+  "protocol": 41,
+  "summary": {
+    "en": "Brings your Shelly thermostats, switches and sensors into your home.",
+    "de": "Bringt deine Shelly-Thermostate, -Schalter und -Sensoren in dein Zuhause."
+  },
+  "runtime": {
+    "memory": 128,
+    "data": 256
+  },
+  "migrations": null,
+  "driver": {
+    "hooks": [
+      "command",
+      "remove",
+      "repair",
+      "discovered",
+      "add",
+      "cancelAdd"
+    ],
+    "problems": {
+      "password": {
+        "words": {
+          "en": "Its password is missing or no longer works",
+          "de": "Sein Passwort fehlt oder funktioniert nicht mehr"
+        },
+        "repair": {
+          "help": {
+            "en": "Its password changed, or one was set. Enter the password set for it in the Shelly app or on the device's own web page.",
+            "de": "Sein Passwort hat sich geändert oder wurde gesetzt. Gib das Passwort ein, das in der Shelly-App oder auf der eigenen Webseite des Geräts gesetzt ist."
+          },
+          "asks": [
+            "password"
+          ]
+        }
+      }
+    },
+    "questions": {
+      "password": {
+        "label": {
+          "en": "Password",
+          "de": "Passwort"
+        },
+        "kind": "secret",
+        "help": {
+          "en": "The password set for it in the Shelly app or on the device's own web page.",
+          "de": "Das Passwort, das in der Shelly-App oder auf der eigenen Webseite des Geräts gesetzt ist."
+        },
+        "refusals": {
+          "wrongPassword": {
+            "en": "That password didn't work.",
+            "de": "Dieses Passwort hat nicht funktioniert."
+          }
+        }
+      }
+    },
+    "refusals": {
+      "changed": {
+        "en": "Another device answered at its address. Add it again once it's found anew.",
+        "de": "An seiner Adresse hat ein anderes Gerät geantwortet. Füge es noch einmal hinzu, sobald es neu gefunden ist."
+      }
+    },
+    "addLater": [
+      "password"
+    ],
+    "addHelp": {
+      "en": "Only a device with a password asks anything as it's added.",
+      "de": "Nur ein Gerät mit Passwort fragt beim Hinzufügen etwas."
+    }
+  },
+  "permissions": [
+    {
+      "id": "devices.register",
+      "reason": {
+        "en": "To add your Shelly devices and show what they're doing.",
+        "de": "Um deine Shelly-Geräte hinzuzufügen und zu zeigen, was sie tun."
+      },
+      "needed": true,
+      "asked": null,
+      "startsOn": false
+    },
+    {
+      "id": "discover:mdns:_shelly._tcp",
+      "reason": {
+        "en": "To find your Shelly devices.",
+        "de": "Um deine Shelly-Geräte zu finden."
+      },
+      "needed": true,
+      "asked": null,
+      "startsOn": false
+    },
+    {
+      "id": "lan:tcp:80",
+      "reason": {
+        "en": "To control them and read their sensors.",
+        "de": "Um sie zu steuern und ihre Sensoren zu lesen."
+      },
+      "needed": true,
+      "asked": null,
+      "startsOn": false
+    }
+  ],
+  "icon": {
+    "glyph": "toggle-right",
+    "color": "graphite"
+  },
+  "backdrop": {
+    "from": "#0B3B66",
+    "to": "#2D8CDB"
+  },
+  "pages": [],
+  "settings": null,
+  "actions": [],
+  "events": [],
+  "provides": {
+    "entities": [],
+    "widgets": [],
+    "roomSections": [],
+    "devicePages": [],
+    "triggers": [],
+    "conditions": [],
+    "steps": []
+  }
+}

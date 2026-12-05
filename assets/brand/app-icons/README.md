@@ -7,9 +7,9 @@ app overview at 3× density.
 
 Lossless WebP exports sit beside them. The shell's `AppIcon`
 (`apps/client/src/app-icon.tsx`) selects artwork by the manifest's glyph and
-colour. The artwork for Apple Home Devices, ESPHome and Ollama also requires
-a matching app ID. When no artwork matches, the shell uses the standard line
-icon.
+colour. The artwork for Apple Home Devices, ESPHome, Ollama and Shelly also
+requires a matching app ID. When no artwork matches, the shell uses the
+standard line icon.
 
 | App                | Glyph                 | Colour   | Master                                                           |
 | ------------------ | --------------------- | -------- | ---------------------------------------------------------------- |
@@ -23,10 +23,12 @@ icon.
 | Apple Home Devices | `tv`                  | Graphite | <img src="apple-home-devices.png" width="64" height="64" alt=""> |
 | ESPHome            | `cpu`                 | Graphite | <img src="esphome.png" width="64" height="64" alt="">            |
 | Ollama             | `cpu`                 | Iris     | <img src="ollama.png" width="64" height="64" alt="">             |
+| Shelly             | `toggle-right`        | Graphite | <img src="shelly.png" width="64" height="64" alt="">             |
 
 Moods owns the colour swatches, Automations the two sparkles.
 Apple Home Devices uses a pineapple with a play symbol, ESPHome a chip,
-and Ollama an original llama mascot for its local AI models.
+Ollama an original llama mascot for its local AI models, and Shelly a
+switch rather than Shelly's logo.
 Zigbee keeps the radio symbol rather than the Zigbee logo, which needs the
 Connectivity Standards Alliance's permission.
 

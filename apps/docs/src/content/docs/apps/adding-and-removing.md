@@ -38,9 +38,9 @@ takes you to where you can fix it:
   opens **Settings → System** at its **Updates** card. Once Sanctum is
   updated, add the app.
 
-### Zigbee and ESPHome
+### Zigbee, ESPHome and Shelly
 
-You don't have to look for these two:
+You don't have to look for these:
 
 - **Zigbee.** If the Zigbee app isn't installed, plugging a supported stick
   into Sanctum's computer brings up an offer on connected devices in your
@@ -54,6 +54,9 @@ You don't have to look for these two:
   Sanctum takes you to **Devices found**, where you can add the devices as
   the app finds them. If ESPHome is already running, choose **Devices found**
   directly in **Add devices**.
+- **Shelly.** Sanctum offers Shelly the same way when it finds Shelly
+  devices on your network. [Shelly](/devices/shelly/) says what each
+  device becomes.
 
 ## Turning an app off
 

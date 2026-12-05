@@ -8,6 +8,7 @@ import moods from "@meetsanctum/brand/app-icons/moods.webp";
 import naturalLight from "@meetsanctum/brand/app-icons/natural-light.webp";
 import ollama from "@meetsanctum/brand/app-icons/ollama.webp";
 import settings from "@meetsanctum/brand/app-icons/settings.webp";
+import shelly from "@meetsanctum/brand/app-icons/shelly.webp";
 import weather from "@meetsanctum/brand/app-icons/weather.webp";
 import zigbee from "@meetsanctum/brand/app-icons/zigbee.webp";
 
@@ -22,4 +23,5 @@ export const appArtwork = new Map([
   ["sanctum.apple-home-devices:tv:graphite", appleHomeDevices],
   ["sanctum.esphome:cpu:graphite", esphome],
   ["sanctum.ollama:cpu:iris", ollama],
+  ["sanctum.shelly:toggle-right:graphite", shelly],
 ]);

@@ -1,0 +1,36 @@
+{
+  "name": "@meetsanctum/shelly",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "sanctum-app.json"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run && sanctum-app manifest --check",
+    "manifest": "sanctum-app manifest",
+    "clean": "rm -rf dist .turbo"
+  },
+  "dependencies": {
+    "@meetsanctum/app-sdk": "workspace:*",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@meetsanctum/app-testkit": "workspace:*",
+    "@meetsanctum/typescript-config": "workspace:*",
+    "@types/ws": "^8.18.2",
+    "vitest": "^4.1.5",
+    "ws": "^8.22.0"
+  }
+}

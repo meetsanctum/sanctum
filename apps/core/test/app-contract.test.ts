@@ -722,6 +722,7 @@ describe("the catalog's apps, from their packages", () => {
       "sanctum.moods",
       "sanctum.natural-light",
       "sanctum.ollama",
+      "sanctum.shelly",
       "sanctum.weather",
       "sanctum.zigbee",
     ]);

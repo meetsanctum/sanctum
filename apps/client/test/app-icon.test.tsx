@@ -20,6 +20,7 @@ describe("approved app artwork", () => {
     ["apple-home-devices.webp", "apple-home-devices"],
     ["esphome.webp", "esphome"],
     ["ollama.webp", "ollama"],
+    ["shelly.webp", "shelly"],
   ])("renders %s for its catalog manifest", (asset, catalogApp) => {
     const manifest = JSON.parse(
       readFileSync(

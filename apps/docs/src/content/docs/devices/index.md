@@ -61,7 +61,8 @@ Take a motion sensor that also measures the light level, in the Office:
 ## Where devices come from
 
 Sanctum doesn't talk to devices itself. Apps called drivers do: Zigbee for
-Zigbee lights, sensors and remotes, ESPHome for devices that run ESPHome.
+Zigbee lights, sensors and remotes, ESPHome for devices that run ESPHome,
+Shelly for Shelly's thermostats and switches.
 A driver tells Sanctum each device's parts and its type, and Sanctum checks
 that the device has the parts that type needs.
 [For driver apps](/devices/drivers/) has what a driver says and what
