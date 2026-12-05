@@ -27,7 +27,7 @@ export const de: Words<typeof en> = {
   },
   problems: {
     password: {
-      words: "Es verlangt ein Passwort, das Sanctum nicht hat",
+      words: "Sein Passwort fehlt oder funktioniert nicht mehr",
       help: `Sein Passwort hat sich geändert oder wurde gesetzt. Gib das Passwort ein, das ${whereSet} gesetzt ist.`,
     },
   },

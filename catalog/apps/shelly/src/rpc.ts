@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
 
+import WebSocket from "ws";
+
 import { answerOf, challengeOf, type Challenge } from "./digest.js";
 
 // One WebSocket to a Shelly device, at ws://<address>/rpc, carrying
@@ -151,7 +153,7 @@ export function openSession(options: {
           reject,
           timer: setTimeout(() => {
             finish(id, new Unreachable(`It didn't answer ${method}`));
-            socket.close();
+            socket.terminate();
           }, answerMs),
         };
         pending.set(id, call);
@@ -159,7 +161,7 @@ export function openSession(options: {
       });
     },
     close() {
-      socket.close();
+      socket.terminate();
     },
     closed,
   };
@@ -167,7 +169,7 @@ export function openSession(options: {
   return new Promise((resolve, reject) => {
     const opening = setTimeout(() => {
       reject(new Unreachable("It didn't connect"));
-      socket.close();
+      socket.terminate();
     }, answerMs);
     socket.onopen = () => {
       clearTimeout(opening);

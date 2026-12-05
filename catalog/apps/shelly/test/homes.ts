@@ -1,6 +1,7 @@
 import { createDriverCore, type DriverCore } from "@meetsanctum/app-testkit";
 import { afterEach, expect } from "vitest";
 
+import type { Timings } from "../src/connection.js";
 import { createShellyApp } from "../src/index.js";
 import { FakeShelly, recording } from "./fake-shelly.js";
 
@@ -46,7 +47,16 @@ export async function shelly(name: string) {
 
 /** A home with the app running, the devices announced on its network. */
 export async function home(...devices: FakeShelly[]): Promise<Home> {
-  const core = createDriverCore(createShellyApp({ timings }));
+  return homeWithTimings({}, ...devices);
+}
+
+export async function homeWithTimings(
+  overrides: Partial<Timings>,
+  ...devices: FakeShelly[]
+): Promise<Home> {
+  const core = createDriverCore(
+    createShellyApp({ timings: { ...timings, ...overrides } }),
+  );
   await core.start();
   await core.discovered({
     found: devices.map((device) => device.sighting()),
@@ -67,20 +77,17 @@ export async function added(core: DriverCore, device: FakeShelly) {
   );
 }
 
-/**
- * Waits until the driver has read a device whole the nth time, as each
- * connection does, and had the answer.
- */
+/** Waits until a changed state reaches the core after reconnecting. */
 export async function connected(
   core: DriverCore,
   device: FakeShelly,
-  times: number,
+  capability: string,
+  state: Record<string, unknown>,
 ) {
   await core.until(
     () =>
-      device.calls.filter((call) => call.method === "Shelly.GetStatus")
-        .length >= times,
-    `${device.key} read ${times} times`,
+      JSON.stringify(core.latest(device.key, capability)) ===
+      JSON.stringify(state),
+    `${device.key} reports its state after reconnecting`,
   );
-  await new Promise((resolve) => setTimeout(resolve, 20));
 }

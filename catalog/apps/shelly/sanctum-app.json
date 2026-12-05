@@ -28,8 +28,8 @@
     "problems": {
       "password": {
         "words": {
-          "en": "It asks for a password Sanctum doesn't have",
-          "de": "Es verlangt ein Passwort, das Sanctum nicht hat"
+          "en": "Its password is missing or no longer works",
+          "de": "Sein Passwort fehlt oder funktioniert nicht mehr"
         },
         "repair": {
           "help": {

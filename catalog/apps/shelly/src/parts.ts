@@ -71,8 +71,14 @@ function drivenRelays(snapshot: Snapshot) {
   }
   for (const [key, config] of Object.entries(snapshot.config)) {
     if (keyOf(key)?.[0] !== "thermostat") continue;
-    const actuator = /\/c\/switch:(\d+)$/.exec(String(config.actuator ?? ""));
-    if (actuator) relays.add(Number(actuator[1]));
+    const actuator = /^shelly:\/\/([^/]+)\/c\/switch:(\d+)$/i.exec(
+      String(config.actuator ?? ""),
+    );
+    if (
+      actuator?.[1]?.toLowerCase() === String(snapshot.info.id).toLowerCase()
+    ) {
+      relays.add(Number(actuator[2]));
+    }
   }
   return relays;
 }

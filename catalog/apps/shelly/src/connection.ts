@@ -6,6 +6,7 @@ import {
   type Notification,
   type Session,
 } from "./rpc.js";
+import { keyOf } from "./sightings.js";
 
 // The connection Sanctum keeps to each Shelly it added: one socket, opened
 // again whenever it closes, sooner while the device was only just lost and
@@ -80,6 +81,8 @@ export async function readDevice(session: Session): Promise<Snapshot> {
   return { info, config: componentsOf(config), status: componentsOf(status) };
 }
 
+export class DeviceChanged extends Error {}
+
 /** A session Add opened and read, which the device's connection takes over. */
 export type Opened = {
   session: Session;
@@ -93,6 +96,7 @@ export type Opened = {
  * device listed and, where it has a password, that the one typed is right.
  */
 export async function connectOnce(options: {
+  key: string;
   address: Address;
   password: string | null;
   timings: Timings;
@@ -108,6 +112,9 @@ export async function connectOnce(options: {
   });
   try {
     const snapshot = await readDevice(session);
+    if (keyOf(String(snapshot.info.id)) !== options.key) {
+      throw new DeviceChanged("Another device answered at its address");
+    }
     return {
       session,
       snapshot,
@@ -134,6 +141,7 @@ export type ConnectionEvents = {
 };
 
 export function createConnection(options: {
+  key: string;
   address: () => Address | null;
   password: () => Promise<string | null>;
   timings: Timings;
@@ -147,7 +155,7 @@ export function createConnection(options: {
   let connecting = false;
   let pause = timings.firstPauseMs;
   let reachable: boolean | null = null;
-  let locked = false;
+  let locked: boolean | null = null;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let offline: ReturnType<typeof setTimeout> | undefined;
   let refresh: ReturnType<typeof setInterval> | undefined;
@@ -220,7 +228,28 @@ export function createConnection(options: {
       snapshot = read;
       events.changed(read);
     } catch (error) {
+      failed(current, error);
       options.log(`could not read it again (${String(error)})`);
+    }
+  }
+
+  function failed(current: Session, error: unknown) {
+    if (session !== current) return;
+    if (error instanceof PasswordNeeded || error instanceof WrongPassword) {
+      lock(true);
+      pause = timings.longestPauseMs;
+      current.close();
+    }
+  }
+
+  async function call(method: string, params?: Record<string, unknown>) {
+    const current = session;
+    if (!current) throw new Unreachable("It isn't connected");
+    try {
+      return await current.call(method, params);
+    } catch (error) {
+      failed(current, error);
+      throw error;
     }
   }
 
@@ -235,14 +264,13 @@ export function createConnection(options: {
     events.changed(snapshot);
     follow?.(heard);
     refresh = setInterval(() => {
-      opened.call("Shelly.GetStatus").then(
+      call("Shelly.GetStatus").then(
         (status) => {
           if (session !== opened || !snapshot) return;
           snapshot.status = componentsOf(status);
           events.changed(snapshot);
         },
-        // A call that goes unanswered closes the socket, which connects
-        // again.
+        // Failed connections and password refusals close the socket and retry.
         () => undefined,
       );
     }, timings.refreshMs);
@@ -265,25 +293,22 @@ export function createConnection(options: {
       return;
     }
     connecting = true;
-    let opened: Session | null = null;
+    let opened: Opened | null = null;
     try {
       const password = await options.password();
-      opened = await openSession({
-        url: urlOf(address),
+      opened = await connectOnce({
+        key: options.key,
+        address,
         password,
-        answerMs: timings.answerMs,
-        notified: (notification) => {
-          if (session === opened) heard(notification);
-        },
+        timings,
       });
-      const read = await readDevice(opened);
       if (stopped) {
-        opened.close();
+        opened.session.close();
         return;
       }
-      attach(opened, read);
+      attach(opened.session, opened.snapshot, opened.follow);
     } catch (error) {
-      opened?.close();
+      opened?.session.close();
       if (error instanceof PasswordNeeded || error instanceof WrongPassword) {
         lock(true);
         // Nothing changes until someone gives it a password, so it's only
@@ -339,10 +364,7 @@ export function createConnection(options: {
     },
 
     /** Calls a method on it, connected. */
-    call(method: string, params?: Record<string, unknown>) {
-      if (!session) throw new Unreachable("It isn't connected");
-      return session.call(method, params);
-    },
+    call,
 
     /** Takes in one component's status, as read after a command. */
     update(key: string, status: unknown) {

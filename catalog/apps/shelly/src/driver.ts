@@ -15,6 +15,7 @@ import {
 import {
   connectOnce,
   createConnection,
+  DeviceChanged,
   defaultTimings,
   type Address,
   type Connection,
@@ -25,7 +26,7 @@ import {
 import { modelName, typeOf } from "./models.js";
 import { callsOf, partsOf, registrationOf } from "./parts.js";
 import { PasswordNeeded, ShellyError, WrongPassword } from "./rpc.js";
-import { announcedOf, keyOf, type Announced } from "./sightings.js";
+import { announcedOf, type Announced } from "./sightings.js";
 
 // Shelly's side of the Drivers contract. It keeps no list of its devices:
 // they are the core's record of what it added, read with the Shelly id
@@ -142,6 +143,7 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
       connection: undefined as unknown as Connection,
     };
     device.connection = createConnection({
+      key,
       address: () => addressOf(key),
       password: () => ctx.secrets.get(passwordOf(key)),
       timings,
@@ -235,18 +237,15 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
         typed !== undefined ? typed : await ctx.secrets.get(passwordOf(key));
       let opened: Opened;
       try {
-        opened = await connectOnce({ address, password, timings });
+        opened = await connectOnce({ key, address, password, timings });
       } catch (error) {
+        if (error instanceof DeviceChanged)
+          return { refused: { refusal: "changed" } };
         if (error instanceof PasswordNeeded) return askPassword;
         if (error instanceof WrongPassword) return wrongPassword;
         throw new Error("It didn't answer");
       }
       try {
-        // Another device answered at the address announced for it.
-        if (keyOf(String(opened.snapshot.info.id)) !== key) {
-          opened.session.close();
-          return { refused: { refusal: "changed" } };
-        }
         if (typed !== undefined) {
           await ctx.secrets.set(passwordOf(key), typed);
         }
@@ -275,6 +274,7 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
       let opened: Opened;
       try {
         opened = await connectOnce({
+          key,
           address: announcedAt(key),
           password,
           timings,

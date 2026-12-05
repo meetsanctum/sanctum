@@ -24,13 +24,13 @@
   },
   "dependencies": {
     "@meetsanctum/app-sdk": "workspace:*",
+    "ws": "^8.22.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {
     "@meetsanctum/app-testkit": "workspace:*",
     "@meetsanctum/typescript-config": "workspace:*",
     "@types/ws": "^8.18.2",
-    "vitest": "^4.1.5",
-    "ws": "^8.22.0"
+    "vitest": "^4.1.5"
   }
 }

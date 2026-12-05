@@ -28,6 +28,6 @@ it("says its manifest in German too", () => {
   );
   expect(german.driver?.questions?.password?.label).toBe("Passwort");
   expect(german.driver?.problems?.password?.words).toBe(
-    "Es verlangt ein Passwort, das Sanctum nicht hat",
+    "Sein Passwort fehlt oder funktioniert nicht mehr",
   );
 });

@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { FakeShelly, recording } from "./fake-shelly.js";
-import { added, connected, home, shelly, timings } from "./homes.js";
+import {
+  added,
+  connected,
+  home,
+  homeWithTimings,
+  shelly,
+  timings,
+} from "./homes.js";
 
 // The Shelly driver against fake Shellys replaying the home's own: what it
 // lists as found, adding with and without a password, the state each
@@ -170,6 +177,53 @@ describe("a Wall Display", () => {
     }
   });
 
+  it("recovers a status change whose notification was missed", async () => {
+    const display = await shelly("wall-display");
+    const { core } = await homeWithTimings({ refreshMs: 20 }, display);
+    await added(core, display);
+    await core.until(
+      () => thermostatOf(core, display.key)?.target === 20,
+      "its initial target",
+    );
+
+    display.status["thermostat:0"]!.target_C = 19;
+    await core.until(
+      () => thermostatOf(core, display.key)?.target === 19,
+      "its silently changed target",
+    );
+  });
+
+  it("updates its parts when a configuration event releases its relay", async () => {
+    const display = await shelly("wall-display");
+    const { core } = await home(display);
+    await added(core, display);
+    await core.until(
+      () => thermostatOf(core, display.key) !== undefined,
+      "its thermostat",
+    );
+
+    delete display.config["thermostat:0"];
+    delete display.status["thermostat:0"];
+    display.status.sys!.relays_in_thermostat = [];
+    display.status.sys!.relay_in_thermostat = false;
+    display.notify("NotifyEvent", {
+      events: [{ component: "thermostat:0", event: "config_changed" }],
+    });
+
+    await core.until(
+      () => core.registered.get(display.key)?.type === "switch",
+      "its independent relay",
+    );
+    await core.until(
+      () => core.latest(display.key, "switch") !== undefined,
+      "its relay state",
+    );
+    expect(
+      core.registered.get(display.key)?.capabilities.map((part) => part.id),
+    ).toEqual(["humidity", "illuminance", "temperature", "switch"]);
+    expect(core.latest(display.key, "switch")).toEqual({ on: true });
+  });
+
   it("refuses a command for a part it hasn't", async () => {
     const display = await shelly("wall-display");
     const { core } = await home(display);
@@ -201,8 +255,9 @@ describe("a weak link", () => {
     const { core } = await home(relay);
     await added(core, relay);
 
+    relay.status["switch:0"]!.output = true;
     relay.drop();
-    await connected(core, relay, 2);
+    await connected(core, relay, "switch", { on: true });
     expect(offlineReports(core, relay.key)).toBe(0);
     await core.command(relay.key, "switch", "switch", { on: true });
     expect(core.latest(relay.key, "switch")).toEqual({ on: true });
@@ -233,12 +288,12 @@ describe("a weak link", () => {
     const { core } = await home(relay);
     await added(core, relay);
 
-    relay.answerMs = timings.answerMs * 2;
+    for (const socket of relay.sockets) socket.pause();
     await expect(
       core.command(relay.key, "switch", "switch", { on: true }),
     ).rejects.toThrow("didn't answer");
-    relay.answerMs = 0;
-    await connected(core, relay, 2);
+    relay.status["switch:0"]!.output = true;
+    await connected(core, relay, "switch", { on: true });
   });
 });
 
@@ -263,8 +318,12 @@ describe("a device with a password", () => {
     expect([...core.secrets.values()]).toContain("correct horse");
 
     // It connects again with it after a restart.
+    display.status["thermostat:0"]!.target_C = 19;
     display.restart();
-    await connected(core, display, 2);
+    await core.until(
+      () => thermostatOf(core, display.key)?.target === 19,
+      "its target after reconnecting",
+    );
     await core.command(display.key, "thermostat", "thermostat", {
       target: 21,
     });
@@ -292,7 +351,66 @@ describe("a device with a password", () => {
       () => !core.problems.has(display.key),
       "its problem cleared",
     );
-    await connected(core, display, 2);
+  });
+
+  it.each(["command", "refresh", "configuration"])(
+    "reports a password rejection during %s without a disconnect",
+    async (operation) => {
+      const relay = await shelly("plus-1");
+      const { core } = await homeWithTimings(
+        { refreshMs: operation === "refresh" ? 20 : 60_000 },
+        relay,
+      );
+      await added(core, relay);
+      await core.until(
+        () => core.latest(relay.key, "switch") !== undefined,
+        "its relay",
+      );
+      relay.password = "new one";
+
+      if (operation === "command") {
+        await expect(
+          core.command(relay.key, "switch", "switch", { on: true }),
+        ).rejects.toThrow("password");
+      } else if (operation === "configuration") {
+        relay.notify("NotifyEvent", { events: [{ event: "config_changed" }] });
+      }
+      await core.until(
+        () => core.problems.get(relay.key)?.id === "password",
+        "its password problem",
+      );
+      expect(
+        await core.repair(relay.key, { password: "new one" }),
+      ).toBeUndefined();
+      await core.until(
+        () => !core.problems.has(relay.key),
+        "its problem cleared",
+      );
+      await core.command(relay.key, "switch", "switch", { on: true });
+      expect(core.latest(relay.key, "switch")).toEqual({ on: true });
+    },
+  );
+
+  it("clears a persisted password problem after restarting with authentication disabled", async () => {
+    const relay = await shelly("plus-1");
+    const { core } = await home(relay);
+    await added(core, relay);
+    relay.password = "new one";
+    relay.restart();
+    await core.until(
+      () => core.problems.has(relay.key),
+      "its password problem",
+    );
+    await core.stop();
+    relay.password = null;
+    await core.start();
+    await core.discovered({ found: [relay.sighting()], lost: [] });
+    await core.until(
+      () => !core.problems.has(relay.key),
+      "its persisted problem cleared",
+    );
+    await core.command(relay.key, "switch", "switch", { on: true });
+    expect(core.latest(relay.key, "switch")).toEqual({ on: true });
   });
 });
 
@@ -308,8 +426,12 @@ describe("where a device is", () => {
       id: String(display.info.id),
     }).start();
     try {
+      moved.status["thermostat:0"]!.target_C = 19;
       await core.discovered({ found: [moved.sighting()], lost: [] });
-      await connected(core, moved, 1);
+      await core.until(
+        () => thermostatOf(core, display.key)?.target === 19,
+        "its target at its new address",
+      );
       await core.command(display.key, "thermostat", "thermostat", {
         target: 18,
       });
@@ -332,6 +454,45 @@ describe("where a device is", () => {
     expect(core.registered.has(display.key)).toBe(false);
     await other.stop();
   });
+
+  it("refuses a replacement at an owned device's address on reconnect and repair", async () => {
+    const relay = await shelly("plus-1");
+    const other = await shelly("plus-1");
+    const { core } = await home(relay, other);
+    await added(core, relay);
+    relay.password = "new one";
+    relay.restart();
+    await core.until(
+      () => core.problems.has(relay.key),
+      "its password problem",
+    );
+    relay.unplug();
+    await core.discovered({
+      found: [{ ...relay.sighting(), port: other.port }],
+      lost: [],
+    });
+    await core.until(
+      () =>
+        other.calls.some((call) => call.method === "Shelly.GetStatus") &&
+        other.sockets.size === 0,
+      "replacement connection closed",
+    );
+    await core.until(
+      () => core.availability.get(relay.key) === "offline",
+      "replacement rejected",
+    );
+
+    await expect(
+      core.command(relay.key, "switch", "switch", { on: true }),
+    ).rejects.toThrow("It isn't reachable");
+    await expect(
+      core.repair(relay.key, { password: "replacement" }),
+    ).rejects.toThrow("It didn't answer");
+    expect(other.calls.some((call) => call.method === "Switch.Set")).toBe(
+      false,
+    );
+    expect([...core.secrets.values()]).not.toContain("replacement");
+  });
 });
 
 describe("a device the home has", () => {
@@ -344,10 +505,14 @@ describe("a device the home has", () => {
     await first.core.stop();
     await first.core.until(() => display.sockets.size === 0, "disconnected");
 
+    display.status["thermostat:0"]!.target_C = 19;
     await first.core.start();
     await first.core.discovered({ found: [display.sighting()], lost: [] });
     expect(first.core.presented.at(-1)).toEqual([display.key]);
-    await connected(first.core, display, 2);
+    await first.core.until(
+      () => thermostatOf(first.core, display.key)?.target === 19,
+      "its target after starting",
+    );
 
     await first.core.remove(display.key);
     await first.core.until(() => display.sockets.size === 0, "disconnected");

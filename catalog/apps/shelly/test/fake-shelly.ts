@@ -142,7 +142,7 @@ export class FakeShelly {
     for (const [key, value] of Object.entries(changes)) {
       this.status[key] = { ...this.status[key], ...value };
     }
-    this.#notify("NotifyStatus", changes);
+    this.notify("NotifyStatus", changes);
   }
 
   /** Sends what it sent while it was recorded, in order. */
@@ -169,7 +169,7 @@ export class FakeShelly {
     this.#server = null;
   }
 
-  #notify(method: string, params: Components) {
+  notify(method: string, params: Record<string, unknown>) {
     const frame = JSON.stringify({
       src: this.info.id,
       dst: "listener",

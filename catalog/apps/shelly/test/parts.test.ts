@@ -116,6 +116,20 @@ describe("a Wall Display", () => {
     expect(stateOf(free, "switch")).toEqual({ on: true });
   });
 
+  it.each([true, false])(
+    "hides only a local actuator's relay (local: %s)",
+    (local) => {
+      const snapshot = structuredClone(display);
+      snapshot.status.sys = { relays_in_thermostat: [] };
+      const id = local ? String(snapshot.info.id) : "shellyplus1-another";
+      snapshot.config["thermostat:0"]!.actuator =
+        `shelly://${id.toLowerCase()}/c/switch:0`;
+      expect(
+        partsOf(snapshot).some((part) => part.capability.id === "switch"),
+      ).toBe(!local);
+    },
+  );
+
   it("leaves out a thermostat that cools", () => {
     const cooling = structuredClone(display);
     cooling.config["thermostat:0"]!.type = "cooling";

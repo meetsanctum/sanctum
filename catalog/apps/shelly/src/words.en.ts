@@ -23,7 +23,7 @@ export const en = {
   },
   problems: {
     password: {
-      words: "It asks for a password Sanctum doesn't have",
+      words: "Its password is missing or no longer works",
       help: `Its password changed, or one was set. Enter the password set for it ${whereSet}.`,
     },
   },
