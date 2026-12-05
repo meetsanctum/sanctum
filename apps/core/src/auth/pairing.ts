@@ -501,6 +501,7 @@ export function createPairing(
           platform: request.platform,
           transport: request.transport,
           approvedBy: request.approvedBy ?? undefined,
+          address: request.sourceAddress,
         });
         db.update(requests)
           .set({ clientId: paired.client.id })

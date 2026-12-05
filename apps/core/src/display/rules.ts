@@ -29,12 +29,15 @@ homeNetworks.addSubnet("fc00::", 7, "ipv6");
 homeNetworks.addSubnet("fe80::", 10, "ipv6");
 homeNetworks.addAddress("::1", "ipv6");
 
+/** An address as people know it: an IPv4 one a dual-stack socket mapped into IPv6 comes out plain. */
+export function plainAddress(address: string) {
+  return /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)?.[1] ?? address;
+}
+
 /** Whether an address is on a home's own networks, as a display's is. */
 export function isHomeAddress(address: string | undefined) {
   if (!address) return false;
-  // A dual-stack socket gives IPv4 addresses mapped into IPv6.
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)?.[1];
-  const plain = mapped ?? address;
+  const plain = plainAddress(address);
   const family = isIP(plain);
   if (family === 0) return false;
   return homeNetworks.check(plain, family === 4 ? "ipv4" : "ipv6");

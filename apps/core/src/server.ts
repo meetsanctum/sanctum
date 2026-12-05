@@ -207,6 +207,7 @@ export function createServer(
         people,
         languageOf: options.languageOf,
         transport,
+        version: config.version,
       });
       registerPageRequests(core, { host: options.apps });
       registerPeopleRoutes(core, { people });

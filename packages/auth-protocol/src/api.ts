@@ -55,9 +55,15 @@ export type AppPagesMisfit = { error: "not_found"; needs: "sanctum" | "pages" };
 
 /**
  * `GET /api/auth/status`: the host's id, the id of the home it serves
- * and whether it is claimed.
+ * and whether it is claimed. `display` says the core answered on its display
+ * port, over plain HTTP: a wall display there joins with a code alone.
  */
-export type HostStatus = { hostId: string; homeId: string; claimed: boolean };
+export type HostStatus = {
+  hostId: string;
+  homeId: string;
+  claimed: boolean;
+  display?: true;
+};
 
 /** A core's status, or none when the body is not one. */
 export function readHostStatus(body: unknown): HostStatus | null {
@@ -75,6 +81,7 @@ export function readHostStatus(body: unknown): HostStatus | null {
     hostId: status.hostId,
     homeId: status.homeId,
     claimed: status.claimed,
+    ...(status.display === true && { display: true }),
   };
 }
 
@@ -118,6 +125,8 @@ export type ClientInfo = {
   personId: string | null;
   createdAt: string;
   lastSeenAt: string | null;
+  /** A wall display's last address; null for other clients. */
+  address: string | null;
   /** Since when it has been connected, while it has a live connection open. */
   connectedSince: string | null;
   /** The client the request came from. */
@@ -438,6 +447,10 @@ export const liveInvalidTokenCode = 4401;
 export const liveAuthTimeoutCode = 4408;
 
 export type LiveAuth = { type: "auth"; token: string };
-export type LiveReady = { type: "ready" };
+/**
+ * The connection is authenticated. `version` is the core's: a shell the core
+ * served itself, as on a wall display, loads again when it changes.
+ */
+export type LiveReady = { type: "ready"; version?: string };
 /** The client's own record changed on another client: it reads Me again. */
 export type LiveClientChanged = { type: "client" };
