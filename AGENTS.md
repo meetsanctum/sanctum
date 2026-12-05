@@ -176,7 +176,7 @@ What is under which licence, and what neither covers, is in
   dividing lines; corners from the `--radius` scale, nothing pill-shaped
   but a count's badge ("3 found"), the short segments that show how far
   a dialog of steps has come, and the rows of players sharing a stream on
-  Playing, each its volume with Stop inside, as AirPlay draws them.
+  Playing, each its volume, as AirPlay draws them.
 - Widget titles in the app's colour, but room sections' headings neutral like
   the shell's own; one primary action per widget or card at most, and an
   overlay's Back and Done are outlined, except that Done is the primary

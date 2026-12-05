@@ -36,7 +36,6 @@ describe("a media player's features", () => {
       playback: [],
       volume: null,
       mute: false,
-      leave: false,
     });
   });
 
@@ -173,7 +172,6 @@ describe("a media player's commands", () => {
     expect(asked({ volumeStep: "up" })).toEqual({});
     expect(asked({ playback: "next" })).toEqual({});
     expect(asked({ position: 60 })).toEqual({});
-    expect(asked({ leave: true })).toEqual({});
   });
 
   it("go only where the player can carry them out", () => {
@@ -199,14 +197,6 @@ describe("a media player's commands", () => {
     // One with no volume takes neither.
     const silent = media.features.parse({ playback: ["play"] });
     expect(can(silent, { volumeStep: "up" })).toBe(false);
-    // Only one that says so leaves its group alone.
-    expect(can(smartSpeaker, { leave: true })).toBe(false);
-    expect(
-      can(media.features.parse({ playback: ["play"], leave: true }), {
-        leave: true,
-      }),
-    ).toBe(true);
-    expect(media.command.safeParse({ leave: false }).success).toBe(false);
   });
 });
 

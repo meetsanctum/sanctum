@@ -228,12 +228,9 @@ export function createDriver(ctx: AppContext, options: DriverOptions = {}) {
             name: device.driverName ?? device.name,
             model: device.model!,
           });
-          // A HomePod added before it could leave its AirPlay session alone
-          // registers again with it.
           if (
             media?.kind !== "media" ||
             media.features.volume !== "level" ||
-            !media.features.leave ||
             !isCurrent(media.features)
           ) {
             speaker.outdated();

@@ -81,9 +81,6 @@
 // answers to pick (a reply's `ask`).
 // 40 lets a media player say which players it shares one stream with (its
 // state's `group`), which a core before would refuse in a report.
-// 41 lets a media player leave the players it shares a stream with (its
-// features' `leave` and the command `{ leave: true }`), which a core before
-// would refuse in a registration.
-export const protocolVersion = 41;
+export const protocolVersion = 40;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;

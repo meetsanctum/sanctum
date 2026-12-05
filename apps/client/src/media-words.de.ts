@@ -58,9 +58,6 @@ export const de: Words<typeof en> = {
     `Die Lautstärke von ${name} wurde nicht geändert.`,
 
   playingTogether: "Gemeinsame Wiedergabe",
-  stopAlone: (name) => `${name} stoppen`,
-  stopping: (name) => `${name} wird gestoppt`,
-  didntStop: (name) => `${name} wurde nicht gestoppt.`,
 
   band: "Wiedergabe in den letzten 24 Stunden",
   eachDay: "Wie lange pro Tag abgespielt",

@@ -4,9 +4,9 @@
     "en": "Apple Home Devices",
     "de": "Apple-Home-Geräte"
   },
-  "version": "0.4.5",
+  "version": "0.4.4",
   "core": "^2.1.0",
-  "protocol": 41,
+  "protocol": 40,
   "summary": {
     "en": "Brings your Apple TVs and HomePods into your home.",
     "de": "Bringt deine Apple TVs und HomePods in dein Zuhause."

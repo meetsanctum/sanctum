@@ -16,10 +16,11 @@ const clampLevel = (level: number) =>
  * A level from 0 to 100 as a tall slider, filled from the bottom, such as a
  * light's brightness, as a thin bar filled from the start, such as a
  * player's volume under its buttons, or as a row filled from the start with
- * its words over the fill, such as each player's volume in a list of them. It follows a drag at once and sends the
- * level once the drag ends, so a drag is one command; a tap sends where it
- * lands, and keys step it at most every 300 ms. What it was sent shows until
- * the level it is given changes, or a failure puts it back.
+ * its words over the fill, such as each player's volume in a list of them.
+ * It follows a drag at once and sends the level once the drag ends, so a
+ * drag is one command; a tap sends where it lands, and keys step it at most
+ * every 300 ms. What it was sent shows until the level it is given changes,
+ * or a failure puts it back.
  */
 export function LevelSlider(props: {
   /** What a screen reader calls it: "Office brightness". */
@@ -37,16 +38,11 @@ export function LevelSlider(props: {
    * Tall (the default), 96 by 288 px; a bar as wide as its place, a 6 px
    * line pressable in the 44 px around it; or a fully rounded row as wide
    * as its place, 48 px tall and 56 px on a touch screen, holding
-   * `children` and `end`.
+   * `children`.
    */
   shape?: "tall" | "bar" | "row";
   /** What a row shows over its fill, such as an icon and a name. */
   children?: ReactNode;
-  /**
-   * A row's button at its end, over the fill, which a drag passes under to
-   * reach the full level; a press on it is its own, never the slider's.
-   */
-  end?: ReactNode;
   /**
    * What goes around the slider, given the level it shows now, a dragged
    * one included: a light's sun above it and its level below.
@@ -110,11 +106,6 @@ export function LevelSlider(props: {
         // The slider's drags are its own, never the pages' swipes.
         event.stopPropagation();
         if (
-          event.target instanceof Element &&
-          event.target.closest("[data-slider-end]")
-        )
-          return;
-        if (
           disabled ||
           event.button !== 0 ||
           event.isPrimary === false ||
@@ -156,19 +147,9 @@ export function LevelSlider(props: {
       {isRow ? (
         <>
           {fill}
-          <span
-            className={`pointer-events-none relative flex min-w-0 flex-1 items-center gap-3 ps-4 ${props.end ? "pe-12" : "pe-4"}`}
-          >
+          <span className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-3 px-4">
             {props.children}
           </span>
-          {props.end && (
-            <span
-              data-slider-end=""
-              className="pointer-events-auto absolute inset-y-0 end-1.5 flex items-center"
-            >
-              {props.end}
-            </span>
-          )}
         </>
       ) : isBar ? (
         <span

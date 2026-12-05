@@ -10,9 +10,7 @@ import {
   PowerOff,
   SkipBack,
   SkipForward,
-  LoaderCircle,
   Speaker,
-  Square,
   Volume1,
   Volume2,
 } from "lucide-react";
@@ -406,33 +404,17 @@ function VolumeSteps(props: {
 }
 
 // One player of those sharing a stream: a fully rounded row that is its
-// volume, filled as far as the volume goes, with its name over the fill and
-// Stop inside at its end, which a drag passes under to reach the full
-// volume. Stop takes that player alone out of the stream while the others
-// play on; a HomePod takes some seconds to go, so the row dims and Stop
-// turns to a spinner at once, and stays so until the player leaves the
-// list, a failure shows, or two minutes pass. A player that only steps its
-// volume has − and + in its row in place of the fill; one that can't leave
-// alone has no Stop, and Pause stops them all.
+// volume, filled as far as the volume goes, with its name over the fill. A
+// player that only steps its volume has − and + in its row in place of the
+// fill, and one without a volume shows only its name.
 function PlayerRow(props: { player: PlayerTogether }) {
   const { words } = useWords(mediaWords);
   const { player } = props;
   const { capability, name } = player;
-  const failed = useFailedPresses<VolumePress | "leave">(
-    capability,
-    player.onCommand,
-  );
+  const failed = useFailedPresses<VolumePress>(capability, player.onCommand);
   const level = capability.state?.volume;
-  const { volume, leave } = capability.features;
-  const [leaving, setLeaving] = useState(false);
-  const leaveFailures = failed.counts.leave ?? 0;
-  useEffect(() => setLeaving(false), [leaveFailures]);
-  useEffect(() => {
-    if (!leaving) return;
-    const timer = setTimeout(() => setLeaving(false), 120_000);
-    return () => clearTimeout(timer);
-  }, [leaving]);
-  const disabled = player.disabled || leaving;
+  const { volume } = capability.features;
+  const { disabled } = player;
   const label = (
     <>
       <Speaker aria-hidden="true" className="size-4.5 shrink-0" />
@@ -445,25 +427,6 @@ function PlayerRow(props: { player: PlayerTogether }) {
       { volumeStep },
       volumeStep === "up" ? words.volumeNotUp(name) : words.volumeNotDown(name),
     );
-  const stop = leave && (
-    <FailingButton
-      variant="bare"
-      size="playback-step"
-      aria-label={leaving ? words.stopping(name) : words.stopAlone(name)}
-      disabled={player.disabled || leaving}
-      failures={failed.counts.leave}
-      onClick={() => {
-        setLeaving(true);
-        failed.press("leave", { leave: true }, words.didntStop(name));
-      }}
-    >
-      {leaving ? (
-        <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
-      ) : (
-        <Square aria-hidden="true" fill="currentColor" />
-      )}
-    </FailingButton>
-  );
   return (
     <li>
       {volume === "level" ? (
@@ -483,7 +446,6 @@ function PlayerRow(props: { player: PlayerTogether }) {
               (observed) => observed?.volume === level,
             )
           }
-          end={stop}
         >
           {label}
         </LevelSlider>
@@ -520,13 +482,9 @@ function PlayerRow(props: { player: PlayerTogether }) {
               </FailingButton>
             </>
           )}
-          {stop}
         </div>
       )}
       <FailedPressAnnouncement said={failed.said} />
-      <span role="status" className="sr-only">
-        {leaving ? words.stopping(name) : ""}
-      </span>
     </li>
   );
 }
