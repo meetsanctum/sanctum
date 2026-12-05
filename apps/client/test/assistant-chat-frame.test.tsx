@@ -19,7 +19,7 @@ import {
 const assistant: AppInfo = {
   id: "sanctum.assistant",
   name: "Assistant",
-  version: "0.13.0",
+  version: "0.14.0",
   icon: { glyph: "message-circle-more", color: "iris" },
   pages: ["main"],
   permissions: [],

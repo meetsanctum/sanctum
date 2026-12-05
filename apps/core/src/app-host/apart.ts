@@ -42,7 +42,7 @@ const roomFrom = 26;
 // The protocol whose runners take how a request came, and its thread.
 const threadFrom = 39;
 // The protocol whose runners take the model source a conversation chose.
-const sourceFrom = 43;
+const sourceFrom = 44;
 
 /** The core's calls behind a context, so a call's id can be tied to them. */
 export type CoreOf = (ctx: RequestContext) => CoreCalls;
@@ -113,7 +113,7 @@ export function apartApp(
             // or thread before 39, the client's name, by which a speaker is
             // named too, before 26, and no earlier exchanges before 22.
             // From 22 to 41 it needs them, and the core has none to give.
-            // A conversation's own model source goes from 43; the core asks
+            // A conversation's own model source goes from 44; the core asks
             // it whoever the runner is.
             const { text, language, from } = request;
             const asked = { text, language, clientName: from.name };

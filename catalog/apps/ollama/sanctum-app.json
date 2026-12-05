@@ -6,7 +6,7 @@
   },
   "version": "0.2.2",
   "core": "^2.1.0",
-  "protocol": 43,
+  "protocol": 44,
   "summary": {
     "en": "AI models that run locally, on Sanctum itself.",
     "de": "KI-Modelle, die lokal laufen, direkt auf Sanctum."

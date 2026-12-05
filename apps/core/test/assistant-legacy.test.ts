@@ -356,8 +356,8 @@ it.each([41, 42])(
   },
 );
 
-it.each([42, 43])(
-  "tells a protocol %i Assistant the model source a conversation chose only from 43",
+it.each([43, 44])(
+  "tells a protocol %i Assistant the model source a conversation chose only from 44",
   async (protocol) => {
     const { core, maya, say, requests } = await connectAssistant(protocol);
     const source = "0b5d4c6e-7f43-4a55-9a51-1f8a2c3e4d5f";
@@ -377,7 +377,7 @@ it.each([42, 43])(
     await vi.waitFor(() => expect(requests()).toHaveLength(1));
     const [call] = requests();
     if (call?.body.kind !== "request") throw new Error("Expected a request");
-    if (protocol === 43) {
+    if (protocol === 44) {
       expect(call.body.request).toMatchObject({ source });
     } else {
       expect(call.body.request).not.toHaveProperty("source");

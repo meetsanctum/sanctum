@@ -4,9 +4,9 @@
     "en": "Assistant",
     "de": "Assistent"
   },
-  "version": "0.13.0",
+  "version": "0.14.0",
   "core": "^2.1.0",
-  "protocol": 43,
+  "protocol": 44,
   "summary": {
     "en": "Controls lights by voice or typed request.",
     "de": "Steuert das Licht per Sprache oder getippter Anfrage."
