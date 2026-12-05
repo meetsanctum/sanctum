@@ -13,7 +13,7 @@ import { layOutOverlay } from "./overlay-layout";
 import { coreJson } from "../src/core-fetch";
 import { useDashboards } from "../src/dashboards";
 import { DeviceDetail } from "../src/device-detail";
-import { sectionsByRoom } from "../src/device-tiles";
+import { sectionsByRoom } from "../src/device-tile-sections";
 import { forgetPageTicket } from "../src/frames/page-ticket";
 import { useDevices } from "../src/use-devices";
 import {

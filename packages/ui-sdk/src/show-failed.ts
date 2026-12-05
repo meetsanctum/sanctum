@@ -34,8 +34,11 @@ export function showFailed(
  * red wash, to give their refs. Only failures from while it is shown show,
  * so a page opened later starts calm.
  */
-export function useShowFailed(failures = 0, onFailed?: () => void) {
-  const surface = useRef<HTMLButtonElement | null>(null);
+export function useShowFailed<Surface extends HTMLElement = HTMLButtonElement>(
+  failures = 0,
+  onFailed?: () => void,
+) {
+  const surface = useRef<Surface | null>(null);
   const wash = useRef<HTMLSpanElement>(null);
   const shown = useRef(failures);
   useEffect(() => {

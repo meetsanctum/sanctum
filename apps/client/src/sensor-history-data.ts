@@ -1,6 +1,10 @@
-import type { DeviceStatistics, HistoryStatistic } from "@meetsanctum/app-sdk";
+import type {
+  DeviceStatistics,
+  HistoryField,
+  HistoryStatistic,
+} from "@meetsanctum/app-sdk";
 import type { HomeClock } from "@meetsanctum/app-sdk/clock";
-import type { WeekRange } from "@meetsanctum/ui-sdk/charts";
+import type { LineSpan, WeekRange } from "@meetsanctum/ui-sdk/charts";
 
 import { dayMs } from "./device-history-data";
 
@@ -9,9 +13,12 @@ import { dayMs } from "./device-history-data";
 // known, and the last 7 days as each day's lowest and highest, from the
 // hourly roll-ups. What it reads now carries each to now, since the last 5
 // minutes or hour have not been rolled up yet. Values are in the measure's
-// standard unit; the page converts temperatures as it draws.
+// standard unit; the page converts temperatures as it draws. A thermostat's
+// day adds when it heated, as spans behind the line, and the target it
+// heated to while it was on, as a line held from each value to the next.
 
 const fiveMinutes = 5 * 60_000;
+type DayStatistics = Pick<DeviceStatistics, "fields" | "to">;
 
 /** One reading on the day's line: a 5 minutes' mean at its middle, or what it reads now. */
 export type Point = { at: number; value: number };
@@ -23,8 +30,16 @@ export type DayLine = {
   max: number | null;
 };
 
-const statisticsOf = (statistics: Pick<DeviceStatistics, "fields"> | null) =>
-  statistics?.fields.value ?? [];
+const statisticsOf = (
+  statistics: Pick<DeviceStatistics, "fields"> | null,
+  field: HistoryField = "value",
+) => statistics?.fields[field] ?? [];
+
+// Only a completed period covered by the snapshot can be missing.
+const rolledThrough = (statistics: DayStatistics | null, now: number) => {
+  const through = statistics ? Math.min(now, Date.parse(statistics.to)) : now;
+  return Math.floor(through / fiveMinutes) * fiveMinutes;
+};
 
 /**
  * The line from the 5-minute roll-ups since `now` less a day, and what it
@@ -32,12 +47,13 @@ const statisticsOf = (statistics: Pick<DeviceStatistics, "fields"> | null) =>
  * while the sensor was offline.
  */
 export function dayLine(
-  statistics: Pick<DeviceStatistics, "fields" | "to"> | null,
+  statistics: DayStatistics | null,
   now: number,
   current: number | null,
+  field: HistoryField = "value",
 ): DayLine {
   const from = now - dayMs;
-  const periods = statisticsOf(statistics).filter(
+  const periods = statisticsOf(statistics, field).filter(
     (each) => Date.parse(each.start) + fiveMinutes > from,
   );
   const runs: Point[][] = [];
@@ -58,11 +74,7 @@ export function dayLine(
   if (current !== null) {
     // What it reads now joins the line when the last 5 minutes it was
     // known were the latest ended; otherwise it starts a run of its own.
-    // Only a completed period covered by the snapshot can be missing.
-    // Between refreshes, later periods have not been requested yet.
-    const through = statistics ? Math.min(now, Date.parse(statistics.to)) : now;
-    const currentPeriod = Math.floor(through / fiveMinutes) * fiveMinutes;
-    if (last !== null && last + fiveMinutes < currentPeriod) {
+    if (last !== null && last + fiveMinutes < rolledThrough(statistics, now)) {
       runs.push(run);
       run = [];
     }
@@ -86,8 +98,9 @@ export function weekRanges(
   statistics: Pick<DeviceStatistics, "fields"> | null,
   now: number,
   current: number | null,
+  field: HistoryField = "value",
 ): WeekRange[] {
-  const hours: HistoryStatistic[] = statisticsOf(statistics);
+  const hours: HistoryStatistic[] = statisticsOf(statistics, field);
   const days: WeekRange[] = [];
   for (let back = 6; back >= 0; back--) {
     const start = clock.startOfDay(now, back);
@@ -117,4 +130,134 @@ export function weekRange(days: readonly WeekRange[]) {
         max: Math.max(...known.map((day) => day.max)),
       }
     : null;
+}
+
+// The 5 minutes of a day's roll-ups that end after `now` less a day.
+const dayOf = (
+  statistics: Pick<DeviceStatistics, "fields"> | null,
+  field: HistoryField,
+  now: number,
+) =>
+  statisticsOf(statistics, field).filter(
+    (each) => Date.parse(each.start) + fiveMinutes > now - dayMs,
+  );
+
+const liveFrom = (
+  statistics: DayStatistics | null,
+  now: number,
+  latest: HistoryStatistic | undefined,
+) =>
+  Math.max(
+    rolledThrough(statistics, now),
+    latest ? Date.parse(latest.start) + fiveMinutes : -Infinity,
+  );
+
+const secondsHeated = (period: HistoryStatistic) =>
+  period.mean * period.seconds;
+
+/**
+ * When a thermostat heated over the last 24 hours, from the share of each
+ * 5 minutes it heated: a run of such 5 minutes is one span, which starts
+ * late in its first and ends early in its last by the share it didn't
+ * heat, as a single start or stop in each does. A live span starts after
+ * the last completed period the snapshot covers.
+ */
+export function heatingSpans(
+  statistics: DayStatistics | null,
+  now: number,
+  heatingNow: boolean,
+): LineSpan[] {
+  const periods = dayOf(statistics, "heating", now);
+  const spans: LineSpan[] = [];
+  for (const period of periods) {
+    if (period.mean <= 0) continue;
+    const start = Date.parse(period.start);
+    const heated = secondsHeated(period) * 1_000;
+    const last = spans.at(-1);
+    // A span heated to the end of the 5 minutes before goes on from the
+    // start of these; any other starts late in them.
+    if (last && last.to === start) last.to = start + heated;
+    else
+      spans.push({
+        from: start + fiveMinutes - heated,
+        to: start + fiveMinutes,
+      });
+  }
+  if (heatingNow) {
+    const end = liveFrom(statistics, now, periods.at(-1));
+    const last = spans.at(-1);
+    if (last && last.to === end) last.to = now;
+    else spans.push({ from: end, to: now });
+  }
+  const from = now - dayMs;
+  return spans
+    .map((span) => ({
+      from: Math.max(from, span.from),
+      to: Math.min(now, span.to),
+    }))
+    .filter((span) => span.to > span.from);
+}
+
+/** How long a thermostat heated over the last 24 hours, in seconds. */
+export function heatedSeconds(
+  statistics: Pick<DeviceStatistics, "fields"> | null,
+  now: number,
+) {
+  return Math.round(
+    dayOf(statistics, "heating", now).reduce(
+      (sum, period) => sum + secondsHeated(period),
+      0,
+    ),
+  );
+}
+
+/**
+ * The target a thermostat heated to while it was on over the last 24
+ * hours, as runs of values each held until the next, broken while it was
+ * off or offline. A 5 minutes in which the target changed ends at the
+ * next's, or at the target now; one that is on now holds its target to now.
+ */
+export function targetSteps(
+  statistics: DayStatistics | null,
+  now: number,
+  targetNow: number | null,
+): Point[][] {
+  const from = now - dayMs;
+  const periods = dayOf(statistics, "target", now);
+  const tail = liveFrom(statistics, now, periods.at(-1));
+  const runs: Point[][] = [];
+  let run: Point[] = [];
+  let joinedLive = false;
+  periods.forEach((period, index) => {
+    const start = Date.parse(period.start);
+    const end = start + fiveMinutes;
+    const next = periods[index + 1];
+    const goesOn = next !== undefined && Date.parse(next.start) === end;
+    const live = next === undefined && end === tail ? targetNow : null;
+    const value =
+      period.min === period.max
+        ? period.min
+        : goesOn
+          ? next.min
+          : (live ?? period.mean);
+    if (run.at(-1)?.value !== value) {
+      run.push({ at: Math.max(from, start), value });
+    }
+    if (!goesOn) {
+      if (live !== null) {
+        if (live !== value) run.push({ at: end, value: live });
+        run.push({ at: now, value: live });
+        joinedLive = true;
+      } else run.push({ at: end, value });
+      runs.push(run);
+      run = [];
+    }
+  });
+  if (!joinedLive && targetNow !== null) {
+    runs.push([
+      { at: tail, value: targetNow },
+      { at: now, value: targetNow },
+    ]);
+  }
+  return runs.filter((each) => each.length > 1);
 }

@@ -130,6 +130,8 @@ describe("the kit", { timeout: 60_000 }, () => {
       "LineChart",
       "WeekColumnsChart",
       "WeekRangeChart",
+      // Gridlines charts side by side share.
+      "evenScaleOf",
     ]);
   });
 

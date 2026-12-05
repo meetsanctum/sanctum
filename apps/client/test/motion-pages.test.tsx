@@ -104,6 +104,7 @@ function Harness(props: {
       apps={[]}
       entities={entities}
       openDevice={() => {}}
+      openThermostat={() => {}}
       back={() => {}}
     />
   ) : (

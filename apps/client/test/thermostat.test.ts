@@ -1,0 +1,221 @@
+import type { ThermostatState } from "@meetsanctum/app-sdk";
+import { untranslatedEntries } from "@meetsanctum/app-sdk/words";
+import { describe, expect, it } from "vitest";
+
+import { oneTilePerDevice, sectionsByRoom } from "../src/device-tile-sections";
+import { tilesOf } from "../src/device-tiles";
+import {
+  heatingCount,
+  roomLineThermostat,
+  thermostatsText,
+} from "../src/thermostat";
+import { thermostatWords } from "../src/thermostat-words";
+import {
+  climate,
+  device,
+  places,
+  plug,
+  thermostat,
+  thermostatCapability,
+} from "./device-tiles-fixtures";
+
+// What thermostats say (thermostat.ts): on their tiles, at the start of
+// their room's line, on Environment's card and in the home's status, in
+// English and German.
+
+const heating: ThermostatState = {
+  mode: "heat",
+  target: 21,
+  current: 17.5,
+  heating: true,
+};
+const holding: ThermostatState = {
+  mode: "heat",
+  target: 20,
+  current: 19.2,
+  heating: false,
+};
+const off: ThermostatState = {
+  mode: "off",
+  target: 18,
+  current: 17.5,
+  heating: false,
+};
+
+const tileOf = (
+  state: ThermostatState | null,
+  availability: "online" | "offline" = "online",
+  language: "en" | "de" = "en",
+) =>
+  tilesOf(
+    language,
+    [thermostat("t", "Office Thermostat", "living", state, availability)],
+    places,
+  )[0]!;
+
+describe("a thermostat's tile", () => {
+  it("says the temperature it goes by, then what it is doing", () => {
+    expect(tileOf(heating)).toMatchObject({
+      kind: "thermostat",
+      status: "17.5° · Heating to 21°",
+      heating: true,
+    });
+    expect(tileOf(holding).status).toBe("19.2° · Set to 20°");
+    expect(tileOf(holding).heating).toBeUndefined();
+    expect(tileOf(off).status).toBe("17.5° · Off");
+  });
+
+  it("says only what it is doing where it measures nothing", () => {
+    expect(tileOf({ ...holding, current: null }).status).toBe("Set to 20°");
+  });
+
+  it("says it is offline, and switches nothing", () => {
+    expect(tileOf(heating, "offline")).toMatchObject({
+      status: "Offline",
+      disabled: true,
+      on: false,
+    });
+    expect(tileOf(heating, "offline").heating).toBeUndefined();
+  });
+
+  it("says it in German", () => {
+    expect(tileOf(heating, "online", "de").status).toBe(
+      "17,5° · Heizt auf 21°",
+    );
+    expect(tileOf(holding, "online", "de").status).toBe(
+      "19,2° · Auf 20° gestellt",
+    );
+  });
+
+  it("comes before a room's sensors under Environment", () => {
+    const tiles = tilesOf(
+      "en",
+      [
+        climate("a", "living", 19, 50),
+        thermostat("z", "Zone Thermostat", "living", holding),
+      ],
+      places,
+    );
+    const [section] = sectionsByRoom("en", tiles, places);
+    expect(section!.tiles.map((tile) => tile.name)).toEqual([
+      "Zone Thermostat",
+      "a sensor",
+    ]);
+  });
+  it("keeps the thermostat's flame and its relay on separate tiles", () => {
+    const devices = [
+      device("t", "Thermostat", "living", [
+        plug("relay", false),
+        thermostatCapability(heating),
+      ]),
+    ];
+    const tiles = tilesOf("en", devices, places);
+    expect(oneTilePerDevice(tiles, devices)).toMatchObject([
+      {
+        category: "environment",
+        tile: {
+          kind: "thermostat",
+          capabilityId: "thermostat",
+          heating: true,
+          status: "17.5° · Heating to 21°",
+        },
+      },
+      {
+        category: "switches",
+        tile: { kind: "switch", capabilityId: "relay", status: "Off" },
+      },
+    ]);
+  });
+});
+
+describe("a room's line", () => {
+  const tiles = (language: "en" | "de" = "en") =>
+    tilesOf(
+      language,
+      [
+        thermostat("b", "Radiator", "living", heating),
+        thermostat("a", "Floor Heating", "living", off),
+        thermostat("c", "Attic Valve", "living", holding, "offline"),
+      ],
+      places,
+    );
+
+  it("opens with its first thermostat by name that answers", () => {
+    expect(roomLineThermostat("en", tiles())).toMatchObject({
+      text: "Heating off",
+      label: "Floor Heating, Heating off",
+      heating: false,
+    });
+    expect(
+      roomLineThermostat(
+        "en",
+        tiles().filter((tile) => tile.name !== "Floor Heating"),
+      ),
+    ).toMatchObject({ text: "Heating to 21°", heating: true });
+  });
+
+  it("has none where no thermostat answers", () => {
+    expect(
+      roomLineThermostat(
+        "en",
+        tiles().filter((tile) => tile.name === "Attic Valve"),
+      ),
+    ).toBeNull();
+  });
+
+  it("says it in German", () => {
+    expect(roomLineThermostat("de", tiles("de"))?.text).toBe("Heizung aus");
+  });
+});
+
+describe("thermostats together", () => {
+  const states = [heating, heating, off, holding];
+  const tiles = (language: "en" | "de" = "en") =>
+    tilesOf(
+      language,
+      states.map((state, index) =>
+        thermostat(`t${index}`, `Thermostat ${index}`, "living", state),
+      ),
+      places,
+    );
+
+  it("say how many heat and how many are off", () => {
+    expect(thermostatsText("en", tiles())).toBe("2 heating · 1 off");
+    expect(thermostatsText("de", tiles("de"))).toBe("2 heizen · 1 aus");
+    expect(heatingCount(tiles())).toBe(2);
+  });
+
+  it("say none heats while all hold their targets", () => {
+    const holdingOnly = tiles().filter(
+      (tile) => tile.thermostat?.doing === "idle",
+    );
+    expect(thermostatsText("en", holdingOnly)).toBe("Not heating");
+  });
+
+  it("says when heating activity is unknown", () => {
+    expect(
+      thermostatsText("en", [
+        tileOf(holding),
+        tileOf({ ...holding, heating: null }),
+      ]),
+    ).toBe("Heating status unknown");
+  });
+
+  it("say nothing without any", () => {
+    expect(thermostatsText("en", [])).toBeNull();
+  });
+});
+
+describe("thermostats in German", () => {
+  it("word every entry", () => {
+    // Offline is the same word in German.
+    expect(
+      untranslatedEntries(thermostatWords.en, thermostatWords.de, [
+        "Offline",
+        "7 · 8",
+        "7, 8",
+        "7",
+      ]),
+    ).toEqual([]);
+  });
+});

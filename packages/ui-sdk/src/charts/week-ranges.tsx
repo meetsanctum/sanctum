@@ -102,6 +102,8 @@ export type WeekRangeChartProps = {
   width?: number;
   /** On a device's glass, in White, or on a page, in its ink. */
   tone?: "glass" | "page";
+  /** Its gridlines and bounds, in the unit shown; otherwise round ones around what it read. */
+  scale?: ChartScale | null;
 };
 
 /** Each day of the week as a bar from its lowest to its highest. */
@@ -115,14 +117,16 @@ export function WeekRangeChart(props: WeekRangeChartProps) {
   const plot = Math.max(0, width - format.gutter);
   const cursor = useWeekCursor(days, plot);
   const { slot, markWidth: barWidth } = weekSlots(plot, days.length);
+  const given = props.scale;
   const scale = useMemo(() => {
+    if (given !== undefined) return given;
     const shown = days.flatMap((day) =>
       day.min === null ? [] : [format.shown(day.min), format.shown(day.max)],
     );
     return shown.length > 0
       ? scaleOf(Math.min(...shown), Math.max(...shown))
       : null;
-  }, [days, format]);
+  }, [given, days, format]);
   const valueOf = (day: WeekRange) =>
     day.min === null
       ? (props.unknown ?? chartText(words.notKnown, language))

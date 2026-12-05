@@ -1,5 +1,5 @@
 {
-  "version": "0.1.75",
+  "version": "0.1.76",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -153,6 +153,7 @@
       "LineChartProps",
       "LinePoint",
       "LineSeries",
+      "LineSpan",
       "StripMark",
       "StripSpan",
       "WeekColumn",
@@ -161,7 +162,8 @@
       "WeekRange",
       "WeekRangeChart",
       "WeekRangeChartProps",
-      "WeekRangeFormat"
+      "WeekRangeFormat",
+      "evenScaleOf"
     ]
   },
   "icons": [
@@ -2450,9 +2452,9 @@
       "export { DayBandChart, DayBandMarks, type BandLevel, type BandSpan, type DayBandChartProps, type DayBandMarksProps, } from \"./band\";",
       "export { DayTimeAxis, type DayTimeAxisProps } from \"./axis\";",
       "export { DayStripChart, type DayStripChartProps, type StripMark, type StripSpan, } from \"./strip\";",
-      "export { LineChart, type ChartFormat, type DayLineChartProps, type LineChartProps, type LinePoint, } from \"./line\";",
+      "export { LineChart, type ChartFormat, type DayLineChartProps, type LineChartProps, type LinePoint, type LineSpan, } from \"./line\";",
       "export type { DaysLineChartProps, LineSeries } from \"./days-line\";",
-      "export type { ChartScale } from \"./scale\";",
+      "export { evenScaleOf, type ChartScale } from \"./scale\";",
       "export { WeekColumnsChart, type WeekColumn, type WeekColumnsChartProps, } from \"./week-columns\";",
       "export { WeekRangeChart, type WeekRange, type WeekRangeChartProps, type WeekRangeFormat, } from \"./week-ranges\";"
     ],
@@ -2462,6 +2464,10 @@
       "export type LinePoint = {",
       "    at: number;",
       "    value: number;",
+      "};",
+      "export type LineSpan = {",
+      "    from: number;",
+      "    to: number;",
       "};",
       "export type ChartFormat = {",
       "    gutter: number;",
@@ -2481,6 +2487,8 @@
       "    height: number;",
       "    scale?: ChartScale;",
       "    above?: number;",
+      "    spans?: readonly LineSpan[];",
+      "    steps?: readonly (readonly LinePoint[])[];",
       "    tone?: \"glass\" | \"page\";",
       "    hours?: boolean;",
       "    label?: string;",
@@ -2503,6 +2511,7 @@
       "    lines: number[];",
       "};",
       "export declare function scaleOf(min: number, max: number): ChartScale;",
+      "export declare function evenScaleOf(min: number, max: number): ChartScale;",
       "export declare function scaleFraction({ min, max }: ChartScale, value: number): number;",
       "export declare function yOn(scale: ChartScale | null, height: number, shownValue: number): number;",
       "export declare const gridYOn: (scale: ChartScale | null, height: number, value: number) => number;"
@@ -2555,6 +2564,7 @@
     ],
     "charts/week-ranges.d.ts": [
       "import type { ChartFormat } from \"./line\";",
+      "import { type ChartScale } from \"./scale\";",
       "export type WeekRange = {",
       "    start: number;",
       "    min: number;",
@@ -2579,6 +2589,7 @@
       "    date?: (start: number) => string;",
       "    width?: number;",
       "    tone?: \"glass\" | \"page\";",
+      "    scale?: ChartScale | null;",
       "};",
       "export declare function WeekRangeChart(props: WeekRangeChartProps): import(\"react\").JSX.Element;"
     ],
@@ -2646,7 +2657,7 @@
       "import * as React from \"react\";",
       "import { type VariantProps } from \"class-variance-authority\";",
       "declare const buttonVariants: (props?: ({",
-      "    variant?: \"destructive\" | \"link\" | \"tile\" | \"default\" | \"row\" | \"option\" | \"status\" | \"outline\" | \"ghost\" | \"glass\" | \"bare\" | \"placeholder\" | \"grip\" | \"unavailable\" | \"choice\" | \"choice-unavailable\" | null | undefined;",
+      "    variant?: \"destructive\" | \"link\" | \"tile\" | \"default\" | \"row\" | \"ring\" | \"option\" | \"status\" | \"outline\" | \"ghost\" | \"glass\" | \"bare\" | \"placeholder\" | \"grip\" | \"unavailable\" | \"choice\" | \"choice-unavailable\" | null | undefined;",
       "    size?: \"app\" | \"tile\" | \"round\" | \"bar\" | \"default\" | \"inline\" | \"row\" | \"step\" | \"label\" | \"option\" | \"back\" | \"heading\" | \"status\" | \"choice\" | \"sm\" | \"lg\" | \"chip\" | \"icon-sm\" | \"icon-lg\" | \"item\" | \"avatar\" | \"round-lg\" | \"playback-skip\" | \"playback-toggle\" | \"playback-step\" | \"field\" | \"card\" | \"sheet-row\" | null | undefined;",
       "} & import(\"class-variance-authority/types\").ClassProp) | undefined) => string;",
       "declare function Button({ className, variant, size, asChild, ...props }: React.ComponentProps<\"button\"> & VariantProps<typeof buttonVariants> & {",
@@ -3344,8 +3355,8 @@
     ],
     "show-failed.d.ts": [
       "export declare function showFailed(button: HTMLElement | null, wash: HTMLElement | null): void;",
-      "export declare function useShowFailed(failures?: number, onFailed?: () => void): {",
-      "    surface: import(\"react\").RefObject<HTMLButtonElement | null>;",
+      "export declare function useShowFailed<Surface extends HTMLElement = HTMLButtonElement>(failures?: number, onFailed?: () => void): {",
+      "    surface: import(\"react\").RefObject<Surface | null>;",
       "    wash: import(\"react\").RefObject<HTMLSpanElement | null>;",
       "};"
     ],
@@ -3407,7 +3418,7 @@
       "    key: string;",
       "    deviceId: string;",
       "    capabilityId: string;",
-      "    kind: \"light\" | \"switch\" | \"button\" | \"sensor\" | \"motion\" | \"contact\" | \"media\" | \"unknown\";",
+      "    kind: \"light\" | \"switch\" | \"button\" | \"sensor\" | \"thermostat\" | \"motion\" | \"contact\" | \"media\" | \"unknown\";",
       "    roomId: string | null;",
       "    name: string;",
       "    status: string;",
@@ -3428,6 +3439,7 @@
       "        open: boolean;",
       "        changedAt: string | null;",
       "    };",
+      "    heating?: boolean;",
       "    media?: {",
       "        playing: boolean;",
       "        canPlayPause: boolean;",

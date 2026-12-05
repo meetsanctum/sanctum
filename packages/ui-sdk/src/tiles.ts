@@ -3,7 +3,7 @@ import type { LightState, SensorMeasure } from "@meetsanctum/app-sdk";
 import type { ContactShownAs } from "./contact-icons";
 
 // The home's lights, switches, remotes, sensors, motion sensors, contact
-// sensors and media players as tiles, and a tile for a device Sanctum cannot use:
+// sensors, thermostats and media players as tiles, and a tile for a device Sanctum cannot use:
 // what a tile shows, which the shell works out from the core's devices and
 // an app's page from its own draft, such as a mood's lights. The tiles draw
 // it and say what was pressed; they hold no device state.
@@ -16,7 +16,9 @@ export type Tile = {
    * A remote's tile switches nothing: it shows its latest press. Nor does a
    * sensor's, one for each device, which shows its readings, or a motion
    * sensor's, which says whether it sees motion, or a contact
-   * sensor's, which says whether what it sits on is open. A media
+   * sensor's, which says whether what it sits on is open, or a
+   * thermostat's, which says what it is doing and opens its detail, where
+   * its target is set: a mistaken tap would heat a room for hours. A media
    * player's plays or pauses with its round button. An unknown
    * device's, one for a device with nothing Sanctum can use, says what its
    * driver calls it; its `capabilityId` is empty.
@@ -26,6 +28,7 @@ export type Tile = {
     | "switch"
     | "button"
     | "sensor"
+    | "thermostat"
     | "motion"
     | "contact"
     | "media"
@@ -66,6 +69,8 @@ export type Tile = {
    * it nothing is known of the sensor, which is never the same as closed.
    */
   contact?: { open: boolean; changedAt: string | null };
+  /** Whether a thermostat calls for heat now, which its icon's circle shows in Ember. */
+  heating?: boolean;
   /**
    * Whether a media player is playing, and whether its round button can
    * play or pause it now: not while it is off or has nothing to play.

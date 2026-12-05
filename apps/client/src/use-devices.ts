@@ -13,6 +13,7 @@ import {
   type LightsSwitch,
   type LiveMessage,
   type Places,
+  type ThermostatCommand,
 } from "@meetsanctum/app-sdk";
 import { useLanguage, type LiveFeed, type Tile } from "@meetsanctum/ui-sdk";
 import {
@@ -388,12 +389,13 @@ export function useDevices(live: LiveFeed) {
   // The core answers with the capability as it now stands, the asked-for
   // state pending until the device confirms it. When it cannot deliver the
   // command, it keeps the state from before and says so. A switch takes
-  // only on or off: a brightness above 0 turns it on. Media and audio
-  // commands go as they are, and show once the core has taken them.
+  // only on or off: a brightness above 0 turns it on. Media, audio and
+  // thermostat commands go as they are, and show once the core has taken
+  // them.
   const command = useCallback(
     async (
       { key, deviceId, capabilityId, kind }: CommandTarget,
-      asked: LightCommand | MediaCommand | AudioCommand,
+      asked: LightCommand | MediaCommand | AudioCommand | ThermostatCommand,
       onFailure?: () => void,
     ) => {
       // A later command or a live device update takes precedence over this
@@ -415,7 +417,8 @@ export function useDevices(live: LiveFeed) {
         Object.keys(mediaCapability.desired(asked as MediaCommand)).length > 0;
       const commands = send([key], onFailure, followConfirmation);
       const light = asked as LightCommand;
-      const isDirect = kind === "media" || kind === "audio";
+      const isDirect =
+        kind === "media" || kind === "audio" || kind === "thermostat";
       const sending =
         kind === "light" || isDirect
           ? asked
