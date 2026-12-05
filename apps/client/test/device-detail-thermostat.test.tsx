@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
-import type { DeviceStatistics, ThermostatState } from "@meetsanctum/app-sdk";
+import type {
+  CapabilityInfo,
+  DeviceStatistics,
+  ThermostatState,
+} from "@meetsanctum/app-sdk";
 import { act } from "react";
-import { expect, it, vi } from "vitest";
+import { assert, expect, it, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
+import { deferred } from "./deferred";
 import { deviceDetailFixture } from "./device-detail-fixture";
 import {
   device,
@@ -36,6 +41,60 @@ const labelled = (label: string) =>
     .dialog()
     .querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
 const press = (label: string) => act(async () => labelled(label).click());
+
+it("sends the last queued target once when the detail closes", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  await view.open("radiator/thermostat");
+
+  await press("Raise the target to 21.5°");
+  await press("Raise the target to 22°");
+  expect(view.posted()).toEqual([]);
+
+  await view.render("radiator/thermostat", { open: false });
+  expect(view.posted()).toEqual([
+    { device: "radiator", capability: "thermostat", command: { target: 22 } },
+  ]);
+  await act(async () => vi.advanceTimersByTime(500));
+  expect(view.posted()).toHaveLength(1);
+});
+
+it("shows the requested target through a slow delivery and confirmation", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const response = deferred<CapabilityInfo>();
+  const original = vi.mocked(coreJson).getMockImplementation()!;
+  vi.mocked(coreJson).mockImplementation((path, init) =>
+    path === "/api/devices/command" ? response.promise : original(path, init),
+  );
+  await view.open("radiator/thermostat");
+
+  await press("Raise the target to 21.5°");
+  await act(async () => vi.advanceTimersByTime(4_000));
+  expect(view.posted()).toHaveLength(1);
+  expect(target()).toBe("21.5");
+
+  const confirmed = { ...state, target: 21.5 };
+  const capability = thermostatCapability(confirmed);
+  assert(capability.kind === "thermostat");
+  await act(async () =>
+    response.resolve({
+      ...capability,
+      observed: state,
+      desired: { target: 21.5 },
+      sync: "pending",
+    }),
+  );
+  await act(async () => vi.advanceTimersByTime(5_000));
+  expect(target()).toBe("21.5");
+
+  await act(async () =>
+    view.live.publish({
+      type: "device",
+      id: "radiator",
+      device: thermostat("radiator", "Office Radiator", "office", confirmed),
+    }),
+  );
+  expect(target()).toBe("21.5");
+});
 
 it("sends the target for the thermostat and restores the report if refused", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

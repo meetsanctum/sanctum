@@ -110,7 +110,7 @@ describe("a thermostat's page", () => {
     vi.useFakeTimers();
     await render(heating);
     await press("Raise the target to 21.5°");
-    await act(async () => vi.advanceTimersByTime(3_300));
+    await act(async () => vi.advanceTimersByTime(90_300));
     expect(sent).toEqual([{ target: 21.5 }]);
 
     await press("Raise the target to 22°");

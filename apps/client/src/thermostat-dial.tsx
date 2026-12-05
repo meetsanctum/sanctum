@@ -53,9 +53,8 @@ const sweep = 270;
 // the temperature takes the middle back, in ms.
 const sendAfter = 500;
 const showFor = 1_500;
-// How long a target set here shows before the device's own takes over
-// again, if no report changes it first, in ms.
-const holdFor = 3_000;
+// Fall back to the last known target if no command update reaches the dial.
+const holdFor = 90_000;
 
 type Range = ThermostatFeatures["target"];
 
@@ -157,7 +156,7 @@ export function ThermostatDial(props: {
   const [dragging, setDragging] = useState(false);
   const surface = useRef<HTMLDivElement>(null);
   const timers = useRef<{
-    send?: ReturnType<typeof setTimeout>;
+    send?: { timer: ReturnType<typeof setTimeout>; submit: () => void };
     back?: ReturnType<typeof setTimeout>;
     hold?: ReturnType<typeof setTimeout>;
   }>({});
@@ -174,27 +173,31 @@ export function ThermostatDial(props: {
   useEffect(() => {
     const own = timers.current;
     return () => {
-      clearTimeout(own.send);
+      const pending = own.send;
+      clearTimeout(pending?.timer);
+      own.send = undefined;
       clearTimeout(own.back);
       clearTimeout(own.hold);
+      pending?.submit();
     };
   }, []);
-  // Once the device's target is the one set here, it shows its own.
-  const reported = state?.target;
-  const latestReport = useRef(reported);
-  latestReport.current = reported;
+  // The core shows a target as soon as it is pending and restores the
+  // reported target on failure. Once it shows the draft, let it take over.
+  const shown = state?.target;
+  const latestShown = useRef(shown);
+  latestShown.current = shown;
   useEffect(() => {
     if (
       draft !== null &&
-      reported !== undefined &&
-      sameThermostatTarget(range.step, reported, draft) &&
+      shown !== undefined &&
+      sameThermostatTarget(range.step, shown, draft) &&
       !timers.current.send &&
       !dragging
     ) {
       clearTimeout(timers.current.hold);
       setDraft(null);
     }
-  }, [draft, reported, range.step, dragging]);
+  }, [draft, shown, range.step, dragging]);
 
   const doing: Doing | null = state ? doingOf(state) : null;
   const isOff = doing === "off";
@@ -213,19 +216,24 @@ export function ThermostatDial(props: {
   const latest = useRef(target);
   latest.current = target;
 
-  const send = (to: number) => {
-    clearTimeout(timers.current.send);
-    timers.current.send = undefined;
-    const current = latestReport.current;
+  const submit = (to: number) => {
+    const current = latestShown.current;
     if (
-      current !== undefined &&
-      sameThermostatTarget(range.step, current, to)
+      !takesTarget(range, to) ||
+      (current !== undefined && sameThermostatTarget(range.step, current, to))
     ) {
+      return false;
+    }
+    onTarget.current(to);
+    return true;
+  };
+  const send = (to: number) => {
+    clearTimeout(timers.current.send?.timer);
+    timers.current.send = undefined;
+    if (!submit(to)) {
       setDraft(null);
       return;
     }
-    if (takesTarget(range, to)) onTarget.current(to);
-    // A target the device never takes gives way to its own.
     clearTimeout(timers.current.hold);
     timers.current.hold = setTimeout(() => setDraft(null), holdFor);
   };
@@ -239,10 +247,13 @@ export function ThermostatDial(props: {
     setIsSetting(true);
     clearTimeout(timers.current.back);
     timers.current.back = setTimeout(() => setIsSetting(false), showFor);
-    clearTimeout(timers.current.send);
+    clearTimeout(timers.current.send?.timer);
     timers.current.send = undefined;
     if (sendLater) {
-      timers.current.send = setTimeout(() => send(to), sendAfter);
+      timers.current.send = {
+        timer: setTimeout(() => send(to), sendAfter),
+        submit: () => submit(to),
+      };
     }
   };
   const stepBy = (steps: number) =>
