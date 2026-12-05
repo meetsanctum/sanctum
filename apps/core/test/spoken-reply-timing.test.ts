@@ -108,37 +108,6 @@ describe("reply timing for a smart speaker", () => {
     });
   });
 
-  it.each([false, true])(
-    "speaks the choices in order, with a delayed reply: %s",
-    async (delayed) => {
-      vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
-      const { wake, asked, listening, replied, spokenLate } = setup();
-      const opened = await wake();
-      if (!opened.accepted) throw new Error(opened.refusal);
-      try {
-        await vi.advanceTimersByTimeAsync(delayed ? oneMomentAfterMs + 1 : 0);
-        const question = "Which lamp?";
-        asked[0]!.answer.resolve({
-          text: question,
-          ask: {
-            question,
-            several: false,
-            options: [
-              { label: "Desk Lamp", detail: "Office" },
-              { label: "Desk Lamp", detail: "Living Room" },
-            ],
-          },
-        });
-        await vi.advanceTimersByTimeAsync(0);
-        expect((delayed ? spokenLate : replied).at(-1)).toMatchObject({
-          text: "Which lamp? Desk Lamp (Office) or Desk Lamp (Living Room).",
-        });
-      } finally {
-        listening.close(driver, { run: opened.run, end: "played" });
-      }
-    },
-  );
-
   it("withdraws a reply that is still being prepared at five seconds", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     const pending = deferredResult<void>();

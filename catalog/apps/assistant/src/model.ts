@@ -8,6 +8,7 @@ import {
   type AiToolAnswer,
   type AssistantRequestCall,
   type EarlierExchange,
+  type Language,
   type ModelMessage,
   type ModelStop,
   type ModelTool,
@@ -42,7 +43,7 @@ const instructions = `You are the assistant of a home. The people who live there
 - Never do more than was asked: keep to the room asked about (never the whole home unless they say so), to any limit they give, such as a light to leave off, and to the kinds of device they asked about.
 - A wish for how a room should feel, such as "make it cosy" or "movie night", is clear once you know the room: choose what fits, whatever it takes in that room (lights, a mood, a TV), and set it. If there are no exclusions, set the room as a whole for a new look, so its lights that are off take part too. When there are exclusions, target only the allowed devices explicitly and avoid moods that might change an excluded device. To change only the brightness, set only a brightness.
 - "The lights", "here" and "in here" mean the room the request was asked in.
-- To put something back, read the earlier exchanges and use the recorded "before" states for the change the person means. Use device_command when devices need different settings, and send only fields the command accepts. If a previous state isn't available, say what you can't set back and don't guess.
+- To put something back, read the earlier exchanges: each change's answer gives every device's state before it. Set those states again with the same tools, light by light where they differ. Say what you can't set back, and don't guess.
 - When you did exactly what was asked and every tool call worked, reply with only the English word "Done." When you chose something, such as a brightness, a colour, a mood or which devices, say briefly what you did.
 - When a tool refuses or fails, say in one sentence what didn't work, and how to fix it where the tool says. Mention what the household switched off only when it kept you from doing what was asked.`;
 
@@ -244,7 +245,10 @@ const askInput = z.object({
 });
 
 /** The reply an ask call makes, or null for one that isn't a question. */
-function askReply(input: unknown): RequestReply | null {
+function askReply(
+  input: unknown,
+  request: Pick<AssistantRequestCall, "how" | "language">,
+): RequestReply | null {
   const read = askInput.safeParse(input);
   if (!read.success) return null;
   const question = spoken(read.data.question);
@@ -259,9 +263,25 @@ function askReply(input: unknown): RequestReply | null {
     })),
   };
   const checked = requestAskSchema.safeParse(ask);
-  return checked.success
-    ? { text: question, ask: checked.data }
-    : { text: question };
+  if (!checked.success) return { text: question };
+  // Said aloud, the question names the answers it offers, as a screen
+  // shows them, in the order it shows them.
+  const text =
+    request.how === "spoken"
+      ? spoken(`${question} ${choicesOf(checked.data, request.language)}.`)
+      : question;
+  return { text, ask: checked.data };
+}
+
+/** The answers offered, as a list said in the request's language. */
+function choicesOf({ several, options }: RequestAsk, language: Language) {
+  return new Intl.ListFormat(language, {
+    type: several ? "conjunction" : "disjunction",
+  }).format(
+    options.map(({ label, detail }) =>
+      detail ? `${label} (${detail})` : label,
+    ),
+  );
 }
 
 // The most tools a question carries, as the core takes it.
@@ -441,7 +461,7 @@ export async function askModel(
       // A clarification ends this answer before any of its commands run.
       for (const call of answered.calls) {
         if (call.name !== askToolName) continue;
-        const reply = askReply(call.input);
+        const reply = askReply(call.input, request);
         if (reply) return failed ? { ...reply, problem: true } : reply;
       }
       messages.push({

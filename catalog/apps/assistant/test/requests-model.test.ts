@@ -67,8 +67,9 @@ describe("the Assistant with a model", () => {
       "target only the allowed devices explicitly",
       "to any limit they give",
       "set only a brightness",
-      'use the recorded "before" states',
-      "say what you can't set back and don't guess",
+      "each change's answer gives every device's state before it",
+      "light by light where they differ",
+      "and don't guess",
       '"du" in German',
       "never translated",
       'a mood is a "Stimmung"',
@@ -656,6 +657,7 @@ describe("the Assistant with a model", () => {
       },
     };
     const { calls, replies } = await ask("turn on the lamp please", {
+      how: "typed",
       model: { answers: [answer(lights, question), answer("Done.")], asked },
     });
     expect(replies).toEqual([
@@ -679,6 +681,33 @@ describe("the Assistant with a model", () => {
     ]);
     expect(asked).toHaveLength(1);
   });
+
+  it.each([
+    ["en", false, "Which lamp? Desk Lamp (Office) or Floor Lamp."],
+    ["de", false, "Which lamp? Desk Lamp (Office) oder Floor Lamp."],
+    ["en", true, "Which lamp? Desk Lamp (Office) and Floor Lamp."],
+  ] as const)(
+    "says the answers it offers when asked aloud (%s, several: %s)",
+    async (language, several, text) => {
+      const question = {
+        tool: "ask",
+        input: {
+          question: "Which lamp?",
+          several,
+          options: [
+            { label: "Desk Lamp", detail: "Office" },
+            { label: "Floor Lamp" },
+          ],
+        },
+      };
+      const { replies } = await ask("turn on the lamp please", {
+        how: "spoken",
+        language,
+        model: { answers: [answer(question)] },
+      });
+      expect(replies).toMatchObject([{ text, ask: { several } }]);
+    },
+  );
 
   it("asks in words when the answers don't fit a card", async () => {
     const options = (count: number) =>

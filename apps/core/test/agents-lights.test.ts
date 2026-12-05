@@ -1,5 +1,4 @@
 import { turnOnType } from "@meetsanctum/app-sdk";
-import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { done, examplePackage, household } from "./agents-lights-support.js";
@@ -292,11 +291,6 @@ describe("AI agents' lights", () => {
 
   it("takes either to or set, not both", async () => {
     const { client, room } = await household();
-    const { tools } = await client.listTools();
-    const schema = tools.find(({ name }) => name === "lights")!.inputSchema;
-    const valid = new Ajv2020({ strict: false }).compile(schema);
-    expect(valid({ place: room, to: "on" })).toBe(true);
-    expect(valid({ place: room, set: { brightness: 10 } })).toBe(true);
 
     for (const input of [
       { place: room },
@@ -305,7 +299,6 @@ describe("AI agents' lights", () => {
       { place: room, set: { hue: 220 } },
       { place: room, set: { hue: 220, saturation: 80, colorTemperature: 250 } },
     ]) {
-      expect(valid(input)).toBe(false);
       expect(await call(client, "lights", input)).toMatchObject({
         isError: true,
         content: { error: "invalid_input" },

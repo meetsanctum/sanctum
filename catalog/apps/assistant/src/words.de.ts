@@ -1,32 +1,8 @@
-import type { RequestHow } from "@meetsanctum/app-sdk";
 import type { Words } from "@meetsanctum/app-sdk/words";
 
 import type { en } from "./words.en.js";
 
 // What the Assistant shows in German.
-
-export const replyWords = {
-  whichRoom: (how: RequestHow) =>
-    how === "spoken" ? "Welcher Raum? Sag den Raum mit dazu." : "Welcher Raum?",
-  whichMoodRoom: (mood: string, how: RequestHow) =>
-    `Welcher Raum? Mehrere haben die Stimmung „${mood}“.${how === "spoken" ? " Sag den Raum mit dazu." : ""}`,
-  stoppedAfter: {
-    model: {
-      changed:
-        "Das KI-Modell hat mittendrin aufgehört. Geändert hatte es schon",
-      something:
-        "Das KI-Modell hat mittendrin aufgehört. Es hatte schon etwas geändert.",
-    },
-    time: {
-      changed:
-        "Das hat zu lange gedauert, darum habe ich aufgehört. Geändert hatte ich schon",
-      something:
-        "Das hat zu lange gedauert, darum habe ich aufgehört. Ich hatte schon etwas geändert.",
-    },
-    and: "und",
-    more: (count: number) => `${count} weitere`,
-  },
-};
 
 export const de: Words<typeof en> = {
   name: "Assistent",

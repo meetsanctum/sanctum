@@ -214,7 +214,11 @@ it("puts a light back using the state recorded in the same conversation", async 
         content: string;
       }[];
       expect(messages.at(-1)?.content).toBe("Put it back");
-      const result = messages.find(({ role }) => role === "tool")!;
+      // The earlier exchange's lights answer, after the Assistant's own
+      // lookups.
+      const result = messages.find(
+        ({ role, content }) => role === "tool" && content.includes('"lights"'),
+      )!;
       const {
         lights: [{ device, capability, before }],
       } = JSON.parse(result.content);

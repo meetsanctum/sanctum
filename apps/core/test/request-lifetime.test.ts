@@ -102,7 +102,7 @@ describe("Assistant request admission and lifetime", () => {
   });
 
   it.each([true, false])(
-    "checks open speech after a tool-only question with choices shown: %s",
+    "checks open speech after a question from the ask tool, with answers to pick: %s",
     async (structured) => {
       const question = "Which lamp?";
       const options = structured
@@ -150,11 +150,7 @@ describe("Assistant request admission and lifetime", () => {
         }),
       ).resolves.toMatchObject({ text: "the second one" });
       await speak("speaker", Date.now(), thread);
-      expect(seen[1]?.[0]?.reply).toBe(
-        structured
-          ? "Which lamp? Desk Lamp (Office) or Desk Lamp (Living Room)."
-          : question,
-      );
+      expect(seen[1]?.[0]?.reply).toBe(question);
     },
   );
 

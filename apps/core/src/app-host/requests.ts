@@ -22,7 +22,6 @@ import { appStateOf } from "./app-info.js";
 import type { ToolRecorder } from "./contexts.js";
 import { ActionCallError, TimedOut, withTimeout } from "./errors.js";
 import type { InstalledApp } from "./installed.js";
-import { replyWithChoices } from "./reply-words.js";
 import {
   createRequestWindows,
   windowLimits,
@@ -291,8 +290,9 @@ export function createRequests(options: {
     const app = entry.app;
     const { signal } = run.steering;
     const opened = options.turnFor(entry, request.who);
-    // A model's final words or its ask tool can give the speaker a reply
-    // to follow up on. The tool can also produce a question without choices.
+    // A reply comes from the model when its last answer ended in words, or
+    // in the loop's own `ask` tool, whose question may come with no answers
+    // to pick: either way a speaker's follow-up goes to open speech.
     let handle: string | undefined;
     let hasText = false;
     let askedBack = false;
@@ -364,7 +364,7 @@ export function createRequests(options: {
           answered = true;
           windows.reply(
             exchange,
-            replyWithChoices(answer, request.asked.language),
+            answer.text,
             modelAnswered || answer.ask !== undefined,
           );
           clearWorking();
