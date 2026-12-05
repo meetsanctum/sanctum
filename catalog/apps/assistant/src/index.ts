@@ -66,7 +66,9 @@ export const app = defineApp({
   // 0.11.3: tells the model how to reply in clearer rules, names Settings'
   // pages in German in German replies, and says "Done." in the request's
   // language.
-  version: "0.11.3",
+  // 0.11.4: the model calls the tool whatever's switched off, and says
+  // something is switched off only when a tool refused it.
+  version: "0.11.4",
   core: "^2.1.0",
   summary: inEachLanguage((words) => words.summary),
   icon: { glyph: "message-circle-more", color: "iris" },
