@@ -347,6 +347,41 @@ describe("the client", () => {
     ]);
   });
 
+  it("gives back a call's valid input that isn't an object as the app sent it", async () => {
+    const bodies: { messages: unknown[] }[] = [];
+    const recorded: ModelEndpoint = {
+      ...endpoint(""),
+      fetch: (async (_input: unknown, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)) as { messages: unknown[] });
+        return new Response(
+          'data: {"choices":[{"delta":{"content":"Done."},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+          { headers: { "content-type": "text/event-stream" } },
+        );
+      }) as typeof fetch,
+    };
+    await collect(
+      askSource(
+        recorded,
+        {
+          ...request,
+          messages: [
+            ...request.messages,
+            {
+              role: "assistant",
+              content: "",
+              toolCalls: [{ id: "a", name: "lights", input: [2] }],
+            },
+            { role: "tool", toolCallId: "a", content: "Not an object." },
+          ],
+        },
+        options(),
+      ),
+    );
+    expect(bodies[0]!.messages[1]).toMatchObject({
+      tool_calls: [{ id: "a", function: { name: "lights", arguments: "[2]" } }],
+    });
+  });
+
   it("leaves out a malformed call when the answer stops at its limit", async () => {
     const pieces = await ask(malformed("length"));
     expect(pieces).toEqual([

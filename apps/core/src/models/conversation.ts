@@ -37,9 +37,6 @@ export type KeptAnswers = Map<
   }
 >;
 
-const isObject = (value: unknown) =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 function assistantOf(
   content: string,
   toolCalls: readonly ModelToolCall[] | undefined,
@@ -50,10 +47,15 @@ function assistantOf(
       type: "tool-call" as const,
       toolCallId: call.id,
       toolName: call.name,
-      // Input that isn't an object, such as the text of a call that wasn't
-      // valid JSON, goes as an empty one, as the SDK keeps it: Claude takes
-      // only objects, and the tool's result says what was wrong.
-      input: isObject(call.input) ? call.input : {},
+      // No input, or the text of a call that wasn't valid JSON, goes as an
+      // empty object, as the SDK keeps such a call: Claude takes only
+      // objects, and the tool's result says what was wrong.
+      input:
+        call.input === undefined ||
+        call.input === null ||
+        typeof call.input === "string"
+          ? {}
+          : call.input,
     })),
   ];
   // An empty answer has nothing to give back; Anthropic refuses one.
