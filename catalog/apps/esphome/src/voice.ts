@@ -28,6 +28,12 @@ import { describeSession } from "./session-details.js";
 // Voice PE's ring stays red, as Home Assistant ends a run after an error.
 // Taken, the device streams its microphone, which goes to the core as it
 // comes, and the driver shows the core's steps on the device.
+//
+// A reply that asks something back has the device go on with the
+// conversation (`continue_conversation`): once it has played the reply, it
+// listens again without its wake word and asks for a new run. Its run ends
+// as the reply goes out, as Home Assistant ends one, since an end that came
+// after it had started listening again would stop that.
 
 // The codes the device shows as an error. A Voice PE shows nothing for
 // stt-no-text-recognized, on purpose, and its ring turns red for any other.
@@ -68,6 +74,8 @@ export function followRequests(
     started: boolean;
     wasPlaying: boolean;
   } | null = null;
+  // The run whose reply has the device listen again, already ended on it.
+  let continuing: VoiceRun | null = null;
 
   function decline() {
     requests.respondToRequest({ error: true });
@@ -96,12 +104,19 @@ export function followRequests(
         send(VoiceAssistantEvent.INTENT_START);
         send(VoiceAssistantEvent.INTENT_END, [
           { name: "conversation_id", value: "" },
-          { name: "continue_conversation", value: "0" },
+          {
+            name: "continue_conversation",
+            value: step.listensAgain ? "1" : "0",
+          },
         ]);
         send(VoiceAssistantEvent.TTS_START, [
           { name: "text", value: step.text },
         ]);
         send(VoiceAssistantEvent.TTS_END, [{ name: "url", value: step.url }]);
+        if (step.listensAgain) {
+          continuing = run;
+          send(VoiceAssistantEvent.RUN_END);
+        }
         return;
       case "error":
         send(VoiceAssistantEvent.ERROR, [
@@ -110,7 +125,7 @@ export function followRequests(
         ]);
         return;
       case "done":
-        send(VoiceAssistantEvent.RUN_END);
+        if (continuing !== run) send(VoiceAssistantEvent.RUN_END);
         return;
     }
   }
@@ -122,6 +137,7 @@ export function followRequests(
         show(step, run);
       }
       if (current === run) current = null;
+      if (continuing === run) continuing = null;
       await run.close("done");
     } catch (error) {
       options.log(`a voice run ended early (${String(error)})`);
@@ -141,7 +157,14 @@ export function followRequests(
     pending = opening;
     const older = current;
     current = null;
-    if (older) void older.close("stopped").catch(() => undefined);
+    // The device listening again has played the reply before it. Its
+    // request carries the wake phrase of the conversation's first, so the
+    // phrase can't tell it from a new wake.
+    const played = older !== null && older === continuing;
+    continuing = null;
+    if (older) {
+      void older.close(played ? "played" : "stopped").catch(() => undefined);
+    }
     if (!options.listens) {
       pending = null;
       decline();
@@ -185,6 +208,7 @@ export function followRequests(
       const hadRequest = pending !== null || run !== null;
       pending = null;
       current = null;
+      continuing = null;
       if (hadRequest) send(VoiceAssistantEvent.RUN_END);
       if (run) void run.close("stopped").catch(() => undefined);
       return;

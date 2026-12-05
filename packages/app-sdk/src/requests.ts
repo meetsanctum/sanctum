@@ -101,14 +101,15 @@ export const askOptionsMax = 5;
  * error chime replaces the words when it can play. Omit `confirmation`
  * when the speaker should say the problem details. A reply that asks back
  * says its question in `text` and its answers in `ask`, without a
- * confirmation chime in place of the words.
+ * confirmation chime in place of the words. Without offered answers,
+ * `question` marks words that ask back so a speaker listens again.
  */
 export type RequestReply = {
   text: string;
   problem?: boolean;
 } & (
-  | { confirmation?: boolean; ask?: undefined }
-  | { confirmation?: false; ask: RequestAsk }
+  | { confirmation?: boolean; ask?: undefined; question?: undefined }
+  | { confirmation?: false; ask?: RequestAsk; question?: true }
 );
 
 /**
@@ -244,9 +245,18 @@ export const unstructuredRequestReplySchema = z.strictObject({
 });
 
 export const requestReplySchema = z.union([
-  unstructuredRequestReplySchema.extend({ ask: z.undefined().optional() }),
+  unstructuredRequestReplySchema.extend({
+    ask: z.undefined().optional(),
+    question: z.undefined().optional(),
+  }),
   unstructuredRequestReplySchema.extend({
     ask: requestAskSchema,
+    question: z.literal(true).optional(),
+    confirmation: z.literal(false).optional(),
+  }),
+  unstructuredRequestReplySchema.extend({
+    ask: z.undefined().optional(),
+    question: z.literal(true),
     confirmation: z.literal(false).optional(),
   }),
 ]) satisfies z.ZodType<RequestReply>;

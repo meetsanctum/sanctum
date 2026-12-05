@@ -82,8 +82,10 @@ export function createEsphomeApp(options: DriverOptions = {}) {
     // streams its microphone listens: its requests go to the core, which
     // takes or declines each, and the driver shows the core's steps on it.
     // 0.11.1: a run closes once the speaker's player has played its reply.
-    // 0.12.0: its manifest and page in English and German.
-    version: "0.12.0",
+    // 0.12.0: its manifest and page in English and German. 0.13.0: a
+    // smart speaker asked something back listens again without its wake
+    // word, after the reply in its run or an announcement.
+    version: "0.13.0",
     core: "^2.1.0",
     summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "cpu", color: "graphite" },

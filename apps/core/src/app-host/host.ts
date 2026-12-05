@@ -669,7 +669,6 @@ export function createAppHost(options: {
     },
 
     /** Someone's request, for Sanctum's Assistant (requests.ts). */
-    ask: requests.ask,
     startRequest: requests.start,
     stopRequest: requests.stop,
     threadRunning: requests.running,

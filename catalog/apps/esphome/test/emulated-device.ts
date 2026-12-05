@@ -69,6 +69,11 @@ export type EmulatedOptions = {
   voiceAssistant?: boolean;
   /** Its voice assistant streams its microphone over the API, as a Voice PE's does. */
   streamsOverApi?: boolean;
+  /**
+   * Its voice assistant plays announcements and can listen after one
+   * without its wake word, as a Voice PE's does.
+   */
+  startsConversation?: boolean;
   entities: EmulatedEntity[];
   /** Each entity's state by its key, by the library's field names. */
   states?: Record<number, Record<string, FieldValue>>;
@@ -93,6 +98,7 @@ const message = {
   voiceAssistantResponse: 91,
   voiceAssistantEvent: 92,
   voiceAssistantAudio: 106,
+  voiceAssistantAnnounceRequest: 119,
 } as const;
 
 export class EmulatedDevice {
@@ -142,6 +148,7 @@ export class EmulatedDevice {
   readonly voiceMessages: (
     | { type: "response"; isDeclined: boolean }
     | { type: "event"; eventType: number; data?: Record<string, string> }
+    | { type: "announce"; mediaId: string; startConversation: boolean }
   )[] = [];
   /** The flags its voice assistant was last followed with. */
   voiceFlags = 0;
@@ -548,7 +555,13 @@ export class EmulatedDevice {
             ? [text(13, this.options.friendlyName)]
             : []),
           ...(this.options.voiceAssistant
-            ? [flag(17, this.options.streamsOverApi ? 5 : 1)]
+            ? [
+                flag(
+                  17,
+                  (this.options.streamsOverApi ? 5 : 1) |
+                    (this.options.startsConversation ? (1 << 4) | (1 << 5) : 0),
+                ),
+              ]
             : []),
           flag(
             19,
@@ -625,6 +638,13 @@ export class EmulatedDevice {
         type: "event",
         eventType: Number(fields.get(1)?.[0] ?? 0),
         ...(Object.keys(data).length > 0 ? { data } : {}),
+      });
+    } else if (type === message.voiceAssistantAnnounceRequest) {
+      const fields = decode(payload);
+      this.voiceMessages.push({
+        type: "announce",
+        mediaId: String(valueOf(fields.get(1)?.[0], "string") ?? ""),
+        startConversation: fields.get(4)?.[0] === 1,
       });
     } else if (type === message.pingRequest) {
       if (this.answersPings) send(message.pingResponse, Buffer.alloc(0));

@@ -41,7 +41,8 @@ import type { InstalledApp } from "./installed.js";
 //
 // What happens to a request goes out as it happens, to every screen, as its
 // events: taken, asking the AI model, still working after 5 s, acting, the
-// reply and, last, how it ended.
+// reply and, last, how it ended. Whoever asked hears the same events, a
+// smart speaker as a screen does, and plays or shows them.
 
 /** How long a newer request waits for the tool calls of the one it ends. */
 export const settleWithinMs = 2_000;
@@ -83,10 +84,9 @@ export type RequestToStart = {
   check?: () => void;
   // A speaker stopped or a newer wake took over before the next ask.
   signal?: AbortSignal;
-  // The handler's turn may outlast its reply.
-  onTurnStarted?: (finished: Promise<void>) => void;
-  // Its turn starts doing what was asked for the first time.
-  onActing?: () => void;
+  // Hears its events as every screen does, from taken to ended, which
+  // comes once its turn is over, though that may outlast the reply.
+  watch?: (event: RequestEvent) => void;
 };
 
 /** A request the core has taken, and the reply it will resolve with. */
@@ -95,8 +95,7 @@ export type StartedRequest = {
   thread: string;
   /**
    * The Assistant's reply, or null when it gave none or a newer request in
-   * its thread took over. A failure before a spoken reply is handed back to
-   * the speaker, and an unavailable Assistant fails either.
+   * its thread took over. An unavailable Assistant fails it.
    */
   reply: Promise<RequestReply | null>;
 };
@@ -125,6 +124,8 @@ type Run = {
   settling?: Promise<void>;
   // Settles once its slot is free.
   done: Promise<void>;
+  // Whoever asked, hearing its events.
+  watch?: (event: RequestEvent) => void;
 };
 
 type RequestFailure = { error: unknown };
@@ -198,6 +199,11 @@ export function createRequests(options: {
       options.announce?.(run.thread, run.id, event);
     } catch {
       options.log("apps: a request's event could not go out");
+    }
+    try {
+      run.watch?.(event);
+    } catch {
+      options.log("apps: whoever asked could not hear a request's event");
     }
   }
 
@@ -276,7 +282,6 @@ export function createRequests(options: {
       actor: TurnOpener;
       who: ActivityAuthor;
       asked: AssistantRequest;
-      onActing?: () => void;
     },
     clearWorking: () => void,
   ) {
@@ -358,7 +363,7 @@ export function createRequests(options: {
           answered = true;
           const speaker = speakerThreads.get(run.device);
           if (speaker?.thread === run.thread) {
-            if (modelAnswered || answer.ask !== undefined) {
+            if (modelAnswered || answer.ask !== undefined || answer.question) {
               speaker.model = { at: now(), runId: entry.runId };
             } else delete speaker.model;
           }
@@ -370,7 +375,6 @@ export function createRequests(options: {
           if (acting || run.ended) return;
           acting = true;
           announce(run, { kind: "acting" });
-          request.onActing?.();
         },
         recordTool() {
           let settle!: () => void;
@@ -400,7 +404,6 @@ export function createRequests(options: {
 
     function finish(failure?: RequestFailure) {
       const error = failure?.error;
-      const interrupted = signal.aborted;
       run.finished = true;
       run.ended = true;
       if (error instanceof TimedOut) {
@@ -413,10 +416,7 @@ export function createRequests(options: {
       } catch {
         options.log(`apps: ${assistantAppId} could not close a request's turn`);
       } finally {
-        if (
-          (error instanceof ActionCallError && error.code === "unavailable") ||
-          (failure && opener.kind === "device" && !interrupted)
-        ) {
+        if (error instanceof ActionCallError && error.code === "unavailable") {
           rejectReply(error);
         } else {
           resolveReply(null);
@@ -563,6 +563,7 @@ export function createRequests(options: {
         finished: false,
         tools: new Set(),
         done: new Promise<void>((done) => (release = done)),
+        ...(request.watch ? { watch: request.watch } : {}),
       };
       byId.set(run.id, run);
       announce(run, {
@@ -580,11 +581,6 @@ export function createRequests(options: {
         release,
       );
       return { request: run.id, thread, reply };
-    },
-
-    /** Takes a request and resolves with its reply, as `start` does. */
-    async ask(request: RequestToStart) {
-      return api.start(request).reply;
     },
   };
   return api;
@@ -685,7 +681,6 @@ export function createRequests(options: {
       const { reply, finished } = dispatch(entry, run, request, clearWorking);
       dispatched = true;
       void finished.then(leave, leave);
-      request.onTurnStarted?.(run.done);
       return await reply;
     } catch (error) {
       failure = { error };

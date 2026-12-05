@@ -55,6 +55,17 @@ export const hasVoiceAssistant = (
   info: Pick<Session["info"], "voiceAssistantFeatureFlags">,
 ) => ((info.voiceAssistantFeatureFlags ?? 0) & voiceAssistantFlag) !== 0;
 
+// And that it can play an announcement and then listen without its wake
+// word (`start_conversation`).
+const startConversationFlag = 1 << 5;
+
+/** Whether its voice assistant can listen again after an announcement. */
+export const startsConversation = (
+  info: Pick<Session["info"], "voiceAssistantFeatureFlags">,
+) =>
+  hasVoiceAssistant(info) &&
+  ((info.voiceAssistantFeatureFlags ?? 0) & startConversationFlag) !== 0;
+
 /** Whether its voice assistant can stream its microphone over the API. */
 export const streamsOverApi = (
   info: Pick<Session["info"], "voiceAssistantFeatureFlags">,
