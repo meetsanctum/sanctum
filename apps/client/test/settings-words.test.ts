@@ -87,6 +87,7 @@ describe("Settings' words in German", () => {
       kind: "shared",
       platform: "web",
       transport: "pinned",
+      address: null,
       personId: null,
       createdAt: "2026-10-26T12:00:00Z",
       lastSeenAt: null,

@@ -230,6 +230,7 @@ describe("setting up a new home", () => {
       kind: "personal",
       platform: "macos",
       transport: "pinned",
+      address: null,
       personId: "taylor",
       createdAt: "2026-01-01T00:00:00Z",
       lastSeenAt: null,

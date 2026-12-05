@@ -18,6 +18,9 @@ export type FoundHost = {
   claimed: boolean;
   // Where its core answers, such as https://192.168.1.20:4100.
   url: string;
+  // It served this page on its display port, over plain HTTP: this is a
+  // wall display, which joins with a code alone.
+  display?: true;
 };
 
 // What a paired client keeps: the host id with its token, so it only talks

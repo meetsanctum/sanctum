@@ -174,7 +174,7 @@ export const de: Words<typeof en> = {
     passwordTooLong: "Dieses Passwort ist zu lang.",
   },
   approve: {
-    about: `Wähle auf dem Wanddisplay oder Tablet dein Zuhause, dann „${everyone}“. Gib den Code ein, den es anzeigt.`,
+    about: `Wähle auf einem Tablet dein Zuhause, dann „${everyone}“. Ein Wanddisplay zeigt seinen Code von selbst. Gib den Code ein, den das Gerät anzeigt.`,
     codeShown: "Code auf dem Gerät",
     lookAlike:
       "Codes verwenden kein 0, 1, I, L, O oder U. Prüfe den Code auf dem Gerät.",

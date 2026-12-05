@@ -27,9 +27,10 @@ import { notificationBarWords } from "./notification-bar-words";
 // plays, what plays and where (notification-bar-playing.tsx). Sanctum's
 // own items, its apps starting and its update, say how far they have come
 // (notification-bar-sanctum.tsx). Several items share the tab, which then
-// opens them as a list (notification-bar-list.tsx). A shared stream also
-// opens the list, with a row for each player. Every veil covers it, as it
-// covers the page; the list's own veil is the one under it.
+// opens them as a list, its surface growing out of the tab's
+// (notification-bar-list.tsx). A shared stream also opens the list, with a
+// row for each player. Every veil covers it, as it covers the page; the
+// list's own veil is the one under it.
 
 /** Whether the bar has something to show on a page. */
 export function hasBarItem(
@@ -41,6 +42,9 @@ export function hasBarItem(
 
 // How long the tab takes to sink, which keeps what it showed meanwhile.
 const sinkMs = 300;
+// How long the list takes to close back into the tab, whose own surface
+// then returns: --bar-closing in notification-bar.css.
+const closeMs = 520;
 
 export function NotificationBar(props: {
   items: readonly NotificationBarItem[];
@@ -116,8 +120,44 @@ export function NotificationBar(props: {
     openOn === pageKey && rowsOf(views).length > 1 && !props.isVeiled;
   if (openOn !== null && !isOpen) setOpenOn(null);
   const listId = useId();
+  const barRef = useRef<HTMLElement>(null);
   const tabRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+
+  // The list's surface draws the tab from the moment it opens until it has
+  // closed back into it.
+  const [isMorphing, setMorphing] = useState(false);
+  if (isOpen && !isMorphing) setMorphing(true);
+  useEffect(() => {
+    if (isOpen || !isMorphing) return;
+    const closed = setTimeout(() => setMorphing(false), closeMs);
+    return () => clearTimeout(closed);
+  }, [isOpen, isMorphing]);
+
+  // The surface grows from the tab's size and place to the list's, which
+  // the stylesheet learns here whenever either changes size.
+  useEffect(() => {
+    const bar = barRef.current;
+    const tab = tabRef.current;
+    const list = listRef.current;
+    if (!opensList || !bar || !tab || !list) return;
+    if (typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const width = list.offsetWidth;
+      const height = list.offsetHeight;
+      if (width === 0 || height === 0) return;
+      const set = (name: string, value: string) =>
+        bar.style.setProperty(name, value);
+      set("--bar-shift-x", `${(width - tab.offsetWidth) / 2}px`);
+      set("--bar-shift-y", `${height - tab.offsetHeight}px`);
+      set("--bar-scale-x", `${tab.offsetWidth / width}`);
+      set("--bar-scale-y", `${tab.offsetHeight / height}`);
+    };
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(tab);
+    sizes.observe(list);
+    return () => sizes.disconnect();
+  }, [opensList]);
   // A keyboard opens the list onto its first row. When it closes, focus
   // inside returns to the tab unless a veil covers it.
   const focusList = useRef(false);
@@ -206,6 +246,7 @@ export function NotificationBar(props: {
       {/* Dark on every page, as Carbon is by day, and in dark glass over a
           place. */}
       <section
+        ref={barRef}
         lang={language}
         aria-label={words.bar}
         className="notification-bar"
@@ -226,6 +267,7 @@ export function NotificationBar(props: {
             data-glass={props.isPlace ? "" : undefined}
             data-leaving={views.length > 0 ? undefined : ""}
             data-open={isOpen ? "" : undefined}
+            data-morph={opensList && isMorphing ? "" : undefined}
             inert={isOpen}
             aria-disabled={press ? undefined : true}
             tabIndex={press ? undefined : -1}
@@ -233,7 +275,7 @@ export function NotificationBar(props: {
           >
             <span
               key={isSeveral ? "several" : front.id}
-              className="flex min-w-0 animate-in items-center gap-2.5 fade-in duration-300"
+              className="notification-bar-tab-content flex min-w-0 animate-in items-center gap-2.5 fade-in duration-300"
             >
               {isSeveral ? (
                 <SeveralContent views={shown} />
@@ -251,6 +293,8 @@ export function NotificationBar(props: {
             listRef={listRef}
             views={rows}
             isOpen={isOpen}
+            isMorphing={isMorphing}
+            isLeaving={views.length === 0}
             label={words.list}
             words={words}
             isGlass={props.isPlace}

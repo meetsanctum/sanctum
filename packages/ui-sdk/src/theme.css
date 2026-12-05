@@ -60,6 +60,19 @@
     --tab-base: var(--card);
     box-shadow: inset 0 0 0 1px var(--hairline);
   }
+
+  /* While the list draws the surface, only the tab's words remain. */
+  @variant motion-safe {
+    &[data-morph] {
+      background-color: transparent;
+      box-shadow: none;
+
+      &[data-glass] {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+      }
+    }
+  }
 }
 
 /* Shell tile grids and shared device sections use six equal columns on a
