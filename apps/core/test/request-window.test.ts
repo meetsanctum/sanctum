@@ -152,7 +152,10 @@ describe("a thread's request window", () => {
         saturation: 100,
       },
     }));
-    const text = JSON.stringify({ lights });
+    // One light whose state before doesn't read is left out, not the batch.
+    const text = JSON.stringify({
+      lights: [...lights, { device: "odd", capability: "light", before: 7 }],
+    });
     expect(Buffer.byteLength(text)).toBeGreaterThan(
       windowLimits.lightsAnswerBytes,
     );
@@ -166,9 +169,10 @@ describe("a thread's request window", () => {
         input: {},
         outcome: "answered",
         text: JSON.stringify({
-          lights: lights.map(({ device, capability, before }) => ({
+          lights: lights.map(({ device, capability, name, before }) => ({
             device,
             capability,
+            name,
             before,
           })),
         }),

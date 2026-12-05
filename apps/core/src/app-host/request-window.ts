@@ -95,13 +95,15 @@ const sizeOf = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 const lightsHistory = z.object({
   error: z.string().optional(),
   what: z.string().optional(),
-  lights: z.array(
-    z.object({
-      device: z.string(),
-      capability: z.string(),
-      before: capabilityOf("light").state.nullish(),
-    }),
-  ),
+  lights: z.array(z.unknown()),
+});
+// Each light by its name too, which the Assistant says where ids aren't
+// said. One that doesn't read this way is left out, not the whole batch.
+const lightBefore = z.object({
+  device: z.string(),
+  capability: z.string(),
+  name: z.string().optional(),
+  before: capabilityOf("light").state,
 });
 
 /** A large batch can still tell the Assistant what it can put back. */
@@ -110,7 +112,10 @@ function lightsBefore(text: string): string | undefined {
     const parsed = lightsHistory.safeParse(JSON.parse(text));
     if (!parsed.success) return;
     const { lights, ...refusal } = parsed.data;
-    const changed = lights.filter(({ before }) => before != null);
+    const changed = lights.flatMap((light) => {
+      const read = lightBefore.safeParse(light);
+      return read.success ? [read.data] : [];
+    });
     if (changed.length > 0) {
       return JSON.stringify({ ...refusal, lights: changed });
     }
