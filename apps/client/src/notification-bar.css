@@ -4,11 +4,12 @@
   --bar-sidebar-space: 0px;
   --bar-sink: 100%;
   --bar-gutters: 192px;
+  --bar-bottom: 0px;
   position: absolute;
   right: var(--frame);
-  bottom: 0;
+  bottom: var(--bar-bottom);
   left: var(--frame);
-  z-index: 1;
+  z-index: 3;
   display: flex;
   justify-content: center;
   pointer-events: none;
@@ -61,7 +62,7 @@
   .notification-bar {
     --bar-sink: calc(100% + 8px + env(safe-area-inset-bottom));
     --bar-gutters: 32px;
-    bottom: calc(8px + env(safe-area-inset-bottom));
+    --bar-bottom: calc(8px + env(safe-area-inset-bottom));
   }
 }
 
@@ -123,8 +124,10 @@
   left: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
   width: min(440px, 100% - var(--bar-gutters) - var(--bar-sidebar-space));
+  max-height: calc(
+    100vh - var(--bar-bottom) - var(--frame) - env(safe-area-inset-top)
+  );
   margin-inline: auto;
   padding: 6px 6px calc(var(--frame) + 6px);
   border-radius: var(--radius) var(--radius) 0 0;
@@ -138,6 +141,23 @@
     opacity 180ms ease,
     transform 260ms cubic-bezier(0.32, 0.72, 0, 1),
     visibility 0s 260ms;
+}
+
+@supports (height: 100dvh) {
+  .notification-bar-list {
+    max-height: calc(
+      100dvh - var(--bar-bottom) - var(--frame) - env(safe-area-inset-top)
+    );
+  }
+}
+
+/* Only the rows scroll, keeping the list's curved foot outside the clip. */
+.notification-bar-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .notification-bar-list[data-open] {
@@ -181,24 +201,27 @@
   transform: translateY(24px) scale(0.96);
 }
 
-:where(:root:not([data-motion="reduced"])) .notification-bar-list > * {
+:where(:root:not([data-motion="reduced"])) .notification-bar-rows > * {
   transition: transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 :where(:root:not([data-motion="reduced"]))
   .notification-bar-list:not([data-open])
+  .notification-bar-rows
   > * {
   transform: translateY(10px);
 }
 
 :where(:root:not([data-motion="reduced"]))
   .notification-bar-list[data-open]
+  .notification-bar-rows
   > :nth-child(2) {
   transition-delay: 30ms;
 }
 
 :where(:root:not([data-motion="reduced"]))
   .notification-bar-list[data-open]
+  .notification-bar-rows
   > :nth-child(n + 3) {
   transition-delay: 60ms;
 }
@@ -226,7 +249,7 @@
 .notification-bar-catch {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 3;
   -webkit-app-region: no-drag;
 }
 

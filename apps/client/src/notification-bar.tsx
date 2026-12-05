@@ -131,13 +131,15 @@ export function NotificationBar(props: {
       : isSeveral
         ? words.several(shown.map((each) => labelOf(each, words)))
         : labelOf(shown[0]!, words);
-  const press = isSeveral
-    ? (event: MouseEvent) => {
-        // A click from a key has no pointer, and so no count of clicks.
-        focusList.current = event.detail === 0;
-        setOpenOn(pageKey);
-      }
-    : view && pressOf(view);
+  const press = !view
+    ? undefined
+    : isSeveral
+      ? (event: MouseEvent) => {
+          // A click from a key has no pointer, and so no count of clicks.
+          focusList.current = event.detail === 0;
+          setOpenOn(pageKey);
+        }
+      : pressOf(view);
 
   // A screen reader hears each new item at the front once, and each step
   // of Sanctum's own as it comes, though not every count or share along

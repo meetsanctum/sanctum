@@ -99,6 +99,54 @@ it("gives the notification tab a hit area even when unavailable", () => {
   ]);
 });
 
+it("catches outside presses across the screen above the sidebar edge", () => {
+  const catchLayer = Object.fromEntries(
+    declarationsOf(".notification-bar-catch"),
+  );
+  expect(catchLayer).toMatchObject({
+    position: "absolute",
+    inset: "0",
+    "-webkit-app-region": "no-drag",
+  });
+  const edge = Object.fromEntries(declarationsOf(".sidebar-edge"));
+  const bar = Object.fromEntries(declarationsOf(".notification-bar"));
+  expect(Number(catchLayer["z-index"])).toBeGreaterThan(
+    Number(edge["z-index"]),
+  );
+  expect(Number(bar["z-index"])).toBeGreaterThanOrEqual(
+    Number(catchLayer["z-index"]),
+  );
+});
+
+it("bounds the notification list by the viewport and scrolls its rows", () => {
+  const height = (unit: string) =>
+    normalise(
+      `calc(100${unit} - var(--bar-bottom) - var(--frame) - env(safe-area-inset-top))`,
+    );
+  expect(declarationsOf(".notification-bar-list")).toContainEqual([
+    "max-height",
+    height("vh"),
+  ]);
+  expect(
+    declarationsOf(".notification-bar-list", "@supports(height:100dvh)"),
+  ).toContainEqual(["max-height", height("dvh")]);
+  expect(
+    Object.fromEntries(declarationsOf(".notification-bar-rows")),
+  ).toMatchObject({ "min-height": "0", "overflow-y": "auto" });
+  expect(declarationsOf(".notification-bar")).toContainEqual([
+    "--bar-bottom",
+    "0px",
+  ]);
+  expect(
+    rules
+      .filter(
+        ({ media, selectors }) =>
+          media && selectors.includes(".notification-bar"),
+      )
+      .flatMap(({ declarations }) => declarations),
+  ).toContain("--bar-bottom:calc(8px + env(safe-area-inset-bottom))");
+});
+
 // A pseudo-element inside :is() makes the whole rule invalid, which would
 // leave every button in the bars a handle for the window.
 it.each([".top-bar", ".overlay-header", ".sidebar-top"])(

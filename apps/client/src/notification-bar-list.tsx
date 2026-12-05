@@ -89,30 +89,32 @@ export function BarList(props: {
       data-open={props.isOpen ? "" : undefined}
       inert={!props.isOpen}
     >
-      {props.views.map((view) => {
-        const press = props.pressOf(view);
-        return (
-          <Button
-            key={view.id}
-            type="button"
-            variant="notification-row"
-            size="notification-row"
-            aria-label={labelOf(view, props.words)}
-            aria-disabled={press ? undefined : true}
-            onClick={() => {
-              if (!press) return;
-              props.close();
-              press();
-            }}
-          >
-            {view.kind === "sanctum" ? (
-              <SanctumContent view={view} layout="row" />
-            ) : (
-              <PlayingContent view={view} layout="row" />
-            )}
-          </Button>
-        );
-      })}
+      <div className="notification-bar-rows">
+        {props.views.map((view) => {
+          const press = props.pressOf(view);
+          return (
+            <Button
+              key={view.id}
+              type="button"
+              variant="notification-row"
+              size="notification-row"
+              aria-label={labelOf(view, props.words)}
+              aria-disabled={press ? undefined : true}
+              onClick={() => {
+                if (!press) return;
+                props.close();
+                press();
+              }}
+            >
+              {view.kind === "sanctum" ? (
+                <SanctumContent view={view} layout="row" />
+              ) : (
+                <PlayingContent view={view} layout="row" />
+              )}
+            </Button>
+          );
+        })}
+      </div>
     </div>
   );
 }

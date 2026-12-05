@@ -189,6 +189,28 @@ describe("several items on the notification bar", () => {
     expect(pageTitle()).toBe("System");
   });
 
+  it.each([false, true])(
+    "makes the retained tab unavailable when all items disappear (list open: %s)",
+    async (openList) => {
+      home();
+      homeData.bar = [playing("kitchen", "pod"), downloading];
+      await refresh();
+      if (openList) await press(tab()!);
+
+      await act(async () => pushLive({ type: "notificationBar", items: [] }));
+      expect(tab()?.hasAttribute("data-leaving")).toBe(true);
+      expect(tab()?.getAttribute("aria-disabled")).toBe("true");
+      expect(tab()?.tabIndex).toBe(-1);
+      expect(isOpen()).toBe(false);
+      expect(outside()).toBeNull();
+
+      await press(tab()!);
+      expect(isOpen()).toBe(false);
+      expect(outside()).toBeNull();
+      expect(pageTitle()).toBe("Home");
+    },
+  );
+
   it("tells a screen reader at once that the update didn't work, behind the apps starting", async () => {
     homeData.bar = [
       starting,
