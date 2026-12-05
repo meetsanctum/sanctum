@@ -19,19 +19,33 @@ import { compare, date, list, number } from "@meetsanctum/app-sdk/words";
 import { automationsWords } from "./words";
 
 /**
- * Whether a capability fits a device field: the state it compares, and the
- * command a step sends, which it must be able to do by the features its
- * device registered, as the core checks when the step is saved.
+ * Whether a capability fits a device field: the state it compares, the
+ * value it compares it with where it can't have every one, and the command
+ * a step sends, which it must be able to do by the features its device
+ * registered, as the core checks when the step is saved. A thermostat
+ * that can't be turned off is never off, so an equality comparison for
+ * "Its heating is off" passes it by.
  */
 export function matchesCapability(
   capability: CapabilityInfo,
   kinds: readonly string[],
   field: unknown,
   command?: Record<string, unknown>,
+  value?: unknown,
+  operator?: unknown,
 ): boolean {
   if (!kinds.includes(capability.kind)) return false;
   if (field === "on" && capability.kind === "media") {
     return capability.features.power;
+  }
+  if (
+    field === "mode" &&
+    operator === "equals" &&
+    capability.kind === "thermostat" &&
+    typeof value === "string" &&
+    !(capability.features.modes as readonly string[]).includes(value)
+  ) {
+    return false;
   }
   if (command === undefined) return true;
   const definition = capabilities[capability.kind];

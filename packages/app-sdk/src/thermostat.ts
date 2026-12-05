@@ -98,6 +98,41 @@ export function takesTarget(
 }
 
 /**
+ * How far below its target, in degrees, a thermostat that can't tell
+ * whether it heats is taken to start: real ones wait as far before they
+ * call for heat, so the guess doesn't flip with each reading near the
+ * target.
+ */
+export const heatingBand = 0.3;
+
+/**
+ * A thermostat's state with whether it heats worked out where it can't
+ * tell: one that is off doesn't, so turning it off stops its heating; one
+ * set to heat that measures a temperature heats once that is `heatingBand`
+ * below its target, and goes on until it reaches it. `before` is the state
+ * it had, which says on which side of the band it was. One that can tell,
+ * or heats but measures nothing, keeps what it said.
+ */
+export function withHeatingWorkedOut(
+  state: ThermostatState,
+  before: unknown,
+): ThermostatState {
+  if (state.heating !== null) return state;
+  if (state.mode === "off") return { ...state, heating: false };
+  if (state.current === null) return state;
+  const was =
+    typeof before === "object" &&
+    before !== null &&
+    (before as { heating?: unknown }).heating === true;
+  // Rounded, so 21 less 0.3 is 20.7 and not a hair beside it.
+  const startsAt = Math.round((state.target - heatingBand) * 1000) / 1000;
+  return {
+    ...state,
+    heating: was ? state.current < state.target : state.current <= startsAt,
+  };
+}
+
+/**
  * A thermostat: its features say which modes it has and which targets it
  * takes, its state what it is set to, the temperature it goes by and
  * whether it heats now, and its commands set its mode, its target or both,

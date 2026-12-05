@@ -116,7 +116,9 @@ reach it, as a wall thermostat or a radiator valve does. It says:
 - **its mode**, heat or off;
 - **its target**, which it keeps while it is off;
 - **the temperature it goes by**, where it measures one;
-- **whether it is heating now**, where it can tell.
+- **whether it is heating now**. Where it can't tell, Sanctum works it out:
+  one that is off isn't, and one set to heat heats once its temperature is
+  0.3 °C below its target, and until it reaches it, as a thermostat does.
 
 When it joins it says the modes it has, since some can't be turned off, and
 the targets it takes: a range and a step, such as 5 °C to 30 °C in half
@@ -136,9 +138,9 @@ was on, and the temperature it went by.
 
 In Automations, a thermostat can start an automation as it **Starts
 heating** or **Stops heating**, and an automation can check that it **Is
-heating** or that its **Heating is off**. Its steps **Turn heating on**,
-**Turn heating off**, and **Heat to a temperature**, which turns it on at
-that target. A temperature shows in the home's unit and moves in the
+heating** or that its **Heating is off**, for one that can be turned off.
+Its steps **Turn heating on**, **Turn heating off**, and **Heat to a
+temperature**, which turns it on at that target. A temperature shows in the home's unit and moves in the
 thermostat's own steps, so an automation never asks for a target it
 doesn't take. A thermostat's Activity says what was sent to it, such as
 "Set to 21°" or "Turned on, heating to 21.5°".

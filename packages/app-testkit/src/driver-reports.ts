@@ -3,9 +3,11 @@ import {
   capabilityOf,
   deviceRegistration,
   deviceReport,
+  withHeatingWorkedOut,
   withoutImpossibleReadings,
   type Availability,
   type CoreCalls,
+  type ThermostatState,
 } from "@meetsanctum/app-sdk";
 import { z } from "zod";
 
@@ -70,7 +72,16 @@ export function createDriverReports(
           ),
         );
       }
-      checked[id] = observed.data as Record<string, unknown>;
+      // As the core does, a thermostat that can't tell whether it heats
+      // is taken to by its temperature against its target.
+      checked[id] = (
+        capability.kind === "thermostat"
+          ? withHeatingWorkedOut(
+              observed.data as ThermostatState,
+              latestOf(key, id),
+            )
+          : observed.data
+      ) as Record<string, unknown>;
     }
     const report = {
       key,

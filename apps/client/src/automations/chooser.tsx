@@ -165,7 +165,14 @@ export function withDevice(
   const kinds = deviceKindsFor(piece, config);
   const command = deviceCommandFor(piece, config);
   const capability = device.capabilities.find((each) =>
-    matchesCapability(each, kinds, config.field, command),
+    matchesCapability(
+      each,
+      kinds,
+      config.field,
+      command,
+      config.value,
+      config.operator,
+    ),
   );
   const fields = fieldsOf(piece.config);
   const sends = fields[field]?.sends;
@@ -238,7 +245,14 @@ function sectionsFor(
             (each) =>
               each.roomId === room.id &&
               each.capabilities.some((capability) =>
-                matchesCapability(capability, kinds, base.field, command),
+                matchesCapability(
+                  capability,
+                  kinds,
+                  base.field,
+                  command,
+                  base.value,
+                  base.operator,
+                ),
               ),
           )) {
             const config = withDevice(piece, base, device);
