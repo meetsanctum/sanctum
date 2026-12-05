@@ -116,26 +116,3 @@ export function registerShell(app: FastifyInstance, options: { dir: string }) {
   app.get("/", open, shell);
   app.get("/*", open, shell);
 }
-
-// Shelly displays check this form before opening the shell in their browser.
-export function registerDisplayHandshake(app: FastifyInstance) {
-  app.post(
-    "/auth/login_flow",
-    { config: { public: true } },
-    async (_request, reply) =>
-      reply.header("cache-control", "no-store").send({
-        type: "form",
-        flow_id: "0".repeat(32),
-        handler: ["homeassistant", null],
-        step_id: "init",
-        data_schema: [
-          { type: "string", name: "username", required: true },
-          { type: "string", name: "password", required: true },
-        ],
-        errors: {},
-        description_placeholders: null,
-        last_step: null,
-        preview: null,
-      }),
-  );
-}

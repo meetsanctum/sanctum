@@ -49,7 +49,6 @@ export function isHostName(hostname: string | undefined) {
 
 /** The routes the display port answers without a token. */
 export const displayOpenRoutes: ReadonlySet<string> = new Set([
-  "/auth/login_flow",
   "/api/health",
   "/api/auth/status",
   "/api/auth/pair/request",

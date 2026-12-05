@@ -82,63 +82,6 @@ async function liveOn(core: TestCore, display: boolean, token: string) {
 }
 
 describe("the display port", () => {
-  it("answers the sign-in form Shelly checks before opening the shell", async () => {
-    const core = await testCore({ displayPort: 4140 });
-    const response = await post(
-      core,
-      "/auth/login_flow",
-      {
-        client_id: "http://localhost/",
-        handler: ["homeassistant", null],
-        redirect_uri: "http://localhost/",
-      },
-      onDisplay,
-    );
-    expect(response.statusCode).toBe(200);
-    expect(response.headers["cache-control"]).toBe("no-store");
-    expect(response.json()).toEqual({
-      type: "form",
-      flow_id: "0".repeat(32),
-      handler: ["homeassistant", null],
-      step_id: "init",
-      data_schema: [
-        { type: "string", name: "username", required: true },
-        { type: "string", name: "password", required: true },
-      ],
-      errors: {},
-      description_placeholders: null,
-      last_step: null,
-      preview: null,
-    });
-    expect((await post(core, "/auth/login_flow", {})).statusCode).toBe(401);
-    expect(
-      (
-        await post(
-          core,
-          "/auth/login_flow",
-          {},
-          {
-            display: true,
-            remoteAddress: "203.0.113.9",
-          },
-        )
-      ).statusCode,
-    ).toBe(403);
-    expect(
-      (
-        await post(
-          core,
-          "/auth/login_flow",
-          {},
-          {
-            ...onDisplay,
-            headers: { host: "rebind.example" },
-          },
-        )
-      ).statusCode,
-    ).toBe(421);
-  });
-
   it("pairs a wall display there, whose token works there alone", async () => {
     const core = await testCore({ displayPort: 4140 });
     const maya = await claimed(core);
