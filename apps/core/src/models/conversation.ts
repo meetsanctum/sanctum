@@ -6,7 +6,7 @@ import type {
 import type { AssistantModelMessage, ModelMessage as SdkMessage } from "ai";
 import { isDeepStrictEqual } from "node:util";
 
-import { ModelError, type ModelApi } from "./client.js";
+import { ModelError } from "./client.js";
 
 // An app's conversation as the AI SDK takes it. System messages before the
 // first other one are the instructions; later ones go as the household's
@@ -25,8 +25,6 @@ export type Conversation = {
   instructions: string | undefined;
   messages: SdkMessage[];
   tools: readonly ModelTool[] | undefined;
-  /** The app's messages before tool inputs are prepared for the provider. */
-  history: readonly ModelMessage[];
 };
 
 /** Each answer of this turn that called a tool, as it came, by call id. */
@@ -34,59 +32,45 @@ export type KeptAnswers = Map<
   string,
   Conversation & {
     /** The answer as the app gives it back: its text and tool calls. */
-    visible: { content: string; toolCalls: readonly ModelToolCall[] };
+    visible: AssistantModelMessage | undefined;
     answer: AssistantModelMessage;
   }
 >;
 
+const isObject = (value: unknown) =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 function assistantOf(
   content: string,
-  toolCalls: readonly ModelToolCall[],
+  toolCalls: readonly ModelToolCall[] | undefined,
 ): AssistantModelMessage | undefined {
   const parts: AssistantModelMessage["content"] = [
     ...(content ? [{ type: "text" as const, text: content }] : []),
-    ...toolCalls.map((call) => ({
+    ...(toolCalls ?? []).map((call) => ({
       type: "tool-call" as const,
       toolCallId: call.id,
       toolName: call.name,
-      // The SDK replays malformed input as an empty object. The tool's
-      // result tells the model what went wrong.
-      input: call.unparsed || call.input === undefined ? {} : call.input,
+      // Input that isn't an object, such as the text of a call that wasn't
+      // valid JSON, goes as an empty one, as the SDK keeps it: Claude takes
+      // only objects, and the tool's result says what was wrong.
+      input: isObject(call.input) ? call.input : {},
     })),
   ];
   // An empty answer has nothing to give back; Anthropic refuses one.
   return parts.length > 0 ? { role: "assistant", content: parts } : undefined;
 }
 
-function encodeToolStrings(
-  answer: AssistantModelMessage,
-  api: ModelApi,
-): AssistantModelMessage {
-  if (api === "anthropic" || typeof answer.content === "string") return answer;
-  return {
-    ...answer,
-    // OpenAI adapters read strings as serialized arguments. Quote literal
-    // string inputs so even a string like "{}" stays a string on the wire.
-    content: answer.content.map((part) =>
-      part.type === "tool-call" && typeof part.input === "string"
-        ? { ...part, input: JSON.stringify(part.input) }
-        : part,
-    ),
-  };
-}
-
 /** The conversation for the SDK, with the kept answers given back. */
 export function conversationOf(
   messages: readonly ModelMessage[],
   tools: readonly ModelTool[] | undefined,
-  api: ModelApi,
   kept?: KeptAnswers,
 ): Conversation {
   const instructions: string[] = [];
   const wire: SdkMessage[] = [];
   const toolNames = new Map<string, string>();
   let isStart = true;
-  for (const [index, message] of messages.entries()) {
+  for (const message of messages) {
     if (message.role === "system" && isStart) {
       instructions.push(message.content);
       continue;
@@ -116,27 +100,25 @@ export function conversationOf(
         break;
       }
       case "assistant": {
-        const toolCalls = message.toolCalls ?? [];
-        for (const call of toolCalls) {
+        for (const call of message.toolCalls ?? []) {
           toolNames.set(call.id, call.name);
         }
-        const [first] = toolCalls;
+        const visible = assistantOf(message.content, message.toolCalls);
+        const [first] = message.toolCalls ?? [];
         const answered = first && kept?.get(first.id);
         // A thinking block is tied to the conversation that produced it. If
         // the app edits that conversation, send the app's version on its own.
-        const answer =
+        if (
           answered &&
           answered.instructions === (instructions.join("\n\n") || undefined) &&
           isDeepStrictEqual(answered.tools, tools) &&
           isDeepStrictEqual(answered.messages, wire) &&
-          isDeepStrictEqual(answered.history, messages.slice(0, index)) &&
-          isDeepStrictEqual(answered.visible, {
-            content: message.content,
-            toolCalls,
-          })
-            ? answered.answer
-            : assistantOf(message.content, toolCalls);
-        if (answer) wire.push(encodeToolStrings(answer, api));
+          isDeepStrictEqual(answered.visible, visible)
+        ) {
+          wire.push(answered.answer);
+        } else if (visible) {
+          wire.push(visible);
+        }
         break;
       }
     }
@@ -145,7 +127,6 @@ export function conversationOf(
     instructions: instructions.join("\n\n") || undefined,
     messages: wire,
     tools,
-    history: messages,
   };
 }
 
@@ -167,9 +148,5 @@ export function keep(
       : answer.content
           .map((part) => (part.type === "text" ? part.text : ""))
           .join("");
-  kept.set(first.id, {
-    ...asked,
-    visible: { content: text, toolCalls: calls },
-    answer,
-  });
+  kept.set(first.id, { ...asked, visible: assistantOf(text, calls), answer });
 }

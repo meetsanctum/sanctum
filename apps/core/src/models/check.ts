@@ -73,14 +73,13 @@ export async function checkSource(options: {
     )) {
       if (piece.type === "text") answered ||= piece.text.trim() !== "";
       if (piece.type === "tool") {
+        answered = true;
         usedTool ||=
-          !piece.unparsed &&
           piece.name === question.tools[0]!.name &&
           typeof piece.input === "object" &&
           piece.input !== null &&
           !Array.isArray(piece.input) &&
           Object.keys(piece.input).length === 0;
-        answered ||= usedTool;
       }
       if (piece.type === "end") {
         tokens = piece.tokens;

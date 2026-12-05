@@ -340,47 +340,27 @@ describe("the Assistant with a model", () => {
     });
   });
 
-  it.each([
-    { length: "short", body: "cosy", shown: 'cosy"}}' },
-    {
-      length: "long",
-      body: "x".repeat(2_000),
-      shown: `${"x".repeat(1_975)}… (cut short)`,
-    },
-  ])(
-    "shows the model its $length malformed input within the length limit",
-    async ({ body, shown }) => {
-      const asked: ModelQuestion[] = [];
-      const prefix = '{"room":"office","look":"';
-      const sent = `${prefix}${body}"}}`;
-      const { calls, replies } = await ask("make it cosy", {
-        model: {
-          answers: [
-            answer({ tool: "lights", input: sent, unparsed: true }),
-            answer({ tool: "lights", input: { room: "office", look: "cosy" } }),
-            answer("Done."),
-          ],
-          asked,
-        },
-      });
-      expect(asked[1]!.messages.slice(-2)).toEqual([
-        {
-          role: "assistant",
-          content: "",
-          toolCalls: [
-            { id: "call-0", name: "lights", input: sent, unparsed: true },
-          ],
-        },
-        {
-          role: "tool",
-          toolCallId: "call-0",
-          content: `The input must be a JSON object, so nothing ran. It was: ${prefix}${shown}`,
-        },
-      ]);
-      expect(calls.filter(({ name }) => name === "lights")).toHaveLength(1);
-      expect(replies).toHaveLength(1);
-    },
-  );
+  it("shows the model a call's input that isn't valid JSON as it wrote it", async () => {
+    const asked: ModelQuestion[] = [];
+    const sent = '{"room":"office","look":"cosy"}}';
+    const { calls, replies } = await ask("make it cosy", {
+      model: {
+        answers: [
+          answer({ tool: "lights", input: sent }),
+          answer({ tool: "lights", input: { room: "office", look: "cosy" } }),
+          answer("Done."),
+        ],
+        asked,
+      },
+    });
+    expect(asked[1]!.messages.at(-1)).toEqual({
+      role: "tool",
+      toolCallId: "call-0",
+      content: `The input must be a JSON object, so nothing ran. It was: ${sent}`,
+    });
+    expect(calls.filter(({ name }) => name === "lights")).toHaveLength(1);
+    expect(replies).toHaveLength(1);
+  });
 
   it("says its words on one line, without markdown, short enough to send", async () => {
     const { replies } = await ask("tell me about the lights", {

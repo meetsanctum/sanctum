@@ -329,7 +329,9 @@ describe("an app's turn with the home's AI model", () => {
           {
             id: "earlier",
             type: "function",
-            function: { name: "get_time", arguments: "null" },
+            // A call without input goes as an empty object, as every tool's
+            // input is.
+            function: { name: "get_time", arguments: "{}" },
           },
         ],
       },
@@ -473,7 +475,6 @@ describe("an app's turn with the home's AI model", () => {
         id: "call-1",
         name: "get_time",
         input: '{"name":"Office"}}',
-        unparsed: true,
       },
       { type: "end", stop: "tool", tokens: { read: 40, written: 6 } },
     ]);

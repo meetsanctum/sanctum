@@ -29,8 +29,9 @@ import { conversationOf, keep, type KeptAnswers } from "./conversation.js";
 // call whole, then one end with why it stopped and the tokens counted.
 //
 // A call whose input isn't valid JSON still goes to the app, with the text
-// the model wrote as its input and marked unparsed, so the app can answer it
-// with an error and the model can call again. A call cut off by the token
+// the model wrote as its input, so the app answers it with an error and the
+// model can call again: models slip on JSON now and then, a stray brace at
+// the end, and the rest of the answer is sound. A call cut off by the token
 // limit is left out instead.
 
 export type ModelPiece =
@@ -284,12 +285,7 @@ export async function* ask(
   options: AskOptions,
 ): AsyncGenerator<ModelPiece> {
   const tools = toolsOf(request.tools);
-  const asked = conversationOf(
-    request.messages,
-    request.tools,
-    endpoint.api,
-    options.kept,
-  );
+  const asked = conversationOf(request.messages, request.tools, options.kept);
   const controller = new AbortController();
   const signal = AbortSignal.any([options.signal, controller.signal]);
   let firstTimer: ReturnType<typeof setTimeout> | undefined = setTimeout(
@@ -335,9 +331,10 @@ export async function* ask(
       telemetry: { isEnabled: false },
     });
     const calls: ModelToolCall[] = [];
+    // The calls whose input isn't valid JSON, by id.
+    const unparsed = new Set<string>();
     const started = new Set<string>();
     let isBroken = false;
-    let streamError: ModelError | undefined;
     let end: Extract<ModelPiece, { type: "end" }> | undefined;
     for await (const part of result.stream) {
       switch (part.type) {
@@ -352,7 +349,7 @@ export async function* ask(
           firstPiece();
           break;
         case "text-delta":
-          if (part.text && !streamError) {
+          if (part.text) {
             firstPiece();
             yield { type: "text", text: part.text };
           }
@@ -370,18 +367,16 @@ export async function* ask(
             isBroken = true;
             break;
           }
+          if (part.invalid) unparsed.add(part.toolCallId);
           calls.push({
             id: part.toolCallId,
             name: part.toolName,
             input: part.input,
-            ...(part.invalid ? { unparsed: true } : {}),
           });
           break;
         }
         case "error":
-          // The terminal piece can still report what the source charged.
-          streamError ??= problemOfError(part.error, signal);
-          break;
+          throw part.error;
         case "abort":
           throw new DOMException("timed out", "TimeoutError");
         case "finish": {
@@ -395,7 +390,6 @@ export async function* ask(
           ) {
             options.onUsage?.(tokens);
           }
-          if (streamError) throw streamError;
           const stop = stopOf(part.finishReason, calls.length > 0);
           end = {
             type: "end",
@@ -407,18 +401,17 @@ export async function* ask(
       }
     }
     clearTimeout(firstTimer);
-    if (streamError) throw streamError;
     if (!end) throw new ModelError("answer", "the answer broke off");
     if (end.stop !== "unavailable") {
       // A call cut off by the token limit is left out. The SDK's saved
       // answer may still contain it, so replay only what the app saw.
-      const isCutOff =
-        end.stop === "limit" &&
-        (isBroken || calls.some((call) => call.unparsed));
+      const isCutOff = end.stop === "limit" && (isBroken || unparsed.size > 0);
       if (isBroken && !isCutOff) {
         throw new ModelError("answer", "a tool call isn't whole");
       }
-      const given = isCutOff ? calls.filter((call) => !call.unparsed) : calls;
+      const given = isCutOff
+        ? calls.filter((call) => !unparsed.has(call.id))
+        : calls;
       if (!isCutOff && given.length > 0 && options.kept) {
         keep(options.kept, asked, given, await result.responseMessages);
       }
