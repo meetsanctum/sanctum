@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { languageIds, type Language } from "./languages.js";
+import { requestStepsSchema, type RequestStep } from "./request-steps.js";
 
 // A request: what someone types to Sanctum, or says to a smart speaker. The
 // core opens a turn for it and hands it to Sanctum's Assistant, the
@@ -110,11 +111,14 @@ export const askOptionsMax = 5;
  * when the speaker should say the problem details. A reply that asks back
  * says its question in `text` and its answers in `ask`, without a
  * confirmation chime in place of the words. Without offered answers,
- * `question` marks words that ask back so a speaker listens again.
+ * `question` marks words that ask back so a speaker listens again. Its
+ * `steps` are what it did for the request, all finished, which a screen
+ * lists above the words.
  */
 export type RequestReply = {
   text: string;
   problem?: boolean;
+  steps?: RequestStep[];
 } & (
   | { confirmation?: boolean; ask?: undefined; question?: undefined }
   | { confirmation?: false; ask?: RequestAsk; question?: true }
@@ -141,7 +145,8 @@ export type RequestEnd = (typeof requestEnds)[number];
  * Every screen hears `taken` first and `ended` last. Between them, milestones
  * are optional and go out as they happen: `asking` at the first model call,
  * `working` after 5 s without a reply, `acting` at the first device change,
- * and `reply` when the Assistant answers.
+ * `steps` each time the Assistant's list of what it's doing grows or one
+ * of them ends, and `reply` when the Assistant answers.
  */
 export type RequestEvent =
   | {
@@ -159,6 +164,7 @@ export type RequestEvent =
     }
   | { kind: "working" }
   | { kind: "acting" }
+  | { kind: "steps"; steps: RequestStep[] }
   | { kind: "reply"; reply: RequestReply }
   | { kind: "ended"; why: RequestEnd };
 
@@ -166,6 +172,12 @@ export type RequestEvent =
 export type AssistantRequestCall = AssistantRequest & {
   /** Answers it, once; the household's words go back to whoever asked. */
   reply(reply: RequestReply): Promise<void>;
+  /**
+   * Says what it's doing so far, the whole list each time, for every
+   * screen showing the request. Nothing hears it once the request is
+   * answered or has ended.
+   */
+  progress(steps: RequestStep[]): Promise<void>;
   /**
    * Aborts when the request ends before the handler does: a newer request
    * in its thread took over, someone stopped it, the speaker went, the
@@ -253,19 +265,30 @@ export const unstructuredRequestReplySchema = z.strictObject({
   problem: z.boolean().optional(),
 });
 
+// What a reply takes from protocol 39: words alone, a question back with
+// answers to pick, or words that ask back without them.
+const words = unstructuredRequestReplySchema.extend({
+  ask: z.undefined().optional(),
+  question: z.undefined().optional(),
+});
+const asks = unstructuredRequestReplySchema.extend({
+  ask: requestAskSchema,
+  question: z.literal(true).optional(),
+  confirmation: z.literal(false).optional(),
+});
+const asksInWords = unstructuredRequestReplySchema.extend({
+  ask: z.undefined().optional(),
+  question: z.literal(true),
+  confirmation: z.literal(false).optional(),
+});
+
+/** A reply from protocol 39 to 43, which lists no steps. */
+export const unsteppedRequestReplySchema = z.union([words, asks, asksInWords]);
+
+const steps = { steps: requestStepsSchema.optional() };
+
 export const requestReplySchema = z.union([
-  unstructuredRequestReplySchema.extend({
-    ask: z.undefined().optional(),
-    question: z.undefined().optional(),
-  }),
-  unstructuredRequestReplySchema.extend({
-    ask: requestAskSchema,
-    question: z.literal(true).optional(),
-    confirmation: z.literal(false).optional(),
-  }),
-  unstructuredRequestReplySchema.extend({
-    ask: z.undefined().optional(),
-    question: z.literal(true),
-    confirmation: z.literal(false).optional(),
-  }),
+  words.extend(steps),
+  asks.extend(steps),
+  asksInWords.extend(steps),
 ]) satisfies z.ZodType<RequestReply>;

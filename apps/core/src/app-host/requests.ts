@@ -9,6 +9,7 @@ import {
   type RequestEnd,
   type RequestEvent,
   type RequestReply,
+  type RequestStep,
   type Language,
 } from "@meetsanctum/app-sdk";
 import { randomUUID } from "node:crypto";
@@ -150,6 +151,7 @@ export function createRequests(options: {
       withinMs: number;
       turn: Turn;
       reply: (reply: RequestReply) => void;
+      progress: (steps: RequestStep[]) => void;
       recordTool: ToolRecorder;
       onActing?: () => void;
       opener: TurnOpener;
@@ -158,6 +160,7 @@ export function createRequests(options: {
   ) => RequestContext;
   coreOf: (ctx: RequestContext) => {
     replyRequest(reply: RequestReply): Promise<void>;
+    progressRequest(steps: RequestStep[]): Promise<void>;
   };
   // The source a conversation chose, by its id, else the one in use.
   turnFor: (
@@ -373,6 +376,11 @@ export function createRequests(options: {
           announce(run, { kind: "reply", reply: answer });
           resolveReply(answer);
         },
+        // What it does so far, until its reply lists it all.
+        progress(steps) {
+          if (answered || run.ended) return;
+          announce(run, { kind: "steps", steps });
+        },
         onActing() {
           if (acting || run.ended) return;
           acting = true;
@@ -397,6 +405,7 @@ export function createRequests(options: {
         historyKey: options.history.key(),
         signal,
         reply: (answer) => core.replyRequest(answer),
+        progress: (steps) => core.progressRequest(steps),
       });
     });
     const running = options.track(

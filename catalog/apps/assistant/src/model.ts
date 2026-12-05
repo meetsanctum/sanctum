@@ -21,7 +21,7 @@ import { z } from "zod";
 
 import type { EarlierExchange } from "./exchanges.js";
 import { isSwitchRefusal, type Replies } from "./replies.js";
-import type { Overview } from "./tools.js";
+import { isRecoverableRefusal, type Overview } from "./tools.js";
 
 // What none of the Assistant's sentences answer goes to the home's AI model,
 // when the household chose one: the model gets the tools every AI agent
@@ -158,10 +158,6 @@ function earlierMessages(earlier: readonly EarlierExchange[]): ModelMessage[] {
   });
 }
 
-// Refusals that are the model's own mistakes, which it can put right in its
-// next answer: the household needn't hear the error chime for them.
-const ownMistakes = new Set(["invalid_input", "unknown_tool", "not_found"]);
-
 // Tools that change the home without the Lights tool's per-light outcomes.
 const changing = new Set(["device_command", "run", "announce"]);
 
@@ -188,8 +184,7 @@ function outcomeOf(
   if (answer.isError) {
     const { refusal } = answer;
     // A refusal the model explains needs no error chime. Track refused
-    // changes for the "Done." fallback. The tool list doesn't say which
-    // app offers only read, so only known changes count here.
+    // core changes for the "Done." fallback.
     if (isSwitchRefusal(refusal) || refusal.code === "device_not_for_agents") {
       return {
         changed: false,
@@ -201,7 +196,7 @@ function outcomeOf(
       };
     }
   }
-  const refused = answer.isError && !ownMistakes.has(answer.refusal.code);
+  const refused = answer.isError && !isRecoverableRefusal(answer);
   if (name !== "lights") {
     return {
       changed: !answer.isError && changing.has(name),

@@ -5,6 +5,7 @@ import {
   isActionError,
   type ActionDefinition,
   type AiToolAnswer,
+  type ModelTool,
 } from "@meetsanctum/app-sdk";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -210,9 +211,7 @@ async function listed(core: TestCore, token: string) {
     { token },
   );
   expect(response.statusCode).toBe(200);
-  return response.json<
-    Attempt<{ name: string; description: string; input: object }[]>
-  >();
+  return response.json<Attempt<ModelTool[]>>();
 }
 
 async function used(
@@ -242,7 +241,7 @@ function parsed(text: string): unknown {
 
 describe("an assistant app's tools", () => {
   it("are the MCP tools, in ctx.models' shape, but its own", async () => {
-    const { core, maya } = await household();
+    const { core, maya } = await household({ apps: [toolTarget] });
 
     const { got } = await listed(core, maya.token);
 
@@ -250,8 +249,19 @@ describe("an assistant app's tools", () => {
     expect(listedNames).toContain("home_overview");
     expect(listedNames).toContain("lights");
     expect(listedNames).not.toContain("sanctum_example_own");
+    expect(got!.find((tool) => tool.name === "home_overview")).toMatchObject({
+      readOnly: true,
+    });
+    expect(
+      got!.find((tool) => tool.name === "test_tool-target_report"),
+    ).toMatchObject({
+      readOnly: true,
+    });
+    expect(got!.find((tool) => tool.name === "lights")).not.toHaveProperty(
+      "readOnly",
+    );
     for (const tool of got!) {
-      expect(tool).toEqual({
+      expect(tool).toMatchObject({
         name: expect.any(String),
         description: expect.any(String),
         input: expect.objectContaining({ type: "object" }),

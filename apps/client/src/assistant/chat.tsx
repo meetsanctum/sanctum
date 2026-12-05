@@ -1,6 +1,7 @@
 import {
   requestTextMaxLength,
   type AppInfo,
+  type Language,
   type ModelSourceInfo,
 } from "@meetsanctum/app-sdk";
 import { Button, useWords, type LiveFeed } from "@meetsanctum/ui-sdk";
@@ -21,6 +22,8 @@ import { Textarea } from "../components/ui/textarea";
 import { Overlay } from "../overlay";
 import { useOverlayHost } from "../overlay-host";
 import { shellWords } from "../shell-words";
+import { ChatApps, showsActions, TurnActions } from "./actions";
+import { AskCard } from "./ask-card";
 import { Conversations } from "./conversations";
 import { Examples } from "./examples";
 import {
@@ -57,6 +60,8 @@ export function AssistantChat(props: {
   opening: number;
   /** The Assistant, for its icon and name. */
   app: AppInfo;
+  /** The home's apps, for the icons of what the Assistant did. */
+  apps: readonly AppInfo[];
   live: LiveFeed;
   /** Opens Settings → AI Models. */
   onAddModel: () => void;
@@ -132,15 +137,17 @@ export function AssistantChat(props: {
       // it doesn't, so the keyboard doesn't cover the page.
       initialFocus={hasFinePointer() ? field : undefined}
     >
-      <ChatColumn
-        chat={chat}
-        sources={models.sources}
-        onReadSources={models.read}
-        draft={draft}
-        onDraft={setDraft}
-        field={field}
-        onAddModel={leave(props.onAddModel)}
-      />
+      <ChatApps.Provider value={props.apps}>
+        <ChatColumn
+          chat={chat}
+          sources={models.sources}
+          onReadSources={models.read}
+          draft={draft}
+          onDraft={setDraft}
+          field={field}
+          onAddModel={leave(props.onAddModel)}
+        />
+      </ChatApps.Provider>
     </Overlay>
   );
 }
@@ -240,7 +247,18 @@ function ChatColumn(props: {
                     {staysLocalBefore(chat.turns, index, next) && (
                       <StaysLocal />
                     )}
-                    <Exchange turn={turn} onTryAgain={() => send(turn.text)} />
+                    <Exchange
+                      turn={turn}
+                      next={chat.turns[index + 1]}
+                      language={language}
+                      onTryAgain={() => send(turn.text)}
+                      onAnswer={(answer) => {
+                        send(answer);
+                        // The pressed answer goes, so focus goes on to the
+                        // field.
+                        if (hasFinePointer()) props.field.current?.focus();
+                      }}
+                    />
                   </Fragment>
                 ))}
                 {staysLocalBefore(chat.turns, chat.turns.length, next) && (
@@ -277,10 +295,20 @@ function ChatColumn(props: {
   );
 }
 
-// One request and what came back: its reply, what it's doing while it
-// runs, or why it ended without one.
-function Exchange(props: { turn: Turn; onTryAgain: () => void }) {
+// One request and what came back: what it did and its reply, what it's
+// doing while it runs, or why it ended without one. A question back is
+// its card, answered by what was asked next.
+function Exchange(props: {
+  turn: Turn;
+  next: Turn | undefined;
+  language: Language;
+  onTryAgain: () => void;
+  onAnswer: (answer: string) => void;
+}) {
   const { turn } = props;
+  const steps = turn.reply?.steps ?? turn.steps ?? [];
+  const running = isRunning(turn);
+  const listsActions = showsActions(steps, running);
   const { words } = useWords(assistantWords);
   const shell = useWords(shellWords).words;
   // What didn't reach the Assistant, or got nothing back from it, can be
@@ -297,41 +325,39 @@ function Exchange(props: { turn: Turn; onTryAgain: () => void }) {
         {turn.text}
       </p>
       <div className="flex max-w-[85%] flex-col items-start gap-2 self-start">
-        {turn.reply ? (
-          <>
-            <p className="m-0 text-[15px] leading-[22px] break-words whitespace-pre-wrap">
-              {turn.reply.text}
-            </p>
-            {turn.reply.ask && (
-              <>
-                {turn.reply.ask.detail && (
-                  <p className="m-0 text-[13px] leading-[18px] text-(--silver)">
-                    {turn.reply.ask.detail}
-                  </p>
-                )}
-                <ul className="m-0 list-disc space-y-2 ps-5 text-[15px] leading-[22px] break-words whitespace-pre-wrap">
-                  {turn.reply.ask.options.map((option, index) => (
-                    <li key={index}>
-                      {option.label}
-                      {option.detail && (
-                        <p className="m-0 text-[13px] leading-[18px] text-(--silver)">
-                          {option.detail}
-                        </p>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </>
-        ) : isRunning(turn) ? (
-          <p className="m-0 flex items-center gap-2 text-[13px] leading-[18px] text-(--silver)">
-            <LoaderCircle
-              aria-hidden="true"
-              className="size-3.5 motion-safe:animate-spin"
-            />
-            {turn.model ? words.asking(turn.model) : words.working}
+        {listsActions && (
+          <TurnActions
+            steps={steps}
+            running={running}
+            // Answered without the AI model.
+            fast={
+              turn.reply !== undefined &&
+              turn.model === undefined &&
+              !steps.some((step) => step.kind === "thinking")
+            }
+          />
+        )}
+        {turn.reply?.ask ? (
+          <AskCard
+            ask={turn.reply.ask}
+            language={props.language}
+            answered={props.next?.text}
+            onAnswer={props.onAnswer}
+          />
+        ) : turn.reply ? (
+          <p className="m-0 text-[15px] leading-[22px] break-words whitespace-pre-wrap">
+            {turn.reply.text}
           </p>
+        ) : running ? (
+          listsActions ? null : (
+            <p className="m-0 flex items-center gap-2 text-[13px] leading-[18px] text-(--silver)">
+              <LoaderCircle
+                aria-hidden="true"
+                className="size-3.5 motion-safe:animate-spin"
+              />
+              {turn.model ? words.asking(turn.model) : words.working}
+            </p>
+          )
         ) : (
           <p className="m-0 text-[13px] leading-[18px] text-(--silver)">
             {turn.notSent !== undefined

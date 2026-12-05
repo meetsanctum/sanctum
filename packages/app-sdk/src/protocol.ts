@@ -88,6 +88,7 @@ export const coreCallMethods = [
   "aiTools",
   "callAiTool",
   "replyRequest",
+  "progressRequest",
   "openListen",
   "sendListen",
   "readListen",

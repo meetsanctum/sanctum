@@ -18,6 +18,7 @@ import {
   type SpeechLanguage,
   type RequestHow,
   type RequestReply,
+  type RequestStep,
 } from "@meetsanctum/app-sdk";
 
 import { createTestStorage } from "@meetsanctum/app-testkit";
@@ -236,7 +237,18 @@ type Tools = Record<
   (input: Record<string, unknown>) => AiToolAnswer | Promise<AiToolAnswer>
 >;
 
-export async function ask(
+type AskOptions = Parameters<typeof asked>[1];
+
+/** What it called, and what it replied, without the steps its reply listed. */
+export async function ask(text: string, options: AskOptions = {}) {
+  const { calls, replies } = await asked(text, options);
+  return { calls, replies };
+}
+
+/** What it replied, with the steps its reply listed and each list as it went. */
+export const askForSteps = asked;
+
+async function asked(
   text: string,
   options: {
     language?: SpeechLanguage;
@@ -261,9 +273,12 @@ export async function ask(
     historyKey?: string | null;
     /** The model source its conversation chose, by the core's id. */
     source?: string;
+    /** The Assistant's clock, for one it starts. */
+    now?: () => number;
   } = {},
 ) {
-  const assistant = options.assistant ?? (await startAssistant());
+  const assistant =
+    options.assistant ?? (await startAssistant({ now: options.now }));
   const thread = options.thread ?? testThread;
   await keep(assistant, options.earlier ?? [], thread);
   const calls: { name: string; input: Record<string, unknown> }[] = [];
@@ -311,6 +326,9 @@ export async function ask(
     },
   } as unknown as RequestContext;
   const replies: RequestReply[] = [];
+  // The steps its reply listed, and each list it gave as it went.
+  let steps: RequestStep[] | undefined;
+  const progress: RequestStep[][] = [];
   const controller = options.controller ?? new AbortController();
   if (options.aborted) controller.abort();
   const from = options.from ?? "speaker";
@@ -336,9 +354,14 @@ export async function ask(
     signal: controller.signal,
     reply: async (reply: RequestReply) => {
       await options.reply?.(reply);
-      replies.push(reply);
+      const { steps: listed, ...words } = reply;
+      steps = listed;
+      replies.push(words);
+    },
+    progress: async (list: RequestStep[]) => {
+      progress.push(list);
     },
   } as AssistantRequestCall;
   await assistant.app.requests!(ctx, request);
-  return { calls, replies };
+  return { calls, replies, steps, progress };
 }

@@ -42,6 +42,7 @@ export function useAssistantChat(
   }, [canAsk, setOpen]);
   return {
     app,
+    apps: installed,
     open,
     setOpen,
     opened,
@@ -66,6 +67,7 @@ export function AssistantChatHost(props: {
         onOpenChange={chat.setOpen}
         opening={chat.opening}
         app={chat.app}
+        apps={chat.apps}
         live={props.live}
         onAddModel={props.onAddModel}
         onSettings={props.onSettings}

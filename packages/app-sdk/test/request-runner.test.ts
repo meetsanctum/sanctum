@@ -5,6 +5,7 @@ import {
   assistantRequestSchema,
   requestReplySchema,
   defineApp,
+  type RequestStep,
 } from "../src/index.js";
 import type { CallBody, Outcome } from "../src/protocol.js";
 import { createCallHost } from "../src/runner-calls.js";
@@ -130,7 +131,10 @@ it("takes how a request came and its thread, and a reply's question back", () =>
   ).toBe(false);
 });
 
-it("runs the Assistant's method and sends its reply without opening app storage", async () => {
+it("runs the Assistant's method and forwards its progress and reply without opening app storage", async () => {
+  const steps: RequestStep[] = [
+    { kind: "action", does: "check", state: "running", text: "Checked Moods" },
+  ];
   const app = defineApp({
     id: assistantAppId,
     name: "Assistant",
@@ -141,6 +145,7 @@ it("runs the Assistant's method and sends its reply without opening app storage"
     events: [],
     async requests(ctx, request) {
       expect(ctx).not.toHaveProperty("storage");
+      await request.progress(steps);
       await request.reply({ text: `${this.name}: ${request.text}` });
     },
   });
@@ -190,7 +195,16 @@ it("runs the Assistant's method and sends its reply without opening app storage"
     }),
   ).toEqual({ ok: true, value: null });
   expect(storage.call).toHaveBeenCalledOnce();
-  expect(request).toHaveBeenCalledExactlyOnceWith(
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(request).toHaveBeenNthCalledWith(
+    1,
+    "1.2",
+    "progressRequest",
+    [steps],
+    expect.any(Function),
+  );
+  expect(request).toHaveBeenNthCalledWith(
+    2,
     "1.2",
     "replyRequest",
     [{ text: "Assistant: Hello" }],

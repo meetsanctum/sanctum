@@ -91,9 +91,12 @@
 // in the home on its way to a model online.
 // 43 lets a reply mark a question without offered answers, so a smart
 // speaker listens again after saying it.
-// 44 tells the Assistant the model source a conversation chose in place of
+// 44 lets the Assistant say what it does for a request as it goes (a
+// `progressRequest` call, which the core passes on as the request's `steps`
+// event) and list the finished steps in its reply (a reply's `steps`).
+// 45 tells the Assistant the model source a conversation chose in place of
 // the one in use (a request's `source`), which a runner before would refuse
 // in a request.
-export const protocolVersion = 44;
+export const protocolVersion = 45;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;

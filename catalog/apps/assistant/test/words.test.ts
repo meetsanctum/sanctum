@@ -7,6 +7,8 @@ import { untranslatedEntries } from "@meetsanctum/app-sdk/words";
 import { expect, it } from "vitest";
 
 import { app } from "../src/index.js";
+import { de as stepDe } from "../src/step-words.de.js";
+import { en as stepEn } from "../src/step-words.en.js";
 import { assistantWords } from "../src/words.js";
 
 // The Assistant's words in German: every entry worded, and its manifest
@@ -28,4 +30,10 @@ it("says its manifest in German too", () => {
   expect(german.permissions[0]?.reason).toBe(
     "Um dein Licht zu steuern, wenn du darum bittest.",
   );
+});
+
+it("words every step it lists in German, but colours both languages share", () => {
+  expect(
+    untranslatedEntries(stepEn, stepDe, ["orange", "cyan", "magenta", "7 °C"]),
+  ).toEqual([]);
 });

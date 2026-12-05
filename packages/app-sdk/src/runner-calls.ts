@@ -431,6 +431,7 @@ export function createCallHost(options: {
             ...asked,
             signal: steering.signal,
             reply: (reply) => core.replyRequest(reply),
+            progress: (steps) => core.progressRequest(steps),
           }),
         );
       },

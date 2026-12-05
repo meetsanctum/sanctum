@@ -2,8 +2,9 @@ import {
   defineAction,
   modelPlaces,
   requestAskSchema,
-  requestTextMaxLength,
+  requestStepsSchema,
   unstructuredRequestReplySchema,
+  requestTextMaxLength,
   threadIdSchema,
   type AppContext,
 } from "@meetsanctum/app-sdk";
@@ -35,10 +36,14 @@ const exchangeShape = z.object({
   from: z.string(),
   answeredIn: z.enum(modelPlaces),
   model: z.string().nullable(),
+  // With what it did, step by step, where it kept that.
   reply: z
     .union([
-      unstructuredRequestReplySchema,
       unstructuredRequestReplySchema.extend({
+        steps: requestStepsSchema.optional(),
+      }),
+      unstructuredRequestReplySchema.extend({
+        steps: requestStepsSchema.optional(),
         ask: requestAskSchema,
         confirmation: z.literal(false).optional(),
       }),

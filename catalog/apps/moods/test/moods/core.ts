@@ -238,6 +238,7 @@ export function startableHome(options: { devices?: DeviceInfo[] } = {}) {
     aiTools: unused,
     callAiTool: unused,
     replyRequest: unused,
+    progressRequest: unused,
     openListen: unused,
     sendListen: unused,
     readListen: unused,
