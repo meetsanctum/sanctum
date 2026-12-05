@@ -11,14 +11,7 @@ import {
 } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
-import {
-  answer,
-  ask,
-  json,
-  lit,
-  overview,
-  refused,
-} from "./request-support.js";
+import { answer, ask, json, lit, refused } from "./request-support.js";
 
 // What none of the Assistant's sentences answer goes to the home's AI model,
 // which acts through the tools every AI agent gets.
@@ -106,52 +99,6 @@ describe("the Assistant with a model", () => {
     const details = asked[0]!.messages[2]!.content;
     expect(details).toContain("typed on a screen, which is in no room");
     expect(details).not.toContain("Kitchen Tablet");
-  });
-
-  it("gives the model localized switches and the pages of prerequisites that are off", async () => {
-    const asked: ModelQuestion[] = [];
-    const people = {
-      title: "Sehen, wer hier wohnt",
-      where: "Einstellungen, Was KI-Agenten nutzen dürfen",
-    };
-    await ask("Kannst du kehren?", {
-      language: "de",
-      tools: {
-        home_overview: () =>
-          json({
-            ...overview,
-            notAllowed: [
-              {
-                title: "See who lives here",
-                where: "Settings, What AI Agents Can Use",
-                area: "people.read",
-                localized: people,
-              },
-              {
-                title: "Kehren",
-                where: "Einstellungen für Example",
-                needs: [people.title],
-                blockedBy: [people],
-              },
-              {
-                title: "Nachsehen",
-                where: "Einstellungen für Example",
-                needs: ["Kehren"],
-              },
-            ],
-          }),
-      },
-      model: { answers: [answer("Dafür fehlt eine Freigabe.")], asked },
-    });
-
-    const messages = asked[0]!.messages;
-    const home = JSON.parse(messages[1]!.content.split("\n").at(-1)!);
-    expect(home.switchedOff).toEqual([`${people.title} (${people.where})`]);
-    expect(home.blockedOffers).toEqual([
-      { title: "Kehren", needs: [people] },
-      { title: "Nachsehen", needs: [{ title: "Kehren" }] },
-    ]);
-    expect(messages[0]!.content).toContain("The offer itself is on.");
   });
 
   it("gives the earlier exchanges as the conversation so far", async () => {
@@ -389,15 +336,6 @@ describe("the Assistant with a model", () => {
     {
       tool: "history",
       refusal: { code: "areas_off", areas: ["history.read"] },
-    },
-    {
-      tool: "sanctum_example_peek",
-      refusal: {
-        code: "offer_off",
-        app: "sanctum.example",
-        item: "example.peek",
-        readOnly: true,
-      },
     },
   ])(
     "confirms a successful change after $tool refused a read",

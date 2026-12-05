@@ -192,8 +192,12 @@ describe("the MCP endpoint", () => {
         set: expect.any(Object),
       },
       required: ["place"],
-      oneOf: [{ required: ["to"] }, { required: ["set"] }],
     });
+    // Nothing at the top but the object: some providers refuse a schema
+    // that chooses between shapes there.
+    expect(
+      tools.find((tool) => tool.name === "lights")?.inputSchema,
+    ).not.toHaveProperty("oneOf");
   });
 
   it("runs an app's action as the agent", async () => {
@@ -287,7 +291,6 @@ describe("the MCP endpoint", () => {
       error: "offer_off",
       app: "sanctum.example",
       item: "example.peek",
-      readOnly: true,
       message: "“Peek” is switched off for AI agents in Example's settings.",
     });
     expect(
@@ -314,7 +317,6 @@ describe("the MCP endpoint", () => {
       item: "example.inspect",
       areas: ["people.read"],
       items: [],
-      readOnly: true,
       message:
         "“Inspect the floors” needs “See who lives here”, which is switched off for AI agents in Settings, What AI Agents Can Use.",
     });
@@ -381,12 +383,6 @@ describe("the MCP endpoint", () => {
         title,
         where: "Example's settings",
         needs: ["See who lives here"],
-        blockedBy: [
-          {
-            title: "See who lives here",
-            where: "Settings, What AI Agents Can Use",
-          },
-        ],
       });
     }
     expect(first.notAllowed.map((each) => each.title)).not.toContain("Tidy up");
@@ -403,7 +399,7 @@ describe("the MCP endpoint", () => {
     ]);
   });
 
-  it("shows localized permission directions and keeps English labels for older assistants and tool listings", async () => {
+  it("names switches and their pages in the home's language, and keeps tools' titles in English", async () => {
     const core = await testCore({ apps: [examplePackage] });
     const maya = await claimed(core);
     const agent = addAgent(core, maya.person.id, "Office agent");
@@ -419,23 +415,19 @@ describe("the MCP endpoint", () => {
       .structuredContent as HomeOverview;
     const agentsPage = "Einstellungen, Was KI-Agenten nutzen dürfen";
     expect(german.notAllowed).toContainEqual({
-      title: "Control your lights",
-      where: "Settings, What AI Agents Can Use",
+      title: "Deine Lichter steuern",
       area: controlPermission("light"),
-      localized: { title: "Deine Lichter steuern", where: agentsPage },
+      where: agentsPage,
     });
-    const people = { title: "Sehen, wer hier wohnt", where: agentsPage };
     expect(german.notAllowed).toContainEqual({
-      title: "See who lives here",
-      where: "Settings, What AI Agents Can Use",
+      title: "Sehen, wer hier wohnt",
       area: "people.read",
-      localized: people,
+      where: agentsPage,
     });
     expect(german.notAllowed).toContainEqual({
       title: "Kehren",
       where: "Einstellungen für Example",
-      needs: [people.title],
-      blockedBy: [people],
+      needs: ["Sehen, wer hier wohnt"],
     });
     await post(
       core,

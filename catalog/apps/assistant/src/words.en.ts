@@ -1,6 +1,6 @@
-// What the Assistant shows in English: its manifest, pages and Settings
-// directions. Its replies and sentences also serve speech, and commands its
-// page suggests are in the language speech uses (ui/words.ts).
+// What the Assistant shows in English: its manifest and its pages. What it
+// says aloud and what it hears are in replies.ts and sentences.ts, and the
+// commands its page suggests are in the language speech uses (ui/words.ts).
 
 export type SpokenLine = readonly (string | { readonly speech: string })[];
 
@@ -13,7 +13,6 @@ export const en = {
   speakersReason: "To list your smart speakers on its page.",
   placesReason: "To show which room each smart speaker is in.",
   modelAction: "The AI model it asks",
-  agentsSettingsPage: "Settings, What AI Agents Can Use",
 
   /** Each language's name, as a sentence on the page names it. */
   languageNames: { en: "English", de: "German" },

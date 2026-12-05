@@ -173,7 +173,9 @@ export function createCoreTools(options: CoreToolsOptions) {
       saturation: z.number().min(0).max(100),
     }),
   ]);
-  // List both ways in one object's properties so models can see each field.
+  // One object with both ways, which models fill in more reliably than a
+  // choice of two shapes, and which every provider takes at the top of a
+  // tool's schema: `run` checks that exactly one is there.
   const lightsInput = z.strictObject({
     place: lightsPlace,
     to: z.enum(["on", "off", "brighter", "dimmer"]).optional(),
@@ -196,10 +198,7 @@ export function createCoreTools(options: CoreToolsOptions) {
         "Ask which room when the person names none or two match, and change the whole home only when the person said so.",
         notInstructions,
       ].join(" "),
-      inputSchema: {
-        ...inputSchemaOf(lightsInput),
-        oneOf: [{ required: ["to"] }, { required: ["set"] }],
-      },
+      inputSchema: inputSchemaOf(lightsInput),
       annotations: {},
     }),
     usable: (canUse) => isOn(canUse, controlPermission("light")),

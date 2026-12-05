@@ -16,9 +16,9 @@ import { pagesIn } from "./page-words.js";
 // whose kinds AI agents may see, its own name, and what it can't use. What's
 // offered but switched off is listed with where it's decided, so the agent
 // can tell the person why, in neutral words that never invite it to change
-// that. The list carries core permission ids but omits household object
-// names, ids and counts. What Sanctum keeps for people is listed by area,
-// without naming actions. Switches and pages have labels in the home's language.
+// that. It names no moods, rooms or people there, and no ids or counts. What
+// Sanctum keeps for people is listed by area, without naming actions.
+// Switches and pages are named in the home's language, as people see them.
 
 export type OverviewDevice = {
   id: string;
@@ -35,18 +35,14 @@ export type OverviewDevice = {
 };
 
 export type NotAllowed = {
-  /** The switch's label. Core areas keep their English title and path. */
+  /** The item, as its switch names it, such as "Create a mood". */
   title: string;
   /** The core's area, by id, when the switch is one of the core's. */
   area?: string;
   /** Where it's decided, such as "Moods' settings". */
   where: string;
-  /** The core switch and its page as shown in a home using another language. */
-  localized?: { title: string; where: string };
   /** What it needs that's off, while it's on itself. */
   needs?: string[];
-  /** Each blocking switch and the page it is on, in the home's language. */
-  blockedBy?: { title: string; where: string }[];
 };
 
 export type HomeOverview = {
@@ -102,19 +98,10 @@ export function notAllowedOf(
   const pages = pagesIn(language);
   const areas = canUse.areas
     .filter((area) => !area.on)
-    .map((area): NotAllowed => ({
-      // Assistants that predate the area id identify it by these two labels.
-      title: areaTitle(area.id, "en"),
+    .map((area) => ({
+      title: areaTitle(area.id, language),
       area: area.id,
-      where: pagesIn("en").canUse,
-      ...(language === "en"
-        ? {}
-        : {
-            localized: {
-              title: areaTitle(area.id, language),
-              where: pages.canUse,
-            },
-          }),
+      where: pages.canUse,
     }));
   const offers = canUse.offers.flatMap((offer): NotAllowed[] => {
     if (offer.on && offer.missing.length === 0) return [];
@@ -125,10 +112,9 @@ export function notAllowedOf(
       where: pages.appSettings(name),
     };
     if (offer.on) {
-      item.blockedBy = blockedNeeds(canUse, offer, item.where, language).map(
-        ({ title, where }) => ({ title, where }),
+      item.needs = blockedNeeds(canUse, offer, item.where, language).map(
+        ({ title }) => title,
       );
-      item.needs = item.blockedBy.map(({ title }) => title);
     }
     return [item];
   });

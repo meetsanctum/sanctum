@@ -35,14 +35,8 @@ export const aiToolRefusalSchema = z.discriminatedUnion("code", [
   none("not_allowed"),
   // The core's own areas, by permission id, are switched off in Settings.
   z.object({ code: z.literal("areas_off"), areas: ids }),
-  // An app's offer is switched off in the app's settings. App refusals mark
-  // read-only actions so the reply can tell a blocked read from a blocked change.
-  z.object({
-    code: z.literal("offer_off"),
-    app: z.string(),
-    item: z.string(),
-    readOnly: z.literal(true).optional(),
-  }),
+  // An app's offer is switched off in the app's settings.
+  z.object({ code: z.literal("offer_off"), app: z.string(), item: z.string() }),
   // An offer that's on needs what's off: the core's areas, or the app's
   // other offers. Both are empty when what it needs isn't there at all.
   z.object({
@@ -51,7 +45,6 @@ export const aiToolRefusalSchema = z.discriminatedUnion("code", [
     item: z.string(),
     areas: ids,
     items: ids,
-    readOnly: z.literal(true).optional(),
   }),
   // Nothing apps bring is switched on for AI agents.
   none("apps_off"),

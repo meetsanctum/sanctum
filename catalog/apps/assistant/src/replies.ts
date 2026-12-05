@@ -6,7 +6,6 @@ import {
 import { plural } from "@meetsanctum/app-sdk/words";
 
 import { deColourNames, type Look } from "./sentences.js";
-import { assistantWords } from "./words.js";
 
 // What the Assistant answers, in each language: whole sentences a smart
 // speaker can say and a listener follows by ear, naming what changed by the
@@ -199,7 +198,7 @@ const enTryInAMinute = "Try again in a minute.";
 const enTooMany = (what: string) =>
   `There have been too many ${what} just now.`;
 
-const enAgentsPage = assistantWords.en.agentsSettingsPage;
+const enAgentsPage = "Settings, What AI Agents Can Use";
 
 function enSwitchOn(refusal: SwitchRefusal, appName?: string): string {
   const where = switchesFor(refusal);
@@ -412,7 +411,8 @@ const deCannotPutBack = "Da kann ich nichts zurückstellen.";
 const deTryInAMinute = "Versuch es in einer Minute noch einmal.";
 const deTooMany = (what: string) => `Gerade gab es zu viele ${what}.`;
 
-const deAgentsPage = assistantWords.de.agentsSettingsPage;
+// As the German Settings name the page.
+const deAgentsPage = "den Einstellungen unter „Was KI-Agenten nutzen dürfen“";
 
 function deSwitchOn(refusal: SwitchRefusal, appName?: string): string {
   const where = switchesFor(refusal);

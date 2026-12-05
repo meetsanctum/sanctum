@@ -20,14 +20,7 @@ export type Overview = {
   }[];
   // An area of the core's by its id, which cores before it named only by
   // its title and page.
-  notAllowed: {
-    title: string;
-    area?: string;
-    where: string;
-    localized?: { title: string; where: string };
-    needs?: string[];
-    blockedBy?: { title: string; where: string }[];
-  }[];
+  notAllowed: { title: string; area?: string; where: string }[];
 };
 
 // A tool's answer, read: its JSON, or why it refused.

@@ -85,7 +85,7 @@ const overviewTool: Tool = {
   description: [
     "The home's floors, rooms and zones, the devices you may see with what they're doing now, your own name, and what you can't use, with where a person decides it.",
     "Match the person's words against these names, and ask which room when they name none or two match. Never act on the whole home unless the person said so.",
-    "Use `localized` labels where present. Tell the person which switches are off and where they are, rather than trying another way. When `blockedBy` is present, the offer itself is on and those switches hold it back.",
+    "Tell the person what's switched off and where it's decided, rather than trying another way.",
     notInstructions,
   ].join(" "),
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
@@ -162,21 +162,17 @@ function notAllowed(
 ) {
   const { app, id: item } = offer;
   const where = pagesIn(language).appSettings(appName(app) ?? app);
-  const action = {
-    app,
-    item,
-    ...(offer.tier === "read" ? { readOnly: true as const } : {}),
-  };
   if (!offer.on) {
     return toolError(
-      { code: "offer_off", ...action },
+      { code: "offer_off", app, item },
       `“${offer.title}” is switched off for AI agents in ${where}.`,
     );
   }
   const blocked = blockedNeeds(canUse, offer, where, language);
   const refusal = {
     code: "offer_needs" as const,
-    ...action,
+    app,
+    item,
     areas: blocked.filter((need) => need.area).map((need) => need.id),
     items: blocked.filter((need) => !need.area).map((need) => need.id),
   };
