@@ -31,7 +31,7 @@ import type { PlacesModule } from "../places/places.js";
 import type { AppPieces } from "./contract.js";
 import { createActionCalls } from "./action-calls.js";
 import { createActionRunner } from "./actions.js";
-import { announcerOf, appStateOf, installedInfoOf } from "./app-info.js";
+import { announcerOf, appStateOf, createAppViews } from "./app-info.js";
 import { deviceKinds } from "./calls.js";
 import { createAppChoices } from "./choices.js";
 import type { AppCommits } from "./commits.js";
@@ -566,24 +566,7 @@ export function createAppHost(options: {
     /** Resolves once the apps it started with are installed. */
     whenInstalled: () => installing,
 
-    /** One installed app as clients list it, in a client's language or the home's screens'. */
-    info(appId: string, language = options.language()): AppInfo | undefined {
-      const entry = installed.get(appId);
-      return entry
-        ? installedInfoOf(entry, options.updates.shownFor(appId), language)
-        : undefined;
-    },
-
-    list(language = options.language()) {
-      return [...installed.values()].map((entry) => ({
-        ...installedInfoOf(
-          entry,
-          options.updates.shownFor(entry.manifest.id),
-          language,
-        ),
-        origin: entry.origin,
-      }));
-    },
+    ...createAppViews(installed, options),
 
     /** What going back from its last update would return to, if anything. */
     async goBackOption(appId: string): Promise<AppGoBack | null> {

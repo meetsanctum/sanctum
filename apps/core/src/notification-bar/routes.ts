@@ -5,7 +5,7 @@ import type { Gate } from "../app-host/gate.js";
 import type { NotificationBar } from "./notification-bar.js";
 
 // The notification bar's items, for every client that reads the home: the
-// same list /api/live sends as it changes, which a client opens first.
+// same list /api/live sends as it changes.
 //
 //   GET /api/notification-bar   { items }, front first
 

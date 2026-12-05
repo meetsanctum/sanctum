@@ -1,5 +1,6 @@
 import type {
-  AppInfo,
+  AppRun,
+  AppState,
   DeviceInfo,
   NotificationBarItem,
   NotificationBarPlaying,
@@ -14,9 +15,9 @@ import type {
 // started first.
 
 /** How long an item whose players all paused stays on the bar. */
-export const pausedStaysMs = 10 * 60_000;
+const pausedStaysMs = 10 * 60_000;
 /** How long the bar says every app has started before that item goes. */
-export const startedStaysMs = 4_000;
+const startedStaysMs = 4_000;
 
 type Media = Extract<DeviceInfo["capabilities"][number], { kind: "media" }>;
 
@@ -26,74 +27,96 @@ type Player = {
   driver: string;
   roomId: string | null;
   group: string | undefined;
-  playing: boolean;
-  // When it began to play, pause or load, which picks who started a stream.
+  pausedAt: number | undefined;
+  // When the player joined, which orders the players within a stream.
   since: number;
 };
+
+type AppRunState = { state: AppState; waitingCode?: AppRun["waitingCode"] };
+
+function streamId({ device, capability, driver, group }: Player) {
+  // Players of one driver that report the same key share a stream.
+  return group === undefined
+    ? `player:${device}:${capability}`
+    : `group:${driver}:${group}`;
+}
 
 export function createNotificationBar(options: {
   devices: { list(): DeviceInfo[] };
   apps: {
-    list(): Pick<AppInfo, "id" | "state" | "run">[];
+    runStates(): AppRunState[];
     whenInstalled(): Promise<void>;
   };
   publish?: (items: NotificationBarItem[]) => void;
   now: () => Date;
 }) {
-  const players = new Map<string, Player>();
-  // When each item whose players all paused was found paused.
-  const pausedAt = new Map<string, number>();
+  const players = new Map<string, Map<string, Player>>();
+  const streamTimes = new Map<
+    string,
+    { since: number; pausedAt: number | undefined }
+  >();
   let starting: "before" | "under way" | "over" = "before";
   let startedAt: number | undefined;
   let items: NotificationBarItem[] = [];
   let published = "[]";
   let scheduled = false;
+  let hasStarted = false;
   let isClosed = false;
   let expiry: ReturnType<typeof setTimeout> | undefined;
 
   const now = () => options.now().getTime();
 
-  // `began` says when a player found already playing began.
+  // `began` uses the saved report time for a player found at startup.
   function see(
     device: DeviceInfo,
     at: number,
     began: (capability: Media) => number = () => at,
   ) {
-    const id = (capability: string) => `${device.id}\n${capability}`;
-    for (const key of players.keys()) {
-      if (key.startsWith(`${device.id}\n`)) {
-        const capability = key.slice(device.id.length + 1);
-        if (!device.capabilities.some((each) => each.id === capability)) {
-          players.delete(key);
-        }
-      }
-    }
+    const previous = players.get(device.id);
+    const next = new Map<string, Player>();
+    let differs = false;
     for (const capability of device.capabilities) {
       if (capability.kind !== "media") continue;
-      const key = id(capability.id);
       const state = active(device, capability);
-      if (!state) {
-        players.delete(key);
+      if (!state) continue;
+      const was = previous?.get(capability.id);
+      const sameStream =
+        was?.driver === device.driver && was.group === state.group;
+      const since = sameStream ? was.since : began(capability);
+      const pausedAt =
+        state.activity === "paused"
+          ? ((sameStream ? was.pausedAt : undefined) ?? began(capability))
+          : undefined;
+      if (
+        sameStream &&
+        was.roomId === device.roomId &&
+        was.pausedAt === pausedAt
+      ) {
+        next.set(capability.id, was);
         continue;
       }
-      // One that moves to another stream joins it now.
-      const was = players.get(key);
-      players.set(key, {
+      const player = {
         device: device.id,
         capability: capability.id,
         driver: device.driver,
         roomId: device.roomId,
         group: state.group,
-        playing: state.activity !== "paused",
-        since: was && was.group === state.group ? was.since : began(capability),
-      });
+        pausedAt,
+        since,
+      };
+      if (pausedAt === undefined) {
+        // A reported resume ends the pause even if another report arrives
+        // before the next snapshot is published.
+        const timing = streamTimes.get(streamId(player));
+        if (timing) timing.pausedAt = undefined;
+      }
+      next.set(capability.id, player);
+      differs = true;
     }
-  }
-
-  function forget(device: string) {
-    for (const key of players.keys()) {
-      if (key.startsWith(`${device}\n`)) players.delete(key);
-    }
+    if (!differs && next.size === (previous?.size ?? 0)) return false;
+    if (next.size === 0) players.delete(device.id);
+    else players.set(device.id, next);
+    return true;
   }
 
   function playingItems(at: number): {
@@ -101,16 +124,16 @@ export function createNotificationBar(options: {
     expires?: number;
   } {
     const streams = new Map<string, Player[]>();
-    for (const player of players.values()) {
-      // Players of one driver that report the same key share a stream.
-      const id =
-        player.group === undefined
-          ? `player:${player.device}:${player.capability}`
-          : `group:${player.driver}:${player.group}`;
-      streams.set(id, [...(streams.get(id) ?? []), player]);
+    for (const device of players.values()) {
+      for (const player of device.values()) {
+        const id = streamId(player);
+        const members = streams.get(id);
+        if (members) members.push(player);
+        else streams.set(id, [player]);
+      }
     }
-    for (const id of pausedAt.keys()) {
-      if (!streams.has(id)) pausedAt.delete(id);
+    for (const id of streamTimes.keys()) {
+      if (!streams.has(id)) streamTimes.delete(id);
     }
     let expires: number | undefined;
     const kept: { item: NotificationBarPlaying; since: number }[] = [];
@@ -121,18 +144,27 @@ export function createNotificationBar(options: {
           a.device.localeCompare(b.device) ||
           a.capability.localeCompare(b.capability),
       );
-      const playing = members.some((each) => each.playing);
+      const prior = streamTimes.get(id);
+      const timing = prior ?? { since: members[0]!.since, pausedAt: undefined };
+      streamTimes.set(id, timing);
+      const playing = members.some((each) => each.pausedAt === undefined);
       if (playing) {
-        pausedAt.delete(id);
+        timing.pausedAt = undefined;
       } else {
-        const paused = pausedAt.get(id) ?? at;
-        pausedAt.set(id, paused);
-        const ends = paused + pausedStaysMs;
+        // A stream found paused at startup has been paused since its last
+        // player paused. A live stream can also become paused as a player leaves.
+        timing.pausedAt ??= prior
+          ? at
+          : members.reduce(
+              (latest, each) => Math.max(latest, each.pausedAt!),
+              -Infinity,
+            );
+        const ends = timing.pausedAt + pausedStaysMs;
         if (ends <= at) continue;
         expires = Math.min(expires ?? ends, ends);
       }
       kept.push({
-        since: members[0]!.since,
+        since: timing.since,
         item: {
           kind: "playing",
           id,
@@ -158,7 +190,7 @@ export function createNotificationBar(options: {
     expires?: number;
   } {
     if (starting !== "under way") return {};
-    const apps = options.apps.list().filter((app) => starts(app.state));
+    const apps = options.apps.runStates().filter((app) => starts(app.state));
     const started = apps.filter((app) => !isStarting(app)).length;
     if (apps.length === 0) {
       starting = "over";
@@ -223,6 +255,8 @@ export function createNotificationBar(options: {
      * once they're installed.
      */
     async start() {
+      if (hasStarted || isClosed) return;
+      hasStarted = true;
       const at = now();
       for (const device of options.devices.list()) {
         // One already playing began when it last changed, near enough.
@@ -247,10 +281,9 @@ export function createNotificationBar(options: {
       before: DeviceInfo | null;
       after: DeviceInfo | null;
     }) {
-      if (!hasMedia(before) && !hasMedia(after)) return;
-      if (after) see(after, now());
-      else forget(id);
-      changed();
+      if (!hasStarted || isClosed || (!hasMedia(before) && !hasMedia(after)))
+        return;
+      if (after ? see(after, now()) : players.delete(id)) changed();
     },
 
     /** An app's state changed, or an app came or went. */
@@ -271,27 +304,29 @@ export type NotificationBar = ReturnType<typeof createNotificationBar>;
 const hasMedia = (device: DeviceInfo | null) =>
   device?.capabilities.some(({ kind }) => kind === "media") ?? false;
 
-// A player is on the bar while it is reachable and on, with something
-// playing, paused or loading.
+// Follow the player's reports so a pending command cannot resume or
+// remove an item before the player confirms it.
 function active(
   { availability }: DeviceInfo,
-  { state }: Media,
-): NonNullable<Media["state"]> | undefined {
-  if (availability === "offline" || !state || state.on === false) return;
-  return state.activity === "idle" ? undefined : state;
+  { observed }: Media,
+): NonNullable<Media["observed"]> | undefined {
+  if (availability === "offline" || !observed || observed.on === false) return;
+  return observed.activity === "idle" ? undefined : observed;
 }
 
 // Apps that are meant to run: not paused, stopped or turned off.
-const starts = (state: AppInfo["state"]) =>
+const starts = (state: AppState) =>
   state !== "paused" && state !== "stopped" && state !== "off";
 
 // Still on its way up, or waiting its turn in an update. One that waits for
 // something of its own, such as a stick nobody plugged in, has done what
 // starting does, and so has one that failed.
-function isStarting({ state, run }: Pick<AppInfo, "state" | "run">) {
+function isStarting({ state, waitingCode }: AppRunState) {
   if (state === "starting" || state === "restarting") return true;
   return (
     state === "waiting" &&
-    (run?.waitingCode === "updateTurn" || run?.waitingCode === "goBackTurn")
+    (waitingCode === "updateTurn" ||
+      waitingCode === "goBackTurn" ||
+      waitingCode === "dataBack")
   );
 }

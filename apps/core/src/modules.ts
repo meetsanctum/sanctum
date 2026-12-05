@@ -1,5 +1,4 @@
 import {
-  assistantAppId,
   answersTo,
   modelsUsePermission,
   shownQuestions,
@@ -20,16 +19,14 @@ import type { AgentTools } from "./agents/tools.js";
 import { createBlobs } from "./blobs/blobs.js";
 import { createRemovedApps } from "./app-host/removed.js";
 import { createAddedApps } from "./app-host/added.js";
+import { assembleAppHost } from "./app-host/assembly.js";
 import { createAppList } from "./app-host/app-list.js";
 import { ActionCallError } from "./app-host/errors.js";
 import { createGate } from "./app-host/gate.js";
-import type { JobCalls, KeptWorkflowCalls } from "./app-host/app-work.js";
-import { createAppHost } from "./app-host/host.js";
-import { createNet } from "./app-host/net.js";
+import type { createAppHost } from "./app-host/host.js";
 import { publicInternet } from "./app-host/public-internet.js";
 import type { ServiceManager } from "./app-host/services.js";
 import type { AppContainerManager } from "./app-host/supervisor.js";
-import { createAppCommits } from "./app-host/commits.js";
 import type { ApartPackage } from "./app-host/loader.js";
 import { createRoomWaits } from "./app-host/room-waits.js";
 import {
@@ -37,7 +34,7 @@ import {
   type AppUpdateOptions,
 } from "./app-host/update-assembly.js";
 import type { AppUpdateManager } from "./app-host/updates.js";
-import { createAppSecrets, createSealer } from "./app-host/secrets.js";
+import { createSealer } from "./app-host/secrets.js";
 import { createAuth, loginRule } from "./auth/auth.js";
 import { createScreenLanguages } from "./auth/screen-languages.js";
 import { assembleSpeakerAudio } from "./speech/assembly.js";
@@ -449,17 +446,6 @@ export async function createModules(
     log,
     now,
   });
-  const appJobs: JobCalls = {
-    schedule: (app, job) => workflows.jobs.schedule(app, job),
-    cancel: (app, key) => workflows.jobs.cancel(app, key),
-    list: (app) => workflows.jobs.list(app),
-  };
-  const keptWorkflows: KeptWorkflowCalls = {
-    put: (app, workflow) => workflows.kept.put(app, workflow),
-    remove: (app, key) => workflows.kept.remove(app, key),
-    sweep: (app, claimed) => workflows.kept.sweep(app, claimed),
-    list: (app) => workflows.kept.list(app),
-  };
   const addedApps = createAddedApps(db, { now });
   const {
     appVersions,
@@ -527,13 +513,14 @@ export async function createModules(
   const notificationBar = createNotificationBar({
     devices,
     apps: {
-      list: () => apps.list(),
+      runStates: () => apps.runStates(),
       whenInstalled: () => apps.whenInstalled(),
     },
     publish: live.notificationBar,
     now: now ?? (() => new Date()),
   });
-  const apps = createAppHost({
+  const apps = assembleAppHost(db, {
+    dataDir: options.dataDir,
     language: screenLanguage,
     gate,
     activity,
@@ -547,15 +534,12 @@ export async function createModules(
     devices,
     presses: () => presses,
     onEvent: (event) => eventBus.publish({ name: "app.emitted", ...event }),
-    jobs: appJobs,
-    workflows: keptWorkflows,
     pairing: () => pairing,
     firmware: () => firmware,
     problems: () => problems,
     found: () => found,
     entities,
     settings: appSettingsStore,
-    secrets: createAppSecrets(db, { dataDir: options.dataDir, log, now }),
     blobs,
     listening,
     sightings: () => sightings?.list() ?? [],
@@ -563,32 +547,13 @@ export async function createModules(
     versions: appVersions,
     waiting: waitingUpdates,
     grants: grantsStore,
-    commits: createAppCommits({
-      db,
-      versions: appVersions,
-      updates: appUpdates,
-      entities,
-      jobs: appJobs,
-      workflows: keptWorkflows,
-    }),
     off: appsOff,
-    onSettings: live.settings,
-    onRequest: live.request,
-    onApp(inLanguage) {
-      live.app(inLanguage);
-      const app = inLanguage("en");
-      // Its first successful start also restores workflows after a restart
-      // interrupted adding it back.
-      if (app.state === "running") workflows.forApps.added(app.id);
-      if (app.id === assistantAppId) assistantChanged();
-      driverRunsChanged();
-      notificationBar.appChanged();
-    },
-    onRemoved() {
-      driverRunsChanged();
-      notificationBar.appChanged();
-    },
-    net: createNet(options.fetch ?? publicInternet()),
+    live,
+    notificationBar,
+    workflows: () => workflows,
+    assistantChanged,
+    driverRunsChanged,
+    fetch: options.fetch,
     log,
     timeoutMs: options.appTimeoutMs,
     appSockets: options.appSockets,

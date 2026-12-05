@@ -1,8 +1,6 @@
-// The notification bar: what is under way in the home right now, as the
-// core keeps it for every screen. The shell draws it on the bottom edge and
-// shows each item on the pages it belongs to; pressing one opens a page.
-// The core sends the whole list, in its order, front first, over /api/live
-// as it changes, and GET /api/notification-bar reads it.
+// The notification bar lists what's under way in the home. GET
+// /api/notification-bar returns { items } in order, front first. The core
+// sends the full list in a notificationBar message over /api/live when it changes.
 
 /** A player on the notification bar: its device and its media capability. */
 export type NotificationBarPlayer = { device: string; capability: string };
@@ -15,10 +13,7 @@ export type NotificationBarPlayer = { device: string; capability: string };
 export type NotificationBarPlaying = {
   kind: "playing";
   id: string;
-  /**
-   * Where it is heard, the rooms of its players: it shows on Home and on
-   * those rooms' pages, and on Home alone when none has a room.
-   */
+  /** The IDs of the rooms its players are in, with duplicates removed. */
   rooms: string[];
   /** Its players, the one that started first in front. */
   players: NotificationBarPlayer[];
@@ -27,9 +22,9 @@ export type NotificationBarPlaying = {
 };
 
 /**
- * Sanctum starting its apps, after a restart or a power cut: on every page
- * until each has started, failed or stopped to wait for something, then for
- * 4 seconds with `started` equal to `total`.
+ * The core's app startup progress. It stays until each app has started,
+ * failed or is waiting for something outside startup, then for 4 seconds
+ * with `started` equal to `total`.
  */
 export type NotificationBarStarting = {
   kind: "starting";

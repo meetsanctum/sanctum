@@ -17,6 +17,8 @@ import {
 } from "@meetsanctum/app-sdk";
 
 import type { Supervision } from "./supervisor.js";
+import type { InstalledApp } from "./installed.js";
+import type { AppUpdates } from "./updates.js";
 
 function backdropOf(manifest: StaticManifest): Pick<AppInfo, "backdrop"> {
   const backdrop = appBackdropSchema.safeParse(manifest.backdrop);
@@ -214,6 +216,46 @@ export function installedInfoOf(
         }
       : {}),
     ...(entry.origin === "system" ? { alwaysOn: true as const } : {}),
+  };
+}
+
+export function createAppViews(
+  installed: ReadonlyMap<string, InstalledApp>,
+  options: {
+    language: () => Language;
+    updates: Pick<AppUpdates, "shownFor">;
+  },
+) {
+  return {
+    /** One installed app as clients list it, in a client's language or the home's screens'. */
+    info(appId: string, language = options.language()): AppInfo | undefined {
+      const entry = installed.get(appId);
+      return entry
+        ? installedInfoOf(entry, options.updates.shownFor(appId), language)
+        : undefined;
+    },
+
+    list(language = options.language()) {
+      return Array.from(installed.values(), (entry) => ({
+        ...installedInfoOf(
+          entry,
+          options.updates.shownFor(entry.manifest.id),
+          language,
+        ),
+        origin: entry.origin,
+      }));
+    },
+
+    /** Effective run state without the localized app list or update records. */
+    runStates() {
+      return Array.from(installed.values(), (entry) => {
+        const code = entry.supervision.waitingFor?.code;
+        return {
+          state: appStateOf(entry),
+          waitingCode: code === "own" ? undefined : code,
+        };
+      });
+    },
   };
 }
 

@@ -432,7 +432,9 @@ describe("the core's events", () => {
     const messages: unknown[] = [];
     onTestFinished(
       core.auth.connections.add(core.auth.clients.authenticate(maya.token)!, {
+        bufferedAmount: 0,
         close() {},
+        terminate() {},
         send(message) {
           messages.push(JSON.parse(String(message)));
         },
