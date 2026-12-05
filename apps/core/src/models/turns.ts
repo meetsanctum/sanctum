@@ -272,7 +272,11 @@ export function createTurns(options: {
      * Opens a turn for one call to an app's action: with the source in use,
      * or the one a conversation chose, by its id.
      */
-    open(turn: { appId: string; who: ActivityAuthor; sourceId?: string }): Turn {
+    open(turn: {
+      appId: string;
+      who: ActivityAuthor;
+      sourceId?: string;
+    }): Turn {
       const sourceNow = () =>
         turn.sourceId === undefined
           ? models.inUse()

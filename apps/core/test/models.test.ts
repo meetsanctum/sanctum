@@ -352,9 +352,7 @@ describe("AI models", () => {
       remote: false,
     });
     // The same connection until its model or key changes.
-    expect(core.models.source(router!.id)?.connection).toBe(
-      chosen!.connection,
-    );
+    expect(core.models.source(router!.id)?.connection).toBe(chosen!.connection);
 
     await send(core, "DELETE", `/api/models/sources/${router!.id}`, token);
     expect(core.models.source(router!.id)).toBeNull();

@@ -124,21 +124,21 @@ export function apartApp(
               manifest.protocol >= sourceFrom
                 ? { kind: "request", request }
                 : manifest.protocol >= earlierUntil
-                ? { kind: "request", request: sourceless }
-                : manifest.protocol >= threadFrom
-                  ? { kind: "request", request: { ...legacy, earlier: [] } }
-                  : manifest.protocol >= roomFrom
-                    ? {
-                        kind: "request",
-                        request: { ...unthreaded, earlier: [] },
-                      }
-                    : {
-                        kind: "request",
-                        request:
-                          manifest.protocol < earlierFrom
-                            ? asked
-                            : { ...asked, earlier: [] },
-                      };
+                  ? { kind: "request", request: sourceless }
+                  : manifest.protocol >= threadFrom
+                    ? { kind: "request", request: { ...legacy, earlier: [] } }
+                    : manifest.protocol >= roomFrom
+                      ? {
+                          kind: "request",
+                          request: { ...unthreaded, earlier: [] },
+                        }
+                      : {
+                          kind: "request",
+                          request:
+                            manifest.protocol < earlierFrom
+                              ? asked
+                              : { ...asked, earlier: [] },
+                        };
             await call(ctx, body, timeoutOf(ctx), signal);
           },
         }

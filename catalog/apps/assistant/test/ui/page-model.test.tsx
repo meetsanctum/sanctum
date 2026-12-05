@@ -37,11 +37,7 @@ describe("the AI model section", () => {
 
   it.each([
     ["a model in the home", local, "Qwen3 8BLocal · Office Mac"],
-    [
-      "a provider",
-      provider,
-      "Claude Haiku 4.5Cloud · OpenRouter",
-    ],
+    ["a provider", provider, "Claude Haiku 4.5Cloud · OpenRouter"],
   ])(
     "names %s and where it runs, and opens AI Models",
     async (_case, source, line) => {
