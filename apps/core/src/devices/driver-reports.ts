@@ -3,7 +3,9 @@ import {
   capabilityOf,
   deviceRegistrationForProtocol,
   deviceReport,
+  withHeatingWorkedOut,
   withoutImpossibleReadings,
+  type ThermostatState,
   type CapabilityKind,
 } from "@meetsanctum/app-sdk";
 import { and, eq } from "drizzle-orm";
@@ -289,9 +291,18 @@ export function createDriverReports(
               observed.error,
             );
           }
+          // A thermostat that can't tell whether it heats is taken to by
+          // its temperature against its target.
+          const said =
+            capability.kind === "thermostat"
+              ? withHeatingWorkedOut(
+                  observed.data as ThermostatState,
+                  capability.observed,
+                )
+              : observed.data;
           return {
             capability,
-            observed: observed.data as Record<string, unknown>,
+            observed: said as Record<string, unknown>,
             readingError: checked.readingError,
           };
         },

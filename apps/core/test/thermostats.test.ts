@@ -261,6 +261,31 @@ describe("a thermostat", () => {
     });
   });
 
+  it("is taken to heat by its temperature where it can't tell", async () => {
+    const { core, maya, thermostat } = await thermostatCore();
+    const say = (current: number) =>
+      core.devices.report(lampAppId, {
+        key: "stat-1",
+        states: {
+          thermostat: { mode: "heat", target: 21, current, heating: null },
+        },
+      });
+    const heating = async () =>
+      (await partOf(core, maya.token, thermostat)).state.heating;
+
+    say(21);
+    expect(await heating()).toBe(false);
+    // Not until it is 0.3° below its target, then until it reaches it.
+    say(20.8);
+    expect(await heating()).toBe(false);
+    say(20.7);
+    expect(await heating()).toBe(true);
+    say(20.9);
+    expect(await heating()).toBe(true);
+    say(21);
+    expect(await heating()).toBe(false);
+  });
+
   it("still refuses a target beyond any temperature", async () => {
     const { core } = await thermostatCore();
     expect(() =>

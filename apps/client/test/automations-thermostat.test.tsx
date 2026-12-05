@@ -178,6 +178,7 @@ function offers(piece: PieceInfo, title: string, capability: CapabilityInfo) {
     deviceKindsFor(piece, config),
     config.field,
     deviceCommandFor(piece, config),
+    config.value,
   );
 }
 
@@ -208,6 +209,12 @@ describe("a thermostat's pieces", () => {
     expect(offers(deviceStep, "Turn heating off", stat)).toBe(true);
     expect(offers(deviceStep, "Turn heating off", alwaysOn)).toBe(false);
     expect(offers(deviceStep, "Turn heating on", lamp)).toBe(false);
+  });
+
+  it("check that heating is off only on one that can be off", () => {
+    expect(offers(deviceCondition, "Heating is off", stat)).toBe(true);
+    expect(offers(deviceCondition, "Heating is off", alwaysOn)).toBe(false);
+    expect(offers(deviceCondition, "Is heating", alwaysOn)).toBe(true);
   });
 
   it("heat a thermostat to a temperature, turning it on", () => {

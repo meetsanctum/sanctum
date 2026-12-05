@@ -15,6 +15,7 @@ import {
   type ThermostatCommand,
   type ThermostatFeatures,
   type ThermostatState,
+  withHeatingWorkedOut,
 } from "../src/index.js";
 
 // A wall thermostat that can be off, from 5° to 30° in half degrees, and a
@@ -216,5 +217,41 @@ describe("where a thermostat is", () => {
     expect(permissionWords("de", controlPermission("thermostat"))?.title).toBe(
       "Deine Thermostate steuern",
     );
+  });
+});
+
+describe("whether a thermostat that can't tell heats", () => {
+  const at = (current: number | null, before: unknown = null) =>
+    withHeatingWorkedOut(
+      { mode: "heat", target: 21, current, heating: null },
+      before,
+    ).heating;
+
+  it("heats once its temperature is 0.3° below its target", () => {
+    expect(at(20.8)).toBe(false);
+    expect(at(20.7)).toBe(true);
+    expect(at(18)).toBe(true);
+  });
+
+  it("goes on heating until it reaches its target", () => {
+    const heating = { mode: "heat", target: 21, current: 20.7, heating: true };
+    expect(at(20.9, heating)).toBe(true);
+    expect(at(21, heating)).toBe(false);
+    expect(at(20.9, { ...heating, heating: false })).toBe(false);
+  });
+
+  it("is left as it was said by one that can tell, is off or measures nothing", () => {
+    const said: ThermostatState = {
+      mode: "heat",
+      target: 21,
+      current: 18,
+      heating: false,
+    };
+    expect(withHeatingWorkedOut(said, null)).toBe(said);
+    expect(at(null)).toBeNull();
+    expect(
+      withHeatingWorkedOut({ ...said, mode: "off", heating: null }, null)
+        .heating,
+    ).toBeNull();
   });
 });

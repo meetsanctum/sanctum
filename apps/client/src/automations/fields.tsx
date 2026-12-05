@@ -348,6 +348,7 @@ export function FieldControl(props: {
                 kinds,
                 props.context.config.field,
                 props.context.deviceCommand,
+                props.context.config.value,
               ),
             ),
         );
