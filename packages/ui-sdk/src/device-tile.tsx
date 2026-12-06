@@ -67,8 +67,12 @@ const levelAt = (at: Drag, clientX: number) =>
 // does a sensor's, which shows its readings, a motion sensor's, white while
 // it sees motion, and a contact sensor's, white while it is open; its icon
 // is dashed while nothing is known of it, since a closed one would say more.
-// A thermostat's tile opens its detail too, its flame's circle in Ember
-// while it heats.
+// A thermostat's tile opens its detail too. It shows the temperature it
+// goes by where a round would be, in Ember while it heats, and its name
+// alone, which then takes up to two lines: what it is doing goes to screen
+// readers, and a line under the name only says what is wrong. One with no
+// temperature shows a flame there, with no round, since it switches
+// nothing.
 // A tile for several lights together, such as a room's Lights tile, gives
 // its own icon and a name that says whose lights they are, which screen
 // readers hear in place of the tile's. It draws again only when its tile or
@@ -341,6 +345,18 @@ export const DeviceTile = memo(function DeviceTile(props: {
         {iconSwitches ? (
           // Room for the icon's own button, which sits over it.
           <span aria-hidden="true" className="size-10 shrink-0" />
+        ) : tile.kind === "thermostat" ? (
+          <span
+            aria-hidden="true"
+            data-heating={tile.heating ? "" : undefined}
+            className="relative flex size-10 shrink-0 items-center justify-center data-heating:text-(--ember-text)"
+          >
+            {tile.temperature ? (
+              <Degrees text={tile.temperature} />
+            ) : (
+              <Icon aria-hidden="true" className="size-[18px]" />
+            )}
+          </span>
         ) : (
           <span
             data-look={look}
@@ -355,10 +371,15 @@ export const DeviceTile = memo(function DeviceTile(props: {
           </span>
         )}
         <span className="relative flex min-w-0 flex-col gap-px leading-tight">
-          <span className="truncate text-sm font-medium">{tile.name}</span>
+          <span
+            className={`text-sm font-medium ${tile.statusSpokenOnly ? "line-clamp-2" : "truncate"}`}
+          >
+            {tile.name}
+          </span>
           {/* A tile with nothing to say, such as a player with nothing
               playing, shows its name alone. */}
           {status &&
+            !tile.statusSpokenOnly &&
             (plays && tile.media?.scrollStatus ? (
               // What plays scrolls where it is too long for the tile.
               <Marquee text={status} className={statusLook} />
@@ -425,3 +446,17 @@ export const DeviceTile = memo(function DeviceTile(props: {
     </div>
   );
 });
+
+// A thermostat's temperature where a round would be: 17 px, its figures
+// all one width so a changing tenth doesn't shift it, its degree sign
+// smaller and raised so "19.5°" fits the round's 40 px.
+function Degrees(props: { text: string }) {
+  const degree = props.text.endsWith("°");
+  const value = degree ? props.text.slice(0, -1) : props.text;
+  return (
+    <span className="flex items-start text-[17px] leading-none font-semibold tracking-[-0.03em] whitespace-nowrap tabular-nums">
+      {value}
+      {degree && <span className="mt-[0.12em] text-[0.6em]">°</span>}
+    </span>
+  );
+}

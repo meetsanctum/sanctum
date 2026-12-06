@@ -95,10 +95,11 @@ export type ThermostatTile = Tile & {
 };
 
 /**
- * A thermostat's tile: what it is doing, after the temperature it goes by
- * where it measures one ("17.5° · Heating to 21°") or a sensor error where
- * it reports one it can't have ("Sensor error · Off"), its flame's circle
- * in Ember while it heats. It switches nothing: a tap opens its detail.
+ * A thermostat's tile: the temperature it goes by, in Ember while it heats,
+ * and its name, with what it is doing for screen readers ("17.5° · Heating
+ * to 21°"). Without a temperature it shows its flame and says what it is
+ * doing, or that it has a sensor error ("Sensor error · Off"). It switches
+ * nothing: a tap opens its detail.
  */
 export function thermostatTile(
   language: Language,
@@ -142,6 +143,12 @@ export function thermostatTile(
               )
             : doing,
     ...(heating && { heating }),
+    // It shows the temperature it goes by in place of its flame, and its
+    // name alone, unless it missed the last command, which it says.
+    ...(state.current !== null && {
+      temperature: degreesText(language, unit, state.current),
+      ...(capability.sync !== "conflict" && { statusSpokenOnly: true }),
+    }),
     thermostat: {
       doing: doingOf(state),
       target: degreesText(language, unit, state.target),
