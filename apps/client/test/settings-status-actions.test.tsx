@@ -20,7 +20,7 @@ import {
 
 import { CoreError, coreJson } from "../src/core-fetch";
 import type { CoreStatus } from "../src/core-status";
-import { clientDetail } from "../src/settings-clients";
+import { lastSeenFact, listSeenText } from "../src/linked-devices-words";
 import { useGoing, type Going } from "../src/power-notice";
 import { SystemPage } from "../src/settings-status";
 import type { SpacePlan } from "../src/settings-status-space";
@@ -710,13 +710,12 @@ describe("connected now", () => {
     ]);
   });
 
-  it("says Connected now in Settings → Linked Devices", () => {
-    expect(
-      clientDetail(
-        clock,
-        client({ connectedSince: today("07:12"), lastSeenAt: today("07:12") }),
-        undefined,
-      ),
-    ).toBe("Personal · macOS · Connected now");
+  it("says a connected device was seen now in Settings → Linked Devices", () => {
+    const connected = client({
+      connectedSince: today("07:12"),
+      lastSeenAt: today("07:12"),
+    });
+    expect(listSeenText(clock, connected)).toBe("Seen today");
+    expect(lastSeenFact(clock, connected)).toBe("Now");
   });
 });

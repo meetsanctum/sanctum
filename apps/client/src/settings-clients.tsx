@@ -1,107 +1,50 @@
-import type { HomeClock } from "@meetsanctum/app-sdk/clock";
 import type {
   ClientInfo,
   PersonInfo,
-  SetClientDrawing,
   WallDisplays,
 } from "@meetsanctum/auth-protocol";
-import {
-  Button,
-  Input,
-  Problem,
-  useHomeClock,
-  useWords,
-} from "@meetsanctum/ui-sdk";
-import { EllipsisVertical, Gauge, House, LogOut, Pencil } from "lucide-react";
+import { Button, PageBar, useHomeClock, useWords } from "@meetsanctum/ui-sdk";
+import { House } from "lucide-react";
 import {
   useCallback,
   useEffect,
   useRef,
   useState,
-  type FormEvent,
   type ReactNode,
 } from "react";
 
 import { ApproveDevice } from "./approve-device";
-import { useAuthAttempt } from "./auth/use-auth-attempt";
-import { Avatar, Row, Section } from "./components";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "./components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "./components/ui/dropdown-menu";
+import { Avatar, Section } from "./components";
 import { coreJson, CoreError } from "./core-fetch";
-import { problemReason } from "./device-parts";
-import { linkedDevicesWords, usedText } from "./linked-devices-words";
-import { firstName } from "./people/sentences";
-import { platformName } from "./platforms";
-import { ClientDrawing, drawnText } from "./settings-client-drawing";
+import { DeviceIcon } from "./device-icon";
+import {
+  linkedDevicesWords,
+  listSeenText,
+  whoseText,
+} from "./linked-devices-words";
+import { deviceKindName } from "./platforms";
+import { ClientDetails, type ClientChange } from "./settings-client-details";
 import { settingsTitles } from "./settings-title-words";
 import { WallDisplaysSection } from "./settings-wall-displays";
 import { everyWhileShown } from "./while-shown";
 
-// Settings → Linked Devices: every device that shows the home, with its
-// person or Shared, its platform and when it was last used, in the words a
-// person's page uses: to the day, never a time, since shared screens show
-// this page too. Every device sees and manages every linked device and adds
-// shared ones. Signing one out ends it at once.
-
-// A client's line, in the clock's language: whose it is, its platform, when
-// it was last used and what it draws with. A wall display says so in place
-// of its platform, that wall displays are off while they are, and where it
-// connects from, since it connects without encryption.
-export function clientDetail(
-  clock: HomeClock,
-  client: ClientInfo,
-  person: PersonInfo | undefined,
-  now?: Date,
-  displaysOff = false,
-) {
-  const words = linkedDevicesWords[clock.language];
-  const display = client.transport === "display";
-  return [
-    client.kind === "shared" ? words.shared : (person?.name ?? words.personal),
-    display
-      ? words.wallDisplays.wallDisplay
-      : platformName(clock.language, client.platform),
-    display && displaysOff
-      ? words.wallDisplays.off
-      : usedText(clock, client, now),
-    display && client.address
-      ? words.wallDisplays.notEncrypted(client.address)
-      : undefined,
-    drawnText(clock.language, client),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-type EditNameOrRemove = {
-  action: "rename" | "remove";
-  client: ClientInfo;
-};
-type Editing = EditNameOrRemove | { action: "drawing"; client: ClientInfo };
+// Settings → Linked Devices: every device that shows the home, the one the
+// page is open on in a card of its own, then the others. Each is one line:
+// the symbol of its kind, its name, whose it is and the day it was last
+// seen, never a time, since shared screens show this page too; the line
+// opens its Details, with the rest and what can be done to it. Every device
+// sees and manages every linked device and adds shared ones.
 
 export function ClientsSection(props: {
   // The way back of Settings' Linked Devices page, which it is the whole of.
   page?: ReactNode;
 }) {
-  const clock = useHomeClock();
   const { language, words } = useWords(linkedDevicesWords);
   const { words: titles } = useWords(settingsTitles);
   const [clients, setClients] = useState<ClientInfo[]>();
   const [people, setPeople] = useState<PersonInfo[]>([]);
   const [displays, setDisplays] = useState<WallDisplays | null>(null);
-  const [editing, setEditing] = useState<Editing>();
+  const [opened, setOpened] = useState<string>();
   const [adding, setAdding] = useState(false);
   const refreshId = useRef(0);
   const lastAppliedRefresh = useRef(0);
@@ -124,30 +67,23 @@ export function ClientsSection(props: {
     if (nextDisplays !== undefined) setDisplays(nextDisplays);
   }, []);
 
-  // A saved switch shows at once, a read already on its way is let go,
-  // since it can hold the old value, and the list read afresh, in case
-  // another client changed something meanwhile. Only the switch pressed is
-  // taken from the save's answer: the other may have changed since.
-  const drawingChanged = (saved: SetClientDrawing) => {
-    lastAppliedRefresh.current = ++refreshId.current;
-    setClients((current) =>
-      current?.map((client) =>
-        client.id === saved.id
-          ? {
-              ...client,
-              reduceEffects: saved.reduceEffects ?? client.reduceEffects,
-              reduceMotion: saved.reduceMotion ?? client.reduceMotion,
-            }
-          : client,
-      ),
-    );
-    void refresh().catch(() => undefined);
-  };
-
   const update = useCallback(
     () => void refresh().catch(() => undefined),
     [refresh],
   );
+
+  // A change saved in Details shows at once, a read already on its way is
+  // let go, since it can hold the old value, and the list read afresh, in
+  // case another client changed something meanwhile.
+  const changed = (change: ClientChange) => {
+    lastAppliedRefresh.current = ++refreshId.current;
+    setClients((current) =>
+      current?.map((client) =>
+        client.id === change.id ? { ...client, ...change } : client,
+      ),
+    );
+    update();
+  };
 
   // A device approved here shows up once it collects its token, and
   // last-seen times move on.
@@ -157,75 +93,72 @@ export function ClientsSection(props: {
     return () => stopPolling();
   }, [update]);
 
+  const displaysOff = displays?.on === false;
+  const personOf = (client: ClientInfo) =>
+    people.find(({ id }) => id === client.personId);
+  const list = (shown: readonly ClientInfo[]) => (
+    // The person and the day show only where the list has room for them,
+    // as one line; else the name alone, and Details says the rest.
+    <ul
+      lang={language}
+      className="@container m-0 -mx-2.5 -my-2 flex list-none flex-col p-0"
+    >
+      {shown.map((client) => (
+        <ClientRow
+          key={client.id}
+          client={client}
+          person={personOf(client)}
+          displaysOff={displaysOff}
+          onOpen={() => setOpened(client.id)}
+        />
+      ))}
+    </ul>
+  );
+  const current = clients?.filter((client) => client.current) ?? [];
+  const others = clients?.filter((client) => !client.current) ?? [];
+  // A device signed out elsewhere closes its Details as it leaves the list.
+  const open = clients?.find(({ id }) => id === opened);
+
   return (
     <>
-      <Section
-        id="settings-clients"
+      <PageBar
         title={titles.linkedDevices}
         titleLang={language}
-        action={
-          <Button onClick={() => setAdding(true)}>{words.addShared}</Button>
-        }
-        page={props.page ?? null}
+        leading={props.page}
       >
-        {clients && (
-          <ul lang={language} className="m-0 flex list-none flex-col gap-3 p-0">
-            {clients.map((client) => {
-              const person = people.find(({ id }) => id === client.personId);
-              return (
-                <li key={client.id} className="flex items-center gap-3">
-                  {person ? (
-                    <Avatar name={person.name} colour={person.colour} />
-                  ) : (
-                    <span
-                      aria-hidden="true"
-                      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground/8"
-                    >
-                      <House className="size-4" />
-                    </span>
-                  )}
-                  <Row
-                    title={client.name}
-                    detail={clientDetail(
-                      clock,
-                      client,
-                      person,
-                      undefined,
-                      displays?.on === false,
-                    )}
-                  />
-                  <ClientMenu
-                    client={client}
-                    person={person?.name}
-                    onEdit={(action) => setEditing({ action, client })}
-                  />
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <ClientDrawing
-          client={
-            editing?.action === "drawing"
-              ? (clients?.find(({ id }) => id === editing.client.id) ??
-                editing.client)
-              : undefined
-          }
-          onClose={() => setEditing(undefined)}
-          onChanged={drawingChanged}
-        />
-        <EditClient
-          editing={editing?.action === "drawing" ? undefined : editing}
-          people={people}
-          onClose={() => setEditing(undefined)}
-          onDone={() => void refresh().catch(() => undefined)}
-        />
-        <ApproveDevice
-          open={adding}
-          onOpenChange={setAdding}
-          onApproved={() => void refresh().catch(() => undefined)}
-        />
-      </Section>
+        <Button onClick={() => setAdding(true)}>{words.addShared}</Button>
+      </PageBar>
+      {current.length > 0 && (
+        <Section
+          id="settings-this-device"
+          title={words.thisDevice}
+          titleLang={language}
+        >
+          {list(current)}
+        </Section>
+      )}
+      {others.length > 0 && (
+        <Section
+          id="settings-other-devices"
+          title={words.otherDevices}
+          titleLang={language}
+        >
+          {list(others)}
+        </Section>
+      )}
+      <ClientDetails
+        client={open}
+        person={open && personOf(open)}
+        displaysOff={displaysOff}
+        onClose={() => setOpened(undefined)}
+        onChanged={changed}
+        onSignedOut={update}
+      />
+      <ApproveDevice
+        open={adding}
+        onOpenChange={setAdding}
+        onApproved={update}
+      />
       <WallDisplaysSection
         displays={displays}
         paired={(clients ?? []).filter(
@@ -238,177 +171,58 @@ export function ClientsSection(props: {
   );
 }
 
-// Named by the device and whose it is: two people's devices can share a
+// One device: the whole line is the button that opens its Details, named
+// by everything the line says, since two people's devices can share a
 // name, such as two Macs called MacBook Air.
-function ClientMenu(props: {
+function ClientRow(props: {
   client: ClientInfo;
-  person?: string;
-  onEdit: (action: Editing["action"]) => void;
+  person: PersonInfo | undefined;
+  displaysOff: boolean;
+  onOpen: () => void;
 }) {
-  const { language, words } = useWords(linkedDevicesWords);
-  const name = props.client.name;
+  const { client, person } = props;
+  const clock = useHomeClock();
+  const { words } = useWords(linkedDevicesWords);
+  const whose = whoseText(clock.language, client, person);
+  const seen = listSeenText(clock, client, undefined, props.displaysOff);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          // Whose it is, as its detail line starts: shared, or a person.
-          aria-label={
-            props.client.kind === "shared"
-              ? words.moreOfShared(name)
-              : props.person
-                ? words.moreOfPersons(name, props.person)
-                : words.moreOf(name)
-          }
-          className="ms-auto"
-        >
-          <EllipsisVertical />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent lang={language} align="end" className="w-44">
-        <DropdownMenuItem onSelect={() => props.onEdit("rename")}>
-          <Pencil />
-          {words.rename}
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => props.onEdit("drawing")}>
-          <Gauge />
-          {words.effectsAndMotion}
-        </DropdownMenuItem>
-        {/* Signing out of this device is in the account menu. */}
-        {!props.client.current && (
-          <DropdownMenuItem
-            variant="destructive"
-            onSelect={() => props.onEdit("remove")}
-          >
-            <LogOut />
-            {words.signOut}
-          </DropdownMenuItem>
+    <li>
+      <Button
+        variant="row"
+        size="row"
+        type="button"
+        onClick={props.onOpen}
+        aria-label={words.detailsOf(
+          client.name,
+          deviceKindName(clock.language, client),
+          whose,
+          seen,
         )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-// Renaming a linked device, or signing it out after saying what that does.
-function EditClient(props: {
-  editing?: EditNameOrRemove;
-  people: readonly PersonInfo[];
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  // What the dialog showed stays while it closes.
-  const last = useRef<EditNameOrRemove>(undefined);
-  if (props.editing) last.current = props.editing;
-  const editing = last.current;
-  const [name, setName] = useState("");
-  const [problem, setProblem] = useState<{ title: string; reason: string }>();
-  const [working, setWorking] = useState(false);
-  const { start, cancel } = useAuthAttempt();
-  const { language, words } = useWords(linkedDevicesWords);
-
-  useEffect(() => {
-    cancel();
-    setName(props.editing?.client.name ?? "");
-    setProblem(undefined);
-    setWorking(false);
-  }, [props.editing, cancel]);
-
-  const close = () => {
-    cancel();
-    props.onClose();
-  };
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!editing) return;
-    const signal = start();
-    setWorking(true);
-    setProblem(undefined);
-    try {
-      await coreJson(
-        editing.action === "rename"
-          ? "/api/auth/clients/rename"
-          : "/api/auth/clients/revoke",
-        {
-          method: "POST",
-          signal,
-          json:
-            editing.action === "rename"
-              ? { id: editing.client.id, name: name.trim() }
-              : { id: editing.client.id },
-        },
-      );
-      signal.throwIfAborted();
-      props.onDone();
-      props.onClose();
-    } catch (error) {
-      if (signal.aborted) return;
-      setProblem({
-        title:
-          editing.action === "rename"
-            ? words.notRenamed(editing.client.name)
-            : words.notSignedOut(editing.client.name),
-        reason: problemReason(language, error),
-      });
-      setWorking(false);
-    }
-  };
-
-  const shared = editing?.client.kind === "shared";
-  const person = props.people.find(({ id }) => id === editing?.client.personId);
-  return (
-    <Dialog
-      open={!!props.editing}
-      onOpenChange={(open) => {
-        if (!open) close();
-      }}
-    >
-      <DialogContent lang={language}>
-        <form onSubmit={submit} className="flex flex-col gap-5">
-          <DialogHeader>
-            <DialogTitle>
-              {editing?.action === "rename"
-                ? words.renameTitle
-                : words.signOutTitle(editing?.client.name ?? "")}
-            </DialogTitle>
-            <DialogDescription>
-              {editing?.action === "rename"
-                ? words.renameAbout
-                : shared
-                  ? words.signOutShared
-                  : person
-                    ? words.signsInAgain(firstName(person.name))
-                    : words.itsPersonSignsInAgain}
-            </DialogDescription>
-          </DialogHeader>
-          {editing?.action === "rename" && (
-            <Input
-              aria-label={words.name}
-              value={name}
-              maxLength={60}
-              onChange={(event) => setName(event.target.value)}
-              required
-              autoFocus
-            />
+      >
+        <DeviceIcon
+          device={client}
+          className="size-5 shrink-0 text-muted-foreground"
+        />
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">
+          {client.name}
+        </span>
+        <span className="hidden w-36 shrink-0 items-center gap-2 @min-[520px]:flex">
+          {person ? (
+            <Avatar name={person.name} colour={person.colour} size="sm" />
+          ) : (
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground/8">
+              <House className="size-3.5" />
+            </span>
           )}
-          {problem && <Problem title={problem.title}>{problem.reason}</Problem>}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={close}>
-              {words.cancel}
-            </Button>
-            <Button
-              type="submit"
-              variant={editing?.action === "remove" ? "destructive" : "default"}
-              disabled={
-                working || (editing?.action === "rename" && !name.trim())
-              }
-            >
-              {editing?.action === "rename" ? words.save : words.signOut}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+          <span className="truncate text-sm">{whose}</span>
+        </span>
+        <span className="hidden w-32 shrink-0 truncate text-[13px] font-medium text-muted-foreground @min-[520px]:block">
+          {seen}
+        </span>
+        <span className="shrink-0 text-sm font-medium text-(--action)">
+          {words.details}
+        </span>
+      </Button>
+    </li>
   );
 }
