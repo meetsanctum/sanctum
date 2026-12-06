@@ -302,7 +302,7 @@ export const DeviceTile = memo(function DeviceTile(props: {
         aria-haspopup={onOpen ? "dialog" : undefined}
         aria-describedby={playbackDescription ? descriptionId : undefined}
         aria-label={
-          onOpen
+          onOpen || tile.statusSpokenOnly
             ? status
               ? `${label}, ${status}`
               : label
@@ -358,11 +358,7 @@ export const DeviceTile = memo(function DeviceTile(props: {
             )}
           </span>
         ) : (
-          <span
-            data-look={look}
-            data-heating={tile.heating ? "" : undefined}
-            className={`relative ${iconLook} data-heating:bg-(--ember)/28 data-heating:text-(--ember-text)`}
-          >
+          <span data-look={look} className={`relative ${iconLook}`}>
             <Icon
               aria-hidden="true"
               className="size-[18px]"
@@ -372,7 +368,7 @@ export const DeviceTile = memo(function DeviceTile(props: {
         )}
         <span className="relative flex min-w-0 flex-col gap-px leading-tight">
           <span
-            className={`text-sm font-medium ${tile.statusSpokenOnly ? "line-clamp-2" : "truncate"}`}
+            className={`text-sm font-medium ${tile.statusSpokenOnly ? "line-clamp-2 wrap-break-word" : "truncate"}`}
           >
             {tile.name}
           </span>

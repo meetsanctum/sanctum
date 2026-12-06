@@ -141,6 +141,34 @@ describe("a thermostat's tile", () => {
     expect(button.textContent).not.toContain("Heating to 21°");
   });
 
+  it("wraps a long one-word name within its two lines", async () => {
+    await render({ ...thermostat, name: "Badezimmerthermostat" });
+    const name = container.querySelector(".line-clamp-2")!;
+    expect(name.textContent).toBe("Badezimmerthermostat");
+    expect(name.classList.contains("wrap-break-word")).toBe(true);
+  });
+
+  it.each([undefined, "Bathroom heating"])(
+    "includes its spoken status without a detail handler, with label %s",
+    async (label) => {
+      await act(async () => {
+        root.render(
+          <DeviceTile
+            tile={thermostat}
+            label={label}
+            onToggle={onToggle}
+            onDim={onDim}
+          />,
+        );
+      });
+      const button = container.querySelector("button")!;
+      expect(button.getAttribute("aria-label")).toBe(
+        `${label ?? thermostat.name}, 19.5° · Heating to 21°`,
+      );
+      expect(button.textContent).not.toContain("Heating to 21°");
+    },
+  );
+
   it("keeps its temperature in the tile's ink while it doesn't heat", async () => {
     await render({ ...thermostat, heating: undefined });
     expect(container.querySelector("[data-heating]")).toBeNull();
