@@ -31,7 +31,7 @@ import { linkedDevicesWords } from "./linked-devices-words";
 import { settingsTitles } from "./settings-title-words";
 import { everyWhileShown } from "./while-shown";
 
-// Settings → Linked Devices → Devices Without the App: whether devices that
+// Settings → Linked Devices → Devices without the app: whether devices that
 // can't run the app may show Sanctum in a web browser, over plain HTTP on
 // the display port, which a note under the switch says is unencrypted;
 // while they may, how to add one, in three steps that end in Add a shared

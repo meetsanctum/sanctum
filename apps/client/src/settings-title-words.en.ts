@@ -11,8 +11,8 @@ export const en = {
   activity: "Activity",
   apps: "Apps",
   linkedDevices: "Linked Devices",
-  /** Under Linked Devices, also used for its row there. */
-  withoutApp: "Devices Without the App",
+  /** Under Linked Devices; in sentence case, as its row there says it. */
+  withoutApp: "Devices without the app",
   system: "System",
   agents: "AI Agents",
   canUse: "What AI Agents Can Use",

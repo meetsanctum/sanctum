@@ -167,7 +167,7 @@ const linkedDevices = () => (
 );
 const row = () =>
   [...container.querySelectorAll("button")].find((candidate) =>
-    candidate.textContent?.startsWith("Devices Without the App"),
+    candidate.textContent?.startsWith("Devices without the app"),
   );
 
 describe("their row on Linked Devices", () => {
@@ -179,7 +179,7 @@ describe("their row on Linked Devices", () => {
 
   it("says whether they're allowed, and opens their page", async () => {
     await show(linkedDevices());
-    expect(row()!.textContent).toBe("Devices Without the AppNot allowed");
+    expect(row()!.textContent).toBe("Devices without the appNot allowed");
     expect(container.textContent).toContain(
       "Use Sanctum in a web browser, on devices that can't run the app.",
     );
@@ -189,7 +189,7 @@ describe("their row on Linked Devices", () => {
     await hide();
     displays = { on: true, port: 4140, homeAssistantPort: null };
     await show(linkedDevices());
-    expect(row()!.textContent).toBe("Devices Without the AppAllowed");
+    expect(row()!.textContent).toBe("Devices without the appAllowed");
   });
 
   it("names a device without the app a web browser in its row", async () => {
