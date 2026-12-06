@@ -3,6 +3,7 @@ import {
   defineEntityType,
   isActionError,
   localizedSchema,
+  tileColour,
   turnOnType,
   type AppContext,
   type CapabilityInfo,
@@ -26,6 +27,13 @@ import {
   type RunForLight,
   type Timing,
 } from "./lights.js";
+import {
+  brightnessPercent,
+  colorTemperatureKelvin,
+  kelvinToMired,
+  type CurveSettings,
+  type SunDay,
+} from "./curve.js";
 import { followedLights, roomButtons } from "./schema.js";
 import { targetKey } from "./target.js";
 import { inEachLanguage } from "./words.js";
@@ -59,8 +67,33 @@ export const roomState = z.object({
   order: z.number().int().min(0),
   active: z.boolean(),
   input: z.object({ placeId: z.string() }),
+  // The colour its lights have now, which the tile glows in, and whether
+  // they are at 20% or less.
+  colours: z.array(tileColour).max(1).optional(),
+  dim: z.boolean().optional(),
 });
 export type RoomState = z.infer<typeof roomState>;
+
+/** What the button glows in: the colour and brightness of the curve now. */
+export type RoomLook = Pick<RoomState, "colours" | "dim">;
+
+/**
+ * The curve's colour now, by 100 K, so the button changes only when its
+ * colour does, and whether its brightness is 20% or less.
+ */
+export function curveLook(
+  curve: CurveSettings,
+  sun: SunDay,
+  now: Date,
+): RoomLook {
+  const kelvin =
+    Math.round(colorTemperatureKelvin(curve, sun, now) / 100) * 100;
+  const isDim = brightnessPercent(curve, sun, now) <= 20;
+  return {
+    colours: [{ colorTemperature: kelvinToMired(kelvin) }],
+    ...(isDim ? { dim: true } : {}),
+  };
+}
 
 export const roomType = defineEntityType({
   id: "naturalLight.room",
@@ -100,6 +133,7 @@ export function roomStateOf(
   devices: readonly DeviceInfo[],
   rows: ReadonlyMap<string, Followed>,
   appId: string,
+  look: RoomLook = {},
 ): RoomState | null {
   const follows = (light: RoomLight) =>
     takesColorTemperature(light.capability) && rows.has(keyOf(light));
@@ -128,6 +162,7 @@ export function roomStateOf(
     order: 0,
     active,
     input: { placeId },
+    ...look,
   };
 }
 
@@ -222,7 +257,10 @@ async function publishNow(
   // A call may have waited for a light or another publication while the
   // household switched natural light off. Publish what stands now.
   const options = await followOptionsFor(ctx, timing);
-  const shows = options.isOn && (await homeSun(ctx, options.now())) !== null;
+  const now = options.now();
+  const sun = options.isOn ? await homeSun(ctx, now) : null;
+  const shows = sun !== null;
+  const look = sun ? curveLook(options.curve, sun, now) : {};
   const rows = shows ? await rowsOf(ctx) : new Map<string, Followed>();
   const wanted = rooms ?? [
     ...new Set([
@@ -232,7 +270,9 @@ async function publishNow(
   ];
   for (const placeId of new Set(wanted)) {
     if (isLeft(placeId)) continue;
-    const state = shows ? roomStateOf(placeId, devices, rows, ctx.appId) : null;
+    const state = shows
+      ? roomStateOf(placeId, devices, rows, ctx.appId, look)
+      : null;
     const kept = recorded.get(placeId);
     if (!state) {
       if (!kept) continue;
@@ -337,7 +377,13 @@ async function publishButtonsNow(
   if (heldNow) {
     const rows = await rowsOf(ctx);
     const isAsRecorded = out.every((kept) => {
-      const state = roomStateOf(kept.placeId, heldNow, rows, ctx.appId);
+      const state = roomStateOf(
+        kept.placeId,
+        heldNow,
+        rows,
+        ctx.appId,
+        lookOf(kept.state),
+      );
       return !state || isDeepStrictEqual(kept.state, state);
     });
     if (isAsRecorded) return;
@@ -350,7 +396,13 @@ async function publishButtonsNow(
   const rows = await rowsOf(ctx);
   for (const kept of out) {
     if (isLeft(kept.placeId)) continue;
-    const state = roomStateOf(kept.placeId, devices, rows, ctx.appId);
+    const state = roomStateOf(
+      kept.placeId,
+      devices,
+      rows,
+      ctx.appId,
+      lookOf(kept.state),
+    );
     if (!state || isDeepStrictEqual(kept.state, state)) continue;
     // Recorded before it goes out, so a failed publication is tried again.
     await db
@@ -359,6 +411,16 @@ async function publishButtonsNow(
       .where(eq(roomButtons.placeId, kept.placeId));
     await publishButton(ctx, state);
   }
+}
+
+// The look a button went out with, which a change in its lights keeps: the
+// curve's colour moves only with publishRooms.
+function lookOf(recorded: unknown): RoomLook {
+  const state = roomState.safeParse(recorded).data;
+  return {
+    ...(state?.colours ? { colours: state.colours } : {}),
+    ...(state?.dim ? { dim: state.dim } : {}),
+  };
 }
 
 /** A light the press could not reach, which the shell fails on its tile. */

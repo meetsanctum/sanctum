@@ -65,7 +65,7 @@ export default defineApp({
   name: inEachLanguage((words) => words.name),
   // 0.15.0: in German too, its smart moods' names in its room tiles and
   // moods included, which a core of 2.4 takes.
-  version: "0.15.1",
+  version: "0.16.0",
   core: "^2.4.0",
   summary: inEachLanguage((words) => words.summary),
   icon: { glyph: "swatch-book", color: "ember" },

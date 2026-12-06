@@ -8,8 +8,9 @@ import {
 import { eq, inArray } from "drizzle-orm";
 import { isDeepStrictEqual } from "node:util";
 
-import { lightsInRoom } from "../targets.js";
+import { allLightsInRoom, lightsInRoom } from "../targets.js";
 import { smartNames } from "../words.js";
+import { coloursOf } from "./colours.js";
 import { activeMood } from "./light-states.js";
 import { moodEntities } from "./schema.js";
 import { lightsOf } from "./smart.js";
@@ -73,6 +74,7 @@ async function publishNow(
     const devices = held ?? (await ctx.devices.list());
     for (const [roomId, own] of byRoom(moods)) {
       const inRoom = lightsInRoom(devices, roomId);
+      const everyLight = allLightsInRoom(devices, roomId);
       const active = activeMood(
         own.map((mood) => ({ id: mood.id, lights: lightsOf(mood, inRoom) })),
         inRoom,
@@ -87,6 +89,7 @@ async function publishNow(
           order,
           active: mood.id === active,
           input: { id: mood.id },
+          ...coloursOf(mood, everyLight),
         };
         const kept = last.get(mood.id);
         if (rooms && kept && isDeepStrictEqual(kept.state, state)) {

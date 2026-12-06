@@ -62,6 +62,32 @@ export const tileIcons = [
 export type TileIcon = (typeof tileIcons)[number];
 
 /**
+ * A colour a tile shows, as lights take colours: a hue (0–360) with its
+ * saturation (0–100), or a white by its colour temperature in mireds.
+ */
+export const tileColour = z.union([
+  z.strictObject({
+    hue: z.number().min(0).max(360),
+    saturation: z.number().min(0).max(100),
+  }),
+  z.strictObject({ colorTemperature: z.number().int().min(50).max(1000) }),
+]);
+export type TileColour = z.infer<typeof tileColour>;
+
+/** A tile shows four colours at most, one from each corner. */
+export const tileColoursMax = 4;
+
+/**
+ * The colours a tile glows in and whether they are faint, as a mood's are
+ * when it leaves every light it turns on at 20% or less. Most lights' colour
+ * first; a tile without colours is plain glass.
+ */
+const tileLook = {
+  colours: z.array(tileColour).max(tileColoursMax).optional(),
+  dim: z.boolean().optional(),
+};
+
+/**
  * The tile shape: what the state of every entity a room section shows
  * holds, besides anything else its type keeps, whether the section shows
  * it as a tile or a button. The core checks a section's type against it
@@ -83,6 +109,11 @@ export const roomSectionTile = z.object({
   active: z.boolean(),
   /** What the section's action takes when the tile is tapped, such as { id }. */
   input: z.record(z.string(), z.unknown()),
+  /**
+   * The colours the room's lights take when it is pressed, such as a
+   * mood's, which the tile glows in.
+   */
+  ...tileLook,
 });
 export type RoomSectionTile = z.infer<typeof roomSectionTile>;
 
@@ -102,6 +133,7 @@ export const sampleTile = z.strictObject({
   icon: z.enum(tileIcons),
   name: localizedSchema(z.string().trim().min(1).max(40)),
   active: z.boolean(),
+  ...tileLook,
 });
 export type SampleTile = z.infer<typeof sampleTile>;
 
@@ -185,8 +217,11 @@ type JsonSchema = {
   enum?: unknown[];
   const?: unknown;
   minimum?: number;
+  maximum?: number;
   properties?: Record<string, JsonSchema>;
   required?: string[];
+  items?: JsonSchema;
+  maxItems?: number;
   additionalProperties?: unknown;
   patternProperties?: Record<string, unknown>;
 };
@@ -205,8 +240,39 @@ function fitsTileTranslations(field: JsonSchema): boolean {
   );
 }
 
+// A tile colour's fields, either of its two kinds, and nothing else.
+const colourFields = [
+  { hue: [0, 360], saturation: [0, 100] },
+  { colorTemperature: [50, 1000] },
+] satisfies Record<string, [number, number]>[];
+const fitsTileColour = (field: JsonSchema) =>
+  field.type === "object" &&
+  field.additionalProperties === false &&
+  colourFields.some(
+    (fields) =>
+      Object.keys(field.properties ?? {}).every((name) =>
+        Object.hasOwn(fields, name),
+      ) &&
+      Object.entries(fields).every(([name, [min, max]]) => {
+        const property = field.properties?.[name];
+        return (
+          field.required?.includes(name) &&
+          property !== undefined &&
+          (property.type === "integer" ||
+            (name !== "colorTemperature" && property.type === "number")) &&
+          property.minimum !== undefined &&
+          property.minimum >= min &&
+          property.maximum !== undefined &&
+          property.maximum <= max
+        );
+      }),
+  );
+
+type TileLookField = "colours" | "dim";
+type TileField = Exclude<keyof RoomSectionTile, TileLookField>;
+
 // Whether one field of a state's JSON Schema fits the tile shape's.
-const fits: Record<keyof RoomSectionTile, (field: JsonSchema) => boolean> = {
+const fits: Record<TileField, (field: JsonSchema) => boolean> = {
   placeId: (field) => field.type === "string",
   icon: (field) => {
     const values = field.enum ?? ("const" in field ? [field.const] : null);
@@ -230,6 +296,17 @@ const fits: Record<keyof RoomSectionTile, (field: JsonSchema) => boolean> = {
   input: (field) => field.type === "object",
 };
 
+// The same for the fields a state may leave out, where it has them.
+const fitsLook: Record<TileLookField, (field: JsonSchema) => boolean> = {
+  colours: (field) =>
+    field.type === "array" &&
+    field.maxItems !== undefined &&
+    field.maxItems <= tileColoursMax &&
+    field.items !== undefined &&
+    (field.items.anyOf ?? [field.items]).every(fitsTileColour),
+  dim: (field) => field.type === "boolean",
+};
+
 /** What keeps a state schema from having the tile shape, if anything. */
 export function tileShapeProblems(state: z.ZodType): string[] {
   let json: unknown;
@@ -250,13 +327,20 @@ export function tileShapeProblemsOf(schema: unknown): string[] {
   if (json.type !== "object") {
     return ["its state is not an object"];
   }
-  return (Object.keys(fits) as (keyof RoomSectionTile)[]).flatMap((name) => {
+  const required = (Object.keys(fits) as TileField[]).flatMap((name) => {
     const field = json.properties?.[name];
     if (!field || !json.required?.includes(name)) {
       return [`its state needs ${name}`];
     }
     return fits[name](field) ? [] : [`its ${name} does not fit a tile`];
   });
+  const look = (Object.keys(fitsLook) as TileLookField[]).flatMap((name) => {
+    const field = json.properties?.[name];
+    return !field || fitsLook[name](field)
+      ? []
+      : [`its ${name} does not fit a tile`];
+  });
+  return [...required, ...look];
 }
 
 /**

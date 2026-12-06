@@ -4,7 +4,7 @@
     "en": "Natural Light",
     "de": "Natürliches Licht"
   },
-  "version": "0.6.0",
+  "version": "0.7.0",
   "core": "^2.3.0",
   "protocol": 45,
   "summary": {
@@ -930,6 +930,51 @@
                 "placeId"
               ],
               "additionalProperties": false
+            },
+            "colours": {
+              "maxItems": 1,
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "hue": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 360
+                      },
+                      "saturation": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100
+                      }
+                    },
+                    "required": [
+                      "hue",
+                      "saturation"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "colorTemperature": {
+                        "type": "integer",
+                        "minimum": 50,
+                        "maximum": 1000
+                      }
+                    },
+                    "required": [
+                      "colorTemperature"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "dim": {
+              "type": "boolean"
             }
           },
           "required": [

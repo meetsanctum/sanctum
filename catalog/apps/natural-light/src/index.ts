@@ -59,7 +59,7 @@ export function createNaturalLightApp(options: NaturalLightOptions = {}) {
     name: inEachLanguage((words) => words.name),
     // 0.6.0: in German too, its entities' and its room tile's names
     // included, which a core of 2.3 takes.
-    version: "0.6.0",
+    version: "0.7.0",
     core: "^2.3.0",
     summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "sun", color: "sun" },

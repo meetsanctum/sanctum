@@ -52,8 +52,36 @@ describe("a room's button", () => {
       order: 0,
       active: true,
       input: { placeId: "office" },
+      // The curve's colour at 10:00 in Zurich, 4,100 K, which it glows in.
+      colours: [{ colorTemperature: 244 }],
     });
     expect(button("hall")).toBeUndefined();
+  });
+
+  it("glows in the curve's colour now, and changes with it at the next check", async () => {
+    const { check, advance, button, now } = home();
+    await check();
+    const kelvin = (state: unknown) =>
+      Math.round(
+        1_000_000 /
+          (state as { colours: [{ colorTemperature: number }] }).colours[0]
+            .colorTemperature,
+      );
+    expect(kelvin(button("office"))).toBe(4098);
+
+    // Past noon the curve is at its peak, 5,500 K.
+    advance(2.5 * 60 * minute);
+    expect(now().toISOString()).toBe("2026-10-29T11:30:00.000Z");
+    await check();
+    expect(kelvin(button("office"))).toBe(5495);
+
+    // After sunset, its night colour, 2,000 K.
+    advance(8 * 60 * minute);
+    await check();
+    expect(button("office")).toMatchObject({
+      colours: [{ colorTemperature: 500 }],
+    });
+    expect(button("office")).not.toHaveProperty("dim");
   });
 
   it("turns grey at once when a mood sets a light that's on, or a light that can't follow comes on", async () => {
@@ -79,6 +107,30 @@ describe("a room's button", () => {
     await check();
 
     expect(button("office")?.active).toBe(false);
+  });
+
+  it("keeps its colours and dim look when a device event changes whether it is active", async () => {
+    const { app, core, check, advance, button } = home();
+    core.state.settings = { lowBrightness: 20 };
+    advance(12 * 60 * minute);
+    await app.start!(core.ctx, { reason: "started" });
+    try {
+      await check();
+      const look = { colours: [{ colorTemperature: 500 }], dim: true };
+      expect(button("office")).toMatchObject({ active: true, ...look });
+
+      core.set("strip", { on: true }, byHand);
+      await core.changed("strip");
+      await vi.waitFor(() => expect(button("office")?.active).toBe(false));
+      expect(button("office")).toMatchObject(look);
+
+      core.set("strip", { on: false }, byHand);
+      await core.changed("strip");
+      await vi.waitFor(() => expect(button("office")?.active).toBe(true));
+      expect(button("office")).toMatchObject(look);
+    } finally {
+      await app.stop!(core.ctx, { reason: "shutdown" });
+    }
   });
 
   it("turns grey when a light that can't follow joins the room while on", async () => {

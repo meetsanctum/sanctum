@@ -295,7 +295,13 @@ export function RoomRow(props: {
     return section.kind === "buttons" ? (
       <SectionButton key={key} {...shared} />
     ) : (
-      <SectionTile key={key} {...shared} status={notRunning ?? undefined} />
+      <SectionTile
+        key={key}
+        {...shared}
+        colours={entity.tile.colours}
+        dim={entity.tile.dim}
+        status={notRunning ?? undefined}
+      />
     );
   };
   return (

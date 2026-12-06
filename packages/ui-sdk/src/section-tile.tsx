@@ -1,5 +1,8 @@
+import type { TileColour } from "@meetsanctum/app-sdk";
 import type { LucideIcon } from "lucide-react";
 import {
+  useMemo,
+  type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
@@ -7,12 +10,15 @@ import {
 } from "react";
 
 import { useShowFailed } from "./show-failed";
+import { glowOf } from "./tiles";
 
 /**
  * A tile in a room's row or an app's own page, such as a mood's: frosted
  * glass, White while active, its icon in a circle and its name, with a
  * status under it if it has one; one in a line rather than a tile is a
- * SectionButton. A failed tap shows on it as on a device's tile.
+ * SectionButton. A failed tap shows on it as on a device's tile. One with
+ * colours, the colours the room's lights take when it is pressed, glows in
+ * them from its corners, and is White while active as any other.
  */
 export function SectionTile(props: {
   icon: LucideIcon;
@@ -21,6 +27,10 @@ export function SectionTile(props: {
   disabled?: boolean;
   /** Whether it is active now, for a tile that does something when pressed. */
   active?: boolean;
+  /** The colours it glows in, most lights' first; none for plain glass. */
+  colours?: readonly TileColour[];
+  /** Whether its colours are faint, as a dim mood's are. */
+  dim?: boolean;
   label?: string;
   editing?: boolean;
   dragging?: boolean;
@@ -37,7 +47,8 @@ export function SectionTile(props: {
 }) {
   const Icon = props.icon;
   const { surface, wash } = useShowFailed(props.failures);
-  const { tileRef } = props;
+  const { tileRef, colours, dim } = props;
+  const glow = useMemo(() => glowOf(colours, dim), [colours, dim]);
   return (
     <button
       ref={(element) => {
@@ -49,6 +60,8 @@ export function SectionTile(props: {
       aria-pressed={props.active}
       disabled={props.disabled}
       data-look={props.active ? "on" : "off"}
+      data-glow={glow ? "" : undefined}
+      style={glow ? ({ "--glow": glow } as CSSProperties) : undefined}
       data-editing={props.editing ? "" : undefined}
       data-dragging={props.dragging ? "" : undefined}
       onClick={props.onClick}
@@ -57,7 +70,7 @@ export function SectionTile(props: {
       onPointerUp={props.onPointerUp}
       onPointerCancel={props.onPointerCancel}
       onKeyDown={props.onKeyDown}
-      className="group relative col-span-3 flex min-w-0 items-center gap-3 overflow-hidden rounded-lg px-3.5 py-3 bg-(--tile) text-left text-(--tile-ink) frosted transition-[opacity,transform] duration-150 outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 data-dragging:scale-[1.03] data-dragging:opacity-80 data-editing:[touch-action:none] data-[look=on]:bg-(--tile-on) data-[look=on]:text-(--tile-on-ink) motion-reduce:transition-none [touch-action:pan-y]"
+      className="group relative col-span-3 flex min-w-0 items-center gap-3 overflow-hidden rounded-lg px-3.5 py-3 bg-(--tile) text-left text-(--tile-ink) frosted transition-[opacity,transform] duration-150 outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 data-dragging:scale-[1.03] data-dragging:opacity-80 data-editing:[touch-action:none] data-[look=on]:bg-(--tile-on) data-[look=on]:text-(--tile-on-ink) data-glow:data-[look=off]:[background:var(--glow),var(--tile-glow,rgb(34_35_38/36%))] motion-reduce:transition-none [touch-action:pan-y]"
     >
       <span
         ref={wash}

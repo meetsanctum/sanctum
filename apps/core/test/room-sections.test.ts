@@ -171,6 +171,40 @@ describe("room sections", () => {
     },
   );
 
+  it.each([
+    { colours: [null] },
+    { colours: [{ hue: "red", saturation: 80 }] },
+    { colours: [{ colorTemperature: 0 }] },
+    { colours: [{ colorTemperature: 370.5 }] },
+    { colours: Array.from({ length: 5 }, () => ({ colorTemperature: 370 })) },
+    { dim: "yes" },
+  ])("refuse malformed preview looks: %j", (look) => {
+    const manifest = toStaticManifest(defineApp(nook()));
+    Object.assign(manifest.provides.roomSections[0]!, {
+      preview: [{ icon: "sun", name: "Daylight", active: false, ...look }],
+    });
+
+    expect(() => checkManifest(manifest)).toThrow("its manifest is incomplete");
+  });
+
+  it("accept localized previews with colours and a dim look", () => {
+    const manifest = toStaticManifest(defineApp(nook()));
+    const preview = [
+      {
+        icon: "sun" as const,
+        name: { en: "Daylight", de: "Tageslicht" },
+        active: false,
+        colours: [{ hue: 120, saturation: 80 }, { colorTemperature: 370 }],
+        dim: true,
+      },
+    ];
+    manifest.provides.roomSections[0]!.preview = preview;
+
+    expect(checkManifest(manifest).provides.roomSections[0]!.preview).toEqual(
+      preview,
+    );
+  });
+
   it("may show buttons", () => {
     const manifest = toStaticManifest(defineApp(nook()));
     const [section] = manifest.provides.roomSections;

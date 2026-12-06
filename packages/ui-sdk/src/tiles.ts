@@ -2,6 +2,7 @@ import type {
   DeviceType,
   LightState,
   SensorMeasure,
+  TileColour,
 } from "@meetsanctum/app-sdk";
 
 import type { ContactShownAs } from "./contact-icons";
@@ -130,6 +131,84 @@ export function lightColour(state: LightState) {
 /** A colour temperature in mireds as its own colour, for a white's swatch. */
 export function whiteOf(mireds: number) {
   return hex(kelvinToRgb(1_000_000 / mireds), 0);
+}
+
+// A section's tile, such as a mood's, glows in the colours the room's lights
+// take when it is pressed: each colour from a corner, most lights' first top
+// left, then bottom right, top right and bottom left; a single colour from
+// the first two. The colours lie faintly on dark glass under White names.
+// While it shows, it is White as every active tile is.
+const corners = ["0% 0%", "100% 100%", "100% 0%", "0% 100%"];
+// The glass a glowing tile is, under its colours: Carbon at 36%.
+const glass = { rgb: [0x22, 0x23, 0x26], alpha: 0.36 };
+// The lightest point of the dashboard's background, the bronze's highlight,
+// where White on a colour is hardest to read.
+const lightest = [0x6e, 0x5b, 0x43];
+const strongest = 0.3;
+const strongestDim = 0.18;
+const readable = 4.6;
+
+/** A tile colour as RGB at full brightness. */
+function rgbOfTileColour(colour: TileColour) {
+  return "hue" in colour
+    ? hueToRgb(colour.hue, colour.saturation / 100)
+    : kelvinToRgb(1_000_000 / colour.colorTemperature);
+}
+
+const over = (top: number[], alpha: number, under: number[]) =>
+  top.map((channel, index) => channel * alpha + under[index]! * (1 - alpha));
+
+const luminance = (rgb: number[]) => {
+  const [r, g, b] = rgb.map((channel) => {
+    const c = channel / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+};
+
+/** The contrast ratio of two colours, as WCAG works it out. */
+function contrastOf(a: number[], b: number[]) {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light! + 0.05) / (dark! + 0.05);
+}
+
+/**
+ * How strongly a colour lies on a tile that isn't showing: at most 30%, 18%
+ * when faint, and less for a light colour, so White on it stays readable
+ * over the dashboard's lightest point.
+ */
+function glowStrength(rgb: number[], dim = false) {
+  const under = over(glass.rgb, glass.alpha, lightest);
+  let alpha = dim ? strongestDim : strongest;
+  while (
+    alpha > 0.1 &&
+    contrastOf([255, 255, 255], over(rgb, alpha, under)) < readable
+  ) {
+    alpha = Math.round((alpha - 0.01) * 100) / 100;
+  }
+  return alpha;
+}
+
+const css = (rgb: number[], alpha: number) =>
+  `rgb(${rgb.map((channel) => Math.round(channel)).join(" ")} / ${Math.round(alpha * 100)}%)`;
+
+/**
+ * A glowing tile's colours, as layers of background that lie on the tile's
+ * glass. None for a tile without colours, which is plain glass.
+ */
+export function glowOf(
+  colours: readonly TileColour[] | undefined,
+  dim = false,
+): string | null {
+  if (!colours?.length) return null;
+  const rgbs = colours.slice(0, corners.length).map(rgbOfTileColour);
+  const shown = rgbs.length === 1 ? [rgbs[0]!, rgbs[0]!] : rgbs;
+  return shown
+    .map(
+      (rgb, index) =>
+        `radial-gradient(90% 140% at ${corners[index]}, ${css(rgb, glowStrength(rgb, dim))} 0%, transparent 70%)`,
+    )
+    .join(", ");
 }
 
 const hex = (rgb: number[], towards: number) =>
