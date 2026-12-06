@@ -60,3 +60,9 @@ which stays within one network. If yours are on a network of their own,
 such as one for smart home devices, set your router to pass mDNS between
 that network and Sanctum's. On UniFi, that's **Multicast DNS** for both
 networks.
+
+Where a firewall stands between the two networks, it must also let Sanctum
+connect to the devices on port 80. A rule that names each device's address
+stops working when the router gives a device a new one, so give the devices
+fixed addresses in your router, or let the rule cover the whole network
+they're on.

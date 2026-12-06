@@ -12,7 +12,7 @@ import { createServer } from "../src/server.js";
 
 // Finding devices on the home's network for the apps that look for them,
 // with a pretend network: only addresses of devices on the home's own
-// network are handed on, and the core asks for what changed.
+// networks are handed on, and the core asks for what changed.
 
 const networks: HostNetworks = {
   home: [{ address: "192.168.1.10", netmask: "255.255.255.0" }],
@@ -26,8 +26,24 @@ describe("an address handed to an app", () => {
     ["the host itself", "192.168.1.10", false],
     ["the subnet's own address", "192.168.1.0", false],
     ["the subnet's broadcast", "192.168.1.255", false],
-    ["another network", "192.168.2.40", false],
+    ["another of the home's networks", "192.168.2.40", true],
+    ["a home network numbered from 10", "10.0.20.15", true],
+    ["a home network numbered from 172.16", "172.20.4.8", true],
+    ["the first address in 10/8", "10.0.0.0", true],
+    ["the last address in 10/8", "10.255.255.255", true],
+    ["the address before 10/8", "9.255.255.255", false],
+    ["the address after 10/8", "11.0.0.0", false],
+    ["the first address in 172.16/12", "172.16.0.0", true],
+    ["the last address in 172.16/12", "172.31.255.255", true],
+    ["the address before 172.16/12", "172.15.255.255", false],
+    ["the address after 172.16/12", "172.32.0.0", false],
+    ["the first address in 192.168/16", "192.168.0.0", true],
+    ["the last address in 192.168/16", "192.168.255.255", true],
+    ["the address before 192.168/16", "192.167.255.255", false],
+    ["the address after 192.168/16", "192.169.0.0", false],
     ["a container", "172.17.0.5", false],
+    ["a public address", "203.0.113.7", false],
+    ["a carrier's shared address", "100.64.0.9", false],
     ["loopback", "127.0.0.1", false],
     ["link-local", "169.254.1.1", false],
     ["multicast", "224.0.0.251", false],
@@ -36,6 +52,25 @@ describe("an address handed to an app", () => {
   ])("is %s: %s", (_what, address, home) => {
     expect(isHomeAddress(address, networks)).toBe(home);
   });
+
+  it.each([false, true])(
+    "accepts an address usable on any overlapping subnet (reversed: %s)",
+    (reversed) => {
+      const home = [
+        { address: "192.168.3.10", netmask: "255.255.255.0" },
+        { address: "192.168.0.10", netmask: "255.255.0.0" },
+      ];
+      const overlapping = {
+        ...networks,
+        home: reversed ? home.reverse() : home,
+      };
+
+      expect(isHomeAddress("192.168.3.0", overlapping)).toBe(true);
+      expect(isHomeAddress("192.168.3.255", overlapping)).toBe(true);
+      expect(isHomeAddress("192.168.0.0", overlapping)).toBe(false);
+      expect(isHomeAddress("192.168.255.255", overlapping)).toBe(false);
+    },
+  );
 });
 
 class PretendBrowser extends EventEmitter implements ServiceBrowser {
