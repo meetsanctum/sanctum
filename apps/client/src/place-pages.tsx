@@ -238,7 +238,7 @@ export function RoomPage(props: {
   entities: SectionEntities;
   /** Opens a device's detail from its tile. */
   openDevice: (tile: Tile) => void;
-  /** Opens the thermostat's own tab from the room's heating line. */
+  /** Opens the thermostat's own tab from the room's temperature. */
   openThermostat: (tile: Tile) => void;
   back: () => void;
 }) {
