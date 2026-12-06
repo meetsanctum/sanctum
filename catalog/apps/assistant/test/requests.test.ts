@@ -53,7 +53,7 @@ describe("the Assistant's requests", () => {
     },
   );
 
-  it("asks which room on a screen, and says when the speaker has none", async () => {
+  it("asks which room on a screen without a model, and says when the speaker has none", async () => {
     expect(await ask("lights on", { from: "client" })).toEqual({
       calls: [{ name: "home_overview", input: {} }],
       replies: [{ text: "Which room's lights?" }],

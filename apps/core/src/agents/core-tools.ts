@@ -183,7 +183,7 @@ export function createCoreTools(options: CoreToolsOptions) {
         "A brightness alone adjusts the look the place has: while any light is on, only those change, so a mood's other lights stay off; while none is, the place comes on as turning on does, at that level. To light every light brightly, set a white with the brightness.",
         "Turning on goes by the room's own rule, as its lights button does, such as a mood's look or natural light's.",
         "The answer lists every light: sent, confirmed, skipped with why, or offline, with its `state` now and, for one sent a command, its state `before`.",
-        "Ask which room when the person names none or two match, and change the whole home only when the person said so.",
+        "Ask when it's unclear which room is meant, and change the whole home only when the person said so.",
         notInstructions,
       ].join(" "),
       inputSchema: inputSchemaOf(lightsInput),

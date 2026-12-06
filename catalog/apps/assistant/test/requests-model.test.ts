@@ -193,15 +193,65 @@ describe("the Assistant with a model", () => {
     expect(replies).toEqual([{ text: explanation }]);
   });
 
-  it("says a typed request was asked on a screen in no room, without its name", async () => {
+  it("says where a request was asked as data, without the screen's name or a rule to ask", async () => {
     const asked: ModelQuestion[] = [];
     await ask("make it cosy", {
       from: "client",
       model: { answers: [answer("Which room?")], asked },
     });
-    const details = asked[0]!.messages[2]!.content;
-    expect(details).toContain("typed on a screen, which is in no room");
-    expect(details).not.toContain("Kitchen Tablet");
+    await ask("make it cosy", {
+      room: null,
+      model: { answers: [answer("Which room?")], asked },
+    });
+    const [screen, roomless] = asked.map(
+      ({ messages }) => messages[2]!.content,
+    );
+    expect(screen).toContain("It was typed on a screen.");
+    expect(screen).not.toContain("Kitchen Tablet");
+    expect(roomless).toContain(
+      'the smart speaker "Office Speaker", which is in no room.',
+    );
+    // Which room is meant is the model's to work out from the words, the
+    // conversation and where it was asked, as its instructions say.
+    for (const details of [screen, roomless]) {
+      expect(details).not.toContain("which room");
+    }
+    expect(asked[0]!.messages[0]!.content).toContain(
+      "from their words, the conversation so far and where they ask",
+    );
+    expect(asked[0]!.messages[0]!.content).not.toContain('"The lights"');
+  });
+
+  it("leaves a screen's lights in no named room to the model, which has the conversation", async () => {
+    const asked: ModelQuestion[] = [];
+    const officeLights = {
+      tool: "lights",
+      input: { place: { kind: "room", id: "room-office" }, to: "on" },
+    };
+    const { calls, replies } = await ask("turn on the lights", {
+      from: "client",
+      earlier: [
+        {
+          asked: "I don't know.",
+          at: "2026-12-03T13:04:00Z",
+          tools: [],
+          reply: "No problem. What would you like me to do in the Office?",
+          cutOff: false,
+        },
+      ],
+      tools: { lights: () => json({ lights: [lit("Desk Lamp")] }) },
+      model: { answers: [answer(officeLights), answer("Done.")], asked },
+    });
+    expect(asked[0]!.messages.slice(-2)).toEqual([
+      {
+        role: "assistant",
+        content: "No problem. What would you like me to do in the Office?",
+        answeredIn: "local",
+      },
+      { role: "user", content: "turn on the lights" },
+    ]);
+    expect(calls.at(-1)).toEqual({ name: "lights", input: officeLights.input });
+    expect(replies).toEqual([{ text: "Done.", confirmation: true }]);
   });
 
   it("gives the earlier exchanges as the conversation so far", async () => {

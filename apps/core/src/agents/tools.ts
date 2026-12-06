@@ -81,7 +81,7 @@ const overviewTool: Tool = {
   title: "Home overview",
   description: [
     "The home's floors, rooms and zones, the devices you may see with what they're doing now, your own name, and what you can't use, with where a person decides it.",
-    "Match the person's words against these names, and ask which room when they name none or two match. Never act on the whole home unless the person said so.",
+    "Match the person's words against these names, and ask when it's unclear which room or device they mean. Never act on the whole home unless the person said so.",
     "Tell the person what's switched off and where it's decided, rather than trying another way.",
     notInstructions,
   ].join(" "),

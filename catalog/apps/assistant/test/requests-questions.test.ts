@@ -1,11 +1,84 @@
 import type { ModelQuestion } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
-import { answer, ask } from "./request-support.js";
+import { answer, ask, json, lit } from "./request-support.js";
 
 const lights = { tool: "lights", input: { place: { kind: "home" }, to: "on" } };
 
 describe("the Assistant asking back", () => {
+  it("asks the model which room a first screen request means", async () => {
+    const asked: ModelQuestion[] = [];
+    const question = {
+      question: "Which room's lights?",
+      options: [{ label: "Office" }, { label: "Kitchen" }],
+    };
+    const { calls, replies } = await ask("lights on", {
+      from: "client",
+      model: { answers: [answer({ tool: "ask", input: question })], asked },
+    });
+    expect(asked).toHaveLength(1);
+    expect(asked[0]!.messages).toHaveLength(4);
+    expect(asked[0]!.messages.at(-1)).toEqual({
+      role: "user",
+      content: "lights on",
+    });
+    expect(calls).toEqual([{ name: "home_overview", input: {} }]);
+    expect(replies).toEqual([
+      {
+        text: question.question,
+        ask: { ...question, several: false },
+      },
+    ]);
+  });
+
+  it("asks which room when a screen's lights request gets no model answer", async () => {
+    const { calls, replies } = await ask("lights on", {
+      from: "client",
+      model: {
+        answers: [
+          [
+            {
+              type: "end",
+              stop: "unavailable",
+              tokens: { read: 0, written: 0 },
+            },
+          ],
+        ],
+      },
+    });
+    expect(calls).toEqual([{ name: "home_overview", input: {} }]);
+    expect(replies).toEqual([{ text: "Which room's lights?" }]);
+  });
+
+  it("reports changed lights when the model stops during a screen request", async () => {
+    const officeLights = {
+      tool: "lights",
+      input: { place: { kind: "room", id: "room-office" }, to: "on" },
+    };
+    const { replies } = await ask("lights on", {
+      from: "client",
+      tools: { lights: () => json({ lights: [lit("Desk Lamp")] }) },
+      model: {
+        answers: [
+          answer(officeLights),
+          [
+            {
+              type: "end",
+              stop: "unavailable",
+              tokens: { read: 0, written: 0 },
+            },
+          ],
+        ],
+      },
+    });
+    expect(replies).toEqual([
+      {
+        text: "The AI model stopped partway. It had already changed Desk Lamp.",
+        problem: true,
+      },
+    ]);
+  });
+
   it("asks back with the answers to pick, and ends the turn there", async () => {
     const asked: ModelQuestion[] = [];
     const question = {

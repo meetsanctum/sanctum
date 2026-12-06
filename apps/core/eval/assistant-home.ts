@@ -321,12 +321,16 @@ export async function evalHome(model: EvalModel, language: "en" | "de") {
     return sensor.observed.value;
   }
 
-  /** Asks as the case says, and waits until the Assistant is done. */
-  async function ask(asked: EvalCase) {
-    calls.length = 0;
-    const startedAt = Date.now();
-    let finished: Promise<void> = Promise.resolve();
-    const speaker = asked.from === "screen" ? null : asked.from;
+  // The case's thread, once its first request is taken.
+  let thread: string | undefined;
+
+  /** Asks one request in the case's thread, and waits until it's done. */
+  async function once(
+    from: EvalCase["from"],
+    text: string,
+    language: EvalCase["language"],
+  ) {
+    const speaker = from === "screen" ? null : from;
     const room =
       speaker?.room != null
         ? { id: rooms.get(speaker.room)!, name: speaker.room }
@@ -334,15 +338,16 @@ export async function evalHome(model: EvalModel, language: "en" | "de") {
     let reply: RequestReply | null = null;
     let failed: string | undefined;
     let ended!: () => void;
-    finished = new Promise<void>((done) => (ended = done));
+    const finished = new Promise<void>((done) => (ended = done));
     try {
-      reply = await core.apps.startRequest({
+      const started = core.apps.startRequest({
         actor: { kind: "user", id: person.person.id },
         key: person.client.id,
+        ...(thread ? { thread } : {}),
         who: { personId: person.person.id, clientId: person.client.id },
         asked: {
-          text: asked.text,
-          language: asked.language,
+          text,
+          language,
           how: speaker ? "spoken" : "typed",
           room,
           from: speaker
@@ -352,17 +357,45 @@ export async function evalHome(model: EvalModel, language: "en" | "de") {
         watch: (event) => {
           if (event.kind === "ended") ended();
         },
-      }).reply;
+      });
+      thread = started.thread;
+      reply = await started.reply;
     } catch (error) {
       failed = error instanceof Error ? error.message : String(error);
       ended();
     }
     await finished;
+    return { reply, failed };
+  }
+
+  /** Asks the case's earlier requests, which aren't graded, in its thread. */
+  async function converse(asked: EvalCase) {
+    for (const earlier of asked.earlier ?? []) {
+      const { failed } = await once(earlier.from, earlier.text, asked.language);
+      if (failed !== undefined) {
+        throw new Error(`Earlier request "${earlier.text}" failed: ${failed}`);
+      }
+    }
+  }
+
+  /** Asks as the case says, and waits until the Assistant is done. */
+  async function ask(asked: EvalCase) {
+    calls.length = 0;
+    const startedAt = Date.now();
+    // Only a model turn of this request counts, not an earlier request's.
+    const { last } = core.db.$client
+      .prepare("select coalesce(max(rowid), 0) as last from activity")
+      .get() as { last: number };
+    const { reply, failed } = await once(
+      asked.from,
+      asked.text,
+      asked.language,
+    );
     const turn = core.db.$client
       .prepare(
-        "select outcome, detail from activity where action = 'models.turn' order by rowid desc limit 1",
+        "select outcome, detail from activity where action = 'models.turn' and rowid > ? order by rowid desc limit 1",
       )
-      .get() as { outcome: string; detail: string } | undefined;
+      .get(last) as { outcome: string; detail: string } | undefined;
     const detail = turn
       ? (JSON.parse(turn.detail) as {
           answers?: number;
@@ -387,7 +420,7 @@ export async function evalHome(model: EvalModel, language: "en" | "de") {
     };
   }
 
-  return { core, shown, setUp, temperature, ask };
+  return { core, shown, setUp, temperature, converse, ask };
 }
 
 async function devices(core: TestCore, token: string): Promise<DeviceInfo[]> {

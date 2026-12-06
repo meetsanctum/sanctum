@@ -55,6 +55,7 @@ const slug = modelName(model).replace(/[^a-z0-9.-]+/giu, "-");
 async function run(asked: EvalCase): Promise<CaseResult> {
   const home = await evalHome(model, asked.homeLanguage ?? asked.language);
   await home.setUp(asked);
+  await home.converse(asked);
   const before = await home.shown();
   const temperature = asked.expect.temperatureFrom
     ? await home.temperature(asked.expect.temperatureFrom)
