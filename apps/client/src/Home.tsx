@@ -5,6 +5,7 @@ import {
   mainPage,
   PageBarSlot,
   PageBarTitleHidden,
+  TileArtworkProvider,
   useLanguage,
   type CoreBridge,
   type PageParams,
@@ -29,6 +30,7 @@ import {
   wayOutOf,
   type AppView,
 } from "./app-views";
+import { ArtworkFill } from "./artwork-fill";
 import { appBackdrop } from "./default-app-page";
 import { useDrawing } from "./drawing";
 import { appWordsOf } from "./app-status";
@@ -576,221 +578,223 @@ function HomeScreen(
       timeZone={devicesSummary.timeZone}
       hourCycle={devicesSummary.hourCycle}
     >
-      <OverlayHostProvider value={overlayHost}>
-        <SettingsOpenerProvider value={openSettingsPage}>
-          <ShellFrame
-            screenRef={setScreen}
-            layout={sidebar}
-            isPlace={!appPage}
-            place={dashboard && dashboardFrame[dashboard.background]}
-            deviceMode={deviceMode}
-            panelBackground={
-              isDefaultPage && routeApp
-                ? appBackdrop(routeApp.info)
-                : appPage
-                  ? "var(--background)"
-                  : dashboard && dashboardBackground[dashboard.background]
-            }
-            isVeiled={isVeiled}
-            hasBar={hasBarItem(barItems, barPage)}
-            bar={
-              <NotificationBar
-                items={barItems}
-                page={barPage}
-                isPlace={!appPage}
-                isVeiled={isVeiled}
-                open={openDevice}
-                openUpdates={() =>
-                  openSettingsPage(systemSettingsPage, { card: "updates" })
-                }
-                openApps={() => openSettingsPage(appsSettingsPage)}
-              />
-            }
-            triggerRef={sidebarTrigger}
-            sidebar={(isFloating) => (
-              <HomeSidebar
-                isFloating={isFloating}
-                isVeiled={isVeiled}
-                layout={sidebar}
-                routes={routes}
-                listed={listed}
-                pins={pins}
-                dashboards={dashboards}
-                shown={dashboard}
-                showDashboard={showDashboard}
-                go={go}
-                onAsk={assistantChat.onAsk}
-                account={
-                  signedIn
-                    ? {
-                        person: signedIn,
-                        onProfile: () => settings.openPerson(signedIn.id),
-                        onSettings: settings.openSettings,
-                        onSignOut: signOut,
+      <TileArtworkProvider artwork={ArtworkFill}>
+        <OverlayHostProvider value={overlayHost}>
+          <SettingsOpenerProvider value={openSettingsPage}>
+            <ShellFrame
+              screenRef={setScreen}
+              layout={sidebar}
+              isPlace={!appPage}
+              place={dashboard && dashboardFrame[dashboard.background]}
+              deviceMode={deviceMode}
+              panelBackground={
+                isDefaultPage && routeApp
+                  ? appBackdrop(routeApp.info)
+                  : appPage
+                    ? "var(--background)"
+                    : dashboard && dashboardBackground[dashboard.background]
+              }
+              isVeiled={isVeiled}
+              hasBar={hasBarItem(barItems, barPage)}
+              bar={
+                <NotificationBar
+                  items={barItems}
+                  page={barPage}
+                  isPlace={!appPage}
+                  isVeiled={isVeiled}
+                  open={openDevice}
+                  openUpdates={() =>
+                    openSettingsPage(systemSettingsPage, { card: "updates" })
+                  }
+                  openApps={() => openSettingsPage(appsSettingsPage)}
+                />
+              }
+              triggerRef={sidebarTrigger}
+              sidebar={(isFloating) => (
+                <HomeSidebar
+                  isFloating={isFloating}
+                  isVeiled={isVeiled}
+                  layout={sidebar}
+                  routes={routes}
+                  listed={listed}
+                  pins={pins}
+                  dashboards={dashboards}
+                  shown={dashboard}
+                  showDashboard={showDashboard}
+                  go={go}
+                  onAsk={assistantChat.onAsk}
+                  account={
+                    signedIn
+                      ? {
+                          person: signedIn,
+                          onProfile: () => settings.openPerson(signedIn.id),
+                          onSettings: settings.openSettings,
+                          onSignOut: signOut,
+                        }
+                      : undefined
+                  }
+                />
+              )}
+              panel={
+                <>
+                  {/* Nothing on the page can be used under the veil. */}
+                  <div className="contents" inert={isVeiled}>
+                    <TopBar
+                      sidebarTrigger={sidebarTrigger}
+                      sidebarShown={sidebar.docked || sidebar.floating !== null}
+                      sidebarDocked={sidebar.docked}
+                      onSidebar={sidebar.toggle}
+                      dashboard={onDashboard ? dashboard : undefined}
+                      isVeiled={isVeiled}
+                      onRename={rename}
+                      onEditHome={{
+                        disabled: !devicesSummary.loaded || devicesSummary.none,
+                        open: () => setEditingHome(true),
+                      }}
+                      editingHome={
+                        isEditingHome
+                          ? { onDone: () => setEditingHome(false) }
+                          : undefined
                       }
-                    : undefined
-                }
-              />
-            )}
-            panel={
-              <>
-                {/* Nothing on the page can be used under the veil. */}
-                <div className="contents" inert={isVeiled}>
-                  <TopBar
-                    sidebarTrigger={sidebarTrigger}
-                    sidebarShown={sidebar.docked || sidebar.floating !== null}
-                    sidebarDocked={sidebar.docked}
-                    onSidebar={sidebar.toggle}
-                    dashboard={onDashboard ? dashboard : undefined}
-                    isVeiled={isVeiled}
-                    onRename={rename}
-                    onEditHome={{
-                      disabled: !devicesSummary.loaded || devicesSummary.none,
-                      open: () => setEditingHome(true),
-                    }}
-                    editingHome={
-                      isEditingHome
-                        ? { onDone: () => setEditingHome(false) }
-                        : undefined
-                    }
-                    pageSlot={setPageSlot}
-                    appViews={
-                      views && {
-                        name: views.app.name,
-                        view: views.view,
-                        onView: showAppView,
-                        back:
-                          wayOut === "back" && views.below
-                            ? {
-                                to: settingsPageTitle(
-                                  screenLanguage,
-                                  views.below.page,
-                                  views.below.params,
-                                  installed,
-                                ),
-                                onBack: back,
-                              }
-                            : undefined,
-                        onDone: wayOut === "done" ? back : undefined,
+                      pageSlot={setPageSlot}
+                      appViews={
+                        views && {
+                          name: views.app.name,
+                          view: views.view,
+                          onView: showAppView,
+                          back:
+                            wayOut === "back" && views.below
+                              ? {
+                                  to: settingsPageTitle(
+                                    screenLanguage,
+                                    views.below.page,
+                                    views.below.params,
+                                    installed,
+                                  ),
+                                  onBack: back,
+                                }
+                              : undefined,
+                          onDone: wayOut === "done" ? back : undefined,
+                        }
                       }
-                    }
-                  />
-                  <PageBarTitleHidden.Provider value={!!views}>
-                    <PageBarSlot.Provider value={pageSlot}>
-                      <main
-                        ref={scrollArea}
-                        className={`page${appPage ? " app-page" : ""}`}
-                      >
-                        <HomePage
-                          route={route}
-                          routeDepth={routes.length}
-                          routeApp={routeApp}
-                          apps={apps}
-                          isAppPage={isAppPage}
-                          isDefaultPage={isDefaultPage}
-                          openedByItsApp={openedByItsApp}
-                          back={back}
-                          opener={opener}
-                          setRoutes={setRoutes}
-                          settingsOf={settingsOf}
-                          settings={settings}
-                          listed={listed}
-                          appsStatus={appsStatus}
-                          appsWaiting={appsWaiting}
-                          appsProgress={appsProgress}
-                          installed={installed}
-                          pins={pins}
-                          changePins={changePins}
-                          appChanged={appChanged}
-                          appAdded={appAdded}
-                          live={live}
-                          ask={ask}
-                          core={core}
-                          shownStatus={shownStatus}
-                          statusFailed={statusFailed}
-                          setUpdateRunning={setUpdateRunning}
-                          me={me}
-                          dashboard={dashboard}
-                          dashboards={dashboards}
-                          home={home}
-                          isEditingHome={isEditingHome}
-                          showDashboard={showDashboard}
-                          setEditingHome={setEditingHome}
-                          openDevice={openDevice}
-                          openRoomDevice={openRoomDevice}
-                          openAppDevice={openedDevice.openFromApp}
-                          sectionEntities={sectionEntities}
-                          widgetCards={widgetCards}
-                          hostUrl={host.url}
-                          deviceMode={deviceMode}
-                          isVeiled={isVeiled}
-                        />
-                      </main>
-                    </PageBarSlot.Provider>
-                  </PageBarTitleHidden.Provider>
-                </div>
-                {/* Over the page, under the top bar; it takes the page's
+                    />
+                    <PageBarTitleHidden.Provider value={!!views}>
+                      <PageBarSlot.Provider value={pageSlot}>
+                        <main
+                          ref={scrollArea}
+                          className={`page${appPage ? " app-page" : ""}`}
+                        >
+                          <HomePage
+                            route={route}
+                            routeDepth={routes.length}
+                            routeApp={routeApp}
+                            apps={apps}
+                            isAppPage={isAppPage}
+                            isDefaultPage={isDefaultPage}
+                            openedByItsApp={openedByItsApp}
+                            back={back}
+                            opener={opener}
+                            setRoutes={setRoutes}
+                            settingsOf={settingsOf}
+                            settings={settings}
+                            listed={listed}
+                            appsStatus={appsStatus}
+                            appsWaiting={appsWaiting}
+                            appsProgress={appsProgress}
+                            installed={installed}
+                            pins={pins}
+                            changePins={changePins}
+                            appChanged={appChanged}
+                            appAdded={appAdded}
+                            live={live}
+                            ask={ask}
+                            core={core}
+                            shownStatus={shownStatus}
+                            statusFailed={statusFailed}
+                            setUpdateRunning={setUpdateRunning}
+                            me={me}
+                            dashboard={dashboard}
+                            dashboards={dashboards}
+                            home={home}
+                            isEditingHome={isEditingHome}
+                            showDashboard={showDashboard}
+                            setEditingHome={setEditingHome}
+                            openDevice={openDevice}
+                            openRoomDevice={openRoomDevice}
+                            openAppDevice={openedDevice.openFromApp}
+                            sectionEntities={sectionEntities}
+                            widgetCards={widgetCards}
+                            hostUrl={host.url}
+                            deviceMode={deviceMode}
+                            isVeiled={isVeiled}
+                          />
+                        </main>
+                      </PageBarSlot.Provider>
+                    </PageBarTitleHidden.Provider>
+                  </div>
+                  {/* Over the page, under the top bar; it takes the page's
                   background, so it sits beside the page, not in it. */}
-                {!isDefaultPage && (
-                  <div aria-hidden="true" className="top-fade" />
-                )}
-              </>
-            }
-          >
-            {veil && (
-              <ConnectionVeil
-                state={veil}
-                host={host}
-                certificateNotValid={certificateNotValid}
-                onForgotten={props.onSignedOut}
+                  {!isDefaultPage && (
+                    <div aria-hidden="true" className="top-fade" />
+                  )}
+                </>
+              }
+            >
+              {veil && (
+                <ConnectionVeil
+                  state={veil}
+                  host={host}
+                  certificateNotValid={certificateNotValid}
+                  onForgotten={props.onSignedOut}
+                />
+              )}
+              <OpenDeviceDetail
+                opened={openedDevice}
+                container={screen}
+                apps={apps}
+                live={live}
+                home={home}
+                isAway={veil !== undefined}
+                onCovering={sidebar.setCovered}
+                onShowActivity={(device) => {
+                  closeDevice();
+                  opener(settingsApp.id)(activitySettingsPage, { device });
+                }}
+                onOpenAppSettings={(app) => {
+                  closeDevice();
+                  settingsOf(app)();
+                }}
+                onOpenStatus={() => {
+                  closeDevice();
+                  opener(settingsApp.id)(systemSettingsPage);
+                }}
               />
-            )}
-            <OpenDeviceDetail
-              opened={openedDevice}
-              container={screen}
-              apps={apps}
-              live={live}
-              home={home}
-              isAway={veil !== undefined}
-              onCovering={sidebar.setCovered}
-              onShowActivity={(device) => {
-                closeDevice();
-                opener(settingsApp.id)(activitySettingsPage, { device });
-              }}
-              onOpenAppSettings={(app) => {
-                closeDevice();
-                settingsOf(app)();
-              }}
-              onOpenStatus={() => {
-                closeDevice();
-                opener(settingsApp.id)(systemSettingsPage);
-              }}
-            />
-            <AssistantChatHost
-              chat={assistantChat}
-              live={live}
-              onAddModel={() => openSettingsPage(modelsSettingsPage)}
-              onSettings={settingsOf(assistantAppId)}
-            />
-            {permissionSheet.sheet}
-            <StickOffer
-              live={live}
-              isOnline={!isVeiled && core.state === "online"}
-              apps={installed}
-              onAdded={(app) => {
-                appAdded(app);
-                // It opens as from Apps, where it gets going, unless someone
-                // opened something else while it was being added.
-                setRoutes((current) =>
-                  current.at(-1) === route
-                    ? [{ app: app.id, page: mainPage, params: {} }]
-                    : current,
-                );
-              }}
-            />
-          </ShellFrame>
-        </SettingsOpenerProvider>
-      </OverlayHostProvider>
+              <AssistantChatHost
+                chat={assistantChat}
+                live={live}
+                onAddModel={() => openSettingsPage(modelsSettingsPage)}
+                onSettings={settingsOf(assistantAppId)}
+              />
+              {permissionSheet.sheet}
+              <StickOffer
+                live={live}
+                isOnline={!isVeiled && core.state === "online"}
+                apps={installed}
+                onAdded={(app) => {
+                  appAdded(app);
+                  // It opens as from Apps, where it gets going, unless someone
+                  // opened something else while it was being added.
+                  setRoutes((current) =>
+                    current.at(-1) === route
+                      ? [{ app: app.id, page: mainPage, params: {} }]
+                      : current,
+                  );
+                }}
+              />
+            </ShellFrame>
+          </SettingsOpenerProvider>
+        </OverlayHostProvider>
+      </TileArtworkProvider>
     </Household>
   );
 }

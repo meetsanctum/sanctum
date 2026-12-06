@@ -213,7 +213,7 @@ describe("a marquee", () => {
 it("scrolls a media tile's title and keeps playback state in its accessible description", async () => {
   const media = {
     playing: true,
-    canPlayPause: false,
+    showsPicture: true,
     scrollStatus: true,
     playbackDescription: "Playing",
   };
@@ -226,7 +226,7 @@ it("scrolls a media tile's title and keeps playback state in its accessible desc
     name: "Speaker",
     status: longTitle,
     on: true,
-    look: "on",
+    look: "off",
     dims: false,
     disabled: false,
     media,
@@ -255,11 +255,8 @@ it("scrolls a media tile's title and keeps playback state in its accessible desc
     document.getElementById(button.getAttribute("aria-describedby") ?? "");
   expect(description()?.textContent).toBe("Playing");
   expect(description()?.hidden).toBe(true);
-  expect(
-    container.querySelector<HTMLButtonElement>(
-      'button[aria-label="Pause Speaker"]',
-    )?.disabled,
-  ).toBe(true);
+  // Pressing it opens its detail, where it plays and pauses.
+  expect(container.querySelectorAll("button")).toHaveLength(1);
 
   await show({
     ...player,
@@ -273,7 +270,7 @@ it("scrolls a media tile's title and keeps playback state in its accessible desc
   await show({
     ...player,
     status: "Not responding",
-    media: { playing: false, canPlayPause: false },
+    media: { playing: false, showsPicture: false },
   });
   expect(button.querySelector(".truncate:last-child")?.textContent).toBe(
     "Not responding",

@@ -1,11 +1,9 @@
 import type { NotificationBarPlaying } from "@meetsanctum/app-sdk";
-import type { Tile } from "@meetsanctum/ui-sdk";
+import { PlayingBars, type Tile } from "@meetsanctum/ui-sdk";
 import { ChevronRight } from "lucide-react";
-import { useState } from "react";
 
-import { useArtwork } from "./artwork";
+import { ArtworkFill } from "./artwork-fill";
 import { isMedia } from "./media";
-import { missingArtwork } from "./media-detail";
 import type { BarPage } from "./notification-bar-items";
 import type { BarView } from "./notification-bar-list";
 import type { en } from "./notification-bar-words.en";
@@ -175,31 +173,14 @@ export function PlayingContent(props: {
 // The picture of what plays, 32 px with small corners, and the playing
 // bars over it on a wash while it plays.
 export function PlayingPicture(props: { view: PlayingView }) {
-  const artwork = useArtwork(props.view.artwork);
-  const url = artwork && artwork !== "missing" ? artwork.url : null;
-  const [failed, setFailed] = useState<string | null>(null);
   return (
     <span className="relative size-8 shrink-0 overflow-hidden rounded-md">
-      {url && url !== failed ? (
-        <img
-          src={url}
-          alt=""
-          onError={() => setFailed(url)}
-          className="size-full object-cover"
-        />
-      ) : (
-        <span
-          className="block size-full"
-          style={{ background: missingArtwork }}
-        />
-      )}
+      <ArtworkFill artwork={props.view.artwork} />
       {props.view.isPlaying && (
-        <span aria-hidden="true" className="playing-bars">
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
+        <>
+          <span aria-hidden="true" className="absolute inset-0 bg-black/34" />
+          <PlayingBars />
+        </>
       )}
     </span>
   );

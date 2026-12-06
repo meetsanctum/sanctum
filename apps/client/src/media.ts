@@ -29,17 +29,17 @@ export type MediaTileText = {
   text: string;
   /** Whether the text names what plays, which scrolls where it's too long. */
   scrollStatus?: boolean;
-  /** Whether it plays or is paused, as its round icon shows. */
+  /** What it is doing, which a screen reader hears as its description. */
   playbackDescription?: string;
 };
 
 /**
- * What a media player's tile says: what plays, by title or app ("Slow
- * Horses"), as its round icon shows whether it plays or is paused, which a
- * screen reader hears as its description; "Loading · Slow Horses" while it
- * loads, "On · Netflix" while an app is open with nothing playing, "Off",
- * "Not responding" when it missed the last command, and nothing at all
- * while nothing plays.
+ * What a media player's tile says under its name: what plays, by title or
+ * app ("Slow Horses"), while it plays or is paused, which the picture in
+ * place of its round shows, and "Not responding" when it missed the last
+ * command. Otherwise it says nothing: the round shows what the device is,
+ * and a screen reader hears what it is doing ("Off", "Loading · Slow
+ * Horses", "On · Netflix") as its description.
  */
 export function mediaTileText(
   language: Language,
@@ -49,7 +49,7 @@ export function mediaTileText(
   const { state } = capability;
   if (capability.sync === "conflict") return { text: words.notResponding };
   if (!state) return { text: "" };
-  if (state.on === false) return { text: words.off };
+  if (state.on === false) return { text: "", playbackDescription: words.off };
   const what = whatsPlaying(state);
   switch (state.activity) {
     case "playing":
@@ -62,13 +62,25 @@ export function mediaTileText(
           }
         : { text: "", playbackDescription: words[state.activity] };
     case "loading":
-      return what
-        ? { text: words.loadingWhat(what), scrollStatus: true }
-        : { text: words.loading };
+      return {
+        text: "",
+        playbackDescription: what ? words.loadingWhat(what) : words.loading,
+      };
   }
   return state.app
-    ? { text: words.onWith(state.app.name), scrollStatus: true }
+    ? { text: "", playbackDescription: words.onWith(state.app.name) }
     : { text: "" };
+}
+
+/**
+ * Whether a player's tile shows the picture of what plays in place of its
+ * round: while it plays or is paused.
+ */
+export function showsPicture({ state }: Media): boolean {
+  return (
+    state?.on !== false &&
+    (state?.activity === "playing" || state?.activity === "paused")
+  );
 }
 
 /**
@@ -175,10 +187,6 @@ export function canPlayPause(capability: Media): boolean {
   if (state.activity === "paused") return takesNow(capability, "play");
   return false;
 }
-
-/** What playing or pausing a player's tile asks of it. */
-export const playPauseCommand = (tile: Tile) =>
-  ({ activity: tile.media?.playing ? "paused" : "playing" }) as const;
 
 // The types a media player is shown as, in the order Media's summary lists
 // them.

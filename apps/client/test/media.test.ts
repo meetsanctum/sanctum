@@ -9,13 +9,13 @@ import {
   mediaText,
   mediaTileText,
   playersTogether,
-  playPauseCommand,
   type Media,
 } from "../src/media";
 import { light, mediaPlayer, places } from "./place-pages-fixtures";
 
 // What media players say: on a tile, in the detail's header and in Media's
-// summary, and when a tile's round button can play or pause one.
+// summary; what a tile shows in place of its round; and when the detail's
+// button can play or pause one.
 
 const show = {
   title: "The Long Way Round",
@@ -34,7 +34,10 @@ describe("a media player's words", () => {
   const detailSays = (state: Media["state"]) =>
     mediaText("en", playerOf(mediaPlayer("box", "Box", "office", state)));
 
-  it("say on a tile what plays, by its title or else its app, as its icon shows whether it plays", () => {
+  const tileTells = (state: Media["state"]) =>
+    mediaTileText("en", playerOf(mediaPlayer("box", "Box", "office", state)));
+
+  it("say on a tile what plays, by its title or else its app, while it plays or is paused", () => {
     expect(tileSays({ on: true, activity: "playing", media: show })).toBe(
       "The Long Way Round",
     );
@@ -46,21 +49,28 @@ describe("a media player's words", () => {
         media: null,
       }),
     ).toBe("TV");
-    expect(tileSays({ on: true, activity: "loading", media: show })).toBe(
-      "Loading · The Long Way Round",
-    );
-    expect(tileSays({ on: true, activity: "loading" })).toBe("Loading");
   });
 
-  it("say on a tile On with the app that is open while nothing plays, Off, or nothing at all", () => {
+  it("say nothing on a tile otherwise, and tell a screen reader what it is doing", () => {
+    expect(tileTells({ on: true, activity: "loading", media: show })).toEqual({
+      text: "",
+      playbackDescription: "Loading · The Long Way Round",
+    });
+    expect(tileTells({ on: true, activity: "loading" })).toEqual({
+      text: "",
+      playbackDescription: "Loading",
+    });
     expect(
-      tileSays({
+      tileTells({
         on: true,
         activity: "idle",
         app: { id: "a", name: "Netflix" },
       }),
-    ).toBe("On · Netflix");
-    expect(tileSays({ on: false, activity: "idle", media: show })).toBe("Off");
+    ).toEqual({ text: "", playbackDescription: "On · Netflix" });
+    expect(tileTells({ on: false, activity: "idle", media: show })).toEqual({
+      text: "",
+      playbackDescription: "Off",
+    });
     expect(tileSays({ on: true, activity: "idle" })).toBe("");
     expect(tileSays(null)).toBe("");
     // A speaker says nothing of power.
@@ -100,30 +110,56 @@ describe("a media player's words", () => {
 });
 
 describe("a media player's tile", () => {
-  it("is White while it plays, and its round button pauses it", () => {
+  it("shows the picture of what plays while it plays, on frosted glass like any tile", () => {
     const [tile] = tiles([
       mediaPlayer("box", "Box", "office", {
         on: true,
         activity: "playing",
-        media: show,
+        media: { ...show, artwork: "a".repeat(64) },
       }),
     ]);
     expect(tile).toMatchObject({
       kind: "media",
       status: "The Long Way Round",
-      look: "on",
+      look: "off",
       on: true,
       media: {
         playing: true,
-        canPlayPause: true,
+        showsPicture: true,
+        artwork: "a".repeat(64),
         scrollStatus: true,
         playbackDescription: "Playing",
       },
     });
-    expect(playPauseCommand(tile!)).toEqual({ activity: "paused" });
   });
 
-  it("plays what is paused, and can do nothing while off, idle or offline", () => {
+  it("shows the picture while it is paused, and what the device is otherwise", () => {
+    const shows = (state: Media["state"]) =>
+      tiles([mediaPlayer("box", "Box", "office", state)])[0]?.media
+        ?.showsPicture;
+    expect(shows({ on: true, activity: "paused", media: show })).toBe(true);
+    expect(shows({ on: true, activity: "loading", media: show })).toBe(false);
+    expect(shows({ on: true, activity: "idle" })).toBe(false);
+    expect(shows({ on: false, activity: "paused" })).toBe(false);
+    expect(shows(null)).toBe(false);
+    const [offline] = tiles([
+      {
+        ...mediaPlayer("box", "Box", "office", {
+          on: true,
+          activity: "playing",
+        }),
+        availability: "offline",
+      },
+    ]);
+    expect(offline).toMatchObject({
+      status: "Offline",
+      disabled: true,
+      media: { playing: false, showsPicture: false },
+    });
+    expect(offline?.media?.scrollStatus).toBeUndefined();
+  });
+
+  it("can be played or paused in its detail where the player and the app take it", () => {
     const can = (state: Media["state"], features = {}) =>
       canPlayPause(
         playerOf(mediaPlayer("box", "Box", "office", state, features)),
@@ -139,21 +175,6 @@ describe("a media player's tile", () => {
     // Nor where the app playing doesn't take it now.
     expect(can({ on: true, activity: "playing", takes: ["play"] })).toBe(false);
     expect(can({ on: true, activity: "playing", takes: ["pause"] })).toBe(true);
-    const [offline] = tiles([
-      {
-        ...mediaPlayer("box", "Box", "office", {
-          on: true,
-          activity: "playing",
-        }),
-        availability: "offline",
-      },
-    ]);
-    expect(offline).toMatchObject({
-      status: "Offline",
-      disabled: true,
-      media: { playing: false, canPlayPause: false },
-    });
-    expect(offline?.media?.scrollStatus).toBeUndefined();
   });
 
   it("is under Media, on its room's page as on Media's", () => {

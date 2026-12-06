@@ -55,7 +55,7 @@ describe("media players' words", () => {
         activity: "loading",
         media: { title: "Slow Horses" },
       } as Media["state"]),
-    ).toEqual({ text: "Wird geladen · Slow Horses", scrollStatus: true });
+    ).toEqual({ text: "", playbackDescription: "Wird geladen · Slow Horses" });
     expect(
       says("de", {
         on: true,

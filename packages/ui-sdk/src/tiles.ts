@@ -1,4 +1,8 @@
-import type { LightState, SensorMeasure } from "@meetsanctum/app-sdk";
+import type {
+  DeviceType,
+  LightState,
+  SensorMeasure,
+} from "@meetsanctum/app-sdk";
 
 import type { ContactShownAs } from "./contact-icons";
 
@@ -19,7 +23,7 @@ export type Tile = {
    * sensor's, which says whether what it sits on is open, or a
    * thermostat's, which says what it is doing and opens its detail, where
    * its target is set: a mistaken tap would heat a room for hours. A media
-   * player's plays or pauses with its round button. An unknown
+   * player's opens its detail too, where it plays and pauses. An unknown
    * device's, one for a device with nothing Sanctum can use, says what its
    * driver calls it; its `capabilityId` is empty.
    */
@@ -86,15 +90,20 @@ export type Tile = {
    */
   statusSpokenOnly?: boolean;
   /**
-   * Whether a media player is playing, and whether its round button can
-   * play or pause it now: not while it is off or has nothing to play.
+   * A media player's: whether it is playing, and whether it plays or is
+   * paused, when its tile shows the picture of what plays in place of its
+   * round, with bars moving over it while it plays. Otherwise the round
+   * shows the type the device is shown as.
    */
   media?: {
     playing: boolean;
-    canPlayPause: boolean;
+    showsPicture: boolean;
+    /** The picture of what plays, by the key its state names it with. */
+    artwork?: string;
+    type?: DeviceType;
     /** Whether the subtitle contains a title or app name that can scroll. */
     scrollStatus?: boolean;
-    /** Localized playback state for the button that opens the detail. */
+    /** What it is doing, for screen readers: "Playing", "Off". */
     playbackDescription?: string;
   };
   /** How many commands to it have failed here, so its tile shows each. */
