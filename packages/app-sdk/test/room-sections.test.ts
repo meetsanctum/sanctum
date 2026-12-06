@@ -235,6 +235,99 @@ describe("the tile shape", () => {
     ["any number of colours", z.array(tileColour)],
     ["colours of another kind", z.array(z.string()).max(4)],
     [
+      "string hue and saturation",
+      z
+        .array(z.strictObject({ hue: z.string(), saturation: z.string() }))
+        .max(4),
+    ],
+    [
+      "unbounded hue",
+      z
+        .array(
+          z.strictObject({
+            hue: z.number(),
+            saturation: z.number().min(0).max(100),
+          }),
+        )
+        .max(4),
+    ],
+    [
+      "hue below zero",
+      z
+        .array(
+          z.strictObject({
+            hue: z.number().min(-1).max(360),
+            saturation: z.number().min(0).max(100),
+          }),
+        )
+        .max(4),
+    ],
+    [
+      "hue above 360",
+      z
+        .array(
+          z.strictObject({
+            hue: z.number().min(0).max(361),
+            saturation: z.number().min(0).max(100),
+          }),
+        )
+        .max(4),
+    ],
+    [
+      "saturation below zero",
+      z
+        .array(
+          z.strictObject({
+            hue: z.number().min(0).max(360),
+            saturation: z.number().min(-1).max(100),
+          }),
+        )
+        .max(4),
+    ],
+    [
+      "saturation above 100",
+      z
+        .array(
+          z.strictObject({
+            hue: z.number().min(0).max(360),
+            saturation: z.number().min(0).max(101),
+          }),
+        )
+        .max(4),
+    ],
+    [
+      "unbounded colour temperature",
+      z.array(z.strictObject({ colorTemperature: z.number().int() })).max(4),
+    ],
+    [
+      "fractional colour temperature",
+      z
+        .array(
+          z.strictObject({ colorTemperature: z.number().min(50).max(1000) }),
+        )
+        .max(4),
+    ],
+    [
+      "colour temperature below 50",
+      z
+        .array(
+          z.strictObject({
+            colorTemperature: z.number().int().min(0).max(1000),
+          }),
+        )
+        .max(4),
+    ],
+    [
+      "colour temperature above 1000",
+      z
+        .array(
+          z.strictObject({
+            colorTemperature: z.number().int().min(50).max(1001),
+          }),
+        )
+        .max(4),
+    ],
+    [
       "a colour with more fields",
       z
         .array(z.strictObject({ hue: z.number(), lightness: z.number() }))

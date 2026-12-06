@@ -109,6 +109,30 @@ describe("a room's button", () => {
     expect(button("office")?.active).toBe(false);
   });
 
+  it("keeps its colours and dim look when a device event changes whether it is active", async () => {
+    const { app, core, check, advance, button } = home();
+    core.state.settings = { lowBrightness: 20 };
+    advance(12 * 60 * minute);
+    await app.start!(core.ctx, { reason: "started" });
+    try {
+      await check();
+      const look = { colours: [{ colorTemperature: 500 }], dim: true };
+      expect(button("office")).toMatchObject({ active: true, ...look });
+
+      core.set("strip", { on: true }, byHand);
+      await core.changed("strip");
+      await vi.waitFor(() => expect(button("office")?.active).toBe(false));
+      expect(button("office")).toMatchObject(look);
+
+      core.set("strip", { on: false }, byHand);
+      await core.changed("strip");
+      await vi.waitFor(() => expect(button("office")?.active).toBe(true));
+      expect(button("office")).toMatchObject(look);
+    } finally {
+      await app.stop!(core.ctx, { reason: "shutdown" });
+    }
+  });
+
   it("turns grey when a light that can't follow joins the room while on", async () => {
     const { app, core, check, button } = home();
     await app.start!(core.ctx, { reason: "started" });

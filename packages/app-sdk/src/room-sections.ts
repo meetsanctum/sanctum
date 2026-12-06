@@ -217,6 +217,7 @@ type JsonSchema = {
   enum?: unknown[];
   const?: unknown;
   minimum?: number;
+  maximum?: number;
   properties?: Record<string, JsonSchema>;
   required?: string[];
   items?: JsonSchema;
@@ -240,15 +241,31 @@ function fitsTileTranslations(field: JsonSchema): boolean {
 }
 
 // A tile colour's fields, either of its two kinds, and nothing else.
-const colourFields = [["hue", "saturation"], ["colorTemperature"]];
+const colourFields = [
+  { hue: [0, 360], saturation: [0, 100] },
+  { colorTemperature: [50, 1000] },
+] satisfies Record<string, [number, number]>[];
 const fitsTileColour = (field: JsonSchema) =>
   field.type === "object" &&
   field.additionalProperties === false &&
   colourFields.some(
-    (names) =>
+    (fields) =>
       Object.keys(field.properties ?? {}).every((name) =>
-        names.includes(name),
-      ) && names.every((name) => field.required?.includes(name)),
+        Object.hasOwn(fields, name),
+      ) &&
+      Object.entries(fields).every(([name, [min, max]]) => {
+        const property = field.properties?.[name];
+        return (
+          field.required?.includes(name) &&
+          property !== undefined &&
+          (property.type === "integer" ||
+            (name !== "colorTemperature" && property.type === "number")) &&
+          property.minimum !== undefined &&
+          property.minimum >= min &&
+          property.maximum !== undefined &&
+          property.maximum <= max
+        );
+      }),
   );
 
 type TileLookField = "colours" | "dim";

@@ -1,7 +1,12 @@
 import type { TileColour } from "@meetsanctum/app-sdk";
 
 import type { Light } from "../targets.js";
-import { keyOf, lightKey, type MoodLightState } from "./light-states.js";
+import {
+  captureLight,
+  keyOf,
+  lightKey,
+  type MoodLightState,
+} from "./light-states.js";
 import { lightsOf } from "./smart.js";
 import type { Mood } from "./store.js";
 
@@ -82,10 +87,25 @@ export function moodColours(states: readonly MoodLightState[]): {
  * as it is, and none it lists that has left the room.
  */
 export function coloursOf(mood: Mood, room: readonly Light[]) {
-  const present = new Set(room.map(keyOf));
+  const present = new Map(room.map((light) => [keyOf(light), light]));
   return moodColours(
-    lightsOf(mood, room)
-      .filter((light) => present.has(lightKey(light.device, light.capability)))
-      .map((light) => light.state),
+    lightsOf(mood, room).flatMap((light) => {
+      const target = present.get(lightKey(light.device, light.capability));
+      if (!target) return [];
+      const { state } = light;
+      if (
+        !state.on ||
+        state.colorTemperature !== undefined ||
+        (state.hue !== undefined && state.saturation !== undefined)
+      ) {
+        return [state];
+      }
+      // Turning a light on without a colour keeps its colour, even from off.
+      const retained = captureLight({
+        ...target.capability,
+        state: { ...target.capability.state, on: true },
+      });
+      return [{ ...state, ...(retained.on ? colourOf(retained) : {}) }];
+    }),
   );
 }

@@ -18,6 +18,7 @@ import {
   pickSchemaWords,
   readPermission,
   roomSectionKinds,
+  sampleTile,
   schemaWordsProblems,
   sameSchema,
   standardEntityTypes,
@@ -665,7 +666,7 @@ const manifestShape = z.looseObject({
     roomSections: z.array(
       named.extend({
         title: words,
-        preview: z.array(z.looseObject({ name: words })).nullish(),
+        preview: z.array(sampleTile).nullish(),
         entityType: z.string(),
         kind: z.enum(roomSectionKinds),
         order: z.number(),

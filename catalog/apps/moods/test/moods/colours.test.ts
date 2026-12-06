@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { moodColours } from "../../src/moods/colours.js";
+import { coloursOf, moodColours } from "../../src/moods/colours.js";
+import type { Mood } from "../../src/moods/store.js";
+import { light } from "./home.js";
 
 // The colours a mood's tile glows in: those its lights take when it runs.
 
@@ -18,6 +20,81 @@ const white = (colorTemperature: number, brightness = 80) => ({
 const off = { on: false as const };
 
 describe("a mood's colours", () => {
+  it.each([true, false])(
+    "keep a temperature-only light's white, on=%s",
+    (on) => {
+      const room = [
+        light(
+          "desk",
+          { on, colorTemperature: 153 },
+          {
+            features: { colorTemperature: { min: 153, max: 500 } },
+          },
+        ),
+      ];
+      const mood: Mood = {
+        id: "aurora",
+        roomId: "office",
+        name: "Aurora",
+        icon: "sparkles",
+        lights: [],
+        smart: { definition: "aurora", brightness: 15, off: [] },
+      };
+
+      expect(coloursOf(mood, room)).toEqual({
+        colours: [{ colorTemperature: 153 }],
+        dim: true,
+      });
+    },
+  );
+
+  it.each(["color", "temperature"] as const)(
+    "keeps a custom mood's omitted colour in %s mode",
+    (colorMode) => {
+      const room = [
+        light(
+          "desk",
+          {
+            on: false,
+            colorMode,
+            hue: 280,
+            saturation: 80,
+            colorTemperature: 153,
+          },
+          {
+            features: { color: true, colorTemperature: { min: 153, max: 500 } },
+          },
+        ),
+      ];
+      const mood: Mood = {
+        id: "reading",
+        roomId: "office",
+        name: "Reading",
+        icon: "book-open",
+        smart: null,
+        lights: [
+          {
+            device: "desk",
+            capability: "light",
+            state: { on: true, brightness: 40 },
+          },
+        ],
+      };
+
+      expect(coloursOf(mood, room)).toEqual({
+        colours: [
+          colorMode === "color"
+            ? { hue: 280, saturation: 80 }
+            : { colorTemperature: 153 },
+        ],
+      });
+      mood.lights[0]!.state = { on: true, colorTemperature: 370 };
+      expect(coloursOf(mood, room)).toEqual({
+        colours: [{ colorTemperature: 370 }],
+      });
+    },
+  );
+
   it("are each colour its lights take, most lights' first", () => {
     expect(
       moodColours([

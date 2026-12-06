@@ -208,6 +208,52 @@ describe("mood entities", () => {
     });
   });
 
+  it("keep offline lights' colours and dim look", async () => {
+    const { start, call, entity, state, changeDevice } = home();
+    for (const [id, hue, brightness] of [
+      ["desk", 280, 15],
+      ["ceiling", 120, 80],
+    ] as const) {
+      state.devices.find((device) => device.id === id)!.capabilities = [
+        lightCapability(
+          { on: true, colorMode: "color", hue, saturation: 80, brightness },
+          { features: { color: true } },
+        ),
+      ];
+    }
+    await start();
+    const mood = await call(createMood, {
+      roomId: "office",
+      name: "Evening",
+      lights: [
+        {
+          device: "desk",
+          capability: "light",
+          state: { on: true, hue: 280, saturation: 80, brightness: 15 },
+        },
+        {
+          device: "ceiling",
+          capability: "light",
+          state: { on: true, hue: 120, saturation: 80, brightness: 15 },
+        },
+      ],
+    });
+    const look = {
+      colours: [
+        { hue: 120, saturation: 80 },
+        { hue: 280, saturation: 80 },
+      ],
+      dim: true,
+    };
+    expect(entity(mood.id)?.state).toMatchObject({ active: false, ...look });
+
+    await changeDevice("ceiling", (ceiling) => {
+      ceiling.availability = "offline";
+    });
+
+    expect(entity(mood.id)?.state).toMatchObject({ active: true, ...look });
+  });
+
   it("publish a smart mood again when the home language changes", async () => {
     const { start, call, entity, state, hand } = home();
     await start();
