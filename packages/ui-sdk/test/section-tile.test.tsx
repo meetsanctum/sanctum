@@ -41,8 +41,17 @@ it("glows in its colours, and is White while active", () => {
 it("draws a round behind its icon only where pressing it acts at once", () => {
   const acts = render(<SectionTile {...tile} active={false} />);
   expect(acts.querySelector("[data-round]")).not.toBeNull();
+  const active = render(<SectionTile {...tile} active />);
+  expect(active.querySelector("[data-round]")).not.toBeNull();
   // One that opens something, such as a mood to edit, says nothing of
   // being active, and shows its icon alone.
   const opens = render(<SectionTile {...tile} />);
   expect(opens.querySelector("[data-round]")).toBeNull();
+  for (const button of [acts, active, opens]) {
+    const icon = button.querySelector("svg")!.parentElement!;
+    expect([...icon.classList].filter((name) => name.includes("bg-"))).toEqual([
+      "data-round:bg-(--tile-chip)",
+      "group-data-[look=on]:data-round:bg-(--tile-on-ink)/8",
+    ]);
+  }
 });
