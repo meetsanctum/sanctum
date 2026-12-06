@@ -12,6 +12,11 @@ export * from "./languages";
 export * from "./level-slider";
 export * from "./light-controls";
 export * from "./light-picker";
+export {
+  PlayingBars,
+  type TileArtwork,
+  TileArtworkProvider,
+} from "./media-round";
 export * from "./page-bar";
 export * from "./page-section";
 export { buttonLabel, pressLabel, pressPhrase } from "@meetsanctum/app-sdk";

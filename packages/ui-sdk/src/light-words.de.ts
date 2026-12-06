@@ -21,8 +21,6 @@ export const de: Words<typeof en> = {
   whiteOf: (name) => `Weißton von ${name}`,
   hueOf: (name) => `Farbton von ${name}`,
   saturationOf: (name) => `Sättigung von ${name}`,
-  play: (name) => `${name} abspielen`,
-  pause: (name) => `${name} pausieren`,
   colours: {
     Red: "Rot",
     Orange: "Orange",

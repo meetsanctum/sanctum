@@ -19,10 +19,10 @@ import {
 import { appBriefWord, leadingAppWord, type AppBrief } from "./app-status";
 import { contactText } from "./contact";
 import {
-  canPlayPause,
   isMedia,
   isPlaying,
   mediaTileText,
+  showsPicture,
   type Media,
 } from "./media";
 import { motionText } from "./motion";
@@ -44,8 +44,8 @@ import { tileWords } from "./tile-words";
 // shows its latest press for a few seconds; a sensor's its readings, in the
 // unit the home shows temperatures in; a motion sensor's whether it sees
 // motion, or for how long it has not; a contact sensor's whether it is open,
-// and for how long; a media player's what it is playing, White while it
-// plays. A remote or sensor on a battery gone quiet says "Not
+// and for how long; a media player's the picture of what it plays and
+// what it is. A remote or sensor on a battery gone quiet says "Not
 // heard from" (maintenance.ts), not what it said days ago.
 
 type TileWords = (typeof tileWords)[Language];
@@ -359,8 +359,9 @@ function motionTile(
   };
 }
 
-// A media player's tile: what it is playing, White while it plays, and its
-// round button plays or pauses it where it can now.
+// A media player's tile: what the device is while nothing plays, and the
+// picture of what plays, with what plays under its name, while it plays or
+// is paused.
 function mediaTile(
   language: Language,
   device: DeviceInfo,
@@ -386,17 +387,23 @@ function mediaTile(
       ...base,
       status: offline(tileWords[language], device),
       disabled: true,
-      media: { playing: false, canPlayPause: false },
+      media: { playing: false, showsPicture: false, type: device.type },
     };
   }
   const playing = isPlaying(capability);
   const { text: status, ...subtitle } = mediaTileText(language, capability);
+  const artwork = capability.state?.media?.artwork;
   return {
     ...base,
     status,
     on: playing,
-    look: playing ? "on" : "off",
-    media: { playing, canPlayPause: canPlayPause(capability), ...subtitle },
+    media: {
+      playing,
+      showsPicture: showsPicture(capability),
+      ...(artwork && { artwork }),
+      type: device.type,
+      ...subtitle,
+    },
   };
 }
 

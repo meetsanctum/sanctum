@@ -255,3 +255,234 @@
     cursor: pointer;
   }
 }
+
+/* Four thin bars rising and falling over the picture of what plays, on
+   the notification bar and a player's tile (PlayingBars). They aren't the
+   sound's levels. Held, they stop where they are; under Reduce motion they
+   stand still at mixed heights. */
+.playing-bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.playing-bars i {
+  display: block;
+  width: 2px;
+  height: 13px;
+  border-radius: 1px;
+  background: #fff;
+  transform: scaleY(0.35);
+  animation: playing-bar 0.9s ease-in-out infinite alternate;
+}
+
+.playing-bars i:nth-child(2) {
+  animation-duration: 0.7s;
+  animation-delay: -0.2s;
+}
+
+.playing-bars i:nth-child(3) {
+  animation-duration: 1.1s;
+  animation-delay: -0.5s;
+}
+
+.playing-bars i:nth-child(4) {
+  animation-duration: 0.8s;
+  animation-delay: -0.35s;
+}
+
+.playing-bars[data-still] i {
+  animation-play-state: paused;
+}
+
+@keyframes playing-bar {
+  from {
+    transform: scaleY(0.3);
+  }
+
+  to {
+    transform: scaleY(1);
+  }
+}
+
+:where([data-motion="reduced"]) .playing-bars i {
+  animation: none;
+  transform: scaleY(0.55);
+}
+
+:where([data-motion="reduced"]) .playing-bars i:nth-child(2) {
+  transform: scaleY(0.9);
+}
+
+:where([data-motion="reduced"]) .playing-bars i:nth-child(3) {
+  transform: scaleY(0.65);
+}
+
+:where([data-motion="reduced"]) .playing-bars i:nth-child(4) {
+  transform: scaleY(0.8);
+}
+
+/* A media player's round (MediaRound), which becomes the picture of what
+   plays: a disc inside a rounded square that clips it. At its own size the
+   disc is the round; grown to 1.25× it just fills the square's corners.
+   What it holds is scaled back by as much, so it stays put, while the
+   device's icon on its round and the picture cross-fade. The shape follows
+   an even curve, so its corners fill out across the whole change;
+   then the bars rise over a wash. Leaving, the bars and the line go first,
+   then the square rounds back. Pausing, the bars settle and fade, leaving
+   the picture still. */
+.media-round,
+.media-text {
+  --media-shape: cubic-bezier(0.45, 0, 0.55, 1);
+  --media-fade: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.media-round {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: calc(var(--radius) * 0.6);
+  color: var(--tile-ink);
+}
+
+.media-round-disc,
+.media-round-inner,
+.media-round-inner > * {
+  position: absolute;
+  inset: 0;
+}
+
+.media-round-disc {
+  overflow: hidden;
+  border-radius: 50%;
+  transition: transform var(--media-shape-duration) var(--media-shape) 0.1s;
+}
+
+.media-round-inner {
+  transition: transform var(--media-shape-duration) var(--media-shape) 0.1s;
+}
+
+.media-round[data-showing] .media-round-disc {
+  transform: scale(1.25);
+  transition-delay: 0s;
+}
+
+.media-round[data-showing] .media-round-inner {
+  transform: scale(0.8);
+  transition-delay: 0s;
+}
+
+.media-round-icon {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tile-chip);
+  transition: opacity 0.95s var(--media-fade) 0.45s;
+}
+
+.media-round[data-showing] .media-round-icon {
+  opacity: 0;
+  transition: opacity 0.9s var(--media-fade);
+}
+
+.media-round-picture {
+  overflow: hidden;
+  background: var(--tile-chip);
+  opacity: 0;
+  transition: opacity 0.9s var(--media-fade) 0.25s;
+}
+
+.media-round[data-showing] .media-round-picture {
+  opacity: 1;
+  transition-delay: 0.1s;
+}
+
+.media-round-wash {
+  background: rgb(0 0 0 / 34%);
+  opacity: 0;
+  transition: opacity 0.3s ease 0.05s;
+}
+
+.media-round .playing-bars {
+  opacity: 0;
+  transform: scaleY(0.25);
+  transition:
+    opacity 0.2s ease 0.4s,
+    transform 0.4s var(--media-fade);
+}
+
+.media-round[data-playing] .media-round-wash {
+  opacity: 1;
+  transition: opacity 0.4s ease;
+}
+
+.media-round[data-playing] .playing-bars {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.1s ease,
+    transform 0.45s var(--media-fade) 0.1s;
+}
+
+/* Beside it the name sits in the middle while there's nothing under it,
+   half a line lower (13 px at 1.25 and the 1 px between them), and rises
+   as what plays fades up under it. */
+.media-text .media-name {
+  transition: transform 1.15s var(--media-fade) 0.15s;
+}
+
+.media-text:not([data-lined]) .media-name {
+  transform: translateY(8.625px);
+}
+
+.media-text[data-lined] .media-name {
+  transition: transform 1.2s var(--media-fade) 0.2s;
+}
+
+.media-line {
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 0.35s ease,
+    transform 0.35s ease;
+}
+
+.media-text[data-lined] .media-line {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.9s var(--media-fade) 0.5s,
+    transform 0.9s var(--media-fade) 0.5s;
+}
+
+/* Under Reduce motion the square stays a square: the device's round and
+   the picture only cross-fade in it, the name takes its place at once and
+   the bars come and go in place. */
+:where([data-motion="reduced"])
+  .media-round
+  :is(.media-round-disc, .media-round-inner) {
+  transition: none;
+}
+
+:where([data-motion="reduced"]) .media-round .media-round-disc {
+  transform: scale(1.25);
+}
+
+:where([data-motion="reduced"]) .media-round .media-round-inner {
+  transform: scale(0.8);
+}
+
+:where([data-motion="reduced"]) .media-round .playing-bars,
+:where([data-motion="reduced"]) .media-text .media-line {
+  transform: none;
+}
+
+:where([data-motion="reduced"]) .media-text .media-name,
+:where([data-motion="reduced"]) .media-text[data-lined] .media-name {
+  transition: none;
+}
