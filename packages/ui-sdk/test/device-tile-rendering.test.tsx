@@ -124,7 +124,7 @@ describe("a thermostat's tile", () => {
       );
     });
 
-  it("shows its temperature in Ember where a round would be, and its name alone, on up to two lines", async () => {
+  it("shows its temperature in Ember where a round would be, and its name alone", async () => {
     await render(thermostat);
     const button = container.querySelector("button")!;
     expect(button.getAttribute("aria-label")).toBe(
@@ -135,17 +135,20 @@ describe("a thermostat's tile", () => {
     expect(temperature.className).toContain("data-heating:text-(--ember-text)");
     expect(temperature.textContent).toBe("19.5°");
     expect(container.querySelector("svg")).toBeNull();
-    expect(container.querySelector(".line-clamp-2")?.textContent).toBe(
+    expect(container.querySelector(".truncate")?.textContent).toBe(
       "Living Room Thermostat",
     );
     expect(button.textContent).not.toContain("Heating to 21°");
   });
 
-  it("wraps a long one-word name within its two lines", async () => {
-    await render({ ...thermostat, name: "Badezimmerthermostat" });
-    const name = container.querySelector(".line-clamp-2")!;
-    expect(name.textContent).toBe("Badezimmerthermostat");
-    expect(name.classList.contains("wrap-break-word")).toBe(true);
+  it("keeps a long name to one line, cut short", async () => {
+    await render({
+      ...thermostat,
+      name: "Living Room Floor Heating Thermostat",
+    });
+    const name = container.querySelector(".truncate")!;
+    expect(name.textContent).toBe("Living Room Floor Heating Thermostat");
+    expect(container.querySelector(".line-clamp-2")).toBeNull();
   });
 
   it.each([undefined, "Bathroom heating"])(
