@@ -14,8 +14,11 @@ export const en = {
   /** A tile's line, the temperature it goes by first: "17.5° · Heating to 21°". */
   withTemperature: (temperature: string, doing: string) =>
     `${temperature} · ${doing}`,
-  /** A room's line, for a screen reader: "Office Thermostat, heating to 21°". */
-  roomLineLabel: (name: string, doing: string) => `${name}, ${doing}`,
+  /** A room's temperature that opens its thermostat, for a screen reader: "Office Thermostat, 17.5°, Heating to 21°". */
+  roomLineLabel: (name: string, temperature: string | null, doing: string) =>
+    temperature === null
+      ? `${name}, ${doing}`
+      : `${name}, ${temperature}, ${doing}`,
 
   // Its Thermostat page.
   heating: "Heating",

@@ -10,7 +10,10 @@ export const de: Words<typeof en> = {
   setTo: (target) => `Auf ${target} gestellt`,
   off: "Aus",
   withTemperature: (temperature, doing) => `${temperature} · ${doing}`,
-  roomLineLabel: (name, doing) => `${name}, ${doing}`,
+  roomLineLabel: (name, temperature, doing) =>
+    temperature === null
+      ? `${name}, ${doing}`
+      : `${name}, ${temperature}, ${doing}`,
 
   heating: "Heizt",
   idle: "Im Leerlauf",

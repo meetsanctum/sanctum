@@ -139,41 +139,28 @@ function oneType(tiles: readonly Tile[]): ContactType | null {
 }
 
 /**
- * A place's contact sensors as its line says them, and whether any is
- * open. What is open is named where it is all doors or all windows: "Door
- * open", "2 windows open"; contact sensors and a mix are counted, "2
- * open". Its glyph is the door's or the window's where what is open, or
- * while nothing is, every sensor there, is one; and what it counts is said
- * before it for a screen reader unless its words name it.
+ * A place's open contact sensors as its line says them, and nothing while
+ * none is open. What is open is named where it is all doors or all
+ * windows: "Door open", "2 windows open"; contact sensors and a mix are
+ * counted, "2 open". Its glyph is the door's or the window's where what is
+ * open is one; and what it counts is said before it for a screen reader
+ * unless its words name it.
  */
 export function placeContacts(language: Language, tiles: readonly Tile[]) {
   const words = contactWords[language];
   const sensors = tiles.filter((tile) => tile.kind === "contact");
-  const contacts = contactsOf(tiles);
-  if (!contacts) return null;
-  const open = contacts.open > 0;
-  const opened = oneType(
-    sensors.filter((tile) => !tile.disabled && tile.contact?.open),
-  );
-  const all = oneType(sensors);
-  const named = open && opened !== null && opened !== "contact";
-  const type = (open ? opened : all) ?? "contact";
+  const opened = sensors.filter((tile) => !tile.disabled && tile.contact?.open);
+  if (opened.length === 0) return null;
+  const type = oneType(opened);
+  const named = type !== null && type !== "contact";
   return {
-    open,
-    isUnknown: !open && contacts.closed === 0,
     text: named
-      ? contacts.open === 1
-        ? words.types[opened].oneOpen
-        : words.types[opened].severalOpen(contacts.open)
-      : open
-        ? words.countOpen(contacts.open)
-        : closedText(
-            language,
-            contacts,
-            contacts.closed === 1 ? words.closed : words.allClosed,
-          ),
-    ...(type !== "contact" && { shownAs: type }),
-    label: named ? null : words.types[all ?? "contact"].title,
+      ? opened.length === 1
+        ? words.types[type].oneOpen
+        : words.types[type].severalOpen(opened.length)
+      : words.countOpen(opened.length),
+    ...(named && { shownAs: type }),
+    label: named ? null : words.types[oneType(sensors) ?? "contact"].title,
   };
 }
 

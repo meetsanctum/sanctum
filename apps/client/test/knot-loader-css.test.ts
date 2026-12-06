@@ -181,6 +181,17 @@ it("bounds the notification list by the viewport and scrolls its rows", () => {
   ]);
 });
 
+it.each(["left", "right"])("stops the %s foot under Reduce motion", (foot) => {
+  const selector = `.footsteps-walking .footsteps-${foot}`;
+  expect(animationOf(moving, [selector])).toEqual({
+    name: `footstep-${foot}`,
+    duration: "4.2s",
+    timingFunction: "linear",
+    iterationCount: "infinite",
+  });
+  expect(animationOf(still, [selector])).toEqual(initial);
+});
+
 // A pseudo-element inside :is() makes the whole rule invalid, which would
 // leave every button in the bars a handle for the window.
 it.each([".top-bar", ".overlay-header", ".sidebar-top"])(

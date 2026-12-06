@@ -15,6 +15,9 @@ export const de: Words<typeof en> = {
   quietForMinutes: (minutes) => `Seit ${number("de", minutes)} Min. ruhig`,
   quietSince: (when) => `Seit ${when} ruhig`,
   quietSinceYesterday: "Seit gestern ruhig",
+  lineNow: "Jetzt",
+  minutesAgo: (minutes) => `Vor ${number("de", minutes)} Min.`,
+  lineLabel: "Bewegung",
 
   offline: "Offline",
   waiting: "Wartet auf einen Messwert",

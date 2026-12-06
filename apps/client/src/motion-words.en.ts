@@ -17,6 +17,12 @@ export const en = {
   /** Since a time today or a day before yesterday: "Quiet since 13:56", "Quiet since Mon 3 Nov". */
   quietSince: (when: string) => `Quiet since ${when}`,
   quietSinceYesterday: "Quiet since yesterday",
+  /** A room's line while there is motion, after its footprints. */
+  lineNow: "Now",
+  /** A room's line for ten minutes after: "4 min ago". */
+  minutesAgo: (minutes: number) => `${minutes} min ago`,
+  /** Said before either for a screen reader. */
+  lineLabel: "Motion",
 
   // A sensor's Motion page.
   offline: "Offline",

@@ -92,3 +92,31 @@ export const sensorReadings = (tiles: readonly Tile[]) =>
 /** The unit the home shows temperatures in. */
 export const unitOf = (devices: Pick<Devices, "places">) =>
   devices.places?.home.temperatureUnit ?? "celsius";
+
+/** Humidity a room's line leaves out, as neither too dry nor too damp: 30 to 60%. */
+export const comfortableHumidity = { lowest: 30, highest: 60 } as const;
+
+/**
+ * What a room's line says of its sensors: its temperature, always, and its
+ * humidity only while any sensor reads it below 30% or above 60%, as it is
+ * shown, in whole percent. Never its light level.
+ */
+export function roomLineReadings(
+  language: Language,
+  tiles: readonly Tile[],
+  unit: TemperatureUnit,
+) {
+  const readings = sensorReadings(tiles);
+  const [temperature] = readingsOf(language, readings, unit, ["temperature"]);
+  const uncomfortable = readings.some((each) => {
+    if (each?.humidity === undefined) return false;
+    const value = Math.round(each.humidity);
+    return (
+      value < comfortableHumidity.lowest || value > comfortableHumidity.highest
+    );
+  });
+  const [humidity] = uncomfortable
+    ? readingsOf(language, readings, unit, ["humidity"])
+    : [];
+  return { temperature, humidity };
+}

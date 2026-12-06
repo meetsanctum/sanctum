@@ -4,7 +4,8 @@ import type { Tile } from "@meetsanctum/ui-sdk";
 import { motionWords } from "./motion-words";
 
 // What motion sensors say, in words rather than a value: on a sensor's tile,
-// in a room's line under its name and in Security's overview of each room.
+// in Security's overview of each room and, for ten minutes, in a room's line
+// under its name.
 // A place has motion while any of its motion sensors that answers sees it,
 // and is quiet since the last of them went quiet, as the core's motion
 // pieces read it (apps/core/src/devices/motion.ts). Offline sensors, and
@@ -49,7 +50,7 @@ const answering = (tiles: readonly Tile[]) =>
   );
 
 /**
- * A place's motion as its line says it, from its motion sensors' tiles:
+ * A place's motion as Security's overview says it, from its motion sensors' tiles:
  * "Motion now" while any sees it, otherwise quiet since the last of them
  * went quiet; null while none of them answers.
  */
@@ -70,4 +71,35 @@ export function placeMotionText(
     ? null
     : new Date(Math.max(...times)).toISOString();
   return motionText(clock, false, last, now);
+}
+
+/** For how many minutes after its motion ends a room's line still says so. */
+export const recentMotionMinutes = 10;
+
+/**
+ * A place's motion as a room's line says it: "Now" while any of its motion
+ * sensors that answers sees it, then how long ago the last of them went
+ * quiet, "1 min ago" (never 0) to "10 min ago"; nothing after that, or
+ * while none answers or one hasn't said when it went quiet.
+ */
+export function roomLineMotion(
+  clock: HomeClock,
+  tiles: readonly Tile[],
+  now: number,
+): { now: boolean; text: string } | null {
+  const sensors = answering(tiles);
+  if (sensors.length === 0) return null;
+  const words = motionWords[clock.language];
+  if (sensors.some((sensor) => sensor.motion)) {
+    return { now: true, text: words.lineNow };
+  }
+  const last = Math.max(
+    ...sensors.map((sensor) =>
+      sensor.changedAt === null ? NaN : Date.parse(sensor.changedAt),
+    ),
+  );
+  if (Number.isNaN(last)) return null;
+  const minutes = Math.max(1, Math.floor((now - last) / minute));
+  if (minutes > recentMotionMinutes) return null;
+  return { now: false, text: words.minutesAgo(minutes) };
 }

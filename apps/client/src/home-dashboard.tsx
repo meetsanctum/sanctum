@@ -21,14 +21,11 @@ import {
 import type { Language } from "@meetsanctum/app-sdk";
 import { compare } from "@meetsanctum/app-sdk/words";
 
-import { placeContacts } from "./contact";
 import { oneTilePerDevice } from "./device-tile-sections";
 import { byFloor, FloorSection } from "./floor-groups";
 import { homeWords } from "./home-words";
-import { placeMotionText } from "./motion";
 import { PlaceReadings } from "./place-pages";
-import { readingsOf, sensorReadings, unitOf } from "./readings";
-import { roomLineThermostat } from "./thermostat";
+import { unitOf } from "./readings";
 import {
   floorLightsKey,
   floorLightsTile,
@@ -39,6 +36,7 @@ import {
   useRoomLights,
   type RoomLights,
 } from "./room-lights";
+import { roomLine, type RoomLine } from "./room-line";
 import {
   isRowEmpty,
   RoomRow,
@@ -52,11 +50,10 @@ import { useTileHandlers, type Devices } from "./use-devices";
 
 // Home's rooms: after the home's status, each room by name that has
 // something to show, under its name, which opens its page. A room's line
-// says what its motion and sensors say, as its page's header does; then its
-// row, Natural Light and its moods, as on its page; then under "Devices"
-// its Lights tile (room-lights.tsx) and its devices on Home, in the
-// household's order. Devices on Home
-// with no room come last, under a name that opens their page as a room's
+// says what is worth a glance now (room-line.ts), as its page's header
+// does; then its row, Natural Light and its moods, as on its page; then
+// under "Devices" its Lights tile (room-lights.tsx) and its devices on
+// Home, in the household's order. Devices on Home with no room come last, under a name that opens their page as a room's
 // does. A room's page stays complete and fixed; Home shows only what was put
 // on it, so a sensor needs no tile here for its readings. A room with
 // nothing to show is in the sidebar only. Once the home has floors, its
@@ -101,16 +98,9 @@ export function HomeRooms(props: {
           devices.failures.get(roomLightsKey(room.id)),
         )
       : undefined;
-    const motion = room ? placeMotionText(clock, own, now) : null;
-    const contact = room ? placeContacts(language, own) : null;
-    const readings = room
-      ? readingsOf(language, sensorReadings(own), unit)
-      : [];
-    const thermostat = room ? roomLineThermostat(language, own) : null;
-    const hasLine =
-      !!thermostat || !!motion || !!contact || readings.length > 0;
+    const line = room ? roomLine(language, clock, own, unit, now) : null;
     const hasRow = row !== null && !isRowEmpty(row);
-    return hasLine || hasRow || onHome.length > 0 || lightsTile
+    return line || hasRow || onHome.length > 0 || lightsTile
       ? [
           {
             id: place.id,
@@ -119,11 +109,7 @@ export function HomeRooms(props: {
             onHome,
             lightsTile,
             row: hasRow ? row : null,
-            thermostat,
-            motion,
-            contact,
-            readings,
-            hasLine,
+            line,
           },
         ]
       : [];
@@ -214,11 +200,8 @@ type HomeRoomProps = {
     /** Its Lights tile, for a room with lights. */
     lightsTile: Tile | undefined;
     row: ReturnType<typeof roomRowOf> | null;
-    thermostat: ReturnType<typeof roomLineThermostat>;
-    motion: string | null;
-    contact: ReturnType<typeof placeContacts> | null;
-    readings: ReturnType<typeof readingsOf>;
-    hasLine: boolean;
+    /** What is worth a glance in it now, under its name. */
+    line: RoomLine | null;
   };
   /** Its heading's level, a level down under a floor's. */
   level: 2 | 3;
@@ -275,13 +258,10 @@ const HomeRoom = memo(function HomeRoom(props: HomeRoomProps) {
           />
         </Button>
       </Heading>
-      {place.hasLine && (
+      {place.line && (
         <PlaceReadings
-          thermostat={place.thermostat}
+          line={place.line}
           onOpenThermostat={props.openDevice}
-          motion={place.motion}
-          contact={place.contact}
-          readings={place.readings}
           className="text-[13px] leading-[18px] font-medium [&_svg]:size-3.5"
         />
       )}
