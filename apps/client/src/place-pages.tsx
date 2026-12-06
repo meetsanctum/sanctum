@@ -11,7 +11,6 @@ import {
   DeviceSections,
   icons,
   PageBar,
-  type ContactShownAs,
   type LucideIcon,
   type PageParams,
   type Tile,
@@ -19,15 +18,11 @@ import {
   useHomeClock,
   useWords,
 } from "@meetsanctum/ui-sdk";
+import { cn } from "cn";
 import { useEffect, type ReactNode } from "react";
 
 import { categoryLooks, sidebarCategories } from "./category-looks";
-import {
-  contactsOf,
-  contactsSummary,
-  contactTypes,
-  placeContacts,
-} from "./contact";
+import { contactsOf, contactsSummary, contactTypes } from "./contact";
 import {
   noRoomSection,
   onePerDeviceIn,
@@ -40,14 +35,11 @@ import { byFloor, FloorSection } from "./floor-groups";
 import { categoryStatus } from "./home-status";
 import { useKeyedHandlers } from "./keyed-handlers";
 import { LightsCard } from "./lights-card";
-import {
-  roomLineThermostat,
-  thermostatsText,
-  type RoomLineThermostat,
-} from "./thermostat";
+import { thermostatsText } from "./thermostat";
 import { thermostatWords } from "./thermostat-words";
 import { mediaSummary } from "./media";
-import { placeMotionText } from "./motion";
+import { Footsteps } from "./footsteps";
+import { motionWords } from "./motion-words";
 import { placeWords } from "./place-words";
 import { MotionOverview } from "./motion-overview";
 import {
@@ -57,6 +49,7 @@ import {
   unitOf,
   type Reading,
 } from "./readings";
+import { roomLine, type RoomLine } from "./room-line";
 import {
   floorLightsKey,
   floorLightsTile,
@@ -77,12 +70,12 @@ import { tileWords } from "./tile-words";
 import { useTileHandlers, type Devices } from "./use-devices";
 
 // Room and category pages: the shell's, drawn from Places and Devices,
-// complete and fixed. A room's page opens with its name, what its sensors
-// read, whether its contact sensors are open and its motion, then its
-// row: Natural Light and its moods (room-sections.tsx), then its devices in
-// a section for each category, its Lights tile first among its lights
-// (room-lights.tsx), and last the devices Sanctum cannot use. A category's page shows its tiles in a section
-// for each room, devices with no room last. Some open with summary cards
+// complete and fixed. A room's page opens with its name and its line, what
+// is worth a glance now (room-line.ts), then its row: Natural Light and its
+// moods (room-sections.tsx), then its devices in a section for each
+// category, its Lights tile first among its lights (room-lights.tsx), and
+// last the devices Sanctum cannot use. A category's page shows its tiles in
+// a section for each room, devices with no room last. Some open with summary cards
 // (summary-cards.tsx), Environment's with the range of each reading across
 // the home, Security's with how many contact sensors are open and then each
 // room's motion over the last 24 hours (motion-overview.tsx), Switches'
@@ -110,35 +103,21 @@ const readingIcons: Record<Reading["measure"], LucideIcon> = {
 
 // A room's or a category's page has its name in the top bar, as a
 // dashboard and an app's page do, and on a phone opening the page
-// (PageBar). A room's opens with its thermostat, then what its sensors
-// read, offline ones left out, its contact sensors and its motion; a
-// category's has only its name.
+// (PageBar). A room's opens with its line (room-line.ts); a category's has
+// only its name.
 function PlaceHeader(props: {
   title: string;
-  thermostat?: RoomLineThermostat | null;
+  line?: RoomLine | null;
   onOpenThermostat?: (tile: Tile) => void;
-  /** Its motion in words, last in the line of readings. */
-  motion?: string | null;
-  /** Its contact sensors in words, before its motion. */
-  contact?: PlaceContact | null;
-  readings?: Reading[];
 }) {
-  const hasLine =
-    !!props.thermostat ||
-    !!props.motion ||
-    !!props.contact ||
-    !!props.readings?.length;
-  if (!hasLine) return <PageBar title={props.title} />;
+  if (!props.line) return <PageBar title={props.title} />;
   return (
     <header className="flex shrink-0 flex-col gap-2.5">
       <PageBar title={props.title} />
       <div className="flex flex-col gap-0.5 empty:hidden">
         <PlaceReadings
-          thermostat={props.thermostat}
+          line={props.line}
           onOpenThermostat={props.onOpenThermostat}
-          motion={props.motion}
-          contact={props.contact}
-          readings={props.readings}
           className="text-[15px] leading-[22px] [&_svg]:size-4"
         />
       </div>
@@ -146,49 +125,51 @@ function PlaceHeader(props: {
   );
 }
 
-/** A place's contact sensors as its line says them (contact.ts). */
-export type PlaceContact = {
-  text: string;
-  open: boolean;
-  isUnknown: boolean;
-  /** The door or window its glyph is, where its sensors are all one. */
-  shownAs?: ContactShownAs;
-  /** What it counts, said before it for a screen reader; none where its words name it. */
-  label: string | null;
-};
-
 /**
- * What a place's sensors read, whether its contact sensors are open and its
- * motion, in a line: under a room page's name, and under a room's name on
- * Home. While a thermostat in the room heats, it opens with the first's
- * flame and target ("21°") in Ember, which opens the thermostat's detail
- * as a room's name opens its page; the temperature after it is the
- * sensors', not the thermostat's own. Environment's temperature, humidity
- * and light level come next, then Security's contact sensors and last its
- * motion. Nothing without any.
+ * A room's line (room-line.ts), under a room page's name and under a
+ * room's name on Home. Its temperature comes first; where the room has a
+ * thermostat it is pressed like a room's or a floor's title, a ghost
+ * button that looks like the rest until the pointer is on it, and opens
+ * the thermostat's detail, in Ember with a flame while it heats. Then its
+ * motion, with footprints that step while there is motion, what is open
+ * and its humidity.
  */
 export function PlaceReadings(props: {
-  thermostat?: RoomLineThermostat | null;
+  line: RoomLine;
   onOpenThermostat?: (tile: Tile) => void;
-  motion?: string | null;
-  contact?: PlaceContact | null;
-  readings?: Reading[];
   className: string;
 }) {
-  const { contact } = props;
+  const { temperature, thermostat, motion, contact, humidity } = props.line;
   const { language, words } = useWords(tileWords);
-  const { thermostat, onOpenThermostat } = props;
-  const Contact = contactIcon(contact?.shownAs, contact?.open === true);
-  if (!thermostat && !props.motion && !contact && !props.readings?.length) {
-    return null;
-  }
+  const said = useWords(motionWords).words;
+  const { onOpenThermostat } = props;
+  const Contact = contactIcon(contact?.shownAs, true);
+  const heating = thermostat?.heating === true;
+  const figure = temperature && (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 tabular-nums",
+        heating && "text-(--ember-on-carbon)",
+      )}
+    >
+      {heating ? (
+        <icons.Flame aria-hidden="true" />
+      ) : (
+        <icons.Thermometer aria-hidden="true" className="text-white/65" />
+      )}
+      {!thermostat && (
+        <span className="sr-only">{words.measures.temperature} </span>
+      )}
+      {temperature.text}
+    </span>
+  );
   return (
     <p
       data-slot="readings"
       lang={language}
-      className={`m-0 flex flex-wrap gap-x-4 gap-y-1 ${props.className}`}
+      className={`m-0 flex flex-wrap items-center gap-x-4 gap-y-1 ${props.className}`}
     >
-      {thermostat && onOpenThermostat && (
+      {thermostat && onOpenThermostat ? (
         <Button
           variant="ghost"
           size="heading"
@@ -196,40 +177,30 @@ export function PlaceReadings(props: {
           aria-label={thermostat.label}
           onClick={() => onOpenThermostat(thermostat.tile)}
         >
-          <span className="inline-flex items-center gap-1.5 text-(--ember-on-carbon) tabular-nums">
-            <icons.Flame aria-hidden="true" />
-            {thermostat.text}
-          </span>
+          {figure}
         </Button>
+      ) : (
+        figure
       )}
-      {props.readings?.map((each) => {
-        const Icon = readingIcons[each.measure];
-        return (
-          <span
-            key={each.measure}
-            className="inline-flex items-center gap-1.5 tabular-nums"
-          >
-            <Icon aria-hidden="true" className="text-white/65" />
-            <span className="sr-only">{words.measures[each.measure]} </span>
-            {each.text}
-          </span>
-        );
-      })}
+      {motion && (
+        <span className="inline-flex items-center gap-1.5 tabular-nums">
+          <Footsteps walking={motion.now} className="text-white/65" />
+          <span className="sr-only">{said.lineLabel} </span>
+          {motion.text}
+        </span>
+      )}
       {contact && (
         <span className="inline-flex items-center gap-1.5 tabular-nums">
-          <Contact
-            aria-hidden="true"
-            className="text-white/65"
-            strokeDasharray={contact.isUnknown ? "3 3" : undefined}
-          />
+          <Contact aria-hidden="true" className="text-white/65" />
           {contact.label && <span className="sr-only">{contact.label} </span>}
           {contact.text}
         </span>
       )}
-      {props.motion && (
+      {humidity && (
         <span className="inline-flex items-center gap-1.5 tabular-nums">
-          <icons.Footprints aria-hidden="true" className="text-white/65" />
-          {props.motion}
+          <icons.Droplet aria-hidden="true" className="text-white/65" />
+          <span className="sr-only">{words.measures.humidity} </span>
+          {humidity.text}
         </span>
       )}
     </p>
@@ -290,11 +261,8 @@ export function RoomPage(props: {
     <div lang={language} className="contents">
       <PlaceHeader
         title={room.name}
-        thermostat={roomLineThermostat(language, own)}
+        line={roomLine(language, clock, own, unitOf(devices), Date.now())}
         onOpenThermostat={props.openThermostat}
-        motion={placeMotionText(clock, own, Date.now())}
-        contact={placeContacts(language, own)}
-        readings={readingsOf(language, sensorReadings(own), unitOf(devices))}
       />
       {!isRowEmpty(row) && (
         <RoomRow row={row} roomName={room.name} press={entities.press} />

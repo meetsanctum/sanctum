@@ -430,7 +430,7 @@ describe("Home", () => {
     expect(openRoom).toHaveBeenCalledWith("office");
   });
 
-  it("shows a room with only a thermostat and opens it from the heating line", async () => {
+  it("shows a room with only a thermostat and opens it from its temperature", async () => {
     devices.push(
       thermostat("radiator", "Attic Radiator", "attic", {
         mode: "heat",
@@ -441,7 +441,8 @@ describe("Home", () => {
     );
     await show();
 
-    const heating = button("Attic Radiator, Heating to 21°");
+    const heating = button("Attic Radiator, 17.5°, Heating to 21°");
+    expect(heating.textContent).toBe("17.5°");
     expect(heating.closest("section")?.querySelector("h2")?.textContent).toBe(
       "Attic",
     );

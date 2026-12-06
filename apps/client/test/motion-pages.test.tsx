@@ -195,7 +195,7 @@ afterEach(async () => {
 });
 
 describe("a room's line", () => {
-  it("says what its sensors read first and ends with its motion", async () => {
+  it("says its temperature first, then its motion and what is open, never its light level", async () => {
     devices = [
       motionSensor(
         "office",
@@ -209,14 +209,18 @@ describe("a room's line", () => {
     await show("room", "office");
 
     expect(readingsLine()).toBe(
-      "Temperature 21–21.5°Humidity 48%Light level 320 lxContact Sensors 1 openMotion now",
+      "Temperature 21–21.5°Motion NowContact Sensors 1 open",
     );
+    // The footprints step while there is motion.
+    expect(
+      container.querySelector("[data-slot=readings] .footsteps-walking"),
+    ).not.toBeNull();
     // Its motion sensor under Security with the contact sensor, the desk's
     // readings under Environment.
     expect(headings()).toEqual(["Environment", "Security"]);
   });
 
-  it("is quiet since the last of its sensors went quiet, with light as a range, offline ones left out", async () => {
+  it("says how long ago the last of its sensors went quiet, offline ones left out", async () => {
     devices = [
       motionSensor(
         "hall",
@@ -240,26 +244,36 @@ describe("a room's line", () => {
     ];
     await show("room", "office");
 
-    expect(readingsLine()).toBe("Light level 40–320 lxQuiet for 3 min");
+    expect(readingsLine()).toBe("Motion 3 min ago");
+    expect(
+      container.querySelector("[data-slot=readings] .footsteps-walking"),
+    ).toBeNull();
   });
 
-  it("moves on each minute", async () => {
+  it("moves on each minute, and leaves the line after ten", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     vi.setSystemTime(new Date("2026-10-31T12:00:00Z"));
     devices = [
-      motionSensor("hall", "office", { motion: false, minutesAgo: 12 }),
+      motionSensor("hall", "office", { motion: false, minutesAgo: 8 }),
     ];
     await show("room", "office");
-    expect(readingsLine()).toBe("Quiet for 12 min");
+    expect(readingsLine()).toBe("Motion 8 min ago");
     expect(container.textContent).toContain(
-      "hall motion sensorQuiet for 12 min",
+      "hall motion sensorQuiet for 8 min",
     );
 
     await act(async () => vi.advanceTimersByTime(2 * minute));
 
-    expect(readingsLine()).toBe("Quiet for 14 min");
+    expect(readingsLine()).toBe("Motion 10 min ago");
     expect(container.textContent).toContain(
-      "hall motion sensorQuiet for 14 min",
+      "hall motion sensorQuiet for 10 min",
+    );
+
+    await act(async () => vi.advanceTimersByTime(minute));
+
+    expect(readingsLine()).toBeUndefined();
+    expect(container.textContent).toContain(
+      "hall motion sensorQuiet for 11 min",
     );
   });
 });

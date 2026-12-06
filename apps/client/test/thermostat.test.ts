@@ -22,8 +22,8 @@ import {
   thermostatCapability,
 } from "./device-tiles-fixtures";
 
-// What thermostats say (thermostat.ts): on their tiles, at the start of
-// their room's line, on Environment's card and in the home's status, in
+// What thermostats say (thermostat.ts): on their tiles, behind their
+// room's temperature in its line, on Environment's card and in the home's status, in
 // English and German.
 
 const heating: ThermostatState = {
@@ -196,17 +196,19 @@ describe("a room's line", () => {
       places,
     );
 
-  it("opens with its first thermostat by name that heats, with its target", () => {
+  it("opens its first thermostat by name that heats, else its first by name", () => {
     expect(roomLineThermostat("en", tiles())).toMatchObject({
-      text: "21°",
-      label: "Radiator, Heating to 21°",
+      heating: true,
+      doing: "Heating to 21°",
+      current: "17.5°",
     });
+    expect(roomLineThermostat("en", tiles())?.tile.name).toBe("Radiator");
     expect(
       roomLineThermostat(
         "en",
         tiles().filter((tile) => tile.name !== "Radiator"),
       ),
-    ).toBeNull();
+    ).toMatchObject({ heating: false, doing: "Off" });
   });
 
   it("has none where no thermostat answers", () => {
@@ -220,8 +222,8 @@ describe("a room's line", () => {
 
   it("says it in German", () => {
     expect(roomLineThermostat("de", tiles("de"))).toMatchObject({
-      text: "21°",
-      label: "Radiator, Heizt auf 21°",
+      doing: "Heizt auf 21°",
+      current: "17,5°",
     });
   });
 });
@@ -271,6 +273,7 @@ describe("thermostats in German", () => {
         "Offline",
         "7 · 8",
         "7, 8",
+        "7, 8, 9",
         "7",
       ]),
     ).toEqual([]);

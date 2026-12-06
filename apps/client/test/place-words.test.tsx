@@ -159,9 +159,9 @@ describe("room and category pages in German", () => {
       (heading) => heading.textContent,
     );
     expect(headings).toContain("Licht");
-    expect(
-      container.querySelector('[data-slot="readings"]')?.textContent,
-    ).toContain("Luftfeuchtigkeit");
+    expect(container.querySelector('[data-slot="readings"]')?.textContent).toBe(
+      "Temperatur 21°",
+    );
     expect(
       container.querySelector('button[aria-label^="Licht in Office,"]'),
     ).not.toBeNull();

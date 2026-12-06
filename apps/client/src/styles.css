@@ -337,6 +337,52 @@ body {
   }
 }
 
+/* A room's footprints while there is motion: one foot steps, then the
+   other, twice in 1.2 s, then they rest 3 s and step again, for as long as
+   there is motion. Under Reduce motion they stand still. */
+:where(:root:not([data-motion="reduced"])) {
+  .footsteps-walking .footsteps-left {
+    animation: footstep-left 4.2s linear infinite;
+  }
+
+  .footsteps-walking .footsteps-right {
+    animation: footstep-right 4.2s linear infinite;
+  }
+}
+
+/* A foot lifts, faint and a little low, and comes down over 0.3 s. */
+@keyframes footstep-left {
+  0%,
+  14.3% {
+    opacity: 0.15;
+    transform: translateY(1.5px);
+  }
+  7.1%,
+  14.2%,
+  21.4%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes footstep-right {
+  7.2%,
+  21.5% {
+    opacity: 0.15;
+    transform: translateY(1.5px);
+  }
+  0%,
+  7.1%,
+  14.3%,
+  21.4%,
+  28.6%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* The screens before the dashboard: the Back bar stays at the top, and the
    logo and sheet start below it and scroll together. */
 .sheet-screen {

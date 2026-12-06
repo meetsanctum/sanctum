@@ -13,13 +13,14 @@ import { compare } from "@meetsanctum/app-sdk/words";
 import { thermostatWords } from "./thermostat-words";
 import { tileWords } from "./tile-words";
 
-// What thermostats say, in words: on a thermostat's tile, at the start of a
-// room's line, on its dial, on Environment's card and in the home's status.
+// What thermostats say, in words: on a thermostat's tile, in a room's
+// line, on its dial, on Environment's card and in the home's status.
 // A thermostat is heating, holding its target (idle), on without reporting
 // its activity, or off. What it heats
 // to is its target, and the temperature it goes by its own, which is not
-// the room's: a room's line keeps its sensors' temperature. Temperatures
-// are in degrees Celsius until they are shown, in the home's unit.
+// the room's: a room's line keeps its sensors' temperature, and takes a
+// thermostat's only where no sensor reads one. Temperatures are in degrees
+// Celsius until they are shown, in the home's unit.
 
 export type Thermostat = Extract<CapabilityInfo, { kind: "thermostat" }>;
 
@@ -60,14 +61,21 @@ export const degreesText = (
 ) => formatTemperature(value, unit, { compact: true, language });
 
 /** What it is doing with its target: "Heating to 21°", "Set to 21°" or "Off". */
-export function doingText(
+export const doingText = (
   language: Language,
   unit: TemperatureUnit,
   state: ThermostatState,
-) {
+) =>
+  doingWords(
+    language,
+    doingOf(state),
+    degreesText(language, unit, state.target),
+  );
+
+/** What it is doing with a target already in words ("21°"). */
+export function doingWords(language: Language, doing: Doing, target: string) {
   const words = thermostatWords[language];
-  const target = degreesText(language, unit, state.target);
-  switch (doingOf(state)) {
+  switch (doing) {
     case "heating":
       return words.heatingTo(target);
     case "idle":
@@ -78,9 +86,12 @@ export function doingText(
   }
 }
 
-/** A tile, with what a thermostat's is doing and the target its room's line shows while it heats. */
+/**
+ * A tile, with what a thermostat's is doing and its target, and the
+ * temperature it goes by where it reads one it can have, for a room's line.
+ */
 export type ThermostatTile = Tile & {
-  thermostat?: { doing: Doing; target: string };
+  thermostat?: { doing: Doing; target: string; current?: string };
 };
 
 /**
@@ -134,31 +145,36 @@ export function thermostatTile(
     thermostat: {
       doing: doingOf(state),
       target: degreesText(language, unit, state.target),
+      ...(state.current !== null &&
+        capability.sync !== "conflict" && {
+          current: degreesText(language, unit, state.current),
+        }),
     },
   };
 }
 
 /**
- * The thermostat a room's line opens with: its first by name that heats.
- * One that is off or holding its target has nothing to say there.
+ * The thermostat a room's temperature opens: its first by name that heats,
+ * else its first by name. One that doesn't answer is left out.
  */
 export function roomThermostat<T extends ThermostatTile>(
   language: Language,
   tiles: readonly T[],
 ) {
   const byName = compare(language);
-  return answering(tiles)
-    .filter((tile) => tile.thermostat.doing === "heating")
-    .sort((a, b) => byName(a.name, b.name))[0];
+  const own = answering(tiles).sort((a, b) => byName(a.name, b.name));
+  return own.find((tile) => tile.thermostat.doing === "heating") ?? own[0];
 }
 
-/** What a room's line opens with while its thermostat heats: the flame and its target. */
+/** The thermostat behind a room's temperature in its line, which opens it. */
 export type RoomLineThermostat = {
   tile: Tile;
-  /** Its target: "21°". */
-  text: string;
-  /** For a screen reader, with its name: "Office Thermostat, Heating to 21°". */
-  label: string;
+  /** Whether it heats, which turns the temperature Ember with a flame. */
+  heating: boolean;
+  /** What it is doing, for a screen reader and where no temperature is read: "Heating to 21°". */
+  doing: string;
+  /** The temperature it goes by, for a room whose sensors read none: "17.5°". */
+  current?: string;
 };
 
 export function roomLineThermostat(
@@ -167,12 +183,12 @@ export function roomLineThermostat(
 ): RoomLineThermostat | null {
   const tile = roomThermostat(language, tiles);
   if (!tile) return null;
-  const words = thermostatWords[language];
-  const text = tile.thermostat.target;
+  const { doing, target, current } = tile.thermostat;
   return {
     tile,
-    text,
-    label: words.roomLineLabel(tile.name, words.heatingTo(text)),
+    heating: doing === "heating",
+    doing: doingWords(language, doing, target),
+    ...(current !== undefined && { current }),
   };
 }
 

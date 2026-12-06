@@ -208,22 +208,17 @@ describe("some contact sensors", () => {
     expect(
       said([door("front", true), door("back", true), offline("side")]),
     ).toEqual(["2 open", "2 open"]);
-    expect(placeContacts("en", tiles([door("front", true)]))?.open).toBe(true);
-    expect(placeContacts("en", tiles([door("front", false)]))?.open).toBe(
-      false,
-    );
   });
 
-  it("are all closed only when each has said so", () => {
+  it("are all closed only when each has said so, which a room's line leaves out", () => {
     expect(said([door("front", false), door("back", false)])).toEqual([
       "All closed",
-      "All closed",
+      undefined,
     ]);
-    // One sensor alone in a room is closed, not "all" of them.
-    expect(said([door("front", false)])).toEqual(["All closed", "Closed"]);
+    expect(said([door("front", false)])).toEqual(["All closed", undefined]);
     expect(
       said([door("front", false), door("back", false), offline("side")]),
-    ).toEqual(["2 closed", "2 closed"]);
+    ).toEqual(["2 closed", undefined]);
   });
 
   it("say on their card how many are not known, while any other is known", () => {
@@ -256,10 +251,10 @@ describe("some contact sensors", () => {
     });
   });
 
-  it("have no readings while none is known", () => {
+  it("have no readings while none is known, which a room's line leaves out", () => {
     expect(said([door("new", null), offline("side")])).toEqual([
       "No readings",
-      "No readings",
+      undefined,
     ]);
   });
 });
@@ -357,22 +352,12 @@ describe("contact sensors shown as doors and windows", () => {
     ).toEqual(["2 open", undefined, "Contact Sensors"]);
   });
 
-  it("say closed as before, by the door's or the window's glyph where every sensor there is one", () => {
+  it("leave a room's line while none is open", () => {
+    const none = (devices: DeviceInfo[]) => placeContacts("en", tiles(devices));
     expect(
-      line([shown("front", "door", false), shown("back", "door", false)]),
-    ).toEqual(["All closed", "door", "Doors"]);
-    expect(line([shown("kitchen", "window", false)])).toEqual([
-      "Closed",
-      "window",
-      "Windows",
-    ]);
-    expect(
-      line([shown("front", "door", false), shown("kitchen", "window", false)]),
-    ).toEqual(["All closed", undefined, "Contact Sensors"]);
-    expect(line([shown("front", "door", null)])).toEqual([
-      "No readings",
-      "door",
-      "Doors",
-    ]);
+      none([shown("front", "door", false), shown("back", "door", false)]),
+    ).toBeNull();
+    expect(none([shown("kitchen", "window", false)])).toBeNull();
+    expect(none([shown("front", "door", null)])).toBeNull();
   });
 });

@@ -94,7 +94,7 @@ afterEach(async () => {
 });
 
 describe("a room's line", () => {
-  it("opens with its thermostat's target while it heats, before the sensors' temperature", async () => {
+  it("opens with the sensors' temperature, in Ember with a flame while its thermostat heats, which it opens", async () => {
     devices = [
       sensor("climate", "office", 19.5, 50),
       device("radiator", "Office Radiator", "office", [
@@ -106,10 +106,12 @@ describe("a room's line", () => {
 
     const opener = line()!.querySelector("button")!;
     expect(opener.getAttribute("aria-label")).toBe(
-      "Office Radiator, Heating to 21°",
+      "Office Radiator, 19.5°, Heating to 21°",
     );
-    // The temperature after it is the room's, not the thermostat's 17.5°.
-    expect(line()!.textContent).toMatch(/^21°Temperature 19\.5°/);
+    // The room's temperature, not the thermostat's 17.5°; the target is
+    // only said.
+    expect(line()!.textContent).toBe("19.5°");
+    expect(opener.querySelector("svg")?.classList).toContain("lucide-flame");
     await act(async () => opener.click());
     expect(openThermostat).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -121,19 +123,24 @@ describe("a room's line", () => {
     expect(openDevice).not.toHaveBeenCalled();
   });
 
-  it("leaves out a thermostat that doesn't report heating", async () => {
-    for (const state of [
-      { ...heating, mode: "off" as const, heating: false },
-      { ...heating, heating: false },
-      { ...heating, heating: null },
-    ]) {
+  it("keeps a thermostat that isn't heating as the temperature's button, with a thermometer", async () => {
+    for (const [state, doing] of [
+      [{ ...heating, mode: "off" as const, heating: false }, "Off"],
+      [{ ...heating, heating: false }, "Set to 21°"],
+      [{ ...heating, heating: null }, "Set to 21°"],
+    ] as const) {
       devices = [
         sensor("climate", "office", 19.5, 50),
         thermostat("radiator", "Office Radiator", "office", state),
       ];
       await show("room", "office");
-      expect(line()!.querySelector("button")).toBeNull();
-      expect(line()!.textContent).toMatch(/^Temperature 19\.5°/);
+      const opener = line()!.querySelector("button")!;
+      expect(opener.getAttribute("aria-label")).toBe(
+        `Office Radiator, 19.5°, ${doing}`,
+      );
+      expect(opener.querySelector("svg")?.classList).toContain(
+        "lucide-thermometer",
+      );
     }
   });
 

@@ -629,7 +629,7 @@ describe("contact sensors", () => {
     ) as HTMLElement | null;
 
   it.each(["unread", "offline", "quiet"] as const)(
-    "keeps a room's contact icon unknown while its sensors are %s",
+    "leave a room's line while none is open, even while one is %s",
     async (state) => {
       const unknown: DeviceInfo = {
         ...contactSensor(
@@ -646,27 +646,20 @@ describe("contact sensors", () => {
       };
       devices = [unknown];
       await show("room", "office");
-
-      expect(readingsLine()?.textContent).toBe("Contact Sensors No readings");
-      expect(
-        readingsLine()?.querySelector("svg")?.getAttribute("stroke-dasharray"),
-      ).toBe("3 3");
+      expect(readingsLine()).toBeNull();
 
       for (const open of [false, true]) {
         devices = [unknown, contactSensor("back", "Back door", "office", open)];
         await act(async () => {
           live.refresh();
         });
-        expect(readingsLine()?.textContent).toBe(
-          `Contact Sensors ${open ? "1 open" : "1 closed"}`,
-        );
+        if (!open) {
+          expect(readingsLine()).toBeNull();
+          continue;
+        }
+        expect(readingsLine()?.textContent).toBe("Contact Sensors 1 open");
         const icon = readingsLine()?.querySelector("svg");
-        expect(icon?.hasAttribute("stroke-dasharray")).toBe(false);
-        expect(
-          icon?.classList.contains(
-            open ? "lucide-contact-open" : "lucide-contact-closed",
-          ),
-        ).toBe(true);
+        expect(icon?.classList.contains("lucide-contact-open")).toBe(true);
       }
     },
   );
@@ -717,7 +710,7 @@ describe("the climate", () => {
       "header [data-slot=readings]",
     ) as HTMLElement | null;
 
-  it("of a room is under its name: each measure, ranged across its sensors, offline ones left out", async () => {
+  it("of a room is under its name: its temperature, ranged across its sensors, offline ones left out", async () => {
     devices = [
       lamp,
       sensor("desk", "office", 19.5, 58),
@@ -726,11 +719,16 @@ describe("the climate", () => {
     ];
     await show("room", "office");
 
-    // Each measure is named for screen readers, as its icon shows it.
-    expect(readingsLine()?.textContent).toBe(
-      "Temperature 19.5–20.2°Humidity 55–58%",
-    );
+    // Each measure is named for screen readers, as its icon shows it;
+    // humidity between 30 and 60 % says nothing.
+    expect(readingsLine()?.textContent).toBe("Temperature 19.5–20.2°");
     expect(headings()).toEqual(["Lights", "Environment"]);
+
+    devices = [lamp, sensor("desk", "office", 19.5, 66)];
+    await act(async () => {
+      live.refresh();
+    });
+    expect(readingsLine()?.textContent).toBe("Temperature 19.5°Humidity 66%");
   });
 
   it("is not on the page of a room without sensors", async () => {
