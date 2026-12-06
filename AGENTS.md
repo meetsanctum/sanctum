@@ -177,8 +177,9 @@ What is under which licence, and what neither covers, is in
   `packages/app-sdk/src/glossary.md` says ("Über den Wolken Licht"); no
   dividing lines; corners from the `--radius` scale, nothing pill-shaped
   but a count's badge ("3 found"), the short segments that show how far
-  a dialog of steps has come, and the rows of players sharing a stream on
-  Playing, each its volume, as AirPlay draws them.
+  a dialog of steps has come, the rows of players sharing a stream on
+  Playing, each its volume, as AirPlay draws them, and switches, drawn as
+  Apple draws them.
 - Widget titles in the app's colour, but room sections' headings neutral like
   the shell's own; one primary action per widget or card at most, and an
   overlay's Back and Done are outlined, except that Done is the primary
