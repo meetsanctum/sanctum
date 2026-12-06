@@ -334,6 +334,34 @@ describe("Settings → Linked Devices", () => {
     );
   });
 
+  it.each(["shared", "personal"] as const)(
+    "uses the same ownership mark in the row and Details for a %s device without a known person",
+    async (kind) => {
+      shownTablet = {
+        ...tablet,
+        kind,
+        personId: kind === "personal" ? "missing" : null,
+      };
+      await refreshClients();
+      const row = [...container.querySelectorAll("li button")].find((each) =>
+        each.getAttribute("aria-label")?.startsWith(`${tablet.name}, `),
+      )!;
+      const icon = kind === "shared" ? ".lucide-house" : ".lucide-user";
+      const otherIcon = kind === "shared" ? ".lucide-user" : ".lucide-house";
+      expect(row.querySelector(icon)).not.toBeNull();
+      expect(row.querySelector(otherIcon)).toBeNull();
+
+      await openDetails(tablet.name);
+      const owner = dialog()!.querySelector("dd")!;
+      expect(owner.querySelector(icon)).not.toBeNull();
+      expect(owner.querySelector(otherIcon)).toBeNull();
+      expect(facts()[0]).toEqual([
+        "Belongs to",
+        kind === "shared" ? "Shared" : "Personal",
+      ]);
+    },
+  );
+
   it("signs a device out after a step that says what that means", async () => {
     await openDetails(tablet.name);
     await press("Sign out");
@@ -456,6 +484,31 @@ describe("Settings → Linked Devices", () => {
       else expect(title()).toBe("Hall tablet");
     },
   );
+
+  it("drops a typed name when focus moves past Save to a switch", async () => {
+    await openDetails(tablet.name);
+    await press("Rename");
+    await type(field()!, "Hall tablet");
+    await act(async () => button("Save")!.focus());
+    expect(field()!.value).toBe("Hall tablet");
+    await act(async () => toggle("Reduce effects").focus());
+    expect(field()).toBeNull();
+    await press("Done");
+    expect(renamed).toEqual([]);
+  });
+
+  it("keeps a typed name when focus moves from Save back to the field", async () => {
+    await openDetails(tablet.name);
+    await press("Rename");
+    const input = field()!;
+    await type(input, "Hall tablet");
+    await act(async () => button("Save")!.focus());
+    await act(async () => input.focus());
+    expect(field()).toBe(input);
+    expect(input.value).toBe("Hall tablet");
+    await press("Save");
+    expect(renamed).toEqual([{ id: tablet.id, name: "Hall tablet" }]);
+  });
 
   it.each(["Save", "Done"])(
     "keeps focus in the name field while pressing %s with a mouse",

@@ -4,7 +4,6 @@ import type {
   WallDisplays,
 } from "@meetsanctum/auth-protocol";
 import { Button, PageBar, useHomeClock, useWords } from "@meetsanctum/ui-sdk";
-import { House } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -14,7 +13,8 @@ import {
 } from "react";
 
 import { ApproveDevice } from "./approve-device";
-import { Avatar, Section } from "./components";
+import { ClientOwnerMark } from "./client-owner-mark";
+import { Section } from "./components";
 import { coreJson, CoreError } from "./core-fetch";
 import { DeviceIcon } from "./device-icon";
 import {
@@ -207,13 +207,7 @@ function ClientRow(props: {
           {client.name}
         </span>
         <span className="hidden w-36 shrink-0 items-center gap-2 @min-[520px]:flex">
-          {person ? (
-            <Avatar name={person.name} colour={person.colour} size="sm" />
-          ) : (
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground/8">
-              <House className="size-3.5" />
-            </span>
-          )}
+          <ClientOwnerMark client={client} person={person} />
           <span className="truncate text-sm">{whose}</span>
         </span>
         <span className="hidden w-32 shrink-0 truncate text-[13px] font-medium text-muted-foreground @min-[520px]:block">

@@ -25,7 +25,7 @@ import {
 } from "react";
 
 import { useAuthAttempt } from "./auth/use-auth-attempt";
-import { Avatar } from "./components";
+import { ClientOwnerMark } from "./client-owner-mark";
 import {
   Dialog,
   DialogContent,
@@ -164,8 +164,9 @@ export function ClientDetails(props: {
     void saveName();
   };
 
-  // Focus leaving the field for anything but Save or Done drops the name.
-  const leaveField = (event: FocusEvent<HTMLInputElement>) => {
+  // Leaving the field or Save drops the name, except for moves between
+  // them or to Done.
+  const leaveField = (event: FocusEvent<HTMLElement>) => {
     const to = event.relatedTarget;
     if (to instanceof HTMLElement && to.dataset.keepsName !== undefined) return;
     if (!working) dropName();
@@ -276,6 +277,7 @@ export function ClientDetails(props: {
                 >
                   <DialogTitle className="sr-only">{client.name}</DialogTitle>
                   <Input
+                    data-keeps-name=""
                     aria-label={words.newName}
                     value={name}
                     maxLength={60}
@@ -290,6 +292,7 @@ export function ClientDetails(props: {
                     variant="outline"
                     size="sm"
                     data-keeps-name=""
+                    onBlur={leaveField}
                     // A press keeps focus in the field, so it isn't left.
                     onMouseDown={(event) => event.preventDefault()}
                     disabled={working || !name.trim()}
@@ -321,13 +324,7 @@ export function ClientDetails(props: {
             <dl className="m-0 flex flex-col rounded-lg bg-card px-4 py-1.5 text-card-foreground">
               <Fact label={facts.belongsTo}>
                 <span className="inline-flex items-center gap-2">
-                  {client.kind === "personal" && props.person && (
-                    <Avatar
-                      name={props.person.name}
-                      colour={props.person.colour}
-                      size="sm"
-                    />
-                  )}
+                  <ClientOwnerMark client={client} person={props.person} />
                   {whoseText(clock.language, client, props.person)}
                 </span>
               </Fact>
