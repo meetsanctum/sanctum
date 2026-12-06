@@ -4,8 +4,6 @@ import {
   Footprints,
   Lightbulb,
   LightbulbOff,
-  Pause,
-  Play,
   Plug,
   Radio,
   Sun,
@@ -25,7 +23,7 @@ import {
 import { contactIcon } from "./contact-icons";
 import { useWords } from "./language";
 import { lightWords } from "./light-words";
-import { Marquee } from "./marquee";
+import { MediaRound, MediaText } from "./media-round";
 import { useShowFailed } from "./show-failed";
 import type { Tile } from "./tiles";
 import { useThrottledSend } from "./use-throttled-send";
@@ -72,7 +70,10 @@ const levelAt = (at: Drag, clientX: number) =>
 // alone, which then takes up to two lines: what it is doing goes to screen
 // readers, and a line under the name only says what is wrong. One with no
 // temperature shows a flame there, with no round, since it switches
-// nothing.
+// nothing. A media player's opens its detail too, where it plays and
+// pauses: in place of its round it shows what the device is while nothing
+// plays, and the picture of what plays while it plays or is paused, which
+// the round becomes (media-round.tsx), with what plays under its name.
 // A tile for several lights together, such as a room's Lights tile, gives
 // its own icon and a name that says whose lights they are, which screen
 // readers hear in place of the tile's. It draws again only when its tile or
@@ -245,20 +246,12 @@ export const DeviceTile = memo(function DeviceTile(props: {
         ? words.level(preview)
         : words.off;
   const switches = tile.kind === "light" || tile.kind === "switch";
-  // A media player's round icon plays or pauses it.
   const plays = tile.kind === "media";
   const playbackDescription =
     plays && onOpen ? tile.media?.playbackDescription : undefined;
-  const canToggle =
-    !tile.disabled &&
-    (switches || (plays && tile.media?.canPlayPause === true));
-  const playbackLabel = plays
-    ? tile.media?.playing
-      ? words.pause(label)
-      : words.play(label)
-    : undefined;
+  const canToggle = !tile.disabled && switches;
   // The round icon switches it only where the rest opens the detail.
-  const iconSwitches = onOpen !== undefined && (switches || plays);
+  const iconSwitches = onOpen !== undefined && switches;
   const Icon =
     props.icon ??
     (tile.kind === "unknown"
@@ -278,15 +271,11 @@ export const DeviceTile = memo(function DeviceTile(props: {
               ? contactIcon(tile.shownAs, tile.contact?.open === true)
               : tile.kind === "thermostat"
                 ? Flame
-                : tile.kind === "media"
-                  ? tile.media?.playing
-                    ? Pause
-                    : Play
-                  : tile.kind === "switch"
-                    ? Plug
-                    : on
-                      ? Lightbulb
-                      : LightbulbOff);
+                : tile.kind === "switch"
+                  ? Plug
+                  : on
+                    ? Lightbulb
+                    : LightbulbOff);
   const statusLook =
     "text-[13px] font-medium text-(--tile-secondary) group-data-[look=lit]:text-(--carbon)/65 group-data-[look=on]:text-(--tile-on-ink)/65";
   const dashed = tile.kind === "contact" && !tile.contact ? "3 3" : undefined;
@@ -306,13 +295,9 @@ export const DeviceTile = memo(function DeviceTile(props: {
             ? status
               ? `${label}, ${status}`
               : label
-            : (playbackLabel ?? props.label)
+            : props.label
         }
-        lang={
-          (onOpen ? preview !== null : playbackLabel !== undefined)
-            ? language
-            : undefined
-        }
+        lang={onOpen && preview !== null ? language : undefined}
         disabled={!onOpen && !canToggle}
         data-look={look}
         data-dragging={dragging ? "" : undefined}
@@ -345,6 +330,8 @@ export const DeviceTile = memo(function DeviceTile(props: {
         {iconSwitches ? (
           // Room for the icon's own button, which sits over it.
           <span aria-hidden="true" className="size-10 shrink-0" />
+        ) : plays ? (
+          <MediaRound tile={tile} />
         ) : tile.kind === "thermostat" ? (
           <span
             aria-hidden="true"
@@ -366,28 +353,31 @@ export const DeviceTile = memo(function DeviceTile(props: {
             />
           </span>
         )}
-        <span className="relative flex min-w-0 flex-col gap-px leading-tight">
-          <span
-            className={`text-sm font-medium ${tile.statusSpokenOnly ? "line-clamp-2 wrap-break-word" : "truncate"}`}
-          >
-            {tile.name}
-          </span>
-          {/* A tile with nothing to say, such as a player with nothing
-              playing, shows its name alone. */}
-          {status &&
-            !tile.statusSpokenOnly &&
-            (plays && tile.media?.scrollStatus ? (
-              // What plays scrolls where it is too long for the tile.
-              <Marquee text={status} className={statusLook} />
-            ) : (
+        {plays ? (
+          <MediaText
+            name={tile.name}
+            status={status}
+            scrolls={tile.media?.scrollStatus === true}
+            statusLook={statusLook}
+          />
+        ) : (
+          <span className="relative flex min-w-0 flex-col gap-px leading-tight">
+            <span
+              className={`text-sm font-medium ${tile.statusSpokenOnly ? "line-clamp-2 wrap-break-word" : "truncate"}`}
+            >
+              {tile.name}
+            </span>
+            {/* A tile with nothing to say shows its name alone. */}
+            {status && !tile.statusSpokenOnly && (
               <span
                 lang={preview === null ? undefined : language}
                 className={`truncate ${statusLook}`}
               >
                 {status}
               </span>
-            ))}
-        </span>
+            )}
+          </span>
+        )}
       </button>
       {playbackDescription && (
         <span id={descriptionId} lang={language} hidden>
@@ -397,9 +387,8 @@ export const DeviceTile = memo(function DeviceTile(props: {
       {iconSwitches && (
         <button
           type="button"
-          aria-label={playbackLabel ?? label}
-          lang={playbackLabel === undefined ? undefined : language}
-          aria-pressed={plays ? undefined : on}
+          aria-label={label}
+          aria-pressed={on}
           disabled={!canToggle}
           data-look={look}
           {...gestures}
@@ -408,12 +397,7 @@ export const DeviceTile = memo(function DeviceTile(props: {
           }}
           className={`absolute top-1/2 left-3.5 -translate-y-1/2 text-(--tile-ink) outline-none select-none hover:ring-2 hover:ring-current/35 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 disabled:hover:ring-0 data-[look=lit]:text-(--carbon) data-[look=on]:text-(--tile-on-ink) [touch-action:pan-y] ${iconLook}`}
         >
-          <Icon
-            aria-hidden="true"
-            className="size-[18px]"
-            // Play and pause read as solid shapes, as on any player.
-            fill={plays ? "currentColor" : "none"}
-          />
+          <Icon aria-hidden="true" className="size-[18px]" />
         </button>
       )}
       {canDim && (

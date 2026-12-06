@@ -26,9 +26,6 @@ export const en = {
   whiteOf: (name: string) => `${name} white`,
   hueOf: (name: string) => `${name} hue`,
   saturationOf: (name: string) => `${name} saturation`,
-  // A media player's round icon.
-  play: (name: string) => `Play ${name}`,
-  pause: (name: string) => `Pause ${name}`,
   // The picker's rings.
   colours: {
     Red: "Red",

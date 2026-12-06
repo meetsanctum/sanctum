@@ -38,7 +38,6 @@ import {
   tilesOf,
   type DeviceTile,
 } from "./device-tiles";
-import { playPauseCommand } from "./media";
 import { useLightsQueue } from "./use-lights-queue";
 
 // The home's devices and places as the shell shows them, for the sidebar,
@@ -471,13 +470,9 @@ export function useDevices(live: LiveFeed) {
     [updateDevices, send, forget, failOnce, ask],
   );
 
-  // A light or switch turns on or off; a media player plays or pauses.
+  // A light or switch turns on or off.
   const toggle = useCallback(
-    (tile: Tile) =>
-      command(
-        tile,
-        tile.kind === "media" ? playPauseCommand(tile) : { on: !tile.on },
-      ),
+    (tile: Tile) => command(tile, { on: !tile.on }),
     [command],
   );
 

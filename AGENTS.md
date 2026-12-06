@@ -172,7 +172,9 @@ What is under which licence, and what neither covers, is in
   season and episode ("Season 1, Episode 2"), and in Settings' titles: its
   areas' and pages' names and the headings over its cards ("AI Models",
   "Needs Attention"), where "and", articles and short prepositions inside a
-  title stay small ("Rooms and Floors"). In German a
+  title stay small ("Rooms and Floors"), but a row and its page named for a
+  setting keep the setting's sentence case ("Devices without the app"). In
+  German a
   name starts with a capital and otherwise only nouns have one, as
   `packages/app-sdk/src/glossary.md` says ("Über den Wolken Licht"); no
   dividing lines; corners from the `--radius` scale, nothing pill-shaped

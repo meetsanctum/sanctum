@@ -96,16 +96,17 @@ export const de: Words<typeof en> = {
   signedOut: (name) => `${name ?? "Ein Gerät"} abgemeldet`,
   letDevicesJoin: "Geräte beitreten lassen",
   stoppedDevicesJoining: "Geräte nicht mehr beitreten lassen",
-  letWallDisplaysConnect: "Wanddisplays verbinden lassen",
-  couldntLetWallDisplaysConnect: "Wanddisplays konnten nicht zugelassen werden",
-  stoppedWallDisplays: "Wanddisplays nicht mehr verbinden lassen",
-  couldntStopWallDisplays: "Wanddisplays konnten nicht getrennt werden",
-  turnedOnHomeAssistant: "Home-Assistant-Kompatibilität eingeschaltet",
+  allowedWithoutApp: "Geräte ohne App zugelassen",
+  couldntAllowWithoutApp: "Geräte ohne App konnten nicht zugelassen werden",
+  stoppedAllowingWithoutApp: "Geräte ohne App nicht mehr zugelassen",
+  couldntStopAllowingWithoutApp:
+    "Zulassung für Geräte ohne App konnte nicht beendet werden",
+  turnedOnHomeAssistant: "„Als Home Assistant verbinden“ eingeschaltet",
   couldntTurnOnHomeAssistant:
-    "Home-Assistant-Kompatibilität konnte nicht eingeschaltet werden",
-  turnedOffHomeAssistant: "Home-Assistant-Kompatibilität ausgeschaltet",
+    "„Als Home Assistant verbinden“ konnte nicht eingeschaltet werden",
+  turnedOffHomeAssistant: "„Als Home Assistant verbinden“ ausgeschaltet",
   couldntTurnOffHomeAssistant:
-    "Home-Assistant-Kompatibilität konnte nicht ausgeschaltet werden",
+    "„Als Home Assistant verbinden“ konnte nicht ausgeschaltet werden",
 
   agents: {
     startedAdding: (name) =>

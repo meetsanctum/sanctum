@@ -43,7 +43,7 @@ import {
   whoseText,
 } from "./linked-devices-words";
 import { firstName } from "./people/sentences";
-import { deviceKindName } from "./platforms";
+import { platformName } from "./platforms";
 
 // Settings → Linked Devices → a device's Details: what is known of it, its
 // name, which Rename turns into a field in place, its Reduce effects and
@@ -329,7 +329,7 @@ export function ClientDetails(props: {
                 </span>
               </Fact>
               <Fact label={facts.device}>
-                {deviceKindName(clock.language, client)}
+                {platformName(clock.language, client.platform)}
               </Fact>
               <Fact label={facts.lastSeen}>
                 {lastSeenFact(clock, client, undefined, props.displaysOff)}

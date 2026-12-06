@@ -4,6 +4,7 @@ import type {
   WallDisplays,
 } from "@meetsanctum/auth-protocol";
 import { Button, PageBar, useHomeClock, useWords } from "@meetsanctum/ui-sdk";
+import { Globe } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -14,7 +15,7 @@ import {
 
 import { ApproveDevice } from "./approve-device";
 import { ClientOwnerMark } from "./client-owner-mark";
-import { Section } from "./components";
+import { AreaGroup, AreaRow, Section } from "./components";
 import { coreJson, CoreError } from "./core-fetch";
 import { DeviceIcon } from "./device-icon";
 import {
@@ -22,10 +23,9 @@ import {
   listSeenText,
   whoseText,
 } from "./linked-devices-words";
-import { deviceKindName } from "./platforms";
+import { platformName } from "./platforms";
 import { ClientDetails, type ClientChange } from "./settings-client-details";
 import { settingsTitles } from "./settings-title-words";
-import { WallDisplaysSection } from "./settings-wall-displays";
 import { everyWhileShown } from "./while-shown";
 
 // Settings → Linked Devices: every device that shows the home, the one the
@@ -33,11 +33,14 @@ import { everyWhileShown } from "./while-shown";
 // the symbol of its kind, its name, whose it is and the day it was last
 // seen, never a time, since shared screens show this page too; the line
 // opens its Details, with the rest and what can be done to it. Every device
-// sees and manages every linked device and adds shared ones.
+// sees and manages every linked device and adds shared ones. Under them, a
+// row opens the page of devices without the app, where the core has them.
 
 export function ClientsSection(props: {
   // The way back of Settings' Linked Devices page, which it is the whole of.
   page?: ReactNode;
+  // Opens the page of devices without the app.
+  onOpenWithoutApp?: () => void;
 }) {
   const { language, words } = useWords(linkedDevicesWords);
   const { words: titles } = useWords(settingsTitles);
@@ -54,8 +57,8 @@ export function ClientsSection(props: {
     const [nextClients, nextPeople, nextDisplays] = await Promise.all([
       coreJson<ClientInfo[]>("/api/auth/clients"),
       coreJson<PersonInfo[]>("/api/people"),
-      // A core without wall displays answers 404: no card. Another
-      // failure keeps what was read last.
+      // A core without devices without the app answers 404: no row.
+      // Another failure keeps what was read last.
       coreJson<WallDisplays>("/api/displays").catch((error: unknown) =>
         error instanceof CoreError && error.status === 404 ? null : undefined,
       ),
@@ -154,18 +157,38 @@ export function ClientsSection(props: {
         onChanged={changed}
         onSignedOut={update}
       />
+      {displays && props.onOpenWithoutApp && (
+        <div lang={language} className="flex min-w-0 shrink-0 flex-col gap-2">
+          <AreaGroup>
+            <AreaRow
+              icon={Globe}
+              title={titles.withoutApp}
+              detail={
+                displays.on
+                  ? words.withoutApp.allowed
+                  : words.withoutApp.notAllowed
+              }
+              onOpen={props.onOpenWithoutApp}
+            />
+          </AreaGroup>
+          <p className="m-0 px-4 text-[13px] leading-[18px] font-medium text-muted-foreground">
+            {words.withoutApp.about}
+          </p>
+        </div>
+      )}
       <ApproveDevice
         open={adding}
         onOpenChange={setAdding}
         onApproved={update}
-      />
-      <WallDisplaysSection
         displays={displays}
-        paired={(clients ?? []).filter(
-          ({ transport }) => transport === "display",
-        )}
-        current={clients?.find(({ current }) => current)}
-        onChanged={update}
+        onDisplaysChanged={update}
+        onOpenWithoutApp={
+          props.onOpenWithoutApp &&
+          (() => {
+            setAdding(false);
+            props.onOpenWithoutApp?.();
+          })
+        }
       />
     </>
   );
@@ -194,7 +217,7 @@ function ClientRow(props: {
         onClick={props.onOpen}
         aria-label={words.detailsOf(
           client.name,
-          deviceKindName(clock.language, client),
+          platformName(clock.language, client.platform),
           whose,
           seen,
         )}

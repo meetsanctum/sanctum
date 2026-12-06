@@ -95,14 +95,15 @@ export const en = {
   signedOut: (name?: string) => `Signed out ${name ?? "a device"}`,
   letDevicesJoin: "Let devices join",
   stoppedDevicesJoining: "Stopped letting devices join",
-  letWallDisplaysConnect: "Let wall displays connect",
-  couldntLetWallDisplaysConnect: "Couldn't let wall displays connect",
-  stoppedWallDisplays: "Stopped letting wall displays connect",
-  couldntStopWallDisplays: "Couldn't stop wall displays connecting",
-  turnedOnHomeAssistant: "Turned on Home Assistant compatibility",
-  couldntTurnOnHomeAssistant: "Couldn't turn on Home Assistant compatibility",
-  turnedOffHomeAssistant: "Turned off Home Assistant compatibility",
-  couldntTurnOffHomeAssistant: "Couldn't turn off Home Assistant compatibility",
+  allowedWithoutApp: "Allowed devices without the app",
+  couldntAllowWithoutApp: "Couldn't allow devices without the app",
+  stoppedAllowingWithoutApp: "Stopped allowing devices without the app",
+  couldntStopAllowingWithoutApp:
+    "Couldn't stop allowing devices without the app",
+  turnedOnHomeAssistant: "Turned on Connect as Home Assistant",
+  couldntTurnOnHomeAssistant: "Couldn't turn on Connect as Home Assistant",
+  turnedOffHomeAssistant: "Turned off Connect as Home Assistant",
+  couldntTurnOffHomeAssistant: "Couldn't turn off Connect as Home Assistant",
 
   // Adding an AI agent, and what AI agents can use.
   agents: {

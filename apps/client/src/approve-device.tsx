@@ -6,6 +6,7 @@ import {
   type PairExchangeFailure,
   type PairExchangeStarted,
   type PairingRequestInfo,
+  type WallDisplays,
 } from "@meetsanctum/auth-protocol";
 import type { Language } from "@meetsanctum/app-sdk";
 import {
@@ -17,8 +18,10 @@ import {
   InputOTPSeparator,
   InputOTPSlot,
   Problem,
+  SegmentedControl,
   useWords,
 } from "@meetsanctum/ui-sdk";
+import { LockOpen } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import {
@@ -42,7 +45,8 @@ import { authWords } from "./auth/words";
 import { sharedDeviceName } from "./auth/words.en";
 import { linkedDevicesWords } from "./linked-devices-words";
 import { DeviceIcon } from "./device-icon";
-import { deviceKindName, platformName } from "./platforms";
+import { Addresses, useDevicesWithoutApp } from "./devices-without-app";
+import { platformName } from "./platforms";
 import { shellWords } from "./shell-words";
 
 // The approval screen, on every client: type the code a shared device shows,
@@ -50,6 +54,13 @@ import { shellWords } from "./shell-words";
 // showing the code can finish, on a connection to this host. Once it is
 // checked, this client sees what asked, names it and approves it. The device
 // then collects its token itself, and joins Settings → Linked Devices.
+// Where the core takes devices without the app, it has two sides: With the
+// app, and Without the app, which also gives the addresses to open on such
+// a device, or, while they aren't allowed, asks to allow them first.
+
+type Side = "with" | "without";
+
+const nothing = () => undefined;
 
 type Step =
   | { name: "code" }
@@ -154,6 +165,15 @@ export function ApproveDevice(props: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onApproved: () => void;
+  // Whether devices without the app are allowed, and where; null for a
+  // core without them, which has no Without the app side.
+  displays?: WallDisplays | null;
+  // Reads them again, while a change to them takes effect.
+  onDisplaysChanged?: () => void;
+  // Opens on the Without the app side.
+  withoutApp?: boolean;
+  // Opens their page in Settings, where Home Assistant is turned on.
+  onOpenWithoutApp?: () => void;
 }) {
   const { language, words: auth } = useWords(authWords);
   const words = auth.approve;
@@ -167,6 +187,12 @@ export function ApproveDevice(props: {
   const [lookAlike, setLookAlike] = useState(false);
   const [pasteNote, setPasteNote] = useState<string>();
   const [working, setWorking] = useState(false);
+  const [side, setSide] = useState<Side>("with");
+  const displays = props.displays ?? null;
+  const allowing = useDevicesWithoutApp(
+    displays,
+    props.onDisplaysChanged ?? nothing,
+  );
   // The core keeps a verified exchange for this approver while the device
   // is waiting, so use its IDs again if the approver goes back or reopens.
   const verified = useRef<{ code: string; exchange: PairExchangeStarted }>(
@@ -183,8 +209,9 @@ export function ApproveDevice(props: {
       setLookAlike(false);
       setPasteNote(undefined);
       setWorking(false);
+      setSide(props.withoutApp ? "without" : "with");
     }
-  }, [props.open, cancel]);
+  }, [props.open, props.withoutApp, cancel]);
 
   const run = async (
     action: (signal: AbortSignal) => Promise<void>,
@@ -280,13 +307,18 @@ export function ApproveDevice(props: {
   };
 
   const named = step.name === "details" && suggestedName(step.request);
-  // A device that asked on the display port is a wall display.
+  // A device that asked on the display port is one without the app.
   const display =
     step.name === "details" && step.request.transport === "display";
   const platform =
-    step.name === "details" ? deviceKindName(language, step.request) : "";
+    step.name === "details"
+      ? platformName(language, step.request.platform)
+      : "";
   const codeNote =
     pasteNote ?? (lookAlike && !problem ? words.lookAlike : undefined);
+  const withoutApp = linkedDevices.withoutApp;
+  const without = displays !== null && side === "without";
+  const allowed = displays?.on === true && displays.port !== null;
 
   return (
     <Dialog
@@ -307,91 +339,174 @@ export function ApproveDevice(props: {
           >
             <DialogHeader>
               <DialogTitle>{linkedDevices.addShared}</DialogTitle>
-              <DialogDescription>{words.about}</DialogDescription>
             </DialogHeader>
-            <InputOTP
-              aria-label={words.codeShown}
-              aria-invalid={problem && "field" in problem ? true : undefined}
-              maxLength={pairingCodeLength}
-              value={code}
-              readOnly={working}
-              filter={(typed) => {
-                const upper = typed.toUpperCase();
-                setPasteNote(undefined);
-                setLookAlike(lookAlikeCharacter.test(upper));
-                return [...upper]
-                  .filter((char) => pairingCodeAlphabet.includes(char))
-                  .join("");
-              }}
-              onPaste={(event) => {
-                if (working) return;
-                const text = event.clipboardData.getData("text/plain");
-                const completeCode = normalisePairingCode(text);
-                if (completeCode) {
-                  event.preventDefault();
-                  setCode(completeCode);
-                  setLookAlike(false);
-                  find(completeCode);
-                  return;
-                }
-                const input = event.currentTarget;
-                const pasted = text.toUpperCase().replace(/[\s-]/g, "");
-                const selectionStart = input.selectionStart ?? 0;
-                const selectionEnd = input.selectionEnd ?? input.value.length;
-                const nextLength =
-                  input.value.length -
-                  (selectionEnd - selectionStart) +
-                  pasted.length;
-                const fits = nextLength <= pairingCodeLength;
-                const invalidCharacters = [...pasted].filter(
-                  (char) => !pairingCodeAlphabet.includes(char),
-                );
-                if (!fits || invalidCharacters.length > 0) {
-                  event.preventDefault();
-                  setPasteNote(
-                    fits &&
-                      invalidCharacters.every((char) =>
-                        lookAlikeCharacter.test(char),
-                      )
-                      ? words.lookAlike
-                      : words.notACode,
-                  );
-                }
-              }}
-              onChange={(next) => {
-                setCode(next);
-                setProblem(undefined);
-              }}
-              onComplete={find}
-              enterKeyHint="go"
-              autoFocus
-            >
-              <InputOTPGroup>
-                {codeSlots.slice(0, codeMidpoint).map((index) => (
-                  <InputOTPSlot key={index} index={index} />
-                ))}
-              </InputOTPGroup>
-              <InputOTPSeparator />
-              <InputOTPGroup>
-                {codeSlots.slice(codeMidpoint).map((index) => (
-                  <InputOTPSlot key={index} index={index} />
-                ))}
-              </InputOTPGroup>
-            </InputOTP>
-            {codeNote && (
-              <p role="status" className="m-0 text-sm text-muted-foreground">
-                {codeNote}
-              </p>
+            {displays && (
+              <SegmentedControl
+                fill
+                label={withoutApp.kind}
+                options={[
+                  { value: "with", label: withoutApp.withApp },
+                  { value: "without", label: withoutApp.withoutApp },
+                ]}
+                value={side}
+                onValueChange={(next: Side) => {
+                  setSide(next);
+                  setProblem(undefined);
+                }}
+              />
             )}
-            <TroubleLine trouble={problem} />
-            <DialogFooter>
-              <Button
-                type="submit"
-                disabled={working || code.length < pairingCodeLength}
-              >
-                {working ? words.finding : words.find}
-              </Button>
-            </DialogFooter>
+            <div className="flex flex-col gap-3">
+              <DialogDescription>
+                {!without
+                  ? words.about
+                  : allowed
+                    ? withoutApp.openAbout
+                    : withoutApp.allowFirst}
+              </DialogDescription>
+              {without && allowed && <Addresses displays={displays} />}
+              {without &&
+                allowed &&
+                displays.homeAssistantPort === null &&
+                props.onOpenWithoutApp && (
+                  <p className="m-0 text-[13px] leading-[18px] font-medium text-muted-foreground">
+                    {withoutApp.homeAssistantNeeded}{" "}
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="label"
+                      onClick={props.onOpenWithoutApp}
+                    >
+                      {withoutApp.turnItOn}
+                    </Button>
+                  </p>
+                )}
+              {without && !allowed && (
+                <div className="flex items-center gap-3 rounded-md bg-foreground/6 p-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-foreground/8 text-muted-foreground">
+                    <LockOpen aria-hidden="true" className="size-5" />
+                  </span>
+                  <span className="text-[13px] leading-[18px] font-medium text-muted-foreground">
+                    {withoutApp.notEncryptedNote}
+                  </span>
+                </div>
+              )}
+            </div>
+            {without && !allowed ? (
+              <>
+                <p
+                  role="status"
+                  className="m-0 text-sm font-medium empty:sr-only"
+                >
+                  {allowing.restarting ? withoutApp.restarting : ""}
+                </p>
+                {allowing.problem && (
+                  <FieldProblem>{allowing.problem.text}</FieldProblem>
+                )}
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    disabled={allowing.restarting}
+                    onClick={() =>
+                      void allowing.change({ on: true, homeAssistant: false })
+                    }
+                  >
+                    {withoutApp.allowNow}
+                  </Button>
+                </DialogFooter>
+              </>
+            ) : (
+              <>
+                <InputOTP
+                  aria-label={words.codeShown}
+                  aria-invalid={
+                    problem && "field" in problem ? true : undefined
+                  }
+                  maxLength={pairingCodeLength}
+                  value={code}
+                  readOnly={working}
+                  filter={(typed) => {
+                    const upper = typed.toUpperCase();
+                    setPasteNote(undefined);
+                    setLookAlike(lookAlikeCharacter.test(upper));
+                    return [...upper]
+                      .filter((char) => pairingCodeAlphabet.includes(char))
+                      .join("");
+                  }}
+                  onPaste={(event) => {
+                    if (working) return;
+                    const text = event.clipboardData.getData("text/plain");
+                    const completeCode = normalisePairingCode(text);
+                    if (completeCode) {
+                      event.preventDefault();
+                      setCode(completeCode);
+                      setLookAlike(false);
+                      find(completeCode);
+                      return;
+                    }
+                    const input = event.currentTarget;
+                    const pasted = text.toUpperCase().replace(/[\s-]/g, "");
+                    const selectionStart = input.selectionStart ?? 0;
+                    const selectionEnd =
+                      input.selectionEnd ?? input.value.length;
+                    const nextLength =
+                      input.value.length -
+                      (selectionEnd - selectionStart) +
+                      pasted.length;
+                    const fits = nextLength <= pairingCodeLength;
+                    const invalidCharacters = [...pasted].filter(
+                      (char) => !pairingCodeAlphabet.includes(char),
+                    );
+                    if (!fits || invalidCharacters.length > 0) {
+                      event.preventDefault();
+                      setPasteNote(
+                        fits &&
+                          invalidCharacters.every((char) =>
+                            lookAlikeCharacter.test(char),
+                          )
+                          ? words.lookAlike
+                          : words.notACode,
+                      );
+                    }
+                  }}
+                  onChange={(next) => {
+                    setCode(next);
+                    setProblem(undefined);
+                  }}
+                  onComplete={find}
+                  enterKeyHint="go"
+                  autoFocus
+                >
+                  <InputOTPGroup>
+                    {codeSlots.slice(0, codeMidpoint).map((index) => (
+                      <InputOTPSlot key={index} index={index} />
+                    ))}
+                  </InputOTPGroup>
+                  <InputOTPSeparator />
+                  <InputOTPGroup>
+                    {codeSlots.slice(codeMidpoint).map((index) => (
+                      <InputOTPSlot key={index} index={index} />
+                    ))}
+                  </InputOTPGroup>
+                </InputOTP>
+                {codeNote && (
+                  <p
+                    role="status"
+                    className="m-0 text-sm text-muted-foreground"
+                  >
+                    {codeNote}
+                  </p>
+                )}
+                <TroubleLine trouble={problem} />
+                <DialogFooter>
+                  <Button
+                    type="submit"
+                    disabled={working || code.length < pairingCodeLength}
+                  >
+                    {working ? words.finding : words.find}
+                  </Button>
+                </DialogFooter>
+              </>
+            )}
           </form>
         )}
         {step.name === "details" && (
@@ -415,7 +530,7 @@ export function ApproveDevice(props: {
                 {/* A wall display connects without encryption: from where. */}
                 {display && (
                   <span className="text-[13px] text-muted-foreground tabular-nums">
-                    {linkedDevices.wallDisplays.notEncrypted(
+                    {linkedDevices.withoutApp.notEncrypted(
                       step.request.address,
                     )}
                   </span>
