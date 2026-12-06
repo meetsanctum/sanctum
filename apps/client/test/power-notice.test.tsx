@@ -101,7 +101,7 @@ describe("the veil", () => {
     await act(async () =>
       vi.advanceTimersByTimeAsync(notAnsweringAfterMs.restarting),
     );
-    expect(words()[0]).toBe("Your home is not answering");
+    expect(words()[0]).toBe("Not answering");
   });
 
   it("says how to start it again while it shuts down and once it is off", async () => {

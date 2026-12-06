@@ -120,6 +120,16 @@ async function click(name: string) {
 
 const dialog = () => document.querySelector('[role="dialog"]');
 const veil = () => container.querySelector(".veil");
+// What the veil says to a screen reader: its text outside anything
+// aria-hidden, such as the band of light's copy of its title.
+function said(node: Node | null): string {
+  if (!node) return "";
+  if (node instanceof Element && node.getAttribute("aria-hidden") === "true") {
+    return "";
+  }
+  if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
+  return [...node.childNodes].map(said).join("");
+}
 const isInert = (selector = "main") =>
   !!container.querySelector(selector)!.closest("[inert]");
 
@@ -204,15 +214,15 @@ describe("a stored home that does not answer", () => {
   });
 
   it("covers the page while connecting, and says it is not answering only after a while", async () => {
-    expect(veil()?.textContent).toBe("ConnectingLooking for your home.");
+    expect(said(veil())).toBe("ConnectingLooking for your home.");
     expect(isInert()).toBe(true);
 
     await wait(notAnsweringAfterMs.connecting - 1);
-    expect(veil()?.textContent).toBe("ConnectingLooking for your home.");
+    expect(said(veil())).toBe("ConnectingLooking for your home.");
     expect(button("Choose another home")).toBeUndefined();
 
     await wait(1);
-    expect(veil()?.textContent).toContain("Your home is not answering");
+    expect(veil()?.textContent).toContain("Not answering");
     expect(veil()?.textContent).toContain("Still looking for Maya's home.");
     expect(button("Choose another home")).toBeDefined();
     expect(isInert()).toBe(true);
@@ -310,7 +320,7 @@ describe("a stored home that does not answer", () => {
 
     // The host answered, but its core's health check not yet.
     await act(async () => answer(host.url));
-    expect(veil()?.textContent).toBe("ConnectingLooking for your home.");
+    expect(said(veil())).toBe("ConnectingLooking for your home.");
     await wait(notAnsweringAfterMs.away);
     expect(button("Choose another home")).toBeUndefined();
 
@@ -408,7 +418,7 @@ describe("a connected home that does not come back", () => {
     await wait(notAnsweringAfterMs.away - 1);
     expect(button("Choose another home")).toBeUndefined();
     await wait(1);
-    expect(veil()?.textContent).toContain("Your home is not answering");
+    expect(veil()?.textContent).toContain("Not answering");
     expect(button("Choose another home")).toBeDefined();
   });
 

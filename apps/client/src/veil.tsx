@@ -1,6 +1,7 @@
 import { cn } from "cn";
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -8,15 +9,19 @@ import {
 } from "react";
 
 import { WindowDragArea } from "./components";
-import { KnotLoader } from "./knot-loader";
 
 // A veil: frosted glass over the whole screen while it cannot be used,
-// saying why calmly and keeping the page in place behind it. It covers the
-// top bar too, since nothing there helps meanwhile, and on macOS its top
-// strip still moves the window. It fades in after a moment
-// (src/styles.css), so a blip passes unnoticed. The connection uses it
-// (src/connection-veil.tsx), and so may anything else that holds the whole
-// screen for a while.
+// saying why calmly and keeping the page in place behind it. Its title is
+// read from across the room: one line in the middle of the screen, as wide
+// as the screen, in muted White. While something is under way a band of
+// light passes over it (src/styles.css), and the line that says more, with
+// the one way out, sits centred under it. The title leaves the middle only
+// where what is under it would not fit, and the veil scrolls only where even
+// that is not enough. It covers the top bar too, since nothing there helps
+// meanwhile, and on macOS its top strip still moves the window. It fades in
+// after a moment (src/styles.css), so a blip passes unnoticed. The
+// connection uses it (src/connection-veil.tsx), and so may anything else
+// that holds the whole screen for a while.
 //
 // Its glass (VeilGlass) is the one look of whatever covers the whole
 // screen: a veil, and an overlay such as a device's detail or Add devices
@@ -118,6 +123,7 @@ function VeilTint(props: { tint: VeilTint | null }) {
 }
 
 export function Veil(props: {
+  // One line, short enough to stay large on a phone.
   title: string;
   // A line under the title, where the title alone doesn't say enough.
   children?: ReactNode;
@@ -128,20 +134,81 @@ export function Veil(props: {
   // The language its words are in.
   lang?: string;
 }) {
+  const title = useFittedTitle(props.title);
+  // The rows above and below the title share what is left equally, so the
+  // title stays in the middle until what is under it needs more than half.
+  // At line-height 1.2 Inter's line box reaches its descenders, and its
+  // middle is the middle of the capitals, as at line-height 1.
   return (
-    <VeilGlass
-      lang={props.lang}
-      className="veil z-20 flex flex-col items-center justify-center gap-5 p-6 text-center"
-    >
+    <VeilGlass lang={props.lang} className="veil z-20 overflow-hidden">
       <WindowDragArea />
-      <div role="status" className="flex flex-col items-center gap-2">
-        {props.busy && <KnotLoader className="mb-1 size-7 text-white/65" />}
-        <p className="m-0 text-[17px] leading-[27px]">{props.title}</p>
-        {props.children && (
-          <p className="m-0 max-w-sm text-sm text-white/65">{props.children}</p>
-        )}
+      <div
+        role="status"
+        className="absolute inset-0 grid grid-cols-1 grid-rows-[1fr_auto_1fr] overflow-x-hidden overflow-y-auto pt-[env(safe-area-inset-top)] text-center"
+      >
+        <div className="row-start-2 px-5 sm:px-10">
+          <div
+            ref={title}
+            className="relative inline-block align-top text-[12vw] leading-[1.2] font-semibold tracking-[-0.022em] whitespace-nowrap"
+          >
+            <p className="m-0 text-white/40">{props.title}</p>
+            {props.busy && (
+              <span aria-hidden="true" className="veil-shimmer">
+                <span>{props.title}</span>
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="row-start-3 flex flex-col items-center gap-3 px-5 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))] sm:gap-4 sm:px-10 sm:pt-6 sm:pb-[calc(32px+env(safe-area-inset-bottom))]">
+          {props.children && (
+            <p className="m-0 max-w-[30rem] text-sm text-white/65 sm:text-[17px] sm:leading-[27px]">
+              {props.children}
+            </p>
+          )}
+          {props.action && (
+            <div aria-live="off" className="flex">
+              {props.action}
+            </div>
+          )}
+        </div>
       </div>
-      {props.action}
     </VeilGlass>
   );
+}
+
+// The veil's title on one line as wide as the room between its margins:
+// measured at 100 px and scaled to fit, but never taller than half the
+// screen, so a short word on a wide, low window leaves room under it. It
+// is measured again when the window changes size and once Inter has loaded,
+// and only then, so nothing runs while the veil is still. Until it is
+// measured, its class sets it from the screen's width.
+function useFittedTitle(title: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    const room = element?.parentElement;
+    if (!element || !room) return;
+    const fit = () => {
+      const style = getComputedStyle(room);
+      const width =
+        room.clientWidth -
+        (parseFloat(style.paddingLeft) || 0) -
+        (parseFloat(style.paddingRight) || 0);
+      element.style.fontSize = "100px";
+      const measured = element.offsetWidth;
+      element.style.fontSize =
+        width > 0 && measured > 0
+          ? `${Math.min((100 * width) / measured, window.innerHeight / 2)}px`
+          : "";
+    };
+    fit();
+    let current = true;
+    void document.fonts?.ready.then(() => current && fit());
+    window.addEventListener("resize", fit);
+    return () => {
+      current = false;
+      window.removeEventListener("resize", fit);
+    };
+  }, [title]);
+  return ref;
 }
