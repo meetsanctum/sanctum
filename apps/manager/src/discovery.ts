@@ -12,13 +12,14 @@ import { lanInterfaces } from "./announce.js";
 // service it asks at the start of each minute-long round, then again at 2 and
 // 6 seconds, as answers are often lost on Wi-Fi. A device not seen for 10
 // minutes is lost. A sighting is kept only with addresses an app may reach:
-// usable IPv4 unicast addresses of the home's own networks, never the host's
-// own addresses or a container's. Those are the subnets of the host's own
-// network interfaces, but for each subnet's own address and its broadcast,
-// and the private ranges a router reaches beyond them: many homes keep their
-// devices on a network apart from the host's and forward mDNS between the
-// two, and a device that moves between them keeps its place in the home.
-// Whether it answers there is the router's to decide.
+// IPv4 addresses of the home's own networks, never the host's own addresses
+// or a container's. On the host's own subnets, an address must be usable on
+// at least one: neither that subnet's own address nor its broadcast. Beyond
+// those subnets, any address in the private ranges is kept, as the host does
+// not know the routed subnets' masks. Many homes keep their devices on a
+// network apart from the host's and forward mDNS between the two, and a
+// device that moves between them keeps its place in the home. Whether it
+// answers there is the router's to decide.
 //
 // The manager never calls the core, so the core asks: each answer names this
 // run of the manager and a number, and the core asks for what changed after
@@ -139,11 +140,15 @@ export function isHomeAddress(address: string, networks: HostNetworks) {
   if (networks.virtual.some((subnet) => contains(subnet, number))) {
     return false;
   }
-  const onLink = networks.home.find((subnet) => contains(subnet, number));
-  if (onLink) {
-    const mask = toNumber(onLink.netmask);
-    // Neither the subnet's own address nor its broadcast.
-    return (number & ~mask) >>> 0 !== 0 && (number | mask) >>> 0 !== 0xffffffff;
+  const onLink = networks.home.filter((subnet) => contains(subnet, number));
+  if (onLink.length > 0) {
+    return onLink.some((subnet) => {
+      const mask = toNumber(subnet.netmask);
+      // Neither the subnet's own address nor its broadcast.
+      return (
+        (number & ~mask) >>> 0 !== 0 && (number | mask) >>> 0 !== 0xffffffff
+      );
+    });
   }
   // Another of the home's networks, which the host reaches through its
   // router.

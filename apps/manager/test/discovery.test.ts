@@ -52,6 +52,25 @@ describe("an address handed to an app", () => {
   ])("is %s: %s", (_what, address, home) => {
     expect(isHomeAddress(address, networks)).toBe(home);
   });
+
+  it.each([false, true])(
+    "accepts an address usable on any overlapping subnet (reversed: %s)",
+    (reversed) => {
+      const home = [
+        { address: "192.168.3.10", netmask: "255.255.255.0" },
+        { address: "192.168.0.10", netmask: "255.255.0.0" },
+      ];
+      const overlapping = {
+        ...networks,
+        home: reversed ? home.reverse() : home,
+      };
+
+      expect(isHomeAddress("192.168.3.0", overlapping)).toBe(true);
+      expect(isHomeAddress("192.168.3.255", overlapping)).toBe(true);
+      expect(isHomeAddress("192.168.0.0", overlapping)).toBe(false);
+      expect(isHomeAddress("192.168.255.255", overlapping)).toBe(false);
+    },
+  );
 });
 
 class PretendBrowser extends EventEmitter implements ServiceBrowser {
