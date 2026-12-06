@@ -230,12 +230,15 @@ describe("Settings → Linked Devices", () => {
     );
   }
 
-  // The facts in Details, each label with its value.
+  // The facts in Details, each label with its accessible value.
   const facts = () =>
-    [...dialog()!.querySelectorAll("dl > div")].map((fact) => [
-      fact.querySelector("dt")!.textContent,
-      fact.querySelector("dd")!.textContent,
-    ]);
+    [...dialog()!.querySelectorAll("dl > div")].map((fact) => {
+      const value = fact.querySelector("dd")!.cloneNode(true) as HTMLElement;
+      value
+        .querySelectorAll('[aria-hidden="true"]')
+        .forEach((each) => each.remove());
+      return [fact.querySelector("dt")!.textContent, value.textContent];
+    });
 
   async function refreshClients() {
     const visibility = vi.spyOn(document, "visibilityState", "get");
@@ -319,6 +322,11 @@ describe("Settings → Linked Devices", () => {
   it("points to the account menu to sign out of this device", async () => {
     await openDetails(macbook.name);
     expect(facts()).toContainEqual(["Belongs to", "Maya Chen"]);
+    const avatar = dialog()!.querySelector<HTMLElement>(
+      'dd [data-slot="avatar-fallback"]',
+    )!;
+    expect(avatar.textContent).toBe("MC");
+    expect(avatar.style.background).toBe("rgb(197, 205, 172)");
     expect(facts()).toContainEqual(["Last seen", "Now"]);
     expect(button("Sign out")).toBeUndefined();
     expect(dialog()!.textContent).toContain(
@@ -428,6 +436,57 @@ describe("Settings → Linked Devices", () => {
       "Sanctum ran into a problem. Try again in a moment.",
     ]);
   });
+
+  it.each(["Save", "Done"])(
+    "keeps the typed name when keyboard focus moves to %s",
+    async (action) => {
+      await openDetails(tablet.name);
+      await press("Rename");
+      const input = field()!;
+      await type(input, "Hall tablet");
+      const target = button(action)!;
+      await act(async () => target.focus());
+      expect(document.activeElement).toBe(target);
+      expect(field()).toBe(input);
+      expect(input.value).toBe("Hall tablet");
+
+      await act(async () => target.click());
+      expect(renamed).toEqual([{ id: tablet.id, name: "Hall tablet" }]);
+      if (action === "Done") expect(dialog()).toBeNull();
+      else expect(title()).toBe("Hall tablet");
+    },
+  );
+
+  it.each(["Save", "Done"])(
+    "keeps focus in the name field while pressing %s with a mouse",
+    async (action) => {
+      await openDetails(tablet.name);
+      await press("Rename");
+      const input = field()!;
+      await type(input, "Hall tablet");
+      const target = button(action)!;
+      await act(async () => {
+        // The browser focuses the button unless mousedown prevents it.
+        if (
+          target.dispatchEvent(
+            new MouseEvent("mousedown", {
+              bubbles: true,
+              cancelable: true,
+            }),
+          )
+        )
+          target.focus();
+      });
+      expect(document.activeElement).toBe(input);
+      await act(async () => {
+        target.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+        target.click();
+      });
+      expect(renamed).toEqual([{ id: tablet.id, name: "Hall tablet" }]);
+      if (action === "Done") expect(dialog()).toBeNull();
+      else expect(title()).toBe("Hall tablet");
+    },
+  );
 
   it("lets an earlier rename go when the name is dropped", async () => {
     const original = vi.mocked(coreJson).getMockImplementation()!;
@@ -559,6 +618,36 @@ describe("Settings → Linked Devices", () => {
     shownTablet = { ...shownTablet, reduceMotion: false };
     await refreshClients();
     expect(isOn("Reduce motion")).toBe(false);
+  });
+
+  it("waits for a drawing save across the sign-out step before taking another press", async () => {
+    await openDetails(tablet.name);
+    let finishSave!: (client: ClientInfo) => void;
+    vi.mocked(coreJson).mockReturnValueOnce(
+      new Promise<ClientInfo>((resolve) => {
+        finishSave = resolve;
+      }),
+    );
+    await act(async () => toggle("Reduce effects").click());
+    await press("Sign out");
+    await press("Cancel");
+    const saves = () =>
+      vi
+        .mocked(coreJson)
+        .mock.calls.filter(([path]) => path === "/api/auth/clients/drawing");
+    await act(async () => toggle("Reduce effects").click());
+    await act(async () => toggle("Reduce motion").click());
+    expect(saves()).toHaveLength(1);
+    expect(isOn("Reduce effects")).toBe(false);
+    expect(isOn("Reduce motion")).toBe(false);
+
+    vi.mocked(coreJson).mockRejectedValueOnce(new CoreError(500, "unknown"));
+    await act(async () => finishSave({ ...tablet, reduceEffects: true }));
+    expect(isOn("Reduce effects")).toBe(true);
+    await act(async () => toggle("Reduce effects").click());
+    expect(saves()).toHaveLength(2);
+    expect(drawing).toEqual([{ id: tablet.id, reduceEffects: false }]);
+    expect(isOn("Reduce effects")).toBe(false);
   });
 
   it("closes Details when the device is signed out elsewhere", async () => {

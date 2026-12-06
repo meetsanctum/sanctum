@@ -21,9 +21,11 @@ import {
   type FocusEvent,
   type FormEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 
 import { useAuthAttempt } from "./auth/use-auth-attempt";
+import { Avatar } from "./components";
 import {
   Dialog,
   DialogContent,
@@ -82,6 +84,8 @@ export function ClientDetails(props: {
   const [renameProblem, setRenameProblem] = useState<Failure>();
   const [signOutProblem, setSignOutProblem] = useState<Failure>();
   const [working, setWorking] = useState(false);
+  // Drawing unmounts during sign-out, but its save still has to finish first.
+  const savingDrawing = useRef(false);
   const { start: startRename, cancel: cancelRename } = useAuthAttempt();
   const { start: startSignOut, cancel: cancelSignOut } = useAuthAttempt();
   const renameButton = useRef<HTMLButtonElement>(null);
@@ -215,6 +219,7 @@ export function ClientDetails(props: {
     >
       <DialogContent
         lang={language}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
         showCloseButton={false}
         // Only the sign-out step has a description.
         {...(!signingOut && { "aria-describedby": undefined })}
@@ -315,7 +320,16 @@ export function ClientDetails(props: {
             </div>
             <dl className="m-0 flex flex-col rounded-lg bg-card px-4 py-1.5 text-card-foreground">
               <Fact label={facts.belongsTo}>
-                {whoseText(clock.language, client, props.person)}
+                <span className="inline-flex items-center gap-2">
+                  {client.kind === "personal" && props.person && (
+                    <Avatar
+                      name={props.person.name}
+                      colour={props.person.colour}
+                      size="sm"
+                    />
+                  )}
+                  {whoseText(clock.language, client, props.person)}
+                </span>
               </Fact>
               <Fact label={facts.device}>
                 {deviceKindName(clock.language, client)}
@@ -342,7 +356,11 @@ export function ClientDetails(props: {
                 {clock.dayText(new Date(client.createdAt))}
               </Fact>
             </dl>
-            <Drawing client={client} onChanged={props.onChanged} />
+            <Drawing
+              client={client}
+              saving={savingDrawing}
+              onChanged={props.onChanged}
+            />
             {/* One line at every width: Sign out, or where to sign out,
                 leading, and Done at the end. */}
             <div className="flex items-center gap-3">
@@ -396,12 +414,13 @@ function Fact(props: { label: string; children: ReactNode }) {
 // focus stays.
 function Drawing(props: {
   client: ClientInfo;
+  saving: RefObject<boolean>;
   onChanged: (change: ClientChange) => void;
 }) {
   const { client } = props;
   const { language, words: all } = useWords(linkedDevicesWords);
   const words = all.drawing;
-  const saving = useRef(false);
+  const { saving } = props;
   const [pending, setPending] = useState<{
     id: string;
     change: DrawingChange;
