@@ -19,7 +19,8 @@ import { followRequests } from "./voice.js";
 // announcing, so that player's playing reads as an announcement: from its
 // first report of playing, which comes within a second of the command, until
 // it reports anything else. Only a fetch of the clip lets an ordinary
-// PLAYING report count as an announcement.
+// PLAYING report count as an announcement. A reply in a voice run is one
+// too, which the speaker fetches as it plays it, with no notice.
 /** How soon the player says it's playing an announcement, or it didn't. */
 const announcementStartsMs = 5_000;
 /** The longest an announcement holds the player's own activity. */
@@ -35,6 +36,7 @@ function audioReports(
   timings: Pick<Timings, "firstPauseMs" | "longestPauseMs">,
   facts: Facts,
   current: () => Session | null,
+  replying: (session: Session, playerKey: number, url: string) => void,
 ) {
   let heardAt: number | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -84,6 +86,7 @@ function audioReports(
             send(session);
           });
         },
+        replying: (playerKey, url) => replying(session, playerKey, url),
         log: (message) => ctx.log(`${key}: ${message}`),
       });
     },
@@ -101,7 +104,17 @@ export function createReports(
   },
 ) {
   const { timings, facts, current, capabilities } = options;
-  const audio = audioReports(ctx, key, timings, facts, current);
+  const audio = audioReports(
+    ctx,
+    key,
+    timings,
+    facts,
+    current,
+    (session, playerKey, url) => {
+      announced(session, playerKey, url);
+      announcementFetched(session, url);
+    },
+  );
   // Playback activity survives reconnects because announcements leave it unchanged.
   const activities = new Map(
     capabilities.flatMap((part) =>
@@ -142,6 +155,22 @@ export function createReports(
     announcements.delete(session);
     return event;
   }
+  function announced(session: Session, playerKey: number, url: string) {
+    announcements.get(session)?.held?.flush();
+    announcements.set(session, {
+      key: playerKey,
+      url,
+      fetchedAt: null,
+      started: false,
+    });
+  }
+  function announcementFetched(session: Session, url: string) {
+    const announcing = announcements.get(session);
+    if (announcing?.url === url) {
+      announcing.fetchedAt ??= Date.now();
+      announcing.held?.flush();
+    }
+  }
   function reportState(event: TelemetryEvent, session: Session) {
     const { mapping } = describeSession(session);
     report(
@@ -158,22 +187,8 @@ export function createReports(
   return {
     audio,
     /** An announcement went to the player with this key. */
-    announced(session: Session, playerKey: number, url: string) {
-      announcements.get(session)?.held?.flush();
-      announcements.set(session, {
-        key: playerKey,
-        url,
-        fetchedAt: null,
-        started: false,
-      });
-    },
-    announcementFetched(session: Session, url: string) {
-      const announcing = announcements.get(session);
-      if (announcing?.url === url) {
-        announcing.fetchedAt ??= Date.now();
-        announcing.held?.flush();
-      }
-    },
+    announced,
+    announcementFetched,
     registered(capabilities: DeviceRegistration["capabilities"]) {
       for (const id of activities.keys()) {
         if (

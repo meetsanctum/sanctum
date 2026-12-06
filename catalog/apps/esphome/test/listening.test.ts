@@ -288,6 +288,41 @@ describe("a smart speaker's request", () => {
     expect(run.end).toBe("played");
   });
 
+  it("reports a reply the speaker plays as what it did before, not playing", async () => {
+    const { device, key, run } = await taken();
+    const capability = "media-media_player";
+    const reports = home.core.reports.length;
+    home.core.listening.step(run.id, {
+      step: "reply",
+      url: "http://192.168.1.2:4180/r/abc.flac",
+      text: "Done",
+    });
+    await home.core.until(
+      () =>
+        device.voiceMessages.some(
+          (message) =>
+            message.type === "event" &&
+            message.eventType === VoiceAssistantEvent.TTS_END,
+        ),
+      "the player received the reply",
+    );
+    // The Voice PE says a reply it plays is playing.
+    device.setState(201, { state: MediaPlayerState.PLAYING, volume: 0.5 });
+    device.setState(201, { state: MediaPlayerState.IDLE, volume: 0.55 });
+    await home.core.until(
+      () => home.core.latest(key, capability)?.volume === 55,
+      "the reply played",
+    );
+    const activities = home.core.reports
+      .slice(reports)
+      .map((each) => each.states[capability] as { activity?: string })
+      .filter((state) => state !== undefined)
+      .map((state) => state.activity);
+    expect(activities).toEqual(["idle", "idle"]);
+    await waitForRunEnd(device);
+    expect(run.end).toBe("played");
+  });
+
   it("ends the run when the speaker stops it itself", async () => {
     const { device, run } = await taken();
     home.core.listening.step(run.id, { step: "stopped" });
