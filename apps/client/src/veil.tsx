@@ -9,18 +9,19 @@ import {
 } from "react";
 
 import { WindowDragArea } from "./components";
-import { KnotLoader } from "./knot-loader";
 
 // A veil: frosted glass over the whole screen while it cannot be used,
 // saying why calmly and keeping the page in place behind it. Its title is
-// read from across the room: one line along the bottom edge, as wide as the
-// screen, in muted White, the edge cutting its feet. The knot loader turns
-// in the space above it, and the line that says more, with the one way out,
-// sits centred along the top edge. It covers the top bar too, since nothing
-// there helps meanwhile, and on macOS its top strip still moves the window.
-// It fades in after a moment (src/styles.css), so a blip passes unnoticed.
-// The connection uses it (src/connection-veil.tsx), and so may anything
-// else that holds the whole screen for a while.
+// read from across the room: one line in the middle of the screen, as wide
+// as the screen, in muted White. While something is under way a band of
+// light passes over it (src/styles.css), and the line that says more, with
+// the one way out, sits centred under it. The title leaves the middle only
+// where what is under it would not fit, and the veil scrolls only where even
+// that is not enough. It covers the top bar too, since nothing there helps
+// meanwhile, and on macOS its top strip still moves the window. It fades in
+// after a moment (src/styles.css), so a blip passes unnoticed. The
+// connection uses it (src/connection-veil.tsx), and so may anything else
+// that holds the whole screen for a while.
 //
 // Its glass (VeilGlass) is the one look of whatever covers the whole
 // screen: a veil, and an overlay such as a device's detail or Add devices
@@ -134,29 +135,31 @@ export function Veil(props: {
   lang?: string;
 }) {
   const title = useFittedTitle(props.title);
-  // The title comes first, for a screen reader, though it shows at the
-  // bottom.
+  // The rows above and below the title share what is left equally, so the
+  // title stays in the middle until what is under it needs more than half.
+  // At line-height 1.2 Inter's line box reaches its descenders, and its
+  // middle is the middle of the capitals, as at line-height 1.
   return (
     <VeilGlass lang={props.lang} className="veil z-20 overflow-hidden">
       <WindowDragArea />
       <div
         role="status"
-        className="absolute inset-0 flex flex-col-reverse text-center"
+        className="absolute inset-0 grid grid-cols-1 grid-rows-[1fr_auto_1fr] overflow-x-hidden overflow-y-auto pt-[env(safe-area-inset-top)] text-center"
       >
-        <div className="px-5 text-start sm:px-10">
-          <p
+        <div className="row-start-2 px-5 sm:px-10">
+          <div
             ref={title}
-            className="m-0 inline-block translate-y-[0.2em] text-[12vw] leading-none font-semibold tracking-[-0.022em] whitespace-nowrap text-white/40"
+            className="relative inline-block align-top text-[12vw] leading-[1.2] font-semibold tracking-[-0.022em] whitespace-nowrap"
           >
-            {props.title}
-          </p>
+            <p className="m-0 text-white/40">{props.title}</p>
+            {props.busy && (
+              <span aria-hidden="true" className="veil-shimmer">
+                <span>{props.title}</span>
+              </span>
+            )}
+          </div>
         </div>
-        <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
-          {props.busy && (
-            <KnotLoader className="size-10.5 text-white/65 sm:size-14" />
-          )}
-        </div>
-        <div className="flex flex-col items-center gap-3 px-5 pt-[calc(20px+env(safe-area-inset-top))] sm:gap-4 sm:px-10 sm:pt-[calc(56px+env(safe-area-inset-top))]">
+        <div className="row-start-3 flex flex-col items-center gap-3 px-5 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))] sm:gap-4 sm:px-10 sm:pt-6 sm:pb-[calc(32px+env(safe-area-inset-bottom))]">
           {props.children && (
             <p className="m-0 max-w-[30rem] text-sm text-white/65 sm:text-[17px] sm:leading-[27px]">
               {props.children}
@@ -175,12 +178,12 @@ export function Veil(props: {
 
 // The veil's title on one line as wide as the room between its margins:
 // measured at 100 px and scaled to fit, but never taller than half the
-// screen, so a short word on a wide, low window leaves room for the knot. It
+// screen, so a short word on a wide, low window leaves room under it. It
 // is measured again when the window changes size and once Inter has loaded,
 // and only then, so nothing runs while the veil is still. Until it is
 // measured, its class sets it from the screen's width.
 function useFittedTitle(title: string) {
-  const ref = useRef<HTMLParagraphElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = ref.current;
     const room = element?.parentElement;

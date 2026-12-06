@@ -6,9 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Veil } from "../src/veil";
 
 // The veil's title fills the width between its margins on one line, no
-// taller than half the screen. jsdom lays nothing out, so each character
-// here is half its font size wide, scaled by the font's width, and the room
-// for it is the width the test gives.
+// taller than half the screen. jsdom lays nothing out, so each character of
+// the title here is half its font size wide, scaled by the font's width, and
+// the room for it is the width the test gives.
 
 let root: Root;
 let container: HTMLDivElement;
@@ -23,7 +23,7 @@ beforeEach(() => {
     function (this: HTMLElement) {
       return (
         (parseFloat(this.style.fontSize) *
-          (this.textContent?.length ?? 0) *
+          ((this.querySelector("p") ?? this).textContent?.length ?? 0) *
           fontWidth) /
           2 || 0
       );
@@ -45,7 +45,17 @@ afterEach(async () => {
 });
 
 const title = () =>
-  container.querySelector<HTMLParagraphElement>("[role=status] p")!;
+  container.querySelector<HTMLParagraphElement>("[role=status] p")!
+    .parentElement!;
+
+// What a screen reader reads: the text outside anything aria-hidden.
+function read(node: Node): string {
+  if (node instanceof Element && node.getAttribute("aria-hidden") === "true") {
+    return "";
+  }
+  if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
+  return [...node.childNodes].map(read).join("");
+}
 
 describe("the veil's title", () => {
   it("fills the width on one line, and again when the window changes size", async () => {
@@ -104,8 +114,18 @@ describe("the veil's title", () => {
         </Veil>,
       ),
     );
-    expect(container.querySelector("[role=status]")?.textContent).toBe(
+    expect(read(container.querySelector("[role=status]")!)).toBe(
       "UpdatingThis screen comes back by itself.",
     );
+  });
+
+  it("has a band of light passing over it only while something is under way", async () => {
+    await act(async () => root.render(<Veil busy title="Updating" />));
+    const band = container.querySelector(".veil-shimmer");
+    expect(band?.getAttribute("aria-hidden")).toBe("true");
+    expect(band?.textContent).toBe("Updating");
+
+    await act(async () => root.render(<Veil title="Sanctum is off" />));
+    expect(container.querySelector(".veil-shimmer")).toBeNull();
   });
 });
