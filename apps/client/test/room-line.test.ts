@@ -105,6 +105,10 @@ describe("a room's line", () => {
     expect(humid(60)).toEqual(["22°"]);
     expect(humid(29)).toEqual(["22°", "29%"]);
     expect(humid(66)).toEqual(["22°", "66%"]);
+    expect(humid(29.4)).toEqual(["22°", "29%"]);
+    expect(humid(29.6)).toEqual(["22°"]);
+    expect(humid(60.4)).toEqual(["22°"]);
+    expect(humid(60.6)).toEqual(["22°", "61%"]);
     // Across sensors it is their range, once either is outside.
     expect(
       said([

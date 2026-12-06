@@ -13,9 +13,10 @@ import { thermostatWords } from "./thermostat-words";
 // which opens its thermostat where it has one and turns Ember with a flame
 // while that heats; its motion while there is and for ten minutes after;
 // its doors and windows while one is open; its humidity while it is below
-// 30% or above 60%. Never its light level, a thermostat's target or what is
-// closed: the room's tiles and its categories say those. A room with
-// nothing of these has no line.
+// 30% or above 60%. Without a temperature reading, its thermostat's activity
+// and target take its place. Never its light level or what is closed: the
+// room's tiles and its categories say those. A room with nothing of these
+// has no line.
 
 /** A room's open contact sensors, as its line says them. */
 export type PlaceContact = NonNullable<ReturnType<typeof placeContacts>>;
