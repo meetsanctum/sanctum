@@ -57,6 +57,8 @@ export function followRequests(
     listens: boolean;
     listen: (wakeWord: string | null) => Promise<VoiceRun | RefusedRun>;
     heard: () => void;
+    /** A run's reply went to the player with this key, at this address. */
+    replying: (playerKey: number, url: string) => void;
     log: (message: string) => void;
   },
 ) {
@@ -100,6 +102,7 @@ export function followRequests(
             started: false,
             wasPlaying: before?.state === MediaPlayerState.PLAYING,
           };
+          options.replying(player.key, step.url);
         }
         send(VoiceAssistantEvent.INTENT_START);
         send(VoiceAssistantEvent.INTENT_END, [

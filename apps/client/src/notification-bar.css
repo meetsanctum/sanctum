@@ -38,9 +38,12 @@
   }
 }
 
+/* At most 256 px wide, so a long title is cut short with an ellipsis
+   rather than stretching the tab across the page; that also keeps it
+   narrower than the list it opens, so the surface only grows. */
 .notification-bar-tab {
   position: relative;
-  max-width: calc(100% - var(--bar-gutters) - var(--bar-sidebar-space));
+  max-width: min(256px, 100% - var(--bar-gutters) - var(--bar-sidebar-space));
   pointer-events: auto;
   transition:
     transform 300ms cubic-bezier(0.32, 0.72, 0, 1),
@@ -112,11 +115,6 @@
 
 .notification-bar-tab[data-open] {
   pointer-events: none;
-}
-
-/* It is never wider than the list, so the surface only grows. */
-.notification-bar-tab[aria-expanded] {
-  max-width: min(440px, 100% - var(--bar-gutters) - var(--bar-sidebar-space));
 }
 
 :where(:root:not([data-motion="reduced"])) .notification-bar-tab-content {
