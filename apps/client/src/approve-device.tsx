@@ -395,7 +395,7 @@ export function ApproveDevice(props: {
               <>
                 <p
                   role="status"
-                  className="m-0 text-sm font-medium empty:hidden"
+                  className="m-0 text-sm font-medium empty:sr-only"
                 >
                   {allowing.restarting ? withoutApp.restarting : ""}
                 </p>

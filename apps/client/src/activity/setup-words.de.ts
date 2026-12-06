@@ -100,7 +100,7 @@ export const de: Words<typeof en> = {
   couldntAllowWithoutApp: "Geräte ohne App konnten nicht zugelassen werden",
   stoppedAllowingWithoutApp: "Geräte ohne App nicht mehr zugelassen",
   couldntStopAllowingWithoutApp:
-    "Geräte ohne App konnten nicht gesperrt werden",
+    "Zulassung für Geräte ohne App konnte nicht beendet werden",
   turnedOnHomeAssistant: "„Als Home Assistant verbinden“ eingeschaltet",
   couldntTurnOnHomeAssistant:
     "„Als Home Assistant verbinden“ konnte nicht eingeschaltet werden",

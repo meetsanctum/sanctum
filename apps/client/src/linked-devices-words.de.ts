@@ -114,7 +114,7 @@ export const de: Words<typeof en> = {
     portTaken:
       "Eine andere App nutzt den Port schon, über den sich diese Geräte verbinden. Beende sie und versuch es noch einmal.",
     notOn: "Geräte ohne App konnten nicht zugelassen werden",
-    notOff: "Geräte ohne App konnten nicht gesperrt werden",
+    notOff: "Zulassung für Geräte ohne App konnte nicht beendet werden",
     off: "Geräte ohne App sind nicht zugelassen",
     listOff: "Nicht zugelassen",
     turnOffTitle: "Geräte ohne App nicht mehr zulassen?",

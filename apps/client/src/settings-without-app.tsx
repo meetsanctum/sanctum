@@ -268,7 +268,7 @@ function Toggle(props: {
       <span id={`${props.id}-about`} className={hint}>
         {props.about}
       </span>
-      <span role="status" className={cn(hint, "text-foreground empty:hidden")}>
+      <span role="status" className={cn(hint, "text-foreground empty:sr-only")}>
         {props.restarting || ""}
       </span>
       {props.problem && (
