@@ -194,7 +194,7 @@ function Row(props: {
 }) {
   return (
     <Button variant="row" size="row" type="button" onClick={props.onPress}>
-      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground/8">
+      <span className="grid size-8 shrink-0 place-items-center">
         {props.icon}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
