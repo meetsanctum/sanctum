@@ -3,10 +3,13 @@ import { act } from "react";
 import { expect, it, vi } from "vitest";
 
 import { useShowFailed } from "../../../packages/ui-sdk/src/show-failed";
+import { useArtwork } from "../src/artwork";
 import { homeDashboard } from "./home-shell-fixtures";
 import { container, homeData, pushLive, refresh } from "./home-shell-harness";
 import { mediaPlayer } from "./place-pages-fixtures";
 import { light } from "./settings-devices-fixtures";
+
+vi.mock("../src/artwork", () => ({ useArtwork: vi.fn(() => null) }));
 
 vi.mock(
   import("../../../packages/ui-sdk/src/show-failed"),
@@ -66,4 +69,40 @@ it("redraws only the tile whose device changes on Home", async () => {
     container.querySelector('main [aria-label="Desk Lamp, Off"]'),
   ).not.toBeNull();
   expect(tileRenders()).toHaveLength(1);
+});
+
+it("shows artwork in a Home tile and updates it when the player's picture changes", async () => {
+  const first = "a".repeat(64);
+  const second = "b".repeat(64);
+  vi.mocked(useArtwork).mockImplementation((hash) =>
+    hash === first || hash === second
+      ? { url: `blob:${hash}`, field: null }
+      : null,
+  );
+  const player = mediaPlayer("stereo", "Stereo", "kitchen", {
+    on: true,
+    activity: "playing",
+    media: { title: "The Long Coast", artwork: first },
+  });
+  homeData.devices = [player];
+  homeData.dashboards = [
+    { ...homeDashboard, kind: "home", devices: [player.id] },
+  ];
+  await refresh();
+
+  const image = () =>
+    container.querySelector(
+      'main button[aria-label="Stereo, The Long Coast"] .media-round img',
+    );
+  expect(image()?.getAttribute("src")).toBe(`blob:${first}`);
+
+  const changed = mediaPlayer("stereo", "Stereo", "kitchen", {
+    on: true,
+    activity: "playing",
+    media: { title: "The Long Coast", artwork: second },
+  });
+  await act(async () =>
+    pushLive({ type: "device", id: player.id, device: changed }),
+  );
+  expect(image()?.getAttribute("src")).toBe(`blob:${second}`);
 });

@@ -3,6 +3,7 @@ import { Speaker, Tv, TvMinimalPlay, type LucideIcon } from "lucide-react";
 import {
   type ComponentType,
   createContext,
+  type CSSProperties,
   type ReactNode,
   useContext,
   useEffect,
@@ -73,9 +74,9 @@ const deviceIcon = (type: DeviceType | undefined): LucideIcon =>
       ? Speaker
       : TvMinimalPlay;
 
-// How long the shape takes to change before the bars come in, in ms: as
-// .media-round's transitions in theme.css.
-const shapeChange = 1_200;
+// How long the shape takes to change before the bars come in, in ms,
+// shared with the shape transitions through --media-shape-duration.
+const shapeChange = 1_400;
 
 export function MediaRound(props: { tile: Tile }) {
   const { media } = props.tile;
@@ -105,6 +106,7 @@ export function MediaRound(props: { tile: Tile }) {
       data-showing={showing ? "" : undefined}
       data-playing={playing && settled ? "" : undefined}
       className="media-round"
+      style={{ "--media-shape-duration": `${shapeChange}ms` } as CSSProperties}
     >
       <span className="media-round-disc">
         <span className="media-round-inner">

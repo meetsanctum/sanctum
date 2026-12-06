@@ -329,8 +329,8 @@
    plays: a disc inside a rounded square that clips it. At its own size the
    disc is the round; grown to 1.25× it just fills the square's corners.
    What it holds is scaled back by as much, so it stays put, while the
-   device's icon on its round and the picture cross-fade. The shape takes
-   1.4 s on an even curve, so its corners fill out across the whole change;
+   device's icon on its round and the picture cross-fade. The shape follows
+   an even curve, so its corners fill out across the whole change;
    then the bars rise over a wash. Leaving, the bars and the line go first,
    then the square rounds back. Pausing, the bars settle and fade, leaving
    the picture still. */
@@ -346,7 +346,7 @@
   height: 40px;
   flex-shrink: 0;
   overflow: hidden;
-  border-radius: 9px;
+  border-radius: calc(var(--radius) * 0.6);
   color: var(--tile-ink);
 }
 
@@ -360,11 +360,11 @@
 .media-round-disc {
   overflow: hidden;
   border-radius: 50%;
-  transition: transform 1.4s var(--media-shape) 0.1s;
+  transition: transform var(--media-shape-duration) var(--media-shape) 0.1s;
 }
 
 .media-round-inner {
-  transition: transform 1.4s var(--media-shape) 0.1s;
+  transition: transform var(--media-shape-duration) var(--media-shape) 0.1s;
 }
 
 .media-round[data-showing] .media-round-disc {
