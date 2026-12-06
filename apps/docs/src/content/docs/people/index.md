@@ -101,5 +101,5 @@ Both ask first and say what ends. Your home always keeps one person who signs
 in: the last sign-in can't be removed, and the page says so.
 
 To sign out just one phone or computer, choose **Sign out** beside it under
-**Linked Devices** on its person's page, or in **Settings → Linked
-Devices**.
+**Linked Devices** on its person's page, or choose it in **Settings → Linked
+Devices**, then **Sign out** in its details.

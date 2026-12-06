@@ -7,7 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CoreError, coreJson } from "../src/core-fetch";
 import { setCoreBaseUrl } from "../src/core-url";
-import { ClientsSection, clientDetail } from "../src/settings-clients";
+import { lastSeenFact, listSeenText } from "../src/linked-devices-words";
+import { deviceKindName } from "../src/platforms";
+import { ClientsSection } from "../src/settings-clients";
 
 vi.mock("../src/core-fetch", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/core-fetch")>()),
@@ -44,21 +46,21 @@ const officeDisplay: ClientInfo = {
   current: false,
 };
 
-describe("a wall display's line", () => {
-  it("says it's a wall display, and where it connects from without encryption", () => {
-    expect(clientDetail(clock, officeDisplay, undefined, now)).toBe(
-      "Shared · Wall display · Used today · Connects without encryption, from 192.168.3.41",
-    );
+describe("a wall display's line and Details", () => {
+  it("says it's a wall display, and when it was last seen", () => {
+    expect(deviceKindName("en", officeDisplay)).toBe("Wall display");
+    expect(listSeenText(clock, officeDisplay, now)).toBe("Seen today");
+    expect(lastSeenFact(clock, officeDisplay, now)).toBe("25 minutes ago");
   });
 
-  it("says wall displays are off in place of when it was used", () => {
-    expect(clientDetail(clock, officeDisplay, undefined, now, true)).toBe(
-      "Shared · Wall display · Wall displays are off · Connects without encryption, from 192.168.3.41",
+  it("says wall displays are off in place of when it was seen", () => {
+    expect(listSeenText(clock, officeDisplay, now, true)).toBe("Displays off");
+    expect(lastSeenFact(clock, officeDisplay, now, true)).toBe(
+      "Wall displays are off",
     );
     // Other devices go on as they are.
-    expect(clientDetail(clock, macbook, undefined, now, true)).toBe(
-      "Personal · macOS · This device",
-    );
+    expect(listSeenText(clock, macbook, now, true)).toBe("Seen today");
+    expect(lastSeenFact(clock, macbook, now, true)).toBe("Now");
   });
 });
 
@@ -294,5 +296,24 @@ describe("the Wall Displays card", () => {
     expect(card()!.querySelector("[role=alert]")!.textContent).toBe(
       "Couldn't let wall displays connect",
     );
+  });
+
+  it("says in a display's Details that it connects without encryption, and from where", async () => {
+    displays = { on: true, port: 4140, homeAssistantPort: null };
+    clients = [macbook, officeDisplay];
+    await show();
+    const row = document.querySelector<HTMLButtonElement>(
+      "[aria-labelledby=settings-other-devices] li button",
+    )!;
+    expect(row.getAttribute("aria-label")).toBe(
+      "Office Display, Wall display, Shared, Seen today: details",
+    );
+    await press(row);
+    const facts = [...document.querySelectorAll("[role=dialog] dl > div")].map(
+      (fact) => fact.textContent,
+    );
+    expect(facts).toContain("ConnectionNot encrypted");
+    expect(facts).toContain("Address192.168.3.41");
+    expect(facts).toContain("Last seen25 minutes ago");
   });
 });

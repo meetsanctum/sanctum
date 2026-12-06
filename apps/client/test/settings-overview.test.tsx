@@ -419,9 +419,10 @@ describe("an area's page", () => {
       'button[aria-label="Back to Settings"]',
     )!;
     expect(back.textContent).toBe("Settings");
+    // The page's title once, then its cards' headings.
     expect(
       [...container.querySelectorAll("h1, h2")].map((each) => each.textContent),
-    ).toEqual(["Linked Devices"]);
+    ).toEqual(["Linked Devices", "This Device", "Other Devices"]);
     expect(container.textContent).toContain("Add a shared device");
 
     await act(async () => back.click());

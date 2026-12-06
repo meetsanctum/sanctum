@@ -6,7 +6,6 @@ import {
   type PairExchangeFailure,
   type PairExchangeStarted,
   type PairingRequestInfo,
-  type Platform,
 } from "@meetsanctum/auth-protocol";
 import type { Language } from "@meetsanctum/app-sdk";
 import {
@@ -20,7 +19,6 @@ import {
   Problem,
   useWords,
 } from "@meetsanctum/ui-sdk";
-import { Globe, Monitor, Tablet } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import {
@@ -43,7 +41,8 @@ import { useAuthAttempt } from "./auth/use-auth-attempt";
 import { authWords } from "./auth/words";
 import { sharedDeviceName } from "./auth/words.en";
 import { linkedDevicesWords } from "./linked-devices-words";
-import { platformName } from "./platforms";
+import { DeviceIcon } from "./device-icon";
+import { deviceKindName, platformName } from "./platforms";
 import { shellWords } from "./shell-words";
 
 // The approval screen, on every client: type the code a shared device shows,
@@ -149,16 +148,6 @@ function suggestedName(request: PairingRequestInfo) {
     name === sharedDeviceName
     ? ""
     : name;
-}
-
-function PlatformIcon(props: { platform: Platform }) {
-  const Icon =
-    props.platform === "web"
-      ? Globe
-      : props.platform === "ios" || props.platform === "android"
-        ? Tablet
-        : Monitor;
-  return <Icon aria-hidden="true" className="size-5" />;
 }
 
 export function ApproveDevice(props: {
@@ -295,11 +284,7 @@ export function ApproveDevice(props: {
   const display =
     step.name === "details" && step.request.transport === "display";
   const platform =
-    step.name !== "details"
-      ? ""
-      : display
-        ? linkedDevices.wallDisplays.wallDisplay
-        : platformName(language, step.request.platform);
+    step.name === "details" ? deviceKindName(language, step.request) : "";
   const codeNote =
     pasteNote ?? (lookAlike && !problem ? words.lookAlike : undefined);
 
@@ -417,11 +402,7 @@ export function ApproveDevice(props: {
             </DialogHeader>
             <div className="flex items-center gap-3 rounded-md bg-foreground/6 p-3">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-foreground/8 text-muted-foreground">
-                {display ? (
-                  <Tablet aria-hidden="true" className="size-5" />
-                ) : (
-                  <PlatformIcon platform={step.request.platform} />
-                )}
+                <DeviceIcon device={step.request} className="size-5" />
               </span>
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="truncate text-sm font-medium">

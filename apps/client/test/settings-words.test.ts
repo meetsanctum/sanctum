@@ -3,9 +3,13 @@ import { untranslatedEntries } from "@meetsanctum/app-sdk/words";
 import type { ClientInfo } from "@meetsanctum/auth-protocol";
 import { describe, expect, it } from "vitest";
 
-import { linkedDevicesWords, seenText } from "../src/linked-devices-words";
+import {
+  lastSeenFact,
+  linkedDevicesWords,
+  listSeenText,
+  seenText,
+} from "../src/linked-devices-words";
 import { platformName } from "../src/platforms";
-import { clientDetail } from "../src/settings-clients";
 import { settingsTitles } from "../src/settings-title-words";
 import { settingsWords } from "../src/settings-words";
 import { appSettingsTitle, settingsPageTitle } from "../src/system-apps";
@@ -31,10 +35,13 @@ describe("Settings' words in German", () => {
         "System",
       ]),
     ).toEqual([]);
-    // Platforms' names, and the name field's.
+    // Platforms' names, the name field's, and Details, which German
+    // writes as English does.
     expect(
       untranslatedEntries(linkedDevicesWords.en, linkedDevicesWords.de, [
         "Name",
+        "Details",
+        "7, 8, 9, 10: Details",
         "macOS",
         "Windows",
         "Linux",
@@ -96,18 +103,41 @@ describe("Settings' words in German", () => {
       reduceEffects: true,
       reduceMotion: false,
     };
-    const rows: [Partial<ClientInfo>, string][] = [
-      [{}, "Noch nicht verwendet"],
-      [{ current: true, connectedSince: now.toISOString() }, "Dieses Gerät"],
-      [{ connectedSince: now.toISOString() }, "Jetzt verbunden"],
-      [{ lastSeenAt: "2026-10-28T00:01:00Z" }, "Heute verwendet"],
-      [{ lastSeenAt: "2026-10-27T23:59:00Z" }, "Gestern verwendet"],
-      [{ lastSeenAt: "2026-09-16T11:55:00Z" }, "Am 16. Sept. verwendet"],
+    // Its line says the day; its Details count back from now.
+    const rows: [Partial<ClientInfo>, string, string][] = [
+      [{}, "Nie gesehen", "Nie"],
+      [
+        { current: true, connectedSince: now.toISOString() },
+        "Heute gesehen",
+        "Jetzt",
+      ],
+      [{ connectedSince: now.toISOString() }, "Heute gesehen", "Jetzt"],
+      [{ lastSeenAt: "2026-10-28T11:59:00Z" }, "Heute gesehen", "Gerade eben"],
+      [
+        { lastSeenAt: "2026-10-28T11:55:00Z" },
+        "Heute gesehen",
+        "Vor 5 Minuten",
+      ],
+      [
+        { lastSeenAt: "2026-10-28T00:01:00Z" },
+        "Heute gesehen",
+        "Vor 11 Stunden",
+      ],
+      [
+        { lastSeenAt: "2026-10-27T23:59:00Z" },
+        "Gestern gesehen",
+        "Vor 12 Stunden",
+      ],
+      [
+        { lastSeenAt: "2026-09-16T11:55:00Z" },
+        "Am 16. Sept. gesehen",
+        "16. Sept.",
+      ],
     ];
-    for (const [changes, used] of rows) {
-      expect(
-        clientDetail(clock, { ...tablet, ...changes }, undefined, now),
-      ).toBe(`Gemeinsam · Webbrowser · ${used} · Effekte reduziert`);
+    for (const [changes, line, fact] of rows) {
+      const client = { ...tablet, ...changes };
+      expect(listSeenText(clock, client, now)).toBe(line);
+      expect(lastSeenFact(clock, client, now)).toBe(fact);
     }
     expect(platformName("de", "web")).toBe("Webbrowser");
     expect(platformName("en", "web")).toBe("Web browser");
