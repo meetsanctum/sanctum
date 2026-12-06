@@ -151,7 +151,7 @@ export function Veil(props: {
             {props.title}
           </p>
         </div>
-        <div className="flex min-h-0 flex-1 items-center justify-center">
+        <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
           {props.busy && (
             <KnotLoader className="size-10.5 text-white/65 sm:size-14" />
           )}
@@ -162,7 +162,11 @@ export function Veil(props: {
               {props.children}
             </p>
           )}
-          {props.action}
+          {props.action && (
+            <div aria-live="off" className="flex">
+              {props.action}
+            </div>
+          )}
         </div>
       </div>
     </VeilGlass>
