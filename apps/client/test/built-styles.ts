@@ -23,7 +23,7 @@ export type Animation = {
   iterationCount: string;
 };
 
-const initial: Animation = {
+export const initial: Animation = {
   name: "none",
   duration: "0s",
   timingFunction: "ease",
