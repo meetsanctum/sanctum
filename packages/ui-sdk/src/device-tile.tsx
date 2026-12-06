@@ -362,11 +362,9 @@ export const DeviceTile = memo(function DeviceTile(props: {
           />
         ) : (
           <span className="relative flex min-w-0 flex-col gap-px leading-tight">
-            <span
-              className={`text-sm font-medium ${tile.statusSpokenOnly ? "line-clamp-2 wrap-break-word" : "truncate"}`}
-            >
-              {tile.name}
-            </span>
+            {/* A name keeps to one line on every tile, even one with no
+                status under it, so tiles in a row line up. */}
+            <span className="truncate text-sm font-medium">{tile.name}</span>
             {/* A tile with nothing to say shows its name alone. */}
             {status && !tile.statusSpokenOnly && (
               <span
