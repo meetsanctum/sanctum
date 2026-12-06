@@ -14,8 +14,10 @@ import { glowOf } from "./tiles";
 
 /**
  * A tile in a room's row or an app's own page, such as a mood's: frosted
- * glass, White while active, its icon in a circle and its name, with a
- * status under it if it has one; one in a line rather than a tile is a
+ * glass, White while active, its icon and its name, with a status under it
+ * if it has one. Its icon sits in a round only where pressing it acts at
+ * once, as a mood's does: one that says whether it is active. One that
+ * opens something, such as a mood to edit, shows its icon alone; one in a line rather than a tile is a
  * SectionButton. A failed tap shows on it as on a device's tile. One with
  * colours, the colours the room's lights take when it is pressed, glows in
  * them from its corners, and is White while active as any other.
@@ -77,7 +79,10 @@ export function SectionTile(props: {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-(--danger) opacity-0"
       />
-      <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-(--tile-chip) group-data-[look=on]:bg-(--tile-on-ink)/8">
+      <span
+        data-round={props.active === undefined ? undefined : ""}
+        className="relative grid size-10 shrink-0 place-items-center rounded-full data-round:bg-(--tile-chip) group-data-[look=on]:data-round:bg-(--tile-on-ink)/8"
+      >
         <Icon aria-hidden="true" className="size-[18px]" />
       </span>
       <span className="relative flex min-w-0 flex-1 flex-col gap-px leading-tight">

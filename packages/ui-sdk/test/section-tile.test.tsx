@@ -37,3 +37,12 @@ it("glows in its colours, and is White while active", () => {
   // The glow is drawn only while it is off, so White shows.
   expect(on.className).toContain("data-glow:data-[look=off]:");
 });
+
+it("draws a round behind its icon only where pressing it acts at once", () => {
+  const acts = render(<SectionTile {...tile} active={false} />);
+  expect(acts.querySelector("[data-round]")).not.toBeNull();
+  // One that opens something, such as a mood to edit, says nothing of
+  // being active, and shows its icon alone.
+  const opens = render(<SectionTile {...tile} />);
+  expect(opens.querySelector("[data-round]")).toBeNull();
+});

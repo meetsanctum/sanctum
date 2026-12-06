@@ -69,11 +69,12 @@ const levelAt = (at: Drag, clientX: number) =>
 // goes by where a round would be, in Ember while it heats, and its name
 // alone, which then takes up to two lines: what it is doing goes to screen
 // readers, and a line under the name only says what is wrong. One with no
-// temperature shows a flame there, with no round, since it switches
-// nothing. A media player's opens its detail too, where it plays and
-// pauses: in place of its round it shows what the device is while nothing
+// temperature shows a flame there. A media player's opens its detail too,
+// where it plays and pauses: it shows what the device is while nothing
 // plays, and the picture of what plays while it plays or is paused, which
-// the round becomes (media-round.tsx), with what plays under its name.
+// the icon becomes (media-round.tsx), with what plays under its name. Only
+// a light's or a switch's icon sits in a round, since pressing it acts at
+// once: a tile that opens its detail shows its icon alone.
 // A tile for several lights together, such as a room's Lights tile, gives
 // its own icon and a name that says whose lights they are, which screen
 // readers hear in place of the tile's. It draws again only when its tile or
@@ -279,6 +280,9 @@ export const DeviceTile = memo(function DeviceTile(props: {
   const statusLook =
     "text-[13px] font-medium text-(--tile-secondary) group-data-[look=lit]:text-(--carbon)/65 group-data-[look=on]:text-(--tile-on-ink)/65";
   const dashed = tile.kind === "contact" && !tile.contact ? "3 3" : undefined;
+  // A round sits behind the icon only where pressing it acts at once: a
+  // light's or a switch's. A tile that opens its detail shows its icon
+  // alone.
   const iconLook =
     "grid size-10 shrink-0 place-items-center rounded-full bg-(--tile-chip) data-[look=lit]:bg-white/55 data-[look=on]:bg-(--tile-on-ink)/8";
 
@@ -345,7 +349,14 @@ export const DeviceTile = memo(function DeviceTile(props: {
             )}
           </span>
         ) : (
-          <span data-look={look} className={`relative ${iconLook}`}>
+          <span
+            data-look={look}
+            className={
+              switches
+                ? `relative ${iconLook}`
+                : "relative grid size-10 shrink-0 place-items-center"
+            }
+          >
             <Icon
               aria-hidden="true"
               className="size-[18px]"
