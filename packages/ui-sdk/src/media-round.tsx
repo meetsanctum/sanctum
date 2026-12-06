@@ -13,16 +13,16 @@ import {
 import { Marquee } from "./marquee";
 import type { Tile } from "./tiles";
 
-// A media player's tile in place of a round: what the device is while
-// nothing plays, and the picture of what plays while it plays or is
-// paused, with bars moving over it while it plays. The round becomes the
-// picture's square as one shape: a disc inside a rounded square that clips
-// it, which grows until it fills the square's corners, while what it holds
-// is scaled back the other way, so it stays put, and cross-fades. Under
-// it the name rises to make room for what plays. Only transform and
-// opacity change, so the compositor alone draws the change; under Reduce
-// motion the round and the picture only cross-fade (theme.css,
-// .media-round).
+// A media player's tile in place of a round: the icon of what the device is,
+// with no round behind it, while nothing plays, and the picture of what plays
+// while it plays or is paused, with bars moving over it while it plays. The
+// picture comes in as a round and becomes a square as one shape: a disc
+// inside a rounded square that clips it, which grows until it fills the
+// square's corners, while what it holds is scaled back the other way, so it
+// stays put, and cross-fades. Under it the name rises to make room for what
+// plays. Only transform and opacity change, so the compositor alone draws the
+// change; under Reduce motion the round and the picture only cross-fade
+// (theme.css, .media-round).
 
 /**
  * Draws the picture a media player's state names, filling its box. Only the

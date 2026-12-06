@@ -325,15 +325,15 @@
   transform: scaleY(0.8);
 }
 
-/* A media player's round (MediaRound), which becomes the picture of what
+/* A media player's icon (MediaRound), which becomes the picture of what
    plays: a disc inside a rounded square that clips it. At its own size the
-   disc is the round; grown to 1.25× it just fills the square's corners.
-   What it holds is scaled back by as much, so it stays put, while the
-   device's icon on its round and the picture cross-fade. The shape follows
-   an even curve, so its corners fill out across the whole change;
-   then the bars rise over a wash. Leaving, the bars and the line go first,
-   then the square rounds back. Pausing, the bars settle and fade, leaving
-   the picture still. */
+   disc is a round the picture fills; grown to 1.25× it just fills the
+   square's corners. What it holds is scaled back by as much, so it stays put,
+   while the device's icon, alone with no round behind it since the tile opens
+   the player's detail, and the picture cross-fade. The shape follows an even
+   curve, so its corners fill out across the whole change; then the bars rise
+   over a wash. Leaving, the bars and the line go first, then the square
+   rounds back. Pausing, the bars settle and fade, leaving the picture still. */
 .media-round,
 .media-text {
   --media-shape: cubic-bezier(0.45, 0, 0.55, 1);
@@ -380,8 +380,6 @@
 .media-round-icon {
   display: grid;
   place-items: center;
-  border-radius: 50%;
-  background: var(--tile-chip);
   transition: opacity 0.95s var(--media-fade) 0.45s;
 }
 

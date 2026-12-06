@@ -170,11 +170,12 @@ export function PlayingContent(props: {
   );
 }
 
-// The picture of what plays, 32 px with small corners, and the playing
-// bars over it on a wash while it plays.
+// The picture of what plays, 32 px with small corners, about as square
+// as a player's tile shows it, and the playing bars over it on a wash
+// while it plays.
 export function PlayingPicture(props: { view: PlayingView }) {
   return (
-    <span className="relative size-8 shrink-0 overflow-hidden rounded-md">
+    <span className="relative size-8 shrink-0 overflow-hidden rounded-xs">
       <ArtworkFill artwork={props.view.artwork} />
       {props.view.isPlaying && (
         <>

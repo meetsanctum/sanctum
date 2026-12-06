@@ -267,7 +267,7 @@ export function AreaRow(props: {
       >
         <span
           aria-hidden="true"
-          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground/8"
+          className="flex size-8 shrink-0 items-center justify-center"
         >
           <Icon className="size-4" style={{ color: props.colour }} />
         </span>

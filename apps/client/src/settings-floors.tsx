@@ -237,7 +237,7 @@ export function FloorsSection(props: {
                 </Button>
                 <span
                   aria-hidden="true"
-                  className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground/8"
+                  className="flex size-8 shrink-0 items-center justify-center"
                 >
                   <Layers className="size-4" />
                 </span>

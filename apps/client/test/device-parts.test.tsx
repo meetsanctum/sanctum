@@ -13,6 +13,15 @@ const iconOf = (device?: DeviceInfo) =>
   )?.[0];
 
 describe("a device's icon", () => {
+  it("sits in its 32 px place without a background or rounding", () => {
+    const markup = renderToStaticMarkup(
+      <DeviceIcon device={light("device", "Device")} />,
+    );
+    const classes = /<span[^>]*class="([^"]*)"/.exec(markup)?.[1]?.split(" ");
+    expect(classes).toContain("size-8");
+    expect(classes?.filter((name) => /^(bg-|rounded)/.test(name))).toEqual([]);
+  });
+
   it("is its type's", () => {
     const icons = (
       [

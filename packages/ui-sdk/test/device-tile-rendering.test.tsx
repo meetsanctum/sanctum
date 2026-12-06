@@ -204,3 +204,53 @@ describe("a thermostat's tile", () => {
     );
   });
 });
+
+describe("a tile's round", () => {
+  const sensor: Tile = {
+    key: "door/contact",
+    deviceId: "door",
+    capabilityId: "contact",
+    kind: "contact",
+    roomId: null,
+    name: "Front Door",
+    status: "Closed",
+    on: false,
+    look: "off",
+    dims: false,
+    disabled: false,
+    contact: { open: false, changedAt: null },
+  };
+  const render = (tile: Tile, onOpen?: () => void) =>
+    act(async () => {
+      root.render(
+        <DeviceTile
+          tile={tile}
+          onToggle={onToggle}
+          onDim={onDim}
+          onOpen={onOpen}
+        />,
+      );
+    });
+  const rounds = () =>
+    [...container.querySelectorAll("svg")].filter((icon) =>
+      icon.parentElement!.className.includes("rounded-full"),
+    );
+
+  it("is not behind the icon of a tile that opens its detail", async () => {
+    for (const kind of ["contact", "motion", "sensor", "button"] as const) {
+      await render({ ...sensor, kind }, () => {});
+      expect(container.querySelector("svg")).not.toBeNull();
+      expect(rounds()).toHaveLength(0);
+    }
+  });
+
+  it("stays behind a light's icon, which switches it", async () => {
+    await render(lamp, () => {});
+    expect(rounds()).toHaveLength(1);
+    expect(rounds()[0]!.closest("button")!.getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    await render(lamp);
+    expect(rounds()).toHaveLength(1);
+  });
+});

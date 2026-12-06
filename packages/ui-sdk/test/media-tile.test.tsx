@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parse } from "postcss";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -133,6 +136,24 @@ describe("a media player's tile", () => {
       document.getElementById(button.getAttribute("aria-describedby")!)
         ?.textContent,
     ).toBe("Off");
+  });
+
+  it("leaves the idle icon transparent and keeps the artwork's fill", () => {
+    const theme = parse(
+      readFileSync(join(import.meta.dirname, "../src/theme.css"), "utf8"),
+    );
+    const iconBackgrounds: string[] = [];
+    const pictureBackgrounds: string[] = [];
+    theme.walkRules((rule) => {
+      rule.walkDecls(/^background(?:-|$)/, ({ value }) => {
+        if (rule.selectors.includes(".media-round-icon"))
+          iconBackgrounds.push(value);
+        if (rule.selectors.includes(".media-round-picture"))
+          pictureBackgrounds.push(value);
+      });
+    });
+    expect(iconBackgrounds).toEqual([]);
+    expect(pictureBackgrounds).toEqual(["var(--tile-chip)"]);
   });
 
   it("shows the picture of what plays, with moving bars, and what plays under its name", async () => {

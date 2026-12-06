@@ -72,10 +72,10 @@ import {
 const appNamer = (apps: readonly AppInfo[]) => (id: string) =>
   apps.find((app) => app.id === id)?.name ?? id;
 
-const plainRound = (Icon: LucideIcon) => (
+const plainIcon = (Icon: LucideIcon) => (
   <span
     aria-hidden="true"
-    className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground/8"
+    className="flex size-8 shrink-0 items-center justify-center"
   >
     <Icon className="size-4" />
   </span>
@@ -182,7 +182,7 @@ export function SanctumAttentionRow(props: {
       )}
       className="-mx-2.5 w-[calc(100%+20px)]"
     >
-      {plainRound(Gauge)}
+      {plainIcon(Gauge)}
       <span className="flex min-w-0 flex-1 flex-col gap-px leading-tight">
         <span className="truncate text-sm font-medium">{productName}</span>
         <SummaryLine status={props.status} failed={false} unit={unit} first />

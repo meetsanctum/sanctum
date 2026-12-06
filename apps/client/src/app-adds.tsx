@@ -70,7 +70,7 @@ function Line(props: { icon: LucideIcon; title: ReactNode; detail: string }) {
     <div className="flex min-w-0 items-center gap-3">
       <span
         aria-hidden="true"
-        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground/8"
+        className="flex size-8 shrink-0 items-center justify-center"
       >
         <Icon className="size-4" />
       </span>

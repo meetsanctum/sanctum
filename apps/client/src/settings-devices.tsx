@@ -463,7 +463,7 @@ export function DevicesSection(props: {
             // until someone goes back.
             <ul className="m-0 flex list-none flex-col gap-3 p-0">
               <li className="flex items-center gap-3">
-                <GroupRound group={props.group!} />
+                <GroupIcon group={props.group!} />
                 <Row title={noneLeft?.title ?? ""} detail={noneLeft?.detail} />
               </li>
             </ul>
@@ -646,8 +646,8 @@ export function DevicesSection(props: {
   );
 }
 
-// A group's icon in the plain round, for its page's quiet row.
-function GroupRound(props: { group: string }) {
+// A group's icon, alone in its 32 px place, for its page's quiet row.
+function GroupIcon(props: { group: string }) {
   const Icon =
     props.group === unknownGroup
       ? Radio
@@ -656,7 +656,7 @@ function GroupRound(props: { group: string }) {
   return (
     <span
       aria-hidden="true"
-      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground/12"
+      className="flex size-8 shrink-0 items-center justify-center"
     >
       <Icon className="size-4" />
     </span>

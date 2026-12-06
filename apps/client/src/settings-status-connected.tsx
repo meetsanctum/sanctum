@@ -86,7 +86,7 @@ export function ConnectedSection() {
               ) : (
                 <span
                   aria-hidden="true"
-                  className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground/8"
+                  className="flex size-8 shrink-0 items-center justify-center"
                 >
                   <House className="size-4" />
                 </span>

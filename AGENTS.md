@@ -182,6 +182,11 @@ What is under which licence, and what neither covers, is in
   a dialog of steps has come, the rows of players sharing a stream on
   Playing, each its volume, as AirPlay draws them, and switches, drawn as
   Apple draws them.
+- A round sits behind a tile's icon only where pressing acts at once: on
+  the icon's own button, as a light's switch, or on a tile that acts as it
+  is pressed, as a mood's. A tile that opens a detail or an overlay shows
+  its icon alone, and so does a row's icon, as in Settings, in the 32 px
+  place a person's avatar or an app's icon takes in other rows.
 - Widget titles in the app's colour, but room sections' headings neutral like
   the shell's own; one primary action per widget or card at most, and an
   overlay's Back and Done are outlined, except that Done is the primary
