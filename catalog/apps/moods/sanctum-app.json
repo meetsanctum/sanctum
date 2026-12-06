@@ -4,7 +4,7 @@
     "en": "Moods",
     "de": "Stimmungen"
   },
-  "version": "0.15.1",
+  "version": "0.16.0",
   "core": "^2.4.0",
   "protocol": 45,
   "summary": {
@@ -3696,6 +3696,51 @@
                 "type": "string"
               },
               "additionalProperties": {}
+            },
+            "colours": {
+              "maxItems": 4,
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "hue": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 360
+                      },
+                      "saturation": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100
+                      }
+                    },
+                    "required": [
+                      "hue",
+                      "saturation"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "colorTemperature": {
+                        "type": "integer",
+                        "minimum": 50,
+                        "maximum": 1000
+                      }
+                    },
+                    "required": [
+                      "colorTemperature"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "dim": {
+              "type": "boolean"
             }
           },
           "required": [

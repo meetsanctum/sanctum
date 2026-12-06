@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { defineEntityType } from "./entities.js";
 import { localizedSchema } from "./localized.js";
-import { tileIcons } from "./room-sections.js";
+import { tileColour, tileColoursMax, tileIcons } from "./room-sections.js";
 
 // A mood: a look a room's devices take together, such as its lights, which an
 // app keeps and runs.
@@ -27,6 +27,13 @@ export const moodSchema = z.object({
   active: z.boolean(),
   /** What the app's action that runs moods takes to run this one. */
   input: z.record(z.string(), z.unknown()),
+  /**
+   * The colours its lights take, most lights' first and alike ones as one,
+   * which its tile glows in; none for a mood that turns every light off.
+   */
+  colours: z.array(tileColour).max(tileColoursMax).optional(),
+  /** Whether every light it turns on is at 20% or less. */
+  dim: z.boolean().optional(),
 });
 export type MoodState = z.infer<typeof moodSchema>;
 

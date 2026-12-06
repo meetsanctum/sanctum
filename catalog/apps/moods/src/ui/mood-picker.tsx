@@ -7,6 +7,7 @@ import {
 } from "@meetsanctum/ui-sdk";
 import type { ReactNode } from "react";
 
+import { moodColours } from "../moods/colours.js";
 import { smartCatalog, type SmartColour } from "../moods/smart.js";
 import { moodsWords } from "../words";
 import { EditorHeader } from "./mood-editing";
@@ -89,6 +90,9 @@ export function MoodPicker(props: {
               key={definition.id}
               icon={tileIconOf[definition.icon]}
               name={words.smart.moods[definition.id]}
+              {...moodColours(
+                definition.colours.map((colour) => ({ on: true, ...colour })),
+              )}
               status={
                 added.has(definition.id) ? (
                   words.added

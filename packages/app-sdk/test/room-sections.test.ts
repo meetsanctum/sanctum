@@ -9,7 +9,9 @@ import {
   defineRoomSection,
   localizedSchema,
   pickRoomSectionTile,
+  moodSchema,
   roomSectionTile,
+  tileColour,
   tileShapeProblems,
   toStaticManifest,
   type AppDefinition,
@@ -192,6 +194,56 @@ describe("the tile shape", () => {
         smart: true,
       }).success,
     ).toBe(true);
+  });
+
+  it("lets a state glow in up to four colours, faintly or not", () => {
+    expect(tileShapeProblems(moodSchema)).toEqual([]);
+    const tile = {
+      placeId: "office",
+      icon: "sun",
+      name: "Reading",
+      order: 0,
+      active: false,
+      input: { id: "m1" },
+    };
+    expect(
+      roomSectionTile.parse({
+        ...tile,
+        colours: [{ hue: 120, saturation: 80 }, { colorTemperature: 370 }],
+        dim: true,
+      }),
+    ).toMatchObject({
+      colours: [{ hue: 120, saturation: 80 }, { colorTemperature: 370 }],
+      dim: true,
+    });
+    expect(
+      roomSectionTile.safeParse({
+        ...tile,
+        colours: Array.from({ length: 5 }, () => ({ colorTemperature: 370 })),
+      }).success,
+    ).toBe(false);
+    expect(
+      roomSectionTile.safeParse({
+        ...tile,
+        colours: [{ hue: 120, saturation: 80, colorTemperature: 370 }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it.each<[string, z.ZodType]>([
+    ["more than four colours", z.array(tileColour).max(5)],
+    ["any number of colours", z.array(tileColour)],
+    ["colours of another kind", z.array(z.string()).max(4)],
+    [
+      "a colour with more fields",
+      z
+        .array(z.strictObject({ hue: z.number(), lightness: z.number() }))
+        .max(4),
+    ],
+  ])("refuses colours that allow %s", (_, colours) => {
+    expect(
+      tileShapeProblems(moodState.extend({ colours: colours.optional() })),
+    ).toEqual(["its colours does not fit a tile"]);
   });
 
   it("accepts a localized name with supported languages", () => {

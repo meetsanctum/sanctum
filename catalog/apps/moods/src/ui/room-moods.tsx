@@ -15,6 +15,7 @@ import {
   type PointerEvent,
 } from "react";
 
+import { coloursOf } from "../moods/colours.js";
 import { moodsWords } from "../words";
 import { roomLights, type Mood } from "./mood-draft";
 import { MotionSection } from "./motion-section";
@@ -62,7 +63,8 @@ export function RoomMoodsPage(props: PageProps) {
   const own = (moods.moods ?? []).filter((mood) => mood.roomId === roomId);
   const byId = new Map(own.map((mood) => [mood.id, mood]));
   const shown = moving ? moving.ids.flatMap((id) => byId.get(id) ?? []) : own;
-  const hasLights = roomLights(language, devices, roomId).length > 0;
+  const lights = roomLights(language, devices, roomId);
+  const hasLights = lights.length > 0;
   // A room removed meanwhile leaves its page.
   const gone = places !== undefined && !room;
   useEffect(() => {
@@ -186,6 +188,7 @@ export function RoomMoodsPage(props: PageProps) {
               key={mood.id}
               icon={tileIconOf[mood.icon]}
               name={mood.name}
+              {...coloursOf(mood, lights)}
               label={words.edit(mood.name)}
               editing
               dragging={moving?.id === mood.id}

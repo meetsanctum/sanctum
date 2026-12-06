@@ -32,6 +32,7 @@ body {
   --tile-ink: var(--ink);
   --tile-secondary: var(--secondary);
   --tile-chip: color-mix(in srgb, var(--ink) 8%, transparent);
+  --tile-glow: var(--card);
   --tile-on: var(--ink);
   --tile-on-ink: var(--background);
   display: flex;

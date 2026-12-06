@@ -1,5 +1,5 @@
 {
-  "version": "0.1.83",
+  "version": "0.1.84",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -101,6 +101,7 @@
       "formatTemperatureRange",
       "formatWidgetValue",
       "frameBridge",
+      "glowOf",
       "isEffectsReduced",
       "isFrameHello",
       "isMotionReduced",
@@ -3301,6 +3302,7 @@
       "}): import(\"react\").JSX.Element;"
     ],
     "section-tile.d.ts": [
+      "import type { TileColour } from \"@meetsanctum/app-sdk\";",
       "import type { LucideIcon } from \"lucide-react\";",
       "import { type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from \"react\";",
       "export declare function SectionTile(props: {",
@@ -3309,6 +3311,8 @@
       "    status?: ReactNode;",
       "    disabled?: boolean;",
       "    active?: boolean;",
+      "    colours?: readonly TileColour[];",
+      "    dim?: boolean;",
       "    label?: string;",
       "    editing?: boolean;",
       "    dragging?: boolean;",
@@ -3412,7 +3416,7 @@
       "}): import(\"react\").JSX.Element[];"
     ],
     "tiles.d.ts": [
-      "import type { LightState, SensorMeasure } from \"@meetsanctum/app-sdk\";",
+      "import type { LightState, SensorMeasure, TileColour } from \"@meetsanctum/app-sdk\";",
       "import type { ContactShownAs } from \"./contact-icons\";",
       "export type Tile = {",
       "    key: string;",
@@ -3456,7 +3460,8 @@
       "    tiles: Tile[];",
       "};",
       "export declare function lightColour(state: LightState): string;",
-      "export declare function whiteOf(mireds: number): string;"
+      "export declare function whiteOf(mireds: number): string;",
+      "export declare function glowOf(colours: readonly TileColour[] | undefined, dim?: boolean): string | null;"
     ],
     "units.d.ts": [
       "import type { Language, TemperatureUnit } from \"@meetsanctum/app-sdk\";",

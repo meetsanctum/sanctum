@@ -52,8 +52,36 @@ describe("a room's button", () => {
       order: 0,
       active: true,
       input: { placeId: "office" },
+      // The curve's colour at 10:00 in Zurich, 4,100 K, which it glows in.
+      colours: [{ colorTemperature: 244 }],
     });
     expect(button("hall")).toBeUndefined();
+  });
+
+  it("glows in the curve's colour now, and changes with it at the next check", async () => {
+    const { check, advance, button, now } = home();
+    await check();
+    const kelvin = (state: unknown) =>
+      Math.round(
+        1_000_000 /
+          (state as { colours: [{ colorTemperature: number }] }).colours[0]
+            .colorTemperature,
+      );
+    expect(kelvin(button("office"))).toBe(4098);
+
+    // Past noon the curve is at its peak, 5,500 K.
+    advance(2.5 * 60 * minute);
+    expect(now().toISOString()).toBe("2026-10-29T11:30:00.000Z");
+    await check();
+    expect(kelvin(button("office"))).toBe(5495);
+
+    // After sunset, its night colour, 2,000 K.
+    advance(8 * 60 * minute);
+    await check();
+    expect(button("office")).toMatchObject({
+      colours: [{ colorTemperature: 500 }],
+    });
+    expect(button("office")).not.toHaveProperty("dim");
   });
 
   it("turns grey at once when a mood sets a light that's on, or a light that can't follow comes on", async () => {

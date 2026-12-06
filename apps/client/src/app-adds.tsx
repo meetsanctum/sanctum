@@ -118,7 +118,12 @@ function samplesOf(tiles: readonly Picked<SampleTile>[], isChip: boolean) {
     return isChip ? (
       <SectionButton key={index} {...shared} />
     ) : (
-      <SectionTile key={index} {...shared} />
+      <SectionTile
+        key={index}
+        {...shared}
+        colours={tile.colours}
+        dim={tile.dim}
+      />
     );
   });
 }

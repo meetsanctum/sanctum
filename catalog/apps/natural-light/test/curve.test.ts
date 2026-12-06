@@ -11,6 +11,7 @@ import {
   type CurveSettings,
 } from "../src/curve.js";
 import { previewOf } from "../src/preview.js";
+import { curveLook } from "../src/rooms.js";
 import { defaultCurve, naturalLightSettings } from "../src/settings.js";
 import { sunToday } from "../src/sun.js";
 import { zurich } from "./fake-core.js";
@@ -211,5 +212,22 @@ describe("the preview", () => {
     }
     expect(Math.max(...preview.points.map((point) => point.kelvin))).toBe(5500);
     expect(preview.points[0]).toMatchObject({ kelvin: 2000, brightness: 80 });
+  });
+});
+
+describe("the room button's look", () => {
+  it("is the curve's colour now, by 100 K, and dim at 20% or less", () => {
+    expect(curveLook(defaultCurve, sun, at("12:00"))).toEqual({
+      colours: [{ colorTemperature: kelvinToMired(5500) }],
+    });
+    expect(curveLook(defaultCurve, sun, at("08:00")).colours).toEqual([
+      { colorTemperature: kelvinToMired(2900) },
+    ]);
+    expect(curveLook(defaultCurve, sun, at("22:00"))).toEqual({
+      colours: [{ colorTemperature: 500 }],
+    });
+    expect(
+      curveLook({ ...defaultCurve, lowBrightness: 10 }, sun, at("22:00")),
+    ).toEqual({ colours: [{ colorTemperature: 500 }], dim: true });
   });
 });

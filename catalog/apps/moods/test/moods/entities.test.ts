@@ -112,6 +112,8 @@ describe("mood entities", () => {
         order: 0,
         active: true,
         input: { id: read.id },
+        // The desk lamp only dims, so warm white.
+        colours: [{ colorTemperature: 370 }],
       },
     });
 
@@ -143,6 +145,66 @@ describe("mood entities", () => {
       placeId: "kitchen",
       order: 0,
       active: true,
+    });
+  });
+
+  it("glow in the colours their lights take in the room", async () => {
+    const { start, call, entity, state, changeDevice } = home();
+    state.devices.push(
+      device("strip", "office", [
+        lightCapability(
+          { on: true, colorMode: "color", hue: 280, saturation: 80 },
+          {
+            features: {
+              color: true,
+              colorTemperature: { min: 153, max: 500 },
+            },
+          },
+        ),
+      ]),
+    );
+    await start();
+
+    const party = await call(createMood, {
+      roomId: "office",
+      name: "Party",
+      lights: [
+        {
+          device: "strip",
+          capability: "light",
+          state: { on: true, hue: 280, saturation: 80 },
+        },
+        {
+          device: "desk",
+          capability: "light",
+          state: { on: true, brightness: 15 },
+        },
+        { device: "ceiling", capability: "light", state: { on: false } },
+      ],
+    });
+    // One light each, so the earlier light's first: the desk lamp's warm
+    // white.
+    expect(entity(party.id)?.state).toMatchObject({
+      colours: [{ colorTemperature: 370 }, { hue: 280, saturation: 80 }],
+    });
+
+    const dark = await call(createMood, {
+      roomId: "office",
+      name: "Dark",
+      lights: [
+        { device: "desk", capability: "light", state: { on: false } },
+        { device: "ceiling", capability: "light", state: { on: false } },
+      ],
+    });
+    expect(entity(dark.id)?.state).not.toHaveProperty("colours");
+
+    // A light that leaves the room takes its colour with it.
+    await changeDevice("strip", (strip) => {
+      strip.roomId = "kitchen";
+    });
+    expect(entity(party.id)?.state).toMatchObject({
+      colours: [{ colorTemperature: 370 }],
+      dim: true,
     });
   });
 
