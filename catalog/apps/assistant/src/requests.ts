@@ -381,15 +381,24 @@ export async function answerRequest(
     const names = namesOf(overview);
     const matched = match(request.text, language, names);
     if (matched) {
-      const changed = await changeLights(
-        ctx,
-        matched,
-        overview,
-        request,
-        words,
-      );
-      if (changed) return changed;
-      // A name the home doesn't have, such as a room said another way.
+      // On a screen, "the lights" names no room. The model can take it from
+      // the conversation, or ask; without one, the sentence asks.
+      const roomless =
+        request.from.kind === "client" &&
+        "where" in matched.intent &&
+        matched.intent.where === "here";
+      if (!roomless || !(await hasModel(ctx))) {
+        const changed = await changeLights(
+          ctx,
+          matched,
+          overview,
+          request,
+          words,
+        );
+        if (changed) return changed;
+      }
+      // A name the home doesn't have, such as a room said another way, or a
+      // screen's lights in no named room.
       if (await hasModel(ctx)) {
         return await askModel(ctx, request, overview, words, earlier);
       }

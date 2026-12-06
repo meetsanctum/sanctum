@@ -18,9 +18,12 @@ export type EvalCase = {
   // Defaults to the request's language.
   homeLanguage?: "en" | "de";
   // Said to a smart speaker in a room (or in none), or typed on a screen,
-  // which is in no room.
+  // which Sanctum knows no room of.
   from: { speaker: string; room: string | null } | "screen";
   text: string;
+  // Asked first in the same thread, as a conversation goes on, each from
+  // where it says; only the last request, `text`, is graded.
+  earlier?: { from: EvalCase["from"]; text: string }[];
   // States some devices start in, by name; every other light and plug
   // starts off, as the seeded home does.
   start?: Record<string, Record<string, unknown>>;
@@ -245,6 +248,26 @@ export const cases: EvalCase[] = [
     from: "screen",
     text: "Turn on the lights",
     expect: { reply: "question" },
+  },
+  // A conversation already about a room: no question back, whether "the
+  // lights" match one of the Assistant's sentences or go to the model.
+  {
+    id: "screen-thread-office",
+    language: "en",
+    start: all(office, on),
+    earlier: [{ from: "screen", text: "Turn off the office lights" }],
+    from: "screen",
+    text: "Turn on the lights",
+    expect: { reply: "done", ends: all(office, on) },
+  },
+  {
+    id: "speaker-then-screen-office",
+    language: "en",
+    start: all(office, on),
+    earlier: [{ from: speaker("Office"), text: "Turn off the lights" }],
+    from: "screen",
+    text: "Turn the lights back on",
+    expect: { reply: "done", ends: all(office, on) },
   },
   {
     id: "which-lamp",
