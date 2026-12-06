@@ -14,6 +14,7 @@ export const de: Words<typeof en> = {
   activity: "Aktivität",
   apps: "Apps",
   linkedDevices: "Verknüpfte Geräte",
+  withoutApp: "Geräte ohne App",
   system: "System",
   agents: "KI-Agenten",
   canUse: "Was KI-Agenten nutzen dürfen",

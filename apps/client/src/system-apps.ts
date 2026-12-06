@@ -40,6 +40,8 @@ export const agentsSettingsPage = "agents";
 export const canUseSettingsPage = "ai-can-use";
 export const modelsSettingsPage = "ai-models";
 export const clientsSettingsPage = "clients";
+/** Under Linked Devices: devices that show Sanctum without the app. */
+export const withoutAppSettingsPage = "without-app";
 export const systemSettingsPage = "system";
 
 // An app's settings page's title, which Back on a page over it names too.
@@ -67,6 +69,7 @@ const pageTitles: Record<string, Exclude<keyof Titles, "app">> = {
   [activitySettingsPage]: "activity",
   [appsSettingsPage]: "apps",
   [clientsSettingsPage]: "linkedDevices",
+  [withoutAppSettingsPage]: "withoutApp",
   [systemSettingsPage]: "system",
   [agentsSettingsPage]: "agents",
   [canUseSettingsPage]: "canUse",

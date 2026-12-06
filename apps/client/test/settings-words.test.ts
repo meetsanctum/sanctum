@@ -35,12 +35,13 @@ describe("Settings' words in German", () => {
         "System",
       ]),
     ).toEqual([]);
-    // Platforms' names, the name field's, and Details, which German
-    // writes as English does.
+    // Platforms' names, the name field's, Details, and Home Assistant's,
+    // which German writes as English does.
     expect(
       untranslatedEntries(linkedDevicesWords.en, linkedDevicesWords.de, [
         "Name",
         "Details",
+        "Home Assistant",
         "7, 8, 9, 10: Details",
         "macOS",
         "Windows",

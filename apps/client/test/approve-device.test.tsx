@@ -195,7 +195,7 @@ describe("adding a shared device", () => {
     expect(button("Approve").disabled).toBe(true);
   });
 
-  it("names a wall display so, with the address it connects from without encryption", async () => {
+  it("names a device without the app as a web browser, with the address it connects from without encryption", async () => {
     statuses = [
       {
         status: "verified",
@@ -210,11 +210,10 @@ describe("adding a shared device", () => {
     ];
     await find("K7QX-M4PD");
 
-    expect(dialog().textContent).toContain("Wall displayCode K7QX-M4PD");
+    expect(dialog().textContent).toContain("Web browserCode K7QX-M4PD");
     expect(dialog().textContent).toContain(
       "Connects without encryption, from 192.168.3.41",
     );
-    expect(dialog().textContent).not.toContain("Web browser");
   });
 
   it("shows the exact pairing code with pseudo-language enabled", async () => {

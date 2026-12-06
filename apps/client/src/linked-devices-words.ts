@@ -94,8 +94,8 @@ export function usedText(
 /**
  * When a device was last seen, in its row of Linked Devices: to the day,
  * never a time of day, since a shared screen shows the list. One in use
- * now, this one or one connected, was seen today. A wall display says
- * displays are off while they are.
+ * now, this one or one connected, was seen today. A device without the
+ * app says such devices aren't allowed while they aren't.
  */
 export function listSeenText(
   clock: HomeClock,
@@ -105,7 +105,7 @@ export function listSeenText(
 ) {
   const words = linkedDevicesWords[clock.language];
   if (client.transport === "display" && displaysOff) {
-    return words.wallDisplays.listOff;
+    return words.withoutApp.listOff;
   }
   if (client.current || client.connectedSince) return words.seenToday;
   const day = usedDay(clock, client, now);
@@ -142,7 +142,7 @@ export function lastSeenFact(
 ) {
   const words = linkedDevicesWords[clock.language];
   if (client.transport === "display" && displaysOff) {
-    return words.wallDisplays.off;
+    return words.withoutApp.off;
   }
   if (client.current || client.connectedSince) return words.facts.now;
   if (!client.lastSeenAt) return words.facts.never;
