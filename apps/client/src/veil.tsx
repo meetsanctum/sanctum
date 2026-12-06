@@ -156,7 +156,7 @@ export function Veil(props: {
             <KnotLoader className="size-10.5 text-white/65 sm:size-14" />
           )}
         </div>
-        <div className="flex flex-col items-center gap-3 px-5 pt-5 sm:gap-4 sm:px-10 sm:pt-14">
+        <div className="flex flex-col items-center gap-3 px-5 pt-[calc(20px+env(safe-area-inset-top))] sm:gap-4 sm:px-10 sm:pt-[calc(56px+env(safe-area-inset-top))]">
           {props.children && (
             <p className="m-0 max-w-[30rem] text-sm text-white/65 sm:text-[17px] sm:leading-[27px]">
               {props.children}
