@@ -40,7 +40,7 @@ What it leaves:
 - **Your devices.** Lights, switches and sensors stay joined to a Zigbee
   network that is gone: reset each, as its instructions say, before it joins
   another.
-- **The Mac app.** It says "Your home is not answering"; **Choose another
+- **The Mac app.** It says "Not answering"; **Choose another
   home** there has it forget this one. Then move Sanctum from Applications
   to the Bin.
 

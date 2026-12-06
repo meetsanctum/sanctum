@@ -212,7 +212,7 @@ describe("a stored home that does not answer", () => {
     expect(button("Choose another home")).toBeUndefined();
 
     await wait(1);
-    expect(veil()?.textContent).toContain("Your home is not answering");
+    expect(veil()?.textContent).toContain("Not answering");
     expect(veil()?.textContent).toContain("Still looking for Maya's home.");
     expect(button("Choose another home")).toBeDefined();
     expect(isInert()).toBe(true);
@@ -408,7 +408,7 @@ describe("a connected home that does not come back", () => {
     await wait(notAnsweringAfterMs.away - 1);
     expect(button("Choose another home")).toBeUndefined();
     await wait(1);
-    expect(veil()?.textContent).toContain("Your home is not answering");
+    expect(veil()?.textContent).toContain("Not answering");
     expect(button("Choose another home")).toBeDefined();
   });
 

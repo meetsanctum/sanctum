@@ -18,15 +18,15 @@ export const en = {
   restarting: "Restarting",
   restartingLine: `${productName} is starting again. This takes about 2 minutes, and this screen comes back by itself.`,
   /** The home answered with its own certificate, but its dates don't fit the clock. */
-  certificate: "Your home's certificate isn't valid right now",
+  certificate: "Certificate not valid",
   certificateLine: (home: string) =>
     `${home} answered with its own certificate, but its dates don't fit this device's clock. Usually ${productName}'s clock is wrong after a power cut: this screen comes back by itself once it is set from the internet. Also check this device's date and time.`,
-  notAnswering: "Your home is not answering",
+  notAnswering: "Not answering",
   stillLooking: (home: string) =>
     [
       `Still looking for ${home}. Check that this device is on your home `,
       "Wi-Fi",
-      ". If your home was set up again, or this device belongs to another home now, choose that one instead.",
+      ".",
     ] as const,
   reconnecting: "Reconnecting",
   connecting: "Connecting",
