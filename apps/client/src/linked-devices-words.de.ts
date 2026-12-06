@@ -9,6 +9,11 @@ import type { en } from "./linked-devices-words.en";
 
 export const de: Words<typeof en> = {
   addShared: "Gemeinsames Gerät hinzufügen",
+  thisDevice: "Dieses Gerät",
+  otherDevices: "Andere Geräte",
+  details: "Details",
+  detailsOf: (device, kind, whose, seen) =>
+    `${device}, ${kind}, ${whose}, ${seen}: Details`,
   shared: "Gemeinsam",
   personal: "Persönlich",
   used: {
@@ -20,6 +25,8 @@ export const de: Words<typeof en> = {
     on: (day) => `Am ${day} verwendet`,
   },
   neverSeen: "Nie gesehen",
+  seenToday: "Heute gesehen",
+  seenYesterday: "Gestern gesehen",
   seenJustNow: "Gerade eben gesehen",
   seenMinutesAgo: (minutes) =>
     plural("de", minutes, {
@@ -32,15 +39,35 @@ export const de: Words<typeof en> = {
       other: "Vor # Stunden gesehen",
     }),
   seenOn: (day) => `Am ${day} gesehen`,
-  reducedBoth: "Effekte und Bewegung reduziert",
-  reducedEffects: "Effekte reduziert",
-  reducedMotion: "Bewegung reduziert",
-  moreOf: (device) => `Mehr zu ${device}`,
-  moreOfPersons: (device, person) => `Mehr zu ${device}, ${person}`,
-  moreOfShared: (device) => `Mehr zu ${device}, gemeinsam`,
+  facts: {
+    belongsTo: "Gehört zu",
+    device: "Gerät",
+    lastSeen: "Zuletzt gesehen",
+    connection: "Verbindung",
+    address: "Adresse",
+    added: "Hinzugefügt",
+    now: "Jetzt",
+    never: "Nie",
+    justNow: "Gerade eben",
+    minutesAgo: (minutes) =>
+      plural("de", minutes, {
+        one: "Vor # Minute",
+        other: "Vor # Minuten",
+      }),
+    hoursAgo: (hours) =>
+      plural("de", hours, {
+        one: "Vor einer Stunde",
+        other: "Vor # Stunden",
+      }),
+    encrypted: "Verschlüsselt",
+    notEncrypted: "Nicht verschlüsselt",
+  },
   rename: "Umbenennen",
+  newName: "Neuer Name",
   effectsAndMotion: "Effekte und Bewegung",
   signOut: "Abmelden",
+  signOutHere:
+    "Um dieses Gerät abzumelden, nutze dein Menü unten in der Seitenleiste.",
   renameTitle: "Dieses Gerät umbenennen",
   renameAbout: "Der Name erscheint hier und im Aktivitätsprotokoll.",
   signOutTitle: (device) => `${device} abmelden?`,
@@ -55,8 +82,6 @@ export const de: Words<typeof en> = {
   notRenamed: (device) => `${device} wurde nicht umbenannt`,
   notSignedOut: (device) => `${device} wurde nicht abgemeldet`,
   drawing: {
-    about: (device) =>
-      `Wie ${productName} auf ${device} dargestellt wird. Alles funktioniert so oder so gleich.`,
     needsUpdate: `Aktualisiere ${productName} in deinem Zuhause, um diese Einstellungen zu ändern.`,
     reduceEffects: "Effekte reduzieren",
     reduceEffectsAbout:
@@ -81,6 +106,7 @@ export const de: Words<typeof en> = {
     notOn: "Wanddisplays konnten nicht zugelassen werden",
     notOff: "Wanddisplays konnten nicht getrennt werden",
     off: "Wanddisplays sind aus",
+    listOff: "Displays aus",
     turnOffTitle: "Wanddisplays ausschalten?",
     turnOffAbout: (displays, count) =>
       `${displays} ${count === 1 ? "zeigt" : "zeigen"} ${productName} nicht mehr, bis du das wieder einschaltest.`,

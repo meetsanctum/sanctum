@@ -6,8 +6,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CoreError, coreJson } from "../src/core-fetch";
-import { seenText } from "../src/linked-devices-words";
-import { ClientsSection, clientDetail } from "../src/settings-clients";
+import {
+  lastSeenFact,
+  listSeenText,
+  seenText,
+} from "../src/linked-devices-words";
+import { ClientsSection } from "../src/settings-clients";
 import { problemLines } from "./problem-lines";
 
 const clock = homeClock({ timeZone: "UTC" });
@@ -62,7 +66,6 @@ const tablet: ClientInfo = {
   reduceEffects: false,
   reduceMotion: false,
 };
-const tabletMenu = "Kitchen tablet, shared";
 
 describe("a client's detail", () => {
   it.each([
@@ -86,57 +89,48 @@ describe("a client's detail", () => {
     ).toBe("Seen on 28 Oct");
   });
 
-  it("names its person, or the household, its platform and the day it was used", () => {
-    expect(clientDetail(clock, tablet, undefined, now)).toBe(
-      "Shared · Web browser · Not used yet",
-    );
-    expect(
-      clientDetail(
-        clock,
-        { ...tablet, lastSeenAt: "2026-10-28T03:00:00Z" },
-        undefined,
-        now,
-      ),
-    ).toBe("Shared · Web browser · Used today");
-    expect(
-      clientDetail(
-        clock,
-        { ...tablet, connectedSince: "2026-10-28T03:00:00Z" },
-        undefined,
-        now,
-      ),
-    ).toBe("Shared · Web browser · Connected now");
-    expect(clientDetail(clock, macbook, maya, now)).toBe(
-      "Maya Chen · macOS · This device",
-    );
-  });
-
   it.each([
-    [true, true, " · Reduced effects and motion"],
-    [true, false, " · Reduced effects"],
-    [false, true, " · Reduced motion"],
-    [false, false, ""],
+    [{}, "Never seen"],
+    [{ lastSeenAt: "2026-10-28T03:00:00Z" }, "Seen today"],
+    [{ connectedSince: "2026-10-27T03:00:00Z" }, "Seen today"],
+    [{ current: true }, "Seen today"],
+    [{ lastSeenAt: "2026-10-27T23:00:00Z" }, "Seen yesterday"],
+    [{ lastSeenAt: "2026-10-24T09:00:00Z" }, "Seen on 24 Oct"],
   ] as const)(
-    "says what it draws with, Reduce effects %s and Reduce motion %s",
-    (reduceEffects, reduceMotion, said) => {
-      const client = { ...tablet, reduceEffects, reduceMotion };
-      expect(clientDetail(clock, client, undefined, now)).toBe(
-        `Shared · Web browser · Not used yet${said}`,
-      );
+    "says in its line the day it was last seen (%o)",
+    (changes, text) => {
+      expect(listSeenText(clock, { ...tablet, ...changes }, now)).toBe(text);
     },
   );
+
+  it.each([
+    [{}, "Never"],
+    [{ current: true }, "Now"],
+    [{ connectedSince: "2026-10-28T03:00:00Z" }, "Now"],
+    [{ lastSeenAt: "2026-10-28T11:59:00Z" }, "Just now"],
+    [{ lastSeenAt: "2026-10-28T11:35:00Z" }, "25 minutes ago"],
+    [{ lastSeenAt: "2026-10-28T10:30:00Z" }, "An hour ago"],
+    [{ lastSeenAt: "2026-10-28T03:00:00Z" }, "9 hours ago"],
+    [{ lastSeenAt: "2026-10-26T09:00:00Z" }, "26 Oct"],
+  ] as const)("counts back from now in its Details (%o)", (changes, text) => {
+    expect(lastSeenFact(clock, { ...tablet, ...changes }, now)).toBe(text);
+  });
 });
 
 describe("Settings → Linked Devices", () => {
   let root: Root;
   let container: HTMLDivElement;
   let drawing: unknown[];
+  let renamed: unknown[];
   let shownMacbook: ClientInfo;
   let shownTablet: ClientInfo;
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     drawing = [];
+    renamed = [];
     shownMacbook = macbook;
     shownTablet = tablet;
     vi.mocked(coreJson).mockReset();
@@ -146,8 +140,16 @@ describe("Settings → Linked Devices", () => {
           return [shownMacbook, phone, shownTablet];
         case "/api/people":
           return [maya];
+        case "/api/displays":
+          throw new CoreError(404, "not_found");
         case "/api/auth/clients/revoke":
           return undefined;
+        case "/api/auth/clients/rename": {
+          const json = init.json as { id: string; name: string };
+          renamed.push(json);
+          if (json.id === tablet.id) shownTablet = { ...shownTablet, ...json };
+          return undefined;
+        }
         case "/api/auth/clients/drawing":
           drawing.push(init.json);
           shownTablet = {
@@ -168,6 +170,7 @@ describe("Settings → Linked Devices", () => {
   afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -186,116 +189,56 @@ describe("Settings → Linked Devices", () => {
   function button(name: string) {
     return [...document.querySelectorAll("button")].find(
       (candidate) => candidate.textContent === name,
-    )!;
+    );
   }
 
-  async function editClient(name: string, action: string) {
-    const trigger = document.querySelector<HTMLButtonElement>(
-      `button[aria-label="${name}: more"]`,
-    )!;
-    await act(async () =>
-      trigger.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+  const dialog = () => document.querySelector<HTMLElement>("[role=dialog]");
+  const title = () => dialog()?.querySelector("h2")?.textContent;
+  const field = () => dialog()?.querySelector<HTMLInputElement>("input");
+
+  // A section's rows, by what each says to a screen reader.
+  const rows = (section: string) =>
+    [
+      ...document.querySelectorAll<HTMLButtonElement>(
+        `[aria-labelledby=${section}] li button`,
       ),
-    );
-    const item = [
-      ...document.querySelectorAll<HTMLElement>("[role=menuitem]"),
-    ].find((candidate) => candidate.textContent === action)!;
-    await act(async () => item.click());
+    ].map((row) => row.getAttribute("aria-label"));
+
+  // Opens a device's Details from its row.
+  async function openDetails(name: string) {
+    const row = [
+      ...document.querySelectorAll<HTMLButtonElement>("li button"),
+    ].find((candidate) =>
+      candidate.getAttribute("aria-label")?.startsWith(`${name}, `),
+    )!;
+    await act(async () => row.click());
   }
 
-  it("distinguishes shared and personal device menus when their names overlap", async () => {
-    const sam = { id: "sam", name: "Sam", avatar: null, colour: "#fcd2b3" };
-    vi.mocked(coreJson)
-      .mockResolvedValueOnce([
-        { ...macbook, name: "MacBook Air" },
-        {
-          ...macbook,
-          id: "sam-mac",
-          name: "MacBook Air",
-          personId: sam.id,
-          current: false,
-        },
-        { ...tablet, name: "MacBook Air, Maya Chen" },
-      ] satisfies ClientInfo[])
-      .mockResolvedValueOnce([maya, sam]);
-    await refreshClients();
+  async function press(name: string) {
+    await act(async () => button(name)!.click());
+  }
 
-    expect(
-      [
-        ...document.querySelectorAll<HTMLButtonElement>(
-          "li button[aria-label$=': more']",
-        ),
-      ].map((each) => each.getAttribute("aria-label")),
-    ).toEqual([
-      "MacBook Air, Maya Chen: more",
-      "MacBook Air, Sam: more",
-      "MacBook Air, Maya Chen, shared: more",
-    ]);
-  });
-
-  it("signs a device out from its menu, saying what that means, but never this one", async () => {
-    await act(async () =>
-      document
-        .querySelector<HTMLButtonElement>(
-          `button[aria-label="${macbook.name}, ${maya.name}: more"]`,
-        )!
-        .dispatchEvent(
-          new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
-        ),
-    );
-    expect(
-      [...document.querySelectorAll("[role=menuitem]")].map(
-        (item) => item.textContent,
-      ),
-    ).toEqual(["Rename", "Effects and motion"]);
+  async function escape() {
     await act(async () =>
       document.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        new KeyboardEvent("keydown", {
+          key: "Escape",
+          bubbles: true,
+          cancelable: true,
+        }),
       ),
     );
-
-    await editClient(tabletMenu, "Sign out");
-    const dialog = document.querySelector("[role=dialog]")!;
-    expect(dialog.querySelector("h2")?.textContent).toBe(
-      `Sign out ${tablet.name}?`,
-    );
-    expect(dialog.textContent).toContain(
-      "Any AI agents added from this device lose access and must be set up again.",
-    );
-    expect(dialog.textContent).toContain(
-      "To use the device again, choose your home on it, then Everyone at home, and approve its new code.",
-    );
-    const revokeCalls = () =>
-      vi
-        .mocked(coreJson)
-        .mock.calls.filter(([path]) => path === "/api/auth/clients/revoke");
-    expect(revokeCalls()).toHaveLength(0);
-    await act(async () => button("Sign out").click());
-    expect(revokeCalls()).toEqual([
-      [
-        "/api/auth/clients/revoke",
-        expect.objectContaining({ json: { id: tablet.id } }),
-      ],
-    ]);
-  });
-
-  it("tells the person who needs to sign in again on a personal device", async () => {
-    await editClient(`${phone.name}, ${maya.name}`, "Sign out");
-    const dialog = document.querySelector("[role=dialog]")!;
-    expect(dialog.textContent).toContain("Maya signs in again to use it.");
-  });
-
-  // A setting's switch, by its label.
-  function toggle(setting: string) {
-    const label = [...document.querySelectorAll("[role=dialog] label")].find(
-      (each) => each.textContent === setting,
-    )!;
-    return document.getElementById(label.getAttribute("for")!)!;
   }
 
-  const isOn = (setting: string) =>
-    toggle(setting).getAttribute("aria-checked") === "true";
+  // The facts in Details, each label with its accessible value.
+  const facts = () =>
+    [...dialog()!.querySelectorAll("dl > div")].map((fact) => {
+      const value = fact.querySelector("dd")!.cloneNode(true) as HTMLElement;
+      value
+        .querySelectorAll('[aria-hidden="true"]')
+        .forEach((each) => each.remove());
+      return [fact.querySelector("dt")!.textContent, value.textContent];
+    });
 
   async function refreshClients() {
     const visibility = vi.spyOn(document, "visibilityState", "get");
@@ -311,10 +254,333 @@ describe("Settings → Linked Devices", () => {
     }
   }
 
-  it("turns a client's Reduce effects and Reduce motion on and off, each on its own", async () => {
-    await editClient(tabletMenu, "Effects and motion");
-    const dialog = document.querySelector<HTMLElement>("[role=dialog]")!;
-    expect(dialog.textContent).toContain("Effects and motion");
+  it("puts this device in a card of its own, then the others, one line each", () => {
+    expect(
+      [...container.querySelectorAll("h2")].map((each) => each.textContent),
+    ).toEqual(["This Device", "Other Devices"]);
+    expect(rows("settings-this-device")).toEqual([
+      "Maya's MacBook, macOS, Maya Chen, Seen today: details",
+    ]);
+    expect(rows("settings-other-devices")).toEqual([
+      "Maya's iPhone, iOS, Maya Chen, Seen today: details",
+      "Kitchen tablet, Web browser, Shared, Never seen: details",
+    ]);
+    const tabletRow = [...container.querySelectorAll("li")].at(-1)!;
+    expect(tabletRow.textContent).toBe("Kitchen tabletSharedNever seenDetails");
+  });
+
+  it("tells devices apart by whose they are when their names overlap", async () => {
+    const sam = { id: "sam", name: "Sam", avatar: null, colour: "#fcd2b3" };
+    vi.mocked(coreJson)
+      .mockResolvedValueOnce([
+        { ...macbook, name: "MacBook Air" },
+        {
+          ...macbook,
+          id: "sam-mac",
+          name: "MacBook Air",
+          personId: sam.id,
+          current: false,
+        },
+        { ...tablet, name: "MacBook Air" },
+      ] satisfies ClientInfo[])
+      .mockResolvedValueOnce([maya, sam]);
+    await refreshClients();
+
+    expect(rows("settings-other-devices")).toEqual([
+      "MacBook Air, macOS, Sam, Seen today: details",
+      "MacBook Air, Web browser, Shared, Never seen: details",
+    ]);
+  });
+
+  it("leaves out Other Devices while this is the only one", async () => {
+    vi.mocked(coreJson)
+      .mockResolvedValueOnce([macbook])
+      .mockResolvedValueOnce([maya]);
+    await refreshClients();
+    expect(
+      [...container.querySelectorAll("h2")].map((each) => each.textContent),
+    ).toEqual(["This Device"]);
+  });
+
+  it("says in Details what is known of a device", async () => {
+    await openDetails(tablet.name);
+    expect(title()).toBe("Kitchen tablet");
+    expect(facts()).toEqual([
+      ["Belongs to", "Shared"],
+      ["Device", "Web browser"],
+      ["Last seen", "Never"],
+      ["Connection", "Encrypted"],
+      ["Added", "28 Oct"],
+    ]);
+    expect(button("Sign out")).toBeDefined();
+    expect(dialog()!.textContent).not.toContain("To sign out of this device");
+
+    await press("Done");
+    expect(dialog()).toBeNull();
+  });
+
+  it("points to the account menu to sign out of this device", async () => {
+    await openDetails(macbook.name);
+    expect(facts()).toContainEqual(["Belongs to", "Maya Chen"]);
+    const avatar = dialog()!.querySelector<HTMLElement>(
+      'dd [data-slot="avatar-fallback"]',
+    )!;
+    expect(avatar.textContent).toBe("MC");
+    expect(avatar.style.background).toBe("rgb(197, 205, 172)");
+    expect(facts()).toContainEqual(["Last seen", "Now"]);
+    expect(button("Sign out")).toBeUndefined();
+    expect(dialog()!.textContent).toContain(
+      "To sign out of this device, use your menu at the bottom of the sidebar.",
+    );
+  });
+
+  it.each(["shared", "personal"] as const)(
+    "uses the same ownership mark in the row and Details for a %s device without a known person",
+    async (kind) => {
+      shownTablet = {
+        ...tablet,
+        kind,
+        personId: kind === "personal" ? "missing" : null,
+      };
+      await refreshClients();
+      const row = [...container.querySelectorAll("li button")].find((each) =>
+        each.getAttribute("aria-label")?.startsWith(`${tablet.name}, `),
+      )!;
+      const icon = kind === "shared" ? ".lucide-house" : ".lucide-user";
+      const otherIcon = kind === "shared" ? ".lucide-user" : ".lucide-house";
+      expect(row.querySelector(icon)).not.toBeNull();
+      expect(row.querySelector(otherIcon)).toBeNull();
+
+      await openDetails(tablet.name);
+      const owner = dialog()!.querySelector("dd")!;
+      expect(owner.querySelector(icon)).not.toBeNull();
+      expect(owner.querySelector(otherIcon)).toBeNull();
+      expect(facts()[0]).toEqual([
+        "Belongs to",
+        kind === "shared" ? "Shared" : "Personal",
+      ]);
+    },
+  );
+
+  it("signs a device out after a step that says what that means", async () => {
+    await openDetails(tablet.name);
+    await press("Sign out");
+    expect(title()).toBe(`Sign out ${tablet.name}?`);
+    expect(dialog()!.textContent).toContain(
+      "Any AI agents added from this device lose access and must be set up again.",
+    );
+    expect(dialog()!.textContent).toContain(
+      "To use the device again, choose your home on it, then Everyone at home, and approve its new code.",
+    );
+    // Return never signs a device out: there is no form to submit.
+    expect(dialog()!.querySelector("form")).toBeNull();
+    const revokeCalls = () =>
+      vi
+        .mocked(coreJson)
+        .mock.calls.filter(([path]) => path === "/api/auth/clients/revoke");
+
+    await press("Cancel");
+    expect(title()).toBe(tablet.name);
+    await escape();
+    expect(dialog()).toBeNull();
+
+    await openDetails(tablet.name);
+    await press("Sign out");
+    await escape();
+    expect(title()).toBe(tablet.name);
+    expect(revokeCalls()).toHaveLength(0);
+
+    await press("Sign out");
+    await press("Sign out");
+    expect(revokeCalls()).toEqual([
+      [
+        "/api/auth/clients/revoke",
+        expect.objectContaining({ json: { id: tablet.id } }),
+      ],
+    ]);
+    expect(dialog()).toBeNull();
+  });
+
+  it("tells the person who needs to sign in again on a personal device", async () => {
+    await openDetails(phone.name);
+    await press("Sign out");
+    expect(dialog()!.textContent).toContain("Maya signs in again to use it.");
+  });
+
+  it("renames a device in place, with Save beside the name", async () => {
+    await openDetails(tablet.name);
+    await press("Rename");
+    expect(field()!.value).toBe(tablet.name);
+    expect(field()!.getAttribute("aria-label")).toBe("New name");
+    expect(document.activeElement).toBe(field());
+    expect(button("Done")).toBeDefined();
+
+    await type(field()!, "Hall tablet");
+    await press("Save");
+    expect(renamed).toEqual([{ id: tablet.id, name: "Hall tablet" }]);
+    expect(field()).toBeNull();
+    expect(title()).toBe("Hall tablet");
+    expect(document.activeElement).toBe(button("Rename"));
+    expect(rows("settings-other-devices").at(-1)).toMatch(/^Hall tablet, /);
+  });
+
+  it("keeps a typed name on Done, and drops it on Escape or leaving the field", async () => {
+    await openDetails(tablet.name);
+    await press("Rename");
+    await type(field()!, "Hall tablet");
+    await escape();
+    expect(field()).toBeNull();
+    expect(title()).toBe(tablet.name);
+    expect(dialog()).not.toBeNull();
+
+    await press("Rename");
+    await type(field()!, "Hall tablet");
+    await act(async () =>
+      dialog()!.querySelector<HTMLElement>("[role=switch]")!.focus(),
+    );
+    expect(field()).toBeNull();
+    expect(renamed).toEqual([]);
+
+    await press("Rename");
+    await type(field()!, "Hall tablet");
+    await press("Done");
+    expect(renamed).toEqual([{ id: tablet.id, name: "Hall tablet" }]);
+    expect(dialog()).toBeNull();
+  });
+
+  it("can't save an empty name, and says why a name wasn't saved", async () => {
+    await openDetails(tablet.name);
+    await press("Rename");
+    await type(field()!, "  ");
+    expect(button("Save")!.disabled).toBe(true);
+
+    await type(field()!, "Hall tablet");
+    vi.mocked(coreJson).mockRejectedValueOnce(new CoreError(500, "unknown"));
+    await press("Done");
+    expect(dialog()).not.toBeNull();
+    expect(field()!.value).toBe("Hall tablet");
+    expect(problemLines(dialog()!.querySelector("[role=alert]"))).toEqual([
+      "Kitchen tablet wasn't renamed",
+      "Sanctum ran into a problem. Try again in a moment.",
+    ]);
+  });
+
+  it.each(["Save", "Done"])(
+    "keeps the typed name when keyboard focus moves to %s",
+    async (action) => {
+      await openDetails(tablet.name);
+      await press("Rename");
+      const input = field()!;
+      await type(input, "Hall tablet");
+      const target = button(action)!;
+      await act(async () => target.focus());
+      expect(document.activeElement).toBe(target);
+      expect(field()).toBe(input);
+      expect(input.value).toBe("Hall tablet");
+
+      await act(async () => target.click());
+      expect(renamed).toEqual([{ id: tablet.id, name: "Hall tablet" }]);
+      if (action === "Done") expect(dialog()).toBeNull();
+      else expect(title()).toBe("Hall tablet");
+    },
+  );
+
+  it("drops a typed name when focus moves past Save to a switch", async () => {
+    await openDetails(tablet.name);
+    await press("Rename");
+    await type(field()!, "Hall tablet");
+    await act(async () => button("Save")!.focus());
+    expect(field()!.value).toBe("Hall tablet");
+    await act(async () => toggle("Reduce effects").focus());
+    expect(field()).toBeNull();
+    await press("Done");
+    expect(renamed).toEqual([]);
+  });
+
+  it("keeps a typed name when focus moves from Save back to the field", async () => {
+    await openDetails(tablet.name);
+    await press("Rename");
+    const input = field()!;
+    await type(input, "Hall tablet");
+    await act(async () => button("Save")!.focus());
+    await act(async () => input.focus());
+    expect(field()).toBe(input);
+    expect(input.value).toBe("Hall tablet");
+    await press("Save");
+    expect(renamed).toEqual([{ id: tablet.id, name: "Hall tablet" }]);
+  });
+
+  it.each(["Save", "Done"])(
+    "keeps focus in the name field while pressing %s with a mouse",
+    async (action) => {
+      await openDetails(tablet.name);
+      await press("Rename");
+      const input = field()!;
+      await type(input, "Hall tablet");
+      const target = button(action)!;
+      await act(async () => {
+        // The browser focuses the button unless mousedown prevents it.
+        if (
+          target.dispatchEvent(
+            new MouseEvent("mousedown", {
+              bubbles: true,
+              cancelable: true,
+            }),
+          )
+        )
+          target.focus();
+      });
+      expect(document.activeElement).toBe(input);
+      await act(async () => {
+        target.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+        target.click();
+      });
+      expect(renamed).toEqual([{ id: tablet.id, name: "Hall tablet" }]);
+      if (action === "Done") expect(dialog()).toBeNull();
+      else expect(title()).toBe("Hall tablet");
+    },
+  );
+
+  it("lets an earlier rename go when the name is dropped", async () => {
+    const original = vi.mocked(coreJson).getMockImplementation()!;
+    let finishRename!: (value: unknown) => void;
+    vi.mocked(coreJson).mockImplementation((path, init) =>
+      path === "/api/auth/clients/rename"
+        ? new Promise((resolve) => {
+            finishRename = resolve;
+          })
+        : original(path, init),
+    );
+    await openDetails(tablet.name);
+    await press("Rename");
+    await type(field()!, "Hall tablet");
+    await press("Save");
+    await escape();
+    await escape();
+    await openDetails(macbook.name);
+    await press("Rename");
+    await act(async () => finishRename(undefined));
+
+    expect(field()?.value).toBe("Maya's MacBook");
+    expect(title()).toBe("Maya's MacBook");
+  });
+
+  // A setting's switch, by its label.
+  function toggle(setting: string) {
+    const label = [...document.querySelectorAll("[role=dialog] label")].find(
+      (each) => each.textContent === setting,
+    )!;
+    return document.getElementById(label.getAttribute("for")!)!;
+  }
+
+  const isOn = (setting: string) =>
+    toggle(setting).getAttribute("aria-checked") === "true";
+
+  it("turns a device's Reduce effects and Reduce motion on and off, each on its own", async () => {
+    await openDetails(tablet.name);
+    expect(dialog()!.querySelector("h3")?.textContent).toBe(
+      "Effects and Motion",
+    );
     expect(toggle("Reduce effects").getAttribute("role")).toBe("switch");
     expect(isOn("Reduce effects")).toBe(false);
     expect(isOn("Reduce motion")).toBe(false);
@@ -335,16 +601,13 @@ describe("Settings → Linked Devices", () => {
     expect(drawing.at(-1)).toEqual({ id: "tablet", reduceEffects: false });
     expect(isOn("Reduce effects")).toBe(false);
     expect(isOn("Reduce motion")).toBe(true);
-    expect(container.textContent).toContain(
-      "Shared · Web browser · Not used yet · Reduced motion",
-    );
 
-    await act(async () => button("Done").click());
-    expect(document.querySelector("[role=dialog]")).toBeNull();
+    await press("Done");
+    expect(dialog()).toBeNull();
   });
 
   it("puts a switch back where it couldn't be saved", async () => {
-    await editClient(tabletMenu, "Effects and motion");
+    await openDetails(tablet.name);
     vi.mocked(coreJson).mockRejectedValueOnce(new CoreError(500, "unknown"));
     await act(async () => toggle("Reduce effects").click());
     expect(isOn("Reduce effects")).toBe(false);
@@ -356,8 +619,8 @@ describe("Settings → Linked Devices", () => {
     ]);
   });
 
-  it("keeps a saved switch value when the client list cannot refresh", async () => {
-    await editClient(tabletMenu, "Effects and motion");
+  it("keeps a saved switch value when the device list cannot refresh", async () => {
+    await openDetails(tablet.name);
     const original = vi.mocked(coreJson).getMockImplementation()!;
     vi.mocked(coreJson).mockImplementation((path, init) =>
       path === "/api/auth/clients"
@@ -370,12 +633,11 @@ describe("Settings → Linked Devices", () => {
     expect(drawing).toEqual([{ id: "tablet", reduceEffects: true }]);
     expect(isOn("Reduce effects")).toBe(true);
     expect(isOn("Reduce motion")).toBe(false);
-    expect(container.textContent).toContain("Reduced effects");
     expect(document.querySelector("[role=dialog] [role=alert]")).toBeNull();
   });
 
   it("lets a press go while a save is on its way, and keeps its failure out of a reopened dialog", async () => {
-    await editClient(tabletMenu, "Effects and motion");
+    await openDetails(tablet.name);
     let refuseSave!: (error: Error) => void;
     const save = new Promise<ClientInfo>((_, reject) => {
       refuseSave = reject;
@@ -386,17 +648,24 @@ describe("Settings → Linked Devices", () => {
     expect(drawing).toEqual([]);
     expect(isOn("Reduce motion")).toBe(false);
 
-    await act(async () => button("Done").click());
-    await editClient(tabletMenu, "Effects and motion");
+    await press("Done");
+    await openDetails(tablet.name);
     await act(async () => refuseSave(new CoreError(500, "unknown")));
     expect(document.querySelector("[role=dialog] [role=alert]")).toBeNull();
     expect(isOn("Reduce effects")).toBe(false);
   });
 
-  it("updates the open dialog when they are changed elsewhere", async () => {
-    await editClient(tabletMenu, "Effects and motion");
-    shownTablet = { ...shownTablet, reduceMotion: true };
+  it("updates open Details when the device is changed elsewhere", async () => {
+    await openDetails(tablet.name);
+    shownTablet = {
+      ...shownTablet,
+      name: "Hall tablet",
+      reduceMotion: true,
+      lastSeenAt: new Date().toISOString(),
+    };
     await refreshClients();
+    expect(title()).toBe("Hall tablet");
+    expect(facts()).toContainEqual(["Last seen", "Just now"]);
     expect(isOn("Reduce motion")).toBe(true);
     expect(isOn("Reduce effects")).toBe(false);
     shownTablet = { ...shownTablet, reduceMotion: false };
@@ -404,10 +673,49 @@ describe("Settings → Linked Devices", () => {
     expect(isOn("Reduce motion")).toBe(false);
   });
 
+  it("waits for a drawing save across the sign-out step before taking another press", async () => {
+    await openDetails(tablet.name);
+    let finishSave!: (client: ClientInfo) => void;
+    vi.mocked(coreJson).mockReturnValueOnce(
+      new Promise<ClientInfo>((resolve) => {
+        finishSave = resolve;
+      }),
+    );
+    await act(async () => toggle("Reduce effects").click());
+    await press("Sign out");
+    await press("Cancel");
+    const saves = () =>
+      vi
+        .mocked(coreJson)
+        .mock.calls.filter(([path]) => path === "/api/auth/clients/drawing");
+    await act(async () => toggle("Reduce effects").click());
+    await act(async () => toggle("Reduce motion").click());
+    expect(saves()).toHaveLength(1);
+    expect(isOn("Reduce effects")).toBe(false);
+    expect(isOn("Reduce motion")).toBe(false);
+
+    vi.mocked(coreJson).mockRejectedValueOnce(new CoreError(500, "unknown"));
+    await act(async () => finishSave({ ...tablet, reduceEffects: true }));
+    expect(isOn("Reduce effects")).toBe(true);
+    await act(async () => toggle("Reduce effects").click());
+    expect(saves()).toHaveLength(2);
+    expect(drawing).toEqual([{ id: tablet.id, reduceEffects: false }]);
+    expect(isOn("Reduce effects")).toBe(false);
+  });
+
+  it("closes Details when the device is signed out elsewhere", async () => {
+    await openDetails(tablet.name);
+    vi.mocked(coreJson)
+      .mockResolvedValueOnce([shownMacbook, phone])
+      .mockResolvedValueOnce([maya]);
+    await refreshClients();
+    expect(dialog()).toBeNull();
+  });
+
   it.each([false, true])(
     "keeps newer switch values when an earlier save's answer arrives (refresh fails: %s)",
     async (refreshFails) => {
-      await editClient(tabletMenu, "Effects and motion");
+      await openDetails(tablet.name);
       let finishSave!: (client: ClientInfo) => void;
       vi.mocked(coreJson).mockReturnValueOnce(
         new Promise<ClientInfo>((resolve) => {
@@ -429,7 +737,6 @@ describe("Settings → Linked Devices", () => {
       );
       expect(isOn("Reduce effects")).toBe(true);
       expect(isOn("Reduce motion")).toBe(true);
-      expect(container.textContent).toContain("Reduced effects and motion");
     },
   );
 
@@ -437,20 +744,15 @@ describe("Settings → Linked Devices", () => {
     const old = { reduceEffects: "automatic", reduceMotion: "on" };
     shownTablet = { ...tablet, ...(old as unknown as Partial<ClientInfo>) };
     await refreshClients();
-    expect(container.textContent).toContain(
-      "Shared · Web browser · Not used yet",
-    );
-    expect(container.textContent).not.toContain("Reduced");
-    await editClient(tabletMenu, "Effects and motion");
-    const dialog = document.querySelector<HTMLElement>("[role=dialog]")!;
-    expect(dialog.textContent).toContain(
+    await openDetails(tablet.name);
+    expect(dialog()!.textContent).toContain(
       "Update Sanctum in your home to change these settings.",
     );
-    expect(dialog.querySelector("[role=switch]")).toBeNull();
+    expect(dialog()!.querySelector("[role=switch]")).toBeNull();
   });
 
-  it("takes the next press while Clients are still being read after a save", async () => {
-    await editClient(tabletMenu, "Effects and motion");
+  it("takes the next press while devices are still being read after a save", async () => {
+    await openDetails(tablet.name);
     await act(async () => toggle("Reduce effects").click());
     const reading = new Promise<never>(() => {});
     vi.mocked(coreJson).mockImplementation(async (path, init) => {
@@ -469,36 +771,5 @@ describe("Settings → Linked Devices", () => {
     expect(drawing.at(-1)).toEqual({ id: "tablet", reduceMotion: true });
     expect(isOn("Reduce effects")).toBe(true);
     expect(isOn("Reduce motion")).toBe(true);
-  });
-
-  it("lists every client, marking those never seen", () => {
-    expect(container.textContent).toContain("Maya's MacBook");
-    expect(container.textContent).toContain("Kitchen tablet");
-    expect(container.textContent).toContain(
-      "Shared · Web browser · Not used yet",
-    );
-  });
-
-  it("keeps a newer edit open when an earlier rename finishes", async () => {
-    const original = vi.mocked(coreJson).getMockImplementation()!;
-    let finishRename!: (value: unknown) => void;
-    vi.mocked(coreJson).mockImplementation((path, init) =>
-      path === "/api/auth/clients/rename"
-        ? new Promise((resolve) => {
-            finishRename = resolve;
-          })
-        : original(path, init),
-    );
-    await editClient(tabletMenu, "Rename");
-    await type(document.querySelector("[role=dialog] input")!, "Hall tablet");
-    await act(async () => button("Save").click());
-    await act(async () => button("Cancel").click());
-    await editClient(`${macbook.name}, ${maya.name}`, "Rename");
-    await act(async () => finishRename(undefined));
-
-    const input = document.querySelector<HTMLInputElement>(
-      "[role=dialog] input",
-    );
-    expect(input?.value).toBe("Maya's MacBook");
   });
 });

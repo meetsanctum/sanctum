@@ -31,8 +31,9 @@ export function WindowDragArea() {
 export function Avatar(props: {
   name: string;
   colour: string;
-  // xl previews the one being chosen, such as when setting up a home.
-  size?: "default" | "lg" | "xl";
+  // xl previews the one being chosen, such as when setting up a home; sm
+  // sits beside a name in a line, such as whose a linked device is.
+  size?: "sm" | "default" | "lg" | "xl";
 }) {
   const initials = props.name
     .split(/\s+/)
