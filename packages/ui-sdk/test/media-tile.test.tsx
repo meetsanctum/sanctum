@@ -186,6 +186,25 @@ describe("a media player's tile", () => {
     expect(text().querySelector(".media-line")?.textContent).toBe(
       "The Long Coast",
     );
+    await act(async () => vi.advanceTimersByTime(1_399));
+    expect(picture()).toBe("picture-a");
+    await act(async () => vi.advanceTimersByTime(1));
+    expect(
+      round().querySelector(".media-round-picture")?.childElementCount,
+    ).toBe(0);
+  });
+
+  it("keeps the new picture when playback resumes during the fade", async () => {
+    await show(playing);
+    await show(player);
+    await act(async () => vi.advanceTimersByTime(700));
+    await show({
+      ...playing,
+      media: { ...playing.media!, artwork: "picture-b" },
+    });
+    await act(async () => vi.advanceTimersByTime(1_400));
+    expect(round().hasAttribute("data-showing")).toBe(true);
+    expect(picture()).toBe("picture-b");
   });
 
   it("keeps its line for what is wrong", async () => {

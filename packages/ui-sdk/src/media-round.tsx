@@ -74,8 +74,8 @@ const deviceIcon = (type: DeviceType | undefined): LucideIcon =>
       ? Speaker
       : TvMinimalPlay;
 
-// How long the shape takes to change before the bars come in, in ms,
-// shared with the shape transitions through --media-shape-duration.
+// The shape transition's duration in ms, shared through --media-shape-duration.
+// Entering the picture has no delay, so the bars come in as the shape settles.
 const shapeChange = 1_400;
 
 export function MediaRound(props: { tile: Tile }) {
@@ -85,8 +85,13 @@ export function MediaRound(props: { tile: Tile }) {
   const playing = showing && media?.playing === true;
   // The picture stays while it fades out, though the player no longer
   // names it.
-  const [held, setHeld] = useState(media?.artwork);
+  const [held, setHeld] = useState(showing ? media?.artwork : undefined);
   if (showing && media?.artwork !== held) setHeld(media?.artwork);
+  useEffect(() => {
+    if (showing || held === undefined) return;
+    const timer = setTimeout(() => setHeld(undefined), shapeChange);
+    return () => clearTimeout(timer);
+  }, [showing, held]);
   // The bars come in once the round has become the picture, and at once
   // when it plays again after a pause. A tile drawn already showing has
   // nothing to wait for.
@@ -114,7 +119,9 @@ export function MediaRound(props: { tile: Tile }) {
             <Icon aria-hidden="true" className="size-[18px]" />
           </span>
           <span className="media-round-picture">
-            {Artwork ? <Artwork artwork={held} /> : null}
+            {Artwork && (showing || held !== undefined) ? (
+              <Artwork artwork={held} />
+            ) : null}
           </span>
           <span className="media-round-wash" />
           <PlayingBars still={!playing} />
