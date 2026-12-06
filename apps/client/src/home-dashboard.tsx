@@ -377,7 +377,7 @@ function NothingOnHome(props: { name: string; onEdit: () => void }) {
       aria-labelledby="nothing-on-home"
       className="flex w-[520px] max-w-full shrink-0 items-start gap-3.5 rounded-lg bg-(--glass) p-4 ps-3.5 text-(--glass-ink) shadow-[inset_0_0_0_1px_var(--glass-line)] frosted"
     >
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-(--tile-chip)">
+      <span className="grid size-10 shrink-0 place-items-center">
         <icons.House aria-hidden="true" className="size-[18px]" />
       </span>
       <div className="flex min-w-0 flex-col gap-2.5">

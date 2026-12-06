@@ -228,7 +228,6 @@ export function MotionOverview(props: {
         room,
         spans,
         status: roomStatus(language, clock, tiles, now),
-        active: tiles.some((tile) => !tile.disabled && tile.motion?.motion),
       },
     ];
   });
@@ -254,12 +253,11 @@ export function MotionOverview(props: {
         </div>
       </div>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
-        {shown.map(({ room, spans, status, active }) => (
+        {shown.map(({ room, spans, status }) => (
           <li key={room.id}>
             <RoomRow
               name={room.name}
               status={status}
-              active={active}
               spans={spans}
               from={from}
               to={now}
@@ -272,13 +270,12 @@ export function MotionOverview(props: {
   );
 }
 
-// A room's row: frosted glass, its footprints in a circle that turns White
-// while there is motion, its name and what it says now, then its band; on
-// a narrow page the band goes under its name.
+// A room's row: frosted glass, its footprints alone, since the row opens
+// the room's history, its name and what it says now ("Motion now"), then
+// its band; on a narrow page the band goes under its name.
 function RoomRow(props: {
   name: string;
   status: string;
-  active: boolean;
   spans: readonly Span[];
   from: number;
   to: number;
@@ -299,10 +296,7 @@ function RoomRow(props: {
       className="flex w-full flex-col gap-2 rounded-lg bg-(--tile) px-3.5 py-3 text-left text-(--tile-ink) frosted outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 @lg/day:flex-row @lg/day:items-center @lg/day:gap-3"
     >
       <span className="flex min-w-0 items-center gap-3 @lg/day:w-54 @lg/day:shrink-0">
-        <span
-          data-active={props.active ? "" : undefined}
-          className="grid size-10 shrink-0 place-items-center rounded-full bg-(--tile-chip) data-active:bg-(--tile-on) data-active:text-(--tile-on-ink)"
-        >
+        <span className="grid size-10 shrink-0 place-items-center">
           <icons.Footprints aria-hidden="true" className="size-[18px]" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-px leading-tight">
