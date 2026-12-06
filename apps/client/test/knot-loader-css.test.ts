@@ -1,64 +1,20 @@
-import { fileURLToPath } from "node:url";
-import { build } from "vite";
 import { beforeAll, describe, expect, it } from "vitest";
 
-// The client's styles (src/styles.css), read from the stylesheet the
-// production build emits. The dev server serves the CSS as written, but the
-// build's minifier rewrites it: it once turned the paths' `animation`
-// shorthand, which had no name, into `none`, and built apps showed no knot.
-// It also reorders declarations, which the fade's animation timeline depends on.
+import {
+  animationOf,
+  css,
+  declarationsOf,
+  loadBuiltStyles,
+  moving,
+  normalise,
+  rules,
+  still,
+} from "./built-styles";
 
-type Rule = {
-  media: string;
-  container: string;
-  supports: string;
-  isStartingStyle: boolean;
-  selectors: string[];
-  declarations: string[];
-};
-type Animation = {
-  name: string;
-  duration: string;
-  timingFunction: string;
-  iterationCount: string;
-};
+// What the client's built stylesheet holds: the knot loader's turns, the
+// bars, the frame and the effects each part keeps or drops.
 
-const initial: Animation = {
-  name: "none",
-  duration: "0s",
-  timingFunction: "ease",
-  iterationCount: "1",
-};
-const longhands = new Map<string, keyof Animation>([
-  ["animation-name", "name"],
-  ["animation-duration", "duration"],
-  ["animation-timing-function", "timingFunction"],
-  ["animation-iteration-count", "iterationCount"],
-]);
-const timingKeywords =
-  /^(ease|ease-in|ease-out|ease-in-out|linear|step-start|step-end)$|^(cubic-bezier|steps|linear)\(/;
-// The shorthand's other keywords, none of which names an animation.
-const otherKeywords =
-  /^(none|normal|reverse|alternate|alternate-reverse|forwards|backwards|both|running|paused)$/;
-
-let rules: Rule[] = [];
-let css = "";
-
-beforeAll(async () => {
-  const result = await build({
-    root: fileURLToPath(new URL("..", import.meta.url)),
-    logLevel: "silent",
-    build: { write: false, rollupOptions: { input: "src/styles.css" } },
-  });
-  const files = [result]
-    .flat()
-    .flatMap((bundle) => ("output" in bundle ? bundle.output : []));
-  const stylesheet = files.find(
-    (file) => file.type === "asset" && file.fileName.endsWith(".css"),
-  );
-  css = stylesheet?.type === "asset" ? String(stylesheet.source) : "";
-  rules = stylesheetRules(css);
-}, 30_000);
+beforeAll(loadBuiltStyles, 30_000);
 
 it("gives the sign-in screen a fixed height on old and new web views", () => {
   const heights = (supports?: string) =>
@@ -355,28 +311,6 @@ describe("the knot loader's built CSS", () => {
     expect(css).toContain("@keyframes knot-breathe{");
   });
 });
-
-it.each([
-  [".veil-shimmer", "veil-shimmer-window"],
-  [".veil-shimmer>span", "veil-shimmer-title"],
-])("animates %s with a matching 2.5 s linear cycle", (selector, name) => {
-  expect(animationOf(moving, [selector!])).toEqual({
-    name,
-    duration: "2.5s",
-    timingFunction: "linear",
-    iterationCount: "infinite",
-  });
-  expect(animationOf(still, [selector!]).name).toBe("none");
-  expect(css).toContain(`@keyframes ${name}{`);
-});
-it.each(["motion", "effects"])(
-  "hides the shimmer under reduced %s",
-  (setting) => {
-    expect(
-      declarationsOf(`[data-${setting}=reduced] .veil-shimmer`),
-    ).toContainEqual(["display", "none"]);
-  },
-);
 
 it("builds both motion variants against data-motion", () => {
   const reduced = ":where([data-motion=reduced],[data-motion=reduced] *)";
@@ -679,129 +613,3 @@ describe("Reduce effects in the built CSS", () => {
     expect(sidebar.has("-webkit-backdrop-filter")).toBe(false);
   });
 });
-
-// The declarations for `selector` outside any media query, in the order the
-// build wrote them, from the rules under `supports`, by default none, and
-// outside starting styles unless requested.
-function declarationsOf(
-  selector: string,
-  supports = "",
-  isStartingStyle = false,
-) {
-  return rules
-    .filter(
-      (rule) =>
-        rule.selectors.includes(selector) &&
-        rule.media === "" &&
-        rule.container === "" &&
-        rule.supports === supports &&
-        rule.isStartingStyle === isStartingStyle,
-    )
-    .flatMap((rule) =>
-      rule.declarations.map((declaration) => {
-        const colon = declaration.indexOf(":");
-        return [
-          declaration.slice(0, colon).trim(),
-          normalise(declaration.slice(colon + 1)),
-        ] as const;
-      }),
-    );
-}
-
-// What draws under Reduce motion (data-motion on <html>), and what draws
-// elsewhere.
-const still = ":where([data-motion=reduced])";
-const moving = ":where(:root:not([data-motion=reduced]))";
-
-// The animation an element gets from its rules, those under `scope` too.
-function animationOf(scope: string, selectors: string[]): Animation {
-  const animation = { ...initial };
-  for (const selector of selectors) {
-    for (const rule of rules) {
-      if (
-        rule.media !== "" ||
-        !(
-          rule.selectors.includes(selector) ||
-          rule.selectors.includes(`${scope} ${selector}`)
-        )
-      ) {
-        continue;
-      }
-      for (const declaration of rule.declarations) {
-        const colon = declaration.indexOf(":");
-        const property = declaration.slice(0, colon).trim();
-        const value = normalise(declaration.slice(colon + 1));
-        const longhand = longhands.get(property);
-        if (property === "animation") {
-          Object.assign(animation, shorthand(value));
-        } else if (longhand) {
-          animation[longhand] = value;
-        }
-      }
-    }
-  }
-  return animation;
-}
-
-// What an `animation` shorthand sets: everything it leaves out goes back
-// to its initial value. The first time is the duration, a second the delay.
-function shorthand(value: string): Animation {
-  const animation = { ...initial };
-  let times = 0;
-  for (const token of value.match(/[^\s(]+(\([^)]*\))?/g) ?? []) {
-    if (/^[\d.]+m?s$/.test(token)) {
-      if (times++ === 0) animation.duration = token;
-    } else if (token === "infinite" || /^[\d.]+$/.test(token)) {
-      animation.iterationCount = token;
-    } else if (timingKeywords.test(token)) {
-      animation.timingFunction = token;
-    } else if (!otherKeywords.test(token)) {
-      animation.name = token;
-    }
-  }
-  return animation;
-}
-
-// Values as the minifier writes them, whatever it does with spaces and
-// leading zeros.
-function normalise(value: string) {
-  return value
-    .trim()
-    .replace(/\s*([(),])\s*/g, "$1")
-    .replace(/\b0\./g, ".");
-}
-
-// The declaration blocks of a flat, minified stylesheet, including keyframe steps.
-function stylesheetRules(stylesheet: string): Rule[] {
-  const found: Rule[] = [];
-  const open: string[] = [];
-  let start = 0;
-  for (let i = 0; i < stylesheet.length; i++) {
-    if (stylesheet[i] === "{") {
-      // A statement such as `@layer a,b;` can come before a prelude.
-      open.push(stylesheet.slice(start, i).split(";").at(-1)!.trim());
-      start = i + 1;
-    } else if (stylesheet[i] === "}") {
-      const prelude = open.pop()!;
-      const body = stylesheet.slice(start, i);
-      start = i + 1;
-      if (prelude.startsWith("@")) continue;
-      const within = (kind: string) =>
-        open
-          .filter((at) => at.startsWith(kind))
-          .join(" ")
-          .replace(/\s/g, "");
-      found.push({
-        media: within("@media"),
-        container: within("@container"),
-        supports: within("@supports"),
-        isStartingStyle: open.includes("@starting-style"),
-        selectors: prelude
-          .split(/,(?![^(]*\))/)
-          .map((selector) => selector.trim()),
-        declarations: body.split(";").filter(Boolean),
-      });
-    }
-  }
-  return found;
-}
