@@ -68,8 +68,38 @@ describe("a thermostat's tile", () => {
     expect(tileOf(off).status).toBe("17.5° · Off");
   });
 
-  it("says only what it is doing where it measures nothing", () => {
-    expect(tileOf({ ...holding, current: null }).status).toBe("Set to 20°");
+  it("shows the temperature it goes by and its name, saying what it is doing to screen readers alone", () => {
+    for (const state of [heating, holding, off]) {
+      expect(tileOf(state)).toMatchObject({
+        temperature: `${state.current}°`,
+        statusSpokenOnly: true,
+      });
+    }
+    expect(tileOf(heating, "online", "de").temperature).toBe("17,5°");
+  });
+
+  it("shows its temperature beside a line saying it missed the last command", () => {
+    const missed = tilesOf(
+      "en",
+      [
+        device("t", "Office Thermostat", "living", [
+          { ...thermostatCapability(heating), sync: "conflict" },
+        ]),
+      ],
+      places,
+    )[0]!;
+    expect(missed).toMatchObject({
+      temperature: "17.5°",
+      status: "Not responding",
+    });
+    expect(missed.statusSpokenOnly).toBeUndefined();
+  });
+
+  it("says only what it is doing where it measures nothing, and shows it", () => {
+    const blind = tileOf({ ...holding, current: null });
+    expect(blind.status).toBe("Set to 20°");
+    expect(blind.temperature).toBeUndefined();
+    expect(blind.statusSpokenOnly).toBeUndefined();
   });
 
   it("says a sensor error where the temperature it goes by is one it can't have", () => {
@@ -97,6 +127,7 @@ describe("a thermostat's tile", () => {
       on: false,
     });
     expect(tileOf(heating, "offline").heating).toBeUndefined();
+    expect(tileOf(heating, "offline").temperature).toBeUndefined();
   });
 
   it("says it in German", () => {

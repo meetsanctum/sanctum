@@ -94,3 +94,110 @@ it.each(["light", "switch"] as const)(
     );
   },
 );
+
+describe("a thermostat's tile", () => {
+  const thermostat: Tile = {
+    key: "radiator/thermostat",
+    deviceId: "radiator",
+    capabilityId: "thermostat",
+    kind: "thermostat",
+    roomId: null,
+    name: "Living Room Thermostat",
+    status: "19.5° · Heating to 21°",
+    on: false,
+    look: "off",
+    dims: false,
+    disabled: false,
+    heating: true,
+    temperature: "19.5°",
+    statusSpokenOnly: true,
+  };
+  const render = (tile: Tile) =>
+    act(async () => {
+      root.render(
+        <DeviceTile
+          tile={tile}
+          onToggle={onToggle}
+          onDim={onDim}
+          onOpen={() => {}}
+        />,
+      );
+    });
+
+  it("shows its temperature in Ember where a round would be, and its name alone, on up to two lines", async () => {
+    await render(thermostat);
+    const button = container.querySelector("button")!;
+    expect(button.getAttribute("aria-label")).toBe(
+      "Living Room Thermostat, 19.5° · Heating to 21°",
+    );
+    const temperature = container.querySelector("[data-heating]")!;
+    expect(temperature.className).toContain("size-10");
+    expect(temperature.className).toContain("data-heating:text-(--ember-text)");
+    expect(temperature.textContent).toBe("19.5°");
+    expect(container.querySelector("svg")).toBeNull();
+    expect(container.querySelector(".line-clamp-2")?.textContent).toBe(
+      "Living Room Thermostat",
+    );
+    expect(button.textContent).not.toContain("Heating to 21°");
+  });
+
+  it("wraps a long one-word name within its two lines", async () => {
+    await render({ ...thermostat, name: "Badezimmerthermostat" });
+    const name = container.querySelector(".line-clamp-2")!;
+    expect(name.textContent).toBe("Badezimmerthermostat");
+    expect(name.classList.contains("wrap-break-word")).toBe(true);
+  });
+
+  it.each([undefined, "Bathroom heating"])(
+    "includes its spoken status without a detail handler, with label %s",
+    async (label) => {
+      await act(async () => {
+        root.render(
+          <DeviceTile
+            tile={thermostat}
+            label={label}
+            onToggle={onToggle}
+            onDim={onDim}
+          />,
+        );
+      });
+      const button = container.querySelector("button")!;
+      expect(button.getAttribute("aria-label")).toBe(
+        `${label ?? thermostat.name}, 19.5° · Heating to 21°`,
+      );
+      expect(button.textContent).not.toContain("Heating to 21°");
+    },
+  );
+
+  it("keeps its temperature in the tile's ink while it doesn't heat", async () => {
+    await render({ ...thermostat, heating: undefined });
+    expect(container.querySelector("[data-heating]")).toBeNull();
+    expect(container.querySelector("button")!.textContent).toContain("19.5°");
+  });
+
+  it("says what is wrong under its name", async () => {
+    await render({
+      ...thermostat,
+      status: "Not responding",
+      statusSpokenOnly: undefined,
+    });
+    expect(container.querySelector("button")!.textContent).toBe(
+      "19.5°Living Room ThermostatNot responding",
+    );
+  });
+
+  it("shows a flame with no round where it has no temperature", async () => {
+    await render({
+      ...thermostat,
+      status: "Sensor error · Off",
+      heating: undefined,
+      temperature: undefined,
+      statusSpokenOnly: undefined,
+    });
+    const flame = container.querySelector("svg.lucide-flame")!;
+    expect(flame.parentElement!.className).not.toContain("rounded-full");
+    expect(container.querySelector("button")!.textContent).toContain(
+      "Sensor error · Off",
+    );
+  });
+});

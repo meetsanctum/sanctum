@@ -69,8 +69,22 @@ export type Tile = {
    * it nothing is known of the sensor, which is never the same as closed.
    */
   contact?: { open: boolean; changedAt: string | null };
-  /** Whether a thermostat calls for heat now, which its icon's circle shows in Ember. */
+  /**
+   * Whether a thermostat calls for heat now, which its temperature shows in
+   * Ember, or its flame where it has no temperature to show.
+   */
   heating?: boolean;
+  /**
+   * The temperature a thermostat goes by now ("19.5°"), which its tile
+   * shows in place of an icon, in the 40 px a round takes on other tiles.
+   */
+  temperature?: string;
+  /**
+   * Whether its status is for screen readers alone: a thermostat's tile
+   * shows its temperature and name, and a line under them only when
+   * something is wrong.
+   */
+  statusSpokenOnly?: boolean;
   /**
    * Whether a media player is playing, and whether its round button can
    * play or pause it now: not while it is off or has nothing to play.
