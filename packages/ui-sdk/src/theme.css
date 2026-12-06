@@ -153,6 +153,7 @@
   --ink: var(--carbon);
   --secondary: var(--steel);
   --hairline: var(--hairline-on-white);
+  --switch-track: #dcdce0;
   --action: var(--electric-blue);
   --ember-text: var(--ember-on-white);
   --sun-text: var(--sun-on-white);
@@ -177,6 +178,7 @@
   --ink: var(--white);
   --secondary: var(--silver);
   --hairline: var(--hairline-on-carbon);
+  --switch-track: rgb(120 120 128 / 36%);
   --action: var(--light-blue);
   --ember-text: var(--ember-on-carbon);
   --sun-text: var(--sun-on-carbon);
@@ -232,6 +234,7 @@
   --color-gray: var(--graphite-text);
   --color-border: var(--hairline);
   --color-input: var(--hairline);
+  --color-switch-track: var(--switch-track);
   --color-ring: var(--action);
   --radius-xs: calc(var(--radius) * 0.4);
   --radius-sm: calc(var(--radius) * 0.6);
