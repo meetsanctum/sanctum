@@ -12,7 +12,7 @@ import { createServer } from "../src/server.js";
 
 // Finding devices on the home's network for the apps that look for them,
 // with a pretend network: only addresses of devices on the home's own
-// network are handed on, and the core asks for what changed.
+// networks are handed on, and the core asks for what changed.
 
 const networks: HostNetworks = {
   home: [{ address: "192.168.1.10", netmask: "255.255.255.0" }],
@@ -26,8 +26,12 @@ describe("an address handed to an app", () => {
     ["the host itself", "192.168.1.10", false],
     ["the subnet's own address", "192.168.1.0", false],
     ["the subnet's broadcast", "192.168.1.255", false],
-    ["another network", "192.168.2.40", false],
+    ["another of the home's networks", "192.168.2.40", true],
+    ["a home network numbered from 10", "10.0.20.15", true],
+    ["a home network numbered from 172.16", "172.20.4.8", true],
     ["a container", "172.17.0.5", false],
+    ["a public address", "203.0.113.7", false],
+    ["a carrier's shared address", "100.64.0.9", false],
     ["loopback", "127.0.0.1", false],
     ["link-local", "169.254.1.1", false],
     ["multicast", "224.0.0.251", false],

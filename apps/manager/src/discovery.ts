@@ -12,9 +12,13 @@ import { lanInterfaces } from "./announce.js";
 // service it asks at the start of each minute-long round, then again at 2 and
 // 6 seconds, as answers are often lost on Wi-Fi. A device not seen for 10
 // minutes is lost. A sighting is kept only with addresses an app may reach:
-// usable IPv4 unicast addresses on the subnet of one of the host's own
-// network interfaces, never that subnet's own address or its broadcast, the
-// host's own addresses or a container's.
+// usable IPv4 unicast addresses of the home's own networks, never the host's
+// own addresses or a container's. Those are the subnets of the host's own
+// network interfaces, but for each subnet's own address and its broadcast,
+// and the private ranges a router reaches beyond them: many homes keep their
+// devices on a network apart from the host's and forward mDNS between the
+// two, and a device that moves between them keeps its place in the home.
+// Whether it answers there is the router's to decide.
 //
 // The manager never calls the core, so the core asks: each answer names this
 // run of the manager and a number, and the core asks for what changed after
@@ -119,7 +123,14 @@ function isSpecial(address: number) {
   );
 }
 
-/** Whether an app may be handed an address: one of a device on the home's own network. */
+// The private ranges a home's networks are numbered from.
+const privateRanges: Subnet[] = [
+  { address: "10.0.0.0", netmask: "255.0.0.0" },
+  { address: "172.16.0.0", netmask: "255.240.0.0" },
+  { address: "192.168.0.0", netmask: "255.255.0.0" },
+];
+
+/** Whether an app may be handed an address: one of a device on the home's own networks. */
 export function isHomeAddress(address: string, networks: HostNetworks) {
   if (!isIpv4(address)) return false;
   const number = toNumber(address);
@@ -128,12 +139,15 @@ export function isHomeAddress(address: string, networks: HostNetworks) {
   if (networks.virtual.some((subnet) => contains(subnet, number))) {
     return false;
   }
-  return networks.home.some((subnet) => {
-    if (!contains(subnet, number)) return false;
-    const mask = toNumber(subnet.netmask);
+  const onLink = networks.home.find((subnet) => contains(subnet, number));
+  if (onLink) {
+    const mask = toNumber(onLink.netmask);
     // Neither the subnet's own address nor its broadcast.
     return (number & ~mask) >>> 0 !== 0 && (number | mask) >>> 0 !== 0xffffffff;
-  });
+  }
+  // Another of the home's networks, which the host reaches through its
+  // router.
+  return privateRanges.some((range) => contains(range, number));
 }
 
 /** What mDNS says of one instance, as bonjour-service gives it. */
