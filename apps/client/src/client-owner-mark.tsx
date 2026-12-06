@@ -3,6 +3,9 @@ import { House } from "lucide-react";
 
 import { Avatar } from "./components";
 
+// Whose a linked device is, as a mark beside the words: the house for a
+// shared device, its person's avatar in their colour, or a plain avatar
+// for a personal device whose person isn't known.
 export function ClientOwnerMark(props: {
   client: Pick<ClientInfo, "kind">;
   person?: PersonInfo;
