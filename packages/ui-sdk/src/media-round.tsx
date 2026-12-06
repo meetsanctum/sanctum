@@ -149,8 +149,8 @@ export function MediaText(props: {
         {lined && props.scrolls ? (
           <Marquee text={held} className={props.statusLook} />
         ) : (
-          <span className={`block truncate ${props.statusLook}`}>
-            {held || " "}
+          <span className={`block min-h-lh truncate ${props.statusLook}`}>
+            {held}
           </span>
         )}
       </span>
