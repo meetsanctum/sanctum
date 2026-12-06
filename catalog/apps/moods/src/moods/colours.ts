@@ -21,8 +21,8 @@ const dimAt = 20;
 /** A light that only dims shows warm white, about 2,700 K, as its tile does. */
 const warmWhite = 370;
 
-// Colours this close look alike on a tile, so they count as one: Sea of
-// Green's three greens are one green.
+// Colours this close look alike on a tile, so they count as one: three
+// slightly different greens are one green.
 const alikeHue = 20;
 const alikeSaturation = 15;
 const alikeKelvin = 500;
