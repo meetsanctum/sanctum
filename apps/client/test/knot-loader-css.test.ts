@@ -4,6 +4,7 @@ import {
   animationOf,
   css,
   declarationsOf,
+  initial,
   loadBuiltStyles,
   moving,
   normalise,
