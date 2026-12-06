@@ -387,7 +387,8 @@ export async function answerRequest(
         request.from.kind === "client" &&
         "where" in matched.intent &&
         matched.intent.where === "here";
-      if (!roomless || !(await hasModel(ctx))) {
+      const model = roomless ? await hasModel(ctx) : undefined;
+      if (!roomless || !model) {
         const changed = await changeLights(
           ctx,
           matched,
@@ -399,8 +400,12 @@ export async function answerRequest(
       }
       // A name the home doesn't have, such as a room said another way, or a
       // screen's lights in no named room.
-      if (await hasModel(ctx)) {
-        return await askModel(ctx, request, overview, words, earlier);
+      if (model ?? (await hasModel(ctx))) {
+        const reply = await askModel(ctx, request, overview, words, earlier);
+        if (roomless && reply?.text === words.modelDown) {
+          return { text: words.whichRoom(request.how) };
+        }
+        return reply;
       }
       return { text: language.notUnderstood };
     }
