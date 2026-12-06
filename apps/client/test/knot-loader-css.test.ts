@@ -106,6 +106,18 @@ it("gives the notification tab a hit area even when unavailable", () => {
   ]);
 });
 
+it("caps the notification tab at 256 px and the available space, even with a list", () => {
+  const widths = rules
+    .filter(({ selectors }) =>
+      selectors.some((selector) => selector.includes(".notification-bar-tab")),
+    )
+    .flatMap(({ declarations }) => declarations)
+    .filter((declaration) => declaration.startsWith("max-width:"));
+  expect(widths.map(normalise)).toEqual([
+    `max-width:${normalise("min(256px, 100% - var(--bar-gutters) - var(--bar-sidebar-space))")}`,
+  ]);
+});
+
 it("catches outside presses across the screen above the sidebar edge", () => {
   const catchLayer = Object.fromEntries(
     declarationsOf(".notification-bar-catch"),
