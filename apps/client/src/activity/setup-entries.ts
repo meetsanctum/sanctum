@@ -161,12 +161,12 @@ export function setupEntry(
     case "pairing.close":
       return said(words.stoppedDevicesJoining);
     case "displays.on":
-      return said(
-        ok ? words.letWallDisplaysConnect : words.couldntLetWallDisplaysConnect,
-      );
+      return said(ok ? words.allowedWithoutApp : words.couldntAllowWithoutApp);
     case "displays.off":
       return said(
-        ok ? words.stoppedWallDisplays : words.couldntStopWallDisplays,
+        ok
+          ? words.stoppedAllowingWithoutApp
+          : words.couldntStopAllowingWithoutApp,
       );
     case "displays.home-assistant.on":
       return said(

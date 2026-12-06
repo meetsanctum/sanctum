@@ -184,7 +184,7 @@ export const en = {
   },
   // Approving a shared device on another device.
   approve: {
-    about: `On a tablet, choose your home, then “${everyone}”. A wall display shows its code by itself. Enter the code the device shows.`,
+    about: `On the device, open the app, choose your home, then “${everyone}”. Enter the code it shows.`,
     codeShown: "Code shown on the device",
     lookAlike:
       "Codes don’t use 0, 1, I, L, O or U. Check the code on the device.",

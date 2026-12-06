@@ -111,46 +111,74 @@ export const en = {
     motionNotOff: "Reduce motion wasn't turned off",
     done: "Done",
   },
-  // Wall displays, which show the home without the app, over plain HTTP.
-  wallDisplays: {
-    title: "Wall Displays",
-    connect: "Let wall displays connect",
-    connectAbout: `Shows ${productName} on displays that can't run the app. Their connection isn't encrypted, so other devices on your home's network could see what they show.`,
-    /** Under the address to type on a display. */
-    fixedAddress: `Give ${productName} a fixed address in your router, so displays keep finding it.`,
-    /** While the switch's change takes effect. */
+  // Devices without the app, which show the home in a web browser, over
+  // plain HTTP: their page in Settings and their side of Add a shared
+  // device.
+  withoutApp: {
+    /** What they do, under the switch and under their row on Linked Devices. */
+    about: `Use ${productName} in a web browser, on devices that can't run the app.`,
+    /** Their row's state on Linked Devices. */
+    allowed: "Allowed",
+    notAllowed: "Not allowed",
+    allow: "Allow devices without the app",
+    notEncryptedNote:
+      "Their connection isn't encrypted. Other devices on your home's network could see what they show.",
+    addTitle: "Add a Device",
+    stepOpen: "On the device, open one of these addresses.",
+    /** The addresses, each by where it's entered. */
+    inBrowser: "In a web browser",
+    asksForHomeAssistant: "Where it asks for Home Assistant",
+    stepCode: "The device shows a code.",
+    stepEnter: "Enter the code to add it.",
+    enterCode: "Enter a code",
+    /** Under the steps. */
+    fixedAddress: `Give ${productName} a fixed address in your router, so devices keep finding it.`,
+    /** While a switch's change takes effect. */
     restarting: `${productName} is restarting to apply this. It takes a few seconds.`,
     /** Under the switch, when another app holds the port. */
     portTaken:
-      "Another app already uses the port wall displays connect to. Stop it, then try again.",
-    notOn: "Couldn't let wall displays connect",
-    notOff: "Couldn't stop wall displays connecting",
-    /** In a display's Details while displays are off. */
-    off: "Wall displays are off",
-    /** In a display's row while displays are off, in place of when it was used. */
-    listOff: "Displays off",
-    turnOffTitle: "Turn off wall displays?",
-    /** The displays paired, listed. */
-    turnOffAbout: (displays: string, count: number) =>
-      `${displays} ${count === 1 ? "stops" : "stop"} showing ${productName} until you turn this on again.`,
-    /** Added when the dialog is open on a wall display itself. */
-    thisDisplayToo: `This display stops showing ${productName} too.`,
-    turnOff: "Turn off",
-    /** A display's platform, in its line and when approving it. */
-    wallDisplay: "Wall display",
+      "Another app already uses the port these devices connect to. Stop it, then try again.",
+    notOn: "Couldn't allow devices without the app",
+    notOff: "Couldn't stop allowing devices without the app",
+    /** In such a device's Details while they aren't allowed. */
+    off: "Devices without the app aren't allowed",
+    /** In such a device's row while they aren't allowed, in place of when it was seen. */
+    listOff: "Not allowed",
+    turnOffTitle: "Stop allowing devices without the app?",
+    /** The devices added, listed. */
+    turnOffAbout: (devices: string, count: number) =>
+      `${devices} ${count === 1 ? "stops" : "stop"} showing ${productName} until you allow these devices again.`,
+    /** Added when the question is asked on such a device itself. */
+    thisDeviceToo: `This device stops showing ${productName} too.`,
+    turnOff: "Stop allowing",
+    /** When approving one: it connects without encryption, and from where. */
     notEncrypted: (address: string) =>
       `Connects without encryption, from ${address}`,
-    /** The second switch, shown while displays may connect. */
-    homeAssistant: "Home Assistant compatibility",
+    homeAssistantTitle: "Home Assistant",
+    /** The second switch, shown while they're allowed. */
+    homeAssistant: "Connect as Home Assistant",
     homeAssistantAbout:
-      "For displays that only connect to Home Assistant, such as Shelly's. It adds a second address for them.",
-    /** Under the second address. */
-    homeAssistantAddress: "Enter it where the display asks for Home Assistant.",
+      "For displays that only connect to Home Assistant, such as Shelly's.",
     /** Under the second switch, when another app holds Home Assistant's port. */
     homeAssistantPortTaken:
       "Another app, such as Home Assistant, already uses port 8123. Stop it, then try again.",
-    homeAssistantNotOn: "Couldn't turn on Home Assistant compatibility",
-    homeAssistantNotOff: "Couldn't turn off Home Assistant compatibility",
+    homeAssistantNotOn: "Couldn't turn on Connect as Home Assistant",
+    homeAssistantNotOff: "Couldn't turn off Connect as Home Assistant",
+    // Add a shared device's two sides.
+    /** What names the two sides, for a screen reader. */
+    kind: `How the device shows ${productName}`,
+    withApp: "With the app",
+    withoutApp: "Without the app",
+    /** On the Without the app side. */
+    openAbout:
+      "On the device, open one of these addresses. Enter the code it shows.",
+    /** On the Without the app side, while they aren't allowed. */
+    allowFirst: `To add a device without the app, first allow these devices. They use ${productName} in a web browser.`,
+    allowNow: "Allow",
+    /** Under the addresses, while Sanctum doesn't connect as Home Assistant. */
+    homeAssistantNeeded:
+      "A display that asks for Home Assistant needs Connect as Home Assistant.",
+    turnItOn: "Turn it on",
   },
   platforms: {
     macos: "macOS",

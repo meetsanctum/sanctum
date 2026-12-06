@@ -19,6 +19,7 @@ import { dashboardBackground, type OnHome } from "./dashboards";
 import type { InstalledAppsStatus } from "./installed-apps";
 import { AddAppsSection, AppsSection } from "./settings-apps";
 import { ClientsSection } from "./settings-clients";
+import { WithoutAppPage } from "./settings-without-app";
 import { DevicesSection } from "./settings-devices";
 import { returnToGroup } from "./settings-device-groups";
 import { NeedsAttentionSection } from "./settings-attention";
@@ -50,6 +51,7 @@ import {
   personSettingsPage,
   roomsSettingsPage,
   systemSettingsPage,
+  withoutAppSettingsPage,
 } from "./system-apps";
 
 // Settings: a system app, the core's own UI, which the shell brings rather
@@ -311,7 +313,14 @@ export function SettingsPage(props: {
         />
       );
     case clientsSettingsPage:
-      return <ClientsSection page={back} />;
+      return (
+        <ClientsSection
+          page={back}
+          onOpenWithoutApp={() => props.open(withoutAppSettingsPage)}
+        />
+      );
+    case withoutAppSettingsPage:
+      return <WithoutAppPage page={back} />;
   }
   return (
     <>

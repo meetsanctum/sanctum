@@ -95,37 +95,55 @@ export const de: Words<typeof en> = {
     motionNotOff: "„Bewegung reduzieren“ wurde nicht ausgeschaltet",
     done: "Fertig",
   },
-  wallDisplays: {
-    title: "Wanddisplays",
-    connect: "Wanddisplays verbinden lassen",
-    connectAbout: `Zeigt ${productName} auf Displays, auf denen die App nicht läuft. Ihre Verbindung ist nicht verschlüsselt, daher könnten andere Geräte in deinem Heimnetz sehen, was sie zeigen.`,
-    fixedAddress: `Gib ${productName} in deinem Router eine feste Adresse, damit Displays es immer finden.`,
+  withoutApp: {
+    about: `Nutze ${productName} in einem Webbrowser, auf Geräten, auf denen die App nicht läuft.`,
+    allowed: "Zugelassen",
+    notAllowed: "Nicht zugelassen",
+    allow: "Geräte ohne App zulassen",
+    notEncryptedNote:
+      "Ihre Verbindung ist nicht verschlüsselt. Andere Geräte in deinem Heimnetz könnten sehen, was sie zeigen.",
+    addTitle: "Gerät hinzufügen",
+    stepOpen: "Öffne auf dem Gerät eine dieser Adressen.",
+    inBrowser: "In einem Webbrowser",
+    asksForHomeAssistant: "Wo es nach Home Assistant fragt",
+    stepCode: "Das Gerät zeigt einen Code.",
+    stepEnter: "Gib den Code ein, um es hinzuzufügen.",
+    enterCode: "Code eingeben",
+    fixedAddress: `Gib ${productName} in deinem Router eine feste Adresse, damit Geräte es immer finden.`,
     restarting: `${productName} startet neu, um das zu übernehmen. Das dauert ein paar Sekunden.`,
     portTaken:
-      "Eine andere App nutzt den Port schon, über den sich Wanddisplays verbinden. Beende sie und versuch es noch einmal.",
-    notOn: "Wanddisplays konnten nicht zugelassen werden",
-    notOff: "Wanddisplays konnten nicht getrennt werden",
-    off: "Wanddisplays sind aus",
-    listOff: "Displays aus",
-    turnOffTitle: "Wanddisplays ausschalten?",
-    turnOffAbout: (displays, count) =>
-      `${displays} ${count === 1 ? "zeigt" : "zeigen"} ${productName} nicht mehr, bis du das wieder einschaltest.`,
-    thisDisplayToo: `Auch dieses Display zeigt ${productName} dann nicht mehr.`,
-    turnOff: "Ausschalten",
-    wallDisplay: "Wanddisplay",
+      "Eine andere App nutzt den Port schon, über den sich diese Geräte verbinden. Beende sie und versuch es noch einmal.",
+    notOn: "Geräte ohne App konnten nicht zugelassen werden",
+    notOff: "Geräte ohne App konnten nicht gesperrt werden",
+    off: "Geräte ohne App sind nicht zugelassen",
+    listOff: "Nicht zugelassen",
+    turnOffTitle: "Geräte ohne App nicht mehr zulassen?",
+    turnOffAbout: (devices, count) =>
+      `${devices} ${count === 1 ? "zeigt" : "zeigen"} ${productName} nicht mehr, bis du diese Geräte wieder zulässt.`,
+    thisDeviceToo: `Auch dieses Gerät zeigt ${productName} dann nicht mehr.`,
+    turnOff: "Nicht mehr zulassen",
     notEncrypted: (address) =>
       `Verbindet sich ohne Verschlüsselung, von ${address}`,
-    homeAssistant: "Home-Assistant-Kompatibilität",
+    homeAssistantTitle: "Home Assistant",
+    homeAssistant: "Als Home Assistant verbinden",
     homeAssistantAbout:
-      "Für Displays, die sich nur mit Home Assistant verbinden, etwa die von Shelly. Dafür kommt eine zweite Adresse hinzu.",
-    homeAssistantAddress:
-      "Gib sie dort ein, wo das Display nach Home Assistant fragt.",
+      "Für Displays, die sich nur mit Home Assistant verbinden, etwa die von Shelly.",
     homeAssistantPortTaken:
       "Eine andere App, etwa Home Assistant, nutzt Port 8123 schon. Beende sie und versuch es noch einmal.",
     homeAssistantNotOn:
-      "Home-Assistant-Kompatibilität konnte nicht eingeschaltet werden",
+      "„Als Home Assistant verbinden“ konnte nicht eingeschaltet werden",
     homeAssistantNotOff:
-      "Home-Assistant-Kompatibilität konnte nicht ausgeschaltet werden",
+      "„Als Home Assistant verbinden“ konnte nicht ausgeschaltet werden",
+    kind: `Wie das Gerät ${productName} zeigt`,
+    withApp: "Mit der App",
+    withoutApp: "Ohne App",
+    openAbout:
+      "Öffne auf dem Gerät eine dieser Adressen. Gib den Code ein, den es zeigt.",
+    allowFirst: `Um ein Gerät ohne App hinzuzufügen, lass diese Geräte zuerst zu. Sie nutzen ${productName} in einem Webbrowser.`,
+    allowNow: "Zulassen",
+    homeAssistantNeeded:
+      "Ein Display, das nach Home Assistant fragt, braucht „Als Home Assistant verbinden“.",
+    turnItOn: "Einschalten",
   },
   platforms: {
     macos: "macOS",
