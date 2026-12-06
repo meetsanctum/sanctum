@@ -275,7 +275,7 @@ export function RoomsSection(props: {
                 <li key={room.id} className="flex items-center gap-3">
                   <span
                     aria-hidden="true"
-                    className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground/8"
+                    className="flex size-8 shrink-0 items-center justify-center"
                   >
                     <DoorOpen className="size-4" />
                   </span>

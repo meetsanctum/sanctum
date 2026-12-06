@@ -265,7 +265,8 @@ function Charge(props: { device: DeviceInfo; now: number }) {
   );
 }
 
-// A row that says there is nothing here, with a check or a glyph in a round.
+// A row that says there is nothing here, with a check in a round, which
+// says it is done, or a glyph alone.
 function QuietRow(props: { icon: ReactNode; title: string; detail: string }) {
   return (
     <li className="flex items-center gap-3">
@@ -284,10 +285,10 @@ const doneRound = (
   </span>
 );
 
-const plainRound = (Icon: typeof Battery) => (
+const plainIcon = (Icon: typeof Battery) => (
   <span
     aria-hidden="true"
-    className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground/8"
+    className="flex size-8 shrink-0 items-center justify-center"
   >
     <Icon className="size-4" />
   </span>
@@ -476,7 +477,7 @@ export function MaintenancePage(props: {
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {batteries.length === 0 && (
             <QuietRow
-              icon={plainRound(Battery)}
+              icon={plainIcon(Battery)}
               title={words.noBatteries}
               detail={words.noBatteriesDetail}
             />
@@ -521,7 +522,7 @@ export function MaintenancePage(props: {
             {updates.length === 0 && (
               <QuietRow
                 // No check while one isn't known to be up to date.
-                icon={hasUnchecked ? plainRound(RefreshCw) : doneRound}
+                icon={hasUnchecked ? plainIcon(RefreshCw) : doneRound}
                 title={hasUnchecked ? words.notChecked : words.allUpToDate}
                 detail={
                   hasUnchecked

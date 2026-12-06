@@ -178,7 +178,7 @@ function PermissionSheet(props: {
                       <li key={each.id} className="flex items-start gap-3">
                         <span
                           aria-hidden="true"
-                          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground/8 text-foreground"
+                          className="flex size-8 shrink-0 items-center justify-center text-foreground"
                         >
                           <Icon className="size-4" />
                         </span>

@@ -66,8 +66,8 @@ const typeIcons: Record<DeviceType, LucideIcon> = {
 /**
  * A light, a switch, a remote, a motion sensor, a contact sensor or the
  * door or window it is shown as, a media player or the TV or speaker it is
- * shown as, a smart speaker, a sensor, or something else, in the round
- * a row starts with: its type's icon, and the general
+ * shown as, a smart speaker, a sensor, or something else, as the icon a row
+ * starts with, alone in its 32 px place: its type's icon, and the general
  * one for a type this client has none for, as a core may serve.
  */
 // By what it is: a device's type, or what its driver says a device it found
@@ -75,7 +75,7 @@ const typeIcons: Record<DeviceType, LucideIcon> = {
 export function DeviceIcon(props: {
   device?: DeviceInfo;
   type?: string | null;
-  // Only the icon, for a round of its own, as on Add devices' cards.
+  // Only the icon, at the size its place gives it, as on Add devices' cards.
   bare?: boolean;
 }) {
   // A found device by what it will be shown as once added.
@@ -90,8 +90,7 @@ export function DeviceIcon(props: {
   return (
     <span
       aria-hidden="true"
-      // The ink at 12%, so it shows on Settings' card in both modes.
-      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground/12"
+      className="flex size-8 shrink-0 items-center justify-center"
     >
       <Icon className="size-4" />
     </span>

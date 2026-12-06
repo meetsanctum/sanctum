@@ -109,7 +109,7 @@ function Mark(props: { entry: ActivityInfo; apps: readonly AppInfo[] }) {
   }
   const Icon = iconOf(entry);
   return (
-    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground/10">
+    <span className="grid size-8 shrink-0 place-items-center">
       <Icon aria-hidden="true" className="size-4" strokeWidth={1.75} />
     </span>
   );
