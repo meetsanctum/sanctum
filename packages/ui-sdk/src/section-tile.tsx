@@ -14,13 +14,14 @@ import { glowOf } from "./tiles";
 
 /**
  * A tile in a room's row or an app's own page, such as a mood's: frosted
- * glass, White while active, its icon and its name, with a status under it
- * if it has one. Its icon sits in a round only where pressing it acts at
- * once, as a mood's does: one that says whether it is active. One that
- * opens something, such as a mood to edit, shows its icon alone; one in a line rather than a tile is a
- * SectionButton. A failed tap shows on it as on a device's tile. One with
- * colours, the colours the room's lights take when it is pressed, glows in
- * them from its corners, and is White while active as any other.
+ * glass, White while active, its icon and its name, with a status under it if
+ * it has one. Its icon sits in a round only where pressing it acts at once,
+ * as a mood's does: one that says whether it is active. One that opens
+ * something, such as a mood to edit, shows its icon alone; one in a line
+ * rather than a tile is a SectionButton. A failed tap shows on it as on a
+ * device's tile. One with colours, the colours the room's lights take when it
+ * is pressed, glows in them from its corners, and is White while active as
+ * any other.
  */
 export function SectionTile(props: {
   icon: LucideIcon;
