@@ -338,28 +338,30 @@ body {
 }
 
 /* A room's footprints while there is motion: one foot steps, then the
-   other, twice in 1.2 s, then they rest 3 s and step again, for as long as
-   there is motion. Under Reduce motion they stand still. */
+   other, twice in 1.2 s as motion is seen, then they rest 30 s and step
+   again, for as long as there is motion. Under Reduce motion they stand
+   still. */
 :where(:root:not([data-motion="reduced"])) {
   .footsteps-walking .footsteps-left {
-    animation: footstep-left 4.2s linear infinite;
+    animation: footstep-left 31.2s linear infinite;
   }
 
   .footsteps-walking .footsteps-right {
-    animation: footstep-right 4.2s linear infinite;
+    animation: footstep-right 31.2s linear infinite;
   }
 }
 
-/* A foot lifts, faint and a little low, and comes down over 0.3 s. */
+/* A foot lifts, faint and a little low, and comes down over 0.3 s, 0.96%
+   of the 31.2 s. */
 @keyframes footstep-left {
   0%,
-  14.3% {
+  1.93% {
     opacity: 0.15;
     transform: translateY(1.5px);
   }
-  7.1%,
-  14.2%,
-  21.4%,
+  0.96%,
+  1.92%,
+  2.88%,
   100% {
     opacity: 1;
     transform: none;
@@ -367,16 +369,16 @@ body {
 }
 
 @keyframes footstep-right {
-  7.2%,
-  21.5% {
+  0.97%,
+  2.89% {
     opacity: 0.15;
     transform: translateY(1.5px);
   }
   0%,
-  7.1%,
-  14.3%,
-  21.4%,
-  28.6%,
+  0.96%,
+  1.93%,
+  2.88%,
+  3.85%,
   100% {
     opacity: 1;
     transform: none;

@@ -185,7 +185,7 @@ it.each(["left", "right"])("stops the %s foot under Reduce motion", (foot) => {
   const selector = `.footsteps-walking .footsteps-${foot}`;
   expect(animationOf(moving, [selector])).toEqual({
     name: `footstep-${foot}`,
-    duration: "4.2s",
+    duration: "31.2s",
     timingFunction: "linear",
     iterationCount: "infinite",
   });
