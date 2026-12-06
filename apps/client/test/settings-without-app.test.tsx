@@ -74,6 +74,7 @@ let displays: WallDisplays | "missing";
 let clients: ClientInfo[];
 let asked: unknown[];
 let refusal: CoreError | null;
+let clientsUnavailable: boolean;
 let opened: number;
 
 async function show(node: ReactNode) {
@@ -129,11 +130,13 @@ beforeEach(() => {
   clients = [macbook];
   asked = [];
   refusal = null;
+  clientsUnavailable = false;
   opened = 0;
   vi.mocked(coreJson).mockReset();
   vi.mocked(coreJson).mockImplementation(async (path, init = {}) => {
     switch (path) {
       case "/api/auth/clients":
+        if (clientsUnavailable) throw new Error("Clients unavailable");
         return clients;
       case "/api/people":
         return [];
@@ -164,7 +167,7 @@ const linkedDevices = () => (
 );
 const row = () =>
   [...container.querySelectorAll("button")].find((candidate) =>
-    candidate.textContent?.startsWith("Devices without the app"),
+    candidate.textContent?.startsWith("Devices Without the App"),
   );
 
 describe("their row on Linked Devices", () => {
@@ -176,7 +179,7 @@ describe("their row on Linked Devices", () => {
 
   it("says whether they're allowed, and opens their page", async () => {
     await show(linkedDevices());
-    expect(row()!.textContent).toBe("Devices without the appNot allowed");
+    expect(row()!.textContent).toBe("Devices Without the AppNot allowed");
     expect(container.textContent).toContain(
       "Use Sanctum in a web browser, on devices that can't run the app.",
     );
@@ -186,7 +189,7 @@ describe("their row on Linked Devices", () => {
     await hide();
     displays = { on: true, port: 4140, homeAssistantPort: null };
     await show(linkedDevices());
-    expect(row()!.textContent).toBe("Devices without the appAllowed");
+    expect(row()!.textContent).toBe("Devices Without the AppAllowed");
   });
 
   it("names a device without the app a web browser in its row", async () => {
@@ -299,6 +302,73 @@ describe("their page", () => {
     await press(allow());
     expect(dialog()).toBeNull();
     expect(asked).toEqual([{ on: false, homeAssistant: false }]);
+  });
+
+  it("waits for the client list before allowing devices to stop", async () => {
+    displays = { on: true, port: 4140, homeAssistantPort: null };
+    clients = [macbook, officeDisplay];
+    clientsUnavailable = true;
+    await show(<WithoutAppPage />);
+    expect(allow().disabled).toBe(true);
+    await press(allow());
+    expect(asked).toEqual([]);
+
+    clientsUnavailable = false;
+    await wait(5_000);
+    expect(allow().disabled).toBe(false);
+    await press(allow());
+    expect(asked).toEqual([]);
+    expect(dialog()!.textContent).toContain(
+      "Office Display stops showing Sanctum until you allow these devices again.",
+    );
+  });
+
+  it("shows completed reads even while a newer poll is pending", async () => {
+    const read = vi.mocked(coreJson).getMockImplementation()!;
+    vi.mocked(coreJson).mockImplementation(async (path, init) => {
+      const result = await read(path, init);
+      await new Promise((resolve) => setTimeout(resolve, 6_000));
+      return result;
+    });
+    await show(<WithoutAppPage />);
+    expect(switches()).toHaveLength(0);
+    await wait(6_000);
+    expect(allow().getAttribute("aria-checked")).toBe("false");
+    expect(allow().disabled).toBe(false);
+  });
+
+  it("keeps a newer result when an older read finishes later", async () => {
+    const read = vi.mocked(coreJson).getMockImplementation()!;
+    vi.mocked(coreJson).mockImplementation(async (path, init) => {
+      const result = await read(path, init);
+      const delay = Date.now() === now.getTime() ? 12_000 : 1_000;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      return result;
+    });
+    await show(<WithoutAppPage />);
+    displays = { on: true, port: 4140, homeAssistantPort: null };
+    await wait(6_000);
+    expect(allow().getAttribute("aria-checked")).toBe("true");
+    await wait(6_000);
+    expect(allow().getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("recognizes a restart when reads take longer than its polling interval", async () => {
+    await show(<WithoutAppPage />);
+    const read = vi.mocked(coreJson).getMockImplementation()!;
+    vi.mocked(coreJson).mockImplementation(async (path, init) => {
+      const result = await read(path, init);
+      if (init?.method !== "PUT") {
+        await new Promise((resolve) => setTimeout(resolve, 2_000));
+      }
+      return result;
+    });
+    await press(allow());
+    displays = { on: true, port: 4140, homeAssistantPort: null };
+    await wait(3_500);
+    expect(allow().disabled).toBe(false);
+    expect(lineOf(allow(), "status")).toBe("");
+    expect(container.textContent).toContain("Add a Device");
   });
 
   it("says when another app holds the port, and leaves the switch off", async () => {

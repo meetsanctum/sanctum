@@ -373,7 +373,7 @@ export function ApproveDevice(props: {
                     <Button
                       type="button"
                       variant="link"
-                      className="h-auto p-0 text-[13px]"
+                      size="label"
                       onClick={props.onOpenWithoutApp}
                     >
                       {withoutApp.turnItOn}

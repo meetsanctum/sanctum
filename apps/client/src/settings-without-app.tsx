@@ -31,7 +31,7 @@ import { linkedDevicesWords } from "./linked-devices-words";
 import { settingsTitles } from "./settings-title-words";
 import { everyWhileShown } from "./while-shown";
 
-// Settings → Linked Devices → Devices without the app: whether devices that
+// Settings → Linked Devices → Devices Without the App: whether devices that
 // can't run the app may show Sanctum in a web browser, over plain HTTP on
 // the display port, which a note under the switch says is unencrypted;
 // while they may, how to add one, in three steps that end in Add a shared
@@ -50,11 +50,12 @@ export function WithoutAppPage(props: {
   const titles = useWords(settingsTitles).words;
   // Null for a core without them; undefined until read.
   const [displays, setDisplays] = useState<WallDisplays | null>();
-  const [clients, setClients] = useState<ClientInfo[]>([]);
+  const [clients, setClients] = useState<ClientInfo[]>();
   const [confirming, setConfirming] = useState(false);
   const [adding, setAdding] = useState(false);
   const id = useId();
   const refreshId = useRef(0);
+  const lastAppliedRefresh = useRef(0);
 
   const update = useCallback(() => {
     const ask = ++refreshId.current;
@@ -66,7 +67,8 @@ export function WithoutAppPage(props: {
       ),
       coreJson<ClientInfo[]>("/api/auth/clients").catch(() => undefined),
     ]).then(([nextDisplays, nextClients]) => {
-      if (ask !== refreshId.current) return;
+      if (ask < lastAppliedRefresh.current) return;
+      lastAppliedRefresh.current = ask;
       if (nextDisplays !== undefined) setDisplays(nextDisplays);
       if (nextClients) setClients(nextClients);
     });
@@ -97,11 +99,12 @@ export function WithoutAppPage(props: {
   const on = displays.on;
   // Which switch's change is taking effect.
   const restartingDevices = restarting && shown.on !== on;
-  const paired = clients.filter(({ transport }) => transport === "display");
+  const paired =
+    clients?.filter(({ transport }) => transport === "display") ?? [];
   const names = new Intl.ListFormat(language, { type: "conjunction" }).format(
     paired.map(({ name }) => name),
   );
-  const onSuchDevice = clients.find(({ current }) => current)?.transport;
+  const onSuchDevice = clients?.find(({ current }) => current)?.transport;
 
   return (
     <>
@@ -116,7 +119,7 @@ export function WithoutAppPage(props: {
             label={words.allow}
             about={words.about}
             checked={shown.on}
-            disabled={restarting}
+            disabled={restarting || (shown.on && clients === undefined)}
             restarting={restartingDevices && words.restarting}
             problem={
               problem?.homeAssistant === false ? problem.text : undefined
