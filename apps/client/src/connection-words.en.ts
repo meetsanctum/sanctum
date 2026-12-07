@@ -8,26 +8,23 @@ import { en as titles } from "./settings-title-words.en";
 
 export const en = {
   updating: "Updating",
-  updatingLine:
-    "Your home is restarting with the new version. This screen comes back by itself.",
+  updatingLine: "This screen comes back by itself.",
   shuttingDown: "Shutting down",
-  shuttingDownLine: `${productName} is shutting down. To start it again, unplug its power and plug it back in.`,
+  shuttingDownLine: "To start it again, unplug it and plug it back in.",
   off: `${productName} is off`,
-  offLine:
-    "To start it again, unplug its power and plug it back in. This screen comes back by itself.",
+  offLine: "To start it again, unplug it and plug it back in.",
   restarting: "Restarting",
-  restartingLine: `${productName} is starting again. This takes about 2 minutes, and this screen comes back by itself.`,
-  /** The home answered with its own certificate, but its dates don't fit the clock. */
+  restartingLine: "Back in about 2 minutes.",
+  /**
+   * The home answered with its own certificate, but its dates don't fit the
+   * clock: usually the host's, wrong after a power cut, which it sets again
+   * from the internet by itself.
+   */
   certificate: "Certificate not valid",
-  certificateLine: (home: string) =>
-    `${home} answered with its own certificate, but its dates don't fit this device's clock. Usually ${productName}'s clock is wrong after a power cut: this screen comes back by itself once it is set from the internet. Also check this device's date and time.`,
+  certificateLine: "This usually sorts itself out in a few minutes.",
   notAnswering: "Not answering",
   stillLooking: (home: string) =>
-    [
-      `Still looking for ${home}. Check that this device is on your home `,
-      "Wi-Fi",
-      ".",
-    ] as const,
+    [`Still looking for ${home}. Check this device's `, "Wi-Fi", "."] as const,
   reconnecting: "Reconnecting",
   connecting: "Connecting",
   connectingLine: "Looking for your home.",
