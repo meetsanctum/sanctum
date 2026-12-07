@@ -49,6 +49,7 @@ export function ThermostatPage(props: {
   const side = dialSideOf(features, state);
   const field = targetOf[side];
   const step = rangeOf(features, side).step;
+  const powerMode = on ? "off" : onModeOf(features);
   const canTurnOff = features.modes.includes("off");
   return (
     <div lang={language} className="flex flex-col items-center gap-8">
@@ -84,11 +85,11 @@ export function ThermostatPage(props: {
           onClick={() =>
             failed.press(
               "power",
-              { mode: on ? "off" : onModeOf(features) },
+              { mode: powerMode },
               on
                 ? words.didntTurnOff(props.name)
                 : words.didntTurnOn(props.name),
-              (observed) => observed?.mode === (on ? "off" : "heat"),
+              (observed) => observed?.mode === powerMode,
             )
           }
         >

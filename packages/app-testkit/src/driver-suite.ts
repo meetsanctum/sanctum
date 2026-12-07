@@ -6,6 +6,7 @@ import {
   registerPermission,
   sameThermostatTarget,
   targetOf,
+  takesTarget,
   thermostatFeatures,
   type AppDefinition,
   type CapabilityKind,
@@ -171,14 +172,22 @@ export function sampleCommands(
 
 // The highest target a side takes at or below a temperature, and the lowest
 // at or above one, never beyond its range.
-const onSteps = (range: ThermostatRange, steps: number) =>
-  Math.round((range.min + steps * range.step) * 1e6) / 1e6;
+function onSteps(range: ThermostatRange, steps: number) {
+  const target = range.min + steps * range.step;
+  if (takesTarget(range, target)) return target;
+  if (target > range.max && takesTarget(range, range.max)) return range.max;
+  return undefined;
+}
 
 function stepAtOrBelow(range: ThermostatRange, value: number) {
   const steps = Math.floor(
     (Math.min(value, range.max) - range.min) / range.step + 1e-6,
   );
-  return onSteps(range, Math.max(0, steps));
+  return (
+    onSteps(range, Math.max(0, steps)) ??
+    onSteps(range, Math.max(0, steps - 1)) ??
+    range.min
+  );
 }
 
 function stepAtOrAbove(range: ThermostatRange, value: number) {
@@ -186,7 +195,7 @@ function stepAtOrAbove(range: ThermostatRange, value: number) {
     (Math.max(value, range.min) - range.min) / range.step - 1e-6,
   );
   const target = onSteps(range, steps);
-  return target > range.max ? stepAtOrBelow(range, range.max) : target;
+  return target ?? stepAtOrBelow(range, range.max);
 }
 
 // Every field the command asked for, as the device reported it, a target

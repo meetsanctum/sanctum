@@ -49,6 +49,7 @@ export const de: Words<typeof en> = {
     Blue: "blau",
     Magenta: "magenta",
   },
+  targetRange: (heat, cool) => `${heat}–${cool} °C`,
   celsius: (degrees) => `${degrees} °C`,
   didntAnswer: "hat nicht geantwortet",
   notChanged: "ließ sich nicht ändern",

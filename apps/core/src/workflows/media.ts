@@ -10,6 +10,15 @@ export function comparedState(
   state: unknown,
   loadingIsPlaying: boolean | undefined,
 ): unknown {
+  if (kind === "thermostat" && state && typeof state === "object") {
+    const action = (state as { action?: unknown }).action;
+    // Saved heating predicates compare activity as a boolean; unknown
+    // activity stays unknown rather than looking like heating stopped.
+    return {
+      ...state,
+      heating: action == null ? null : action === "heating",
+    };
+  }
   if (
     !loadingIsPlaying ||
     kind !== "media" ||

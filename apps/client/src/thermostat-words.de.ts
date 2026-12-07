@@ -8,6 +8,7 @@ import type { en } from "./thermostat-words.en";
 export const de: Words<typeof en> = {
   heatingTo: (target) => `Heizt auf ${target}`,
   setTo: (target) => `Auf ${target} gestellt`,
+  coolingTo: (target) => `Kühlt auf ${target}`,
   off: "Aus",
   withTemperature: (temperature, doing) => `${temperature} · ${doing}`,
   roomLineLabel: (name, temperature, doing) =>
@@ -16,16 +17,19 @@ export const de: Words<typeof en> = {
       : `${name}, ${temperature}, ${doing}`,
 
   heating: "Heizt",
+  cooling: "Kühlt",
   idle: "Im Leerlauf",
   on: "Ein",
   offline: "Offline",
   newTarget: "Ziel",
   target: "Zieltemperatur",
   dialHeating: (now, target) => `Jetzt ${now}, heizt auf ${target}`,
+  dialCooling: (now, target) => `Jetzt ${now}, kühlt auf ${target}`,
   dialIdle: (now, target) => `Jetzt ${now}, auf ${target} gestellt`,
   dialOff: (now) => `Jetzt ${now}, Heizung aus`,
   dialTargetOnly: (doing) => doing,
   dialErrorHeating: (target) => `Sensorfehler, heizt auf ${target}`,
+  dialErrorCooling: (target) => `Sensorfehler, kühlt auf ${target}`,
   dialErrorIdle: (target) => `Sensorfehler, auf ${target} gestellt`,
   dialErrorOff: "Sensorfehler, Heizung aus",
   lower: (to) => `Zieltemperatur auf ${to} senken`,
@@ -46,6 +50,11 @@ export const de: Words<typeof en> = {
     plural("de", count, {
       one: "1 heizt",
       other: `${number("de", count)} heizen`,
+    }),
+  coolingCount: (count) =>
+    plural("de", count, {
+      one: "1 kühlt",
+      other: `${number("de", count)} kühlen`,
     }),
   offCount: (count) => `${number("de", count)} aus`,
   notHeating: "Heizen nicht",

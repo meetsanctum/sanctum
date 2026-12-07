@@ -10,6 +10,7 @@ export const en = {
   heatingTo: (target: string) => `Heating to ${target}`,
   /** While it is on without reporting heat: "Set to 21°". */
   setTo: (target: string) => `Set to ${target}`,
+  coolingTo: (target: string) => `Cooling to ${target}`,
   off: "Off",
   /** A tile's line, the temperature it goes by first: "17.5° · Heating to 21°". */
   withTemperature: (temperature: string, doing: string) =>
@@ -22,6 +23,7 @@ export const en = {
 
   // Its Thermostat page.
   heating: "Heating",
+  cooling: "Cooling",
   idle: "Idle",
   on: "On",
   offline: "Offline",
@@ -31,12 +33,15 @@ export const en = {
   /** What the dial says to a screen reader: "17.5° now, heating to 21°". */
   dialHeating: (now: string, target: string) =>
     `${now} now, heating to ${target}`,
+  dialCooling: (now: string, target: string) =>
+    `${now} now, cooling to ${target}`,
   dialIdle: (now: string, target: string) => `${now} now, set to ${target}`,
   dialOff: (now: string) => `${now} now, heating off`,
   /** One that measures nothing: "Heating to 21°". */
   dialTargetOnly: (doing: string) => doing,
   /** One whose temperature is one it can't have: "Sensor error, heating to 21°". */
   dialErrorHeating: (target: string) => `Sensor error, heating to ${target}`,
+  dialErrorCooling: (target: string) => `Sensor error, cooling to ${target}`,
   dialErrorIdle: (target: string) => `Sensor error, set to ${target}`,
   dialErrorOff: "Sensor error, heating off",
   lower: (to: string) => `Lower the target to ${to}`,
@@ -57,6 +62,7 @@ export const en = {
   // Environment's card and the home's status.
   thermostats: "Thermostats",
   heatingCount: (count: number) => `${count} heating`,
+  coolingCount: (count: number) => `${count} cooling`,
   offCount: (count: number) => `${count} off`,
   /** None heats and none is off. */
   notHeating: "Not heating",

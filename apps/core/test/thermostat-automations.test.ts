@@ -77,9 +77,8 @@ describe("the pieces' words for a thermostat", () => {
           "Starts heating",
           {
             kind: "thermostat",
-            field: "action",
-            operator: "equals",
-            value: "heating",
+            field: "heating",
+            operator: "is_on",
             fromKnown: true,
           },
         ],
@@ -87,9 +86,8 @@ describe("the pieces' words for a thermostat", () => {
           "Stops heating",
           {
             kind: "thermostat",
-            field: "action",
-            operator: "not_equals",
-            value: "heating",
+            field: "heating",
+            operator: "is_off",
             fromKnown: true,
           },
         ],
@@ -97,10 +95,7 @@ describe("the pieces' words for a thermostat", () => {
     );
     expect(await presetsOf(core, token, "condition")).toEqual(
       expect.arrayContaining([
-        [
-          "Is heating",
-          { field: "action", operator: "equals", value: "heating" },
-        ],
+        ["Is heating", { field: "heating", operator: "is_on" }],
         ["Heating is off", { field: "mode", operator: "equals", value: "off" }],
       ]),
     );

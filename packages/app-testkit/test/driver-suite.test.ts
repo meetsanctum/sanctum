@@ -222,3 +222,17 @@ describe("the suite's core", () => {
     await core.stop();
   });
 });
+
+it("keeps samples converted from Fahrenheit within their range and on their steps", () => {
+  const range = { min: 10, max: 26.666666666666668, step: 5 / 9 };
+  const commands = sampleCommands("thermostat", {
+    modes: ["heat"],
+    heat: range,
+  });
+  const targets = commands.flatMap((command) =>
+    typeof command.heatTarget === "number" ? [command.heatTarget] : [],
+  );
+  expect(targets).toHaveLength(2);
+  expect(targets[0]).toBe(range.max);
+  for (const target of targets) expect(takesTarget(range, target)).toBe(true);
+});

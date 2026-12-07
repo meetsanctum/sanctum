@@ -102,19 +102,32 @@ export const thermostatFeatures = z
     }
   });
 
-export const thermostatState = z.strictObject({
-  mode: z.enum(thermostatModes),
-  // The temperature it goes by, where it measures one.
-  temperature: celsius.nullable(),
-  // What it heats to in heat and holds as the bottom of the range in auto;
-  // null where it doesn't heat.
-  heatTarget: celsius.nullable(),
-  // What it cools to in cool and holds as the top of the range in auto;
-  // null where it doesn't cool.
-  coolTarget: celsius.nullable(),
-  // Whether it heats, cools or does neither now, where it can tell.
-  action: z.enum(thermostatActions).nullable(),
-});
+export const thermostatState = z
+  .strictObject({
+    mode: z.enum(thermostatModes),
+    // The temperature it goes by, where it measures one.
+    temperature: celsius.nullable(),
+    // What it heats to in heat and holds as the bottom of the range in auto;
+    // null where it doesn't heat.
+    heatTarget: celsius.nullable(),
+    // What it cools to in cool and holds as the top of the range in auto;
+    // null where it doesn't cool.
+    coolTarget: celsius.nullable(),
+    // Whether it heats, cools or does neither now, where it can tell.
+    action: z.enum(thermostatActions).nullable(),
+  })
+  .superRefine((state, context) => {
+    for (const side of ["heat", "cool"] as const) {
+      const field = targetOf[side];
+      if (usesSide(state.mode, side) && state[field] === null) {
+        context.addIssue({
+          code: "custom",
+          path: [field],
+          message: `a thermostat in ${state.mode} mode says its ${side} target`,
+        });
+      }
+    }
+  });
 
 // A mode, a target, or several at once.
 export const thermostatCommand = z

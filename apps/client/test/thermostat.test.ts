@@ -313,3 +313,22 @@ describe("thermostats in German", () => {
     ).toEqual([]);
   });
 });
+
+it("keeps cooling in tiles, room text and thermostat counts in both languages", () => {
+  const state: ThermostatState = {
+    ...heating,
+    mode: "cool",
+    action: "cooling",
+    heatTarget: null,
+    coolTarget: 24,
+  };
+  for (const [language, doing, count] of [
+    ["en", "Cooling to 24°", "1 cooling"],
+    ["de", "Kühlt auf 24°", "1 kühlt"],
+  ] as const) {
+    const tile = tileOf(state, "online", language);
+    expect(tile.status).toBe(`17${language === "de" ? "," : "."}5° · ${doing}`);
+    expect(roomLineThermostat(language, [tile])?.doing).toBe(doing);
+    expect(thermostatsText(language, [tile])).toBe(count);
+  }
+});

@@ -158,6 +158,22 @@ function lightChange(
     : { before: beforeText, after: afterText };
 }
 
+function thermostatTargets(
+  state: Record<string, unknown>,
+  words: StepWords,
+  number: Intl.NumberFormat,
+): string | undefined {
+  const heat = state.mode === "cool" ? undefined : state.heatTarget;
+  const cool = state.mode === "heat" ? undefined : state.coolTarget;
+  if (typeof heat === "number" && typeof cool === "number") {
+    return words.targetRange(number.format(heat), number.format(cool));
+  }
+  const target = typeof heat === "number" ? heat : cool;
+  return typeof target === "number"
+    ? words.celsius(number.format(target))
+    : undefined;
+}
+
 /** Another kind of device's state in words, where it has a simple one. */
 function stateWords(
   kind: string,
@@ -168,9 +184,7 @@ function stateWords(
   if (!isRecord(state)) return undefined;
   if (kind === "thermostat") {
     if (state.mode === "off") return words.off;
-    return typeof state.target === "number"
-      ? words.celsius(number.format(state.target))
-      : undefined;
+    return thermostatTargets(state, words, number);
   }
   if (typeof state.on === "boolean") return state.on ? words.on : words.off;
   return undefined;
@@ -397,17 +411,17 @@ export function createSteps(options: {
           (each) => each.id === input.capability,
         );
         const command = isRecord(input.command) ? input.command : {};
+        const target =
+          capability?.kind === "thermostat"
+            ? thermostatTargets(command, words, number)
+            : undefined;
         const text =
           typeof command.on === "boolean"
             ? command.on
               ? words.turnedOn(device.name)
               : words.turnedOff(device.name)
-            : capability?.kind === "thermostat" &&
-                typeof command.target === "number"
-              ? words.setTo(
-                  device.name,
-                  words.celsius(number.format(command.target)),
-                )
+            : target !== undefined
+              ? words.setTo(device.name, target)
               : words.changed(device.name);
         const icon = categoryIcon(
           capability ? deviceCategoryOf(capability.kind)?.id : undefined,

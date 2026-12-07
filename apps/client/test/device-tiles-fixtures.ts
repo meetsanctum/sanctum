@@ -174,7 +174,16 @@ export function thermostatCapability(
   return {
     id: "thermostat",
     kind: "thermostat",
-    features: { modes, heat: { min: 5, max: 30, step: 0.5 } },
+    features: {
+      modes,
+      ...(modes.some((mode) => mode === "heat" || mode === "auto") && {
+        heat: { min: 5, max: 30, step: 0.5 },
+      }),
+      ...(modes.some((mode) => mode === "cool" || mode === "auto") && {
+        cool: { min: 16, max: 32, step: 0.5 },
+      }),
+      ...(modes.includes("auto") && { gap: 2 }),
+    },
     state,
     observed: state,
     desired: null,

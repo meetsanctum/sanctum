@@ -27,6 +27,7 @@ import {
   degreesText,
   dialSideOf,
   doingOf,
+  doingWords,
   rangeOf,
   snapTarget,
   type Doing,
@@ -165,8 +166,6 @@ export function ThermostatDial(props: {
     back?: ReturnType<typeof setTimeout>;
     hold?: ReturnType<typeof setTimeout>;
   }>({});
-  const onTarget = useRef(props.onTarget);
-  onTarget.current = props.onTarget;
   // A target that didn't work gives way to the device's own at once.
   const failed = useShowFailed<HTMLDivElement>(props.failures, () => {
     clearTimeout(timers.current.hold);
@@ -177,6 +176,10 @@ export function ThermostatDial(props: {
 
   useEffect(() => {
     const own = timers.current;
+    setDraft(null);
+    setIsSetting(false);
+    setDragging(false);
+    // Finish the previous side's adjustment before showing the next side.
     return () => {
       const pending = own.send;
       clearTimeout(pending?.timer);
@@ -185,12 +188,12 @@ export function ThermostatDial(props: {
       clearTimeout(own.hold);
       pending?.submit();
     };
-  }, []);
+  }, [side]);
   // The core shows a target as soon as it is pending and restores the
   // reported target on failure. Once it shows the draft, let it take over.
   const shown = state?.[targetOf[side]] ?? undefined;
-  const latestShown = useRef(shown);
-  latestShown.current = shown;
+  const latestState = useRef(state);
+  latestState.current = state;
   useEffect(() => {
     if (
       draft !== null &&
@@ -222,14 +225,15 @@ export function ThermostatDial(props: {
   latest.current = target;
 
   const submit = (to: number) => {
-    const current = latestShown.current;
+    const current = latestState.current?.[targetOf[side]] ?? undefined;
     if (
       !takesTarget(range, to) ||
       (current !== undefined && sameThermostatTarget(range.step, current, to))
     ) {
       return false;
     }
-    onTarget.current(to);
+    // A queued submission keeps the callback and side from its adjustment.
+    props.onTarget(to);
     return true;
   };
   const send = (to: number) => {
@@ -335,20 +339,18 @@ export function ThermostatDial(props: {
           ? words.dialErrorOff
           : doing === "heating"
             ? words.dialErrorHeating(text(target))
-            : words.dialErrorIdle(text(target))
+            : doing === "cooling"
+              ? words.dialErrorCooling(text(target))
+              : words.dialErrorIdle(text(target))
         : now === null
-          ? words.dialTargetOnly(
-              isOff
-                ? words.off
-                : doing === "heating"
-                  ? words.heatingTo(text(target))
-                  : words.setTo(text(target)),
-            )
+          ? words.dialTargetOnly(doingWords(language, doing!, text(target)))
           : isOff
             ? words.dialOff(text(now))
             : doing === "heating"
               ? words.dialHeating(text(now), text(target))
-              : words.dialIdle(text(now), text(target));
+              : doing === "cooling"
+                ? words.dialCooling(text(now), text(target))
+                : words.dialIdle(text(now), text(target));
   const lower = snapTarget(range, target - range.step);
   const raise = snapTarget(range, target + range.step);
   const knob = pointAt(range, target);

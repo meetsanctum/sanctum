@@ -18,7 +18,7 @@ import { tileWords } from "./tile-words";
 
 // What thermostats say, in words: on a thermostat's tile, in a room's
 // line, on its dial, on Environment's card and in the home's status.
-// A thermostat is heating, holding its target (idle), on without reporting
+// A thermostat is heating, cooling, holding its target (idle), on without reporting
 // its activity, or off. What it heats to is its heating target, and the
 // temperature it goes by its own, which is not
 // the room's: a room's line keeps its sensors' temperature, and takes a
@@ -32,12 +32,12 @@ export const isThermostat = (
 ): capability is Thermostat => capability.kind === "thermostat";
 
 /** What a thermostat can report about its activity. */
-export type Doing = "heating" | "idle" | "on" | "off";
+export type Doing = "heating" | "cooling" | "idle" | "on" | "off";
 
 export function doingOf(state: ThermostatState): Doing {
   if (state.mode === "off") return "off";
   if (state.action === null) return "on";
-  return state.action === "heating" ? "heating" : "idle";
+  return state.action;
 }
 
 /**
@@ -126,6 +126,8 @@ export function doingWords(language: Language, doing: Doing, target: string) {
   switch (doing) {
     case "heating":
       return words.heatingTo(target);
+    case "cooling":
+      return words.coolingTo(target);
     case "idle":
     case "on":
       return words.setTo(target);
@@ -269,9 +271,11 @@ export function thermostatsText(
   const count = (doing: Doing) =>
     own.filter((tile) => tile.thermostat.doing === doing).length;
   const heating = count("heating");
+  const cooling = count("cooling");
   const off = count("off");
   const parts = [
     ...(heating > 0 ? [words.heatingCount(heating)] : []),
+    ...(cooling > 0 ? [words.coolingCount(cooling)] : []),
     ...(off > 0 ? [words.offCount(off)] : []),
   ];
   if (parts.length > 0) return parts.join(" · ");

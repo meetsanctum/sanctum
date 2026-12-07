@@ -50,7 +50,8 @@ async function render(
   state: ThermostatState | null,
   options: {
     disabled?: boolean;
-    modes?: ("off" | "heat")[];
+    modes?: ThermostatState["mode"][];
+    onFailure?: (callback: (() => void) | undefined) => void;
     language?: "en" | "de";
     readingError?: boolean;
   } = {},
@@ -66,7 +67,10 @@ async function render(
       }
       disabled={options.disabled ?? false}
       unit="celsius"
-      onCommand={(command) => sent.push(command)}
+      onCommand={(command, onFailure) => {
+        sent.push(command);
+        options.onFailure?.(onFailure);
+      }}
     />
   );
   await act(async () =>
@@ -155,6 +159,81 @@ describe("a thermostat's page", () => {
     );
     expect(slider()?.getAttribute("aria-valuenow")).toBe("21");
   });
+
+  it("sets a cooling target within the cooling range", async () => {
+    vi.useFakeTimers();
+    await render(
+      {
+        ...heating,
+        mode: "cool",
+        heatTarget: null,
+        coolTarget: 24,
+        action: "cooling",
+      },
+      { modes: ["off", "cool"] },
+    );
+    expect(middle()).toContain("Cooling");
+    expect(slider()?.getAttribute("aria-valuemin")).toBe("16");
+    expect(slider()?.getAttribute("aria-valuemax")).toBe("32");
+    expect(slider()?.getAttribute("aria-valuetext")).toBe(
+      "17.5° now, cooling to 24°",
+    );
+    await press("Raise the target to 24.5°");
+    await act(async () => vi.advanceTimersByTime(500));
+    expect(sent).toEqual([{ coolTarget: 24.5 }]);
+  });
+
+  it("keeps an auto adjustment on its original side when activity changes", async () => {
+    vi.useFakeTimers();
+    const state: ThermostatState = {
+      ...heating,
+      mode: "auto",
+      heatTarget: 20,
+      coolTarget: 24,
+      action: "cooling",
+    };
+    const options = { modes: ["off", "auto"] as ThermostatState["mode"][] };
+    await render(state, options);
+    (slider() as HTMLElement).focus();
+    await press("Raise the target to 24.5°");
+    await render({ ...state, action: "idle" }, options);
+    expect(document.activeElement).toBe(slider());
+    await act(async () => vi.advanceTimersByTime(500));
+    expect(sent).toEqual([{ coolTarget: 24.5 }]);
+    expect(slider()?.getAttribute("aria-valuenow")).toBe("20");
+    expect(slider()?.getAttribute("aria-valuemin")).toBe("5");
+    await press("Raise the target to 20.5°");
+    await act(async () => vi.advanceTimersByTime(500));
+    expect(sent).toEqual([{ coolTarget: 24.5 }, { heatTarget: 20.5 }]);
+    await render({ ...state, action: "cooling" }, options);
+    expect(slider()?.getAttribute("aria-valuenow")).toBe("24");
+  });
+
+  it.each(["cool", "auto"] as const)(
+    "confirms power-on in %s mode before a late failure",
+    async (mode) => {
+      let failure: (() => void) | undefined;
+      const options = {
+        modes: ["off", mode] as ThermostatState["mode"][],
+        onFailure: (callback: (() => void) | undefined) => {
+          failure = callback;
+        },
+      };
+      const state: ThermostatState = {
+        ...heating,
+        mode: "off",
+        heatTarget: mode === "cool" ? null : 20,
+        coolTarget: 24,
+        action: "idle",
+      };
+      await render(state, options);
+      await press("Turn on Office Thermostat");
+      expect(sent).toEqual([{ mode }]);
+      await render({ ...state, mode }, options);
+      await act(async () => failure!());
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe("");
+    },
+  );
 
   it("sends one target, half a second after the last press", async () => {
     vi.useFakeTimers();

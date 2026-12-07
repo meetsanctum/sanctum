@@ -110,6 +110,25 @@ describe("a thermostat's state", () => {
     ).toBe(false);
   });
 
+  it.each(["heat", "cool", "auto"] as const)(
+    "requires the targets used in %s mode",
+    (mode) => {
+      const state = {
+        mode,
+        temperature: 20,
+        heatTarget: 21,
+        coolTarget: 24,
+        action: null,
+      };
+      for (const side of ["heat", "cool"] as const) {
+        const field = side === "heat" ? "heatTarget" : "coolTarget";
+        expect(
+          thermostat.state.safeParse({ ...state, [field]: null }).success,
+        ).toBe(!usesSide(mode, side));
+      }
+    },
+  );
+
   it("doesn't take the shape before cooling", () => {
     expect(
       thermostat.state.safeParse({
