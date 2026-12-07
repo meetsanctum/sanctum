@@ -132,7 +132,11 @@ export function ShowAsDialog(props: {
     setPicked(undefined);
     setAnswer("");
   }, [opened]);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  // A pick still waiting is saved when the dialog goes, as when an add
+  // card it opened from is replaced.
+  const flushing = useRef(flush);
+  flushing.current = flush;
+  useEffect(() => () => flushing.current(), []);
   // An Other's field, and then the name it makes, scroll into view as they
   // appear, at the foot of the list.
   const hasName = answer.trim() !== "";

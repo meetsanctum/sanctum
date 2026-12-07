@@ -373,6 +373,14 @@ describe("Show as, where it is chosen", () => {
       },
     );
 
+    it("saves a pick still waiting when the dialog goes", async () => {
+      const { onShowAs } = await showDialog(plugLight);
+      await act(async () => radio("Fan").click());
+      expect(onShowAs).not.toHaveBeenCalled();
+      await act(async () => root.render(<></>));
+      expect(onShowAs).toHaveBeenCalledExactlyOnceWith(plugLight, "fan");
+    });
+
     it("cuts the name to fit if the room's name grows before closing", async () => {
       const { onName, onClose, render } = await showDialog(plugLight);
       await act(async () => radio("Other, an appliance").click());
