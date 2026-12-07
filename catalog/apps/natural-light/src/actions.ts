@@ -215,7 +215,7 @@ export function naturalLightActions(timing: Timing, runForLight: RunForLight) {
           ctx,
           found,
           resumed,
-          await homeSun(ctx, now),
+          await ctx.places.location(),
           options,
           true,
         );
@@ -264,7 +264,7 @@ export function naturalLightActions(timing: Timing, runForLight: RunForLight) {
           ctx,
           found,
           { ...row, pausedAt: now },
-          await homeSun(ctx, now),
+          await ctx.places.location(),
           options,
         );
       }).then(async (target) => {
@@ -291,7 +291,7 @@ export function naturalLightActions(timing: Timing, runForLight: RunForLight) {
     async run(ctx) {
       const options = await followOptionsFor(ctx, timing);
       const now = options.now();
-      const sun = await homeSun(ctx, now);
+      const sun = await homeSun(ctx, options.curve, now);
       return sun ? previewOf(options.curve, sun, now) : null;
     },
   });
@@ -386,7 +386,7 @@ async function setFollowing(
         ctx,
         found,
         row,
-        await homeSun(ctx, now),
+        await ctx.places.location(),
         options,
         !existing,
       );

@@ -13,7 +13,7 @@ import {
 import { previewOf } from "../src/preview.js";
 import { curveLook } from "../src/rooms.js";
 import { defaultCurve, naturalLightSettings } from "../src/settings.js";
-import { sunToday } from "../src/sun.js";
+import { sunFollowed, sunToday } from "../src/sun.js";
 import { zurich } from "./fake-core.js";
 
 // The curve and the sun it follows.
@@ -147,6 +147,74 @@ describe("the sun on the home's day", () => {
     for (const when of ["2026-12-21T10:00:00Z", "2026-06-21T10:00:00Z"]) {
       expect(sunToday(tromso, new Date(when))).toBeNull();
     }
+  });
+});
+
+describe("the sun the curve follows across midnight", () => {
+  const reykjavik = {
+    latitude: 64.1466,
+    longitude: -21.9426,
+    elevation: null,
+    timeZone: "Atlantic/Reykjavik",
+  };
+  const tromso = {
+    latitude: 69.6492,
+    longitude: 18.9553,
+    elevation: null,
+    timeZone: "Europe/Oslo",
+  };
+  const later = naturalLightSettings.parse({ sunsetOffsetMinutes: 120 });
+  const earlier = naturalLightSettings.parse({ sunriseOffsetMinutes: -120 });
+  const kelvin = (location: typeof zurich, curve: CurveSettings, when: Date) =>
+    colorTemperatureKelvin(curve, sunFollowed(location, curve, when)!, when);
+
+  it("is today's through an ordinary night", () => {
+    const now = new Date("2026-10-29T23:30:00Z");
+    const followed = sunFollowed(zurich, later, now)!;
+
+    expect(followed).toEqual(sunToday(zurich, now));
+    expect(colorTemperatureKelvin(later, followed, now)).toBe(later.lowKelvin);
+  });
+
+  it("runs an evening on to a sunset after midnight", () => {
+    // Midsummer in Reykjavik (UTC all year): the sun sets just after
+    // midnight, two hours later with the offset.
+    const before = new Date("2026-06-20T23:59:00Z");
+    const after = new Date("2026-06-21T00:00:00Z");
+
+    expect(sunFollowed(reykjavik, later, after)!.date).toBe("2026-06-20");
+    expect(kelvin(reykjavik, later, after)).toBeGreaterThan(later.lowKelvin);
+    expect(
+      Math.abs(
+        kelvin(reykjavik, later, before) - kelvin(reykjavik, later, after),
+      ),
+    ).toBeLessThanOrEqual(10);
+
+    // Once that sunset is past, it is night on the new day.
+    const night = new Date("2026-06-21T02:30:00Z");
+    expect(sunFollowed(reykjavik, later, night)!.date).toBe("2026-06-21");
+    expect(kelvin(reykjavik, later, night)).toBe(later.lowKelvin);
+  });
+
+  it("starts a morning at a sunrise moved before midnight", () => {
+    // Mid-May in Tromsø: the sun rises before 02:00, so two hours earlier
+    // is before midnight, at 23:43 on 14 May (CEST, UTC+2).
+    const now = new Date("2026-05-14T21:55:00Z");
+
+    expect(sunFollowed(tromso, earlier, now)!.date).toBe("2026-05-15");
+    expect(kelvin(tromso, earlier, now)).toBeGreaterThan(earlier.lowKelvin);
+  });
+
+  it("takes the newer day where an evening and a morning overlap", () => {
+    // Both offsets at their widest: 14 May's evening runs to 01:37, while
+    // 15 May's morning starts at 23:43 the evening before.
+    const both = naturalLightSettings.parse({
+      sunriseOffsetMinutes: -120,
+      sunsetOffsetMinutes: 120,
+    });
+    const now = new Date("2026-05-14T21:55:00Z");
+
+    expect(sunFollowed(tromso, both, now)!.date).toBe("2026-05-15");
   });
 });
 

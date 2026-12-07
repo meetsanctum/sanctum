@@ -258,7 +258,7 @@ async function publishNow(
   // household switched natural light off. Publish what stands now.
   const options = await followOptionsFor(ctx, timing);
   const now = options.now();
-  const sun = options.isOn ? await homeSun(ctx, now) : null;
+  const sun = options.isOn ? await homeSun(ctx, options.curve, now) : null;
   const shows = sun !== null;
   const look = sun ? curveLook(options.curve, sun, now) : {};
   const rows = shows ? await rowsOf(ctx) : new Map<string, Followed>();
@@ -462,7 +462,7 @@ async function requireRoomSun(
   if (!options.isOn) {
     throw new ActionError("conflict", "Natural Light is switched off");
   }
-  const sun = await homeSun(ctx, now);
+  const sun = await homeSun(ctx, options.curve, now);
   if (!sun) {
     throw new ActionError(
       "conflict",
