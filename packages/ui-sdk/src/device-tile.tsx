@@ -75,7 +75,10 @@ const levelAt = (at: Drag, clientX: number) =>
 // plays, and the picture of what plays while it plays or is paused, which
 // the icon becomes (media-round.tsx), with what plays under its name. Only
 // a light's or a switch's icon sits in a round, since pressing it acts at
-// once: a tile that opens its detail shows its icon alone.
+// once: a tile that opens its detail shows its icon alone. So does a
+// switch's whose device a tap must not turn off, a washing machine's or a
+// fridge's, which opens its detail too, where it is switched; a switch
+// shows its device's own icon, an appliance's, where the tile has one.
 // A tile for several lights together, such as a room's Lights tile, gives
 // its own icon and a name that says whose lights they are, which screen
 // readers hear in place of the tile's. It draws again only when its tile or
@@ -247,7 +250,8 @@ export const DeviceTile = memo(function DeviceTile(props: {
       : preview > 0
         ? words.level(preview)
         : words.off;
-  const switches = tile.kind === "light" || tile.kind === "switch";
+  const switches =
+    (tile.kind === "light" || tile.kind === "switch") && !tile.opensPage;
   const plays = tile.kind === "media";
   const playbackDescription =
     plays && onOpen ? tile.media?.playbackDescription : undefined;
@@ -256,6 +260,7 @@ export const DeviceTile = memo(function DeviceTile(props: {
   const iconSwitches = onOpen !== undefined && switches;
   const Icon =
     props.icon ??
+    tile.icon ??
     (tile.kind === "unknown"
       ? // The general icon, as an unknown device has in Settings.
         Radio

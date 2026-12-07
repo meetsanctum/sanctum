@@ -5,6 +5,7 @@ import {
   declaredTypes,
   type DeclaredType,
   deviceTypeOf,
+  deviceTypeTraits,
   deviceTypes,
   fitsType,
   ownTypeOf,
@@ -109,11 +110,27 @@ describe("what a driver may say a device is", () => {
 });
 
 describe("what a device may be shown as", () => {
-  it("is a door or a window for a contact sensor, a TV or a speaker for a media player, a light for a plug or a switch, and nothing else for the rest", () => {
+  it("is a door or a window for a contact sensor, a TV or a speaker for a media player, a light or an appliance for a plug or a switch, and nothing else for the rest", () => {
     expect(shownAsOf("contact")).toEqual(["door", "window"]);
     expect(shownAsOf("media-player")).toEqual(["tv", "speaker"]);
-    expect(shownAsOf("plug")).toEqual(["light"]);
-    expect(shownAsOf("switch")).toEqual(["light"]);
+    const powered = [
+      "light",
+      "air-purifier",
+      "coffee-machine",
+      "dehumidifier",
+      "fan",
+      "heater",
+      "dishwasher",
+      "dryer",
+      "washing-machine",
+      "freezer",
+      "fridge",
+      "router",
+      "other-appliance",
+      "other-stays-on",
+    ];
+    expect(shownAsOf("plug")).toEqual(powered);
+    expect(shownAsOf("switch")).toEqual(powered);
     const offering = ["contact", "media-player", "plug", "switch"];
     for (const type of deviceTypes) {
       if (!offering.includes(type.id)) {
@@ -122,7 +139,7 @@ describe("what a device may be shown as", () => {
     }
   });
 
-  it("is a type only the household chooses, made of what the device's own type has, or a light the core serves a switch as", () => {
+  it("is a type made of what the device's own type has, or a light the core serves a switch as", () => {
     for (const type of deviceTypes) {
       for (const id of type.showAs ?? []) {
         const shown = deviceTypes.find((each) => each.id === id);
@@ -130,18 +147,61 @@ describe("what a device may be shown as", () => {
           expect(type.needs, type.id).toEqual(["switch"]);
           continue;
         }
-        expect(shown?.chosenOnly, id).toBe(true);
         // So what it shows and does stays the device's own.
         expect(shown?.needs, id).toEqual(type.needs);
       }
     }
-    // And each such type is offered by exactly one type.
+    // And a type only the household chooses is offered by some type.
     for (const type of deviceTypes.filter((each) => each.chosenOnly)) {
       expect(
-        deviceTypes.filter((each) => each.showAs?.includes(type.id)),
+        deviceTypes.some((each) => each.showAs?.includes(type.id)),
         type.id,
-      ).toHaveLength(1);
+      ).toBe(true);
     }
+  });
+
+  it("is an appliance a driver may say too, but for the two the household names", () => {
+    expect(declaredTypes).toContain("fan");
+    expect(declaredTypes).toContain("washing-machine");
+    expect(declaredTypes).toContain("fridge");
+    expect(declaredTypes).not.toContain("other-appliance");
+    expect(declaredTypes).not.toContain("other-stays-on");
+    // No kind tells an appliance from a switch, so none is given by kinds.
+    expect(deviceTypeOf(["switch"])).toBe("switch");
+  });
+
+  it("acts by its type, whatever brings it", () => {
+    expect(deviceTypeTraits("fan")).toEqual({
+      opensPage: false,
+      staysOn: false,
+      named: false,
+    });
+    expect(deviceTypeTraits("washing-machine")).toEqual({
+      opensPage: true,
+      staysOn: false,
+      named: false,
+    });
+    expect(deviceTypeTraits("fridge")).toEqual({
+      opensPage: true,
+      staysOn: true,
+      named: false,
+    });
+    expect(deviceTypeTraits("other-appliance")).toEqual({
+      opensPage: false,
+      staysOn: false,
+      named: true,
+    });
+    expect(deviceTypeTraits("other-stays-on")).toEqual({
+      opensPage: true,
+      staysOn: true,
+      named: true,
+    });
+    // One this version doesn't know acts as a plain switch.
+    expect(deviceTypeTraits("hot-tub")).toEqual({
+      opensPage: false,
+      staysOn: false,
+      named: false,
+    });
   });
 
   it("is never what a device is by its kinds, whatever says so", () => {
@@ -189,12 +249,19 @@ describe("what a device may be shown as", () => {
   it("goes by the device's own type where it has one, as a light is offered by a plug and a switch", () => {
     expect(
       showAsChoices({ type: "light", shownAs: "light", ownType: "switch" }),
-    ).toEqual(["switch", "light"]);
+    ).toEqual(["switch", ...shownAsOf("switch")]);
     expect(
       showAsChoices({ type: "light", shownAs: "light", ownType: "plug" }),
-    ).toEqual(["plug", "light"]);
+    ).toEqual(["plug", ...shownAsOf("plug")]);
     expect(
       showAsChoices({ type: "light", shownAs: null, ownType: "light" }),
     ).toEqual([]);
+    // A fan whose driver says so is a fan, with nothing to show it as.
+    expect(
+      showAsChoices({ type: "fan", shownAs: null, ownType: "fan" }),
+    ).toEqual([]);
+    expect(
+      showAsChoices({ type: "fan", shownAs: "fan", ownType: "plug" }),
+    ).toEqual(["plug", ...shownAsOf("plug")]);
   });
 });

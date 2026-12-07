@@ -106,6 +106,9 @@
 // registration's `shownAs`), which a core before would refuse in a
 // registration, and tells an app what a device is of itself (a device's
 // `ownType`).
-export const protocolVersion = 47;
+// 48 adds appliances to the device types, from a fan to a fridge, which a
+// driver may say of its devices and the household may show a plug or a
+// switch as; a core before would refuse such a registration.
+export const protocolVersion = 48;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;
