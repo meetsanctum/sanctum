@@ -1,4 +1,5 @@
 import {
+  asRegistered,
   assistantAppId,
   entityReadPermission,
   knownParts,
@@ -172,27 +173,10 @@ export function createAppClient(
 
   // A device as the app may see it, or null when it may see none of it.
   function seen(device: DeviceInfo): DeviceInfo | null {
+    // Live messages show the household's light; its driver still sees the
+    // switches it registered, as in the core's page reads.
     if (access.canReadOwnDevices && device.driver === app.id) {
-      // Live messages show the household's light; its driver still sees
-      // the switches it registered, as it does in the core's page reads.
-      if (
-        device.type !== "light" ||
-        device.ownType === "light" ||
-        device.capabilities.some((capability) => capability.kind === "switch")
-      )
-        return device;
-      return {
-        ...device,
-        capabilities: device.capabilities.map((capability) =>
-          capability.kind === "light"
-            ? {
-                ...capability,
-                kind: "switch",
-                features: {},
-              }
-            : capability,
-        ),
-      };
+      return asRegistered(device);
     }
     const capabilities = device.capabilities.filter((capability) =>
       access.kinds.reads.has(capability.kind),
