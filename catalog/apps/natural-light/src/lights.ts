@@ -4,6 +4,7 @@ import {
   type AppContext,
   type CapabilityInfo,
   type DeviceInfo,
+  type HomeLocation,
   type LightCommand,
   type LightState,
 } from "@meetsanctum/app-sdk";
@@ -415,7 +416,7 @@ export async function followOne(
   ctx: AppContext,
   light: Light,
   row: Followed,
-  sun: HomeSun | null,
+  location: HomeLocation | null,
   options: FollowOptions,
   force = false,
   isAgain = false,
@@ -429,6 +430,7 @@ export async function followOne(
     return offTarget(light);
   }
   const now = options.now();
+  const sun = location ? sunFollowed(location, options.curve, now) : null;
   const look = sun ? lookFor(options.curve, sun, capability, now) : null;
   const target = (status: TargetState["status"]) =>
     targetOf(light, look, status);
@@ -488,7 +490,7 @@ export async function followOne(
           ctx,
           await lightOf(ctx, device.id, capability.id),
           row,
-          sun,
+          location,
           options,
           force,
           true,
@@ -632,11 +634,11 @@ async function eachFollowed(
   }
 }
 
-// The sun for every light of one pass, read once the first light needs it, so
-// a pass with no lights asks nothing.
-function sunOnce(ctx: AppContext, options: FollowOptions) {
-  let sun: Promise<HomeSun | null> | undefined;
-  return () => (sun ??= homeSun(ctx, options.curve, options.now()));
+// The location for every light of one pass, read once the first light needs
+// it. Each light selects its sun with the settings and time it follows.
+function locationOnce(ctx: AppContext) {
+  let location: Promise<HomeLocation | null> | undefined;
+  return () => (location ??= ctx.places.location());
 }
 
 /** Brings every light that follows the curve to it. */
@@ -645,9 +647,9 @@ export async function followAll(
   options: FollowOptions,
   runForLight: RunForLight,
 ) {
-  const sun = sunOnce(ctx, options);
+  const location = locationOnce(ctx);
   await eachFollowed(ctx, runForLight, "follow", async (light, row) =>
-    followOne(ctx, light, row, await sun(), options),
+    followOne(ctx, light, row, await location(), options),
   );
 }
 
@@ -673,7 +675,7 @@ export async function followDevice(
     .select()
     .from(followedLights)
     .where(eq(followedLights.deviceId, deviceId));
-  const sun = sunOnce(ctx, options);
+  const location = locationOnce(ctx);
   function followChangedLight(row: Followed) {
     return runForLight(row.deviceId, row.capabilityId, async () => {
       let current = await followedRow(ctx, row.deviceId, row.capabilityId);
@@ -715,7 +717,7 @@ export async function followDevice(
           remembered.at,
         );
       }
-      await followOne(ctx, light, current, await sun(), {
+      await followOne(ctx, light, current, await location(), {
         ...options,
         isDueNow: cameBackAt ? true : options.isDueNow,
       });
@@ -753,10 +755,15 @@ export async function publishAll(
   options: FollowOptions,
   runForLight: RunForLight,
 ) {
-  const sun = sunOnce(ctx, options);
-  await eachFollowed(ctx, runForLight, "publish", async (light, row) =>
-    publish(ctx, light, standing(light, row, await sun(), options, ctx.appId)),
-  );
+  let sun: Promise<HomeSun | null> | undefined;
+  await eachFollowed(ctx, runForLight, "publish", async (light, row) => {
+    sun ??= homeSun(ctx, options.curve, options.now());
+    return publish(
+      ctx,
+      light,
+      standing(light, row, await sun, options, ctx.appId),
+    );
+  });
 }
 
 function describe(error: unknown) {

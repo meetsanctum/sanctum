@@ -215,7 +215,7 @@ export function naturalLightActions(timing: Timing, runForLight: RunForLight) {
           ctx,
           found,
           resumed,
-          await homeSun(ctx, options.curve, now),
+          await ctx.places.location(),
           options,
           true,
         );
@@ -264,7 +264,7 @@ export function naturalLightActions(timing: Timing, runForLight: RunForLight) {
           ctx,
           found,
           { ...row, pausedAt: now },
-          await homeSun(ctx, options.curve, now),
+          await ctx.places.location(),
           options,
         );
       }).then(async (target) => {
@@ -386,7 +386,7 @@ async function setFollowing(
         ctx,
         found,
         row,
-        await homeSun(ctx, options.curve, now),
+        await ctx.places.location(),
         options,
         !existing,
       );
