@@ -1,9 +1,37 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { thermostat } from "@meetsanctum/app-sdk";
+
 import { createThermostats } from "../thermostats.js";
 
 const office = "office-thermostat";
+
+test("registers and reports each in the kind's shape", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 0 });
+  const thermostats = createThermostats();
+  const registered = [];
+  const reports = [];
+  const ctx = {
+    devices: {
+      register: async (device) => registered.push(device),
+      report: async (report) => reports.push(report),
+    },
+  };
+  await thermostats.register(ctx);
+
+  assert.equal(registered.length, 4);
+  for (const device of registered) {
+    const [{ features }] = device.capabilities;
+    assert.ok(thermostat.features.safeParse(features).success);
+  }
+  for (const { states } of reports) {
+    assert.ok(thermostat.state.safeParse(states.thermostat).success);
+  }
+  assert.ok(
+    reports.some(({ states }) => states.thermostat.action === "heating"),
+  );
+});
 
 test("reports a command even when it leaves the thermostat unchanged", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: 0 });

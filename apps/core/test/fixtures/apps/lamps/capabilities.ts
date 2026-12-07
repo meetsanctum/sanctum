@@ -81,7 +81,7 @@ export const capabilities = {
       kind: "thermostat",
       features: {
         modes: ["off", "heat"],
-        target: { min: 5, max: 30, step: 0.5 },
+        heat: { min: 5, max: 30, step: 0.5 },
       },
     },
   ],

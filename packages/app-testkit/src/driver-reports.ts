@@ -3,7 +3,7 @@ import {
   capabilityOf,
   deviceRegistration,
   deviceReport,
-  withHeatingWorkedOut,
+  withActionWorkedOut,
   withoutImpossibleReadings,
   type Availability,
   type CoreCalls,
@@ -73,10 +73,10 @@ export function createDriverReports(
         );
       }
       // As the core does, a thermostat that can't tell whether it heats
-      // is taken to by its temperature against its target.
+      // or cools is taken to by its temperature against its targets.
       checked[id] = (
         capability.kind === "thermostat"
-          ? withHeatingWorkedOut(
+          ? withActionWorkedOut(
               observed.data as ThermostatState,
               latestOf(key, id),
             )

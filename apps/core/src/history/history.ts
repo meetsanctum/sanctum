@@ -11,7 +11,18 @@ import {
   type HistoryPeriod,
   type HistoryStatistic,
 } from "@meetsanctum/app-sdk";
-import { and, asc, desc, eq, gt, gte, lt, lte } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  lt,
+  lte,
+  sql,
+} from "drizzle-orm";
 import { z } from "zod";
 
 import type { ChangedBy, RecordActivity } from "../activity/activity.js";
@@ -142,6 +153,44 @@ export function createHistory(
     const found = row ? { ...row, kind } : null;
     last.set(key, found);
     return found;
+  }
+
+  // A thermostat's history from before it could cool says what its fields
+  // meant then, so its series starts afresh: its states from then go, and
+  // its roll-ups up to the last of them. A state from then has no action;
+  // once none is left this finds nothing.
+  function dropThermostatsBeforeCooling() {
+    const old = sql`${historyStates.state} is not null and json_type(${historyStates.state}, '$.action') is null`;
+    const thermostats = db
+      .select({ id: historySeries.id })
+      .from(historySeries)
+      .where(eq(historySeries.kind, "thermostat"));
+    const lasts = db
+      .select({
+        seriesId: historyStates.seriesId,
+        at: sql<number>`max(${historyStates.at})`,
+      })
+      .from(historyStates)
+      .where(and(inArray(historyStates.seriesId, thermostats), old))
+      .groupBy(historyStates.seriesId)
+      .all();
+    if (lasts.length === 0) return;
+    db.transaction(() => {
+      for (const { seriesId, at } of lasts) {
+        db.delete(historyStatistics)
+          .where(
+            and(
+              eq(historyStatistics.seriesId, seriesId),
+              lte(historyStatistics.start, new Date(at)),
+            ),
+          )
+          .run();
+        db.delete(historyStates)
+          .where(and(eq(historyStates.seriesId, seriesId), old))
+          .run();
+      }
+    });
+    last.clear();
   }
 
   // Queues what a capability is now, unless it is what was last recorded.
@@ -365,6 +414,7 @@ export function createHistory(
      * hand.
      */
     start(startOptions: { ticking?: boolean } = {}) {
+      dropThermostatsBeforeCooling();
       const at = now();
       for (const device of options.devices.list(everything)) {
         observeDevice(device, at);

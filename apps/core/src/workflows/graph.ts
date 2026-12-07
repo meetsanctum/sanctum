@@ -177,17 +177,21 @@ export function passes(
 
 // Below and above fire as a value crosses its threshold, not on every
 // reading past it: a light level reported every few seconds under 30 lx
-// would fire each time.
-const crossing = (operator: StateOperator | undefined) =>
-  operator === "below" || operator === "above";
+// would fire each time. With fromKnown, not_equals fires as the value stops
+// being the one it names, not as it moves between others.
+const crossing = (predicate: StatePredicate) =>
+  predicate.operator === "below" ||
+  predicate.operator === "above" ||
+  (predicate.operator === "not_equals" && predicate.fromKnown);
 
 export type StatePredicate = {
   field?: string;
   operator?: StateOperator;
   value?: unknown;
   /**
-   * Fires only on a change from a value it knew: not on a first state,
-   * which says how things are and not that they changed.
+   * Fires only on a change between values it knew: not on a first state,
+   * which says how things are and not that they changed, nor as a device
+   * stops saying the value.
    */
   fromKnown?: boolean;
 };
@@ -195,9 +199,10 @@ export type StatePredicate = {
 /**
  * Whether a change from `before` to `after` fires a trigger. With a field:
  * it changed and its new value passes, or there was no state before and it
- * passes, unless the trigger fires only from a value it knew; below and
- * above pass only as the value crosses into them. Without one: anything
- * changed.
+ * passes, unless the trigger fires only between values it knew; below,
+ * above pass only as the value crosses into them. With fromKnown, so does
+ * not_equals: "stops heating" fires as heating ends and not as idle turns
+ * to cooling. Without a field: anything changed.
  */
 export function changeFires(
   predicate: StatePredicate,
@@ -223,10 +228,13 @@ export function changeFires(
     );
   }
   const previous = stateField(before, predicate.field);
-  if (predicate.fromKnown && (previous === undefined || previous === null)) {
+  if (
+    predicate.fromKnown &&
+    (previous === undefined || previous === null || current === null)
+  ) {
     return false;
   }
-  if (crossing(predicate.operator)) {
+  if (crossing(predicate)) {
     return (
       passes(current, predicate.operator, predicate.value) &&
       !passes(previous, predicate.operator, predicate.value)

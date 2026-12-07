@@ -9,11 +9,11 @@ const sources: Partial<Record<CapabilityKind, readonly string[]>> = {
 };
 
 // The state fields whose change moves a capability's changedAt, where they
-// are not those its history comes from: a thermostat changes when it is
-// turned on or off, set to another target, or starts or stops heating, not
-// with each tick of the temperature it goes by, which history still keeps.
+// are not those its history comes from: a thermostat changes when its mode
+// or a target is set, or it starts or stops heating or cooling, not with
+// each tick of the temperature it goes by, which history still keeps.
 const changes: Partial<Record<CapabilityKind, readonly string[]>> = {
-  thermostat: ["mode", "target", "heating"],
+  thermostat: ["mode", "heatTarget", "coolTarget", "action"],
 };
 
 /**

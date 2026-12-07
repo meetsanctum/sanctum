@@ -155,9 +155,10 @@ describe("the home's status", () => {
       sensor("desk", "office", 21.5, 48),
       thermostat("radiator", "Radiator", "office", {
         mode: "heat",
-        target: 22,
-        current: 19,
-        heating: true,
+        temperature: 19,
+        heatTarget: 22,
+        coolTarget: null,
+        action: "heating",
       }),
     ];
     await showStatus();

@@ -1,14 +1,30 @@
+import { defineApp } from "@meetsanctum/app-sdk";
+import { eq } from "drizzle-orm";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { deviceCapabilities } from "../src/devices/schema.js";
+import {
+  historySeries,
+  historyStates,
+  historyStatistics,
+} from "../src/history/schema.js";
 import { command, lampsCore, radio, settled } from "./devices-support.js";
-import { get, type TestCore } from "./support.js";
+import { loadAppPackage } from "./runner-apps.js";
+import {
+  claimed,
+  fixtureApps,
+  get,
+  testCore,
+  type TestCore,
+} from "./support.js";
 
-// Thermostats: a heating control is a `thermostat` capability, with its
-// mode, its target, the temperature it goes by and whether it heats. A
-// command for a mode or a target waits for the thermostat's report. It has
-// changed when it is turned on or off, set to another target, or starts or
-// stops heating, not with each tick of its temperature, which history
-// still keeps.
+// Thermostats: a heating or cooling control is a `thermostat` capability,
+// with its mode, its heating and cooling targets, the temperature it goes
+// by and whether it heats or cools now. A command for a mode or a target
+// waits for the thermostat's report. It has changed when its mode or a
+// target is set, or it starts or stops heating or cooling, not with each
+// tick of its temperature, which history still keeps.
 
 const minute = 60_000;
 const lampAppId = "sanctum.example";
@@ -31,8 +47,39 @@ async function partOf(core: TestCore, token: string, id: string) {
   const devices = (await get(core, "/api/devices", { token })).json();
   return devices
     .find((each: { id: string }) => each.id === id)
-    .capabilities.find((each: { kind: string }) => each.kind === "thermostat");
+    ?.capabilities.find((each: { kind: string }) => each.kind === "thermostat");
 }
+
+// The office thermostat as the lamps' radio first says it: heating to 20°.
+const first = {
+  mode: "heat",
+  temperature: 19.5,
+  heatTarget: 20,
+  coolTarget: null,
+  action: "heating",
+};
+
+// A heat pump that heats, cools and keeps a range, with targets at least
+// a degree apart.
+const heatPump = {
+  key: "pump",
+  name: "Heat pump",
+  type: "thermostat" as const,
+  capabilities: [
+    {
+      id: "thermostat",
+      kind: "thermostat" as const,
+      features: {
+        modes: ["off", "heat", "cool", "auto"] as (
+          "off" | "heat" | "cool" | "auto"
+        )[],
+        heat: { min: 7, max: 30, step: 0.5 },
+        cool: { min: 16, max: 32, step: 0.5 },
+        gap: 1,
+      },
+    },
+  ],
+};
 
 describe("a thermostat", () => {
   it("comes in as one, with the targets it takes and what it is doing", async () => {
@@ -51,9 +98,9 @@ describe("a thermostat", () => {
           kind: "thermostat",
           features: {
             modes: ["off", "heat"],
-            target: { min: 5, max: 30, step: 0.5 },
+            heat: { min: 5, max: 30, step: 0.5 },
           },
-          state: { mode: "heat", target: 20, current: 19.5, heating: true },
+          state: first,
           sync: "synced",
         },
       ],
@@ -64,27 +111,27 @@ describe("a thermostat", () => {
     const { core, maya, thermostat } = await thermostatCore();
     radio.confirms = false;
     const answer = await command(core, maya.token, thermostat, "thermostat", {
-      target: 21.5,
+      heatTarget: 21.5,
     });
 
     expect(answer.statusCode).toBe(200);
     expect(answer.json()).toMatchObject({
       sync: "pending",
-      desired: { target: 21.5 },
-      state: { target: 21.5 },
+      desired: { heatTarget: 21.5 },
+      state: { heatTarget: 21.5 },
     });
     // A tick of its temperature confirms nothing.
-    await radio.press("stat-1", { target: 20, current: 19.6 });
+    await radio.press("stat-1", { heatTarget: 20, temperature: 19.6 });
     expect(await partOf(core, maya.token, thermostat)).toMatchObject({
       sync: "pending",
-      desired: { target: 21.5 },
+      desired: { heatTarget: 21.5 },
     });
-    await radio.press("stat-1", { target: 21.5 });
+    await radio.press("stat-1", { heatTarget: 21.5 });
     await settled();
     expect(await partOf(core, maya.token, thermostat)).toMatchObject({
       sync: "synced",
       desired: null,
-      state: { mode: "heat", target: 21.5 },
+      state: { mode: "heat", heatTarget: 21.5 },
     });
   });
 
@@ -97,7 +144,7 @@ describe("a thermostat", () => {
     await settled();
     expect(await partOf(core, maya.token, thermostat)).toMatchObject({
       sync: "synced",
-      state: { mode: "off", target: 20 },
+      state: { mode: "off", heatTarget: 20 },
     });
     expect(radio.received.at(-1)?.command).toMatchObject({
       kind: "thermostat",
@@ -108,7 +155,7 @@ describe("a thermostat", () => {
   it("waits for both the mode and the equivalent target of a combined command", async () => {
     const { core, maya, thermostat } = await thermostatCore();
     radio.confirms = false;
-    const asked = { mode: "off", target: 21.500000000000004 };
+    const asked = { mode: "off", heatTarget: 21.500000000000004 };
     const answer = await command(
       core,
       maya.token,
@@ -119,8 +166,8 @@ describe("a thermostat", () => {
     expect(answer.statusCode).toBe(200);
 
     for (const report of [
-      { mode: "off", target: 20, heating: false },
-      { mode: "heat", target: 21.5, heating: true },
+      { mode: "off", heatTarget: 20, action: "idle" },
+      { mode: "heat", heatTarget: 21.5, action: "heating" },
     ]) {
       await radio.press("stat-1", report);
       await settled();
@@ -130,21 +177,38 @@ describe("a thermostat", () => {
         observed: report,
       });
     }
-    await radio.press("stat-1", { mode: "off", target: 21.5, heating: false });
+    await radio.press("stat-1", {
+      mode: "off",
+      heatTarget: 21.5,
+      action: "idle",
+    });
     await settled();
     expect(await partOf(core, maya.token, thermostat)).toMatchObject({
       sync: "synced",
       desired: null,
-      state: { mode: "off", target: 21.5 },
+      state: { mode: "off", heatTarget: 21.5 },
     });
   });
 
-  it("refuses a target outside its range or off its steps, and sends nothing", async () => {
+  it("refuses a target outside its range, off its steps or on a side it doesn't have, and sends nothing", async () => {
     const { core, maya, thermostat } = await thermostatCore();
-    for (const target of [31, 4.5, 21.25]) {
-      const answer = await command(core, maya.token, thermostat, "thermostat", {
-        target,
-      });
+    for (const asked of [
+      { heatTarget: 31 },
+      { heatTarget: 4.5 },
+      { heatTarget: 21.25 },
+      { coolTarget: 24 },
+      { mode: "cool" },
+      { mode: "auto" },
+      // The kind's shape before cooling and auto.
+      { target: 21 },
+    ]) {
+      const answer = await command(
+        core,
+        maya.token,
+        thermostat,
+        "thermostat",
+        asked,
+      );
       expect(answer.statusCode).toBe(400);
     }
     const asksNothing = await command(
@@ -160,19 +224,19 @@ describe("a thermostat", () => {
 
   it("has changed when it starts heating or is set, not when its temperature ticks", async () => {
     const { core, maya, thermostat } = await thermostatCore();
-    const first = (await partOf(core, maya.token, thermostat)).changedAt;
+    const before = (await partOf(core, maya.token, thermostat)).changedAt;
     core.advance(minute);
-    await radio.press("stat-1", { current: 19.8 });
+    await radio.press("stat-1", { temperature: 19.8 });
     await settled();
-    expect((await partOf(core, maya.token, thermostat)).changedAt).toBe(first);
+    expect((await partOf(core, maya.token, thermostat)).changedAt).toBe(before);
     core.advance(minute);
-    await radio.press("stat-1", { heating: false });
+    await radio.press("stat-1", { action: "idle" });
     await settled();
     expect((await partOf(core, maya.token, thermostat)).changedAt).toBe(
       core.now().toISOString(),
     );
     core.advance(minute);
-    await radio.press("stat-1", { target: 19 });
+    await radio.press("stat-1", { heatTarget: 19 });
     await settled();
     expect((await partOf(core, maya.token, thermostat)).changedAt).toBe(
       core.now().toISOString(),
@@ -183,10 +247,10 @@ describe("a thermostat", () => {
     const { core, maya, thermostat } = await thermostatCore();
     const noon = core.now().getTime();
     core.advance(minute);
-    await radio.press("stat-1", { current: 19.8 });
+    await radio.press("stat-1", { temperature: 19.8 });
     await settled();
     core.advance(minute);
-    await radio.press("stat-1", { heating: false });
+    await radio.press("stat-1", { action: "idle" });
     await settled();
     core.advance(minute);
     await radio.press("stat-1", { mode: "off" });
@@ -205,10 +269,10 @@ describe("a thermostat", () => {
     expect(
       recorded.states.map((each: { state: unknown }) => each.state),
     ).toEqual([
-      { mode: "heat", target: 20, current: 19.5, heating: true },
-      { mode: "heat", target: 20, current: 19.8, heating: true },
-      { mode: "heat", target: 20, current: 19.8, heating: false },
-      { mode: "off", target: 20, current: 19.8, heating: false },
+      first,
+      { ...first, temperature: 19.8 },
+      { ...first, temperature: 19.8, action: "idle" },
+      { ...first, temperature: 19.8, mode: "off", action: "idle" },
     ]);
 
     params.set("period", "5m");
@@ -221,14 +285,18 @@ describe("a thermostat", () => {
     expect(rolled.fields.heating).toEqual([
       { start, mean: 2 / 5, min: 0, max: 1, seconds: 300 },
     ]);
+    expect(rolled.fields.cooling).toEqual([
+      { start, mean: 0, min: 0, max: 0, seconds: 300 },
+    ]);
     expect(rolled.fields.on).toEqual([
       { start, mean: 3 / 5, min: 0, max: 1, seconds: 300 },
     ]);
-    // Its target counts only while it was on.
-    expect(rolled.fields.target).toEqual([
+    // Its target counts only while it heated to it.
+    expect(rolled.fields.heatTarget).toEqual([
       { start, mean: 20, min: 20, max: 20, seconds: 180 },
     ]);
-    expect(rolled.fields.current[0]).toMatchObject({
+    expect(rolled.fields.coolTarget).toEqual([]);
+    expect(rolled.fields.temperature[0]).toMatchObject({
       min: 19.5,
       max: 19.8,
       seconds: 300,
@@ -242,58 +310,60 @@ describe("a thermostat", () => {
       states: {
         thermostat: {
           mode: "off",
-          target: 24,
-          current: -275.1,
-          heating: false,
+          temperature: -275.1,
+          heatTarget: 24,
+          coolTarget: null,
+          action: "idle",
         },
       },
     });
 
     expect(await partOf(core, maya.token, thermostat)).toMatchObject({
-      state: { mode: "off", target: 24, current: null, heating: false },
+      state: { mode: "off", heatTarget: 24, temperature: null, action: "idle" },
       readingError: true,
     });
 
-    await radio.press("stat-1", { current: 19.8 });
+    await radio.press("stat-1", { temperature: 19.8 });
     expect(await partOf(core, maya.token, thermostat)).toMatchObject({
-      state: { current: 19.8 },
+      state: { temperature: 19.8 },
       readingError: false,
     });
   });
 
   it("is taken to heat by its temperature where it can't tell", async () => {
     const { core, maya, thermostat } = await thermostatCore();
-    const say = (current: number) =>
+    const say = (temperature: number, mode = "heat") =>
       core.devices.report(lampAppId, {
         key: "stat-1",
         states: {
-          thermostat: { mode: "heat", target: 21, current, heating: null },
+          thermostat: {
+            mode,
+            temperature,
+            heatTarget: 21,
+            coolTarget: null,
+            action: null,
+          },
         },
       });
-    const heating = async () =>
-      (await partOf(core, maya.token, thermostat)).state.heating;
+    const action = async () =>
+      (await partOf(core, maya.token, thermostat)).state.action;
 
     say(21);
-    expect(await heating()).toBe(false);
+    expect(await action()).toBe("idle");
     // Not until it is 0.3° below its target, then until it reaches it.
     say(20.8);
-    expect(await heating()).toBe(false);
+    expect(await action()).toBe("idle");
     say(20.7);
-    expect(await heating()).toBe(true);
+    expect(await action()).toBe("heating");
     say(20.9);
-    expect(await heating()).toBe(true);
+    expect(await action()).toBe("heating");
     say(21);
-    expect(await heating()).toBe(false);
+    expect(await action()).toBe("idle");
     // Turned off while it heats, it stops.
     say(20);
-    expect(await heating()).toBe(true);
-    core.devices.report(lampAppId, {
-      key: "stat-1",
-      states: {
-        thermostat: { mode: "off", target: 21, current: 20, heating: null },
-      },
-    });
-    expect(await heating()).toBe(false);
+    expect(await action()).toBe("heating");
+    say(20, "off");
+    expect(await action()).toBe("idle");
   });
 
   it("still refuses a target beyond any temperature", async () => {
@@ -301,20 +371,256 @@ describe("a thermostat", () => {
     expect(() =>
       core.devices.report(lampAppId, {
         key: "stat-1",
-        states: {
-          thermostat: { mode: "heat", target: 400, current: 20, heating: true },
-        },
+        states: { thermostat: { ...first, heatTarget: 400 } },
       }),
     ).toThrow(/thermostat state/);
   });
 
-  it("refuses a report the kind has no shape for", async () => {
+  it("refuses a report in the kind's shape before cooling and auto", async () => {
     const { core } = await thermostatCore();
     expect(() =>
       core.devices.report(lampAppId, {
         key: "stat-1",
-        states: { thermostat: { mode: "cool", target: 20 } },
+        states: {
+          thermostat: { mode: "heat", target: 20, current: 19, heating: true },
+        },
       }),
     ).toThrow(/thermostat state/);
+  });
+});
+
+describe("a heat pump", () => {
+  async function pumpCore() {
+    const core = await testCore();
+    const { token } = await claimed(core);
+    const { id } = core.devices.register(lampAppId, heatPump);
+    const report = (state: Record<string, unknown>) =>
+      core.devices.report(lampAppId, {
+        key: heatPump.key,
+        states: {
+          thermostat: {
+            mode: "auto",
+            temperature: 22,
+            heatTarget: 20,
+            coolTarget: 24,
+            action: null,
+            ...state,
+          },
+        },
+      });
+    report({});
+    return { core, token, id, report };
+  }
+
+  it("cools in cool and keeps a range in auto, by its temperature where it can't tell", async () => {
+    const { core, token, id, report } = await pumpCore();
+    const action = async () => (await partOf(core, token, id)).state.action;
+
+    expect(await action()).toBe("idle");
+    report({ temperature: 24.3 });
+    expect(await action()).toBe("cooling");
+    report({ temperature: 24.1 });
+    expect(await action()).toBe("cooling");
+    report({ temperature: 24 });
+    expect(await action()).toBe("idle");
+    report({ temperature: 19.7 });
+    expect(await action()).toBe("heating");
+    // In cool it never heats.
+    report({ mode: "cool", temperature: 19 });
+    expect(await action()).toBe("idle");
+  });
+
+  it("takes both targets at once only the gap apart", async () => {
+    const { core, token, id } = await pumpCore();
+    const send = (asked: Record<string, unknown>) =>
+      command(core, token, id, "thermostat", asked);
+
+    expect((await send({ heatTarget: 22, coolTarget: 22.5 })).statusCode).toBe(
+      400,
+    );
+    expect((await send({ heatTarget: 33 })).statusCode).toBe(400);
+    expect((await send({ coolTarget: 15 })).statusCode).toBe(400);
+    const range = await send({ mode: "auto", heatTarget: 21, coolTarget: 22 });
+    // Taken: only no driver runs here to deliver it.
+    expect(range.statusCode).toBe(503);
+  });
+
+  it("keeps when it cooled and both targets in its history", async () => {
+    const { core, token, id, report } = await pumpCore();
+    const noon = core.now().getTime();
+    core.advance(minute);
+    report({ temperature: 24.5 });
+    core.advance(2 * minute);
+    report({ temperature: 23.9 });
+    core.advance(2 * minute);
+    core.history.maintain();
+
+    const params = new URLSearchParams({
+      device: id,
+      capability: "thermostat",
+      from: new Date(noon).toISOString(),
+      period: "5m",
+    });
+    const rolled = (
+      await get(core, `/api/history/statistics?${params}`, { token })
+    ).json();
+    const start = new Date(noon).toISOString();
+    expect(rolled.fields.cooling).toEqual([
+      { start, mean: 2 / 5, min: 0, max: 1, seconds: 300 },
+    ]);
+    expect(rolled.fields.heatTarget).toEqual([
+      { start, mean: 20, min: 20, max: 20, seconds: 300 },
+    ]);
+    expect(rolled.fields.coolTarget).toEqual([
+      { start, mean: 24, min: 24, max: 24, seconds: 300 },
+    ]);
+  });
+});
+
+describe("an app built before cooling and auto", () => {
+  it("can't register a thermostat in the shape before, while its other devices register", async () => {
+    const core = await testCore();
+    expect(() =>
+      core.devices.register(lampAppId, {
+        ...heatPump,
+        capabilities: [
+          {
+            id: "thermostat",
+            kind: "thermostat",
+            features: {
+              modes: ["off", "heat"],
+              target: { min: 5, max: 30, step: 0.5 },
+            } as never,
+          },
+        ],
+      }),
+    ).toThrow(/cannot take/);
+    expect(
+      core.devices.register(lampAppId, {
+        key: "plug",
+        name: "Plug",
+        type: "plug",
+        capabilities: [{ id: "power", kind: "switch" }],
+      }).id,
+    ).toEqual(expect.any(String));
+  });
+});
+
+describe("a thermostat stored before cooling and auto", () => {
+  it("is left out, with its history, until its driver registers it again", async () => {
+    const { core: before, maya, thermostat } = await thermostatCore();
+    // Reading its history writes what was recorded so far.
+    const states = (core: TestCore) =>
+      get(
+        core,
+        `/api/history/states?device=${thermostat}&capability=thermostat`,
+        { token: maya.token },
+      );
+    expect((await states(before)).json().states.length).toBeGreaterThan(0);
+    await before.apps.close();
+    // What a build before cooling and auto left behind.
+    const old = { mode: "heat", target: 20, current: 19.5, heating: true };
+    before.db
+      .update(deviceCapabilities)
+      .set({
+        features: {
+          modes: ["off", "heat"],
+          target: { min: 5, max: 30, step: 0.5 },
+        },
+        observed: old,
+      })
+      .where(eq(deviceCapabilities.id, "thermostat"))
+      .run();
+    const series = before.db
+      .select({ id: historySeries.id })
+      .from(historySeries)
+      .where(eq(historySeries.kind, "thermostat"))
+      .get()!.id;
+    before.db
+      .update(historyStates)
+      .set({ state: old })
+      .where(eq(historyStates.seriesId, series))
+      .run();
+    const lastOld = before.db
+      .select({ at: historyStates.at })
+      .from(historyStates)
+      .where(eq(historyStates.seriesId, series))
+      .all()
+      .at(-1)!.at;
+    // Its roll-ups from then, the last over its last state.
+    for (const [period, start] of [
+      ["hour", new Date(lastOld.getTime() - 60 * minute)],
+      ["5m", lastOld],
+    ] as const) {
+      before.db
+        .insert(historyStatistics)
+        .values({
+          seriesId: series,
+          period,
+          field: "heating",
+          start,
+          mean: 1,
+          min: 1,
+          max: 1,
+          seconds: period === "5m" ? 300 : 3600,
+        })
+        .run();
+    }
+    const otherStates = before.db
+      .select()
+      .from(historyStates)
+      .all()
+      .filter((row) => row.seriesId !== series);
+
+    const after = await testCore({ dataDir: before.dataDir });
+    expect(await partOf(after, maya.token, thermostat)).toBeUndefined();
+    expect((await states(after)).statusCode).toBe(404);
+    // Its history from then is gone, and nothing else's.
+    expect(
+      after.db
+        .select()
+        .from(historyStates)
+        .where(eq(historyStates.seriesId, series))
+        .all(),
+    ).toEqual([]);
+    expect(
+      after.db
+        .select()
+        .from(historyStatistics)
+        .where(eq(historyStatistics.seriesId, series))
+        .all(),
+    ).toEqual([]);
+    expect(
+      after.db
+        .select()
+        .from(historyStates)
+        .all()
+        .filter((row) => row.seriesId !== series),
+    ).toEqual(expect.arrayContaining(otherStates));
+
+    const lamps = await loadAppPackage(join(fixtureApps, "lamps"), "system");
+    await after.startApps([
+      { ...lamps, app: defineApp({ ...lamps.app, id: lampAppId }) },
+    ]);
+    await settled();
+    await radio.press("stat-1", { temperature: 19.6 });
+    await settled();
+
+    expect(await partOf(after, maya.token, thermostat)).toMatchObject({
+      features: {
+        modes: ["off", "heat"],
+        heat: { min: 5, max: 30, step: 0.5 },
+      },
+      state: { ...first, temperature: 19.6 },
+    });
+    // Its history starts with the first state in the shape it has.
+    const afresh = (await states(after)).json().states;
+    expect(afresh.length).toBeGreaterThan(0);
+    expect(
+      afresh.every(
+        (each: { state: object | null }) =>
+          each.state === null || "heatTarget" in each.state,
+      ),
+    ).toBe(true);
   });
 });

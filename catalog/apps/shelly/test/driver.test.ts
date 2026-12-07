@@ -146,7 +146,7 @@ describe("a Wall Display", () => {
     expect(core.latest(display.key, "humidity")).toBeUndefined();
     expect(core.latest(display.key, "temperature")).toBeUndefined();
     expect(core.latest(display.key, "thermostat")).toMatchObject({
-      current: null,
+      temperature: null,
     });
   });
 
@@ -165,9 +165,10 @@ describe("a Wall Display", () => {
     );
     expect(thermostatOf(core, display.key)).toEqual({
       mode: "heat",
-      target: 20,
-      current: 18.5,
-      heating: true,
+      temperature: 18.5,
+      heatTarget: 20,
+      coolTarget: null,
+      action: "heating",
     });
     expect(core.latest(display.key, "humidity")).toEqual({ value: 49 });
     expect(core.found).toEqual([]);
@@ -181,19 +182,19 @@ describe("a Wall Display", () => {
     await added(core, display);
 
     await core.command(display.key, "thermostat", "thermostat", {
-      target: 22.5,
+      heatTarget: 22.5,
     });
     expect(thermostatOf(core, display.key)).toMatchObject({
       mode: "heat",
-      target: 22.5,
-      heating: true,
+      heatTarget: 22.5,
+      action: "heating",
     });
     await core.command(display.key, "thermostat", "thermostat", {
       mode: "off",
     });
     expect(thermostatOf(core, display.key)).toMatchObject({
       mode: "off",
-      heating: false,
+      action: "idle",
     });
     await core.command(display.key, "thermostat", "thermostat", {
       mode: "heat",
@@ -216,10 +217,10 @@ describe("a Wall Display", () => {
 
     display.change({ "thermostat:0": { target_C: 19, output: false } });
     await core.until(
-      () => thermostatOf(core, display.key)?.target === 19,
+      () => thermostatOf(core, display.key)?.heatTarget === 19,
       "its new target",
     );
-    expect(thermostatOf(core, display.key)).toMatchObject({ heating: false });
+    expect(thermostatOf(core, display.key)).toMatchObject({ action: "idle" });
 
     // What it sent while it was recorded, a Sys it names in capitals
     // among it.
@@ -244,13 +245,13 @@ describe("a Wall Display", () => {
     const { core } = await homeWithTimings({ refreshMs: 20 }, display);
     await added(core, display);
     await core.until(
-      () => thermostatOf(core, display.key)?.target === 21,
+      () => thermostatOf(core, display.key)?.heatTarget === 21,
       "its initial target",
     );
 
     display.status["thermostat:0"]!.target_C = 19;
     await core.until(
-      () => thermostatOf(core, display.key)?.target === 19,
+      () => thermostatOf(core, display.key)?.heatTarget === 19,
       "its silently changed target",
     );
   });
@@ -291,7 +292,7 @@ describe("a Wall Display", () => {
     const { core } = await home(display);
     await added(core, display);
     await core.until(
-      () => thermostatOf(core, display.key)?.target === 21,
+      () => thermostatOf(core, display.key)?.heatTarget === 21,
       "its target",
     );
     const thermostatReports = () =>
@@ -302,13 +303,13 @@ describe("a Wall Display", () => {
     const before = thermostatReports();
 
     await core.command(display.key, "thermostat", "thermostat", {
-      target: 21,
+      heatTarget: 21,
     });
     await core.until(
       () => thermostatReports() === before + 1,
       "its thermostat reported again",
     );
-    expect(thermostatOf(core, display.key)).toMatchObject({ target: 21 });
+    expect(thermostatOf(core, display.key)).toMatchObject({ heatTarget: 21 });
   });
 
   it("refuses a command for a part it hasn't", async () => {
@@ -474,13 +475,13 @@ describe("a device with a password", () => {
     display.status["thermostat:0"]!.target_C = 19;
     display.restart();
     await core.until(
-      () => thermostatOf(core, display.key)?.target === 19,
+      () => thermostatOf(core, display.key)?.heatTarget === 19,
       "its target after reconnecting",
     );
     await core.command(display.key, "thermostat", "thermostat", {
-      target: 21,
+      heatTarget: 21,
     });
-    expect(thermostatOf(core, display.key)).toMatchObject({ target: 21 });
+    expect(thermostatOf(core, display.key)).toMatchObject({ heatTarget: 21 });
   });
 
   it("is repaired once its password changes", async () => {
@@ -582,13 +583,13 @@ describe("where a device is", () => {
       moved.status["thermostat:0"]!.target_C = 19;
       await core.discovered({ found: [moved.sighting()], lost: [] });
       await core.until(
-        () => thermostatOf(core, display.key)?.target === 19,
+        () => thermostatOf(core, display.key)?.heatTarget === 19,
         "its target at its new address",
       );
       await core.command(display.key, "thermostat", "thermostat", {
-        target: 18,
+        heatTarget: 18,
       });
-      expect(thermostatOf(core, display.key)).toMatchObject({ target: 18 });
+      expect(thermostatOf(core, display.key)).toMatchObject({ heatTarget: 18 });
     } finally {
       await moved.stop();
     }
@@ -663,7 +664,7 @@ describe("a device the home has", () => {
     await first.core.discovered({ found: [display.sighting()], lost: [] });
     expect(first.core.presented.at(-1)).toEqual([display.key]);
     await first.core.until(
-      () => thermostatOf(first.core, display.key)?.target === 19,
+      () => thermostatOf(first.core, display.key)?.heatTarget === 19,
       "its target after starting",
     );
 

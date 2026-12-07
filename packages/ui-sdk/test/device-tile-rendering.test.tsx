@@ -108,7 +108,7 @@ describe("a thermostat's tile", () => {
     look: "off",
     dims: false,
     disabled: false,
-    heating: true,
+    action: "heating",
     temperature: "19.5°",
     statusSpokenOnly: true,
   };
@@ -130,9 +130,11 @@ describe("a thermostat's tile", () => {
     expect(button.getAttribute("aria-label")).toBe(
       "Living Room Thermostat, 19.5° · Heating to 21°",
     );
-    const temperature = container.querySelector("[data-heating]")!;
+    const temperature = container.querySelector("[data-action=heating]")!;
     expect(temperature.className).toContain("size-10");
-    expect(temperature.className).toContain("data-heating:text-(--ember-text)");
+    expect(temperature.className).toContain(
+      "data-[action=heating]:text-(--ember-text)",
+    );
     expect(temperature.textContent).toBe("19.5°");
     expect(container.querySelector("svg")).toBeNull();
     expect(container.querySelector(".truncate")?.textContent).toBe(
@@ -173,8 +175,8 @@ describe("a thermostat's tile", () => {
   );
 
   it("keeps its temperature in the tile's ink while it doesn't heat", async () => {
-    await render({ ...thermostat, heating: undefined });
-    expect(container.querySelector("[data-heating]")).toBeNull();
+    await render({ ...thermostat, action: undefined });
+    expect(container.querySelector("[data-action]")).toBeNull();
     expect(container.querySelector("button")!.textContent).toContain("19.5°");
   });
 
@@ -193,7 +195,7 @@ describe("a thermostat's tile", () => {
     await render({
       ...thermostat,
       status: "Sensor error · Off",
-      heating: undefined,
+      action: undefined,
       temperature: undefined,
       statusSpokenOnly: undefined,
     });

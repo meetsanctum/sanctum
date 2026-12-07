@@ -2,7 +2,7 @@ import {
   deviceTypeOf,
   type DeviceRegistration,
   type SensorMeasure,
-  type ThermostatFeatures,
+  type ThermostatRange,
 } from "@meetsanctum/app-sdk";
 
 import type { Component, Snapshot } from "./connection.js";
@@ -18,7 +18,7 @@ import { measuresRoom, modelName } from "./models.js";
  * The targets a Shelly thermostat takes: 5 to 35 °C in half degrees, as
  * its own screen sets them.
  */
-export const targetRange: ThermostatFeatures["target"] = {
+export const targetRange: ThermostatRange = {
   min: 5,
   max: 35,
   step: 0.5,
@@ -95,13 +95,16 @@ function thermostatState(status: Component, config: Component) {
   if (typeof enabled !== "boolean" || target === null) return null;
   return {
     mode: enabled ? "heat" : "off",
-    target,
-    current: reading(status.current_C),
+    temperature: reading(status.current_C),
+    heatTarget: target,
+    coolTarget: null,
     // Off, it never heats; on, its relay's output says whether it does.
-    heating: !enabled
-      ? false
+    action: !enabled
+      ? "idle"
       : typeof status.output === "boolean"
         ? status.output
+          ? "heating"
+          : "idle"
         : null,
   };
 }
@@ -124,13 +127,13 @@ export function partsOf(snapshot: Snapshot): Part[] {
     const status = snapshot.status[key] ?? {};
     const config = snapshot.config[key] ?? {};
     if (name === "thermostat") {
-      // Only heating: Sanctum's thermostats don't cool.
+      // Only one set to heat: one set to cool is left out.
       if (config.type !== undefined && config.type !== "heating") continue;
       thermostats.push({
         capability: {
           id: idOf(name, id),
           kind: "thermostat",
-          features: { modes: ["off", "heat"], target: targetRange },
+          features: { modes: ["off", "heat"], heat: targetRange },
         },
         component: key,
         state: thermostatState(status, config),
@@ -206,7 +209,9 @@ export function callsOf(
   if (part.capability.kind === "thermostat") {
     const config: Record<string, unknown> = {};
     if (command.mode !== undefined) config.enable = command.mode === "heat";
-    if (typeof command.target === "number") config.target_C = command.target;
+    if (typeof command.heatTarget === "number") {
+      config.target_C = command.heatTarget;
+    }
     return {
       send: { method: "Thermostat.SetConfig", params: { id, config } },
       read: { method: "Thermostat.GetStatus", params: { id } },

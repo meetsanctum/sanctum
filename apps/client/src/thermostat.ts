@@ -4,9 +4,12 @@ import type {
   Language,
   TemperatureUnit,
   ThermostatFeatures,
+  ThermostatMode,
+  ThermostatRange,
+  ThermostatSide,
   ThermostatState,
 } from "@meetsanctum/app-sdk";
-import { takesTarget } from "@meetsanctum/app-sdk";
+import { takesTarget, targetOf } from "@meetsanctum/app-sdk";
 import { formatTemperature, type Tile } from "@meetsanctum/ui-sdk";
 import { compare } from "@meetsanctum/app-sdk/words";
 
@@ -15,9 +18,9 @@ import { tileWords } from "./tile-words";
 
 // What thermostats say, in words: on a thermostat's tile, in a room's
 // line, on its dial, on Environment's card and in the home's status.
-// A thermostat is heating, holding its target (idle), on without reporting
-// its activity, or off. What it heats
-// to is its target, and the temperature it goes by its own, which is not
+// A thermostat is heating, cooling, holding its target (idle), on without reporting
+// its activity, or off. What it heats to is its heating target, and the
+// temperature it goes by its own, which is not
 // the room's: a room's line keeps its sensors' temperature, and takes a
 // thermostat's only where no sensor reads one. Temperatures are in degrees
 // Celsius until they are shown, in the home's unit.
@@ -29,16 +32,61 @@ export const isThermostat = (
 ): capability is Thermostat => capability.kind === "thermostat";
 
 /** What a thermostat can report about its activity. */
-export type Doing = "heating" | "idle" | "on" | "off";
+export type Doing = "heating" | "cooling" | "idle" | "on" | "off";
 
 export function doingOf(state: ThermostatState): Doing {
   if (state.mode === "off") return "off";
-  if (state.heating === null) return "on";
-  return state.heating ? "heating" : "idle";
+  if (state.action === null) return "on";
+  return state.action;
+}
+
+/**
+ * The side whose target a thermostat works towards now: cooling's in cool,
+ * and in auto while it cools; heating's otherwise.
+ */
+export function sideNow(state: ThermostatState): ThermostatSide {
+  return state.mode === "cool" ||
+    (state.mode === "auto" && state.action === "cooling")
+    ? "cool"
+    : "heat";
+}
+
+/**
+ * The side a thermostat's dial sets: the one it works towards now, or the
+ * one it has where that is the other, as a cooler that is off.
+ */
+export function dialSideOf(
+  features: ThermostatFeatures,
+  state: ThermostatState | null,
+): ThermostatSide {
+  const side = state ? sideNow(state) : "heat";
+  return features[side] ? side : side === "heat" ? "cool" : "heat";
+}
+
+/** The target it works towards now (sideNow), or the one it has. */
+export function targetNow(state: ThermostatState): number {
+  return (
+    state[targetOf[sideNow(state)]] ?? state.heatTarget ?? state.coolTarget ?? 0
+  );
+}
+
+/** The targets a side takes, or the other side's where it lacks it. */
+export function rangeOf(
+  features: ThermostatFeatures,
+  side: ThermostatSide,
+): ThermostatRange {
+  return (features[side] ?? features.heat ?? features.cool)!;
+}
+
+/** The mode turning it on sets: heat where it heats, else the first it has. */
+export function onModeOf(features: ThermostatFeatures): ThermostatMode {
+  return features.modes.includes("heat")
+    ? "heat"
+    : (features.modes.find((mode) => mode !== "off") ?? "heat");
 }
 
 /** The nearest target the device takes to a value, within its range. */
-export function snapTarget(range: ThermostatFeatures["target"], value: number) {
+export function snapTarget(range: ThermostatRange, value: number) {
   const { min, max, step } = range;
   const last = (max - min) / step;
   if (!Number.isSafeInteger(Math.ceil(last))) return min;
@@ -69,7 +117,7 @@ export const doingText = (
   doingWords(
     language,
     doingOf(state),
-    degreesText(language, unit, state.target),
+    degreesText(language, unit, targetNow(state)),
   );
 
 /** What it is doing with a target already in words ("21°"). */
@@ -78,6 +126,8 @@ export function doingWords(language: Language, doing: Doing, target: string) {
   switch (doing) {
     case "heating":
       return words.heatingTo(target);
+    case "cooling":
+      return words.coolingTo(target);
     case "idle":
     case "on":
       return words.setTo(target);
@@ -125,15 +175,15 @@ export function thermostatTile(
   const { state } = capability;
   if (!state) return { ...tile, status: words.waitingForReading };
   const doing = doingText(language, unit, state);
-  const heating = doingOf(state) === "heating";
+  const { action } = state;
   return {
     ...tile,
     status:
       capability.sync === "conflict"
         ? words.notResponding
-        : state.current !== null
+        : state.temperature !== null
           ? thermostatWords[language].withTemperature(
-              degreesText(language, unit, state.current),
+              degreesText(language, unit, state.temperature),
               doing,
             )
           : capability.readingError
@@ -142,19 +192,19 @@ export function thermostatTile(
                 doing,
               )
             : doing,
-    ...(heating && { heating }),
+    ...((action === "heating" || action === "cooling") && { action }),
     // It shows the temperature it goes by in place of its flame, and its
     // name alone, unless it missed the last command, which it says.
-    ...(state.current !== null && {
-      temperature: degreesText(language, unit, state.current),
+    ...(state.temperature !== null && {
+      temperature: degreesText(language, unit, state.temperature),
       ...(capability.sync !== "conflict" && { statusSpokenOnly: true }),
     }),
     thermostat: {
       doing: doingOf(state),
-      target: degreesText(language, unit, state.target),
-      ...(state.current !== null &&
+      target: degreesText(language, unit, targetNow(state)),
+      ...(state.temperature !== null &&
         capability.sync !== "conflict" && {
-          current: degreesText(language, unit, state.current),
+          current: degreesText(language, unit, state.temperature),
         }),
     },
   };

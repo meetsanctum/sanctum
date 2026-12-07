@@ -3,6 +3,7 @@ import {
   compare,
   isCapabilityKind,
   pickProblem,
+  thermostatFeatures,
   type CapabilityInfo,
   type CapabilityKind,
   type DeviceInfo,
@@ -127,19 +128,34 @@ function featuresOf(capability: CapabilityRow) {
 }
 
 /**
+ * Whether the core serves a stored capability. One of a kind this build
+ * doesn't have, as one stored by a build that had it, is left out until its
+ * driver registers it again, and so is a thermostat stored in the shape it
+ * had before cooling and auto: its targets and modes mean something else
+ * now, and only its driver can say what it has.
+ */
+export function isServedCapability(capability: {
+  kind: string;
+  features: unknown;
+}): boolean {
+  if (!isCapabilityKind(capability.kind)) return false;
+  return (
+    capability.kind !== "thermostat" ||
+    thermostatFeatures.safeParse(capability.features).success
+  );
+}
+
+/**
  * A device and its capabilities as the core keeps them, for whoever may see
- * all of it, its driver's words in a language. A capability of a kind this
- * build doesn't have, as one stored by a build that had it, is left out until
- * its driver registers it again.
+ * all of it, its driver's words in a language, without those the core
+ * doesn't serve (isServedCapability).
  */
 function deviceInfo(
   device: DeviceRow,
   stored: CapabilityRow[],
   language: Language,
 ): DeviceInfo {
-  const capabilities = stored.filter((capability) =>
-    isCapabilityKind(capability.kind),
-  );
+  const capabilities = stored.filter(isServedCapability);
   const type = deviceType(device);
   return {
     id: device.id,

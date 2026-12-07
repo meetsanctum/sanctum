@@ -3,7 +3,7 @@ import type {
   CapabilityInfo,
   DeviceInfo,
   PieceInfo,
-  ThermostatFeatures,
+  ThermostatRange,
 } from "@meetsanctum/app-sdk";
 import { homeClock } from "@meetsanctum/app-sdk/clock";
 import { act } from "react";
@@ -53,8 +53,9 @@ const deviceTrigger: PieceInfo = {
       sentence: "{device} starts heating",
       config: {
         kind: "thermostat",
-        field: "heating",
-        operator: "is_on",
+        field: "action",
+        operator: "equals",
+        value: "heating",
         fromKnown: true,
       },
     },
@@ -80,7 +81,7 @@ const deviceCondition: PieceInfo = {
     {
       title: "Is heating",
       sentence: "{device} is heating",
-      config: { field: "heating", operator: "is_on" },
+      config: { field: "action", operator: "equals", value: "heating" },
     },
     {
       title: "Heating is off",
@@ -153,9 +154,10 @@ const temperatureStep: PieceInfo = {
 
 const state = {
   mode: "heat" as const,
-  target: 20,
-  current: 19.5,
-  heating: true,
+  temperature: 19.5,
+  heatTarget: 20,
+  coolTarget: null,
+  action: "heating" as const,
 };
 const stat = thermostatCapability(state);
 // One that heats whatever it is told: it has no off.
@@ -163,11 +165,11 @@ const alwaysOn = thermostatCapability(state, ["heat"]);
 const lamp = { id: "light", kind: "light", features: {} } as CapabilityInfo;
 const office = device("office-stat", "Office Thermostat", "office", [stat]);
 
-const officeWithRange = (target: ThermostatFeatures["target"]): DeviceInfo => ({
+const officeWithRange = (heat: ThermostatRange): DeviceInfo => ({
   ...office,
   capabilities: office.capabilities.map((capability) =>
     capability.kind === "thermostat"
-      ? { ...capability, features: { ...capability.features, target } }
+      ? { ...capability, features: { ...capability.features, heat } }
       : capability,
   ),
 });
@@ -583,11 +585,11 @@ describe("a thermostat's command in Activity", () => {
     ).title;
 
   it.each([
-    [{ target: 21 }, "Office Thermostat set to 21°"],
+    [{ heatTarget: 21 }, "Office Thermostat set to 21°"],
     [{ mode: "off" }, "Office Thermostat turned off"],
     [{ mode: "heat" }, "Office Thermostat turned on"],
     [
-      { mode: "heat", target: 21.5 },
+      { mode: "heat", heatTarget: 21.5 },
       "Office Thermostat turned on, heating to 21.5°",
     ],
   ])("says what it asked (%j)", (asked, title) => {
@@ -595,25 +597,25 @@ describe("a thermostat's command in Activity", () => {
   });
 
   it("says its target in the home's unit, and in German", () => {
-    expect(words({ target: 21 }, {}, "en", "fahrenheit")).toBe(
+    expect(words({ heatTarget: 21 }, {}, "en", "fahrenheit")).toBe(
       "Office Thermostat set to 69.8°",
     );
-    expect(words({ target: 21 }, {}, "de")).toBe(
+    expect(words({ heatTarget: 21 }, {}, "de")).toBe(
       "Office Thermostat: Eingestellt auf 21°",
     );
-    expect(words({ mode: "heat", target: 21 }, {}, "de")).toBe(
+    expect(words({ mode: "heat", heatTarget: 21 }, {}, "de")).toBe(
       "Office Thermostat: Eingeschaltet, heizt auf 21°",
     );
   });
 
   it("says which target it didn't set", () => {
     expect(
-      words({ target: 22 }, { outcome: "failed", reason: "no_answer" }),
+      words({ heatTarget: 22 }, { outcome: "failed", reason: "no_answer" }),
     ).toBe("Office Thermostat didn't set to 22°: it didn't answer");
     expect(words({ mode: "off" }, { outcome: "refused" })).toBe(
       "Office Thermostat couldn't turn off",
     );
-    expect(words({ target: 22 }, { outcome: "failed" }, "de")).toBe(
+    expect(words({ heatTarget: 22 }, { outcome: "failed" }, "de")).toBe(
       "Office Thermostat: Einstellen auf 22° fehlgeschlagen",
     );
   });
@@ -635,13 +637,13 @@ describe("a thermostat's command in Activity", () => {
       "Heizen auf 21,5° nicht möglich",
     ],
   ] as const)("keeps the heating target when %j", (more, en, de) => {
-    const asked = { mode: "heat", target: 21.5 };
+    const asked = { mode: "heat", heatTarget: 21.5 };
     expect(words(asked, more)).toBe(`Office Thermostat ${en}`);
     expect(words(asked, more, "de")).toBe(`Office Thermostat: ${de}`);
   });
 
   it("keeps a failed heating target in the home's unit", () => {
-    const asked = { mode: "heat", target: 21.5 };
+    const asked = { mode: "heat", heatTarget: 21.5 };
     const failed = { outcome: "failed" } as const;
     expect(words(asked, failed, "en", "fahrenheit")).toBe(
       "Office Thermostat didn't heat to 70.7°",

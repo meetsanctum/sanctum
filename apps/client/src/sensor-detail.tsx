@@ -167,9 +167,9 @@ export function SensorDetail(props: {
           {
             key: thermostat.id,
             capability: thermostat.id,
-            field: "current" as const,
+            field: "temperature" as const,
             measure: "temperature" as const,
-            reading: offline ? null : (thermostat.state?.current ?? null),
+            reading: offline ? null : (thermostat.state?.temperature ?? null),
             error: !offline && thermostat.readingError,
             heats: thermostat,
           },
@@ -349,13 +349,15 @@ function SensorReading(props: { device: DeviceInfo; column: Column }) {
   const name = tileWords[language].measures[column.measure];
   const state = device.availability === "offline" ? null : heats?.state;
   const spans = heats
-    ? heatingSpans(heatingDay ?? null, now, state?.heating === true)
+    ? heatingSpans(heatingDay ?? null, now, state?.action === "heating")
     : undefined;
   const steps = heats
     ? targetSteps(
         heatingDay ?? null,
         now,
-        state?.mode === "heat" ? state.target : null,
+        state?.mode === "heat" || state?.mode === "auto"
+          ? state.heatTarget
+          : null,
       )
     : undefined;
   const dayScale = evenScale(
@@ -421,7 +423,7 @@ function SensorReading(props: { device: DeviceInfo; column: Column }) {
           {heats ? (
             <HeatingLegend
               heated={
-                heats.state?.heating === null || !heatingDay
+                heats.state?.action === null || !heatingDay
                   ? null
                   : heatedSeconds(heatingDay, now)
               }

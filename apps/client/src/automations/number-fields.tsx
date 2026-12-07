@@ -1,4 +1,4 @@
-import type { ThermostatFeatures } from "@meetsanctum/app-sdk";
+import type { ThermostatRange } from "@meetsanctum/app-sdk";
 import {
   Button,
   formatLightLevel,
@@ -11,7 +11,13 @@ import { cn } from "cn";
 import { Flame, Minus, Plus, Sun, Volume2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { degreesText, isThermostat, snapTarget } from "../thermostat";
+import {
+  degreesText,
+  isThermostat,
+  rangeOf,
+  snapTarget,
+  targetNow,
+} from "../thermostat";
 import type { FieldContext, Home } from "./fields";
 import {
   formatLux,
@@ -319,7 +325,7 @@ const usualTargets = {
   fahrenheit: [64, 66, 68, 70, 72].map((value) => ((value - 32) * 5) / 9),
 };
 // The targets a thermostat takes before one is chosen.
-const anyRange: ThermostatFeatures["target"] = { min: 5, max: 30, step: 0.5 };
+const anyRange: ThermostatRange = { min: 5, max: 30, step: 0.5 };
 
 // The node's thermostat, with its name.
 function thermostatIn(home: Home, config: Record<string, unknown>) {
@@ -345,7 +351,7 @@ export function TemperatureControl(
   const { language, words } = useWords(automationsWords);
   const unit = props.context.home.places?.home.temperatureUnit ?? "celsius";
   const node = thermostatIn(props.context.home, props.context.config);
-  const range = node?.thermostat.features.target ?? anyRange;
+  const range = node ? rangeOf(node.thermostat.features, "heat") : anyRange;
   const value = typeof props.value === "number" ? props.value : undefined;
   const text = (celsius: number) => degreesText(language, unit, celsius);
   const lower =
@@ -417,7 +423,7 @@ export function TemperatureControl(
       {node && now && (
         <p className="m-0 flex items-center gap-1.5 text-[13px] leading-[18px] text-muted-foreground">
           <Flame aria-hidden="true" className="size-3.5 shrink-0" />
-          {words.setToNow(node.name, text(now.target))}
+          {words.setToNow(node.name, text(targetNow(now)))}
         </p>
       )}
     </div>

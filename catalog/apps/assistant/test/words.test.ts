@@ -34,6 +34,12 @@ it("says its manifest in German too", () => {
 
 it("words every step it lists in German, but colours both languages share", () => {
   expect(
-    untranslatedEntries(stepEn, stepDe, ["orange", "cyan", "magenta", "7 °C"]),
+    untranslatedEntries(stepEn, stepDe, [
+      "orange",
+      "cyan",
+      "magenta",
+      "7 °C",
+      "7–8 °C",
+    ]),
   ).toEqual([]);
 });

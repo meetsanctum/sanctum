@@ -339,8 +339,8 @@ export const DeviceTile = memo(function DeviceTile(props: {
         ) : tile.kind === "thermostat" ? (
           <span
             aria-hidden="true"
-            data-heating={tile.heating ? "" : undefined}
-            className="relative flex size-10 shrink-0 items-center justify-center data-heating:text-(--ember-text)"
+            data-action={tile.action}
+            className="relative flex size-10 shrink-0 items-center justify-center data-[action=heating]:text-(--ember-text)"
           >
             {tile.temperature ? (
               <Degrees text={tile.temperature} />

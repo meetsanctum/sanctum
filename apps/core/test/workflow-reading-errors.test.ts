@@ -7,7 +7,7 @@ async function home(kind: "sensor" | "thermostat") {
   const core = await testCore();
   const { token } = await claimed(core);
   const capability = kind === "sensor" ? "temperature" : "thermostat";
-  const field = kind === "sensor" ? "value" : "current";
+  const field = kind === "sensor" ? "value" : "temperature";
   const { id: device } = core.devices.register("sanctum.example", {
     key: "reading-1",
     name: "Office device",
@@ -21,7 +21,7 @@ async function home(kind: "sensor" | "thermostat") {
             ? { measures: "temperature" }
             : {
                 modes: ["off", "heat"],
-                target: { min: 5, max: 30, step: 0.5 },
+                heat: { min: 5, max: 30, step: 0.5 },
               },
       },
     ],
@@ -33,7 +33,13 @@ async function home(kind: "sensor" | "thermostat") {
         [capability]:
           kind === "sensor"
             ? { value }
-            : { mode: "heat", target: 20, current: value, heating: true },
+            : {
+                mode: "heat",
+                temperature: value,
+                heatTarget: 20,
+                coolTarget: null,
+                action: "heating",
+              },
       },
     });
     await core.workflows.settled();
@@ -137,16 +143,22 @@ describe("a thermostat in a reading error", () => {
           kind: "thermostat",
           features: {
             modes: ["off", "heat"],
-            target: { min: 5, max: 30, step: 0.5 },
+            heat: { min: 5, max: 30, step: 0.5 },
           },
         },
       ],
     });
-    const report = async (mode: "off" | "heat", current: number) => {
+    const report = async (mode: "off" | "heat", temperature: number) => {
       core.devices.report("sanctum.example", {
         key: "stat-1",
         states: {
-          thermostat: { mode, target: 20, current, heating: false },
+          thermostat: {
+            mode,
+            temperature,
+            heatTarget: 20,
+            coolTarget: null,
+            action: "idle",
+          },
         },
       });
       await core.workflows.settled();
@@ -177,8 +189,8 @@ describe("a thermostat in a reading error", () => {
     const runs = await runsOf(core, token, id);
     expect(runs).toHaveLength(1);
     expect(runs[0]!.trigger.data).toMatchObject({
-      before: { mode: "heat", current: 19 },
-      after: { mode: "off", current: 19 },
+      before: { mode: "heat", temperature: 19 },
+      after: { mode: "off", temperature: 19 },
     });
   });
 });

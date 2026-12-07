@@ -13,17 +13,17 @@ Every part says what it can do when its device joins, such as whether a
 light dims. Sanctum offers only what the part can do, so a light that can't
 change colour has no colours to choose.
 
-| Part        | Id           | It says                                                  | It can be asked to                 |
-| ----------- | ------------ | -------------------------------------------------------- | ---------------------------------- |
-| Light       | `light`      | On or off, brightness, colour                            | Turn on or off, dim, change colour |
-| Switch      | `switch`     | On or off                                                | Turn on or off                     |
-| Sensor      | `sensor`     | One reading                                              | Nothing                            |
-| Motion      | `motion`     | Motion or none                                           | Change its settings                |
-| Contact     | `contact`    | Open or closed                                           | Nothing                            |
-| Media       | `media`      | What it plays, and how loud                              | Play, pause, skip, set its volume  |
-| Thermostat  | `thermostat` | On or off, its target, its temperature, whether it heats | Turn on or off, set a target       |
-| Microphones | `audio`      | Whether they're muted, and when it heard its wake word   | Mute or unmute them; announce      |
-| Button      | `button`     | That it was pressed, and how                             | Nothing                            |
+| Part        | Id           | It says                                                | It can be asked to                 |
+| ----------- | ------------ | ------------------------------------------------------ | ---------------------------------- |
+| Light       | `light`      | On or off, brightness, colour                          | Turn on or off, dim, change colour |
+| Switch      | `switch`     | On or off                                              | Turn on or off                     |
+| Sensor      | `sensor`     | One reading                                            | Nothing                            |
+| Motion      | `motion`     | Motion or none                                         | Change its settings                |
+| Contact     | `contact`    | Open or closed                                         | Nothing                            |
+| Media       | `media`      | What it plays, and how loud                            | Play, pause, skip, set its volume  |
+| Thermostat  | `thermostat` | Its mode, its targets, its temperature, what it does   | Change its mode, set a target      |
+| Microphones | `audio`      | Whether they're muted, and when it heard its wake word | Mute or unmute them; announce      |
+| Button      | `button`     | That it was pressed, and how                           | Nothing                            |
 
 ## Light
 
@@ -110,20 +110,32 @@ played or how loud.
 
 ## Thermostat
 
-A thermostat part heats: it holds a target and turns the heat on and off to
-reach it, as a wall thermostat or a radiator valve does. It says:
+A thermostat part heats, cools or both: it holds a target and turns the
+heat or the cold on and off to reach it, as a wall thermostat, a radiator
+valve or a heat pump does. It says:
 
-- **its mode**, heat or off;
-- **its target**, which it keeps while it is off;
+- **its mode**: off; heat, holding its heating target; cool, holding its
+  cooling target; or auto, keeping between the two, heating below the
+  first and cooling above the second;
+- **its heating target and its cooling target**, where it has that side,
+  each kept while its mode doesn't use it;
 - **the temperature it goes by**, where it measures one;
-- **whether it is heating now**. Where it can't tell, Sanctum works it out:
-  one that is off isn't, and one set to heat heats once its temperature is
-  0.3 °C below its target, and until it reaches it, as a thermostat does.
+- **what it does now**: heating, cooling or neither. Where it can't tell,
+  Sanctum works it out: one that is off does nothing, one that heats starts
+  once its temperature is 0.3 °C below its heating target and goes on until
+  it reaches it, and one that cools starts 0.3 °C above its cooling target,
+  as a thermostat does.
 
-When it joins it says the modes it has, since some can't be turned off, and
-the targets it takes: a range and a step, such as 5 °C to 30 °C in half
-degrees. Sanctum sends only a target within that range and on one of its
-steps, and waits for the thermostat to confirm its mode and target.
+Auto is always that range, never a device following its own schedule: such
+a device says the mode it is in.
+
+When it joins it says the modes it has, since some can't be turned off and
+many only heat, and the targets each side takes: a range and a step, such
+as 5 °C to 30 °C in half degrees. One with auto also says how far apart its
+two targets stay at least. Sanctum sends only a target within its side's
+range and on one of its steps, two targets at once only that far apart, and
+waits for the thermostat to confirm its mode and targets. Sanctum's
+screens show a thermostat's heating side.
 
 Temperatures are in degrees Celsius whatever the device uses, as a
 sensor's are. A target is always a temperature, never "two degrees
@@ -133,8 +145,8 @@ The temperature a thermostat goes by is its own, not the room's: a radiator
 valve measures beside the radiator. A device that also measures the room
 has a sensor part for it, which is the room's reading.
 
-History keeps whether a thermostat was on and heating, its target while it
-was on, and the temperature it went by.
+History keeps whether a thermostat was on, heating or cooling, each target
+while its mode used it, and the temperature it went by.
 
 In Automations, a thermostat can start an automation as it **Starts
 heating** or **Stops heating**, and an automation can check that it **Is

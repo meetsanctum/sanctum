@@ -17,10 +17,18 @@ import { offLight, onLight } from "./device-sync-support.js";
 const heating: CapabilitySync = {
   kind: "thermostat",
   features: {
-    modes: ["off", "heat"],
-    target: { min: 5, max: 30, step: 5 / 9 },
+    modes: ["off", "heat", "cool", "auto"],
+    heat: { min: 5, max: 30, step: 5 / 9 },
+    cool: { min: 15, max: 35, step: 5 / 9 },
+    gap: 5 / 9,
   },
-  observed: { mode: "heat", target: 10, current: 9, heating: true },
+  observed: {
+    mode: "heat",
+    temperature: 9,
+    heatTarget: 10,
+    coolTarget: 25,
+    action: "heating",
+  },
   desired: null,
   sync: "synced",
 };
@@ -56,15 +64,27 @@ describe("a report", () => {
   });
 
   it("confirms equivalent thermostat targets at the declared step size", () => {
-    const target = 5 + 12 * (5 / 9);
-    const reported = ((53 - 32) * 5) / 9;
-    expect(target).not.toBe(reported);
-    const pending = { ...heating, ...prepare(heating, { target }) };
-    expect(reconcile(pending, { ...heating.observed, target: 11 }).sync).toBe(
-      "pending",
-    );
+    // 53 °F and 74 °F, as a device in Fahrenheit reports them.
+    const heatTarget = 5 + 12 * (5 / 9);
+    const coolTarget = 15 + 15 * (5 / 9);
+    const heatReported = ((53 - 32) * 5) / 9;
+    const coolReported = ((74 - 32) * 5) / 9;
+    expect(heatTarget).not.toBe(heatReported);
+    expect(coolTarget).not.toBe(coolReported);
+    const pending = {
+      ...heating,
+      ...prepare(heating, { heatTarget, coolTarget }),
+    };
     expect(
-      reconcile(pending, { ...heating.observed, target: reported }).sync,
+      reconcile(pending, { ...heating.observed, heatTarget: heatReported })
+        .sync,
+    ).toBe("pending");
+    expect(
+      reconcile(pending, {
+        ...heating.observed,
+        heatTarget: heatReported,
+        coolTarget: coolReported,
+      }).sync,
     ).toBe("synced");
   });
 
@@ -172,12 +192,12 @@ describe("a report from before an earlier command", () => {
     const returning = command(command(heating, { mode: "off" }), {
       mode: "heat",
     });
-    const stale = report(returning, { ...heating.observed, current: 9.1 });
+    const stale = report(returning, { ...heating.observed, temperature: 9.1 });
     expect(stale).toMatchObject({ sync: "pending", desired: { mode: "heat" } });
     const off = report(stale, {
       ...heating.observed,
       mode: "off",
-      heating: false,
+      action: "idle",
     });
     expect(off.sync).toBe("pending");
     expect(report(off, heating.observed!).sync).toBe("synced");

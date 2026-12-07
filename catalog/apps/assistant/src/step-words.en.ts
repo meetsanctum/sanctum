@@ -48,6 +48,7 @@ export const en = {
     Blue: "blue",
     Magenta: "magenta",
   } satisfies Record<LightColourName, string>,
+  targetRange: (heat: string, cool: string) => `${heat}–${cool} °C`,
   celsius: (degrees: string) => `${degrees} °C`,
   /** A device that didn't do what was asked. */
   didntAnswer: "didn't answer",

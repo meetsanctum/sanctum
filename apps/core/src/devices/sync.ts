@@ -147,7 +147,7 @@ export function matchesField(
   if (typeof reported !== "number" || typeof asked !== "number") {
     return false;
   }
-  if (field === "target" && targetStep !== undefined) {
+  if (targetStep !== undefined) {
     return sameThermostatTarget(targetStep, reported, asked);
   }
   if (field !== "hue" && field !== "saturation") return false;
@@ -175,13 +175,23 @@ export function matchesField(
 export function confirms(
   observed: State,
   desired: State,
-  options: { reported?: boolean; targetStep?: number } = {},
+  options: {
+    reported?: boolean;
+    // Each thermostat target's step, by its field, at which a report
+    // matches it.
+    targetSteps?: Partial<Record<string, number>>;
+  } = {},
 ) {
   return Object.keys(desired).every((field) =>
     field in observed
-      ? matchesField(observed, desired, field, options.targetStep)
+      ? matchesField(observed, desired, field, options.targetSteps?.[field])
       : !options.reported,
   );
+}
+
+function thermostatTargetSteps(features: unknown) {
+  const { heat, cool } = features as ThermostatFeatures;
+  return { heatTarget: heat?.step, coolTarget: cool?.step };
 }
 
 /** Whether a device's report confirms a command for this capability. */
@@ -195,10 +205,8 @@ export function confirmsCommand(
   // asked for, so those kinds confirm only by fields their report says.
   return confirms(observed, desired, {
     reported: kind === "media" || kind === "audio" || kind === "thermostat",
-    targetStep:
-      kind === "thermostat"
-        ? (features as ThermostatFeatures).target.step
-        : undefined,
+    targetSteps:
+      kind === "thermostat" ? thermostatTargetSteps(features) : undefined,
   });
 }
 

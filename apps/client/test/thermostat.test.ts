@@ -28,21 +28,24 @@ import {
 
 const heating: ThermostatState = {
   mode: "heat",
-  target: 21,
-  current: 17.5,
-  heating: true,
+  temperature: 17.5,
+  heatTarget: 21,
+  coolTarget: null,
+  action: "heating",
 };
 const holding: ThermostatState = {
   mode: "heat",
-  target: 20,
-  current: 19.2,
-  heating: false,
+  temperature: 19.2,
+  heatTarget: 20,
+  coolTarget: null,
+  action: "idle",
 };
 const off: ThermostatState = {
   mode: "off",
-  target: 18,
-  current: 17.5,
-  heating: false,
+  temperature: 17.5,
+  heatTarget: 18,
+  coolTarget: null,
+  action: "idle",
 };
 
 const tileOf = (
@@ -61,17 +64,17 @@ describe("a thermostat's tile", () => {
     expect(tileOf(heating)).toMatchObject({
       kind: "thermostat",
       status: "17.5° · Heating to 21°",
-      heating: true,
+      action: "heating",
     });
     expect(tileOf(holding).status).toBe("19.2° · Set to 20°");
-    expect(tileOf(holding).heating).toBeUndefined();
+    expect(tileOf(holding).action).toBeUndefined();
     expect(tileOf(off).status).toBe("17.5° · Off");
   });
 
   it("shows the temperature it goes by and its name, saying what it is doing to screen readers alone", () => {
     for (const state of [heating, holding, off]) {
       expect(tileOf(state)).toMatchObject({
-        temperature: `${state.current}°`,
+        temperature: `${state.temperature}°`,
         statusSpokenOnly: true,
       });
     }
@@ -96,7 +99,7 @@ describe("a thermostat's tile", () => {
   });
 
   it("says only what it is doing where it measures nothing, and shows it", () => {
-    const blind = tileOf({ ...holding, current: null });
+    const blind = tileOf({ ...holding, temperature: null });
     expect(blind.status).toBe("Set to 20°");
     expect(blind.temperature).toBeUndefined();
     expect(blind.statusSpokenOnly).toBeUndefined();
@@ -109,7 +112,7 @@ describe("a thermostat's tile", () => {
         [
           device("t", "Office Thermostat", "living", [
             {
-              ...thermostatCapability({ ...off, current: null }),
+              ...thermostatCapability({ ...off, temperature: null }),
               readingError: true,
             },
           ]),
@@ -126,7 +129,7 @@ describe("a thermostat's tile", () => {
       disabled: true,
       on: false,
     });
-    expect(tileOf(heating, "offline").heating).toBeUndefined();
+    expect(tileOf(heating, "offline").action).toBeUndefined();
     expect(tileOf(heating, "offline").temperature).toBeUndefined();
   });
 
@@ -168,7 +171,7 @@ describe("a thermostat's tile", () => {
         tile: {
           kind: "thermostat",
           capabilityId: "thermostat",
-          heating: true,
+          action: "heating",
           status: "17.5° · Heating to 21°",
         },
       },
@@ -286,7 +289,7 @@ describe("thermostats together", () => {
     expect(
       thermostatsText("en", [
         tileOf(holding),
-        tileOf({ ...holding, heating: null }),
+        tileOf({ ...holding, action: null }),
       ]),
     ).toBe("Heating status unknown");
   });
@@ -309,4 +312,22 @@ describe("thermostats in German", () => {
       ]),
     ).toEqual([]);
   });
+});
+
+it("keeps cooling in tiles and room text in both languages", () => {
+  const state: ThermostatState = {
+    ...heating,
+    mode: "cool",
+    action: "cooling",
+    heatTarget: null,
+    coolTarget: 24,
+  };
+  for (const [language, doing] of [
+    ["en", "Cooling to 24°"],
+    ["de", "Kühlt auf 24°"],
+  ] as const) {
+    const tile = tileOf(state, "online", language);
+    expect(tile.status).toBe(`17${language === "de" ? "," : "."}5° · ${doing}`);
+    expect(roomLineThermostat(language, [tile])?.doing).toBe(doing);
+  }
 });

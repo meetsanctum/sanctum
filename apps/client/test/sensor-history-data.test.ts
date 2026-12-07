@@ -162,7 +162,10 @@ describe("a thermostat's day", () => {
     heating: HistoryStatistic[],
     target: HistoryStatistic[] = [],
     through = now,
-  ) => ({ fields: { heating, target }, to: new Date(through).toISOString() });
+  ) => ({
+    fields: { heating, heatTarget: target },
+    to: new Date(through).toISOString(),
+  });
 
   it("heated in spans, late in the first 5 minutes and early out of the last", () => {
     const start = now - 60 * minute;

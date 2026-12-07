@@ -212,7 +212,7 @@ export function heatedSeconds(
 }
 
 /**
- * The target a thermostat heated to while it was on over the last 24
+ * The target a thermostat heated to while it heated over the last 24
  * hours, as runs of values each held until the next, broken while it was
  * off or offline. A 5 minutes in which the target changed ends at the
  * next's, or at the target now; one that is on now holds its target to now.
@@ -223,7 +223,7 @@ export function targetSteps(
   targetNow: number | null,
 ): Point[][] {
   const from = now - dayMs;
-  const periods = dayOf(statistics, "target", now);
+  const periods = dayOf(statistics, "heatTarget", now);
   const tail = liveFrom(statistics, now, periods.at(-1));
   const runs: Point[][] = [];
   let run: Point[] = [];
