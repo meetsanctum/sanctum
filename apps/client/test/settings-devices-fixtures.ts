@@ -40,6 +40,8 @@ export function light(
     battery: null,
     batteryLow: null,
     shownAs: null,
+    // What it is of itself: the type it's given, unless it says its own.
+    ownType: extra.type ?? "light",
     leftAt: null,
     problem: null,
     capabilities: [

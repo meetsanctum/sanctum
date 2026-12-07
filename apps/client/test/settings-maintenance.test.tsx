@@ -120,6 +120,7 @@ function device(
     battery: kind === "light" ? null : 64,
     batteryLow: null,
     shownAs: null,
+    ownType: kind,
     leftAt: null,
     problem: null,
     ...extra,

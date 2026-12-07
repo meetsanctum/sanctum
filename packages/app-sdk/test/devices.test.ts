@@ -442,6 +442,7 @@ describe("what needs attention", () => {
     battery: null,
     batteryLow: null,
     shownAs: null,
+    ownType: "plug",
     leftAt: null,
     problem: null,
   };
@@ -695,6 +696,7 @@ describe("a device from a core newer than this build", () => {
     battery: null,
     batteryLow: null,
     shownAs: null,
+    ownType: "plug",
     leftAt: null,
     problem: null,
   });

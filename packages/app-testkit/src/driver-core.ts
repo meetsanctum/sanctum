@@ -149,6 +149,7 @@ export function createDriverCore(
       driverName: device.name,
       type,
       shownAs: type === device.shownAs ? type : null,
+      ownType: device.type,
       availability: availability.get(device.key) ?? "unknown",
       lastSeenAt: null,
       capabilities: device.capabilities.map((each) => {

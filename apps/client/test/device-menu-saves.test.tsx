@@ -32,6 +32,7 @@ vi.mock("../src/core-fetch", async (original) => ({
 const sensor: DeviceInfo = {
   ...light("contact", "Hall contact sensor"),
   type: "contact",
+  ownType: "contact",
 };
 // Why a save didn't reach Sanctum, under the device's row and announced.
 const unreachable =

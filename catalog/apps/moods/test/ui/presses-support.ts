@@ -32,6 +32,7 @@ export const remote: DeviceInfo = {
   battery: null,
   batteryLow: null,
   shownAs: null,
+  ownType: "button",
   leftAt: null,
   problem: null,
   capabilities: [

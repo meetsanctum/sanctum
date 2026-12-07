@@ -57,6 +57,7 @@ export function light(
     battery: null,
     batteryLow: null,
     shownAs: null,
+    ownType: "light",
     leftAt: null,
     problem: null,
     capabilities: [
@@ -222,6 +223,7 @@ export function contactSensor(
   return {
     ...light(id, name, roomId, false),
     type: "contact",
+    ownType: "contact",
     battery: 95,
     capabilities: [
       {
@@ -285,6 +287,7 @@ export function motionSensor(
     battery: 87,
     batteryLow: null,
     shownAs: null,
+    ownType: "motion",
     leftAt: null,
     problem: null,
     capabilities: [

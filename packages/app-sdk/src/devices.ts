@@ -476,6 +476,11 @@ export type DeviceInfo = {
    * sensor as a door; null for a device shown as what it is.
    */
   shownAs: DeviceType | null;
+  /**
+   * What it is of itself, as its driver says, whatever the household shows
+   * it as: a plug shown as a light is a plug.
+   */
+  ownType: DeviceType;
   availability: Availability;
   lastSeenAt: string | null;
   capabilities: CapabilityInfo[];

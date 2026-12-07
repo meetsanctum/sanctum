@@ -61,6 +61,7 @@ const device = (id: string, capabilities: CapabilityInfo[]): DeviceInfo => ({
   battery: null,
   batteryLow: null,
   shownAs: null,
+  ownType: deviceTypeOf(capabilities.map((each) => each.kind)),
   leftAt: null,
   problem: null,
   capabilities,

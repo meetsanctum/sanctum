@@ -57,6 +57,7 @@ function lightDevice(id: string, name: string, state: LightState): DeviceInfo {
     battery: null,
     batteryLow: null,
     shownAs: null,
+    ownType: "light",
     leftAt: null,
     problem: null,
     capabilities: [

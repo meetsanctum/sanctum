@@ -44,6 +44,7 @@ const device = (id: string, capabilities: CapabilityInfo[]): DeviceInfo => ({
   battery: null,
   batteryLow: null,
   shownAs: null,
+  ownType: "plug",
   leftAt: null,
   problem: null,
   capabilities,

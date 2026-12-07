@@ -100,6 +100,7 @@ function sensor(
     battery: 87,
     batteryLow: null,
     shownAs: null,
+    ownType: "motion",
     leftAt: null,
     problem: null,
     capabilities: [
@@ -132,6 +133,7 @@ const lamp: DeviceInfo = {
   battery: null,
   batteryLow: null,
   shownAs: null,
+  ownType: "light",
   leftAt: null,
   capabilities: [
     {

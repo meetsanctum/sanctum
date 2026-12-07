@@ -59,6 +59,7 @@ function device(
     battery: 64,
     batteryLow: null,
     shownAs: null,
+    ownType: "button",
     leftAt: null,
     problem: null,
     ...extra,

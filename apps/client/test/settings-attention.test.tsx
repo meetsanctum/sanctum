@@ -52,6 +52,7 @@ function device(id: string, name: string, extra: Partial<DeviceInfo> = {}) {
     battery: null,
     batteryLow: null,
     shownAs: null,
+    ownType: "unknown",
     leftAt: null,
     problem: null,
     capabilities: [],

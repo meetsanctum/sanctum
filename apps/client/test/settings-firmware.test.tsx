@@ -82,6 +82,7 @@ function light(id: string, name: string, extra: Partial<DeviceInfo> = {}) {
     battery: null,
     batteryLow: null,
     shownAs: null,
+    ownType: "light",
     leftAt: null,
     problem: null,
     capabilities: [
