@@ -373,19 +373,15 @@ describe("Show as, where it is chosen", () => {
       },
     );
 
-    it("keeps an overlong answer open if the room name grows before closing", async () => {
+    it("cuts the name to fit if the room's name grows before closing", async () => {
       const { onName, onClose, render } = await showDialog(plugLight);
       await act(async () => radio("Other, an appliance").click());
       await typeAnswer("A".repeat(80));
       await render(plugLight, "R".repeat(60));
       await act(async () => done().click());
-      expect(onName).not.toHaveBeenCalled();
-      expect(onClose).not.toHaveBeenCalled();
-      await typeAnswer("Aquarium");
-      await act(async () => done().click());
       expect(onName).toHaveBeenCalledExactlyOnceWith(
         plugLight,
-        `${"R".repeat(60)} Aquarium`,
+        `${"R".repeat(60)} ${"A".repeat(59)}`,
       );
       expect(onClose).toHaveBeenCalledOnce();
     });

@@ -43,6 +43,10 @@ export function showsAsInDialog(
 // How long a pick waits for the next before it is saved, in ms.
 const settleAfter = 400;
 
+// The core's limit on a device's name, which the room's name and the
+// answer share.
+const longestName = 120;
+
 type Group = "light" | "appliances" | "staysOn";
 
 const groupOf = (type: DeviceType): Group =>
@@ -141,10 +145,17 @@ export function ShowAsDialog(props: {
   const { own, groups } = showAs;
   const asks = deviceTypeTraits(current).named;
   const named = answer.trim();
-  const fullName = props.roomName ? `${props.roomName} ${named}` : named;
-  const answerLimit = Math.min(
-    80,
-    120 - (props.roomName ? props.roomName.length + 1 : 0),
+  // A room renamed while the answer is typed can push the name past the
+  // limit, so the name is cut to fit.
+  const fullName = (props.roomName ? `${props.roomName} ${named}` : named)
+    .slice(0, longestName)
+    .trimEnd();
+  const answerLimit = Math.max(
+    0,
+    Math.min(
+      80,
+      longestName - (props.roomName ? props.roomName.length + 1 : 0),
+    ),
   );
 
   const pick = (id: string) => {
@@ -157,7 +168,6 @@ export function ShowAsDialog(props: {
   };
   const close = (event?: FormEvent) => {
     event?.preventDefault();
-    if (asks && named && fullName.length > 120) return;
     flush();
     if (device && asks && named) props.onName(device, fullName);
     props.onClose();
