@@ -103,9 +103,7 @@ export function FloorSection(props: {
           </span>
         )}
       </div>
-      <div className="flex min-w-0 flex-col gap-8">
-        {props.children}
-      </div>
+      <div className="flex min-w-0 flex-col gap-8">{props.children}</div>
     </section>
   );
 }
