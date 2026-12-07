@@ -153,7 +153,9 @@ export async function fetchRoadmap(
   }
 }
 
-async function readRoadmap(apiKey: string): Promise<Roadmap | null> {
+// Throws rather than answering null when Linear fails, so the cache keeps no
+// failure and the next request asks again.
+async function readRoadmap(apiKey: string): Promise<Roadmap> {
   const issues: LinearIssue[] = [];
   const signal = AbortSignal.timeout(5000);
   let after: string | null = null;
@@ -167,7 +169,7 @@ async function readRoadmap(apiKey: string): Promise<Roadmap | null> {
       cache: "no-store",
       signal,
     });
-    if (!response.ok) return null;
+    if (!response.ok) throw new Error(`Linear answered ${response.status}`);
     const answer = (await response.json()) as {
       data?: {
         issues?: {
@@ -177,11 +179,11 @@ async function readRoadmap(apiKey: string): Promise<Roadmap | null> {
       };
     };
     const found = answer.data?.issues;
-    if (!found) return null;
+    if (!found) throw new Error("Linear answered without issues");
     issues.push(...found.nodes);
     if (!found.pageInfo.hasNextPage) return toRoadmap(issues);
-    if (!found.pageInfo.endCursor) return null;
+    if (!found.pageInfo.endCursor) throw new Error("Linear gave no cursor");
     after = found.pageInfo.endCursor;
   }
-  return null;
+  throw new Error("More public issues than the roadmap reads");
 }
