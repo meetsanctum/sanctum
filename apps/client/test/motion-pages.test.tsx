@@ -217,8 +217,18 @@ describe("a room's line", () => {
     expect(statusSaid()).toEqual([
       "Office: Temperature 21 to 21.5°, Motion Now, Contact Sensors 1 open",
     ]);
+    const buttons = container.querySelectorAll(
+      "[data-slot=room-status] > button",
+    );
+    expect(buttons).toHaveLength(1);
+    const parts = [...buttons[0]!.children];
+    expect(
+      parts.map((part) => copyWithoutScreenReaderText(part).textContent),
+    ).toEqual(["", "", "21\u00a0–\u00a021.5°"]);
+    expect(parts[1]?.querySelector("svg")).not.toBeNull();
     // The footprints step while there is motion, in White.
     const steps = container.querySelector("[data-slot=room-status] .footsteps");
+    expect(parts[0]).toBe(steps);
     expect(steps?.classList.contains("footsteps-walking")).toBe(true);
     expect(steps?.classList.contains("text-white/65")).toBe(false);
     // Its motion sensor under Security with the contact sensor, the desk's

@@ -1,4 +1,5 @@
 import { useHomeClock, useWords } from "@meetsanctum/ui-sdk";
+import { useEffect } from "react";
 
 import { Overlay } from "./overlay";
 import { placeWords } from "./place-words";
@@ -28,7 +29,7 @@ export function RoomStatusDetail(props: {
   onCovering: (covering: boolean) => void;
   devices: Devices;
 }) {
-  const { devices } = props;
+  const { devices, onClose } = props;
   const clock = useHomeClock();
   const { language } = useWords(placeWords);
   const room = devices.places?.rooms.find((each) => each.id === props.roomId);
@@ -41,6 +42,11 @@ export function RoomStatusDetail(props: {
       unitOf(devices),
       Date.now(),
     );
+  const gone = props.open && devices.places !== undefined && (!room || !line);
+  useEffect(() => {
+    if (gone) onClose();
+  }, [gone, onClose]);
+
   return (
     <Overlay
       container={props.container}

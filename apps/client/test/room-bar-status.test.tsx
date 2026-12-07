@@ -173,5 +173,13 @@ describe("a room's line in its page's top bar", () => {
 
     expect(status()).toBeNull();
     expect(dialog()).toBeNull();
+
+    devices = [contactSensor("front", "Front door", "office", true)];
+    await act(async () => live.refresh());
+
+    expect(status()).not.toBeNull();
+    expect(dialog()).toBeNull();
+    await act(async () => status()!.querySelector("button")!.click());
+    expect(listed()).toEqual(["Contact Sensors 1 open"]);
   });
 });
