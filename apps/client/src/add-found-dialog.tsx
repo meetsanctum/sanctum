@@ -1,13 +1,17 @@
-import type {
-  AppInfo,
-  DeviceInfo,
-  DeviceType,
-  FoundDevice,
-  Room,
+import {
+  deviceTypeTraits,
+  type AppInfo,
+  type DeviceInfo,
+  type DeviceType,
+  type FoundDevice,
+  type Room,
 } from "@meetsanctum/app-sdk";
 import {
   Button,
   Input,
+  NativeSelect,
+  NativeSelectOptGroup,
+  NativeSelectOption,
   Problem,
   SegmentedControl,
   useWords,
@@ -36,8 +40,10 @@ import {
 } from "./components/ui/dialog";
 import { AskingFields, isComplete } from "./device-asking";
 import { deviceGroupOf, deviceGroupTitle } from "./device-groups";
+import { devicePageWords } from "./device-page-words";
 import { problemReason, RoomPicker, showAsOf } from "./device-parts";
 import { QuestionField } from "./device-questions";
+import { showAsGroups, showsAsInDialog } from "./show-as-dialog";
 import { useFoundAdding } from "./found-adding";
 import { canAdd } from "./found-devices";
 import { shellWords } from "./shell-words";
@@ -473,6 +479,10 @@ function Placing(props: {
     return saved;
   };
   const showAs = showAsOf(language, device);
+  const groups = showsAsInDialog(device)
+    ? showAsGroups(language, device)
+    : null;
+  const showAsWords = devicePageWords[language].showAs;
 
   return (
     <div className="flex flex-col gap-4">
@@ -484,7 +494,38 @@ function Placing(props: {
           props.nameSave.current = save({ name });
         }}
       />
-      {showAs && (
+      {showAs && groups ? (
+        // A plug's or a switch's choices, too many to sit side by side, in
+        // their groups; this dialog's name field names an Other.
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[13px] font-medium" htmlFor={`${ids}-show-as`}>
+            {words.showAs}
+          </label>
+          <NativeSelect
+            id={`${ids}-show-as`}
+            className="w-full"
+            value={showAs.current}
+            onChange={(event) =>
+              void save({ shownAs: showAs.choice(event.target.value) })
+            }
+          >
+            <NativeSelectOption value={groups.own.id}>
+              {groups.own.title}
+            </NativeSelectOption>
+            {groups.groups.map(({ group, options }) => (
+              <NativeSelectOptGroup key={group} label={showAsWords[group]}>
+                {options.map((option) => (
+                  <NativeSelectOption key={option.id} value={option.id}>
+                    {deviceTypeTraits(option.id).named
+                      ? showAsWords.other
+                      : option.title}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelectOptGroup>
+            ))}
+          </NativeSelect>
+        </div>
+      ) : showAs ? (
         <div className="flex flex-col gap-1.5">
           <span className="text-[13px] font-medium" id={`${ids}-show-as`}>
             {words.showAs}
@@ -503,7 +544,7 @@ function Placing(props: {
             }
           />
         </div>
-      )}
+      ) : null}
       <div className="flex flex-col gap-1.5">
         <span className="text-[13px] font-medium">{words.room}</span>
         {namingRoom ? (

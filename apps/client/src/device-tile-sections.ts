@@ -234,8 +234,9 @@ function onMeta(language: Language, tiles: readonly Tile[]) {
   return on ? words.onCount(on) : tiles.length ? words.off : "";
 }
 
-// The types a switch is shown as, in the order Switches' summary lists
-// them. A switch on a device of any other type counts with the switches.
+// The types a switch's device is of itself, in the order Switches' summary
+// lists them: a plug shown as a fan still counts with the plugs. A switch on
+// a device of any other type counts with the switches.
 const switchSummaryTypes = [
   "plug",
   "switch",
@@ -250,7 +251,9 @@ export function switchesSummary(
   tiles: readonly Tile[],
   devices: readonly DeviceInfo[],
 ): { type: "plug" | "switch"; title: string; status: string }[] {
-  const typeOf = new Map(devices.map((device) => [device.id, device.type]));
+  const typeOf = new Map(
+    devices.map((device) => [device.id, device.ownType ?? device.type]),
+  );
   return switchSummaryTypes.flatMap((type) => {
     const title = tileWords[language].switchTypes[type];
     const own = tiles.filter(

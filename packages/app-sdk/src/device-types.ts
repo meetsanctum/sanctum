@@ -17,8 +17,9 @@ import type { Language } from "./languages.js";
 //
 // The household may show a device as another type where its own type
 // lists it (`showAs`): a contact sensor as a door or a window, which no
-// sensor can tell of itself, or a plug or a switch as the light it powers,
-// which the core then serves as an on/off light. Nothing asks for it, and
+// sensor can tell of itself, or a plug or a switch as the light or the
+// appliance it powers; the core serves one shown as a light as an on/off
+// light. Nothing asks for it, and
 // a device is complete as its own type. A driver that knows more than the
 // type says may give a new device's first choice, which is the
 // household's from then on.
@@ -40,7 +41,43 @@ type DeviceTypeDefinition = {
    * one, though a driver may say a new device starts shown as one.
    */
   chosenOnly?: true;
+  /**
+   * Its tile opens its page rather than switching it, since a tap that
+   * turns it off is the mistake to keep from it: a washing machine cut off
+   * mid-cycle.
+   */
+  opensPage?: true;
+  /**
+   * It is meant to be on all the time, a fridge or a router: its tile and
+   * page say it is on, and never turn White, since being on says nothing.
+   */
+  staysOn?: true;
+  /**
+   * The household says what it is, for what no other type names: the
+   * answer names the device ("Living Room Aquarium").
+   */
+  named?: true;
 };
+
+// What a plug or a switch may power and be shown as, besides a light: each
+// an ordinary type, which a driver may say of a device that is one, as a
+// smart fan is a fan. A device of any of them looks and acts the same
+// whether a driver says it or the household shows a plug as it.
+const appliances = [
+  "air-purifier",
+  "coffee-machine",
+  "dehumidifier",
+  "dishwasher",
+  "dryer",
+  "fan",
+  "heater",
+  "washing-machine",
+  "other-appliance",
+  "freezer",
+  "fridge",
+  "router",
+  "other-stays-on",
+] as const;
 
 const types = [
   { id: "light", needs: ["light"] },
@@ -67,15 +104,52 @@ const types = [
     needs: ["media"],
     chosenOnly: true,
   },
-  // A plug or a switch that powers a lamp, where the household shows it as
-  // the light it is: the core serves its switches as on/off lights.
+  // A plug or a switch that powers a lamp or an appliance, where the
+  // household shows it as what it powers: the core serves one shown as a
+  // light as on/off lights.
   {
     id: "plug",
     needs: ["switch"],
     declaredOnly: true,
-    showAs: ["light"],
+    showAs: ["light", ...appliances],
   },
-  { id: "switch", needs: ["switch"], showAs: ["light"] },
+  { id: "switch", needs: ["switch"], showAs: ["light", ...appliances] },
+  // Appliances, each switched by its switch, the one part a plug brings.
+  // deviceTypeOf gives a switch before any of them, so only a driver or the
+  // household says one. A machine whose driver reports its programme but
+  // can't switch it, as many washing machines and dishwashers can't be
+  // from outside, fits none of these: its type would need that report in
+  // place of a switch.
+  { id: "air-purifier", needs: ["switch"] },
+  { id: "coffee-machine", needs: ["switch"] },
+  { id: "dehumidifier", needs: ["switch"] },
+  { id: "fan", needs: ["switch"] },
+  { id: "heater", needs: ["switch"] },
+  // What runs a programme, which a tap must not cut short.
+  { id: "dishwasher", needs: ["switch"], opensPage: true },
+  { id: "dryer", needs: ["switch"], opensPage: true },
+  { id: "washing-machine", needs: ["switch"], opensPage: true },
+  // What should never be off by accident.
+  { id: "freezer", needs: ["switch"], opensPage: true, staysOn: true },
+  { id: "fridge", needs: ["switch"], opensPage: true, staysOn: true },
+  { id: "router", needs: ["switch"], opensPage: true, staysOn: true },
+  // What a plug powers that none of the above names, switched or staying
+  // on. Only the household says it: a driver knows what its device is,
+  // and says that.
+  {
+    id: "other-appliance",
+    needs: ["switch"],
+    chosenOnly: true,
+    named: true,
+  },
+  {
+    id: "other-stays-on",
+    needs: ["switch"],
+    chosenOnly: true,
+    named: true,
+    opensPage: true,
+    staysOn: true,
+  },
   { id: "button", needs: ["button"] },
   // A motion sensor, which may measure too.
   {
@@ -125,6 +199,25 @@ export type DeclaredType = Exclude<
 export const declaredTypes = deviceTypes
   .filter((each) => !each.chosenOnly)
   .map((each) => each.id) as [DeclaredType, ...DeclaredType[]];
+
+/**
+ * How a device of this type acts, whatever brings it: whether its tile
+ * opens its page rather than switching it, whether it stays on, and
+ * whether the household names what it is. A type this version doesn't
+ * know acts as none of them.
+ */
+export function deviceTypeTraits(type: string): {
+  opensPage: boolean;
+  staysOn: boolean;
+  named: boolean;
+} {
+  const found = deviceTypes.find((each) => each.id === type);
+  return {
+    opensPage: found?.opensPage === true,
+    staysOn: found?.staysOn === true,
+    named: found?.named === true,
+  };
+}
 
 /**
  * What a device with these capability kinds is, for a driver whose

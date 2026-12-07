@@ -1,5 +1,5 @@
 {
-  "version": "0.1.90",
+  "version": "0.1.91",
   "react": "19.3.1",
   "exports": {
     "@meetsanctum/ui-sdk": [
@@ -3441,6 +3441,7 @@
     ],
     "tiles.d.ts": [
       "import type { DeviceType, LightState, SensorMeasure, TileColour } from \"@meetsanctum/app-sdk\";",
+      "import type { LucideIcon } from \"lucide-react\";",
       "import type { ContactShownAs } from \"./contact-icons\";",
       "export type Tile = {",
       "    key: string;",
@@ -3479,6 +3480,8 @@
       "        playbackDescription?: string;",
       "    };",
       "    failures?: number;",
+      "    icon?: LucideIcon;",
+      "    opensPage?: true;",
       "};",
       "export type TileSection = {",
       "    id: string;",

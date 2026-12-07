@@ -22,7 +22,7 @@ describe("what a device is called in English", () => {
     for (const type of deviceTypes) {
       const { title, noun } = deviceWords("en", type.id);
       // Sentence case, an acronym such as TV keeping its capitals.
-      expect(title).toMatch(/^([A-Z][a-z]+|[A-Z]{2,})( [a-z]+)*$/);
+      expect(title).toMatch(/^([A-Z][a-z]+(-[a-z]+)?|[A-Z]{2,})( [a-z]+)*$/);
       // A noun is how a name ends, its title or the end of it: "Office
       // motion sensor", and a smart speaker's "Office speaker".
       if (noun !== null) {
@@ -110,8 +110,11 @@ describe("what a device is called in German", () => {
     expect(new Set(titles).size).toBe(titles.length);
     for (const type of deviceTypes) {
       const { title, noun } = deviceWords("de", type.id);
-      // German capitalizes its nouns, and a title starts with a capital.
-      expect(title, type.id).toMatch(/^\p{Lu}\p{Ll}+( \p{Lu}\p{Ll}+)*$/u);
+      // German capitalizes its nouns, and a title starts with a capital;
+      // an adjective before a noun stays small ("Ständig laufendes Gerät").
+      expect(title, type.id).toMatch(
+        /^\p{Lu}\p{Ll}+( \p{Ll}+)*( \p{Lu}\p{Ll}+)*$/u,
+      );
       if (noun !== null) {
         // The noun ends the title, as "Lautsprecher" ends "Smarter
         // Lautsprecher", so "Büro Lautsprecher" names one in the office.

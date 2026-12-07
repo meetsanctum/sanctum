@@ -47,18 +47,21 @@ import {
 } from "./device-groups";
 import { deviceDetail, DeviceLine, deviceStatus } from "./device-line";
 import { DeviceMenu } from "./device-menu";
+import { devicePageWords } from "./device-page-words";
 import { devicesSettingsWords } from "./devices-settings-words";
 import { EditDevice, keepHistory, type Editing } from "./edit-device";
 import { useAdding } from "./found-devices";
 import {
   DeviceIcon,
   problemReason,
+  roomName,
   shownAsTitle,
   updateDevice,
 } from "./device-parts";
 import type { InstalledAppsStatus } from "./installed-apps";
 import { MotionSettings } from "./motion-settings";
 import { useSettingsDevices } from "./settings-devices-data";
+import { ShowAsDialog } from "./show-as-dialog";
 import { DeviceGroupList } from "./settings-device-groups";
 import {
   focusAfterAdding,
@@ -111,6 +114,7 @@ export function DevicesSection(props: {
 }) {
   const clock = useHomeClock();
   const { language, words } = useWords(devicesSettingsWords);
+  const editWords = devicePageWords[language].edit;
   const {
     devices,
     rooms,
@@ -124,6 +128,8 @@ export function DevicesSection(props: {
   } = useSettingsDevices(props.live, props.known, props.knownRooms);
   const addButton = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useState<Editing>();
+  // The plug or switch whose Show as dialog is open.
+  const [showingAs, setShowingAs] = useState<DeviceInfo>();
   // What drivers found and could add, which the heading says.
   const addable = useAdding(props.live);
   // The device someone is repairing.
@@ -551,6 +557,7 @@ export function DevicesSection(props: {
                       onShowAs={(shownAs) =>
                         void saveChoice(device, { shownAs })
                       }
+                      onShowAsDialog={() => setShowingAs(device)}
                       onMotion={() => setTuning(device.id)}
                       onCheck={() => void check(device)}
                       onProbe={() => void probe(device)}
@@ -598,6 +605,21 @@ export function DevicesSection(props: {
           // The device's live updates bring its state, which a reply that
           // arrives later must not undo.
           onRepaired={(device) => setAnnouncement(words.repaired(device.name))}
+        />
+        <ShowAsDialog
+          device={showingAs}
+          roomName={showingAs ? roomName(rooms, showingAs.roomId) : null}
+          onShowAs={(device, shownAs) => void saveChoice(device, { shownAs })}
+          onName={(device, name) =>
+            void saveDevice(device, { name }).catch((error: unknown) =>
+              failed(
+                device,
+                editWords.notRenamed(device.name),
+                problemReason(language, error),
+              ),
+            )
+          }
+          onClose={() => setShowingAs(undefined)}
         />
         <EditDevice
           editing={editing}

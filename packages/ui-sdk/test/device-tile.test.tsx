@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { WashingMachine } from "lucide-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DeviceTile } from "../src/device-tile";
@@ -524,6 +525,59 @@ describe("a tile that opens its device's detail", () => {
       surface.click();
     });
     expect(onOpen).toHaveBeenCalledWith(offline);
+  });
+});
+
+describe("a switch's tile for what a tap must not turn off", () => {
+  const washer: Tile = {
+    key: "washer/power",
+    deviceId: "washer",
+    capabilityId: "power",
+    kind: "switch",
+    roomId: null,
+    name: "Bathroom Washing Machine",
+    status: "On",
+    on: true,
+    look: "on",
+    dims: false,
+    disabled: false,
+    icon: WashingMachine,
+    opensPage: true,
+  };
+
+  it("opens its device's detail with its own icon alone, and never switches", async () => {
+    const onOpen = vi.fn();
+    await act(async () => {
+      root.render(
+        <DeviceTile
+          tile={washer}
+          onToggle={onToggle}
+          onDim={onDim}
+          onOpen={onOpen}
+        />,
+      );
+    });
+    const buttons = container.querySelectorAll("button");
+    expect(buttons).toHaveLength(1);
+    const [surface] = buttons;
+    expect(surface!.getAttribute("aria-label")).toBe(
+      "Bathroom Washing Machine, On",
+    );
+    expect(surface!.getAttribute("aria-pressed")).toBeNull();
+    expect(container.querySelector(".lucide-washing-machine")).not.toBeNull();
+    // No round behind its icon.
+    expect(container.querySelector(".rounded-full")).toBeNull();
+    await act(async () => surface!.click());
+    expect(onOpen).toHaveBeenCalledWith(washer);
+    expect(onToggle).not.toHaveBeenCalled();
+  });
+
+  it("does nothing where nothing opens its detail", async () => {
+    await render(washer);
+    const surface = container.querySelector("button")!;
+    expect(surface.disabled).toBe(true);
+    await act(async () => surface.click());
+    expect(onToggle).not.toHaveBeenCalled();
   });
 });
 

@@ -69,6 +69,8 @@ export const en = {
     rename: "Rename",
     room: "Room",
     showAs: "Show as",
+    // Where its choices are too many for a submenu, and open a dialog.
+    showAsMore: "Show as…",
     showOn: (home: string) => `Show on ${home}`,
     keepHistory: "Keep history",
     motionSettings: "Motion settings",
@@ -79,6 +81,22 @@ export const en = {
     stopUpdate: "Stop update",
     repair: "Repair",
     remove: "Remove",
+  },
+  // What a plug or a switch is shown as, picked from a dialog: what it
+  // powers, grouped by what the choice does, its own type first.
+  showAs: {
+    title: (name: string) => `Show ${name} as`,
+    about: "What it powers. It changes as you choose.",
+    light: "Light",
+    appliances: "Appliances",
+    staysOn: "Stays on",
+    other: "Other",
+    // Two Others, told apart for a screen reader by their group.
+    otherAppliance: "Other, an appliance",
+    otherStaysOn: "Other, stays on",
+    whatIsIt: "What is it?",
+    namedAs: (name: string) => `Named ${name}`,
+    done: "Done",
   },
   // Renaming it, no longer keeping its history and removing it. Its app is
   // named where it is known.

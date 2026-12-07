@@ -6,7 +6,7 @@
   },
   "version": "0.2.0",
   "core": "^2.1.0",
-  "protocol": 47,
+  "protocol": 48,
   "summary": {
     "en": "Brings your Shelly thermostats, switches and sensors into your home.",
     "de": "Bringt deine Shelly-Thermostate, -Schalter und -Sensoren in dein Zuhause."

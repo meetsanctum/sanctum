@@ -1,5 +1,4 @@
 import {
-  deviceTypes,
   deviceWords,
   showAsChoices,
   type DeviceInfo,
@@ -7,27 +6,8 @@ import {
   type Language,
   type Room,
 } from "@meetsanctum/app-sdk";
-import {
-  Button,
-  ContactClosed,
-  useWords,
-  WindowClosed,
-} from "@meetsanctum/ui-sdk";
-import {
-  ChevronDown,
-  CircleDot,
-  DoorClosed,
-  Flame,
-  Footprints,
-  Lightbulb,
-  Power,
-  Radio,
-  Speaker,
-  Thermometer,
-  Tv,
-  TvMinimalPlay,
-  type LucideIcon,
-} from "lucide-react";
+import { Button, useWords } from "@meetsanctum/ui-sdk";
+import { ChevronDown } from "lucide-react";
 import type { Ref } from "react";
 
 import {
@@ -41,34 +21,18 @@ import {
 import { coreDevice } from "./core-devices";
 import { CoreError } from "./core-fetch";
 import { devicePageWords } from "./device-page-words";
+import { deviceTypeIcon } from "./device-type-icons";
 
 // What Settings → Devices and adding devices share: a device's icon, the
 // room it is in, and saving what the household decides about it.
 
-const typeIcons: Record<DeviceType, LucideIcon> = {
-  light: Lightbulb,
-  thermostat: Flame,
-  plug: Power,
-  switch: Power,
-  button: CircleDot,
-  motion: Footprints,
-  contact: ContactClosed,
-  door: DoorClosed,
-  window: WindowClosed,
-  "smart-speaker": Speaker,
-  "media-player": TvMinimalPlay,
-  tv: Tv,
-  speaker: Speaker,
-  sensor: Thermometer,
-  unknown: Radio,
-};
-
 /**
- * A light, a switch, a remote, a motion sensor, a contact sensor or the
- * door or window it is shown as, a media player or the TV or speaker it is
- * shown as, a smart speaker, a sensor, or something else, as the icon a row
- * starts with, alone in its 32 px place: its type's icon, and the general
- * one for a type this client has none for, as a core may serve.
+ * A light, a switch, an appliance, a remote, a motion sensor, a contact
+ * sensor or the door or window it is shown as, a media player or the TV or
+ * speaker it is shown as, a smart speaker, a sensor, or something else, as
+ * the icon a row starts with, alone in its 32 px place: its type's icon,
+ * and the general one for a type this client has none for, as a core may
+ * serve.
  */
 // By what it is: a device's type, or what its driver says a device it found
 // is.
@@ -79,13 +43,7 @@ export function DeviceIcon(props: {
   bare?: boolean;
 }) {
   // A found device by what it will be shown as once added.
-  const type =
-    props.device?.type ??
-    deviceTypes.find((each) => each.id === props.type)?.id;
-  const Icon: LucideIcon =
-    type && Object.hasOwn(typeIcons, type)
-      ? typeIcons[type as DeviceType]
-      : Radio;
+  const Icon = deviceTypeIcon(props.device?.type ?? props.type);
   if (props.bare) return <Icon aria-hidden="true" />;
   return (
     <span

@@ -53,6 +53,13 @@ where the household
 Sanctum serves it to everyone else as an on/off light and hands the driver
 its commands as the switch's.
 
+A device that is an appliance, such as a smart fan, a washing machine or a
+fridge with a switch, can be declared as that appliance's type: `fan`,
+`washing-machine`, `fridge` and the others in the
+[list of types](/devices/types/#every-type), all but the two Others, which
+only the household picks. It then looks and acts as a plug shown as one
+does, with no **Show as**. Each needs a switch.
+
 For a contact sensor, declare `contact`. The household can
 [choose to show it as a door or window](/devices/types/#door-and-window).
 
