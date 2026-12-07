@@ -297,6 +297,25 @@ describe("rooms by floor", () => {
   });
 });
 
+it.each([
+  ["Home", HomeHarness, "home"],
+  ["Lights", LightsHarness, "category"],
+] as const)(
+  "spaces floors 64 px apart on %s",
+  async (_page, Harness, prefix) => {
+    await show(<Harness />);
+    const sections = container.querySelectorAll(
+      `section[aria-labelledby^="${prefix}-floor-"]`,
+    );
+    expect(sections).toHaveLength(3);
+    const parent = sections[0]!.parentElement!;
+    expect(parent.classList).toContain("gap-16");
+    for (const section of sections) {
+      expect(section.parentElement).toBe(parent);
+    }
+  },
+);
+
 describe("Home with floors", () => {
   it("heads rooms a level below their floor and Devices a level below their room", async () => {
     await show(<HomeHarness />);
