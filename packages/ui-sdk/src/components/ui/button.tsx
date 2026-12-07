@@ -110,6 +110,10 @@ const buttonVariants = cva(
         // read, and nothing changes under the pointer.
         unavailable:
           "cursor-default border-border text-muted-foreground focus-visible:border-muted-foreground focus-visible:ring-muted-foreground/50 dark:border-input",
+        // The public website uses these looks without loading the shell's
+        // Tailwind theme; website-buttons.css supplies their styles.
+        "website-group": "website-group-button",
+        "website-link": "website-link-button",
         // Text in the action colour, Light blue on Carbon.
         link: "text-(--action) underline-offset-4 hover:underline",
         // A card pressed whole, on glass: White at 12% fading to 6% with a
@@ -135,6 +139,8 @@ const buttonVariants = cva(
           "notification-tab-surface shrink border-0 bg-(--tab) bg-clip-border font-normal whitespace-normal text-white select-auto focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-(--ring) motion-safe:active:not-aria-[haspopup]:translate-y-0 disabled:opacity-100 data-glass:frosted",
       },
       size: {
+        "website-group": "website-group-button-size",
+        "website-inline": "website-inline-button-size",
         // Words, with or without an icon, such as Done.
         default:
           "h-9 gap-1.5 px-4 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",

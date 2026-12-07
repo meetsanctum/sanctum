@@ -155,3 +155,55 @@ it("says when nothing is done for a product", () => {
     "Nothing done for Apps yet.",
   );
 });
+
+it("filters through both phone menus and keeps their counts and address in sync", () => {
+  render();
+  const [status, product] =
+    container.querySelectorAll<HTMLSelectElement>("select");
+  const choose = (select: HTMLSelectElement, value: string) => {
+    act(() => {
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  };
+  const choices = (select: HTMLSelectElement) =>
+    [...select.options].map((option) => option.textContent);
+
+  expect(status!.value).toBe("all");
+  expect(product!.value).toBe("");
+  choose(product!, "Devices");
+  expect(product!.value).toBe("Devices");
+  expect(titles()).toEqual(["Example in planning"]);
+  expect(choices(status!)).toEqual([
+    "All (1)",
+    "In progress (0)",
+    "In planning (1)",
+    "Backlog (0)",
+    "Done (1)",
+  ]);
+  expect(window.location.search).toBe("?product=Devices");
+
+  choose(status!, "done");
+  expect(status!.value).toBe("done");
+  expect(product!.value).toBe("Devices");
+  expect(titles()).toEqual(["Example done"]);
+  expect(choices(product!)).toEqual([
+    "All products (2)",
+    "Apps (1)",
+    "Devices (1)",
+  ]);
+  expect(window.location.search).toBe("?status=done&product=Devices");
+
+  choose(product!, "Apps");
+  expect(product!.value).toBe("Apps");
+  expect(titles()).toEqual(["Example done before"]);
+  expect(window.location.search).toBe("?status=done&product=Apps");
+
+  choose(status!, "all");
+  expect(titles()).toEqual(["Example in progress"]);
+  expect(window.location.search).toBe("?product=Apps");
+  choose(product!, "");
+  expect(product!.value).toBe("");
+  expect(titles()).toHaveLength(3);
+  expect(window.location.search).toBe("");
+});

@@ -1,3 +1,5 @@
+import { en as words } from "./words.en";
+
 // The roadmap: what's in progress, in planning, in the backlog and done, as
 // titles and the parts of the product each belongs to. It holds only what
 // the page shows, so the server hands the browser nothing more.
@@ -6,13 +8,6 @@ export type Status = "progress" | "planning" | "backlog" | "done";
 
 export const statuses = ["progress", "planning", "backlog", "done"] as const;
 
-export const statusNames: Record<Status, string> = {
-  progress: "In progress",
-  planning: "In planning",
-  backlog: "Backlog",
-  done: "Done",
-};
-
 /** A part of the product, such as Devices or the Assistant. */
 export interface Product {
   name: string;
@@ -20,14 +15,18 @@ export interface Product {
   color: string;
 }
 
-export interface Item {
+interface ItemBase {
   id: string;
   title: string;
-  status: Status;
   products: Product[];
-  /** When it was done, as an ISO date and time; only for done items. */
-  doneAt?: string;
 }
+
+/** Done items always have a completion date for their month in the list. */
+export type Item = ItemBase &
+  (
+    | { status: "done"; doneAt: string }
+    | { status: Exclude<Status, "done">; doneAt?: never }
+  );
 
 export interface Roadmap {
   /** What's coming, in the order it's worked on, then what's done, newest first. */
@@ -121,7 +120,7 @@ export function groupsFor(
   if (show === "done") {
     const months = new Map<string, Group>();
     for (const item of shown) {
-      if (item.status !== "done" || !item.doneAt) continue;
+      if (item.status !== "done") continue;
       const at = new Date(item.doneAt);
       const key = monthKey.format(at);
       let month = months.get(key);
@@ -140,22 +139,14 @@ export function groupsFor(
     }
     return [...months.values()];
   }
-  const forProduct = product ? ` for ${product}` : "";
-  const empty: Record<(typeof coming)[number], string> = {
-    progress: `Nothing in progress${forProduct} right now.`,
-    planning: `Nothing in planning${forProduct} right now.`,
-    backlog: product
-      ? `Nothing in the backlog for ${product}.`
-      : "The backlog is empty.",
-  };
   return coming
     .filter((status) => show === "all" || show === status)
     .map((status) => ({
       id: status,
-      name: statusNames[status],
+      name: words.statusNames[status],
       status,
       items: shown.filter((item) => item.status === status),
-      empty: empty[status],
+      empty: words.empty[status](product),
       open: true,
     }));
 }

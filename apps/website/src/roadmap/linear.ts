@@ -13,7 +13,7 @@ export const productGroup = "Product";
 
 const query = `query Roadmap($after: String) {
   issues(
-    first: 100
+    first: 50
     after: $after
     includeArchived: true
     filter: {
@@ -68,6 +68,11 @@ export function toRoadmap(issues: LinearIssue[]): Roadmap {
   for (const issue of issues) {
     const status = byType[issue.state.type];
     if (!status || issue.trashed) continue;
+    if (
+      status === "done" &&
+      (!issue.completedAt || !Number.isFinite(Date.parse(issue.completedAt)))
+    )
+      continue;
     const title = issue.title.trim();
     if (!title) continue;
     const own: Product[] = [];
@@ -82,8 +87,11 @@ export function toRoadmap(issues: LinearIssue[]): Roadmap {
       own.push(product);
     }
     own.sort((a, b) => a.name.localeCompare(b.name, "en"));
-    const item: Item = { id: issue.id, title, status, products: own };
-    if (status === "done" && issue.completedAt) item.doneAt = issue.completedAt;
+    const base = { id: issue.id, title, products: own };
+    const item: Item =
+      status === "done"
+        ? { ...base, status, doneAt: issue.completedAt! }
+        : { ...base, status };
     kept.push({ item, issue });
   }
 
@@ -126,8 +134,8 @@ export async function fetchRoadmap(
   try {
     const issues: LinearIssue[] = [];
     let after: string | null = null;
-    // Ten pages of a hundred: far past what the roadmap will hold.
-    for (let page = 0; page < 10; page++) {
+    // Twenty pages of fifty keep each query below the complexity limit.
+    for (let page = 0; page < 20; page++) {
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: apiKey },

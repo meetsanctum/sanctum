@@ -107,6 +107,25 @@ describe("the roadmap from Linear", () => {
     ]);
   });
 
+  it("leaves completed issues without a valid completion date out of products, counts and groups", () => {
+    const valid = issue("completed", [apps], {
+      completedAt: "2026-12-01T10:00:00Z",
+    });
+    const roadmap = toRoadmap([
+      issue("completed", [devices]),
+      issue("completed", [devices], { completedAt: "" }),
+      issue("completed", [devices], { completedAt: "invalid" }),
+      valid,
+    ]);
+    expect(roadmap.items.map((item) => item.id)).toEqual([valid.id]);
+    expect(roadmap.products.map((product) => product.name)).toEqual(["Apps"]);
+    expect(statusCounts(roadmap.items, null).done).toBe(1);
+    expect(productCount(roadmap.items, "done", null)).toBe(1);
+    expect(
+      groupsFor(roadmap.items, "done", null).flatMap((group) => group.items),
+    ).toEqual(roadmap.items);
+  });
+
   it("leaves out issues in the trash and issues without a title", () => {
     const { items } = toRoadmap([
       issue("started", [], { trashed: true }),
@@ -238,6 +257,7 @@ describe("asking Linear", () => {
       null,
       "cursor",
     ]);
+    expect(bodies[0]?.query).toMatch(/issues\(\s*first: 50\b/);
     expect(bodies[0]?.query).toContain('eqIgnoreCase: "Public"');
     expect(bodies[0]?.query).toContain("parent: { null: true }");
   });
