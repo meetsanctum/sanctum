@@ -5,6 +5,7 @@
 @import "./shell-frame.css";
 @import "./notification-bar.css";
 @import "./media-playing.css";
+@import "./appliance-icons.css";
 
 /* ui-sdk's components, which the shell draws too, bring Tailwind classes
    of their own. Apps' pages are built with their own stylesheets. */
@@ -451,83 +452,6 @@ body {
   100% {
     opacity: 1;
     transform: none;
-  }
-}
-
-/* An appliance's icon on a tile that is on (appliance-icons.tsx): its
-   moving part loops, a glyph of its own, so only its transform and opacity
-   change. A part that follows another starts a moment ahead of it. What
-   stays on is never on, so it never moves; under Reduce motion nothing
-   does. */
-:where(:root:not([data-motion="reduced"])) {
-  [data-look="on"] .appliance-spin {
-    animation: appliance-spin 1.6s linear infinite;
-  }
-
-  [data-look="on"] .appliance-rise {
-    animation: appliance-rise 1.6s ease-out infinite;
-  }
-
-  [data-look="on"] .appliance-fall {
-    animation: appliance-fall 1.3s ease-in infinite;
-  }
-
-  [data-look="on"] .appliance-glow {
-    animation: appliance-glow 1.6s ease-in-out infinite;
-  }
-
-  [data-look="on"] .appliance-after-first {
-    animation-delay: -0.3s;
-  }
-
-  [data-look="on"] .appliance-after-second {
-    animation-delay: -0.6s;
-  }
-}
-
-@keyframes appliance-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Heat and steam come up out of nothing and fade above it. */
-@keyframes appliance-rise {
-  0% {
-    opacity: 0;
-    transform: translateY(3px);
-  }
-  35% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-2px);
-  }
-}
-
-/* Air, a drop or water comes down and fades below. */
-@keyframes appliance-fall {
-  0% {
-    opacity: 0;
-    transform: translateY(-2px);
-  }
-  35% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(3px);
-  }
-}
-
-@keyframes appliance-glow {
-  0%,
-  100% {
-    opacity: 0.35;
-  }
-  50% {
-    opacity: 1;
   }
 }
 

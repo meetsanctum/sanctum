@@ -170,14 +170,36 @@ it.each([
   },
 );
 
+function applianceFrames(motion: string) {
+  const frames = new RegExp(
+    `@keyframes appliance-${motion}\\{((?:[^{}]*\\{[^}]*\\})*)\\}`,
+  ).exec(css)?.[1];
+  expect(frames, motion).toBeDefined();
+  return frames!;
+}
+
+it.each([
+  ["spin", "transform", ["rotate(360deg)"]],
+  ["rise", "transform", ["translateY(3px)", "translateY(-2px)"]],
+  ["fall", "transform", ["translateY(-2px)", "translateY(3px)"]],
+  ["glow", "opacity", [".35", "1"]],
+])(
+  "keeps the %s keyframes moving the appliance's part",
+  (motion, property, values) => {
+    const emitted = [
+      ...applianceFrames(motion).matchAll(
+        new RegExp(`${property}:([^;}]+)`, "g"),
+      ),
+    ].map(([, value]) => value);
+    expect(emitted).toEqual(values);
+  },
+);
+
 it("moves an appliance's parts by transform and opacity alone", () => {
   for (const motion of ["spin", "rise", "fall", "glow"]) {
-    const frames = new RegExp(
-      `@keyframes appliance-${motion}\\{((?:[^{}]*\\{[^}]*\\})*)\\}`,
-    ).exec(css)?.[1];
-    expect(frames, motion).toBeDefined();
+    const frames = applianceFrames(motion);
     const properties = new Set(
-      [...frames!.matchAll(/([a-z-]+):/g)].map(([, property]) => property),
+      [...frames.matchAll(/([a-z-]+):/g)].map(([, property]) => property),
     );
     expect([...properties].sort(), motion).toEqual(
       [...properties]
