@@ -103,8 +103,8 @@ describe("in the shell", () => {
 
       for (const width of [639, 640]) {
         await act(async () => resize(width));
-        expect(titleIn(width < 640 ? container : slot)).toBe("New automation");
-        expect(titleIn(width < 640 ? slot : container)).toBeUndefined();
+        expect(titleIn(slot)).toBe("New automation");
+        expect(titleIn(container)).toBeUndefined();
         expect(slot.querySelectorAll("button")[index]).toBe(button);
         expect(document.activeElement).toBe(button);
       }
@@ -123,11 +123,11 @@ describe("in the shell", () => {
     ]);
   });
 
-  it("opens the page with the title on a phone, its icons alone in the bar", async () => {
+  it("keeps the title in the top bar on a phone, its icons alone there", async () => {
     screenWidth(390);
     await render(true);
-    expect(titleIn(container)).toBe("New automation");
-    expect(titleIn(slot)).toBeUndefined();
+    expect(titleIn(slot)).toBe("New automation");
+    expect(titleIn(container)).toBeUndefined();
     expect(buttonsIn(slot)).toEqual([
       ["Cancel", null],
       ["", "Edit"],
@@ -196,7 +196,7 @@ it.each([
         </PageBarSlot.Provider>,
       );
     });
-    const location = inShell && (hidden || width >= 640) ? slot : container;
+    const location = inShell ? slot : container;
     expect(location.querySelector("h1")?.lang).toBe("de");
   },
 );
