@@ -4,24 +4,33 @@ import { climateOf, climateSensors, thermostatNames } from "./home.js";
 
 // The development home's thermostats: each goes by the temperature of its
 // room's climate sensor, a little cooler where it sits, and heats while that
-// is below its target. They take a mode and a target at once, as a wall
-// thermostat does. A command always gets a report, and periodic readings
-// go out only when they change.
+// is below its heating target and cools while it is above its cooling
+// target, in the modes that use them. A heater only heats, a cooler (an air
+// conditioner) only cools, and a heat pump does both and keeps a range in
+// auto, its targets at least 2° apart. They take a mode and targets at
+// once, as a wall thermostat does. A command always gets a report, and
+// periodic readings go out only when they change.
 
-const features = {
-  modes: ["off", "heat"],
-  heat: { min: 5, max: 30, step: 0.5 },
+const heat = { min: 5, max: 30, step: 0.5 };
+const cool = { min: 16, max: 30, step: 0.5 };
+const featuresOf = {
+  heater: { modes: ["off", "heat"], heat },
+  cooler: { modes: ["off", "cool"], cool },
+  "heat pump": { modes: ["off", "heat", "cool", "auto"], heat, cool, gap: 2 },
 };
 
 export function createThermostats() {
   const thermostats = new Map(
-    thermostatNames.map(([key, name, room, target, mode]) => [
+    thermostatNames.map(([key, name, room, does, mode, targets]) => [
       key,
       {
         name,
+        features: featuresOf[does],
         climate: climateSensors.find((sensor) => sensor.room === room),
         mode,
-        heatTarget: target,
+        heatTarget: null,
+        coolTarget: null,
+        ...targets,
       },
     ]),
   );
@@ -34,17 +43,22 @@ export function createThermostats() {
           (climateOf(thermostat.climate, now).temperature - 0.4) * 10,
         ) / 10
       : null;
+    const { mode, heatTarget, coolTarget } = thermostat;
+    const heats = mode === "heat" || mode === "auto";
+    const cools = mode === "cool" || mode === "auto";
     return {
-      mode: thermostat.mode,
+      mode,
       temperature,
-      heatTarget: thermostat.heatTarget,
-      coolTarget: null,
+      heatTarget,
+      coolTarget,
       action:
-        thermostat.mode === "heat" &&
-        temperature !== null &&
-        temperature < thermostat.heatTarget
-          ? "heating"
-          : "idle",
+        temperature === null
+          ? "idle"
+          : heats && temperature < heatTarget
+            ? "heating"
+            : cools && temperature > coolTarget
+              ? "cooling"
+              : "idle",
     };
   }
 
@@ -79,7 +93,7 @@ export function createThermostats() {
     has: (key) => thermostats.has(key),
     async register(ctx) {
       reported.clear();
-      for (const [key, { name }] of thermostats) {
+      for (const [key, { name, features }] of thermostats) {
         await ctx.devices.register({
           key,
           name,

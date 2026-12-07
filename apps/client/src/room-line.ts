@@ -11,7 +11,7 @@ import { thermostatWords } from "./thermostat-words";
 // A room's line under its name, on Home and on its page alike: only what
 // is worth a glance now, in this order. Its temperature, always and first,
 // which opens its thermostat where it has one and turns Ember with a flame
-// while that heats; its motion while there is and for ten minutes after;
+// while that heats, Sky with a snowflake while it cools; its motion while there is and for ten minutes after;
 // its doors and windows while one is open; its humidity while it is below
 // 30% or above 60%. Without a temperature reading, its thermostat's activity
 // and target take its place. Never its light level or what is closed: the
@@ -29,7 +29,11 @@ export type RoomLine = {
    */
   temperature: { text: string; spoken: string } | null;
   /** The thermostat its temperature opens, named for a screen reader with what it shows. */
-  thermostat: { tile: Tile; heating: boolean; label: string } | null;
+  thermostat: {
+    tile: Tile;
+    action: "heating" | "cooling" | null;
+    label: string;
+  } | null;
   motion: ReturnType<typeof roomLineMotion>;
   contact: PlaceContact | null;
   humidity: Reading | null;
@@ -53,7 +57,7 @@ export function roomLine(
         : null;
   const thermostat = own && {
     tile: own.tile,
-    heating: own.heating,
+    action: own.action,
     label: thermostatWords[language].roomLineLabel(
       own.tile.name,
       shown === null ? null : temperature!.spoken,

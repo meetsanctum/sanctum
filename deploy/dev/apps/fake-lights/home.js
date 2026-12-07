@@ -122,12 +122,42 @@ export const climateSensors = [
   phase: index * 0.7,
 }));
 
-// Key, driver name, room, target and mode: the bedroom's is off.
+// Key, driver name, room, what it does (heats, cools, or both as a heat
+// pump), mode and targets: the office's cools, and the bedroom's keeps a
+// range its room's temperature swings across, heating and cooling in turn.
 export const thermostatNames = [
-  ["living-thermostat", "Living room thermostat", "Living room", 21.5, "heat"],
-  ["office-thermostat", "Office thermostat", "Office", 22, "heat"],
-  ["bedroom-thermostat", "Bedroom thermostat", "Bedroom", 18, "off"],
-  ["bathroom-thermostat", "Bathroom thermostat", "Bathroom", 23.5, "heat"],
+  [
+    "living-thermostat",
+    "Living room thermostat",
+    "Living room",
+    "heater",
+    "heat",
+    { heatTarget: 21.5 },
+  ],
+  [
+    "office-thermostat",
+    "Office thermostat",
+    "Office",
+    "cooler",
+    "cool",
+    { coolTarget: 21.5 },
+  ],
+  [
+    "bedroom-thermostat",
+    "Bedroom heat pump",
+    "Bedroom",
+    "heat pump",
+    "auto",
+    { heatTarget: 17.5, coolTarget: 19.5 },
+  ],
+  [
+    "bathroom-thermostat",
+    "Bathroom thermostat",
+    "Bathroom",
+    "heater",
+    "heat",
+    { heatTarget: 23.5 },
+  ],
 ];
 
 export const playerNames = [

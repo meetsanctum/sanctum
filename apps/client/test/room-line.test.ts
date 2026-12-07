@@ -143,7 +143,7 @@ describe("a room's line with a thermostat", () => {
     ])!;
     expect(line.temperature?.text).toBe("17.1°");
     expect(line.thermostat).toMatchObject({
-      heating: true,
+      action: "heating",
       label: "Radiator, 17.1°, Heating to 22°",
     });
     expect(line.thermostat?.tile.name).toBe("Radiator");
@@ -155,7 +155,7 @@ describe("a room's line with a thermostat", () => {
         climate("desk", "living", 20.6, 50),
         thermostat("t", "Radiator", "living", holding),
       ])?.thermostat,
-    ).toMatchObject({ heating: false, label: "Radiator, 20.6°, Set to 20°" });
+    ).toMatchObject({ action: null, label: "Radiator, 20.6°, Set to 20°" });
   });
 
   it("opens the first that heats, else the first by name", () => {

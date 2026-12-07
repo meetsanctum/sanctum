@@ -244,6 +244,70 @@ it("charts the selected thermostat's recorded temperatures when there is no sepa
   ).toContain("18°");
 });
 
+it("draws cooling history and its target within the Readings scale", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(now);
+  vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(520);
+  view.devices = [
+    device("radiator", "Office Thermostat", "office", [
+      thermostatCapability(
+        {
+          ...state,
+          mode: "cool",
+          temperature: 19,
+          coolTarget: 28,
+          action: "idle",
+        },
+        ["off", "heat", "cool", "auto"],
+      ),
+    ]),
+  ];
+  answerStatistics((query) => {
+    const period = (value: number) => [
+      {
+        start: "2026-10-31T11:55:00.000Z",
+        mean: value,
+        min: value,
+        max: value,
+        seconds: 300,
+      },
+    ];
+    return statistics(query, "thermostat", {
+      temperature: period(19),
+      cooling: period(1),
+      coolTarget: period(28),
+    });
+  });
+
+  await view.open("radiator/thermostat");
+  await press("Readings");
+  const chart = view
+    .dialog()
+    .querySelector(
+      '[role="group"][aria-label="Temperature over the last 24 hours"]',
+    )!;
+  const svg = chart.querySelector("svg")!;
+  const span = svg.querySelector('rect[data-colour="sky"]')!;
+  expect(span).not.toBeNull();
+  expect(Number(span.getAttribute("width"))).toBeGreaterThan(0);
+  expect(Number(span.getAttribute("width"))).toBeLessThan(
+    Number(svg.getAttribute("width")),
+  );
+  expect(span.getAttribute("height")).toBe(svg.getAttribute("height"));
+  const target = [...svg.querySelectorAll('g[stroke-dasharray="4 4"]')]
+    .find((each) => each.classList.contains("stroke-(--sky-on-carbon)"))
+    ?.querySelector("path");
+  expect(target).toBeTruthy();
+  // The target is above every measured temperature, inside the plot rather
+  // than clipped to its top. Its Sky dash must use the expanded scale.
+  const y = Number(/^M\S+ ([\d.]+)/.exec(target!.getAttribute("d")!)?.[1]);
+  expect(y).toBeGreaterThan(0);
+  expect(y).toBeLessThan(Number(svg.getAttribute("height")));
+  const reading = chart.closest("section")!;
+  expect(reading.textContent).toContain("Cooled 5 min");
+  expect(reading.textContent).toContain("Cooling target");
+});
+
 it("loads separate heating history only on Readings and reports a failed request", async () => {
   vi.useFakeTimers();
   view.devices = [

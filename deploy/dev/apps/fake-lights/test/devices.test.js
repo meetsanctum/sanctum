@@ -254,21 +254,21 @@ test("a smart speaker has microphones, which it mutes when asked", async () => {
 });
 
 test("sets a thermostat's target and turns it off, its heating following", async () => {
-  await core.command("office-thermostat", "thermostat", "thermostat", {
+  await core.command("living-thermostat", "thermostat", "thermostat", {
     heatTarget: 30,
   });
-  assert.equal(core.latest("office-thermostat", "thermostat").heatTarget, 30);
+  assert.equal(core.latest("living-thermostat", "thermostat").heatTarget, 30);
   assert.equal(
-    core.latest("office-thermostat", "thermostat").action,
+    core.latest("living-thermostat", "thermostat").action,
     "heating",
   );
-  await core.command("office-thermostat", "thermostat", "thermostat", {
+  await core.command("living-thermostat", "thermostat", "thermostat", {
     mode: "off",
   });
   assert.deepEqual(
     {
-      mode: core.latest("office-thermostat", "thermostat").mode,
-      action: core.latest("office-thermostat", "thermostat").action,
+      mode: core.latest("living-thermostat", "thermostat").mode,
+      action: core.latest("living-thermostat", "thermostat").action,
     },
     { mode: "off", action: "idle" },
   );

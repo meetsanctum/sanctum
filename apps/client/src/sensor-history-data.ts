@@ -14,8 +14,9 @@ import { dayMs } from "./device-history-data";
 // hourly roll-ups. What it reads now carries each to now, since the last 5
 // minutes or hour have not been rolled up yet. Values are in the measure's
 // standard unit; the page converts temperatures as it draws. A thermostat's
-// day adds when it heated, as spans behind the line, and the target it
-// heated to while it was on, as a line held from each value to the next.
+// day adds when it heated and cooled, as spans behind the line, and the
+// targets it heated and cooled to while it used them, as lines held from
+// each value to the next.
 
 const fiveMinutes = 5 * 60_000;
 type DayStatistics = Pick<DeviceStatistics, "fields" | "to">;
@@ -156,18 +157,19 @@ const secondsHeated = (period: HistoryStatistic) =>
   period.mean * period.seconds;
 
 /**
- * When a thermostat heated over the last 24 hours, from the share of each
- * 5 minutes it heated: a run of such 5 minutes is one span, which starts
- * late in its first and ends early in its last by the share it didn't
- * heat, as a single start or stop in each does. A live span starts after
- * the last completed period the snapshot covers.
+ * When a thermostat heated (or cooled) over the last 24 hours, from the
+ * share of each 5 minutes it did: a run of such 5 minutes is one span,
+ * which starts late in its first and ends early in its last by the share
+ * it didn't, as a single start or stop in each does. A live span starts
+ * after the last completed period the snapshot covers.
  */
 export function heatingSpans(
   statistics: DayStatistics | null,
   now: number,
   heatingNow: boolean,
+  field: "heating" | "cooling" = "heating",
 ): LineSpan[] {
-  const periods = dayOf(statistics, "heating", now);
+  const periods = dayOf(statistics, field, now);
   const spans: LineSpan[] = [];
   for (const period of periods) {
     if (period.mean <= 0) continue;
@@ -198,13 +200,14 @@ export function heatingSpans(
     .filter((span) => span.to > span.from);
 }
 
-/** How long a thermostat heated over the last 24 hours, in seconds. */
+/** How long a thermostat heated (or cooled) over the last 24 hours, in seconds. */
 export function heatedSeconds(
   statistics: Pick<DeviceStatistics, "fields"> | null,
   now: number,
+  field: "heating" | "cooling" = "heating",
 ) {
   return Math.round(
-    dayOf(statistics, "heating", now).reduce(
+    dayOf(statistics, field, now).reduce(
       (sum, period) => sum + secondsHeated(period),
       0,
     ),
@@ -212,18 +215,20 @@ export function heatedSeconds(
 }
 
 /**
- * The target a thermostat heated to while it heated over the last 24
- * hours, as runs of values each held until the next, broken while it was
- * off or offline. A 5 minutes in which the target changed ends at the
- * next's, or at the target now; one that is on now holds its target to now.
+ * The target a thermostat heated (or cooled) to while it used it over the
+ * last 24 hours, as runs of values each held until the next, broken while
+ * it was off, offline or in a mode that doesn't use it. A 5 minutes in
+ * which the target changed ends at the next's, or at the target now; one
+ * that uses it now holds its target to now.
  */
 export function targetSteps(
   statistics: DayStatistics | null,
   now: number,
   targetNow: number | null,
+  field: "heatTarget" | "coolTarget" = "heatTarget",
 ): Point[][] {
   const from = now - dayMs;
-  const periods = dayOf(statistics, "heatTarget", now);
+  const periods = dayOf(statistics, field, now);
   const tail = liveFrom(statistics, now, periods.at(-1));
   const runs: Point[][] = [];
   let run: Point[] = [];

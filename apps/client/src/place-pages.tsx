@@ -129,7 +129,8 @@ function PlaceHeader(props: {
  * room's name on Home. Its temperature comes first; where the room has a
  * thermostat it is pressed like a room's or a floor's title, a ghost
  * button that looks like the rest until the pointer is on it, and opens
- * the thermostat's detail, in Ember with a flame while it heats. Then its
+ * the thermostat's detail, in Ember with a flame while it heats and Sky
+ * with a snowflake while it cools. Then its
  * motion, with footprints that step while there is motion, what is open
  * and its humidity.
  */
@@ -143,16 +144,19 @@ export function PlaceReadings(props: {
   const said = useWords(motionWords).words;
   const { onOpenThermostat } = props;
   const Contact = contactIcon(contact?.shownAs, true);
-  const heating = thermostat?.heating === true;
+  const action = thermostat?.action ?? null;
   const figure = temperature && (
     <span
       className={cn(
         "inline-flex items-center gap-1.5 tabular-nums",
-        heating && "text-(--ember-on-carbon)",
+        action === "heating" && "text-(--ember-on-carbon)",
+        action === "cooling" && "text-(--sky-on-carbon)",
       )}
     >
-      {heating ? (
+      {action === "heating" ? (
         <icons.Flame aria-hidden="true" />
+      ) : action === "cooling" ? (
+        <icons.Snowflake aria-hidden="true" />
       ) : (
         <icons.Thermometer aria-hidden="true" className="text-white/65" />
       )}
