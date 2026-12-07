@@ -8,22 +8,22 @@ import { de as titles } from "./settings-title-words.de";
 
 export const de: Words<typeof en> = {
   updating: "Wird aktualisiert",
-  updatingLine: `${productName} startet mit der neuen Version neu. Dieser Bildschirm kommt von selbst zurück.`,
+  updatingLine: "Dieser Bildschirm kommt von selbst zurück.",
   shuttingDown: "Wird ausgeschaltet",
-  shuttingDownLine: `${productName} wird ausgeschaltet. Um es wieder zu starten, trenne es vom Strom und schließe es wieder an.`,
+  shuttingDownLine:
+    "Um es wieder zu starten, zieh den Stecker und steck ihn wieder ein.",
   off: `${productName} ist aus`,
   offLine:
-    "Um es wieder zu starten, trenne es vom Strom und schließe es wieder an. Dieser Bildschirm kommt von selbst zurück.",
+    "Um es wieder zu starten, zieh den Stecker und steck ihn wieder ein.",
   restarting: "Wird neu gestartet",
-  restartingLine: `${productName} startet neu. Das dauert etwa 2 Minuten, und dieser Bildschirm kommt von selbst zurück.`,
+  restartingLine: "In etwa 2 Minuten wieder da.",
   certificate: "Zertifikat ungültig",
-  certificateLine: (home) =>
-    `${home} hat mit dem eigenen Zertifikat geantwortet, aber dessen Gültigkeit passt nicht zur Uhr dieses Geräts. Meist geht die Uhr von ${productName} nach einem Stromausfall falsch: Dieser Bildschirm kommt von selbst zurück, sobald sie über das Internet gestellt ist. Prüf auch Datum und Uhrzeit dieses Geräts.`,
+  certificateLine: "Das erledigt sich meist in wenigen Minuten von selbst.",
   notAnswering: "Keine Antwort",
   stillLooking: (home) => [
-    `${home} wird weiter gesucht. Prüf, ob dieses Gerät mit dem `,
+    `${home} wird weiter gesucht. Prüf das `,
     "WLAN",
-    " deines Zuhauses verbunden ist.",
+    " dieses Geräts.",
   ],
   reconnecting: "Wird neu verbunden",
   connecting: "Wird verbunden",
