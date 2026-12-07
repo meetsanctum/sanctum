@@ -12,7 +12,7 @@ export const en = {
   categories: "Categories",
   rooms: "Rooms",
   pinnedApps: "Pinned apps",
-  /** The pins' placeholder, which opens Apps to pin some. */
+  /** The pins' placeholder, which opens Apps already pinning. */
   pinApps: "Pin apps",
   apps: "Apps",
   automations: "Automations",

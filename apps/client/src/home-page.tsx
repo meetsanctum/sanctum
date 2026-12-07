@@ -17,7 +17,7 @@ import { Component, Suspense, useEffect, useMemo, type ReactNode } from "react";
 
 import { AppNotice, WhileNotRunning } from "./app-state";
 import type { HostedApp, Route } from "./apps";
-import { AppsPage, appsPage, type ListedApp } from "./apps-page";
+import { AppsPage, appsPage, pinningPage, type ListedApp } from "./apps-page";
 import { AppsUpdatingContext, appsUpdatingOf } from "./apps-updating";
 import { DefaultAppPage } from "./default-app-page";
 import type { CoreStatus } from "./core-status";
@@ -140,11 +140,17 @@ export function HomePage(props: HomePageProps) {
       <AppsUpdatingContext.Provider value={progress}>
         {route?.app === appsPage ? (
           <AppsPage
+            // Each of its pages starts afresh, even from the other.
+            key={route.page}
+            pinning={route.page === pinningPage}
             apps={props.listed}
             starting={props.appsWaiting && props.installed.length === 0}
             pins={props.pins}
             onPins={(next) =>
               void props.changePins(next).catch(() => undefined)
+            }
+            onDonePinning={() =>
+              props.setRoutes([{ app: appsPage, page: mainPage, params: {} }])
             }
           />
         ) : (

@@ -675,7 +675,7 @@ describe("the pinned apps", () => {
     ).toContain("col-start-4");
   });
 
-  it("leave a dashed placeholder three tiles wide while nothing is pinned, which opens Apps to pin some", async () => {
+  it("leave a dashed placeholder three tiles wide while nothing is pinned, which opens Apps already pinning", async () => {
     expect(tiles()).toEqual(["Pin apps", "Apps"]);
     expect(columns()).toBe("4");
     const placeholder = container.querySelector<HTMLButtonElement>(

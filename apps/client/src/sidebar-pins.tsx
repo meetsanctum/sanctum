@@ -24,9 +24,9 @@ export type PinnedApp = {
 // a full row and every tile is that tall however many there are. It is named
 // for screen readers and, under the pointer, in its tooltip; the current one
 // turns the ink. With nothing pinned, a dashed placeholder with a pin takes
-// the room of three, and opens Apps to pin some. Until the household's pins
-// are read, Apps alone holds its place in the row, so nothing says none are
-// pinned.
+// the room of three, and opens Apps already pinning. Until the household's
+// pins are read, Apps alone holds its place in the row, so nothing says none
+// are pinned.
 export function SidebarPins(props: {
   /** None until the household's pins are read. */
   apps: PinnedApp[] | undefined;
