@@ -10,7 +10,8 @@ own home.
 - **No internet needed.** It works without the internet or a cloud account.
 - **Data stays local.** Your devices, automations and data stay at home.
   Weather sends only your home's location out, for the forecast. If you add
-  an AI model online, what you ask the Assistant goes to it.
+  an AI model online, what you ask the Assistant, with what it needs to know
+  about your home to answer, goes to it.
 - **Free & open source.** All of the code is here; [Licences](#licences) has
   the details.
 
