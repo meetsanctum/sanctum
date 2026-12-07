@@ -1,8 +1,8 @@
 # Website
 
-The landing page and its waitlist: a Next.js site with the page, the install
-instructions agents read (`public/install.md`), and the waitlist's routes and
-its page for leaving.
+The landing page and its waitlist: a Next.js site with the page, the
+roadmap, the install instructions agents read (`public/install.md`), and the
+waitlist's routes and its page for leaving.
 
 ```sh
 pnpm --filter @meetsanctum/website dev     # http://localhost:5174
@@ -33,11 +33,31 @@ to do the same in one click.
 Resend needs a verified domain to send from, and an API key with full access,
 since a key that can only send cannot keep contacts.
 
+## The roadmap
+
+`/roadmap` lists what's being built, read from
+[Linear](https://linear.app) when the page is asked for and kept for ten
+minutes (`src/roadmap/linear.ts`). It shows every issue labelled `Public`
+that isn't a sub-issue: its title, its labels in the `Product` group, each
+with its colour, and its status, by Linear's kind of status:
+
+| In Linear                        | On the roadmap |
+| -------------------------------- | -------------- |
+| Backlog                          | Backlog        |
+| Unstarted (In Refinement, Ready) | In planning    |
+| Started (In Progress, In Review) | In progress    |
+| Completed (Done)                 | Done, by month |
+
+Cancelled issues and anything else about an issue stay in Linear. A filter
+picks a status, Done among them, and another a product; the address keeps
+both. The key in `LINEAR_API_KEY` needs only read access.
+
 ## Settings
 
 [`.env.example`](.env.example) lists what the site reads. Without
 `RESEND_API_KEY` and `WAITLIST_FROM` the page works and the form says the
-waitlist isn't set up.
+waitlist isn't set up; without `LINEAR_API_KEY` the roadmap says it can't be
+shown.
 
 [dotenvx](https://dotenvx.com) keeps the values. It encrypts each as it writes
 it and puts the key that reads them in `.env.keys`, which git ignores:
