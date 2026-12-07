@@ -161,6 +161,8 @@ export function placeContacts(language: Language, tiles: readonly Tile[]) {
       : words.countOpen(opened.length),
     ...(named && { shownAs: type }),
     label: named ? null : words.types[oneType(sensors) ?? "contact"].title,
+    /** How many are open, which the top bar's symbol says past one. */
+    count: opened.length,
   };
 }
 

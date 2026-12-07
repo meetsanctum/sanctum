@@ -8,8 +8,8 @@ import { roomLineReadings, type Reading } from "./readings";
 import { roomLineThermostat } from "./thermostat";
 import { thermostatWords } from "./thermostat-words";
 
-// A room's line under its name, on Home and on its page alike: only what
-// is worth a glance now, in this order. Its temperature, always and first,
+// A room's line, under its name on Home and at the end of its page's top
+// bar (room-line-view.tsx): only what is worth a glance now, in this order. Its temperature, always and first,
 // which opens its thermostat where it has one and turns Ember with a flame
 // while that heats, Sky with a snowflake while it cools; its motion while there is and for ten minutes after;
 // its doors and windows while one is open; its humidity while it is below

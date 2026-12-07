@@ -15,8 +15,12 @@ import {
   climate,
   contactSensor,
   copyWithoutScreenReaderText,
+  roomStatusSaid,
   motionSensor,
 } from "./place-pages-fixtures";
+
+// Opens a room's line as a list from its page's top bar.
+const openStatus = vi.fn();
 
 vi.mock("../src/core-fetch", () => ({ coreJson: vi.fn() }));
 
@@ -99,6 +103,7 @@ function Harness(props: {
   }
   return props.page === "room" ? (
     <RoomPage
+      openStatus={openStatus}
       roomId={props.id}
       devices={shown}
       apps={[]}
@@ -144,8 +149,7 @@ async function show(
   await act(async () => {});
 }
 
-const readingsLine = () =>
-  container.querySelector("header [data-slot=readings]")?.textContent;
+const statusSaid = () => roomStatusSaid(container);
 const headings = () =>
   [...container.querySelectorAll("section > h2")].map(
     (each) => each.textContent,
@@ -208,13 +212,15 @@ describe("a room's line", () => {
     ];
     await show("room", "office");
 
-    expect(readingsLine()).toBe(
-      "Temperature 21\u00a0–\u00a021.5°Motion NowContact Sensors 1 open",
-    );
-    // The footprints step while there is motion.
-    expect(
-      container.querySelector("[data-slot=readings] .footsteps-walking"),
-    ).not.toBeNull();
+    // One button in the top bar, the temperature last in it, with no
+    // thermostat of its own.
+    expect(statusSaid()).toEqual([
+      "Office: Temperature 21 to 21.5°, Motion Now, Contact Sensors 1 open",
+    ]);
+    // The footprints step while there is motion, in White.
+    const steps = container.querySelector("[data-slot=room-status] .footsteps");
+    expect(steps?.classList.contains("footsteps-walking")).toBe(true);
+    expect(steps?.classList.contains("text-white/65")).toBe(false);
     // Its motion sensor under Security with the contact sensor, the desk's
     // readings under Environment.
     expect(headings()).toEqual(["Environment", "Security"]);
@@ -244,10 +250,11 @@ describe("a room's line", () => {
     ];
     await show("room", "office");
 
-    expect(readingsLine()).toBe("Motion 3 min ago");
-    expect(
-      container.querySelector("[data-slot=readings] .footsteps-walking"),
-    ).toBeNull();
+    expect(statusSaid()).toEqual(["Office: Motion 3 min ago"]);
+    // Still, at 65%, once there is none.
+    const steps = container.querySelector("[data-slot=room-status] .footsteps");
+    expect(steps?.classList.contains("footsteps-walking")).toBe(false);
+    expect(steps?.classList.contains("text-white/65")).toBe(true);
   });
 
   it("moves on each minute, and leaves the line after ten", async () => {
@@ -257,21 +264,21 @@ describe("a room's line", () => {
       motionSensor("hall", "office", { motion: false, minutesAgo: 8 }),
     ];
     await show("room", "office");
-    expect(readingsLine()).toBe("Motion 8 min ago");
+    expect(statusSaid()).toEqual(["Office: Motion 8 min ago"]);
     expect(container.textContent).toContain(
       "hall motion sensorQuiet for 8 min",
     );
 
     await act(async () => vi.advanceTimersByTime(2 * minute));
 
-    expect(readingsLine()).toBe("Motion 10 min ago");
+    expect(statusSaid()).toEqual(["Office: Motion 10 min ago"]);
     expect(container.textContent).toContain(
       "hall motion sensorQuiet for 10 min",
     );
 
     await act(async () => vi.advanceTimersByTime(minute));
 
-    expect(readingsLine()).toBeUndefined();
+    expect(statusSaid()).toBeNull();
     expect(container.textContent).toContain(
       "hall motion sensorQuiet for 11 min",
     );

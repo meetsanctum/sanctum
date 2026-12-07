@@ -24,6 +24,9 @@ import { useDevices } from "../src/use-devices";
 import { motionCapability } from "./device-tiles-fixtures";
 import { light, places } from "./place-pages-fixtures";
 
+// Opens a room's line as a list from its page's top bar.
+const openStatus = vi.fn();
+
 vi.mock("../src/core-fetch", () => ({
   coreJson: vi.fn(),
   currentCredential: () => ({ token: "client" }),
@@ -130,6 +133,7 @@ function Harness() {
   return (
     <>
       <RoomPage
+        openStatus={openStatus}
         roomId="office"
         devices={shown}
         apps={[]}

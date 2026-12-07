@@ -91,9 +91,12 @@ same device get their own tiles.
 | A device registered as a sensor that also switches a relay      | Under Environment |
 
 The main tile shows the state for the device's type. A summary of the
-room's readings sits under the room name, on its page and on Home. It
-opens with the room's temperature, from its sensors; where the room has a
-thermostat, pressing the temperature opens it. While the thermostat heats
+room's readings sits under the room name on Home, and at the top right of
+the room's own page. It opens with the room's temperature, from its
+sensors; where the room has a thermostat, pressing the temperature opens
+it. On the room's page, motion, open doors and windows and the humidity
+show as symbols before the temperature; press them to see what they say in
+words. While the thermostat heats
 the temperature is orange with a flame, and while it cools blue with a
 snowflake. A room with more than one thermostat takes the first by name
 that heats or cools, and leaves out one that is offline. A room whose

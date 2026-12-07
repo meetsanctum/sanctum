@@ -12,6 +12,11 @@ import { useHomeDevices } from "./home-devices";
 import { tileKey } from "./device-tiles";
 import { PlaceLightsDetail } from "./place-lights-detail";
 import { placeOfLightsKey } from "./room-lights";
+import {
+  roomOfStatusKey,
+  RoomStatusDetail,
+  roomStatusKey,
+} from "./room-status-detail";
 
 type Opened = {
   /** The tile whose detail is open, kept while it closes. */
@@ -29,7 +34,8 @@ const detailKey = (tile: Tile) =>
     : tileKey(tile.deviceId, tile.capabilityId);
 
 // Which device's detail is open, or which room's or floor's lights'
-// (place-lights-detail.tsx), kept apart from Home's own state: opening or
+// (place-lights-detail.tsx), or which room's line as a list
+// (room-status-detail.tsx), kept apart from Home's own state: opening or
 // closing a detail then draws only the detail, not the whole shell under it.
 function createOpenDevice() {
   let opened: Opened = { key: null, open: false, openFirstPage: false };
@@ -47,6 +53,9 @@ function createOpenDevice() {
     openFromApp(tile: Tile) {
       if (!opened.open) openFromRoom(tile);
     },
+    /** A room's line as a list, from the symbols in its page's top bar. */
+    openRoomStatus: (roomId: string) =>
+      set({ key: roomStatusKey(roomId), open: true, openFirstPage: false }),
     close: () => {
       if (opened.open) set({ ...opened, open: false });
     },
@@ -106,6 +115,19 @@ function ShownDetail(
 ) {
   const devices = useHomeDevices();
   const place = placeOfLightsKey(props.tileKey);
+  const room = roomOfStatusKey(props.tileKey);
+  if (room !== null) {
+    return (
+      <RoomStatusDetail
+        container={props.container}
+        roomId={room}
+        open={props.open}
+        onClose={props.onClose}
+        onCovering={props.onCovering}
+        devices={devices}
+      />
+    );
+  }
   return place ? (
     <PlaceLightsDetail
       container={props.container}

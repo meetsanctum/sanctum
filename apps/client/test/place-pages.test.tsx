@@ -28,10 +28,14 @@ import {
   plug,
   plugOn,
   relax,
+  roomStatusSaid,
   sensor,
   spots,
   work,
 } from "./place-pages-fixtures";
+
+// Opens a room's line as a list from its page's top bar.
+const openStatus = vi.fn();
 
 vi.mock("../src/core-fetch", () => ({ coreJson: vi.fn() }));
 
@@ -58,6 +62,7 @@ function Harness(props: {
   const sectionEntities = useSectionEntities(live, props.apps, shown.fail);
   return props.page === "room" ? (
     <RoomPage
+      openStatus={openStatus}
       roomId={props.id}
       devices={shown}
       apps={props.apps}
@@ -623,10 +628,7 @@ describe("the sidebar's categories", () => {
 });
 
 describe("contact sensors", () => {
-  const readingsLine = () =>
-    container.querySelector(
-      "header [data-slot=readings]",
-    ) as HTMLElement | null;
+  const statusSaid = () => roomStatusSaid(container);
 
   it.each(["unread", "offline", "quiet"] as const)(
     "leave a room's line while none is open, even while one is %s",
@@ -646,7 +648,7 @@ describe("contact sensors", () => {
       };
       devices = [unknown];
       await show("room", "office");
-      expect(readingsLine()).toBeNull();
+      expect(statusSaid()).toBeNull();
 
       for (const open of [false, true]) {
         devices = [unknown, contactSensor("back", "Back door", "office", open)];
@@ -654,11 +656,11 @@ describe("contact sensors", () => {
           live.refresh();
         });
         if (!open) {
-          expect(readingsLine()).toBeNull();
+          expect(statusSaid()).toBeNull();
           continue;
         }
-        expect(readingsLine()?.textContent).toBe("Contact Sensors 1 open");
-        const icon = readingsLine()?.querySelector("svg");
+        expect(statusSaid()).toEqual(["Office: Contact Sensors 1 open"]);
+        const icon = container.querySelector("[data-slot=room-status] svg");
         expect(icon?.classList.contains("lucide-contact-open")).toBe(true);
       }
     },
@@ -672,7 +674,7 @@ describe("contact sensors", () => {
     ];
     await show("room", "office");
 
-    expect(readingsLine()?.textContent).toBe("Contact Sensors 1 open");
+    expect(statusSaid()).toEqual(["Office: Contact Sensors 1 open"]);
     expect(headings()).toEqual(["Lights", "Security"]);
     expect(tile("Front door")?.textContent).toBe("Front doorOpen");
     // Its tile switches nothing: one button, which opens its detail.
@@ -705,12 +707,9 @@ describe("contact sensors", () => {
 });
 
 describe("the climate", () => {
-  const readingsLine = () =>
-    container.querySelector(
-      "header [data-slot=readings]",
-    ) as HTMLElement | null;
+  const statusSaid = () => roomStatusSaid(container);
 
-  it("of a room is under its name: its temperature, ranged across its sensors, offline ones left out", async () => {
+  it("of a room is at the end of its top bar: its temperature, ranged across its sensors, offline ones left out", async () => {
     devices = [
       lamp,
       sensor("desk", "office", 19.5, 58),
@@ -720,22 +719,28 @@ describe("the climate", () => {
     await show("room", "office");
 
     // Each measure is named for screen readers, as its icon shows it;
-    // humidity between 30 and 60 % says nothing.
-    expect(readingsLine()?.textContent).toBe(
-      "Temperature 19.5\u00a0–\u00a020.2°",
-    );
+    // humidity between 30 and 60 % says nothing. A temperature alone, with
+    // no thermostat, is no button: a list of it would say nothing more.
+    expect(statusSaid()).toEqual(["Temperature 19.5\u00a0–\u00a020.2°"]);
     expect(headings()).toEqual(["Lights", "Environment"]);
 
     devices = [lamp, sensor("desk", "office", 19.5, 66)];
     await act(async () => {
       live.refresh();
     });
-    expect(readingsLine()?.textContent).toBe("Temperature 19.5°Humidity 66%");
+    // With the humidity before it, both are one button, which opens them
+    // as a list.
+    expect(statusSaid()).toEqual(["Office: Temperature 19.5°, Humidity 66%"]);
+    await click(
+      container.querySelector<HTMLElement>("[data-slot=room-status] button") ??
+        undefined,
+    );
+    expect(openStatus).toHaveBeenCalledWith("office");
   });
 
   it("is not on the page of a room without sensors", async () => {
     await show("room", "office");
-    expect(readingsLine()).toBeNull();
+    expect(statusSaid()).toBeNull();
   });
 
   it("of the home heads Environment's page, which the sidebar lists before Buttons", async () => {

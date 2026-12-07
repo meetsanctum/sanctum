@@ -6,7 +6,6 @@ import {
   type Language,
 } from "@meetsanctum/app-sdk";
 import {
-  Button,
   contactIcon,
   DeviceSections,
   icons,
@@ -18,7 +17,6 @@ import {
   useHomeClock,
   useWords,
 } from "@meetsanctum/ui-sdk";
-import { cn } from "cn";
 import { useEffect, type ReactNode } from "react";
 
 import { categoryLooks, sidebarCategories } from "./category-looks";
@@ -38,8 +36,6 @@ import { LightsCard } from "./lights-card";
 import { thermostatsText } from "./thermostat";
 import { thermostatWords } from "./thermostat-words";
 import { mediaSummary } from "./media";
-import { Footsteps } from "./footsteps";
-import { motionWords } from "./motion-words";
 import { placeWords } from "./place-words";
 import { MotionOverview } from "./motion-overview";
 import {
@@ -50,6 +46,7 @@ import {
   type Reading,
 } from "./readings";
 import { roomLine, type RoomLine } from "./room-line";
+import { RoomBarStatus } from "./room-line-view";
 import {
   floorLightsKey,
   floorLightsTile,
@@ -70,8 +67,9 @@ import { tileWords } from "./tile-words";
 import { useTileHandlers, type Devices } from "./use-devices";
 
 // Room and category pages: the shell's, drawn from Places and Devices,
-// complete and fixed. A room's page opens with its name and its line, what
-// is worth a glance now (room-line.ts), then its row: Natural Light and its
+// complete and fixed. A room's page opens with its name and, at the top
+// bar's end, its line, what is worth a glance now (room-line.ts), then its
+// row: Natural Light and its
 // moods (room-sections.tsx), then its devices in a section for each
 // category, its Lights tile first among its lights (room-lights.tsx), and
 // last the devices Sanctum cannot use. A category's page shows its tiles in
@@ -102,111 +100,27 @@ const readingIcons: Record<Reading["measure"], LucideIcon> = {
 };
 
 // A room's or a category's page has its name in the top bar, as a
-// dashboard and an app's page do, on a phone too (PageBar). A room's opens
-// with its line (room-line.ts); a category's has only its name.
+// dashboard and an app's page do, on a phone too (PageBar). A room's line
+// (room-line.ts) is at the bar's end (room-line-view.tsx), so the page's
+// first row starts right under the bar; a category's has only its name.
 function PlaceHeader(props: {
   title: string;
   line?: RoomLine | null;
   onOpenThermostat?: (tile: Tile) => void;
+  onOpenStatus?: () => void;
 }) {
-  if (!props.line) return <PageBar title={props.title} />;
+  const { line, onOpenStatus } = props;
   return (
-    <header className="flex shrink-0 flex-col gap-2.5">
-      <PageBar title={props.title} />
-      <div className="flex flex-col gap-0.5 empty:hidden">
-        <PlaceReadings
-          line={props.line}
+    <PageBar title={props.title}>
+      {line && onOpenStatus && (
+        <RoomBarStatus
+          line={line}
+          roomName={props.title}
           onOpenThermostat={props.onOpenThermostat}
-          className="text-[15px] leading-[22px] [&_svg]:size-4"
+          onOpenList={onOpenStatus}
         />
-      </div>
-    </header>
-  );
-}
-
-/**
- * A room's line (room-line.ts), under a room page's name and under a
- * room's name on Home. Its temperature comes first; where the room has a
- * thermostat it is pressed like a room's or a floor's title, a ghost
- * button that looks like the rest until the pointer is on it, and opens
- * the thermostat's detail, in Ember with a flame while it heats and Sky
- * with a snowflake while it cools. Then its
- * motion, with footprints that step while there is motion, what is open
- * and its humidity.
- */
-export function PlaceReadings(props: {
-  line: RoomLine;
-  onOpenThermostat?: (tile: Tile) => void;
-  className: string;
-}) {
-  const { temperature, thermostat, motion, contact, humidity } = props.line;
-  const { language, words } = useWords(tileWords);
-  const said = useWords(motionWords).words;
-  const { onOpenThermostat } = props;
-  const Contact = contactIcon(contact?.shownAs, true);
-  const action = thermostat?.action ?? null;
-  const figure = temperature && (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 tabular-nums",
-        action === "heating" && "text-(--ember-on-carbon)",
-        action === "cooling" && "text-(--sky-on-carbon)",
       )}
-    >
-      {action === "heating" ? (
-        <icons.Flame aria-hidden="true" />
-      ) : action === "cooling" ? (
-        <icons.Snowflake aria-hidden="true" />
-      ) : (
-        <icons.Thermometer aria-hidden="true" className="text-white/65" />
-      )}
-      {!thermostat && (
-        <span className="sr-only">{words.measures.temperature} </span>
-      )}
-      {temperature.text}
-    </span>
-  );
-  return (
-    <p
-      data-slot="readings"
-      lang={language}
-      className={`m-0 flex flex-wrap items-center gap-x-4 gap-y-1 ${props.className}`}
-    >
-      {thermostat && onOpenThermostat ? (
-        <Button
-          variant="ghost"
-          size="heading"
-          type="button"
-          aria-label={thermostat.label}
-          onClick={() => onOpenThermostat(thermostat.tile)}
-        >
-          {figure}
-        </Button>
-      ) : (
-        figure
-      )}
-      {motion && (
-        <span className="inline-flex items-center gap-1.5 tabular-nums">
-          <Footsteps walking={motion.now} className="text-white/65" />
-          <span className="sr-only">{said.lineLabel} </span>
-          {motion.text}
-        </span>
-      )}
-      {contact && (
-        <span className="inline-flex items-center gap-1.5 tabular-nums">
-          <Contact aria-hidden="true" className="text-white/65" />
-          {contact.label && <span className="sr-only">{contact.label} </span>}
-          {contact.text}
-        </span>
-      )}
-      {humidity && (
-        <span className="inline-flex items-center gap-1.5 tabular-nums">
-          <icons.Droplet aria-hidden="true" className="text-white/65" />
-          <span className="sr-only">{words.measures.humidity} </span>
-          {humidity.text}
-        </span>
-      )}
-    </p>
+    </PageBar>
   );
 }
 
@@ -243,6 +157,8 @@ export function RoomPage(props: {
   openDevice: (tile: Tile) => void;
   /** Opens the thermostat's own tab from the room's temperature. */
   openThermostat: (tile: Tile) => void;
+  /** Opens the room's line as a list, from the symbols in the top bar. */
+  openStatus: (roomId: string) => void;
   back: () => void;
 }) {
   const { roomId, devices, entities, back } = props;
@@ -266,6 +182,7 @@ export function RoomPage(props: {
         title={room.name}
         line={roomLine(language, clock, own, unitOf(devices), Date.now())}
         onOpenThermostat={props.openThermostat}
+        onOpenStatus={() => props.openStatus(room.id)}
       />
       {!isRowEmpty(row) && (
         <RoomRow row={row} roomName={room.name} press={entities.press} />

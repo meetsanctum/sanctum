@@ -169,6 +169,11 @@ const buttonVariants = cva(
         // The top bar's: 36 px with the sidebar's pins' 9 px corners and an
         // 18 px icon, pressable in the 44 px around it.
         bar: "relative size-9 rounded-sm before:absolute before:-inset-1 before:content-[''] [&_svg:not([class*='size-'])]:size-4.5",
+        // The top bar's for what says more than an icon, such as a room's
+        // temperature and the symbols before it: as tall as Bar, its words
+        // in their line's 15 / 22 type, its symbols 18 px and 14 px apart.
+        "bar-wide":
+          "relative h-9 gap-3.5 rounded-sm px-2 text-[15px] leading-[22px] font-normal tabular-nums before:absolute before:-inset-1 before:content-[''] [&_svg:not([class*='size-'])]:size-4.5",
         // A place in the sidebar: its icon, its name and its status, 40 px
         // tall, roomy enough for a finger on a wall display. Names are
         // regular and the place on show medium, so it stands out by weight
