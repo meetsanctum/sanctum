@@ -13,6 +13,7 @@ import { createModules, type Modules } from "./modules.js";
 import { loadHomeId } from "./places/places.js";
 import { createServer, renewCertificate } from "./server.js";
 import { watchUpdatePending } from "./update-pending.js";
+import { carryOverThermostatActions } from "./workflows/thermostat-carry-over.js";
 
 // The core put together from its config, as a host runs it: the steps of each
 // phase of its lifecycle, in order (lifecycle.ts), and what each sets up for
@@ -315,6 +316,14 @@ export function createCore(
             now: replaced.now,
           });
           if (onTrial()) modules.workflows.hold();
+        },
+      ],
+      // Before any device reports and fires a trigger.
+      [
+        "carry automations over to what thermostats do",
+        () => {
+          const count = carryOverThermostatActions(database!.db);
+          if (count > 0) log(`workflows: carried ${count} over to action`);
         },
       ],
       [
