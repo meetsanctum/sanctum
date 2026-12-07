@@ -56,5 +56,7 @@ makes Sanctum faster there.
 
 Turn off **Allow devices without the app**. If some are added, Sanctum asks
 first and names them. They stay added, and show Sanctum again when you
-allow these devices again. To remove one for good, choose it in **Settings
-→ Linked Devices**, then **Sign out** in its details.
+allow these devices again. **Connect as Home Assistant** goes off too, so
+turn it on again for displays that ask for Home Assistant. To remove one
+for good, choose it in **Settings → Linked Devices**, then **Sign out** in
+its details.
