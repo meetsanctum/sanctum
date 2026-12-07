@@ -5,7 +5,8 @@ import type {
   TileColour,
 } from "@meetsanctum/app-sdk";
 
-import type { LucideIcon } from "lucide-react";
+import type { LucideProps } from "lucide-react";
+import type { ComponentType } from "react";
 
 import type { ContactShownAs } from "./contact-icons";
 
@@ -113,9 +114,10 @@ export type Tile = {
   failures?: number;
   /**
    * A switch's device's own icon, where what it is has one, as an
-   * appliance's: a fan's, in place of a plug's.
+   * appliance's: a fan's, in place of a plug's. It may draw its parts in
+   * layers, which move while the tile is on (`data-look="on"`).
    */
-  icon?: LucideIcon;
+  icon?: ComponentType<LucideProps>;
   /**
    * Whether a switch's tile opens its device's page rather than switching
    * it, for what a tap must not turn off, as a washing machine mid-cycle or
