@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { command, lampsCore, radio, settled } from "./devices-support.js";
 import { claimed, get, post, testCore, type TestCore } from "./support.js";
+import { addWorkflow, runsOf, steps, trigger } from "./workflows-support.js";
 
 // A plug or a switch the household shows as the light it powers: served
 // as an on/off light to every screen and to the apps that may read lights,
@@ -286,4 +287,59 @@ describe("a plug shown as a light", () => {
     expect(asLight.kind).toBe("light");
     expect(asLight.states).toEqual(asPlug.states);
   });
+
+  it.each(["switch", "light"])(
+    "still fires a %s trigger when the plug turns on after being shown as a light",
+    async (kind) => {
+      const { core, maya, lamp, plug, show } = await plugCore();
+      const { id } = await addWorkflow(core, maya.token, {
+        graph: steps(
+          trigger("on", "device", {
+            device: plug,
+            capability: "power",
+            kind,
+            field: "on",
+            operator: "is_on",
+          }),
+          {
+            id: "lamp-on",
+            kind: "step",
+            piece: "device",
+            config: {
+              device: lamp,
+              capability: "light",
+              command: { on: true },
+            },
+          },
+        ),
+      });
+
+      expect((await show("light")).statusCode).toBe(200);
+      await core.workflows.settled();
+      expect(await runsOf(core, maya.token, id)).toEqual([]);
+
+      await radio.press("plug-1", { on: true });
+      await settled();
+      await core.workflows.settled();
+
+      const runs = await runsOf(core, maya.token, id);
+      expect(runs).toHaveLength(1);
+      expect(runs[0]).toMatchObject({
+        status: "succeeded",
+        trigger: {
+          nodes: ["on"],
+          data: {
+            device: plug,
+            capability: "power",
+            kind: "light",
+            before: { on: false },
+            after: { on: true },
+          },
+        },
+      });
+      expect(core.devices.get(lamp)?.capabilities[0]?.state).toMatchObject({
+        on: true,
+      });
+    },
+  );
 });

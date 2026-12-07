@@ -4,6 +4,7 @@ import type { EmittedEvent } from "../app-host/app-work.js";
 import type { DeviceChange } from "../devices/devices.js";
 import { placeKey, type MotionChange } from "../devices/motion.js";
 import type { Press } from "../devices/presses.js";
+import { storedKind } from "../devices/views.js";
 import type { EntityChange } from "../entities/entities.js";
 import type { Engine, WorkflowRow } from "./engine.js";
 import { changeFires, sameValue, statePasses } from "./graph.js";
@@ -299,7 +300,10 @@ export function createFiring(options: {
           now,
         }: (typeof changed)[number]) =>
           (!config.capability || config.capability === capability.id) &&
-          (!config.kind || config.kind === capability.kind) &&
+          (!config.kind ||
+            config.kind === capability.kind ||
+            (config.kind === "switch" &&
+              storedKind(after, capability) === "switch")) &&
           changeFires(
             config,
             comparedState(capability.kind, before, config.loadingIsPlaying),
