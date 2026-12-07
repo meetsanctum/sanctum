@@ -57,8 +57,9 @@ import { useTileHandlers, type Devices } from "./use-devices";
 // devices don't, and 24 px between the two, twice the gap between tiles,
 // keeps them two groups with no heading over the devices; a screen reader
 // hears them as the room's Devices. Devices on Home with no room come
-// last, under a name that opens their page as a room's does. A room's page stays complete and fixed; Home shows only what was put
-// on it, so a sensor needs no tile here for its readings. A room with
+// last, under a name that opens their page as a room's does. A room's page
+// stays complete and fixed; Home shows only what was put on it, so a
+// sensor needs no tile here for its readings. A room with
 // nothing to show is in the sidebar only. Once the home has floors, its
 // rooms are under them (floor-groups.tsx), and a floor's name opens the
 // detail of all its lights. A room's parts sit 12 px apart, rooms 32 px and
