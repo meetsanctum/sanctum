@@ -47,6 +47,12 @@ requires a switch and no light. It uses `plug` if all its switches are
 classed as outlets, or if none has a class and the name or model matches
 the same words.
 
+A plug or a switch stays what its driver declared, with its switch, even
+where the household
+[shows it as a light](/devices/types/#a-plug-or-switch-shown-as-a-light):
+Sanctum serves it to everyone else as an on/off light and hands the driver
+its commands as the switch's.
+
 For a contact sensor, declare `contact`. The household can
 [choose to show it as a door or window](/devices/types/#door-and-window).
 

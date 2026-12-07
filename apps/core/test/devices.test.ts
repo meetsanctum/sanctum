@@ -73,6 +73,7 @@ describe("a driver app's devices", () => {
         battery: null,
         batteryLow: null,
         shownAs: null,
+        ownType: "plug",
         leftAt: null,
         problem: null,
       },

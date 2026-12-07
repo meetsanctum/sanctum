@@ -81,6 +81,7 @@ export const device = (
   battery: null,
   batteryLow: null,
   shownAs: null,
+  ownType: "light",
   leftAt: null,
   problem: null,
   capabilities: [light(colorTemperature)],

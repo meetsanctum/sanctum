@@ -17,6 +17,7 @@ vi.mock("../src/core-fetch", async (original) => ({
 
 const sensor = light("contact", "Hall contact sensor", {
   type: "contact",
+  ownType: "contact",
   capabilities: [],
 });
 const door: DeviceInfo = {

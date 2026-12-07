@@ -17,9 +17,11 @@ import type { Language } from "./languages.js";
 //
 // The household may show a device as another type where its own type
 // lists it (`showAs`): a contact sensor as a door or a window, which no
-// sensor can tell of itself. Nothing asks for it, and a device is complete
-// as its own type. A driver that knows more than the type says may give a
-// new device's first choice, which is the household's from then on.
+// sensor can tell of itself, or a plug or a switch as the light it powers,
+// which the core then serves as an on/off light. Nothing asks for it, and
+// a device is complete as its own type. A driver that knows more than the
+// type says may give a new device's first choice, which is the
+// household's from then on.
 
 type DeviceTypeDefinition = {
   id: string;
@@ -65,12 +67,15 @@ const types = [
     needs: ["media"],
     chosenOnly: true,
   },
+  // A plug or a switch that powers a lamp, where the household shows it as
+  // the light it is: the core serves its switches as on/off lights.
   {
     id: "plug",
     needs: ["switch"],
     declaredOnly: true,
+    showAs: ["light"],
   },
-  { id: "switch", needs: ["switch"] },
+  { id: "switch", needs: ["switch"], showAs: ["light"] },
   { id: "button", needs: ["button"] },
   // A motion sensor, which may measure too.
   {
@@ -253,8 +258,10 @@ export function shownType(
 
 /**
  * What a device is of itself, from what it is shown as: its type where the
- * household chose none (`shownAs` null), and otherwise the one type that
- * offers the chosen one.
+ * household chose none (`shownAs` null), and otherwise the first type that
+ * offers the chosen one. A light is offered by a plug and a switch alike,
+ * so a device's own type is DeviceInfo.ownType; this is for a core before
+ * it, which shows nothing as a light.
  */
 export function ownTypeOf(
   type: DeviceType,
@@ -266,13 +273,15 @@ export function ownTypeOf(
 
 /**
  * What the household may show a device as, its own type first; nothing for
- * a device whose own type lists no other.
+ * a device whose own type lists no other. A core before DeviceInfo.ownType
+ * sends none, and its own type is then found from what it is shown as.
  */
-export function showAsChoices(
-  type: DeviceType,
-  shownAs: DeviceType | null,
-): DeviceType[] {
-  const own = ownTypeOf(type, shownAs);
+export function showAsChoices(device: {
+  type: DeviceType;
+  shownAs: DeviceType | null;
+  ownType?: DeviceType;
+}): DeviceType[] {
+  const own = device.ownType ?? ownTypeOf(device.type, device.shownAs);
   const others = shownAsOf(own);
   return others.length > 0 ? [own, ...others] : [];
 }

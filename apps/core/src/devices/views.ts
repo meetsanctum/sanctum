@@ -1,16 +1,20 @@
 import {
+  asRegistered,
   capabilityOf,
+  servesSwitchesAsLights,
   compare,
   isCapabilityKind,
   pickProblem,
+  shownType,
   thermostatFeatures,
   type CapabilityInfo,
   type CapabilityKind,
   type DeviceInfo,
   type Language,
+  type LightFeatures,
 } from "@meetsanctum/app-sdk";
 
-import { deviceType } from "./classification.js";
+import { ownDeviceType } from "./classification.js";
 import type { DeviceReads } from "./reads.js";
 import type { deviceCapabilities, devices } from "./schema.js";
 import { shownState } from "./sync.js";
@@ -109,12 +113,40 @@ export type View = {
  * unless it's the driver that brings it, which sees all of it.
  */
 export function viewOf(device: DeviceInfo, view: View = {}): DeviceInfo | null {
-  const kinds = view.own === device.driver ? view.ownKinds : view.kinds;
-  if (!kinds) return device;
-  const capabilities = device.capabilities.filter((capability) =>
+  const isOwn = view.own === device.driver;
+  const whole = isOwn ? asRegistered(device) : device;
+  const kinds = isOwn ? view.ownKinds : view.kinds;
+  if (!kinds) return whole;
+  const capabilities = whole.capabilities.filter((capability) =>
     kinds.has(capability.kind),
   );
-  return capabilities.length ? { ...device, capabilities } : null;
+  return capabilities.length ? { ...whole, capabilities } : null;
+}
+
+// A plug or a switch the household shows as a light is served as the light
+// it powers: each of its switches as an on/off light, to every screen and
+// to the apps that may read lights, whose commands the core turns into the
+// switch's (devices.ts). Its driver still sees and switches its switches.
+// One that has a light of its own keeps its switches as they are, so each
+// part is still what it was, and none is served as what it isn't.
+const onOffLight: LightFeatures = {
+  brightness: false,
+  colorTemperature: null,
+  color: false,
+};
+
+/**
+ * The kind the core keeps a capability as: a switch for one served as a
+ * light, whose history and commands stay the switch's, and its own kind for
+ * every other.
+ */
+export function storedKind(
+  device: DeviceInfo,
+  capability: Pick<CapabilityInfo, "kind">,
+): CapabilityKind {
+  return capability.kind === "light" && servesSwitchesAsLights(device)
+    ? "switch"
+    : capability.kind;
 }
 
 // A capability's features with what its kind has added since its driver
@@ -156,7 +188,13 @@ function deviceInfo(
   language: Language,
 ): DeviceInfo {
   const capabilities = stored.filter(isServedCapability);
-  const type = deviceType(device);
+  const ownType = ownDeviceType(device);
+  const type = shownType(ownType, device.shownAs);
+  // Only a plug or a switch offers a light (showAs).
+  const asLights =
+    type === "light" &&
+    device.shownAs === "light" &&
+    !capabilities.some((each) => each.kind === "light");
   return {
     id: device.id,
     name: device.name ?? device.driverName,
@@ -168,6 +206,7 @@ function deviceInfo(
     type,
     // Only a choice in effect: one that no longer fits is kept, not served.
     shownAs: type === device.shownAs ? type : null,
+    ownType,
     availability: device.availability,
     lastSeenAt: device.lastSeenAt?.toISOString() ?? null,
     firmware: device.firmware,
@@ -183,8 +222,9 @@ function deviceInfo(
         (capability) =>
           ({
             id: capability.id,
-            kind: capability.kind,
-            features: featuresOf(capability),
+            ...(asLights && capability.kind === "switch"
+              ? { kind: "light", features: onOffLight }
+              : { kind: capability.kind, features: featuresOf(capability) }),
             state: shownState(capability),
             observed: capability.observed,
             desired: capability.desired,

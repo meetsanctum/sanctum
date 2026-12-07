@@ -44,6 +44,7 @@ function device(id: string, name: string, roomId: string | null) {
     battery: null,
     batteryLow: null,
     shownAs: null,
+    ownType: "unknown",
     leftAt: null,
     problem: null,
     capabilities: [],

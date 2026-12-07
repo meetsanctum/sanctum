@@ -29,7 +29,7 @@ import type { ChangedBy, RecordActivity } from "../activity/activity.js";
 import { ActionCallError } from "../app-host/errors.js";
 import type { CoreDatabase } from "../database.js";
 import type { DeviceChange } from "../devices/devices.js";
-import type { View } from "../devices/views.js";
+import { storedKind, viewOf, type View } from "../devices/views.js";
 import { devices } from "../devices/schema.js";
 import {
   historyDevices,
@@ -194,14 +194,16 @@ export function createHistory(
   }
 
   // Queues what a capability is now, unless it is what was last recorded.
+  // A switch the household shows as a light is recorded as the switch it
+  // is (storedKind), so its history runs on whatever it is shown as.
   function observe(
-    device: string,
+    device: DeviceInfo,
     capability: Pick<CapabilityInfo, "id" | "kind" | "observed">,
     availability: Availability,
     at: Date,
   ) {
-    const { kind } = capability;
-    if (!isRecorded(kind) || notKept.has(device)) return;
+    const kind = storedKind(device, capability);
+    if (!isRecorded(kind) || notKept.has(device.id)) return;
     const current: Recorded = {
       availability,
       state: recordedState(
@@ -209,17 +211,23 @@ export function createHistory(
         (capability.observed as Record<string, unknown> | null) ?? null,
       ),
     };
-    const was = lastRecorded(device, capability.id, kind);
+    const was = lastRecorded(device.id, capability.id, kind);
     // A capability starts once something is known of it, as a new device
     // once it reports.
     if (was ? sameRecorded(was, current) : current.state === null) return;
-    last.set(seriesKey(device, capability.id), { ...current, kind });
-    queue.push({ device, capability: capability.id, kind, at, ...current });
+    last.set(seriesKey(device.id, capability.id), { ...current, kind });
+    queue.push({
+      device: device.id,
+      capability: capability.id,
+      kind,
+      at,
+      ...current,
+    });
   }
 
   function observeDevice(device: DeviceInfo, at: Date) {
     for (const capability of device.capabilities) {
-      observe(device.id, capability, device.availability, at);
+      observe(device, capability, device.availability, at);
     }
   }
 
@@ -339,13 +347,15 @@ export function createHistory(
   }
 
   // A capability of a device the view may see, which history records.
+  // Its series' kind is the one it is recorded as (observe).
   function visible(view: View, device: string, capability: string) {
-    const shown = options.devices.get(device, view);
+    const whole = options.devices.get(device, everything);
+    const shown = whole && viewOf(whole, view);
     const found = shown?.capabilities.find((each) => each.id === capability);
-    if (!shown || !found || !isRecorded(found.kind)) {
+    if (!whole || !found || !isRecorded(found.kind)) {
       throw new ActionCallError("not_found");
     }
-    return found;
+    return { ...found, recordedAs: storedKind(whole, found) };
   }
 
   // The range a read covers: until now and a day back unless it says.
@@ -361,7 +371,10 @@ export function createHistory(
     return { from, to };
   }
 
-  function seriesId(device: string, capability: CapabilityInfo) {
+  function seriesId(
+    device: string,
+    capability: { id: string; recordedAs: CapabilityKind },
+  ) {
     return (
       db
         .select({ id: historySeries.id })
@@ -370,7 +383,7 @@ export function createHistory(
           and(
             eq(historySeries.deviceId, device),
             eq(historySeries.capabilityId, capability.id),
-            eq(historySeries.kind, capability.kind),
+            eq(historySeries.kind, capability.recordedAs),
           ),
         )
         .get()?.id ?? null
@@ -386,11 +399,14 @@ export function createHistory(
         notKept.delete(change.id);
         return;
       }
-      for (const previous of change.before?.capabilities ?? []) {
+      const { before, after } = change;
+      for (const previous of before?.capabilities ?? []) {
+        // One shown as another kind is recorded as the same (observe).
+        const was = before && storedKind(before, previous);
         if (
-          change.after.capabilities.some(
+          after.capabilities.some(
             (current) =>
-              current.id === previous.id && current.kind === previous.kind,
+              current.id === previous.id && storedKind(after, current) === was,
           )
         )
           continue;
@@ -590,7 +606,7 @@ export function createHistory(
       const at = now();
       for (const device of options.devices.list(everything)) {
         for (const capability of device.capabilities) {
-          observe(device.id, { ...capability, observed: null }, "unknown", at);
+          observe(device, { ...capability, observed: null }, "unknown", at);
         }
       }
       flush();

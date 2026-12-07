@@ -37,6 +37,7 @@ export const lamp: DeviceInfo = {
   battery: null,
   batteryLow: null,
   shownAs: null,
+  ownType: "light",
   leftAt: null,
   problem: null,
   capabilities: [

@@ -292,6 +292,7 @@ export function fakeCore(app: AppDefinition, clock: () => Date) {
       battery: null,
       batteryLow: null,
       shownAs: null,
+      ownType: "light",
       leftAt: null,
       problem: null,
       capabilities: [

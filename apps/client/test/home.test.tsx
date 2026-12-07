@@ -821,6 +821,7 @@ describe("the home's dashboards", () => {
           battery: null,
           batteryLow: null,
           shownAs: null,
+          ownType: "unknown",
           leftAt: null,
           problem: null,
           capabilities: [],

@@ -7,6 +7,8 @@ import {
   type DeviceInfo,
   type Language,
   type DriverCommand,
+  type LightCommand,
+  type SwitchCommand,
 } from "@meetsanctum/app-sdk";
 import { and, eq } from "drizzle-orm";
 
@@ -53,6 +55,7 @@ import {
 import {
   createDeviceViews,
   isServedCapability,
+  storedKind,
   viewOf,
   type StoredProblem,
   type View,
@@ -169,6 +172,13 @@ export function createDevices(
       throw new ActionCallError("not_found");
     }
     return shownAsOf(ownDeviceType(device)).some((each) => each === type);
+  }
+
+  // Whether the core serves a switch as a light now: one a command went by
+  // may have been shown as what it is since.
+  function isSwitchServedAsLight(id: string, capability: CapabilityInfo) {
+    const device = load(id);
+    return device !== null && storedKind(device, capability) === "switch";
   }
 
   // One the core doesn't serve counts as none, as in deviceInfo.
@@ -389,7 +399,14 @@ export function createDevices(
     }
     refuseWhileStopping();
     const row = capabilityRow(device.id, capability.id);
-    if (!row || row.kind !== capability.kind) {
+    // A switch the household shows as a light takes a light's commands, as
+    // a switch's (asSwitchCommand), while it is still shown so after any
+    // wait.
+    const isLight =
+      row?.kind === "switch" &&
+      capability.kind === "light" &&
+      isSwitchServedAsLight(device.id, capability);
+    if (!row || (row.kind !== capability.kind && !isLight)) {
       throw new ActionCallError("not_found");
     }
     // A command that holds only while the capability is on, or off: checked
@@ -399,8 +416,13 @@ export function createDevices(
     if (whileOn !== undefined && shownState(row)?.on !== whileOn) {
       throw new ActionCallError("conflict");
     }
-    const parsedCommand = parsed.data as Record<string, unknown>;
-    const asked = definition.desired(parsed.data) as Record<string, unknown>;
+    const parsedCommand = (
+      isLight ? asSwitchCommand(parsed.data as LightCommand) : parsed.data
+    ) as Record<string, unknown>;
+    const asked = capabilityOf(row.kind).desired(parsedCommand) as Record<
+      string,
+      unknown
+    >;
     // A command that asks for no state, such as a media player's next track
     // or a step of its volume, is done once its driver takes it: no report
     // can confirm it, so nothing waits for one or sends it again.
@@ -440,7 +462,7 @@ export function createDevices(
           key,
           device: device.id,
           capability: capability.id,
-          kind: capability.kind,
+          kind: row.kind,
           command,
         } as DriverCommand,
         actor,
@@ -530,12 +552,12 @@ export function createDevices(
       caller: Caller,
       input: unknown,
       hooks?: CommandHooks,
+      view: View = {},
     ): Promise<CapabilityInfo> {
       const request = commandRequest.safeParse(input);
       if (!request.success) {
         throw new ActionCallError("invalid_request");
       }
-      const view: View = {};
       const who = isAgentCaller(caller)
         ? options.activity.agentWho(caller.id)
         : caller.scope === "agent"
@@ -787,3 +809,9 @@ export function createDevices(
 }
 
 export type Devices = ReturnType<typeof createDevices>;
+
+// A light's command for a switch served as one, which takes only on and off
+// (views.ts): it turns on or off as asked, and off at a brightness of 0.
+function asSwitchCommand(command: LightCommand): SwitchCommand {
+  return { on: command.brightness !== 0 && command.on !== false };
+}

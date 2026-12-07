@@ -61,6 +61,7 @@ const device = (id: string, capabilities: CapabilityInfo[]): DeviceInfo => ({
   battery: null,
   batteryLow: null,
   shownAs: null,
+  ownType: deviceTypeOf(capabilities.map((each) => each.kind)),
   leftAt: null,
   problem: null,
   capabilities,
@@ -231,6 +232,69 @@ describe("an app's client", () => {
       { type: "device", id: lamp.id, device: null },
       { type: "device", id: own.id, device: null },
     ]);
+  });
+
+  it.each(["plug", "switch"] as const)(
+    "keeps its driver's %s shown as a light as a switch in reads and live updates",
+    async (ownType) => {
+      const { client, json, live } = setup(
+        ["devices.register"],
+        [],
+        "sanctum.example",
+      );
+      const own: DeviceInfo = {
+        ...plug,
+        driver: client.app.id,
+        type: "light",
+        shownAs: "light",
+        ownType,
+      };
+      const served: DeviceInfo = {
+        ...own,
+        capabilities: own.capabilities.map((part) =>
+          part.kind === "switch"
+            ? {
+                ...part,
+                kind: "light",
+                features: {
+                  brightness: false,
+                  colorTemperature: null,
+                  color: false,
+                },
+              }
+            : part,
+        ),
+      };
+      json.mockResolvedValueOnce([own]);
+      expect(await client.devices()).toEqual([own]);
+
+      const messages: LiveMessage[] = [];
+      client.subscribe({ message: (message) => messages.push(message) });
+      live.publish({ type: "device", id: own.id, device: served });
+      expect(messages).toEqual([{ type: "device", id: own.id, device: own }]);
+
+      // Other apps still see the light the household chose.
+      const other = setup(["devices.read:light"], [], "sanctum.example");
+      const heard: LiveMessage[] = [];
+      other.client.subscribe({ message: (message) => heard.push(message) });
+      other.live.publish({ type: "device", id: own.id, device: served });
+      expect(heard).toEqual([{ type: "device", id: own.id, device: served }]);
+    },
+  );
+
+  it("keeps a driver's plug's own light beside its switch in live updates", () => {
+    const { client, live } = setup(["devices.register"], [], "sanctum.example");
+    const own: DeviceInfo = {
+      ...both,
+      driver: client.app.id,
+      type: "light",
+      shownAs: "light",
+      ownType: "plug",
+    };
+    const messages: LiveMessage[] = [];
+    client.subscribe({ message: (message) => messages.push(message) });
+    live.publish({ type: "device", id: own.id, device: own });
+    expect(messages).toEqual([{ type: "device", id: own.id, device: own }]);
   });
 
   it("skips the parts of a kind this build does not know, though the app may read it", async () => {

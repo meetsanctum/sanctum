@@ -102,6 +102,10 @@
 // between them, its temperature as `temperature` and what it does as
 // `action`. A core before would refuse such a registration or report, and
 // this core refuses a thermostat in the shape before.
-export const protocolVersion = 46;
+// 47 lets a driver say a new plug or switch starts shown as a light (a
+// registration's `shownAs`), which a core before would refuse in a
+// registration, and tells an app what a device is of itself (a device's
+// `ownType`).
+export const protocolVersion = 47;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;

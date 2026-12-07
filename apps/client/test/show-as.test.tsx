@@ -16,6 +16,7 @@ const sensor: DeviceInfo = {
   ...light("hall", "Hall contact sensor"),
   type: "contact",
   shownAs: null,
+  ownType: "contact",
   capabilities: [],
 };
 const door: DeviceInfo = {
@@ -23,6 +24,12 @@ const door: DeviceInfo = {
   name: "Hall door",
   type: "door",
   shownAs: "door",
+};
+const plugLight: DeviceInfo = {
+  ...light("floor", "Floor lamp"),
+  type: "light",
+  shownAs: "light",
+  ownType: "plug",
 };
 
 describe("what a device may be shown as", () => {
@@ -52,6 +59,27 @@ describe("what a device may be shown as", () => {
     expect(showAs.choice("door")).toBe("door");
     expect(showAs.choice("contact")).toBeNull();
     expect(showAs.choice("light")).toBeNull();
+  });
+
+  it("is a plug or a light for a plug, and a switch or a light for a switch, by its own type", () => {
+    expect(showAsOf("en", plugLight)).toMatchObject({
+      current: "light",
+      options: [
+        { id: "plug", title: "Plug" },
+        { id: "light", title: "Light" },
+      ],
+    });
+    expect(showAsOf("en", { ...plugLight, ownType: "switch" })).toMatchObject({
+      options: [
+        { id: "switch", title: "Switch" },
+        { id: "light", title: "Light" },
+      ],
+    });
+    expect(showAsOf("de", plugLight)?.options).toEqual([
+      { id: "plug", title: "Steckdose" },
+      { id: "light", title: "Licht" },
+    ]);
+    expect(showAsOf("en", plugLight)!.choice("plug")).toBeNull();
   });
 
   it("is nothing for a device that can only be shown as what it is", () => {

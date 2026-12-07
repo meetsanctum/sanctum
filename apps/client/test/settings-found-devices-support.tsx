@@ -136,6 +136,7 @@ export const tv = found("Living Room", {
 export const addedTv = light("tv", tv.name, {
   driver: apple,
   type: "media-player",
+  ownType: "media-player",
   capabilities: [],
 });
 export const code = (id: string) =>
