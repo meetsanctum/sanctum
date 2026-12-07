@@ -14,15 +14,23 @@ import { workflows } from "./schema.js";
 function carriedOver(node: WorkflowNode): WorkflowNode | null {
   if (node.app !== undefined || node.piece !== "device") return null;
   if (node.kind !== "trigger" && node.kind !== "condition") return null;
-  const { field, operator, ...rest } = node.config;
-  if (field !== "heating") return null;
-  if (operator !== "is_on" && operator !== "is_off") return null;
+  const { field, operator, value, ...rest } = node.config;
+  if (field !== "heating" && field !== "state.heating") return null;
+  const heating =
+    operator === "is_on"
+      ? true
+      : operator === "is_off"
+        ? false
+        : operator === "equals" && typeof value === "boolean"
+          ? value
+          : undefined;
+  if (heating === undefined) return null;
   return {
     ...node,
     config: {
       ...rest,
       field: "action",
-      operator: operator === "is_on" ? "equals" : "not_equals",
+      operator: heating ? "equals" : "not_equals",
       value: "heating",
     },
   };
