@@ -579,6 +579,33 @@ describe("the sidebar's floors", () => {
       localStorage.getItem("sanctum.preference.sidebar.folded-floors"),
     ).toBe('["ground"]');
 
+    await sidebar("hall");
+    expect(rows()).toEqual([
+      "First floor",
+      "  Bedroom",
+      "Ground floor2",
+      "  Hall",
+      "Shed",
+      "No room",
+    ]);
+    expect(button("Hall")?.getAttribute("aria-current")).toBe("page");
+    expect(floorRow("Ground floor").getAttribute("aria-expanded")).toBe(
+      "false",
+    );
+
+    await sidebar();
+    expect(rows()).toEqual([
+      "First floor",
+      "  Bedroom",
+      "Ground floor2",
+      "Shed",
+      "No room",
+    ]);
+    expect(container.querySelector('[aria-current="page"]')).toBeNull();
+    expect(floorRow("Ground floor").getAttribute("aria-expanded")).toBe(
+      "false",
+    );
+
     // Another start of the sidebar keeps it folded.
     await act(async () => root.render(<nav />));
     await sidebar("kitchen");
