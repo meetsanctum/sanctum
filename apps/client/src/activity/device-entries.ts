@@ -57,13 +57,15 @@ function thermostatAsked(
     return null;
   }
   const range =
-    heat !== undefined && cool !== undefined
+    (mode === undefined || mode === "auto") &&
+    heat !== undefined &&
+    cool !== undefined
       ? rangeText(language, unit, heat, cool)
       : undefined;
-  const one = heat ?? cool;
+  const one = mode === "heat" ? heat : mode === "cool" ? cool : (heat ?? cool);
   return {
     mode,
-    // Both make a range, which auto keeps; one alone is the target.
+    // A requested mode uses only its own target; auto can keep both.
     range,
     target:
       range === undefined && one !== undefined

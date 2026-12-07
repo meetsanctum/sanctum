@@ -11,7 +11,7 @@ import {
   deviceKindsFor,
   withDevice,
 } from "../src/automations/chooser";
-import { TemperatureControl } from "../src/automations/number-fields";
+import { FieldControl } from "../src/automations/fields";
 import { fieldsOf, matchesCapability } from "../src/automations/sentences";
 import { entry } from "./activity-fixtures";
 import { places } from "./automations-fixtures";
@@ -274,9 +274,10 @@ describe("a cooling or range temperature's control", () => {
     document.body.append(container);
     const root = createRoot(container);
     roots.push(root);
+    const changed: unknown[] = [];
     await act(async () =>
       root.render(
-        <TemperatureControl
+        <FieldControl
           name={name}
           field={fieldsOf(from.config)[name]!}
           value={config[name]}
@@ -288,7 +289,7 @@ describe("a cooling or range temperature's control", () => {
               ...config,
             },
           }}
-          onChange={() => undefined}
+          onChange={(next) => changed.push(next)}
         />,
       ),
     );
@@ -299,17 +300,47 @@ describe("a cooling or range temperature's control", () => {
       container.querySelector<HTMLButtonElement>(
         `button[aria-label="${label}"]`,
       )?.disabled;
-    return { container, chips, disabled };
+    const press = (label: string) =>
+      act(async () =>
+        [...container.querySelectorAll("button")]
+          .find(
+            (each) =>
+              each.getAttribute("aria-label") === label ||
+              each.textContent === label,
+          )!
+          .click(),
+      );
+    return { container, chips, disabled, changed, press };
   }
 
   it("offers the usual cooling temperatures and says the cooling target now", async () => {
-    const { container, chips } = await render(coolStep, "coolTarget", {
-      coolTarget: 24,
-    });
+    const { container, chips, changed, press } = await render(
+      coolStep,
+      "coolTarget",
+      {
+        coolTarget: 24,
+      },
+    );
     expect(chips).toEqual(["22°", "23°", "24°", "25°", "26°"]);
     expect(container.textContent).toContain(
       "Bedroom Heat Pump is set to 25° now",
     );
+    await press("26°");
+    expect(changed).toEqual([26]);
+  });
+
+  it("uses the cooling limits when editing the cooling field", async () => {
+    const lower = await render(coolStep, "coolTarget", { coolTarget: 16 });
+    expect(lower.disabled("Lower to 16°")).toBe(true);
+    expect(lower.disabled("Raise to 16.5°")).toBe(false);
+    await lower.press("Raise to 16.5°");
+    expect(lower.changed).toEqual([16.5]);
+
+    const upper = await render(coolStep, "coolTarget", { coolTarget: 32 });
+    expect(upper.disabled("Raise to 32°")).toBe(true);
+    expect(upper.disabled("Lower to 31.5°")).toBe(false);
+    await upper.press("Lower to 31.5°");
+    expect(upper.changed).toEqual([31.5]);
   });
 
   it("keeps a range's two targets at least the gap apart", async () => {
@@ -357,6 +388,13 @@ describe("a thermostat's cooling and range in Activity", () => {
     ).title;
 
   it.each([
+    [{ mode: "heat", coolTarget: 25 }, "turned on"],
+    [
+      { mode: "heat", heatTarget: 20, coolTarget: 25 },
+      "turned on, heating to 20°",
+    ],
+    [{ mode: "cool", heatTarget: 20 }, "set to cool"],
+    [{ mode: "cool", heatTarget: 20, coolTarget: 25 }, "set to cool at 25°"],
     [{ mode: "cool", coolTarget: 24 }, "set to cool at 24°"],
     [{ mode: "cool" }, "set to cool"],
     [
@@ -384,6 +422,10 @@ describe("a thermostat's cooling and range in Activity", () => {
   });
 
   it.each([
+    [{ mode: "heat", coolTarget: 25 }, "didn't turn on"],
+    [{ mode: "heat", heatTarget: 20, coolTarget: 25 }, "didn't heat to 20°"],
+    [{ mode: "cool", heatTarget: 20 }, "didn't switch to cool"],
+    [{ mode: "cool", heatTarget: 20, coolTarget: 25 }, "didn't cool to 25°"],
     [{ mode: "cool", coolTarget: 24 }, "didn't cool to 24°"],
     [
       { mode: "auto", heatTarget: 20, coolTarget: 24 },
