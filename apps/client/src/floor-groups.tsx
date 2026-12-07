@@ -1,5 +1,5 @@
 import type { Floor, Places } from "@meetsanctum/app-sdk";
-import { Button, icons, useWords, type Tile } from "@meetsanctum/ui-sdk";
+import { Button, useWords, type Tile } from "@meetsanctum/ui-sdk";
 import type { ReactNode } from "react";
 
 import { placeWords } from "./place-words";
@@ -7,20 +7,20 @@ import { placesSettingsWords } from "./places-settings-words";
 
 // Rooms under their floors, as Home and the category pages show them once
 // the home has floors: each floor in the household's order, then the rooms
-// on none under "Other rooms". A floor's heading is one row: the layers
-// mark and its name. On Home and Lights' page the name of a floor with
-// lights is a button, which opens the detail of all its lights at once, as
-// a room's Lights tile opens its room's (place-lights-detail.tsx). It looks
-// like the heading it is until a pointer is on it, as a room's heading
-// does, and says no more than the name: what its lights are doing is in its
+// on none under "Other rooms". A floor's heading is its name alone, a 20 px
+// title in medium, the heaviest weight the shell loads, so it is drawn
+// crisp rather than thickened by the browser: a clear step above a room's
+// 15 px heading, and no louder than the page's own title. Size and the space
+// between floors, twice that between rooms, set the floors apart, so
+// nothing marks or indents them, and the rooms start at the page's edge at
+// every width. On Home and Lights' page the name of a floor with lights is
+// a button, which opens the detail of all its lights at once, as a room's
+// Lights tile opens its room's (place-lights-detail.tsx). It looks like the
+// heading it is until a pointer is on it, as a room's heading does, and
+// says no more than the name: what its lights are doing is in its
 // description, for a screen reader. It has no chevron, which opens a page,
-// as a room's heading opens its room. Wider
-// than a phone, the mark hangs at the leading edge, out of the reading
-// line, and everything of the floor aligns with its name. The rooms and the Other
-// rooms heading share an inset equal to the mark's width plus its gap.
-// On a phone, the mark leads the heading's line, and the rooms and the
-// Other rooms heading start at the page's edge. A home with no floors
-// shows its rooms with no floor headings or indent.
+// as a room's heading opens its room. A home with no floors shows its rooms
+// with no floor headings.
 
 /** What a floor's group holds: the floor, or none for the rooms on no floor. */
 export type FloorGroup<T> = { floor: Floor | null; items: T[] };
@@ -75,16 +75,13 @@ export function FloorSection(props: {
   return (
     <section
       aria-labelledby={props.id}
-      className="flex shrink-0 flex-col gap-5"
+      className="flex shrink-0 flex-col gap-4"
     >
-      <div className={`flex items-center gap-2${floor ? "" : " sm:ps-6.5"}`}>
-        {floor && (
-          <icons.Layers aria-hidden="true" className="size-4.5 shrink-0" />
-        )}
+      <div>
         <h2
           id={props.id}
           lang={floor ? undefined : language}
-          className="m-0 min-w-0 text-[17px] leading-[22px] font-semibold"
+          className="m-0 text-[20px] leading-[25px] font-medium"
         >
           {floor && lights ? (
             <Button
@@ -107,9 +104,7 @@ export function FloorSection(props: {
           </span>
         )}
       </div>
-      <div className="flex min-w-0 flex-col gap-8 sm:ps-6.5">
-        {props.children}
-      </div>
+      <div className="flex min-w-0 flex-col gap-8">{props.children}</div>
     </section>
   );
 }

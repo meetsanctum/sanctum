@@ -552,7 +552,7 @@ function CategorySections(props: {
     );
   }
   return (
-    <div className="flex shrink-0 flex-col gap-14">
+    <div className="flex shrink-0 flex-col gap-16">
       {groups.map(({ floor, items }) => (
         <FloorSection
           key={floor?.id ?? "other-rooms"}

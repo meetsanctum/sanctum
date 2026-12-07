@@ -166,7 +166,7 @@ export function HomeRooms(props: {
     <div lang={language} className="contents">
       {shown.length > 0 &&
         (groups ? (
-          <div className="flex shrink-0 flex-col gap-14 pt-2">
+          <div className="flex shrink-0 flex-col gap-16 pt-2">
             {groups.map(({ floor, items }) => (
               <FloorSection
                 key={floor?.id ?? "other-rooms"}
