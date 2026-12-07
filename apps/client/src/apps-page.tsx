@@ -30,8 +30,9 @@ export const appsPage = "sanctum.apps";
 /** Apps' page that opens already pinning, as the sidebar's placeholder does. */
 export const pinningPage = "pin";
 
-// Dragging the pinned apps into their order, loaded once pinning opens.
-const { Page: PinnedAppsGrid } = lazyPage(() =>
+// Dragging the pinned apps into their order. Pin apps loads it before
+// pinning opens, so no focused button is replaced when it arrives.
+const { Page: PinnedAppsGrid, preload: preloadPinnedApps } = lazyPage(() =>
   import("./pinned-apps-grid").then((module) => module.PinnedAppsGrid),
 );
 
@@ -149,7 +150,12 @@ export function AppsPage(props: {
             label={sidebar.pinApps}
             lang={language}
             disabled={!props.pins}
-            onClick={() => setPinning(true)}
+            onClick={() => {
+              void preloadPinnedApps()
+                // A failed load is retried when the page opens, under its boundary.
+                .catch(() => undefined)
+                .then(() => setPinning(true));
+            }}
           />
         )}
       </PageBar>
