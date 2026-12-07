@@ -317,25 +317,20 @@ describe("Home with floors", () => {
     ]);
   });
 
-  it("leads a floor's heading with its mark, and indents its rooms only wider than a phone", async () => {
+  it("heads a floor with its name alone, a title over rooms at the page's edge", async () => {
     await show(<HomeHarness />);
     const findSection = (id: string) =>
       container.querySelector(`section[aria-labelledby="${id}"]`)!;
-    const ground = findSection("home-floor-ground");
-    // The heading's line, over the floor's rooms.
-    const groundHeading = ground.firstElementChild!;
-    expect(
-      groundHeading.firstElementChild?.matches(
-        'svg.lucide-layers[aria-hidden="true"]',
-      ),
-    ).toBe(true);
-    expect(groundHeading.classList).not.toContain("sm:ps-6.5");
-    const other = findSection("home-floor-other-rooms");
-    const otherHeading = other.firstElementChild!;
-    expect(otherHeading.querySelector("svg.lucide-layers")).toBeNull();
-    expect(otherHeading.classList).toContain("sm:ps-6.5");
-    expect(ground.lastElementChild?.classList).toContain("sm:ps-6.5");
-    expect(other.lastElementChild?.classList).toContain("sm:ps-6.5");
+    for (const id of ["home-floor-ground", "home-floor-other-rooms"]) {
+      const section = findSection(id);
+      const heading = section.querySelector("h2")!;
+      // No mark beside the name, and the floor's type: 20 px in bold.
+      expect(section.firstElementChild?.querySelector("svg")).toBeNull();
+      expect(heading.classList).toContain("text-[20px]");
+      expect(heading.classList).toContain("font-bold");
+      // Nothing of the floor is indented, at any width.
+      expect(section.innerHTML).not.toMatch(/\bps-6\.5\b/);
+    }
   });
 
   it("makes a floor's name the button that opens its lights, with nothing more on its line", async () => {
