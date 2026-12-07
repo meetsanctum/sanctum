@@ -1,4 +1,4 @@
-import type { ThermostatFeatures } from "@meetsanctum/app-sdk";
+import { thermostat, type ThermostatFeatures } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
 import { ringOf } from "../src/thermostat";
@@ -80,5 +80,50 @@ describe("a dial's targets", () => {
     });
     expect(moveBoth(pump, { heatTarget: 27, coolTarget: 30 }, 1)).toBeNull();
     expect(moveBoth(pump, { heatTarget: 10, coolTarget: 16 }, -1)).toBeNull();
+  });
+
+  it("keeps the gap when the sides take different steps", () => {
+    const features = { ...pump, heat: { min: 10, max: 28, step: 1 } };
+    const close = { heatTarget: 20, coolTarget: 22 };
+    expect(moveBoth(features, close, 1)).toBeNull();
+    expect(moveBoth(features, close, -1)).toEqual({
+      heatTarget: 19,
+      coolTarget: 21.5,
+    });
+    const wider = { ...pump, cool: { min: 16, max: 30, step: 1 } };
+    expect(moveBoth(wider, close, -1)).toBeNull();
+  });
+
+  it("keeps a valid gap with steps converted from Fahrenheit", () => {
+    const step = 5 / 9;
+    const features = {
+      ...pump,
+      heat: { min: 10, max: 30, step },
+      cool: { min: 10, max: 30, step },
+      gap: step * 4,
+    };
+    const moved = moveBoth(
+      features,
+      { heatTarget: 10 + step * 18, coolTarget: 10 + step * 22 },
+      1,
+    );
+    expect(moved).not.toBeNull();
+    expect(thermostat.supports(features, moved!)).toBe(true);
+  });
+
+  it("bounds heating by the highest cooling step below its maximum", () => {
+    const features = {
+      ...pump,
+      heat: { min: 10, max: 30, step: 0.5 },
+      cool: { min: 16, max: 30.8, step: 1 },
+    };
+    const moved = moveSide(
+      features,
+      { heatTarget: 27, coolTarget: 29 },
+      "heat",
+      30,
+    );
+    expect(moved).toEqual({ heatTarget: 28, coolTarget: 30 });
+    expect(thermostat.supports(features, moved)).toBe(true);
   });
 });

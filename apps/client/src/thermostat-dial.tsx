@@ -28,7 +28,6 @@ import {
 import {
   degreesText,
   doingOf,
-  doingWords,
   rangeOf,
   rangeText,
   ringOf,
@@ -42,6 +41,7 @@ import {
   type DialMode,
   type Range,
 } from "./thermostat-targets";
+import { thermostatDialText } from "./thermostat-dial-text";
 import { thermostatWords } from "./thermostat-words";
 import { tileWords } from "./tile-words";
 
@@ -479,37 +479,14 @@ export function ThermostatDial(props: {
   const range = auto
     ? rangeText(language, unit, valueOf("heat"), valueOf("cool"))
     : null;
-  // What it works towards in words, and as a screen reader hears it.
-  const keeping = auto && action === null;
-  const aim = keeping ? range! : text(target);
-  const spoken =
-    state === null
-      ? label
-      : sensorError
-        ? isOff
-          ? features.cool
-            ? words.dialErrorOffAll
-            : words.dialErrorOff
-          : doing === "heating"
-            ? words.dialErrorHeating(aim)
-            : doing === "cooling"
-              ? words.dialErrorCooling(aim)
-              : keeping
-                ? words.dialErrorKeeping(aim)
-                : words.dialErrorIdle(aim)
-        : now === null
-          ? words.dialTargetOnly(doingWords(language, doing!, aim, keeping))
-          : isOff
-            ? features.cool
-              ? words.dialOffAll(text(now))
-              : words.dialOff(text(now))
-            : doing === "heating"
-              ? words.dialHeating(text(now), aim)
-              : doing === "cooling"
-                ? words.dialCooling(text(now), aim)
-                : keeping
-                  ? words.dialKeeping(text(now), aim)
-                  : words.dialIdle(text(now), aim);
+  const spoken = thermostatDialText({
+    state: state && { ...state, ...values },
+    language,
+    unit,
+    label,
+    sensorError: Boolean(sensorError),
+    hasCooling: features.cool !== undefined,
+  });
   const lower = stepped(-1);
   const raise = stepped(1);
   // What − and + say they leave, and the colour of what they move.
@@ -714,7 +691,7 @@ export function ThermostatDial(props: {
             data-action={showsNew ? undefined : (action ?? undefined)}
             className="min-h-5 text-[15px] leading-5 font-medium text-(--silver) data-[action=cooling]:text-(--sky-on-carbon) data-[action=heating]:text-(--ember-on-carbon)"
           >
-            {label}
+            {auto && sensorError ? tileWords[language].sensorError : label}
           </span>
           {state && (
             <NumberParts

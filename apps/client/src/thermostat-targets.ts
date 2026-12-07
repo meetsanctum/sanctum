@@ -4,6 +4,7 @@ import type {
   ThermostatSide,
   ThermostatState,
 } from "@meetsanctum/app-sdk";
+import { thermostat as thermostatKind } from "@meetsanctum/app-sdk";
 
 import { dialSideOf, snapTarget } from "./thermostat";
 
@@ -69,7 +70,7 @@ export function moveSide(
   if (side === "heat") {
     const heatTarget = Math.min(
       snapTarget(heat, value),
-      atMost(heat, cool.max - gap),
+      atMost(heat, snapTarget(cool, cool.max) - gap),
     );
     return {
       heatTarget,
@@ -94,7 +95,7 @@ export function moveSide(
 
 /**
  * Both targets a number of steps up or down, each by its own side's step,
- * or null where either would leave its range.
+ * or null where either would leave its range or they would violate the gap.
  */
 export function moveBoth(
   features: ThermostatFeatures,
@@ -108,7 +109,8 @@ export function moveBoth(
   const moved = (side: ThermostatRange, from: number, to: number) =>
     Math.abs(to - from - steps * side.step) < tolerance(side);
   return moved(heat, range.heatTarget, heatTarget) &&
-    moved(cool, range.coolTarget, coolTarget)
+    moved(cool, range.coolTarget, coolTarget) &&
+    thermostatKind.supports(features, { heatTarget, coolTarget })
     ? { heatTarget, coolTarget }
     : null;
 }
