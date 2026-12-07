@@ -1,6 +1,7 @@
 import type { LucideIcon } from "@meetsanctum/ui-sdk";
 import { useRef } from "react";
 
+import { useDragScroll } from "./drag-scroll";
 import { useEdgeFade } from "./edge-fade";
 import { statusRow, statusTile, StatusTileWords } from "./status-tile";
 
@@ -35,6 +36,7 @@ export function SummaryCards(props: {
 }) {
   const row = useRef<HTMLUListElement>(null);
   useEdgeFade(row, { focusWhenScrollable: true });
+  useDragScroll(row);
   if (props.cards.length === 0) return null;
   return (
     <ul

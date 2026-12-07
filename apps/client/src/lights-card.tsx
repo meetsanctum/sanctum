@@ -15,9 +15,9 @@ import type { Devices } from "./use-devices";
 // over how many are on; on the right, a cell square, its switch, White
 // while any light is on as a room's button is, so the switch has a tile's
 // touch target. Like the other status tiles it is as wide as its words and
-// switch need and never cuts them, at least two cells or half a phone's
-// line. The switch only turns lights off: turning every light in the home on at once
-// is more than one press should do, so they come on room by room. While
+// switch need and never cuts them, at least two cells. The switch only
+// turns lights off: turning every light in the home on at once is more
+// than one press should do, so they come on room by room. While
 // none is on it stays, dimmed and disabled, so nothing moves when it is
 // pressed and the card always shows what it can do. Its words are its
 // accessible name and tooltip, with how many ("Turn off 2 lights"), and
