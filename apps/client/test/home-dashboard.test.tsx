@@ -314,33 +314,34 @@ describe("Home", () => {
       },
       { heading: "No room", groups: [["Devices", "Loose lamp"]] },
     ]);
-    // Each room's devices, its Lights tile first, No room's too, under
-    // Devices, a level under the room's name.
-    expect(
-      [...container.querySelectorAll("h3")].map((each) => each.textContent),
-    ).toEqual(["Devices", "Devices", "Devices"]);
+    // Each room's devices, its Lights tile first, No room's too, follow
+    // with no heading of their own: a screen reader hears their group as
+    // Devices, and 24 px sets them apart from a row above them.
+    expect(container.querySelectorAll("h3")).toHaveLength(0);
     const office = container.querySelector(
       'section[aria-labelledby="home-office"]',
     )!;
     const row = office.querySelector(
       '[role=group][aria-label="Looks in Office"]',
     )!;
-    const grid = office.querySelector("[role=group][aria-labelledby]")!;
-    const heading = office.querySelector("h3")!;
-    expect(grid.getAttribute("aria-labelledby")).toBe(heading.id);
+    const grid = office.querySelector('[role=group][aria-label="Devices"]')!;
     expect(
-      row.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
+      row.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    expect(grid.classList).toContain("mt-3");
+    const hall = container.querySelector(
+      'section[aria-labelledby="home-hall"]',
+    )!;
     expect(
-      heading.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+      hall.querySelector('[role=group][aria-label="Devices"]')!.classList,
+    ).not.toContain("mt-3");
     expect(
       container.querySelector("[data-slot=readings]")?.textContent,
     ).toContain("21.5°");
     expect(container.textContent).not.toContain("Kettle");
   });
 
-  it("heads a room's devices on Home when it has no row", async () => {
+  it("names a room's devices on Home with no heading when it has no row", async () => {
     devices.push(
       device("attic-plug", "Attic plug", "attic", [
         capability("switch", "power", {}, { on: false }),
@@ -360,7 +361,7 @@ describe("Home", () => {
       [...attic.querySelectorAll("h1, h2, h3, h4, h5, h6")].map(
         (each) => each.textContent,
       ),
-    ).toEqual(["Attic", "Devices"]);
+    ).toEqual(["Attic"]);
   });
 
   it("shows a smart speaker with a button as one tile, its player's, here and in Edit Home", async () => {
@@ -387,7 +388,7 @@ describe("Home", () => {
     const office = container.querySelector(
       'section[aria-labelledby="home-office"]',
     )!;
-    const grid = office.querySelector("[role=group][aria-labelledby]")!;
+    const grid = office.querySelector('[role=group][aria-label="Devices"]')!;
     const tiles = [...grid.children].map((each) => each.textContent);
     // The player's tile, which says nothing while nothing plays.
     expect(tiles.filter((each) => each?.includes("Office Speaker"))).toEqual([

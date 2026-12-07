@@ -52,14 +52,18 @@ import { useTileHandlers, type Devices } from "./use-devices";
 // something to show, under its name, which opens its page. A room's line
 // says what is worth a glance now (room-line.ts), as its page's header
 // does; then its row, Natural Light and its moods, as on its page; then
-// under "Devices" its Lights tile (room-lights.tsx) and its devices on
-// Home, in the household's order. Devices on Home with no room come last, under a name that opens their page as a room's
-// does. A room's page stays complete and fixed; Home shows only what was put
-// on it, so a sensor needs no tile here for its readings. A room with
+// its Lights tile (room-lights.tsx) and its devices on Home, in the
+// household's order. The moods glow in their lights' colours and the
+// devices don't, and 24 px between the two, twice the gap between tiles,
+// keeps them two groups with no heading over the devices; a screen reader
+// hears them as the room's Devices. Devices on Home with no room come
+// last, under a name that opens their page as a room's does. A room's page
+// stays complete and fixed; Home shows only what was put on it, so a
+// sensor needs no tile here for its readings. A room with
 // nothing to show is in the sidebar only. Once the home has floors, its
 // rooms are under them (floor-groups.tsx), and a floor's name opens the
 // detail of all its lights. A room's parts sit 12 px apart, rooms 32 px and
-// floors 56 px, so each is closer to its own than to the next.
+// floors 64 px, so each is closer to its own than to the next.
 
 /** The rooms on Home, and while nothing is on it, how to put something there. */
 export function HomeRooms(props: {
@@ -238,7 +242,6 @@ function sameRoom(before: HomeRoomProps, after: HomeRoomProps) {
 const HomeRoom = memo(function HomeRoom(props: HomeRoomProps) {
   const { place } = props;
   const headingId = `home-${place.id}`;
-  const devicesId = `home-${place.id}-devices`;
   const { room } = place;
   const Heading = props.level === 3 ? "h3" : "h2";
   const { words } = useWords(homeWords);
@@ -269,54 +272,33 @@ const HomeRoom = memo(function HomeRoom(props: HomeRoomProps) {
         <RoomRow row={place.row} roomName={place.name} press={props.press} />
       )}
       {(place.lightsTile || place.onHome.length > 0) && (
-        <div className="flex flex-col gap-2">
-          <DevicesHeading id={devicesId} level={props.level}>
-            {words.devices}
-          </DevicesHeading>
-          <div
-            role="group"
-            aria-labelledby={devicesId}
-            className="tile-grid auto-rows-(--cell)"
-          >
-            {place.lightsTile && (
-              <RoomLightsTile
-                tile={place.lightsTile}
-                roomName={place.name}
-                lights={props.roomLights}
-                onOpen={props.openDevice}
-              />
-            )}
-            {place.onHome.map((tile) => (
-              <DeviceTile
-                key={tile.key}
-                tile={tile}
-                onToggle={props.onToggle}
-                onDim={props.onDim}
-                onOpen={props.openDevice}
-              />
-            ))}
-          </div>
+        <div
+          role="group"
+          aria-label={words.devices}
+          className={cn("tile-grid auto-rows-(--cell)", place.row && "mt-3")}
+        >
+          {place.lightsTile && (
+            <RoomLightsTile
+              tile={place.lightsTile}
+              roomName={place.name}
+              lights={props.roomLights}
+              onOpen={props.openDevice}
+            />
+          )}
+          {place.onHome.map((tile) => (
+            <DeviceTile
+              key={tile.key}
+              tile={tile}
+              onToggle={props.onToggle}
+              onDim={props.onDim}
+              onOpen={props.openDevice}
+            />
+          ))}
         </div>
       )}
     </RoomSection>
   );
 }, sameRoom);
-
-// Over a room's devices on Home, every room's and No room's alike, so the
-// row's tiles, such as its moods, and its devices, tiles of one size, read
-// as two groups. It names the devices' group too. It is quieter than the
-// room's name, in the room line's 13 px at 65%, and a level under it.
-function DevicesHeading(props: { id: string; level: 2 | 3; children: string }) {
-  const Heading = props.level === 3 ? "h4" : "h3";
-  return (
-    <Heading
-      id={props.id}
-      className="m-0 text-[13px] leading-[18px] font-medium text-(--tile-secondary)"
-    >
-      {props.children}
-    </Heading>
-  );
-}
 
 // Keep the previously displayed tile when grouping yields the same data.
 // Its source tile may have a different name or represent a different part.

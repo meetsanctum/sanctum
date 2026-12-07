@@ -317,22 +317,17 @@ it.each([
 );
 
 describe("Home with floors", () => {
-  it("heads rooms a level below their floor and Devices a level below their room", async () => {
+  it("heads rooms a level below their floor, with no heading over their devices", async () => {
     await show(<HomeHarness />);
     expect(outline()).toEqual([
       "h2 First floor",
       "h3 Bedroom",
-      "h4 Devices",
       "h2 Ground floor",
       "h3 Hall",
-      "h4 Devices",
       "h3 Kitchen",
-      "h4 Devices",
       "h2 Other rooms",
       "h3 Shed",
-      "h4 Devices",
       "h3 No room",
-      "h4 Devices",
     ]);
   });
 
