@@ -1,0 +1,24 @@
+--- a/utilities.js
++++ b/utilities.js
+@@ -275,7 +275,8 @@
+ 
+ // src/utilities/execution-context/prefersReducedMotion.ts
+ function prefersReducedMotion(window2) {
+-  return window2.matchMedia("(prefers-reduced-motion: reduce)").matches;
++  // Animations follow the client's Reduce motion switch alone.
++  return window2.document.documentElement.dataset.motion === "reduced";
+ }
+ 
+ // src/utilities/element/cloneElement.ts
+--- a/utilities.cjs
++++ b/utilities.cjs
+@@ -277,7 +277,8 @@
+ 
+ // src/utilities/execution-context/prefersReducedMotion.ts
+ function prefersReducedMotion(window2) {
+-  return window2.matchMedia("(prefers-reduced-motion: reduce)").matches;
++  // Animations follow the client's Reduce motion switch alone.
++  return window2.document.documentElement.dataset.motion === "reduced";
+ }
+ 
+ // src/utilities/element/cloneElement.ts
