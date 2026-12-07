@@ -137,7 +137,11 @@ export function commandWords(
         ? words.coolsAt(target, device)
         : words.setToMode("cool", device);
     }
-    if (mode === "auto") return words.setToMode("auto", device);
+    if (mode === "auto") {
+      return target
+        ? words.autoAt(target, device)
+        : words.setToMode("auto", device);
+    }
     return words.setTo(target!, device);
   }
   const look = lookWords(language, asked);
@@ -169,6 +173,9 @@ function didntOf(
   }
   if (mode === "cool" && target) {
     return (how, device) => didnt.coolTo(target, how, device);
+  }
+  if (mode === "auto" && target) {
+    return (how, device) => didnt.autoAt(target, how, device);
   }
   if (asked.on === true || mode === "heat") return didnt.turnOn;
   if (asked.on === false || mode === "off") return didnt.turnOff;

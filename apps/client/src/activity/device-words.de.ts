@@ -47,6 +47,7 @@ export const de: Words<typeof en> = {
   coolsAt: (target, device) =>
     of(device, `Auf Kühlen gestellt, kühlt auf ${target}`),
   keeps: (range, device) => of(device, `Eingestellt, hält ${range}`),
+  autoAt: (target, device) => of(device, `Auf Auto bei ${target} gestellt`),
   setToMode: (mode, device) => of(device, `Auf ${modeNames[mode]} gestellt`),
   changed: (device) => of(device, "Geändert"),
   brightenedWhileHeld: (device) =>
@@ -77,6 +78,8 @@ export const de: Words<typeof en> = {
     coolTo: (target, how, device) =>
       failed(`Kühlen auf ${target}`)(how, device),
     keep: (range, how, device) => failed(`Halten von ${range}`)(how, device),
+    autoAt: (target, how, device) =>
+      failed(`Umstellen auf Auto bei ${target}`)(how, device),
     switchTo: (mode, how, device) =>
       failed(`Umstellen auf ${modeNames[mode]}`)(how, device),
     mute: failed("Stummschalten der Mikrofone"),
