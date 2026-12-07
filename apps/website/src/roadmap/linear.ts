@@ -1,3 +1,7 @@
+import { createHash } from "node:crypto";
+
+import { unstable_cache } from "next/cache";
+
 import type { Item, Product, Roadmap, Status } from "./roadmap";
 
 // The roadmap comes from Linear, where the work is tracked: every issue with
@@ -27,6 +31,7 @@ const query = `query Roadmap($after: String) {
       title
       sortOrder
       completedAt
+      archivedAt
       trashed
       state { type position }
       labels(first: 50) { nodes { name color parent { name } } }
@@ -41,6 +46,7 @@ export interface LinearIssue {
   title: string;
   sortOrder: number;
   completedAt: string | null;
+  archivedAt: string | null;
   trashed?: boolean | null;
   state: { type: string; position: number };
   labels: {
@@ -65,9 +71,13 @@ const fallbackColor = "#c5c7ca";
 export function toRoadmap(issues: LinearIssue[]): Roadmap {
   const products = new Map<string, Product>();
   const kept: { item: Item; issue: LinearIssue }[] = [];
+  const seen = new Set<string>();
   for (const issue of issues) {
+    if (seen.has(issue.id)) continue;
+    seen.add(issue.id);
     const status = byType[issue.state.type];
     if (!status || issue.trashed) continue;
+    if (issue.archivedAt && status !== "done") continue;
     if (
       status === "done" &&
       (!issue.completedAt || !Number.isFinite(Date.parse(issue.completedAt)))
@@ -132,37 +142,46 @@ export async function fetchRoadmap(
 ): Promise<Roadmap | null> {
   if (!apiKey) return null;
   try {
-    const issues: LinearIssue[] = [];
-    let after: string | null = null;
-    // Twenty pages of fifty keep each query below the complexity limit.
-    for (let page = 0; page < 20; page++) {
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: apiKey },
-        body: JSON.stringify({ query, variables: { after } }),
-        // A POST with a key is cached only when asked to be, and then kept
-        // for ten minutes.
-        cache: "force-cache",
-        next: { revalidate: 600 },
-        signal: AbortSignal.timeout(5000),
-      });
-      if (!response.ok) return null;
-      const answer = (await response.json()) as {
-        data?: {
-          issues?: {
-            nodes: LinearIssue[];
-            pageInfo: { hasNextPage: boolean; endCursor: string | null };
-          };
-        };
-      };
-      const found = answer.data?.issues;
-      if (!found) return null;
-      issues.push(...found.nodes);
-      if (!found.pageInfo.hasNextPage || !found.pageInfo.endCursor) break;
-      after = found.pageInfo.endCursor;
-    }
-    return toRoadmap(issues);
+    // Cache all pages together, with a key that keeps the credential private.
+    return await unstable_cache(
+      () => readRoadmap(apiKey),
+      ["roadmap", createHash("sha256").update(apiKey).digest("hex")],
+      { revalidate: 600 },
+    )();
   } catch {
     return null;
   }
+}
+
+async function readRoadmap(apiKey: string): Promise<Roadmap | null> {
+  const issues: LinearIssue[] = [];
+  const signal = AbortSignal.timeout(5000);
+  let after: string | null = null;
+  // Fifty issues keep each query below the complexity limit; twenty pages
+  // bound the work without presenting an incomplete list.
+  for (let page = 0; page < 20; page++) {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: apiKey },
+      body: JSON.stringify({ query, variables: { after } }),
+      cache: "no-store",
+      signal,
+    });
+    if (!response.ok) return null;
+    const answer = (await response.json()) as {
+      data?: {
+        issues?: {
+          nodes: LinearIssue[];
+          pageInfo: { hasNextPage: boolean; endCursor: string | null };
+        };
+      };
+    };
+    const found = answer.data?.issues;
+    if (!found) return null;
+    issues.push(...found.nodes);
+    if (!found.pageInfo.hasNextPage) return toRoadmap(issues);
+    if (!found.pageInfo.endCursor) return null;
+    after = found.pageInfo.endCursor;
+  }
+  return null;
 }

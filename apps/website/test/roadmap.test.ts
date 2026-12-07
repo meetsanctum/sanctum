@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { unstable_cache } from "next/cache";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   fetchRoadmap,
@@ -14,6 +15,10 @@ import {
 
 // The roadmap, from Linear's issues to the groups the page lists.
 
+vi.mock("next/cache", () => ({
+  unstable_cache: vi.fn((read) => read),
+}));
+
 let next = 0;
 function issue(
   type: string,
@@ -26,6 +31,7 @@ function issue(
     title: `Example ${next}`,
     sortOrder: next,
     completedAt: null,
+    archivedAt: null,
     state: { type, position: 0 },
     labels: {
       nodes: labels.map(([name, color]) => ({
@@ -133,6 +139,46 @@ describe("the roadmap from Linear", () => {
     ]);
     expect(items).toEqual([]);
   });
+
+  it("leaves archived unfinished issues out of items, products and counts, and keeps archived completions", () => {
+    const archivedAt = "2026-12-05T10:00:00Z";
+    const done = issue("completed", [apps], {
+      archivedAt,
+      completedAt: "2026-12-01T10:00:00Z",
+    });
+    const roadmap = toRoadmap([
+      ...["backlog", "unstarted", "started"].map((type) =>
+        issue(type, [devices], { archivedAt }),
+      ),
+      done,
+    ]);
+    expect(roadmap.items.map((item) => item.id)).toEqual([done.id]);
+    expect(roadmap.products.map((product) => product.name)).toEqual(["Apps"]);
+    expect(statusCounts(roadmap.items, null)).toEqual({
+      all: 0,
+      backlog: 0,
+      planning: 0,
+      progress: 0,
+      done: 1,
+    });
+  });
+
+  it("lists and counts each issue once when pages overlap", () => {
+    const one = issue("started", [apps]);
+    const roadmap = toRoadmap([
+      one,
+      {
+        ...one,
+        title: "Changed title",
+        labels: issue("started", [devices]).labels,
+      },
+    ]);
+    expect(roadmap.items.map((item) => [item.id, item.title])).toEqual([
+      [one.id, one.title],
+    ]);
+    expect(roadmap.products.map((product) => product.name)).toEqual(["Apps"]);
+    expect(statusCounts(roadmap.items, null).progress).toBe(1);
+  });
 });
 
 describe("the roadmap's groups", () => {
@@ -217,13 +263,18 @@ describe("the roadmap's groups", () => {
 });
 
 describe("asking Linear", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  beforeEach(() => vi.mocked(unstable_cache).mockClear());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it("asks nothing without a key", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
     expect(await fetchRoadmap("")).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
+    expect(unstable_cache).not.toHaveBeenCalled();
   });
 
   it("reads every page, with the key, and only public issues that aren't sub-issues", async () => {
@@ -232,6 +283,8 @@ describe("asking Linear", () => {
     const bodies: { query: string; variables: { after: string | null } }[] = [];
     const fetch = vi.fn(async (_url: string, init: RequestInit) => {
       expect(new Headers(init.headers).get("authorization")).toBe("lin_key");
+      expect(init.cache).toBe("no-store");
+      expect(init).not.toHaveProperty("next");
       const body = JSON.parse(String(init.body));
       bodies.push(body);
       const last = body.variables.after === "cursor";
@@ -260,6 +313,86 @@ describe("asking Linear", () => {
     expect(bodies[0]?.query).toMatch(/issues\(\s*first: 50\b/);
     expect(bodies[0]?.query).toContain('eqIgnoreCase: "Public"');
     expect(bodies[0]?.query).toContain("parent: { null: true }");
+    expect(bodies[0]?.query).toContain("archivedAt");
+    expect(unstable_cache).toHaveBeenCalledTimes(1);
+    const [read, keys, options] = vi.mocked(unstable_cache).mock.calls[0]!;
+    expect(keys?.[0]).toBe("roadmap");
+    expect(keys?.[1]).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(keys)).not.toContain("lin_key");
+    expect(options).toEqual({ revalidate: 600 });
+
+    // A refresh reads the entire list again, including both pages.
+    fetch.mockClear();
+    expect(await read()).toEqual(roadmap);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("uses a separate cache entry for each credential without putting the credential in the key", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("", { status: 401 })),
+    );
+    await fetchRoadmap("first_key");
+    await fetchRoadmap("second_key");
+    await fetchRoadmap("first_key");
+    const keys = vi.mocked(unstable_cache).mock.calls.map((call) => call[1]);
+    expect(keys[0]).toEqual(keys[2]);
+    expect(keys[0]).not.toEqual(keys[1]);
+    expect(JSON.stringify(keys)).not.toMatch(/first_key|second_key/);
+  });
+
+  it.each([false, true])(
+    "returns a list at the page limit only if it is complete (more pages: %s)",
+    async (hasNextPage) => {
+      const one = issue("started");
+      let pages = 0;
+      const fetch = vi.fn(async () => {
+        pages++;
+        return Response.json({
+          data: {
+            issues: {
+              nodes: pages === 1 ? [one] : [],
+              pageInfo: {
+                hasNextPage: pages < 20 || hasNextPage,
+                endCursor: `cursor-${pages}`,
+              },
+            },
+          },
+        });
+      });
+      vi.stubGlobal("fetch", fetch);
+      const roadmap = await fetchRoadmap("lin_key");
+      expect(roadmap).toEqual(hasNextPage ? null : toRoadmap([one]));
+      expect(fetch).toHaveBeenCalledTimes(20);
+    },
+  );
+
+  it("shares one five-second deadline across every page", async () => {
+    const controller = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(controller.signal);
+    const signals: (AbortSignal | null | undefined)[] = [];
+    const fetch = vi.fn(async (_url: string, init: RequestInit) => {
+      signals.push(init.signal);
+      if (signals.length === 2) {
+        controller.abort();
+        init.signal?.throwIfAborted();
+      }
+      return Response.json({
+        data: {
+          issues: {
+            nodes: [issue("started")],
+            pageInfo: { hasNextPage: true, endCursor: "cursor" },
+          },
+        },
+      });
+    });
+    vi.stubGlobal("fetch", fetch);
+    expect(await fetchRoadmap("lin_key")).toBeNull();
+    expect(signals).toEqual([controller.signal, controller.signal]);
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(5000);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it("gives nothing when Linear refuses or answers with errors", async () => {
