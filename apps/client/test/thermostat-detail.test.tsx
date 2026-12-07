@@ -369,6 +369,23 @@ describe("a thermostat's page", () => {
     },
   );
 
+  it.each(["heating", "cooling"] as const)(
+    "keeps the sensor error neutral while %s in auto",
+    async (action) => {
+      await render(
+        { ...keeping, temperature: null, action },
+        { modes: pump, readingError: true },
+      );
+      const label =
+        container.querySelector('[role="status"]')!.firstElementChild!;
+      expect(label.textContent).toBe("Sensor error");
+      expect(label.hasAttribute("data-action")).toBe(false);
+
+      await render({ ...keeping, action }, { modes: pump });
+      expect(label.getAttribute("data-action")).toBe(action);
+    },
+  );
+
   it.each([
     { action: "heating" as const, target: "20°" },
     { action: "cooling" as const, target: "24°" },

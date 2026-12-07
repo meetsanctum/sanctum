@@ -31,8 +31,9 @@ import { thermostatWords } from "./thermostat-words";
 // and on again at the target it held. One whose modes have no off has no
 // power. One with more modes than off and heat has a segmented control for
 // them in their place, Off among them, listing only the modes it has. A
-// target, a power press or a mode that doesn't work shakes the control
-// pressed and is said to a screen reader, as a player's presses are.
+// target or a power press that doesn't work shakes the control pressed;
+// a mode that doesn't work goes back to the mode reported. Each is said
+// to a screen reader, as a player's presses are.
 
 export function ThermostatPage(props: {
   name: string;

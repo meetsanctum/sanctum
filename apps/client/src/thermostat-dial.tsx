@@ -688,7 +688,11 @@ export function ThermostatDial(props: {
           className="pointer-events-none absolute inset-x-[50px] flex flex-col items-center gap-1 text-center"
         >
           <span
-            data-action={showsNew ? undefined : (action ?? undefined)}
+            data-action={
+              showsNew || (auto && sensorError)
+                ? undefined
+                : (action ?? undefined)
+            }
             className="min-h-5 text-[15px] leading-5 font-medium text-(--silver) data-[action=cooling]:text-(--sky-on-carbon) data-[action=heating]:text-(--ember-on-carbon)"
           >
             {auto && sensorError ? tileWords[language].sensorError : label}
