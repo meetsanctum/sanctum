@@ -15,7 +15,9 @@
         "$TURBO_ROOT$/assets/brand/tour-natural-light.webp",
         "$TURBO_ROOT$/assets/brand/tour-media.webp",
         "$TURBO_ROOT$/assets/brand/tour-apps.webp",
-        "$TURBO_ROOT$/assets/brand/tour-add-devices.webp"
+        "$TURBO_ROOT$/assets/brand/tour-add-devices.webp",
+        "$TURBO_ROOT$/assets/brand/tour-assistant.webp",
+        "$TURBO_ROOT$/assets/brand/tour-thermostat.webp"
       ],
       "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"],
       "env": ["SITE_URL"]

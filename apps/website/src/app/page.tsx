@@ -2,10 +2,12 @@ import appWindow from "@meetsanctum/brand/app-home-window.webp";
 import heroPhoto from "@meetsanctum/brand/photos/living-room-plant.jpg";
 import tourAddDevices from "@meetsanctum/brand/tour-add-devices.webp";
 import tourApps from "@meetsanctum/brand/tour-apps.webp";
+import tourAssistant from "@meetsanctum/brand/tour-assistant.webp";
 import tourLights from "@meetsanctum/brand/tour-lights.webp";
 import tourMedia from "@meetsanctum/brand/tour-media.webp";
 import tourMoods from "@meetsanctum/brand/tour-moods.webp";
 import tourNaturalLight from "@meetsanctum/brand/tour-natural-light.webp";
+import tourThermostat from "@meetsanctum/brand/tour-thermostat.webp";
 
 import { productName } from "../../../client/src/brand";
 import { docsUrl, repositoryUrl, siteUrl, xUrl } from "../site";
@@ -29,6 +31,11 @@ const tourStops = [
     alt: `A TV playing music in the ${productName} Mac app, the page tinted with the colours of the album's cover`,
   },
   {
+    id: "assistant",
+    image: tourAssistant,
+    alt: `A chat with the Assistant in the ${productName} Mac app: it makes the Bedroom cosy with a model that runs at home`,
+  },
+  {
     id: "apps",
     image: tourApps,
     alt: `The apps in a home in the ${productName} Mac app, among them Moods, Natural Light, Weather and Zigbee`,
@@ -47,6 +54,11 @@ const tourStops = [
     id: "natural-light",
     image: tourNaturalLight,
     alt: `Natural Light in the ${productName} Mac app: today's curve of colour and brightness, and the lights that follow it`,
+  },
+  {
+    id: "thermostat",
+    image: tourThermostat,
+    alt: `A thermostat in the ${productName} Mac app, heating the Living room to 23°`,
   },
 ] satisfies readonly [Stop, ...Stop[]];
 
