@@ -3,7 +3,7 @@ import type {
   HistoryField,
   HistoryPeriod,
 } from "@meetsanctum/app-sdk";
-import { and, asc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gte, lt, notInArray, sql } from "drizzle-orm";
 
 import type { CoreDatabase } from "../database.js";
 import {
@@ -20,6 +20,7 @@ import {
   type Rollup,
 } from "./statistics.js";
 import { floorTime, historyTimes as times } from "./time.js";
+import { inCurrentShape } from "./sources.js";
 
 // History's roll-ups in the database: each period's made once it has ended,
 // from the changes recorded, and what is past keeping taken out.
@@ -145,7 +146,11 @@ export function createRollups(db: CoreDatabase) {
     for (const [seriesId, states] of bySeries) {
       const kind = kinds.get(seriesId);
       if (!kind) continue;
-      for (const [field, samples] of samplesOf(kind, states)) {
+      // An obsolete shape is unknown, so it also ends any preceding sample.
+      const current = states.map((row) =>
+        inCurrentShape(kind, row.state) ? row : { ...row, state: null },
+      );
+      for (const [field, samples] of samplesOf(kind, current)) {
         for (const [start, rollup] of rollUps(
           samples,
           from,
@@ -231,8 +236,31 @@ export function createRollups(db: CoreDatabase) {
   // before that, so what it was then is still known.
   function purge(at: number) {
     const states = at - times.statesKeptMs;
+    // Keep the current shape's starting point so expiring raw history does
+    // not move the cutoff for the longer-lived thermostat roll-ups.
+    const first = new Map<number, number>();
+    for (const row of db
+      .select({
+        id: historyStates.id,
+        seriesId: historyStates.seriesId,
+        state: historyStates.state,
+      })
+      .from(historyStates)
+      .innerJoin(historySeries, eq(historySeries.id, historyStates.seriesId))
+      .where(eq(historySeries.kind, "thermostat"))
+      .orderBy(asc(historyStates.at), asc(historyStates.id))
+      .all()) {
+      if (
+        !first.has(row.seriesId) &&
+        row.state !== null &&
+        inCurrentShape("thermostat", row.state)
+      )
+        first.set(row.seriesId, row.id);
+    }
     db.run(sql`
-      delete from ${historyStates} where at < ${states} and id not in (
+      delete from ${historyStates} where at < ${states}
+      and ${first.size ? notInArray(historyStates.id, [...first.values()]) : sql`1`}
+      and id not in (
         select id from (
           select id, row_number() over (partition by series_id order by at desc, id desc) as n
           from ${historyStates} where at < ${states}

@@ -448,6 +448,22 @@ export function createHistory(
       const fields: Partial<Record<HistoryField, HistoryStatistic[]>> = {};
       for (const field of historyFields[capability.kind]) fields[field] = [];
       if (id !== null) {
+        // A thermostat's roll-ups start with its current shape, like its
+        // states. A period straddling that first state is left out too.
+        const first =
+          capability.kind === "thermostat"
+            ? db
+                .select({ at: historyStates.at, state: historyStates.state })
+                .from(historyStates)
+                .where(eq(historyStates.seriesId, id))
+                .orderBy(asc(historyStates.at), asc(historyStates.id))
+                .all()
+                .find(
+                  (row) =>
+                    row.state !== null &&
+                    inCurrentShape(capability.kind, row.state),
+                )?.at
+            : undefined;
         for (const row of db
           .select()
           .from(historyStatistics)
@@ -461,6 +477,8 @@ export function createHistory(
           )
           .orderBy(asc(historyStatistics.start))
           .all()) {
+          if (capability.kind === "thermostat" && (!first || row.start < first))
+            continue;
           fields[row.field as HistoryField]?.push({
             start: row.start.toISOString(),
             mean: row.mean,

@@ -28,3 +28,20 @@ describe("a thermostat's Stops heating", () => {
     }
   });
 });
+
+it("fires a custom not_equals trigger as a value moves between other values", () => {
+  const predicate = {
+    field: "activity",
+    operator: "not_equals" as const,
+    value: "playing",
+  };
+  expect(
+    changeFires(predicate, { activity: "paused" }, { activity: "idle" }),
+  ).toBe(true);
+  expect(
+    changeFires(predicate, { activity: "idle" }, { activity: "idle" }),
+  ).toBe(false);
+  expect(
+    changeFires(predicate, { activity: "idle" }, { activity: "playing" }),
+  ).toBe(false);
+});

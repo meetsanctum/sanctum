@@ -177,10 +177,12 @@ export function passes(
 
 // Below and above fire as a value crosses its threshold, not on every
 // reading past it: a light level reported every few seconds under 30 lx
-// would fire each time. Not_equals fires as the value stops being the one
-// it names, not as it moves between others.
-const crossing = (operator: StateOperator | undefined) =>
-  operator === "below" || operator === "above" || operator === "not_equals";
+// would fire each time. With fromKnown, not_equals fires as the value stops
+// being the one it names, not as it moves between others.
+const crossing = (predicate: StatePredicate) =>
+  predicate.operator === "below" ||
+  predicate.operator === "above" ||
+  (predicate.operator === "not_equals" && predicate.fromKnown);
 
 export type StatePredicate = {
   field?: string;
@@ -198,9 +200,9 @@ export type StatePredicate = {
  * Whether a change from `before` to `after` fires a trigger. With a field:
  * it changed and its new value passes, or there was no state before and it
  * passes, unless the trigger fires only between values it knew; below,
- * above and not_equals pass only as the value crosses into them, so "stops
- * heating" fires as heating ends and not as idle turns to cooling. Without
- * one: anything changed.
+ * above pass only as the value crosses into them. With fromKnown, so does
+ * not_equals: "stops heating" fires as heating ends and not as idle turns
+ * to cooling. Without a field: anything changed.
  */
 export function changeFires(
   predicate: StatePredicate,
@@ -232,7 +234,7 @@ export function changeFires(
   ) {
     return false;
   }
-  if (crossing(predicate.operator)) {
+  if (crossing(predicate)) {
     return (
       passes(current, predicate.operator, predicate.value) &&
       !passes(previous, predicate.operator, predicate.value)
