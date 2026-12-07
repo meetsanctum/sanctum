@@ -3,6 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { productName } from "../../client/src/brand";
+import { repositoryUrl, xUrl } from "../src/site";
 import { SiteHeader } from "../src/app/site-header";
 
 // The top bar: the site's pages as segments with the open one chosen, and
@@ -60,4 +62,26 @@ it("chooses no page on a page of its own", async () => {
   expect(container.querySelector(".bar")!.classList).not.toContain(
     "over-photo",
   );
+});
+
+it("keeps GitHub's stars in the link's accessible text", async () => {
+  await render({});
+  const link = container.querySelector(
+    `.elsewhere a[href="${repositoryUrl}"]`,
+  )!;
+  expect(link.hasAttribute("aria-label")).toBe(false);
+  expect(link.hasAttribute("aria-labelledby")).toBe(false);
+  expect(link.textContent).toBe("GitHub1.2Kstars");
+  expect(
+    link.querySelector(".stars")!.closest('[aria-hidden="true"]'),
+  ).toBeNull();
+});
+
+it("names the X profile in the bar and in the menu", async () => {
+  await render({});
+  const links = container.querySelectorAll(`a[href="${xUrl}"]`);
+  expect(links).toHaveLength(2);
+  for (const link of links) {
+    expect(link.getAttribute("aria-label")).toBe(`${productName} on X`);
+  }
 });

@@ -46,11 +46,7 @@ export async function SiteHeader(props: {
         className="segments elsewhere"
         aria-label={`${productName} elsewhere`}
       >
-        <a
-          className="segment"
-          href={repositoryUrl}
-          aria-label={`${productName} on GitHub`}
-        >
+        <a className="segment" href={repositoryUrl}>
           <GitHubIcon />
           <span>GitHub</span>
           {stars && <Stars count={stars} />}
@@ -94,7 +90,7 @@ export async function SiteHeader(props: {
             GitHub
             {stars && <Stars count={stars} />}
           </a>
-          <a className="segment" href={xUrl}>
+          <a className="segment" href={xUrl} aria-label={`${productName} on X`}>
             <XIcon />X
           </a>
         </nav>
