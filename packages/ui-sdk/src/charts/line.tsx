@@ -18,9 +18,9 @@ import { dayMs, hourMs } from "./time";
 // below, and shows its value under a mouse or where a tap or the arrow keys
 // pin it; screen readers get each hour's mean as a list. On glass it is drawn
 // in White; on a page, in the page's ink. Behind it, spans of the day can
-// show in faint Ember, such as while a thermostat heated, and a second line
-// can step along it in dashed Ember, such as the target it heated to; a
-// legend under the chart names both.
+// show in faint Ember or Sky, such as while a thermostat heated or cooled,
+// and lines can step along it in dashed Ember and Sky, such as the targets
+// it heated and cooled to; a legend under the chart names them.
 
 const slots = 24 * 12;
 const slotMs = dayMs / slots;
@@ -30,8 +30,11 @@ const atNow = Number.POSITIVE_INFINITY;
 /** One reading on a line: a 5 minutes' mean at its middle, or what it reads now. */
 export type LinePoint = { at: number; value: number };
 
-/** A stretch of the day shown behind the line, such as while a thermostat heated. */
-export type LineSpan = { from: number; to: number };
+/**
+ * A stretch of the day shown behind the line, in faint Ember unless said,
+ * such as while a thermostat heated, or Sky, while it cooled.
+ */
+export type LineSpan = { from: number; to: number; colour?: "ember" | "sky" };
 
 /** How a chart shows its values: in the unit shown, its gridlines' labels, and the gutter they take. */
 export type ChartFormat = {
@@ -66,6 +69,7 @@ const LineMarks = memo(function LineMarks(props: {
   above?: number;
   spans?: readonly LineSpan[];
   steps?: readonly (readonly LinePoint[])[];
+  skySteps?: readonly (readonly LinePoint[])[];
   page: boolean;
 }) {
   const { from, plot, height, scale, shown, page } = props;
@@ -90,18 +94,21 @@ const LineMarks = memo(function LineMarks(props: {
     );
   });
   // A step line holds each value until the next, as a target does.
-  const steps = props.steps?.map((run) => {
-    const first = run[0];
-    if (!first) return null;
-    const path = run
-      .map((each, index) =>
-        index === 0
-          ? `M${x(each.at)} ${y(each.value)}`
-          : `H${x(each.at)}V${y(each.value)}`,
-      )
-      .join("");
-    return <path key={first.at} d={path} />;
-  });
+  const stepsOf = (all?: readonly (readonly LinePoint[])[]) =>
+    all?.map((run) => {
+      const first = run[0];
+      if (!first) return null;
+      const path = run
+        .map((each, index) =>
+          index === 0
+            ? `M${x(each.at)} ${y(each.value)}`
+            : `H${x(each.at)}V${y(each.value)}`,
+        )
+        .join("");
+      return <path key={first.at} d={path} />;
+    });
+  const steps = stepsOf(props.steps);
+  const skySteps = stepsOf(props.skySteps);
   return (
     <>
       {props.spans?.map((span) => {
@@ -109,12 +116,13 @@ const LineMarks = memo(function LineMarks(props: {
         const right = Math.min(plot, x(span.to));
         return right > left ? (
           <rect
-            key={span.from}
+            key={`${span.colour ?? "ember"}${span.from}`}
             x={left}
             y={0}
             width={right - left}
             height={height}
-            className="fill-(--ember)/22"
+            data-colour={span.colour}
+            className="fill-(--ember)/22 data-[colour=sky]:fill-(--sky)/22"
           />
         ) : null;
       })}
@@ -129,6 +137,16 @@ const LineMarks = memo(function LineMarks(props: {
           }
         >
           {steps}
+        </g>
+      )}
+      {skySteps && (
+        <g
+          fill="none"
+          strokeWidth={2}
+          strokeDasharray="4 4"
+          className={page ? "stroke-(--sky-text)" : "stroke-(--sky-on-carbon)"}
+        >
+          {skySteps}
         </g>
       )}
       <g
@@ -200,10 +218,12 @@ export type LineChartProps = {
   scale?: ChartScale;
   /** Past this value, in the unit shown, the line turns the danger colour. */
   above?: number;
-  /** Stretches of the day in faint Ember behind the line, such as while a thermostat heated. */
+  /** Stretches of the day in faint Ember or Sky behind the line, such as while a thermostat heated or cooled. */
   spans?: readonly LineSpan[];
-  /** A second line in dashed Ember, holding each value until the next, such as a target. */
+  /** A second line in dashed Ember, holding each value until the next, such as a heating target. */
   steps?: readonly (readonly LinePoint[])[];
+  /** A line in dashed Sky, as steps, such as a cooling target. */
+  skySteps?: readonly (readonly LinePoint[])[];
   /** On a device's glass, in White, or on a page, in its ink. */
   tone?: "glass" | "page";
   /** The hours under it; charts stacked on one time axis show them once. */
@@ -288,13 +308,15 @@ function DayLineChart(props: LineChartProps) {
   const given = props.scale;
   const scale = useMemo(() => {
     if (given) return given;
-    const shown = [...points, ...(props.steps?.flat() ?? [])].map((each) =>
-      format.shown(each.value),
-    );
+    const shown = [
+      ...points,
+      ...(props.steps?.flat() ?? []),
+      ...(props.skySteps?.flat() ?? []),
+    ].map((each) => format.shown(each.value));
     return shown.length > 0
       ? scaleOf(Math.min(...shown), Math.max(...shown))
       : null;
-  }, [given, points, props.steps, format]);
+  }, [given, points, props.steps, props.skySteps, format]);
   const means = useMemo(() => hourlyMeans(runs), [runs]);
   const x = (at: number) => ((at - from) / dayMs) * plot;
   const y = (value: number) => yOn(scale, height, format.shown(value));
@@ -346,6 +368,7 @@ function DayLineChart(props: LineChartProps) {
               above={props.above}
               spans={props.spans}
               steps={props.steps}
+              skySteps={props.skySteps}
               page={page}
             />
           )}

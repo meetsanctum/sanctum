@@ -48,9 +48,50 @@ test("reports a command even when it leaves the thermostat unchanged", async (t)
   const initial = reports.find(({ key }) => key === bedroom);
   reports.length = 0;
 
-  await thermostats.command(ctx, bedroom, { mode: "off" });
+  await thermostats.command(ctx, bedroom, { mode: "auto" });
   await thermostats.tick(ctx);
   assert.deepEqual(reports, [initial]);
+});
+
+test("has a cooler and a heat pump that heats and cools across a day", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 0 });
+  const thermostats = createThermostats();
+  const registered = [];
+  const reports = [];
+  const ctx = {
+    devices: {
+      register: async (device) => registered.push(device),
+      report: async (report) => reports.push(report),
+    },
+  };
+  await thermostats.register(ctx);
+  const modesOf = (key) =>
+    registered.find((device) => device.key === key).capabilities[0].features
+      .modes;
+  assert.deepEqual(modesOf("office-thermostat"), ["off", "cool"]);
+  assert.deepEqual(modesOf("bedroom-thermostat"), [
+    "off",
+    "heat",
+    "cool",
+    "auto",
+  ]);
+
+  const hour = 60 * 60 * 1_000;
+  for (let at = hour; at <= 24 * hour; at += hour / 4) {
+    await thermostats.tick(ctx, at);
+  }
+  const actions = (key) =>
+    new Set(
+      reports
+        .filter((report) => report.key === key)
+        .map(({ states }) => states.thermostat.action),
+    );
+  assert.deepEqual([...actions("bedroom-thermostat")].sort(), [
+    "cooling",
+    "heating",
+    "idle",
+  ]);
+  assert.ok(actions("office-thermostat").has("cooling"));
 });
 
 test("retries a failed periodic report when its reading stays the same", async (t) => {

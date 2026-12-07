@@ -232,7 +232,7 @@ describe("a room's line", () => {
 
   it("opens its first thermostat by name that heats, else its first by name", () => {
     expect(roomLineThermostat("en", tiles())).toMatchObject({
-      heating: true,
+      action: "heating",
       doing: "Heating to 21°",
       current: "17.5°",
     });
@@ -242,7 +242,7 @@ describe("a room's line", () => {
         "en",
         tiles().filter((tile) => tile.name !== "Radiator"),
       ),
-    ).toMatchObject({ heating: false, doing: "Off" });
+    ).toMatchObject({ action: null, doing: "Off" });
   });
 
   it("has none where no thermostat answers", () => {
@@ -301,10 +301,11 @@ describe("thermostats together", () => {
 
 describe("thermostats in German", () => {
   it("word every entry", () => {
-    // Offline is the same word in German.
+    // Offline and Auto are the same words in German.
     expect(
       untranslatedEntries(thermostatWords.en, thermostatWords.de, [
         "Offline",
+        "Auto",
         "7 · 8",
         "7, 8",
         "7, 8, 9",
@@ -329,5 +330,37 @@ it("keeps cooling in tiles and room text in both languages", () => {
     const tile = tileOf(state, "online", language);
     expect(tile.status).toBe(`17${language === "de" ? "," : "."}5° · ${doing}`);
     expect(roomLineThermostat(language, [tile])?.doing).toBe(doing);
+  }
+});
+
+it("says the range it keeps in auto, and what it does while it heats or cools", () => {
+  const auto: ThermostatState = {
+    ...heating,
+    temperature: 22,
+    mode: "auto",
+    action: "idle",
+    heatTarget: 20,
+    coolTarget: 24,
+  };
+  for (const [language, keeping, cooling] of [
+    ["en", "Keeping 20 – 24°", "Cooling to 24°"],
+    ["de", "Hält 20 – 24°", "Kühlt auf 24°"],
+  ] as const) {
+    const tile = tileOf(auto, "online", language);
+    expect(tile.status).toContain(keeping);
+    expect(roomLineThermostat(language, [tile])).toMatchObject({
+      action: null,
+      doing: keeping,
+    });
+    const cools = tileOf(
+      { ...auto, temperature: 25, action: "cooling" },
+      "online",
+      language,
+    );
+    expect(cools.action).toBe("cooling");
+    expect(roomLineThermostat(language, [cools])).toMatchObject({
+      action: "cooling",
+      doing: cooling,
+    });
   }
 });

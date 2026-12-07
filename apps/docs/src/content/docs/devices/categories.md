@@ -92,23 +92,24 @@ same device get their own tiles.
 
 The main tile shows the state for the device's type. A summary of the
 room's readings sits under the room name, on its page and on Home. It
-opens with the room's thermostat while it heats: a flame and the
-temperature it heats to, such as "21°", in orange; pressing it opens the
-thermostat. A thermostat that is off or holds its target shows nothing
-there. A room with more than one takes the first by name that heats, and
-leaves out one that is offline. The temperature after it is the sensors'.
+opens with the room's temperature, from its sensors; where the room has a
+thermostat, pressing the temperature opens it. While the thermostat heats
+the temperature is orange with a flame, and while it cools blue with a
+snowflake. A room with more than one thermostat takes the first by name
+that heats or cools, and leaves out one that is offline. A room whose
+sensors read no temperature shows its thermostat's instead.
 
-| Type                         | Its tile says                                                                                     |
-| ---------------------------- | ------------------------------------------------------------------------------------------------- |
-| Light                        | Its brightness, such as "80%", "On" for a light that doesn't dim, or "Off"                        |
-| Plug and switch              | "On" or "Off"                                                                                     |
-| Button                       | "Idle", or the press for a moment after one                                                       |
-| Motion sensor                | "Motion now", or "Quiet for 5 min"                                                                |
-| Contact sensor, door, window | "Closed", or "Open for 12 min"                                                                    |
-| Media player, TV, speaker    | "Playing · The News", "Paused", "On · TV", "Off" or "Not playing"                                 |
-| Sensor                       | Its readings                                                                                      |
-| Thermostat                   | Its temperature and what it does: "17.5° · Heating to 21°", "19.2° · Set to 20°" or "17.5° · Off" |
-| Unknown device               | The name its driver gives it                                                                      |
+| Type                         | Its tile says                                                                                                                                                                             |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Light                        | Its brightness, such as "80%", "On" for a light that doesn't dim, or "Off"                                                                                                                |
+| Plug and switch              | "On" or "Off"                                                                                                                                                                             |
+| Button                       | "Idle", or the press for a moment after one                                                                                                                                               |
+| Motion sensor                | "Motion now", or "Quiet for 5 min"                                                                                                                                                        |
+| Contact sensor, door, window | "Closed", or "Open for 12 min"                                                                                                                                                            |
+| Media player, TV, speaker    | "Playing · The News", "Paused", "On · TV", "Off" or "Not playing"                                                                                                                         |
+| Sensor                       | Its readings                                                                                                                                                                              |
+| Thermostat                   | Its temperature, orange while it heats and blue while it cools; a screen reader hears what it does, such as "Heating to 21°", "Cooling to 24°", "Set to 20°", "Keeping 20 – 24°" or "Off" |
+| Unknown device               | The name its driver gives it                                                                                                                                                              |
 
 A tile says "Offline" when the device is marked offline, or "Not paired"
 if the device has left its network. Some battery-powered devices that have
@@ -139,11 +140,18 @@ Opening a device shows the tabs that apply to it, in this order.
    followed by **Brightness**, depending on its features. **Power** appears
    when neither control applies.
    A thermostat has **Thermostat**: a dial with its temperature in the
-   middle and its target on the ring. Drag the dial, use the arrow keys on
-   it, or press − and + to set a new target in the thermostat's steps; it
-   is sent half a second after the last press, or when you let go of the
-   dial. The power button under it turns the thermostat off and on again
-   at the same target, where it can be turned off.
+   middle and its target on the ring, orange for heating and blue for
+   cooling. Drag the dial, use the arrow keys on it, or press − and + to
+   set a new target in the thermostat's steps; it is sent half a second
+   after the last press, or when you let go of the dial. The power button
+   under it turns the thermostat off and on again at the same target,
+   where it can be turned off. A thermostat that can cool has a mode
+   control there instead, with the modes it has: **Off**, **Heat**,
+   **Cool** and **Auto**. In Auto it keeps the room between two targets,
+   a knob on the ring for each, and the two under the temperature: press
+   one to move it with − and +, and press it again to move both together.
+   A target moved closer to the other than the thermostat allows pushes
+   the other along.
 2. **Playing**, what a media player plays, with its playback controls,
    its position, or **Live** under the bar for a live stream such as a
    radio station, and its volume. The controls sit at the foot of the
@@ -158,8 +166,9 @@ Opening a device shows the tabs that apply to it, in this order.
 5. **Readings**, with all the device's sensor readings. Every chart on it
    has its gridlines at the same heights, and each part lines up across
    the readings. A thermostat's heating shows behind the device's
-   temperature in orange, its target as a dashed line, with how long it
-   heated over the last 24 hours. A radiator valve with no sensor charts
+   temperature in orange and its cooling in blue, each target as a dashed
+   line in its colour, with how long it heated and cooled over the last 24
+   hours. A radiator valve with no sensor charts
    the temperature it goes by.
 6. Content from apps, such as a remote's **Presses**. Multiple app pages
    share a **From apps** tab.
