@@ -18,7 +18,7 @@ import {
 } from "./curve.js";
 import { followedLights, type Look } from "./schema.js";
 import { curveOf, isOnIn } from "./settings.js";
-import { sunToday, type HomeSun } from "./sun.js";
+import { sunFollowed, type HomeSun } from "./sun.js";
 import { targetKey, targetType, type TargetState } from "./target.js";
 
 // Lights following the curve, on the core's devices. An app can neither
@@ -517,10 +517,14 @@ export async function followOne(
   return target(status);
 }
 
-/** The sun on the home's day, or none until the home has a location. */
-export async function homeSun(ctx: AppContext, now: Date) {
+/** The sun the curve follows now, or none until the home has a location. */
+export async function homeSun(
+  ctx: AppContext,
+  curve: CurveSettings,
+  now: Date,
+) {
   const location = await ctx.places.location();
-  return location ? sunToday(location, now) : null;
+  return location ? sunFollowed(location, curve, now) : null;
 }
 
 /** One light, by its device and capability, as the actor behind the call sees it. */
@@ -632,7 +636,7 @@ async function eachFollowed(
 // a pass with no lights asks nothing.
 function sunOnce(ctx: AppContext, options: FollowOptions) {
   let sun: Promise<HomeSun | null> | undefined;
-  return () => (sun ??= homeSun(ctx, options.now()));
+  return () => (sun ??= homeSun(ctx, options.curve, options.now()));
 }
 
 /** Brings every light that follows the curve to it. */
