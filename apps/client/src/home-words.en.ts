@@ -15,7 +15,7 @@ export const en = {
   reload: "Reload",
 
   // The dashboard's rooms.
-  /** The heading over a room's devices on Home. */
+  /** A room's devices on Home, as a screen reader names their group. */
   devices: "Devices",
   nothingOn: (home: string) => `Nothing is on ${home} yet`,
   howToAdd: (home: string) =>
