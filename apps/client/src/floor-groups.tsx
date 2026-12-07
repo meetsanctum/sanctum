@@ -16,8 +16,7 @@ import { placesSettingsWords } from "./places-settings-words";
 // description, for a screen reader. It has no chevron, which opens a page,
 // as a room's heading opens its room. Wider
 // than a phone, the mark hangs at the leading edge, out of the reading
-// line, and everything of the floor aligns with its name, as
-// the sidebar indents rooms under their floor. The rooms and the Other
+// line, and everything of the floor aligns with its name. The rooms and the Other
 // rooms heading share an inset equal to the mark's width plus its gap.
 // On a phone, the mark leads the heading's line, and the rooms and the
 // Other rooms heading start at the page's edge. A home with no floors

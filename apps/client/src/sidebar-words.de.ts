@@ -11,6 +11,7 @@ export const de: Words<typeof en> = {
   dashboards: "Dashboards",
   categories: "Kategorien",
   rooms: "Räume",
+  otherRooms: "Weitere Räume",
   pinnedApps: "Angeheftete Apps",
   pinApps: "Apps anheften",
   apps: "Apps",
