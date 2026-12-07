@@ -32,6 +32,10 @@ jobs:
           - platform: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
+    env:
+      # A cache download that stalls gives up after 2 minutes, not the
+      # default 10, and the job goes on without the cache.
+      SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1

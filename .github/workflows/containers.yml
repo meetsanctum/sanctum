@@ -121,13 +121,26 @@ jobs:
     env:
       # Nothing here runs the desktop app.
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      # A cache download that stalls gives up after 2 minutes, not the
+      # default 10, and the job goes on without the cache.
+      SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          cache: pnpm
+      # pnpm's store comes from actions/cache, not setup-node's `cache:
+      # pnpm`: setup-node waits after a failed restore until the download's
+      # dangling requests end, which took ten minutes once, while
+      # actions/cache exits as soon as its restore is done.
+      - name: Find pnpm's store
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm install --frozen-lockfile
       # Vitest runs the files that match, and fails if none does.
       - run: pnpm test:containers -- $(printf 'test/%s.docker.ts ' $TESTS)
