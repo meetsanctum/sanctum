@@ -1,0 +1,362 @@
+/* The roadmap page: one column, as wide as a compact list reads well. */
+.roadmap {
+  width: min(100%, 1040px);
+  align-items: stretch;
+}
+
+.roadmap .roadmap-intro {
+  margin-top: clamp(64px, 8vw, 120px);
+}
+
+.roadmap .roadmap-intro .lead {
+  max-width: 620px;
+  margin-top: 20px;
+}
+
+/* The two filters, one under the other. */
+.roadmap .roadmap-filters {
+  margin-top: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* A filter's segments in the card fill, the chosen one in White. */
+.roadmap .segments {
+  min-width: 0;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.roadmap .segments label {
+  position: relative;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border-radius: 7px;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.roadmap .segments label:hover {
+  background: rgb(255 255 255 / 6%);
+}
+
+/* The radio button itself is drawn by its label, and stays for the
+   keyboard: arrow keys move between the choices. */
+.roadmap .segments input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.roadmap .segments label:has(:checked) {
+  background: var(--white);
+  color: var(--carbon);
+}
+
+.roadmap .segments label:has(:focus-visible) {
+  outline: 2px solid var(--electric-blue);
+  outline-offset: 2px;
+}
+
+.roadmap .tally {
+  font-weight: 400;
+  color: var(--silver);
+  font-variant-numeric: tabular-nums;
+}
+
+.roadmap .segments label:has(:checked) .tally {
+  color: var(--steel);
+}
+
+/* On a phone, a pop-up menu in place of each row of segments. */
+.roadmap .roadmap-filters .menu {
+  position: relative;
+  display: none;
+  width: 100%;
+}
+
+.roadmap .menu select {
+  width: 100%;
+  height: 44px;
+  padding: 0 44px 0 16px;
+  border: 1px solid var(--hairline-on-carbon);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--white);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  appearance: none;
+  cursor: pointer;
+}
+
+.roadmap .menu .chevron {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  color: var(--silver);
+  pointer-events: none;
+}
+
+.roadmap .chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.roadmap .roadmap-list {
+  margin-top: 16px;
+}
+
+/* The groups in one card, each under a heading that folds it. */
+.roadmap .roadmap-card {
+  padding: 8px;
+  border-radius: var(--radius);
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.roadmap .group-head {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.roadmap .group-head button {
+  width: 100%;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--tile);
+  color: var(--white);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.roadmap .roadmap-card ul {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row: the status's mark, the title, and the products it belongs to. */
+.roadmap .item {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.roadmap .item .title {
+  flex: 1;
+  min-width: 0;
+}
+
+.roadmap .products {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.roadmap .product {
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--hairline-on-carbon);
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--silver);
+  white-space: nowrap;
+}
+
+.roadmap .product .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+/* The status marks, told apart by shape as well as by word. */
+.roadmap .mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+
+.roadmap .mark.backlog {
+  border: 1.5px dashed var(--silver);
+}
+
+.roadmap .mark.planning {
+  border: 1.5px solid var(--silver);
+}
+
+.roadmap .mark.progress {
+  border: 1.5px solid var(--white);
+  background: linear-gradient(90deg, var(--white) 50%, transparent 50%);
+}
+
+.roadmap .mark.done {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--works);
+}
+
+.roadmap .mark.done svg {
+  width: 8px;
+  height: 8px;
+  fill: none;
+  stroke: var(--white);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.roadmap .group-empty {
+  margin: 0;
+  padding: 12px 12px 16px 38px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--silver);
+}
+
+.roadmap .roadmap-empty,
+.roadmap .roadmap-missing {
+  margin: 0;
+  padding: 24px;
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--silver);
+}
+
+.roadmap .roadmap-missing {
+  margin-top: 48px;
+}
+
+.roadmap .roadmap-more {
+  margin: 16px 0 0;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--silver);
+}
+
+.roadmap .roadmap-more button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--white);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* The close: news of what ships, and where to ask for more. */
+.roadmap .hear {
+  margin-top: var(--gap);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.roadmap .hear .lead {
+  color: var(--silver);
+}
+
+.roadmap .hear .lead a {
+  color: var(--white);
+  font-weight: 500;
+}
+
+.roadmap .hear .waitlist {
+  width: 100%;
+  margin-top: 32px;
+}
+
+.roadmap .hear .note,
+.roadmap .hear .joined {
+  margin-inline: auto;
+}
+
+/* On a phone the filters are pop-up menus, and a row's products go under
+   its title. */
+@media (max-width: 720px) {
+  .roadmap .roadmap-intro {
+    margin-top: 48px;
+  }
+
+  .roadmap .roadmap-filters {
+    margin-top: 40px;
+  }
+
+  .roadmap .roadmap-filters .segments {
+    display: none;
+  }
+
+  .roadmap .roadmap-filters .menu {
+    display: block;
+  }
+
+  .roadmap .roadmap-card {
+    padding: 4px;
+  }
+
+  .roadmap .item {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    row-gap: 8px;
+    padding: 12px;
+  }
+
+  .roadmap .item .mark {
+    margin-top: 4px;
+  }
+
+  .roadmap .item .title {
+    flex-basis: calc(100% - 26px);
+  }
+
+  .roadmap .products {
+    flex-basis: 100%;
+    padding-left: 26px;
+  }
+}

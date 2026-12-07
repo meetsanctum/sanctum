@@ -147,6 +147,12 @@ a {
   background: rgb(34 35 38 / 72%);
 }
 
+/* The link to the page that is open, filled rather than outlined. */
+.chip.current {
+  border-color: var(--tile);
+  background: var(--tile);
+}
+
 /* The menu button is only for a phone, where it stands in for the links. */
 .chip.menu-button {
   display: none;
@@ -242,7 +248,8 @@ a {
   text-decoration: none;
 }
 
-.sheet nav a:hover {
+.sheet nav a:hover,
+.sheet nav a.current {
   background: var(--tile);
 }
 
