@@ -2,6 +2,7 @@ import "@fontsource/inter/300.css";
 import "@fontsource/inter/400.css";
 import "@fontsource/inter/500.css";
 import "./globals.css";
+import "./navigation.css";
 
 import favicon from "@meetsanctum/brand/sanctum-favicon.svg";
 import type { Metadata, Viewport } from "next";

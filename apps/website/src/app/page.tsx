@@ -65,7 +65,7 @@ const tourStops = [
 export default function Page() {
   return (
     <div className="page" id="top">
-      <SiteHeader />
+      <SiteHeader current="home" overPhoto />
 
       <main>
         {/* The hero runs up under the top bar, to the page's top edge. */}

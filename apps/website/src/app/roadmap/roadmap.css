@@ -22,37 +22,6 @@
   gap: 8px;
 }
 
-/* A filter's segments in the card fill, the chosen one in White. */
-.roadmap .segments {
-  min-width: 0;
-  margin: 0;
-  padding: 2px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--card);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-}
-
-.roadmap .segments label {
-  position: relative;
-  height: 40px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 14px;
-  border-radius: 7px;
-  font-size: 15px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.roadmap .segments label:hover {
-  background: rgb(255 255 255 / 6%);
-}
-
 /* The radio button itself is drawn by its label, and stays for the
    keyboard: arrow keys move between the choices. */
 .roadmap .segments input {
@@ -61,11 +30,6 @@
   margin: 0;
   opacity: 0;
   cursor: pointer;
-}
-
-.roadmap .segments label:has(:checked) {
-  background: var(--white);
-  color: var(--carbon);
 }
 
 .roadmap .segments label:has(:focus-visible) {
