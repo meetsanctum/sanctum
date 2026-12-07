@@ -8,8 +8,9 @@ import { placesSettingsWords } from "./places-settings-words";
 // Rooms under their floors, as Home and the category pages show them once
 // the home has floors: each floor in the household's order, then the rooms
 // on none under "Other rooms". A floor's heading is its name alone, a 20 px
-// title in bold: the size of the page's own title, so the page stays on
-// top, and a clear step above a room's 15 px heading. Size and the space
+// title in medium, the heaviest weight the shell loads, so it is drawn
+// crisp rather than thickened by the browser: a clear step above a room's
+// 15 px heading, and no louder than the page's own title. Size and the space
 // between floors, twice that between rooms, set the floors apart, so
 // nothing marks or indents them, and the rooms start at the page's edge at
 // every width. On Home and Lights' page the name of a floor with lights is
@@ -80,7 +81,7 @@ export function FloorSection(props: {
         <h2
           id={props.id}
           lang={floor ? undefined : language}
-          className="m-0 text-[20px] leading-[25px] font-bold"
+          className="m-0 text-[20px] leading-[25px] font-medium"
         >
           {floor && lights ? (
             <Button

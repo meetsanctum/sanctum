@@ -343,10 +343,10 @@ describe("Home with floors", () => {
     for (const id of ["home-floor-ground", "home-floor-other-rooms"]) {
       const section = findSection(id);
       const heading = section.querySelector("h2")!;
-      // No mark beside the name, and the floor's type: 20 px in bold.
+      // No mark beside the name, and the floor's type: 20 px in medium.
       expect(section.firstElementChild?.querySelector("svg")).toBeNull();
       expect(heading.classList).toContain("text-[20px]");
-      expect(heading.classList).toContain("font-bold");
+      expect(heading.classList).toContain("font-medium");
       // Nothing of the floor is indented, at any width.
       expect(section.innerHTML).not.toMatch(/\bps-6\.5\b/);
     }
