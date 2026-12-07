@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@meetsanctum/ui-sdk/button";
 import { useState } from "react";
 
 import {
@@ -13,15 +12,11 @@ import {
   productCount,
   shows,
   statusCounts,
+  statusNames,
 } from "../../roadmap/roadmap";
 
-import { en as roadmapWords } from "../../roadmap/words.en";
-import { en as words } from "./words.en";
-
-const showNames: Record<Show, string> = {
-  all: words.all,
-  ...roadmapWords.statusNames,
-};
+const showNames: Record<Show, string> = { all: "All", ...statusNames };
+const allProducts = "All products";
 
 // The list and its two filters: which status, and which part of the
 // product. On a computer each is a row of segments; on a phone, where they
@@ -53,19 +48,21 @@ export function RoadmapList(props: {
   const counts = statusCounts(items, product);
   const groups = groupsFor(items, show, product);
   const productChoices = [
-    { value: "", name: words.allProducts },
+    { value: "", name: allProducts },
     ...products.map((p) => ({ value: p.name, name: p.name })),
   ].map((choice) => ({
     ...choice,
     count: productCount(items, show, choice.value || null),
   }));
-  const shownLabel = words.shownLabel(showNames[show], product);
+  const shownLabel = product
+    ? `${showNames[show]}, ${product}`
+    : showNames[show];
 
   return (
     <>
       <div className="roadmap-filters">
         <Segments
-          legend={words.show}
+          legend="Show"
           name="status"
           value={show}
           choices={shows.map((id) => ({
@@ -76,7 +73,7 @@ export function RoadmapList(props: {
           onChoose={(value) => choose(isShow(value) ? value : "all", product)}
         />
         <Segments
-          legend={words.product}
+          legend="Product"
           name="product"
           value={product ?? ""}
           choices={productChoices}
@@ -86,7 +83,9 @@ export function RoadmapList(props: {
 
       <section className="roadmap-list" aria-label={shownLabel}>
         {groups.length === 0 ? (
-          <p className="roadmap-empty">{words.nothingDone(product)}</p>
+          <p className="roadmap-empty">
+            {product ? `Nothing done for ${product} yet.` : "Nothing done yet."}
+          </p>
         ) : (
           <div className="roadmap-card">
             {groups.map((group) => {
@@ -95,9 +94,7 @@ export function RoadmapList(props: {
               return (
                 <div key={group.id}>
                   <h2 className="group-head">
-                    <Button
-                      variant="website-group"
-                      size="website-group"
+                    <button
                       type="button"
                       aria-expanded={open}
                       aria-controls={listId}
@@ -109,7 +106,7 @@ export function RoadmapList(props: {
                       <Mark status={group.status} />
                       <span>{group.name}</span>
                       <span className="tally">{group.items.length}</span>
-                    </Button>
+                    </button>
                   </h2>
                   <div id={listId} hidden={!open}>
                     {group.items.length === 0 ? (
@@ -129,15 +126,10 @@ export function RoadmapList(props: {
         )}
         {show === "all" && (
           <p className="roadmap-more">
-            {words.alreadyDone}{" "}
-            <Button
-              variant="website-link"
-              size="website-inline"
-              type="button"
-              onClick={() => choose("done", product)}
-            >
-              {roadmapWords.statusNames.done}
-            </Button>
+            What's already done is under{" "}
+            <button type="button" onClick={() => choose("done", product)}>
+              Done
+            </button>
             .
           </p>
         )}

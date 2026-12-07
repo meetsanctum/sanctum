@@ -1,5 +1,3 @@
-import { en as words } from "./words.en";
-
 // The roadmap: what's in progress, in planning, in the backlog and done, as
 // titles and the parts of the product each belongs to. It holds only what
 // the page shows, so the server hands the browser nothing more.
@@ -7,6 +5,13 @@ import { en as words } from "./words.en";
 export type Status = "progress" | "planning" | "backlog" | "done";
 
 export const statuses = ["progress", "planning", "backlog", "done"] as const;
+
+export const statusNames: Record<Status, string> = {
+  progress: "In progress",
+  planning: "In planning",
+  backlog: "Backlog",
+  done: "Done",
+};
 
 /** A part of the product, such as Devices or the Assistant. */
 export interface Product {
@@ -139,14 +144,22 @@ export function groupsFor(
     }
     return [...months.values()];
   }
+  const forProduct = product ? ` for ${product}` : "";
+  const empty: Record<(typeof coming)[number], string> = {
+    progress: `Nothing in progress${forProduct} right now.`,
+    planning: `Nothing in planning${forProduct} right now.`,
+    backlog: product
+      ? `Nothing in the backlog for ${product}.`
+      : "The backlog is empty.",
+  };
   return coming
     .filter((status) => show === "all" || show === status)
     .map((status) => ({
       id: status,
-      name: words.statusNames[status],
+      name: statusNames[status],
       status,
       items: shown.filter((item) => item.status === status),
-      empty: words.empty[status](product),
+      empty: empty[status],
       open: true,
     }));
 }

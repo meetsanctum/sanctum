@@ -1,4 +1,3 @@
-import "@meetsanctum/ui-sdk/website-buttons.css";
 import "./roadmap.css";
 
 import type { Metadata } from "next";
@@ -11,11 +10,10 @@ import { SiteFooter } from "../site-footer";
 import { SiteHeader } from "../site-header";
 import { WaitlistForm } from "../waitlist-form";
 import { RoadmapList } from "./roadmap-list";
-import { en as words } from "./words.en";
 
 export const metadata: Metadata = {
-  title: `${words.title} · ${productName}`,
-  description: words.description,
+  title: `Roadmap · ${productName}`,
+  description: `What's being built for ${productName}, what comes next and what's done.`,
 };
 
 const suggestUrl = `${repositoryUrl}/issues/new?template=feature-request.yml`;
@@ -42,8 +40,11 @@ export default async function Page(props: {
 
       <main className="roadmap">
         <div className="roadmap-intro">
-          <h1>{words.title}</h1>
-          <p className="lead">{words.intro}</p>
+          <h1>Roadmap</h1>
+          <p className="lead">
+            What's being built, what comes next and what's done. Plans change as{" "}
+            {productName} grows.
+          </p>
         </div>
 
         {roadmap ? (
@@ -54,13 +55,16 @@ export default async function Page(props: {
             product={product}
           />
         ) : (
-          <p className="roadmap-missing">{words.unavailable}</p>
+          <p className="roadmap-missing">
+            The roadmap can't be shown right now. Try again in a few minutes.
+          </p>
         )}
 
         <section className="hear" aria-labelledby="hear-title">
-          <h2 id="hear-title">{words.hearTitle}</h2>
+          <h2 id="hear-title">Hear when something ships</h2>
           <p className="lead">
-            {words.hear} <a href={suggestUrl}>{words.suggest}</a>.
+            Join the waitlist for news as {productName} grows. Missing
+            something? <a href={suggestUrl}>Suggest it on GitHub</a>.
           </p>
           <WaitlistForm />
         </section>

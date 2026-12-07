@@ -1,6 +1,6 @@
 {
   "name": "@meetsanctum/ui-sdk",
-  "version": "0.1.87",
+  "version": "0.1.86",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
@@ -10,9 +10,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./charts": "./src/charts/index.ts",
-    "./theme.css": "./src/theme.css",
-    "./website-buttons.css": "./src/website-buttons.css",
-    "./button": "./src/components/ui/button.tsx"
+    "./theme.css": "./src/theme.css"
   },
   "scripts": {
     "build": "tsc -p tsconfig.tools.json && node bin/sanctum-pages.js kit",
