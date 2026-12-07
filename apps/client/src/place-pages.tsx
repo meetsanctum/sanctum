@@ -102,9 +102,8 @@ const readingIcons: Record<Reading["measure"], LucideIcon> = {
 };
 
 // A room's or a category's page has its name in the top bar, as a
-// dashboard and an app's page do, and on a phone opening the page
-// (PageBar). A room's opens with its line (room-line.ts); a category's has
-// only its name.
+// dashboard and an app's page do, on a phone too (PageBar). A room's opens
+// with its line (room-line.ts); a category's has only its name.
 function PlaceHeader(props: {
   title: string;
   line?: RoomLine | null;
