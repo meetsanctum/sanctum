@@ -460,5 +460,8 @@ describe("a thermostat's cooling and range in Activity", () => {
     expect(words({ mode: "auto" }, { outcome: "failed" }, "de")).toBe(
       "Bedroom Heat Pump: Umstellen auf Auto fehlgeschlagen",
     );
+    expect(
+      words({ mode: "auto", coolTarget: 24 }, { outcome: "failed" }, "de"),
+    ).toBe("Bedroom Heat Pump: Umstellen auf Auto bei 24° fehlgeschlagen");
   });
 });
