@@ -4,7 +4,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { deviceCapabilities } from "../src/devices/schema.js";
-import { historyStates, historyStatistics } from "../src/history/schema.js";
+import {
+  historySeries,
+  historyStates,
+  historyStatistics,
+} from "../src/history/schema.js";
 import { command, lampsCore, radio, settled } from "./devices-support.js";
 import { loadAppPackage } from "./runner-apps.js";
 import {
@@ -503,118 +507,6 @@ describe("an app built before cooling and auto", () => {
 });
 
 describe("a thermostat stored before cooling and auto", () => {
-  async function recordedThermostat() {
-    const core = await testCore();
-    const { token } = await claimed(core);
-    const { id } = core.devices.register(lampAppId, heatPump);
-    const report = (state = first) =>
-      core.devices.report(lampAppId, {
-        key: heatPump.key,
-        states: { thermostat: state },
-      });
-    report();
-    core.history.flush();
-    return { core, token, thermostat: id, report };
-  }
-
-  it("leaves out stored roll-ups before its first current state, including overlapping periods", async () => {
-    const { core, token, thermostat, report } = await recordedThermostat();
-    const noon = core.now().getTime();
-    core.history.flush();
-    const old = { mode: "heat", target: 20, current: 19.5, heating: true };
-    core.db.update(historyStates).set({ state: old }).run();
-    const { seriesId } = core.db.select().from(historyStates).get()!;
-    for (const period of ["5m", "hour"] as const) {
-      for (const field of ["heating", "on"]) {
-        core.db
-          .insert(historyStatistics)
-          .values({
-            seriesId,
-            period,
-            field,
-            start: new Date(noon),
-            mean: 1,
-            min: 1,
-            max: 1,
-            seconds: period === "5m" ? 300 : 3600,
-          })
-          .run();
-      }
-    }
-    const statistics = async (period: "5m" | "hour") => {
-      const params = new URLSearchParams({
-        device: thermostat,
-        capability: "thermostat",
-        from: new Date(noon).toISOString(),
-        period,
-      });
-      return (
-        await get(core, `/api/history/statistics?${params}`, {
-          token,
-        })
-      ).json();
-    };
-
-    core.advance(5 * minute);
-    for (const period of ["5m", "hour"] as const) {
-      const rolled = await statistics(period);
-      expect(rolled.fields.heating).toEqual([]);
-      expect(rolled.fields.on).toEqual([]);
-    }
-    // The first current state is inside both a 5-minute period and an hour.
-    core.advance(2 * minute);
-    report({ ...first, temperature: 19.6 });
-    core.advance(8 * minute);
-    const five = await statistics("5m");
-    expect(five.fields.heating).toEqual([
-      {
-        start: new Date(noon + 10 * minute).toISOString(),
-        mean: 1,
-        min: 1,
-        max: 1,
-        seconds: 300,
-      },
-    ]);
-    expect(five.fields.on).toEqual(five.fields.heating);
-
-    core.advance(105 * minute);
-    const hour = await statistics("hour");
-    expect(hour.fields.heating).toEqual([
-      {
-        start: new Date(noon + 60 * minute).toISOString(),
-        mean: 1,
-        min: 1,
-        max: 1,
-        seconds: 3600,
-      },
-    ]);
-    expect(hour.fields.on).toEqual(hour.fields.heating);
-
-    // Expiring raw states must not move the cutoff past valid hourly history.
-    report({ ...first, temperature: 19.7 });
-    core.advance(11 * 24 * 60 * minute);
-    const kept = await statistics("hour");
-    expect(kept.fields.heating[0]).toEqual(hour.fields.heating[0]);
-    expect(kept.fields.on[0]).toEqual(hour.fields.on[0]);
-  });
-
-  it("compiles no roll-ups from obsolete states, including a state carried into the next period", async () => {
-    const { core } = await recordedThermostat();
-    core.history.flush();
-    core.db
-      .update(historyStates)
-      .set({
-        state: { mode: "heat", target: 20, current: 19.5, heating: true },
-      })
-      .run();
-    core.advance(5 * minute);
-    core.history.maintain();
-    expect(core.db.select().from(historyStatistics).all()).toEqual([]);
-    core.advance(60 * minute);
-    core.history.maintain();
-    expect(core.db.select().from(historyStatistics).all()).toEqual([]);
-  });
-
   it("is left out, with its history, until its driver registers it again", async () => {
     const { core: before, maya, thermostat } = await thermostatCore();
     // Reading its history writes what was recorded so far.
@@ -639,11 +531,72 @@ describe("a thermostat stored before cooling and auto", () => {
       })
       .where(eq(deviceCapabilities.id, "thermostat"))
       .run();
-    before.db.update(historyStates).set({ state: old }).run();
+    const series = before.db
+      .select({ id: historySeries.id })
+      .from(historySeries)
+      .where(eq(historySeries.kind, "thermostat"))
+      .get()!.id;
+    before.db
+      .update(historyStates)
+      .set({ state: old })
+      .where(eq(historyStates.seriesId, series))
+      .run();
+    const lastOld = before.db
+      .select({ at: historyStates.at })
+      .from(historyStates)
+      .where(eq(historyStates.seriesId, series))
+      .all()
+      .at(-1)!.at;
+    // Its roll-ups from then, the last over its last state.
+    for (const [period, start] of [
+      ["hour", new Date(lastOld.getTime() - 60 * minute)],
+      ["5m", lastOld],
+    ] as const) {
+      before.db
+        .insert(historyStatistics)
+        .values({
+          seriesId: series,
+          period,
+          field: "heating",
+          start,
+          mean: 1,
+          min: 1,
+          max: 1,
+          seconds: period === "5m" ? 300 : 3600,
+        })
+        .run();
+    }
+    const otherStates = before.db
+      .select()
+      .from(historyStates)
+      .all()
+      .filter((row) => row.seriesId !== series);
 
     const after = await testCore({ dataDir: before.dataDir });
     expect(await partOf(after, maya.token, thermostat)).toBeUndefined();
     expect((await states(after)).statusCode).toBe(404);
+    // Its history from then is gone, and nothing else's.
+    expect(
+      after.db
+        .select()
+        .from(historyStates)
+        .where(eq(historyStates.seriesId, series))
+        .all(),
+    ).toEqual([]);
+    expect(
+      after.db
+        .select()
+        .from(historyStatistics)
+        .where(eq(historyStatistics.seriesId, series))
+        .all(),
+    ).toEqual([]);
+    expect(
+      after.db
+        .select()
+        .from(historyStates)
+        .all()
+        .filter((row) => row.seriesId !== series),
+    ).toEqual(expect.arrayContaining(otherStates));
 
     const lamps = await loadAppPackage(join(fixtureApps, "lamps"), "system");
     await after.startApps([

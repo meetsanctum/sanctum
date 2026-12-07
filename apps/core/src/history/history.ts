@@ -11,7 +11,18 @@ import {
   type HistoryPeriod,
   type HistoryStatistic,
 } from "@meetsanctum/app-sdk";
-import { and, asc, desc, eq, gt, gte, lt, lte } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  lt,
+  lte,
+  sql,
+} from "drizzle-orm";
 import { z } from "zod";
 
 import type { ChangedBy, RecordActivity } from "../activity/activity.js";
@@ -27,7 +38,7 @@ import {
   historyStatistics,
 } from "./schema.js";
 import { createRollups } from "./compile.js";
-import { inCurrentShape, recordedState } from "./sources.js";
+import { recordedState } from "./sources.js";
 import { isRecorded, type Recorded } from "./statistics.js";
 import { historyTimes as times } from "./time.js";
 
@@ -142,6 +153,44 @@ export function createHistory(
     const found = row ? { ...row, kind } : null;
     last.set(key, found);
     return found;
+  }
+
+  // A thermostat's history from before it could cool says what its fields
+  // meant then, so its series starts afresh: its states from then go, and
+  // its roll-ups up to the last of them. A state from then has no action;
+  // once none is left this finds nothing.
+  function dropThermostatsBeforeCooling() {
+    const old = sql`${historyStates.state} is not null and json_type(${historyStates.state}, '$.action') is null`;
+    const thermostats = db
+      .select({ id: historySeries.id })
+      .from(historySeries)
+      .where(eq(historySeries.kind, "thermostat"));
+    const lasts = db
+      .select({
+        seriesId: historyStates.seriesId,
+        at: sql<number>`max(${historyStates.at})`,
+      })
+      .from(historyStates)
+      .where(and(inArray(historyStates.seriesId, thermostats), old))
+      .groupBy(historyStates.seriesId)
+      .all();
+    if (lasts.length === 0) return;
+    db.transaction(() => {
+      for (const { seriesId, at } of lasts) {
+        db.delete(historyStatistics)
+          .where(
+            and(
+              eq(historyStatistics.seriesId, seriesId),
+              lte(historyStatistics.start, new Date(at)),
+            ),
+          )
+          .run();
+        db.delete(historyStates)
+          .where(and(eq(historyStates.seriesId, seriesId), old))
+          .run();
+      }
+    });
+    last.clear();
   }
 
   // Queues what a capability is now, unless it is what was last recorded.
@@ -365,6 +414,7 @@ export function createHistory(
      * hand.
      */
     start(startOptions: { ticking?: boolean } = {}) {
+      dropThermostatsBeforeCooling();
       const at = now();
       for (const device of options.devices.list(everything)) {
         observeDevice(device, at);
@@ -430,9 +480,7 @@ export function createHistory(
         from: from.toISOString(),
         to: to.toISOString(),
         kept: !notKept.has(query.device),
-        states: [...(before ? [before] : []), ...during]
-          .filter((row) => inCurrentShape(capability.kind, row.state ?? null))
-          .map(read),
+        states: [...(before ? [before] : []), ...during].map(read),
       };
     },
 
@@ -448,22 +496,6 @@ export function createHistory(
       const fields: Partial<Record<HistoryField, HistoryStatistic[]>> = {};
       for (const field of historyFields[capability.kind]) fields[field] = [];
       if (id !== null) {
-        // A thermostat's roll-ups start with its current shape, like its
-        // states. A period straddling that first state is left out too.
-        const first =
-          capability.kind === "thermostat"
-            ? db
-                .select({ at: historyStates.at, state: historyStates.state })
-                .from(historyStates)
-                .where(eq(historyStates.seriesId, id))
-                .orderBy(asc(historyStates.at), asc(historyStates.id))
-                .all()
-                .find(
-                  (row) =>
-                    row.state !== null &&
-                    inCurrentShape(capability.kind, row.state),
-                )?.at
-            : undefined;
         for (const row of db
           .select()
           .from(historyStatistics)
@@ -477,8 +509,6 @@ export function createHistory(
           )
           .orderBy(asc(historyStatistics.start))
           .all()) {
-          if (capability.kind === "thermostat" && (!first || row.start < first))
-            continue;
           fields[row.field as HistoryField]?.push({
             start: row.start.toISOString(),
             mean: row.mean,

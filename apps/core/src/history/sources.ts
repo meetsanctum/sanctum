@@ -1,8 +1,4 @@
-import {
-  historyFields,
-  thermostatState,
-  type CapabilityKind,
-} from "@meetsanctum/app-sdk";
+import { historyFields, type CapabilityKind } from "@meetsanctum/app-sdk";
 
 // The state fields a kind's history comes from, where they are not its
 // history fields themselves: a media player's `playing` is whether its
@@ -39,21 +35,5 @@ export function recordedState(
     fields.flatMap((field) =>
       field in state ? [[field, state[field]] as const] : [],
     ),
-  );
-}
-
-/**
- * Whether a recorded state is in its kind's shape. A thermostat's from
- * before cooling and auto is not: its fields mean something else now, so
- * its history starts with the first state in the shape it has.
- */
-export function inCurrentShape(
-  kind: CapabilityKind,
-  state: Record<string, unknown> | null,
-): boolean {
-  return (
-    state === null ||
-    kind !== "thermostat" ||
-    thermostatState.safeParse(state).success
   );
 }
