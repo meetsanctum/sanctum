@@ -278,6 +278,19 @@ describe("thermostats together", () => {
     expect(thermostatsText("de", tiles("de"))).toBe("2 heizen · 1 aus");
   });
 
+  it("say how many cool beside them", () => {
+    const cooling = tileOf({
+      ...holding,
+      mode: "cool",
+      coolTarget: 24,
+      action: "cooling",
+    });
+    expect(thermostatsText("en", [...tiles(), cooling, cooling])).toBe(
+      "2 heating · 2 cooling · 1 off",
+    );
+    expect(thermostatsText("de", [cooling])).toBe("1 kühlt");
+  });
+
   it("say none heats while all hold their targets", () => {
     const holdingOnly = tiles().filter(
       (tile) => tile.thermostat?.doing === "idle",

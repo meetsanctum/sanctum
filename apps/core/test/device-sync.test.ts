@@ -203,6 +203,27 @@ describe("a report from before an earlier command", () => {
     expect(report(off, heating.observed!).sync).toBe("synced");
   });
 
+  it.each(["cool", "auto"] as const)(
+    "keeps an off pending until the preceding %s is reported",
+    (mode) => {
+      const off = { ...heating.observed, mode: "off", action: "idle" };
+      const switching = command(
+        command({ ...heating, observed: off }, { mode }),
+        {
+          mode: "off",
+        },
+      );
+      const stale = report(switching, off);
+      expect(stale).toMatchObject({
+        sync: "pending",
+        desired: { mode: "off" },
+      });
+      const switched = report(stale, { ...off, mode });
+      expect(switched.sync).toBe("pending");
+      expect(report(switched, off).sync).toBe("synced");
+    },
+  );
+
   const offAt70: CapabilitySync = {
     ...offLight,
     observed: { ...offLight.observed, brightness: 70 },

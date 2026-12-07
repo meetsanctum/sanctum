@@ -349,7 +349,7 @@ const answering = <T extends ThermostatTile>(tiles: readonly T[]) =>
 
 /**
  * What some thermostats are doing, as Environment's card says it:
- * "2 heating · 1 off", or "Not heating" when all report idle.
+ * "2 heating · 1 cooling · 1 off", or "Not heating" when all report idle.
  * Those that don't answer aren't counted.
  */
 export function thermostatsText(
@@ -362,9 +362,11 @@ export function thermostatsText(
   const count = (doing: Doing) =>
     own.filter((tile) => tile.thermostat.doing === doing).length;
   const heating = count("heating");
+  const cooling = count("cooling");
   const off = count("off");
   const parts = [
     ...(heating > 0 ? [words.heatingCount(heating)] : []),
+    ...(cooling > 0 ? [words.coolingCount(cooling)] : []),
     ...(off > 0 ? [words.offCount(off)] : []),
   ];
   if (parts.length > 0) return parts.join(" · ");

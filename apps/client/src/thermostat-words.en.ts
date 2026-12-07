@@ -105,8 +105,9 @@ export const en = {
   // Environment's card and the home's status.
   thermostats: "Thermostats",
   heatingCount: (count: number) => `${count} heating`,
+  coolingCount: (count: number) => `${count} cooling`,
   offCount: (count: number) => `${count} off`,
-  /** None heats and none is off. */
+  /** None heats, cools or is off. */
   notHeating: "Not heating",
   unknownHeating: "Heating status unknown",
 };
