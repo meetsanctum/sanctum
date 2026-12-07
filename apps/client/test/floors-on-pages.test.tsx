@@ -517,7 +517,10 @@ describe("the sidebar's floors", () => {
       each.textContent?.startsWith(name),
     ) as HTMLButtonElement;
 
-  it("indents each floor's rooms under it, then the rooms on none and No room", async () => {
+  const headings = () =>
+    [...container.querySelectorAll("h2")].map((each) => each.textContent);
+
+  it("heads each floor's rooms with the floor, then the rooms on none and No room under Other rooms", async () => {
     await sidebar();
     expect(rows()).toEqual([
       "First floor",
@@ -528,7 +531,28 @@ describe("the sidebar's floors", () => {
       "Shed",
       "No room",
     ]);
+    expect(headings()).toEqual(["First floor", "Ground floor", "Other rooms"]);
+    expect(floorRow("Ground floor").closest("h2")).not.toBeNull();
     expect(floorRow("Ground floor").getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("keeps one Rooms heading in a home without floors", async () => {
+    await act(async () =>
+      root.render(
+        <nav>
+          <SidebarRooms
+            places={{ ...places, floors: [] }}
+            currentRoom={null}
+            hasNoRoom
+            isNoRoomCurrent={false}
+            openRoom={open}
+            openNoRoom={() => {}}
+          />
+        </nav>,
+      ),
+    );
+    expect(headings()).toEqual(["Rooms"]);
+    expect(container.querySelector("[aria-expanded]")).toBeNull();
   });
 
   it("folds a floor's rooms away, says how many it holds, and keeps that on the device", async () => {
@@ -538,11 +562,16 @@ describe("the sidebar's floors", () => {
       "First floor",
       "  Bedroom",
       "Ground floor2",
+      "  Kitchen",
       "Shed",
       "No room",
     ]);
-    // It holds the page on show, so it is drawn as the current place.
-    expect(floorRow("Ground floor").getAttribute("aria-current")).toBe("page");
+    // It holds the page on show, so that room's row stays under it.
+    const kitchen = [...container.querySelectorAll("button")].find(
+      (each) => each.textContent === "Kitchen",
+    );
+    expect(kitchen?.getAttribute("aria-current")).toBe("page");
+    expect(floorRow("Ground floor").hasAttribute("aria-current")).toBe(false);
     expect(floorRow("Ground floor").getAttribute("aria-expanded")).toBe(
       "false",
     );
