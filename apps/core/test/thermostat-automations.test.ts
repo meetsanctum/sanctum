@@ -13,10 +13,12 @@ import {
 } from "./workflows-support.js";
 
 // Thermostats in automations and for AI agents: a workflow starts as one
-// starts or stops heating, may ask whether one is heating or off, turns its
-// heating on or off and heats it to a temperature, which turns it on. An AI
-// agent sets one's target within its range, and the household can switch
-// that off.
+// starts or stops heating or cooling or switches mode, may ask whether one
+// is heating, cooling, idle, off or in a mode, turns it on in heat or cool
+// or off, heats or cools it to a temperature and keeps it between two,
+// each of which turns it on in that mode. An AI agent sets one's target
+// within its range, and the household can switch that off. The test
+// thermostat is a heat pump with a 2° gap.
 
 const lightsOn: WorkflowNode = {
   id: "on",
@@ -45,7 +47,7 @@ const presetsOf = async (core: TestCore, token: string, kind: string) =>
 
 async function home() {
   const context = await lampsCore({ lampAppId: "sanctum.example" });
-  await radio.add("stat-1", "thermostat", "Office thermostat");
+  await radio.addHeatPump("stat-1", "Office thermostat");
   await settled();
   const devices = (
     await get(context.core, "/api/devices", { token: context.maya.token })
@@ -68,7 +70,7 @@ async function say(state: Record<string, unknown>) {
 }
 
 describe("the pieces' words for a thermostat", () => {
-  it("offer starts and stops heating, is heating and heating is off, and its steps", async () => {
+  it("offer heating and cooling, each mode, and their steps", async () => {
     const { core, token } = await home();
 
     expect(await presetsOf(core, token, "trigger")).toEqual(
@@ -93,6 +95,36 @@ describe("the pieces' words for a thermostat", () => {
             fromKnown: true,
           },
         ],
+        [
+          "Starts cooling",
+          {
+            kind: "thermostat",
+            field: "action",
+            operator: "equals",
+            value: "cooling",
+            fromKnown: true,
+          },
+        ],
+        [
+          "Stops cooling",
+          {
+            kind: "thermostat",
+            field: "action",
+            operator: "not_equals",
+            value: "cooling",
+            fromKnown: true,
+          },
+        ],
+        [
+          "Switches to auto",
+          {
+            kind: "thermostat",
+            field: "mode",
+            operator: "equals",
+            value: "auto",
+            fromKnown: true,
+          },
+        ],
       ]),
     );
     expect(await presetsOf(core, token, "condition")).toEqual(
@@ -101,13 +133,23 @@ describe("the pieces' words for a thermostat", () => {
           "Is heating",
           { field: "action", operator: "equals", value: "heating" },
         ],
-        ["Heating is off", { field: "mode", operator: "equals", value: "off" }],
+        [
+          "Is cooling",
+          { field: "action", operator: "equals", value: "cooling" },
+        ],
+        ["Is idle", { field: "action", operator: "equals", value: "idle" }],
+        ["Is off", { field: "mode", operator: "equals", value: "off" }],
+        [
+          "Is set to cool",
+          { field: "mode", operator: "equals", value: "cool" },
+        ],
       ]),
     );
     expect(await presetsOf(core, token, "step")).toEqual(
       expect.arrayContaining([
         ["Turn heating on", { command: { mode: "heat" } }],
-        ["Turn heating off", { command: { mode: "off" } }],
+        ["Turn cooling on", { command: { mode: "cool" } }],
+        ["Turn off", { command: { mode: "off" } }],
       ]),
     );
     const temperature = (await piecesOf(core, token)).find(
@@ -127,11 +169,48 @@ describe("the pieces' words for a thermostat", () => {
       type: "number",
       temperature: true,
     });
+    const pieces = await piecesOf(core, token);
+    const step = (id: string) =>
+      pieces.find(
+        (each) => each.kind === "step" && each.app === null && each.id === id,
+      )!;
+    expect(step("coolTemperature")).toMatchObject({
+      sentence: "Cool {device} to {coolTarget}",
+      presets: [{ title: "Cool to a temperature", config: { coolTarget: 24 } }],
+    });
+    expect(step("coolTemperature").config.properties.device).toMatchObject({
+      sends: { mode: "cool", coolTarget: 24 },
+    });
+    const range = step("temperatureRange");
+    expect(range).toMatchObject({
+      sentence: "Keep {device} between {heatTarget} and {coolTarget}",
+      presets: [
+        {
+          title: "Keep between two temperatures",
+          config: { heatTarget: 20, coolTarget: 24 },
+        },
+      ],
+    });
+    expect(range.config.properties.device).toMatchObject({
+      sends: { mode: "auto", heatTarget: 20, coolTarget: 24 },
+    });
+    for (const field of ["heatTarget", "coolTarget"]) {
+      expect(range.config.properties[field], field).toMatchObject({
+        type: "number",
+        temperature: true,
+      });
+    }
   });
 });
 
 describe("a thermostat's trigger", () => {
-  async function startsWhen(title: "Starts heating" | "Stops heating") {
+  async function startsWhen(
+    title:
+      | "Starts heating"
+      | "Stops heating"
+      | "Starts cooling"
+      | "Switches to cool",
+  ) {
     const context = await home();
     const { core, token, thermostat } = context;
     const config = Object.fromEntries(await presetsOf(core, token, "trigger"))[
@@ -172,6 +251,26 @@ describe("a thermostat's trigger", () => {
     expect(await ran()).toBe(0);
 
     await say({ action: "idle" });
+    expect(await ran()).toBe(1);
+  });
+
+  it("starts a workflow as it starts cooling", async () => {
+    const { ran } = await startsWhen("Starts cooling");
+    await say({ mode: "cool", action: "idle" });
+    expect(await ran()).toBe(0);
+
+    await say({ action: "cooling" });
+    expect(await ran()).toBe(1);
+  });
+
+  it("starts a workflow as it switches to cool, not as it changes in cool", async () => {
+    const { ran } = await startsWhen("Switches to cool");
+    await say({ mode: "cool", action: "idle" });
+    expect(await ran()).toBe(1);
+
+    await say({ action: "cooling", coolTarget: 23 });
+    expect(await ran()).toBe(1);
+    await say({ mode: "auto" });
     expect(await ran()).toBe(1);
   });
 });
@@ -228,10 +327,40 @@ describe("a thermostat's steps", () => {
     expect(commands()).toEqual([{ mode: "heat", heatTarget: 21.5 }]);
   });
 
+  it("cool it to a temperature, and keep it between two, each in its mode", async () => {
+    const { core, token, thermostat } = await home();
+    await say({ mode: "off" });
+    const named = { device: thermostat, capability: "thermostat" };
+
+    const cool = await runs(core, token, {
+      piece: "coolTemperature",
+      config: { ...named, coolTarget: 23.5 },
+    });
+    const keep = await runs(core, token, {
+      piece: "temperatureRange",
+      config: { ...named, heatTarget: 19, coolTarget: 25 },
+    });
+
+    expect(cool.steps[0]).toMatchObject({ status: "succeeded" });
+    expect(keep.steps[0]).toMatchObject({ status: "succeeded" });
+    expect(commands()).toEqual([
+      { mode: "cool", coolTarget: 23.5 },
+      { mode: "auto", heatTarget: 19, coolTarget: 25 },
+    ]);
+  });
+
   it("refuse a temperature the thermostat doesn't take at save", async () => {
     const { core, token, thermostat } = await home();
+    const named = { device: thermostat, capability: "thermostat" };
 
-    for (const target of [21.3, 35]) {
+    for (const [piece, config] of [
+      ["temperature", { target: 21.3 }],
+      ["temperature", { target: 35 }],
+      ["coolTemperature", { coolTarget: 15 }],
+      // Closer than its 2° gap.
+      ["temperatureRange", { heatTarget: 22, coolTarget: 23 }],
+      ["temperatureRange", { heatTarget: 25, coolTarget: 21 }],
+    ] as const) {
       const response = await post(
         core,
         "/api/workflows/add",
@@ -240,13 +369,13 @@ describe("a thermostat's steps", () => {
           graph: steps(trigger("hand", "manual"), {
             id: "warm",
             kind: "step",
-            piece: "temperature",
-            config: { device: thermostat, capability: "thermostat", target },
+            piece,
+            config: { ...named, ...config },
           }),
         },
         { token },
       );
-      expect(response.statusCode, String(target)).toBe(400);
+      expect(response.statusCode, JSON.stringify(config)).toBe(400);
       expect(response.json().problems).toEqual([
         {
           node: "warm",
@@ -260,15 +389,16 @@ describe("a thermostat's steps", () => {
 });
 
 describe("a thermostat's condition", () => {
-  it("passes while its heating is off", async () => {
-    const { core, token, thermostat } = await home();
+  async function passes(value: "off" | "cool") {
+    const context = await home();
+    const { core, token, thermostat } = context;
     const { id } = await addWorkflow(core, token, {
       graph: {
         version: 1,
         nodes: [
           trigger("hand", "manual"),
           {
-            id: "off",
+            id: "mode",
             kind: "condition",
             piece: "device",
             config: {
@@ -276,14 +406,14 @@ describe("a thermostat's condition", () => {
               capability: "thermostat",
               field: "mode",
               operator: "equals",
-              value: "off",
+              value,
             },
           },
           lightsOn,
         ],
         edges: [
-          { from: "hand", to: "off" },
-          { from: "off", to: "on" },
+          { from: "hand", to: "mode" },
+          { from: "mode", to: "on" },
         ],
       },
     });
@@ -295,9 +425,20 @@ describe("a thermostat's condition", () => {
         (step) => step.node === "on" && step.status === "succeeded",
       );
     };
+    return lit;
+  }
 
+  it("passes while it is off", async () => {
+    const lit = await passes("off");
     expect(await lit()).toBe(false);
     await say({ mode: "off" });
+    expect(await lit()).toBe(true);
+  });
+
+  it("passes while it is set to cool", async () => {
+    const lit = await passes("cool");
+    expect(await lit()).toBe(false);
+    await say({ mode: "cool", action: "idle" });
     expect(await lit()).toBe(true);
   });
 });

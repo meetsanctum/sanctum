@@ -293,6 +293,7 @@ export function FieldControl(props: {
     case "temperature":
       return (
         <TemperatureControl
+          name={props.name}
           field={props.field}
           value={props.value}
           context={props.context}

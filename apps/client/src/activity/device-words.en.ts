@@ -55,6 +55,15 @@ export const en = {
       `Turned on, heating to ${target}`,
       `turned on, heating to ${target}`,
     ),
+  /** A thermostat set to cool, with its target where it was given. */
+  coolsAt: (target: string, device?: string) =>
+    about(device, `Set to cool at ${target}`, `set to cool at ${target}`),
+  /** A thermostat set to keep a range: "Set to keep 20 – 24°". */
+  keeps: (range: string, device?: string) =>
+    about(device, `Set to keep ${range}`, `set to keep ${range}`),
+  /** A thermostat switched to cool or auto, at the targets it held. */
+  setToMode: (mode: "cool" | "auto", device?: string) =>
+    about(device, `Set to ${mode}`, `set to ${mode}`),
   changed: (device?: string) => about(device, "Changed", "changed"),
   /** A remote's hold moving a light's brightness. */
   brightenedWhileHeld: (device?: string) =>
@@ -91,6 +100,12 @@ export const en = {
       failed(`set to ${target}`)(how, device),
     heatTo: (target: string, how: Failure, device?: string) =>
       failed(`heat to ${target}`)(how, device),
+    coolTo: (target: string, how: Failure, device?: string) =>
+      failed(`cool to ${target}`)(how, device),
+    keep: (range: string, how: Failure, device?: string) =>
+      failed(`keep ${range}`)(how, device),
+    switchTo: (mode: "cool" | "auto", how: Failure, device?: string) =>
+      failed(`switch to ${mode}`)(how, device),
     mute: failed("mute its microphones"),
     unmute: failed("turn on its microphones"),
     motionSettings: failed("change its motion settings"),

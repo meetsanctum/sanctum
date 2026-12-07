@@ -17,6 +17,14 @@ import { dialSideOf, snapTarget } from "./thermostat";
 /** What a dial sets: one side's target, or in auto both. */
 export type DialMode = ThermostatSide | "auto";
 
+/**
+ * The side a temperature field of a step sets, by its name, as the
+ * thermostat's state names its targets: coolTarget's is cooling's, and
+ * heatTarget's and a heating step's target heating's.
+ */
+export const sideOfField = (name: string): ThermostatSide =>
+  name === "coolTarget" ? "cool" : "heat";
+
 /** Both targets, as auto keeps them. */
 export type Range = { heatTarget: number; coolTarget: number };
 

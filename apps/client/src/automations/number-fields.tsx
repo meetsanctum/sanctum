@@ -1,4 +1,4 @@
-import type { ThermostatRange } from "@meetsanctum/app-sdk";
+import { targetOf, type ThermostatRange } from "@meetsanctum/app-sdk";
 import {
   Button,
   formatLightLevel,
@@ -8,7 +8,7 @@ import {
   useWords,
 } from "@meetsanctum/ui-sdk";
 import { cn } from "cn";
-import { Flame, Minus, Plus, Sun, Volume2 } from "lucide-react";
+import { Flame, Minus, Plus, Snowflake, Sun, Volume2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import {
@@ -18,6 +18,7 @@ import {
   snapTarget,
   targetNow,
 } from "../thermostat";
+import { sideOfField } from "../thermostat-targets";
 import type { FieldContext, Home } from "./fields";
 import {
   formatLux,
@@ -319,10 +320,17 @@ export function LuxControl(
   );
 }
 
-// The targets most homes heat to, in each unit's whole degrees.
+// The targets most homes heat and cool to, in each unit's whole degrees.
+const fromFahrenheit = (value: number) => ((value - 32) * 5) / 9;
 const usualTargets = {
-  celsius: [18, 19, 20, 21, 22],
-  fahrenheit: [64, 66, 68, 70, 72].map((value) => ((value - 32) * 5) / 9),
+  heat: {
+    celsius: [18, 19, 20, 21, 22],
+    fahrenheit: [64, 66, 68, 70, 72].map(fromFahrenheit),
+  },
+  cool: {
+    celsius: [22, 23, 24, 25, 26],
+    fahrenheit: [72, 74, 76, 78, 80].map(fromFahrenheit),
+  },
 };
 // The targets a thermostat takes before one is chosen.
 const anyRange: ThermostatRange = { min: 5, max: 30, step: 0.5 };
@@ -339,28 +347,42 @@ function thermostatIn(home: Home, config: Record<string, unknown>) {
 }
 
 /**
- * A temperature to heat to, in the home's unit: − and + by its
- * thermostat's own steps, and the usual ones, each moved onto those steps,
- * so a step never asks for a target its device doesn't take, as a typed
- * one could in Fahrenheit. Before a thermostat is chosen, half degrees from
- * 5° to 30°.
+ * A temperature to heat or cool to, in the home's unit, by the side its
+ * field's name says (sideOfField): − and + by its thermostat's own steps
+ * for that side, and the usual ones, each moved onto those steps, so a step
+ * never asks for a target its device doesn't take, as a typed one could in
+ * Fahrenheit. Beside the other side's target, as a range's are, it offers
+ * only targets at least the device's gap from that one. Before a
+ * thermostat is chosen, half degrees from 5° to 30°.
  */
 export function TemperatureControl(
-  props: NumberFieldProps & { context: FieldContext },
+  props: NumberFieldProps & { name: string; context: FieldContext },
 ) {
   const { language, words } = useWords(automationsWords);
   const unit = props.context.home.places?.home.temperatureUnit ?? "celsius";
   const node = thermostatIn(props.context.home, props.context.config);
-  const range = node ? rangeOf(node.thermostat.features, "heat") : anyRange;
+  const side = sideOfField(props.name);
+  const features = node?.thermostat.features;
+  const range = features ? rangeOf(features, side) : anyRange;
   const value = typeof props.value === "number" ? props.value : undefined;
   const text = (celsius: number) => degreesText(language, unit, celsius);
+  // The other side's target, where the step sets both.
+  const other =
+    props.context.config[side === "heat" ? "coolTarget" : "heatTarget"];
+  const gap = features?.gap ?? 0;
+  const tolerance = range.step / 1_000;
+  const fits = (target: number) =>
+    typeof other !== "number" ||
+    (side === "heat" ? other - target : target - other) >= gap - tolerance;
   const lower =
     value === undefined ? undefined : snapTarget(range, value - range.step);
   const raise =
     value === undefined ? undefined : snapTarget(range, value + range.step);
   const usual = [
-    ...new Set(usualTargets[unit].map((target) => snapTarget(range, target))),
-  ];
+    ...new Set(
+      usualTargets[side][unit].map((target) => snapTarget(range, target)),
+    ),
+  ].filter(fits);
   const label = String(props.field.title ?? words.choose.temperature);
   const now = node?.thermostat.state;
   return (
@@ -372,7 +394,7 @@ export function TemperatureControl(
           aria-label={
             lower === undefined ? undefined : words.lowerTo(text(lower))
           }
-          disabled={lower === undefined || lower === value}
+          disabled={lower === undefined || lower === value || !fits(lower)}
           onClick={() => lower !== undefined && props.onChange(lower)}
         >
           <Minus aria-hidden="true" />
@@ -389,7 +411,7 @@ export function TemperatureControl(
           aria-label={
             raise === undefined ? undefined : words.raiseTo(text(raise))
           }
-          disabled={raise === undefined || raise === value}
+          disabled={raise === undefined || raise === value || !fits(raise)}
           onClick={() => raise !== undefined && props.onChange(raise)}
         >
           <Plus aria-hidden="true" />
@@ -422,8 +444,15 @@ export function TemperatureControl(
       </ToggleGroup>
       {node && now && (
         <p className="m-0 flex items-center gap-1.5 text-[13px] leading-[18px] text-muted-foreground">
-          <Flame aria-hidden="true" className="size-3.5 shrink-0" />
-          {words.setToNow(node.name, text(targetNow(now)))}
+          {side === "cool" ? (
+            <Snowflake aria-hidden="true" className="size-3.5 shrink-0" />
+          ) : (
+            <Flame aria-hidden="true" className="size-3.5 shrink-0" />
+          )}
+          {words.setToNow(
+            node.name,
+            text(now[targetOf[side]] ?? targetNow(now)),
+          )}
         </p>
       )}
     </div>

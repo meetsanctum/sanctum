@@ -13,6 +13,7 @@ import {
   Hand,
   Lightbulb,
   Power,
+  Snowflake,
   Sun,
   Sunrise,
   Sunset,
@@ -43,6 +44,8 @@ const glyphs: Record<string, LucideIcon> = {
   "toggle-right": ToggleRight,
   footprints: Footprints,
   sun: Sun,
+  flame: Flame,
+  snowflake: Snowflake,
 };
 // A device's piece without a glyph of its own shows the device's kind.
 const kindGlyphs: Record<string, LucideIcon> = {
@@ -53,7 +56,8 @@ const kindGlyphs: Record<string, LucideIcon> = {
   contact: ContactClosed,
   sensor: Thermometer,
   media: TvMinimalPlay,
-  thermostat: Flame,
+  // A thermostat's pieces about heating or cooling have their own glyph.
+  thermostat: Thermometer,
 };
 
 /** A piece's icon: its app's, its own glyph, or its device's kind. */

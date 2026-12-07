@@ -24,6 +24,7 @@ import {
 } from "../components/ui/dialog";
 import { shellWords } from "../shell-words";
 import { isThermostat, rangeOf, snapTarget } from "../thermostat";
+import { moveSide, sideOfField } from "../thermostat-targets";
 import type { Home } from "./fields";
 import { PieceIcon } from "./parts";
 import {
@@ -80,7 +81,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * The command a core step sends the device it names: the command its config
  * holds, as Turn on's, or the one its device field says it sends, as the
  * volume's, with the level its config sets. A temperature is left out:
- * choosing a thermostat moves that target onto its range and steps.
+ * choosing a thermostat moves each target onto its side's range and steps,
+ * and a range's at least its gap apart.
  */
 export function deviceCommandFor(
   piece: PieceInfo,
@@ -176,16 +178,31 @@ export function withDevice(
   );
   const fields = fieldsOf(piece.config);
   const sends = fields[field]?.sends;
-  const temperatures: Record<string, number> = {};
+  let temperatures: Record<string, number> = {};
   if (capability && isThermostat(capability) && isRecord(sends)) {
+    const { features } = capability;
     for (const [key, value] of Object.entries(sends)) {
       const target = config[key] ?? value;
       if (fields[key]?.temperature === true && typeof target === "number") {
         temperatures[key] = snapTarget(
-          rangeOf(capability.features, "heat"),
+          rangeOf(features, sideOfField(key)),
           target,
         );
       }
+    }
+    // A range keeps at least the device's gap, cooling's pushed up from
+    // heating's as the dial pushes it.
+    const { heatTarget, coolTarget } = temperatures;
+    if (
+      heatTarget !== undefined &&
+      coolTarget !== undefined &&
+      features.heat &&
+      features.cool
+    ) {
+      temperatures = {
+        ...temperatures,
+        ...moveSide(features, { heatTarget, coolTarget }, "heat", heatTarget),
+      };
     }
   }
   return {
