@@ -67,7 +67,7 @@ describe("the shell in German", () => {
     expect(veil?.getAttribute("lang")).toBe("de");
     expect(veil?.textContent).toContain("Sanctum ist aus");
     expect(veil?.textContent).toContain(
-      "Dieser Bildschirm kommt von selbst zurück.",
+      "Um es wieder zu starten, zieh den Stecker und steck ihn wieder ein.",
     );
     expect(veil?.querySelector("button")?.textContent).toBe(
       "Anderes Zuhause wählen",

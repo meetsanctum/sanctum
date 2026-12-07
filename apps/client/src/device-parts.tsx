@@ -155,9 +155,9 @@ export function problemReason(language: Language, error: unknown) {
  */
 export function showAsOf(
   language: Language,
-  device: Pick<DeviceInfo, "type" | "shownAs">,
+  device: Pick<DeviceInfo, "type" | "shownAs" | "ownType">,
 ) {
-  const [own, ...others] = showAsChoices(device.type, device.shownAs);
+  const [own, ...others] = showAsChoices(device);
   if (!own) return null;
   const title = (id: DeviceType) => deviceWords(language, id).title;
   return {
@@ -173,7 +173,7 @@ export function showAsOf(
 // given: its own for none.
 export function shownAsTitle(
   language: Language,
-  device: Pick<DeviceInfo, "type" | "shownAs">,
+  device: Pick<DeviceInfo, "type" | "shownAs" | "ownType">,
   shownAs: DeviceType | null,
 ) {
   const options = showAsOf(language, device)?.options ?? [];

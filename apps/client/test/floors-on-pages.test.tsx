@@ -96,6 +96,7 @@ const light = (
     battery: null,
     batteryLow: null,
     shownAs: null,
+    ownType: deviceTypeOf(["light"]),
     leftAt: null,
     problem: null,
     capabilities,

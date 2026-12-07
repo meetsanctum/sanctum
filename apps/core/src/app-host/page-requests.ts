@@ -6,7 +6,7 @@ import {
 } from "@meetsanctum/app-sdk";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
-import { viewOf } from "../devices/views.js";
+import { viewOf, type View } from "../devices/views.js";
 import { deviceKinds, deviceViewOf, entityTypes } from "./calls.js";
 import { ActionCallError } from "./errors.js";
 import type { AppHost } from "./host.js";
@@ -99,12 +99,16 @@ export function devicesForPage(
   request: FastifyRequest,
   devices: readonly DeviceInfo[],
 ): DeviceInfo[] {
-  const page = request.pageApp;
-  if (!page) return [...devices];
   // A driver's pages see its own devices whole, as the driver does, though
   // not the keys it registered them by.
-  const view = deviceViewOf(page.app, page.granted);
+  const view = deviceViewForPage(request);
   return devices.flatMap((device) => viewOf(device, view) ?? []);
+}
+
+/** The same device view for a page's reads and commands. */
+export function deviceViewForPage(request: FastifyRequest): View {
+  const page = request.pageApp;
+  return page ? deviceViewOf(page.app, page.granted) : {};
 }
 
 /** A command from an app's page, which needs its app to control the kind. */

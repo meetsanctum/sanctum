@@ -116,7 +116,7 @@ export function ConnectionVeil(props: {
   if (props.certificateNotValid) {
     return (
       <Veil busy lang={language} title={words.certificate}>
-        {words.certificateLine(host.name)}
+        {words.certificateLine}
       </Veil>
     );
   }

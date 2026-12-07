@@ -476,6 +476,11 @@ export type DeviceInfo = {
    * sensor as a door; null for a device shown as what it is.
    */
   shownAs: DeviceType | null;
+  /**
+   * What it is of itself, as its driver says, whatever the household shows
+   * it as: a plug shown as a light is a plug.
+   */
+  ownType: DeviceType;
   availability: Availability;
   lastSeenAt: string | null;
   capabilities: CapabilityInfo[];
@@ -512,6 +517,34 @@ export type DeviceInfo = {
    */
   key?: string;
 };
+
+/** Whether a device's switches are served as lights (asRegistered). */
+export function servesSwitchesAsLights(
+  device: Pick<DeviceInfo, "shownAs" | "capabilities">,
+): boolean {
+  return (
+    device.shownAs === "light" &&
+    !device.capabilities.some((capability) => capability.kind === "switch")
+  );
+}
+
+/**
+ * A device as its driver registered it. A plug or a switch the household
+ * shows as a light is served with each switch as an on/off light, unless it
+ * has a light of its own; its driver still gets the switches. The same
+ * device for any other.
+ */
+export function asRegistered(device: DeviceInfo): DeviceInfo {
+  if (!servesSwitchesAsLights(device)) return device;
+  return {
+    ...device,
+    capabilities: device.capabilities.map((capability) =>
+      capability.kind === "light"
+        ? ({ ...capability, kind: "switch", features: {} } as CapabilityInfo)
+        : capability,
+    ),
+  };
+}
 
 /**
  * A device with only the capabilities of the kinds this build has. A core

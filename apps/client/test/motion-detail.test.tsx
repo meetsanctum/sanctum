@@ -80,6 +80,7 @@ function motionSensor(
     battery: 87,
     batteryLow: null,
     shownAs: null,
+    ownType: "motion",
     leftAt: null,
     problem: null,
     capabilities: [

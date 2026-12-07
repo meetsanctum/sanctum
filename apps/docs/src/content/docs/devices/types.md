@@ -50,13 +50,28 @@ unknown. For example:
 - a contact sensor that also measures is a **contact sensor**.
 
 Only the driver can identify a plug. The household
-chooses whether to show a device as a door, window, TV or speaker.
+chooses whether to show a device as a door, window, TV, speaker or light.
 
 ## Plug or switch
 
 A plug and a switch have the same part: they turn on and off. Only the
 driver can tell them apart, from what the device says of itself, such as a
 model called "Smart plug". When it can't tell, the device is a switch.
+
+## A plug or switch shown as a light
+
+A plug or switch that powers a lamp can be shown as the light it is. In
+**Settings → Devices**, open **Switches**, then the device's menu, and
+choose **Show as**. The options are **Plug** (or **Switch**) and **Light**.
+Shown as a light, it is an on/off light everywhere: it is named "Office
+Light", shows under Lights, and turns on and off with the room's lights,
+its moods and the apps that use lights. Commands that set a brightness or a
+colour don't reach it, as they don't reach any on/off light; a brightness
+of 0 turns it off.
+
+Its driver still sees the switch it registered and switches it as before,
+and its history carries on through the change. The choice can be changed
+back at any time, from its menu under **Lights**.
 
 ## Door and window
 

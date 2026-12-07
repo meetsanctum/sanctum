@@ -16,7 +16,11 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Activity } from "../activity/activity.js";
 import { ActionCallError } from "../app-host/errors.js";
 import type { Gate, Rule } from "../app-host/gate.js";
-import { commandFromPage, devicesForPage } from "../app-host/page-requests.js";
+import {
+  commandFromPage,
+  devicesForPage,
+  deviceViewForPage,
+} from "../app-host/page-requests.js";
 import { changedBy } from "../auth/callers.js";
 import type { Principal } from "../auth/clients.js";
 import type { Devices } from "./devices.js";
@@ -113,6 +117,7 @@ export function registerDeviceRoutes(
   });
 
   app.post("/api/devices/command", async (request): Promise<CapabilityInfo> => {
+    const view = deviceViewForPage(request);
     // From an app's page, only a kind its app controls.
     if (request.pageApp) {
       const { device, capability } = (request.body ?? {}) as {
@@ -124,7 +129,7 @@ export function registerDeviceRoutes(
           request,
           typeof device === "string"
             ? devices
-                .get(device)
+                .get(device, view)
                 ?.capabilities.find((each) => each.id === capability)?.kind
             : undefined,
         );
@@ -142,7 +147,12 @@ export function registerDeviceRoutes(
         throw error;
       }
     }
-    return devices.commandFor(request.principal!, request.body);
+    return devices.commandFor(
+      request.principal!,
+      request.body,
+      undefined,
+      view,
+    );
   });
 
   app.post("/api/devices/lights", async (request): Promise<LightsResult> => {

@@ -85,6 +85,7 @@ export function device(
     battery: null,
     batteryLow: null,
     shownAs: null,
+    ownType: deviceTypeOf(capabilities.map((each) => each.kind)),
     leftAt: null,
     problem: null,
     capabilities,

@@ -27,6 +27,7 @@ const homePod: DeviceInfo = {
   name: "Office Mini 2",
   type: "speaker",
   shownAs: "speaker",
+  ownType: "media-player",
 };
 
 function render(language: "en" | "de") {

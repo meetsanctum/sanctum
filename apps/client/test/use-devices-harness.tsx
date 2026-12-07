@@ -55,6 +55,7 @@ export const device = (on: boolean): DeviceInfo => ({
   battery: null,
   batteryLow: null,
   shownAs: null,
+  ownType: "switch",
   leftAt: null,
   problem: null,
   capabilities: [capability(on)],
