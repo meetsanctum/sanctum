@@ -61,6 +61,9 @@ export const en = {
   /** A thermostat set to keep a range: "Set to keep 20 – 24°". */
   keeps: (range: string, device?: string) =>
     about(device, `Set to keep ${range}`, `set to keep ${range}`),
+  /** A thermostat set to auto with one of its targets: "Set to auto at 19°". */
+  autoAt: (target: string, device?: string) =>
+    about(device, `Set to auto at ${target}`, `set to auto at ${target}`),
   /** A thermostat switched to cool or auto, at the targets it held. */
   setToMode: (mode: "cool" | "auto", device?: string) =>
     about(device, `Set to ${mode}`, `set to ${mode}`),
@@ -104,6 +107,8 @@ export const en = {
       failed(`cool to ${target}`)(how, device),
     keep: (range: string, how: Failure, device?: string) =>
       failed(`keep ${range}`)(how, device),
+    autoAt: (target: string, how: Failure, device?: string) =>
+      failed(`switch to auto at ${target}`)(how, device),
     switchTo: (mode: "cool" | "auto", how: Failure, device?: string) =>
       failed(`switch to ${mode}`)(how, device),
     mute: failed("mute its microphones"),

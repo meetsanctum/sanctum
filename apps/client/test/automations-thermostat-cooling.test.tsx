@@ -403,6 +403,7 @@ describe("a thermostat's cooling and range in Activity", () => {
     ],
     [{ heatTarget: 20, coolTarget: 24 }, "set to keep 20\u00a0–\u00a024°"],
     [{ mode: "auto" }, "set to auto"],
+    [{ mode: "auto", heatTarget: 19 }, "set to auto at 19°"],
     [{ coolTarget: 23.5 }, "set to 23.5°"],
     [{ mode: "off" }, "turned off"],
   ])("says what it asked (%j)", (asked, title) => {
@@ -419,6 +420,9 @@ describe("a thermostat's cooling and range in Activity", () => {
     expect(words({ mode: "auto" }, {}, "de")).toBe(
       "Bedroom Heat Pump: Auf Auto gestellt",
     );
+    expect(words({ mode: "auto", heatTarget: 19 }, {}, "de")).toBe(
+      "Bedroom Heat Pump: Auf Auto bei 19° gestellt",
+    );
   });
 
   it.each([
@@ -433,6 +437,7 @@ describe("a thermostat's cooling and range in Activity", () => {
     ],
     [{ mode: "cool" }, "didn't switch to cool"],
     [{ mode: "auto" }, "didn't switch to auto"],
+    [{ mode: "auto", coolTarget: 24 }, "didn't switch to auto at 24°"],
   ])("says what it didn't do (%j)", (asked, title) => {
     expect(words(asked, { outcome: "failed" })).toBe(
       `Bedroom Heat Pump ${title}`,
