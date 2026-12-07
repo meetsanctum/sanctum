@@ -86,16 +86,32 @@ a {
   overflow-x: clip;
 }
 
-/* Over the hero, which runs up beneath it. */
+/* Over the hero, which runs up beneath it: the logo on the left, the site's
+   pages in the middle and the links elsewhere on the right. */
 .bar {
   position: relative;
   z-index: 1;
   width: min(100%, 1360px);
   height: var(--bar);
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 16px;
+}
+
+.bar .logo {
+  grid-column: 1;
+  justify-self: start;
+}
+
+.bar .pages {
+  grid-column: 2;
+}
+
+.bar .elsewhere,
+.bar .menu-button {
+  grid-column: 3;
+  justify-self: end;
 }
 
 /* The logo sets the name in lower case, the knot 1.27 times the cap height
@@ -114,9 +130,64 @@ a {
   text-decoration: none;
 }
 
-.elsewhere {
+/* Choices side by side in one fill, the chosen one in White: the roadmap's
+   filters, and the top bar's links with the page that is open. */
+.segments {
+  min-width: 0;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--card);
   display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.segment {
+  position: relative;
+  height: 40px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
   gap: 8px;
+  padding: 0 14px;
+  border-radius: 7px;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.segment.icon {
+  width: 40px;
+  padding: 0;
+}
+
+.segment:hover {
+  background: rgb(255 255 255 / 6%);
+}
+
+.segment[aria-current="page"],
+.segment:has(:checked) {
+  background: var(--white);
+  color: var(--carbon);
+}
+
+/* Over the photo the fill is Carbon the photo shows through, with a
+   hairline, and the segments give up its two pixels to stay 44 high. */
+.bar.over-photo .segments {
+  border: 1px solid var(--hairline-on-carbon);
+  background: rgb(34 35 38 / 50%);
+}
+
+.bar.over-photo .segment {
+  height: 38px;
+}
+
+.bar.over-photo .segment.icon {
+  width: 38px;
 }
 
 /* Secondary buttons over the photo: Carbon the photo shows through. */
@@ -147,12 +218,6 @@ a {
   background: rgb(34 35 38 / 72%);
 }
 
-/* The link to the page that is open, filled rather than outlined. */
-.chip.current {
-  border-color: var(--tile);
-  background: var(--tile);
-}
-
 /* The menu button is only for a phone, where it stands in for the links. */
 .chip.menu-button {
   display: none;
@@ -174,6 +239,8 @@ a {
   border-radius: var(--radius) var(--radius) 0 0;
   background: var(--card);
   color: var(--white);
+  flex-direction: column;
+  gap: 8px;
   transform: translateY(100%);
   transition:
     transform 0.25s ease,
@@ -181,7 +248,9 @@ a {
     display 0.25s allow-discrete;
 }
 
+/* Only while open: a display of its own would keep it on the page shut. */
 .sheet:popover-open {
+  display: flex;
   transform: none;
 }
 
@@ -231,37 +300,29 @@ a {
   }
 }
 
-.sheet nav {
-  display: flex;
+/* In the sheet the same groups stand as columns, in the tile fill. */
+.sheet .segments {
   flex-direction: column;
-}
-
-.sheet nav a {
-  height: 52px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 0 12px;
-  border-radius: var(--radius-sm);
-  font-size: 17px;
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.sheet nav a:hover,
-.sheet nav a.current {
+  flex-wrap: nowrap;
   background: var(--tile);
 }
 
+.sheet .segment {
+  height: 52px;
+  justify-content: flex-start;
+  gap: 14px;
+  font-size: 17px;
+}
+
 /* Each icon in a column of its own, so the names line up. */
-.sheet nav svg:first-child {
+.sheet .segment svg:first-child {
   width: 20px;
   flex-shrink: 0;
 }
 
 .sheet .outline {
   width: 100%;
-  margin-top: 12px;
+  margin-top: 4px;
   justify-content: center;
 }
 
@@ -853,7 +914,8 @@ footer a {
     justify-content: center;
   }
 
-  .elsewhere {
+  .bar .pages,
+  .bar .elsewhere {
     display: none;
   }
 

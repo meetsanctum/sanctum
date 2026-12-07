@@ -1,22 +1,5 @@
-// The top bar's icons, drawn in the text's colour. The top bar and its menu
-// on a phone show the same ones.
-
-export function DocsIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="18"
-      height="18"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12 6.5C10.5 5.3 8.3 4.75 4 4.75v13.5c4.3 0 6.5.55 8 1.75 1.5-1.2 3.7-1.75 8-1.75V4.75c-4.3 0-6.5.55-8 1.75ZM12 6.5V20" />
-    </svg>
-  );
-}
+// The top bar's icons, drawn in the text's colour: the links elsewhere and
+// the menu button on a phone.
 
 export function GitHubIcon() {
   return (
@@ -53,25 +36,6 @@ export function MenuIcon() {
       aria-hidden="true"
     >
       <path d="M4 7h16M4 12h16M4 17h16" />
-    </svg>
-  );
-}
-
-// A folded map, for the roadmap.
-export function RoadmapIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="18"
-      height="18"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M14.1 6.1 9.9 3.9a2 2 0 0 0-1.8 0L3.6 6.2A1 1 0 0 0 3 7.1v12.3a1 1 0 0 0 1.4.9l3.7-1.8a2 2 0 0 1 1.8 0l4.2 2.1a2 2 0 0 0 1.8 0l4.5-2.2a1 1 0 0 0 .6-.9V5.2a1 1 0 0 0-1.4-.9l-3.7 1.8a2 2 0 0 1-1.8 0zM15 6v15M9 3v15" />
     </svg>
   );
 }

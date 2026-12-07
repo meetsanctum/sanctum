@@ -152,7 +152,7 @@ function Segments(props: {
       <fieldset className="segments">
         <legend className="visually-hidden">{props.legend}</legend>
         {props.choices.map((choice) => (
-          <label key={choice.value}>
+          <label className="segment" key={choice.value}>
             <input
               type="radio"
               name={props.name}

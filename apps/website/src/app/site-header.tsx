@@ -1,35 +1,53 @@
 import { productName } from "../../../client/src/brand";
 import { docsUrl, repositoryUrl, xUrl } from "../site";
-import { DocsIcon, GitHubIcon, MenuIcon, RoadmapIcon, XIcon } from "./icons";
+import { GitHubIcon, MenuIcon, XIcon } from "./icons";
 import { Knot } from "./knot";
 
-// The top bar every page of the site's own opens with: the logo home, and
-// the roadmap, the docs and the project elsewhere. On the page it names the
-// link to it shows as current.
-export async function SiteHeader(props: { current?: "roadmap" }) {
+type Page = "home" | "roadmap";
+
+// The site's pages, the docs among them, which a reader goes between.
+const pages: { page?: Page; name: string; href: string }[] = [
+  { page: "home", name: "Home", href: "/" },
+  { page: "roadmap", name: "Roadmap", href: "/roadmap" },
+  { name: "Docs", href: docsUrl },
+];
+
+// The top bar every page of the site's own opens with: the logo home, the
+// site's pages as segments with the open one chosen, as the roadmap's
+// filters are drawn, and the project elsewhere in a group of its own, since
+// those links leave the site. Over the landing page's photo the groups let
+// it show through.
+export async function SiteHeader(props: {
+  current?: Page;
+  overPhoto?: boolean;
+}) {
   const stars = await starCount();
-  const onRoadmap = props.current === "roadmap";
+  const current = (page?: Page) =>
+    page !== undefined && page === props.current ? "page" : undefined;
   return (
-    <header className="bar">
+    <header className={props.overPhoto ? "bar over-photo" : "bar"}>
       <a className="logo" href="/">
         <Knot size={28} />
         <span>{productName}</span>
       </a>
-      <nav className="elsewhere" aria-label={`${productName} elsewhere`}>
+      <nav className="segments pages" aria-label={productName}>
+        {pages.map((p) => (
+          <a
+            className="segment"
+            key={p.name}
+            href={p.href}
+            aria-current={current(p.page)}
+          >
+            {p.name}
+          </a>
+        ))}
+      </nav>
+      <nav
+        className="segments elsewhere"
+        aria-label={`${productName} elsewhere`}
+      >
         <a
-          className={onRoadmap ? "chip current" : "chip"}
-          href="/roadmap"
-          aria-current={onRoadmap ? "page" : undefined}
-        >
-          <RoadmapIcon />
-          <span>Roadmap</span>
-        </a>
-        <a className="chip" href={docsUrl}>
-          <DocsIcon />
-          <span>Docs</span>
-        </a>
-        <a
-          className="chip"
+          className="segment"
           href={repositoryUrl}
           aria-label={`${productName} on GitHub`}
         >
@@ -37,13 +55,18 @@ export async function SiteHeader(props: { current?: "roadmap" }) {
           <span>GitHub</span>
           {stars && <Stars count={stars} />}
         </a>
-        <a className="chip icon" href={xUrl} aria-label={`${productName} on X`}>
+        <a
+          className="segment icon"
+          href={xUrl}
+          aria-label={`${productName} on X`}
+        >
           <XIcon />
         </a>
       </nav>
 
-      {/* On a phone the links above give way to a menu: a sheet from the
-          bottom that Close, Escape or a press outside it puts away. */}
+      {/* On a phone the groups above give way to a menu: a sheet from the
+          bottom with the same two groups as columns, which Close, Escape or a
+          press outside it puts away. */}
       <button
         className="chip icon menu-button"
         type="button"
@@ -53,25 +76,25 @@ export async function SiteHeader(props: { current?: "roadmap" }) {
         <MenuIcon />
       </button>
       <div className="sheet" id="menu" popover="auto">
-        <nav aria-label={`${productName} elsewhere`}>
-          <a
-            href="/roadmap"
-            className={onRoadmap ? "current" : undefined}
-            aria-current={onRoadmap ? "page" : undefined}
-          >
-            <RoadmapIcon />
-            Roadmap
-          </a>
-          <a href={docsUrl}>
-            <DocsIcon />
-            Docs
-          </a>
-          <a href={repositoryUrl}>
+        <nav className="segments" aria-label={productName}>
+          {pages.map((p) => (
+            <a
+              className="segment"
+              key={p.name}
+              href={p.href}
+              aria-current={current(p.page)}
+            >
+              {p.name}
+            </a>
+          ))}
+        </nav>
+        <nav className="segments" aria-label={`${productName} elsewhere`}>
+          <a className="segment" href={repositoryUrl}>
             <GitHubIcon />
             GitHub
             {stars && <Stars count={stars} />}
           </a>
-          <a href={xUrl}>
+          <a className="segment" href={xUrl}>
             <XIcon />X
           </a>
         </nav>
