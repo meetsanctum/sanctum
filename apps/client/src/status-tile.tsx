@@ -27,10 +27,13 @@ export const statusTile = `${statusTileFrame} items-center gap-2.5 bg-(--tile) p
 /**
  * The line of status tiles, scrolling sideways where they don't fit, with
  * the fade of edge-fade.ts. Its padding keeps a focus ring in what the
- * scroll shows.
+ * scroll shows. It is positioned, so what its tiles place absolutely, such
+ * as their words for screen readers, scrolls and is cut with it: under
+ * Reduce effects a tile has no blur to hold them, and they would otherwise
+ * widen the page they sit on, which then scrolls sideways.
  */
 export const statusRow =
-  "-m-1 flex shrink-0 gap-(--cell-gap) overflow-x-auto p-1 [scrollbar-width:none]";
+  "relative -m-1 flex shrink-0 gap-(--cell-gap) overflow-x-auto p-1 [scrollbar-width:none]";
 
 /** A status tile's icon and words: its name over what it says now. */
 export const StatusTileWords = memo(function StatusTileWords(props: {
