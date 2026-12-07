@@ -149,6 +149,9 @@ export function HomePage(props: HomePageProps) {
             onPins={(next) =>
               void props.changePins(next).catch(() => undefined)
             }
+            onDonePinning={() =>
+              props.setRoutes([{ app: appsPage, page: mainPage, params: {} }])
+            }
           />
         ) : (
           <HomePageWithDevices {...props} />

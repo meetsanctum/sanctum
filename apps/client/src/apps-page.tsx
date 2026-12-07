@@ -88,6 +88,7 @@ export function AppsPage(props: {
   /** The household's pinned apps, in their order; none until read. */
   pins: string[] | undefined;
   onPins: (apps: string[]) => void;
+  onDonePinning?: () => void;
 }) {
   const { language, words: all } = useWords(appsWords);
   const words = all.page;
@@ -122,7 +123,10 @@ export function AppsPage(props: {
           <Button
             variant="outline"
             lang={language}
-            onClick={() => setPinning(false)}
+            onClick={() => {
+              setPinning(false);
+              props.onDonePinning?.();
+            }}
           >
             {shell.done}
           </Button>
