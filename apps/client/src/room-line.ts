@@ -9,14 +9,15 @@ import { roomLineThermostat } from "./thermostat";
 import { thermostatWords } from "./thermostat-words";
 
 // A room's line, under its name on Home and at the end of its page's top
-// bar (room-line-view.tsx): only what is worth a glance now, in this order. Its temperature, always and first,
-// which opens its thermostat where it has one and turns Ember with a flame
-// while that heats, Sky with a snowflake while it cools; its motion while there is and for ten minutes after;
-// its doors and windows while one is open; its humidity while it is below
-// 30% or above 60%. Without a temperature reading, its thermostat's activity
-// and target take its place. Never its light level or what is closed: the
-// room's tiles and its categories say those. A room with nothing of these
-// has no line.
+// bar (room-line-view.tsx): only what is worth a glance now. Its temperature
+// comes first on Home and last in the top bar. It opens its thermostat where
+// it has one and turns Ember with a flame while that heats, Sky with a
+// snowflake while it cools. The rest, in order: its motion while there is
+// and for ten minutes after; its doors and windows while one is open; its
+// humidity while it is below 30% or above 60%. Without a temperature reading,
+// its thermostat's activity and target take its place. Never its light level
+// or what is closed: the room's tiles and its categories say those. A room
+// with nothing of these has no line.
 
 /** A room's open contact sensors, as its line says them. */
 export type PlaceContact = NonNullable<ReturnType<typeof placeContacts>>;

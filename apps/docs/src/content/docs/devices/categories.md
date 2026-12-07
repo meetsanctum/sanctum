@@ -92,7 +92,7 @@ same device get their own tiles.
 
 The main tile shows the state for the device's type. A summary of the
 room's readings sits under the room name on Home, and at the top right of
-the room's own page. It opens with the room's temperature, from its
+the room's own page. On Home it opens with the room's temperature, from its
 sensors; where the room has a thermostat, pressing the temperature opens
 it. On the room's page, motion, open doors and windows and the humidity
 show as symbols before the temperature; press them to see what they say in
