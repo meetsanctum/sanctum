@@ -552,12 +552,12 @@ export function createDevices(
       caller: Caller,
       input: unknown,
       hooks?: CommandHooks,
+      view: View = {},
     ): Promise<CapabilityInfo> {
       const request = commandRequest.safeParse(input);
       if (!request.success) {
         throw new ActionCallError("invalid_request");
       }
-      const view: View = {};
       const who = isAgentCaller(caller)
         ? options.activity.agentWho(caller.id)
         : caller.scope === "agent"

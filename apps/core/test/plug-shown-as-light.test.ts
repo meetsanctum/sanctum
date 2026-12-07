@@ -1,7 +1,8 @@
+import { defineApp } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
 import { command, lampsCore, radio, settled } from "./devices-support.js";
-import { get, post, type TestCore } from "./support.js";
+import { claimed, get, post, testCore, type TestCore } from "./support.js";
 
 // A plug or a switch the household shows as the light it powers: served
 // as an on/off light to every screen and to the apps that may read lights,
@@ -10,7 +11,7 @@ import { get, post, type TestCore } from "./support.js";
 const onOffLight = { brightness: false, colorTemperature: null, color: false };
 
 async function plugCore() {
-  const home = await lampsCore();
+  const home = await lampsCore({ lampAppId: "sanctum.example" });
   const show = (shownAs: string | null) =>
     post(
       home.core,
@@ -114,11 +115,100 @@ describe("a plug shown as a light", () => {
     expect(radio.received).toEqual([]);
   });
 
+  it("lets a light-only app control the plug through its action", async () => {
+    const { core, maya, plug, show } = await plugCore();
+    await show("light");
+
+    const switched = await post(
+      core,
+      "/api/apps/test.panel/actions/panel.command",
+      { device: plug, capability: "power", command: { on: true } },
+      maya,
+    );
+
+    expect(switched.statusCode).toBe(200);
+    expect(switched.json()).toMatchObject({ id: "power", kind: "light" });
+    expect(radio.received).toMatchObject([
+      { command: { key: "plug-1", kind: "switch", command: { on: true } } },
+    ]);
+    await settled();
+    expect(
+      (await deviceOf(core, maya.token, plug)).capabilities[0],
+    ).toMatchObject({ kind: "light", state: { on: true }, sync: "synced" });
+  });
+
+  it("lets its driver's page command and receive the switch with only switch control", async () => {
+    const driver = defineApp({
+      id: "sanctum.example",
+      name: "Example",
+      version: "0.1.0",
+      core: "^2.0.0",
+      permissions: [
+        { id: "devices.register", reason: "For the test.", needed: true },
+        { id: "devices.control:switch", reason: "For the test.", needed: true },
+      ],
+      actions: [],
+      events: [],
+      async start(ctx) {
+        await ctx.devices.register({
+          key: "plug",
+          name: "Plug",
+          type: "plug",
+          capabilities: [{ id: "power", kind: "switch" }],
+        });
+        await ctx.devices.report({
+          key: "plug",
+          availability: "online",
+          states: { power: { on: false } },
+        });
+      },
+      driver: {
+        async command(ctx, command) {
+          expect(command.kind).toBe("switch");
+          await ctx.devices.report({
+            key: command.key,
+            states: { power: command.command },
+          });
+        },
+      },
+    });
+    const core = await testCore({ apps: [{ app: driver, origin: "system" }] });
+    const maya = await claimed(core);
+    const plug = core.devices.list()[0]!.id;
+    await post(
+      core,
+      "/api/devices/update",
+      { id: plug, shownAs: "light" },
+      maya,
+    );
+    const page = { token: maya.token, headers: { "x-sanctum-app": driver.id } };
+    const listed = await get(core, "/api/devices", page);
+    expect(listed.json()[0].capabilities[0]).toMatchObject({ kind: "switch" });
+
+    const switched = await post(
+      core,
+      "/api/devices/command",
+      { device: plug, capability: "power", command: { on: true } },
+      page,
+    );
+
+    expect(switched.statusCode).toBe(200);
+    expect(switched.json()).toMatchObject({
+      kind: "switch",
+      features: {},
+      state: { on: true },
+    });
+    expect(core.devices.get(plug)?.capabilities[0]).toMatchObject({
+      kind: "light",
+      state: { on: true },
+    });
+  });
+
   it("is still the switch its driver knows, and a light to the apps that read lights", async () => {
     const { core, plug, show } = await plugCore();
     await show("light");
 
-    expect(core.devices.get(plug, { own: "test.lamps" })).toMatchObject({
+    expect(core.devices.get(plug, { own: "sanctum.example" })).toMatchObject({
       type: "light",
       ownType: "plug",
       capabilities: [{ id: "power", kind: "switch", features: {} }],
@@ -133,8 +223,8 @@ describe("a plug shown as a light", () => {
   });
 
   it("keeps a light of its own as it is, beside its switch", async () => {
-    const { core, maya } = await lampsCore();
-    core.devices.register("test.lamps", {
+    const { core, maya } = await lampsCore({ lampAppId: "sanctum.example" });
+    core.devices.register("sanctum.example", {
       key: "strip-1",
       name: "Lit plug",
       type: "plug",
@@ -160,7 +250,7 @@ describe("a plug shown as a light", () => {
         { id: "ring", kind: "light" },
       ],
     });
-    expect(core.devices.get(id, { own: "test.lamps" })).toMatchObject({
+    expect(core.devices.get(id, { own: "sanctum.example" })).toMatchObject({
       capabilities: [
         { id: "power", kind: "switch" },
         { id: "ring", kind: "light" },
