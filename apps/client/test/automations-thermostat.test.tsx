@@ -84,8 +84,8 @@ const deviceCondition: PieceInfo = {
       config: { field: "action", operator: "equals", value: "heating" },
     },
     {
-      title: "Heating is off",
-      sentence: "{device}'s heating is off",
+      title: "Is off",
+      sentence: "{device} is off",
       config: { field: "mode", operator: "equals", value: "off" },
     },
   ],
@@ -104,8 +104,8 @@ const deviceStep: PieceInfo = {
       config: { command: { mode: "heat" } },
     },
     {
-      title: "Turn heating off",
-      sentence: "Turn off {device}'s heating",
+      title: "Turn off",
+      sentence: "Turn off {device}",
       deviceKind: "thermostat",
       config: { command: { mode: "off" } },
     },
@@ -210,14 +210,14 @@ describe("a thermostat's pieces", () => {
 
   it("turn heating on and off, off only for one that has it", () => {
     expect(offers(deviceStep, "Turn heating on", stat)).toBe(true);
-    expect(offers(deviceStep, "Turn heating off", stat)).toBe(true);
-    expect(offers(deviceStep, "Turn heating off", alwaysOn)).toBe(false);
+    expect(offers(deviceStep, "Turn off", stat)).toBe(true);
+    expect(offers(deviceStep, "Turn off", alwaysOn)).toBe(false);
     expect(offers(deviceStep, "Turn heating on", lamp)).toBe(false);
   });
 
-  it("check that heating is off only on one that can be off", () => {
-    expect(offers(deviceCondition, "Heating is off", stat)).toBe(true);
-    expect(offers(deviceCondition, "Heating is off", alwaysOn)).toBe(false);
+  it("check that it is off only on one that can be off", () => {
+    expect(offers(deviceCondition, "Is off", stat)).toBe(true);
+    expect(offers(deviceCondition, "Is off", alwaysOn)).toBe(false);
     expect(offers(deviceCondition, "Is heating", alwaysOn)).toBe(true);
   });
 
@@ -302,13 +302,11 @@ describe("a thermostat's pieces", () => {
         );
         await press("Add a condition");
         const chooser = document.querySelector('[role="dialog"]')!;
-        expect(buttons(chooser)).toContain(
-          "Office Thermostat's heating is off",
+        expect(buttons(chooser)).toContain("Office Thermostat is off");
+        expect(buttons(chooser).includes("Heat Only Thermostat is off")).toBe(
+          operator === "not_equals",
         );
-        expect(
-          buttons(chooser).includes("Heat Only Thermostat's heating is off"),
-        ).toBe(operator === "not_equals");
-        await press("Office Thermostat's heating is off", chooser);
+        await press("Office Thermostat is off", chooser);
         await press("Office Thermostat", container);
         const picker = document.querySelector(
           '[role="listbox"][aria-label="Device"]',
@@ -463,6 +461,7 @@ describe("a temperature's control", () => {
     await act(async () =>
       root.render(
         <TemperatureControl
+          name="target"
           field={fieldsOf(temperatureStep.config).target!}
           value={value}
           context={{

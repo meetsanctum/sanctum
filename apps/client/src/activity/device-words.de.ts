@@ -18,6 +18,9 @@ const failed = (action: string) => (how: string, device?: string) =>
         : `${action} fehlgeschlagen`,
   );
 
+// A thermostat's modes, as its mode control names them.
+const modeNames = { cool: "Kühlen", auto: "Auto" } as const;
+
 const percent = (value: number) =>
   number("de", value, { style: "unit", unit: "percent" });
 const times = (count: number) =>
@@ -41,6 +44,10 @@ export const de: Words<typeof en> = {
   turnedOnAt: (look, device) => of(device, `Eingeschaltet mit ${look}`),
   setTo: (look, device) => of(device, `Eingestellt auf ${look}`),
   heatsTo: (target, device) => of(device, `Eingeschaltet, heizt auf ${target}`),
+  coolsAt: (target, device) =>
+    of(device, `Auf Kühlen gestellt, kühlt auf ${target}`),
+  keeps: (range, device) => of(device, `Eingestellt, hält ${range}`),
+  setToMode: (mode, device) => of(device, `Auf ${modeNames[mode]} gestellt`),
   changed: (device) => of(device, "Geändert"),
   brightenedWhileHeld: (device) =>
     of(device, "Beim Gedrückthalten heller gestellt"),
@@ -67,6 +74,11 @@ export const de: Words<typeof en> = {
       failed(`Einstellen auf ${target}`)(how, device),
     heatTo: (target, how, device) =>
       failed(`Heizen auf ${target}`)(how, device),
+    coolTo: (target, how, device) =>
+      failed(`Kühlen auf ${target}`)(how, device),
+    keep: (range, how, device) => failed(`Halten von ${range}`)(how, device),
+    switchTo: (mode, how, device) =>
+      failed(`Umstellen auf ${modeNames[mode]}`)(how, device),
     mute: failed("Stummschalten der Mikrofone"),
     unmute: failed("Einschalten der Mikrofone"),
     motionSettings: failed("Ändern der Bewegungseinstellungen"),

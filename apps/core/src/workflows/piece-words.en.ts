@@ -72,6 +72,23 @@ export const en = {
       startsHeatingSentence: "{device} starts heating",
       stopsHeating: "Stops heating",
       stopsHeatingSentence: "{device} stops heating",
+      startsCooling: "Starts cooling",
+      startsCoolingSentence: "{device} starts cooling",
+      stopsCooling: "Stops cooling",
+      stopsCoolingSentence: "{device} stops cooling",
+      /** A thermostat's mode, as its mode control names it. */
+      switchesTo: {
+        off: "Turns off",
+        heat: "Switches to heat",
+        cool: "Switches to cool",
+        auto: "Switches to auto",
+      },
+      switchesToSentence: {
+        off: "{device} turns off",
+        heat: "{device} switches to heat",
+        cool: "{device} switches to cool",
+        auto: "{device} switches to auto",
+      },
     },
     motion: {
       title: "Motion in a place",
@@ -106,8 +123,21 @@ export const en = {
       notPlayingSentence: "{device} isn't playing",
       isHeating: "Is heating",
       isHeatingSentence: "{device} is heating",
-      heatingOff: "Heating is off",
-      heatingOffSentence: "{device}'s heating is off",
+      isCooling: "Is cooling",
+      isCoolingSentence: "{device} is cooling",
+      isIdle: "Is idle",
+      isIdleSentence: "{device} is idle",
+      /** A thermostat's mode, as its mode control names it. */
+      inMode: {
+        heat: "Is set to heat",
+        cool: "Is set to cool",
+        auto: "Is set to auto",
+      },
+      inModeSentence: {
+        heat: "{device} is set to heat",
+        cool: "{device} is set to cool",
+        auto: "{device} is set to auto",
+      },
     },
     motion: {
       title: "There's motion in a place",
@@ -161,8 +191,8 @@ export const en = {
       unmuteSentence: "Unmute {device}",
       heatingOn: "Turn heating on",
       heatingOnSentence: "Turn on {device}'s heating",
-      heatingOff: "Turn heating off",
-      heatingOffSentence: "Turn off {device}'s heating",
+      coolingOn: "Turn cooling on",
+      coolingOnSentence: "Turn on {device}'s cooling",
     },
     volume: {
       title: "Set a player's volume",
@@ -175,6 +205,19 @@ export const en = {
       target: "Temperature",
       sentence: "Heat {device} to {target}",
       preset: "Heat to a temperature",
+    },
+    coolTemperature: {
+      title: "Cool to a temperature",
+      coolTarget: "Temperature",
+      sentence: "Cool {device} to {coolTarget}",
+      preset: "Cool to a temperature",
+    },
+    temperatureRange: {
+      title: "Keep between two temperatures",
+      heatTarget: "Heat below",
+      coolTarget: "Cool above",
+      sentence: "Keep {device} between {heatTarget} and {coolTarget}",
+      preset: "Keep between two temperatures",
     },
     lights: {
       title: "Switch lights",

@@ -105,7 +105,7 @@ export const en = {
     seeSwitches: "Plugs too",
     switches: "Plugs too, and what's plugged into them",
     media: "Play, pause, volume and mute, seeing them too",
-    thermostats: "Heating on and off and its temperature, seeing them too",
+    thermostats: "Heating, cooling and their temperatures, seeing them too",
     sensors: "Such as temperature and humidity",
     tellsWhosHome: "Tells who's home right now",
     activity: (peopleTitle: string) =>

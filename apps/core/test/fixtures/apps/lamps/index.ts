@@ -20,6 +20,7 @@ import {
   type DriverRepairResult,
   type FoundReport,
   type LightFeatures,
+  type ThermostatFeatures,
 } from "@meetsanctum/app-sdk";
 
 import { capabilities, capabilityIds } from "./capabilities.js";
@@ -57,6 +58,8 @@ type Gadget = {
   // What the driver says it is, if it says.
   type?: string;
   lightFeatures?: LightFeatures;
+  // A thermostat's, where it isn't the heater its kind is.
+  thermostatFeatures?: ThermostatFeatures;
   state: Record<string, unknown>;
   // Whether it still answers; an unplugged one takes nothing.
   answers: boolean;
@@ -211,6 +214,34 @@ class Radio {
                           action: "heating",
                         }
                       : { on: false },
+      answers: true,
+    });
+    if (this.ctx) {
+      await this.bring(key);
+    }
+    return key;
+  }
+
+  // Puts a heat pump in range: a thermostat that also cools and keeps a
+  // range, cooling from 16° to 30°, its targets at least 2° apart.
+  async addHeatPump(key: string, name = key) {
+    const thermostatFeatures: ThermostatFeatures = {
+      modes: ["off", "heat", "cool", "auto"],
+      heat: { min: 5, max: 30, step: 0.5 },
+      cool: { min: 16, max: 30, step: 0.5 },
+      gap: 2,
+    };
+    this.gadgets.set(key, {
+      kind: "thermostat",
+      name,
+      thermostatFeatures,
+      state: {
+        mode: "heat",
+        temperature: 19.5,
+        heatTarget: 20,
+        coolTarget: 24,
+        action: "heating",
+      },
       answers: true,
     });
     if (this.ctx) {
@@ -566,7 +597,15 @@ class Radio {
               features: gadget.lightFeatures,
             },
           ]
-        : capabilities[gadget.kind],
+        : gadget.thermostatFeatures
+          ? [
+              {
+                id: capabilityIds.thermostat,
+                kind: "thermostat",
+                features: gadget.thermostatFeatures,
+              },
+            ]
+          : capabilities[gadget.kind],
       // A lamp's firmware can be updated, a plug's only read; a remote
       // sleeps between presses, and a sensor between readings.
       firmware: sleeps(gadget)

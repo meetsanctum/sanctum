@@ -45,9 +45,10 @@ home in the same words as apps' [permissions](/apps/permissions/).
   speaker or TV; turning one on or off, skipping and seeking stay with
   people. It starts on also in a home that set this list before Sanctum
   had it.
-- **Control your thermostats** includes seeing them. An agent can turn a
-  thermostat's heating on or off and set its target, such as one degree
-  warmer when you ask, only within the thermostat's own range and steps.
+- **Control your thermostats** includes seeing them. An agent can set a
+  thermostat's mode, such as heat, cool, auto or off, and its targets, such
+  as one degree warmer when you ask or between 20° and 24°, only within
+  each side's range and steps and at least the thermostat's gap apart.
   It starts on also in a home that set this list before Sanctum had it.
 - **Speak on your smart speakers** lets an agent have Sanctum say something
   out loud on one smart speaker that can announce, such as "Dinner's ready":

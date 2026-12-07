@@ -285,7 +285,7 @@ export const en = {
   /** A temperature step's − and +, by the temperature each sets. */
   lowerTo: (temperature: string) => `Lower to ${temperature}`,
   raiseTo: (temperature: string) => `Raise to ${temperature}`,
-  /** What a thermostat is set to now, beside the temperature to heat it to. */
+  /** What a thermostat is set to now, beside the temperature to heat or cool it to. */
   setToNow: (name: string, temperature: string) =>
     `${name} is set to ${temperature} now`,
   on: "On",

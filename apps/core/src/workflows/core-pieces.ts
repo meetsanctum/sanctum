@@ -429,11 +429,72 @@ export const corePieces = {
       }),
       words: {
         sentence: inEachLanguage((words) => words.step.temperature.sentence),
+        icon: "flame",
         // Add starts it at a temperature a room is comfortable at.
         presets: [
           {
             title: inEachLanguage((words) => words.step.temperature.preset),
             config: { target: 20 },
+          },
+        ],
+      },
+    },
+    // Cools to a target: turns a thermostat that cools on in cool.
+    coolTemperature: {
+      title: inEachLanguage((words) => words.step.coolTemperature.title),
+      config: z.strictObject({
+        device: device.meta({ sends: { mode: "cool", coolTarget: 24 } }),
+        capability,
+        coolTarget: temperatureField.meta(
+          fieldTitle(
+            inEachLanguage((words) => words.step.coolTemperature.coolTarget),
+          ),
+        ),
+      }),
+      words: {
+        sentence: inEachLanguage(
+          (words) => words.step.coolTemperature.sentence,
+        ),
+        icon: "snowflake",
+        // Add starts it at a temperature a room is comfortable at in summer.
+        presets: [
+          {
+            title: inEachLanguage((words) => words.step.coolTemperature.preset),
+            config: { coolTarget: 24 },
+          },
+        ],
+      },
+    },
+    // Keeps a range: turns a thermostat that has auto on in auto, heating
+    // below the one and cooling above the other, at least its gap apart.
+    temperatureRange: {
+      title: inEachLanguage((words) => words.step.temperatureRange.title),
+      config: z.strictObject({
+        device: device.meta({
+          sends: { mode: "auto", heatTarget: 20, coolTarget: 24 },
+        }),
+        capability,
+        heatTarget: temperatureField.meta(
+          fieldTitle(
+            inEachLanguage((words) => words.step.temperatureRange.heatTarget),
+          ),
+        ),
+        coolTarget: temperatureField.meta(
+          fieldTitle(
+            inEachLanguage((words) => words.step.temperatureRange.coolTarget),
+          ),
+        ),
+      }),
+      words: {
+        sentence: inEachLanguage(
+          (words) => words.step.temperatureRange.sentence,
+        ),
+        presets: [
+          {
+            title: inEachLanguage(
+              (words) => words.step.temperatureRange.preset,
+            ),
+            config: { heatTarget: 20, coolTarget: 24 },
           },
         ],
       },
@@ -470,8 +531,8 @@ export const corePieces = {
 
 /**
  * What a core step about one device sends it, the device step's command,
- * the volume step's level or the temperature step's target, or undefined
- * for another piece.
+ * the volume step's level or a temperature step's mode with its target or
+ * targets, or undefined for another piece.
  */
 export function deviceCommandOf(
   piece: string,
@@ -490,6 +551,20 @@ export function deviceCommandOf(
       device,
       capability,
       command: { mode: "heat", heatTarget: target },
+    };
+  }
+  if (piece === "coolTemperature") {
+    const { device, capability, coolTarget } =
+      config as CoolTemperatureStepConfig;
+    return { device, capability, command: { mode: "cool", coolTarget } };
+  }
+  if (piece === "temperatureRange") {
+    const { device, capability, heatTarget, coolTarget } =
+      config as TemperatureRangeStepConfig;
+    return {
+      device,
+      capability,
+      command: { mode: "auto", heatTarget, coolTarget },
     };
   }
   return undefined;
@@ -519,6 +594,12 @@ export type DeviceStepConfig = z.output<typeof corePieces.step.device.config>;
 export type VolumeStepConfig = z.output<typeof corePieces.step.volume.config>;
 export type TemperatureStepConfig = z.output<
   typeof corePieces.step.temperature.config
+>;
+export type CoolTemperatureStepConfig = z.output<
+  typeof corePieces.step.coolTemperature.config
+>;
+export type TemperatureRangeStepConfig = z.output<
+  typeof corePieces.step.temperatureRange.config
 >;
 export type LightsConditionConfig = z.output<
   typeof corePieces.condition.lights.config

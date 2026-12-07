@@ -22,9 +22,10 @@ import { automationsWords } from "./words";
  * Whether a capability fits a device field: the state it compares, the
  * value it compares it with where it can't have every one, and the command
  * a step sends, which it must be able to do by the features its device
- * registered, as the core checks when the step is saved. A thermostat
- * that can't be turned off is never off, so an equality comparison for
- * "Its heating is off" passes it by.
+ * registered, as the core checks when the step is saved. A thermostat is
+ * only in the modes it has, so "Is off" passes by one that can't be turned
+ * off; and it heats or cools only where it has that side, so "Starts
+ * cooling" passes by a heater.
  */
 export function matchesCapability(
   capability: CapabilityInfo,
@@ -44,6 +45,14 @@ export function matchesCapability(
     capability.kind === "thermostat" &&
     typeof value === "string" &&
     !(capability.features.modes as readonly string[]).includes(value)
+  ) {
+    return false;
+  }
+  if (
+    field === "action" &&
+    capability.kind === "thermostat" &&
+    ((value === "heating" && !capability.features.heat) ||
+      (value === "cooling" && !capability.features.cool))
   ) {
     return false;
   }

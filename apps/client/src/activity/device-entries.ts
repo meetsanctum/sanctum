@@ -11,7 +11,7 @@ import { list } from "@meetsanctum/app-sdk/words";
 import { pressLabel } from "@meetsanctum/ui-sdk";
 
 import { clearAfterWords, sensitivityLabel } from "../motion-settings";
-import { degreesText } from "../thermostat";
+import { degreesText, rangeText } from "../thermostat";
 import { byWords, whoWords } from "./actors";
 import { deviceEntryWords } from "./device-words";
 import type { Failure } from "./device-words.en";
@@ -32,18 +32,46 @@ type Asked = {
   // A thermostat's.
   mode?: string;
   heatTarget?: number;
+  coolTarget?: number;
 };
 
 // What a command asked a thermostat for, if that is what it asked: its
-// mode, and its heating target in the home's unit.
-function heatingAsked(language: Language, asked: Asked, unit: TemperatureUnit) {
-  const target =
-    typeof asked.heatTarget === "number"
-      ? degreesText(language, unit, asked.heatTarget)
+// mode, and the target it heats or cools to or the range it keeps, in the
+// home's unit.
+function thermostatAsked(
+  language: Language,
+  asked: Asked,
+  unit: TemperatureUnit,
+) {
+  const { mode, heatTarget, coolTarget } = asked;
+  const heat = typeof heatTarget === "number" ? heatTarget : undefined;
+  const cool = typeof coolTarget === "number" ? coolTarget : undefined;
+  if (
+    heat === undefined &&
+    cool === undefined &&
+    mode !== "off" &&
+    mode !== "heat" &&
+    mode !== "cool" &&
+    mode !== "auto"
+  ) {
+    return null;
+  }
+  const range =
+    (mode === undefined || mode === "auto") &&
+    heat !== undefined &&
+    cool !== undefined
+      ? rangeText(language, unit, heat, cool)
       : undefined;
-  return target !== undefined || asked.mode === "heat" || asked.mode === "off"
-    ? { mode: asked.mode, target }
-    : null;
+  const one = mode === "heat" ? heat : mode === "cool" ? cool : (heat ?? cool);
+  return {
+    mode,
+    // A requested mode uses only its own target; auto can keep both.
+    range,
+    target:
+      range === undefined && one !== undefined
+        ? degreesText(language, unit, one)
+        : undefined,
+  };
 }
 
 const wordsIn = (language: Language) => deviceEntryWords[language];
@@ -86,7 +114,8 @@ function lookWords(language: Language, asked: Asked) {
 
 /**
  * What a command asked for, as "Turned on at 40%" or a thermostat's "Set to
- * 21°", with the device's name in the home's list.
+ * 21°", "Set to cool at 24°" or "Set to keep 20 – 24°", with the device's
+ * name in the home's list.
  */
 export function commandWords(
   language: Language,
@@ -95,15 +124,21 @@ export function commandWords(
   unit: TemperatureUnit = "celsius",
 ) {
   const words = wordsIn(language);
-  const heating = heatingAsked(language, asked, unit);
-  if (heating) {
-    if (heating.mode === "off") return words.turnedOff(device);
-    if (heating.mode === "heat") {
-      return heating.target
-        ? words.heatsTo(heating.target, device)
-        : words.turnedOn(device);
+  const thermostat = thermostatAsked(language, asked, unit);
+  if (thermostat) {
+    const { mode, range, target } = thermostat;
+    if (mode === "off") return words.turnedOff(device);
+    if (range) return words.keeps(range, device);
+    if (mode === "heat") {
+      return target ? words.heatsTo(target, device) : words.turnedOn(device);
     }
-    return words.setTo(heating.target!, device);
+    if (mode === "cool") {
+      return target
+        ? words.coolsAt(target, device)
+        : words.setToMode("cool", device);
+    }
+    if (mode === "auto") return words.setToMode("auto", device);
+    return words.setTo(target!, device);
   }
   const look = lookWords(language, asked);
   if (asked.on === true) {
@@ -122,17 +157,25 @@ function didntOf(
   unit: TemperatureUnit,
 ): Didnt {
   const didnt = wordsIn(language).didnt;
-  const heating = heatingAsked(language, asked, unit);
-  if (heating?.mode === "heat" && heating.target) {
-    const target = heating.target;
+  const thermostat = thermostatAsked(language, asked, unit);
+  const mode = thermostat?.mode;
+  const range = thermostat?.range;
+  const target = thermostat?.target;
+  if (mode !== "off" && range) {
+    return (how, device) => didnt.keep(range, how, device);
+  }
+  if (mode === "heat" && target) {
     return (how, device) => didnt.heatTo(target, how, device);
   }
-  if (asked.on === true || asked.mode === "heat") return didnt.turnOn;
-  if (asked.on === false || asked.mode === "off") return didnt.turnOff;
-  if (heating?.target) {
-    const target = heating.target;
-    return (how, device) => didnt.setTo(target, how, device);
+  if (mode === "cool" && target) {
+    return (how, device) => didnt.coolTo(target, how, device);
   }
+  if (asked.on === true || mode === "heat") return didnt.turnOn;
+  if (asked.on === false || mode === "off") return didnt.turnOff;
+  if (mode === "cool" || mode === "auto") {
+    return (how, device) => didnt.switchTo(mode, how, device);
+  }
+  if (target) return (how, device) => didnt.setTo(target, how, device);
   return didnt.change;
 }
 

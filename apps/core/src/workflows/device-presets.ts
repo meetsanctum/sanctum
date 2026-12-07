@@ -1,13 +1,29 @@
-import type { Localized, PiecePreset } from "@meetsanctum/app-sdk";
+import {
+  thermostatModes,
+  type Localized,
+  type PiecePreset,
+} from "@meetsanctum/app-sdk";
 
 import { inEachLanguage } from "./piece-words.js";
 
 // The presets of the core's device pieces (core-pieces.ts), each a
 // ready-made use of the device trigger, condition or step that Automations'
 // Add lists for the devices that take it: a light turning on, a door
-// opening, a player starting, a thermostat starting to heat.
+// opening, a player starting, a thermostat starting to heat or switching
+// to cool. Automations offers a thermostat only those its features allow:
+// heating's to one that heats, cooling's to one that cools, and each mode
+// to one that has it.
 
 type Presets = readonly PiecePreset<Localized>[];
+
+// Heating's pieces show a flame and cooling's a snowflake; the rest of a
+// thermostat's, its own icon.
+const modeIcon = (mode: string) =>
+  mode === "heat"
+    ? ({ icon: "flame" } as const)
+    : mode === "cool"
+      ? ({ icon: "snowflake" } as const)
+      : {};
 
 /** What the device trigger watches for. */
 export const deviceTriggerPresets = [
@@ -147,6 +163,7 @@ export const deviceTriggerPresets = [
   // not just started.
   {
     title: inEachLanguage((words) => words.trigger.device.startsHeating),
+    icon: "flame",
     sentence: inEachLanguage(
       (words) => words.trigger.device.startsHeatingSentence,
     ),
@@ -164,6 +181,7 @@ export const deviceTriggerPresets = [
   },
   {
     title: inEachLanguage((words) => words.trigger.device.stopsHeating),
+    icon: "flame",
     sentence: inEachLanguage(
       (words) => words.trigger.device.stopsHeatingSentence,
     ),
@@ -179,6 +197,63 @@ export const deviceTriggerPresets = [
       fromKnown: true,
     },
   },
+  {
+    title: inEachLanguage((words) => words.trigger.device.startsCooling),
+    icon: "snowflake",
+    sentence: inEachLanguage(
+      (words) => words.trigger.device.startsCoolingSentence,
+    ),
+    card: {
+      name: "{device}",
+      specifics: inEachLanguage((words) => words.trigger.device.startsCooling),
+    },
+    config: {
+      kind: "thermostat",
+      field: "action",
+      operator: "equals",
+      value: "cooling",
+      fromKnown: true,
+    },
+  },
+  {
+    title: inEachLanguage((words) => words.trigger.device.stopsCooling),
+    icon: "snowflake",
+    sentence: inEachLanguage(
+      (words) => words.trigger.device.stopsCoolingSentence,
+    ),
+    card: {
+      name: "{device}",
+      specifics: inEachLanguage((words) => words.trigger.device.stopsCooling),
+    },
+    config: {
+      kind: "thermostat",
+      field: "action",
+      operator: "not_equals",
+      value: "cooling",
+      fromKnown: true,
+    },
+  },
+  // A thermostat's mode, set on it or from Sanctum, from a mode it knew.
+  ...thermostatModes.map((mode) => ({
+    title: inEachLanguage((words) => words.trigger.device.switchesTo[mode]),
+    ...modeIcon(mode),
+    sentence: inEachLanguage(
+      (words) => words.trigger.device.switchesToSentence[mode],
+    ),
+    card: {
+      name: "{device}",
+      specifics: inEachLanguage(
+        (words) => words.trigger.device.switchesTo[mode],
+      ),
+    },
+    config: {
+      kind: "thermostat",
+      field: "mode",
+      operator: "equals",
+      value: mode,
+      fromKnown: true,
+    } as const,
+  })),
 ] as const satisfies Presets;
 
 /** What the device condition checks. */
@@ -238,19 +313,40 @@ export const deviceConditionPresets = [
   },
   {
     title: inEachLanguage((words) => words.condition.device.isHeating),
+    icon: "flame",
     sentence: inEachLanguage(
       (words) => words.condition.device.isHeatingSentence,
     ),
     config: { field: "action", operator: "equals", value: "heating" },
   },
+  {
+    title: inEachLanguage((words) => words.condition.device.isCooling),
+    icon: "snowflake",
+    sentence: inEachLanguage(
+      (words) => words.condition.device.isCoolingSentence,
+    ),
+    config: { field: "action", operator: "equals", value: "cooling" },
+  },
+  // Holding its target, or the range it keeps, neither heating nor cooling.
+  {
+    title: inEachLanguage((words) => words.condition.device.isIdle),
+    sentence: inEachLanguage((words) => words.condition.device.isIdleSentence),
+    config: { field: "action", operator: "equals", value: "idle" },
+  },
   // A thermostat's off is its mode: it has no on.
   {
-    title: inEachLanguage((words) => words.condition.device.heatingOff),
-    sentence: inEachLanguage(
-      (words) => words.condition.device.heatingOffSentence,
-    ),
+    title: inEachLanguage((words) => words.condition.device.isOff),
+    sentence: inEachLanguage((words) => words.condition.device.isOffSentence),
     config: { field: "mode", operator: "equals", value: "off" },
   },
+  ...(["heat", "cool", "auto"] as const).map((mode) => ({
+    title: inEachLanguage((words) => words.condition.device.inMode[mode]),
+    ...modeIcon(mode),
+    sentence: inEachLanguage(
+      (words) => words.condition.device.inModeSentence[mode],
+    ),
+    config: { field: "mode", operator: "equals", value: mode } as const,
+  })),
 ] as const satisfies Presets;
 
 /** What the device step sends. */
@@ -293,17 +389,25 @@ export const deviceStepPresets = [
     deviceKind: "media",
     config: { command: { muted: false } },
   },
-  // A thermostat's heating, by its mode; its target is the temperature
-  // step's (core-pieces.ts).
+  // A thermostat's mode, at the targets it holds; a target is a
+  // temperature step's (core-pieces.ts), and auto's is the range step's.
   {
     title: inEachLanguage((words) => words.step.device.heatingOn),
+    icon: "flame",
     sentence: inEachLanguage((words) => words.step.device.heatingOnSentence),
     deviceKind: "thermostat",
     config: { command: { mode: "heat" } },
   },
   {
-    title: inEachLanguage((words) => words.step.device.heatingOff),
-    sentence: inEachLanguage((words) => words.step.device.heatingOffSentence),
+    title: inEachLanguage((words) => words.step.device.coolingOn),
+    icon: "snowflake",
+    sentence: inEachLanguage((words) => words.step.device.coolingOnSentence),
+    deviceKind: "thermostat",
+    config: { command: { mode: "cool" } },
+  },
+  {
+    title: inEachLanguage((words) => words.step.device.turnOff),
+    sentence: inEachLanguage((words) => words.step.device.turnOffSentence),
     deviceKind: "thermostat",
     config: { command: { mode: "off" } },
   },
