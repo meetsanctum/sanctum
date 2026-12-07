@@ -32,8 +32,9 @@ export type Recorded = {
 // its reading, a motion sensor whether it saw someone, a contact
 // sensor whether it was open, and a media player whether it was playing
 // and, where it has power, whether it was on. A thermostat records whether
-// it was heating, where it can tell, and on, its target while it was on,
-// and the temperature it went by, where it measures one. A smart speaker's
+// it was heating and cooling, where it can tell, and on, its heating target
+// while in heat or auto, its cooling target while in cool or auto, and the
+// temperature it went by, where it measures one. A smart speaker's
 // microphones record nothing.
 const values: {
   [K in CapabilityKind]:
@@ -82,16 +83,30 @@ const values: {
   audio: null,
   thermostat: ({ availability, state }) => {
     if (!known(availability, state)) {
-      return { heating: null, on: null, target: null, current: null };
+      return {
+        heating: null,
+        cooling: null,
+        on: null,
+        heatTarget: null,
+        coolTarget: null,
+        temperature: null,
+      };
     }
-    const on = state.mode === "heat" ? 1 : 0;
+    const { mode, action } = state;
+    const doing = (what: string) =>
+      typeof action === "string" ? (action === what ? 1 : 0) : null;
+    const target = (side: "heat" | "cool", value: unknown) =>
+      (mode === side || mode === "auto") && typeof value === "number"
+        ? value
+        : null;
     return {
-      heating:
-        typeof state.heating === "boolean" ? (state.heating ? 1 : 0) : null,
-      on,
-      target:
-        on === 1 && typeof state.target === "number" ? state.target : null,
-      current: typeof state.current === "number" ? state.current : null,
+      heating: doing("heating"),
+      cooling: doing("cooling"),
+      on: typeof mode === "string" ? (mode === "off" ? 0 : 1) : null,
+      heatTarget: target("heat", state.heatTarget),
+      coolTarget: target("cool", state.coolTarget),
+      temperature:
+        typeof state.temperature === "number" ? state.temperature : null,
     };
   },
 };

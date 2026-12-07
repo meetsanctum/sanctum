@@ -24,11 +24,16 @@ const ago = (ms: number) => new Date(now - ms).toISOString();
 
 const heating: ThermostatState = {
   mode: "heat",
-  target: 22,
-  current: 18.5,
-  heating: true,
+  temperature: 18.5,
+  heatTarget: 22,
+  coolTarget: null,
+  action: "heating",
 };
-const holding: ThermostatState = { ...heating, target: 20, heating: false };
+const holding: ThermostatState = {
+  ...heating,
+  heatTarget: 20,
+  action: "idle",
+};
 
 const motion = (id: string, seen: boolean, since: string | null) =>
   device(id, `${id} motion`, "living", [motionCapability(seen, since)]);
@@ -182,7 +187,7 @@ describe("a room's line with a thermostat", () => {
 
   it("says what it is doing where nothing reads a temperature", () => {
     const line = lineOf([
-      thermostat("t", "Radiator", "living", { ...heating, current: null }),
+      thermostat("t", "Radiator", "living", { ...heating, temperature: null }),
     ])!;
     expect(line.temperature?.text).toBe("Heating to 22°");
     expect(line.thermostat?.label).toBe("Radiator, Heating to 22°");

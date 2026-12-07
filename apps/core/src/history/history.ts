@@ -27,7 +27,7 @@ import {
   historyStatistics,
 } from "./schema.js";
 import { createRollups } from "./compile.js";
-import { recordedState } from "./sources.js";
+import { inCurrentShape, recordedState } from "./sources.js";
 import { isRecorded, type Recorded } from "./statistics.js";
 import { historyTimes as times } from "./time.js";
 
@@ -430,7 +430,9 @@ export function createHistory(
         from: from.toISOString(),
         to: to.toISOString(),
         kept: !notKept.has(query.device),
-        states: [...(before ? [before] : []), ...during].map(read),
+        states: [...(before ? [before] : []), ...during]
+          .filter((row) => inCurrentShape(capability.kind, row.state ?? null))
+          .map(read),
       };
     },
 

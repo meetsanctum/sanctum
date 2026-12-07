@@ -8,7 +8,7 @@ import { createDriverCore } from "../src/index.js";
 // their battery, whatever it said after.
 
 describe("the suite's driver devices", () => {
-  it("keep inferred heating until the reported temperature reaches the target", async () => {
+  it("keep inferred heating and cooling until the temperature reaches the target", async () => {
     let context!: AppContext;
     const core = createDriverCore(
       defineApp({
@@ -35,31 +35,41 @@ describe("the suite's driver devices", () => {
           id: "thermostat",
           kind: "thermostat",
           features: {
-            modes: ["off", "heat"],
-            target: { min: 5, max: 30, step: 0.5 },
+            modes: ["off", "heat", "cool", "auto"],
+            heat: { min: 5, max: 30, step: 0.5 },
+            cool: { min: 16, max: 32, step: 0.5 },
+            gap: 2,
           },
         },
       ],
     });
 
-    for (const [current, heating] of [
-      [21, false],
-      [20.7, true],
-      [20.9, true],
-      [21, false],
+    for (const [temperature, action] of [
+      [21, "idle"],
+      [20.7, "heating"],
+      [20.9, "heating"],
+      [21, "idle"],
+      [24.2, "idle"],
+      [24.3, "cooling"],
+      [24.1, "cooling"],
+      [24, "idle"],
     ] as const) {
       await context.devices.report({
         key: "stat",
         states: {
-          thermostat: { mode: "heat", target: 21, current, heating: null },
+          thermostat: {
+            mode: "auto",
+            temperature,
+            heatTarget: 21,
+            coolTarget: 24,
+            action: null,
+          },
         },
       });
       expect(await context.devices.list()).toMatchObject([
         {
           key: "stat",
-          capabilities: [
-            { id: "thermostat", state: { current, target: 21, heating } },
-          ],
+          capabilities: [{ id: "thermostat", state: { temperature, action } }],
         },
       ]);
     }

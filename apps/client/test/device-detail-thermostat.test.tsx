@@ -26,9 +26,10 @@ vi.mock("../src/artwork", () => ({ useArtwork: vi.fn(() => null) }));
 
 const state: ThermostatState = {
   mode: "heat",
-  target: 21,
-  current: 17.5,
-  heating: true,
+  temperature: 17.5,
+  heatTarget: 21,
+  coolTarget: null,
+  action: "heating",
 };
 const view = deviceDetailFixture({
   devices: [thermostat("radiator", "Office Radiator", "office", state)],
@@ -52,7 +53,11 @@ it("sends the last queued target once when the detail closes", async () => {
 
   await view.render("radiator/thermostat", { open: false });
   expect(view.posted()).toEqual([
-    { device: "radiator", capability: "thermostat", command: { target: 22 } },
+    {
+      device: "radiator",
+      capability: "thermostat",
+      command: { heatTarget: 22 },
+    },
   ]);
   await act(async () => vi.advanceTimersByTime(500));
   expect(view.posted()).toHaveLength(1);
@@ -72,14 +77,14 @@ it("shows the requested target through a slow delivery and confirmation", async 
   expect(view.posted()).toHaveLength(1);
   expect(target()).toBe("21.5");
 
-  const confirmed = { ...state, target: 21.5 };
+  const confirmed = { ...state, heatTarget: 21.5 };
   const capability = thermostatCapability(confirmed);
   assert(capability.kind === "thermostat");
   await act(async () =>
     response.resolve({
       ...capability,
       observed: state,
-      desired: { target: 21.5 },
+      desired: { heatTarget: 21.5 },
       sync: "pending",
     }),
   );
@@ -116,7 +121,11 @@ it("sends the target for the thermostat and restores the report if refused", asy
   await act(async () => vi.advanceTimersByTime(500));
 
   expect(view.posted()).toEqual([
-    { device: "radiator", capability: "thermostat", command: { target: 21.5 } },
+    {
+      device: "radiator",
+      capability: "thermostat",
+      command: { heatTarget: 21.5 },
+    },
   ]);
   expect(target()).toBe("21");
   expect(view.dialog().querySelector('[role="alert"]')?.textContent).toBe(
@@ -150,7 +159,11 @@ it("previews a drag and sends it once on release without switching tabs", async 
 
   await pointer("pointerup", 150, 30);
   expect(view.posted()).toEqual([
-    { device: "radiator", capability: "thermostat", command: { target: 17.5 } },
+    {
+      device: "radiator",
+      capability: "thermostat",
+      command: { heatTarget: 17.5 },
+    },
   ]);
   expect(view.tabs()).toContainEqual(["Thermostat", "true"]);
 });
@@ -189,7 +202,7 @@ it("charts the selected thermostat's recorded temperatures when there is no sepa
   vi.setSystemTime(now);
   view.devices = [
     device("radiator", "Office Radiator", "office", [
-      thermostatCapability({ ...state, current: 25 }),
+      thermostatCapability({ ...state, temperature: 25 }),
       { ...thermostatCapability(state), id: "bedroom" },
     ]),
   ];
@@ -197,7 +210,7 @@ it("charts the selected thermostat's recorded temperatures when there is no sepa
     const hourly = query.get("period") === "hour";
     const value = hourly ? 18 : 19;
     return statistics(query, "thermostat", {
-      current:
+      temperature:
         query.get("capability") === "bedroom"
           ? [
               {
@@ -282,7 +295,7 @@ it.each(["kept", "disabled", "unavailable"])(
     view.devices = [
       device("radiator", "Office Radiator", "office", [
         {
-          ...thermostatCapability({ ...state, current: null }),
+          ...thermostatCapability({ ...state, temperature: null }),
           readingError: true,
         },
       ]),
@@ -290,7 +303,7 @@ it.each(["kept", "disabled", "unavailable"])(
     answerStatistics((query) => {
       if (history === "unavailable") throw new Error("History unavailable");
       return {
-        ...statistics(query, "thermostat", { current: [] }),
+        ...statistics(query, "thermostat", { temperature: [] }),
         kept: history !== "disabled",
       };
     });

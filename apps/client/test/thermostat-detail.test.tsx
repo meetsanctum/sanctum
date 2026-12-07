@@ -40,9 +40,10 @@ afterEach(async () => {
 
 const heating: ThermostatState = {
   mode: "heat",
-  target: 21,
-  current: 17.5,
-  heating: true,
+  temperature: 17.5,
+  heatTarget: 21,
+  coolTarget: null,
+  action: "heating",
 };
 
 async function render(
@@ -91,12 +92,12 @@ describe("a thermostat's page", () => {
     { name: "heating", state: heating, readingError: false },
     {
       name: "idle with only a target",
-      state: { ...heating, current: null, heating: false },
+      state: { ...heating, temperature: null, action: "idle" as const },
       readingError: false,
     },
     {
       name: "a sensor error",
-      state: { ...heating, current: null },
+      state: { ...heating, temperature: null },
       readingError: true,
     },
   ])("centres the number on the ring while showing $name", async (options) => {
@@ -122,7 +123,13 @@ describe("a thermostat's page", () => {
 
   it("says a sensor error where the temperature it goes by would be", async () => {
     await render(
-      { mode: "off", target: 24, current: null, heating: false },
+      {
+        mode: "off",
+        temperature: null,
+        heatTarget: 24,
+        coolTarget: null,
+        action: "idle",
+      },
       { readingError: true },
     );
     expect(middle()).toBe("Off24°Sensor error");
@@ -131,7 +138,7 @@ describe("a thermostat's page", () => {
     ).toBe("Sensor error, heating off");
 
     await render(
-      { ...heating, current: null },
+      { ...heating, temperature: null },
       { readingError: true, language: "de" },
     );
     expect(middle()).toBe("Heizt21°Sensorfehler");
@@ -160,7 +167,7 @@ describe("a thermostat's page", () => {
     await act(async () => vi.advanceTimersByTime(250));
     expect(sent).toEqual([]);
     await act(async () => vi.advanceTimersByTime(250));
-    expect(sent).toEqual([{ target: 22 }]);
+    expect(sent).toEqual([{ heatTarget: 22 }]);
     // The temperature takes the middle back a moment later.
     await act(async () => vi.advanceTimersByTime(1_000));
     expect(middle()).toBe("Heating17°.522°");
@@ -171,18 +178,18 @@ describe("a thermostat's page", () => {
     await render(heating);
     await press("Raise the target to 21.5°");
     await act(async () => vi.advanceTimersByTime(90_300));
-    expect(sent).toEqual([{ target: 21.5 }]);
+    expect(sent).toEqual([{ heatTarget: 21.5 }]);
 
     await press("Raise the target to 22°");
     await act(async () => vi.advanceTimersByTime(250));
     await press("Raise the target to 22.5°");
     await act(async () => vi.advanceTimersByTime(500));
-    expect(sent).toEqual([{ target: 21.5 }, { target: 22.5 }]);
+    expect(sent).toEqual([{ heatTarget: 21.5 }, { heatTarget: 22.5 }]);
   });
 
   it("does not resend a target that already matches the report", async () => {
     vi.useFakeTimers();
-    await render({ ...heating, target: 21.500000000000004 });
+    await render({ ...heating, heatTarget: 21.500000000000004 });
     await press("Raise the target to 22°");
     await press("Lower the target to 21.5°");
     await act(async () => vi.advanceTimersByTime(500));
@@ -190,7 +197,7 @@ describe("a thermostat's page", () => {
   });
 
   it("says it is on when its heating activity is unknown", async () => {
-    await render({ ...heating, heating: null });
+    await render({ ...heating, action: null });
     expect(middle()).toBe("On17°.521°");
     expect(slider()?.getAttribute("aria-valuetext")).toBe(
       "17.5° now, set to 21°",
@@ -212,20 +219,20 @@ describe("a thermostat's page", () => {
     await keys("ArrowDown", "ArrowDown", "PageDown");
     expect(slider()?.getAttribute("aria-valuenow")).toBe("19");
     await act(async () => vi.advanceTimersByTime(500));
-    expect(sent).toEqual([{ target: 19 }]);
+    expect(sent).toEqual([{ heatTarget: 19 }]);
     // Once it reports it, up a degree and down again is where it is:
     // nothing more to send.
-    await render({ ...heating, target: 19 });
+    await render({ ...heating, heatTarget: 19 });
     await keys("PageUp", "PageDown");
     await act(async () => vi.advanceTimersByTime(500));
-    expect(sent).toEqual([{ target: 19 }]);
+    expect(sent).toEqual([{ heatTarget: 19 }]);
   });
 
   it("dims − and + at the ends of its range", async () => {
-    await render({ ...heating, target: 30 });
+    await render({ ...heating, heatTarget: 30 });
     expect(button("Raise the target")!.disabled).toBe(true);
     expect(button("Lower the target")!.disabled).toBe(false);
-    await render({ ...heating, target: 5 });
+    await render({ ...heating, heatTarget: 5 });
     expect(button("Lower the target")!.disabled).toBe(true);
   });
 
@@ -233,7 +240,7 @@ describe("a thermostat's page", () => {
     await render(heating);
     await press("Turn off Office Thermostat");
     expect(sent).toEqual([{ mode: "off" }]);
-    await render({ ...heating, mode: "off", heating: false });
+    await render({ ...heating, mode: "off", action: "idle" });
     expect(slider()).toBeNull();
     expect(middle()).toBe("Off17°.521°");
     expect(button("Raise the target")!.disabled).toBe(true);
@@ -256,7 +263,7 @@ describe("a thermostat's page", () => {
   });
 
   it("shows its target alone where it measures nothing", async () => {
-    await render({ ...heating, current: null });
+    await render({ ...heating, temperature: null });
     expect(middle()).toBe("Heating21°");
     expect(slider()?.getAttribute("aria-valuetext")).toBe("Heating to 21°");
   });

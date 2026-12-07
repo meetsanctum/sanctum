@@ -77,8 +77,9 @@ describe("the pieces' words for a thermostat", () => {
           "Starts heating",
           {
             kind: "thermostat",
-            field: "heating",
-            operator: "is_on",
+            field: "action",
+            operator: "equals",
+            value: "heating",
             fromKnown: true,
           },
         ],
@@ -86,8 +87,9 @@ describe("the pieces' words for a thermostat", () => {
           "Stops heating",
           {
             kind: "thermostat",
-            field: "heating",
-            operator: "is_off",
+            field: "action",
+            operator: "not_equals",
+            value: "heating",
             fromKnown: true,
           },
         ],
@@ -95,7 +97,10 @@ describe("the pieces' words for a thermostat", () => {
     );
     expect(await presetsOf(core, token, "condition")).toEqual(
       expect.arrayContaining([
-        ["Is heating", { field: "heating", operator: "is_on" }],
+        [
+          "Is heating",
+          { field: "action", operator: "equals", value: "heating" },
+        ],
         ["Heating is off", { field: "mode", operator: "equals", value: "off" }],
       ]),
     );
@@ -152,21 +157,21 @@ describe("a thermostat's trigger", () => {
   it("starts a workflow as it starts heating, not on each reading", async () => {
     // The fake thermostat comes in heating.
     const { ran } = await startsWhen("Starts heating");
-    await say({ heating: false });
+    await say({ action: "idle" });
     expect(await ran()).toBe(0);
 
-    await say({ heating: true });
+    await say({ action: "heating" });
     expect(await ran()).toBe(1);
-    await say({ current: 19.8 });
+    await say({ temperature: 19.8 });
     expect(await ran()).toBe(1);
   });
 
   it("starts a workflow as it stops heating", async () => {
     const { ran } = await startsWhen("Stops heating");
-    await say({ current: 19.8 });
+    await say({ temperature: 19.8 });
     expect(await ran()).toBe(0);
 
-    await say({ heating: false });
+    await say({ action: "idle" });
     expect(await ran()).toBe(1);
   });
 });
@@ -220,7 +225,7 @@ describe("a thermostat's steps", () => {
     });
 
     expect(run.steps[0]).toMatchObject({ status: "succeeded" });
-    expect(commands()).toEqual([{ mode: "heat", target: 21.5 }]);
+    expect(commands()).toEqual([{ mode: "heat", heatTarget: 21.5 }]);
   });
 
   it("refuse a temperature the thermostat doesn't take at save", async () => {
@@ -313,21 +318,21 @@ describe("a thermostat for AI agents", () => {
         command,
       });
 
-    expect(await send({ target: 21 })).toMatchObject({
+    expect(await send({ heatTarget: 21 })).toMatchObject({
       isError: false,
       content: {
         device: thermostat,
         kind: "thermostat",
-        before: { target: 20 },
-        state: { target: 21 },
+        before: { heatTarget: 20 },
+        state: { heatTarget: 21 },
       },
     });
     for (const target of [35, 21.3]) {
-      expect(await send({ target }), String(target)).toMatchObject({
+      expect(await send({ heatTarget: target }), String(target)).toMatchObject({
         isError: true,
       });
     }
-    expect(commands()).toEqual([{ target: 21 }]);
+    expect(commands()).toEqual([{ heatTarget: 21 }]);
 
     await post(
       core,
@@ -335,7 +340,7 @@ describe("a thermostat for AI agents", () => {
       { id: controlPermission("thermostat"), on: false },
       { token },
     );
-    expect(await send({ target: 22 })).toMatchObject({ isError: true });
-    expect(commands()).toEqual([{ target: 21 }]);
+    expect(await send({ heatTarget: 22 })).toMatchObject({ isError: true });
+    expect(commands()).toEqual([{ heatTarget: 21 }]);
   });
 });

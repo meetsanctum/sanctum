@@ -420,6 +420,7 @@ export const corePieces = {
     temperature: {
       title: inEachLanguage((words) => words.step.temperature.title),
       config: z.strictObject({
+        // Its sends are by config field: the target goes as heatTarget.
         device: device.meta({ sends: { mode: "heat", target: 20 } }),
         capability,
         target: temperatureField.meta(
@@ -485,7 +486,11 @@ export function deviceCommandOf(
   }
   if (piece === "temperature") {
     const { device, capability, target } = config as TemperatureStepConfig;
-    return { device, capability, command: { mode: "heat", target } };
+    return {
+      device,
+      capability,
+      command: { mode: "heat", heatTarget: target },
+    };
   }
   return undefined;
 }

@@ -31,15 +31,15 @@ type Asked = {
   saturation?: number;
   // A thermostat's.
   mode?: string;
-  target?: number;
+  heatTarget?: number;
 };
 
 // What a command asked a thermostat for, if that is what it asked: its
-// mode, and its target in the home's unit.
+// mode, and its heating target in the home's unit.
 function heatingAsked(language: Language, asked: Asked, unit: TemperatureUnit) {
   const target =
-    typeof asked.target === "number"
-      ? degreesText(language, unit, asked.target)
+    typeof asked.heatTarget === "number"
+      ? degreesText(language, unit, asked.heatTarget)
       : undefined;
   return target !== undefined || asked.mode === "heat" || asked.mode === "off"
     ? { mode: asked.mode, target }

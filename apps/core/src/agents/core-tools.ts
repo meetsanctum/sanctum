@@ -246,7 +246,7 @@ export function createCoreTools(options: CoreToolsOptions) {
           "Use the device's and the capability's ids, as home_overview gives them, never their names, and ask when it's unclear which one is meant. For a room's lights, use lights.",
           ...(kinds.includes("thermostat")
             ? [
-                "A thermostat's `target` is in degrees Celsius, within its features' `target` range from `min` to `max` and on its `step`, whatever unit the person speaks in: work a new target out from its `state`, such as 1 degree above its target for warmer. `mode` off turns its heating off, heat on again.",
+                "A thermostat's `heatTarget` and `coolTarget` are in degrees Celsius, each within its features' range for that side (`heat` or `cool`) from `min` to `max` and on its `step`, whatever unit the person speaks in: work a new target out from its `state`, such as 1 degree above its `heatTarget` for warmer. Its `mode` is one of its features' `modes`: off, heat (to `heatTarget`), cool (to `coolTarget`) or auto (between them, at least `gap` apart).",
               ]
             : []),
           "The answer is the capability's `state` with what's still on its way to the device and, when the command set a state, its state `before`.",

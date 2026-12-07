@@ -67,17 +67,17 @@ export function createFiring(options: {
 
   // What a part says to triggers: what it reports, with a reading it can't
   // have replaced by the last good one. A sensor reports nothing else; a
-  // thermostat's mode, target and heating still count.
+  // thermostat's mode, targets and action still count.
   function triggerState(
     capability: { observed: unknown; readingError: boolean },
     lastGood: unknown,
   ) {
     if (!capability.readingError) return capability.observed;
     if (capability.observed === null) return lastGood;
-    const last = lastGood as { current?: unknown } | null;
+    const last = lastGood as { temperature?: unknown } | null;
     return {
       ...(capability.observed as Record<string, unknown>),
-      current: last?.current ?? null,
+      temperature: last?.temperature ?? null,
     };
   }
 

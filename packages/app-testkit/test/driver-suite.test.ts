@@ -19,7 +19,10 @@ import {
 type Thing = { kind: CapabilityKind; state: Record<string, unknown> };
 const things = new Map<string, Thing>();
 let ctx: AppContext | undefined;
-const targetRange = { min: 5, max: 30, step: 0.29 };
+// A heat pump with every mode, on steps a float can't hold exactly.
+const heat = { min: 5, max: 30, step: 0.29 };
+const cool = { min: 16, max: 32, step: 0.29 };
+const ranges = { heatTarget: heat, coolTarget: cool };
 
 const memory = defineApp({
   id: "test.memory",
@@ -46,11 +49,15 @@ const memory = defineApp({
         string,
         unknown
       >;
-      if (thing.kind === "thermostat" && typeof fields.target === "number") {
-        if (!takesTarget(targetRange, fields.target)) {
-          throw new Error("Unsupported thermostat target");
+      if (thing.kind === "thermostat") {
+        for (const [field, range] of Object.entries(ranges)) {
+          const target = fields[field];
+          if (typeof target !== "number") continue;
+          if (!takesTarget(range, target)) {
+            throw new Error("Unsupported thermostat target");
+          }
+          fields[field] = Number(target.toFixed(2));
         }
-        fields.target = Number(fields.target.toFixed(2));
       }
       Object.assign(thing.state, fields);
       if ("colorTemperature" in fields) {
@@ -67,7 +74,13 @@ const memory = defineApp({
 async function add(kind: CapabilityKind) {
   const key = `${kind}-${things.size + 1}`;
   if (kind === "thermostat") {
-    const state = { mode: "heat", target: 5, current: null, heating: null };
+    const state = {
+      mode: "heat",
+      temperature: null,
+      heatTarget: 5,
+      coolTarget: 26,
+      action: null,
+    };
     things.set(key, { kind, state });
     await ctx!.devices.register({
       key,
@@ -77,7 +90,12 @@ async function add(kind: CapabilityKind) {
         {
           id: kind,
           kind,
-          features: { modes: ["off", "heat"], target: targetRange },
+          features: {
+            modes: ["off", "heat", "cool", "auto"],
+            heat,
+            cool,
+            gap: 1,
+          },
         },
       ],
     });
@@ -134,9 +152,29 @@ it("samples the highest supported thermostat target below the maximum", () => {
   expect(
     sampleCommands("thermostat", {
       modes: ["heat"],
-      target: { min: 5, max: 30, step: 2 },
+      heat: { min: 5, max: 30, step: 2 },
     }),
-  ).toEqual([{ target: 29 }, { target: 5 }]);
+  ).toEqual([{ mode: "heat" }, { heatTarget: 29 }, { heatTarget: 5 }]);
+});
+
+it("samples each mode and both sides' targets, keeping them the gap apart", () => {
+  expect(
+    sampleCommands("thermostat", {
+      modes: ["off", "heat", "cool", "auto"],
+      heat: { min: 7, max: 30, step: 0.5 },
+      cool: { min: 16, max: 32, step: 0.5 },
+      gap: 3,
+    }),
+  ).toEqual([
+    { mode: "off" },
+    { mode: "cool" },
+    { mode: "auto" },
+    { mode: "heat" },
+    { heatTarget: 29 },
+    { heatTarget: 7 },
+    { coolTarget: 16 },
+    { coolTarget: 32 },
+  ]);
 });
 
 describe("the suite's core", () => {

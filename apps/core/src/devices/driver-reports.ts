@@ -3,7 +3,7 @@ import {
   capabilityOf,
   deviceRegistrationForProtocol,
   deviceReport,
-  withHeatingWorkedOut,
+  withActionWorkedOut,
   withoutImpossibleReadings,
   type ThermostatState,
   type CapabilityKind,
@@ -291,11 +291,11 @@ export function createDriverReports(
               observed.error,
             );
           }
-          // A thermostat that can't tell whether it heats is taken to by
-          // its temperature against its target.
+          // A thermostat that can't tell what it does is taken to heat or
+          // cool by its temperature against its targets.
           const said =
             capability.kind === "thermostat"
-              ? withHeatingWorkedOut(
+              ? withActionWorkedOut(
                   observed.data as ThermostatState,
                   capability.observed,
                 )

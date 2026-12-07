@@ -435,9 +435,10 @@ describe("Home", () => {
     devices.push(
       thermostat("radiator", "Attic Radiator", "attic", {
         mode: "heat",
-        target: 21,
-        current: 17.5,
-        heating: true,
+        temperature: 17.5,
+        heatTarget: 21,
+        coolTarget: null,
+        action: "heating",
       }),
     );
     await show();

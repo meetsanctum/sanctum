@@ -205,9 +205,10 @@ class Radio {
                     : kind === "thermostat"
                       ? {
                           mode: "heat",
-                          target: 20,
-                          current: 19.5,
-                          heating: true,
+                          temperature: 19.5,
+                          heatTarget: 20,
+                          coolTarget: null,
+                          action: "heating",
                         }
                       : { on: false },
       answers: true,

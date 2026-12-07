@@ -5,12 +5,13 @@ import {
   permissionIds,
   registerPermission,
   sameThermostatTarget,
-  takesTarget,
+  targetOf,
   thermostatFeatures,
   type AppDefinition,
   type CapabilityKind,
   type MediaPlayback,
   type ServiceConnection,
+  type ThermostatRange,
 } from "@meetsanctum/app-sdk";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -86,18 +87,36 @@ export function sampleCommands(
     ];
   }
   if (kind === "thermostat") {
-    // Off and back where it can be off, and a target at each end of its
-    // range, each on one of its steps.
-    const { modes, target } = thermostatFeatures.parse(features);
-    const { min, max, step } = target;
-    const upper = takesTarget(target, max)
-      ? max
-      : Math.min(max, min + Math.floor((max - min) / step) * step);
+    // Each mode it has, off first where it can be off, ending in the first
+    // it listed; then each side's target at each end of its range, on its
+    // steps. The heating side ends low and the cooling side high, so the two
+    // keep their gap without the device moving the other.
+    const { modes, heat, cool, gap = 0 } = thermostatFeatures.parse(features);
+    const on = modes.filter((mode) => mode !== "off");
     return [
-      ...(modes.includes("off") ? [{ mode: "off" }, { mode: "heat" }] : []),
-      ...(upper > min && takesTarget(target, upper) ? [{ target: upper }] : []),
-      { target: min },
-    ];
+      ...(modes.includes("off") ? [{ mode: "off" }] : []),
+      ...[...on.slice(1), on[0]].map((mode) => ({ mode })),
+      ...(heat
+        ? [
+            {
+              heatTarget: stepAtOrBelow(heat, cool ? cool.max - gap : heat.max),
+            },
+            { heatTarget: heat.min },
+          ]
+        : []),
+      ...(cool
+        ? [
+            {
+              coolTarget: stepAtOrAbove(cool, heat ? heat.min + gap : cool.min),
+            },
+            { coolTarget: stepAtOrBelow(cool, cool.max) },
+          ]
+        : []),
+    ].filter((command, index, all) => {
+      // Two in a row asking the same are one.
+      const before = all[index - 1];
+      return !before || JSON.stringify(before) !== JSON.stringify(command);
+    });
   }
   if (kind === "audio") {
     // Muted and back, where it can be muted.
@@ -150,23 +169,55 @@ export function sampleCommands(
   ];
 }
 
-// Every field the command asked for, as the device reported it.
+// The highest target a side takes at or below a temperature, and the lowest
+// at or above one, never beyond its range.
+const onSteps = (range: ThermostatRange, steps: number) =>
+  Math.round((range.min + steps * range.step) * 1e6) / 1e6;
+
+function stepAtOrBelow(range: ThermostatRange, value: number) {
+  const steps = Math.floor(
+    (Math.min(value, range.max) - range.min) / range.step + 1e-6,
+  );
+  return onSteps(range, Math.max(0, steps));
+}
+
+function stepAtOrAbove(range: ThermostatRange, value: number) {
+  const steps = Math.ceil(
+    (Math.max(value, range.min) - range.min) / range.step - 1e-6,
+  );
+  const target = onSteps(range, steps);
+  return target > range.max ? stepAtOrBelow(range, range.max) : target;
+}
+
+// Every field the command asked for, as the device reported it, a target
+// within float error at its side's step.
 function confirms(
   state: Record<string, unknown> | undefined,
   desired: Record<string, unknown>,
-  targetStep?: number,
+  targetSteps: Partial<Record<string, number>> = {},
 ) {
   return (
     !!state &&
     Object.entries(desired).every(([field, value]) => {
       const reported = state[field];
-      return field === "target" &&
-        targetStep !== undefined &&
+      const step = targetSteps[field];
+      return step !== undefined &&
         typeof reported === "number" &&
         typeof value === "number"
-        ? sameThermostatTarget(targetStep, reported, value)
+        ? sameThermostatTarget(step, reported, value)
         : reported === value;
     })
+  );
+}
+
+// Each thermostat target field's step, from its side's range.
+function thermostatTargetSteps(features: unknown) {
+  const parsed = thermostatFeatures.parse(features);
+  return Object.fromEntries(
+    (["heat", "cool"] as const).flatMap((side) => {
+      const range = parsed[side];
+      return range ? [[targetOf[side], range.step]] : [];
+    }),
   );
 }
 
@@ -266,9 +317,9 @@ export function describeDriver(harness: DriverHarness) {
           it("accepts commands and confirms those that ask for state", async () => {
             const { key, capability } = await bring();
             const commands = sampleCommands(kind, capability.features);
-            const targetStep =
+            const targetSteps =
               kind === "thermostat"
-                ? thermostatFeatures.parse(capability.features).target.step
+                ? thermostatTargetSteps(capability.features)
                 : undefined;
             const [first] = commands;
             if (first) {
@@ -299,7 +350,7 @@ export function describeDriver(harness: DriverHarness) {
                         confirms(
                           report.states[capability.id],
                           desired,
-                          targetStep,
+                          targetSteps,
                         ),
                     ),
                 `${key} confirmed ${JSON.stringify(command)}`,

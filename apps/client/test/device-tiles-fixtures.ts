@@ -174,7 +174,7 @@ export function thermostatCapability(
   return {
     id: "thermostat",
     kind: "thermostat",
-    features: { modes, target: { min: 5, max: 30, step: 0.5 } },
+    features: { modes, heat: { min: 5, max: 30, step: 0.5 } },
     state,
     observed: state,
     desired: null,

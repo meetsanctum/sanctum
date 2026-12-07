@@ -97,6 +97,11 @@
 // 45 tells the Assistant the model source a conversation chose in place of
 // the one in use (a request's `source`), which a runner before would refuse
 // in a request.
-export const protocolVersion = 45;
+// 46 gives a thermostat cooling and auto: its modes off, heat, cool and
+// auto, a heating and a cooling target with each side's range and the gap
+// between them, its temperature as `temperature` and what it does as
+// `action`. A core before would refuse such a registration or report, and
+// this core refuses a thermostat in the shape before.
+export const protocolVersion = 46;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;

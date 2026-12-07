@@ -1,6 +1,5 @@
 import {
   capabilityOf,
-  isCapabilityKind,
   shownAsOf,
   type Actor,
   type CapabilityInfo,
@@ -53,6 +52,7 @@ import {
 } from "./sync.js";
 import {
   createDeviceViews,
+  isServedCapability,
   viewOf,
   type StoredProblem,
   type View,
@@ -171,10 +171,10 @@ export function createDevices(
     return shownAsOf(ownDeviceType(device)).some((each) => each === type);
   }
 
-  // One of a kind this build doesn't have counts as none, as in deviceInfo.
+  // One the core doesn't serve counts as none, as in deviceInfo.
   function capabilityRow(deviceId: string, capabilityId: string) {
     const row = reads.capability(deviceId, capabilityId);
-    return row && isCapabilityKind(row.kind) ? row : undefined;
+    return row && isServedCapability(row) ? row : undefined;
   }
 
   // Writes a capability's target, and who set it when that changes too.

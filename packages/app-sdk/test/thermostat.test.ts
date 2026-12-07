@@ -12,112 +12,156 @@ import {
   readPermission,
   takesTarget,
   thermostat,
+  usesSide,
+  withActionWorkedOut,
   type ThermostatCommand,
   type ThermostatFeatures,
   type ThermostatState,
-  withHeatingWorkedOut,
 } from "../src/index.js";
 
-// A wall thermostat that can be off, from 5° to 30° in half degrees, and a
-// radiator valve that always heats, from 4° to 28° in whole degrees.
+// A wall thermostat that heats and can be off, from 5° to 30° in half
+// degrees; a radiator valve that always heats, from 4° to 28° in whole
+// degrees; an air conditioner that cools and can be off; and a heat pump
+// with every mode, a heating range of 7° to 30°, a cooling range of 16° to
+// 32° and a 2.5° gap, ranges that differ by side as Matter's do.
 const wall = thermostat.features.parse({
   modes: ["off", "heat"],
-  target: { min: 5, max: 30, step: 0.5 },
+  heat: { min: 5, max: 30, step: 0.5 },
 });
 const valve = thermostat.features.parse({
   modes: ["heat"],
-  target: { min: 4, max: 28, step: 1 },
+  heat: { min: 4, max: 28, step: 1 },
+});
+const conditioner = thermostat.features.parse({
+  modes: ["off", "cool"],
+  cool: { min: 16, max: 30, step: 0.5 },
+});
+const heatPump = thermostat.features.parse({
+  modes: ["off", "heat", "cool", "auto"],
+  heat: { min: 7, max: 30, step: 0.5 },
+  cool: { min: 16, max: 32, step: 0.5 },
+  gap: 2.5,
 });
 
+const takes = (features: unknown) =>
+  thermostat.features.safeParse(features).success;
+
 describe("a thermostat's features", () => {
-  it("name each mode once, and always heat", () => {
-    const target = { min: 5, max: 30, step: 0.5 };
-    expect(
-      thermostat.features.safeParse({ modes: ["heat", "heat"], target })
-        .success,
-    ).toBe(false);
-    expect(
-      thermostat.features.safeParse({ modes: ["off"], target }).success,
-    ).toBe(false);
-    expect(thermostat.features.safeParse({ modes: [], target }).success).toBe(
-      false,
-    );
-    expect(
-      thermostat.features.safeParse({ modes: ["cool", "heat"], target })
-        .success,
-    ).toBe(false);
+  const heat = { min: 5, max: 30, step: 0.5 };
+  const cool = { min: 16, max: 30, step: 0.5 };
+
+  it("name each mode once, and heat or cool", () => {
+    expect(takes({ modes: ["heat", "heat"], heat })).toBe(false);
+    expect(takes({ modes: ["off"] })).toBe(false);
+    expect(takes({ modes: [] })).toBe(false);
+    expect(takes({ modes: ["dry"], heat })).toBe(false);
+    expect(takes({ modes: ["cool"], cool })).toBe(true);
   });
 
-  it("say the targets it takes, a range with a step", () => {
-    const modes = ["heat"];
-    expect(
-      thermostat.features.safeParse({
-        modes,
-        target: { min: 30, max: 5, step: 1 },
-      }).success,
-    ).toBe(false);
-    expect(
-      thermostat.features.safeParse({
-        modes,
-        target: { min: 5, max: 30, step: 0 },
-      }).success,
-    ).toBe(false);
-    expect(thermostat.features.safeParse({ modes }).success).toBe(false);
+  it("say each side's targets, a range with a step, where a mode uses it", () => {
+    expect(takes({ modes: ["heat"] })).toBe(false);
+    expect(takes({ modes: ["heat"], cool })).toBe(false);
+    expect(takes({ modes: ["heat"], heat, cool })).toBe(false);
+    expect(takes({ modes: ["cool"], heat })).toBe(false);
+    expect(takes({ modes: ["heat"], heat: { min: 30, max: 5, step: 1 } })).toBe(
+      false,
+    );
+    expect(takes({ modes: ["heat"], heat: { min: 5, max: 30, step: 0 } })).toBe(
+      false,
+    );
+  });
+
+  it("give auto both sides and the gap between them", () => {
+    expect(takes({ modes: ["auto"], heat, cool, gap: 2 })).toBe(true);
+    expect(takes({ modes: ["auto"], heat, cool })).toBe(false);
+    expect(takes({ modes: ["auto"], heat, gap: 2 })).toBe(false);
+    expect(takes({ modes: ["heat", "cool"], heat, cool })).toBe(true);
+  });
+
+  it("don't take the shape before cooling", () => {
+    expect(takes({ modes: ["off", "heat"], target: heat })).toBe(false);
   });
 });
 
 describe("a thermostat's state", () => {
-  it("says its mode, its target, the temperature it goes by and whether it heats", () => {
-    const state = { mode: "heat", target: 21, current: 17.5, heating: true };
+  it("says its mode, the temperature it goes by, its targets and what it does", () => {
+    const state = {
+      mode: "auto",
+      temperature: 25.5,
+      heatTarget: 20,
+      coolTarget: 24,
+      action: "cooling",
+    };
     expect(thermostat.state.parse(state)).toEqual(state);
   });
 
-  it("says plainly when it measures nothing or can't tell whether it heats", () => {
+  it("says plainly when it measures nothing, lacks a side or can't tell what it does", () => {
     expect(
       thermostat.state.safeParse({
         mode: "off",
-        target: 21,
-        current: null,
-        heating: null,
+        temperature: null,
+        heatTarget: 21,
+        coolTarget: null,
+        action: null,
       }).success,
     ).toBe(true);
     expect(
-      thermostat.state.safeParse({ mode: "heat", target: 21 }).success,
+      thermostat.state.safeParse({ mode: "heat", heatTarget: 21 }).success,
+    ).toBe(false);
+  });
+
+  it("doesn't take the shape before cooling", () => {
+    expect(
+      thermostat.state.safeParse({
+        mode: "heat",
+        target: 21,
+        current: 17.5,
+        heating: true,
+      }).success,
     ).toBe(false);
   });
 
   it("is in degrees Celsius, within what any home could read", () => {
-    const state = { mode: "heat", target: 21, heating: false };
-    expect(thermostat.state.safeParse({ ...state, current: -12 }).success).toBe(
-      true,
-    );
-    expect(thermostat.state.safeParse({ ...state, current: 451 }).success).toBe(
-      false,
-    );
+    const state = {
+      mode: "heat",
+      heatTarget: 21,
+      coolTarget: null,
+      action: "idle",
+    };
+    expect(
+      thermostat.state.safeParse({ ...state, temperature: -12 }).success,
+    ).toBe(true);
+    expect(
+      thermostat.state.safeParse({ ...state, temperature: 451 }).success,
+    ).toBe(false);
   });
 });
 
 describe("a thermostat's commands", () => {
-  it("set a mode, a target or both, and ask for something", () => {
-    expect(thermostat.command.parse({ target: 21.5 })).toEqual({
-      target: 21.5,
+  it("set a mode, targets or both, and ask for something", () => {
+    expect(thermostat.command.parse({ heatTarget: 21.5 })).toEqual({
+      heatTarget: 21.5,
     });
-    expect(thermostat.command.parse({ mode: "heat", target: 21 })).toEqual({
-      mode: "heat",
-      target: 21,
-    });
+    expect(
+      thermostat.command.parse({
+        mode: "auto",
+        heatTarget: 20,
+        coolTarget: 24,
+      }),
+    ).toEqual({ mode: "auto", heatTarget: 20, coolTarget: 24 });
     expect(thermostat.command.safeParse({}).success).toBe(false);
-    expect(thermostat.command.safeParse({ target: "warmer" }).success).toBe(
+    expect(thermostat.command.safeParse({ target: 21 }).success).toBe(false);
+    expect(thermostat.command.safeParse({ heatTarget: "warmer" }).success).toBe(
       false,
     );
   });
 
   it("ask its report for what they set", () => {
-    expect(thermostat.desired({ target: 21 })).toEqual({ target: 21 });
+    expect(thermostat.desired({ heatTarget: 21 })).toEqual({ heatTarget: 21 });
     expect(thermostat.desired({ mode: "off" })).toEqual({ mode: "off" });
-    expect(thermostat.desired({ mode: "heat", target: 19 })).toEqual({
-      mode: "heat",
-      target: 19,
+    expect(thermostat.desired({ mode: "cool", coolTarget: 24 })).toEqual({
+      mode: "cool",
+      coolTarget: 24,
     });
   });
 
@@ -127,16 +171,33 @@ describe("a thermostat's commands", () => {
     expect(can(wall, { mode: "off" })).toBe(true);
     expect(can(valve, { mode: "off" })).toBe(false);
     expect(can(valve, { mode: "heat" })).toBe(true);
-    // Within its range and on its steps.
-    expect(can(wall, { target: 21.5 })).toBe(true);
-    expect(can(wall, { target: 5 })).toBe(true);
-    expect(can(wall, { target: 30 })).toBe(true);
-    expect(can(wall, { target: 30.5 })).toBe(false);
-    expect(can(wall, { target: 21.25 })).toBe(false);
-    expect(can(valve, { target: 21.5 })).toBe(false);
-    expect(can(valve, { target: 3 })).toBe(false);
+    expect(can(wall, { mode: "cool" })).toBe(false);
+    expect(can(conditioner, { mode: "cool" })).toBe(true);
+    // Within its side's range and on its steps.
+    expect(can(wall, { heatTarget: 21.5 })).toBe(true);
+    expect(can(wall, { heatTarget: 5 })).toBe(true);
+    expect(can(wall, { heatTarget: 30 })).toBe(true);
+    expect(can(wall, { heatTarget: 30.5 })).toBe(false);
+    expect(can(wall, { heatTarget: 21.25 })).toBe(false);
+    expect(can(valve, { heatTarget: 21.5 })).toBe(false);
+    expect(can(valve, { heatTarget: 3 })).toBe(false);
+    // Only a side it has.
+    expect(can(wall, { coolTarget: 24 })).toBe(false);
+    expect(can(conditioner, { heatTarget: 21 })).toBe(false);
+    expect(can(heatPump, { heatTarget: 7, coolTarget: 32 })).toBe(true);
+    expect(can(heatPump, { coolTarget: 15 })).toBe(false);
     // Both at once only where both are.
-    expect(can(valve, { mode: "off", target: 21 })).toBe(false);
+    expect(can(valve, { mode: "off", heatTarget: 21 })).toBe(false);
+  });
+
+  it("keep two targets at least the gap apart", () => {
+    const can = (command: ThermostatCommand) =>
+      thermostat.supports(heatPump, command);
+    expect(can({ mode: "auto", heatTarget: 20, coolTarget: 22.5 })).toBe(true);
+    expect(can({ mode: "auto", heatTarget: 20, coolTarget: 22 })).toBe(false);
+    expect(can({ heatTarget: 23, coolTarget: 20 })).toBe(false);
+    // One alone is the device's to hold apart.
+    expect(can({ heatTarget: 23 })).toBe(true);
   });
 
   it("take steps that don't divide evenly in binary", () => {
@@ -146,9 +207,20 @@ describe("a thermostat's commands", () => {
   });
 
   it("are typed by the kind", () => {
-    expectTypeOf(thermostat.desired({ target: 21 })).toEqualTypeOf<
+    expectTypeOf(thermostat.desired({ heatTarget: 21 })).toEqualTypeOf<
       Partial<ThermostatState>
     >();
+  });
+});
+
+describe("a thermostat's modes", () => {
+  it("hold the room by the heating side in heat and auto, the cooling side in cool and auto", () => {
+    expect(usesSide("heat", "heat")).toBe(true);
+    expect(usesSide("auto", "heat")).toBe(true);
+    expect(usesSide("cool", "heat")).toBe(false);
+    expect(usesSide("cool", "cool")).toBe(true);
+    expect(usesSide("auto", "cool")).toBe(true);
+    expect(usesSide("off", "cool")).toBe(false);
   });
 });
 
@@ -156,7 +228,7 @@ describe("where a thermostat is", () => {
   it("registers with its features, which have no default", () => {
     const features = {
       modes: ["off", "heat"],
-      target: { min: 5, max: 30, step: 0.5 },
+      heat: { min: 5, max: 30, step: 0.5 },
     };
     expect(
       capabilityRegistration.parse({
@@ -203,13 +275,15 @@ describe("where a thermostat is", () => {
     });
   });
 
-  it("shows under Environment, keeps whether it heated, was on, its target and temperature, and has its own permissions", () => {
+  it("shows under Environment, keeps what it did, its targets and temperature, and has its own permissions", () => {
     expect(deviceCategoryOf("thermostat")?.id).toBe("environment");
     expect(historyFields.thermostat).toEqual([
       "heating",
+      "cooling",
       "on",
-      "target",
-      "current",
+      "heatTarget",
+      "coolTarget",
+      "temperature",
     ]);
     expect(permissionWords("en", readPermission("thermostat"))?.title).toBe(
       "See your thermostats",
@@ -220,46 +294,65 @@ describe("where a thermostat is", () => {
   });
 });
 
-describe("whether a thermostat that can't tell heats", () => {
-  const at = (current: number | null, before: unknown = null) =>
-    withHeatingWorkedOut(
-      { mode: "heat", target: 21, current, heating: null },
-      before,
-    ).heating;
+describe("what a thermostat that can't tell does", () => {
+  const state = (
+    mode: ThermostatState["mode"],
+    temperature: number | null,
+  ): ThermostatState => ({
+    mode,
+    temperature,
+    heatTarget: 21,
+    coolTarget: 24,
+    action: null,
+  });
+  const at = (
+    mode: ThermostatState["mode"],
+    temperature: number | null,
+    before: unknown = null,
+  ) => withActionWorkedOut(state(mode, temperature), before).action;
 
-  it("heats once its temperature is 0.3° below its target", () => {
-    expect(at(20.8)).toBe(false);
-    expect(at(20.7)).toBe(true);
-    expect(at(18)).toBe(true);
+  it("heats once its temperature is 0.3° below its heating target", () => {
+    expect(at("heat", 20.8)).toBe("idle");
+    expect(at("heat", 20.7)).toBe("heating");
+    expect(at("heat", 18)).toBe("heating");
   });
 
-  it("goes on heating until it reaches its target", () => {
-    const heating = { mode: "heat", target: 21, current: 20.7, heating: true };
-    expect(at(20.9, heating)).toBe(true);
-    expect(at(21, heating)).toBe(false);
-    expect(at(20.9, { ...heating, heating: false })).toBe(false);
+  it("goes on heating until it reaches its heating target", () => {
+    const heating = { ...state("heat", 20.7), action: "heating" };
+    expect(at("heat", 20.9, heating)).toBe("heating");
+    expect(at("heat", 21, heating)).toBe("idle");
+    expect(at("heat", 20.9, { ...heating, action: "idle" })).toBe("idle");
+  });
+
+  it("cools once its temperature is 0.3° above its cooling target, until it reaches it", () => {
+    expect(at("cool", 24.2)).toBe("idle");
+    expect(at("cool", 24.3)).toBe("cooling");
+    const cooling = { ...state("cool", 24.3), action: "cooling" };
+    expect(at("cool", 24.1, cooling)).toBe("cooling");
+    expect(at("cool", 24, cooling)).toBe("idle");
+  });
+
+  it("in auto heats below the range, cools above it and rests within it", () => {
+    expect(at("auto", 19)).toBe("heating");
+    expect(at("auto", 22)).toBe("idle");
+    expect(at("auto", 26)).toBe("cooling");
+  });
+
+  it("only works the side its mode uses", () => {
+    expect(at("heat", 30)).toBe("idle");
+    expect(at("cool", 10)).toBe("idle");
   });
 
   it("is left as it was said by one that can tell or measures nothing", () => {
-    const said: ThermostatState = {
-      mode: "heat",
-      target: 21,
-      current: 18,
-      heating: false,
-    };
-    expect(withHeatingWorkedOut(said, null)).toBe(said);
-    expect(at(null)).toBeNull();
+    const said: ThermostatState = { ...state("heat", 18), action: "idle" };
+    expect(withActionWorkedOut(said, null)).toBe(said);
+    expect(at("heat", null)).toBeNull();
   });
 
-  it("isn't heating once it is off, whatever it measures", () => {
-    const heating = { mode: "heat", target: 21, current: 20, heating: true };
-    for (const current of [20, null]) {
-      expect(
-        withHeatingWorkedOut(
-          { mode: "off", target: 21, current, heating: null },
-          heating,
-        ).heating,
-      ).toBe(false);
+  it("does nothing once it is off, whatever it measures", () => {
+    const heating = { ...state("heat", 20), action: "heating" };
+    for (const temperature of [20, null]) {
+      expect(at("off", temperature, heating)).toBe("idle");
     }
   });
 });

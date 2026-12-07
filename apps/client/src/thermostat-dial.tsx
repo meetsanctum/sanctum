@@ -1,9 +1,11 @@
 import {
   sameThermostatTarget,
+  targetOf,
   takesTarget,
   type Language,
   type TemperatureUnit,
   type ThermostatFeatures,
+  type ThermostatRange,
   type ThermostatState,
 } from "@meetsanctum/app-sdk";
 import {
@@ -21,7 +23,14 @@ import {
   type PointerEvent,
 } from "react";
 
-import { degreesText, doingOf, snapTarget, type Doing } from "./thermostat";
+import {
+  degreesText,
+  dialSideOf,
+  doingOf,
+  rangeOf,
+  snapTarget,
+  type Doing,
+} from "./thermostat";
 import { thermostatWords } from "./thermostat-words";
 import { tileWords } from "./tile-words";
 
@@ -61,7 +70,7 @@ const showFor = 1_500;
 // Fall back to the last known target if no command update reaches the dial.
 const holdFor = 90_000;
 
-type Range = ThermostatFeatures["target"];
+type Range = ThermostatRange;
 
 const fractionOf = (range: Range, value: number) =>
   Math.min(1, Math.max(0, (value - range.min) / (range.max - range.min)));
@@ -140,7 +149,9 @@ export function ThermostatDial(props: {
   onTarget: (target: number) => void;
 }) {
   const { features, state, unit } = props;
-  const range = features.target;
+  // The side it sets, and that side's targets.
+  const side = dialSideOf(features, state);
+  const range = rangeOf(features, side);
   const { language, words } = useWords(thermostatWords);
   const isPhone = usePhone();
   const scale = isPhone ? 1 : 1.3;
@@ -177,7 +188,7 @@ export function ThermostatDial(props: {
   }, []);
   // The core shows a target as soon as it is pending and restores the
   // reported target on failure. Once it shows the draft, let it take over.
-  const shown = state?.target;
+  const shown = state?.[targetOf[side]] ?? undefined;
   const latestShown = useRef(shown);
   latestShown.current = shown;
   useEffect(() => {
@@ -204,7 +215,7 @@ export function ThermostatDial(props: {
     !isOff &&
     Number.isSafeInteger(Math.ceil((range.max - range.min) / range.step)) &&
     sameThermostatTarget(range.step, 0, rounding);
-  const target = draft ?? state?.target ?? range.min;
+  const target = draft ?? shown ?? range.min;
   // The target the last press left, before React draws it, so presses in
   // quick succession each take a step.
   const latest = useRef(target);
@@ -303,7 +314,7 @@ export function ThermostatDial(props: {
   };
 
   const text = (value: number) => degreesText(language, unit, value);
-  const now = state?.current ?? null;
+  const now = state?.temperature ?? null;
   const showsNew = isSetting && draft !== null;
   const heating = !props.offline && doing === "heating";
   const traced = !props.offline && state !== null && !isOff;

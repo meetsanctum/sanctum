@@ -3,7 +3,7 @@ import type {
   ThermostatCommand,
   ThermostatState,
 } from "@meetsanctum/app-sdk";
-import { sameThermostatTarget } from "@meetsanctum/app-sdk";
+import { sameThermostatTarget, targetOf } from "@meetsanctum/app-sdk";
 import { useWords } from "@meetsanctum/ui-sdk";
 import { Power, PowerOff } from "lucide-react";
 
@@ -13,7 +13,13 @@ import {
   useFailedPresses,
   type SendCommand,
 } from "./media-presses";
-import { degreesText, type Thermostat } from "./thermostat";
+import {
+  degreesText,
+  dialSideOf,
+  onModeOf,
+  rangeOf,
+  type Thermostat,
+} from "./thermostat";
 import { ThermostatDial } from "./thermostat-dial";
 import { thermostatWords } from "./thermostat-words";
 
@@ -38,7 +44,11 @@ export function ThermostatPage(props: {
     ThermostatCommand
   >(capability, props.onCommand);
   const { state, features } = capability;
-  const on = state?.mode === "heat";
+  const on = state !== null && state.mode !== "off";
+  // The dial sets one side's target (dialSideOf).
+  const side = dialSideOf(features, state);
+  const field = targetOf[side];
+  const step = rangeOf(features, side).step;
   const canTurnOff = features.modes.includes("off");
   return (
     <div lang={language} className="flex flex-col items-center gap-8">
@@ -52,15 +62,15 @@ export function ThermostatPage(props: {
         onTarget={(target) =>
           failed.press(
             "target",
-            { target },
+            { [field]: target },
             words.didntSet(props.name, degreesText(language, unit, target)),
-            (observed) =>
-              observed !== null &&
-              sameThermostatTarget(
-                features.target.step,
-                observed.target,
-                target,
-              ),
+            (observed) => {
+              const reported = observed?.[field] ?? null;
+              return (
+                reported !== null &&
+                sameThermostatTarget(step, reported, target)
+              );
+            },
           )
         }
       />
@@ -74,7 +84,7 @@ export function ThermostatPage(props: {
           onClick={() =>
             failed.press(
               "power",
-              { mode: on ? "off" : "heat" },
+              { mode: on ? "off" : onModeOf(features) },
               on
                 ? words.didntTurnOff(props.name)
                 : words.didntTurnOn(props.name),

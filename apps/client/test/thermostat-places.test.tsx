@@ -34,9 +34,10 @@ const openThermostat = vi.fn();
 
 const heating: ThermostatState = {
   mode: "heat",
-  target: 21,
-  current: 17.5,
-  heating: true,
+  temperature: 17.5,
+  heatTarget: 21,
+  coolTarget: null,
+  action: "heating",
 };
 
 function Harness(props: { page: "room" | "category"; id: string }) {
@@ -125,9 +126,9 @@ describe("a room's line", () => {
 
   it("keeps a thermostat that isn't heating as the temperature's button, with a thermometer", async () => {
     for (const [state, doing] of [
-      [{ ...heating, mode: "off" as const, heating: false }, "Off"],
-      [{ ...heating, heating: false }, "Set to 21°"],
-      [{ ...heating, heating: null }, "Set to 21°"],
+      [{ ...heating, mode: "off" as const, action: "idle" as const }, "Off"],
+      [{ ...heating, action: "idle" as const }, "Set to 21°"],
+      [{ ...heating, action: null }, "Set to 21°"],
     ] as const) {
       devices = [
         sensor("climate", "office", 19.5, 50),
@@ -199,7 +200,7 @@ describe("Environment", () => {
       thermostat("valve", "Hall Valve", "hall", {
         ...heating,
         mode: "off",
-        current: 30,
+        temperature: 30,
       }),
     ];
     await show("category", "environment");

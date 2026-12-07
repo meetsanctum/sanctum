@@ -10,7 +10,7 @@ import { climateOf, climateSensors, thermostatNames } from "./home.js";
 
 const features = {
   modes: ["off", "heat"],
-  target: { min: 5, max: 30, step: 0.5 },
+  heat: { min: 5, max: 30, step: 0.5 },
 };
 
 export function createThermostats() {
@@ -21,7 +21,7 @@ export function createThermostats() {
         name,
         climate: climateSensors.find((sensor) => sensor.room === room),
         mode,
-        target,
+        heatTarget: target,
       },
     ]),
   );
@@ -29,19 +29,22 @@ export function createThermostats() {
   const reporting = new Map();
 
   function stateOf(thermostat, now) {
-    const current = thermostat.climate
+    const temperature = thermostat.climate
       ? Math.round(
           (climateOf(thermostat.climate, now).temperature - 0.4) * 10,
         ) / 10
       : null;
     return {
       mode: thermostat.mode,
-      target: thermostat.target,
-      current,
-      heating:
+      temperature,
+      heatTarget: thermostat.heatTarget,
+      coolTarget: null,
+      action:
         thermostat.mode === "heat" &&
-        current !== null &&
-        current < thermostat.target,
+        temperature !== null &&
+        temperature < thermostat.heatTarget
+          ? "heating"
+          : "idle",
     };
   }
 

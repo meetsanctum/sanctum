@@ -52,8 +52,11 @@ export function withoutImpossibleReadings(
       ? { state: null, readingError: true }
       : { state, readingError: false };
   }
-  if (kind === "thermostat" && impossible("temperature", reported.current)) {
-    return { state: { ...reported, current: null }, readingError: true };
+  if (
+    kind === "thermostat" &&
+    impossible("temperature", reported.temperature)
+  ) {
+    return { state: { ...reported, temperature: null }, readingError: true };
   }
   return { state, readingError: false };
 }

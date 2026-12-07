@@ -28,15 +28,20 @@ describe("a reading", () => {
 
   it("runs as far as a thermostat's temperatures do", () => {
     const { min, max } = readingRanges.temperature;
-    const state = { mode: "heat", target: 20, heating: true };
-    expect(thermostatState.safeParse({ ...state, current: min }).success).toBe(
-      true,
-    );
-    expect(thermostatState.safeParse({ ...state, current: max }).success).toBe(
-      true,
-    );
+    const state = {
+      mode: "heat",
+      heatTarget: 20,
+      coolTarget: null,
+      action: "heating",
+    };
     expect(
-      thermostatState.safeParse({ ...state, current: max + 1 }).success,
+      thermostatState.safeParse({ ...state, temperature: min }).success,
+    ).toBe(true);
+    expect(
+      thermostatState.safeParse({ ...state, temperature: max }).success,
+    ).toBe(true);
+    expect(
+      thermostatState.safeParse({ ...state, temperature: max + 1 }).success,
     ).toBe(false);
   });
 });
@@ -62,15 +67,21 @@ describe("a report with an impossible reading", () => {
     ).toEqual({ state: { value: -2 }, readingError: false });
   });
 
-  it("keeps a thermostat's mode and target, with no temperature it goes by", () => {
+  it("keeps a thermostat's mode and targets, with no temperature it goes by", () => {
+    const state = {
+      mode: "off",
+      heatTarget: 24,
+      coolTarget: null,
+      action: "idle",
+    };
     expect(
       withoutImpossibleReadings(
         "thermostat",
         {},
-        { mode: "off", target: 24, current: -275.1, heating: false },
+        { ...state, temperature: -275.1 },
       ),
     ).toEqual({
-      state: { mode: "off", target: 24, current: null, heating: false },
+      state: { ...state, temperature: null },
       readingError: true,
     });
   });
@@ -84,8 +95,8 @@ describe("a report with an impossible reading", () => {
       ),
     ).toEqual({ state: { value: "wet" }, readingError: false });
     expect(
-      withoutImpossibleReadings("thermostat", {}, { target: 400 }),
-    ).toEqual({ state: { target: 400 }, readingError: false });
+      withoutImpossibleReadings("thermostat", {}, { heatTarget: 400 }),
+    ).toEqual({ state: { heatTarget: 400 }, readingError: false });
     expect(withoutImpossibleReadings("switch", {}, { on: true })).toEqual({
       state: { on: true },
       readingError: false,

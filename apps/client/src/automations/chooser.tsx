@@ -23,7 +23,7 @@ import {
   DialogTitle,
 } from "../components/ui/dialog";
 import { shellWords } from "../shell-words";
-import { isThermostat, snapTarget } from "../thermostat";
+import { isThermostat, rangeOf, snapTarget } from "../thermostat";
 import type { Home } from "./fields";
 import { PieceIcon } from "./parts";
 import {
@@ -181,7 +181,10 @@ export function withDevice(
     for (const [key, value] of Object.entries(sends)) {
       const target = config[key] ?? value;
       if (fields[key]?.temperature === true && typeof target === "number") {
-        temperatures[key] = snapTarget(capability.features.target, target);
+        temperatures[key] = snapTarget(
+          rangeOf(capability.features, "heat"),
+          target,
+        );
       }
     }
   }

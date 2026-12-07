@@ -30,7 +30,7 @@ export function createShellyApp(options: DriverOptions = {}) {
   return defineApp({
     id: "sanctum.shelly",
     name: inEachLanguage((words) => words.name),
-    version: "0.1.2",
+    version: "0.2.0",
     core: "^2.1.0",
     summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "toggle-right", color: "graphite" },

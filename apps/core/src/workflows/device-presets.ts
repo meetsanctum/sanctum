@@ -156,8 +156,9 @@ export const deviceTriggerPresets = [
     },
     config: {
       kind: "thermostat",
-      field: "heating",
-      operator: "is_on",
+      field: "action",
+      operator: "equals",
+      value: "heating",
       fromKnown: true,
     },
   },
@@ -172,8 +173,9 @@ export const deviceTriggerPresets = [
     },
     config: {
       kind: "thermostat",
-      field: "heating",
-      operator: "is_off",
+      field: "action",
+      operator: "not_equals",
+      value: "heating",
       fromKnown: true,
     },
   },
@@ -239,7 +241,7 @@ export const deviceConditionPresets = [
     sentence: inEachLanguage(
       (words) => words.condition.device.isHeatingSentence,
     ),
-    config: { field: "heating", operator: "is_on" },
+    config: { field: "action", operator: "equals", value: "heating" },
   },
   // A thermostat's off is its mode: it has no on.
   {

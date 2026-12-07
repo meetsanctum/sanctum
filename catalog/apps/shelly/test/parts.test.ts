@@ -38,7 +38,7 @@ describe("a Wall Display", () => {
           kind: "thermostat",
           features: {
             modes: ["off", "heat"],
-            target: { min: 5, max: 35, step: 0.5 },
+            heat: { min: 5, max: 35, step: 0.5 },
           },
         },
         {
@@ -61,9 +61,10 @@ describe("a Wall Display", () => {
     });
     expect(stateOf(display, "thermostat")).toEqual({
       mode: "heat",
-      target: 20,
-      current: 18.5,
-      heating: true,
+      temperature: 18.5,
+      heatTarget: 20,
+      coolTarget: null,
+      action: "heating",
     });
     expect(stateOf(display, "temperature")).toEqual({ value: 18.5 });
     expect(stateOf(display, "humidity")).toEqual({ value: 49 });
@@ -79,8 +80,8 @@ describe("a Wall Display", () => {
     };
     expect(stateOf(off, "thermostat")).toMatchObject({
       mode: "off",
-      target: 20,
-      heating: false,
+      heatTarget: 20,
+      action: "idle",
     });
   });
 
@@ -90,8 +91,8 @@ describe("a Wall Display", () => {
     unsure.status["thermostat:0"]!.current_C = null;
     unsure.status["temperature:0"]!.tC = null;
     expect(stateOf(unsure, "thermostat")).toMatchObject({
-      current: null,
-      heating: null,
+      temperature: null,
+      action: null,
     });
     expect(stateOf(unsure, "temperature")).toBeNull();
   });
@@ -204,7 +205,7 @@ describe("a command", () => {
       method: "Thermostat.SetConfig",
       params: { id: 0, config: { enable: false } },
     });
-    expect(callsOf(thermostat!, { mode: "heat", target: 21.5 })).toEqual({
+    expect(callsOf(thermostat!, { mode: "heat", heatTarget: 21.5 })).toEqual({
       send: {
         method: "Thermostat.SetConfig",
         params: { id: 0, config: { enable: true, target_C: 21.5 } },

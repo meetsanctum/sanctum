@@ -75,10 +75,10 @@ export type Tile = {
    */
   contact?: { open: boolean; changedAt: string | null };
   /**
-   * Whether a thermostat calls for heat now, which its temperature shows in
-   * Ember, or its flame where it has no temperature to show.
+   * Whether a thermostat heats or cools now, which its temperature shows in
+   * the side's colour, or its icon where it has no temperature to show.
    */
-  heating?: boolean;
+  action?: "heating" | "cooling";
   /**
    * The temperature a thermostat goes by now ("19.5°"), which its tile
    * shows in place of an icon, in the 40 px a round takes on other tiles.
