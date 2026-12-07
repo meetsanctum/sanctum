@@ -215,15 +215,33 @@ describe("the pinned apps", () => {
     expect(tile("Apps").getAttribute("aria-current")).toBe("page");
   });
 
-  it("are pinned from Apps for every device, and follow what the core pushes", async () => {
-    expect(tiles()).toEqual(["Pin apps", "Apps"]);
+  it("reopen pinning from the placeholder after Done without pinning any apps", async () => {
     await press(tile("Pin apps"));
-    expect(pageTitle()).toBe("Apps");
+    expect(pageTitle()).toBe("Pin apps");
     await press(
       [
         ...container.querySelectorAll<HTMLButtonElement>(".top-bar button"),
-      ].find((button) => button.textContent === "Pin apps")!,
+      ].find((button) => button.textContent === "Done")!,
     );
+    expect(pageTitle()).toBe("Apps");
+    expect(tiles()).toEqual(["Pin apps", "Apps"]);
+
+    await press(tile("Pin apps"));
+    expect(pageTitle()).toBe("Pin apps");
+    expect(
+      container.querySelector('main button[aria-label="Pin Automations"]'),
+    ).not.toBeNull();
+    expect(
+      [
+        ...container.querySelectorAll<HTMLButtonElement>(".top-bar button"),
+      ].some((button) => button.textContent === "Done"),
+    ).toBe(true);
+  });
+
+  it("are pinned from Apps for every device, the placeholder opening it already pinning, and follow what the core pushes", async () => {
+    expect(tiles()).toEqual(["Pin apps", "Apps"]);
+    await press(tile("Pin apps"));
+    expect(pageTitle()).toBe("Pin apps");
     await press(
       container.querySelector<HTMLButtonElement>(
         'main button[aria-label="Pin Automations"]',
@@ -234,6 +252,8 @@ describe("the pinned apps", () => {
       json: { apps: ["sanctum.automations"] },
     });
     expect(tiles()).toEqual(["Automations", "Apps"]);
+    await press(tile("Apps"));
+    expect(pageTitle()).toBe("Apps");
 
     await act(async () => pushLive({ type: "pins", apps: [] }));
     expect(tiles()).toEqual(["Pin apps", "Apps"]);

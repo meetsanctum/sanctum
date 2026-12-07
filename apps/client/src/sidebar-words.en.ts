@@ -11,8 +11,10 @@ export const en = {
   dashboards: "Dashboards",
   categories: "Categories",
   rooms: "Rooms",
+  /** Over the rooms on no floor and No room, once the home has floors. */
+  otherRooms: "Other rooms",
   pinnedApps: "Pinned apps",
-  /** The pins' placeholder, which opens Apps to pin some. */
+  /** The pins' placeholder, which opens Apps already pinning. */
   pinApps: "Pin apps",
   apps: "Apps",
   automations: "Automations",

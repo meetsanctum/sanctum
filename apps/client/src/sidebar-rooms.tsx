@@ -8,15 +8,17 @@ import { sidebarWords } from "./sidebar-words";
 import { tileWords } from "./tile-words";
 import { useKeyedHandlers } from "./keyed-handlers";
 
-// The sidebar's rooms, under its Rooms heading. Once the home has floors,
-// each floor is a row in its order, with the layers mark, its name and a
-// chevron that is always there, and its rooms indented under it, as folders
-// are in Finder; the rooms on no floor follow at the outer level, then No
-// room. A floor's row only folds its rooms away and back, and a folded one
-// says how many it holds; one folded over the page on show is drawn as the
-// current place is, since nothing should unfold by itself. Each device keeps
-// what it folded, as it keeps the sidebar collapsed or not. The rows open
-// pages and fold; none switches a light.
+// The sidebar's rooms. In a home without floors they sit under a Rooms
+// heading. Once the home has floors, each floor is a heading of its own in
+// its order, its name and a chevron that is always there, with its rooms
+// under it in the same column as every other place, so the sidebar reads as
+// one list in groups; the rooms on no floor and No room follow under Other
+// rooms. A floor's heading only folds its rooms away and back, and a folded
+// one says how many it holds. One folded over the page on show keeps that
+// room's row under it, since nothing should unfold by itself and the
+// sidebar still shows where you are. Each device keeps what it folded, as
+// it keeps the sidebar collapsed or not. The rows open pages and fold; none
+// switches a light.
 
 const preferenceKey = "sidebar.folded-floors";
 
@@ -108,53 +110,55 @@ export function SidebarRooms(props: {
       onSelect={openRoom(room.id)}
     />
   );
+  const unfloored = rooms.filter(
+    (room) => room.floorId === null || !known.has(room.floorId),
+  );
   return (
     <>
-      <SidebarHeading>{words.rooms}</SidebarHeading>
+      {floors.length === 0 && <SidebarHeading>{words.rooms}</SidebarHeading>}
       {floors.map((floor) => {
         const onIt = rooms.filter((room) => room.floorId === floor.id);
         const isFolded = folded.has(floor.id);
-        const holdsCurrent = onIt.some((room) => room.id === props.currentRoom);
+        const shown = isFolded
+          ? onIt.filter((room) => room.id === props.currentRoom)
+          : onIt;
         const Chevron = isFolded ? icons.ChevronRight : icons.ChevronDown;
         return (
-          <div key={floor.id} className="flex flex-col gap-0.5">
-            <Button
-              variant="ghost"
-              size="item"
-              aria-expanded={!isFolded}
-              aria-current={isFolded && holdsCurrent ? "page" : undefined}
-              onClick={() => toggle(floor.id)}
-              className="group"
-            >
-              <span className="grid size-6 shrink-0 place-items-center text-foreground/85 group-aria-[current=page]:text-background">
-                <icons.Layers aria-hidden="true" className="size-4.5" />
-              </span>
-              <span className="min-w-0 flex-1 truncate">{floor.name}</span>
-              {isFolded && onIt.length > 0 && (
-                <span className="shrink-0 text-[13px] font-normal text-foreground/65 group-aria-[current=page]:text-background/65">
-                  {onIt.length}
+          <div key={floor.id} className="flex flex-col">
+            <h2 className="mt-3">
+              <Button
+                variant="ghost"
+                size="fold"
+                aria-expanded={!isFolded}
+                onClick={() => toggle(floor.id)}
+              >
+                <span className="min-w-0 truncate text-foreground/65">
+                  {floor.name}
                 </span>
-              )}
-              <Chevron
-                aria-hidden="true"
-                className="size-3.5 shrink-0 text-foreground/65 group-aria-[current=page]:text-background/65"
-              />
-            </Button>
-            {!isFolded && onIt.length > 0 && (
+                <Chevron aria-hidden="true" className="text-foreground/65" />
+                {isFolded && onIt.length > 0 && (
+                  <span className="ms-auto shrink-0 font-normal text-foreground/65">
+                    {onIt.length}
+                  </span>
+                )}
+              </Button>
+            </h2>
+            {shown.length > 0 && (
               <div
                 role="group"
                 aria-label={floor.name}
-                className="flex flex-col gap-0.5 ps-6"
+                className="flex flex-col"
               >
-                {onIt.map(roomItem)}
+                {shown.map(roomItem)}
               </div>
             )}
           </div>
         );
       })}
-      {rooms
-        .filter((room) => room.floorId === null || !known.has(room.floorId))
-        .map(roomItem)}
+      {floors.length > 0 && (unfloored.length > 0 || props.hasNoRoom) && (
+        <SidebarHeading>{words.otherRooms}</SidebarHeading>
+      )}
+      {unfloored.map(roomItem)}
       {props.hasNoRoom && (
         <SidebarItem
           icon={icons.SquareDashed}

@@ -12,8 +12,8 @@ import tourThermostat from "@meetsanctum/brand/tour-thermostat.webp";
 import { productName } from "../../../client/src/brand";
 import { docsUrl, repositoryUrl, siteUrl, xUrl } from "../site";
 import { CopyPrompt } from "./copy-prompt";
-import { DocsIcon, GitHubIcon, MenuIcon, XIcon } from "./icons";
-import { Knot } from "./knot";
+import { SiteFooter } from "./site-footer";
+import { SiteHeader } from "./site-header";
 import { Tour, type Stop } from "./tour";
 import { WaitlistForm } from "./waitlist-form";
 
@@ -62,73 +62,10 @@ const tourStops = [
   },
 ] satisfies readonly [Stop, ...Stop[]];
 
-export default async function Page() {
-  const stars = await starCount();
+export default function Page() {
   return (
     <div className="page" id="top">
-      <header className="bar">
-        <a className="logo" href="/">
-          <Knot size={28} />
-          <span>{productName}</span>
-        </a>
-        <nav className="elsewhere" aria-label={`${productName} elsewhere`}>
-          <a className="chip" href={docsUrl}>
-            <DocsIcon />
-            <span>Docs</span>
-          </a>
-          <a
-            className="chip"
-            href={repositoryUrl}
-            aria-label={`${productName} on GitHub`}
-          >
-            <GitHubIcon />
-            <span>GitHub</span>
-            {stars && <Stars count={stars} />}
-          </a>
-          <a
-            className="chip icon"
-            href={xUrl}
-            aria-label={`${productName} on X`}
-          >
-            <XIcon />
-          </a>
-        </nav>
-
-        {/* On a phone the links above give way to a menu: a sheet from the
-            bottom that Close, Escape or a press outside it puts away. */}
-        <button
-          className="chip icon menu-button"
-          type="button"
-          popoverTarget="menu"
-          aria-label="Menu"
-        >
-          <MenuIcon />
-        </button>
-        <div className="sheet" id="menu" popover="auto">
-          <nav aria-label={`${productName} elsewhere`}>
-            <a href={docsUrl}>
-              <DocsIcon />
-              Docs
-            </a>
-            <a href={repositoryUrl}>
-              <GitHubIcon />
-              GitHub
-              {stars && <Stars count={stars} />}
-            </a>
-            <a href={xUrl}>
-              <XIcon />X
-            </a>
-          </nav>
-          <button
-            className="outline"
-            type="button"
-            popoverTarget="menu"
-            popoverTargetAction="hide"
-          >
-            Close
-          </button>
-        </div>
-      </header>
+      <SiteHeader />
 
       <main>
         {/* The hero runs up under the top bar, to the page's top edge. */}
@@ -444,46 +381,8 @@ export default async function Page() {
         </section>
       </main>
 
-      <footer>
-        <span>© 2026 {productName}</span>
-        <span className="made">
-          Made with
-          <svg
-            viewBox="0 0 24 24"
-            width="15"
-            height="15"
-            role="img"
-            aria-label="love"
-          >
-            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-          </svg>
-          in Zurich, Switzerland
-        </span>
-        <a href={docsUrl}>Docs</a>
-        <a href={repositoryUrl}>Source on GitHub</a>
-      </footer>
-
-      {/* The logo once more, very large, its foot cut off by the page's end. */}
-      <div className="closing-logo" aria-hidden="true">
-        <div>
-          <Knot />
-          <span>{productName}</span>
-        </div>
-      </div>
+      <SiteFooter />
     </div>
-  );
-}
-
-// GitHub's count of the repository's stars, beside its name.
-function Stars({ count }: { count: string }) {
-  return (
-    <span className="stars">
-      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-        <path d="M12 4.5l2.3 4.7 5.2.8-3.75 3.65.9 5.15L12 16.4l-4.65 2.4.9-5.15L4.5 10l5.2-.8z" />
-      </svg>
-      <span>{count}</span>
-      <span className="visually-hidden">stars</span>
-    </span>
   );
 }
 
@@ -493,28 +392,3 @@ git checkout "$(git describe --tags --abbrev=0 --match 'v*' origin/main)"
 pnpm install
 pnpm --filter @meetsanctum/desktop package
 open apps/desktop/release`;
-
-// How many stars the repository has, asked of GitHub at most once an hour;
-// its API answers without a token for a public repository. Without an
-// answer, or with no stars to count, the page shows none.
-async function starCount(): Promise<string | null> {
-  try {
-    const repository = new URL(repositoryUrl).pathname.slice(1);
-    const response = await fetch(`https://api.github.com/repos/${repository}`, {
-      next: { revalidate: 3600 },
-      // The count is an extra: the page goes without it rather than wait.
-      signal: AbortSignal.timeout(3000),
-    });
-    if (!response.ok) return null;
-    const data: unknown = await response.json();
-    if (!data || typeof data !== "object" || !("stargazers_count" in data)) {
-      return null;
-    }
-    const count = data.stargazers_count;
-    if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 1)
-      return null;
-    return new Intl.NumberFormat("en", { notation: "compact" }).format(count);
-  } catch {
-    return null;
-  }
-}
