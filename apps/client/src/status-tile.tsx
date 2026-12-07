@@ -8,18 +8,19 @@ import { sameData } from "./same-data";
 // only tells, and Lights' card on both (lights-card.tsx). It is frosted
 // glass a cell high, with the icon in the category's colour beside its
 // name over what it says now, and as wide as its words need, at least two
-// cells or half a phone's line, so none is cut. Tiles sit in one line that
-// scrolls sideways where they don't fit. A tile stays frosted whatever it
+// cells, so none is cut, and the same size on a phone. Tiles sit in one
+// line that scrolls sideways where they don't fit, which a mouse drags too
+// (drag-scroll.ts). A tile stays frosted whatever it
 // says: on these rows White is only for a switch that is on.
 
 /**
  * A status tile's outer frame, shared by whole and segmented tiles. It
- * grows with its words and has room for at least two cells or half a phone's line.
+ * grows with its words and has room for at least two cells.
  * A tile that opens something is a `Button` in the status variant and size,
  * which has this look.
  */
 export const statusTileFrame =
-  "min-w-[calc(var(--cell)*2+var(--cell-gap))] max-sm:min-w-[calc(50%-var(--cell-gap)/2)] flex h-(--cell) w-max shrink-0 rounded-lg frosted";
+  "min-w-[calc(var(--cell)*2+var(--cell-gap))] flex h-(--cell) w-max shrink-0 rounded-lg frosted";
 
 /** A whole status tile's box, on what holds its icon and words. */
 export const statusTile = `${statusTileFrame} items-center gap-2.5 bg-(--tile) px-3.5 py-3 text-left text-(--tile-ink)`;

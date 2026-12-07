@@ -17,6 +17,7 @@ import {
 import { contactsOf, contactsStatus } from "./contact";
 import { tilesIn } from "./device-tile-sections";
 import { appWordOf, type DeviceTile } from "./device-tiles";
+import { useDragScroll } from "./drag-scroll";
 import { useEdgeFade } from "./edge-fade";
 import { appsStatusTile } from "./home-apps-status";
 import { LightsCard, lightsStatus } from "./lights-card";
@@ -71,6 +72,7 @@ export function HomeStatus(props: {
   const updating = useAppsUpdating();
   const row = useRef<HTMLElement>(null);
   useEdgeFade(row);
+  useDragScroll(row);
   const unit = unitOf(devices);
   // Home follows the sidebar's order and shows the categories with status.
   const shown = sidebarCategories.flatMap((category): StatusItem[] => {

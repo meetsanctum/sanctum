@@ -430,7 +430,7 @@ describe("the home's status", () => {
     expect(row.scrollLeft).toBe(0);
   });
 
-  it("gives each tile its whole words, at least two cells or half the row on phones", async () => {
+  it("gives each tile its whole words and at least two cells, the same on phones", async () => {
     devices = [
       lamp,
       { ...hallLight, availability: "offline" },
@@ -452,9 +452,7 @@ describe("the home's status", () => {
     expect(tiles()[2]?.className).toContain(
       "min-w-[calc(var(--cell)*2+var(--cell-gap))]",
     );
-    expect(tiles()[2]?.classList).toContain(
-      "max-sm:min-w-[calc(50%-var(--cell-gap)/2)]",
-    );
+    expect(tiles()[2]?.className).not.toContain("max-sm:");
     expect(shown(tiles()[0]!)).toContain("Offline");
     // Attention too grows with its words from two cells.
     expect(tiles()[0]?.className).toContain(

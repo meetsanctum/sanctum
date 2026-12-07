@@ -240,10 +240,9 @@ const buttonVariants = cva(
         choice:
           "h-auto min-h-77 w-full flex-col justify-start gap-0 rounded-lg px-5.5 pt-8 pb-5.5 text-center font-normal whitespace-normal",
         // A status tile: a cell high, as wide as its words need and at least
-        // two cells or half a phone's line, its icon beside its words at the
-        // start.
+        // two cells, its icon beside its words at the start.
         status:
-          "h-(--cell) w-max min-w-[calc(var(--cell)*2+var(--cell-gap))] justify-start gap-2.5 rounded-lg px-3.5 py-3 text-left max-sm:min-w-[calc(50%-var(--cell-gap)/2)]",
+          "h-(--cell) w-max min-w-[calc(var(--cell)*2+var(--cell-gap))] justify-start gap-2.5 rounded-lg px-3.5 py-3 text-left",
         // A row of the notification bar's list: the item in full, with a ›
         // at its end, 48 px high, 56 px where a finger presses it, its
         // corners within the list's 6 px padding.
