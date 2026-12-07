@@ -78,7 +78,7 @@ export function SidebarContent(props: {
         ref={props.navRef}
         aria-label={words.navigation}
         lang={language}
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none]"
+        className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto [scrollbar-width:none]"
       >
         {props.pins}
         <SidebarHeading>{words.dashboards}</SidebarHeading>

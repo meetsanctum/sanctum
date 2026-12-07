@@ -147,7 +147,7 @@ export function SidebarRooms(props: {
               <div
                 role="group"
                 aria-label={floor.name}
-                className="flex flex-col"
+                className="flex flex-col gap-0.5"
               >
                 {shown.map(roomItem)}
               </div>
