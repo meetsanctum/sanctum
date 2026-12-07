@@ -6,19 +6,20 @@ sidebar:
 ---
 
 In the Mac app, Settings → System shows the version and its channel, such as
-"0.1.0 · Stable channel", with **Update** beside it. An update backs up your
+"0.3.0 · Stable channel", with **Update** beside it. An update backs up your
 home's data, restarts with the new version, and goes back by itself if the
 new version does not start. The home's controls are away for a minute or
-two.
+two. Meanwhile the bar at the foot of every page says how far the update
+has come, then whether it worked.
 
 The Mac app carries its own screens, so after an update quit the app and
 build it again. In the `sanctum` folder on the Mac, fetch the new releases
 and select the tag matching the version Settings → System now shows (for
-example, `v0.1.0` for version `0.1.0`):
+example, `v0.3.0` for version `0.3.0`):
 
 ```sh
 git fetch origin --tags
-git checkout v0.1.0
+git checkout v0.3.0
 pnpm install
 pnpm --filter @meetsanctum/desktop package
 open apps/desktop/release

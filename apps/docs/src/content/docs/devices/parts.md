@@ -168,9 +168,10 @@ word. It never carries what the microphones hear.
   use](/ai-agents/what-they-can-use/)); no app or person sends one as a
   command.
 - **Listens:** whether its wake word or button starts a request whose sound
-  its driver can hand Sanctum. Sanctum declines voice requests on a standard
-  installation. The speaker's Activity can show why, such as "The Assistant
-  is off".
+  its driver can hand Sanctum. Sanctum hears its requests while the
+  [Assistant](/assistant/) is on, and declines them when it can't. The
+  speaker's Activity can show why, such as "The Assistant is off" or
+  "Speech recognition isn't ready".
 
 Muting and unmuting wait for the device to say it did them. History keeps
 nothing of its microphones. Where Sanctum can mute its microphones, a smart

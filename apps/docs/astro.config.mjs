@@ -49,6 +49,10 @@ export default defineConfig({
           items: [{ autogenerate: { directory: "screens" } }],
         },
         {
+          label: "Assistant",
+          items: [{ autogenerate: { directory: "assistant" } }],
+        },
+        {
           label: "AI agents",
           items: [{ autogenerate: { directory: "ai-agents" } }],
         },
