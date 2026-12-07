@@ -44,6 +44,8 @@ lower case: "sanctum". In running text the name stays "Sanctum".
 | `tour-media.webp`                 | 1778 × 1139 | The website's tour: a TV playing music, tinted by its cover.            |
 | `tour-apps.webp`                  | 1778 × 1139 | The website's tour: a home's apps, some pinned to the sidebar.          |
 | `tour-add-devices.webp`           | 1778 × 1139 | The website's tour: the first page of adding devices.                   |
+| `tour-assistant.webp`             | 1778 × 1139 | The website's tour: a chat with the Assistant.                          |
+| `tour-thermostat.webp`            | 1778 × 1139 | The website's tour: a thermostat heating a room.                        |
 
 The PNGs have transparent backgrounds except the app icon, which fills its
 square so each platform can apply its own mask. On macOS, whose classic icons
