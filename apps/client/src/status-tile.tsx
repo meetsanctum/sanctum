@@ -40,7 +40,7 @@ export const StatusTileWords = memo(function StatusTileWords(props: {
   icon: LucideIcon;
   colour: string;
   title: string;
-  /** What it says now, such as "2 open" or "19.5–21.5°". */
+  /** What it says now, such as "2 open" or "19.5 – 21.5°". */
   value: string;
   /** The value as a screen reader says it, where that differs: "19.5 to 21.5°". */
   spoken?: string;

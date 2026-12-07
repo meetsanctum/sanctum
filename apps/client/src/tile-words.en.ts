@@ -41,9 +41,10 @@ export const en = {
     humidity: "Humidity",
     illuminance: "Light level",
   } satisfies Record<SensorMeasure, string>,
-  /** Humidity in whole percent, or its lowest and highest: "48%", "45–52%". */
+  /** Humidity in whole percent, or its lowest and highest: "48%", "45 – 52%",
+   * the dash between no-break spaces so the range never wraps. */
   humidity: (low: number, high: number) =>
-    low === high ? `${low}%` : `${low}–${high}%`,
+    low === high ? `${low}%` : `${low}\u00a0–\u00a0${high}%`,
   /** A reading's range as a screen reader says it: "19.5 to 21.5°". */
   spokenRange: (low: string, high: string) => `${low} to ${high}`,
   /** The place of the devices in no room, wherever it is named. */

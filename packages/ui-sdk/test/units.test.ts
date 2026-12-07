@@ -75,10 +75,12 @@ describe("formatTemperature", () => {
 
 describe("formatTemperatureRange", () => {
   it("shows the lowest and highest, lowest first", () => {
-    expect(formatTemperatureRange(22, 19.5, "celsius")).toBe("19.5–22°C");
+    expect(formatTemperatureRange(22, 19.5, "celsius")).toBe(
+      "19.5\u00a0–\u00a022°C",
+    );
     expect(
       formatTemperatureRange(19, 22, "fahrenheit", { compact: true }),
-    ).toBe("66.2–71.6°");
+    ).toBe("66.2\u00a0–\u00a071.6°");
   });
 
   it("shows one when they come out the same", () => {
@@ -133,8 +135,8 @@ describe("formatLightLevel", () => {
 
 describe("formatLightLevelRange", () => {
   it("shows the lowest and highest, or one when they read the same", () => {
-    expect(formatLightLevelRange(40.2, 318)).toBe("40–320 lx");
-    expect(formatLightLevelRange(0, 1_064)).toBe("0–1,100 lx");
+    expect(formatLightLevelRange(40.2, 318)).toBe("40\u00a0–\u00a0320 lx");
+    expect(formatLightLevelRange(0, 1_064)).toBe("0\u00a0–\u00a01,100 lx");
     expect(formatLightLevelRange(321, 318)).toBe("320 lx");
   });
 });

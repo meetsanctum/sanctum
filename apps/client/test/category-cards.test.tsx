@@ -474,8 +474,8 @@ describe("Environment's cards", () => {
     await show("environment");
 
     expect(cards().map(said)).toEqual([
-      ["Temperature", "19.5–21.5°"],
-      ["Humidity", "48–58%"],
+      ["Temperature", "19.5\u00a0–\u00a021.5°"],
+      ["Humidity", "48\u00a0–\u00a058%"],
     ]);
     // A screen reader hears the range in words.
     expect(card()!.querySelector(".sr-only")?.textContent).toBe(

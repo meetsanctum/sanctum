@@ -65,7 +65,11 @@ describe("the places' and tiles' words", () => {
       ),
     ).toEqual([
       { measure: "temperature", text: "21,5°", spoken: "21,5°" },
-      { measure: "humidity", text: "45–52 %", spoken: "45 bis 52 %" },
+      {
+        measure: "humidity",
+        text: "45\u00a0–\u00a052 %",
+        spoken: "45 bis 52 %",
+      },
       { measure: "illuminance", text: "1.100 lx", spoken: "1.100 lx" },
     ]);
   });
