@@ -271,11 +271,9 @@ export function thermostatsText(
   const count = (doing: Doing) =>
     own.filter((tile) => tile.thermostat.doing === doing).length;
   const heating = count("heating");
-  const cooling = count("cooling");
   const off = count("off");
   const parts = [
     ...(heating > 0 ? [words.heatingCount(heating)] : []),
-    ...(cooling > 0 ? [words.coolingCount(cooling)] : []),
     ...(off > 0 ? [words.offCount(off)] : []),
   ];
   if (parts.length > 0) return parts.join(" · ");

@@ -177,17 +177,19 @@ export function passes(
 
 // Below and above fire as a value crosses its threshold, not on every
 // reading past it: a light level reported every few seconds under 30 lx
-// would fire each time.
+// would fire each time. Not_equals fires as the value stops being the one
+// it names, not as it moves between others.
 const crossing = (operator: StateOperator | undefined) =>
-  operator === "below" || operator === "above";
+  operator === "below" || operator === "above" || operator === "not_equals";
 
 export type StatePredicate = {
   field?: string;
   operator?: StateOperator;
   value?: unknown;
   /**
-   * Fires only on a change from a value it knew: not on a first state,
-   * which says how things are and not that they changed.
+   * Fires only on a change between values it knew: not on a first state,
+   * which says how things are and not that they changed, nor as a device
+   * stops saying the value.
    */
   fromKnown?: boolean;
 };
@@ -195,9 +197,10 @@ export type StatePredicate = {
 /**
  * Whether a change from `before` to `after` fires a trigger. With a field:
  * it changed and its new value passes, or there was no state before and it
- * passes, unless the trigger fires only from a value it knew; below and
- * above pass only as the value crosses into them. Without one: anything
- * changed.
+ * passes, unless the trigger fires only between values it knew; below,
+ * above and not_equals pass only as the value crosses into them, so "stops
+ * heating" fires as heating ends and not as idle turns to cooling. Without
+ * one: anything changed.
  */
 export function changeFires(
   predicate: StatePredicate,
@@ -223,7 +226,10 @@ export function changeFires(
     );
   }
   const previous = stateField(before, predicate.field);
-  if (predicate.fromKnown && (previous === undefined || previous === null)) {
+  if (
+    predicate.fromKnown &&
+    (previous === undefined || previous === null || current === null)
+  ) {
     return false;
   }
   if (crossing(predicate.operator)) {

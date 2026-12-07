@@ -1,32 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import { deviceTriggerPresets } from "../src/workflows/device-presets.js";
-import { changeFires, statePasses } from "../src/workflows/graph.js";
-import { comparedState } from "../src/workflows/media.js";
+import { changeFires } from "../src/workflows/graph.js";
 
-const state = (action: string | null) =>
-  comparedState("thermostat", { mode: "auto", action }, undefined);
+// A thermostat's Stops heating fires as heating ends, not as one in auto
+// moves between idle and cooling, nor as it stops saying what it does.
 
-const savedHeating = {
-  field: "heating",
-  operator: "is_on" as const,
-  fromKnown: true,
-};
-const savedStopped = { ...savedHeating, operator: "is_off" as const };
+const state = (action: string | null) => ({ mode: "auto", action });
 
-describe("thermostat activity in workflows", () => {
-  it("keeps saved heating triggers and conditions working with action reports", () => {
-    expect(changeFires(savedHeating, state("idle"), state("heating"))).toBe(
-      true,
-    );
-    expect(changeFires(savedStopped, state("heating"), state("idle"))).toBe(
-      true,
-    );
-    expect(statePasses(savedHeating, state("heating"))).toBe(true);
-    expect(statePasses(savedHeating, state("cooling"))).toBe(false);
-  });
-
-  it("fires Stops heating only as known heating ends", () => {
+describe("a thermostat's Stops heating", () => {
+  it("fires only as known heating ends", () => {
     const stop = deviceTriggerPresets.find(
       (preset) => preset.title.en === "Stops heating",
     )!.config;
