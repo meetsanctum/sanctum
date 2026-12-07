@@ -3,7 +3,7 @@ import type { DashboardInfo } from "@meetsanctum/app-sdk";
 import { useWords } from "@meetsanctum/ui-sdk";
 
 import type { Route } from "./apps";
-import { appOnShow, appsPage, type ListedApp } from "./apps-page";
+import { appOnShow, appsPage, pinningPage, type ListedApp } from "./apps-page";
 import { dashboardBackground } from "./dashboards";
 import { useKeyedHandlers } from "./keyed-handlers";
 import { placePages, SidebarPlaces } from "./place-pages";
@@ -81,7 +81,7 @@ export function HomeSidebar(props: {
           }))}
           appsCurrent={appsCurrent}
           openApps={openApps}
-          pinApps={openApps}
+          pinApps={() => go([{ app: appsPage, page: pinningPage, params: {} }])}
         />
       }
       dashboards={dashboards.map(({ id, name, background, kind }) => ({

@@ -215,15 +215,10 @@ describe("the pinned apps", () => {
     expect(tile("Apps").getAttribute("aria-current")).toBe("page");
   });
 
-  it("are pinned from Apps for every device, and follow what the core pushes", async () => {
+  it("are pinned from Apps for every device, the placeholder opening it already pinning, and follow what the core pushes", async () => {
     expect(tiles()).toEqual(["Pin apps", "Apps"]);
     await press(tile("Pin apps"));
-    expect(pageTitle()).toBe("Apps");
-    await press(
-      [
-        ...container.querySelectorAll<HTMLButtonElement>(".top-bar button"),
-      ].find((button) => button.textContent === "Pin apps")!,
-    );
+    expect(pageTitle()).toBe("Pin apps");
     await press(
       container.querySelector<HTMLButtonElement>(
         'main button[aria-label="Pin Automations"]',
@@ -234,6 +229,8 @@ describe("the pinned apps", () => {
       json: { apps: ["sanctum.automations"] },
     });
     expect(tiles()).toEqual(["Automations", "Apps"]);
+    await press(tile("Apps"));
+    expect(pageTitle()).toBe("Apps");
 
     await act(async () => pushLive({ type: "pins", apps: [] }));
     expect(tiles()).toEqual(["Pin apps", "Apps"]);

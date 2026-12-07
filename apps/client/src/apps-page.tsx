@@ -25,6 +25,9 @@ import { appSettingsPage, settingsApp } from "./system-apps";
 /** Where Apps is on show, as a route's app. */
 export const appsPage = "sanctum.apps";
 
+/** Apps' page that opens already pinning, as the sidebar's placeholder does. */
+export const pinningPage = "pin";
+
 /** An app as Apps lists it. */
 export type ListedApp = {
   id: string;
@@ -74,9 +77,12 @@ export function appOnShow(routes: readonly Route[]) {
 // names under them. Pin apps in the top bar pins them to the top of the
 // sidebar for the household: the pinned first, in their order, each with a
 // −, then the rest with a +, fainter, as in Edit Home; pressing one pins or
-// unpins it, and Done ends it. Each visit starts afresh.
+// unpins it, and Done ends it. Each visit starts afresh, pinning where it
+// opens on that page, as the sidebar's placeholder for no pins opens it.
 export function AppsPage(props: {
   apps: ListedApp[];
+  /** Opens pinning, not the list. */
+  pinning?: boolean;
   /** The home's own apps are still starting, so only the shell's are listed. */
   starting?: boolean;
   /** The household's pinned apps, in their order; none until read. */
@@ -87,7 +93,7 @@ export function AppsPage(props: {
   const words = all.page;
   const shell = useWords(shellWords).words;
   const sidebar = useWords(sidebarWords).words;
-  const [isPinning, setPinning] = useState(false);
+  const [isPinning, setPinning] = useState(props.pinning ?? false);
   const [query, setQuery] = useState("");
   const pins = props.pins ?? [];
   const search = query.trim().toLowerCase();
