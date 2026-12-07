@@ -57,9 +57,9 @@ import { everyWhileShown } from "./while-shown";
 // lists its values for screen readers; the text above it says what it
 // shows on its own. The columns share one grid, so each part, from the
 // name to the week, is level across them, and every chart has its three
-// gridlines at the same heights. A thermostat's heating shows behind its
-// device's temperature, and its target over it, with a legend saying how
-// long it heated; a valve that measures nothing else charts the
+// gridlines at the same heights. A thermostat's heating and cooling show
+// behind its device's temperature, in Ember and Sky, and its targets over
+// it, with a legend saying how long it heated and cooled; a valve that measures nothing else charts the
 // temperature it goes by. Its battery is at the foot, unless its Motion
 // page has it (motion-detail.tsx). It reads the history when it opens and
 // every 5 minutes; what it reads now comes live.
@@ -348,10 +348,23 @@ function SensorReading(props: { device: DeviceInfo; column: Column }) {
   const week = weekRange(days);
   const name = tileWords[language].measures[column.measure];
   const state = device.availability === "offline" ? null : heats?.state;
-  const spans = heats
-    ? heatingSpans(heatingDay ?? null, now, state?.action === "heating")
-    : undefined;
-  const steps = heats
+  // The sides it has: heating in Ember, cooling in Sky.
+  const hasHeat = heats?.features.heat !== undefined;
+  const cools = heats?.features.cool !== undefined;
+  const spans = heats && [
+    ...(hasHeat
+      ? heatingSpans(heatingDay ?? null, now, state?.action === "heating")
+      : []),
+    ...(cools
+      ? heatingSpans(
+          heatingDay ?? null,
+          now,
+          state?.action === "cooling",
+          "cooling",
+        ).map((span) => ({ ...span, colour: "sky" as const }))
+      : []),
+  ];
+  const steps = hasHeat
     ? targetSteps(
         heatingDay ?? null,
         now,
@@ -360,10 +373,22 @@ function SensorReading(props: { device: DeviceInfo; column: Column }) {
           : null,
       )
     : undefined;
+  const skySteps = cools
+    ? targetSteps(
+        heatingDay ?? null,
+        now,
+        state?.mode === "cool" || state?.mode === "auto"
+          ? state.coolTarget
+          : null,
+        "coolTarget",
+      )
+    : undefined;
   const dayScale = evenScale(
-    [...line.runs.flat(), ...(steps?.flat() ?? [])].map((each) =>
-      format.shown(each.value),
-    ),
+    [
+      ...line.runs.flat(),
+      ...(steps?.flat() ?? []),
+      ...(skySteps?.flat() ?? []),
+    ].map((each) => format.shown(each.value)),
   );
   const weekScale = evenScale(
     days.flatMap((day) =>
@@ -419,15 +444,24 @@ function SensorReading(props: { device: DeviceInfo; column: Column }) {
             scale={dayScale ?? undefined}
             spans={spans}
             steps={steps}
+            skySteps={skySteps}
           />
           {heats ? (
             <HeatingLegend
               heated={
-                heats.state?.action === null || !heatingDay
+                !hasHeat || heats.state?.action === null || !heatingDay
                   ? null
                   : heatedSeconds(heatingDay, now)
               }
-              target={(steps?.length ?? 0) > 0}
+              cooled={
+                !cools || heats.state?.action === null || !heatingDay
+                  ? null
+                  : heatedSeconds(heatingDay, now, "cooling")
+              }
+              heatTarget={(steps?.length ?? 0) > 0}
+              coolTarget={(skySteps?.length ?? 0) > 0}
+              // Each target's dash is named for its side where it has both.
+              bothSides={hasHeat && cools}
               unavailable={heating.failed && !heatingDay}
             />
           ) : (
@@ -468,18 +502,41 @@ function Rest(props: { children: ReactNode; hasDescription: boolean }) {
 }
 
 /**
- * Under a temperature with a thermostat's heating: how long it heated, by
- * the span's colour, where it can tell, and its target, by the dash.
+ * Under a temperature with a thermostat's heating and cooling: how long it
+ * heated and cooled, by the spans' colours, where it can tell, and its
+ * targets, by the dashes.
  */
 function HeatingLegend(props: {
   heated: number | null;
-  target: boolean;
+  cooled: number | null;
+  heatTarget: boolean;
+  coolTarget: boolean;
+  bothSides: boolean;
   unavailable: boolean;
 }) {
   const { language, words } = useWords(thermostatWords);
-  if (props.heated === null && !props.target && !props.unavailable) {
+  if (
+    props.heated === null &&
+    props.cooled === null &&
+    !props.heatTarget &&
+    !props.coolTarget &&
+    !props.unavailable
+  ) {
     return <div />;
   }
+  const dash = (stroke: string, name: string) => (
+    <span className="inline-flex items-center gap-1.5">
+      <svg aria-hidden="true" width={16} height={12} fill="none">
+        <path
+          d="M0 6H16"
+          strokeWidth={2}
+          strokeDasharray="4 4"
+          className={stroke}
+        />
+      </svg>
+      {name}
+    </span>
+  );
   return (
     <div
       lang={language}
@@ -494,19 +551,25 @@ function HeatingLegend(props: {
           {words.heated(props.heated)}
         </span>
       )}
-      {props.target && (
+      {props.cooled !== null && (
         <span className="inline-flex items-center gap-1.5">
-          <svg aria-hidden="true" width={16} height={12} fill="none">
-            <path
-              d="M0 6H16"
-              strokeWidth={2}
-              strokeDasharray="4 4"
-              className="stroke-(--ember-on-carbon)"
-            />
-          </svg>
-          {words.target}
+          <span
+            aria-hidden="true"
+            className="size-3 rounded-[calc(var(--radius)/5)] bg-(--sky)/22"
+          />
+          {words.cooled(props.cooled)}
         </span>
       )}
+      {props.heatTarget &&
+        dash(
+          "stroke-(--ember-on-carbon)",
+          props.bothSides ? words.heatingTarget : words.target,
+        )}
+      {props.coolTarget &&
+        dash(
+          "stroke-(--sky-on-carbon)",
+          props.bothSides ? words.coolingTarget : words.target,
+        )}
       {props.unavailable && (
         <span className="basis-full">{historyWords[language].cantRead}</span>
       )}

@@ -183,57 +183,296 @@ describe("a thermostat's page", () => {
     expect(sent).toEqual([{ coolTarget: 24.5 }]);
   });
 
-  it("keeps an auto adjustment on its original side when activity changes", async () => {
-    vi.useFakeTimers();
-    const state: ThermostatState = {
-      ...heating,
-      mode: "auto",
-      heatTarget: 20,
-      coolTarget: 24,
-      action: "cooling",
-    };
-    const options = { modes: ["off", "auto"] as ThermostatState["mode"][] };
-    await render(state, options);
-    (slider() as HTMLElement).focus();
-    await press("Raise the target to 24.5°");
-    await render({ ...state, action: "idle" }, options);
-    expect(document.activeElement).toBe(slider());
-    await act(async () => vi.advanceTimersByTime(500));
-    expect(sent).toEqual([{ coolTarget: 24.5 }]);
-    expect(slider()?.getAttribute("aria-valuenow")).toBe("20");
-    expect(slider()?.getAttribute("aria-valuemin")).toBe("5");
-    await press("Raise the target to 20.5°");
-    await act(async () => vi.advanceTimersByTime(500));
-    expect(sent).toEqual([{ coolTarget: 24.5 }, { heatTarget: 20.5 }]);
-    await render({ ...state, action: "cooling" }, options);
-    expect(slider()?.getAttribute("aria-valuenow")).toBe("24");
+  const pump: ThermostatState["mode"][] = ["off", "heat", "cool", "auto"];
+  const keeping: ThermostatState = {
+    mode: "auto",
+    temperature: 22,
+    heatTarget: 20,
+    coolTarget: 24,
+    action: "idle",
+  };
+  const sliders = () => [
+    ...container.querySelectorAll<HTMLElement>('[role="slider"]'),
+  ];
+
+  it("keeps a range in auto, a knob and a button for each target", async () => {
+    await render(keeping, { modes: pump });
+    expect(middle()).toBe("Idle22°");
+    expect(
+      container.querySelector('[role="status"]')!.getAttribute("aria-label"),
+    ).toBe("22° now, keeping 20\u00a0–\u00a024°");
+    expect(
+      sliders().map((each) => [
+        each.getAttribute("aria-label"),
+        each.getAttribute("aria-valuenow"),
+        each.getAttribute("aria-valuetext"),
+      ]),
+    ).toEqual([
+      ["Heat below", "20", "22° now, heat below 20°"],
+      ["Cool above", "24", "22° now, cool above 24°"],
+    ]);
+    expect(button("Heat below 20°")!.getAttribute("aria-pressed")).toBe(
+      "false",
+    );
+    expect(button("Cool above 24°")!.getAttribute("aria-pressed")).toBe(
+      "false",
+    );
+    // With neither chosen, White − and + move the range.
+    expect(button("Lower the range to 19.5\u00a0–\u00a023.5°")).not.toBeNull();
+    expect(button("Raise the range")!.dataset.variant).toBe("ring");
   });
 
-  it.each(["cool", "auto"] as const)(
-    "confirms power-on in %s mode before a late failure",
-    async (mode) => {
+  it("moves the whole range with − and +", async () => {
+    vi.useFakeTimers();
+    await render(keeping, { modes: pump });
+    await press("Raise the range");
+    await press("Raise the range");
+    await act(async () => vi.advanceTimersByTime(500));
+    expect(sent).toEqual([{ heatTarget: 21, coolTarget: 25 }]);
+  });
+
+  it("moves a chosen target, pushing the other along past the gap", async () => {
+    vi.useFakeTimers();
+    await render(keeping, { modes: pump });
+    await press("Heat below 20°");
+    expect(button("Heat below 20°")!.getAttribute("aria-pressed")).toBe("true");
+    // The other fades, and − and + take the chosen one's colour.
+    expect(button("Cool above 24°")!.hasAttribute("data-faded")).toBe(true);
+    expect(button("Raise heat below to 20.5°")!.dataset.variant).toBe(
+      "ring-ember",
+    );
+    for (let press_ = 0; press_ < 5; press_++) await press("Raise heat below");
+    expect(button("Heat below 22.5°")).not.toBeNull();
+    expect(button("Cool above 24.5°")).not.toBeNull();
+    expect(
+      container.querySelector('[role="status"]')!.getAttribute("aria-label"),
+    ).toBe("22° now, keeping 22.5\u00a0–\u00a024.5°");
+    await act(async () => vi.advanceTimersByTime(500));
+    expect(sent).toEqual([{ heatTarget: 22.5, coolTarget: 24.5 }]);
+
+    // Pressed again, it lets go, and − and + move the range again.
+    await press("Heat below 22.5°");
+    expect(button("Heat below 22.5°")!.getAttribute("aria-pressed")).toBe(
+      "false",
+    );
+    expect(button("Cool above 24.5°")!.hasAttribute("data-faded")).toBe(false);
+    expect(button("Raise the range")).not.toBeNull();
+  });
+
+  it("steps a knob with the arrow keys, which chooses its target", async () => {
+    vi.useFakeTimers();
+    await render(keeping, { modes: pump });
+    await act(async () => {
+      sliders()[1]!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+      );
+    });
+    expect(button("Cool above 23.5°")!.getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(button("Lower cool above to 23°")!.dataset.variant).toBe("ring-sky");
+    await act(async () => vi.advanceTimersByTime(500));
+    expect(sent).toEqual([{ coolTarget: 23.5 }]);
+  });
+
+  it.each([
+    { control: "heat knob", start: 20, to: 23, heat: 23, cool: 25 },
+    { control: "cool knob", start: 24, to: 21, heat: 19, cool: 21 },
+    { control: "ring near heat", start: 19, to: 23, heat: 23, cool: 25 },
+    { control: "ring near cool", start: 25, to: 21, heat: 19, cool: 21 },
+  ])(
+    "drags the $control, previews both targets and sends once on release",
+    async ({ control, start, to, heat, cool }) => {
+      vi.useFakeTimers();
+      await render(keeping, { modes: pump });
+      const surface = sliders()[0]!.parentElement!;
+      surface.getBoundingClientRect = () => new DOMRect(0, 0, 300, 284);
+      const chosen = control.includes("heat") ? "Heat below" : "Cool above";
+      const handle = control.startsWith("ring")
+        ? surface.querySelector('[pointer-events="stroke"]')!
+        : sliders()[control === "heat knob" ? 0 : 1]!;
+      const pointer = (type: string, value: number) =>
+        act(async () => {
+          // The fixture's ring spans 5–32°, clockwise from 135° over 270°.
+          const angle = ((135 + ((value - 5) / 27) * 270) * Math.PI) / 180;
+          handle.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              button: 0,
+              pointerId: 1,
+              isPrimary: true,
+              clientX: 150 + 120 * Math.cos(angle),
+              clientY: 150 + 120 * Math.sin(angle),
+            }),
+          );
+        });
+      await pointer("pointerdown", start);
+      await pointer("pointermove", to);
+      expect(
+        sliders().map((each) => each.getAttribute("aria-valuenow")),
+      ).toEqual([String(heat), String(cool)]);
+      expect(button(chosen)!.getAttribute("aria-pressed")).toBe("true");
+      expect(button(`Heat below ${heat}°`)).not.toBeNull();
+      expect(button(`Cool above ${cool}°`)).not.toBeNull();
+      await act(async () => vi.advanceTimersByTime(1_000));
+      expect(sent).toEqual([]);
+      await pointer("pointerup", to);
+      expect(sent).toEqual([{ heatTarget: heat, coolTarget: cool }]);
+      await act(async () => vi.advanceTimersByTime(1_000));
+      expect(sent).toHaveLength(1);
+    },
+  );
+
+  it.each([false, true])(
+    "handles a late failure after both targets are confirmed: %s",
+    async (both) => {
+      vi.useFakeTimers();
       let failure: (() => void) | undefined;
       const options = {
-        modes: ["off", mode] as ThermostatState["mode"][],
+        modes: pump,
         onFailure: (callback: (() => void) | undefined) => {
           failure = callback;
         },
       };
-      const state: ThermostatState = {
-        ...heating,
-        mode: "off",
-        heatTarget: mode === "cool" ? null : 20,
-        coolTarget: 24,
-        action: "idle",
-      };
-      await render(state, options);
-      await press("Turn on Office Thermostat");
-      expect(sent).toEqual([{ mode }]);
-      await render({ ...state, mode }, options);
+      await render(keeping, options);
+      await press("Raise the range");
+      await act(async () => vi.advanceTimersByTime(500));
+      expect(sent).toEqual([{ heatTarget: 20.5, coolTarget: 24.5 }]);
+      await render(
+        { ...keeping, heatTarget: 20.5, coolTarget: both ? 24.5 : 24 },
+        options,
+      );
+      expect(failure).toBeTypeOf("function");
       await act(async () => failure!());
-      expect(container.querySelector('[role="alert"]')?.textContent).toBe("");
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        both ? "" : "Office Thermostat didn't take 20.5\u00a0–\u00a024.5°.",
+      );
+      expect(
+        sliders().map((each) => each.getAttribute("aria-valuenow")),
+      ).toEqual(["20.5", both ? "24.5" : "24"]);
     },
   );
+
+  it.each(["en", "de"] as const)(
+    "shows a sensor error in auto in %s",
+    async (language) => {
+      await render(
+        { ...keeping, temperature: null },
+        { modes: pump, readingError: true, language },
+      );
+      expect(middle()).toContain(
+        language === "en" ? "Sensor error" : "Sensorfehler",
+      );
+      expect(
+        button(language === "en" ? "Heat below 20°" : "Heizen unter 20°"),
+      ).not.toBeNull();
+    },
+  );
+
+  it.each(["heating", "cooling"] as const)(
+    "keeps the sensor error neutral while %s in auto",
+    async (action) => {
+      await render(
+        { ...keeping, temperature: null, action },
+        { modes: pump, readingError: true },
+      );
+      const label =
+        container.querySelector('[role="status"]')!.firstElementChild!;
+      expect(label.textContent).toBe("Sensor error");
+      expect(label.hasAttribute("data-action")).toBe(false);
+
+      await render({ ...keeping, action }, { modes: pump });
+      expect(label.getAttribute("data-action")).toBe(action);
+    },
+  );
+
+  it.each([
+    { action: "heating" as const, target: "20°" },
+    { action: "cooling" as const, target: "24°" },
+  ])(
+    "announces its $action target while offline in auto",
+    async ({ action, target }) => {
+      await render(
+        { ...keeping, temperature: 25.5, action },
+        { modes: pump, disabled: true },
+      );
+      expect(middle()).toBe("Offline25°.5");
+      expect(
+        container.querySelector('[role="status"]')!.getAttribute("aria-label"),
+      ).toBe(`25.5° now, ${action} to ${target}`);
+    },
+  );
+
+  it("heats and cools towards the target on its side", async () => {
+    await render(
+      { ...keeping, temperature: 25.5, action: "cooling" },
+      { modes: pump },
+    );
+    expect(middle()).toBe("Cooling25°.5");
+    expect(
+      container.querySelector('[role="status"]')!.getAttribute("aria-label"),
+    ).toBe("25.5° now, cooling to 24°");
+    await render(
+      {
+        ...keeping,
+        mode: "cool",
+        temperature: 25.5,
+        action: "cooling",
+      },
+      { modes: pump },
+    );
+    expect(middle()).toBe("Cooling25°.524°");
+    expect(button("Raise the target to 24.5°")!.dataset.variant).toBe(
+      "ring-sky",
+    );
+  });
+
+  it("chooses its mode with a mode control in place of its power", async () => {
+    let failure: (() => void) | undefined;
+    const options = {
+      modes: pump,
+      onFailure: (callback: (() => void) | undefined) => {
+        failure = callback;
+      },
+    };
+    const off: ThermostatState = { ...keeping, mode: "off" };
+    await render(off, options);
+    expect(button("Turn on")).toBeNull();
+    const radios = [
+      ...container.querySelectorAll<HTMLButtonElement>('[role="radio"]'),
+    ];
+    expect(radios.map((radio) => radio.textContent)).toEqual([
+      "Off",
+      "Heat",
+      "Cool",
+      "Auto",
+    ]);
+    expect(radios[0]!.getAttribute("aria-checked")).toBe("true");
+    await act(async () => radios[2]!.click());
+    expect(sent).toEqual([{ mode: "cool" }]);
+    // Once the report confirms it, a late failure says nothing.
+    await render({ ...off, mode: "cool" }, options);
+    await act(async () => failure!());
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe("");
+  });
+
+  it("lists only the modes a cooler has", async () => {
+    await render(
+      {
+        ...heating,
+        mode: "cool",
+        heatTarget: null,
+        coolTarget: 24,
+        action: "idle",
+      },
+      { modes: ["off", "cool"] },
+    );
+    expect(
+      [...container.querySelectorAll('[role="radio"]')].map(
+        (radio) => radio.textContent,
+      ),
+    ).toEqual(["Off", "Cool"]);
+  });
 
   it("sends one target, half a second after the last press", async () => {
     vi.useFakeTimers();
@@ -305,6 +544,12 @@ describe("a thermostat's page", () => {
     await keys("PageUp", "PageDown");
     await act(async () => vi.advanceTimersByTime(500));
     expect(sent).toEqual([{ heatTarget: 19 }]);
+  });
+
+  it("outlines − and + in Ember on a thermostat that only heats", async () => {
+    await render(heating);
+    expect(button("Raise the target")!.dataset.variant).toBe("ring-ember");
+    expect(button("Lower the target")!.dataset.variant).toBe("ring-ember");
   });
 
   it("dims − and + at the ends of its range", async () => {

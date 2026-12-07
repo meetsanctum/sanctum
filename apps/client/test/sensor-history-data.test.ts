@@ -209,6 +209,28 @@ describe("a thermostat's day", () => {
     ]);
   });
 
+  it("reads cooling and its target from their own fields", () => {
+    const start = now - 10 * minute;
+    const snapshot = {
+      fields: {
+        heating: [heated(start, 1)],
+        cooling: [heated(start + 5 * minute, 1)],
+        coolTarget: [period(start + 5 * minute, 24, 24, 24)],
+      },
+      to: new Date(now).toISOString(),
+    };
+    expect(heatingSpans(snapshot, now, false, "cooling")).toEqual([
+      { from: start + 5 * minute, to: now },
+    ]);
+    expect(heatedSeconds(snapshot, now, "cooling")).toBe(300);
+    expect(targetSteps(snapshot, now, 24, "coolTarget")).toEqual([
+      [
+        { at: start + 5 * minute, value: 24 },
+        { at: now, value: 24 },
+      ],
+    ]);
+  });
+
   it("shades only the time spent heating in a partially known period", () => {
     const snapshot = of([{ ...heated(now - 5 * minute, 1), seconds: 60 }]);
     expect(heatingSpans(snapshot, now, false)).toEqual([

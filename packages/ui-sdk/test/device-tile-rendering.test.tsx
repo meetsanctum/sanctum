@@ -143,6 +143,21 @@ describe("a thermostat's tile", () => {
     expect(button.textContent).not.toContain("Heating to 21°");
   });
 
+  it("shows its temperature in Sky while it cools, and a snowflake without one", async () => {
+    await render({ ...thermostat, action: "cooling" });
+    expect(
+      container.querySelector("[data-action=cooling]")!.className,
+    ).toContain("data-[action=cooling]:text-(--sky-text)");
+    await render({
+      ...thermostat,
+      action: "cooling",
+      temperature: undefined,
+      statusSpokenOnly: undefined,
+      status: "Cooling to 24°",
+    });
+    expect(container.querySelector("svg.lucide-snowflake")).not.toBeNull();
+  });
+
   it("keeps a long name to one line, cut short", async () => {
     await render({
       ...thermostat,

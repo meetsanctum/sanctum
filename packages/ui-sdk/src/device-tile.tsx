@@ -6,6 +6,7 @@ import {
   LightbulbOff,
   Plug,
   Radio,
+  Snowflake,
   Sun,
   Thermometer,
   type LucideIcon,
@@ -66,10 +67,10 @@ const levelAt = (at: Drag, clientX: number) =>
 // it sees motion, and a contact sensor's, white while it is open; its icon
 // is dashed while nothing is known of it, since a closed one would say more.
 // A thermostat's tile opens its detail too. It shows the temperature it
-// goes by where a round would be, in Ember while it heats, and its name
-// alone, which then takes up to two lines: what it is doing goes to screen
+// goes by where a round would be, in Ember while it heats and Sky while it
+// cools, and its name alone, on one line: what it is doing goes to screen
 // readers, and a line under the name only says what is wrong. One with no
-// temperature shows a flame there. A media player's opens its detail too,
+// temperature shows a flame there, or a snowflake while it cools. A media player's opens its detail too,
 // where it plays and pauses: it shows what the device is while nothing
 // plays, and the picture of what plays while it plays or is paused, which
 // the icon becomes (media-round.tsx), with what plays under its name. Only
@@ -271,7 +272,9 @@ export const DeviceTile = memo(function DeviceTile(props: {
             : tile.kind === "contact"
               ? contactIcon(tile.shownAs, tile.contact?.open === true)
               : tile.kind === "thermostat"
-                ? Flame
+                ? tile.action === "cooling"
+                  ? Snowflake
+                  : Flame
                 : tile.kind === "switch"
                   ? Plug
                   : on
@@ -340,7 +343,7 @@ export const DeviceTile = memo(function DeviceTile(props: {
           <span
             aria-hidden="true"
             data-action={tile.action}
-            className="relative flex size-10 shrink-0 items-center justify-center data-[action=heating]:text-(--ember-text)"
+            className="relative flex size-10 shrink-0 items-center justify-center data-[action=cooling]:text-(--sky-text) data-[action=heating]:text-(--ember-text)"
           >
             {tile.temperature ? (
               <Degrees text={tile.temperature} />

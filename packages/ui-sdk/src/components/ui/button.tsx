@@ -81,6 +81,19 @@ const buttonVariants = cva(
         // steps beside a larger control, such as a thermostat's − and +
         // under its dial.
         ring: "border-[1.5px] border-white/45 text-white hover:bg-white/10 hover:text-white active:bg-white/16",
+        // The same steps outlined in Ember or Sky, for the heating or the
+        // cooling target they move.
+        "ring-ember":
+          "border-[1.5px] border-(--ember-on-carbon) text-(--ember-on-carbon) hover:bg-white/10 hover:text-(--ember-on-carbon) active:bg-white/16",
+        "ring-sky":
+          "border-[1.5px] border-(--sky-on-carbon) text-(--sky-on-carbon) hover:bg-white/10 hover:text-(--sky-on-carbon) active:bg-white/16",
+        // A target in Ember or Sky on a device's glass, its words alone, as
+        // a thermostat's two in auto: while the other is chosen it fades
+        // (data-faded).
+        "target-ember":
+          "text-(--ember-on-carbon) hover:bg-white/10 hover:text-(--ember-on-carbon) active:bg-white/16 data-faded:opacity-55",
+        "target-sky":
+          "text-(--sky-on-carbon) hover:bg-white/10 hover:text-(--sky-on-carbon) active:bg-white/16 data-faded:opacity-55",
         // A dashed outline where something can go but nothing is yet, such
         // as the sidebar's pins with nothing pinned.
         placeholder:
@@ -205,6 +218,9 @@ const buttonVariants = cva(
         // A round control on a device's glass: 48 px. Pages built with an
         // earlier kit still use it.
         round: "size-12 rounded-full [&_svg:not([class*='size-'])]:size-5.5",
+        // A value to choose in a dial's middle, 44 px tall to touch.
+        target:
+          "h-11 gap-1 rounded-md px-2.5 text-[15px] leading-5 tabular-nums [&_svg:not([class*='size-'])]:size-[15px]",
         // The one big round control on a device's page, such as a TV's
         // power: 72 px.
         "round-lg":
