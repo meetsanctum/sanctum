@@ -776,6 +776,56 @@ describe("Apps", () => {
     expect(opened).toEqual([]);
   });
 
+  it("moves a pinned app with the arrow keys, saying where it went, and keeps others' pins after them", async () => {
+    await showApps(["sanctum.example", "sanctum.moods", "sanctum.gone"]);
+    await act(async () =>
+      [...container.querySelectorAll<HTMLButtonElement>("button")]
+        .find((each) => each.textContent === "Pin apps")!
+        .click(),
+    );
+    const unpin = (name: string) =>
+      container.querySelector<HTMLButtonElement>(
+        `button[aria-label="Unpin ${name}"]`,
+      )!;
+    // The drag code loads once pinning opens.
+    await vi.waitFor(() =>
+      expect(unpin("Example").getAttribute("aria-describedby")).toBeTruthy(),
+    );
+    const description = container.querySelector(
+      `[id="${unpin("Example").getAttribute("aria-describedby")}"]`,
+    );
+    expect(description?.textContent).toBe("Arrow keys move it.");
+    expect(unpin("Example").hasAttribute("aria-roledescription")).toBe(false);
+    expect(unpin("Example").hasAttribute("aria-pressed")).toBe(false);
+
+    const key = async (name: string, value: string) => {
+      const button = unpin(name);
+      button.focus();
+      await act(async () =>
+        button.dispatchEvent(
+          new KeyboardEvent("keydown", { key: value, bubbles: true }),
+        ),
+      );
+    };
+    await key("Example", "ArrowLeft");
+    expect(pins).toEqual(["sanctum.example", "sanctum.moods", "sanctum.gone"]);
+
+    await key("Example", "ArrowRight");
+    expect(pins).toEqual(["sanctum.moods", "sanctum.example", "sanctum.gone"]);
+    expect(names()).toEqual(["Unpin Moods", "Unpin Example"]);
+    expect(document.activeElement).toBe(unpin("Example"));
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(
+      "Example, 2 of 2",
+    );
+
+    await key("Example", "ArrowUp");
+    expect(pins).toEqual(["sanctum.example", "sanctum.moods", "sanctum.gone"]);
+
+    // A press still unpins it.
+    await act(async () => unpin("Moods").click());
+    expect(pins).toEqual(["sanctum.example", "sanctum.gone"]);
+  });
+
   it("waits for the household's pins before pinning", async () => {
     await render(<AppsPage apps={apps} pins={undefined} onPins={() => {}} />);
     const pinApps = [...container.querySelectorAll("button")].find(

@@ -14,13 +14,15 @@ export const de: Words<typeof en> = {
 
   page: {
     pinHint:
-      "Angeheftete Apps stehen oben in der Seitenleiste, vier pro Zeile und in dieser Reihenfolge, auf jedem Gerät im Zuhause. Drück auf eine App, um sie anzuheften oder zu lösen.",
+      "Angeheftete Apps stehen oben in der Seitenleiste, vier pro Zeile und in dieser Reihenfolge, auf jedem Gerät im Zuhause. Drück auf eine App, um sie anzuheften oder zu lösen. Zieh eine angeheftete App, um sie zu verschieben.",
     pinned: "Angeheftet",
     nothingPinned: "Noch ist nichts angeheftet.",
     notPinned: "Nicht angeheftet",
     allPinned: "Alle Apps sind angeheftet.",
     pin: (app) => `${app} anheften`,
     unpin: (app) => `${app} lösen`,
+    moveHint: "Mit den Pfeiltasten verschiebst du sie.",
+    moved: (app, position, count) => `${app}, ${position} von ${count}`,
     search: "Apps durchsuchen",
     noMatch: (query) => `Keine Apps passen zu „${query}“.`,
     starting: "Deine Apps starten noch. Sie erscheinen hier gleich.",

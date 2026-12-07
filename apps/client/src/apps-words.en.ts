@@ -32,13 +32,18 @@ export const en = {
   // Apps, and pinning apps to the sidebar.
   page: {
     pinHint:
-      "Pinned apps sit at the top of the sidebar, four to a row and in this order, on every device in the home. Press an app to pin or unpin it.",
+      "Pinned apps sit at the top of the sidebar, four to a row and in this order, on every device in the home. Press an app to pin or unpin it. Drag a pinned app to move it.",
     pinned: "Pinned",
     nothingPinned: "Nothing is pinned yet.",
     notPinned: "Not pinned",
     allPinned: "Every app is pinned.",
     pin: (app: string) => `Pin ${app}`,
     unpin: (app: string) => `Unpin ${app}`,
+    /** A pinned app's description, for a screen reader. */
+    moveHint: "Arrow keys move it.",
+    /** A pinned app moved, for a screen reader: "Moods, 3 of 4". */
+    moved: (app: string, position: number, count: number) =>
+      `${app}, ${position} of ${count}`,
     search: "Search apps",
     noMatch: (query: string) => `No apps match “${query}”.`,
     starting: "Your apps are still starting. They'll show here in a moment.",

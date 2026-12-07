@@ -11,13 +11,15 @@ import {
   PageBarButton,
   useWords,
 } from "@meetsanctum/ui-sdk";
-import { Minus, Pin, Plus, Search } from "lucide-react";
-import { useState } from "react";
+import { Pin, Search } from "lucide-react";
+import { Suspense, useState } from "react";
 import { compare } from "@meetsanctum/app-sdk/words";
 
-import { AppIcon, plainIcon } from "./app-icon";
+import { plainIcon } from "./app-icon";
+import { AppTile } from "./app-tile";
 import type { Route } from "./apps";
 import { appsWords } from "./apps-words";
+import { lazyPage } from "./lazy-page";
 import { shellWords } from "./shell-words";
 import { sidebarWords } from "./sidebar-words";
 import { appSettingsPage, settingsApp } from "./system-apps";
@@ -27,6 +29,11 @@ export const appsPage = "sanctum.apps";
 
 /** Apps' page that opens already pinning, as the sidebar's placeholder does. */
 export const pinningPage = "pin";
+
+// Dragging the pinned apps into their order, loaded once pinning opens.
+const { Page: PinnedAppsGrid } = lazyPage(() =>
+  import("./pinned-apps-grid").then((module) => module.PinnedAppsGrid),
+);
 
 /** An app as Apps lists it. */
 export type ListedApp = {
@@ -77,8 +84,10 @@ export function appOnShow(routes: readonly Route[]) {
 // names under them. Pin apps in the top bar pins them to the top of the
 // sidebar for the household: the pinned first, in their order, each with a
 // −, then the rest with a +, fainter, as in Edit Home; pressing one pins or
-// unpins it, and Done ends it. Each visit starts afresh, pinning where it
-// opens on that page, as the sidebar's placeholder for no pins opens it.
+// unpins it, dragging a pinned one or moving it with the arrow keys changes
+// its place (pinned-apps-grid.tsx), and Done ends it. Each visit starts
+// afresh, pinning where it opens on that page, as the sidebar's placeholder
+// for no pins opens it.
 export function AppsPage(props: {
   apps: ListedApp[];
   /** Opens pinning, not the list. */
@@ -106,6 +115,10 @@ export function AppsPage(props: {
     return app ? [app] : [];
   });
   const others = props.apps.filter((app) => !pins.includes(app.id));
+  // The pinned apps Apps lists in their new order, and after them any pin
+  // of an app it doesn't, as they were.
+  const order = (ids: string[]) =>
+    props.onPins([...ids, ...pins.filter((id) => !ids.includes(id))]);
   const toggle = (app: ListedApp) =>
     props.onPins(
       pins.includes(app.id)
@@ -155,6 +168,7 @@ export function AppsPage(props: {
             label={(app) => words.unpin(app.name)}
             badge="unpin"
             onPress={toggle}
+            onOrder={order}
           />
           <AppGroup
             title={words.notPinned}
@@ -216,23 +230,39 @@ function AppGroup(props: {
   label: (app: ListedApp) => string;
   badge: "pin" | "unpin";
   onPress: (app: ListedApp) => void;
+  /** Lets them be dragged into another order. */
+  onOrder?: (ids: string[]) => void;
 }) {
+  const grid = (
+    <AppGrid
+      apps={props.apps}
+      label={props.label}
+      badge={props.badge}
+      onPress={props.onPress}
+    />
+  );
+  const { onOrder } = props;
   return (
     <section className="flex flex-col gap-4">
       <h2 className="m-0 text-[15px] leading-[22px] font-medium">
         {props.title}
       </h2>
-      {props.apps.length > 0 ? (
-        <AppGrid
-          apps={props.apps}
-          label={props.label}
-          badge={props.badge}
-          onPress={props.onPress}
-        />
-      ) : (
+      {props.apps.length === 0 ? (
         <p className="m-0 text-[15px] leading-[22px] text-muted-foreground">
           {props.empty}
         </p>
+      ) : onOrder ? (
+        // The same grid, still, until the drag code has loaded.
+        <Suspense fallback={grid}>
+          <PinnedAppsGrid
+            apps={props.apps}
+            label={props.label}
+            onPress={props.onPress}
+            onOrder={onOrder}
+          />
+        </Suspense>
+      ) : (
+        grid
       )}
     </section>
   );
@@ -244,44 +274,16 @@ function AppGrid(props: {
   badge?: "pin" | "unpin";
   onPress: (app: ListedApp) => void;
 }) {
-  const Badge = props.badge === "unpin" ? Minus : Plus;
   return (
     <ul className="m-0 grid w-full list-none grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-x-3 gap-y-7 p-0">
       {props.apps.map((app) => (
         <li key={app.id} className="flex min-w-0 justify-center">
-          <Button
-            variant="ghost"
-            size="app"
-            aria-label={props.label(app)}
-            onClick={() => props.onPress(app)}
-          >
-            <span className="relative">
-              <AppIcon
-                appId={app.id}
-                icon={app.icon}
-                className={
-                  props.badge === "pin" ? "size-16 opacity-55" : "size-16"
-                }
-              />
-              {props.badge && (
-                <span
-                  aria-hidden="true"
-                  className="absolute -top-2 -left-2 grid size-6 place-items-center rounded-full bg-foreground text-background"
-                >
-                  <Badge className="size-3.5" strokeWidth={2.5} />
-                </span>
-              )}
-            </span>
-            <span
-              className={
-                props.badge === "pin"
-                  ? "max-w-full truncate opacity-55"
-                  : "max-w-full truncate"
-              }
-            >
-              {app.name}
-            </span>
-          </Button>
+          <AppTile
+            app={app}
+            label={props.label(app)}
+            badge={props.badge}
+            onPress={() => props.onPress(app)}
+          />
         </li>
       ))}
     </ul>
