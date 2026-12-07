@@ -9,7 +9,9 @@ own home.
 
 - **No internet needed.** It works without the internet or a cloud account.
 - **Data stays local.** Your devices, automations and data stay at home.
-  Weather sends only your home's location out, for the forecast.
+  Weather sends only your home's location out, for the forecast. If you add
+  an AI model online, what you ask the Assistant, with what it needs to know
+  about your home to answer, goes to it.
 - **Free & open source.** All of the code is here; [Licences](#licences) has
   the details.
 
@@ -22,64 +24,51 @@ Sanctum is in pre-alpha. [Join the waitlist](https://meetsanctum.com) or
 
 **Lights and moods**
 
-- Switch, dim and colour lights one at a time, or a whole room at once.
-- Moods for every room, with ready-made ones, previewed live as you edit.
-- Schedules that start a room's moods at the times you choose.
-- Natural Light: lights follow the colour of daylight, and step aside when
-  you set them by hand.
-- A room's lights come back as they were when you turn them on again.
+- Switch, dim and colour lights, one at a time or a whole room or floor at
+  once.
+- Moods for every room, and schedules that start them through the day.
+- Natural Light: lights follow the colour of daylight.
 
 ![A light's page in the Sanctum Mac app, with its colours around the current one](assets/brand/readme-light.jpg)
 
-**Voice**
+**The Assistant**
 
-- Ask the Assistant on a smart speaker to set a room's lights, their colour
-  or a mood.
-- It understands a set of sentences in English and German, recognised on
-  Sanctum itself.
+- Ask it on a smart speaker to set a room's lights, their colour or a mood,
+  in English or German.
+- Or chat with it in the app. Add an AI model, on Sanctum or online, and it
+  takes requests in your own words.
 
 **Devices**
 
-- Zigbee lights, plugs, switches, remotes and sensors for doors and windows,
-  motion, temperature, humidity and light level.
-- ESPHome lights, plugs, buttons, sensors and smart speakers.
-- Apple TVs, with what's playing and a remote.
-- Choose what each button on a remote does; a new remote works from its
-  first press.
-- Firmware updates, connection checks and battery levels, in Maintenance.
-- Needs Attention lists devices that dropped off, went offline or have no
-  room, each with its fix.
+- Zigbee lights, plugs, switches, remotes and sensors.
+- ESPHome devices and smart speakers.
+- Shelly relays and plugs, and Shelly's Wall Display as a thermostat.
+- Apple TVs and HomePods, with what's playing.
+- Firmware updates, battery levels and fixes for devices that drop off.
 
 **Automations**
 
-- Automations that read as sentences: When, And, Then. They start from
-  motion, doors and windows, light level, buttons, readings, media players,
-  times and days.
+- Automations that read as sentences, started by motion, doors, buttons,
+  times and more.
 - Each automation's runs, step by step.
 
 **Your home at a glance**
 
-- A Home dashboard, a page for every room, and pages for Lights, Switches,
-  Media, Environment and Security, where motion shows room by room.
-- Sensor readings, open doors and windows, and lights that are on, at the
-  top of every dashboard.
-- A day and a week of history for every light, switch, sensor and media
-  player.
-- The weather and sun times where your home is.
-- An activity log of what changed, and who or what changed it.
+- A Home dashboard, a page for every room, and pages for Lights,
+  Environment, Security, Switches and Media.
+- A day and a week of history for your devices.
+- The weather where you live, and a log of what changed and who changed it.
 
 **Everyone at home**
 
-- Invite people with a one-time code; each chooses their own password.
-- A recovery code lets you choose a new password if you forget yours.
-- A Mac the household shares is set up once for everyone.
+- Invite people with a one-time code; each has their own password.
+- English or German, for the whole home or for each person.
+- A Mac the household shares, and wall displays, work for everyone.
 
 **Looks after itself**
 
-- Updates from Settings, backed up first and rolled back if the new version
-  isn't healthy.
-- A System page for storage, memory, temperature and the network, with
-  Restart, Shut down and Free up space.
+- Updates from Settings, backed up first and undone if they fail.
+- A System page for storage, memory, temperature and the network.
 - HTTPS on your home network, with your home's own certificate authority.
 - The Mac app finds your home on the network by itself.
 
