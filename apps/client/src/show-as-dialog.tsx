@@ -88,7 +88,10 @@ export function ShowAsDialog(props: {
   device?: DeviceInfo;
   /** The room it is in, which an Other's name starts with. */
   roomName: string | null;
-  onShowAs: (device: DeviceInfo, shownAs: DeviceType | null) => void;
+  onShowAs: (
+    device: DeviceInfo,
+    shownAs: DeviceType | null,
+  ) => Promise<boolean>;
   onName: (device: DeviceInfo, name: string) => void;
   onClose: () => void;
 }) {
@@ -102,6 +105,7 @@ export function ShowAsDialog(props: {
   const [picked, setPicked] = useState<string>();
   const [answer, setAnswer] = useState("");
   const pending = useRef<{ device: DeviceInfo; id: string }>(undefined);
+  const latest = useRef<typeof pending.current>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const naming = useRef<HTMLDivElement>(null);
 
@@ -111,11 +115,16 @@ export function ShowAsDialog(props: {
     const waiting = pending.current;
     pending.current = undefined;
     if (!waiting || !showAs) return;
-    props.onShowAs(waiting.device, showAs.choice(waiting.id));
+    void props
+      .onShowAs(waiting.device, showAs.choice(waiting.id))
+      .then((saved) => {
+        if (!saved && latest.current === waiting) setPicked(undefined);
+      });
   };
 
   const opened = props.device?.id;
   useEffect(() => {
+    latest.current = undefined;
     setPicked(undefined);
     setAnswer("");
   }, [opened]);
@@ -133,16 +142,22 @@ export function ShowAsDialog(props: {
   const asks = deviceTypeTraits(current).named;
   const named = answer.trim();
   const fullName = props.roomName ? `${props.roomName} ${named}` : named;
+  const answerLimit = Math.min(
+    80,
+    120 - (props.roomName ? props.roomName.length + 1 : 0),
+  );
 
   const pick = (id: string) => {
     if (!device) return;
     setPicked(id);
     pending.current = { device, id };
+    latest.current = pending.current;
     clearTimeout(timer.current);
     timer.current = setTimeout(flush, settleAfter);
   };
   const close = (event?: FormEvent) => {
     event?.preventDefault();
+    if (asks && named && fullName.length > 120) return;
     flush();
     if (device && asks && named) props.onName(device, fullName);
     props.onClose();
@@ -174,8 +189,10 @@ export function ShowAsDialog(props: {
             <Input
               id={`${ids}-what`}
               value={answer}
-              maxLength={80}
-              onChange={(event) => setAnswer(event.target.value)}
+              maxLength={answerLimit}
+              onChange={(event) =>
+                setAnswer(event.target.value.slice(0, answerLimit))
+              }
               aria-describedby={named ? `${ids}-named` : undefined}
             />
             {named && (

@@ -238,28 +238,46 @@ describe("Show as, where it is chosen", () => {
     });
     afterEach(() => vi.useRealTimers());
 
-    async function showDialog(device: DeviceInfo) {
-      const onShowAs = vi.fn<(device: DeviceInfo, shownAs: unknown) => void>();
+    async function showDialog(
+      device: DeviceInfo,
+      roomName: string | null = "Living Room",
+    ) {
+      const onShowAs = vi
+        .fn<(device: DeviceInfo, shownAs: unknown) => Promise<boolean>>()
+        .mockResolvedValue(true);
       const onName = vi.fn<(device: DeviceInfo, name: string) => void>();
       const onClose = vi.fn<() => void>();
-      await act(async () =>
-        root.render(
-          <ShowAsDialog
-            device={device}
-            roomName="Living Room"
-            onShowAs={onShowAs}
-            onName={onName}
-            onClose={onClose}
-          />,
-        ),
-      );
-      return { onShowAs, onName, onClose };
+      const render = (current: DeviceInfo | undefined, room = roomName) =>
+        act(async () =>
+          root.render(
+            <ShowAsDialog
+              device={current}
+              roomName={room}
+              onShowAs={onShowAs}
+              onName={onName}
+              onClose={onClose}
+            />,
+          ),
+        );
+      await render(device);
+      return { onShowAs, onName, onClose, render };
     }
 
     const radio = (label: string) =>
       document.querySelector<HTMLButtonElement>(
         `[role=radio][aria-label="${label}"]`,
       )!;
+    const typeAnswer = (value: string) =>
+      act(async () => {
+        const field = document.querySelector(
+          "[role=dialog] input[data-slot=input]",
+        )!;
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )!.set!.call(field, value);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
     const done = () =>
       [...document.querySelectorAll("button")].find(
         (each) => each.textContent === "Done",
@@ -282,14 +300,93 @@ describe("Show as, where it is chosen", () => {
     it("saves where a pick settles, and at once on closing", async () => {
       const { onShowAs, onClose } = await showDialog(plugLight);
       await act(async () => radio("Fan").click());
+      await act(async () => vi.advanceTimersByTime(300));
       await act(async () => radio("Heater").click());
+      await act(async () => vi.advanceTimersByTime(100));
       expect(onShowAs).not.toHaveBeenCalled();
-      await act(async () => vi.advanceTimersByTime(400));
+      await act(async () => vi.advanceTimersByTime(300));
       expect(onShowAs).toHaveBeenCalledExactlyOnceWith(plugLight, "heater");
       await act(async () => radio("Plug").click());
       await act(async () => done().click());
       expect(onShowAs).toHaveBeenLastCalledWith(plugLight, null);
       expect(onShowAs).toHaveBeenCalledTimes(2);
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it("restores the latest saved choice after failure and lets the same choice be retried", async () => {
+      const { onShowAs, render } = await showDialog(plugLight);
+      await act(async () => radio("Heater").click());
+      await act(async () => vi.advanceTimersByTime(400));
+      const heater: DeviceInfo = {
+        ...plugLight,
+        type: "heater",
+        shownAs: "heater",
+      };
+      await render(heater);
+
+      onShowAs.mockResolvedValueOnce(false);
+      await act(async () => radio("Fan").click());
+      await act(async () => vi.advanceTimersByTime(400));
+      expect(radio("Heater").getAttribute("aria-checked")).toBe("true");
+      expect(radio("Fan").getAttribute("aria-checked")).toBe("false");
+      await act(async () => radio("Fan").click());
+      await act(async () => vi.advanceTimersByTime(400));
+      expect(onShowAs).toHaveBeenLastCalledWith(heater, "fan");
+      expect(onShowAs).toHaveBeenCalledTimes(3);
+    });
+
+    it("keeps a newer pick when an earlier save fails", async () => {
+      const { onShowAs } = await showDialog(plugLight);
+      let fail!: (saved: boolean) => void;
+      onShowAs.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            fail = resolve;
+          }),
+      );
+      await act(async () => radio("Fan").click());
+      await act(async () => vi.advanceTimersByTime(400));
+      await act(async () => radio("Heater").click());
+      await act(async () => fail(false));
+      expect(radio("Heater").getAttribute("aria-checked")).toBe("true");
+      await act(async () => vi.advanceTimersByTime(400));
+      expect(onShowAs).toHaveBeenLastCalledWith(plugLight, "heater");
+    });
+
+    it.each([null, "Living Room", "R".repeat(60)])(
+      "keeps the complete name within its limit in room %s",
+      async (room) => {
+        const { onName } = await showDialog(plugLight, room);
+        await act(async () => radio("Other, an appliance").click());
+        const field = document.querySelector<HTMLInputElement>(
+          "[role=dialog] input[data-slot=input]",
+        )!;
+        const limit = Math.min(80, 120 - (room ? room.length + 1 : 0));
+        expect(field.maxLength).toBe(limit);
+        await typeAnswer("A".repeat(80));
+        expect(field.value).toHaveLength(limit);
+        await act(async () => done().click());
+        expect(onName).toHaveBeenCalledExactlyOnceWith(
+          plugLight,
+          `${room ? `${room} ` : ""}${"A".repeat(limit)}`,
+        );
+      },
+    );
+
+    it("keeps an overlong answer open if the room name grows before closing", async () => {
+      const { onName, onClose, render } = await showDialog(plugLight);
+      await act(async () => radio("Other, an appliance").click());
+      await typeAnswer("A".repeat(80));
+      await render(plugLight, "R".repeat(60));
+      await act(async () => done().click());
+      expect(onName).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+      await typeAnswer("Aquarium");
+      await act(async () => done().click());
+      expect(onName).toHaveBeenCalledExactlyOnceWith(
+        plugLight,
+        `${"R".repeat(60)} Aquarium`,
+      );
       expect(onClose).toHaveBeenCalledOnce();
     });
 

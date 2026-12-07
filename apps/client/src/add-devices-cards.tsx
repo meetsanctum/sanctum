@@ -393,7 +393,7 @@ function ShowAsChoice(props: { device: DeviceInfo; work: CardWork }) {
             device={choosing ? props.device : undefined}
             roomName={roomName(props.work.rooms, props.device.roomId)}
             onShowAs={(device, shownAs) =>
-              void props.work.onSave(device, { shownAs })
+              props.work.onSave(device, { shownAs })
             }
             onName={(device, name) => void props.work.onSave(device, { name })}
             onClose={() => setChoosing(false)}
