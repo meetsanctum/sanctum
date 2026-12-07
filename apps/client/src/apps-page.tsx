@@ -12,7 +12,7 @@ import {
   useWords,
 } from "@meetsanctum/ui-sdk";
 import { Pin, Search } from "lucide-react";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { compare } from "@meetsanctum/app-sdk/words";
 
 import { plainIcon } from "./app-icon";
@@ -106,6 +106,11 @@ export function AppsPage(props: {
   const sidebar = useWords(sidebarWords).words;
   const [isPinning, setPinning] = useState(props.pinning ?? false);
   const [query, setQuery] = useState("");
+  // Opened already pinning, as the sidebar's placeholder opens it, the drag
+  // code loads while the first pins are chosen.
+  useEffect(() => {
+    if (props.pinning) void preloadPinnedApps().catch(() => undefined);
+  }, [props.pinning]);
   const pins = props.pins ?? [];
   const search = query.trim().toLowerCase();
   const found = props.apps.filter((app) =>
@@ -152,7 +157,7 @@ export function AppsPage(props: {
             disabled={!props.pins}
             onClick={() => {
               void preloadPinnedApps()
-                // A failed load is retried when the page opens, under its boundary.
+                // A failed load is tried again as pinning draws the grid.
                 .catch(() => undefined)
                 .then(() => setPinning(true));
             }}
