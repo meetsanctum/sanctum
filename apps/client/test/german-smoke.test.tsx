@@ -272,9 +272,11 @@ it("shows the sensor's update age and recorded history in German", async () => {
   );
   expect(subtitle?.getAttribute("lang")).toBe("de");
   expect(dialog?.textContent).toContain("Zu Home hinzufügen");
-  expect(dialog?.textContent).toContain("19,5–21,5° in den letzten 24 Stunden");
   expect(dialog?.textContent).toContain(
-    "45–52\u00a0% in den letzten 24 Stunden",
+    "19,5\u00a0–\u00a021,5° in den letzten 24 Stunden",
+  );
+  expect(dialog?.textContent).toContain(
+    "45\u00a0–\u00a052\u00a0% in den letzten 24 Stunden",
   );
   const weekHeadings = [...(dialog?.querySelectorAll("h3") ?? [])].filter(
     (heading) => heading.textContent === "Letzte 7 Tage",

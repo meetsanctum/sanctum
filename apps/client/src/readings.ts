@@ -19,7 +19,7 @@ import type { Devices } from "./use-devices";
 /** One measure of some sensors: its value, or its lowest and highest across them. */
 export type Reading = {
   measure: SensorMeasure;
-  /** Such as "21.5°", "19.5–21.5°" or "48%". */
+  /** Such as "21.5°", "19.5 – 21.5°" or "48%". */
   text: string;
   /** As a screen reader says it, such as "19.5 to 21.5°". */
   spoken: string;
@@ -63,7 +63,7 @@ export function readingsOf(
     } else {
       text = words.humidity(Math.round(min), Math.round(max));
     }
-    const [low, high] = text.split("–");
+    const [low, high] = text.split(/\s*–\s*/);
     const spoken = high === undefined ? text : words.spokenRange(low!, high);
     return [{ measure, text, spoken }];
   });

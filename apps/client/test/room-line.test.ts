@@ -115,7 +115,7 @@ describe("a room's line", () => {
         climate("desk", "living", 22, 58),
         climate("shelf", "living", 22, 64),
       ]),
-    ).toEqual(["22°", "58–64%"]);
+    ).toEqual(["22°", "58\u00a0–\u00a064%"]);
   });
 
   it("puts it all in order: temperature, motion, what is open, humidity", () => {

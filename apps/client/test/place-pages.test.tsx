@@ -721,7 +721,9 @@ describe("the climate", () => {
 
     // Each measure is named for screen readers, as its icon shows it;
     // humidity between 30 and 60 % says nothing.
-    expect(readingsLine()?.textContent).toBe("Temperature 19.5–20.2°");
+    expect(readingsLine()?.textContent).toBe(
+      "Temperature 19.5\u00a0–\u00a020.2°",
+    );
     expect(headings()).toEqual(["Lights", "Environment"]);
 
     devices = [lamp, sensor("desk", "office", 19.5, 66)];
@@ -754,7 +756,7 @@ describe("the climate", () => {
       ),
     ).toEqual([
       "Lights1 on",
-      "Environment19.5–21.5°",
+      "Environment19.5\u00a0–\u00a021.5°",
       "Switches1 on",
       "Office",
       "Hall",

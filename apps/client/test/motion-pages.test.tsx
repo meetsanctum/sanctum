@@ -209,7 +209,7 @@ describe("a room's line", () => {
     await show("room", "office");
 
     expect(readingsLine()).toBe(
-      "Temperature 21–21.5°Motion NowContact Sensors 1 open",
+      "Temperature 21\u00a0–\u00a021.5°Motion NowContact Sensors 1 open",
     );
     // The footprints step while there is motion.
     expect(
@@ -650,7 +650,7 @@ describe("the Environment category", () => {
       ),
     );
     expect(cards).toEqual([
-      ["Temperature", "19.5–21°"],
+      ["Temperature", "19.5\u00a0–\u00a021°"],
       ["Humidity", "58%"],
     ]);
   });

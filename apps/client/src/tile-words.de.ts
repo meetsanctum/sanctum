@@ -28,7 +28,9 @@ export const de: Words<typeof en> = {
     illuminance: "Helligkeit",
   },
   humidity: (low, high) =>
-    low === high ? percent(low) : `${number("de", low)}–${percent(high)}`,
+    low === high
+      ? percent(low)
+      : `${number("de", low)}\u00a0–\u00a0${percent(high)}`,
   spokenRange: (low, high) => `${low} bis ${high}`,
   noRoom: "Kein Raum",
   unknownDevices: "Unbekannte Geräte",

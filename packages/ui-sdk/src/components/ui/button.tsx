@@ -156,11 +156,11 @@ const buttonVariants = cva(
         // The top bar's: 36 px with the sidebar's pins' 9 px corners and an
         // 18 px icon, pressable in the 44 px around it.
         bar: "relative size-9 rounded-sm before:absolute before:-inset-1 before:content-[''] [&_svg:not([class*='size-'])]:size-4.5",
-        // A place in the sidebar: its icon, its name and its status, 32 px
-        // tall with none between, so a home's places read as one list. Names
-        // are regular and the place on show medium, so it stands out by
-        // weight as well as its fill.
-        item: "h-8 justify-start gap-2.5 rounded-md ps-2 pe-3 text-left text-sm font-normal aria-[current=page]:font-medium",
+        // A place in the sidebar: its icon, its name and its status, 40 px
+        // tall, roomy enough for a finger on a wall display. Names are
+        // regular and the place on show medium, so it stands out by weight
+        // as well as its fill.
+        item: "h-10 justify-start gap-2.5 rounded-md ps-2 pe-3 text-left text-sm font-normal aria-[current=page]:font-medium",
         // A heading that folds what's under it, such as a floor in the
         // sidebar: a heading's 13 px type in a 28 px row, its chevron
         // right after its words.

@@ -140,7 +140,7 @@ describe("the home's status", () => {
     // Lights first, the one with something to press.
     expect(tiles().map(shown)).toEqual([
       "Lights1 on",
-      "Environment19.5–21.5°",
+      "Environment19.5\u00a0–\u00a021.5°",
       "Switches1 on",
     ]);
     expect(tiles()[1]?.getAttribute("aria-label")).toBe(
@@ -345,7 +345,7 @@ describe("the home's status", () => {
 
     expect(tiles().map(shown)).toEqual([
       "Lights1 on",
-      "Environment19.5–21.5°",
+      "Environment19.5\u00a0–\u00a021.5°",
       "BatteriesReplace 2",
     ]);
     expect(tiles().at(-1)?.getAttribute("aria-label")).toBe(

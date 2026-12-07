@@ -214,7 +214,7 @@ export function categoryStatus(
         unitOf(devices),
         climateMeasures,
       );
-      // What its sensors read, on Home as in the sidebar: "16.8–20.1°".
+      // What its sensors read, on Home as in the sidebar: "16.8 – 20.1°".
       // Thermostats say what they do on Environment's page and in rooms.
       if (!reading) return said(words.noReadings);
       return { value: reading.text, spoken: reading.spoken };

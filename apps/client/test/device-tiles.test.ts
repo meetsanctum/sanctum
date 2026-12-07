@@ -506,8 +506,12 @@ describe("what sensors read", () => {
         "celsius",
       ),
     ).toEqual([
-      { measure: "temperature", text: "19.5–20.2°", spoken: "19.5 to 20.2°" },
-      { measure: "humidity", text: "55–58%", spoken: "55 to 58%" },
+      {
+        measure: "temperature",
+        text: "19.5\u00a0–\u00a020.2°",
+        spoken: "19.5 to 20.2°",
+      },
+      { measure: "humidity", text: "55\u00a0–\u00a058%", spoken: "55 to 58%" },
     ]);
     expect(readingsText("en", [], "celsius")).toBe("");
   });
@@ -558,11 +562,11 @@ describe("light level", () => {
     ];
     expect(readingsOf("en", readings, "celsius").at(-1)).toEqual({
       measure: "illuminance",
-      text: "40–320 lx",
+      text: "40\u00a0–\u00a0320 lx",
       spoken: "40 to 320 lx",
     });
     expect(readingsText("en", readings, "celsius", climateMeasures)).toBe(
-      "19.8–21° · 48%",
+      "19.8\u00a0–\u00a021° · 48%",
     );
   });
 });

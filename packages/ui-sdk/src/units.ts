@@ -71,7 +71,11 @@ export function formatTemperature(
   return `${degrees(converted, options)}${symbol(shown, options.compact)}`;
 }
 
-/** The lowest and highest of some temperatures, such as "19–22°C", or one when they are the same. */
+// A range's dash, spaced so its two ends read apart, with no-break spaces
+// so a range never wraps inside itself.
+const rangeDash = "\u00a0–\u00a0";
+
+/** The lowest and highest of some temperatures, such as "19 – 22°C", or one when they are the same. */
 export function formatTemperatureRange(
   min: number,
   max: number,
@@ -87,7 +91,7 @@ export function formatTemperatureRange(
     convertTemperature(Math.max(min, max), from, shown),
     options,
   );
-  return `${low === high ? low : `${low}–${high}`}${symbol(shown, options.compact)}`;
+  return `${low === high ? low : `${low}${rangeDash}${high}`}${symbol(shown, options.compact)}`;
 }
 
 /**
@@ -133,7 +137,7 @@ export function formatLightLevel(value: number, language: Language = "en") {
   return `${lux(value, language)} lx`;
 }
 
-/** The lowest and highest of some light levels, such as "40–320 lx", or one when they read the same. */
+/** The lowest and highest of some light levels, such as "40 – 320 lx", or one when they read the same. */
 export function formatLightLevelRange(
   min: number,
   max: number,
@@ -141,5 +145,5 @@ export function formatLightLevelRange(
 ) {
   const low = lux(Math.min(min, max), language);
   const high = lux(Math.max(min, max), language);
-  return `${low === high ? low : `${low}–${high}`} lx`;
+  return `${low === high ? low : `${low}${rangeDash}${high}`} lx`;
 }
