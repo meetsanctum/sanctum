@@ -84,7 +84,9 @@ describe("a row a mouse drags", () => {
     layOut(row);
 
     pointer(tile, "pointerdown", 200);
+    expect(row.setPointerCapture).not.toHaveBeenCalled();
     pointer(tile, "pointermove", 150);
+    expect(row.setPointerCapture).toHaveBeenCalledExactlyOnceWith(1);
     expect(row.scrollLeft).toBe(50);
     expect(row.style.cursor).toBe("grabbing");
     pointer(tile, "pointermove", 80);
@@ -107,6 +109,23 @@ describe("a row a mouse drags", () => {
     click(tile);
 
     expect(row.scrollLeft).toBe(0);
+    expect(row.setPointerCapture).not.toHaveBeenCalled();
+    expect(pressed).toHaveBeenCalledTimes(1);
+  });
+
+  it("presses the tile from the keyboard after a drag ends without a click", () => {
+    const row = container.firstElementChild as HTMLElement;
+    const tile = row.querySelector("button")!;
+    layOut(row);
+
+    pointer(tile, "pointerdown", 200);
+    pointer(tile, "pointermove", 150);
+    pointer(tile, "pointerup", 150);
+    expect(row.scrollLeft).toBe(50);
+    expect(pressed).not.toHaveBeenCalled();
+
+    tile.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+
     expect(pressed).toHaveBeenCalledTimes(1);
   });
 
