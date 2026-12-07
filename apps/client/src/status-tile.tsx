@@ -10,8 +10,8 @@ import { sameData } from "./same-data";
 // name over what it says now, and as wide as its words need, at least two
 // cells, so none is cut, and the same size on a phone. Tiles sit in one
 // line that scrolls sideways where they don't fit, which a mouse drags too
-// (drag-scroll.ts). A tile stays frosted whatever it
-// says: on these rows White is only for a switch that is on.
+// (drag-scroll.ts). A tile stays frosted whatever it says: on these rows
+// White is only for a switch that is on.
 
 /**
  * A status tile's outer frame, shared by whole and segmented tiles. It
