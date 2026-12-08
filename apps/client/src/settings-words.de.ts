@@ -44,6 +44,7 @@ export const de: Words<typeof en> = {
     title: "Erfordert Aufmerksamkeit",
     checking: "Verbindung wird geprüft …",
     savingRoom: "Raum wird gesichert …",
+    turningOn: "Wird eingeschaltet …",
     connected: (seconds) =>
       `Verbunden, Antwort nach ${plural("de", seconds, {
         one: "# Sekunde",
@@ -60,6 +61,9 @@ export const de: Words<typeof en> = {
     repaired: "Repariert",
     isRepaired: (device) => `${device} ist repariert.`,
     isRemoved: (device) => `${device} ist entfernt.`,
+    turnedOn: "Eingeschaltet",
+    isOnNow: (device) => `${device} ist eingeschaltet.`,
+    notTurnedOn: (device) => `${device} wurde nicht eingeschaltet`,
     openSystem: "System öffnen",
     openSystemToRestart: `System öffnen, um ${productName} neu zu starten`,
     openSettings: "Einstellungen öffnen",
@@ -72,6 +76,8 @@ export const de: Words<typeof en> = {
     checkAgain: "Erneut prüfen",
     checkDevice: (device) => `Verbindung von ${device} prüfen`,
     chooseRoom: "Raum wählen",
+    turnOn: "Einschalten",
+    turnOnDevice: (device) => `${device} einschalten`,
   },
   household: {
     name: "Name",

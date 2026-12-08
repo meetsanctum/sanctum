@@ -16,7 +16,7 @@ import {
 } from "./category-looks";
 import { contactsOf, contactsStatus } from "./contact";
 import { tilesIn } from "./device-tile-sections";
-import { appWordOf, type DeviceTile } from "./device-tiles";
+import { appWordOf, onCount, type DeviceTile } from "./device-tiles";
 import { useDragScroll } from "./drag-scroll";
 import { useEdgeFade } from "./edge-fade";
 import { appsStatusTile } from "./home-apps-status";
@@ -230,7 +230,7 @@ export function categoryStatus(
       return allClosed ? atRest?.(value) : said(value);
     }
     case "switches": {
-      const on = own.filter((tile) => tile.on).length;
+      const on = onCount(own, devices.devices);
       if (on > 0) return said(tileWords[language].onCount(on));
       if (where === "home") return said(tileWords[language].off);
       return offlineStatus(language, own) ?? unknownPowerStatus(language, own);

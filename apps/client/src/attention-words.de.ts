@@ -28,11 +28,14 @@ export const de: Words<typeof en> = {
   lead: {
     left: "Nicht mehr gekoppelt: Füge es erneut hinzu oder entferne es",
     offline: "Offline: Prüfe, ob es eingeschaltet und in Reichweite ist",
+    off: "Aus: Schalte es ein",
     room: "Noch kein Raum: Wähle einen",
   },
+  offSince: (time) => `Aus seit ${time}: Schalte es ein`,
   following: {
     left: "Nicht mehr gekoppelt",
     offline: "Offline",
+    off: "Aus",
     room: "Noch kein Raum",
   },
   short: {
@@ -40,12 +43,14 @@ export const de: Words<typeof en> = {
     repair: "Reparatur nötig",
     notWorking: "Funktioniert nicht",
     offline: "Offline",
+    off: "Aus",
     room: "Kein Raum",
   },
   spokenDevices: {
     left: (device) => `${device} ist nicht mehr gekoppelt`,
     problem: (device, problem) => `${device}: ${problem}`,
     offline: (device) => `${device} ist offline`,
+    off: (device) => `${device} ist aus`,
     room: (device) => `${device} hat keinen Raum`,
   },
   tile: {

@@ -43,12 +43,19 @@ export const en = {
   lead: {
     left: "Not paired any more: add it again or remove it",
     offline: "Offline: check it's switched on and in range",
+    off: "Off: turn it on",
     room: "No room yet: choose one",
   },
+  /**
+   * What must stay on, off since a time today or a day before: "Off since
+   * 09:12: turn it on", "Off since 3 Dec: turn it on".
+   */
+  offSince: (time: string) => `Off since ${time}: turn it on`,
   // A device's reasons after the one that leads.
   following: {
     left: "Not paired any more",
     offline: "Offline",
+    off: "Off",
     room: "No room yet",
   },
   // A reason in a word or two, for the Attention tile.
@@ -57,6 +64,7 @@ export const en = {
     repair: "Needs repair",
     notWorking: "Not working",
     offline: "Offline",
+    off: "Off",
     room: "No room",
   },
   // A device, as a screen reader hears it.
@@ -65,6 +73,7 @@ export const en = {
     /** "Hall Light: Its bulb is loose". */
     problem: (device: string, problem: string) => `${device}: ${problem}`,
     offline: (device: string) => `${device} is offline`,
+    off: (device: string) => `${device} is off`,
     room: (device: string) => `${device} has no room`,
   },
   // The dashboard's Attention tile.

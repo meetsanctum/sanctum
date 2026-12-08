@@ -12,7 +12,7 @@ import {
 import { compare } from "@meetsanctum/app-sdk/words";
 import type { Tile, TileSection } from "@meetsanctum/ui-sdk";
 
-import type { DeviceTile } from "./device-tiles";
+import { onCount, type DeviceTile } from "./device-tiles";
 import { tileWords } from "./tile-words";
 
 // The home's tiles (device-tiles.ts) grouped for its pages: in a section
@@ -227,10 +227,17 @@ export function sectionsOfRoom(
   ];
 }
 
-/** A category's or a group's status: "3 on", "Off", or nothing for no tiles. */
-function onMeta(language: Language, tiles: readonly Tile[]) {
+/**
+ * A category's or a group's status: "3 on", "Off", or nothing for no
+ * tiles. What stays on, as a fridge, is never counted on.
+ */
+function onMeta(
+  language: Language,
+  tiles: readonly Tile[],
+  devices: readonly DeviceInfo[],
+) {
   const words = tileWords[language];
-  const on = tiles.filter((tile) => tile.on).length;
+  const on = onCount(tiles, devices);
   return on ? words.onCount(on) : tiles.length ? words.off : "";
 }
 
@@ -262,7 +269,7 @@ export function switchesSummary(
         (typeOf.get(tile.deviceId) === "plug") === (type === "plug"),
     );
     return own.length > 0
-      ? [{ type, title, status: onMeta(language, own) }]
+      ? [{ type, title, status: onMeta(language, own, devices) }]
       : [];
   });
 }

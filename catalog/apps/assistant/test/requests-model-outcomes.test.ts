@@ -1,7 +1,14 @@
 import type { AiToolRefusal } from "@meetsanctum/app-sdk";
 import { describe, expect, it } from "vitest";
 
-import { answer, ask, json, lit, refused } from "./request-support.js";
+import {
+  answer,
+  ask,
+  askForSteps,
+  json,
+  lit,
+  refused,
+} from "./request-support.js";
 
 const lights = { tool: "lights", input: { place: { kind: "home" }, to: "on" } };
 
@@ -59,6 +66,35 @@ describe("replies after the model calls tools", () => {
       },
     });
     expect(mistaken.replies).toEqual([{ text: "Done.", confirmation: true }]);
+  });
+
+  it("asks for confirmation without a problem or a failed action", async () => {
+    const question = "The fridge normally stays on. Should I turn it off?";
+    const options = [{ label: "Turn off" }, { label: "Leave on" }];
+    const { replies, steps } = await askForSteps("turn the fridge off", {
+      from: "client",
+      tools: {
+        device_command: () =>
+          refused({ code: "needs_confirmation", device: "fridge" }),
+      },
+      model: {
+        answers: [
+          answer({
+            tool: "device_command",
+            input: {
+              device: "fridge",
+              capability: "switch",
+              command: { on: false },
+            },
+          }),
+          answer({ tool: "ask", input: { question, options } }),
+        ],
+      },
+    });
+    expect(replies).toEqual([
+      { text: question, ask: { question, options, several: false } },
+    ]);
+    expect(steps?.filter((step) => step.kind === "action")).toEqual([]);
   });
 
   it.each<{ tool: string; refusal: AiToolRefusal }>([

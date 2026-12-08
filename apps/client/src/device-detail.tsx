@@ -5,7 +5,7 @@ import type {
   MediaCommand,
   ThermostatCommand,
 } from "@meetsanctum/app-sdk";
-import { registerPermission } from "@meetsanctum/app-sdk";
+import { deviceTypeTraits, registerPermission } from "@meetsanctum/app-sdk";
 import {
   Button,
   contactIcon,
@@ -52,6 +52,7 @@ import { isSwitchable, tileKey } from "./device-tiles";
 import { MotionPage } from "./motion-detail";
 import { Overlay } from "./overlay";
 import { SensorDetail } from "./sensor-detail";
+import { StaysOnControls } from "./stays-on-power";
 import { doingOf, isThermostat } from "./thermostat";
 import { ThermostatPage } from "./thermostat-detail";
 import { thermostatWords } from "./thermostat-words";
@@ -63,7 +64,9 @@ import type { VeilTint } from "./veil";
 // controls straight on its glass and no card. Its name, room and status sit
 // in the header with Done, and opposite Done, Add to Home, which says On
 // Home while it is. Its pages are the device's, in one order whichever
-// tile opened it: its light's or switch's controls, a thermostat's own
+// tile opened it: its light's or switch's controls, or for what must stay
+// on, as a fridge, its page that asks before turning it off
+// (stays-on-power.tsx), a thermostat's own
 // page with its dial (thermostat-detail.tsx), a media player's
 // Playing and, with power, its Remote (media-detail.tsx), its Motion
 // (motion-detail.tsx), its Contact (contact-detail.tsx), its Readings and
@@ -525,7 +528,25 @@ export function DeviceDetail(props: {
     >
       {tile &&
         hasDetail &&
-        (control && controlTile ? (
+        (device &&
+        control?.kind === "switch" &&
+        controlTile &&
+        deviceTypeTraits(device.type).staysOn ? (
+          <StaysOnControls
+            key={detailKey}
+            name={name}
+            type={device.type}
+            on={control.state?.on ?? false}
+            disabled={controlTile.disabled}
+            failures={controlTile.failures}
+            onSwitch={(on) =>
+              void devices.command(controlTile, { on }).catch(() => undefined)
+            }
+            pages={after}
+            initial={initial}
+            onPageChange={onPageChange}
+          />
+        ) : control && controlTile ? (
           <LightControls
             // Each tile's detail opens afresh, on its own page.
             key={detailKey}

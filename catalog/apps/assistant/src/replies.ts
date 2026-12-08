@@ -221,6 +221,8 @@ function enRefused(refusal: AiToolRefusal): string {
       return "I'm not allowed to use what apps bring. Each app's settings decide it.";
     case "device_not_for_agents":
       return "Only a person can change that device.";
+    case "needs_confirmation":
+      return "That needs a yes from you first.";
     case "needs_person":
       return "A person needs to do that.";
     case "needs_screen":
@@ -437,6 +439,8 @@ function deRefused(refusal: AiToolRefusal): string {
       return "Ich darf nichts nutzen, was Apps mitbringen. Das entscheiden die Einstellungen jeder App.";
     case "device_not_for_agents":
       return "Dieses Gerät kann nur ein Mensch ändern.";
+    case "needs_confirmation":
+      return "Dafür brauche ich erst dein Ja.";
     case "needs_person":
       return "Das muss ein Mensch machen.";
     case "needs_screen":

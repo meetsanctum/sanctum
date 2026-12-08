@@ -98,6 +98,22 @@ export const en = {
     namedAs: (name: string) => `Named ${name}`,
     done: "Done",
   },
+  // The page of what must stay on, as a fridge: whether it is on, and
+  // turning it off, which asks first, saying what that does.
+  staysOn: {
+    power: "Power",
+    on: "On",
+    off: "Off",
+    turnOff: "Turn off…",
+    turnOn: "Turn on",
+    question: (name: string) => `Turn off ${name}?`,
+    // What turning it off does, by what it is.
+    warms: "What's in it starts to warm up.",
+    network: `Devices on its network lose their connection, and ${productName} may not reach it to turn it on again.`,
+    staysOff: "It stays off until someone turns it on again.",
+    confirm: "Turn off",
+    cancel: "Cancel",
+  },
   // Renaming it, no longer keeping its history and removing it. Its app is
   // named where it is known.
   edit: {

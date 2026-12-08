@@ -86,6 +86,22 @@ function statusOf(words: TileWords, capability: Switchable, onText: string) {
 const offline = (words: TileWords, device: DeviceInfo) =>
   device.leftAt === null ? words.offline : words.notPaired;
 
+/**
+ * How many of the tiles are on, leaving out what stays on, as a fridge:
+ * being on says nothing of it. "2 on" counts what someone switched on.
+ */
+export function onCount(
+  tiles: readonly Tile[],
+  devices: readonly DeviceInfo[],
+) {
+  const staysOn = new Set(
+    devices
+      .filter((device) => deviceTypeTraits(device.type).staysOn)
+      .map((device) => device.id),
+  );
+  return tiles.filter((tile) => tile.on && !staysOn.has(tile.deviceId)).length;
+}
+
 export type DeviceTile = ThermostatTile & {
   driverStatus?: AppBrief;
   groupedButtonStatus?: string;
@@ -129,8 +145,9 @@ export const supportsWhite = (tile: LightTile) => tile.supportsWhite === true;
 // What a switch's tile takes from what its device is, where that is more
 // than a plug or a switch, as an appliance: its icon, and for what a tap
 // must not turn off, a tile that opens its page; one that stays on never
-// turns White, since being on says nothing of it. The same whether its
-// driver says what it is or the household shows a plug as it.
+// turns White, since being on says nothing of it, and is faded while it is
+// off, as an offline tile is: Needs Attention says what to do. The same
+// whether its driver says what it is or the household shows a plug as it.
 function switchLook(device: DeviceInfo) {
   const { type } = device;
   const own =
@@ -213,6 +230,7 @@ function tileOf(
     ...reported,
     status: statusOf(words, capability, words.on),
     look: on && !appliance.staysOn ? "on" : "off",
+    ...(!on && appliance.staysOn && { faded: true as const }),
   };
 }
 
