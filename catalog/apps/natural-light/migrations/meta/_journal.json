@@ -36,6 +36,13 @@
       "when": 1794789369007,
       "tag": "0004_room_turn_on",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796758423526,
+      "tag": "0005_room-buttons-in-memory",
+      "breakpoints": true
     }
   ]
 }

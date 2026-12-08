@@ -8,6 +8,7 @@ import {
   type CurveSettings,
 } from "../src/curve.js";
 import { createNaturalLightApp } from "../src/index.js";
+import { forgetShownRooms } from "../src/rooms.js";
 import { defaultCurve } from "../src/settings.js";
 import { sunToday } from "../src/sun.js";
 import { fakeCore, zurich } from "./fake-core.js";
@@ -47,6 +48,8 @@ export function running() {
   const now = () => new Date(clock.now);
   const app = createNaturalLightApp({ now });
   const core = fakeCore(app, now);
+  // What an earlier test's app published, which its start would forget.
+  forgetShownRooms();
 
   async function call(id: string, input: object, actor: Actor = maya) {
     const action = app.actions.find(

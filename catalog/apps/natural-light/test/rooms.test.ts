@@ -616,6 +616,42 @@ describe("a room's button", () => {
     await app.stop!(core.ctx, { reason: "shutdown" });
   });
 
+  it("retries a turn-on rule the core refused at the next check", async () => {
+    const { core, call, check } = home();
+    await check();
+    const rule = () => core.state.entities.get("turn-on:office")?.state;
+    const desk = (on: boolean) => ({
+      lights: expect.arrayContaining([
+        { device: "desk", capability: "light", state: { on } },
+      ]),
+    });
+    expect(rule()).toMatchObject(desk(true));
+    expect(core.light("desk").state?.on).toBe(false);
+
+    let attempts = 0;
+    const publish = core.state.entities.set.bind(core.state.entities);
+    vi.spyOn(core.state.entities, "set").mockImplementation((key, entity) => {
+      if (key === "turn-on:office" && ++attempts === 1) {
+        throw new Error("The core could not take it");
+      }
+      return publish(key, entity);
+    });
+
+    await call("naturalLight.follow", {
+      device: "desk",
+      capability: "light",
+      follow: false,
+    });
+
+    expect(attempts).toBe(1);
+    expect(rule()).toMatchObject(desk(true));
+
+    await check();
+
+    expect(attempts).toBe(2);
+    expect(rule()).toMatchObject(desk(false));
+  });
+
   it("comes with a rule for turning the room on: the lights that follow on, the others off", async () => {
     const { core, call, check } = home();
     await check();

@@ -224,6 +224,29 @@ function leftWaiting(waits: PublishedRooms["waits"], rooms: Iterable<string>) {
 // lands after one worked out since.
 let turn: Promise<unknown> = Promise.resolve();
 
+// What the core took of each room's button and rule for turning it on, as
+// this process published them, so each goes out again only when it
+// changes. They live in memory: each write to an app's database waits for
+// the disk, and on a slow one a button that wrote its state around each
+// publication went out seconds after its lights changed. Every start
+// publishes each room again, so nothing is lost with them. One that didn't
+// go out has none, and goes again with the next publication of its room.
+const shown = new Map<string, { button?: RoomState; turnOn?: TurnOn }>();
+
+/** Forgets what went out before: for a start, which publishes every room. */
+export function forgetShownRooms() {
+  shown.clear();
+}
+
+function shownIn(placeId: string) {
+  let room = shown.get(placeId);
+  if (!room) {
+    room = {};
+    shown.set(placeId, room);
+  }
+  return room;
+}
+
 /**
  * Publishes these rooms' buttons and rules for turning them on as they stand
  * now, those that changed only, and takes out those that are none any more.
@@ -249,10 +272,12 @@ async function publishNow(
   const { db } = ctx.storage;
   const rooms = which.rooms?.filter((room): room is string => room !== null);
   if (rooms?.length === 0) return;
-  const recorded = new Map(
-    (await db.select().from(roomButtons)).map((row) => [row.placeId, row]),
+  const recorded = new Set(
+    (await db.select({ placeId: roomButtons.placeId }).from(roomButtons)).map(
+      (row) => row.placeId,
+    ),
   );
-  const isLeft = leftWaiting(which.waits, rooms ?? recorded.keys());
+  const isLeft = leftWaiting(which.waits, rooms ?? recorded);
   const devices = await ctx.devices.list();
   // A call may have waited for a light or another publication while the
   // household switched natural light off. Publish what stands now.
@@ -265,7 +290,7 @@ async function publishNow(
   const wanted = rooms ?? [
     ...new Set([
       ...devices.flatMap((device) => (device.roomId ? [device.roomId] : [])),
-      ...recorded.keys(),
+      ...recorded,
     ]),
   ];
   for (const placeId of new Set(wanted)) {
@@ -273,63 +298,53 @@ async function publishNow(
     const state = shows
       ? roomStateOf(placeId, devices, rows, ctx.appId, look)
       : null;
-    const kept = recorded.get(placeId);
     if (!state) {
-      if (!kept) continue;
+      if (!recorded.has(placeId)) continue;
+      shown.delete(placeId);
       await ctx.entities.remove(roomKey(placeId));
       await ctx.entities.remove(turnOnKey(placeId));
       await db.delete(roomButtons).where(eq(roomButtons.placeId, placeId));
+      recorded.delete(placeId);
       continue;
     }
     const turnOn = turnOnOf(placeId, devices, rows);
+    const kept = shown.get(placeId);
     const isButtonKept =
-      !which.always &&
-      kept !== undefined &&
-      isDeepStrictEqual(kept.state, state);
+      !which.always && isDeepStrictEqual(kept?.button, state);
     const isTurnOnKept =
-      !which.always &&
-      kept !== undefined &&
-      isDeepStrictEqual(kept.turnOn, turnOn);
+      !which.always && isDeepStrictEqual(kept?.turnOn, turnOn);
     if (isButtonKept && isTurnOnKept) continue;
-    // Recorded before they go out, so a failed publication is tried again.
-    await db
-      .insert(roomButtons)
-      .values({ placeId, state: null, turnOn: null })
-      .onConflictDoUpdate({
-        target: roomButtons.placeId,
-        set: {
-          ...(isButtonKept ? {} : { state: null }),
-          ...(isTurnOnKept ? {} : { turnOn: null }),
-        },
-      });
+    // Recorded before its entities first go out, so every room that may
+    // have them in the home has a row to take them out by, after a restart
+    // too. A room keeps its row while it has a button, so this writes once.
+    if (!recorded.has(placeId)) {
+      await db.insert(roomButtons).values({ placeId }).onConflictDoNothing();
+      recorded.add(placeId);
+    }
     if (!isButtonKept) await publishButton(ctx, state);
     if (!isTurnOnKept) {
+      delete shownIn(placeId).turnOn;
       await ctx.entities.publish({
         type: turnOnType.id,
         key: turnOnKey(placeId),
         name: inEachLanguage((words) => words.name),
         state: turnOn,
       });
-      await db
-        .update(roomButtons)
-        .set({ turnOn })
-        .where(eq(roomButtons.placeId, placeId));
+      shownIn(placeId).turnOn = turnOn;
     }
   }
 }
 
-// A room's button, out and then recorded as it went.
+// A room's button, out and then kept as it went.
 async function publishButton(ctx: AppContext, state: RoomState) {
+  delete shownIn(state.placeId).button;
   await ctx.entities.publish({
     type: roomType.id,
     key: roomKey(state.placeId),
     name: inEachLanguage((words) => words.name),
     state,
   });
-  await ctx.storage.db
-    .update(roomButtons)
-    .set({ state })
-    .where(eq(roomButtons.placeId, state.placeId));
+  shownIn(state.placeId).button = state;
 }
 
 /**
@@ -344,8 +359,9 @@ async function publishButton(ctx: AppContext, state: RoomState) {
  * none. They decide only whether the core is asked at all: a room's lights
  * each change several times as the room is switched, and nearly every such
  * change leaves its button as it is. Where the held devices leave every
- * button as recorded, nothing is asked and nothing published; otherwise the
- * lights are read from the core as ever, and only what it says is published.
+ * button as it went out, nothing is asked and nothing published; otherwise
+ * the lights are read from the core as ever, and only what it says is
+ * published.
  */
 export function publishButtons(
   ctx: AppContext,
@@ -364,33 +380,33 @@ async function publishButtonsNow(
   waits?: (placeId: string) => boolean,
   held?: () => readonly DeviceInfo[] | null,
 ) {
-  const { db } = ctx.storage;
-  // One recorded with no state is on its way out or failed, which
-  // publishRooms tries again.
-  const out = (await db.select().from(roomButtons)).filter(
-    (row) => rooms.includes(row.placeId) && row.state !== null,
-  );
+  // One that didn't go out, or is on its way out, has none here, and
+  // publishRooms tries it again.
+  const out = rooms.flatMap((placeId) => {
+    const button = shown.get(placeId)?.button;
+    return button ? [{ placeId, button }] : [];
+  });
   if (out.length === 0) return;
   // Read in this publication's turn, so they are the devices as its turn
   // finds them.
   const heldNow = held?.();
   if (heldNow) {
     const rows = await rowsOf(ctx);
-    const isAsRecorded = out.every((kept) => {
+    const isAsShown = out.every((kept) => {
       const state = roomStateOf(
         kept.placeId,
         heldNow,
         rows,
         ctx.appId,
-        lookOf(kept.state),
+        lookOf(kept.button),
       );
-      return !state || isDeepStrictEqual(kept.state, state);
+      return !state || isDeepStrictEqual(kept.button, state);
     });
-    if (isAsRecorded) return;
+    if (isAsShown) return;
   }
   const isLeft = leftWaiting(
     waits,
-    out.map((row) => row.placeId),
+    out.map((kept) => kept.placeId),
   );
   const devices = await ctx.devices.list();
   const rows = await rowsOf(ctx);
@@ -401,25 +417,19 @@ async function publishButtonsNow(
       devices,
       rows,
       ctx.appId,
-      lookOf(kept.state),
+      lookOf(kept.button),
     );
-    if (!state || isDeepStrictEqual(kept.state, state)) continue;
-    // Recorded before it goes out, so a failed publication is tried again.
-    await db
-      .update(roomButtons)
-      .set({ state: null })
-      .where(eq(roomButtons.placeId, kept.placeId));
+    if (!state || isDeepStrictEqual(kept.button, state)) continue;
     await publishButton(ctx, state);
   }
 }
 
 // The look a button went out with, which a change in its lights keeps: the
 // curve's colour moves only with publishRooms.
-function lookOf(recorded: unknown): RoomLook {
-  const state = roomState.safeParse(recorded).data;
+function lookOf(button: RoomState): RoomLook {
   return {
-    ...(state?.colours ? { colours: state.colours } : {}),
-    ...(state?.dim ? { dim: state.dim } : {}),
+    ...(button.colours ? { colours: button.colours } : {}),
+    ...(button.dim ? { dim: button.dim } : {}),
   };
 }
 

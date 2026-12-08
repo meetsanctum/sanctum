@@ -4,7 +4,7 @@
     "en": "Natural Light",
     "de": "Natürliches Licht"
   },
-  "version": "0.7.0",
+  "version": "0.7.1",
   "core": "^2.3.0",
   "protocol": 49,
   "summary": {
