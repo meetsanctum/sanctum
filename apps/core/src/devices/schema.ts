@@ -43,7 +43,7 @@ export type StoredCycle = {
   above?: string;
   below?: string;
   /**
-   * What it draws while idle, in whole watts, learnt from the last hour it
+   * What it draws while idle, learnt from the last hour it
    * was: its finished line sits a little above it.
    */
   standby?: number;

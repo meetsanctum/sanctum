@@ -319,4 +319,72 @@ describe("Settings → Devices' Running and finished", () => {
       "Sanctum ran into a problem. Try again.",
     );
   });
+
+  it("keeps each setting pending and explains a failure while another saves", async () => {
+    await show();
+    await openSettings();
+    let refuse!: (error: unknown) => void;
+    let accept!: (device: DeviceInfo) => void;
+    const first = new Promise<DeviceInfo>((_resolve, reject) => {
+      refuse = reject;
+    });
+    const second = new Promise<DeviceInfo>((resolve) => {
+      accept = resolve;
+    });
+    answers["/api/devices/cycle-settings"] = () => first;
+    await pick("10 W", "20 W");
+    answers["/api/devices/cycle-settings"] = () => second;
+    await pick("5 min", "10 min");
+    expect(button("20 W")).toBeDefined();
+    expect(button("10 min")).toBeDefined();
+    await act(async () => refuse(new CoreError(500, "internal")));
+    expect(button("10 W")).toBeDefined();
+    expect(button("10 min")).toBeDefined();
+    expect(dialog().textContent).toContain(
+      "Sanctum ran into a problem. Try again.",
+    );
+    await act(async () =>
+      accept(
+        washer({
+          ...defaults,
+          finishForMs: 10 * minute,
+          own: { finishForMs: 10 * minute },
+        }),
+      ),
+    );
+    expect(button("10 min")).toBeDefined();
+    expect(dialog().textContent).toContain(
+      "Sanctum ran into a problem. Try again.",
+    );
+  });
+
+  it("retains newer live settings after an older save response", async () => {
+    await show();
+    await openSettings();
+    let accept!: (device: DeviceInfo) => void;
+    answers["/api/devices/cycle-settings"] = () =>
+      new Promise<DeviceInfo>((resolve) => {
+        accept = resolve;
+      });
+    await pick("5 min", "10 min");
+    const newer = washer({
+      ...defaults,
+      finishForMs: 15 * minute,
+      own: { finishForMs: 15 * minute },
+    });
+    await act(async () =>
+      live.publish({ type: "device", id: newer.id, device: newer }),
+    );
+    await act(async () =>
+      accept(
+        washer({
+          ...defaults,
+          finishForMs: 10 * minute,
+          own: { finishForMs: 10 * minute },
+        }),
+      ),
+    );
+    expect(button("15 min")).toBeDefined();
+    expect(button("10 min")).toBeUndefined();
+  });
 });

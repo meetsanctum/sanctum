@@ -32,6 +32,7 @@ describe("the rule a machine goes by", () => {
     expect(cycleRuleOf(washer, null, 4).finishWatts).toBe(7);
     // Never at or over the line it runs over.
     expect(cycleRuleOf(washer, null, 8).finishWatts).toBe(9);
+    expect(cycleRuleOf(washer, null, 9).finishWatts).toBe(9.5);
     // The household's own line wins.
     expect(cycleRuleOf(washer, { finishWatts: 4 }, 8).finishWatts).toBe(4);
   });

@@ -101,32 +101,49 @@ export function CycleSettingsDialog(props: {
   const [sending, setSending] = useState<Change>({});
   const [failed, setFailed] = useState<Partial<Record<Setting, string>>>({});
   const [announcement, setAnnouncement] = useState("");
-  const attempt = useRef<symbol>(undefined);
+  const attempts = useRef<Partial<Record<Setting, symbol>>>({});
   const id = props.device?.id;
   useEffect(() => {
     setSending({});
     setFailed({});
     setAnnouncement("");
-    attempt.current = undefined;
+    attempts.current = {};
   }, [id]);
 
   const save = async (change: Change, done: string) => {
     if (!device) return;
     const mine = Symbol();
-    attempt.current = mine;
     const settings = Object.keys(change) as Setting[];
-    setSending(change);
-    setFailed({});
+    for (const setting of settings) attempts.current[setting] = mine;
+    setSending((current) => ({ ...current, ...change }));
+    setFailed((current) => {
+      const next = { ...current };
+      for (const setting of settings) delete next[setting];
+      return next;
+    });
+    const currentSettings = () =>
+      settings.filter((setting) => attempts.current[setting] === mine);
     try {
       await props.onSave(device, change);
-      if (attempt.current === mine) setAnnouncement(done);
+      if (currentSettings().length) setAnnouncement(done);
     } catch (error) {
-      if (attempt.current !== mine) return;
+      const current = currentSettings();
+      if (!current.length) return;
       const why = deviceProblem(language, error);
-      setFailed(Object.fromEntries(settings.map((each) => [each, why])));
+      setFailed((previous) => ({
+        ...previous,
+        ...Object.fromEntries(current.map((each) => [each, why])),
+      }));
       setAnnouncement(why);
     } finally {
-      if (attempt.current === mine) setSending({});
+      const current = currentSettings();
+      if (current.length) {
+        setSending((previous) => {
+          const next = { ...previous };
+          for (const setting of current) delete next[setting];
+          return next;
+        });
+      }
     }
   };
 
@@ -221,9 +238,7 @@ export function CycleSettingsDialog(props: {
               {words.useDefaults}
             </Button>
           )}
-          <Button variant="outline" onClick={props.onClose}>
-            {words.done}
-          </Button>
+          <Button onClick={props.onClose}>{words.done}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -14,6 +14,7 @@ import { z } from "zod";
 import type { ChangedBy, RecordActivity } from "../activity/activity.js";
 import type { CoreDatabase } from "../database.js";
 import { ActionCallError } from "../app-host/errors.js";
+import { learnIdlePower } from "./idle-power.js";
 import { devices as deviceTable, type StoredCycle } from "./schema.js";
 
 // A washing machine's, a dryer's or a dishwasher's cycle, from what its plug
@@ -33,8 +34,6 @@ import { devices as deviceTable, type StoredCycle } from "./schema.js";
 const minute = 60_000;
 // How far above what it draws while idle its finished line sits.
 const standbyMargin = 3;
-// How long what it drew while idle counts towards what it draws idle.
-const standbyWindowMs = 60 * minute;
 
 /**
  * The rule a machine goes by: its type's, with the household's own values
@@ -52,12 +51,29 @@ export function cycleRuleOf(
     standby === undefined
       ? rule.finishWatts
       : Math.max(rule.finishWatts, standby + standbyMargin);
+  const ceiling =
+    standby !== undefined && standby < startWatts
+      ? startWatts - Math.min(1, (startWatts - standby) / 2)
+      : startWatts - 1;
   return {
     startWatts,
     startForMs: rule.startForMs,
-    finishWatts: own?.finishWatts ?? Math.min(learnt, startWatts - 1),
+    finishWatts: own?.finishWatts ?? Math.min(learnt, ceiling),
     finishForMs: own?.finishForMs ?? rule.finishForMs,
   };
+}
+
+/** A changed power line starts its pending wait anew. */
+function resetCycleWaits(
+  stored: StoredCycle | null,
+  before: CycleRule,
+  after: CycleRule,
+): StoredCycle | null {
+  if (!stored) return null;
+  const cycle = { ...stored };
+  if (before.startWatts !== after.startWatts) delete cycle.above;
+  if (before.finishWatts !== after.finishWatts) delete cycle.below;
+  return cycle;
 }
 
 const idle: StoredCycle = { state: "idle", since: null };
@@ -254,7 +270,7 @@ export function createCycles(
     return { cycle: row?.cycle ?? null, own: row?.settings ?? null };
   }
 
-  // What it draws while idle, in whole watts, from what it drew while it
+  // What it draws while idle, from what it drew while it
   // idled over the last hour, and what it draws now: none while it runs or
   // waits to run, or before it said anything while idle.
   function standbyOf(
@@ -265,22 +281,21 @@ export function createCycles(
     at: number,
     learnt: number | undefined,
   ) {
-    const kept = (idleDraws.get(id) ?? []).filter(
-      (each) => at - each.at < standbyWindowMs,
-    );
-    if (
+    const learning =
       reading.on &&
       reading.watts !== null &&
       cycle.state !== "running" &&
       !cycle.above &&
-      reading.watts < rule.startWatts
-    ) {
-      kept.push({ at, watts: reading.watts });
-      idleDraws.set(id, kept);
-      return Math.round(Math.max(...kept.map((each) => each.watts)));
-    }
+      reading.watts < rule.startWatts;
+    const kept = learnIdlePower(
+      idleDraws.get(id) ?? [],
+      at,
+      learning ? reading.watts! : undefined,
+    );
     idleDraws.set(id, kept);
-    return learnt;
+    return learning
+      ? kept.reduce((maximum, each) => Math.max(maximum, each.watts), 0)
+      : learnt;
   }
 
   function wait(id: string, dueAt: number | null) {
@@ -308,7 +323,7 @@ export function createCycles(
   }
 
   /** Looks at a device's cycle again, as after it said something. */
-  function look(device: DeviceInfo) {
+  function look(device: DeviceInfo): void {
     const rule = deviceTypeTraits(device.type).cycle;
     // Only machines and devices with a stored cycle need a database read.
     if (!rule && !storedIds.has(device.id)) return;
@@ -324,6 +339,28 @@ export function createCycles(
     }
     const at = now().getTime();
     const goesBy = cycleRuleOf(rule, own, stored?.standby);
+    if (goesBy.finishWatts >= goesBy.startWatts) {
+      // A different displayed type can put a saved finished line above
+      // its running line. Keep the other choices and start its waits anew.
+      const settings = { ...own };
+      delete settings.finishWatts;
+      const cycle = stored ? { ...stored } : null;
+      if (cycle) {
+        delete cycle.above;
+        delete cycle.below;
+      }
+      devices.changing(device.id, () => {
+        db.update(deviceTable)
+          .set({
+            cycleSettings: Object.keys(settings).length ? settings : null,
+            cycle,
+          })
+          .where(eq(deviceTable.id, device.id))
+          .run();
+      });
+      look(devices.get(device.id) ?? device);
+      return;
+    }
     const next = nextCycle(stored, goesBy, reading, at);
     const standby = standbyOf(
       device.id,
@@ -385,9 +422,14 @@ export function createCycles(
       throw new ActionCallError("invalid_request");
     }
     const kept = Object.keys(own).length > 0 ? own : null;
+    const cycle = resetCycleWaits(
+      stored,
+      cycleRuleOf(rule, before, stored?.standby),
+      goesBy,
+    );
     devices.changing(id, () => {
       db.update(deviceTable)
-        .set({ cycleSettings: kept })
+        .set({ cycleSettings: kept, cycle })
         .where(eq(deviceTable.id, id))
         .run();
       record({
