@@ -10,6 +10,7 @@
   "files": [
     "index.js",
     "home.js",
+    "meters.js",
     "pairing.js",
     "thermostats.js",
     "sanctum-app.json"

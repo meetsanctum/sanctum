@@ -48,6 +48,7 @@ export const permissionIcons = [
   "bot",
   "megaphone",
   "flame",
+  "zap",
 ] as const;
 export type PermissionIcon = (typeof permissionIcons)[number];
 
@@ -79,6 +80,7 @@ const kindIcons: Record<CapabilityKind, PermissionIcon> = {
   media: "tv",
   audio: "mic",
   thermostat: "flame",
+  power: "zap",
 };
 
 const serviceIcons: Record<keyof typeof en.services, PermissionIcon> = {

@@ -109,6 +109,8 @@
 // 48 adds appliances to the device types, from a fan to a fridge, which a
 // driver may say of its devices and the household may show a plug or a
 // switch as; a core before would refuse such a registration.
-export const protocolVersion = 48;
+// 49 lets a driver register what a device draws, the `power` kind
+// (power.ts), which a core before would refuse in a registration.
+export const protocolVersion = 49;
 /** The oldest version a core still speaks. */
 export const oldestProtocolVersion = 11;

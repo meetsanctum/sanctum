@@ -51,6 +51,8 @@ import { primaryKindOf } from "./device-tile-sections";
 import { isSwitchable, tileKey } from "./device-tiles";
 import { MotionPage } from "./motion-detail";
 import { Overlay } from "./overlay";
+import { EnergyPart } from "./energy-history";
+import { meterOf, powerUseText } from "./power-use";
 import { SensorDetail } from "./sensor-detail";
 import { StaysOnControls } from "./stays-on-power";
 import { doingOf, isThermostat } from "./thermostat";
@@ -183,6 +185,12 @@ export function DeviceDetail(props: {
     device &&
     control &&
     devices.tiles.find((each) => each.key === tileKey(device.id, control.id));
+  // What a plug that measures draws, after On; a device with more than one
+  // switch measures them together, so none of them says it.
+  const powerUse =
+    device && control && controls.length === 1
+      ? powerUseText(language, device, control.state?.on === true)
+      : undefined;
   // The motion or contact whose tile opened it, or the device's first.
   const motion =
     capability?.kind === "motion"
@@ -229,9 +237,23 @@ export function DeviceDetail(props: {
       ? (pages.find((page) => page.kinds.includes("button")) ??
         pages.find((page) => page.devices === "own"))
       : undefined;
+  // What a plug that counts its energy used, after its own History, where
+  // it has one switch to have measured.
+  const meter = device && controls.length === 1 ? meterOf(device) : undefined;
   const history =
     device && control && !openedPlayer
-      ? historyPage(language, device, control)
+      ? historyPage(
+          language,
+          device,
+          control,
+          meter?.features.energy && (
+            <EnergyPart
+              key={`${device.id}/${meter.id}`}
+              device={device}
+              meter={meter}
+            />
+          ),
+        )
       : device && player
         ? mediaHistoryPage(language, device, player)
         : null;
@@ -537,6 +559,7 @@ export function DeviceDetail(props: {
             name={name}
             type={device.type}
             on={control.state?.on ?? false}
+            detail={powerUse}
             disabled={controlTile.disabled}
             failures={controlTile.failures}
             onSwitch={(on) =>
@@ -555,6 +578,7 @@ export function DeviceDetail(props: {
               control.kind === "light" ? control.features : switchFeatures
             }
             state={control.state ?? { on: false }}
+            detail={powerUse}
             disabled={controlTile.disabled}
             failures={controlTile.failures}
             onCommand={(command) =>

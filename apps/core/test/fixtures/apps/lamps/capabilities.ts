@@ -7,6 +7,7 @@ export const capabilityIds = {
   media: "media",
   audio: "audio",
   thermostat: "thermostat",
+  meter: "meter",
 } as const;
 // What a remote's button can do, and which of that is a hold.
 const remoteActions = ["single", "double", "hold"];
@@ -74,6 +75,11 @@ export const capabilities = {
     },
   ],
   switch: [{ id: capabilityIds.switch, kind: "switch" }],
+  // A plug that measures what it draws and counts the energy.
+  power: [
+    { id: capabilityIds.switch, kind: "switch" },
+    { id: capabilityIds.meter, kind: "power", features: { energy: true } },
+  ],
   // A thermostat that can be off, from 5° to 30° in half degrees.
   thermostat: [
     {

@@ -14,6 +14,8 @@ import {
 } from "./schema.js";
 import {
   combine,
+  isCounter,
+  riseUps,
   rollUps,
   samplesOf,
   type Recorded,
@@ -146,7 +148,8 @@ export function createRollups(db: CoreDatabase) {
       const kind = kinds.get(seriesId);
       if (!kind) continue;
       for (const [field, samples] of samplesOf(kind, states)) {
-        for (const [start, rollup] of rollUps(
+        const rollUp = isCounter(kind, field) ? riseUps : rollUps;
+        for (const [start, rollup] of rollUp(
           samples,
           from,
           to,

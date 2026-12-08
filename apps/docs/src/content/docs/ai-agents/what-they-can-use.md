@@ -31,6 +31,7 @@ home in the same words as apps' [permissions](/apps/permissions/).
 | See your remotes' presses                                     | Off, and asks to turn on |
 | Know when there's motion                                      | Off, and asks to turn on |
 | Know whether your doors, windows and contact sensors are open | Off, and asks to turn on |
+| See how much power your devices use                           | Off, and asks to turn on |
 | See what happened at home                                     | Off, and asks to turn on |
 | See what your devices reported                                | Off, and asks to turn on |
 | See who lives here                                            | Off, and asks to turn on |
@@ -62,7 +63,7 @@ home in the same words as apps' [permissions](/apps/permissions/).
   that way while an announcement waits, and the agent is told why. The activity log keeps what was said
   and which agent asked.
 - **What Tells Who's Home:** motion, doors and windows, remotes' presses,
-  the activity log, what your devices reported, and the names of the people
+  what your devices draw, the activity log, what your devices reported, and the names of the people
   who live here can show when someone is home. Each asks before it turns on,
   since an agent may share what it reads with the company that runs it.
 - **See what happened at home** covers activity for devices the agent can

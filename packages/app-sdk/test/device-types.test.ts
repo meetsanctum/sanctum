@@ -9,6 +9,7 @@ import {
   deviceTypes,
   fitsType,
   ownTypeOf,
+  partKinds,
   showAsChoices,
   shownAsOf,
   shownType,
@@ -30,8 +31,16 @@ describe("the device types", () => {
 
   it("have a type for a device of each capability kind alone", () => {
     for (const kind of capabilityKinds) {
+      if (partKinds.includes(kind)) continue;
       expect(deviceTypeOf([kind]), kind).not.toBe("unknown");
     }
+  });
+
+  it("leave a device with only what it draws unknown, which it fits", () => {
+    expect(deviceTypeOf(["power"])).toBe("unknown");
+    expect(fitsType("unknown", new Set(["power"]))).toBe(true);
+    expect(fitsType("unknown", new Set(["power", "switch"]))).toBe(false);
+    expect(deviceTypeOf(["switch", "power"])).toBe("switch");
   });
 
   it("follow a type the kinds do not tell with one they do", () => {

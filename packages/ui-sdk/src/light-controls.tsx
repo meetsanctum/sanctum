@@ -33,6 +33,11 @@ export function LightControls(props: {
   disabled?: boolean;
   /** How many commands to the light have failed here, so each shows. */
   failures?: number;
+  /**
+   * What its power button says after On, where it has only that button,
+   * such as what a plug draws: "On · Using 42 W".
+   */
+  detail?: string;
   onCommand: (command: LightCommand) => void;
   /** Pages after the controls', such as the shell's History. */
   pages?: readonly SwipePage[];
@@ -100,6 +105,7 @@ export function LightControls(props: {
           name={name}
           on={state.on}
           disabled={disabled}
+          detail={props.detail}
           onToggle={() => props.onCommand({ on: !state.on })}
         />
       ),
@@ -127,6 +133,8 @@ export function PowerButton(props: {
   name: string;
   on: boolean;
   disabled?: boolean;
+  /** What it says after On, such as what a plug draws: "On · Using 42 W". */
+  detail?: string;
   onToggle: () => void;
 }) {
   const on = props.on && !props.disabled;
@@ -147,7 +155,13 @@ export function PowerButton(props: {
         lang={language}
         className="text-[13px] leading-[18px] font-medium text-(--silver)"
       >
-        {props.disabled ? words.offline : on ? words.on : words.off}
+        {props.disabled
+          ? words.offline
+          : on
+            ? props.detail
+              ? `${words.on} · ${props.detail}`
+              : words.on
+            : words.off}
       </span>
     </div>
   );

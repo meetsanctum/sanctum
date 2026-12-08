@@ -293,6 +293,7 @@ describeDriver({
     "media",
     "audio",
     "thermostat",
+    "power",
   ],
   async setUp() {
     radio.reset();

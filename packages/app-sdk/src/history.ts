@@ -42,7 +42,9 @@ export type HistoryPeriod = (typeof historyPeriods)[number];
  * and, where it has power, on, each as 1 or 0, and whether a thermostat was
  * heating, cooling and on, each as 1 or 0, with its heating target while
  * in heat or auto, its cooling target while in cool or auto, and the
- * temperature it went by. A smart speaker's microphones keep no history.
+ * temperature it went by. A device's power is its draw in watts and the
+ * energy it had counted, in kWh, whose rise over a span is what it used
+ * then. A smart speaker's microphones keep no history.
  */
 export const historyFields = {
   light: ["on", "brightness"],
@@ -61,13 +63,17 @@ export const historyFields = {
     "coolTarget",
     "temperature",
   ],
+  power: ["power", "energy"],
 } as const satisfies Record<CapabilityKind, readonly string[]>;
 export type HistoryField = (typeof historyFields)[CapabilityKind][number];
 
 /**
  * One value over one 5 minutes or hour, weighed by time: `on`'s mean is the
  * share of the time it was on. `seconds` is how long the value was known:
- * while the device answered and, for brightness, while the light was on.
+ * while the device answered and, for brightness, while the light was on. A
+ * power meter's `energy` is how fast its count rose, in kWh an hour, so
+ * `mean * seconds / 3600` is the kWh it used in the period; its least and
+ * greatest are those of its 5 minutes.
  */
 export type HistoryStatistic = {
   start: string;

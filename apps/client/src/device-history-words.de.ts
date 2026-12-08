@@ -24,6 +24,11 @@ function durationAlone(seconds: number) {
   return durationFigure(seconds, "exact") ?? "Unter einer Minute";
 }
 
+const kWh = (amount: number) =>
+  number("de", amount, {
+    maximumFractionDigits: amount < 1 ? 2 : amount < 10 ? 1 : 0,
+  });
+
 function about(seconds: number) {
   const figure = durationFigure(seconds, "approximate");
   return figure === undefined ? "unter einer Minute" : `etwa ${figure}`;
@@ -70,5 +75,11 @@ export const de: Words<typeof en> = {
     label: "Wie lange es an jedem Tag eingeschaltet war",
     none: "Aus",
     spoken: (duration) => `${duration} eingeschaltet`,
+  },
+  energy: {
+    title: "Energie",
+    today: (amount) => `Heute ${kWh(amount)} kWh`,
+    label: "Wie viel Energie es an jedem Tag verbraucht hat",
+    amount: (amount) => `${kWh(amount)} kWh`,
   },
 };

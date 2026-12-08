@@ -27,6 +27,12 @@ import {
   type MotionState,
 } from "./motion.js";
 import {
+  power,
+  powerFeatures,
+  type PowerFeatures,
+  type PowerState,
+} from "./power.js";
+import {
   thermostat,
   thermostatFeatures,
   type ThermostatCommand,
@@ -338,10 +344,18 @@ export const capabilities = {
   media,
   audio,
   thermostat,
+  power,
 } as const;
 
 export type CapabilityKind = keyof typeof capabilities;
 export const capabilityKinds = Object.keys(capabilities) as CapabilityKind[];
+
+/**
+ * The kinds a device has only as a part of what it is, such as what a plug
+ * draws: no device type needs one, no category holds one, and it never has
+ * a tile of its own, but shows on its device's page.
+ */
+export const partKinds: readonly CapabilityKind[] = ["power"];
 
 type Kinds = {
   light: { features: LightFeatures; state: LightState; command: LightCommand };
@@ -365,6 +379,7 @@ type Kinds = {
     state: ThermostatState;
     command: ThermostatCommand;
   };
+  power: { features: PowerFeatures; state: PowerState; command: never };
 };
 export type FeaturesOf<K extends CapabilityKind> = Kinds[K]["features"];
 export type StateOf<K extends CapabilityKind> = Kinds[K]["state"];
@@ -625,6 +640,11 @@ export const capabilityRegistration = z.discriminatedUnion("kind", [
     id: capabilityId,
     kind: z.literal("thermostat"),
     features: thermostatFeatures,
+  }),
+  z.strictObject({
+    id: capabilityId,
+    kind: z.literal("power"),
+    features: powerFeatures.default(() => powerFeatures.parse({})),
   }),
 ]);
 

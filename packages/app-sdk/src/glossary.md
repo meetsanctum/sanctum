@@ -83,6 +83,15 @@ a provider online, an Ollama model passed on to ollama.com included.
 | Environment sensor | Umgebungssensor         | masculine, Umgebungssensoren         |
 | Unknown device     | Unbekanntes Gerät       | neuter, Unbekannte Geräte            |
 
+## What a device draws
+
+| English                    | German                  | Gender, plural         |
+| -------------------------- | ----------------------- | ---------------------- |
+| Power meter                | Strommesser             | masculine, Strommesser |
+| Energy                     | Energie                 | feminine               |
+| Using 42 W, what it draws  | Verbraucht 42 W         |                        |
+| Not using power, under 1 W | Verbraucht keinen Strom |                        |
+
 ## Categories
 
 | English     | German     |

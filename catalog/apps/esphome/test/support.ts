@@ -184,6 +184,8 @@ function fixtureOf(kind: CapabilityKind): {
       };
     case "thermostat":
       throw new Error("The ESPHome app brings no thermostats");
+    case "power":
+      throw new Error("The ESPHome app brings no power meters yet");
   }
 }
 

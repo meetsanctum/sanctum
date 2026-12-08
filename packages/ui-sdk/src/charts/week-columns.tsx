@@ -8,15 +8,15 @@ import { chartWords } from "./words";
 import { useWeekCursor, WeekNames, weekSlots } from "./week";
 
 // A week as a column a day, as tall as that day's value on a round scale
-// whose top shows at the right: hours, such as how long a light was on, or
-// counts, such as how often a door opened. It shows a day's value under a
-// mouse or where a tap or the arrow keys pin it, and lists the days for
-// screen readers.
+// whose top shows at the right: hours, such as how long a light was on,
+// counts, such as how often a door opened, or amounts, such as the kWh a
+// plug used. It shows a day's value under a mouse or where a tap or the
+// arrow keys pin it, and lists the days for screen readers.
 
 /**
  * A day of a week's columns, from the start of its day on the home clock:
- * its value, in hours or a count, 0 where it had none, or null where
- * nothing was known of it.
+ * its value, in hours, a count or an amount, 0 where it had none, or null
+ * where nothing was known of it.
  */
 export type WeekColumn = { start: number; value: number | null };
 
@@ -27,6 +27,11 @@ const gutter = 40;
 const hourScales = [1, 2, 4, 6, 8, 12, 16, 24];
 // A week of counts' top: the first of these a day's count fits.
 const countScales = [5, 10, 20, 50, 100, 200, 500, 1000];
+// A week of amounts' top: the first of these a day's amount fits, then
+// tens of thousands.
+const amountScales = [
+  0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000,
+];
 
 const ColumnMarks = memo(function ColumnMarks(props: {
   days: readonly WeekColumn[];
@@ -62,8 +67,8 @@ export type WeekColumnsChartProps<Day extends WeekColumn> = {
   days: readonly Day[];
   /** Now, which says which day is today. */
   now: number;
-  /** Whether the values are hours or counts, which sets the round values its top can take. */
-  scale: "hours" | "counts";
+  /** Whether the values are hours, counts or amounts, which sets the round values its top can take. */
+  scale: "hours" | "counts" | "amounts";
   /** What the chart shows, for a screen reader. */
   label: string;
   /** A day's value, above 0, in its readout. */
@@ -76,7 +81,7 @@ export type WeekColumnsChartProps<Day extends WeekColumn> = {
   unknown?: string;
   /** Today's name under its column: Today unless said. */
   today?: string;
-  /** The top's label: 8 h for hours and 20 for counts unless said. */
+  /** The top's label: 8 h for hours, and 20 for counts and amounts unless said. */
   topText?: (top: number) => string;
   /** A day's name under its column: Mon unless said. */
   dayName?: (start: number) => string;
@@ -101,14 +106,18 @@ export function WeekColumnsChart<Day extends WeekColumn>(
   const plot = Math.max(0, width - gutter);
   const cursor = useWeekCursor(days, plot);
   const { slot, markWidth } = weekSlots(plot, days.length);
-  const counts = props.scale === "counts";
   const most = Math.max(0, ...days.map((day) => day.value ?? 0));
-  const top = counts
-    ? (countScales.find((count) => count >= most) ?? most)
-    : // The day the clocks go back has 25 hours, which one on all day fills.
-      (hourScales.find((hours) => hours >= most) ?? Math.ceil(most));
+  const top =
+    props.scale === "counts"
+      ? (countScales.find((count) => count >= most) ?? most)
+      : props.scale === "amounts"
+        ? (amountScales.find((amount) => amount >= most) ??
+          Math.ceil(most / 10000) * 10000)
+        : // The day the clocks go back has 25 hours, which one on all day fills.
+          (hourScales.find((hours) => hours >= most) ?? Math.ceil(most));
   const topText =
-    props.topText ?? ((shown: number) => (counts ? `${shown}` : `${shown} h`));
+    props.topText ??
+    ((shown: number) => (props.scale === "hours" ? `${shown} h` : `${shown}`));
   const valueOf = (day: Day) =>
     day.value === null
       ? (props.unknown ?? chartText(words.notKnown, language))

@@ -130,6 +130,10 @@ export const en = {
       title: "Let AI agents see your remotes' presses?",
       why: "A remote's press can show when someone is home.",
     },
+    power: {
+      title: "Let AI agents see how much power your devices use?",
+      why: "A TV or a kettle drawing power can show when someone is home.",
+    },
     activity: {
       title: "Let AI agents see what happened at home?",
       why: "What happened at home can show when someone was there.",

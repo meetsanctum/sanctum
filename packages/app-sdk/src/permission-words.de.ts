@@ -23,6 +23,7 @@ export const de: Words<typeof en> = {
         "Ob ihre Mikrofone stummgeschaltet sind und wann sie zuletzt ihr Aktivierungswort gehört haben",
     },
     thermostat: { title: "Deine Thermostate sehen" },
+    power: { title: "Sehen, wie viel Strom deine Geräte verbrauchen" },
   },
   controls: {
     light: { title: "Deine Lichter steuern" },
@@ -38,6 +39,7 @@ export const de: Words<typeof en> = {
         "Sehen, ob die Mikrofone stummgeschaltet sind und wann sie zuletzt ihr Aktivierungswort gehört haben",
     },
     thermostat: { title: "Deine Thermostate steuern" },
+    power: { title: "Deine Strommesser ändern" },
   },
   places: "Deine Räume sehen",
   location: "Wissen, wo dein Zuhause ist",

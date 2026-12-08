@@ -70,11 +70,13 @@ test("reports only changed contact, motion and climate readings after startup", 
   assert.deepEqual(core.latest("living-climate", "humidity"), { value: 44 });
 });
 
-test("turns a plug on and off", async () => {
+test("turns a plug on and off, its meter with it", async () => {
   await core.command("coffee", "power", "switch", { on: true });
   assert.deepEqual(core.latest("coffee", "power"), { on: true });
+  assert.equal(core.latest("coffee", "meter").power, 1250);
   await core.command("coffee", "power", "switch", { on: false });
   assert.deepEqual(core.latest("coffee", "power"), { on: false });
+  assert.equal(core.latest("coffee", "meter").power, 0);
 });
 
 test("reports a new episode when the TV box skips forwards or backwards", async () => {

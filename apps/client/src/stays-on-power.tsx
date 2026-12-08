@@ -30,6 +30,8 @@ export function StaysOnControls(props: {
   name: string;
   type: DeviceType;
   on: boolean;
+  /** What it says after On, such as what it draws: "On · Using 85 W". */
+  detail?: string;
   /** Offline: shown, with nothing to press. */
   disabled: boolean;
   /** How many commands to it have failed here, so each shows. */
@@ -66,6 +68,7 @@ function StaysOnPower(props: {
   name: string;
   type: DeviceType;
   on: boolean;
+  detail?: string;
   disabled: boolean;
   failures?: number;
   onSwitch: (on: boolean) => void;
@@ -92,7 +95,13 @@ function StaysOnPower(props: {
     >
       <Icon aria-hidden="true" className="size-11" strokeWidth={1.6} />
       <span className="text-[17px] leading-[22px] font-semibold">
-        {props.disabled ? all.offline : on ? words.on : words.off}
+        {props.disabled
+          ? all.offline
+          : on
+            ? props.detail
+              ? `${words.on} · ${props.detail}`
+              : words.on
+            : words.off}
       </span>
       {on || props.disabled ? (
         <Button

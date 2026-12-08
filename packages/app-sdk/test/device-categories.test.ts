@@ -8,6 +8,7 @@ import {
   deviceCategoryTitle,
   deviceTypes,
   languageIds,
+  partKinds,
 } from "../src/index.js";
 
 // Where a device's parts show: the list the shell's sidebar, room pages and
@@ -30,8 +31,10 @@ describe("the device categories", () => {
     expect(deviceCategoryTitle("de", "lights")).toBe("Licht");
   });
 
-  it("hold every capability kind, each in one category", () => {
+  it("hold every capability kind, each in one category, but a part", () => {
+    expect(deviceCategoryOf("power")).toBeUndefined();
     for (const kind of capabilityKinds) {
+      if (partKinds.includes(kind)) continue;
       const holding = deviceCategories.filter((category) =>
         category.holds.some((each) => each.kind === kind),
       );

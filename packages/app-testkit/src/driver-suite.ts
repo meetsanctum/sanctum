@@ -58,9 +58,14 @@ export function sampleCommands(
   kind: CapabilityKind,
   features: unknown,
 ): Record<string, unknown>[] {
-  // A button, a sensor and a contact sensor take no commands; a motion
-  // sensor's change its settings.
-  if (kind === "button" || kind === "sensor" || kind === "contact") {
+  // A button, a sensor, a contact sensor and a power meter take no
+  // commands; a motion sensor's change its settings.
+  if (
+    kind === "button" ||
+    kind === "sensor" ||
+    kind === "contact" ||
+    kind === "power"
+  ) {
     return [];
   }
   if (kind === "switch") {

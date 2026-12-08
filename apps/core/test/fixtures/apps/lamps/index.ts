@@ -28,7 +28,8 @@ import { capabilities, capabilityIds } from "./capabilities.js";
 // A driver app for the tests, loaded from its package like a catalog app. It
 // brings lamps, plugs, remotes, climate sensors, motion sensors (motion,
 // light level and temperature, with their settings), contact sensors and
-// media players, microphones and thermostats from a pretend radio, the
+// media players, microphones, thermostats and plugs that measure what they
+// draw from a pretend radio, the
 // way the Zigbee app brings them from Zigbee2MQTT: it registers them when it
 // starts and says those are all it has, carries out the commands the core hands
 // it, and reports what the devices say back, remotes' presses and releases, and
@@ -53,6 +54,7 @@ type Gadget = {
     | "media"
     | "audio"
     | "thermostat"
+    | "power"
     | "purifier";
   name: string;
   // What the driver says it is, if it says.
@@ -71,6 +73,7 @@ type Gadget = {
 const plugWords = /\b(plugs?|outlets?|sockets?)\b/i;
 function typeOf(gadget: Gadget): DeclaredType {
   if (gadget.kind === "purifier") return "unknown";
+  if (gadget.kind === "power") return "plug";
   if (gadget.kind === "switch") {
     return plugWords.test(`${gadget.name} ${models.switch}`)
       ? "plug"
@@ -89,6 +92,7 @@ const models = {
   media: "Media box",
   audio: "Microphone",
   thermostat: "Thermostat",
+  power: "Energy plug",
   purifier: "Air purifier",
 };
 // A climate sensor's two readings and its battery, as it first says them.
@@ -213,7 +217,9 @@ class Radio {
                           coolTarget: null,
                           action: "heating",
                         }
-                      : { on: false },
+                      : kind === "power"
+                        ? { on: false, power: 0, energy: 12.5 }
+                        : { on: false },
       answers: true,
     });
     if (this.ctx) {
@@ -677,6 +683,15 @@ function reportOf(gadget: Gadget) {
   if (gadget.kind === "contact") {
     const { open, battery } = gadget.state;
     return { states: { contact: { open } }, battery: battery as number };
+  }
+  if (gadget.kind === "power") {
+    const { on, power, energy } = gadget.state;
+    return {
+      states: {
+        [capabilityIds.switch]: { on },
+        [capabilityIds.meter]: { power, energy },
+      },
+    };
   }
   if (gadget.kind === "sensor") {
     const { temperature, humidity, battery } = gadget.state;
