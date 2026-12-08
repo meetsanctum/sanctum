@@ -83,8 +83,12 @@ export function nextCycle(
   }
 
   const due = [
-    cycle.above ? at(cycle.above) + rule.startForMs : null,
-    cycle.below ? at(cycle.below) + rule.finishForMs : null,
+    reading.watts !== null && cycle.above
+      ? at(cycle.above) + rule.startForMs
+      : null,
+    reading.watts !== null && cycle.below
+      ? at(cycle.below) + rule.finishForMs
+      : null,
     cycle.state === "finished" ? at(cycle.since) + finishedForMs : null,
   ].filter((each): each is number => each !== null && !Number.isNaN(each));
   return {
@@ -116,7 +120,7 @@ export function readingOf(device: DeviceInfo): CycleReading | null {
   const on = device.capabilities.some(
     (each) =>
       (each.kind === "switch" || each.kind === "light") &&
-      each.state?.on === true,
+      each.observed?.on === true,
   );
   const watts =
     device.availability === "offline" ? null : (meter.state?.power ?? null);
@@ -195,7 +199,12 @@ export function createCycles(
         outcome: "ok",
         actor: "device",
         subjectId: device.id,
-        detail: { startedAt: stored?.since ?? null },
+        detail: {
+          capability: device.capabilities.find((each) => each.kind === "power")!
+            .id,
+          capabilityKind: "power",
+          startedAt: stored?.since ?? null,
+        },
       });
     }
   }

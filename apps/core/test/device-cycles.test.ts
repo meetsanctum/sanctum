@@ -1,10 +1,14 @@
-import { deviceTypeTraits, finishedForMs } from "@meetsanctum/app-sdk";
-import { describe, expect, it } from "vitest";
+import {
+  deviceTypeTraits,
+  finishedForMs,
+  type DeviceInfo,
+} from "@meetsanctum/app-sdk";
+import { describe, expect, it, vi } from "vitest";
 
 import { activity } from "../src/activity/schema.js";
-import { nextCycle } from "../src/devices/cycles.js";
+import { nextCycle, readingOf } from "../src/devices/cycles.js";
 import { viewOf } from "../src/devices/views.js";
-import { lampsCore, radio, settled } from "./devices-support.js";
+import { command, lampsCore, radio, settled } from "./devices-support.js";
 import { get, post } from "./support.js";
 
 // A washing machine's cycle from what its plug draws, by its type's rule:
@@ -131,15 +135,44 @@ describe("a machine's cycle", () => {
     ).toEqual(finished);
   });
 
-  it("waits on, as it was, while what it draws isn't known", () => {
-    const running = {
-      state: "running" as const,
+  it.each([
+    { state: "idle" as const, since: null, above: iso(t0) },
+    { state: "running" as const, since: iso(t0), below: iso(t0) },
+  ])(
+    "preserves a $state wait without a timer while power is unknown",
+    (cycle) => {
+      for (const elapsed of [30_000, 20 * minute]) {
+        expect(
+          nextCycle(cycle, washer, { on: true, watts: null }, t0 + elapsed),
+        ).toEqual({ cycle, dueAt: null, did: null });
+      }
+      expect(
+        nextCycle(
+          cycle,
+          washer,
+          { on: true, watts: cycle.state === "idle" ? 2000 : 1 },
+          t0 + 20 * minute,
+        ).did,
+      ).toBe(cycle.state === "idle" ? "started" : "finished");
+    },
+  );
+
+  it("expires Finished even while power is unknown and another start is pending", () => {
+    const cycle = {
+      state: "finished" as const,
       since: iso(t0),
-      below: iso(t0 + 10 * minute),
+      above: iso(t0),
     };
     expect(
-      nextCycle(running, washer, { on: true, watts: null }, t0 + 12 * minute),
-    ).toEqual({ cycle: running, dueAt: t0 + 15 * minute, did: null });
+      nextCycle(cycle, washer, { on: true, watts: null }, t0 + 20 * minute),
+    ).toEqual({ cycle, dueAt: t0 + finishedForMs, did: null });
+    expect(
+      nextCycle(cycle, washer, { on: true, watts: null }, t0 + finishedForMs),
+    ).toEqual({
+      cycle: { state: "idle", since: null },
+      dueAt: null,
+      did: null,
+    });
   });
 
   it("has a dryer run only over more, and a dishwasher wait out its drying", () => {
@@ -155,6 +188,34 @@ describe("a machine's cycle", () => {
     expect(deviceTypeTraits("fan").cycle).toBeNull();
   });
 });
+
+it.each(["switch", "light"])(
+  "uses the reported %s state while a command is pending",
+  (kind) => {
+    const device = {
+      availability: "online",
+      capabilities: [
+        {
+          id: "power",
+          kind,
+          state: { on: false },
+          observed: { on: true },
+          desired: { on: false },
+          sync: "pending",
+        },
+        { id: "meter", kind: "power", state: { power: 1 } },
+      ],
+    } as unknown as DeviceInfo;
+    expect(readingOf(device)).toEqual({ on: true, watts: 1 });
+    expect(readingOf({ ...device, availability: "offline" })).toEqual({
+      on: true,
+      watts: null,
+    });
+    device.capabilities[0]!.observed = { on: false };
+    device.capabilities[0]!.state = { on: true };
+    expect(readingOf(device)).toEqual({ on: false, watts: 1 });
+  },
+);
 
 // A washer: the core's test plug that measures, shown as a washing machine.
 async function washerHome() {
@@ -214,9 +275,108 @@ it("tells a washer's cycle to every client, and logs that it finished", async ()
     expect.objectContaining({
       subjectId: id,
       actor: "device",
-      detail: { startedAt: new Date(started).toISOString() },
+      detail: {
+        capability: "meter",
+        capabilityKind: "power",
+        startedAt: new Date(started).toISOString(),
+      },
     }),
   ]);
+  const activityFor = (capabilities: Record<string, "switch" | "power">) =>
+    core.activity
+      .page({
+        forAgents: true,
+        subjectId: id,
+        deviceCapabilities: { [id]: capabilities },
+        limit: 100,
+      })
+      .entries.filter((entry) => entry.action === "device.finished");
+  expect(activityFor({ power: "switch" })).toEqual([]);
+  expect(activityFor({ power: "switch", meter: "power" })).toEqual(entries);
+  expect(activityFor({ power: "switch", meter: "switch" })).toEqual([]);
+});
+
+it("advances Running, Finished and its expiry by timers without further reports", async () => {
+  const { core, id } = await washerHome();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const advance = async (ms: number) => {
+      core.advance(ms);
+      await vi.advanceTimersByTimeAsync(ms);
+    };
+    const finished = () =>
+      core.db
+        .select()
+        .from(activity)
+        .all()
+        .filter((entry) => entry.action === "device.finished");
+    const started = core.now().toISOString();
+    await draws(2000);
+    expect(core.devices.get(id)!.cycle).toBeUndefined();
+    await advance(minute - 1);
+    expect(core.devices.get(id)!.cycle).toBeUndefined();
+    await advance(1);
+    expect(core.devices.get(id)!.cycle).toEqual({
+      state: "running",
+      since: started,
+    });
+
+    await draws(1);
+    await advance(5 * minute - 1);
+    expect(core.devices.get(id)!.cycle?.state).toBe("running");
+    expect(finished()).toEqual([]);
+    await advance(1);
+    expect(core.devices.get(id)!.cycle).toEqual({
+      state: "finished",
+      since: core.now().toISOString(),
+    });
+    expect(finished()).toHaveLength(1);
+    expect(finished()[0]!.detail?.startedAt).toBe(started);
+    await advance(finishedForMs - 1);
+    expect(core.devices.get(id)!.cycle?.state).toBe("finished");
+    await advance(1);
+    expect(core.devices.get(id)!.cycle).toBeUndefined();
+    expect(finished()).toHaveLength(1);
+  } finally {
+    core.cycles.close();
+    vi.useRealTimers();
+  }
+});
+
+it("keeps the running cycle and its quiet wait when an off command fails", async () => {
+  const { core, maya, id } = await washerHome();
+  const started = core.now().toISOString();
+  await draws(2000);
+  core.advance(minute);
+  await draws(2100);
+  core.advance(30 * minute);
+  await draws(1);
+  const delivery = vi
+    .spyOn(radio, "carryOut")
+    .mockRejectedValueOnce(new Error("unavailable"));
+  try {
+    const response = await command(core, maya.token, id, "power", {
+      on: false,
+    });
+    expect(delivery).toHaveBeenCalledOnce();
+    expect(response.statusCode).toBeGreaterThanOrEqual(400);
+    expect(core.devices.get(id)!.cycle).toEqual({
+      state: "running",
+      since: started,
+    });
+    core.advance(5 * minute);
+    await draws(1);
+    expect(core.devices.get(id)!.cycle?.state).toBe("finished");
+    expect(
+      core.db
+        .select()
+        .from(activity)
+        .all()
+        .find((entry) => entry.action === "device.finished")!.detail?.startedAt,
+    ).toBe(started);
+  } finally {
+    delivery.mockRestore();
+  }
 });
 
 it("finishes after a quiet wait it began before the core started again", async () => {
