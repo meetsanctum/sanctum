@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { DeviceProblem } from "./device-problems.js";
 import type { DeviceType } from "./device-types.js";
+import type { DeviceCycle } from "./cycles.js";
 import type { FirmwareInfo } from "./firmware.js";
 import type { Actor, Tier } from "./index.js";
 import {
@@ -501,6 +502,12 @@ export type DeviceInfo = {
   capabilities: CapabilityInfo[];
   /** Its firmware, where its driver can tell (firmware.ts). */
   firmware: FirmwareInfo | null;
+  /**
+   * What a machine that runs a programme is doing, as the core tells from
+   * what its plug draws (cycles.ts): only while it runs or has finished,
+   * and only to a view that may see what it draws.
+   */
+  cycle?: DeviceCycle;
   /** Whether Check connection can ask it how it is now (driver.probe). */
   probe: boolean;
   /** Whether it can show itself, as a light blinks (driver.identify). */

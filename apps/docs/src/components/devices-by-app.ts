@@ -194,7 +194,20 @@ export const groups: CardGroup[] = [
           say("partly", "Only through Show as"),
           none,
         ],
-        features: [],
+        features: [
+          {
+            name: "Running and finished",
+            answers: [
+              say(
+                "yes",
+                "A washing machine, dryer or dishwasher on a plug that measures",
+              ),
+              no,
+              no,
+              null,
+            ],
+          },
+        ],
       },
     ],
   },

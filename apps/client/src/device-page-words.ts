@@ -24,3 +24,20 @@ export function updatedText(
     on: words.updatedOn,
   });
 }
+
+/**
+ * When a washing machine, a dryer or a dishwasher finished, in the home's
+ * zone: "Finished at 14:32", or the day before, which 12 hours of Finished
+ * can reach, "Finished yesterday at 22:10".
+ */
+export function finishedText(
+  clock: HomeClock,
+  finishedAt: string,
+  now = new Date(),
+) {
+  const words = devicePageWords[clock.language].finished;
+  const time = clock.timeText(new Date(finishedAt));
+  return clock.date(new Date(finishedAt)) === clock.date(now)
+    ? words.at(time)
+    : words.yesterdayAt(time);
+}

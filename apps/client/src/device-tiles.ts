@@ -88,7 +88,8 @@ const offline = (words: TileWords, device: DeviceInfo) =>
 
 /**
  * How many of the tiles are on, leaving out what stays on, as a fridge:
- * being on says nothing of it. "2 on" counts what someone switched on.
+ * being on says nothing of it. A machine whose plug measures counts only
+ * while it runs.
  */
 export function onCount(
   tiles: readonly Tile[],
@@ -99,7 +100,15 @@ export function onCount(
       .filter((device) => deviceTypeTraits(device.type).staysOn)
       .map((device) => device.id),
   );
-  return tiles.filter((tile) => tile.on && !staysOn.has(tile.deviceId)).length;
+  const machines = new Set(
+    devices.filter(canShowCycle).map((device) => device.id),
+  );
+  return tiles.filter(
+    (tile) =>
+      tile.on &&
+      !staysOn.has(tile.deviceId) &&
+      (!machines.has(tile.deviceId) || tile.look === "on"),
+  ).length;
 }
 
 export type DeviceTile = ThermostatTile & {
@@ -107,6 +116,8 @@ export type DeviceTile = ThermostatTile & {
   groupedButtonStatus?: string;
   powerUnknown?: true;
   commandConflict?: true;
+  /** When a washing machine, a dryer or a dishwasher said Finished, for its page. */
+  finishedAt?: string;
 };
 
 // What a set of tiles says when none answers because the apps that bring
@@ -166,12 +177,45 @@ function switchLook(device: DeviceInfo) {
   };
 }
 
+// What a washing machine, a dryer or a dishwasher whose plug measures says
+// while its plug is on, from the cycle the core tells (cycles.ts): White
+// while it runs, with how long, then Finished for 12 hours, and Not
+// running otherwise. One whose plug doesn't measure says On as any switch.
+function canShowCycle(device: DeviceInfo) {
+  return (
+    deviceTypeTraits(device.type).cycle !== null &&
+    device.capabilities.filter(isSwitchable).length === 1 &&
+    device.capabilities.some((each) => each.kind === "power")
+  );
+}
+
+function cycleLook(
+  words: TileWords,
+  device: DeviceInfo,
+  now: number,
+): { status: string; running: boolean; finishedAt?: string } | null {
+  if (!canShowCycle(device)) return null;
+  const { cycle } = device;
+  if (cycle?.state === "running") {
+    const minutes = Math.max(
+      0,
+      Math.floor((now - Date.parse(cycle.since)) / 60_000),
+    );
+    return { status: words.running(minutes), running: true };
+  }
+  if (cycle?.state === "finished") {
+    return { status: words.finished, running: false, finishedAt: cycle.since };
+  }
+  return { status: words.notRunning, running: false };
+}
+
 function tileOf(
   words: TileWords,
   device: DeviceInfo,
   capability: Switchable,
   several: boolean,
   roomId: string | null,
+  now: number,
 ): LightTile {
   const appliance =
     capability.kind === "switch" ? switchLook(device) : { staysOn: false };
@@ -224,6 +268,18 @@ function tileOf(
       colour: lightColour(capability.state),
       dims,
       brightness: dims ? brightness : undefined,
+    };
+  }
+  const cycle =
+    on && capability.sync !== "conflict" && capability.sync !== "held"
+      ? cycleLook(words, device, now)
+      : null;
+  if (cycle) {
+    return {
+      ...reported,
+      status: cycle.status,
+      look: cycle.running ? "on" : "off",
+      ...(cycle.finishedAt && { finishedAt: cycle.finishedAt }),
     };
   }
   return {
@@ -556,7 +612,7 @@ export function tilesOf(
     const thermostats = device.capabilities.filter(isThermostat);
     const tiles = [
       ...controls.map((capability) =>
-        tileOf(words, device, capability, controls.length > 1, roomId),
+        tileOf(words, device, capability, controls.length > 1, roomId, now),
       ),
       ...buttons.map((button) =>
         buttonTile(

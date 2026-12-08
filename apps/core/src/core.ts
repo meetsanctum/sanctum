@@ -408,6 +408,7 @@ export function createCore(
       ["start discovery", () => modules!.discovery?.start()],
       ["start announcements", () => modules!.startSpeech()],
       ["start firmware's deadlines", () => modules!.firmware.start()],
+      ["start machines' cycles", () => modules!.cycles.start()],
       // What plays from the start, and Sanctum starting its apps once
       // they're installed.
       [

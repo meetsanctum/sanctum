@@ -184,32 +184,43 @@ describe("what a device may be shown as", () => {
       opensPage: false,
       staysOn: false,
       named: false,
+      cycle: null,
     });
     expect(deviceTypeTraits("washing-machine")).toEqual({
       opensPage: true,
       staysOn: false,
       named: false,
+      cycle: {
+        startWatts: 10,
+        startForMs: 60_000,
+        finishWatts: 5,
+        finishForMs: 5 * 60_000,
+      },
     });
     expect(deviceTypeTraits("fridge")).toEqual({
       opensPage: true,
       staysOn: true,
       named: false,
+      cycle: null,
     });
     expect(deviceTypeTraits("other-appliance")).toEqual({
       opensPage: false,
       staysOn: false,
       named: true,
+      cycle: null,
     });
     expect(deviceTypeTraits("other-stays-on")).toEqual({
       opensPage: true,
       staysOn: true,
       named: true,
+      cycle: null,
     });
     // One this version doesn't know acts as a plain switch.
     expect(deviceTypeTraits("hot-tub")).toEqual({
       opensPage: false,
       staysOn: false,
       named: false,
+      cycle: null,
     });
   });
 

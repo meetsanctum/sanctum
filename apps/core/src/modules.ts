@@ -43,6 +43,7 @@ import { setCoreFollowers } from "./core-followers.js";
 import { createDashboards } from "./dashboards/dashboards.js";
 import type { CoreDatabase } from "./database.js";
 import { createDevices } from "./devices/devices.js";
+import { createCycles } from "./devices/cycles.js";
 import { createFirmware } from "./devices/firmware.js";
 import { createAsking } from "./devices/asking.js";
 import { createProblems } from "./devices/problems.js";
@@ -438,6 +439,13 @@ export async function createModules(
     staleMs: options.firmwareStaleMs,
     probeWaitMs: options.probeWaitMs,
   });
+  // A washing machine's, a dryer's or a dishwasher's cycle, from what its
+  // plug draws.
+  const cycles = createCycles(db, {
+    devices,
+    record: activity.for("devices"),
+    now,
+  });
   // A press reaches live clients, where a capture waits for it, and
   // otherwise running apps and workflows too.
   const presses = createPresses({
@@ -699,6 +707,7 @@ export async function createModules(
   setCoreFollowers(eventBus, {
     apps,
     blobs,
+    cycles,
     dashboards,
     devices,
     entities,
@@ -738,6 +747,7 @@ export async function createModules(
     asking,
     models,
     firmware,
+    cycles,
     eventBus,
     blobs,
     history,
@@ -770,6 +780,7 @@ export async function createModules(
     pairing,
     presses,
     firmware,
+    cycles,
     problems,
     found,
     entities,
