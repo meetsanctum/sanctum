@@ -134,6 +134,11 @@ export const de: Words<typeof en> = {
   stoppedAnswering: "Es antwortet nicht mehr",
   backOnline: (device) => of(device, "Wieder online"),
   answersAgain: "Es antwortet wieder",
+  finished: (device) => of(device, "Fertig"),
+  ranFor: (minutes) =>
+    minutes < 60
+      ? `Lief ${minutes} Min.`
+      : `Lief ${Math.floor(minutes / 60)} Std.${minutes % 60 ? ` ${minutes % 60} Min.` : ""}`,
   left: (network, device) =>
     of(
       device,

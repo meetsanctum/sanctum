@@ -18,6 +18,7 @@ import {
   BatteryWarning,
   Circle,
   CircleAlert,
+  CircleCheck,
   CircleDot,
   Hand,
   Plus,
@@ -63,6 +64,8 @@ function iconOf(entry: ActivityInfo): LucideIcon {
       return Wifi;
     case "device.left":
       return Unlink;
+    case "device.finished":
+      return CircleCheck;
     case "device.quiet":
     case "device.battery.low":
       return BatteryWarning;

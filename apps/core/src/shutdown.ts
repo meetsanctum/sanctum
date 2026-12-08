@@ -6,6 +6,7 @@ import type { createAsking } from "./devices/asking.js";
 import type { createBlobs } from "./blobs/blobs.js";
 import type { createDevices } from "./devices/devices.js";
 import type { createEventBus } from "./event-bus.js";
+import type { Cycles } from "./devices/cycles.js";
 import type { createFirmware } from "./devices/firmware.js";
 import type { NotificationBar } from "./notification-bar/notification-bar.js";
 import type { createHistory } from "./history/history.js";
@@ -36,6 +37,7 @@ export function assembleShutdown({
   asking,
   models,
   firmware,
+  cycles,
   eventBus,
   blobs,
   history,
@@ -69,6 +71,7 @@ export function assembleShutdown({
   asking: Pick<ReturnType<typeof createAsking>, "close">;
   models: Pick<ReturnType<typeof createModels>, "stop">;
   firmware: Pick<ReturnType<typeof createFirmware>, "close">;
+  cycles: Pick<Cycles, "close">;
   eventBus: Pick<ReturnType<typeof createEventBus>, "close">;
   blobs: Pick<ReturnType<typeof createBlobs>, "close">;
   history: Pick<ReturnType<typeof createHistory>, "close">;
@@ -85,9 +88,9 @@ export function assembleShutdown({
     ["stop smart speakers' runs", () => listening.stop()],
     ["take no more turns with the AI model", () => turns.close()],
   ] as const satisfies CoreSteps["stopNewWork"];
-  // Nothing goes to a device again while the apps stop. Devices' and
-  // firmware's deadlines are the last that change a device, so the bus closes
-  // after them, and history then records that nothing is known from then on.
+  // Nothing goes to a device again while the apps stop. Devices',
+  // firmware's and cycles' deadlines are the last that change a device, so
+  // the bus closes after them, and history then records that nothing is known from then on.
   const stoppingSteps = [
     ["stop announcements", stopSpeech],
     ["stop discovery", () => sightings?.close()],
@@ -106,6 +109,7 @@ export function assembleShutdown({
     ["stop watching the AI model", () => models.stop()],
     ["stop devices", () => devices.close()],
     ["stop firmware", () => firmware.close()],
+    ["stop machines' cycles", () => cycles.close()],
     ["stop the notification bar", () => notificationBar.close()],
     ["close the bus", () => eventBus.close()],
     ["let drivers' pictures go", () => blobs.close()],

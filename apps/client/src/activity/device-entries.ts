@@ -520,6 +520,18 @@ export function deviceEntry(
       return said(words.wentOffline(device), words.stoppedAnswering);
     case "device.online":
       return said(words.backOnline(device), words.answersAgain);
+    // A machine's programme, from when it started to draw to when it settled.
+    case "device.finished": {
+      const startedAt = entry.detail?.startedAt;
+      const ran =
+        typeof startedAt === "string"
+          ? Math.floor((Date.parse(entry.at) - Date.parse(startedAt)) / 60_000)
+          : NaN;
+      return said(
+        words.finished(device),
+        Number.isFinite(ran) && ran >= 0 ? words.ranFor(ran) : "",
+      );
+    }
     case "device.left":
       // The driver that said so names the network.
       return said(

@@ -15,6 +15,7 @@ import {
 } from "@meetsanctum/app-sdk";
 
 import { ownDeviceType } from "./classification.js";
+import { shownCycle } from "./cycles.js";
 import type { DeviceReads } from "./reads.js";
 import type { deviceCapabilities, devices } from "./schema.js";
 import { shownState } from "./sync.js";
@@ -105,6 +106,12 @@ export type View = {
   ownKinds?: ReadonlySet<CapabilityKind>;
 };
 
+// A machine's cycle, only while it has one (cycles.ts).
+function cycleField(stored: DeviceRow["cycle"], type: string) {
+  const cycle = shownCycle(stored, type);
+  return cycle ? { cycle } : {};
+}
+
 /**
  * A device as one view sees it, or nothing when it sees none of it. A
  * client sees every device, one with no capabilities too, which the
@@ -120,7 +127,15 @@ export function viewOf(device: DeviceInfo, view: View = {}): DeviceInfo | null {
   const capabilities = whole.capabilities.filter((capability) =>
     kinds.has(capability.kind),
   );
-  return capabilities.length ? { ...whole, capabilities } : null;
+  if (!capabilities.length) return null;
+  // A cycle is told from what the plug draws, so only a view that may see
+  // that sees it.
+  const { cycle, ...rest } = whole;
+  return {
+    ...rest,
+    ...(cycle && kinds.has("power") ? { cycle } : {}),
+    capabilities,
+  };
 }
 
 // A plug or a switch the household shows as a light is served as the light
@@ -210,6 +225,7 @@ function deviceInfo(
     availability: device.availability,
     lastSeenAt: device.lastSeenAt?.toISOString() ?? null,
     firmware: device.firmware,
+    ...cycleField(device.cycle, type),
     probe: device.probe,
     identify: device.identify,
     battery: device.battery,

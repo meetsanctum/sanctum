@@ -30,6 +30,19 @@ export type StoredSetBy = {
   at: string;
 };
 
+/**
+ * Where a machine that runs a programme is in its cycle, as the core tells
+ * from what its plug draws (cycles.ts), with when it began drawing over its
+ * running line or under its finished line, while it waits to be sure.
+ */
+export type StoredCycle = {
+  state: "idle" | "running" | "finished";
+  /** When it started running, or finished; none while idle. */
+  since: string | null;
+  above?: string;
+  below?: string;
+};
+
 export const devices = sqliteTable(
   "devices",
   {
@@ -63,6 +76,9 @@ export const devices = sqliteTable(
     // What it runs and what an update is doing, where its driver can tell
     // (firmware.ts), and whether Check connection can ask it how it is.
     firmware: text("firmware", { mode: "json" }).$type<FirmwareInfo>(),
+    // Where a washing machine, a dryer or a dishwasher is in its cycle
+    // (cycles.ts), kept so a restart neither loses nor repeats it.
+    cycle: text("cycle", { mode: "json" }).$type<StoredCycle>(),
     probe: integer("probe", { mode: "boolean" }).notNull().default(false),
     // Whether it can show itself, as a light blinks (driver.identify).
     identify: integer("identify", { mode: "boolean" }).notNull().default(false),

@@ -22,6 +22,20 @@ export const en = {
   heldLevel: (level: number) => `Off · ${percent(level)} when on`,
   /** A light's level: "40%". */
   level: (level: number) => percent(level),
+  /**
+   * A washing machine, a dryer or a dishwasher running a programme, for
+   * how long: "Running", "Running · 42 min", "Running · 1 h 12 min".
+   */
+  running: (minutes: number) =>
+    minutes < 1
+      ? "Running"
+      : minutes < 60
+        ? `Running · ${minutes} min`
+        : `Running · ${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`,
+  /** One that has finished its programme, for 12 hours after. */
+  finished: "Finished",
+  /** One whose plug is on, and that runs nothing. */
+  notRunning: "Not running",
   offline: "Offline",
   /** A device its network no longer has, as after a reset. */
   notPaired: "Not paired",

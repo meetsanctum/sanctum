@@ -18,6 +18,7 @@ import type { Kind } from "./schema.js";
 const deviceActions = new Set([
   "device.command",
   "device.changed",
+  "device.finished",
   "device.press",
   "device.offline",
   "device.online",

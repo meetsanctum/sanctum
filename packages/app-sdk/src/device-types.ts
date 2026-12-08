@@ -1,3 +1,4 @@
+import type { CycleRule } from "./cycles.js";
 import type { DeviceCategory } from "./device-categories.js";
 import { de } from "./device-words.de.js";
 import { en } from "./device-words.en.js";
@@ -61,7 +62,14 @@ type DeviceTypeDefinition = {
    * answer names the device ("Living Room Aquarium").
    */
   named?: true;
+  /**
+   * It runs a programme, which the core tells from what its plug draws
+   * (cycles.ts): when it runs, and when it has finished.
+   */
+  cycle?: CycleRule;
 };
+
+const minute = 60_000;
 
 // What a plug or a switch may power and be shown as, besides a light: each
 // an ordinary type, which a driver may say of a device that is one, as a
@@ -129,10 +137,44 @@ const types = [
   { id: "dehumidifier", needs: ["switch"] },
   { id: "fan", needs: ["switch"] },
   { id: "heater", needs: ["switch"] },
-  // What runs a programme, which a tap must not cut short.
-  { id: "dishwasher", needs: ["switch"], opensPage: true },
-  { id: "dryer", needs: ["switch"], opensPage: true },
-  { id: "washing-machine", needs: ["switch"], opensPage: true },
+  // What runs a programme, which a tap must not cut short. Each finishes
+  // once it is quiet for longer than its programmes pause: a washing
+  // machine soaks for a few minutes, a dryer's tumbles after the end last
+  // seconds, and a dishwasher dries quietly for 15 to 30 minutes. A dryer
+  // heats from the start, so it runs only over more.
+  {
+    id: "dishwasher",
+    needs: ["switch"],
+    opensPage: true,
+    cycle: {
+      startWatts: 10,
+      startForMs: minute,
+      finishWatts: 5,
+      finishForMs: 20 * minute,
+    },
+  },
+  {
+    id: "dryer",
+    needs: ["switch"],
+    opensPage: true,
+    cycle: {
+      startWatts: 50,
+      startForMs: minute,
+      finishWatts: 5,
+      finishForMs: 3 * minute,
+    },
+  },
+  {
+    id: "washing-machine",
+    needs: ["switch"],
+    opensPage: true,
+    cycle: {
+      startWatts: 10,
+      startForMs: minute,
+      finishWatts: 5,
+      finishForMs: 5 * minute,
+    },
+  },
   // What should never be off by accident.
   { id: "freezer", needs: ["switch"], opensPage: true, staysOn: true },
   { id: "fridge", needs: ["switch"], opensPage: true, staysOn: true },
@@ -206,20 +248,24 @@ export const declaredTypes = deviceTypes
 
 /**
  * How a device of this type acts, whatever brings it: whether its tile
- * opens its page rather than switching it, whether it stays on, and
- * whether the household names what it is. A type this version doesn't
- * know acts as none of them.
+ * opens its page rather than switching it, whether it stays on, whether
+ * the household names what it is, and when it runs a programme. A type
+ * this version doesn't know acts as none of them.
  */
 export function deviceTypeTraits(type: string): {
   opensPage: boolean;
   staysOn: boolean;
   named: boolean;
+  cycle: CycleRule | null;
 } {
-  const found = deviceTypes.find((each) => each.id === type);
+  const found: DeviceTypeDefinition | undefined = deviceTypes.find(
+    (each) => each.id === type,
+  );
   return {
     opensPage: found?.opensPage === true,
     staysOn: found?.staysOn === true,
     named: found?.named === true,
+    cycle: found?.cycle ?? null,
   };
 }
 

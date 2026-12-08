@@ -103,7 +103,8 @@ shown as one does. What each does on its tile:
   the tile's round switches it, and it turns White while on.
 - **Washing machine, dryer, dishwasher:** the tile opens the device's page,
   where it is switched, so that a tap never cuts a programme short. It
-  turns White while on.
+  turns White while on, or, on a plug that measures, while it runs a
+  programme (see [Running and finished](#running-and-finished)).
 - **Fridge, freezer, router, always-on device:** the tile opens the
   device's page too, and never turns White: being on is what it is for.
   The page has no round to press, but **Turn off…**, which asks first and
@@ -115,6 +116,32 @@ shown as one does. What each does on its tile:
 the list has no type for. Picking it asks "What is it?", and the answer
 names the device after its room: "Aquarium" in the Living Room is the
 "Living Room Aquarium". A driver never says Other.
+
+## Running and finished
+
+A washing machine, a dryer or a dishwasher on a plug that measures says
+whether it runs a programme, from what the plug draws. Each type has its own
+rule, so nobody sets a threshold:
+
+| Type            | Running once it draws | Finished once it stays under | for    |
+| --------------- | --------------------- | ---------------------------- | ------ |
+| Washing machine | over 10 W for 1 min   | 5 W                          | 5 min  |
+| Dryer           | over 50 W for 1 min   | 5 W                          | 3 min  |
+| Dishwasher      | over 10 W for 1 min   | 5 W                          | 20 min |
+
+The wait before Finished outlasts a machine's pauses: a washing machine's
+soaks, a dryer's tumbles against creases, a dishwasher's quiet drying.
+
+- **The tile** turns White while it runs and says how long, "Running · 42
+  min". Then it says "Finished" for 12 hours, or until the next programme
+  starts, then "Not running". It says "Off" while the plug is off.
+- **Its page** says when it finished: "Finished at 14:32".
+- **Activity** has an entry for each programme that finishes, with how
+  long it ran.
+
+Turning the plug off while a programme runs ends it, with no Finished. A
+reading the plug doesn't give, as while it is offline, changes nothing. A
+plug that doesn't measure has none of this: its tile says On or Off.
 
 ## Door and window
 

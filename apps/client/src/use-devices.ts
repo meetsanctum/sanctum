@@ -633,9 +633,10 @@ export function useDevices(live: LiveFeed) {
   // A motion sensor's "Quiet for 12 min" and a contact sensor's "Open for 12 min"
   // count on, and a device on a battery whose driver no longer knows
   // whether it answers turns quiet once a day has passed (maintenance.ts),
-  // without a live message.
+  // without a live message. A machine's "Running · 42 min" counts on too.
   const ticks = devices.some(
     (device) =>
+      device.cycle?.state === "running" ||
       device.capabilities.some(
         (each) => each.kind === "motion" || each.kind === "contact",
       ) ||

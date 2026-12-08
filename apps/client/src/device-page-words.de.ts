@@ -94,6 +94,10 @@ export const de: Words<typeof en> = {
       `Verbraucht ${number("de", watts, { maximumFractionDigits: watts < 10 ? 1 : 0 })} W`,
     notUsing: "Verbraucht keinen Strom",
   },
+  finished: {
+    at: (time) => `Um ${time} fertig`,
+    yesterdayAt: (time) => `Gestern um ${time} fertig`,
+  },
   edit: {
     renameTitle: "Dieses Gerät umbenennen",
     renameAbout: "Bleibt das Feld leer, wird es nach seinem Raum benannt.",

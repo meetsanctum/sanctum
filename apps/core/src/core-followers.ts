@@ -5,6 +5,7 @@ import { moodType } from "@meetsanctum/app-sdk";
 import type { AppHost } from "./app-host/host.js";
 import type { Blobs } from "./blobs/blobs.js";
 import type { Dashboards } from "./dashboards/dashboards.js";
+import type { Cycles } from "./devices/cycles.js";
 import type { Entities, EntityChange } from "./entities/entities.js";
 import type { DeviceChange, Devices } from "./devices/devices.js";
 import type { Holds } from "./devices/holds.js";
@@ -26,6 +27,7 @@ export function setCoreFollowers(
   {
     apps,
     blobs,
+    cycles,
     dashboards,
     devices,
     entities,
@@ -43,6 +45,7 @@ export function setCoreFollowers(
   }: {
     apps: Pick<AppHost, "eventsForApps">;
     blobs: Pick<Blobs, "deviceChanged">;
+    cycles: Pick<Cycles, "look">;
     dashboards: Pick<Dashboards, "deviceChanged" | "languageChanged">;
     devices: Pick<Devices, "renameAll">;
     entities: Pick<Entities, "rename">;
@@ -105,6 +108,16 @@ export function setCoreFollowers(
         "places.changed": ({ after }) => live.places(after),
         "entity.changed": (change) => live.entity(change),
         "entity.renamed": (change) => live.entity(change),
+      },
+    ],
+    // A machine's cycle, from what its plug draws, before anything that
+    // reads it.
+    [
+      "cycles",
+      {
+        "device.changed": ({ after }) => {
+          if (after) cycles.look(after);
+        },
       },
     ],
     // What plays, for the notification bar.

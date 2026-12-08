@@ -16,6 +16,14 @@ export const de: Words<typeof en> = {
   heldColour: "Aus · neue Farbe beim Einschalten",
   heldLevel: (level) => `Aus · ${percent(level)} beim Einschalten`,
   level: (level) => percent(level),
+  running: (minutes) =>
+    minutes < 1
+      ? "Läuft"
+      : minutes < 60
+        ? `Läuft · ${number("de", minutes)} Min.`
+        : `Läuft · ${Math.floor(minutes / 60)} Std.${minutes % 60 ? ` ${minutes % 60} Min.` : ""}`,
+  finished: "Fertig",
+  notRunning: "Läuft nicht",
   offline: "Offline",
   notPaired: "Nicht gekoppelt",
   idle: "Bereit",

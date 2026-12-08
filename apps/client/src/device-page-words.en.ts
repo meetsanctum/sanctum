@@ -120,6 +120,12 @@ export const en = {
       `Using ${number("en", watts, { maximumFractionDigits: watts < 10 ? 1 : 0 })} W`,
     notUsing: "Not using power",
   },
+  // When a washing machine, a dryer or a dishwasher finished, as its page
+  // says it for the 12 hours its tile says Finished: "Finished at 14:32".
+  finished: {
+    at: (time: string) => `Finished at ${time}`,
+    yesterdayAt: (time: string) => `Finished yesterday at ${time}`,
+  },
   // Renaming it, no longer keeping its history and removing it. Its app is
   // named where it is known.
   edit: {

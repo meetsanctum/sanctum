@@ -46,7 +46,11 @@ import { ContactPage } from "./contact-detail";
 import type { OnHome } from "./dashboards";
 import { useMinuteClock } from "./device-firmware";
 import { historyPage, partsHistoryPage } from "./device-history";
-import { devicePageWords, updatedText } from "./device-page-words";
+import {
+  devicePageWords,
+  finishedText,
+  updatedText,
+} from "./device-page-words";
 import { primaryKindOf } from "./device-tile-sections";
 import { isSwitchable, tileKey } from "./device-tiles";
 import { MotionPage } from "./motion-detail";
@@ -288,13 +292,15 @@ export function DeviceDetail(props: {
         ? mediaText(language, openedPlayer)
         : thermostat?.state && !controlTile
           ? thermostatWords[language][doingOf(thermostat.state)]
-          : controlTile
-            ? controlTile.status
-            : !control && !hasReadings && !motion && !contact && powerUse
-              ? powerUse
-              : (motion || contact || hasReadings) && device?.lastSeenAt
-                ? updatedText(clock, device.lastSeenAt, now)
-                : tile?.status;
+          : controlTile?.finishedAt
+            ? finishedText(clock, controlTile.finishedAt, now)
+            : controlTile
+              ? controlTile.status
+              : !control && !hasReadings && !motion && !contact && powerUse
+                ? powerUse
+                : (motion || contact || hasReadings) && device?.lastSeenAt
+                  ? updatedText(clock, device.lastSeenAt, now)
+                  : tile?.status;
   // The pages apps add, as one page of the detail.
   const fromApps =
     pages.length > 0

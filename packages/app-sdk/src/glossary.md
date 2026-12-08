@@ -92,6 +92,18 @@ a provider online, an Ollama model passed on to ollama.com included.
 | Using 42 W, what it draws  | Verbraucht 42 W         |                        |
 | Not using power, under 1 W | Verbraucht keinen Strom |                        |
 
+## What a machine is doing
+
+A washing machine, a dryer or a dishwasher, from its plug's power.
+
+| English            | German              |
+| ------------------ | ------------------- |
+| Running · 42 min   | Läuft · 42 Min.     |
+| Finished           | Fertig              |
+| Not running        | Läuft nicht         |
+| Finished at 14:32  | Um 14:32 fertig     |
+| Ran for 1 h 12 min | Lief 1 Std. 12 Min. |
+
 ## Categories
 
 | English     | German     |

@@ -201,6 +201,13 @@ export const en = {
   stoppedAnswering: "It stopped answering",
   backOnline: (device?: string) => about(device, "Back online", "back online"),
   answersAgain: "It answers again",
+  /** A washing machine, a dryer or a dishwasher that finished its programme. */
+  finished: (device?: string) => about(device, "Finished", "finished"),
+  /** How long it ran: "Ran for 42 min", "Ran for 1 h 12 min". */
+  ranFor: (minutes: number) =>
+    minutes < 60
+      ? `Ran for ${minutes} min`
+      : `Ran for ${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`,
   /** A device that left its network, by the driver's app that said so. */
   left: (network?: string, device?: string) =>
     network
