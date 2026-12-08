@@ -2,7 +2,7 @@
 title: For driver apps
 description: What a driver app tells Sanctum about each device, how it picks the device's type, and what Sanctum checks.
 sidebar:
-  order: 5
+  order: 6
 ---
 
 A driver is an app that brings devices in, such as Zigbee or ESPHome. It

@@ -1,0 +1,74 @@
+---
+// One app's answer in a card: its mark and, beside it, its note or its
+// word. Where a note stands in for the word, the word is still read out.
+// The marks' symbols and colours are DevicesByApp's.
+import type { Answer, Mark } from "./devices-by-app";
+
+interface Props {
+  answer: NonNullable<Answer>;
+}
+
+const { answer } = Astro.props;
+
+const words: Record<Mark, string> = {
+  yes: "Yes",
+  partly: "Partly",
+  no: "No",
+  none: "Doesn't apply",
+};
+
+const shown = answer.note ?? (answer.mark === "none" ? null : words[answer.mark]);
+const spoken = answer.note ? `${words[answer.mark]}: ` : shown ? "" : words[answer.mark];
+---
+
+<span class:list={["answer", answer.mark]}>
+  <svg class="mark" aria-hidden="true"><use href={`#mark-${answer.mark}`}></use></svg>
+  <span>
+    {spoken && <span class="hidden">{spoken}</span>}
+    {shown && <span class:list={{ word: !answer.note }}>{shown}</span>}
+  </span>
+</span>
+
+<style>
+  .answer {
+    display: flex;
+    gap: 0.45rem;
+    align-items: flex-start;
+  }
+
+  .mark {
+    flex: none;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin-top: 0.05rem;
+  }
+
+  .yes .mark {
+    color: var(--mark-yes);
+  }
+
+  .partly .mark {
+    color: var(--mark-partly);
+  }
+
+  .no .mark {
+    color: var(--mark-no);
+  }
+
+  .none .mark {
+    color: var(--mark-none);
+  }
+
+  .word {
+    color: var(--sl-color-white);
+  }
+
+  .hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

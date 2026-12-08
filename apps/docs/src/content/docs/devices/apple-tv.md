@@ -2,7 +2,7 @@
 title: Apple TV
 description: Adding an Apple TV with the two codes it shows, what Sanctum can do with it, and taking Sanctum off it again.
 sidebar:
-  order: 6
+  order: 7
 ---
 
 The Apple Home Devices app brings Apple TVs into Sanctum as media players.
