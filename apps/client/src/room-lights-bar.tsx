@@ -1,6 +1,7 @@
 import { Button, icons, useWords, type Tile } from "@meetsanctum/ui-sdk";
 import { useLayoutEffect, useRef } from "react";
 
+import { EdgeVeil } from "./edge-veil";
 import { placeWords } from "./place-words";
 import { useLightsPress, type RoomLights } from "./room-lights";
 
@@ -14,10 +15,11 @@ import { useLightsPress, type RoomLights } from "./room-lights";
 // (useLightsPress), and is disabled while every light is offline. The
 // Lights tile stays, for dimming and the detail.
 //
-// It marks the screen while it is there, so the notification bar's tab
-// rises above it: an attribute on the screen, not a :has() over it, which
-// would have the browser check the whole screen's styles again for each
-// element a page puts in it.
+// It lies on an edge veil (edge-veil.tsx), so lit tiles under it don't
+// compete with its words. It marks the screen while it is there, so the
+// notification bar's tab rises above it: an attribute on the screen, not a
+// :has() over it, which would have the browser check the whole screen's
+// styles again for each element a page puts in it.
 export function RoomLightsBar(props: {
   tile: Tile;
   roomName: string;
@@ -42,6 +44,7 @@ export function RoomLightsBar(props: {
   const { isOn } = pressing;
   return (
     <div ref={bar} className="room-lights-bar">
+      <EdgeVeil className="room-lights-bar-veil" fade={48} />
       <Button
         variant="lights-bar"
         size="lights-bar"

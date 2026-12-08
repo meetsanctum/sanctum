@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "@meetsanctum/ui-sdk/theme.css";
 @import "./shell-frame.css";
+@import "./edge-veil.css";
 @import "./notification-bar.css";
 @import "./room-lights-bar.css";
 @import "./media-playing.css";

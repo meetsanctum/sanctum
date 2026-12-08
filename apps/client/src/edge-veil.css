@@ -1,0 +1,27 @@
+/* An edge veil (src/edge-veil.tsx): an 8 px blur with no tint, solid from
+   its foot and fading out over its top --edge-veil-fade. Under Reduce
+   effects it has no blur or mask: solid Carbon, or the page's colour beside
+   a White page, fading out the same way. */
+.edge-veil {
+  --frosted-blur: 8px;
+  --edge-veil-colour: var(--carbon);
+  pointer-events: none;
+  mask-image: linear-gradient(
+    to top,
+    #000 calc(100% - var(--edge-veil-fade)),
+    transparent 100%
+  );
+}
+
+[data-effects="reduced"] .edge-veil {
+  mask-image: none;
+  background: linear-gradient(
+    to top,
+    var(--edge-veil-colour) calc(100% - var(--edge-veil-fade)),
+    transparent 100%
+  );
+}
+
+[data-effects="reduced"] .home-screen[data-day-page] .edge-veil {
+  --edge-veil-colour: var(--background);
+}

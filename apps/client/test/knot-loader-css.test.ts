@@ -94,20 +94,23 @@ it("catches outside presses across the screen above the sidebar edge", () => {
   );
 });
 
-it("fades the reduced notification veil in the page's colour", () => {
-  const veil = "[data-effects=reduced] .notification-bar-veil";
+it("fades the reduced edge veil in solid Carbon, or the page's colour", () => {
+  const veil = "[data-effects=reduced] .edge-veil";
   expect(Object.fromEntries(declarationsOf(veil))).toMatchObject({
-    "--bar-veil-colour": "var(--carbon)",
     "mask-image": "none",
-    background: expect.stringContaining(
-      "linear-gradient(to top,var(--bar-veil-colour)",
-    ),
+    // Solid in its colour up to where it fades, with nothing mixed in.
+    background:
+      "linear-gradient(to top,var(--edge-veil-colour)calc(100% - var(--edge-veil-fade)),transparent 100%)",
   });
+  expect(declarationsOf(".edge-veil")).toContainEqual([
+    "--edge-veil-colour",
+    "var(--carbon)",
+  ]);
   expect(
     declarationsOf(
-      "[data-effects=reduced] .home-screen[data-day-page] .notification-bar-veil",
+      "[data-effects=reduced] .home-screen[data-day-page] .edge-veil",
     ),
-  ).toContainEqual(["--bar-veil-colour", "var(--background)"]);
+  ).toContainEqual(["--edge-veil-colour", "var(--background)"]);
 });
 
 it("bounds the notification list by the viewport and scrolls its rows", () => {
