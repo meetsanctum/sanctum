@@ -12,11 +12,13 @@ import {
   deviceKindsFor,
   withDevice,
 } from "../src/automations/chooser";
+import { namesOf } from "../src/automations/data";
+import { EditorPage } from "../src/automations/editor";
 import { FieldControl } from "../src/automations/fields";
 import { withRangeKept } from "../src/automations/number-fields";
 import { fieldsOf, matchesCapability } from "../src/automations/sentences";
 import { entry } from "./activity-fixtures";
-import { places } from "./automations-fixtures";
+import { manual, places, workflow } from "./automations-fixtures";
 import { device, thermostatCapability } from "./device-tiles-fixtures";
 
 // Thermostats that cool in Automations and Activity: cooling's and each
@@ -273,6 +275,7 @@ describe("a cooling or range temperature's control", () => {
     from: PieceInfo,
     name: "heatTarget" | "coolTarget",
     config: Record<string, number>,
+    now = state,
   ) {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const container = document.createElement("div");
@@ -287,7 +290,18 @@ describe("a cooling or range temperature's control", () => {
           field={fieldsOf(from.config)[name]!}
           value={config[name]}
           context={{
-            home: { places, devices: [bedroom], entities: [] },
+            home: {
+              places,
+              devices: [
+                {
+                  ...bedroom,
+                  capabilities: [
+                    thermostatCapability(now, ["off", "heat", "cool", "auto"]),
+                  ],
+                },
+              ],
+              entities: [],
+            },
             config: {
               device: bedroom.id,
               capability: "thermostat",
@@ -333,6 +347,151 @@ describe("a cooling or range temperature's control", () => {
     await press("26°");
     expect(changed).toEqual([26]);
   });
+
+  it.each([
+    ["heatTarget", "cool", 25, "snowflake", "flame"],
+    ["coolTarget", "heat", 19.5, "flame", "snowflake"],
+  ] as const)(
+    "shows the active target and icon when editing %s in %s mode",
+    async (name, mode, target, icon, otherIcon) => {
+      const { container } = await render(
+        rangeStep,
+        name,
+        { heatTarget: 20, coolTarget: 24 },
+        { ...state, mode },
+      );
+      const hint = container.querySelector("p")!;
+      expect(hint.textContent).toBe(
+        `Bedroom Heat Pump is set to ${target}° now`,
+      );
+      expect(hint.querySelector(`.lucide-${icon}`)).not.toBeNull();
+      expect(hint.querySelector(`.lucide-${otherIcon}`)).toBeNull();
+    },
+  );
+
+  it("hides the hint when the active side has no known target", async () => {
+    const { container } = await render(
+      rangeStep,
+      "heatTarget",
+      { heatTarget: 20, coolTarget: 24 },
+      { ...state, mode: "cool", coolTarget: null },
+    );
+    expect(container.textContent).not.toContain("is set to");
+    expect(container.querySelector("p")).toBeNull();
+  });
+
+  it.each(["sentence", "all options"])(
+    "saves both targets after pushing the gap through %s",
+    async (route) => {
+      vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+      const container = document.createElement("div");
+      document.body.append(container);
+      const root = createRoot(container);
+      roots.push(root);
+      const rangePiece = {
+        ...rangeStep,
+        sentence: "Keep {device} between {heatTarget} and {coolTarget}",
+      };
+      const saved = workflow({
+        id: "range",
+        name: "Keep a range",
+        graph: {
+          version: 1,
+          nodes: [
+            {
+              id: "start",
+              kind: "trigger",
+              piece: "manual",
+              config: {},
+            },
+            {
+              id: "range",
+              kind: "step",
+              piece: rangePiece.id,
+              config: {
+                device: bedroom.id,
+                capability: "thermostat",
+                heatTarget: 20,
+                coolTarget: 22,
+              },
+            },
+          ],
+          edges: [{ from: "start", to: "range" }],
+        },
+      });
+      const update = vi.fn();
+      await act(async () =>
+        root.render(
+          <EditorPage
+            id={saved.id}
+            automations={{
+              workflows: [saved],
+              pieces: [manual, rangePiece],
+              entities: [],
+              people: [],
+              problem: undefined,
+              load: vi.fn(),
+              add: vi.fn(),
+              update,
+              remove: vi.fn(),
+              run: vi.fn(),
+              runs: vi.fn(),
+            }}
+            apps={[]}
+            home={{ places, devices: [bedroom], entities: [] }}
+            names={namesOf(
+              places,
+              [bedroom],
+              [],
+              [],
+              (wall) => wall,
+              (value) => `${value}°`,
+            )}
+            back={vi.fn()}
+            ask={vi.fn()}
+          />,
+        ),
+      );
+      const press = async (label: string) => {
+        const button = [
+          ...document.querySelectorAll<HTMLElement>("button, [role=menuitem]"),
+        ].find(
+          (each) =>
+            each.textContent?.trim() === label ||
+            each.getAttribute("aria-label") === label,
+        );
+        expect(button).toBeDefined();
+        await act(async () => button!.click());
+      };
+      if (route === "sentence") {
+        await press("20°");
+      } else {
+        const more = container.querySelector<HTMLButtonElement>(
+          '[aria-label="Keep Bedroom Heat Pump between 20° and 22°: more"]',
+        )!;
+        await act(async () =>
+          more.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+          ),
+        );
+        await press("All options");
+      }
+      await press("Raise to 20.5°");
+      await press("Done");
+      await press("Save");
+      expect(update).toHaveBeenCalledOnce();
+      expect(
+        update.mock.calls[0]![0].graph.nodes.find(
+          (node: { id: string }) => node.id === "range",
+        ).config,
+      ).toEqual({
+        device: bedroom.id,
+        capability: "thermostat",
+        heatTarget: 20.5,
+        coolTarget: 22.5,
+      });
+    },
+  );
 
   it("uses the cooling limits when editing the cooling field", async () => {
     const lower = await render(coolStep, "coolTarget", { coolTarget: 16 });

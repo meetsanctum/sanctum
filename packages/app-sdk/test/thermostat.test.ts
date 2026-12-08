@@ -251,6 +251,45 @@ describe("a thermostat's commands", () => {
     expect(takesTarget(range, 21.35)).toBe(false);
   });
 
+  it("allow rounding at clipped limits converted from Fahrenheit", () => {
+    const celsius = (fahrenheit: number) => ((fahrenheit - 32) * 5) / 9;
+    const features: ThermostatFeatures = {
+      modes: ["heat", "cool", "auto"],
+      heat: { min: celsius(40), max: celsius(95), step: 5 / 9 },
+      cool: { min: celsius(45), max: celsius(75), step: 5 / 9 },
+      gap: 20 / 9,
+    };
+    expect(
+      thermostat.supports(features, {
+        mode: "auto",
+        heatTarget: celsius(71),
+        coolTarget: celsius(75),
+      }),
+    ).toBe(true);
+    const heat = targetsOf(features, "heat")!;
+    const cool = targetsOf(features, "cool")!;
+    expect(takesTarget(heat, heat.max + heat.step)).toBe(false);
+    expect(takesTarget(cool, cool.min - cool.step)).toBe(false);
+    expect(takesTarget(cool, cool.min - cool.step * 1e-8)).toBe(true);
+    expect(takesTarget(heat, heat.max - heat.step / 2)).toBe(false);
+  });
+
+  it("leave the gap below the highest cooling target on its steps", () => {
+    const features: ThermostatFeatures = {
+      modes: ["heat", "cool", "auto"],
+      heat: { min: 10, max: 30, step: 0.5 },
+      cool: { min: 16, max: 30.8, step: 1 },
+      gap: 2,
+    };
+    expect(targetsOf(features, "heat")).toEqual({
+      min: 10,
+      max: 28,
+      step: 0.5,
+    });
+    expect(thermostat.supports(features, { heatTarget: 28 })).toBe(true);
+    expect(thermostat.supports(features, { heatTarget: 28.5 })).toBe(false);
+  });
+
   it("are typed by the kind", () => {
     expectTypeOf(thermostat.desired({ heatTarget: 21 })).toEqualTypeOf<
       Partial<ThermostatState>

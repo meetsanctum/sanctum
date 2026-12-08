@@ -177,7 +177,13 @@ export function sameThermostatTarget(
  * command waiting for a target it will not report.
  */
 export function takesTarget(range: ThermostatRange, target: number): boolean {
-  if (target < range.min || target > range.max) return false;
+  if (
+    (target < range.min &&
+      !sameThermostatTarget(range.step, target, range.min)) ||
+    (target > range.max && !sameThermostatTarget(range.step, target, range.max))
+  ) {
+    return false;
+  }
   const steps = (target - range.min) / range.step;
   return Math.abs(steps - Math.round(steps)) < stepTolerance;
 }
@@ -225,7 +231,10 @@ export function targetsOf(
   if (!range || !heat || !cool || gap === undefined) return range;
   const steps = (value: number) => (value - range.min) / range.step;
   if (side === "heat") {
-    const limit = cool.max - gap;
+    const highest = takesTarget(cool, cool.max)
+      ? cool.max
+      : cool.min + Math.floor((cool.max - cool.min) / cool.step) * cool.step;
+    const limit = highest - gap;
     if (limit >= range.max) return range;
     const below = Math.floor(steps(limit) + stepTolerance);
     return { ...range, max: range.min + below * range.step };

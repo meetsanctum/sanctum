@@ -6,7 +6,7 @@ import type {
 } from "@meetsanctum/app-sdk";
 import { thermostat as thermostatKind } from "@meetsanctum/app-sdk";
 
-import { dialSideOf, snapTarget } from "./thermostat";
+import { dialSideOf, rangeOf, snapTarget } from "./thermostat";
 
 // What a thermostat's dial sets, apart from how it draws: one side's target
 // in heat or cool, or in auto both, kept at least the device's gap apart. A
@@ -75,11 +75,9 @@ export function moveSide(
   const heat = features.heat!;
   const cool = features.cool!;
   const gap = features.gap ?? 0;
+  const limits = features.gap === undefined ? { ...features, gap } : features;
   if (side === "heat") {
-    const heatTarget = Math.min(
-      snapTarget(heat, value),
-      atMost(heat, snapTarget(cool, cool.max) - gap),
-    );
+    const heatTarget = snapTarget(rangeOf(limits, "heat"), value);
     return {
       heatTarget,
       coolTarget:
@@ -88,10 +86,7 @@ export function moveSide(
           : atLeast(cool, heatTarget + gap),
     };
   }
-  const coolTarget = Math.max(
-    snapTarget(cool, value),
-    atLeast(cool, heat.min + gap),
-  );
+  const coolTarget = snapTarget(rangeOf(limits, "cool"), value);
   return {
     coolTarget,
     heatTarget:
