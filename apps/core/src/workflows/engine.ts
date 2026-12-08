@@ -28,7 +28,7 @@ import {
   type LightsStepConfig,
   type TimeConditionConfig,
 } from "./core-pieces.js";
-import { executionPlan, statePasses } from "./graph.js";
+import { executionPlan, stateField, statePasses } from "./graph.js";
 import { comparedState, nothingToDo } from "./media.js";
 import { problemsReason, type Pieces } from "./pieces.js";
 import type { Runs } from "./runs.js";
@@ -420,6 +420,16 @@ export function createEngine(options: {
         return false;
       }
       const state = part?.state;
+      // Unknown activity says neither that a thermostat heats nor that it
+      // does not heat. In particular, a negative condition must not pass.
+      if (
+        part?.kind === "thermostat" &&
+        predicate.field.replace(/^state\./, "") === "action" &&
+        predicate.operator === "not_equals" &&
+        stateField(state, "action") === null
+      ) {
+        return false;
+      }
       return (
         state !== undefined &&
         statePasses(

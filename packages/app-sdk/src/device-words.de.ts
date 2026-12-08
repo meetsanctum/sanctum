@@ -42,6 +42,55 @@ export const de: DeviceWordsTable<"de"> = {
       title: "Schalter",
       noun: noun("Schalter", "masculine", "Schalter"),
     },
+    "air-purifier": {
+      title: "Luftreiniger",
+      noun: noun("Luftreiniger", "masculine", "Luftreiniger"),
+    },
+    "coffee-machine": {
+      title: "Kaffeemaschine",
+      noun: noun("Kaffeemaschine", "feminine", "Kaffeemaschinen"),
+    },
+    dehumidifier: {
+      title: "Luftentfeuchter",
+      noun: noun("Luftentfeuchter", "masculine", "Luftentfeuchter"),
+    },
+    fan: {
+      title: "Ventilator",
+      noun: noun("Ventilator", "masculine", "Ventilatoren"),
+    },
+    heater: {
+      title: "Heizgerät",
+      noun: noun("Heizgerät", "neuter", "Heizgeräte"),
+    },
+    dishwasher: {
+      title: "Geschirrspüler",
+      noun: noun("Geschirrspüler", "masculine", "Geschirrspüler"),
+    },
+    dryer: {
+      title: "Trockner",
+      noun: noun("Trockner", "masculine", "Trockner"),
+    },
+    "washing-machine": {
+      title: "Waschmaschine",
+      noun: noun("Waschmaschine", "feminine", "Waschmaschinen"),
+    },
+    freezer: {
+      title: "Gefrierschrank",
+      noun: noun("Gefrierschrank", "masculine", "Gefrierschränke"),
+    },
+    fridge: {
+      title: "Kühlschrank",
+      noun: noun("Kühlschrank", "masculine", "Kühlschränke"),
+    },
+    router: { title: "Router", noun: noun("Router", "masculine", "Router") },
+    "other-appliance": {
+      title: "Gerät",
+      noun: noun("Gerät", "neuter", "Geräte"),
+    },
+    "other-stays-on": {
+      title: "Ständig laufendes Gerät",
+      noun: noun("Gerät", "neuter", "Geräte"),
+    },
     button: { title: "Taster", noun: noun("Taster", "masculine", "Taster") },
     motion: {
       title: "Bewegungssensor",

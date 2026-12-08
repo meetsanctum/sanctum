@@ -58,6 +58,19 @@ a provider online, an Ollama model passed on to ollama.com included.
 | TV                 | Fernseher               | masculine, Fernseher                 |
 | Plug               | Steckdose               | feminine, Steckdosen                 |
 | Switch             | Schalter                | masculine, Schalter                  |
+| Air purifier       | Luftreiniger            | masculine, Luftreiniger              |
+| Coffee machine     | Kaffeemaschine          | feminine, Kaffeemaschinen            |
+| Dehumidifier       | Luftentfeuchter         | masculine, Luftentfeuchter           |
+| Fan                | Ventilator              | masculine, Ventilatoren              |
+| Heater             | Heizgerät               | neuter, Heizgeräte                   |
+| Dishwasher         | Geschirrspüler          | masculine, Geschirrspüler            |
+| Dryer              | Trockner                | masculine, Trockner                  |
+| Washing machine    | Waschmaschine           | feminine, Waschmaschinen             |
+| Freezer            | Gefrierschrank          | masculine, Gefrierschränke           |
+| Fridge             | Kühlschrank             | masculine, Kühlschränke              |
+| Router             | Router                  | masculine, Router                    |
+| Appliance          | Gerät                   | neuter, Geräte                       |
+| Always-on device   | Ständig laufendes Gerät | neuter, Geräte                       |
 | Button             | Taster                  | masculine, Taster                    |
 | Motion sensor      | Bewegungssensor         | masculine, Bewegungssensoren         |
 | Contact sensor     | Kontaktsensor           | masculine, Kontaktsensoren           |

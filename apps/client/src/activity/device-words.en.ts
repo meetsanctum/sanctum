@@ -8,6 +8,10 @@ import { productName } from "../brand";
 // starts it. A name in them is a device's, a room's, a dashboard's or an
 // app's, as the household has it.
 
+// "an air purifier", "a fan": the article a noun takes by its first sound,
+// which for these nouns is their first letter.
+const article = (noun: string) => (/^[aeiou]/i.test(noun) ? "an" : "a");
+
 const about = (device: string | undefined, alone: string, named: string) =>
   device === undefined ? alone : `${device} ${named}`;
 
@@ -231,7 +235,11 @@ export const en = {
   /** What the household shows it as, by its type's noun. */
   shownAs: (noun?: string, device?: string) =>
     noun
-      ? about(device, `Shown as a ${noun}`, `shown as a ${noun}`)
+      ? about(
+          device,
+          `Shown as ${article(noun)} ${noun}`,
+          `shown as ${article(noun)} ${noun}`,
+        )
       : about(device, "Shown as another type", "shown as another type"),
   /** By its new name, in either list. */
   renamed: (name?: string) => (name ? `Renamed ${name}` : "Renamed"),

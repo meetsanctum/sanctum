@@ -11,8 +11,10 @@ import {
   oneTilePerDevice,
   sectionsByRoom,
   sectionsOfRoom,
+  switchesSummary,
 } from "../src/device-tile-sections";
-import { tilesOf } from "../src/device-tiles";
+import { onCount, tilesOf } from "../src/device-tiles";
+import { deviceTypeIcons } from "../src/device-type-icons";
 import {
   climateMeasures,
   readingsOf,
@@ -180,6 +182,99 @@ describe("sectionsByRoom", () => {
       ["Fixed", false, "On"],
       ["Plug", false, "On"],
     ]);
+  });
+});
+
+describe("an appliance's tile", () => {
+  const as = (type: DeviceInfo["type"], on = true): DeviceInfo => ({
+    ...device("a", "Kitchen thing", "living", [plug("power", on)]),
+    type,
+    shownAs: type,
+    ownType: "plug",
+  });
+  const tileOf = (each: DeviceInfo) => tilesOf("en", [each], places)[0]!;
+
+  it("switches with its own icon, White while on, as a fan", () => {
+    const fan = tileOf(as("fan"));
+    expect(fan.icon).toBe(deviceTypeIcons.fan);
+    expect(fan.opensPage).toBeUndefined();
+    expect([fan.look, fan.status]).toEqual(["on", "On"]);
+  });
+
+  it("opens its page for a machine a tap must not cut short, still White while on", () => {
+    const washer = tileOf(as("washing-machine"));
+    expect(washer.icon).toBe(deviceTypeIcons["washing-machine"]);
+    expect(washer.opensPage).toBe(true);
+    expect(washer.look).toBe("on");
+  });
+
+  it("opens its page and never turns White for what stays on", () => {
+    const fridge = tileOf(as("fridge"));
+    expect(fridge.opensPage).toBe(true);
+    expect([fridge.on, fridge.look, fridge.status]).toEqual([
+      true,
+      "off",
+      "On",
+    ]);
+    expect(tileOf(as("fridge", false)).status).toBe("Off");
+  });
+
+  it("is faded while it is off, as an offline tile is, and still opens", () => {
+    const off = tileOf(as("fridge", false));
+    expect([off.faded, off.disabled, off.opensPage]).toEqual([
+      true,
+      false,
+      true,
+    ]);
+    expect(tileOf(as("fridge")).faded).toBeUndefined();
+    expect(tileOf(as("fan", false)).faded).toBeUndefined();
+    expect(
+      tileOf({ ...as("fridge", false), availability: "offline" }).faded,
+    ).toBeUndefined();
+  });
+
+  it("never counts among what is on, on Switches' summary or anywhere", () => {
+    const devices = [
+      { ...as("fridge"), id: "fridge" },
+      { ...as("router"), id: "router" },
+      { ...as("fan"), id: "fan" },
+      { ...as("plug", false), id: "plug" },
+    ];
+    const tiles = tilesOf("en", devices, places);
+    expect(onCount(tiles, devices)).toBe(1);
+    expect(
+      switchesSummary("en", tiles, devices).map((each) => each.status),
+    ).toEqual(["1 on"]);
+    const fridgeOnly = devices.slice(0, 1);
+    expect(
+      switchesSummary("en", tilesOf("en", fridgeOnly, places), fridgeOnly).map(
+        (each) => each.status,
+      ),
+    ).toEqual(["Off"]);
+  });
+
+  it("looks and acts the same where its driver says what it is", () => {
+    const fridge = tileOf({
+      ...as("fridge"),
+      shownAs: null,
+      ownType: "fridge",
+    });
+    expect(fridge.icon).toBe(deviceTypeIcons.fridge);
+    expect([fridge.opensPage, fridge.look]).toEqual([true, "off"]);
+  });
+
+  it("keeps its icon and page while it is offline", () => {
+    const fridge = tileOf({ ...as("fridge"), availability: "offline" });
+    expect([fridge.icon, fridge.opensPage, fridge.disabled]).toEqual([
+      deviceTypeIcons.fridge,
+      true,
+      true,
+    ]);
+  });
+
+  it("is a plug's or a switch's own, with no icon of its own, for a plug or a switch", () => {
+    expect(tileOf(as("plug")).icon).toBeUndefined();
+    expect(tileOf({ ...as("switch"), ownType: "switch" }).icon).toBeUndefined();
   });
 });
 

@@ -169,6 +169,28 @@ describe("the home's status", () => {
     expect(tiles().map(shown)).toEqual(["EnvironmentNo readings"]);
   });
 
+  it("leaves what stays on out of Home and sidebar switch counts", async () => {
+    const fridge: DeviceInfo = {
+      ...plugOn(true),
+      id: "fridge",
+      name: "Kitchen Fridge",
+      type: "fridge",
+      shownAs: "fridge",
+    };
+    devices = [fridge, plugOn(true)];
+    await showStatus({ withSidebar: true });
+    expect(tiles().map(shown)).toEqual(["Switches1 on"]);
+    expect(sidebarItem("Switches")?.getAttribute("aria-label")).toBe(
+      "Switches, 1 on",
+    );
+
+    devices = [fridge];
+    await showStatus({ withSidebar: true });
+    expect(tiles().map(shown)).toEqual(["SwitchesOff"]);
+    expect(sidebarItem("Switches")?.textContent).toBe("Switches");
+    expect(sidebarItem("Switches")?.getAttribute("aria-label")).toBeNull();
+  });
+
   it("shows idle Media and Switches on Home and playback in the sidebar", async () => {
     const player = mediaPlayer("box", "Box", "office", { activity: "idle" });
     devices = [plugOn(false), player];

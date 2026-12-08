@@ -69,6 +69,8 @@ export const en = {
     rename: "Rename",
     room: "Room",
     showAs: "Show as",
+    // Where its choices are too many for a submenu, and open a dialog.
+    showAsMore: "Show as…",
     showOn: (home: string) => `Show on ${home}`,
     keepHistory: "Keep history",
     motionSettings: "Motion settings",
@@ -79,6 +81,38 @@ export const en = {
     stopUpdate: "Stop update",
     repair: "Repair",
     remove: "Remove",
+  },
+  // What a plug or a switch is shown as, picked from a dialog: what it
+  // powers, grouped by what the choice does, its own type first.
+  showAs: {
+    title: (name: string) => `Show ${name} as`,
+    about: "What it powers. It changes as you choose.",
+    light: "Light",
+    appliances: "Appliances",
+    staysOn: "Stays on",
+    other: "Other",
+    // Two Others, told apart for a screen reader by their group.
+    otherAppliance: "Other, an appliance",
+    otherStaysOn: "Other, stays on",
+    whatIsIt: "What is it?",
+    namedAs: (name: string) => `Named ${name}`,
+    done: "Done",
+  },
+  // The page of what must stay on, as a fridge: whether it is on, and
+  // turning it off, which asks first, saying what that does.
+  staysOn: {
+    power: "Power",
+    on: "On",
+    off: "Off",
+    turnOff: "Turn off…",
+    turnOn: "Turn on",
+    question: (name: string) => `Turn off ${name}?`,
+    // What turning it off does, by what it is.
+    warms: "What's in it starts to warm up.",
+    network: `Devices on its network lose their connection, and ${productName} may not reach it to turn it on again.`,
+    staysOff: "It stays off until someone turns it on again.",
+    confirm: "Turn off",
+    cancel: "Cancel",
   },
   // Renaming it, no longer keeping its history and removing it. Its app is
   // named where it is known.

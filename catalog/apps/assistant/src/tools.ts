@@ -32,9 +32,12 @@ export type ToolResult = { ok: true; value: unknown } | ToolFailure;
 export function isRecoverableRefusal(answer: AiToolAnswer): boolean {
   return (
     answer.isError &&
-    ["invalid_input", "unknown_tool", "not_found"].includes(
-      answer.refusal?.code ?? "",
-    )
+    [
+      "invalid_input",
+      "unknown_tool",
+      "not_found",
+      "needs_confirmation",
+    ].includes(answer.refusal?.code ?? "")
   );
 }
 

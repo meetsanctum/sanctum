@@ -28,6 +28,12 @@ describe("a device's icon", () => {
         "light",
         "plug",
         "switch",
+        "fan",
+        "washing-machine",
+        "dishwasher",
+        "fridge",
+        "freezer",
+        "other-appliance",
         "button",
         "motion",
         "contact",
@@ -39,8 +45,14 @@ describe("a device's icon", () => {
     ).map((type) => iconOf(light("device", "Device", { type })));
     expect(icons).toEqual([
       "lucide-lightbulb",
+      "lucide-plug",
       "lucide-power",
-      "lucide-power",
+      "lucide-fan",
+      "lucide-washing-machine",
+      "lucide-dishwasher",
+      "lucide-refrigerator",
+      "lucide-freezer",
+      "lucide-plug-zap",
       "lucide-circle-dot",
       "lucide-footprints",
       "lucide-contact-closed",
@@ -53,7 +65,8 @@ describe("a device's icon", () => {
 
   it.each([
     ["contact", "lucide-contact-closed"],
-    ["plug", "lucide-power"],
+    ["plug", "lucide-plug"],
+    ["fan", "lucide-fan"],
     // What it will be shown as once added, as its driver says.
     ["tv", "lucide-tv"],
     ["speaker", "lucide-speaker"],

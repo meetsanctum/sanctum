@@ -6,6 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DeviceMenu } from "../src/device-menu";
 import { showAsOf } from "../src/device-parts";
+import {
+  ShowAsDialog,
+  showAsGroups,
+  showsAsInDialog,
+} from "../src/show-as-dialog";
 import { light, office } from "./settings-devices-fixtures";
 
 // Show as: what the household may show a device as, in its menu in
@@ -61,25 +66,54 @@ describe("what a device may be shown as", () => {
     expect(showAs.choice("light")).toBeNull();
   });
 
-  it("is a plug or a light for a plug, and a switch or a light for a switch, by its own type", () => {
-    expect(showAsOf("en", plugLight)).toMatchObject({
-      current: "light",
-      options: [
-        { id: "plug", title: "Plug" },
-        { id: "light", title: "Light" },
-      ],
-    });
-    expect(showAsOf("en", { ...plugLight, ownType: "switch" })).toMatchObject({
-      options: [
-        { id: "switch", title: "Switch" },
-        { id: "light", title: "Light" },
-      ],
-    });
-    expect(showAsOf("de", plugLight)?.options).toEqual([
+  it("is a plug, a light or an appliance for a plug, and a switch, a light or an appliance for a switch, by its own type", () => {
+    const plug = showAsOf("en", plugLight)!;
+    expect(plug.current).toBe("light");
+    expect(plug.options.slice(0, 3)).toEqual([
+      { id: "plug", title: "Plug" },
+      { id: "light", title: "Light" },
+      { id: "air-purifier", title: "Air purifier" },
+    ]);
+    expect(plug.options).toHaveLength(15);
+    expect(
+      showAsOf("en", { ...plugLight, ownType: "switch" })!.options.slice(0, 2),
+    ).toEqual([
+      { id: "switch", title: "Switch" },
+      { id: "light", title: "Light" },
+    ]);
+    expect(showAsOf("de", plugLight)?.options.slice(0, 2)).toEqual([
       { id: "plug", title: "Steckdose" },
       { id: "light", title: "Licht" },
     ]);
-    expect(showAsOf("en", plugLight)!.choice("plug")).toBeNull();
+    expect(plug.choice("plug")).toBeNull();
+    expect(plug.choice("fridge")).toBe("fridge");
+  });
+
+  it("lists a plug's choices in a dialog, the light, the appliances and what stays on, each by title with an Other last", () => {
+    expect(showsAsInDialog(plugLight)).toBe(true);
+    expect(showsAsInDialog(sensor)).toBe(false);
+    const titles = (language: "en" | "de") => {
+      const groups = showAsGroups(language, plugLight)!;
+      return [
+        groups.own.title,
+        ...groups.groups.map(
+          ({ group, options }) =>
+            `${group}: ${options.map((each) => each.title).join(", ")}`,
+        ),
+      ];
+    };
+    expect(titles("en")).toEqual([
+      "Plug",
+      "light: Light",
+      "appliances: Air purifier, Coffee machine, Dehumidifier, Dishwasher, Dryer, Fan, Heater, Washing machine, Appliance",
+      "staysOn: Freezer, Fridge, Router, Always-on device",
+    ]);
+    expect(titles("de")).toEqual([
+      "Steckdose",
+      "light: Licht",
+      "appliances: Geschirrspüler, Heizgerät, Kaffeemaschine, Luftentfeuchter, Luftreiniger, Trockner, Ventilator, Waschmaschine, Gerät",
+      "staysOn: Gefrierschrank, Kühlschrank, Router, Ständig laufendes Gerät",
+    ]);
   });
 
   it("is nothing for a device that can only be shown as what it is", () => {
@@ -120,6 +154,7 @@ describe("Show as, where it is chosen", () => {
 
   async function showMenu(device: DeviceInfo) {
     const onShowAs = vi.fn<(shownAs: DeviceType | null) => void>();
+    const onShowAsDialog = vi.fn<() => void>();
     const nothing = () => undefined;
     await act(async () =>
       root.render(
@@ -131,6 +166,7 @@ describe("Show as, where it is chosen", () => {
           onEdit={nothing}
           onRoom={nothing}
           onShowAs={onShowAs}
+          onShowAsDialog={onShowAsDialog}
           onMotion={nothing}
           onCheck={nothing}
           onProbe={nothing}
@@ -138,7 +174,7 @@ describe("Show as, where it is chosen", () => {
         />,
       ),
     );
-    return onShowAs;
+    return Object.assign(onShowAs, { dialog: onShowAsDialog });
   }
 
   it("is one level down in a contact sensor's menu, with a mark on the one in effect", async () => {
@@ -174,5 +210,216 @@ describe("Show as, where it is chosen", () => {
       "Show as",
     );
     expect(items("menuitem").map((each) => each.textContent)).toContain("Room");
+  });
+
+  it("opens a dialog from a plug's menu, where the choices are too many for a submenu", async () => {
+    const onShowAs = await showMenu(plugLight);
+    await enter(trigger("Floor lamp: more"));
+    const item = items("menuitem").find(
+      (each) => each.textContent === "Show as…",
+    )!;
+    expect(item.getAttribute("aria-haspopup")).toBeNull();
+    await act(async () => item.click());
+    expect(onShowAs.dialog).toHaveBeenCalledOnce();
+    expect(onShowAs).not.toHaveBeenCalled();
+  });
+
+  describe("the dialog", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          observe() {}
+          unobserve() {}
+          disconnect() {}
+        },
+      );
+    });
+    afterEach(() => vi.useRealTimers());
+
+    async function showDialog(
+      device: DeviceInfo,
+      roomName: string | null = "Living Room",
+    ) {
+      const onShowAs = vi
+        .fn<(device: DeviceInfo, shownAs: unknown) => Promise<boolean>>()
+        .mockResolvedValue(true);
+      const onName = vi.fn<(device: DeviceInfo, name: string) => void>();
+      const onClose = vi.fn<() => void>();
+      const render = (current: DeviceInfo | undefined, room = roomName) =>
+        act(async () =>
+          root.render(
+            <ShowAsDialog
+              device={current}
+              roomName={room}
+              onShowAs={onShowAs}
+              onName={onName}
+              onClose={onClose}
+            />,
+          ),
+        );
+      await render(device);
+      return { onShowAs, onName, onClose, render };
+    }
+
+    const radio = (label: string) =>
+      document.querySelector<HTMLButtonElement>(
+        `[role=radio][aria-label="${label}"]`,
+      )!;
+    const typeAnswer = (value: string) =>
+      act(async () => {
+        const field = document.querySelector(
+          "[role=dialog] input[data-slot=input]",
+        )!;
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )!.set!.call(field, value);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    const done = () =>
+      [...document.querySelectorAll("button")].find(
+        (each) => each.textContent === "Done",
+      )!;
+
+    it("marks the choice in effect, under its group's heading", async () => {
+      await showDialog(plugLight);
+      expect(document.body.textContent).toContain("Show Floor lamp as");
+      expect(radio("Light").getAttribute("aria-checked")).toBe("true");
+      expect(radio("Plug").getAttribute("aria-checked")).toBe("false");
+      const fridge = radio("Fridge").closest("[role=group]")!;
+      expect(
+        document.getElementById(fridge.getAttribute("aria-labelledby")!)
+          ?.textContent,
+      ).toBe("Stays on");
+      expect(radio("Other, an appliance")).toBeTruthy();
+      expect(radio("Other, stays on")).toBeTruthy();
+    });
+
+    it("saves where a pick settles, and at once on closing", async () => {
+      const { onShowAs, onClose } = await showDialog(plugLight);
+      await act(async () => radio("Fan").click());
+      await act(async () => vi.advanceTimersByTime(300));
+      await act(async () => radio("Heater").click());
+      await act(async () => vi.advanceTimersByTime(100));
+      expect(onShowAs).not.toHaveBeenCalled();
+      await act(async () => vi.advanceTimersByTime(300));
+      expect(onShowAs).toHaveBeenCalledExactlyOnceWith(plugLight, "heater");
+      await act(async () => radio("Plug").click());
+      await act(async () => done().click());
+      expect(onShowAs).toHaveBeenLastCalledWith(plugLight, null);
+      expect(onShowAs).toHaveBeenCalledTimes(2);
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it("restores the latest saved choice after failure and lets the same choice be retried", async () => {
+      const { onShowAs, render } = await showDialog(plugLight);
+      await act(async () => radio("Heater").click());
+      await act(async () => vi.advanceTimersByTime(400));
+      const heater: DeviceInfo = {
+        ...plugLight,
+        type: "heater",
+        shownAs: "heater",
+      };
+      await render(heater);
+
+      onShowAs.mockResolvedValueOnce(false);
+      await act(async () => radio("Fan").click());
+      await act(async () => vi.advanceTimersByTime(400));
+      expect(radio("Heater").getAttribute("aria-checked")).toBe("true");
+      expect(radio("Fan").getAttribute("aria-checked")).toBe("false");
+      await act(async () => radio("Fan").click());
+      await act(async () => vi.advanceTimersByTime(400));
+      expect(onShowAs).toHaveBeenLastCalledWith(heater, "fan");
+      expect(onShowAs).toHaveBeenCalledTimes(3);
+    });
+
+    it("keeps a newer pick when an earlier save fails", async () => {
+      const { onShowAs } = await showDialog(plugLight);
+      let fail!: (saved: boolean) => void;
+      onShowAs.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            fail = resolve;
+          }),
+      );
+      await act(async () => radio("Fan").click());
+      await act(async () => vi.advanceTimersByTime(400));
+      await act(async () => radio("Heater").click());
+      await act(async () => fail(false));
+      expect(radio("Heater").getAttribute("aria-checked")).toBe("true");
+      await act(async () => vi.advanceTimersByTime(400));
+      expect(onShowAs).toHaveBeenLastCalledWith(plugLight, "heater");
+    });
+
+    it.each([null, "Living Room", "R".repeat(60)])(
+      "keeps the complete name within its limit in room %s",
+      async (room) => {
+        const { onName } = await showDialog(plugLight, room);
+        await act(async () => radio("Other, an appliance").click());
+        const field = document.querySelector<HTMLInputElement>(
+          "[role=dialog] input[data-slot=input]",
+        )!;
+        const limit = Math.min(80, 120 - (room ? room.length + 1 : 0));
+        expect(field.maxLength).toBe(limit);
+        await typeAnswer("A".repeat(80));
+        expect(field.value).toHaveLength(limit);
+        await act(async () => done().click());
+        expect(onName).toHaveBeenCalledExactlyOnceWith(
+          plugLight,
+          `${room ? `${room} ` : ""}${"A".repeat(limit)}`,
+        );
+      },
+    );
+
+    it("saves a pick still waiting when the dialog goes", async () => {
+      const { onShowAs } = await showDialog(plugLight);
+      await act(async () => radio("Fan").click());
+      expect(onShowAs).not.toHaveBeenCalled();
+      await act(async () => root.render(<></>));
+      expect(onShowAs).toHaveBeenCalledExactlyOnceWith(plugLight, "fan");
+    });
+
+    it("cuts the name to fit if the room's name grows before closing", async () => {
+      const { onName, onClose, render } = await showDialog(plugLight);
+      await act(async () => radio("Other, an appliance").click());
+      await typeAnswer("A".repeat(80));
+      await render(plugLight, "R".repeat(60));
+      await act(async () => done().click());
+      expect(onName).toHaveBeenCalledExactlyOnceWith(
+        plugLight,
+        `${"R".repeat(60)} ${"A".repeat(59)}`,
+      );
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it("asks what an Other is, and names the device after its room", async () => {
+      const { onShowAs, onName } = await showDialog(plugLight);
+      await act(async () => radio("Other, an appliance").click());
+      const label = [...document.querySelectorAll("label")].find(
+        (each) => each.textContent === "What is it?",
+      )!;
+      const field = document.getElementById(label.htmlFor) as HTMLInputElement;
+      expect(field.type).toBe("text");
+      await act(async () => {
+        const set = Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )!.set!;
+        set.call(field, "Aquarium");
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      expect(document.body.textContent).toContain("Named Living Room Aquarium");
+      await act(async () => done().click());
+      expect(onShowAs).toHaveBeenCalledExactlyOnceWith(
+        plugLight,
+        "other-appliance",
+      );
+      expect(onName).toHaveBeenCalledExactlyOnceWith(
+        plugLight,
+        "Living Room Aquarium",
+      );
+    });
   });
 });

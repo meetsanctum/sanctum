@@ -32,10 +32,12 @@ import { coreJson } from "./core-fetch";
 import {
   DeviceIcon,
   problemReason,
+  roomName,
   RoomPicker,
   showAsOf,
 } from "./device-parts";
 import { KnotLoader } from "./knot-loader";
+import { ShowAsDialog, showsAsInDialog } from "./show-as-dialog";
 import { shellWords } from "./shell-words";
 
 // The cards of Add devices, one for each device found, joining or added:
@@ -355,6 +357,8 @@ function UnusableCardContent(props: { device: DeviceInfo; work: CardWork }) {
 // would not fit a card, such as "Media player", "TV" and "Speaker".
 function ShowAsChoice(props: { device: DeviceInfo; work: CardWork }) {
   const { language, words } = useWords(addDevicesWords);
+  // The dialog of a plug's or a switch's choices, while it is open.
+  const [choosing, setChoosing] = useState(false);
   // The choice last picked while its save waits. The card shows the saved
   // one until then, so picking that again is a change of mind to save, and
   // picking what is already asked for, or shown with nothing waiting, isn't.
@@ -371,40 +375,66 @@ function ShowAsChoice(props: { device: DeviceInfo; work: CardWork }) {
       <span aria-hidden="true" className="text-xs font-medium text-(--silver)">
         {words.showAs}
       </span>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
+      {showsAsInDialog(props.device) ? (
+        <>
           <Button
             variant="outline"
             size="sm"
             lang={language}
             aria-label={words.showAsChosen(props.device.name, current.title)}
+            aria-haspopup="dialog"
             className="max-w-full"
+            onClick={() => setChoosing(true)}
           >
             <span className="truncate">{current.title}</span>
             <ChevronDown data-icon="inline-end" />
           </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent lang={language} align="center" className="w-44">
-          <DropdownMenuRadioGroup
-            value={current.id}
-            onValueChange={(value) => {
-              if (value === (asked.current ?? current.id)) return;
-              asked.current = value;
-              void props.work
-                .onSave(props.device, { shownAs: showAs.choice(value) })
-                .finally(() => {
-                  if (asked.current === value) asked.current = null;
-                });
-            }}
-          >
-            {showAs.options.map((option) => (
-              <DropdownMenuRadioItem key={option.id} value={option.id}>
-                {option.title}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          <ShowAsDialog
+            device={choosing ? props.device : undefined}
+            roomName={roomName(props.work.rooms, props.device.roomId)}
+            onShowAs={(device, shownAs) =>
+              props.work.onSave(device, { shownAs })
+            }
+            onName={(device, name) => void props.work.onSave(device, { name })}
+            onClose={() => setChoosing(false)}
+          />
+        </>
+      ) : (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              lang={language}
+              aria-label={words.showAsChosen(props.device.name, current.title)}
+              className="max-w-full"
+            >
+              <span className="truncate">{current.title}</span>
+              <ChevronDown data-icon="inline-end" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent lang={language} align="center" className="w-44">
+            <DropdownMenuRadioGroup
+              value={current.id}
+              onValueChange={(value) => {
+                if (value === (asked.current ?? current.id)) return;
+                asked.current = value;
+                void props.work
+                  .onSave(props.device, { shownAs: showAs.choice(value) })
+                  .finally(() => {
+                    if (asked.current === value) asked.current = null;
+                  });
+              }}
+            >
+              {showAs.options.map((option) => (
+                <DropdownMenuRadioItem key={option.id} value={option.id}>
+                  {option.title}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
     </div>
   );
 }

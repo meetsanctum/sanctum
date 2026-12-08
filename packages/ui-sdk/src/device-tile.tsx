@@ -75,7 +75,10 @@ const levelAt = (at: Drag, clientX: number) =>
 // plays, and the picture of what plays while it plays or is paused, which
 // the icon becomes (media-round.tsx), with what plays under its name. Only
 // a light's or a switch's icon sits in a round, since pressing it acts at
-// once: a tile that opens its detail shows its icon alone.
+// once: a tile that opens its detail shows its icon alone. So does a
+// switch's whose device a tap must not turn off, a washing machine's or a
+// fridge's, which opens its detail too, where it is switched; a switch
+// shows its device's own icon, an appliance's, where the tile has one.
 // A tile for several lights together, such as a room's Lights tile, gives
 // its own icon and a name that says whose lights they are, which screen
 // readers hear in place of the tile's. It draws again only when its tile or
@@ -247,7 +250,8 @@ export const DeviceTile = memo(function DeviceTile(props: {
       : preview > 0
         ? words.level(preview)
         : words.off;
-  const switches = tile.kind === "light" || tile.kind === "switch";
+  const switches =
+    (tile.kind === "light" || tile.kind === "switch") && !tile.opensPage;
   const plays = tile.kind === "media";
   const playbackDescription =
     plays && onOpen ? tile.media?.playbackDescription : undefined;
@@ -256,6 +260,7 @@ export const DeviceTile = memo(function DeviceTile(props: {
   const iconSwitches = onOpen !== undefined && switches;
   const Icon =
     props.icon ??
+    tile.icon ??
     (tile.kind === "unknown"
       ? // The general icon, as an unknown device has in Settings.
         Radio
@@ -308,7 +313,7 @@ export const DeviceTile = memo(function DeviceTile(props: {
         disabled={!onOpen && !canToggle}
         data-look={look}
         data-dragging={dragging ? "" : undefined}
-        data-offline={tile.disabled ? "" : undefined}
+        data-faded={tile.disabled || tile.faded ? "" : undefined}
         {...gestures}
         onClick={(event) => {
           if (!tapped(event.nativeEvent)) return;
@@ -320,7 +325,7 @@ export const DeviceTile = memo(function DeviceTile(props: {
             ? ({ "--tile-colour": tile.colour } as CSSProperties)
             : undefined
         }
-        className="group relative flex min-w-0 flex-1 items-center gap-3 overflow-hidden rounded-lg bg-(--tile) px-3.5 py-3 text-left text-(--tile-ink) frosted outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 data-offline:opacity-50 data-[look=lit]:bg-(--tile-colour) data-[look=lit]:text-(--carbon) data-[look=on]:bg-(--tile-on) data-[look=on]:text-(--tile-on-ink) [touch-action:pan-y]"
+        className="group relative flex min-w-0 flex-1 items-center gap-3 overflow-hidden rounded-lg bg-(--tile) px-3.5 py-3 text-left text-(--tile-ink) frosted outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 data-faded:opacity-50 data-[look=lit]:bg-(--tile-colour) data-[look=lit]:text-(--carbon) data-[look=on]:bg-(--tile-on) data-[look=on]:text-(--tile-on-ink) [touch-action:pan-y]"
       >
         {canDim && look === "lit" && level !== undefined && (
           <span

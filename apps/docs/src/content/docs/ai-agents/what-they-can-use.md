@@ -39,7 +39,9 @@ home in the same words as apps' [permissions](/apps/permissions/).
   nothing by room.
 - **Control your lights** includes seeing them. **See your switches**
   includes plugs, and **Control your switches** also lets an agent see
-  and turn switches and plugs on or off.
+  and turn switches and plugs on or off. A device that stays on, such as
+  a fridge, a freezer or a router, it turns off only after asking you
+  and hearing yes.
 - **Control your media players** includes seeing them. An agent can play
   and pause, set the volume or turn it up or down, and mute or unmute a
   speaker or TV; turning one on or off, skipping and seeking stay with

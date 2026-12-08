@@ -132,9 +132,11 @@ What is under which licence, and what neither covers, is in
   displays such as Shelly's, with a slow processor and a small web view, are
   what most homes mount. Choose the solution that costs such a device least:
   little JavaScript in each page, little work on the main thread, nothing
-  running while the screen is still. A room's footprints are the exception:
-  while a sensor in the room sees motion they step in turn, then rest, on
-  the compositor alone.
+  running while the screen is still. A room's footprints and an
+  appliance's icon are the exceptions: while a sensor in the room sees
+  motion the footprints step in turn, then rest, and while an appliance is
+  on its icon's moving part loops, a fan's blades turning, each on the
+  compositor alone.
 - Weigh every dependency, one you add or one you touch, by what it adds to
   each page that loads it and what it does at runtime. Where a smaller
   library or a few lines of our own do what is needed, use those instead.

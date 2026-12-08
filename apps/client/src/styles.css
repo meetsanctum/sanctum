@@ -7,6 +7,7 @@
 @import "./notification-bar.css";
 @import "./room-lights-bar.css";
 @import "./media-playing.css";
+@import "./appliance-icons.css";
 
 /* ui-sdk's components, which the shell draws too, bring Tailwind classes
    of their own. Apps' pages are built with their own stylesheets. */

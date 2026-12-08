@@ -12,7 +12,7 @@ import {
 import { compare } from "@meetsanctum/app-sdk/words";
 import type { Tile, TileSection } from "@meetsanctum/ui-sdk";
 
-import type { DeviceTile } from "./device-tiles";
+import { onCount, type DeviceTile } from "./device-tiles";
 import { tileWords } from "./tile-words";
 
 // The home's tiles (device-tiles.ts) grouped for its pages: in a section
@@ -227,15 +227,23 @@ export function sectionsOfRoom(
   ];
 }
 
-/** A category's or a group's status: "3 on", "Off", or nothing for no tiles. */
-function onMeta(language: Language, tiles: readonly Tile[]) {
+/**
+ * A category's or a group's status: "3 on", "Off", or nothing for no
+ * tiles. What stays on, as a fridge, is never counted on.
+ */
+function onMeta(
+  language: Language,
+  tiles: readonly Tile[],
+  devices: readonly DeviceInfo[],
+) {
   const words = tileWords[language];
-  const on = tiles.filter((tile) => tile.on).length;
+  const on = onCount(tiles, devices);
   return on ? words.onCount(on) : tiles.length ? words.off : "";
 }
 
-// The types a switch is shown as, in the order Switches' summary lists
-// them. A switch on a device of any other type counts with the switches.
+// The types a switch's device is of itself, in the order Switches' summary
+// lists them: a plug shown as a fan still counts with the plugs. A switch on
+// a device of any other type counts with the switches.
 const switchSummaryTypes = [
   "plug",
   "switch",
@@ -250,7 +258,9 @@ export function switchesSummary(
   tiles: readonly Tile[],
   devices: readonly DeviceInfo[],
 ): { type: "plug" | "switch"; title: string; status: string }[] {
-  const typeOf = new Map(devices.map((device) => [device.id, device.type]));
+  const typeOf = new Map(
+    devices.map((device) => [device.id, device.ownType ?? device.type]),
+  );
   return switchSummaryTypes.flatMap((type) => {
     const title = tileWords[language].switchTypes[type];
     const own = tiles.filter(
@@ -259,7 +269,7 @@ export function switchesSummary(
         (typeOf.get(tile.deviceId) === "plug") === (type === "plug"),
     );
     return own.length > 0
-      ? [{ type, title, status: onMeta(language, own) }]
+      ? [{ type, title, status: onMeta(language, own, devices) }]
       : [];
   });
 }
