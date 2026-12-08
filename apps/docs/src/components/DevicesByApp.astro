@@ -14,7 +14,6 @@ import TvMinimalPlay from "@lucide/astro/icons/tv-minimal-play";
 import AppAnswer from "./AppAnswer.astro";
 import {
   apps,
-  checkedOn,
   groups,
   type Answer,
   type CategoryLook,
@@ -42,20 +41,9 @@ const words: Record<Mark, string> = {
 const lookOf = (look: CategoryLook) => look ?? "every";
 const id = (title: string) => title.toLowerCase().replace(/\s+/g, "-");
 const brought = (answer: Answer) => answer?.mark !== "none";
-
-// "8 December 2026", the day as written, whatever the build's time zone.
-const checkedOnWords = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-}).format(new Date(`${checkedOn}T00:00:00Z`));
 ---
 
 <div class="not-content devices-by-app">
-  <p class="checked">
-    As of <time datetime={checkedOn}>{checkedOnWords}</time>
-  </p>
   <ul class="legend">
     {
       (["yes", "partly", "no", "none"] as const).map((mark) => (
@@ -248,12 +236,6 @@ const checkedOnWords = new Intl.DateTimeFormat("en-GB", {
 
   .symbols {
     position: absolute;
-  }
-
-  .checked {
-    margin: 0 0 0.75rem;
-    font-size: var(--sl-text-sm);
-    color: var(--sl-color-gray-3);
   }
 
   .legend {
