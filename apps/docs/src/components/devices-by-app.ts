@@ -158,8 +158,14 @@ export const groups: CardGroup[] = [
         ],
         features: [
           { name: "On and off", answers: [yes, yes, yes, null] },
-          { name: "What it draws, in W", answers: [no, no, no, null] },
-          { name: "Energy it used, in kWh", answers: [no, no, no, null] },
+          {
+            name: "What it draws, in W",
+            answers: [say("yes", "One that measures"), no, no, null],
+          },
+          {
+            name: "Energy it used, in kWh",
+            answers: [say("yes", "One that counts"), no, no, null],
+          },
         ],
       },
       {
@@ -170,7 +176,12 @@ export const groups: CardGroup[] = [
           { name: "On and off", answers: [yes, yes, yes, null] },
           {
             name: "What it draws, in W",
-            answers: [no, no, say("no", "PM models measure"), null],
+            answers: [
+              say("yes", "A single relay that measures"),
+              no,
+              say("no", "PM models measure"),
+              null,
+            ],
           },
         ],
       },
