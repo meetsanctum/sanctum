@@ -431,6 +431,142 @@ describe("a room's Lights tile", () => {
   });
 });
 
+describe("a room's lights bar at the foot of its page", () => {
+  it("turns off every light while any is on, and marks the screen while it is there", async () => {
+    const screen = document.createElement("div");
+    screen.className = "home-screen";
+    document.body.append(screen);
+    screen.append(container);
+    await show();
+    expect(screen.dataset.lightsBar).toBe("");
+    const bar = button("Turn off lights in Office")!;
+    expect(bar.textContent).toBe("Turn off lights");
+    expect(bar.dataset.on).toBe("");
+    await click(bar);
+    expect(posted()).toEqual([
+      { place: { kind: "room", id: "office" }, to: "off" },
+    ]);
+    await act(async () => {
+      root.unmount();
+    });
+    expect(screen.dataset.lightsBar).toBeUndefined();
+    root = createRoot(container);
+    screen.remove();
+  });
+
+  it("turns the room on by its rule while none is, and is White from the press", async () => {
+    devices = [officeLight("desk", null), officeLight("shelf", null)];
+    await show();
+    const bar = button("Turn on lights in Office")!;
+    expect(bar.textContent).toBe("Turn on lights");
+    expect(bar.dataset.on).toBeUndefined();
+    await click(bar);
+    expect(posted()).toEqual([
+      { place: { kind: "room", id: "office" }, to: "on" },
+    ]);
+    expect(button("Turn off lights in Office")?.dataset.on).toBe("");
+  });
+
+  it("cannot be pressed while every light is offline", async () => {
+    devices = [{ ...officeLight("desk", null), availability: "offline" }];
+    await show();
+    expect(button("Turn on lights in Office")?.disabled).toBe(true);
+  });
+
+  it.each([
+    ["full", "unreached"],
+    ["full", "rejected"],
+    ["reduced", "unreached"],
+    ["reduced", "rejected"],
+  ])(
+    "shows a failed %s-motion press on the bar when the command is %s",
+    async (motion, outcome) => {
+      const previous = document.documentElement.dataset.motion;
+      document.documentElement.dataset.motion = motion;
+      try {
+        devices = [officeLight("desk", null)];
+        await show();
+        const bar = button("Turn on lights in Office")!;
+        const wash = bar.querySelector<HTMLElement>("span[aria-hidden]")!;
+        const flash = vi.fn();
+        const shake = vi.fn();
+        wash.animate = flash;
+        bar.animate = shake;
+        expect(flash).not.toHaveBeenCalled();
+        expect(shake).not.toHaveBeenCalled();
+        if (outcome === "rejected") {
+          vi.mocked(coreJson).mockRejectedValueOnce(new Error("Unavailable"));
+        } else {
+          vi.mocked(coreJson).mockResolvedValueOnce({
+            on: true,
+            switched: 0,
+            failed: [{ device: "desk", capability: "light" }],
+          });
+        }
+
+        await click(bar);
+        expect(posted()).toEqual([
+          { place: { kind: "room", id: "office" }, to: "on" },
+        ]);
+        expect(button("Turn on lights in Office")).toBe(bar);
+        expect(bar.dataset.on).toBeUndefined();
+        expect(flash).toHaveBeenCalledTimes(1);
+        expect(flash.mock.calls[0]![0]).toContainEqual({
+          opacity: 0.65,
+          offset: 0.15,
+        });
+        expect(shake).toHaveBeenCalledTimes(motion === "reduced" ? 0 : 1);
+      } finally {
+        if (previous === undefined)
+          delete document.documentElement.dataset.motion;
+        else document.documentElement.dataset.motion = previous;
+      }
+    },
+  );
+
+  it.each(["tile", "bar"])(
+    "shares the pending turn-on from the %s so the other control turns it off",
+    async (first) => {
+      devices = [officeLight("desk", null), officeLight("shelf", null)];
+      await show();
+      let answer!: (result: LightsResult) => void;
+      vi.mocked(coreJson).mockReturnValueOnce(
+        new Promise<LightsResult>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      await click(
+        button(
+          first === "tile" ? "Lights in Office" : "Turn on lights in Office",
+        ),
+      );
+      expect(button("Lights in Office")?.getAttribute("aria-pressed")).toBe(
+        "true",
+      );
+      expect(button("Turn off lights in Office")?.dataset.on).toBe("");
+
+      await click(
+        button(
+          first === "tile" ? "Turn off lights in Office" : "Lights in Office",
+        ),
+      );
+      expect(button("Lights in Office")?.getAttribute("aria-pressed")).toBe(
+        "false",
+      );
+      expect(button("Turn on lights in Office")?.dataset.on).toBeUndefined();
+      await act(async () => answer({ on: true, switched: 2, failed: [] }));
+      expect(posted()).toEqual([
+        { place: { kind: "room", id: "office" }, to: "on" },
+        { place: { kind: "room", id: "office" }, to: "off" },
+      ]);
+      expect(button("Lights in Office")?.getAttribute("aria-pressed")).toBe(
+        "false",
+      );
+      expect(button("Turn on lights in Office")?.dataset.on).toBeUndefined();
+    },
+  );
+});
+
 it("opens from a room's page by its own key, as no device's tile", async () => {
   let opened: OpenDevice | undefined;
   function Opener() {

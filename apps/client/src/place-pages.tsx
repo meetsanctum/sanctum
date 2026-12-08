@@ -47,10 +47,13 @@ import {
 } from "./readings";
 import { roomLine, type RoomLine } from "./room-line";
 import { RoomBarStatus } from "./room-line-view";
+import { RoomLightsBar } from "./room-lights-bar";
 import {
   floorLightsKey,
   floorLightsTile,
   LightsTileOf,
+  roomLightsTile,
+  useLightsPress,
   useRoomLights,
 } from "./room-lights";
 import {
@@ -166,14 +169,19 @@ export function RoomPage(props: {
   const { language } = useWords(placeWords);
   const roomLights = useRoomLights(devices);
   const room = devices.places?.rooms.find((each) => each.id === roomId);
+  const own = devices.tiles.filter((tile) => tile.roomId === roomId);
+  const lights = own.filter((tile) => tile.kind === "light");
+  const lightsTile = roomLightsTile(language, lights, roomId);
+  const pressing = useLightsPress({
+    isOn: lightsTile?.on ?? false,
+    switchLights: (to) => roomLights.switchRoom(roomId, to),
+  });
   // A room removed meanwhile leaves its page.
   const gone = devices.places !== undefined && !room;
   useEffect(() => {
     if (gone) back();
   }, [gone, back]);
   if (!room) return null;
-  const own = devices.tiles.filter((tile) => tile.roomId === room.id);
-  const lights = own.filter((tile) => tile.kind === "light");
   const row = roomRowOf(props.apps, entities, room.id, lights);
   return (
     // Its words' language, laid out as if it weren't there.
@@ -203,11 +211,19 @@ export function RoomPage(props: {
               room={room}
               devices={devices}
               roomLights={roomLights}
+              pressing={pressing}
               onOpen={props.openDevice}
             />
           ) : null
         }
       />
+      {lightsTile && (
+        <RoomLightsBar
+          tile={lightsTile}
+          roomName={room.name}
+          pressing={pressing}
+        />
+      )}
     </div>
   );
 }
