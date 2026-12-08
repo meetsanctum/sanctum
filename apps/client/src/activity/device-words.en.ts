@@ -253,6 +253,11 @@ export const en = {
       : about(device, "Shown as another type", "shown as another type"),
   /** By its new name, in either list. */
   renamed: (name?: string) => (name ? `Renamed ${name}` : "Renamed"),
+  /** A machine's Running and finished settings, changed from its menu. */
+  cycleSettings: (device?: string) =>
+    device === undefined
+      ? "Changed Running and finished"
+      : `Changed Running and finished for ${device}`,
   removed: (device?: string) => about(device, "Removed", "removed"),
   couldntRemove: (device?: string) =>
     about(device, "Couldn't be removed", "couldn't be removed"),

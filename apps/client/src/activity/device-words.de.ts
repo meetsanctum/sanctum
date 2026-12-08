@@ -165,6 +165,7 @@ export const de: Words<typeof en> = {
   shownAs: (noun, device) =>
     of(device, noun ? `Als ${noun} angezeigt` : "Als anderer Typ angezeigt"),
   renamed: (name) => (name ? `In ${name} umbenannt` : "Umbenannt"),
+  cycleSettings: (device) => of(device, "Läuft und fertig geändert"),
   removed: (device) => of(device, "Entfernt"),
   couldntRemove: (device) => of(device, "Konnte nicht entfernt werden"),
   hasProblem: (device) => of(device, "Hat ein Problem"),

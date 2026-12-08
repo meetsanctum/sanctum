@@ -75,6 +75,11 @@ export const en = {
     keepHistory: "Keep history",
     motionSettings: "Motion settings",
     noMotionSettings: "It has none to change",
+    // A washing machine's, a dryer's or a dishwasher's, dimmed with why
+    // where its plug can't tell.
+    runningAndFinished: "Running and finished…",
+    noPower: "It doesn't measure power",
+    measuresTogether: "It measures its switches together",
     checkForUpdate: "Check for update",
     checkConnection: "Check connection",
     cancelUpdate: "Cancel update",

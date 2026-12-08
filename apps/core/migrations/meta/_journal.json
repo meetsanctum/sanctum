@@ -512,6 +512,13 @@
       "when": 1796761143018,
       "tag": "0072_appliance-cycles",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "6",
+      "when": 1796768637641,
+      "tag": "0073_cycle-settings",
+      "breakpoints": true
     }
   ]
 }

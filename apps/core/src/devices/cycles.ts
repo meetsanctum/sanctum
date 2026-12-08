@@ -1,14 +1,19 @@
 import {
+  cycleSettingsRange,
   deviceTypeTraits,
   finishedForMs,
   type CycleRule,
+  type CycleSettings,
   type DeviceCycle,
+  type DeviceCycleSettings,
   type DeviceInfo,
 } from "@meetsanctum/app-sdk";
 import { eq, isNotNull } from "drizzle-orm";
+import { z } from "zod";
 
-import type { RecordActivity } from "../activity/activity.js";
+import type { ChangedBy, RecordActivity } from "../activity/activity.js";
 import type { CoreDatabase } from "../database.js";
+import { ActionCallError } from "../app-host/errors.js";
 import { devices as deviceTable, type StoredCycle } from "./schema.js";
 
 // A washing machine's, a dryer's or a dishwasher's cycle, from what its plug
@@ -19,6 +24,41 @@ import { devices as deviceTable, type StoredCycle } from "./schema.js";
 // runs, it was cut short, not finished. Every client and the activity log
 // read the one answer the core keeps on the device, which a restart
 // neither loses nor repeats: a wait under way when it stopped goes on.
+//
+// Its type's rule fits most machines. One that draws a few watts while it
+// idles, as with its display on, finishes a little above that, learnt from
+// the last hour it idled; and the household may set its own lines and wait
+// from its menu in Settings → Devices, each in place of the type's.
+
+const minute = 60_000;
+// How far above what it draws while idle its finished line sits.
+const standbyMargin = 3;
+// How long what it drew while idle counts towards what it draws idle.
+const standbyWindowMs = 60 * minute;
+
+/**
+ * The rule a machine goes by: its type's, with the household's own values
+ * in place of the type's, and, where the household set no finished line,
+ * one a little above what it draws while idle where that is higher, always
+ * under its running line.
+ */
+export function cycleRuleOf(
+  rule: CycleRule,
+  own: Partial<CycleSettings> | null,
+  standby: number | undefined,
+): CycleRule {
+  const startWatts = own?.startWatts ?? rule.startWatts;
+  const learnt =
+    standby === undefined
+      ? rule.finishWatts
+      : Math.max(rule.finishWatts, standby + standbyMargin);
+  return {
+    startWatts,
+    startForMs: rule.startForMs,
+    finishWatts: own?.finishWatts ?? Math.min(learnt, startWatts - 1),
+    finishForMs: own?.finishForMs ?? rule.finishForMs,
+  };
+}
 
 const idle: StoredCycle = { state: "idle", since: null };
 
@@ -113,6 +153,39 @@ export function shownCycle(
     : undefined;
 }
 
+/**
+ * A machine's Running and finished settings as it uses them, for a client:
+ * only where it may have a cycle, a type with a rule on a plug that
+ * measures with one switch.
+ */
+export function shownCycleSettings(
+  type: string,
+  capabilities: readonly { kind: string }[],
+  own: Partial<CycleSettings> | null,
+  stored: StoredCycle | null,
+): DeviceCycleSettings | undefined {
+  const rule = deviceTypeTraits(type).cycle;
+  if (!rule || !mayRun(capabilities)) return undefined;
+  const { startWatts, finishWatts, finishForMs } = cycleRuleOf(
+    rule,
+    own,
+    stored?.standby,
+  );
+  return { startWatts, finishWatts, finishForMs, own: { ...own } };
+}
+
+// Whether a device's cycle can be told: one switch, or one light, and a
+// meter. A meter that measures several switches together can't say which
+// runs.
+function mayRun(capabilities: readonly { kind: string }[]) {
+  return (
+    capabilities.some((each) => each.kind === "power") &&
+    capabilities.filter(
+      (each) => each.kind === "switch" || each.kind === "light",
+    ).length === 1
+  );
+}
+
 /** What a device says for its cycle: whether a switch is on, and what it draws. */
 export function readingOf(device: DeviceInfo): CycleReading | null {
   const meter = device.capabilities.find((each) => each.kind === "power");
@@ -126,6 +199,27 @@ export function readingOf(device: DeviceInfo): CycleReading | null {
     device.availability === "offline" ? null : (meter.state?.power ?? null);
   return { on, watts };
 }
+
+const watts = z
+  .number()
+  .min(cycleSettingsRange.watts.min)
+  .max(cycleSettingsRange.watts.max);
+
+// A change to a machine's Running and finished settings: each value its
+// own, or null for its type's again; a wait in whole minutes.
+const settingsChange = z.object({
+  id: z.string().min(1).max(64),
+  startWatts: watts.nullable().optional(),
+  finishWatts: watts.nullable().optional(),
+  finishForMs: z
+    .number()
+    .int()
+    .min(cycleSettingsRange.minutes.min * minute)
+    .max(cycleSettingsRange.minutes.max * minute)
+    .refine((ms) => ms % minute === 0)
+    .nullable()
+    .optional(),
+});
 
 export function createCycles(
   db: CoreDatabase,
@@ -144,14 +238,49 @@ export function createCycles(
   const storedIds = new Set<string>();
   let closed = false;
 
+  // What it drew while idle over the last hour, by device, kept only in
+  // memory: what it learnt from it is kept with its cycle.
+  const idleDraws = new Map<string, { at: number; watts: number }[]>();
+
   function storedOf(id: string) {
-    return (
-      db
-        .select({ cycle: deviceTable.cycle })
-        .from(deviceTable)
-        .where(eq(deviceTable.id, id))
-        .get()?.cycle ?? null
+    const row = db
+      .select({
+        cycle: deviceTable.cycle,
+        settings: deviceTable.cycleSettings,
+      })
+      .from(deviceTable)
+      .where(eq(deviceTable.id, id))
+      .get();
+    return { cycle: row?.cycle ?? null, own: row?.settings ?? null };
+  }
+
+  // What it draws while idle, in whole watts, from what it drew while it
+  // idled over the last hour, and what it draws now: none while it runs or
+  // waits to run, or before it said anything while idle.
+  function standbyOf(
+    id: string,
+    cycle: StoredCycle,
+    rule: CycleRule,
+    reading: CycleReading,
+    at: number,
+    learnt: number | undefined,
+  ) {
+    const kept = (idleDraws.get(id) ?? []).filter(
+      (each) => at - each.at < standbyWindowMs,
     );
+    if (
+      reading.on &&
+      reading.watts !== null &&
+      cycle.state !== "running" &&
+      !cycle.above &&
+      reading.watts < rule.startWatts
+    ) {
+      kept.push({ at, watts: reading.watts });
+      idleDraws.set(id, kept);
+      return Math.round(Math.max(...kept.map((each) => each.watts)));
+    }
+    idleDraws.set(id, kept);
+    return learnt;
   }
 
   function wait(id: string, dueAt: number | null) {
@@ -185,16 +314,29 @@ export function createCycles(
     if (!rule && !storedIds.has(device.id)) return;
     const reading = readingOf(device);
     if (!reading && !storedIds.has(device.id)) return;
-    const stored = storedOf(device.id);
+    const { cycle: stored, own } = storedOf(device.id);
     if (!rule || !reading) {
       // No longer a machine whose plug measures: it has no cycle.
       if (stored) write(device.id, null);
+      idleDraws.delete(device.id);
       wait(device.id, null);
       return;
     }
-    const next = nextCycle(stored, rule, reading, now().getTime());
-    if (JSON.stringify(next.cycle) !== JSON.stringify(stored ?? idle)) {
-      write(device.id, next.cycle);
+    const at = now().getTime();
+    const goesBy = cycleRuleOf(rule, own, stored?.standby);
+    const next = nextCycle(stored, goesBy, reading, at);
+    const standby = standbyOf(
+      device.id,
+      next.cycle,
+      goesBy,
+      reading,
+      at,
+      stored?.standby,
+    );
+    const cycle: StoredCycle =
+      standby === undefined ? next.cycle : { ...next.cycle, standby };
+    if (JSON.stringify(cycle) !== JSON.stringify(stored ?? idle)) {
+      write(device.id, cycle);
     }
     wait(device.id, next.dueAt);
     if (next.did === "finished") {
@@ -213,8 +355,64 @@ export function createCycles(
     }
   }
 
+  /**
+   * The household's own Running and finished settings for a machine, each
+   * in place of its type's, or the type's again where one is null. Its
+   * finished line must stay under its running line.
+   */
+  function setSettings(by: ChangedBy, input: unknown): DeviceInfo {
+    const parsed = settingsChange.safeParse(input);
+    if (!parsed.success) throw new ActionCallError("invalid_request");
+    const { id, ...changes } = parsed.data;
+    const device = devices.get(id);
+    if (!device) throw new ActionCallError("not_found");
+    const rule = deviceTypeTraits(device.type).cycle;
+    const meter = device.capabilities.find((each) => each.kind === "power");
+    if (!rule || !meter || !mayRun(device.capabilities)) {
+      throw new ActionCallError("invalid_request");
+    }
+    const { cycle: stored, own: before } = storedOf(id);
+    const own: Partial<CycleSettings> = { ...before };
+    for (const [key, value] of Object.entries(changes) as [
+      keyof CycleSettings,
+      number | null | undefined,
+    ][]) {
+      if (value === null) delete own[key];
+      else if (value !== undefined) own[key] = value;
+    }
+    const goesBy = cycleRuleOf(rule, own, stored?.standby);
+    if (goesBy.finishWatts >= goesBy.startWatts) {
+      throw new ActionCallError("invalid_request");
+    }
+    const kept = Object.keys(own).length > 0 ? own : null;
+    devices.changing(id, () => {
+      db.update(deviceTable)
+        .set({ cycleSettings: kept })
+        .where(eq(deviceTable.id, id))
+        .run();
+      record({
+        action: "device.update",
+        outcome: "ok",
+        personId: by.personId,
+        clientId: by.clientId,
+        subjectId: id,
+        // Only to whoever may read what it draws.
+        detail: {
+          cycleSettings: kept ?? {},
+          capability: meter.id,
+          capabilityKind: "power",
+        },
+      });
+    });
+    // Its new lines may mean it runs, or has finished, now.
+    const changed = devices.get(id);
+    if (changed) look(changed);
+    return devices.get(id) ?? device;
+  }
+
   return {
     look,
+    setSettings,
 
     /** As the core starts: a wait under way when it stopped goes on. */
     start() {

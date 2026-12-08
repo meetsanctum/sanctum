@@ -32,12 +32,13 @@ import { whyNot, type CheckResult } from "./device-firmware";
 import { devicePageWords } from "./device-page-words";
 import { showAsOf } from "./device-parts";
 import { showsAsInDialog } from "./show-as-dialog";
+import { cycleSettingsState } from "./cycle-settings";
 import { hasMotionSettings, motionOf } from "./motion-settings";
 
 // A device's menu in Settings → Devices: its firmware's version, then
 // renaming it, its room, what it is shown as where it may be shown as
 // another type, whether it shows on Home, whether its history is
-// kept, a motion sensor's settings, its checks, dimmed with why when they
+// kept, a motion sensor's settings or a machine's Running and finished, its checks, dimmed with why when they
 // cannot run, Repair where its driver says how to set it right, and
 // removing it.
 
@@ -63,6 +64,8 @@ export function DeviceMenu(props: {
   // Opens the choices as a dialog, where they are too many for a submenu.
   onShowAsDialog: () => void;
   onMotion: () => void;
+  // A washing machine's, a dryer's or a dishwasher's Running and finished.
+  onCycle: () => void;
   onCheck: () => void;
   onProbe: () => void;
   onStop: () => void;
@@ -82,6 +85,13 @@ export function DeviceMenu(props: {
     motion && !hasMotionSettings(motion.features)
       ? words.noMotionSettings
       : null;
+  const cycle = cycleSettingsState(device);
+  const noCycleSettings =
+    cycle === "noPower"
+      ? words.noPower
+      : cycle === "measuresTogether"
+        ? words.measuresTogether
+        : null;
   const showAs = showAsOf(language, device);
   return (
     <DropdownMenu>
@@ -182,6 +192,15 @@ export function DeviceMenu(props: {
             why={noMotionSettings}
             disabled={noMotionSettings !== null}
             onSelect={props.onMotion}
+          />
+        )}
+        {cycle && (
+          <MenuCheck
+            icon={SlidersHorizontal}
+            label={words.runningAndFinished}
+            why={noCycleSettings}
+            disabled={noCycleSettings !== null}
+            onSelect={props.onCycle}
           />
         )}
         <MenuCheck

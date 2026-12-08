@@ -576,6 +576,9 @@ export function deviceEntry(
           words.shownAs(shownAsNoun(language, entry.detail.type), device),
         );
       }
+      if (entry.detail && "cycleSettings" in entry.detail) {
+        return said(words.cycleSettings(device));
+      }
       // Its name then is the new one, so the title starts with neither.
       return {
         title: words.renamed(

@@ -13,7 +13,8 @@ import { openCoreDatabase } from "../src/database.js";
 import { createCycles, nextCycle, readingOf } from "../src/devices/cycles.js";
 import { devices as deviceTable } from "../src/devices/schema.js";
 import { viewOf } from "../src/devices/views.js";
-import { command, lampsCore, radio, settled } from "./devices-support.js";
+import { draws, washerHome } from "./cycles-support.js";
+import { command, radio } from "./devices-support.js";
 import { get, post } from "./support.js";
 
 // A washing machine's cycle from what its plug draws, by its type's rule:
@@ -237,29 +238,6 @@ it.each([
   } as unknown as DeviceInfo;
   expect(readingOf(device)).toBeNull();
 });
-
-// A washer: the core's test plug that measures, shown as a washing machine.
-async function washerHome() {
-  const home = await lampsCore();
-  await radio.add("meter-1", "power", "Washer plug");
-  await settled();
-  const devices = (
-    await get(home.core, "/api/devices", { token: home.maya.token })
-  ).json() as { id: string; driverName: string }[];
-  const { id } = devices.find((each) => each.driverName === "Washer plug")!;
-  await post(
-    home.core,
-    "/api/devices/update",
-    { id, shownAs: "washing-machine" },
-    { token: home.maya.token },
-  );
-  return { ...home, id };
-}
-
-async function draws(watts: number, on = true) {
-  await radio.press("meter-1", { on, power: watts, energy: 12.5 });
-  await settled();
-}
 
 it("tells a washer's cycle to every client, and logs that it finished", async () => {
   const { core, maya, id } = await washerHome();

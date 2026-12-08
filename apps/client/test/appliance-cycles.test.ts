@@ -218,3 +218,34 @@ describe("a machine's Finished in Activity", () => {
     ).toBe("");
   });
 });
+
+describe("a machine's Running and finished settings in Activity", () => {
+  const clock = homeClock({
+    language: "en",
+    timeZone: "UTC",
+    hourCycle: "24h",
+  });
+  const changed = entry({
+    action: "device.update",
+    detail: { cycleSettings: { finishForMs: 600_000 } },
+    subject: {
+      type: "device",
+      id: "a",
+      name: "Bathroom Washing Machine",
+      gone: false,
+    },
+  });
+
+  it("says they changed, and who changed them", () => {
+    expect(activityWords("en", clock, changed, "home")).toMatchObject({
+      title: "Changed Running and finished for Bathroom Washing Machine",
+      detail: "Alex",
+    });
+    expect(activityWords("en", clock, changed, "device").title).toBe(
+      "Changed Running and finished",
+    );
+    expect(activityWords("de", clock, changed, "home").title).toBe(
+      "Bathroom Washing Machine: Läuft und fertig geändert",
+    );
+  });
+});

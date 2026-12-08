@@ -59,6 +59,7 @@ import {
   updateDevice,
 } from "./device-parts";
 import type { InstalledAppsStatus } from "./installed-apps";
+import { CycleSettingsDialog } from "./cycle-settings";
 import { MotionSettings } from "./motion-settings";
 import { useSettingsDevices } from "./settings-devices-data";
 import { ShowAsDialog } from "./show-as-dialog";
@@ -78,7 +79,8 @@ import type { ServiceNotSetUp } from "./system-status";
 // driver cannot take it off its network can still be removed by force. A
 // remote's press shows on its line for a few seconds, so pressing it shows
 // that Sanctum hears it. A motion sensor's settings are changed from its
-// menu, each sent at once (motion-settings.tsx). Every client checks for
+// menu, each sent at once (motion-settings.tsx), and so are a machine's
+// Running and finished (cycle-settings.tsx). Every client checks for
 // firmware updates, starts and stops them and checks a device's connection,
 // and its line says how that goes (device-firmware.tsx). A device on a
 // battery says its charge on its line; one gone quiet or low leads it, in
@@ -145,6 +147,8 @@ export function DevicesSection(props: {
   // The motion sensor whose settings are open, by its id, so the dialog
   // follows it live.
   const [tuning, setTuning] = useState<string>();
+  // The machine whose Running and finished settings are open, by its id.
+  const [cycling, setCycling] = useState<string>();
   // What each check run from here found, by device, until the next one.
   const [results, setResults] = useState<Record<string, CheckResult>>({});
   // What a screen reader hears of an outcome: a check's, or an update's
@@ -285,6 +289,20 @@ export function DevicesSection(props: {
     return latest ?? null;
   };
 
+  // A machine's Running and finished settings: the answer is the device as
+  // it now is, unless it has changed live since, which is newer.
+  const saveCycleSettings = async (
+    device: DeviceInfo,
+    change: Record<string, number | null>,
+  ) => {
+    const before = liveDevices.current.get(device.id);
+    const response = await coreDevice("/api/devices/cycle-settings", {
+      method: "POST",
+      json: { id: device.id, ...change },
+    });
+    if (liveDevices.current.get(device.id) === before) changed(response);
+  };
+
   // A motion sensor's setting, sent as the tiles send theirs: the answer
   // shows it pending, unless the device has changed live since, which is
   // newer.
@@ -397,6 +415,7 @@ export function DevicesSection(props: {
   };
 
   const tuned = devices?.find((each) => each.id === tuning);
+  const cycled = devices?.find((each) => each.id === cycling);
   // A category's page, or the list of categories without one.
   const groupTitle = deviceGroupTitle(language, props.group);
   const listed =
@@ -562,6 +581,7 @@ export function DevicesSection(props: {
                       }
                       onShowAsDialog={() => setShowingAs(device.id)}
                       onMotion={() => setTuning(device.id)}
+                      onCycle={() => setCycling(device.id)}
                       onCheck={() => void check(device)}
                       onProbe={() => void probe(device)}
                       onStop={() => void stop(device)}
@@ -599,6 +619,13 @@ export function DevicesSection(props: {
           appName={tuned ? appName(tuned) : null}
           onClose={() => setTuning(undefined)}
           onCommand={command}
+        />
+        <CycleSettingsDialog
+          device={cycled}
+          onClose={() => setCycling(undefined)}
+          onSave={async (device, change) => {
+            await saveCycleSettings(device, change);
+          }}
         />
         <RepairDevice
           device={repairing}

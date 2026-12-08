@@ -1,0 +1,1 @@
+ALTER TABLE `devices` ADD `cycle_settings` text;

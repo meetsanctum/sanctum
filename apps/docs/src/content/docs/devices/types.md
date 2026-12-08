@@ -139,6 +139,20 @@ soaks, a dryer's tumbles against creases, a dishwasher's quiet drying.
 - **Activity** has an entry for each programme that finishes, with how
   long it ran.
 
+A machine that draws a few watts while idle, as with its display on,
+finishes a little above that: its finished line is 3 W over what it drew
+while idle over the last hour, where that is above its type's 5 W, and
+always under its running line.
+
+Where the type's rule doesn't fit a machine, open **Settings → Devices**,
+then the device's menu, and choose **Running and finished…**. It says what
+the plug draws now, and offers **Running above**, **Finished below** and
+**Finished after**, each a short list: 2 to 100 W, and 1 to 60 minutes. A
+change applies at once, and **Use defaults** puts back the type's values.
+A finished line of your own takes the place of the learnt one. The item is
+dimmed, with why, for a plug that doesn't measure power. Activity says who
+changed them.
+
 Turning the plug off while a programme runs ends it, with no Finished. A
 reading the plug doesn't give, as while it is offline, changes nothing. A
 plug that doesn't measure has none of this: its tile says On or Off.
