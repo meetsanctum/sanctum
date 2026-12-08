@@ -31,6 +31,7 @@ import {
 import { whyNot, type CheckResult } from "./device-firmware";
 import { devicePageWords } from "./device-page-words";
 import { showAsOf } from "./device-parts";
+import { showsAsInDialog } from "./show-as-dialog";
 import { hasMotionSettings, motionOf } from "./motion-settings";
 
 // A device's menu in Settings → Devices: its firmware's version, then
@@ -59,6 +60,8 @@ export function DeviceMenu(props: {
   onRoom: (roomId: string | null) => void;
   // What it is shown as, for a device that may be shown as another type.
   onShowAs: (shownAs: DeviceType | null) => void;
+  // Opens the choices as a dialog, where they are too many for a submenu.
+  onShowAsDialog: () => void;
   onMotion: () => void;
   onCheck: () => void;
   onProbe: () => void;
@@ -126,7 +129,12 @@ export function DeviceMenu(props: {
             </DropdownMenuRadioGroup>
           </DropdownMenuSubContent>
         </DropdownMenuSub>
-        {showAs && (
+        {showAs && showsAsInDialog(device) ? (
+          <DropdownMenuItem onSelect={props.onShowAsDialog}>
+            <Shapes />
+            {words.showAsMore}
+          </DropdownMenuItem>
+        ) : showAs ? (
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
               <Shapes />
@@ -145,7 +153,7 @@ export function DeviceMenu(props: {
               </DropdownMenuRadioGroup>
             </DropdownMenuSubContent>
           </DropdownMenuSub>
-        )}
+        ) : null}
         {props.home && (
           <DropdownMenuCheckboxItem
             checked={props.home.on}

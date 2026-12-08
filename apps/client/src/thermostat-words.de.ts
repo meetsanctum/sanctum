@@ -80,6 +80,11 @@ export const de: Words<typeof en> = {
       one: "1 heizt",
       other: `${number("de", count)} heizen`,
     }),
+  coolingCount: (count) =>
+    plural("de", count, {
+      one: "1 kühlt",
+      other: `${number("de", count)} kühlen`,
+    }),
   offCount: (count) => `${number("de", count)} aus`,
   notHeating: "Heizen nicht",
   unknownHeating: "Heizstatus unbekannt",

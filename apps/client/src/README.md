@@ -1,12 +1,15 @@
 # Client source
 
-## Footprints
+## Footprints and appliances
 
 The paths in [`footsteps.tsx`](footsteps.tsx) are from
 [Lucide Icons](https://github.com/lucide-icons/lucide)'s `footprints` icon,
-version 1.61.0, by Lucide Icons and Contributors. They are split into two
-glyphs so each foot can move independently. The artwork is under the ISC
-licence:
+and those of the fan, the air purifier, the coffee machine, the heater, the
+washing machine and the Other appliance in
+[`appliance-icons.tsx`](appliance-icons.tsx) from its `fan`, `air-vent`,
+`coffee`, `heater`, `washing-machine` and `plug-zap` icons, version 1.61.0,
+by Lucide Icons and Contributors. They are split into glyphs so each moving
+part can move independently. The artwork is under the ISC licence:
 
 ```text
 ISC License

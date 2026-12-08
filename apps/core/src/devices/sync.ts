@@ -2,6 +2,7 @@ import {
   capabilityOf,
   light,
   sameThermostatTarget,
+  thermostatModes,
   type CapabilityKind,
   type LightCommand,
   type SyncStatus,
@@ -236,6 +237,11 @@ export function prepare(
 const orderedField = (kind: CapabilityKind) =>
   kind === "thermostat" ? "mode" : "on";
 
+// An on or off, or any of a thermostat's modes.
+const isOrdered = (value: unknown): value is boolean | ThermostatMode =>
+  typeof value === "boolean" ||
+  (thermostatModes as readonly unknown[]).includes(value);
+
 // The transitions a command awaits: those its pending predecessor awaited,
 // then that one's own. A command only adds a transition if it changes the
 // state. The last transition can also confirm the new command if they agree.
@@ -247,9 +253,7 @@ function awaitingBefore(capability: CapabilitySync, desired: State | null) {
   const field = orderedField(capability.kind);
   const previous = capability.desired?.[field];
   if (
-    (typeof previous === "boolean" ||
-      previous === "off" ||
-      previous === "heat") &&
+    isOrdered(previous) &&
     previous !== (awaiting.at(-1) ?? capability.observed?.[field])
   ) {
     awaiting.push(previous);

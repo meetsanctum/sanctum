@@ -644,6 +644,7 @@ describe("Switches' cards", () => {
       ...plug,
       id,
       type: "plug",
+      ownType: "plug",
       capabilities: [{ ...relay, state, observed: state }],
     };
   };
@@ -681,6 +682,19 @@ describe("Switches' cards", () => {
     ).toEqual([true, true]);
 
     devices = devices.filter((each) => each.id !== "plug");
+    await show("switches");
+    expect(cards().map(said)).toEqual([["Plugs", "1 on"]]);
+  });
+
+  it("count a plug shown as an appliance with the plugs", async () => {
+    devices = [
+      {
+        ...asPlug("fan-plug", true),
+        type: "fan",
+        shownAs: "fan",
+        ownType: "plug",
+      },
+    ];
     await show("switches");
     expect(cards().map(said)).toEqual([["Plugs", "1 on"]]);
   });

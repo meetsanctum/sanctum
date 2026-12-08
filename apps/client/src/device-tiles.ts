@@ -1,4 +1,6 @@
 import {
+  deviceTypes,
+  deviceTypeTraits,
   maintenanceOf,
   pressParts,
   type CapabilityInfo,
@@ -18,6 +20,7 @@ import {
 
 import { appBriefWord, leadingAppWord, type AppBrief } from "./app-status";
 import { contactText } from "./contact";
+import { deviceTypeIcon } from "./device-type-icons";
 import {
   isMedia,
   isPlaying,
@@ -123,6 +126,29 @@ export const supportsColour = (tile: LightTile) => tile.supportsColour === true;
 
 export const supportsWhite = (tile: LightTile) => tile.supportsWhite === true;
 
+// What a switch's tile takes from what its device is, where that is more
+// than a plug or a switch, as an appliance: its icon, and for what a tap
+// must not turn off, a tile that opens its page; one that stays on never
+// turns White, since being on says nothing of it. The same whether its
+// driver says what it is or the household shows a plug as it.
+function switchLook(device: DeviceInfo) {
+  const { type } = device;
+  const own =
+    type !== "plug" &&
+    type !== "switch" &&
+    deviceTypes.find((each) => each.id === type)?.needs.includes("switch") ===
+      true;
+  if (!own) return { staysOn: false };
+  const { opensPage, staysOn } = deviceTypeTraits(type);
+  return {
+    staysOn,
+    tile: {
+      icon: deviceTypeIcon(type),
+      ...(opensPage && { opensPage: true as const }),
+    },
+  };
+}
+
 function tileOf(
   words: TileWords,
   device: DeviceInfo,
@@ -130,7 +156,10 @@ function tileOf(
   several: boolean,
   roomId: string | null,
 ): LightTile {
+  const appliance =
+    capability.kind === "switch" ? switchLook(device) : { staysOn: false };
   const base = {
+    ...appliance.tile,
     key: tileKey(device.id, capability.id),
     deviceId: device.id,
     capabilityId: capability.id,
@@ -183,7 +212,7 @@ function tileOf(
   return {
     ...reported,
     status: statusOf(words, capability, words.on),
-    look: on ? "on" : "off",
+    look: on && !appliance.staysOn ? "on" : "off",
   };
 }
 

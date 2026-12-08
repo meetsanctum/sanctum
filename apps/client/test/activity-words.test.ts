@@ -113,6 +113,10 @@ describe("an entry's words", () => {
     expect(shown({ shownAs: null, type: "contact" })).toBe(
       "Shown as a contact sensor",
     );
+    expect(shown({ shownAs: "fan", type: "fan" })).toBe("Shown as a fan");
+    expect(shown({ shownAs: "air-purifier", type: "air-purifier" })).toBe(
+      "Shown as an air purifier",
+    );
     // A type this build does not know.
     expect(shown({ shownAs: "gate", type: "gate" })).toBe(
       "Shown as another type",

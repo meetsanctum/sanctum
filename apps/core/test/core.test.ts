@@ -13,9 +13,14 @@ import { openCoreDatabase } from "../src/database.js";
 import { devices } from "../src/devices/schema.js";
 import { createEntities } from "../src/entities/entities.js";
 import { updatePendingFile } from "../src/update-pending.js";
+import { workflows } from "../src/workflows/schema.js";
 import { base } from "./app-apart-support.js";
 import { appOnSocket } from "./app-link-support.js";
-import { managerSocket, type SocketRequest } from "./manager-support.js";
+import {
+  fakeManager,
+  managerSocket,
+  type SocketRequest,
+} from "./manager-support.js";
 import { hostId, testCore } from "./support.js";
 
 // A whole core as a host starts and stops it (core.ts), through the steps of
@@ -97,6 +102,109 @@ async function serving(config: CoreConfig) {
 }
 
 describe("a whole core", () => {
+  it("carries saved heating automations over before devices report during startup", async () => {
+    const dataDir = await hostFolder();
+    const database = openCoreDatabase(dataDir);
+    const at = new Date("2026-12-01T12:00:00Z");
+    try {
+      database.db
+        .insert(workflows)
+        .values({
+          id: "heating",
+          name: "Heating",
+          enabled: true,
+          runMode: "single",
+          graph: {
+            version: 1,
+            nodes: [
+              {
+                id: "starts",
+                kind: "trigger",
+                piece: "device",
+                config: {
+                  kind: "thermostat",
+                  field: "heating",
+                  operator: "is_on",
+                  fromKnown: true,
+                },
+              },
+              {
+                id: "lights",
+                kind: "step",
+                piece: "lights",
+                config: { place: { kind: "home" }, to: "on" },
+              },
+            ],
+            edges: [{ from: "starts", to: "lights" }],
+          },
+          version: 1,
+          createdAt: at,
+          updatedAt: at,
+        })
+        .run();
+    } finally {
+      database.close();
+    }
+    const { core } = coreOf(configOf(dataDir, join(dataDir, "manager.sock")), {
+      manager: {
+        ...fakeManager().manager,
+        hostId: () => hostId,
+        reportClaimed: async () => undefined,
+        stagedApps: async () => ({}),
+        signCertificate: async () => {
+          throw new Error("The test's manager signs no certificate");
+        },
+        close: () => undefined,
+      },
+      listens: false,
+      ticking: false,
+      async installApps({ modules }) {
+        modules.devices.register("sanctum.example", {
+          key: "radiator",
+          name: "Radiator",
+          type: "thermostat",
+          capabilities: [
+            {
+              id: "thermostat",
+              kind: "thermostat",
+              features: {
+                modes: ["off", "heat"],
+                heat: { min: 7, max: 30, step: 0.5 },
+              },
+            },
+          ],
+        });
+        for (const action of ["idle", "heating"]) {
+          modules.devices.report("sanctum.example", {
+            key: "radiator",
+            states: {
+              thermostat: {
+                mode: "heat",
+                temperature: 19,
+                heatTarget: 20,
+                coolTarget: null,
+                action,
+              },
+            },
+          });
+        }
+      },
+    });
+
+    await core.start();
+    await core.lifecycle.backgroundWorkSettled();
+    await core.modules!.workflows.settled();
+
+    expect(core.modules!.workflows.runs("heating")).toMatchObject([
+      {
+        status: "succeeded",
+        version: 2,
+        trigger: { nodes: ["starts"] },
+        steps: [{ node: "lights", status: "succeeded" }],
+      },
+    ]);
+  });
+
   it("keeps a staged app connected and lets it start late during a writeout reported by the manager", async () => {
     const app = defineApp({
       ...base,

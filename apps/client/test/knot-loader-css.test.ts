@@ -149,6 +149,77 @@ it.each(["left", "right"])("stops the %s foot under Reduce motion", (foot) => {
   expect(animationOf(still, [selector])).toEqual(initial);
 });
 
+it.each([
+  ["spin", "1.6s", "linear"],
+  ["rise", "1.6s", "ease-out"],
+  ["fall", "1.3s", "ease-in"],
+  ["glow", "1.6s", "ease-in-out"],
+])(
+  "loops an appliance's %s on a tile that is on, and stops it under Reduce motion",
+  (motion, duration, timingFunction) => {
+    const selector = `[data-look=on] .appliance-${motion}`;
+    expect(animationOf(moving, [selector])).toEqual({
+      name: `appliance-${motion}`,
+      duration,
+      timingFunction,
+      iterationCount: "infinite",
+    });
+    expect(animationOf(still, [selector])).toEqual(initial);
+    // Off, it stands still wherever it is drawn.
+    expect(animationOf(moving, [`.appliance-${motion}`])).toEqual(initial);
+  },
+);
+
+function applianceFrames(motion: string) {
+  const frames = new RegExp(
+    `@keyframes appliance-${motion}\\{((?:[^{}]*\\{[^}]*\\})*)\\}`,
+  ).exec(css)?.[1];
+  expect(frames, motion).toBeDefined();
+  return frames!;
+}
+
+it.each([
+  ["spin", "transform", ["rotate(360deg)"]],
+  ["rise", "transform", ["translateY(3px)", "translateY(-2px)"]],
+  ["fall", "transform", ["translateY(-2px)", "translateY(3px)"]],
+  ["glow", "opacity", [".35", "1"]],
+])(
+  "keeps the %s keyframes moving the appliance's part",
+  (motion, property, values) => {
+    const emitted = [
+      ...applianceFrames(motion).matchAll(
+        new RegExp(`${property}:([^;}]+)`, "g"),
+      ),
+    ].map(([, value]) => value);
+    expect(emitted).toEqual(values);
+  },
+);
+
+it("moves an appliance's parts by transform and opacity alone", () => {
+  for (const motion of ["spin", "rise", "fall", "glow"]) {
+    const frames = applianceFrames(motion);
+    const properties = new Set(
+      [...frames.matchAll(/([a-z-]+):/g)].map(([, property]) => property),
+    );
+    expect([...properties].sort(), motion).toEqual(
+      [...properties]
+        .filter((each) => each === "opacity" || each === "transform")
+        .sort(),
+    );
+  }
+});
+
+// A part that follows another starts a moment ahead of it, so the two are
+// never in step.
+it("staggers the parts that follow another", () => {
+  expect(
+    declarationsOf(`${moving} [data-look=on] .appliance-after-first`),
+  ).toEqual([["animation-delay", "-.3s"]]);
+  expect(
+    declarationsOf(`${moving} [data-look=on] .appliance-after-second`),
+  ).toEqual([["animation-delay", "-.6s"]]);
+});
+
 // A pseudo-element inside :is() makes the whole rule invalid, which would
 // leave every button in the bars a handle for the window.
 it.each([".top-bar", ".overlay-header", ".sidebar-top"])(
