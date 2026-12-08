@@ -10,6 +10,7 @@
     "start": "serve --no-clipboard --listen tcp://0.0.0.0:${PORT:-5175}",
     "lint": "astro check",
     "typecheck": "astro check",
+    "test": "vitest run",
     "clean": "rm -rf dist .astro .turbo"
   },
   "dependencies": {
@@ -23,6 +24,8 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@meetsanctum/brand": "workspace:*"
+    "@meetsanctum/brand": "workspace:*",
+    "jsdom": "^30.1.3",
+    "vitest": "^4.1.5"
   }
 }
