@@ -6,10 +6,10 @@ import {
 } from "drizzle-orm/sqlite-core";
 
 // Natural Light's own database: the lights that follow the curve, the
-// lights the household left out, and each room's button as last published. Every light that takes a colour
-// temperature follows unless it is left out (choices.ts). A light has a row
-// in followed_lights while it follows, and whether it is paused is mostly
-// read from who last set it (lights.ts).
+// lights the household left out, and the rooms that have a button. Every
+// light that takes a colour temperature follows unless it is left out
+// (choices.ts). A light has a row in followed_lights while it follows, and
+// whether it is paused is mostly read from who last set it (lights.ts).
 
 /** What natural light sets a light to: a colour temperature in mireds, and a brightness where the light dims. */
 export type Look = { colorTemperature: number; brightness?: number };
@@ -45,14 +45,11 @@ export const leftOutLights = sqliteTable(
   (table) => [primaryKey({ columns: [table.deviceId, table.capabilityId] })],
 );
 
-// Each room's Natural Light button, and its rule for turning the room on, as
-// they were last published, so each is published again only when it
-// changes, and taken out of the home once its room has no light that
-// follows, even one removed while natural light was stopped. A row is
-// written before its entities are published, with neither until the core
-// has taken them.
+// Each room that may have a Natural Light button and a rule for turning it
+// on in the home (rooms.ts), so they are taken out of the home once the
+// room has no light that follows, even one removed while natural light was
+// stopped. A row is written before its room's entities first go out. What
+// each last showed is kept in memory, not here.
 export const roomButtons = sqliteTable("room_buttons", {
   placeId: text("place_id").primaryKey(),
-  state: text("state", { mode: "json" }).$type<unknown>(),
-  turnOn: text("turn_on", { mode: "json" }).$type<unknown>(),
 });

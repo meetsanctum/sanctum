@@ -10,7 +10,7 @@ import {
 import { naturalLightActions } from "./actions.js";
 import { createFollower } from "./follower.js";
 import { createRunForLight, type Timing } from "./lights.js";
-import { roomType } from "./rooms.js";
+import { forgetShownRooms, roomType } from "./rooms.js";
 import { naturalLightSettings } from "./settings.js";
 import { targetType } from "./target.js";
 import { inEachLanguage } from "./words.js";
@@ -59,7 +59,7 @@ export function createNaturalLightApp(options: NaturalLightOptions = {}) {
     name: inEachLanguage((words) => words.name),
     // 0.6.0: in German too, its entities' and its room tile's names
     // included, which a core of 2.3 takes.
-    version: "0.7.0",
+    version: "0.7.1",
     core: "^2.3.0",
     summary: inEachLanguage((words) => words.summary),
     icon: { glyph: "sun", color: "sun" },
@@ -120,6 +120,8 @@ export function createNaturalLightApp(options: NaturalLightOptions = {}) {
         input: {},
         when: { every: 300 },
       });
+      // A start publishes every room again, whatever went out before it.
+      forgetShownRooms();
       follower = createFollower(ctx, timing, runForLight);
       await follower.start();
     },

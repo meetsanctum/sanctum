@@ -70,6 +70,11 @@ export function fakeCore(app: AppDefinition, clock: () => Date) {
     // What the household chose in Settings → Apps; the app applies its
     // defaults.
     settings: {} as AppSettings,
+    // What the app wrote to its database and published, in order, as
+    // "write <table>" and "publish <key>".
+    done: [] as string[],
+    // How many of the next publications the core refuses.
+    refusals: 0,
   };
 
   function capabilityOf(device: string, capability = "light") {
@@ -138,7 +143,14 @@ export function fakeCore(app: AppDefinition, clock: () => Date) {
 
   function context(actor: Actor, followed?: CoreEventHandlers) {
     const core: CoreCalls = {
-      query: storage.query,
+      query(query) {
+        const written =
+          /^\s*(?:insert\s+into|update|delete\s+from)\s+[`"]?(\w+)/i.exec(
+            query.sql,
+          );
+        if (written) state.done.push(`write ${written[1]}`);
+        return storage.query(query);
+      },
       serviceConnection: absent,
       permissions: async () => permissionIds(app.permissions),
       permissionsRevision: async () => 0,
@@ -249,11 +261,16 @@ export function fakeCore(app: AppDefinition, clock: () => Date) {
         if (!type) {
           throw new Error(`Natural Light does not provide ${entity.type}`);
         }
+        if (state.refusals > 0) {
+          state.refusals -= 1;
+          throw new Error("The core could not take it");
+        }
         state.entities.set(entity.key, {
           type: entity.type,
           name: picked(entity.name, "en"),
           state: type.state.parse(entity.state),
         });
+        state.done.push(`publish ${entity.key}`);
       },
       async unpublish(key) {
         state.entities.delete(key);

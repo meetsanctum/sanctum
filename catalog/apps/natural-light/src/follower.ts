@@ -32,6 +32,8 @@ type DeviceChange = {
   rooms: Set<string | null>;
   cameBackAt?: Date;
   backRooms: string[];
+  // The rooms' buttons it waits for (buttonsShown).
+  buttonsAt: number;
 };
 
 // What natural light does while it runs, beside its job and its actions. Its
@@ -52,7 +54,9 @@ type DeviceChange = {
 //   the household left it out.
 // - A light that changed or went (device.changed, device.removed): its
 //   room's button says so first, in a loop of its own, then where it stands,
-//   as when a mood pauses it, and one someone let go of takes the curve. One
+//   as when a mood pauses it, and one someone let go of takes the curve.
+//   Following it waits for that button: a pause is written to the database,
+//   and on a slow disk a write ahead of the button held it for seconds. One
 //   that answers again after being offline, as a bulb behind a wall switch
 //   does, counts as switched off and on: any pause or dim ends and it takes
 //   the curve at once.
@@ -94,6 +98,27 @@ export function createFollower(
   // by how many: following ends its pause, so the button waits for that.
   const backRooms = new Map<string, number>();
   let wakeButtons: (() => void) | undefined;
+  // How many times rooms were marked for their buttons, and up to which of
+  // those the buttons have gone out, with who waits for that.
+  let buttonsAsked = 0;
+  let buttonsDone = 0;
+  let buttonWaits: { at: number; done: () => void }[] = [];
+
+  // Resolves once the buttons marked up to `at` have gone out, or failed to.
+  function buttonsShown(at: number) {
+    if (isStopped || buttonsDone >= at) return Promise.resolve();
+    return new Promise<void>((done) => buttonWaits.push({ at, done }));
+  }
+
+  function buttonsShownUpTo(at: number) {
+    buttonsDone = Math.max(buttonsDone, at);
+    const waits = buttonWaits;
+    buttonWaits = [];
+    for (const wait of waits) {
+      if (isStopped || wait.at <= buttonsDone) wait.done();
+      else buttonWaits.push(wait);
+    }
+  }
   // The home's devices as their events have left them, read from the core
   // as the app starts and resumes, and whether that read succeeded. A room's
   // button asks the core for its lights only where these say it may have
@@ -218,6 +243,8 @@ export function createFollower(
       const options = await followOptionsFor(ctx, timing);
       if (device) seen.set(deviceId, device);
       else seen.delete(deviceId);
+      // Its room's button first, which a pause written now would hold.
+      await buttonsShown(change.buttonsAt);
       // One light that can't be set leaves the others' changes, and their
       // rooms' buttons, to go on.
       try {
@@ -267,18 +294,21 @@ export function createFollower(
         wakeButtons = undefined;
       }
       if (isStopped) return;
+      const upTo = buttonsAsked;
       const rooms = [...buttonRooms].filter((room) => !waitsForBack(room));
       buttonRooms.clear();
-      if (rooms.length === 0) continue;
-      try {
-        await publishButtons(ctx, rooms, waitsForBack, heldDevices);
-      } catch (error) {
-        if (!isStopped) {
-          ctx.log(
-            `could not publish the room buttons (${error instanceof Error ? error.message : String(error)})`,
-          );
+      if (rooms.length > 0) {
+        try {
+          await publishButtons(ctx, rooms, waitsForBack, heldDevices);
+        } catch (error) {
+          if (!isStopped) {
+            ctx.log(
+              `could not publish the room buttons (${error instanceof Error ? error.message : String(error)})`,
+            );
+          }
         }
       }
+      buttonsShownUpTo(upTo);
     }
   }
 
@@ -338,6 +368,7 @@ export function createFollower(
       lights: new Map<string, LightChange>(),
       rooms: new Set<string | null>(),
       backRooms: [],
+      buttonsAt: 0,
     };
     const now = timing.now();
     if (before) rememberLightChanges(change.lights, before, now);
@@ -354,9 +385,11 @@ export function createFollower(
         backRooms.set(device.roomId, (backRooms.get(device.roomId) ?? 0) + 1);
       }
     }
+    if (device.roomId || before?.roomId) buttonsAsked++;
     for (const room of [device.roomId, before?.roomId]) {
       if (room) buttonRooms.add(room);
     }
+    change.buttonsAt = buttonsAsked;
     wake?.();
     wakeButtons?.();
   }
@@ -398,6 +431,7 @@ export function createFollower(
       isStopped = true;
       wake?.();
       wakeButtons?.();
+      buttonsShownUpTo(buttonsAsked);
     },
   };
 }
