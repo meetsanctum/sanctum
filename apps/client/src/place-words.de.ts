@@ -16,6 +16,7 @@ export const de: Words<typeof en> = {
   unknownCount: (count) => `${count} unbekannt`,
   offlineCount: (count) => `${count} offline`,
   statusLabel: (title, status) => `${title}, ${status}`,
+  roomStatus: (room, said) => `${room}: ${said}`,
 
   summary: (category) => `${category}: Übersicht`,
   notKnown: (count) => `${count} unbekannt`,

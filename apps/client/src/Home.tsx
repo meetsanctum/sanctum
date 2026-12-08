@@ -722,6 +722,7 @@ function HomeScreen(
                             openDevice={openDevice}
                             openRoomDevice={openRoomDevice}
                             openAppDevice={openedDevice.openFromApp}
+                            openRoomStatus={openedDevice.openRoomStatus}
                             sectionEntities={sectionEntities}
                             widgetCards={widgetCards}
                             hostUrl={host.url}

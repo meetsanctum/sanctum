@@ -24,7 +24,7 @@ import { compare } from "@meetsanctum/app-sdk/words";
 import { oneTilePerDevice } from "./device-tile-sections";
 import { byFloor, FloorSection } from "./floor-groups";
 import { homeWords } from "./home-words";
-import { PlaceReadings } from "./place-pages";
+import { PlaceReadings } from "./room-line-view";
 import { unitOf } from "./readings";
 import {
   floorLightsKey,

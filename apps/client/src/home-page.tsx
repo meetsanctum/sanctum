@@ -115,6 +115,8 @@ type HomePageProps = {
   setEditingHome: (editing: boolean) => void;
   openDevice: (tile: Tile) => void;
   openRoomDevice: (tile: Tile) => void;
+  /** A room's line as a list, from its page's top bar. */
+  openRoomStatus: (roomId: string) => void;
   openAppDevice: (tile: Tile) => void;
   sectionEntities: SectionEntities;
   widgetCards: ReadonlyMap<string, ShownCard>;
@@ -197,6 +199,7 @@ function HomePageWithDevices({
   setEditingHome,
   openDevice,
   openRoomDevice,
+  openRoomStatus,
   sectionEntities,
   widgetCards,
 }: HomePageProps) {
@@ -290,6 +293,7 @@ function HomePageWithDevices({
             entities={sectionEntities}
             openDevice={openRoomDevice}
             openThermostat={openDevice}
+            openStatus={openRoomStatus}
             back={back}
           />
         ) : route.page === noRoomPage ? (

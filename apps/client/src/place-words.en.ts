@@ -21,6 +21,11 @@ export const en = {
   offlineCount: (count: number) => `${count} offline`,
   /** A status tile, for a screen reader: "Environment, 21°". */
   statusLabel: (title: string, status: string) => `${title}, ${status}`,
+  /**
+   * The symbols at the end of a room page's top bar, for a screen reader:
+   * "Living Room: Motion Now, Window open, Humidity 66%".
+   */
+  roomStatus: (room: string, said: string) => `${room}: ${said}`,
 
   // The summary cards a category's page opens with.
   /** Their group, for a screen reader: "Environment summary". */

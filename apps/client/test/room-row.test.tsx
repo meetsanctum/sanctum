@@ -20,6 +20,9 @@ import {
   relax,
 } from "./place-pages-fixtures";
 
+// Opens a room's line as a list from its page's top bar.
+const openStatus = vi.fn();
+
 vi.mock("../src/core-fetch", () => ({ coreJson: vi.fn() }));
 
 // A room's row of looks: apps' buttons as chips, then apps' tiles, on its
@@ -70,6 +73,7 @@ function Harness(props: { page: "room" | "home"; apps: AppInfo[] }) {
   const sectionEntities = useSectionEntities(live, props.apps, shown.fail);
   return props.page === "room" ? (
     <RoomPage
+      openStatus={openStatus}
       roomId="office"
       devices={shown}
       apps={props.apps}

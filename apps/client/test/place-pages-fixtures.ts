@@ -16,6 +16,21 @@ export function copyWithoutScreenReaderText(element: Element) {
   return copy;
 }
 
+/**
+ * A room's line at the end of its page's top bar, as a screen reader says
+ * each part: a button by its name, the temperature alone by its words. Null
+ * while the room has no line.
+ */
+export function roomStatusSaid(container: Element) {
+  const status = container.querySelector("[data-slot=room-status]");
+  if (!status) return null;
+  return [...status.children].map((part) =>
+    part instanceof HTMLButtonElement
+      ? part.getAttribute("aria-label")
+      : part.textContent,
+  );
+}
+
 export const places: Places = {
   home: {
     name: "Home",

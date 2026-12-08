@@ -24,6 +24,9 @@ import {
   sensor,
 } from "./place-pages-fixtures";
 
+// Opens a room's line as a list from its page's top bar.
+const openStatus = vi.fn();
+
 vi.mock("../src/core-fetch", () => ({ coreJson: vi.fn() }));
 
 // Room and category pages in German: every entry of their words and the
@@ -40,6 +43,7 @@ describe("the places' and tiles' words", () => {
         "7, 8. 9",
         "7 in 8",
         "7 in 8: 9",
+        "7: 8",
       ]),
     ).toEqual([]);
     expect(
@@ -100,6 +104,7 @@ function Pages(props: { page: "room" | "lights" }) {
   const entities = useSectionEntities(live, [], () => undefined);
   return props.page === "room" ? (
     <RoomPage
+      openStatus={openStatus}
       roomId="office"
       devices={shown}
       apps={[]}
@@ -163,9 +168,9 @@ describe("room and category pages in German", () => {
       (heading) => heading.textContent,
     );
     expect(headings).toContain("Licht");
-    expect(container.querySelector('[data-slot="readings"]')?.textContent).toBe(
-      "Temperatur 21°",
-    );
+    expect(
+      container.querySelector('[data-slot="room-status"]')?.textContent,
+    ).toBe("Temperatur 21°");
     expect(
       container.querySelector('button[aria-label^="Licht in Office,"]'),
     ).not.toBeNull();
