@@ -16,11 +16,15 @@ import { meterExposes, switchExpose, zigbeeDevice } from "./pretend-bridge.js";
 describe("power polling through device reports", () => {
   afterEach(() => vi.useRealTimers());
 
-  function reporting(endpoints: string[] = []) {
+  function reporting(endpoints: string[] = [], meterAlone = false) {
     vi.useFakeTimers();
     const [device] = deviceEntries([
       zigbeeDevice("0x01", "Plug", [
-        ...(endpoints.length ? endpoints.map(switchExpose) : [switchExpose()]),
+        ...(meterAlone
+          ? []
+          : endpoints.length
+            ? endpoints.map(switchExpose)
+            : [switchExpose()]),
         ...meterExposes(),
       ]),
     ]);
@@ -128,6 +132,13 @@ describe("power polling through device reports", () => {
     vi.advanceTimersByTime(29_999);
     expect(get).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks a meter with no switch whenever it is quiet", async () => {
+    const { say, get } = reporting([], true);
+    await say({ power: 230, energy: 10 });
+    vi.advanceTimersByTime(30_000);
     expect(get).toHaveBeenCalledTimes(1);
   });
 

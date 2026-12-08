@@ -290,7 +290,7 @@ export function DeviceDetail(props: {
           ? thermostatWords[language][doingOf(thermostat.state)]
           : controlTile
             ? controlTile.status
-            : !control && powerUse
+            : !control && !hasReadings && !motion && !contact && powerUse
               ? powerUse
               : (motion || contact || hasReadings) && device?.lastSeenAt
                 ? updatedText(clock, device.lastSeenAt, now)

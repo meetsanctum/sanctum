@@ -64,13 +64,19 @@ export function createDeviceReporter({
       }
     }
     // A plug that can be asked what it draws: which of its switches the
-    // message says are on, and what it draws (power-polls.ts).
+    // message says are on, and what it draws (power-polls.ts). A meter
+    // with no switch measures all the time, so it is as one that is on.
     if (powerReadable(device).length > 0) {
-      const on = Object.entries(states).flatMap(([id, state]) =>
-        isRecord(state) && typeof state.on === "boolean"
-          ? [[id, state.on]]
-          : [],
+      const switches = device.capabilities.some(
+        (each) => each.kind === "light" || each.kind === "switch",
       );
+      const on = switches
+        ? Object.entries(states).flatMap(([id, state]) =>
+            isRecord(state) && typeof state.on === "boolean"
+              ? [[id, state.on]]
+              : [],
+          )
+        : [["power", true]];
       const said = device.capabilities.find((each) => each.kind === "power");
       const watts = said && states[said.id];
       polls.heard(
