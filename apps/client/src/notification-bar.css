@@ -399,14 +399,12 @@
   -webkit-app-region: no-drag;
 }
 
-/* The list's veil: a light blur with no tint over the content area, from
-   its foot to about 100 px above the list, fading out upward, so the tiles
-   behind and beside the list don't compete with it while the top of the
-   page stays as it is. The page is still while the list is open, so the
-   blur is drawn once. Under Reduce effects it is the page's colour,
-   fading the same way. */
+/* The list's veil, an edge veil (src/edge-veil.tsx) over the content area,
+   from its foot to about 100 px above the list, so the tiles behind and
+   beside the list don't compete with it while the top of the page stays
+   as it is. The page is still while the list is open, so the blur is drawn
+   once. */
 .notification-bar-veil {
-  --frosted-blur: 8px;
   position: absolute;
   right: var(--frame);
   bottom: var(--frame);
@@ -417,14 +415,8 @@
       var(--frame) + 100px
   );
   border-radius: 0 0 calc(var(--radius) * 0.8) calc(var(--radius) * 0.8);
-  pointer-events: none;
   opacity: 0;
   visibility: hidden;
-  mask-image: linear-gradient(
-    to top,
-    #000 calc(100% - 100px),
-    transparent 100%
-  );
   transition:
     opacity 360ms ease,
     visibility 0s 360ms;
@@ -439,21 +431,6 @@
 
 .home-screen[data-sidebar="docked"] .notification-bar-veil {
   left: var(--sidebar-width);
-}
-
-[data-effects="reduced"] .notification-bar-veil {
-  --bar-veil-colour: var(--carbon);
-  mask-image: none;
-  background: linear-gradient(
-    to top,
-    color-mix(in srgb, var(--bar-veil-colour) 85%, transparent)
-      calc(100% - 100px),
-    transparent 100%
-  );
-}
-
-[data-effects="reduced"] .home-screen[data-day-page] .notification-bar-veil {
-  --bar-veil-colour: var(--background);
 }
 
 /* The page leaves room at its foot, so its last row can scroll clear of

@@ -1,6 +1,7 @@
 import { Button } from "@meetsanctum/ui-sdk";
 import type { CSSProperties, Ref } from "react";
 
+import { EdgeVeil } from "./edge-veil";
 import {
   PlayingContent,
   PlayingPicture,
@@ -192,9 +193,9 @@ export function BarVeil(props: {
           onClick={props.close}
         />
       )}
-      <div
-        aria-hidden="true"
-        className="notification-bar-veil frosted"
+      <EdgeVeil
+        className="notification-bar-veil"
+        fade={100}
         data-open={props.isOpen ? "" : undefined}
         style={{ "--bar-rows": props.rows } as CSSProperties}
       />

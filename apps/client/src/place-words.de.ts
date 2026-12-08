@@ -38,6 +38,9 @@ export const de: Words<typeof en> = {
 
   lightsIn: (room) => `Licht in ${room}`,
   lightsOn: (floor) => `Licht auf Etage ${floor}`,
+  turnOnLights: "Licht einschalten",
+  turnOnLightsIn: (room) => `Licht in ${room} einschalten`,
+  turnOffLightsIn: (room) => `Licht in ${room} ausschalten`,
   level: (level) => percent(level),
   allOn: (on) => `${on} an`,
   someOn: (on, of) => `${on} von ${of} an`,

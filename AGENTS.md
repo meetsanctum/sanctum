@@ -195,7 +195,8 @@ What is under which licence, and what neither covers, is in
   action where closing is what is left to do.
 - One layout for tablets, desktops and phones: nothing reachable only by
   touch (a tap on empty space, a swipe, a long press), since a mouse never
-  finds it.
+  finds it. Below 640 px a room's page also pins its lights switch to its
+  foot, a bigger way to the Lights tile's press, which every screen keeps.
 - Build client UI from shadcn components, styled with Tailwind utilities on
   the theme's tokens (`bg-background`, `text-muted-foreground`, `rounded-md`).
   Those apps' pages use live in `packages/ui-sdk/src/components/ui`; those
