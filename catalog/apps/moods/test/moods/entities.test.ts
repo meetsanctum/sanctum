@@ -496,6 +496,30 @@ describe("mood entities", () => {
     expect(state.publications).toBe(published);
   });
 
+  it("retry a failed background publication on the next light report", async () => {
+    const { start, call, changeDevice, state, entity } = home();
+    await start();
+    const read = await call(createMood, {
+      roomId: "office",
+      name: "Reading",
+      lights: reading,
+    });
+    expect(entity(read.id)?.state.active).toBe(true);
+    const publications = state.publications;
+
+    state.refusing = true;
+    await changeDevice("desk", showing({ on: true, brightness: 80 }));
+    expect(entity(read.id)?.state.active).toBe(true);
+
+    // Both reports leave Reading inactive, so the rejected state must be
+    // retried even though the next report computes the same state.
+    state.refusing = false;
+    await changeDevice("desk", showing({ on: true, brightness: 81 }));
+
+    expect(entity(read.id)?.state.active).toBe(false);
+    expect(state.publications).toBe(publications + 1);
+  });
+
   it("catch up on start with what changed while Moods was stopped", async () => {
     const { start, call, state, entity } = home();
     const read = await call(createMood, {
