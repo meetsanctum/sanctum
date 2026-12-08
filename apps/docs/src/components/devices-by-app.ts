@@ -3,7 +3,11 @@
 // mapping of its devices onto Sanctum's parts:
 // catalog/apps/zigbee/src/exposes.ts, catalog/apps/esphome/src/entities.ts,
 // catalog/apps/shelly/src/parts.ts and catalog/apps/apple-home-devices/src.
-// A change to what an app brings in changes its answers here.
+// A change to what an app brings in changes its answers here, and the day
+// they were last checked.
+
+/** The day the answers were last checked against the apps, as YYYY-MM-DD. */
+export const checkedOn = "2026-12-08";
 
 /** The driver apps, in the order of the cards' columns. */
 export const apps = ["Zigbee", "ESPHome", "Shelly", "Apple Home Devices"];
