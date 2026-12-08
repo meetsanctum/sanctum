@@ -15,6 +15,7 @@ import {
 import { ActivityPage } from "../src/activity/page";
 import { coreJson } from "../src/core-fetch";
 import { entry } from "./activity-fixtures";
+import { device, thermostatCapability } from "./device-tiles-fixtures";
 import { problemLines } from "./problem-lines";
 
 // The device's own zone, which the expectations here are worked out in.
@@ -268,6 +269,63 @@ describe("the home's Activity", () => {
     await click("Devices");
     expect(asked().at(-1)).toBe("/api/activity?limit=50&kind=devices");
     expect(container.textContent).not.toContain("Ran Evening");
+  });
+
+  it("waits for the devices before its rows, so a heat pump's words don't change", async () => {
+    const base = vi.mocked(coreJson).getMockImplementation()!;
+    let answer!: (devices: unknown) => void;
+    vi.mocked(coreJson).mockImplementation(async (path: string) =>
+      path === "/api/devices"
+        ? new Promise((resolve) => {
+            answer = resolve;
+          })
+        : base(path),
+    );
+    pages.all = {
+      entries: [
+        entry({
+          id: "heat",
+          at: new Date().toISOString(),
+          subject: {
+            type: "device",
+            id: "pump",
+            name: "Bedroom Heat Pump",
+            gone: false,
+          },
+          detail: { capability: "thermostat", asked: { mode: "heat" } },
+        }),
+      ],
+      more: false,
+    };
+    await act(async () => {
+      root.render(
+        <ActivityPage apps={[]} live={live} onDone={() => undefined} />,
+      );
+    });
+    expect(container.textContent).not.toContain("Bedroom Heat Pump");
+
+    await act(async () =>
+      answer([
+        device("pump", "Bedroom Heat Pump", "bedroom", [
+          thermostatCapability(null, ["off", "heat", "cool", "auto"]),
+        ]),
+      ]),
+    );
+    expect(container.textContent).toContain("Bedroom Heat Pump set to heat");
+  });
+
+  it("shows its rows when the devices don't load", async () => {
+    const base = vi.mocked(coreJson).getMockImplementation()!;
+    vi.mocked(coreJson).mockImplementation(async (path: string) => {
+      if (path === "/api/devices") throw new Error("offline");
+      return base(path);
+    });
+    await act(async () => {
+      root.render(
+        <ActivityPage apps={[]} live={live} onDone={() => undefined} />,
+      );
+    });
+    expect(container.textContent).toContain("Ran Evening");
   });
 
   it("follows the live socket, and shows one device's until its token clears", async () => {
