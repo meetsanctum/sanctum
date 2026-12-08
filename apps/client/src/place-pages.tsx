@@ -53,6 +53,7 @@ import {
   floorLightsTile,
   LightsTileOf,
   roomLightsTile,
+  useLightsPress,
   useRoomLights,
 } from "./room-lights";
 import {
@@ -168,16 +169,20 @@ export function RoomPage(props: {
   const { language } = useWords(placeWords);
   const roomLights = useRoomLights(devices);
   const room = devices.places?.rooms.find((each) => each.id === roomId);
+  const own = devices.tiles.filter((tile) => tile.roomId === roomId);
+  const lights = own.filter((tile) => tile.kind === "light");
+  const lightsTile = roomLightsTile(language, lights, roomId);
+  const pressing = useLightsPress({
+    isOn: lightsTile?.on ?? false,
+    switchLights: (to) => roomLights.switchRoom(roomId, to),
+  });
   // A room removed meanwhile leaves its page.
   const gone = devices.places !== undefined && !room;
   useEffect(() => {
     if (gone) back();
   }, [gone, back]);
   if (!room) return null;
-  const own = devices.tiles.filter((tile) => tile.roomId === room.id);
-  const lights = own.filter((tile) => tile.kind === "light");
   const row = roomRowOf(props.apps, entities, room.id, lights);
-  const lightsTile = roomLightsTile(language, lights, room.id);
   return (
     // Its words' language, laid out as if it weren't there.
     <div lang={language} className="contents">
@@ -206,6 +211,7 @@ export function RoomPage(props: {
               room={room}
               devices={devices}
               roomLights={roomLights}
+              pressing={pressing}
               onOpen={props.openDevice}
             />
           ) : null
@@ -215,7 +221,7 @@ export function RoomPage(props: {
         <RoomLightsBar
           tile={lightsTile}
           roomName={room.name}
-          lights={roomLights}
+          pressing={pressing}
         />
       )}
     </div>

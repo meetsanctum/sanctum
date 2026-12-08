@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from "react";
 
 import { EdgeVeil } from "./edge-veil";
 import { placeWords } from "./place-words";
-import { useLightsPress, type RoomLights } from "./room-lights";
+import type { LightsPress } from "./room-lights";
 
 // A room's lights' switch pinned to the foot of its page on a small screen
 // (room-lights-bar.css), where the Lights tile's round is too small to find
@@ -23,15 +23,10 @@ import { useLightsPress, type RoomLights } from "./room-lights";
 export function RoomLightsBar(props: {
   tile: Tile;
   roomName: string;
-  lights: RoomLights;
+  pressing: LightsPress;
 }) {
-  const { roomId } = props.tile;
-  const { switchRoom } = props.lights;
+  const { pressing } = props;
   const { words } = useWords(placeWords);
-  const pressing = useLightsPress({
-    isOn: props.tile.on,
-    switchLights: (to) => switchRoom(roomId!, to),
-  });
   const bar = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const screen = bar.current?.closest<HTMLElement>(".home-screen");

@@ -340,25 +340,46 @@ export function useLightsPress(lights: {
   return { isOn, failures, press };
 }
 
+export type LightsPress = ReturnType<typeof useLightsPress>;
+
+type RoomLightsTileProps = {
+  tile: Tile;
+  roomName: string;
+  lights: RoomLights;
+  onOpen: (tile: Tile) => void;
+};
+
 /**
  * A room's Lights tile, on the grid as a light's tile is. Turning on, its
  * round icon is lit from the press until a light is on (useLightsPress). It
  * keeps its tile while what it says is the same, so a change to one of the
  * room's other tiles doesn't draw it again.
  */
-export function RoomLightsTile(props: {
-  tile: Tile;
-  roomName: string;
-  lights: RoomLights;
-  onOpen: (tile: Tile) => void;
-}) {
+export function RoomLightsTile(
+  props: RoomLightsTileProps & { pressing?: LightsPress },
+) {
+  return props.pressing ? (
+    <PressedRoomLightsTile {...props} pressing={props.pressing} />
+  ) : (
+    <RoomLightsTileWithPress {...props} />
+  );
+}
+
+function RoomLightsTileWithPress(props: RoomLightsTileProps) {
   const { roomId } = props.tile;
   const { switchRoom } = props.lights;
-  const { language, words } = useWords(tileWords);
   const pressing = useLightsPress({
     isOn: props.tile.on,
     switchLights: (to) => switchRoom(roomId!, to),
   });
+  return <PressedRoomLightsTile {...props} pressing={pressing} />;
+}
+
+function PressedRoomLightsTile(
+  props: RoomLightsTileProps & { pressing: LightsPress },
+) {
+  const { pressing } = props;
+  const { language, words } = useWords(tileWords);
   const latestPress = useRef(pressing.press);
   useLayoutEffect(() => {
     latestPress.current = pressing.press;
@@ -399,6 +420,7 @@ export function LightsTileOf(props: {
   room: { id: string; name: string };
   devices: Pick<Devices, "failures">;
   roomLights: RoomLights;
+  pressing?: LightsPress;
   onOpen: (tile: Tile) => void;
 }) {
   const { room } = props;
@@ -415,6 +437,7 @@ export function LightsTileOf(props: {
       tile={tile}
       roomName={room.name}
       lights={props.roomLights}
+      pressing={props.pressing}
       onOpen={props.onOpen}
     />
   ) : null;

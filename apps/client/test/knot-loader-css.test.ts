@@ -141,6 +141,33 @@ it("bounds the notification list by the viewport and scrolls its rows", () => {
   ]);
 });
 
+it("lifts the notification tab above the lights switch and reserves space on narrow screens", () => {
+  const narrow = (selector: string) =>
+    rules
+      .filter((rule) => rule.selectors.includes(selector))
+      .map(({ media, declarations }) => ({ media, declarations }));
+  expect(narrow(".home-screen[data-lights-bar]")).toEqual([
+    {
+      media: "@medianotalland(width>=40rem)",
+      declarations: [
+        "--bar-bottom:calc(var(--frame) + 8px + 64px + 8px + env(safe-area-inset-bottom))",
+      ],
+    },
+  ]);
+  expect(narrow(".home-screen[data-lights-bar][data-bar] .page")).toEqual([
+    {
+      media: "@medianotalland(width>=40rem)",
+      declarations: ["padding-bottom:calc(24px + env(safe-area-inset-bottom))"],
+    },
+  ]);
+  expect(narrow(".home-screen[data-bar] .room-lights-bar")).toEqual([
+    {
+      media: "@medianotalland(width>=40rem)",
+      declarations: ["padding-top:60px"],
+    },
+  ]);
+});
+
 it.each(["left", "right"])("stops the %s foot under Reduce motion", (foot) => {
   const selector = `.footsteps-walking .footsteps-${foot}`;
   expect(animationOf(moving, [selector])).toEqual({
