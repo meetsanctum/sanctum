@@ -4,6 +4,7 @@ import { act } from "react";
 import { expect, it, vi } from "vitest";
 
 import { coreJson } from "../src/core-fetch";
+import { historyWords } from "../src/device-history-words";
 import { deviceDetailFixture } from "./device-detail-fixture";
 import { plugOn } from "./place-pages-fixtures";
 
@@ -118,6 +119,7 @@ function keepHistory(
   options: {
     readings?: { at: number; energy: number }[];
     noRollups?: boolean;
+    kept?: boolean;
   } = {},
 ) {
   const hour = 3_600_000;
@@ -140,7 +142,7 @@ function keepHistory(
       kind: capability === "meter" ? "power" : "switch",
       from: query.get("from"),
       to: query.get("to"),
-      kept: true,
+      kept: options.kept ?? true,
       period: query.get("period"),
       states:
         capability === "meter"
@@ -293,4 +295,44 @@ it("has no Energy part for a plug that doesn't count its energy", async () => {
   await act(async () => {});
   expect(dialog().textContent).toContain("Last 7 days");
   expect(dialog().textContent).not.toContain("Energy");
+});
+
+// A device that only measures, such as a meter in a fuse box: no switch, so
+// its status says what it draws and its History is its Energy.
+const meterAlone = (
+  state: { power: number; energy?: number },
+  energy = true,
+): DeviceInfo => ({
+  ...plugOn(true),
+  type: "unknown",
+  capabilities: [meter(state, energy)],
+});
+
+it("says what a meter alone draws as its status, and has its Energy as its History", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-08T12:30:00Z"));
+  view.devices = [meterAlone({ power: 230, energy: 10.5 })];
+  keepHistory(Date.parse("2026-12-08T11:00:00Z"));
+  await open("plug/");
+  expect(dialog().textContent).toContain("Using 230 W");
+  await showHistory();
+  await act(async () => {});
+  expect(energyPart().querySelector("p")?.textContent).toBe("0.8 kWh today");
+  expect(dialog().textContent).not.toContain("Last 24 hours");
+});
+
+it("says a meter alone's History isn't kept where the household keeps none", async () => {
+  view.devices = [meterAlone({ power: 230, energy: 10.5 })];
+  keepHistory(Date.now(), { kept: false });
+  await open("plug/");
+  await showHistory();
+  await act(async () => {});
+  expect(dialog().textContent).toContain(historyWords.en.notKept);
+});
+
+it("gives a meter alone that doesn't count no History", async () => {
+  view.devices = [meterAlone({ power: 0.4 }, false)];
+  await open("plug/");
+  expect(dialog().textContent).toContain("Not using power");
+  expect(dialog().querySelector("[role=tab][aria-label=History]")).toBeNull();
 });

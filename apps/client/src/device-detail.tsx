@@ -45,7 +45,7 @@ import {
 import { ContactPage } from "./contact-detail";
 import type { OnHome } from "./dashboards";
 import { useMinuteClock } from "./device-firmware";
-import { historyPage } from "./device-history";
+import { historyPage, partsHistoryPage } from "./device-history";
 import { devicePageWords, updatedText } from "./device-page-words";
 import { primaryKindOf } from "./device-tile-sections";
 import { isSwitchable, tileKey } from "./device-tiles";
@@ -186,10 +186,15 @@ export function DeviceDetail(props: {
     control &&
     devices.tiles.find((each) => each.key === tileKey(device.id, control.id));
   // What a plug that measures draws, after On; a device with more than one
-  // switch measures them together, so none of them says it.
+  // switch measures them together, so none of them says it. A meter alone
+  // says it as its status.
   const powerUse =
-    device && control && controls.length === 1
-      ? powerUseText(language, device, control.state?.on === true)
+    device && controls.length <= 1
+      ? powerUseText(
+          language,
+          device,
+          control ? control.state?.on === true : true,
+        )
       : undefined;
   // The motion or contact whose tile opened it, or the device's first.
   const motion =
@@ -238,25 +243,23 @@ export function DeviceDetail(props: {
         pages.find((page) => page.devices === "own"))
       : undefined;
   // What a plug that counts its energy used, after its own History, where
-  // it has one switch to have measured.
-  const meter = device && controls.length === 1 ? meterOf(device) : undefined;
+  // it has one switch to have measured, or as the History of a meter alone.
+  const meter = device && controls.length <= 1 ? meterOf(device) : undefined;
+  const energy = device && meter?.features.energy && (
+    <EnergyPart
+      key={`${device.id}/${meter.id}`}
+      device={device}
+      meter={meter}
+    />
+  );
   const history =
     device && control && !openedPlayer
-      ? historyPage(
-          language,
-          device,
-          control,
-          meter?.features.energy && (
-            <EnergyPart
-              key={`${device.id}/${meter.id}`}
-              device={device}
-              meter={meter}
-            />
-          ),
-        )
+      ? historyPage(language, device, control, energy)
       : device && player
         ? mediaHistoryPage(language, device, player)
-        : null;
+        : energy
+          ? partsHistoryPage(language, energy)
+          : null;
   const activity =
     device && hasDetail
       ? activityPage(language, device, {
@@ -287,9 +290,11 @@ export function DeviceDetail(props: {
           ? thermostatWords[language][doingOf(thermostat.state)]
           : controlTile
             ? controlTile.status
-            : (motion || contact || hasReadings) && device?.lastSeenAt
-              ? updatedText(clock, device.lastSeenAt, now)
-              : tile?.status;
+            : !control && !hasReadings && !motion && !contact && powerUse
+              ? powerUse
+              : (motion || contact || hasReadings) && device?.lastSeenAt
+                ? updatedText(clock, device.lastSeenAt, now)
+                : tile?.status;
   // The pages apps add, as one page of the detail.
   const fromApps =
     pages.length > 0

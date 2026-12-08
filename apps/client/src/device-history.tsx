@@ -79,6 +79,30 @@ export function historyPage(
   };
 }
 
+/**
+ * The History of a device with nothing to switch, such as a meter alone:
+ * its parts, as `content`, in the column a light's or a switch's has.
+ */
+export function partsHistoryPage(
+  language: Language,
+  content: ReactNode,
+): SwipePage {
+  return {
+    id: "history",
+    label: historyWords[language].history,
+    labelLang: language,
+    icon: History,
+    content: (
+      <div
+        lang={language}
+        className={`${width} flex flex-col gap-10 [--history-width:520px]`}
+      >
+        {content}
+      </div>
+    ),
+  };
+}
+
 type Loaded = { states: DeviceHistory; statistics: DeviceStatistics };
 
 /**
