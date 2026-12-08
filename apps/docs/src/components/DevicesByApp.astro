@@ -1,0 +1,384 @@
+---
+// Every device type as a card of its own, under its category: across its
+// top whether each driver app brings it in, below that each feature and
+// whether it works through each app. The app names repeat in every card so
+// each reads alone, and the columns line up from card to card. A mark is
+// an icon, a colour and a word together, never the colour alone.
+import CircleDot from "@lucide/astro/icons/circle-dot";
+import Lightbulb from "@lucide/astro/icons/lightbulb";
+import Plug from "@lucide/astro/icons/plug";
+import Shield from "@lucide/astro/icons/shield";
+import Thermometer from "@lucide/astro/icons/thermometer";
+import TvMinimalPlay from "@lucide/astro/icons/tv-minimal-play";
+
+import AppAnswer from "./AppAnswer.astro";
+import {
+  apps,
+  groups,
+  type Answer,
+  type CategoryLook,
+  type Mark,
+} from "./devices-by-app";
+
+// Each category's icon, as the app's sidebar and Settings → Devices draw
+// it (apps/client/src/category-looks.ts).
+const icons = {
+  lights: Lightbulb,
+  environment: Thermometer,
+  security: Shield,
+  switches: Plug,
+  media: TvMinimalPlay,
+  buttons: CircleDot,
+};
+
+const words: Record<Mark, string> = {
+  yes: "Yes",
+  partly: "Partly",
+  no: "No",
+  none: "Doesn't apply",
+};
+
+const lookOf = (look: CategoryLook) => look ?? "every";
+const id = (title: string) => title.toLowerCase().replace(/\s+/g, "-");
+const brought = (answer: Answer) => answer?.mark !== "none";
+---
+
+<div class="not-content devices-by-app">
+  <ul class="legend">
+    {
+      (["yes", "partly", "no", "none"] as const).map((mark) => (
+        <li class={mark}>
+          <svg class="legend-mark" aria-hidden="true">
+            <use href={`#mark-${mark}`} />
+          </svg>
+          {mark === "partly"
+            ? "Partly: the note says how far"
+            : mark === "none"
+              ? "The app brings in no such device"
+              : words[mark]}
+        </li>
+      ))
+    }
+  </ul>
+
+  <svg width="0" height="0" class="symbols" aria-hidden="true">
+    <symbol id="mark-yes" viewBox="0 0 20 20">
+      <circle cx="10" cy="10" r="9" fill="currentColor"></circle>
+      <path
+        d="M6 10.4l2.7 2.7L14.2 7.4"
+        fill="none"
+        stroke="var(--mark-on)"
+        stroke-width="2.1"
+        stroke-linecap="round"
+        stroke-linejoin="round"></path>
+    </symbol>
+    <symbol id="mark-partly" viewBox="0 0 20 20">
+      <circle
+        cx="10"
+        cy="10"
+        r="8.1"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"></circle>
+      <path d="M10 1.9a8.1 8.1 0 0 0 0 16.2z" fill="currentColor"></path>
+    </symbol>
+    <symbol id="mark-no" viewBox="0 0 20 20">
+      <circle cx="10" cy="10" r="9" fill="currentColor"></circle>
+      <path
+        d="M7 7l6 6M13 7l-6 6"
+        stroke="var(--mark-on)"
+        stroke-width="2.1"
+        stroke-linecap="round"></path>
+    </symbol>
+    <symbol id="mark-none" viewBox="0 0 20 20">
+      <path
+        d="M5.5 10h9"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"></path>
+    </symbol>
+  </svg>
+
+  {
+    groups.map((group) => {
+      const Icon = group.look ? icons[group.look] : null;
+      return (
+        <section aria-labelledby={id(group.title)}>
+          <h2
+            id={id(group.title)}
+            class="category"
+            data-look={lookOf(group.look)}
+          >
+            {Icon && <Icon class="category-icon" aria-hidden="true" />}
+            {group.title}
+          </h2>
+          {group.cards.map((card) => (
+            <div class="card">
+              <table>
+                <colgroup>
+                  <col class="first" />
+                  {apps.map(() => (
+                    <col />
+                  ))}
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th scope="col">
+                      <span class="name">{card.name}</span>
+                      <span class="what">{card.what}</span>
+                    </th>
+                    {apps.map((app, index) => {
+                      const answer = card.apps?.[index] ?? null;
+                      return (
+                        <th scope="col">
+                          <span
+                            class:list={["app", { off: !brought(answer) }]}
+                          >
+                            {app}
+                          </span>
+                          {answer && <AppAnswer answer={answer} />}
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                {card.features.length > 0 && (
+                  <tbody>
+                    {card.features.map((feature) => (
+                      <tr>
+                        <th scope="row">{feature.name}</th>
+                        {feature.answers.map((answer) => (
+                          <td>
+                            {answer && <AppAnswer answer={answer} />}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                )}
+              </table>
+            </div>
+          ))}
+        </section>
+      );
+    })
+  }
+</div>
+
+<style>
+  /* The marks' colours are the brand's text shades for each mode, which
+     keep 4.5:1 on the page and on a card. */
+  .devices-by-app {
+    --mark-yes: #30d158;
+    --mark-partly: #ff9f0a;
+    --mark-no: #ff6961;
+    --mark-none: #98989d;
+    --mark-on: var(--sl-color-gray-6);
+    --card: var(--sl-color-gray-6);
+    --hairline: rgb(255 255 255 / 9%);
+    margin-top: 1rem;
+  }
+
+  :global([data-theme="light"]) .devices-by-app {
+    --mark-yes: #1f8039;
+    --mark-partly: #b25000;
+    --mark-no: #d70015;
+    --mark-none: #6c6c70;
+    --hairline: rgb(0 0 0 / 8%);
+  }
+
+  /* Each category's colour, as in the app's sidebar: the icon in its text
+     shade, the heading's ground a light tint of its fill. */
+  .category[data-look="lights"] {
+    --look: #ffd60a;
+    --fill: #ffcc00;
+  }
+  .category[data-look="environment"] {
+    --look: #64d2ff;
+    --fill: #32ade6;
+  }
+  .category[data-look="security"] {
+    --look: #c468f5;
+    --fill: #af52de;
+  }
+  .category[data-look="switches"] {
+    --look: #ff9f0a;
+    --fill: #ff9500;
+  }
+  .category[data-look="media"] {
+    --look: #ff4d6a;
+    --fill: #ff2d55;
+  }
+  .category[data-look="buttons"],
+  .category[data-look="every"] {
+    --look: #98989d;
+    --fill: #8e8e93;
+  }
+  :global([data-theme="light"]) .category[data-look="lights"] {
+    --look: #b25000;
+  }
+  :global([data-theme="light"]) .category[data-look="environment"] {
+    --look: #0071a4;
+  }
+  :global([data-theme="light"]) .category[data-look="security"] {
+    --look: #8944ab;
+  }
+  :global([data-theme="light"]) .category[data-look="switches"] {
+    --look: #c93400;
+  }
+  :global([data-theme="light"]) .category[data-look="media"] {
+    --look: #d30f45;
+  }
+  :global([data-theme="light"]) .category[data-look="buttons"],
+  :global([data-theme="light"]) .category[data-look="every"] {
+    --look: #6c6c70;
+  }
+
+  .symbols {
+    position: absolute;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    margin: 0 0 0.5rem;
+    padding: 0;
+    list-style: none;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-2);
+  }
+
+  .legend li {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .category {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 2rem 0 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 9px;
+    font-size: var(--sl-text-lg);
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--sl-color-white);
+    background: color-mix(in srgb, var(--fill) 16%, var(--sl-color-bg));
+  }
+
+  .category :global(.category-icon) {
+    width: 1.1rem;
+    height: 1.1rem;
+    flex: none;
+    color: var(--look);
+  }
+
+  .card {
+    margin: 0 0 0.75rem;
+    border-radius: 15px;
+    background: var(--card);
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    min-width: 40rem;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: var(--sl-text-sm);
+    line-height: 1.4;
+  }
+
+  col.first {
+    width: 28%;
+  }
+
+  th,
+  td {
+    padding: 0.55rem 0.75rem;
+    text-align: start;
+    vertical-align: top;
+  }
+
+  th:first-child {
+    padding-inline-start: 1.1rem;
+  }
+
+  thead th {
+    padding-block: 1rem 0.85rem;
+    font-weight: 400;
+  }
+
+  .name {
+    display: block;
+    font-size: var(--sl-text-lg);
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--sl-color-white);
+  }
+
+  .what {
+    display: block;
+    margin-top: 0.2rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .app {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-3);
+  }
+
+  .app.off {
+    opacity: 0.55;
+  }
+
+  thead th :global(.answer) {
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+
+  tbody th {
+    font-weight: 400;
+    color: var(--sl-color-gray-2);
+  }
+
+  tbody th,
+  tbody td {
+    border-top: 1px solid var(--hairline);
+  }
+
+  tbody tr:last-child > * {
+    padding-bottom: 1rem;
+  }
+
+  td {
+    color: var(--sl-color-gray-2);
+  }
+
+  .legend-mark {
+    flex: none;
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  .yes .legend-mark {
+    color: var(--mark-yes);
+  }
+
+  .partly .legend-mark {
+    color: var(--mark-partly);
+  }
+
+  .no .legend-mark {
+    color: var(--mark-no);
+  }
+
+  .none .legend-mark {
+    color: var(--mark-none);
+  }
+</style>

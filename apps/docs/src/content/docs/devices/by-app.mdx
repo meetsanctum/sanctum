@@ -1,0 +1,25 @@
+---
+title: Devices by app
+description: Which driver app brings in each type of device, and which of its features work through each.
+tableOfContents: false
+sidebar:
+  order: 5
+---
+
+import DevicesByApp from "../../../components/DevicesByApp.astro";
+
+A device comes into Sanctum through a driver app, which talks to it in its
+own language. Each card below is one [type of device](/devices/types/): at
+its top, which apps bring it in; below, which of its
+[parts' features](/devices/parts/) work through each.
+
+<DevicesByApp />
+
+Any app's plug or switch can be
+[shown as a light](/devices/types/#a-plug-or-switch-shown-as-a-light) or
+[an appliance](/devices/types/#a-plug-or-switch-shown-as-an-appliance): that
+is Sanctum's, not the app's. A device an app brings in with no part Sanctum
+knows is an [unknown device](/devices/types/#unknown-devices).
+
+[For driver apps](/devices/drivers/) has what a driver tells Sanctum about
+each device.
