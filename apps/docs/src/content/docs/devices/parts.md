@@ -221,7 +221,10 @@ it and it has no tile. While a plug that measures is on, its page says what
 it draws after **On**, such as "On · Using 42 W", or "On · Not using power"
 under a watt, as a coffee machine kept warm or a finished dishwasher draws.
 A plug shown as a fridge says it too: "On · Using 85 W". A device with more
-than one switch measures them together, so none of them says it.
+than one switch measures them together, so none of them says it. A device
+that only measures, with no switch, such as a meter in a fuse box, is
+unknown: its page says what it draws as its status, and its **History** is
+its **Energy**.
 
 History keeps what it draws as a mean every 5 minutes and every hour, and
 what its count rose by. A count that drops, as a plug that restarts counts
@@ -229,6 +232,13 @@ again from zero, counts on from its new value, so a day's use is never
 less than nothing. Where it counts, a plug's **History** has an **Energy**
 part after its own: what it used today, such as "0.8 kWh today", and the
 last 7 days as a column a day of its kWh.
+
+The Zigbee driver gives a plug a power part when Zigbee2MQTT lists its
+`power` in W or kW, with its `energy` in kWh or Wh where it counts; its
+voltage and current stay out, since nothing reads them. Many plugs say
+what they draw only when it changes by a few watts, and some only when
+asked, so while a plug is on and has said nothing for 30 seconds, the
+driver asks it.
 
 AI agents see what devices draw only while **See how much power your
 devices use** is on. It starts off, and asks before it turns on, since a

@@ -6,23 +6,28 @@ import { firmwareOf } from "./firmware.js";
 import type { createFirmwareUpdates } from "./firmware-updates.js";
 import type { createMotionTiming } from "./motion-timing.js";
 import { motionState } from "./motion.js";
+import { powerReadable, type createPowerPolls } from "./power-polls.js";
+import { powerStateOf } from "./power.js";
 import type { createHolds, Heard } from "./presses.js";
 import { batteryLowOf, batteryOf, sensorState } from "./sensors.js";
 import { stateFromPayload } from "./states.js";
 import { isRecord, parseJson } from "./values.js";
 
 // What a device's live message tells the core: its state and availability,
-// its button presses and releases, and its firmware.
+// its button presses and releases, and its firmware. A plug that measures
+// hears from it too, to know when to ask what it draws (power-polls.ts).
 export function createDeviceReporter({
   ctx,
   timing,
   holds,
   firmware,
+  polls,
 }: {
   ctx: AppContext;
   timing: ReturnType<typeof createMotionTiming>;
   holds: ReturnType<typeof createHolds>;
   firmware: ReturnType<typeof createFirmwareUpdates>;
+  polls: ReturnType<typeof createPowerPolls>;
 }) {
   return async (found: ZigbeeDeviceEntry, payload: Buffer) => {
     const raw = parseJson(payload);
@@ -51,10 +56,20 @@ export function createDeviceReporter({
           ? sensorState(capability, raw)
           : capability.kind === "contact"
             ? contactState(capability, raw)
-            : stateFromPayload(capability, raw);
+            : capability.kind === "power"
+              ? powerStateOf(capability, raw)
+              : stateFromPayload(capability, raw);
       if (state) {
         states[capability.id] = state;
       }
+    }
+    // A plug that can be asked what it draws: whether any of its switches
+    // is on, as far as the message says.
+    if (powerReadable(device).length > 0) {
+      const on = Object.values(states).flatMap((state) =>
+        isRecord(state) && typeof state.on === "boolean" ? [state.on] : [],
+      );
+      polls.heard(device.key, on.length === 0 ? null : on.includes(true));
     }
     // A message from the device means it answers. A battery-powered one
     // says its charge with its state, and some whether it is low.

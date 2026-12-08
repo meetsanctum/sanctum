@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 import { coreJson } from "./core-fetch";
 import { hourMs } from "./device-history-data";
 import { historyWords } from "./device-history-words";
-import { Part } from "./device-history";
+import { Notice, Part } from "./device-history";
 import {
   energyDays,
   risesSince,
@@ -41,7 +41,7 @@ type Loaded = {
 export function EnergyPart(props: { device: DeviceInfo; meter: Meter }) {
   const { device, meter } = props;
   const clock = useHomeClock();
-  const { words: all } = useWords(historyWords);
+  const { language, words: all } = useWords(historyWords);
   const words = all.energy;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
@@ -118,6 +118,10 @@ export function EnergyPart(props: { device: DeviceInfo; meter: Meter }) {
 
   if (!loaded) {
     return failed ? <Part title={words.title} headline={all.cantRead} /> : null;
+  }
+  // A meter alone's History is this part, so it says what a plug's says.
+  if (!loaded.states.kept) {
+    return <Notice lang={language}>{all.notKept}</Notice>;
   }
   const rises = risesSince(loaded.states.states, loaded.from, seen);
   const firstKnown = loaded.states.states.find(

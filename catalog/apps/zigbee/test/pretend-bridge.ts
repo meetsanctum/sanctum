@@ -110,6 +110,50 @@ export function switchExpose(endpoint?: string): ZigbeeExpose {
   };
 }
 
+/**
+ * What a plug that measures says beside its switch, as Zigbee2MQTT lists
+ * it: its power in W and, where it counts, its energy in kWh.
+ */
+export function meterExposes(
+  options: { energy?: boolean } = {},
+): ZigbeeExpose[] {
+  return [
+    {
+      type: "numeric",
+      name: "power",
+      property: "power",
+      unit: "W",
+      access: 5,
+    },
+    ...(options.energy === false
+      ? []
+      : [
+          {
+            type: "numeric",
+            name: "energy",
+            property: "energy",
+            unit: "kWh",
+            access: 5,
+          },
+        ]),
+    // Read by nothing in Sanctum.
+    {
+      type: "numeric",
+      name: "voltage",
+      property: "voltage",
+      unit: "V",
+      access: 5,
+    },
+    {
+      type: "numeric",
+      name: "current",
+      property: "current",
+      unit: "A",
+      access: 5,
+    },
+  ];
+}
+
 /** A remote's buttons, as Zigbee2MQTT lists the actions it sends. */
 export function actionExpose(values: unknown[]): ZigbeeExpose {
   return {

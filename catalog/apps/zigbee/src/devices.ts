@@ -138,6 +138,8 @@ function registered(capability: CapabilityMapping) {
       return { id, kind: capability.kind };
     case "contact":
       return { id, kind: capability.kind };
+    case "power":
+      return { id, kind: capability.kind, features: capability.features };
   }
 }
 

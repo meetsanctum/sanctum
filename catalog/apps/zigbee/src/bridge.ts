@@ -19,6 +19,7 @@ import { createJoining } from "./joining.js";
 import { MessageQueue } from "./message-queue.js";
 import { createMotionTiming } from "./motion-timing.js";
 import { motionPayload, type MotionMapping } from "./motion.js";
+import { createPowerPolls } from "./power-polls.js";
 import { createHolds } from "./presses.js";
 import { createDeviceReporter } from "./reports.js";
 import { bridgeResponse, createPendingRequests } from "./requests.js";
@@ -67,6 +68,8 @@ export type BridgeOptions = {
   heartbeatMs?: number;
   /** How long its start waits for Zigbee2MQTT's device list, in ms. */
   listWithinMs?: number;
+  /** How long a plug that is on may say nothing before it is asked what it draws, in ms. */
+  powerPollMs?: number;
 };
 
 export type BridgeStatus = {
@@ -158,7 +161,20 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
     request,
     registerAgain,
   });
-  const reportState = createDeviceReporter({ ctx, timing, holds, firmware });
+  const polls = createPowerPolls({
+    device: (key) => devices.get(key),
+    get: (device, payload) =>
+      publish(topic(device.friendlyName, "get"), payload),
+    log: ctx.log,
+    everyMs: options.powerPollMs,
+  });
+  const reportState = createDeviceReporter({
+    ctx,
+    timing,
+    holds,
+    firmware,
+    polls,
+  });
 
   // A resume catches up between messages, so an older list cannot finish
   // after a newer one or report a device the newer list no longer has.
@@ -256,6 +272,7 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
   // What the driver keeps of a device until it is back in a list.
   function forgetState(key: string) {
     registered.delete(key);
+    polls.forget(key);
     firmware.forget(key);
     timing.forget(key);
   }
@@ -390,6 +407,9 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
     payload: Buffer,
   ) {
     const availability = availabilityValue(payload);
+    if (availability === "offline") {
+      polls.forget(device.key);
+    }
     // A battery-powered device that has not been heard from is likely
     // asleep rather than gone.
     await ctx.devices.report({
@@ -660,14 +680,15 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
       const capability = device?.capabilities.find(
         (each) => each.id === command.capability && each.kind === command.kind,
       );
-      // A button, a sensor and a contact sensor take no commands, and the
-      // core sends them none.
+      // A button, a sensor, a contact sensor and what a plug draws take no
+      // commands, and the core sends them none.
       if (
         !device ||
         !capability ||
         capability.kind === "button" ||
         capability.kind === "sensor" ||
-        capability.kind === "contact"
+        capability.kind === "contact" ||
+        capability.kind === "power"
       ) {
         throw new ActionError(
           "not_found",
@@ -772,6 +793,7 @@ export function createBridge(ctx: AppContext, options: BridgeOptions = {}) {
       closed = true;
       firstList.close();
       firmware.close();
+      polls.close();
       queue?.clear();
       requests.cancel("the Zigbee app stopped");
       const mqttClient = client;
