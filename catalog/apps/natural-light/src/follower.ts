@@ -423,6 +423,8 @@ export function createFollower(
       void run();
       void showButtons();
     },
+    /** Whether a room's button waits for a light back from offline. */
+    waitsForBack,
     /** After the core restarted: all it owns, said again for the home now. */
     async resume() {
       await publishStanding();

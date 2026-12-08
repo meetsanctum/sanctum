@@ -64,7 +64,13 @@ async function roomsChanged(
   }
 }
 
-export function naturalLightActions(timing: Timing, runForLight: RunForLight) {
+export function naturalLightActions(
+  timing: Timing,
+  runForLight: RunForLight,
+  // Whether a room's button waits for a light back from offline, which the
+  // follower knows while the app runs.
+  waitsForBack: (placeId: string) => boolean = () => false,
+) {
   const follow = defineAction({
     id: "naturalLight.follow",
     title: inEachLanguage((words) => words.actions.follow),
@@ -179,6 +185,7 @@ export function naturalLightActions(timing: Timing, runForLight: RunForLight) {
         options,
         runForLight,
         input.placeId,
+        waitsForBack,
       );
       await roomsChanged(ctx, options, [input.placeId]);
       return { failed };
