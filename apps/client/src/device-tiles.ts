@@ -88,7 +88,8 @@ const offline = (words: TileWords, device: DeviceInfo) =>
 
 /**
  * How many of the tiles are on, leaving out what stays on, as a fridge:
- * being on says nothing of it. "2 on" counts what someone switched on.
+ * being on says nothing of it. A machine whose plug measures counts only
+ * while it runs.
  */
 export function onCount(
   tiles: readonly Tile[],
@@ -99,7 +100,15 @@ export function onCount(
       .filter((device) => deviceTypeTraits(device.type).staysOn)
       .map((device) => device.id),
   );
-  return tiles.filter((tile) => tile.on && !staysOn.has(tile.deviceId)).length;
+  const machines = new Set(
+    devices.filter(canShowCycle).map((device) => device.id),
+  );
+  return tiles.filter(
+    (tile) =>
+      tile.on &&
+      !staysOn.has(tile.deviceId) &&
+      (!machines.has(tile.deviceId) || tile.look === "on"),
+  ).length;
 }
 
 export type DeviceTile = ThermostatTile & {
@@ -172,17 +181,20 @@ function switchLook(device: DeviceInfo) {
 // while its plug is on, from the cycle the core tells (cycles.ts): White
 // while it runs, with how long, then Finished for 12 hours, and Not
 // running otherwise. One whose plug doesn't measure says On as any switch.
+function canShowCycle(device: DeviceInfo) {
+  return (
+    deviceTypeTraits(device.type).cycle !== null &&
+    device.capabilities.filter(isSwitchable).length === 1 &&
+    device.capabilities.some((each) => each.kind === "power")
+  );
+}
+
 function cycleLook(
   words: TileWords,
   device: DeviceInfo,
   now: number,
 ): { status: string; running: boolean; finishedAt?: string } | null {
-  if (
-    !deviceTypeTraits(device.type).cycle ||
-    !device.capabilities.some((each) => each.kind === "power")
-  ) {
-    return null;
-  }
+  if (!canShowCycle(device)) return null;
   const { cycle } = device;
   if (cycle?.state === "running") {
     const minutes = Math.max(

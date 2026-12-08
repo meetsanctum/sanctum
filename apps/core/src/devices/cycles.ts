@@ -117,11 +117,11 @@ export function shownCycle(
 export function readingOf(device: DeviceInfo): CycleReading | null {
   const meter = device.capabilities.find((each) => each.kind === "power");
   if (!meter) return null;
-  const on = device.capabilities.some(
-    (each) =>
-      (each.kind === "switch" || each.kind === "light") &&
-      each.observed?.on === true,
+  const controls = device.capabilities.filter(
+    (each) => each.kind === "switch" || each.kind === "light",
   );
+  if (controls.length !== 1) return null;
+  const on = controls[0]!.observed?.on === true;
   const watts =
     device.availability === "offline" ? null : (meter.state?.power ?? null);
   return { on, watts };
@@ -141,6 +141,7 @@ export function createCycles(
   const { devices, record } = options;
   const now = options.now ?? (() => new Date());
   const timers = new Map<string, NodeJS.Timeout>();
+  const storedIds = new Set<string>();
   let closed = false;
 
   function storedOf(id: string) {
@@ -170,17 +171,20 @@ export function createCycles(
   }
 
   function write(id: string, cycle: StoredCycle | null) {
-    devices.changing(id, () =>
-      db.update(deviceTable).set({ cycle }).where(eq(deviceTable.id, id)).run(),
-    );
+    devices.changing(id, () => {
+      db.update(deviceTable).set({ cycle }).where(eq(deviceTable.id, id)).run();
+      if (cycle) storedIds.add(id);
+      else storedIds.delete(id);
+    });
   }
 
   /** Looks at a device's cycle again, as after it said something. */
   function look(device: DeviceInfo) {
     const rule = deviceTypeTraits(device.type).cycle;
+    // Only machines and devices with a stored cycle need a database read.
+    if (!rule && !storedIds.has(device.id)) return;
     const reading = readingOf(device);
-    // Most devices never measure, and have nothing to look at.
-    if (!rule && !reading && !device.cycle) return;
+    if (!reading && !storedIds.has(device.id)) return;
     const stored = storedOf(device.id);
     if (!rule || !reading) {
       // No longer a machine whose plug measures: it has no cycle.
@@ -215,11 +219,13 @@ export function createCycles(
     /** As the core starts: a wait under way when it stopped goes on. */
     start() {
       closed = false;
+      storedIds.clear();
       for (const { id } of db
         .select({ id: deviceTable.id })
         .from(deviceTable)
         .where(isNotNull(deviceTable.cycle))
         .all()) {
+        storedIds.add(id);
         const device = devices.get(id);
         if (device) look(device);
       }

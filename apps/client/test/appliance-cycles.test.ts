@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 
 import { activityWords } from "../src/activity/entries";
 import { finishedText } from "../src/device-page-words";
-import { tilesOf } from "../src/device-tiles";
+import { onCount, tilesOf } from "../src/device-tiles";
 import { entry } from "./activity-fixtures";
-import { device, places, plug } from "./device-tiles-fixtures";
+import { device, light, places, plug } from "./device-tiles-fixtures";
 
 // A washing machine, a dryer or a dishwasher on a plug that measures: its
 // tile says Running and for how long, then Finished, then Not running, from
@@ -100,6 +100,46 @@ describe("a machine's tile", () => {
     const tile = tileOf(machine({ type: "fan", shownAs: "fan" }));
     expect([tile.look, tile.status]).toEqual(["on", "On"]);
   });
+
+  it("counts as on only while it runs when its plug measures", () => {
+    for (const cycle of [
+      undefined,
+      { state: "finished" as const, since: ago(10) },
+      { state: "running" as const, since: ago(42) },
+    ]) {
+      const each = machine({ cycle });
+      expect(onCount([tileOf(each)], [each])).toBe(
+        cycle?.state === "running" ? 1 : 0,
+      );
+    }
+    for (const each of [
+      machine({}, true, false),
+      machine({ type: "fan", shownAs: "fan" }),
+    ]) {
+      expect(onCount([tileOf(each)], [each])).toBe(1);
+    }
+  });
+
+  it.each([
+    { other: plug("other", false), on: false },
+    { other: plug("other", true), on: true },
+    { other: light({ on: true }), on: true },
+  ])(
+    "keeps separate switch states with another $other.kind control on: $on",
+    ({ other, on }) => {
+      const each = machine({
+        capabilities: [plug("power", true), other, meter],
+        cycle: { state: "running", since: ago(42) },
+      });
+      const tiles = tilesOf("en", [each], places, new Map(), now);
+      expect([tiles[0]!.look, tiles[0]!.status]).toEqual(["on", "On"]);
+      expect(tiles[1]!.on).toBe(on);
+      expect(tiles.every((tile) => !tile.status?.startsWith("Running"))).toBe(
+        true,
+      );
+      expect(onCount(tiles, [each])).toBe(on ? 2 : 1);
+    },
+  );
 
   it("says it in German", () => {
     const [tile] = tilesOf(

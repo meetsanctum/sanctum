@@ -3,10 +3,15 @@ import {
   finishedForMs,
   type DeviceInfo,
 } from "@meetsanctum/app-sdk";
-import { describe, expect, it, vi } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { activity } from "../src/activity/schema.js";
-import { nextCycle, readingOf } from "../src/devices/cycles.js";
+import { openCoreDatabase } from "../src/database.js";
+import { createCycles, nextCycle, readingOf } from "../src/devices/cycles.js";
+import { devices as deviceTable } from "../src/devices/schema.js";
 import { viewOf } from "../src/devices/views.js";
 import { command, lampsCore, radio, settled } from "./devices-support.js";
 import { get, post } from "./support.js";
@@ -217,6 +222,22 @@ it.each(["switch", "light"])(
   },
 );
 
+it.each([
+  ["switch", "switch"],
+  ["switch", "light"],
+  ["light", "light"],
+])("has no cycle reading for %s and %s sharing a meter", (first, second) => {
+  const device = {
+    availability: "online",
+    capabilities: [
+      { id: "first", kind: first, observed: { on: true } },
+      { id: "second", kind: second, observed: { on: false } },
+      { id: "meter", kind: "power", state: { power: 2000 } },
+    ],
+  } as unknown as DeviceInfo;
+  expect(readingOf(device)).toBeNull();
+});
+
 // A washer: the core's test plug that measures, shown as a washing machine.
 async function washerHome() {
   const home = await lampsCore();
@@ -423,6 +444,73 @@ it("has no cycle for a plug that isn't shown as a machine, nor after it isn't", 
     }[]
   ).find((each) => each.id === id)!;
   expect(device.cycle).toBeUndefined();
+});
+
+it("skips cycle reads for ordinary metered plugs and clears a stored cycle at startup", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "sanctum-device-cycles-"));
+  const { db, close } = openCoreDatabase(folder);
+  onTestFinished(async () => {
+    close();
+    await rm(folder, { recursive: true, force: true });
+  });
+  const id = "washer";
+  db.insert(deviceTable)
+    .values({
+      id,
+      driver: "sanctum.example",
+      key: id,
+      driverName: "Washer plug",
+      availability: "online",
+      createdAt: new Date(t0),
+      updatedAt: new Date(t0),
+    })
+    .run();
+  const plug: DeviceInfo = {
+    id,
+    type: "plug",
+    availability: "online",
+    capabilities: [
+      { id: "power", kind: "switch", observed: { on: true } },
+      { id: "meter", kind: "power", state: { power: 2000 } },
+    ],
+  } as unknown as DeviceInfo;
+  const cycles = createCycles(db, {
+    devices: { get: () => plug, changing: (_id, work) => work() },
+    record: vi.fn(),
+    now: () => new Date(t0),
+  });
+  onTestFinished(() => cycles.close());
+  cycles.start();
+  const stored = () =>
+    db.select({ cycle: deviceTable.cycle }).from(deviceTable).get()!.cycle;
+  const reads = vi.spyOn(db, "select");
+  try {
+    cycles.look(plug);
+    expect(reads).not.toHaveBeenCalled();
+  } finally {
+    reads.mockRestore();
+  }
+
+  plug.type = "washing-machine";
+  cycles.look(plug);
+  expect(stored()).toEqual({ state: "idle", since: null, above: iso(t0) });
+  plug.type = "plug";
+  cycles.look(plug);
+  expect(stored()).toBeNull();
+  const afterClearing = vi.spyOn(db, "select");
+  try {
+    cycles.look(plug);
+    cycles.look(plug);
+    expect(afterClearing).not.toHaveBeenCalled();
+  } finally {
+    afterClearing.mockRestore();
+  }
+  cycles.close();
+  db.update(deviceTable)
+    .set({ cycle: { state: "running", since: iso(t0) } })
+    .run();
+  cycles.start();
+  expect(stored()).toBeNull();
 });
 
 it("shows a cycle only to a view that may see what the plug draws", () => {
