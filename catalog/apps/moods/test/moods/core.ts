@@ -23,7 +23,7 @@ import { createTestStorage } from "@meetsanctum/app-testkit";
 import { fileURLToPath } from "node:url";
 import { onTestFinished } from "vitest";
 
-import moodsApp from "../../src/index.js";
+import moodsApp, { moodsPublished } from "../../src/index.js";
 import { lightCapability, places } from "./home.js";
 
 // A core for the tests that start Moods: its own database, migrated as the
@@ -55,6 +55,8 @@ export function startableHome(options: { devices?: DeviceInfo[] } = {}) {
     hold: null as { reached: () => void; until: Promise<void> } | null,
     // How often Moods read every device from the core.
     deviceReads: 0,
+    // How many statements Moods ran that write to its database.
+    writes: 0,
     // A one-shot failure of that read.
     failDeviceReads: 0,
     // Held, the next publication waits until it is let go.
@@ -99,7 +101,12 @@ export function startableHome(options: { devices?: DeviceInfo[] } = {}) {
     throw new Error("not in this test");
   };
   const core: CoreCalls = {
-    query: storage.query,
+    query(query) {
+      if (/^\s*(insert|update|delete|replace)\b/i.test(query.sql)) {
+        state.writes += 1;
+      }
+      return storage.query(query);
+    },
     serviceConnection: unused,
     settings: unused,
     permissions: async () => [...state.granted],
@@ -266,11 +273,29 @@ export function startableHome(options: { devices?: DeviceInfo[] } = {}) {
     });
   };
 
-  async function hand(event: CoreEvent) {
+  // An event, as the core hands it: done once its handlers are.
+  async function handOnly(event: CoreEvent) {
     if (!state.followed.includes(event.name)) return;
     for (const handler of handlers.get(event.name) ?? []) {
       await handler(structuredClone(event));
     }
+  }
+
+  // An event and what follows from it: the moods it changed are published
+  // apart from its handler, once their pass comes.
+  async function hand(event: CoreEvent) {
+    await handOnly(event);
+    await moodsPublished();
+  }
+
+  // A device's change as its event, without what follows from it.
+  function changed(id: string, change: (device: DeviceInfo) => void) {
+    const index = state.devices.findIndex((each) => each.id === id);
+    const before = state.devices[index]!;
+    const device = structuredClone(before);
+    change(device);
+    state.devices[index] = device;
+    return { name: "device.changed" as const, device, before };
   }
 
   return {
@@ -314,13 +339,15 @@ export function startableHome(options: { devices?: DeviceInfo[] } = {}) {
     },
     // A device reports, goes offline or moves room.
     async changeDevice(id: string, change: (device: DeviceInfo) => void) {
-      const index = state.devices.findIndex((each) => each.id === id);
-      const before = state.devices[index]!;
-      const device = structuredClone(before);
-      change(device);
-      state.devices[index] = device;
-      await hand({ name: "device.changed", device, before });
+      await hand(changed(id, change));
     },
+    // A device reports, and the core takes its handler's answer, as it
+    // does before handing the next event, whatever Moods does after.
+    async reportDevice(id: string, change: (device: DeviceInfo) => void) {
+      await handOnly(changed(id, change));
+    },
+    // Until the moods Moods has heard to change are published.
+    published: moodsPublished,
     async addDevice(device: DeviceInfo) {
       state.devices.push(device);
       await hand({ name: "device.added", device });

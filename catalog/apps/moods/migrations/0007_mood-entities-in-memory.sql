@@ -1,0 +1,1 @@
+ALTER TABLE `mood_entities` DROP COLUMN `state`;
