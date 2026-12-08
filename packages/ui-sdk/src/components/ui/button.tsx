@@ -279,10 +279,11 @@ const buttonVariants = cva(
         // much as the list's rows (6 px of list and 8 of row), so the tab
         // and the rows line up.
         notification: "h-[52px] justify-start rounded-md px-3.5",
-        // The lights' switch at a room page's foot: the line's width, 56 px
-        // high with a tile's corners, its words and 20 px symbol centred.
+        // The lights' switch at a room page's foot: the line's width, as
+        // high as a device's tile with its corners, its words and 20 px
+        // symbol centred.
         "lights-bar":
-          "h-14 w-full gap-2.5 rounded-lg px-4 text-base font-semibold [&_svg:not([class*='size-'])]:size-5",
+          "h-16 w-full gap-2.5 rounded-lg px-4 text-base font-semibold [&_svg:not([class*='size-'])]:size-5",
       },
     },
     defaultVariants: {
