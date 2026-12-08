@@ -218,8 +218,9 @@ The wave that shows a voice draws the curves of
 [siriwave](packages/ui-sdk/src/wave/README.md)'s classic style, under the
 MIT licence.
 
-The [footprints](apps/client/src/README.md#footprints) in a room's line use
-Lucide's artwork, under the ISC licence.
+The [footprints](apps/client/src/README.md#footprints-and-appliances) in a
+room's line and the moving icons of appliances use Lucide's artwork, under
+the ISC licence.
 
 The [code of conduct](CODE_OF_CONDUCT.md) is the Contributor Covenant 3.0,
 by the Organization for Ethical Source under CC BY-SA 4.0.
