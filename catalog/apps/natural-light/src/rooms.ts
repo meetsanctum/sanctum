@@ -462,7 +462,7 @@ function publishPressed(
 }
 
 // The look a button went out with, which a change in its lights keeps: the
-// curve's colour moves only with publishRooms.
+// curve's colour moves with publishRooms and room presses.
 function lookOf(button: RoomState): RoomLook {
   return {
     ...(button.colours ? { colours: button.colours } : {}),

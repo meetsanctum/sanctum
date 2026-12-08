@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { followedLights } from "../src/schema.js";
 import { byHand, minute, moods, on, running } from "./running.js";
 
 // A press of a room's Natural Light button turns it White as soon as the
@@ -113,8 +114,11 @@ describe("a press of a room's button", () => {
     const { core, advance, check, status, paused, press } = home();
     await paused();
     advance(minute);
+    const before = await core.ctx.storage.db.select().from(followedLights);
+    expect(before).toHaveLength(2);
+    let updates = 0;
     core.state.beforeQuery = (sql) => {
-      if (/^\s*update\s+"followed_lights"/i.test(sql)) {
+      if (/^\s*update\s+"followed_lights"/i.test(sql) && ++updates === 2) {
         throw new Error("disk full");
       }
     };
@@ -122,7 +126,12 @@ describe("a press of a room's button", () => {
 
     expect(await press()).toEqual({ failed: [] });
 
+    expect(updates).toBe(2);
+    expect(count(core.state.done, "write followed_lights")).toBe(1);
     expect(core.state.done).toContain("rollback");
+    expect(await core.ctx.storage.db.select().from(followedLights)).toEqual(
+      before,
+    );
     expect(core.state.logs.join("\n")).toContain("could not write");
     // Its target waits for the next check, which reaches every light.
     expect(status("ceiling")).toBe("paused");
