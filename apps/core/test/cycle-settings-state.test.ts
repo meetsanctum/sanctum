@@ -115,7 +115,7 @@ async function machine() {
   };
 }
 
-it("clears a conflicting finished line when shown as another machine", async () => {
+it("keeps a finished line a new type's running line no longer clears, but doesn't go by it", async () => {
   const home = await machine();
   home.showAs("dryer");
   home.set({ finishWatts: 40, finishForMs: 10 * minute });
@@ -124,7 +124,7 @@ it("clears a conflicting finished line when shown as another machine", async () 
     startWatts: 10,
     finishWatts: 5,
     finishForMs: 10 * minute,
-    own: { finishForMs: 10 * minute },
+    own: { finishWatts: 40, finishForMs: 10 * minute },
   });
   home.draws(20);
   home.advance(minute);
@@ -132,6 +132,9 @@ it("clears a conflicting finished line when shown as another machine", async () 
   home.advance(11 * minute);
   home.draws(20.2);
   expect(home.get().cycle?.state).toBe("running");
+  // Shown as a dryer again, its own line is gone by once more.
+  home.showAs("dryer");
+  expect(home.get().cycleSettings?.finishWatts).toBe(40);
 });
 
 it("starts the running wait anew when its power line changes", async () => {

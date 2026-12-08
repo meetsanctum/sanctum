@@ -39,7 +39,8 @@ const standbyMargin = 3;
  * The rule a machine goes by: its type's, with the household's own values
  * in place of the type's, and, where the household set no finished line,
  * one a little above what it draws while idle where that is higher, always
- * under its running line.
+ * under its running line: a finished line of the household's own that a
+ * new type's running line no longer clears is kept, but not gone by.
  */
 export function cycleRuleOf(
   rule: CycleRule,
@@ -58,7 +59,10 @@ export function cycleRuleOf(
   return {
     startWatts,
     startForMs: rule.startForMs,
-    finishWatts: own?.finishWatts ?? Math.min(learnt, ceiling),
+    finishWatts:
+      own?.finishWatts !== undefined && own.finishWatts < startWatts
+        ? own.finishWatts
+        : Math.min(learnt, ceiling),
     finishForMs: own?.finishForMs ?? rule.finishForMs,
   };
 }
@@ -339,28 +343,6 @@ export function createCycles(
     }
     const at = now().getTime();
     const goesBy = cycleRuleOf(rule, own, stored?.standby);
-    if (goesBy.finishWatts >= goesBy.startWatts) {
-      // A different displayed type can put a saved finished line above
-      // its running line. Keep the other choices and start its waits anew.
-      const settings = { ...own };
-      delete settings.finishWatts;
-      const cycle = stored ? { ...stored } : null;
-      if (cycle) {
-        delete cycle.above;
-        delete cycle.below;
-      }
-      devices.changing(device.id, () => {
-        db.update(deviceTable)
-          .set({
-            cycleSettings: Object.keys(settings).length ? settings : null,
-            cycle,
-          })
-          .where(eq(deviceTable.id, device.id))
-          .run();
-      });
-      look(devices.get(device.id) ?? device);
-      return;
-    }
     const next = nextCycle(stored, goesBy, reading, at);
     const standby = standbyOf(
       device.id,
@@ -418,7 +400,8 @@ export function createCycles(
       else if (value !== undefined) own[key] = value;
     }
     const goesBy = cycleRuleOf(rule, own, stored?.standby);
-    if (goesBy.finishWatts >= goesBy.startWatts) {
+    // Its own finished line must stay under its running line.
+    if (own.finishWatts !== undefined && own.finishWatts >= goesBy.startWatts) {
       throw new ActionCallError("invalid_request");
     }
     const kept = Object.keys(own).length > 0 ? own : null;
