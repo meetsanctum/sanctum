@@ -113,7 +113,7 @@ const brought = (answer: Answer) => answer?.mark !== "none";
             {group.title}
           </h2>
           {group.cards.map((card) => (
-            <div class="card">
+            <div class="card" tabindex="0" role="region" aria-label={card.name}>
               <table>
                 <colgroup>
                   <col class="first" />
@@ -281,6 +281,11 @@ const brought = (answer: Answer) => answer?.mark !== "none";
     border-radius: 15px;
     background: var(--card);
     overflow-x: auto;
+  }
+
+  .card:focus-visible {
+    outline: 2px solid var(--sl-color-text-accent);
+    outline-offset: 2px;
   }
 
   table {
